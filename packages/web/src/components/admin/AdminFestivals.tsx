@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Button from '../ui/Button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@festie/shared';
@@ -26,7 +26,8 @@ import {
   saveEditBackup,
   type ManageOrganization,
 } from '@festie/shared/services/organizer';
-import { describeVersionDifferences } from '@festie/shared/utils/festivalAdmin';
+import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
+import { describeVersionDifferences, matchDayIds, mergeFestivalEdits } from '@festie/shared/utils/festivalAdmin';
 import { getLineupInterest, getSetEngagement, type LineupInterestCounts, type SetEngagementMap } from '@festie/shared/services';
 import {
   updateAdminFestival,
@@ -163,13 +164,23 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const [selectionNote, setSelectionNote] = useState<string | undefined>();
   // The festival id whose saved data is in the form. Null means the form is not seeded yet.
   const [seededId, setSeededId] = useState<string | null>(null);
+  // Set after a save: the next load goes into the open form in place, so scroll and focus stay. `sent` is the form that was saved.
+  const [reseed, setReseed] = useState<{ id: string; sent: Partial<FormFestival> } | null>(null);
   // A navigation that waits one render so the unsaved-changes guard sees a clean form.
   const [pendingNav, setPendingNav] = useState<AdminSearch | null>(null);
   // Organizer mode: the organization a new festival goes to, and a banner that keeps the form on screen (409s).
   const [newOrgId, setNewOrgId] = useState('');
   // 'stale' (409) keeps the form and offers Show their version; 'restore' offers the edits kept on this device.
   const [banner, setBanner] = useState<{ kind: 'stale' | 'owner' | 'restore'; text: string } | null>(null);
+  // For 'restore', what a restore would overwrite: it shows after the first press, and the second press goes ahead.
   const [theirVersion, setTheirVersion] = useState<string[] | null>(null);
+  const bannerRef = useRef<HTMLDivElement>(null);
+  // A refused save can come from far down the form, where a banner at the top is off screen.
+  useEffect(() => {
+    if (!banner || banner.kind === 'restore') return;
+    bannerRef.current?.focus({ preventScroll: true });
+    bannerRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [banner]);
   const { toast, toastError } = useToast();
   const { askPassword, reauthDialog } = useReauthPrompt();
 
@@ -271,7 +282,8 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   // Seeds the form from the saved festival once. A background refetch never overwrites edits.
   // Every day gets an id (the list endpoint omits them) and each day's sets sort by stage, then start time.
   useEffect(() => {
-    if (!festivalId || !editing || seededId === festivalId || !detail.data || detail.isFetching || detail.isError) return;
+    const inPlace = seededId === festivalId && reseed?.id === festivalId ? reseed : null;
+    if (!festivalId || !editing || (seededId === festivalId && !inPlace) || !detail.data || detail.isFetching || detail.isError) return;
     const {
       checklist,
       publishedAt,
@@ -280,11 +292,15 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       publishReviewNote,
       ...full
     }: AdminFestivalDetail = detail.data;
-    const form = toFormFestival(full);
+    const loaded = toFormFestival(full);
+    // The rows are keyed by day id, and a load numbers the days again: keep the ids the open form has.
+    const form = inPlace ? { ...loaded, days: matchDayIds(loaded.days ?? [], inPlace.sent.days ?? []) } : loaded;
     const days = form.days ?? [];
+    setReseed(null);
     setNotifyPickers(true);
     setOriginal(form);
-    setFormData(form);
+    // Anything typed while the save ran stays, as an unsaved change.
+    setFormData((now) => (inPlace && now !== inPlace.sent ? mergeFestivalEdits(inPlace.sent, now, form).form : form));
     setMeta({
       publishedAt,
       updatedAt: full.updatedAt,
@@ -298,13 +314,13 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     setIssues([]);
     setShowRequired(false);
     setInitialExpandedDays(new Set(days.length === 1 && days[0] ? [days[0].id] : []));
-    setEngagement(undefined);
+    if (!inPlace) setEngagement(undefined);
     setEngagementError(false);
     // Pick counts load beside the festival; a failure only hides the counts. An organizer gets no counts until
     // the aggregate rules of plan-v3 section 4 exist, so nothing is requested.
     if (!organizer) getSetEngagement(festivalId).then(setEngagement, () => setEngagementError(true));
     // Marks are a published-festival feature. A failure only hides the column, so it needs no message.
-    setInterestCounts(undefined);
+    if (!inPlace) setInterestCounts(undefined);
     if (!organizer && publishedAt && Array.isArray(full.lineup) && full.lineup.length > 0) {
       getLineupInterest(festivalId).then((res) => setInterestCounts(res.counts), () => setInterestCounts(undefined));
     }
@@ -316,7 +332,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       setBanner({ kind: 'restore', text: `Your edits${when} were kept on this device when someone else saved first.` });
     }
     setSeededId(festivalId);
-  }, [festivalId, editing, seededId, detail.data, detail.isFetching, detail.isError, organizer, userId]);
+  }, [festivalId, editing, seededId, reseed, detail.data, detail.isFetching, detail.isError, organizer, userId]);
 
   // Refreshes every admin read, then seeds the form again from the saved festival.
   const reloadEditor = async () => {
@@ -343,9 +359,10 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     if (next === 'archived') loadArchived();
   };
 
-  const afterEditSave = async (notice?: ScheduleNotice) => {
+  const afterEditSave = async (id: string, notice?: ScheduleNotice) => {
     const n = changes.total;
-    await reloadEditor();
+    await refreshAdmin();
+    setReseed({ id, sent: formData });
     toast(notice ? describeScheduleNotice(notice) : `Saved ${pluralize(n, 'change')}.`, 'success');
   };
 
@@ -418,7 +435,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         setPendingRemoval(null);
         setVenueGuessedFor(done.res?.venueGuessed ? festivalId : null);
         clearEditBackup(window.localStorage, userId, festivalId);
-        await afterEditSave(done.res?.scheduleNotice);
+        await afterEditSave(festivalId, done.res?.scheduleNotice);
       } else {
         const created = organizer
           ? await createManageFestival({ ...formData, organizationId: targetOrgId })
@@ -439,7 +456,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       // The form keeps its values: only a banner appears, and Reload is the member's choice (plan-v3 5.6, 5.9).
       if (organizer && festivalId && err instanceof ApiClientError && err.code === 'FESTIVAL_CHANGED') {
         // The edits go to local storage first, so a reload that reseeds the form cannot lose them (plan-v3 5.9).
-        saveEditBackup(window.localStorage, userId, festivalId, formData);
+        saveEditBackup(window.localStorage, userId, festivalId, formData, new Date(), original);
         setTheirVersion(null);
         setBanner({ kind: 'stale', text: describeStaleSave(err.details) });
         return;
@@ -612,12 +629,22 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     }
   };
 
-  // Puts the kept edits back into the form, on top of the version that is saved now.
+  // Puts the kept edits back into the form, on top of the version that is saved now. Asks first when that would
+  // overwrite something a teammate saved.
   const restoreEdits = () => {
     if (!festivalId) return;
     const kept = loadEditBackup(window.localStorage, userId, festivalId);
     if (kept) {
-      setFormData((prev) => ({ ...(kept.form as Partial<FormFestival>), updatedAt: prev.updatedAt }));
+      const mine = kept.form as EditableFestival;
+      const now = formData as EditableFestival;
+      const { form, conflicts } = kept.base
+        ? mergeFestivalEdits(kept.base as EditableFestival, mine, now)
+        : { form: { ...mine, updatedAt: formData.updatedAt }, conflicts: describeVersionDifferences(now, mine) };
+      if (conflicts.length > 0 && !theirVersion) {
+        setTheirVersion(conflicts);
+        return;
+      }
+      setFormData(form as Partial<FormFestival>);
       setFormMount((n) => n + 1);
     }
     clearEditBackup(window.localStorage, userId, festivalId);
@@ -664,7 +691,12 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         </div>
       )}
       {banner && (
-        <div role="alert" className="rounded-xl border border-accent-coral p-3 text-sm text-text-primary space-y-2">
+        <div
+          ref={bannerRef}
+          role="alert"
+          tabIndex={-1}
+          className="rounded-xl border border-accent-coral p-3 text-sm text-text-primary space-y-2"
+        >
           <p>{banner.text}</p>
           {banner.kind === 'stale' && (
             <div className="flex flex-wrap gap-2">
@@ -679,7 +711,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           {banner.kind === 'restore' && (
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={restoreEdits}>
-                Restore my edits
+                {theirVersion ? MANAGE_EDIT_COPY.restoreAnyway : MANAGE_EDIT_COPY.restoreEdits}
               </Button>
               <Button size="sm" variant="secondary" onClick={dropKeptEdits}>
                 Discard them
@@ -689,9 +721,11 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           {banner.kind === 'owner' && (
             <p className="text-xs text-text-muted">Your edits are still in the form. Ask an owner of your organization to make this change.</p>
           )}
-          {banner.kind === 'stale' && theirVersion && (
+          {banner.kind !== 'owner' && theirVersion && (
             <div className="space-y-1 text-sm text-text-secondary">
-              <p className="font-medium text-text-primary">Their version compared with yours</p>
+              <p className="font-medium text-text-primary">
+                {banner.kind === 'stale' ? MANAGE_EDIT_COPY.theirVersionTitle : MANAGE_EDIT_COPY.restoreConflictTitle}
+              </p>
               <ul className="list-disc list-inside">
                 {theirVersion.map((line) => (
                   <li key={line}>{line}</li>
@@ -703,10 +737,13 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       )}
       {festivalId && (
         <FestivalStatusPanel
+          // A new save drops the checklist that a refused publish left in the panel.
+          key={meta.updatedAt}
           festivalId={festivalId}
           name={savedName}
           meta={meta}
           dirty={changes.total > 0}
+          saved={original as EditableFestival | null}
           onPublished={() => void reloadEditor()}
           onImport={() => leave({ tab: 'festivals', festival: festivalId, view: 'import' })}
           onEditMap={() => leave({ tab: 'festivals', festival: festivalId, view: 'map' })}

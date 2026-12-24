@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { api } from '@festie/shared/services/api';
+import { api, ApiClientError } from '@festie/shared/services/api';
 import { uploadSiteplanImage } from '@festie/shared/services';
 import {
   amenityCount,
@@ -14,6 +14,8 @@ import {
   mapFormFrom,
   mapFormRequest,
   mapSaveBlocker,
+  MAP_CONFLICT_COPY,
+  rebaseMapForm,
   humanizeAmenityType,
   buildZoneFeature,
   appendZone,
@@ -38,8 +40,10 @@ import type { ArmedTarget, MapFestivalDetail as FestivalDetail, MapStageRow as S
 import type { AmenityType, Festival, FestivalMapConfig, Stage } from '@festie/shared/types';
 import { useToast } from '../../lib/toastContext';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
+import { STICKY_BAR_CONTROLS, stickyBarRef } from '../../lib/stickyBar';
 import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import LoadingState from '../ui/LoadingState';
 import MapAmenitiesPanel from './MapAmenitiesPanel';
 import MapBasemapPanel from './MapBasemapPanel';
@@ -134,6 +138,11 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
   const dirty =
     snapshot !== null && (JSON.stringify({ stages, mapConfig }) !== snapshot || venueDirty || saveBlocker !== null);
   const { confirmLeave, guardDialog } = useUnsavedChangesGuard(dirty);
+  // The newest edits, for a save that was refused while the person kept editing.
+  const latest = useRef({ stages, mapConfig, venue, venueDirty });
+  latest.current = { stages, mapConfig, venue, venueDirty };
+  // Parts of the map that both this editor and someone else changed. `keep` puts this editor's version on top of theirs.
+  const [conflict, setConflict] = useState<{ parts: string[]; keep: () => void } | null>(null);
 
   const load = useCallback(async () => {
     setLoadError(false);
@@ -380,6 +389,39 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
   // A typed value that is not valid is never put in mapConfig, so saving would silently keep the old one.
   const basemapInvalid = scope === 'admin' && basemapUrl.trim() !== '' && !isPmtilesInput(basemapUrl.trim());
 
+  // Someone else saved first. Their festival comes in under the map edits, so the next save keeps both.
+  const rebaseOnLatest = async (loaded: FestivalDetail) => {
+    try {
+      const fresh = await api.get<FestivalDetail>(`/${scope}/festivals/${festivalId}`);
+      const newId = (index: number) => `stage-${Date.now()}-${index}`;
+      const theirs = mapFormFrom(fresh, newId);
+      const base = mapFormFrom(loaded, newId);
+      const now = latest.current;
+      const { form, conflicts } = rebaseMapForm(base, { ...now, venue: now.venueDirty ? now.venue : base.venue }, theirs);
+      const keep = () => {
+        setDetail(fresh);
+        setName(fresh.name || '');
+        setSnapshot(JSON.stringify({ stages: theirs.stages, mapConfig: theirs.mapConfig }));
+        setStages(form.stages);
+        setMapConfig(form.mapConfig);
+        setVenue(form.venue);
+        const siteplan = extractSiteplan(form.mapConfig);
+        if (siteplan) {
+          setSiteplanUrl(siteplan.imageUrl);
+          setSiteplanOpacity(siteplan.opacity);
+        }
+        setBasemapUrl(form.mapConfig?.offlineBasemap?.pmtilesUrl ?? '');
+        setBasemapCredit(form.mapConfig?.offlineBasemap?.attribution ?? '');
+        toast(MAP_CONFLICT_COPY.kept, 'info');
+      };
+      if (conflicts.length > 0) setConflict({ parts: conflicts, keep });
+      else keep();
+    } catch (err: unknown) {
+      console.warn('Could not load the newer festival', err);
+      toast(MAP_CONFLICT_COPY.loadFailed, 'error');
+    }
+  };
+
   const handleSave = async () => {
     if (!detail || basemapInvalid) return;
     if (saveBlocker) {
@@ -405,7 +447,8 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
         toastError(err, 'The map saved, but it could not refresh. Reopen the map before you save again.');
       }
     } catch (err: unknown) {
-      toastError(err, "Couldn't save the map. Try again.");
+      if (err instanceof ApiClientError && err.code === 'FESTIVAL_CHANGED') await rebaseOnLatest(detail);
+      else toastError(err, "Couldn't save the map. Try again.");
     } finally {
       setSaving(false);
     }
@@ -654,7 +697,7 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
       />
 
       {/* -bottom-4 cancels the scroller's py-4 so no content shows below the docked bar. */}
-      <div className="sticky -bottom-4 z-10 flex gap-2 justify-end border-t border-glass-border bg-bg-primary px-2 pb-2 pt-4">
+      <div ref={stickyBarRef} className={cn('sticky -bottom-4 z-10 flex gap-2 justify-end border-t border-glass-border bg-bg-primary px-2 pb-2 pt-4', STICKY_BAR_CONTROLS)}>
         {justSaved && !dirty && (
           <p role="status" className="mr-auto self-center text-sm text-text-secondary">
             Saved
@@ -668,6 +711,17 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
         </Button>
       </div>
       {guardDialog}
+      <ConfirmDialog
+        open={conflict !== null}
+        onOpenChange={(o) => !o && setConflict(null)}
+        title={MAP_CONFLICT_COPY.title}
+        description={MAP_CONFLICT_COPY.message(conflict?.parts ?? [])}
+        confirmLabel={MAP_CONFLICT_COPY.confirm}
+        onConfirm={() => {
+          conflict?.keep();
+          setConflict(null);
+        }}
+      />
     </div>
   );
 }

@@ -6,7 +6,7 @@ import IconButton from '../ui/IconButton';
 import { inputBase } from '../../lib/styles';
 import { cn } from '../../lib/utils';
 import { X } from 'lucide-react';
-import { memo, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { createArtist, matchArtists } from '@festie/shared/services';
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
 import { useCanMatchArtists } from './festivalModeContext';
@@ -101,6 +101,15 @@ function SetEditor({
   const [origin, setOrigin] = useState<Artist[] | undefined>(() => s.artists);
 
   const [matches, setMatches] = useState<Record<number, SlotMatch>>({});
+  // Artists that changed outside this row (a save trims names and links ids) replace the drafts; this row's own edits do not.
+  const lastArtists = useRef(s.artists);
+  useEffect(() => {
+    if (s.artists === lastArtists.current) return;
+    lastArtists.current = s.artists;
+    setDrafts(artistNamesOf({ artist: s.artist, artists: s.artists }));
+    setOrigin(s.artists);
+    setMatches({});
+  }, [s.artist, s.artists]);
   const canMatch = useCanMatchArtists();
   // The match answer arrives later: it must read the newest names, not the ones at blur time.
   const latest = useRef({ drafts, origin });
@@ -109,7 +118,9 @@ function SetEditor({
   const changeDrafts = (next: string[], nextOrigin = origin) => {
     setDrafts(next);
     setOrigin(nextOrigin);
-    onSetArtists(withArtistNames(nextOrigin, next), s.id);
+    const artists = withArtistNames(nextOrigin, next);
+    lastArtists.current = artists;
+    onSetArtists(artists, s.id);
   };
 
   const linkCandidate = (index: number, c: ArtistCandidate) => {

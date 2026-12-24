@@ -5,6 +5,8 @@ import {
   mapSaveBlocker,
   mapFormFrom,
   mapFormRequest,
+  rebaseMapForm,
+  MAP_CONFLICT_COPY,
   type MapFestivalDetail,
 } from './adminFestivalTools';
 import { colors } from '../tokens/colors';
@@ -80,6 +82,32 @@ describe('mapFormFrom and mapFormRequest', () => {
       expect('latitude' in body).toBe(false);
       expect('longitude' in body).toBe(false);
     }
+  });
+});
+
+describe('rebaseMapForm', () => {
+  const pin = (id: string, name: string, latitude: number | null) => ({ id, name, color: '#fff', latitude, longitude: latitude });
+  const water = (id: string) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [0, 0] as [number, number] }, properties: { id, amenityType: 'water' as const, label: 'Water' } });
+  const amenities = (...ids: string[]) => ({ type: 'FeatureCollection' as const, features: ids.map(water) });
+  const base = { stages: [pin('a', 'Main', null), pin('b', 'Pod', 1)], mapConfig: { version: 1 as const, amenities: amenities('w1') }, venue: null };
+
+  it('puts the map edits on the newer festival and keeps its stage names and list', () => {
+    const mine = { ...base, stages: [pin('a', 'Main', 5), pin('b', 'Pod', 1)], mapConfig: { ...base.mapConfig, amenities: amenities('w1', 'w2') } };
+    const theirs = { ...base, stages: [pin('a', 'Main 2', null), pin('b', 'Pod', 2), pin('c', 'New', null)], venue: { latitude: 9, longitude: 9 } };
+    expect(rebaseMapForm(base, mine, theirs)).toEqual({
+      form: { stages: [pin('a', 'Main 2', 5), pin('b', 'Pod', 2), pin('c', 'New', null)], mapConfig: mine.mapConfig, venue: theirs.venue },
+      conflicts: [],
+    });
+    expect(rebaseMapForm({ ...base, mapConfig: null }, { ...base, mapConfig: null }, { ...base, mapConfig: null }).form.mapConfig).toBeNull();
+  });
+
+  it('names each part both sides changed', () => {
+    const mine = { ...base, stages: [pin('a', 'Main', 5), pin('b', 'Pod', 1)], mapConfig: { ...base.mapConfig, amenities: amenities('w1', 'w2') } };
+    const theirs = { ...base, stages: [pin('a', 'Main', 6), pin('b', 'Pod', 1)], mapConfig: { ...base.mapConfig, amenities: amenities() } };
+    const { form, conflicts } = rebaseMapForm(base, mine, theirs);
+    expect(conflicts).toEqual(['the pin of Main', 'the amenities']);
+    expect(form.stages[0]).toMatchObject({ latitude: 5 });
+    expect(MAP_CONFLICT_COPY.message(conflicts)).toBe('They also changed the pin of Main, the amenities. If you keep your version, your next save replaces theirs.');
   });
 });
 

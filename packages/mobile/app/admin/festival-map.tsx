@@ -20,6 +20,8 @@ import {
   mapFormFrom,
   mapFormRequest,
   mapSaveBlocker,
+  MAP_CONFLICT_COPY,
+  rebaseMapForm,
   buildZoneFeature,
   appendZone,
   removeZone,
@@ -140,6 +142,13 @@ export default function FestivalMapEditorScreen() {
     };
   }, []);
   const armedFromRoute = useRef(false);
+  // The newest edits, for a save that was refused while the person kept editing.
+  const latest = useRef({ stages, mapConfig, venue, venueDirty });
+  useEffect(() => {
+    latest.current = { stages, mapConfig, venue, venueDirty };
+  }, [stages, mapConfig, venue, venueDirty]);
+  // Parts of the map that both this person and someone else changed. `keep` puts this person's version on top of theirs.
+  const [conflict, setConflict] = useState<{ parts: string[]; keep: () => void } | null>(null);
   // Counts edits, so a save can tell whether the map changed after its request was built.
   const edits = useRef(0);
   const setVenue = useCallback((next: { latitude: number; longitude: number }) => {
@@ -481,6 +490,36 @@ export default function FestivalMapEditorScreen() {
   const placedZones = useMemo(() => extractZones(mapConfig), [mapConfig]);
 
   // ── Save ────────────────────────────────────────────────────────────────────
+  // Someone else saved first (web rebaseOnLatest). Their festival comes in under the map edits, so the next save keeps both.
+  const rebaseOnLatest = async (loaded: FestivalDetail) => {
+    try {
+      const fresh = await api.get<FestivalDetail>(`/${scope}/festivals/${editingId}`);
+      const newId = (index: number) => `stage-${Date.now()}-${index}`;
+      const theirs = mapFormFrom(fresh, newId);
+      const base = mapFormFrom(loaded, newId);
+      const now = latest.current;
+      const { form, conflicts } = rebaseMapForm(base, { ...now, venue: now.venueDirty ? now.venue : base.venue }, theirs);
+      const keep = () => {
+        setDetail(fresh);
+        setName(fresh.name || '');
+        setStages(form.stages);
+        setMapConfig(form.mapConfig);
+        setVenueState(form.venue);
+        const siteplan = extractSiteplan(form.mapConfig);
+        if (siteplan) {
+          setSiteplanUrl(siteplan.imageUrl);
+          setSiteplanOpacity(siteplan.opacity);
+        }
+        setFormNotice({ text: MAP_CONFLICT_COPY.kept });
+      };
+      if (conflicts.length > 0) setConflict({ parts: conflicts, keep });
+      else keep();
+    } catch (err: unknown) {
+      console.warn('festival map: could not load the newer festival', err);
+      setFormError(MAP_CONFLICT_COPY.loadFailed);
+    }
+  };
+
   const handleSave = async () => {
     if (!editingId || !detail) return;
     const blocker = mapSaveBlocker({ draftVertices, draftCorners, venueText, stageText });
@@ -505,7 +544,8 @@ export default function FestivalMapEditorScreen() {
         setFormError(MAP_SAVED_REFRESH_FAILED_MESSAGE);
       }
     } catch (err: unknown) {
-      setFormError(mapErrorToUserMessage(err, "Couldn't save the map. Try again."));
+      if (isApiClientError(err) && err.code === 'FESTIVAL_CHANGED') await rebaseOnLatest(detail);
+      else setFormError(mapErrorToUserMessage(err, "Couldn't save the map. Try again."));
     } finally {
       setSaving(false);
     }
@@ -746,6 +786,17 @@ export default function FestivalMapEditorScreen() {
         />
       </View>
 
+      <ConfirmDialog
+        visible={conflict !== null}
+        title={MAP_CONFLICT_COPY.title}
+        message={MAP_CONFLICT_COPY.message(conflict?.parts ?? [])}
+        confirmLabel={MAP_CONFLICT_COPY.confirm}
+        onConfirm={() => {
+          conflict?.keep();
+          setConflict(null);
+        }}
+        onCancel={() => setConflict(null)}
+      />
       <ConfirmDialog
         visible={showLeaveConfirm}
         title="Leave the map editor?"

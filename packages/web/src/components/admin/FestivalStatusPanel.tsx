@@ -9,8 +9,8 @@ import {
   withdrawReview,
 } from '@festie/shared/services/organizer';
 import type { OrgRole, OrgStatus } from '@festie/shared/services/organizer';
-import { festivalStatusLine, isPublishBlocked } from '@festie/shared/utils';
-import type { ChecklistItem } from '@festie/shared/utils';
+import { festivalStatusLine, isPublishBlocked, submitBlockedHint, submitBlockers } from '@festie/shared/utils';
+import type { ChecklistItem, EditableFestival } from '@festie/shared/utils';
 import { useToast } from '../../lib/toastContext';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { cn } from '../../lib/utils';
@@ -41,6 +41,8 @@ interface Props {
   meta: FestivalMeta;
   /** True while the form has unsaved edits; the checklist is computed from the last save. */
   dirty: boolean;
+  /** The festival as last saved: a names-only festival can go to review, an empty one cannot. */
+  saved?: Pick<EditableFestival, 'days' | 'lineup'> | null;
   /** Called after any status change: published, submitted or withdrawn. */
   onPublished: () => void;
   onImport: () => void;
@@ -65,6 +67,7 @@ export default function FestivalStatusPanel({
   name,
   meta,
   dirty,
+  saved,
   onPublished,
   onImport,
   onEditMap,
@@ -88,11 +91,9 @@ export default function FestivalStatusPanel({
   // A verified organization publishes by itself. Any other organization submits for review (owner decision 8).
   const submitsForReview = !!organizer && !organizer.verified;
   const publicLink = orgView?.state === 'live' ? organizerPublicLink(meta.slug, window.location.origin) : null;
-  // Submitting ignores the days and sets items, so a festival with names only can go to review. The server
-  // decides the rest of the gate (lib/helpers/validation.ts submitBlockers) and answers with the fresh checklist.
-  const blocked = submitsForReview
-    ? isPublishBlocked(checklist.filter((item) => item.key !== 'days' && item.key !== 'sets'))
-    : isPublishBlocked(checklist);
+  // The server applies the same gate again and answers a refusal with the fresh checklist.
+  const openItems = submitBlockers(checklist, saved);
+  const blocked = submitsForReview ? openItems.length > 0 : isPublishBlocked(checklist);
   const warnings = checklist.filter((i) => i.status === 'warn').map((i) => i.label);
 
   const keepChecklist = (err: unknown) => {
@@ -164,7 +165,9 @@ export default function FestivalStatusPanel({
         ? "Your organization's access is paused. Contact Festie."
         : 'Festie is checking your organization. Submit unlocks when we approve you.'
       : blocked
-        ? 'Finish the open items first.'
+        ? submitsForReview
+          ? submitBlockedHint(openItems, saved)
+          : 'Finish the open items first.'
         : dirty
           ? 'Save your changes first.'
           : '';

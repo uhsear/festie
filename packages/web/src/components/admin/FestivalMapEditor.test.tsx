@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { MAP_CONFLICT_COPY } from '@festie/shared/utils';
 
 const get = vi.fn();
 const put = vi.fn();
@@ -8,7 +9,8 @@ const uploadSiteplanImage = vi.fn();
 const CLICK = { latitude: 28.6, longitude: -81.4 };
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock('@festie/shared/services/api', () => ({
+vi.mock('@festie/shared/services/api', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
   api: { get: (...a: unknown[]) => get(...a), put: (...a: unknown[]) => put(...a) },
 }));
 vi.mock('@festie/shared/services', () => ({
@@ -25,6 +27,7 @@ vi.mock('../crew/CrewMap', () => ({
   ),
 }));
 
+import { ApiClientError } from '@festie/shared/services/api';
 import FestivalMapEditor from './FestivalMapEditor';
 
 const water = {
@@ -116,6 +119,55 @@ describe('FestivalMapEditor', () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe('when someone else saved the festival first', () => {
+    const pinMain = () => {
+      fireEvent.change(screen.getByLabelText('Main coordinates'), { target: { value: '28.5, -81.3' } });
+      fireEvent.click(screen.getByText('Apply'));
+    };
+    beforeEach(() => {
+      put.mockRejectedValueOnce(new ApiClientError('changed', 409, 'FESTIVAL_CHANGED'));
+    });
+
+    it('keeps the map edits on top of the newer festival, and the next save sends both', async () => {
+      await renderEditor();
+      pinMain();
+      get.mockResolvedValue(
+        festival({
+          location: 'Tampa',
+          updatedAt: '2026-11-02T00:00:00Z',
+          stages: [
+            { id: 'st1', name: 'Main 2', color: '#fff', latitude: null, longitude: null },
+            { id: 'st2', name: 'New', color: '#000', latitude: null, longitude: null },
+          ],
+        }),
+      );
+      fireEvent.click(screen.getByText('Save map'));
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(MAP_CONFLICT_COPY.kept, 'info'));
+      expect(screen.getByText('28.50000, -81.30000')).toBeTruthy();
+      fireEvent.click(screen.getByText('Save map'));
+      await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+      expect(put.mock.calls[1]![1]).toMatchObject({
+        location: 'Tampa',
+        expectedUpdatedAt: '2026-11-02T00:00:00Z',
+        stages: [{ name: 'Main 2', latitude: 28.5, longitude: -81.3 }, { name: 'New', latitude: null }],
+      });
+    });
+
+    it('asks before it replaces a pin the other person moved', async () => {
+      await renderEditor();
+      pinMain();
+      get.mockResolvedValue(
+        festival({ updatedAt: '2026-11-02T00:00:00Z', stages: [{ id: 'st1', name: 'Main', color: '#fff', latitude: 1, longitude: 2 }] }),
+      );
+      fireEvent.click(screen.getByText('Save map'));
+      expect(await screen.findByText(/They also changed the pin of Main\./)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Keep my version' }));
+      fireEvent.click(screen.getByText('Save map'));
+      await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+      expect(put.mock.calls[1]![1]).toMatchObject({ expectedUpdatedAt: '2026-11-02T00:00:00Z', stages: [{ latitude: 28.5, longitude: -81.3 }] });
+    });
   });
 
   it('names each stage location button by its stage', async () => {

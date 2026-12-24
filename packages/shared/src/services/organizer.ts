@@ -320,14 +320,16 @@ export const editBackupKey = (userId: string, festivalId: string) => `festie:man
 interface EditBackup {
   savedAt: string;
   form: unknown;
+  /** The festival the form was loaded from, so a restore applies only the edits. A backup from an older app has none. */
+  base?: unknown;
 }
 
 type BackupStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 /** Keeps the form across a reload. Storage that is full or blocked loses the backup and nothing else. */
-export function saveEditBackup(storage: BackupStorage, userId: string, festivalId: string, form: unknown, now: Date = new Date()): boolean {
+export function saveEditBackup(storage: BackupStorage, userId: string, festivalId: string, form: unknown, now: Date = new Date(), base?: unknown): boolean {
   try {
-    storage.setItem(editBackupKey(userId, festivalId), JSON.stringify({ savedAt: now.toISOString(), form } satisfies EditBackup));
+    storage.setItem(editBackupKey(userId, festivalId), JSON.stringify({ savedAt: now.toISOString(), form, base } satisfies EditBackup));
     return true;
   } catch {
     return false;

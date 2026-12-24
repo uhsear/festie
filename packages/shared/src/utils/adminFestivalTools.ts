@@ -8,6 +8,7 @@
 
 import { colors } from '../tokens/colors';
 import type { FestivalMapConfig } from '../types/domain';
+import { sameValue } from './festivalAdmin';
 import { isValidLatLng } from './mapAuthoring';
 import { extractSiteplan, SITEPLAN_DEFAULT_OPACITY } from './mapSiteplan';
 
@@ -104,6 +105,52 @@ export function mapFormFrom(festival: MapFestivalDetail, newId: (index: number) 
     siteplanOpacity: siteplan?.opacity ?? SITEPLAN_DEFAULT_OPACITY,
   };
 }
+
+type MapForm = Pick<ReturnType<typeof mapFormFrom>, 'stages' | 'mapConfig' | 'venue'>;
+
+const MAP_PART_LABELS: Partial<Record<keyof FestivalMapConfig, string>> = {
+  amenities: 'the amenities',
+  zones: 'the zones',
+  siteplan: 'the site plan',
+  offlineBasemap: 'the offline map',
+};
+
+/**
+ * Puts the map edits (`mine` against `base`, the map as loaded or last saved) on the festival someone else saved in the
+ * meantime. The stage list, names and colours are theirs. `conflicts` names each part both sides changed; there `mine` wins,
+ * so ask first.
+ */
+export function rebaseMapForm(base: MapForm, mine: MapForm, theirs: MapForm): { form: MapForm; conflicts: string[] } {
+  const conflicts = new Set<string>();
+  const pick = <T>(label: string, b: T, m: T, t: T): T => {
+    if (sameValue(b, m)) return t;
+    if (!sameValue(b, t) && !sameValue(m, t)) conflicts.add(label);
+    return m;
+  };
+  const pinOf = ({ latitude, longitude }: MapStageRow) => ({ latitude, longitude });
+  const stages = theirs.stages.map((t) => {
+    const b = base.stages.find((s) => s.id === t.id);
+    const m = mine.stages.find((s) => s.id === t.id);
+    return b && m ? { ...t, ...pick(`the pin of ${t.name || 'a stage'}`, pinOf(b), pinOf(m), pinOf(t)) } : t;
+  });
+  const venue = pick('the venue', base.venue, mine.venue, theirs.venue);
+  const parts = Object.keys({ ...base.mapConfig, ...mine.mapConfig, ...theirs.mapConfig }) as (keyof FestivalMapConfig)[];
+  const kept = parts
+    .map((key) => [key, pick(MAP_PART_LABELS[key] ?? 'the map view', base.mapConfig?.[key], mine.mapConfig?.[key], theirs.mapConfig?.[key])] as const)
+    .filter(([, value]) => value !== undefined);
+  const mapConfig = kept.length > 0 ? (Object.fromEntries(kept) as unknown as FestivalMapConfig) : null;
+  return { form: { stages, mapConfig, venue }, conflicts: [...conflicts] };
+}
+
+/** What the map editors say when someone else saved the festival first. */
+export const MAP_CONFLICT_COPY = {
+  kept: 'Someone else saved this festival first. Your map changes are still here. Save the map again.',
+  title: 'Someone else changed the map too',
+  message: (conflicts: readonly string[]) =>
+    `They also changed ${conflicts.join(', ')}. If you keep your version, your next save replaces theirs.`,
+  confirm: 'Keep my version',
+  loadFailed: "Someone else saved this festival first, and Festie couldn't load their version. Your map changes are still here. Try to save again.",
+} as const;
 
 /**
  * The body of a map save. It never holds `days`, so the server keeps the lineup, and it holds the venue
