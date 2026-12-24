@@ -107,6 +107,10 @@ export const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     gap: t.spacing[4],
   },
+  emptyLine: {
+    ...typeStyle('caption'),
+    color: t.colors.text.secondary,
+  },
   // Members-tab footer (Manage cluster + danger actions).
   tabFooter: {
     gap: t.spacing[3],
@@ -248,23 +252,6 @@ export const useStyles = makeStyles((t) => ({
   overlapToggleHint: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
-  },
-  planIndexRow: {
-    flexDirection: 'row',
-    gap: t.spacing[2],
-  },
-  planIndexChip: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: t.spacing[2],
-    minHeight: 44,
-    paddingHorizontal: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
   },
   forceAddBox: {
     gap: t.spacing[2],

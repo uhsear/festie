@@ -31,8 +31,8 @@ export default function createProfilesStore(pool: Pool, utils: any) {
   const { mapProfileRow } = utils;
 
   const profiles = {
-    // No default cap: callers (metrics, account export, profile counts) need every row, and a silent
-    // cap under-counts past it. Pass `limit` only to bound a read on purpose.
+    // No default cap: the caller (lib/notifications/send.ts) needs every row, and a silent cap would
+    // leave users out. Pass `limit` only to bound a read on purpose.
     async readAll({ limit }: { limit?: number } = {}) {
       const result = await pool.query(
         `
@@ -43,19 +43,6 @@ export default function createProfilesStore(pool: Pool, utils: any) {
         LIMIT $1
       `,
         [limit ?? null],
-      );
-      return result.rows.map(mapProfileRow);
-    },
-
-    async getByFestival(festivalId: string) {
-      const result = await pool.query(
-        `
-        SELECT ${PROFILE_SELECT}
-        FROM festival_profiles fp
-        WHERE fp.festival_id = $1 AND fp.deleted_at IS NULL
-        ORDER BY fp.created_at ASC, fp.id ASC
-      `,
-        [festivalId],
       );
       return result.rows.map(mapProfileRow);
     },

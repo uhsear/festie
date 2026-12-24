@@ -1,6 +1,6 @@
 import { colors } from './colors.js';
 export const POSTER = {
-  width: 1080, height: 1920, padding: 80,
+  width: 1080, height: 1920,
   colors: {
     ground: colors.bg.primary,
     text: colors.text.primary,
@@ -9,20 +9,39 @@ export const POSTER = {
     accent: colors.accent.aqua,
     /** Rail colour when a row has no stage colour of its own. */
     rail: colors.stage.fallback,
-    /** Row dividers and stat tiles: neutral, so the festival hue lives only in the band. */
-    rule: colors.border.light,
-    tile: colors.bg.secondary,
   },
   /** Clash Display 700 on both platforms: web ships no 900 cut. */
   weight: 700,
-  /** The one festival-hue band across the top edge. It replaces both radial glows. */
+  /** Rules for the festival hue on a poster (`posterBand`). `height` is the strip of the standard lock screen. */
   band: { height: 24, minContrast: 3, hueExclusion: 25 },
+  /** The Wrap flag, as the spec of `clothPath`. It flies out of the right edge and its foot stands beside the first row. */
+  cloth: { x: 150, y: -20, pole: 68, foot: 946, drop: 210, w: 1102, t: 650, a: 58 },
   /**
-   * Fixed y positions in poster px. Web and mobile frames both place the header, the dominant
-   * object and the rows from these numbers, so one card has the same boxes on both apps.
+   * Fixed y positions in poster px. Web and mobile frames both place the title, the rows and the
+   * footer from these numbers, so one card has the same boxes on both apps.
    */
-  layout: { headerTop: 80, headerHeight: 330, bodyTop: 410, dominantHeight: 380, dominantBlock: 520, rowHeight: 150, maxRows: 5, footerHeight: 40, markSize: 72, railWidth: 10, railHeight: 88, timeWidth: 220 },
+  layout: {
+    left: 164, titleWidth: 876, bodyWidth: 852,
+    /** Story controls cover the top 250 px, so the title starts under them. */
+    kickerTop: 258, dominantTop: 289, dominantHeight: 380, labelTop: 658,
+    /** Top of the title on a card with no big value. */
+    headlineTop: 322,
+    bodyTop: 926, rowHeight: 132, maxRows: 5, columnGap: 26, railWidth: 12, railHeight: 84, iconSize: 64,
+    /** Room for a name beside the rating icon, and beside a count such as "12 of 14". */
+    nameWidth: 724, countNameWidth: 580,
+    subGap: 24, sectionGap: 52, crewRowMin: 92, crewRowPad: 10,
+    /** `footerHeight` holds a two-line festival name and the byline. Over `festivalChars` the name takes the small size. */
+    footerBottom: 72, footerHeight: 163, footerGap: 40, festivalChars: 22,
+    /** The name drawing has empty space around it: the inset puts its letters on the margin. */
+    markSize: 82, markInset: -14,
+  },
   /** Dominant typographic object: 360 px or more. */
   dominantSize: 360,
-  font: { kicker: 32, festival: 56, byline: 30, heading: 28, headline: 72, artist: 40, secondary: 30, statValue: 56, statLabel: 26, quote: 48, footer: 32, time: 36 },
+  /** Line height of names and titles, and of the 36 px detail lines. */
+  line: 1.1, detailLine: 45,
+  /** 36 px is the floor: about 13 pt when the picture fills a phone. A `long` size is for text that needs two lines. */
+  font: {
+    kicker: 40, label: 72, longLabel: 60, name: 46, longName: 36, detail: 36, count: 46, stat: 96, quote: 48,
+    crewName: 52, longCrewName: 42, pair: 60, festival: 50, longFestival: 38,
+  },
 } as const;

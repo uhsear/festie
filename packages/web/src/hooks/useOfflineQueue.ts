@@ -31,7 +31,7 @@ import {
   OFFLINE_QUEUE_CORRUPT_KEY,
 } from '@festie/shared/services';
 import type { DrainResult, PendingEntry, RewriteEntry } from '@festie/shared/services';
-import { keepQueuedNote } from '@festie/shared/services/ratingQueueMerge';
+import { mergeWithQueued } from '@festie/shared/services/ratingQueueMerge';
 import { describeMutation } from '@festie/shared/utils';
 import { useToast } from '../lib/toastContext';
 import { archivedFestivalId, type ArchivedDrop } from '@festie/shared/utils/archivedSyncNotice';
@@ -501,7 +501,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
           if (!write) return null;
           const match = existing.find((m) => m.clientId === clientId && m.id != null);
           if (match?.id != null) await idbRequest(store.delete(match.id));
-          await idbRequest(store.add({ ...keepQueuedNote(write, match), createdAt: createdAtBeforeChildren(existing, clientId) ?? Date.now() }));
+          await idbRequest(store.add({ ...mergeWithQueued(write, match), createdAt: createdAtBeforeChildren(existing, clientId) ?? Date.now() }));
         } catch (err) {
           abortTx(tx);
           throw err;
@@ -521,7 +521,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
           const replaced = existingIdx >= 0 ? queue.splice(existingIdx, 1)[0] : undefined;
           const pending = queue.filter((m) => m.status === 'pending');
           queue.push({
-            ...keepQueuedNote(write, replaced),
+            ...mergeWithQueued(write, replaced),
             status: 'pending',
             retries: 0,
             createdAt: createdAtBeforeChildren(pending, clientId) ?? Date.now(),
@@ -747,18 +747,20 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               const queue = (await getAll()).filter((m) => m.status === 'pending');
               if (wiped()) break;
               const others = queue.filter((m) => !isSameVersion(m, mutation));
-              const current = others.length < queue.length && !hasNewerWrite(others, mutation, madeAtOf(mutation));
-              if (current) {
+              const stored = queue.find((m) => isSameVersion(m, mutation));
+              // The stored row, because a direct write may have trimmed it during the send. It can still hold a temp id.
+              const failed = stored && [...realIds].reduce((m, [fromId, toId]) => remapChild(m, fromId, toId), stored);
+              if (failed && !hasNewerWrite(others, failed, madeAtOf(failed))) {
                 try {
                   surfaceFailedSync({
-                    clientId: mutation.clientId,
-                    label: mutation.label ?? describeMutation(mutation.method, mutation.url, mutation.body),
-                    method: mutation.method ?? 'POST',
-                    url: mutation.url ?? '',
-                    body: mutation.body,
-                    idempotencyKey: mutation.idempotencyKey,
-                    maybeSent: definite ? false : mutation.maybeSent,
-                    madeAt: madeAtOf(mutation),
+                    clientId: failed.clientId,
+                    label: failed.label ?? describeMutation(failed.method, failed.url, failed.body),
+                    method: failed.method ?? 'POST',
+                    url: failed.url ?? '',
+                    body: failed.body,
+                    idempotencyKey: failed.idempotencyKey,
+                    maybeSent: definite ? false : failed.maybeSent,
+                    madeAt: madeAtOf(failed),
                     error: failedSyncReason(err),
                     at: Date.now(),
                   });

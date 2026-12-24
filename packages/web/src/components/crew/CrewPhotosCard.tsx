@@ -4,7 +4,7 @@ import { useCrewStore } from '@festie/shared/stores';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
-import { Images, X, ExternalLink } from 'lucide-react';
+import { Images, X, ExternalLink, Plus } from 'lucide-react';
 import IconButton from '../ui/IconButton';
 import { inputBase } from '../../lib/styles';
 
@@ -147,17 +147,10 @@ export default function CrewPhotosCard({ crewId, currentUrl, readOnly = false, o
   if (!currentUrl) {
     if (readOnly) return null;
     return (
-      <button
-        ref={cardRef}
-        type="button"
-        onClick={() => setEditing(true)}
-        className="w-full py-1.5 px-2 min-h-11 rounded-xl bg-bg-card border border-dashed border-border hover:border-border-light text-left transition-colors cursor-pointer"
-      >
-        <div className="flex items-center gap-2">
-          <Images className="w-4 h-4 flex-shrink-0 text-text-muted" aria-hidden="true" />
-          <span className="text-xs text-text-secondary">Add a shared photo album</span>
-        </div>
-      </button>
+      <Button ref={cardRef} type="button" variant="secondary" onClick={() => setEditing(true)} className="w-full">
+        <Plus className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
+        Add a shared photo album
+      </Button>
     );
   }
 

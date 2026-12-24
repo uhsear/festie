@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { formatTimeOrRaw, writeOutcomeMessage } from '@festie/shared';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
-import { X, Clock } from 'lucide-react';
+import { X, Clock, Plus } from 'lucide-react';
 import { COPY, planBLine } from '@festie/shared/constants';
 import { useCrewStore } from '@festie/shared/stores';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
@@ -152,31 +152,31 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
     );
   }
 
+  if (!hasHomeBase) {
+    return (
+      <Button ref={cardRef} type="button" variant="secondary" onClick={() => setEditing(true)} className="w-full">
+        <Plus className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
+        {COPY.homeBase.set}
+      </Button>
+    );
+  }
+
   const body = (
     <div className="flex items-center gap-2">
-        <HomeIcon
-          className={`w-4 h-4 flex-shrink-0 ${hasHomeBase ? 'text-accent-aqua' : 'text-text-muted'}`}
-          aria-hidden="true"
-        />
-        <div className="flex-1 min-w-0">
-          {hasHomeBase ? (
-            <>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-text-primary truncate">{currentLocation}</span>
-              {currentTime && (
-                <span className="text-xs text-accent-aqua flex-shrink-0 max-w-[50%] inline-flex items-center gap-1">
-                  <Clock className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-                  <span className="truncate">{formatTimeOrRaw(currentTime)}</span>
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-text-muted mt-0.5">{COPY.homeBase.hint}</p>
-            {homeBasePlanB && <p className="text-xs text-text-secondary mt-0.5 break-words">{planBLine(homeBasePlanB)}</p>}
-            </>
-          ) : (
-            <span className="text-xs text-text-secondary">{COPY.homeBase.empty}</span>
+      <HomeIcon className="w-4 h-4 flex-shrink-0 text-accent-aqua" aria-hidden="true" />
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-text-primary truncate">{currentLocation}</span>
+          {currentTime && (
+            <span className="text-xs text-accent-aqua flex-shrink-0 max-w-[50%] inline-flex items-center gap-1">
+              <Clock className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+              <span className="truncate">{formatTimeOrRaw(currentTime)}</span>
+            </span>
           )}
         </div>
+        <p className="text-xs text-text-muted mt-0.5">{COPY.homeBase.hint}</p>
+        {homeBasePlanB && <p className="text-xs text-text-secondary mt-0.5 break-words">{planBLine(homeBasePlanB)}</p>}
+      </div>
     </div>
   );
 
@@ -194,10 +194,8 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
       ref={cardRef}
       type="button"
       onClick={() => setEditing(true)}
-      {...(hasHomeBase ? { 'aria-label': `Edit Home Base: ${currentLocation}` } : {})}
-      className={`w-full py-1.5 px-2 min-h-11 rounded-xl bg-bg-card border text-left transition-colors cursor-pointer ${
-        hasHomeBase ? 'border-accent-aqua/40' : 'border-dashed border-border hover:border-border-light'
-      }`}
+      aria-label={`Edit Home Base: ${currentLocation}`}
+      className="w-full py-1.5 px-2 min-h-11 rounded-xl bg-bg-card border border-accent-aqua/40 text-left transition-colors cursor-pointer"
     >
       {body}
     </button>

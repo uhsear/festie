@@ -18,6 +18,13 @@ describe('design r6 picks image', () => {
     expect(src).toContain("switchRow('Flag', lockStyle === 'poster'");
   });
 
+  it('keeps the full-size preview below the status bar while a top bar zeroes the inset', () => {
+    expect(src).toContain('Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0)');
+    expect(src).toContain('contentContainerStyle={{ paddingTop: modalTop }}');
+    expect(src).toContain('{ top: modalTop + 8 }');
+    expect(src).not.toContain('insets.top + 8');
+  });
+
   it('uses one term, Lock screen, for the shape', () => {
     expect(src).not.toContain("label: 'Wallpaper'");
   });

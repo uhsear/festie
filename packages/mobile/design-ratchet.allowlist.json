@@ -63,13 +63,13 @@
     {
       "file": "components/wrap/PosterDominant.tsx",
       "rule": "fontSize",
-      "max": 3,
+      "max": 2,
       "reason": "Poster size path: fixed-artboard sizes from POSTER tokens; only the face comes from posterFont() in hooks/useTokens.ts."
     },
     {
       "file": "components/wrap/PosterFrame.tsx",
       "rule": "fontSize",
-      "max": 4,
+      "max": 1,
       "reason": "Poster size path: fixed-artboard sizes from POSTER tokens; only the face comes from posterFont() in hooks/useTokens.ts."
     },
     {

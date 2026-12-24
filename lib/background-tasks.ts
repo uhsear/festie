@@ -5,6 +5,7 @@
 import fsp from 'fs/promises';
 import path from 'path';
 
+import { pendingAvatarKeys } from './avatar-storage.js';
 import { JOB_INTERVALS_MS } from './config.js';
 import { autoArchivePastFestivals } from './festival-archive.js';
 import { recordJobRun } from './metrics.js';
@@ -128,11 +129,13 @@ export function createBackgroundTasks(ctx: any, { io }: any) {
         // Page the directory so memory and the users query stay bounded.
         const removeOrphans = async (files: string[]) => {
           const keys = files.map((file) => file.replace(/\.webp$/, ''));
+          // Copied before the query: an upload that ends during it is in this copy, one that ended earlier is in the rows.
+          const pendingKeys = [...pendingAvatarKeys];
           const { rows } = await stores.pool.query(
             'SELECT avatar_key FROM users WHERE avatar_key = ANY($1::text[])',
             [keys],
           );
-          const validAvatarKeys = new Set(rows.map((r: any) => r.avatar_key));
+          const validAvatarKeys = new Set([...pendingKeys, ...rows.map((r: any) => r.avatar_key)]);
           for (const [i, file] of files.entries()) {
             const avatarKey = keys[i];
             if (validAvatarKeys.has(avatarKey)) continue;

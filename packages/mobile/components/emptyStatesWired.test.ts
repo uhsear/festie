@@ -7,8 +7,6 @@ describe('empty states are wired to EmptyState with an illustration', () => {
   it.each([
     ['components/crew/CrewNoCrewView.tsx', 'illustration="crew"', 'title="No crew yet"'],
     ['app/(tabs)/picks.tsx', 'illustration="picks"', 'title="You had no picks here"'],
-    ['components/CrewExpenses.tsx', 'illustration="emptyList"', 'title="No expenses yet"'],
-    ['components/CrewPolls.tsx', 'illustration="emptyList"', 'title="No polls yet"'],
     ['app/inbox.tsx', 'illustration="alerts"', 'title={INBOX_COPY.emptyTitle}'],
     ['app/+not-found.tsx', 'illustration="notFound"', 'title={COPY.notFound.title}'],
     ['components/LoadErrorState.tsx', "(offline ? 'offline' : 'loadError')", '<EmptyState'],
@@ -17,6 +15,18 @@ describe('empty states are wired to EmptyState with an illustration', () => {
     expect(src).toContain('<EmptyState');
     expect(src).toContain(illustration);
     expect(src).toContain(title);
+  });
+
+  it.each([
+    ['CrewExpenses', '>No expenses yet.</Text>'],
+    ['CrewPolls', '>No polls yet.</Text>'],
+    ['CrewRides', '>No rides yet.</Text>'],
+    ['CrewMeetingPoints', '>No meeting points yet.</Text>'],
+    ['CrewPacking', '>Start from a list:</Text>'],
+  ])('an empty %s section says one line, with no picture or heading', (name, line) => {
+    const src = read(`components/${name}.tsx`);
+    expect(src).toContain(line);
+    expect(src).not.toContain('EmptyState');
   });
 
   it.each([
@@ -41,12 +51,16 @@ describe('empty states are wired to EmptyState with an illustration', () => {
     expect(src).not.toMatch(/ghost-?row/i);
   });
 
-  it.each(['components/crew/CrewJoiningState.tsx', 'app/crew-plan.tsx', 'app/crew-compare.tsx'])(
-    'the joining state in %s shows the offline art through LoadErrorState',
-    (file) => {
-      expect(read(file)).toMatch(/<LoadErrorState\s+illustration="offline"\s+title="Joining when you're back online"/);
-    },
-  );
+  const inScreen = /status === 'error' \|\| status === 'joining'\) \{\s+return[^;]*<CrewStatusBody status=\{status\}/;
+  it.each([
+    ['components/crew/CrewJoiningState.tsx', /<CrewStatusBody status="joining"/],
+    ['app/crew-plan.tsx', inScreen],
+    ['app/crew-compare.tsx', inScreen],
+    ['app/meeting-point-new.tsx', inScreen],
+  ])('the joining state in %s shows the offline art through LoadErrorState', (file, body) => {
+    expect(read(file)).toMatch(body);
+    expect(read('components/crew/CrewStatusBody.tsx')).toMatch(/<LoadErrorState\s+illustration="offline"\s+title="Joining when you're back online"/);
+  });
 
   it.each([
     'components/picks/PicksNoFestivalState.tsx',

@@ -658,31 +658,24 @@ interface CrewClusterProps {
 function CrewCluster({ friendProfiles }: CrewClusterProps) {
   const t = useTokens();
   const styles = useStyles();
-  // Read-only joins (both already persisted via Foundations F1, so the cluster
-  // renders offline): profiles supply profileId -> userId, crew members supply
-  // the avatar image. Mirrors the web SetCard.
-  const allProfiles = useFestivalStore((s) => s.allProfiles);
+  // Only a friend with no profile name needs the crew member's name, joined by userId. One string (a
+  // userId never holds '|'), so a crew mate's pick on another set does not re-render the cluster.
+  const namelessUserIds = useFestivalStore((s) =>
+    friendProfiles.map((f) => (f.name == null && s.allProfiles.find((p) => p.id === f.profileId)?.userId) || '').join('|'),
+  );
   const crewMembers = useCrewStore((s) => s.crewMembers);
 
-  // Enrich (avatar join) + group by priority (must > want > maybe).
+  // Fill in the names + group by priority (must > want > maybe).
   const grouped = useMemo(() => {
-    const userIdByProfileId = new Map<string, string>();
-    for (const p of allProfiles) userIdByProfileId.set(p.id, p.userId);
-    const memberByUserId = new Map<string, (typeof crewMembers)[number]>();
-    for (const m of crewMembers) memberByUserId.set(m.userId, m);
-
+    const userIds = namelessUserIds.split('|');
     return friendProfiles
-      .map((f) => {
-        const userId = f.profileId ? userIdByProfileId.get(f.profileId) : undefined;
-        const member = userId ? memberByUserId.get(userId) : undefined;
-        return {
-          ...f,
-          avatarUrl: f.avatarUrl ?? null,
-          name: f.name ?? member?.name,
-        };
-      })
+      .map((f, i) => ({
+        ...f,
+        avatarUrl: f.avatarUrl ?? null,
+        name: f.name ?? crewMembers.find((m) => m.userId === userIds[i])?.name,
+      }))
       .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
-  }, [friendProfiles, allProfiles, crewMembers]);
+  }, [friendProfiles, namelessUserIds, crewMembers]);
 
   const visible = grouped.slice(0, 3);
   const overflow = grouped.length - visible.length;

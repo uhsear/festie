@@ -57,6 +57,7 @@ describe('wrap and rate design sweep round 5 source guards', () => {
     expect(crewPoster).not.toMatch(/favorite/i);
     expect(cardPoster).toContain('{row.rating ? <Ionicons');
     expect(cardPoster).toContain('{row.badge ? <Text');
-    expect(cardPoster).toContain('borderRadius: 24');
+    expect(cardPoster).toMatch(/statValue: \{[^}]*posterLine\(F\.stat\)/);
+    expect(cardPoster).not.toContain('borderWidth');
   });
 });

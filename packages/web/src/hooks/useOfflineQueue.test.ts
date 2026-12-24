@@ -991,8 +991,39 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
       await queue().queueMutation({ ...mine, body: next, idempotencyKey: 'key-2' });
     });
     expect(stored()).toEqual([
-      expect.objectContaining({ body: { ...next, position: { lat: 1, lng: 2, capturedAt: lostAt } }, idempotencyKey: 'key-2:position' }),
+      expect.objectContaining({ body: { ...next, position: { lat: 1, lng: 2, capturedAt: lostAt } }, idempotencyKey: 'key-2:note' }),
     ]);
+  });
+
+  it.each([
+    ['succeeds', null],
+    ['fails for good', 409],
+    ['fails for now', 500],
+  ])('Stop all sharing during a status replay leaves no position waiting when that replay %s', async (_n, failure) => {
+    const { queue, stored } = await mountQueue(backend);
+    const { registerOfflineQueue, stopAllSharing, api } = await import('@festie/shared/services');
+    const unregister = registerOfflineQueue({ queueMutation: vi.fn(), processQueue: vi.fn(), discard: queue().discard, rewrite: queue().rewrite });
+    const post = vi.spyOn(api, 'post').mockRejectedValue(networkError());
+    const { apiFn, sent, settle } = holdFirstCall();
+    const body = { status: 'lost', capturedAt: '2026-12-05T20:00:00.000Z' };
+    await act(async () => {
+      await queue().queueMutation({
+        clientId: 'PUT:/crews/c1/status:status-c1-u1', idempotencyKey: 'key-lost', type: 'api', url: '/crews/c1/status', method: 'PUT',
+        body: { ...body, position: { lat: 1, lng: 2 } },
+      });
+      const drain = queue().processQueue(apiFn);
+      await sent();
+      await expect(stopAllSharing()).rejects.toThrow();
+      if (failure) settle().reject(Object.assign(new Error('nope'), { status: failure }));
+      else settle().resolve({});
+      await drain;
+    });
+    expect(post).toHaveBeenCalledWith('/account/stop-sharing', {});
+    expect(stored()).toEqual([expect.objectContaining({ body, maybeSent: false })]);
+    expect(stored()[0]!.idempotencyKey).not.toBe('key-lost');
+    expect(ui.failedSync).toEqual([]);
+    post.mockRestore();
+    unregister();
   });
 
   it('keeps a queued rating note when the stars change, and drops it with a delete', async () => {
@@ -1057,6 +1088,40 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
       await queue().processQueue(vi.fn().mockResolvedValue({}));
     });
     expect(ui.failedSync.map((f) => f.body)).toEqual([{ pickDeltas: { s2: 'must' } }]);
+  });
+
+  it.each([
+    ['a 400', 400, 0],
+    ['its last 5xx', 500, MAX_RETRIES - 1],
+  ])('lists a bulk pick refused with %s without the set that a direct write took out meanwhile', async (_n, code, retries) => {
+    const { queue, stored } = await mountQueue(backend);
+    const { apiFn, sent, settle } = holdFirstCall();
+    await act(async () => {
+      await queue().queueMutation({ clientId: 'bulk-p1-1', type: 'api', url: '/profiles/p1', method: 'PUT', body: { pickDeltas: { s1: 'must', s2: 'must' } } });
+      await queue().rewrite((m) => ({ ...m, retries }));
+      const drain = queue().processQueue(apiFn);
+      await sent();
+      await queue().rewrite((m) => ({ ...m, body: { pickDeltas: { s2: 'must' } } }));
+      settle().reject(Object.assign(new Error('nope'), { status: code }));
+      await drain;
+    });
+    expect(stored()).toEqual([]);
+    expect(ui.failedSync.map((f) => f.body)).toEqual([{ pickDeltas: { s2: 'must' } }]);
+  });
+
+  it('lists a refused child with the real id of its create, even when its stored row still has the temp id', async () => {
+    const { queue } = await mountQueue(backend);
+    const vote = { url: '/crews/abc/polls/tmp-1/vote', body: { pollId: 'tmp-1' } };
+    const apiFn = vi.fn().mockResolvedValueOnce({ id: 'real-1' }).mockImplementationOnce(async () => {
+      await queue().rewrite((m) => ({ ...m, ...vote }));
+      throw Object.assign(new Error('bad'), { status: 400 });
+    });
+    await act(async () => {
+      await queue().queueMutation({ clientId: 'tmp-1', type: 'api', url: '/crews/abc/polls', method: 'POST', body: {} });
+      await queue().queueMutation({ clientId: 'vote-1', type: 'api', method: 'POST', ...vote });
+      await queue().processQueue(apiFn);
+    });
+    expect(ui.failedSync).toEqual([expect.objectContaining({ clientId: 'vote-1', url: '/crews/abc/polls/real-1/vote', body: { pollId: 'real-1' } })]);
   });
 
   it('does not list an older note that failed while a newer one, which carries the whole map, is queued', async () => {

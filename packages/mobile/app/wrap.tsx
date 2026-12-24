@@ -160,6 +160,7 @@ export default function WrapScreen() {
   const festivalName = data?.festival.name ?? '';
   const wrapUrl = useWrapUrl(festivalId);
   const byline = data ? wrapByline(data.festival, username, showHandle) : null;
+  const handle = showHandle && username ? `@${username}` : null;
   const current = cards[Math.min(cardIndex, Math.max(cards.length - 1, 0))];
   const shownTab = !tabChosen && loaded?.key === wrapKey && loaded.openOnCrew ? 'crew' : tab;
 
@@ -350,7 +351,7 @@ export default function WrapScreen() {
               >
                 <PagerCard index={index} x={pagerX} step={cardStep} width={cardW} still={reduceMotion}>
                   <PosterPreview width={cardW}>
-                    <WrapCardPoster card={item} festivalName={festivalName} byline={byline} />
+                    <WrapCardPoster card={item} festivalName={festivalName} byline={byline} handle={handle} />
                   </PosterPreview>
                 </PagerCard>
               </View>
@@ -480,7 +481,7 @@ export default function WrapScreen() {
           style={{ position: 'absolute', left: -99999, top: 0, width: 1080, height: 1920 }}
           pointerEvents="none"
         >
-          <WrapCardPoster card={current} festivalName={festivalName} byline={byline} />
+          <WrapCardPoster card={current} festivalName={festivalName} byline={byline} handle={handle} />
         </View>
       ) : null}
     </View>

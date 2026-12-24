@@ -828,7 +828,7 @@ export default function CrewMeetingPoints({
           onRetry={() => void loadMeetingPoints(crewId).catch(() => {})}
         />
       ) : noPoints ? (
-        <Text style={styles.toggleHint}>No meeting points yet.</Text>
+        <Text style={styles.fieldLabel}>No meeting points yet.</Text>
       ) : (
         current.map((point) => renderRow(point, false))
       )}

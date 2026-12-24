@@ -128,6 +128,8 @@ function ico(frames: { size: number; data: Buffer }[]): Buffer {
 
 const AQUA = colors.accent.aqua;
 const GROUND = colors.bg.primary;
+/** The name in one dark ink, for an aqua ground. */
+const INK = { text: { primary: GROUND }, brand: { nameFlag: GROUND } };
 
 /** One rounded tile for both schemes: it shows on light and on dark browser tabs. */
 const favicon = (px = 512) =>
@@ -183,9 +185,8 @@ async function writeIcons() {
 
   // Email header: aqua cloth with the name in one dark ink, clear below the wave, so it sits on a light and a dark
   // card. email-header.png stays in the folder untouched: mails already delivered load it.
-  const ink = { text: { primary: GROUND }, brand: { nameFlag: GROUND } };
   // Always the palette encoding: its soft edges need more than 256 colours, which halving the download is worth.
-  const header = svg(1200, 264, pathEl(AQUA, headerCloth()) + nameArt(ink, false, 1.02, 56, 26));
+  const header = svg(1200, 264, pathEl(AQUA, headerCloth()) + nameArt(INK, false, 1.02, 56, 26));
   write('public/icons/email-header-2.png', await sharp(Buffer.from(header)).png({ palette: true, compressionLevel: 9, effort: 10, quality: 100 }).toBuffer());
 }
 
@@ -239,14 +240,12 @@ async function writeTextGraphics() {
   const c = colors;
   write('docs/brand/clear-space.png', await png(clearSpaceSvg()));
 
+  // Read about 300 px wide in a chat, so it holds one sentence. The flag runs off the right edge and the foot.
   write('packages/web/public/og-image.png', await png(svg(1200, 630, [
-    nameArt(c, true, 1.7, 54, 38),
-    text(88, 412, 'Crew planning for multi-day festivals.', 44, c.text.primary),
-    text(88, 470, 'Shared picks, a crew map, meeting points and SOS.', 32, c.text.secondary),
-    `<rect x="0" y="540" width="1200" height="90" fill="${c.bg.secondary}"/>`,
-    text(88, 597, 'festie.us', 30, c.text.primary, 700),
-    text(1112, 597, 'Web, Android and iOS', 26, c.text.secondary, 500, 'end'),
-  ].join(''), { ground: GROUND }), false));
+    pathEl(GROUND, place(FESTIE_MARK_PATH, 1.62, 560, -10)),
+    nameArt(INK, false, 1.05, 48, 40),
+    ...['Plan the', 'festival with', 'your crew.'].map((line, i) => text(64, 348 + i * 96, line, 92, GROUND, 700)),
+  ].join(''), { ground: AQUA }), false));
 
   // One large flag that runs off the right edge, clear of the text column.
   write('docs/brand/social/github-social-1280x640.png', await png(svg(1280, 640, [

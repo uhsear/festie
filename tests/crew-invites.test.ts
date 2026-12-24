@@ -107,7 +107,6 @@ function makeInviteDeps(overrides: any = {}) {
     // ensureFestivalProfile (lib/festival-profile.ts) reads these.
     getUserFestivalProfile: overrides.getUserFestivalProfile || mock.fn(async () => ({ id: 'prof-1', userId: 'user-1' })),
     getUserById: mock.fn(async (id: any) => ({ id, username: 'testuser' })),
-    getProfiles: mock.fn(async () => []),
     createOpaqueId: (prefix: any) => `${prefix}-new`,
     emitter: { profileCreated: mock.fn(), ...ioEmitter(overrides.io !== undefined ? overrides.io : ioObj) },
     userAuth: overrides.userAuth || ((req: any, _res: any, next: any) => {

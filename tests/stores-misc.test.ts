@@ -898,31 +898,6 @@ describe('ProfilesStore', () => {
     });
   });
 
-  describe('profiles.getByFestival()', () => {
-    it('returns profiles for a festival', async () => {
-      const rows = [{
-        id: 'p1', festivalId: 'f1', userId: 'u1', name: 'Bob',
-        picksJson: { s1: 1 }, notesJson: {}, remindersJson: {},
-        createdAt: '2026-01-01', updatedAt: null,
-      }];
-      const pool = mockPool([{ rows }]);
-      const store = createProfilesStore(pool, mockUtils);
-      const result = await store.profiles.getByFestival('f1');
-
-      assert.equal(result.length, 1);
-      assert.equal((result[0] as any).festivalId, 'f1');
-      assert.deepEqual((result[0] as any).picks, { s1: 1 });
-    });
-
-    it('returns empty array when no profiles exist', async () => {
-      const pool = mockPool([{ rows: [] }]);
-      const store = createProfilesStore(pool, mockUtils);
-      const result = await store.profiles.getByFestival('f-none');
-
-      assert.deepEqual(result, []);
-    });
-  });
-
   describe('profiles.userIdsByFestival()', () => {
     it('returns an array of user IDs', async () => {
       const rows = [{ userId: 'u1' }, { userId: 'u2' }];

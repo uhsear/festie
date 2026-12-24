@@ -224,8 +224,6 @@ describe('avatar characterization: writeAvatarFile', () => {
     const helpers = makeHelpers();
     await helpers.writeAvatarFile(KEY, Buffer.from('first'));
     await helpers.writeAvatarFile(KEY, Buffer.from('second'));
-    // Re-upload reuses the existing avatarKey, so the old file is replaced and
-    // only avatarVersion changes. Cache busting depends entirely on the ?v= token.
     assert.equal(fs.readFileSync(helpers.getAvatarFilePath(KEY), 'utf8'), 'second');
     assert.deepEqual(fs.readdirSync(helpers.avatarDirPath()), [`${KEY}.webp`]);
   });

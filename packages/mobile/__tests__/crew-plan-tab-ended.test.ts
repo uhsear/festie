@@ -40,9 +40,9 @@ describe('Plan tab', () => {
     expect(plan).toContain('testID="crew-action-compare-grid"');
   });
 
-  it('draws a jump chip only for a count above 0, and the row only for two or more', () => {
-    expect(plan).toContain('.filter(({ count }) => count > 0)');
-    expect(plan).toContain('{planIndex.length >= 2 ? (');
+  it('draws no jump chips, whatever the counts', () => {
+    expect(plan).not.toMatch(/plan-index|planIndex/);
+    expect(read('components/crew/styles.ts')).not.toContain('planIndex');
   });
 
   it('hides Share offline on an archived festival', () => {
@@ -51,13 +51,15 @@ describe('Plan tab', () => {
 
   it('hides an empty section only when the festival is archived and its load finished', () => {
     expect(plan).toContain("readOnly && sectionStatus[key] === 'loaded' && rows === 0");
-    for (const [key, list, component] of [
-      ['polls', 'polls', 'CrewPolls'],
-      ['packing', 'packingItems', 'CrewPacking'],
-      ['rides', 'rideOffers', 'CrewRides'],
-    ]) {
+    for (const [key, list, component, end] of [
+      ['polls', 'polls', 'CrewPolls', 'const right ='],
+      ['packing', 'packingItems', 'CrewPacking', "{hideSection('rides', "],
+      ['rides', 'rideOffers', 'CrewRides', '<CrewSection>'],
+    ] as const) {
       expect(plan).toContain(`useCrewStore((s) => s.${list}.length)`);
-      const section = plan.slice(plan.indexOf(`{hideSection('${key}', `), plan.indexOf(`scrollToForm('${key}', y)`));
+      const start = plan.indexOf(`{hideSection('${key}', `);
+      expect(plan.indexOf(end)).toBeGreaterThan(start);
+      const section = plan.slice(start, plan.indexOf(end));
       expect(section).toContain(`<${component}`);
       expect(section).toContain('? null : (');
       expect(section).toContain('<SectionLabel');

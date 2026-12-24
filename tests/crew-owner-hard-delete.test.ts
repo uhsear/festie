@@ -121,6 +121,16 @@ describe('GDPR delete — owned-crew ownership handling', { skip }, () => {
     assert.equal(rows.length, 0, 'sole-member crew is deleted with the user');
   });
 
+  test('hardDelete returns the mapped user, so the caller can remove the photo', async () => {
+    await mkUser('gdpr-test-photo');
+    await stores.users.update('gdpr-test-photo', { avatarKey: 'b'.repeat(24), displayName: 'Dana' });
+
+    const removed = await stores.users.hardDelete('gdpr-test-photo');
+
+    assert.equal(removed.avatarKey, 'b'.repeat(24));
+    assert.equal(removed.displayName, 'Dana');
+  });
+
   test('hardDelete and retention_cleanup keep the expenses a deleted user paid', async () => {
     await mkFestival('gdpr-test-f6');
     await mkUser('gdpr-test-px-a');

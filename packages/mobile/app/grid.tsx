@@ -573,7 +573,6 @@ export default function GridScreen() {
               canPick={canPick && !readOnly}
               currentFestival={currentFestival}
               getMyPick={getMyPick}
-              getOtherPicks={getOtherPicks}
               getStageColor={resolveStageColor}
               onSavePick={setPick}
               onOpenDetail={openSet}
@@ -927,7 +926,6 @@ export default function GridScreen() {
             canPick={canPick && !readOnly}
             currentFestival={currentFestival}
             getMyPick={getMyPick}
-            getOtherPicks={getOtherPicks}
             getStageColor={resolveStageColor}
             onSavePick={setPick}
             onOpenDetail={openSet}

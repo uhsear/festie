@@ -20,6 +20,12 @@ interface AvatarStorage {
 // Directories whose leftover temp files this process has already swept.
 const sweptDirs = new Set<string>();
 
+/**
+ * Keys of uploads whose user row may not name them yet, so the orphan sweep leaves their files alone.
+ * shortcut: per process, move to Redis if a second instance ever runs.
+ */
+export const pendingAvatarKeys = new Set<string>();
+
 export const avatarStorage: AvatarStorage = {
   /**
    * Create the directory. The first call per directory in this process also sweeps leftover temp files from

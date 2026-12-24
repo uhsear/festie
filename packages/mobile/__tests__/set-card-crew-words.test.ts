@@ -10,4 +10,8 @@ describe('set card crew cluster wording', () => {
     expect(card).toContain("const a11yLabel = clusterLabel('this', count, breakdown);");
     expect(card).toContain('const countLabel = `${count} picked`;');
   });
+
+  it('reads no whole roster, so a crew mate pick on another set does not redraw the card', () => {
+    expect(read('components/SetCardMobile.tsx')).not.toMatch(/=> s\.allProfiles\)/);
+  });
 });

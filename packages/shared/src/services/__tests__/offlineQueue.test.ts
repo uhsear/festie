@@ -27,6 +27,7 @@ import {
   syncNowCopy,
   refreshPendingCount,
   retryFailed,
+  rewriteQueued,
   registerCreateReconciler,
   clearQueue,
   dismissFailed,
@@ -663,6 +664,21 @@ describe('offlineQueue', () => {
         .mockResolvedValue(undefined);
       await drainQueue();
       expect(useUIStore.getState().failedSync.map((f) => f.body)).toEqual([{ claimed: true }]);
+    });
+
+    it.each([
+      ['a 400', 400, 0],
+      ['its last 5xx', 500, MAX_RETRIES - 1],
+    ])('lists a bulk pick refused with %s without the set that a direct write took out meanwhile', async (_n, code, retries) => {
+      seed([makeMutation({ clientId: 'bulk-p1-1', body: { pickDeltas: { s1: 'must', s2: 'must' } }, retries })]);
+      const put = holdNextPut();
+      const drain = drainQueue();
+      await put.sent();
+      await rewriteQueued((q) => ({ ...q, body: { pickDeltas: { s2: 'must' } } }));
+      put.reject(new ApiClientError('nope', code));
+      await drain;
+      expect(readPersisted()).toEqual([]);
+      expect(useUIStore.getState().failedSync.map((f) => f.body)).toEqual([{ pickDeltas: { s2: 'must' } }]);
     });
 
     it('drops an older note held by a 500 once a newer one, which carries the whole map, is sent', async () => {

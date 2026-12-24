@@ -26,7 +26,7 @@
     <meta property="og:image:type" content="image/png" />
     <meta
       property="og:image:alt"
-      content="Festie logo, an F drawn as two crew paths that fade with age and end in an aqua head, above the line Crew planning for multi-day festivals"
+      content="The Festie name, with a waving flag as the F, beside a large flag, above the words Plan the festival with your crew."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Festival Planner · Festie" />
@@ -37,7 +37,7 @@
     <meta name="twitter:image" content="https://festie.us/og-image.png" />
     <meta
       name="twitter:image:alt"
-      content="Festie logo, an F drawn as two crew paths that fade with age and end in an aqua head, above the line Crew planning for multi-day festivals"
+      content="The Festie name, with a waving flag as the F, beside a large flag, above the words Plan the festival with your crew."
     />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" media="(prefers-color-scheme: dark)" />
@@ -155,16 +155,44 @@
         background: #f4f4f7;
         color: #2e2e44;
       }
-      .boot-shell img {
+      /* Hidden for the wait that /theme-init.js sets, so a fast start shows no loading page. */
+      .boot-shell > * {
+        animation: boot-in 1ms var(--boot-wait, -1s) both;
+      }
+      @keyframes boot-in {
+        from {
+          opacity: 0;
+        }
+      }
+      .boot-flag {
         width: 64px;
         height: 64px;
+        overflow: hidden;
+        fill: #00e8d0;
       }
-      .boot-shell .boot-mark-daylight,
-      :root[data-theme='daylight'] .boot-shell .boot-mark-stage {
-        display: none;
+      :root[data-theme='daylight'] .boot-flag {
+        fill: #00594f;
       }
-      :root[data-theme='daylight'] .boot-shell .boot-mark-daylight {
+      .boot-flag svg {
         display: block;
+      }
+      /* Steps through the 34 drawings of /boot-guard.js: 10 that grow from still, then 24 for one wave.
+         The grow uses `translate` and the wave `transform`: with both on `transform`, the browser
+         presents no frame while script blocks the main thread. */
+      .boot-flag .waving {
+        animation:
+          flag-grow 0.6s steps(10) both,
+          flag-wave 1.43s 0.6s steps(24) infinite;
+      }
+      @keyframes flag-grow {
+        to {
+          translate: 0 -29.4118%;
+        }
+      }
+      @keyframes flag-wave {
+        to {
+          transform: translateY(-70.5882%);
+        }
       }
       .boot-shell[role='alert'] {
         padding: 24px;
@@ -204,8 +232,11 @@
   <body>
     <div id="root">
       <div class="boot-shell" role="status">
-        <img class="boot-mark-stage" src="/mark.svg" alt="" width="64" height="64" />
-        <img class="boot-mark-daylight" src="/mark-daylight.svg" alt="" width="64" height="64" />
+        <div class="boot-flag" aria-hidden="true">
+          <svg viewBox="0 0 512 512" width="64" height="64">
+            <path d="M126.2 53.2L186.1 53.2C192.1 53.2 196.8 58.5 196 64.5L191.5 99.3C190.9 103.6 195.3 106.8 199.2 105C230 91.1 249.9 88.2 280.9 88.2C325.6 88.2 347.8 122.2 392.5 122.2C420.3 122.2 439.8 115.6 466.5 98.2C473.7 93.2 483.5 99.2 482.4 107.8L473.9 172.9C473.5 175.6 472 178.2 469.8 179.8C431.6 206.9 409 214.2 373.5 214.2C328.9 214.2 306.6 180.2 261.9 180.2C231.6 180.2 212.6 184.8 180.9 199.9C179.2 200.7 178.1 202.4 177.8 204.2L173.3 239.3C172.7 243.6 177.1 246.8 181 244.9C207.4 232.8 225 228.2 251.7 228.2C289.3 228.2 309.6 254.9 344.2 259.5C349.8 259.9 353.9 264.9 353.2 270.5L344.6 336.8C343.9 342.1 339.2 346 333.9 345.7C296.4 341.6 274.7 314.2 234.5 314.2C208 314.2 191.1 320.6 163.5 333.9C161.8 334.7 160.6 336.3 160.4 338.2L144.5 460.5C143.9 465.5 139.6 469.2 134.6 469.2L74.8 469.2C68.7 469.2 64.1 463.9 64.8 457.9L116.3 61.9C117 57 121.2 53.2 126.2 53.2Z" />
+          </svg>
+        </div>
         <span>Loading Festie…</span>
       </div>
     </div>

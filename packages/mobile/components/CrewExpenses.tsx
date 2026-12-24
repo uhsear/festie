@@ -75,7 +75,6 @@ import { usePaneWidth } from '../lib/columns';
 import { EXPENSE_IONICON } from '../lib/expenseIcon';
 import AppPressable from './AppPressable';
 import Button from './Button';
-import EmptyState from './EmptyState';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
 import RowActions from './RowActions';
@@ -1096,11 +1095,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
           onRetry={() => void loadExpenses(crewId).catch(() => {})}
         />
       ) : expenses.length === 0 ? (
-        <EmptyState
-          illustration="emptyList"
-          title="No expenses yet"
-          message={`Add the first one, for example: Gas, ${formatAmount(60, currency)}, split 4 ways.`}
-        />
+        <Text style={styles.fieldLabel}>No expenses yet.</Text>
       ) : visibleExpenses.length === 0 ? (
         <Text style={styles.empty}>Nothing spent yet.</Text>
       ) : (

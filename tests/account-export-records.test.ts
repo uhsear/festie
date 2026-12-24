@@ -81,7 +81,7 @@ function stubExportApp(
     sendError,
     ErrorCodes,
     stores: {
-      profiles: { getByUserId: async () => [] },
+      profiles: { getByUserId: async () => [], getByIds: async () => [] },
       pool: { query: async (sql: string) => ({ rows: answer(sql) }) },
       shareLinks: { getStatus: async () => ({ publicSchedule: true, linksResetAt: '2026-06-01T00:00:00.000Z' }) },
       identities: { listByUser: async () => [] },
@@ -374,6 +374,24 @@ describe('account export 1.2 records (stub pool, no database)', () => {
     ]);
   });
 
+  test('profiles keep the getByUserId order, and one deleted between the two reads is left out', async () => {
+    const app = stubExportApp(() => [], [], {
+      profiles: {
+        getByUserId: async () => [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }],
+        getByIds: async (ids: string[]) => {
+          assert.deepEqual(ids, ['p1', 'p2', 'p3']);
+          return [{ id: 'p3', picks: { s3: 'must' } }, { id: 'p1', picks: { s1: 'maybe' } }];
+        },
+      },
+      topicSubscriptions: { getForUser: async () => ({}) },
+    });
+    const data = (await request(app).get('/export')).body.data;
+    assert.deepEqual(
+      data.profiles.map((p: any) => [p.id, p.picks]),
+      [['p1', { s1: 'maybe' }], ['p3', { s3: 'must' }]],
+    );
+  });
+
   test('every section query takes the user id as its only parameter', async () => {
     const calls: unknown[][] = [];
     const { collectAuthoredRecords } = await import('../lib/account-export-records');
@@ -396,6 +414,22 @@ describe('account export 1.2 records (database)', { concurrency: 1, skip }, () =
   const servers: TestServer[] = [];
   afterEach(async () => {
     while (servers.length > 0) await servers.pop()?.close();
+  });
+
+  test('exports the picks, notes and reminders the user saved', async () => {
+    const h = helpers!;
+    const server = await h.startServer({ AUTH_RATE_LIMIT_MAX: 1000 });
+    servers.push(server);
+    const user = await h.registerUser(server, `exp-picks-${Date.now().toString(36)}`);
+    const profile = await h.joinFestivalProfile(server, user.token);
+    const saved = { picks: { 'set-a': 'must' }, notes: { 'set-a': 'front left' }, reminders: { 'set-b': 15 } };
+    await server.request.put(`/api/v1/profiles/${profile.id}`).set('x-user-token', user.token).send(saved).expect(200);
+
+    const res = await server.request.get('/api/v1/account/export').set('x-user-token', user.token).expect(200);
+    assert.deepEqual(
+      res.body.data.profiles.map(({ id, picks, notes, reminders }: any) => ({ id, picks, notes, reminders })),
+      [{ id: profile.id, ...saved }],
+    );
   });
 
   test('exports every record of the user and nothing private of another member', async () => {

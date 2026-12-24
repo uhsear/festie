@@ -22,7 +22,6 @@ import { useHaptics } from '../hooks/useHaptics';
 import { useFormShown } from '../hooks/useFormShown';
 import { useUndoableRemove } from '../hooks/useUndoableRemove';
 import AppPressable from './AppPressable';
-import EmptyState from './EmptyState';
 import Button from './Button';
 import CrewSyncMarker from './CrewSyncMarker';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
@@ -227,11 +226,6 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
         />
       ) : visibleItems.length === 0 ? (
         <>
-          <EmptyState
-            illustration="emptyList"
-            title="Nothing on the list yet"
-            message="Add what your crew needs to bring, like a tent, a cooler or sunscreen."
-          />
           <Text style={styles.templateHint}>Start from a list:</Text>
           <View style={styles.templateRow}>
             {PACKING_TEMPLATES.map((tpl) => (

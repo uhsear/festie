@@ -74,4 +74,14 @@ describe('CrewPhotosCard', () => {
     await waitFor(() => expect(updatePhotoAlbum).toHaveBeenCalled());
     expect(updatePhotoAlbum.mock.calls).toEqual([['c1', { photoAlbumUrl: null }]]);
   });
+
+  it('draws the empty card as a button and takes focus back when the editor closes', async () => {
+    const user = userEvent.setup();
+    renderWithQueryClient(<CrewPhotosCard crewId="c1" currentUrl={null} />);
+    const name = { name: 'Add a shared photo album' };
+    expect(screen.getByRole('button', name)).not.toHaveClass('border-dashed');
+    await user.click(screen.getByRole('button', name));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', name)).toHaveFocus();
+  });
 });

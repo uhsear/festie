@@ -1,5 +1,5 @@
 // Admin and organizer chunks stay out of the install-time precache: they need the API, so offline they have nothing to show.
-// They reach the cache on first online use through the assets-cache rule in @festie/shared/pwa.
+// They reach the cache on first online use through the assets-cache rule in @festie/shared/pwa/runtimeCaching.
 // A name match is not enough. Rolldown also puts shared code into chunks that carry an admin name, and a kept chunk that
 // imports one statically would fail to load offline, so a candidate that a kept chunk imports stays precached.
 

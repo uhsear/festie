@@ -17,7 +17,7 @@ import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { COPY, PRIORITY_LABEL } from '@festie/shared/constants';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
@@ -173,6 +173,8 @@ export default function PicksImageScreen() {
   const styles = useStyles();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
+  // A top bar zeroes the screen's top inset, but the full-size Modal still starts under the status bar.
+  const modalTop = Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0);
   const reduceMotion = useReduceMotion();
   const { width, height: windowH } = useWindowDimensions();
   const { mode: modeParam, day: dayParam } = useLocalSearchParams<{ mode?: string; day?: string }>();
@@ -952,7 +954,7 @@ export default function PicksImageScreen() {
                 <ScrollView
                   key={i}
                   style={{ width }}
-                  contentContainerStyle={{ paddingTop: insets.top }}
+                  contentContainerStyle={{ paddingTop: modalTop }}
                   accessible
                   accessibilityLabel={`Image ${i + 1} of ${pageCount}`}
                 >
@@ -972,7 +974,7 @@ export default function PicksImageScreen() {
               </Text>
             ) : null}
             <AppPressable
-              style={[styles.closeButton, { top: insets.top + 8 }]}
+              style={[styles.closeButton, { top: modalTop + 8 }]}
               onPress={() => setFullSize(false)}
               accessibilityRole="button"
               accessibilityLabel="Close full-size preview"

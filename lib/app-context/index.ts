@@ -161,13 +161,11 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
   const cacheHelpers = createCacheHelpers({ stores, redis, log });
   const {
     cacheBus,
-    getUserMap,
     getUserById,
     invalidateUserCache,
     getFestivalMap,
     getFestivalById,
     invalidateFestivalCache,
-    getProfiles,
     getUsers,
     getUserFestivalProfile,
   } = cacheHelpers;
@@ -433,13 +431,11 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     runUserTask,
 
     // Caches / data access
-    getUserMap,
     getUserById,
     invalidateUserCache,
     getFestivalMap,
     getFestivalById,
     invalidateFestivalCache,
-    getProfiles,
     getUsers,
     getUserFestivalProfile,
 

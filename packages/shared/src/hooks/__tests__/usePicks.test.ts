@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { usePicks, usePickSync, useCanPick, useMyPick, useMyNote, useMyReminder, usePickActions } from '../usePicks';
+import { usePicks, usePickSync, useCanPick, useMyPick, useMyNote, useMyReminder, useOtherPicks, usePickActions } from '../usePicks';
 import { useFestivalStore } from '../../stores/festivalStore';
 import { useAuthStore } from '../../stores/authStore';
+import { useModerationStore } from '../../stores/moderationStore';
 import type { Priority } from '../../types';
 
 vi.mock('../../services/api', () => ({
@@ -246,6 +247,71 @@ describe('usePicks hook', () => {
       });
       const { result } = renderHook(() => usePicks());
       expect(result.current.getOtherPicks('set-1')).toEqual([]);
+    });
+  });
+
+  describe('useOtherPicks', () => {
+    const mate = (id: string, name: string | undefined, picks: Record<string, Priority>) =>
+      ({ id, userId: `u-${id}`, festivalId: 'f1', name, picks, notes: {}, updatedAt: '2026-01-01T00:00:00Z' });
+    const me = mate('me', 'Me', { a: 'must' });
+    const patch = (profileId: string, picks: Record<string, Priority>) =>
+      act(() => {
+        expect(useFestivalStore.getState().applyProfilePatch({ profileId, picks })).toBe(true);
+      });
+    const renderOthers = () => {
+      let renders = 0;
+      const { result } = renderHook(() => {
+        renders++;
+        return useOtherPicks('a');
+      });
+      return { result, renders: () => renders };
+    };
+
+    beforeEach(() => {
+      useModerationStore.setState({ blockedUserIds: [] });
+      useFestivalStore.setState({
+        currentFestivalId: 'f1',
+        currentProfile: me,
+        allProfiles: [me, mate('p2', 'Bo|b', { a: 'must' }), mate('p3', undefined, { a: 'maybe' }), mate('p4', 'Cy', {})],
+      });
+    });
+
+    it('lists the crew mates who picked the set, like getOtherPicks', () => {
+      const { result } = renderOthers();
+      expect(result.current).toEqual([
+        { profileId: 'p2', priority: 'must', name: 'Bo|b' },
+        { profileId: 'p3', priority: 'maybe', name: undefined },
+      ]);
+      expect(result.current).toEqual(renderHook(() => usePicks()).result.current.getOtherPicks('a'));
+    });
+
+    it('re-renders once for a pick of its own set, and not for another set', () => {
+      const { result, renders } = renderOthers();
+      const before = result.current;
+      patch('p4', { b: 'must' });
+      expect(renders()).toBe(1);
+      expect(result.current).toBe(before);
+      patch('p4', { a: 'want-to-see', b: 'must' });
+      expect(renders()).toBe(2);
+      expect(result.current.map((o) => o.profileId)).toEqual(['p2', 'p3', 'p4']);
+      patch('p2', {});
+      expect(result.current.map((o) => o.profileId)).toEqual(['p3', 'p4']);
+    });
+
+    it('drops a member at once when they are blocked', () => {
+      const { result } = renderOthers();
+      act(() => useModerationStore.setState({ blockedUserIds: ['u-p2'] }));
+      expect(result.current.map((o) => o.profileId)).toEqual(['p3']);
+      act(() => useModerationStore.setState({ blockedUserIds: [] }));
+      expect(result.current.map((o) => o.profileId)).toEqual(['p2', 'p3']);
+    });
+
+    it('is empty without a profile, and does not re-render for the roster', () => {
+      useFestivalStore.setState({ currentProfile: null });
+      const { result, renders } = renderOthers();
+      expect(result.current).toEqual([]);
+      patch('p4', { a: 'must' });
+      expect(renders()).toBe(1);
     });
   });
 

@@ -42,7 +42,7 @@ vi.mock('@festie/shared/hooks', () => ({
   }),
 }));
 vi.mock('../hooks/useSetStatus', () => ({ useNow: () => nowMs }));
-vi.mock('@festie/shared/hooks/useViewAs', () => ({ useViewAs: () => ({ target: null }) }));
+vi.mock('@festie/shared/hooks/useViewAs', () => ({ useViewAs: () => ({ target: null }), useViewAsTarget: () => null }));
 // The announced lineup reads the viewer's marks from the real store, which this file's store mocks replace.
 vi.mock('@festie/shared/hooks/useInterest', () => ({
   useInterest: () => ({ mark: undefined, marked: false, toggle: () => Promise.resolve() }),
@@ -59,7 +59,14 @@ vi.mock('../components/features/PhaseHomeActions', () => ({
     <div data-testid="band" data-actions={actions.map((a) => a.key).join(' ')}>{trailing}</div>
   ),
 }));
-vi.mock('../components/features/NowNextStrip', () => ({ default: () => <div data-testid="now-strip" /> }));
+// The strip is not memoised, so it renders exactly when the page around the cards does.
+const page = vi.hoisted(() => ({ renders: 0 }));
+vi.mock('../components/features/NowNextStrip', () => ({
+  default: function NowNextStripMock() {
+    page.renders += 1;
+    return <div data-testid="now-strip" />;
+  },
+}));
 vi.mock('../components/features/OtherDayMatches', () => ({ default: () => null }));
 vi.mock('../hooks/useOfflineDownload', () => ({ useOfflineDownload: () => ({ mapStatus: null }) }));
 vi.mock('../components/features/OfflineStatusChip', () => ({ default: () => <div data-testid="offline-chip" /> }));
@@ -541,6 +548,31 @@ describe('CardsView progressive mount', () => {
     festivalState.sets = lineup(25);
     render(<CardsView />);
     expect(mounted()).toHaveLength(12);
+  });
+
+  it('renders the page around the cards no more often for a big day than for a small one', async () => {
+    const pageRenders = async (count: number) => {
+      page.renders = 0;
+      festivalState.sets = lineup(count);
+      const view = render(<CardsView />);
+      await waitFor(() => expect(mounted()).toHaveLength(count));
+      view.unmount();
+      return page.renders;
+    };
+    // The first mount of a visit also plays the entrance, which is not what this compares.
+    await pageRenders(1);
+    expect(await pageRenders(COUNT)).toBe(await pageRenders(24));
+  });
+
+  it('keeps every card mounted when a filter empties the list and is cleared', async () => {
+    const { rerender } = render(<CardsView />);
+    await waitFor(() => expect(mounted()).toHaveLength(COUNT));
+    festivalState.hideAll = true;
+    rerender(<CardsView />);
+    expect(mounted()).toEqual([]);
+    festivalState.hideAll = false;
+    rerender(<CardsView />);
+    expect(mounted()).toHaveLength(COUNT);
   });
 
   it('mounts every card at once for a URL hash, which is a deep link to an element on the page', () => {

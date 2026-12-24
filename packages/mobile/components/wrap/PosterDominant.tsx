@@ -1,29 +1,45 @@
-import { View, Text, StyleSheet } from 'react-native';
+import { Text, StyleSheet } from 'react-native';
 import { POSTER } from '@festie/shared/tokens';
+import { posterTextSize } from '@festie/shared/utils';
 import { posterFont } from '../../hooks/useTokens';
 
-const { colors: C, font: F, layout: L } = POSTER;
+const { font: F, layout: L } = POSTER;
 
-/** The one dominant typographic object on a share poster: a short value at POSTER.dominantSize and its label. Mirrors web PosterDominant. */
-export default function PosterDominant({ value, label, sub }: { value: string; label: string; sub?: string }) {
+/** Font size and line height of a poster name or title. */
+export const posterLine = (fontSize: number) => ({ fontSize, lineHeight: Math.round(fontSize * POSTER.line) });
+
+/**
+ * The one dominant typographic object on a share poster, in `ink` on the flag: a short value at
+ * POSTER.dominantSize and its label. A title without a value is the label alone. Mirrors web PosterDominant.
+ */
+export default function PosterDominant({ value, label, ink }: { value?: string; label: string; ink: string }) {
   return (
-    <View style={s.block}>
-      <Text allowFontScaling={false} style={s.value} numberOfLines={1}>{value}</Text>
-      <Text allowFontScaling={false} style={s.label} numberOfLines={1}>{label}</Text>
-      {sub ? <Text allowFontScaling={false} style={s.sub} numberOfLines={1}>{sub}</Text> : null}
-    </View>
+    <>
+      {value ? (
+        <Text allowFontScaling={false} style={[s.value, { color: ink }]} numberOfLines={1}>{value}</Text>
+      ) : null}
+      <Text
+        allowFontScaling={false}
+        style={[s.label, value ? null : s.alone, posterLine(posterTextSize(label, L.titleWidth, F.label, F.longLabel)), { color: ink }]}
+        numberOfLines={value ? 2 : 4}
+      >
+        {label}
+      </Text>
+    </>
   );
 }
 
 const s = StyleSheet.create({
-  block: { height: L.dominantBlock },
   value: {
     ...posterFont(POSTER.weight, true),
+    position: 'absolute',
+    top: L.dominantTop,
+    left: L.left,
+    width: L.titleWidth,
     height: L.dominantHeight,
     fontSize: POSTER.dominantSize,
     lineHeight: L.dominantHeight,
-    color: C.text,
   },
-  label: { ...posterFont(POSTER.weight, true), fontSize: F.headline, lineHeight: Math.round(F.headline * 1.1), color: C.accent },
-  sub: { ...posterFont(400), fontSize: F.secondary, color: C.secondary, marginTop: 8 },
+  label: { ...posterFont(POSTER.weight, true), position: 'absolute', top: L.labelTop, left: L.left, width: L.titleWidth },
+  alone: { top: L.headlineTop },
 });

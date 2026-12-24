@@ -108,6 +108,20 @@ function usePrefersReducedMotion(): boolean {
   return useMediaQuery('(prefers-reduced-motion: reduce)');
 }
 
+interface CardSlicesProps {
+  total: number;
+  /** Changes when the list is a different one (day, grouping, width), so its cards mount in slices again. */
+  resetKey: string;
+  /** Mount every card at once. */
+  all: boolean;
+  children: (mountLimit: number) => React.ReactNode;
+}
+
+/** Holds the mount limit, so an idle slice renders the cards again and not the page around them. */
+function CardSlices({ total, resetKey, all, children }: CardSlicesProps) {
+  return children(useMountLimit(total, resetKey, all));
+}
+
 function CardsViewInner() {
   const currentFestival = useFestivalStore((state) => state.currentFestival);
   const days = useFestivalStore((state) => state.days);
@@ -200,9 +214,6 @@ function CardsViewInner() {
     );
     return { mountRank: rank, mountTotal: total };
   }, [groups, renderIndex, stageColumns, wideColumns]);
-  // Time and A-Z groups sit in balanced CSS columns from md up, so they cannot mount in slices: the columns re-flow on
-  // every appended slice, and cards already on screen would jump between them.
-  const mountLimit = useMountLimit(mountTotal, `${selectedDay}|${groupBy}|${wideColumns}`, wideColumns && !stageColumns);
 
   // Matches on the other days, so a search never dead-ends on the selected day.
   const otherDayGroups = useMemo(
@@ -279,8 +290,15 @@ function CardsViewInner() {
       {/* With the shortcut band showing, the chip rides its row instead (above), so the lineup starts sooner. */}
       {user && !shortcutsShown ? <OfflineStatusChip className="mb-[var(--space-4)]" remind /> : null}
 
-      {/* Card grid */}
-      {filteredSets.length === 0 && entryCards.length === 0 && lineupLoading && sets.length === 0 ? (
+      {/* Card grid. The slices also wrap the empty states, so clearing a search brings every card back at once. */}
+      <CardSlices
+        total={mountTotal}
+        resetKey={`${selectedDay}|${groupBy}|${wideColumns}`}
+        // Time and A-Z groups sit in balanced CSS columns from md up, so they cannot mount in slices: the columns
+        // re-flow on every appended slice, and cards already on screen would jump between them.
+        all={wideColumns && !stageColumns}
+      >
+      {(mountLimit) => filteredSets.length === 0 && entryCards.length === 0 && lineupLoading && sets.length === 0 ? (
         <CardsSkeleton />
       ) : filteredSets.length === 0 && entryCards.length === 0 && sets.length === 0 && lineupError ? (
         <EmptyState
@@ -464,6 +482,7 @@ function CardsViewInner() {
           )}
         </div>
       )}
+      </CardSlices>
       {q && filteredSets.length > 0 && (
         <OtherDayMatches
           groups={otherDayGroups}

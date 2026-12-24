@@ -57,3 +57,59 @@
     show(true);
   }, TIMEOUT_MS);
 })();
+
+// The flag on the boot page moves in a light breeze. All drawings go into one tall picture and CSS steps
+// through it on the compositor (index.html), so the flag keeps moving while the bundle blocks the main thread.
+// The first 10 drawings grow from the still logo, so nothing jumps when this script runs. The other 24 are one
+// wave and repeat. The wave is a copy of packages/shared/src/brand/festieFlagWave.ts, because this
+// script runs before the bundle. Change both together: boot-guard.test.tsx compares them.
+(function () {
+  var svg = document.querySelector('.boot-flag svg');
+  if (!svg || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var GROW = 10;
+  var WAVE = 24;
+  var from = [0, 0];
+  var points = [];
+
+  // How far the wave carries a point: its cosine and its sine part. The pole stands still.
+  function sway(x, y) {
+    var u = (x - 144.5 - (460.5 - y) * 0.13) / 292;
+    var a = u > 0 ? (46 * u * u) / (u + 0.35) : 0;
+    return [a * Math.sin(u * 5.4), -a * Math.cos(u * 5.4)];
+  }
+  // A curve handle turns with the cloth at its own end point, so corners stay corners.
+  function add(pre, x, y, end) {
+    var a = sway(end[0], end[1]);
+    var b = sway(end[0] + (x - end[0]) * 0.02, end[1] + (y - end[1]) * 0.02);
+    points.push([pre + x + ' ', y, a[0] + (b[0] - a[0]) * 50, a[1] + (b[1] - a[1]) * 50]);
+  }
+
+  var path = svg.firstElementChild;
+  path.getAttribute('d').replace(/([MLC])([^MLCZ]*)/g, function (_, letter, args) {
+    var n = args.split(' ').map(Number);
+    var end = n.slice(-2);
+    if (letter === 'C') {
+      add('C', n[0], n[1], from);
+      add(' ', n[2], n[3], end);
+    }
+    add(letter === 'C' ? ' ' : letter, end[0], end[1], end);
+    from = end;
+  });
+
+  var d = '';
+  for (var i = 0; i < GROW + WAVE; i++) {
+    var g = Math.min(1, i / GROW);
+    var amount = 0.5 * g * g * (3 - 2 * g);
+    var phase = i < GROW ? i * 0.264 : 2.64 + ((i - GROW) / WAVE) * 2 * Math.PI;
+    var c = Math.cos(phase) * amount;
+    var s = Math.sin(phase) * amount;
+    points.forEach(function (p) {
+      d += p[0] + Math.round((p[1] + p[2] * c + p[3] * s + i * 512) * 10) / 10;
+    });
+    d += 'Z';
+  }
+  path.setAttribute('d', d);
+  svg.setAttribute('viewBox', '0 0 512 ' + 512 * (GROW + WAVE));
+  svg.setAttribute('height', 64 * (GROW + WAVE));
+  svg.setAttribute('class', 'waving');
+})();

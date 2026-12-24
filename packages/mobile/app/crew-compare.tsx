@@ -32,6 +32,7 @@ import EndFade from '../components/EndFade';
 import LoadErrorState from '../components/LoadErrorState';
 import LoadingState from '../components/LoadingState';
 import CrewSuggestionStrip from '../components/CrewSuggestionStrip';
+import CrewStatusBody from '../components/crew/CrewStatusBody';
 import CrewCompareSummary from '../components/CrewCompareSummary';
 import { ArtistNameRuns, artistOpenActions } from '../components/ArtistName';
 
@@ -202,32 +203,10 @@ export default function CrewCompareScreen() {
       </Wrapper>
     );
   }
-  if (status === 'loading') {
+  if (status === 'loading' || status === 'error' || status === 'joining') {
     return (
       <Wrapper>
-        <LoadingState label="Loading your crew…" />
-      </Wrapper>
-    );
-  }
-  if (status === 'error') {
-    return (
-      <Wrapper>
-        <LoadErrorState
-          title="Couldn't load your crew"
-          message={crewError ?? 'Check your connection, then try again.'}
-          action={{ label: 'Try again', onPress: retryCrew }}
-        />
-      </Wrapper>
-    );
-  }
-  if (status === 'joining') {
-    return (
-      <Wrapper>
-        <LoadErrorState
-          illustration="offline"
-          title="Joining when you're back online"
-          message="Your join is saved on this device. The crew opens once you reconnect."
-        />
+        <CrewStatusBody status={status} error={crewError} retry={retryCrew} />
       </Wrapper>
     );
   }

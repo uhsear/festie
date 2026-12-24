@@ -32,8 +32,9 @@ shared paths and the tokens. Then run `npm run build:static-pages`. `festieMark.
 master and the shared file drift.
 
 Four graphics hold sentences in Space Grotesk: `clear-space.png`, `og-image.png`, the GitHub social
-preview and the Play feature graphic. To write them, install the face and run
-`node --import tsx/esm scripts/build-brand.ts --text`. Look at the four files before you commit them.
+preview and the Play feature graphic. To write them, set `FONTCONFIG_FILE` to `assets/og-fonts/fonts.conf`, which
+lists the face, and run `node --import tsx/esm scripts/build-brand.ts --text`. Look at the four files before you
+commit them.
 
 The server pages draw the mark and both names inline from the shared paths in `lib/brand-html.ts`, so no server page makes an image request for the logo.
 The files of the two earlier marks are deleted. `node scripts/ci/design-ratchet.mjs brand` fails when a file names the pin mark's `festie-*` files again.
@@ -51,6 +52,7 @@ Every colour is a token.
 `brand.nameFlag` belongs to the logo only. It is an alias: `accent.aqua` on Stage and `text.primary` on
 Daylight, where the whole name is one ink. `festieNameArt(palette)` from `@festie/shared/brand` returns
 the name with these fills. The Stage files must not sit on a light ground: use the Daylight files.
+On an `accent.aqua` ground, the whole name is one `#0a0a0a` ink.
 
 ## Clear space
 
@@ -104,15 +106,15 @@ The mark carries no exception to the product rule that the danger colour means d
 1. **Name** in the web header, on server pages, on the share images and posters (`PosterLockup`) and in the
    email header. The web header's cap height is 14 to 16 px.
    Below 390 px the Now & Next button drops its label, so the signed-in header keeps the whole name.
-2. **Display name** on the sign-in screens, the invite pages and the 1200 by 630 `og-image.png`. At large
-   text, the mobile sign-in screens show the one-line name, so the form keeps its room.
+2. **Display name** on the sign-in screens and the invite pages. At large text, the mobile sign-in screens
+   show the one-line name, so the form keeps its room.
 3. **Mark alone** where no name is shown: an error state, a square slot, a loading screen and the app icons.
    The offline page is the exception: it shows the offline picture and no mark.
    In the phone's compass it also stands at a crew meeting point when you arrive.
 
 The server OG cards (`lib/helpers/share-og-image.ts`) and the share posters draw the name from
 `festieNameArt()`, so they need no font. The static `packages/web/public/og-image.png` is a 24-bit PNG on
-`#0a0a0a`.
+`accent.aqua`, with the one-line name and a cropped flag in `#0a0a0a`.
 
 The email header is `public/icons/email-header-2.png`, 1200 by 264: `accent.aqua` with the mark's wave as its
 lower edge, clear below it, and the whole name in one `#0a0a0a` ink. This one-ink name on aqua works on a
@@ -121,10 +123,21 @@ light and on a dark email card. Mails that were already sent load their picture 
 
 ## Cropped flag
 
-Two graphics may crop the mark: the Play feature graphic and the GitHub social preview. Each draws one
-large flag that runs off the right edge, clear of all text. Show the name in the same graphic, so the
-cropped flag never stands in for the mark. These two are the only exceptions to the rule against a mark
-and a name together.
+Four graphics may crop the mark: the Play feature graphic, the GitHub social preview, the site card
+`og-image.png` and the crew invite card. Each draws one large flag that runs off the right edge, clear of
+all text. Show the name in the same graphic, so the cropped flag never stands in for the mark. These four
+are the only exceptions to the rule against a mark and a name together.
+
+## Banner flag
+
+A banner flag is one cloth on one pole that carries a title. It is a separate drawing, not the mark, so it can
+stand in a graphic with the name. `clothPath()` in `packages/shared/src/brand/cloth.ts` draws it with the lean, the
+wave and the corners of the mark. The link pictures, the schedule picture and the QR poster use it.
+
+- One graphic holds one banner flag. The cloth flies out of the right edge.
+- The fill is one flat colour: the festival's own colour, a stage colour, or `accent.aqua` for a person's picks.
+- The title sits on the cloth in `inkOn(fill)`.
+- Never use a banner flag as a logo or an icon.
 
 ## Misuse
 
@@ -133,9 +146,10 @@ and a name together.
 - Do not set the word in another face, or in mixed case. Do not change the gaps between the letters.
 - Do not add effects such as a shadow, glow, outline or gradient.
 - Do not crop the mark or place it inside a tile. The app icons and the cropped flag above are the only exceptions.
-- Do not stretch, straighten or redraw the flag. The pictures below hold the only other flags.
+- Do not stretch, straighten or redraw the flag. The banner flag above and the pictures below are the only other flags.
 - Do not move the flag except through `packages/shared/src/brand/festieFlagWave.ts`. The pole stands still,
-  and every movement starts from the still mark.
+  and every movement starts from the still mark. The web loading page runs before the bundle, so
+  `packages/web/public/boot-guard.js` holds a copy. A test compares the two.
 
 ## Pictures
 

@@ -24,6 +24,8 @@ interface ScreenHeaderProps {
   titleAccessibilityLabel?: string;
   /** Max title lines before shrinking; 1 unless a screen opts in to wrapping. */
   titleLines?: number;
+  /** Puts `right` and the bell on their own line, so the title gets the full width. */
+  actionsBelow?: boolean;
   /** Shows a 44pt back chevron before the title; for pushed screens that hide the native header. */
   onBack?: () => void;
 }
@@ -61,6 +63,7 @@ export default function ScreenHeader({
   onTitlePress,
   titleAccessibilityLabel,
   titleLines = 1,
+  actionsBelow = false,
   onBack,
 }: ScreenHeaderProps) {
   const t = useTokens();
@@ -91,7 +94,7 @@ export default function ScreenHeader({
     </Text>
   ) : null;
   return (
-    <View style={[styles.row, { paddingTop: topInset + t.spacing[2] }]}>
+    <View style={[styles.row, actionsBelow && styles.rowWrapped, { paddingTop: topInset + t.spacing[2] }]}>
       {onBack ? (
         <AppPressable
           onPress={onBack}
@@ -133,7 +136,7 @@ export default function ScreenHeader({
           </>
         )}
       </View>
-      <View style={styles.right}>
+      <View style={[styles.right, actionsBelow && styles.rightBelow]}>
         {right}
         {/* Last, so the bell keeps its place on every tab. */}
         {hideBell ? null : <InboxBell />}
@@ -160,6 +163,9 @@ const useStyles = makeStyles((t) => ({
     // declared here so the symmetric value doesn't read as a double-applied top.
     // spacing[2] is enough: the 44pt targets in the row already bring air around the title.
     paddingBottom: t.spacing[2],
+  },
+  rowWrapped: {
+    flexWrap: 'wrap',
   },
   titleBlock: {
     flex: 1,
@@ -203,5 +209,9 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
+  },
+  rightBelow: {
+    flexBasis: '100%',
+    justifyContent: 'flex-end',
   },
 }));

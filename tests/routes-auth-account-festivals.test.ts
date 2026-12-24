@@ -138,6 +138,7 @@ function makeMockDeps(overrides: any = {}) {
       },
       profiles: {
         getByUserId: mock.fn(async () => []),
+        getByIds: mock.fn(async () => []),
         update: mock.fn(async () => {}),
         deleteByUserId: mock.fn(async () => []),
         restoreByUserId: mock.fn(async () => 0),
@@ -1511,7 +1512,8 @@ describe('routes/account.js — createAccountRoutes', () => {
           updatedAt: '2026-01-01',
         })),
       });
-      deps.stores.profiles.getByUserId = mock.fn(async () => [
+      deps.stores.profiles.getByUserId = mock.fn(async () => [{ id: 'p-1' }]);
+      deps.stores.profiles.getByIds = mock.fn(async () => [
         {
           userId: 'user-1',
           festivalId: 'f-1',
@@ -1566,7 +1568,10 @@ describe('routes/account.js — createAccountRoutes', () => {
           venmoHandle: 'tess-v', cashappCashtag: null, paypalHandle: undefined, passwordHash: 'secret-hash', createdAt: at, updatedAt: at,
         })),
         stores: {
-          profiles: { getByUserId: mock.fn(async () => [{ ...profile, userId: 'user-1' }]) },
+          profiles: {
+            getByUserId: mock.fn(async () => [{ id: 'p-1' }]),
+            getByIds: mock.fn(async () => [{ ...profile, userId: 'user-1' }]),
+          },
           deviceTokens: { listByUser: mock.fn(async () => [{ ...device, token: 'secret-push' }]) },
           crews: { listByUser: mock.fn(async () => [{ ...crew, inviteCode: 'secret-code' }]) },
           sessions: { listUserSessions: mock.fn(async () => [{ token: 'secret-session', createdAt: 0, lastAccess: 1000, deviceLabel: 'Pixel 9' }]) },
@@ -1638,7 +1643,7 @@ describe('routes/account.js — createAccountRoutes', () => {
         })),
         stores: {
           users: { create: mock.fn(async (d) => d) },
-          profiles: { getByUserId: mock.fn(async () => []) },
+          profiles: { getByUserId: mock.fn(async () => []), getByIds: mock.fn(async () => []) },
           pool: { query: mock.fn(async () => ({ rows: [] })) },
           roles: { getUserRoles: mock.fn(async () => []) },
           sessions: {

@@ -301,17 +301,15 @@ describe('presence: getPresenceList reads avatars in one batch', () => {
     avatarUrl: u.avatarKey ? `/avatar/${u.avatarKey}` : null,
   }));
 
-  it('in-memory path: one getAvatarsByIds call, no getUserMap, same list as before', async () => {
+  it('in-memory path: one getAvatarsByIds call, same list as before', async () => {
     const stores = makeStores(users);
-    const getUserMap = mock.fn(async () => new Map());
-    const pm = createPresenceManager(Object.assign(defaultDeps({ stores }), { getUserMap }));
+    const pm = createPresenceManager(defaultDeps({ stores }));
     for (let i = 0; i < 50; i++) await pm.setSocketPresence('fest-1', `user-${i}`, `name-${i}`, `sock-${i}`);
     // A second socket for one user must not duplicate the entry.
     await pm.setSocketPresence('fest-1', 'user-3', 'name-3', 'sock-3b');
 
     const result = await pm.getPresenceList('fest-1');
     assert.equal(stores.users.getAvatarsByIds.mock.callCount(), 1);
-    assert.equal(getUserMap.mock.callCount(), 0);
     assert.equal(stores.users.getAvatarsByIds.mock.calls[0]!.arguments[0].length, 50);
     assert.deepEqual(result, expected);
   });

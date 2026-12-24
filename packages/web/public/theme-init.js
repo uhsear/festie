@@ -1,6 +1,9 @@
 // Apply the persisted theme before first paint (no flash). Reads the zustand-persist
 // entry of @festie/shared uiStore (THEME_STORAGE_KEY). An external file, not inline:
 // the CSP has no 'unsafe-inline' and only hashes inline scripts under the root public/.
+
+// The boot page waits this long before it shows, so a fast start does not flash it (index.html).
+if (performance.now() < 300) document.documentElement.style.setProperty('--boot-wait', 300 - performance.now() + 'ms');
 try {
   var t = JSON.parse(localStorage.getItem('festie-ui-theme-v1') || 'null');
   var s = t && t.state;

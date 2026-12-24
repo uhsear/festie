@@ -13,7 +13,7 @@ vi.mock('@festie/shared/hooks', () => ({
   useViewAs: () => ({ target: null }),
   useFestival: () => ({ getFilteredSets: () => [] }),
 }));
-vi.mock('@festie/shared/hooks/useViewAs', () => ({ useViewAs: () => ({ target: null }) }));
+vi.mock('@festie/shared/hooks/useViewAs', () => ({ useViewAs: () => ({ target: null }), useViewAsTarget: () => null }));
 vi.mock('../../hooks/useSetStatus', () => ({ useNow: () => Date.UTC(2026, 10, 1) }));
 vi.mock('@tanstack/react-router', () => ({ useLocation: () => ({ pathname: '/cards' }) }));
 

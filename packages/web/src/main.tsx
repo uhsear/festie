@@ -46,6 +46,7 @@ manageSavedCrewData(queryClient);
 import { useAuthStore, isTransientAuthError } from '@festie/shared';
 import { setOnUnauthorized, noticeSignedOut, clearPersistedFailed } from '@festie/shared/services';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { clearOfflineQueue } from './hooks/useOfflineQueue';
 
 setOnUnauthorized(async () => {
@@ -115,6 +116,28 @@ window.addEventListener('storage', (event) => {
     if (savedUserId !== tabUserId) window.location.reload();
   } catch (error) {
     console.warn('Could not read the account another tab saved:', error);
+  }
+});
+
+// A guest's picks and marks live only on the device, and each tab saves its whole maps. Take the maps another
+// tab saved, so this tab's next save does not erase them. Replace, never union: an unpick must stay removed.
+// A signed-in tab takes them too: it keeps them apart from the account's picks until its next successful
+// session check merges them (mergeGuestPicks).
+window.addEventListener('storage', (event) => {
+  if (event.key !== 'festie-festival') return;
+  try {
+    // Read storage, not event.newValue: a queued event can be older than what is stored, and writing
+    // that back makes two tabs swap maps without end.
+    const saved = localStorage.getItem(event.key);
+    if (saved === null) return;
+    const { guestPicks = {}, guestInterests = {} } = JSON.parse(saved).state;
+    const tab = useFestivalDataStore.getState();
+    // setState saves this tab's whole state, which the other tab hears. Equal maps must end the exchange.
+    if (JSON.stringify([guestPicks, guestInterests]) === JSON.stringify([tab.guestPicks, tab.guestInterests])) return;
+    const guestMapsFromOtherTab = !!useAuthStore.getState().user;
+    useFestivalDataStore.setState({ guestPicks, guestInterests, guestMapsFromOtherTab });
+  } catch (error) {
+    console.warn('Could not read the guest picks another tab saved:', error);
   }
 });
 

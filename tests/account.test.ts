@@ -489,7 +489,7 @@ function exportApp({ redis, notificationPrefsGet }: { redis: unknown; notificati
     sendError,
     ErrorCodes,
     stores: {
-      profiles: { getByUserId: async () => [] },
+      profiles: { getByUserId: async () => [], getByIds: async () => [] },
       pool: { query: async () => ({ rows: [] }) },
       deviceTokens: { listByUser: async () => [] },
       notificationPrefs: { get: notificationPrefsGet ?? (async () => ({})) },

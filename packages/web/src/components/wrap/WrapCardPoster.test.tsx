@@ -17,7 +17,8 @@ const card: WrapCard = {
 describe('WrapCardPoster', () => {
   it('renders kicker, headline, byline and rows', () => {
     render(<WrapCardPoster card={card} festivalName="Coachella" byline="@asir · Apr 24 – Apr 26, 2026" />);
-    expect(screen.getByText('YOUR TOP SETS')).toBeTruthy();
+    expect(screen.getByText('My top sets')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Festie' })).toBeTruthy();
     expect(screen.getAllByText('Artist One').length).toBe(2);
     expect(screen.getByText('@asir · Apr 24 – Apr 26, 2026')).toBeTruthy();
     expect(screen.getByText('Tent')).toBeTruthy();
@@ -28,6 +29,40 @@ describe('WrapCardPoster', () => {
     expect((container.firstElementChild as HTMLElement).style.textAlign).toBe('left');
     const withOpacity = Array.from(container.querySelectorAll<HTMLElement>('*')).filter((el) => el.style.opacity !== '');
     expect(withOpacity).toEqual([]);
+  });
+
+  it('keeps the facts under the flag, except on the top card, where the rows repeat them', () => {
+    const { rerender } = render(<WrapCardPoster card={{ ...card, dominant: { value: '#1', label: 'top set' } }} festivalName="Fest" />);
+    expect(screen.queryByText('#1 of 3 sets you rated')).toBeNull();
+    expect(screen.queryByText('top set')).toBeNull();
+    const clash: WrapCard = { kind: 'clash', kicker: 'CLASHES SURVIVED', headline: 'You survived 2 clashes', dominant: { value: '2', label: 'clashes survived' }, sub: 'Hardest call: A vs B' };
+    rerender(<WrapCardPoster card={clash} festivalName="Fest" />);
+    expect(screen.getByText('Hardest call: A vs B')).toBeInTheDocument();
+    expect(screen.getByText('clashes survived')).toBeInTheDocument();
+  });
+
+  it('draws the summary counts without boxes, and time and place on one line', () => {
+    const summary: WrapCard = { kind: 'summary', kicker: 'FESTIVAL WRAP', headline: 'h', stats: [{ label: 'Planned', value: '23' }], rows: [{ primary: 'Kaskade', secondary: 'Sat · Kinetic Field', time: '10:31 PM' }] };
+    const { container } = render(<WrapCardPoster card={summary} festivalName="Fest" />);
+    expect(screen.getByText('planned')).toBeInTheDocument();
+    expect(screen.getByText('10:31 PM · Sat · Kinetic Field')).toBeInTheDocument();
+    expect(container.innerHTML).not.toMatch(/border: ?1px/);
+  });
+
+  it('cuts a 40-character handle and never the dates', () => {
+    const handle = `@${'w'.repeat(40)}`;
+    render(<WrapCardPoster card={card} festivalName="Coachella" handle={handle} byline={`${handle} · Aug 30 – Sep 2, 2027`} />);
+    expect(screen.getByText(handle)).toHaveStyle({ minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis' });
+    expect(screen.getByText('· Aug 30 – Sep 2, 2027')).toHaveStyle({ flexShrink: '0' });
+  });
+
+  it('gives a long act name and its stage two lines under the memory', () => {
+    const by = 'Skull Machine (Black Tiger Sex Machine x Kai Wachi) · Kinetic Field';
+    const memory: WrapCard = { kind: 'memory', kicker: 'A MOMENT TO REMEMBER', headline: 'h', quote: { text: 'Best set', by } };
+    render(<WrapCardPoster card={memory} festivalName="Fest" />);
+    const style = screen.getByText(by).style;
+    expect(style.webkitLineClamp).toBe('2');
+    expect(style.whiteSpace).not.toBe('nowrap');
   });
 
   it('draws one band, one 360 px dominant object and at most five rows in Clash 700', () => {

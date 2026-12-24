@@ -5,8 +5,8 @@ import type {
   CrewWrapData,
 } from '@festie/shared/types';
 import { POSTER } from '@festie/shared/tokens';
-import { LOVED_SECTION_LABEL, crewPosterContent, lovedByLabel, overlapText } from '@festie/shared/utils';
-import PosterDominant from '../wrap/PosterDominant';
+import { LOVED_COLUMN_LABEL, bothLovedLabel, crewPosterContent, lovedShareLabel, overlapText, posterTextSize } from '@festie/shared/utils';
+import { clampLines } from '../wrap/PosterDominant';
 import PosterFrame from '../wrap/PosterFrame';
 
 // Re-export the shared types so existing importers (e.g. routes/wrap.tsx) keep
@@ -21,10 +21,12 @@ interface Props {
   byline?: string | null;
 }
 
-const { font, colors } = POSTER;
+const { font, colors, layout, line, detailLine } = POSTER;
+const CLASH = "'Clash Display', system-ui, sans-serif";
 
 /** One line with an ellipsis, as on mobile, so a long pair or name never pushes the rows into the footer. */
 const oneLine = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
+const detail = { fontSize: font.detail, lineHeight: `${detailLine}px`, color: colors.secondary } as const;
 
 /**
  * Fixed-dimension 1080×1920 crew recap poster, a crew-scoped sibling of WrapCardPoster on
@@ -33,92 +35,61 @@ const oneLine = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellip
  */
 export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney, byline }: Props) {
   const { dominant, spotlight, stats, seenTogether } = crewPosterContent(wrap, { showMoney });
+  const overlap = wrap.topOverlap && overlapText(wrap.topOverlap);
 
   return (
-    <PosterFrame festivalName={festivalName} kicker="CREW WRAP" byline={byline}>
-      <PosterDominant value={dominant.value} label={dominant.label} sub={`${crewName} \u00b7 ${wrap.memberCount} in the crew`} />
+    <PosterFrame festivalName={festivalName} kicker={crewName} title={dominant} byline={byline}>
+      {wrap.setsSeenTogether.length > 0 && (
+        <div style={{ ...detail, display: 'flex', justifyContent: 'space-between' }}>
+          <span>Set</span>
+          <span>{LOVED_COLUMN_LABEL}</span>
+        </div>
+      )}
+      {!showMoney && spotlight && <SetRow label={spotlight.label} name={spotlight.value} count={spotlight.sub} />}
+      {seenTogether.map((s) => (
+        <SetRow key={s.setId} name={s.artist} count={lovedShareLabel(s.count, wrap.memberCount)} />
+      ))}
 
-      <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 24 }}>
-        {wrap.topOverlap && <Superlative label="Most-overlapping taste" {...overlapText(wrap.topOverlap)} />}
-        {spotlight && <Superlative label={spotlight.label} value={spotlight.value} sub={spotlight.sub} />}
-
-        {seenTogether.length > 0 && (
-          <div>
-            <div style={{ fontSize: font.statLabel, letterSpacing: 4, textTransform: 'uppercase', color: colors.secondary, marginBottom: 16 }}>
-              {LOVED_SECTION_LABEL}
-            </div>
-            {seenTogether.map((s) => (
-              <div
-                key={s.setId}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 20,
-                  padding: '14px 0',
-                  borderBottom: `1px solid ${colors.rule}`,
-                }}
-              >
-                <div
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    fontSize: font.artist,
-                    fontWeight: POSTER.weight,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {s.artist}
-                </div>
-                <div style={{ fontSize: font.secondary, fontWeight: POSTER.weight, color: colors.accent, flexShrink: 0 }}>
-                  {lovedByLabel(s.count)}
-                </div>
-              </div>
-            ))}
+      {overlap && wrap.topOverlap && (
+        <div style={{ marginTop: layout.sectionGap }}>
+          <div style={detail}>Closest taste: {bothLovedLabel(wrap.topOverlap.shared)}</div>
+          <div style={{ fontFamily: CLASH, fontSize: posterTextSize(overlap.value, layout.bodyWidth, font.pair, font.longCrewName), fontWeight: POSTER.weight, lineHeight: line, ...oneLine }}>
+            {overlap.value}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {stats.length > 0 && <div style={{ marginTop: 24, display: 'grid', gap: 18 }}>
-        {stats.map((t) => (
-          <div
-            key={t.label}
-            style={{
-              background: colors.tile,
-              borderRadius: 24,
-              border: `1px solid ${colors.rule}`,
-              padding: 28,
-              textAlign: 'center',
-            }}
-          >
-            <div style={{ fontSize: font.statValue, fontWeight: POSTER.weight, color: colors.accent, lineHeight: 1 }}>{t.value}</div>
-            <div
-              style={{
-                fontSize: font.statLabel,
-                color: colors.secondary,
-                marginTop: 8,
-                letterSpacing: 2,
-                textTransform: 'uppercase',
-              }}
-            >
-              {t.label}
-            </div>
-          </div>
-        ))}
-      </div>}
+      {stats.map((t) => (
+        <div key={t.label} style={{ marginTop: layout.sectionGap, display: 'flex', alignItems: 'baseline', gap: layout.columnGap }}>
+          <div style={{ fontFamily: CLASH, fontSize: font.stat, fontWeight: POSTER.weight, lineHeight: line }}>{t.value}</div>
+          <div style={detail}>{t.label.toLowerCase()}</div>
+        </div>
+      ))}
+      {showMoney && spotlight && (
+        <div style={{ ...detail, display: 'flex', gap: 10 }}>
+          <span style={{ minWidth: 0, ...oneLine }}>{`${spotlight.label}: ${spotlight.value}`}</span>
+          <span style={{ flexShrink: 0 }}>{spotlight.sub}</span>
+        </div>
+      )}
     </PosterFrame>
   );
 }
 
-function Superlative({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function SetRow({ label, name, count }: { label?: string; name: string; count: string }) {
   return (
-    <div>
-      <div style={{ fontSize: font.statLabel, letterSpacing: 4, textTransform: 'uppercase', color: colors.secondary, marginBottom: 8 }}>
-        {label}
+    <div
+      data-poster="row"
+      style={{ display: 'flex', alignItems: 'center', gap: layout.columnGap, minHeight: layout.crewRowMin, padding: `${layout.crewRowPad}px 0`, boxSizing: 'border-box' }}
+    >
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {label && <div style={detail}>{label}</div>}
+        <div
+          style={{ fontSize: posterTextSize(name, layout.countNameWidth, font.crewName, font.longCrewName), fontWeight: POSTER.weight, lineHeight: line, ...clampLines(2) }}
+        >
+          {name}
+        </div>
       </div>
-      <div style={{ fontSize: font.artist, fontWeight: POSTER.weight, ...oneLine }}>{value}</div>
-      {sub && <div style={{ fontSize: font.secondary, color: colors.secondary, marginTop: 4, ...oneLine }}>{sub}</div>}
+      <div style={{ fontSize: font.count, fontWeight: POSTER.weight, color: colors.accent, flexShrink: 0 }}>{count}</div>
     </div>
   );
 }

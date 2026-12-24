@@ -336,8 +336,8 @@ export default function createUsersStore(pool: Pool, utils: any) {
           }
         }
 
-        const { rows } = await client.query('DELETE FROM users WHERE id = $1 RETURNING *', [userId]);
-        return rows[0] ? normalizeRow(rows[0]) : null;
+        const { rows } = await client.query(`DELETE FROM users WHERE id = $1 RETURNING ${USER_COLUMNS}`, [userId]);
+        return normalizeRow(rows[0]);
       });
     },
 

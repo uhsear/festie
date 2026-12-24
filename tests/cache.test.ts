@@ -54,12 +54,6 @@ describe('cache: data access helpers', () => {
     assert.equal(users.length, 2);
   });
 
-  it('getProfiles returns profiles from store', async () => {
-    const cache = createCacheHelpers({ stores: makeStores(), redis: null, log: noopLog });
-    const profiles = await cache.getProfiles();
-    assert.equal(profiles.length, 2);
-  });
-
   it('getUserFestivalProfile returns profile for user+festival pair', async () => {
     const stores = makeStores();
     stores.profiles.readAll = async () => assert.fail('must not scan every profile');
@@ -90,14 +84,6 @@ describe('cache: data access helpers', () => {
 // ─── User cache ──────────────────────────────────────────────────────────────
 
 describe('cache: user cache', () => {
-  it('getUserMap returns a Map keyed by userId', async () => {
-    const cache = createCacheHelpers({ stores: makeStores(), redis: null, log: noopLog });
-    const map = await cache.getUserMap();
-    assert.ok(map instanceof Map);
-    assert.equal(map.size, 2);
-    assert.equal(map.get('u1').username, 'Alice');
-  });
-
   it('getUserById returns a user by ID', async () => {
     const cache = createCacheHelpers({ stores: makeStores(), redis: null, log: noopLog });
     const user = await cache.getUserById('u2');
@@ -108,19 +94,6 @@ describe('cache: user cache', () => {
     const cache = createCacheHelpers({ stores: makeStores(), redis: null, log: noopLog });
     const user = await cache.getUserById('unknown');
     assert.equal(user, null);
-  });
-
-  it('invalidateUserCache causes next getUserMap to re-fetch', async () => {
-    let fetchCount = 0;
-    const stores = makeStores();
-    const origReadAll = stores.users.readAll;
-    stores.users.readAll = async () => { fetchCount++; return origReadAll(); };
-    const cache = createCacheHelpers({ stores, redis: null, log: noopLog });
-    await cache.getUserMap();
-    assert.equal(fetchCount, 1);
-    cache.invalidateUserCache();
-    await cache.getUserMap();
-    assert.equal(fetchCount, 2);
   });
 });
 
@@ -443,18 +416,6 @@ describe('cache: cacheBus', () => {
   it('cacheBus is null when redis is null', () => {
     const cache = createCacheHelpers({ stores: makeStores(), redis: null, log: noopLog });
     assert.equal(cache.cacheBus, null);
-  });
-});
-
-// ─── getUserFestivalProfile fallback path (no getByUserAndFestival) ─────────
-
-describe('cache: getUserFestivalProfile fallback', () => {
-  it('falls back to scanning all profiles when store lacks getByUserAndFestival', async () => {
-    const stores = makeStores();
-    delete (stores.profiles as any).getByUserAndFestival;
-    const cache = createCacheHelpers({ stores, redis: null, log: noopLog });
-    const profile = await cache.getUserFestivalProfile('u1', 'f1');
-    assert.equal(profile.id, 'p1');
   });
 });
 

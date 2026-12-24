@@ -25,7 +25,7 @@ export const SET_SHEET_COPY = {
     },
     gone: {
       title: 'Set not found',
-      message: 'That set link is no longer available.',
+      message: 'That set is no longer available.',
     },
     retry: 'Try again',
     back: 'Back to schedule',

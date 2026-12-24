@@ -25,13 +25,13 @@ import {
 import AppPressable from '../../components/AppPressable';
 import { useOfflineMapStatus } from '../../hooks/useOfflineDownload';
 import {
-  usePicks,
+  usePickActions,
   useCanPick,
   useFestival,
   usePickClear,
   useInterestClear,
   useFestivalReady,
-  useViewAs,
+  useViewAsTarget,
   useCurrentFestivalCrew,
   useFestivalReadOnly,
 } from '@festie/shared/hooks';
@@ -175,7 +175,12 @@ export default function TimelineScreen() {
   const setScheduleGroupBy = useFestivalStore((s) => s.setScheduleGroupBy);
 
   const { getDays, getCurrentDaySets, getFilteredSets, getStageColor, getStageName } = useFestival();
-  const { getMyPick, getOtherPicks, savePick } = usePicks();
+  // Not usePicks or useViewAs: they follow the whole crew roster, so each crew mate's pick redrew this screen.
+  const { savePick } = usePickActions();
+  const getMyPick = useCallback(
+    (setId: string) => (canPick ? (myPicks?.[setId] ?? null) : undefined),
+    [canPick, myPicks],
+  );
   const clearPick = usePickClear(undoNotifier);
   const clearInterest = useInterestClear(undoNotifier);
   // useNow ticks, so the "today" dot follows the festival's own day (06:00
@@ -518,7 +523,7 @@ export default function TimelineScreen() {
 
   // One-tap reset for every active schedule filter (search text, my-picks, stage
   // selection) — the recoverability companion to the results summary chip.
-  const viewAs = useViewAs();
+  const viewAs = { target: useViewAsTarget() };
   const clearAllFilters = useCallback(() => {
     haptics.select();
     clearScheduleFilters();
@@ -690,7 +695,6 @@ export default function TimelineScreen() {
         canPick={canPick}
         currentFestival={currentFestival}
         getMyPick={getMyPick}
-        getOtherPicks={getOtherPicks}
         getStageColor={resolveStageColor}
         onSavePick={handlePickChange}
         onOpenDetail={handleSetPress}
@@ -960,6 +964,8 @@ export default function TimelineScreen() {
         // Two lines only where one would shrink the name too far: beside the Now pill, which is not drawn
         // after the festival, or in large text.
         titleLines={largeText || (headerActions && phase !== 'post') ? 2 : 1}
+        // Below 375 dp or at large text a long name does not fit beside the Now pill, even on two lines.
+        actionsBelow={(largeText || width < 375) && !!headerActions && phase !== 'post'}
         right={headerActions}
         onTitlePress={() => setPickingFestival(true)}
         titleAccessibilityLabel={COPY.scheduleLabels.switchFestivalA11y(currentFestival.name)}

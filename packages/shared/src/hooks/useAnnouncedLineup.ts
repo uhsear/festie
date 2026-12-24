@@ -10,7 +10,7 @@ import {
   type AnnouncedLineupModel,
 } from '../utils/lineup';
 import { hasAnyPickOrMark, isStageFilterActive } from '../utils/scheduleFilters';
-import { useViewAs } from './useViewAs';
+import { useViewAsTarget } from './useViewAs';
 
 /**
  * The announced lineup for the selected day, computed from the festival in the store. A screen calls
@@ -58,7 +58,7 @@ export function useUnscheduledCards(
   const marks = useFestivalStore(selectMyInterests);
   // A pick changes the picks map but rarely this answer, so subscribe to the answer.
   const hasPicks = useFestivalStore((s) => hasAnyPickOrMark(s.currentProfile?.picks, selectMyInterests(s)));
-  const { target } = useViewAs();
+  const target = useViewAsTarget();
   return useMemo(
     () =>
       unscheduledCardEntries(model, {

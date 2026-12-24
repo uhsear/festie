@@ -545,7 +545,6 @@ describe('profiles: festival list reads picks only', () => {
     const stores = {
       profiles: {
         listPicksByFestival: mock.fn(async () => list),
-        getByFestival: mock.fn(async () => []),
         pickCountsByFestival: mock.fn(async () => ({ s1: 1 })),
       },
       users: { getAvatarsByIds: mock.fn(async () => new Map()) },
@@ -576,12 +575,11 @@ describe('profiles: festival list reads picks only', () => {
     return { app, stores };
   }
 
-  test('calls listPicksByFestival once, getByFestival never, and keeps the viewer notes', async () => {
+  test('calls listPicksByFestival once and keeps the viewer notes', async () => {
     const { app, stores } = buildApp(listed);
     const res = await request(app).get('/profiles/f1');
     assert.equal(res.status, 200);
     assert.equal(stores.profiles.listPicksByFestival.mock.callCount(), 1);
-    assert.equal(stores.profiles.getByFestival.mock.callCount(), 0);
     const mine = res.body.data.find((p: any) => p.id === 'p-own');
     assert.deepEqual(mine.notes, { s1: 'front left' });
     assert.deepEqual(mine.reminders, { s1: 15 });

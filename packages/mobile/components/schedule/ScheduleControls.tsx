@@ -72,7 +72,7 @@ interface ScheduleControlsProps {
   /** The clash chip and the up-next countdown, while a Timeline is drawn. */
   timelineStatus: ReactNode;
   user: User | null;
-  viewAs: UseViewAsReturn;
+  viewAs: Pick<UseViewAsReturn, 'target'>;
   viewMode: "timeline" | "cards";
   visibleDays: number[];
   zoneLabel: string | null;

@@ -146,6 +146,8 @@ export interface FestivalDataState {
    * profile holds. Persisted like `guestPicks`. `mergeGuestInterests` sends the open ones at sign-in.
    */
   guestInterests: Record<string, Record<string, InterestMark>>;
+  /** Another tab saved the guest maps above, so a signed-in tab carries them but does not show them. Not persisted. */
+  guestMapsFromOtherTab: boolean;
 }
 
 export interface PickSyncEntry {
@@ -246,14 +248,21 @@ export interface FestivalDataActions {
 
 type FestivalDataStore = FestivalDataState & FestivalDataActions;
 
+/** True while a signed-in tab holds what a guest saved in another tab: it is not this account's until the merge. */
+function hidesGuestMaps(state: FestivalDataState): boolean {
+  return state.guestMapsFromOtherTab && !!useAuthStore.getState().user;
+}
+
 /** The picks the current viewer sees: the profile's, else a guest's for this festival. */
 export function selectMyPicks(state: FestivalDataState): Record<string, Priority> | null {
-  return state.currentProfile?.picks ?? state.guestPicks[state.currentFestivalId ?? ''] ?? null;
+  if (state.currentProfile?.picks) return state.currentProfile.picks;
+  return hidesGuestMaps(state) ? null : (state.guestPicks[state.currentFestivalId ?? ''] ?? null);
 }
 
 /** The interest marks the current viewer sees: the profile's, else a guest's for this festival. */
 export function selectMyInterests(state: FestivalDataState): Record<string, InterestMark> | null {
-  return state.currentProfile?.interests ?? state.guestInterests[state.currentFestivalId ?? ''] ?? null;
+  if (state.currentProfile?.interests) return state.currentProfile.interests;
+  return hidesGuestMaps(state) ? null : (state.guestInterests[state.currentFestivalId ?? ''] ?? null);
 }
 
 // ── Persisted allProfiles snapshot bounds (F1) ─────────────────────────────
@@ -369,6 +378,16 @@ function setGuestFestivalInterests(
 ): void {
   const { [festivalId]: _old, ...others } = get().guestInterests;
   set({ guestInterests: Object.keys(marks).length > 0 ? { ...others, [festivalId]: marks } : others });
+}
+
+/**
+ * The guest map without the entries of one festival that a merge sent. An entry that another tab added or
+ * changed while the merge was in flight stays for the next one. Compared by value: that tab's maps are copies.
+ */
+function withoutSent<T>(maps: Record<string, Record<string, T>>, festivalId: string, sent: Record<string, T>) {
+  const { [festivalId]: now = {}, ...others } = maps;
+  const left = Object.entries(now).filter(([id, value]) => JSON.stringify(value) !== JSON.stringify(sent[id]));
+  return left.length > 0 ? { ...others, [festivalId]: Object.fromEntries(left) } : others;
 }
 
 /** What one mark write does: the optimistic mark (undefined removes it) and the PUT body. */
@@ -614,6 +633,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   lastSavedAt: null,
   guestPicks: {},
   guestInterests: {},
+  guestMapsFromOtherTab: false,
 
   loadFestivals: async () => {
     set({ isLoading: true, error: null });
@@ -1281,10 +1301,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       for (const festivalId of Object.keys(get().guestInterests)) {
         const guest = get().guestInterests[festivalId];
         if (!guest) continue;
-        const dropFestival = () => {
-          const { [festivalId]: _done, ...rest } = get().guestInterests;
-          set({ guestInterests: rest });
-        };
+        const dropSent = () => set({ guestInterests: withoutSent(get().guestInterests, festivalId, guest) });
         try {
           const profile = await api.post<Profile>('/profiles', { festivalId }, { _bypassOfflineQueue: true });
           const state = get();
@@ -1305,9 +1322,9 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
             );
           }
           if (ids.length > 0 && festivalId === get().currentFestivalId) mergedCurrent = true;
-          dropFestival();
+          dropSent();
         } catch (err) {
-          if ((err as { status?: number } | null)?.status === 404) dropFestival();
+          if ((err as { status?: number } | null)?.status === 404) dropSent();
           else console.warn('guest interest merge failed', festivalId, err);
         }
       }
@@ -1374,10 +1391,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       for (const festivalId of Object.keys(get().guestPicks)) {
         const guest = get().guestPicks[festivalId];
         if (!guest) continue;
-        const dropFestival = () => {
-          const { [festivalId]: _done, ...rest } = get().guestPicks;
-          set({ guestPicks: rest });
-        };
+        const dropSent = () => set({ guestPicks: withoutSent(get().guestPicks, festivalId, guest) });
         try {
           const profile = await api.post<Profile>('/profiles', { festivalId }, { _bypassOfflineQueue: true });
           const state = get();
@@ -1402,9 +1416,9 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
             set({ currentProfile: { ...profile, picks: merged } });
             mergedCurrent = true;
           }
-          dropFestival();
+          dropSent();
         } catch (err) {
-          if ((err as { status?: number } | null)?.status === 404) dropFestival();
+          if ((err as { status?: number } | null)?.status === 404) dropSent();
           else console.warn('guest pick merge failed', festivalId, err);
         }
       }

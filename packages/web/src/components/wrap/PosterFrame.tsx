@@ -1,25 +1,34 @@
 import type { ReactNode } from 'react';
+import { clothPath } from '@festie/shared/brand';
 import { POSTER } from '@festie/shared/tokens';
-import { posterBand } from '@festie/shared/utils';
+import { inkOn, posterBand } from '@festie/shared/utils';
+import PosterDominant, { clampLines } from './PosterDominant';
 import PosterLockup from './PosterLockup';
 
 interface Props {
   festivalName: string;
   kicker: string;
+  /** The big value and its label. A card with no value shows the label alone. */
+  title: { value?: string; label: string };
   byline?: string | null;
+  /** The "@name" that opens `byline`. Only this part is cut when the line is too long, so the dates stay whole. */
+  handle?: string | null;
   children: ReactNode;
 }
 
-const CLASH = "'Clash Display', system-ui, sans-serif";
+const CLOTH_PATH = clothPath(POSTER.cloth);
+const oneLine = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
 
 /**
- * Fixed 1080x1920 share-poster frame: one festival-hue band, a left-aligned header with the
- * lockup, a body that starts at a fixed y, and a footer. Inline styles only, because CSS variables
- * do not resolve reliably in html-to-image. The mobile frame places the same boxes from
+ * Fixed 1080x1920 share-poster frame: the title on a flag in the festival colour, a body that starts
+ * at a fixed y, and a footer with the festival and the Festie name. Inline styles only, because CSS
+ * variables do not resolve reliably in html-to-image. The mobile frame places the same boxes from
  * POSTER.layout, so a card matches on both apps.
  */
-export default function PosterFrame({ festivalName, kicker, byline, children }: Props) {
-  const { font, colors, layout, padding } = POSTER;
+export default function PosterFrame({ festivalName, kicker, title, byline, handle, children }: Props) {
+  const { font, colors, layout, cloth, line, detailLine } = POSTER;
+  const { colour } = posterBand(festivalName);
+  const ink = inkOn(colour);
   return (
     <div
       style={{
@@ -33,42 +42,45 @@ export default function PosterFrame({ festivalName, kicker, byline, children }: 
         overflow: 'hidden',
       }}
     >
-      <div
-        data-poster="band"
-        style={{ position: 'absolute', top: 0, left: 0, width: POSTER.width, height: POSTER.band.height, background: posterBand(festivalName).colour }}
-      />
-      <header style={{ position: 'absolute', top: layout.headerTop, left: padding, width: POSTER.width - 2 * padding, height: layout.headerHeight }}>
-        <div style={{ height: layout.markSize }}>
-          <PosterLockup height={layout.markSize} />
-        </div>
-        <div style={{ fontSize: font.kicker, color: colors.secondary, marginTop: 24, letterSpacing: 3, textTransform: 'uppercase' }}>
+      <svg data-poster="band" width={POSTER.width} height={cloth.y + cloth.foot} style={{ position: 'absolute', top: 0, left: 0 }} aria-hidden="true">
+        <path fill={colour} d={CLOTH_PATH} />
+      </svg>
+      <header>
+        <div
+          style={{ position: 'absolute', top: layout.kickerTop, left: layout.left, width: layout.titleWidth, fontSize: font.kicker, fontWeight: POSTER.weight, lineHeight: line, color: ink, ...oneLine }}
+        >
           {kicker}
         </div>
-        <div
-          style={{
-            fontFamily: CLASH,
-            fontSize: font.festival,
-            fontWeight: POSTER.weight,
-            marginTop: 12,
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-          }}
-        >
-          {festivalName}
-        </div>
-        {byline && <div style={{ fontSize: font.byline, color: colors.secondary, marginTop: 8 }}>{byline}</div>}
+        <PosterDominant {...title} ink={ink} />
       </header>
 
-      <section style={{ position: 'absolute', top: layout.bodyTop, left: padding, width: POSTER.width - 2 * padding, bottom: padding + layout.footerHeight + 24 }}>
-        {children}
-      </section>
+      <section style={{ position: 'absolute', top: layout.bodyTop, left: layout.left, width: layout.bodyWidth }}>{children}</section>
 
       <footer
-        style={{ position: 'absolute', left: padding, bottom: padding, height: layout.footerHeight, fontSize: font.footer, color: colors.secondary, letterSpacing: 6 }}
+        style={{ position: 'absolute', left: layout.left, bottom: layout.footerBottom, width: layout.bodyWidth, display: 'flex', alignItems: 'flex-end', gap: layout.footerGap }}
       >
-        FESTIE.US
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div
+            style={{
+              fontFamily: "'Clash Display', system-ui, sans-serif",
+              fontSize: festivalName.length > layout.festivalChars ? font.longFestival : font.festival,
+              fontWeight: POSTER.weight,
+              lineHeight: line,
+              ...clampLines(2),
+            }}
+          >
+            {festivalName}
+          </div>
+          {byline && (
+            <div style={{ display: 'flex', fontSize: font.detail, lineHeight: `${detailLine}px`, color: colors.secondary, marginTop: 8 }}>
+              {handle && <span style={{ minWidth: 0, ...oneLine }}>{handle}</span>}
+              <span style={{ flexShrink: 0, whiteSpace: 'pre' }}>{byline.slice(handle?.length ?? 0)}</span>
+            </div>
+          )}
+        </div>
+        <div style={{ flexShrink: 0, marginBottom: layout.markInset, marginRight: layout.markInset }}>
+          <PosterLockup height={layout.markSize} />
+        </div>
       </footer>
     </div>
   );

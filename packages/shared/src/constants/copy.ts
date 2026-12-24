@@ -43,7 +43,7 @@ export const COPY = {
   },
   find: { name: 'Find', action: 'Find your crew', icon: 'find' },
   homeBase: {
-    name: 'Home Base', set: 'Set Home Base', empty: "Tap to set your crew's Home Base",
+    name: 'Home Base', set: 'Set Home Base',
     hint: "Your crew's main meeting spot. Only the crew owner can change it.", icon: 'homeBase',
     planBLabel: 'Plan B (optional)', planBPlaceholder: 'Here at the top of each hour',
   },
