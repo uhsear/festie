@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { duration, spring } from '@festie/shared/tokens';
-import { prefersReducedMotion } from '../lib/flip';
+import { prefersReducedMotion } from '../lib/reducedMotion';
 import { useHaptics } from './useHaptics';
 
 const FRAME_MS = 1000 / 60;

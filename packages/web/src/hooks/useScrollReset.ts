@@ -1,5 +1,5 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
-import { prefersReducedMotion } from '../lib/flip';
+import { prefersReducedMotion } from '../lib/reducedMotion';
 
 /** The first row in view when a page was left, and how far its top was below the top of the scroll area. */
 export interface Place {

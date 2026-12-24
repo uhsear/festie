@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type
 import { createPortal } from 'react-dom';
 import { AlertCircle, CheckCircle, Info, AlertTriangle, X, RotateCcw } from 'lucide-react';
 import { duration, easing } from '@festie/shared/tokens';
-import { glideStack, prefersReducedMotion } from '../../lib/flip';
+import { glideStack } from '../../lib/flip';
+import { prefersReducedMotion } from '../../lib/reducedMotion';
 import { useToast, useToasts, type Toast as ToastItem } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 
