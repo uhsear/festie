@@ -5,6 +5,7 @@ import { useAuthStore } from './authStore';
 import { useUIStore } from './uiStore';
 import { api } from '../services/api';
 import { drainQueue, enqueueMutation } from '../services/offlineQueue';
+import { legacyPickBody } from '../services/pickDeltas';
 import type { Festival, Profile } from '../types/domain';
 
 vi.mock('../services/api', () => {
@@ -995,6 +996,43 @@ describe('festivalDataStore', () => {
     });
   });
 
+  describe('a note or reminder write names only its own set', () => {
+    const loaded: Profile = { ...mockProfile, notes: { 'set-1': 'a' }, reminders: { 'set-1': 15 } };
+    const store = () => useFestivalDataStore.getState();
+    const lastPut = () => vi.mocked(api.put).mock.calls.at(-1)!;
+
+    beforeEach(() => {
+      vi.mocked(api.put).mockResolvedValue(undefined);
+      useFestivalDataStore.setState({ currentProfile: loaded });
+    });
+
+    it('sends deltas, under clientIds the whole-map queue rule does not match', async () => {
+      await store().saveNote({ festivalId: 'fest-1', setId: 'set-2', note: 'b' });
+      expect(lastPut()).toEqual(['/profiles/prof-1', { noteDeltas: { 'set-2': 'b' } }, expect.objectContaining({ clientId: 'set-note-prof-1-set-2' })]);
+      await store().saveReminder({ festivalId: 'fest-1', setId: 'set-2', minutes: 30 });
+      expect(lastPut()).toEqual(['/profiles/prof-1', { reminderDeltas: { 'set-2': 30 } }, expect.objectContaining({ clientId: 'set-reminder-prof-1-set-2' })]);
+      await store().saveReminder({ festivalId: 'fest-1', setId: 'set-1', minutes: null });
+      expect(lastPut()[1]).toEqual({ reminderDeltas: { 'set-1': null } });
+      expect(store().currentProfile).toMatchObject({ notes: { 'set-1': 'a', 'set-2': 'b' }, reminders: { 'set-2': 30 } });
+    });
+
+    it('refuses a crew note without sending it, because the server drops that key and would report it saved', async () => {
+      await expect(store().saveNote({ festivalId: 'fest-1', setId: 'crew:set-1', note: 'x' })).rejects.toThrow('Crew notes');
+      expect(api.put).not.toHaveBeenCalled();
+      expect(store().currentProfile!.notes).toEqual({ 'set-1': 'a' });
+      expect(store().error).toContain('Crew notes');
+    });
+
+    it('gives the old-server fallback the loaded profile maps', () => {
+      const oldServer = { status: 400, code: 'VALIDATION_ERROR', message: 'At least one field required' };
+      expect(legacyPickBody('/profiles/prof-1', { noteDeltas: { 'set-2': 'b' } }, oldServer)).toEqual({ notes: { 'set-1': 'a', 'set-2': 'b' } });
+      expect(legacyPickBody('/profiles/prof-1', { reminderDeltas: { 'set-1': null } }, oldServer)).toEqual({ reminders: {} });
+      expect(legacyPickBody('/profiles/other', { noteDeltas: { 'set-2': 'b' } }, oldServer)).toBeNull();
+      useFestivalDataStore.setState({ currentProfile: { ...loaded, reminders: undefined } });
+      expect(legacyPickBody('/profiles/prof-1', { reminderDeltas: { 'set-2': 30 } }, oldServer)).toEqual({ reminders: { 'set-2': 30 } });
+    });
+  });
+
   describe('concurrent sibling mutations (per-key rollback)', () => {
     // A failing mutator must roll back ONLY the key(s) it itself changed against
     // the LATEST profile — never a whole-profile snapshot taken before a
@@ -1285,8 +1323,8 @@ describe('festivalDataStore', () => {
       expect(api.put).toHaveBeenCalledTimes(2);
       expect(vi.mocked(api.put).mock.calls[0]![1]).toEqual({ pickDeltas: { 'set-1': null } });
       expect(vi.mocked(api.put).mock.calls[0]![2]).toMatchObject({ clientId: 'pick-prof-1-set-1' });
-      expect(vi.mocked(api.put).mock.calls[1]![1]).toEqual({ reminders: { 'set-9': 30 } });
-      expect(vi.mocked(api.put).mock.calls[1]![2]).toMatchObject({ clientId: 'reminder-prof-1-set-1' });
+      expect(vi.mocked(api.put).mock.calls[1]![1]).toEqual({ reminderDeltas: { 'set-1': null } });
+      expect(vi.mocked(api.put).mock.calls[1]![2]).toMatchObject({ clientId: 'set-reminder-prof-1-set-1' });
       expect(useFestivalDataStore.getState().currentProfile!.reminders).toEqual({ 'set-9': 30 });
     });
 
@@ -1940,7 +1978,7 @@ describe('festivalDataStore', () => {
     it('saveReminder with no profile joins first', async () => {
       await useFestivalDataStore.getState().saveReminder({ festivalId: 'fest-1', setId: 'set-2', minutes: 15 });
       expect(api.post).toHaveBeenCalledWith('/profiles', { festivalId: 'fest-1' });
-      expect(api.put).toHaveBeenCalledWith('/profiles/prof-new', { reminders: { 'set-2': 15 } }, expect.anything());
+      expect(api.put).toHaveBeenCalledWith('/profiles/prof-new', { reminderDeltas: { 'set-2': 15 } }, expect.anything());
     });
 
     it('bulkSavePicks with no profile joins the selected festival first', async () => {

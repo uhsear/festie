@@ -64,6 +64,21 @@ describe('T10 schedule large-text guards', () => {
     expect(banner).toMatch(/ {2}message: \{[^}]*minWidth: 200/);
   });
 
+  it('notification rows drop the icon and put the switch under the text at large text', () => {
+    const row = read('components/ToggleRow.tsx');
+    expect(row).toContain('useLargeText()');
+    expect(row).toMatch(/style=\{\[styles\.row, style, large && styles\.rowStacked\]\}/);
+    expect(row).toMatch(/ {2}rowStacked: \{[^}]*flexDirection: 'column'/);
+    const push = read('components/AccountNotificationsSection.tsx');
+    expect(push).toMatch(/style=\{\[styles\.row, large && styles\.rowStacked\]\}\s+disabled=/);
+    expect(push).toMatch(/style=\{\[styles\.row, large && styles\.rowStacked\]\} accessible accessibilityLabel=\{`SOS/);
+    // Every row draws its icon through RowIcon, which holds the one guard.
+    expect(push).toMatch(/function RowIcon\([\s\S]*?const large = useLargeText\(\);\s+if \(large\) return null;/);
+    const prefs = read('components/AccountNotificationPrefsSection.tsx');
+    expect(prefs.match(/<RowIcon\b/g)).toHaveLength(5);
+    expect(prefs).not.toContain('styles.rowIcon');
+  });
+
   it('FestivalList caps the name and allows two location lines', () => {
     const src = read('components/FestivalList.tsx');
     expect(src).toContain("typeScaleCap('title')");

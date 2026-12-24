@@ -201,6 +201,43 @@ describe('account lifecycle', { concurrency: 1, skip }, () => {
     assert.equal(own.notes[SET_ID], 'front left');
   });
 
+  test('a deleted account whose email a new account took answers 409 and opens no session', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const username = uniqueName('taken');
+    const email = `${username}@example.com`;
+    const user = await register(server, username, email);
+    await server.request
+      .delete('/api/v1/account/')
+      .set('x-user-token', user.token)
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({ password: PASSWORD })
+      .expect(200);
+    await register(server, uniqueName('next'), email);
+
+    const res = await login(server, username);
+    assert.equal(res.status, 409, JSON.stringify(res.body));
+    assert.equal(res.body.error.code, 'CONFLICT');
+    assert.equal(
+      res.body.error.message,
+      'The email address of this account now belongs to another account, so it cannot be restored here. Write to support@festie.us.',
+    );
+    assert.equal(res.body.data, null, 'no token in the body');
+    assert.equal(res.headers['set-cookie'], undefined);
+    const { rows } = await withPool((pool) =>
+      pool.query(
+        'SELECT deleted_at, (SELECT COUNT(*)::int FROM user_sessions WHERE user_id = $1) AS sessions FROM users WHERE id = $1',
+        [user.id],
+      ),
+    );
+    assert.ok(rows[0].deleted_at, 'the account stays deleted');
+    assert.equal(rows[0].sessions, 0);
+
+    const wrong = await login(server, username, NEW_PASSWORD);
+    assert.equal(wrong.status, 401);
+    assert.equal(wrong.body.error.code, 'INVALID_CREDENTIALS');
+  });
+
   test('an account deleted more than 30 days ago cannot sign in', async () => {
     const server = await startServer();
     servers.push(server);

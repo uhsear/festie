@@ -145,6 +145,8 @@ export interface ModalSelectProps {
   searchable?: boolean;
   /** Lets a screen scroll to this select and move focus to it. */
   fieldRef?: Ref<HostInstance>;
+  /** 'row' draws a settings-card row, with the value and a chevron at the end, in place of the form field. */
+  variant?: 'field' | 'row';
 }
 
 export function ModalSelect({
@@ -159,7 +161,9 @@ export function ModalSelect({
   accessibilityLabel,
   searchable = false,
   fieldRef,
+  variant = 'field',
 }: ModalSelectProps) {
+  const isRow = variant === 'row';
   const editable = editableProp && !disabled;
   const t = useTokens();
   const styles = useStyles();
@@ -171,9 +175,9 @@ export function ModalSelect({
 
   return (
     <View ref={fieldRef} style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+      {isRow ? null : <Text style={styles.label}>{label}</Text>}
       <AppPressable
-        style={[styles.input, styles.selectRow, !editable && styles.inputDisabled]}
+        style={[isRow ? styles.settingsRow : [styles.input, styles.selectRow], !editable && styles.inputDisabled]}
         onPress={() => {
           if (!editable) return;
           setQuery('');
@@ -185,10 +189,11 @@ export function ModalSelect({
         accessibilityLabel={`${accessibilityLabel ?? label}: ${selected?.label ?? placeholder}`}
         accessibilityState={{ expanded: open, disabled: !editable }}
       >
-        <Text style={selected ? styles.selectValue : styles.selectPlaceholder} numberOfLines={1}>
+        {isRow ? <Text style={styles.settingsRowLabel}>{label}</Text> : null}
+        <Text style={isRow ? styles.settingsRowValue : selected ? styles.selectValue : styles.selectPlaceholder} numberOfLines={isRow ? undefined : 1}>
           {selected?.label ?? placeholder}
         </Text>
-        <Ionicons name="chevron-down" size={t.iconSize.sm} color={t.colors.text.placeholder} />
+        <Ionicons name={isRow ? 'chevron-forward' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.placeholder} />
       </AppPressable>
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
 
@@ -608,6 +613,29 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('body'),
     color: t.colors.text.placeholder,
     flex: 1,
+  },
+  settingsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+    paddingVertical: t.spacing[3],
+    paddingRight: t.spacing[4],
+    // Past the 24 pt icon column, so the label starts level with the titles of the rows around it.
+    paddingLeft: t.spacing[4] + 24 + t.spacing[3],
+    minHeight: 56,
+  },
+  settingsRowLabel: {
+    ...typeStyle('body'),
+    color: t.colors.text.primary,
+    flexGrow: 1,
+    flexShrink: 1,
+  },
+  settingsRowValue: {
+    ...typeStyle('body'),
+    color: t.colors.text.secondary,
+    // Wraps at large text, so the label keeps room for its longest word.
+    maxWidth: '45%',
+    textAlign: 'right',
   },
   sheet: {
     width: '100%',

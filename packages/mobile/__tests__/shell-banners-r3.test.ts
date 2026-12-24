@@ -6,7 +6,7 @@ describe('top banner stack', () => {
   it('sits in flow above the navigator and hands it a zero top inset while a bar shows', () => {
     expect(layout).toContain('style={styles.topBanners}');
     expect(layout.indexOf('style={styles.topBanners}')).toBeLessThan(layout.indexOf('<SafeAreaInsetsContext.Provider value={navigatorInsets}>'));
-    expect(layout).toContain('topBannerHeight > 0 ? { ...insets, top: 0 } : insets');
+    expect(layout).toContain('insetsUnderBars(insets, barShows)');
     expect(layout).not.toContain('nativeHeaderOffset');
     expect(layout).not.toContain('topOverlay');
   });

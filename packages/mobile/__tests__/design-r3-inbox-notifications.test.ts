@@ -16,8 +16,8 @@ describe('design sweep r3: inbox and notification settings (mobile)', () => {
   });
 
   it('only promises SOS when push is on', () => {
-    const src = read('components/AccountNotificationPrefsSection.tsx');
-    expect(src).toContain("pushOn ? 'Always on' : 'Needs push notifications'");
+    const src = read('components/AccountNotificationsSection.tsx');
+    expect(src).toContain("registered ? 'Always on' : 'Only while Festie is open. Turn on push to get it any time.'");
     expect(src).not.toContain('accessibilityLabel="SOS from your crew: always on"');
   });
 
@@ -27,10 +27,12 @@ describe('design sweep r3: inbox and notification settings (mobile)', () => {
     expect(src).not.toContain('Mutes everything except SOS');
   });
 
-  it('the inbox links to settings, keeps its footnote and matches web row affordances', () => {
+  it('the inbox has the settings control, no footer, and matches web row affordances', () => {
     const src = read('app/inbox.tsx');
     expect(src).toContain('NOTIFICATION_SETTINGS_LABEL');
-    expect(src).toContain('ListFooterComponent={loaded ?');
+    expect(src).toMatch(/headerRight: \(\) => \(\s*<AppPressable\s+onPress=\{settingsAction\.onPress\}/);
+    expect(src).toContain('accessibilityLabel={settingsAction.label}');
+    expect(src).not.toContain('ListFooterComponent');
     expect(src).toContain('chevron-forward');
     expect(src).toContain('rowTitleRead');
   });

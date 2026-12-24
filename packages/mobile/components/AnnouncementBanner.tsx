@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { AccessibilityInfo, AppState, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -115,7 +115,8 @@ export default function AnnouncementBanner({ padTop, onActiveChange }: Announcem
   const kicker = a ? ANNOUNCEMENT_COPY.banner.kicker(a.severity) : '';
   const label = a ? ANNOUNCEMENT_COPY.banner.label(kicker, a.title, a.body) : '';
 
-  useEffect(() => {
+  // A layout effect, so the header below takes or gives back the top inset in the same frame.
+  useLayoutEffect(() => {
     onActiveChange?.(active);
     return () => onActiveChange?.(false);
   }, [active, onActiveChange]);

@@ -1050,6 +1050,35 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(ui.failedSync).toEqual([]);
   });
 
+  it('keeps every held note delta of another set, and puts a sent one into an older whole map', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const apiFn = vi.fn(async (_url: string, opts: { body?: Record<string, unknown> }) => {
+      if (JSON.stringify(opts.body) !== '{"noteDeltas":{"a":"new"}}') throw Object.assign(new Error('held'), { status: 500 });
+    });
+    const writes = [
+      ['note-p1-b', { notes: { a: 'old', b: 'x' } }],
+      ['set-note-p1-c', { noteDeltas: { c: 'y' } }],
+      ['set-note-p1-a', { noteDeltas: { a: 'new' } }],
+    ] as const;
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      await act(async () => {
+        for (const [clientId, body] of writes) {
+          await queue().queueMutation({ clientId, type: 'api', url: '/profiles/p1', method: 'PUT', body });
+          // Entries are ordered and dropped by age, so let the clock move on.
+          const queuedAt = Date.now();
+          while (Date.now() === queuedAt);
+        }
+        const drain = queue().processQueue(apiFn);
+        await vi.runAllTimersAsync();
+        await drain;
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(stored().map((m) => m.body)).toEqual([{ notes: { a: 'new', b: 'x' } }, { noteDeltas: { c: 'y' } }]);
+  });
+
   it('takes the sets of a sent pick write out of an older held one, and drops it when none is left', async () => {
     const { queue, stored } = await mountQueue(backend);
     const sent: unknown[] = [];

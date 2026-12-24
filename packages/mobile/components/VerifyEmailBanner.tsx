@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,7 +30,8 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
   const [error, setError] = useState('');
 
   const active = shouldShowVerifyEmailBanner(user, dismissed);
-  useEffect(() => {
+  // A layout effect, so the header below takes or gives back the top inset in the same frame.
+  useLayoutEffect(() => {
     onActiveChange?.(active);
     return () => onActiveChange?.(false);
   }, [active, onActiveChange]);

@@ -74,7 +74,7 @@ export default function InboxScreen() {
 
   const retry = <Button label={INBOX_COPY.retry} variant="ghost" onPress={() => void load()} />;
 
-  const settingsAction = { label: NOTIFICATION_SETTINGS_LABEL, onPress: () => router.push({ pathname: '/(tabs)/account', params: { section: 'notifications' } }) };
+  const settingsAction = { label: NOTIFICATION_SETTINGS_LABEL, onPress: () => router.push({ pathname: '/settings/[section]', params: { section: 'notifications' } }) };
 
   const renderItem = ({ item }: { item: InboxItem }) => {
     const unread = isInboxItemUnread(item, prevSeenAt.current);
@@ -155,13 +155,27 @@ export default function InboxScreen() {
           ) : undefined
         }
         ListEmptyComponent={loaded && !error ? <EmptyState ghostRow="inbox" title={INBOX_COPY.emptyTitle} message={INBOX_COPY.emptyBody} action={settingsAction} /> : undefined}
-        ListFooterComponent={loaded ? <Text style={styles.footnote}>{INBOX_COPY.footnote}</Text> : undefined}
       />
     );
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ headerShown: true, title: INBOX_COPY.title }} />
+      <Stack.Screen
+        options={{
+          headerShown: true,
+          title: INBOX_COPY.title,
+          headerRight: () => (
+            <AppPressable
+              onPress={settingsAction.onPress}
+              accessibilityRole="button"
+              accessibilityLabel={settingsAction.label}
+              style={styles.headerButton}
+            >
+              <Ionicons name="options-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
+            </AppPressable>
+          ),
+        }}
+      />
       {body}
     </View>
   );
@@ -203,5 +217,5 @@ const useStyles = makeStyles((t) => ({
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: t.colors.border.light },
   message: { padding: t.spacing[4], gap: t.spacing[2], alignItems: 'flex-start' },
   errorText: { ...typeStyle('body'), color: t.colors.text.secondary },
-  footnote: { ...typeStyle('caption'), color: t.colors.text.secondary, padding: t.spacing[4] },
+  headerButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 }));

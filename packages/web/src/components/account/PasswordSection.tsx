@@ -13,6 +13,69 @@ import { Lock } from 'lucide-react';
 import { Card } from '../ui/Card';
 import SectionTitle from './SectionTitle';
 
+interface NewPasswordFieldsProps {
+  newPassword: string;
+  onNewPasswordChange: (value: string) => void;
+  confirmPassword: string;
+  onConfirmPasswordChange: (value: string) => void;
+}
+
+/** New password, strength meter, rules and confirm field, shared by Change password and Set a password. */
+export function NewPasswordFields({ newPassword, onNewPasswordChange, confirmPassword, onConfirmPasswordChange }: NewPasswordFieldsProps) {
+  const user = useAuthStore((s) => s.user);
+  // An unfinished value is not an error while the user types; it becomes one once they leave the field.
+  const [newLeft, setNewLeft] = useState(false);
+  const [confirmLeft, setConfirmLeft] = useState(false);
+
+  const tooShort = newPassword.length > 0 && newPassword.length < 8;
+  const policyError =
+    newPassword.length >= 8
+      ? passwordPolicyError(newPassword, { username: user?.username, email: user?.email })
+      : null;
+  const showMismatch =
+    confirmPassword.length > 0 &&
+    newPassword !== confirmPassword &&
+    (confirmLeft || confirmPassword.length >= newPassword.length);
+
+  return (
+    <>
+      <Input
+        label={ACCOUNT_COPY.newPasswordLabel}
+        type="password"
+        isPassword
+        value={newPassword}
+        onChange={(e) => onNewPasswordChange(e.target.value)}
+        onFocus={() => setNewLeft(false)}
+        onBlur={() => setNewLeft(true)}
+        autoComplete="new-password"
+        error={policyError ?? undefined}
+        aria-describedby={tooShort ? 'pw-rules pw-hint' : 'pw-rules'}
+      />
+      <PasswordStrengthMeter password={newPassword} username={user?.username} email={user?.email} />
+      {/* Outside the Input so the rule line stays visible while a policy error shows. */}
+      <p id="pw-rules" className="text-sm text-text-muted">
+        {PASSWORD_RULES}
+      </p>
+      {tooShort && (
+        <p id="pw-hint" role={newLeft ? 'alert' : undefined} className={`text-xs ${newLeft ? 'text-text-danger' : 'text-text-muted'}`}>
+          {ACCOUNT_COPY.passwordMoreChars(8 - newPassword.length)}
+        </p>
+      )}
+      <Input
+        label={ACCOUNT_COPY.confirmPasswordLabel}
+        type="password"
+        isPassword
+        value={confirmPassword}
+        onChange={(e) => onConfirmPasswordChange(e.target.value)}
+        onFocus={() => setConfirmLeft(false)}
+        onBlur={() => setConfirmLeft(true)}
+        autoComplete="new-password"
+        error={showMismatch ? ACCOUNT_COPY.passwordsMismatch : undefined}
+      />
+    </>
+  );
+}
+
 export default function PasswordSection() {
   const { toast } = useToast();
   const changePassword = useAuthStore((s) => s.changePassword);
@@ -25,14 +88,6 @@ export default function PasswordSection() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
   const [currentError, setCurrentError] = useState<string | null>(null);
-  // The character count stays muted while the user types; it turns to an error once they leave the field short.
-  const [newBlurred, setNewBlurred] = useState(false);
-
-  const passwordsMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
-  const policyError =
-    newPassword.length >= 8
-      ? passwordPolicyError(newPassword, { username: user?.username, email: user?.email })
-      : null;
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,35 +130,11 @@ export default function PasswordSection() {
           autoComplete="current-password"
           error={currentError ?? undefined}
         />
-        <Input
-          label={ACCOUNT_COPY.newPasswordLabel}
-          type="password"
-          isPassword
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          onBlur={() => setNewBlurred(true)}
-          autoComplete="new-password"
-          error={policyError ?? undefined}
-          aria-describedby={newPassword.length > 0 && newPassword.length < 8 ? 'pw-rules pw-hint' : 'pw-rules'}
-        />
-        <PasswordStrengthMeter password={newPassword} username={user?.username} email={user?.email} />
-        {/* Outside the Input so the rule line stays visible while a policy error shows. */}
-        <p id="pw-rules" className="text-sm text-text-muted">
-          {PASSWORD_RULES}
-        </p>
-        {newPassword.length > 0 && newPassword.length < 8 && (
-          <p id="pw-hint" role={newBlurred ? 'alert' : undefined} className={`text-xs ${newBlurred ? 'text-text-danger' : 'text-text-muted'}`}>
-            {ACCOUNT_COPY.passwordMoreChars(8 - newPassword.length)}
-          </p>
-        )}
-        <Input
-          label={ACCOUNT_COPY.confirmPasswordLabel}
-          type="password"
-          isPassword
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          autoComplete="new-password"
-          error={passwordsMismatch ? ACCOUNT_COPY.passwordsMismatch : undefined}
+        <NewPasswordFields
+          newPassword={newPassword}
+          onNewPasswordChange={setNewPassword}
+          confirmPassword={confirmPassword}
+          onConfirmPasswordChange={setConfirmPassword}
         />
         <Button
           type="submit"
@@ -115,8 +146,7 @@ export default function PasswordSection() {
             !currentPassword ||
             !newPassword ||
             !confirmPassword ||
-            newPassword.length < 8 ||
-            policyError !== null ||
+            passwordPolicyError(newPassword, { username: user?.username, email: user?.email }) !== null ||
             newPassword !== confirmPassword
           }
           aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}

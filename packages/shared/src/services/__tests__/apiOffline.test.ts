@@ -641,6 +641,8 @@ describe('an online write while an older one is still queued', () => {
     // [case, path, older id, older body, newer id, newer body, what the drain may still send]
     ['the same thing', '/crews/c1/status', 'status-c1-me', { status: 'old' }, 'status-c1-me', { status: 'new' }, []],
     ['another note of the same profile', '/profiles/p1', 'note-p1-a', { notes: { a: 'x' } }, 'note-p1-b', { notes: { a: 'x', b: 'y' } }, []],
+    ['a whole note map from an older app version', '/profiles/p1', 'note-p1-b', { notes: { a: 'x', b: 'y' } }, 'set-note-p1-a', { noteDeltas: { a: 'new' } }, [{ notes: { a: 'new', b: 'y' } }]],
+    ['a note of another set', '/profiles/p1', 'set-note-p1-a', { noteDeltas: { a: 'x' } }, 'set-note-p1-b', { noteDeltas: { b: 'y' } }, [{ noteDeltas: { a: 'x' } }]],
     ['one set of a bulk pick', '/profiles/p1', 'bulk-p1-1', { pickDeltas: { s1: 'must', s2: 'must' } }, 'pick-p1-s1', { pickDeltas: { s1: null } }, [{ pickDeltas: { s2: 'must' } }]],
     ['a rating, except for its note,', '/ratings/s1', 'rate-s1', { rating: 4, note: 'x' }, 'rate-s1', { rating: 5 }, [{ rating: 5, note: 'x' }]],
   ])('does not send an older write of %s that timed out while the newer one was on the wire', async (_n, path, olderId, older, newerId, newer, left) => {
@@ -800,6 +802,10 @@ describe('a newer write of something in the failed list', () => {
     ['a patch of another item', 'PUT', `PUT:${ITEM}2:a`, `${ITEM}2`, { label: 'old' }, `PUT:${ITEM}:b`, ITEM, { label: 'new' }, true],
     ['another expense', 'POST', `POST:${EXPENSES}:a`, EXPENSES, { amount: 5 }, `POST:${EXPENSES}:b`, EXPENSES, { amount: 9 }, true],
     ['a pick of another set', 'PUT', 'pick-p1-s1', '/profiles/p1', pickOf('s1'), 'pick-p1-s2', '/profiles/p1', pickOf('s2'), true],
+    ['a note of another set', 'PUT', 'set-note-p1-a', '/profiles/p1', { noteDeltas: { a: 'x' } }, 'set-note-p1-b', '/profiles/p1', { noteDeltas: { b: 'y' } }, true],
+    ['a note of the same set', 'PUT', 'set-note-p1-a', '/profiles/p1', { noteDeltas: { a: 'x' } }, 'set-note-p1-a', '/profiles/p1', { noteDeltas: { a: 'y' } }, false],
+    ['a reminder of another set', 'PUT', 'set-reminder-p1-a', '/profiles/p1', { reminderDeltas: { a: 5 } }, 'set-reminder-p1-b', '/profiles/p1', { reminderDeltas: { b: 5 } }, true],
+    ['a whole note map from an older app version', 'PUT', 'note-p1-a', '/profiles/p1', { notes: { a: 'x', b: 'y' } }, 'set-note-p1-a', '/profiles/p1', { noteDeltas: { a: 'z' } }, true],
   ] as const)('that is %s, under its own id, decides whether the failed row stays', async (_n, method, failedId, failedPath, failedBody, clientId, path, body, listed) => {
     for (const offline of [true, false]) {
       const { api: realApi, queue, ui } = await loadRealQueue();

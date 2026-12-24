@@ -1,17 +1,22 @@
 import { useState } from 'react';
+import { useLocation } from '@tanstack/react-router';
 import { Archive, ChevronDown } from 'lucide-react';
 import { ARCHIVE_COPY } from '@festie/shared/constants';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { cn } from '../../lib/utils';
 
-/** Shown under the header while the festival on screen is archived: kept for good, read-only. The title alone shows; a tap opens the detail. */
+/**
+ * Shown under the header while the festival on screen is archived: kept for good, read-only. The title alone shows; a tap opens the detail.
+ * It hides on the Wrap, which says by itself that the festival is over.
+ */
 export default function ArchivedBanner() {
   const readOnly = useFestivalReadOnly();
+  const onWrap = useLocation().pathname === '/wrap';
   const [open, setOpen] = useState(false);
   // The status region is always mounted and filled later, so screen readers announce the switch to archived.
   return (
     <div role="status">
-      {readOnly && (
+      {readOnly && !onWrap && (
         <div
           data-testid="archived-banner"
           className="mx-3 my-1 rounded-lg border border-border bg-bg-card text-sm text-text-primary"

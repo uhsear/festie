@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
+import { View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import AppSwitch from './AppSwitch';
 import AppPressable from './AppPressable';
-import { makeStyles } from '../hooks/useTokens';
+import { makeStyles, useLargeText } from '../hooks/useTokens';
 
 /**
  * A settings row whose whole surface toggles its switch, and whose hint is read with the switch.
- * `children` is the icon and text block; the switch sits at the end.
+ * `children` is the icon and text block; the switch sits at the end, or under them at large text.
  */
 export default function ToggleRow({
   label,
@@ -26,9 +27,10 @@ export default function ToggleRow({
   children: ReactNode;
 }) {
   const styles = useStyles();
+  const large = useLargeText();
   return (
     <AppPressable
-      style={[styles.row, style]}
+      style={[styles.row, style, large && styles.rowStacked]}
       disabled={disabled}
       onPress={() => onValueChange(!value)}
       accessibilityRole="switch"
@@ -36,7 +38,7 @@ export default function ToggleRow({
       accessibilityHint={hint}
       accessibilityState={{ checked: value, disabled: !!disabled }}
     >
-      {children}
+      {large ? <View style={styles.stackedBody}>{children}</View> : children}
       <AppSwitch
         value={value}
         disabled={disabled}
@@ -57,5 +59,14 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
     minHeight: 52,
+  },
+  rowStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+  },
+  // Keeps the text block in a row: its flex:1 would collapse it in the stacked column.
+  stackedBody: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
   },
 }));

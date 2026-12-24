@@ -1,11 +1,25 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ArchivedBanner from './ArchivedBanner';
 
 const readOnly = vi.hoisted(() => ({ value: false }));
+const mockPathname = vi.hoisted(() => ({ value: '/' }));
 vi.mock('@festie/shared/hooks', () => ({ useFestivalReadOnly: () => readOnly.value }));
+vi.mock('@tanstack/react-router', () => ({ useLocation: () => ({ pathname: mockPathname.value }) }));
 
 describe('ArchivedBanner', () => {
+  beforeEach(() => {
+    mockPathname.value = '/';
+  });
+
+  it('hides on the Wrap but keeps the status region mounted', () => {
+    readOnly.value = true;
+    mockPathname.value = '/wrap';
+    render(<ArchivedBanner />);
+    expect(screen.queryByTestId('archived-banner')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
   it('says nothing for an active festival', () => {
     readOnly.value = false;
     render(<ArchivedBanner />);

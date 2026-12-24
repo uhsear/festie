@@ -97,6 +97,7 @@ describe('ResetPasswordPage', () => {
     render(<ResetPasswordPage />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('This reset link has expired');
     expect(screen.getByText(/Reset links work once/)).toHaveFocus();
+    expect(screen.getByText(/Reset links work once/)).toHaveAttribute('data-focus-sink');
     expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
   });
 

@@ -56,8 +56,11 @@ export function quietHoursHint(window?: string | null, zone?: string | null): st
 /** Label for the action that leads from the inbox to the notification settings. */
 export const NOTIFICATION_SETTINGS_LABEL = 'Notification settings';
 
+/** The window quiet hours start with until the user picks one. */
+export const DEFAULT_QUIET_WINDOW = { start: '23:00', end: '08:00' } as const;
+
 export const QUIET_HOURS_PRESETS: readonly { id: string; label: string; start: string; end: string }[] = [
-  { id: 'nights', label: 'Nights', start: '23:00', end: '08:00' },
+  { id: 'nights', label: 'Nights', ...DEFAULT_QUIET_WINDOW },
   { id: 'festival', label: 'Festival nights', start: '04:00', end: '11:00' },
 ];
 

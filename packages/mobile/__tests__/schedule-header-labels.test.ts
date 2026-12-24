@@ -43,8 +43,9 @@ describe('t11 schedule header labels', () => {
     expect(COPY.nowNext.open).toContain(COPY.nowNext.short);
     expect(read('app/(tabs)/index.tsx')).toContain('<ScheduleHeaderActions phase={phase} />');
   });
-  it('lets the festival name wrap to two lines on the Lineup only', () => {
-    expect(read('app/(tabs)/index.tsx')).toContain('titleLines={2}');
+  it('lets the festival name wrap to two lines on the Lineup only, beside the Now pill or in large text', () => {
+    // The pill draws nothing once the festival has ended, so the name has the whole row then.
+    expect(read('app/(tabs)/index.tsx')).toContain("titleLines={largeText || (headerActions && phase !== 'post') ? 2 : 1}");
     for (const tab of ['picks', 'crew', 'map', 'account']) expect(read(`app/(tabs)/${tab}.tsx`)).not.toContain('titleLines');
     expect(read('components/schedule/SchedulePickerView.tsx')).not.toContain('titleLines');
   });

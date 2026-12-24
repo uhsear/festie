@@ -40,6 +40,7 @@ describe('ForgotPasswordPage', () => {
     render(<ForgotPasswordPage />);
     await submit(user);
     expect(await screen.findByText('If an account uses a@b.co, a reset link is on its way.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Check your email' })).toHaveAttribute('data-focus-sink');
   });
 
   it("shows the app's message, not the browser tooltip, for a value without an @", async () => {

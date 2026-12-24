@@ -94,7 +94,7 @@ describe('the one SOS control (DP-38)', () => {
     expect(layout).not.toContain('nativeHeaderOffset');
     // In flow, painted before the navigator shell, so the banners take height and the stack starts below them.
     expect(layout.indexOf('style={styles.topBanners}')).toBeLessThan(layout.indexOf('<SafeAreaInsetsContext.Provider'));
-    expect(layout).toContain('setTopBannerHeight(Math.ceil(e.nativeEvent.layout.height))');
+    expect(layout).toMatch(/const barShows = [^;]*\bsosActive\b/);
     // The SOS control is not moved by the layout: screens still mount it.
     expect(layout).not.toContain('<SosControl');
   });
