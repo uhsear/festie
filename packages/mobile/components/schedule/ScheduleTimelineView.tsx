@@ -2,7 +2,7 @@ import { View, ScrollView, type FlatList, type ScrollViewInstance } from 'react-
 import type { Festival, FestivalSet, Priority, Stage } from '@festie/shared/types';
 import type { TimeBounds } from '../../hooks/useNowIndicator';
 import { useScrollEdge } from '../../hooks/useScrollEdge';
-import TimelineView, { TimelineNowButton, TimelineStageStrip, useTimelineScroll } from '../TimelineView';
+import TimelineView, { TimelineNowButton, TimelineStageStrip, useTimelineColumns, useTimelineScroll } from '../TimelineView';
 import AnnouncedLineup from '../AnnouncedLineup';
 import {
   useMemo,
@@ -90,6 +90,7 @@ export default function ScheduleTimelineView({
   const styles = useStyles();
   const [activePage, setActivePage] = useState(0);
   const carouselRef = useRef<FlatList<Stage>>(null);
+  const columns = useTimelineColumns(visibleStages.length);
   const { searchOpen, filtersOpen, mineActive, stageFilterActive, genreFilterActive } = controls.props;
   const { nowIndicator, scrollToNow, setStripH, onRowsHeight, onScroll, onScrollBeginDrag } = useTimelineScroll({
     timeBounds: hasTimeline ? timeBounds : null,
@@ -136,6 +137,7 @@ export default function ScheduleTimelineView({
         <View onLayout={(e) => setTimelineControlsH(Math.round(e.nativeEvent.layout.height))}>{controls}</View>
         {hasTimeline ? (
           <TimelineStageStrip
+            columns={columns}
             visibleStages={visibleStages}
             timedSets={timedSets}
             timeBounds={timeBounds}
@@ -151,6 +153,7 @@ export default function ScheduleTimelineView({
           <View style={styles.timelineBody}>
             <TimelineView
               key={selectedDay}
+              columns={columns}
               visibleStages={visibleStages}
               timedSets={timedSets}
               timeBounds={timeBounds}
