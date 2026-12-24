@@ -149,13 +149,14 @@ export default function FriendPicksScreen() {
   }, [plan, busy, haptics]);
 
   // `add=1` (the web hash link) jumps to the Add section and gives it screen-reader focus, once.
+  // The section renders only once the profile is in, which can be after the picks.
   useEffect(() => {
-    if (add !== '1' || !comparison || scrolledToAdd.current) return;
+    if (add !== '1' || !canAdd || scrolledToAdd.current) return;
     scrolledToAdd.current = true;
     listRef.current?.scrollToEnd({ animated: false });
     const heading = findNodeHandle(addHeadingRef.current);
     if (heading) AccessibilityInfo.setAccessibilityFocus(heading);
-  }, [add, comparison]);
+  }, [add, canAdd]);
 
   // Sign-in sends the user back to this shared link instead of the home tab.
   const goAuth = (route: '/(auth)/login' | '/(auth)/register') => {

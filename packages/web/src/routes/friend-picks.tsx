@@ -189,13 +189,15 @@ function FriendPicksInner() {
     document.title = payload ? `${payload.username}'s ${payload.festivalName} picks · Festie` : 'Friend picks · Festie';
   }, [payload]);
 
+  const canTick = !!user && !!currentProfile && mine !== undefined && !readOnly;
   const scrolled = useRef(false);
   useEffect(() => {
-    if (!payload || scrolled.current || window.location.hash !== '#add') return;
+    // The add section renders only once the profile is in, which can be after the picks.
+    if (!canTick || scrolled.current || window.location.hash !== '#add') return;
     scrolled.current = true;
     document.getElementById('add')?.scrollIntoView();
     document.getElementById('add-heading')?.focus({ preventScroll: true });
-  }, [payload]);
+  }, [canTick]);
 
   if (ref === null) return <Message text={BAD_LINK} />;
   if (query.isPending) return <PicksSkeleton guest={!user} />;
@@ -212,7 +214,6 @@ function FriendPicksInner() {
   // No festival selected counts as another festival, as on mobile, so Switch is offered.
   const otherFestival = currentFestivalId !== payload.festivalId && !(currentFestivalId === null && festivalsPending);
   const notJoined = !otherFestival && !!user && !currentProfile && !readOnly;
-  const canTick = !!user && !!currentProfile && mine !== undefined && !readOnly;
   const addableCount = comparison.days.flatMap((d) => d.rows).filter((r) => r.addable).length;
   const plan = planSharedPicksAdd(comparison, ticked);
 

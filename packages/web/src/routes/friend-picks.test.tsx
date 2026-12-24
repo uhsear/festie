@@ -171,6 +171,26 @@ describe('FriendPicksView', () => {
     expect(navigate).toHaveBeenLastCalledWith({ to: '/login', search: { next: '/friend-picks?from=tok123#add' } });
   });
 
+  it('opens an add link at the add section even when the profile arrives after the picks', async () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    window.location.hash = '#add';
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+      window.location.hash = '';
+    });
+    Object.assign(storeState, { currentProfile: null });
+    const { rerender } = renderView();
+    await screen.findByText('Two');
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    Object.assign(storeState, { currentProfile: { picks: { s2: 'must' } } });
+    rerender(<FriendPicksView />);
+    expect(await screen.findByRole('heading', { name: 'Add their picks to my picks' })).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toHaveAttribute('id', 'add');
+  });
+
   it('still compares on an archived festival, with nothing to tick or add', async () => {
     readOnly.value = true;
     const { container } = renderView();

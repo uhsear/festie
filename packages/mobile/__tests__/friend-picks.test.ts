@@ -9,6 +9,10 @@ describe('T38 mobile friend picks', () => {
     expect(screen).toContain("add !== '1'");
     expect(screen).toContain('listRef.current?.scrollToEnd');
   });
+  it('waits for the add section before it uses up its one scroll, because the profile can arrive after the picks', () => {
+    expect(screen).toContain("if (add !== '1' || !canAdd || scrolledToAdd.current) return;");
+    expect(screen).toContain('}, [add, canAdd]);');
+  });
 
   it('uses the shared compare and add helpers', () => {
     for (const name of [
