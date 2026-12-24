@@ -17,7 +17,7 @@ describe('map chip row', () => {
   it('packs five chips into a 430 pt screen, with no scroll left over after the last one', () => {
     expect(styleOf('chipRowContent')).toContain('gap: t.spacing[1]');
     expect(styleOf('chipRowContent')).toContain('paddingRight: t.spacing[2]');
-    expect(styleOf('chip')).toContain('paddingHorizontal: 6');
+    expect(styleOf('chip')).toContain('paddingHorizontal: t.spacing[1]');
     expect(styleOf('chip')).toContain('minHeight: 44');
   });
 

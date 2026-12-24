@@ -10,6 +10,7 @@ import { useFestivalUIStore } from '@festie/shared/stores/festivalUIStore';
 import {
   MAP_COPY,
   locationPromptCopy,
+  placeKindLine,
   placeShareText,
   placeWalkLine,
   stageLineupDay,
@@ -50,18 +51,18 @@ export default function PlaceCard({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [copyState, setCopyState] = useState<'copied' | 'failed' | null>(null);
 
-  // Stages with no spot yet have nowhere to lead to, so their card is as inert as on an ended festival.
+  // Stages with no spot yet have nowhere to lead to, so their card has no more actions than on an ended festival.
   const readOnly = useFestivalReadOnly() || !!place.isGroup;
   const sets = useFestivalDataStore((s) => s.sets);
   const stageCount = useFestivalDataStore((s) => s.stages.length);
   const selectedDay = useFestivalUIStore((s) => s.selectedDay);
-  // On an ended festival the lineup is the one thing left to do with a stage.
+  // The lineup is the one thing left to do with a stage on an ended festival, or with stages that have no spot.
   const lineupDay =
-    place.kind === 'stage' && readOnly ? stageLineupDay(place.id, stageCount, sets, selectedDay) : null;
+    place.kind === 'stage' && readOnly ? stageLineupDay(place.memberIds ?? place.id, stageCount, sets, selectedDay) : null;
   const showStageSets = (day: number) => {
     const { clearScheduleFilters, setActiveStages, setSelectedDay } = useFestivalUIStore.getState();
     clearScheduleFilters(); // a saved search or My picks could leave the list empty
-    setActiveStages([place.id]);
+    setActiveStages(place.memberIds ?? [place.id]);
     setSelectedDay(day);
   };
 
@@ -96,6 +97,7 @@ export default function PlaceCard({
   };
 
   const walkLine = placeWalkLine(selfCoord, place);
+  const kind = placeKindLine(place);
 
   return (
     <div
@@ -113,7 +115,7 @@ export default function PlaceCard({
           >
             {place.name}
           </p>
-          {lineupDay === null && <p className="text-xs text-text-secondary">{place.kindLabel}</p>}
+          {kind && (lineupDay === null || place.isGroup) && <p className="text-xs text-text-secondary">{kind}</p>}
           {readOnly ? null : walkLine ? (
             <p className="text-xs text-text-secondary">{walkLine}</p>
           ) : (
@@ -142,7 +144,7 @@ export default function PlaceCard({
           onClick={() => showStageSets(lineupDay)}
           className={buttonClasses({ variant: 'secondary', size: 'sm', className: 'mt-1' })}
         >
-          {MAP_COPY.stageSets}
+          {place.isGroup ? MAP_COPY.groupSets : MAP_COPY.stageSets}
         </Link>
       )}
       {!readOnly && (

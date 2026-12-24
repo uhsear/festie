@@ -58,7 +58,7 @@ describe('map place card layout', () => {
   });
 
   it('leaves out a kind that repeats the name, on screen and when spoken', () => {
-    expect(card).toContain('place.kindLabel.trim().toLowerCase() === place.name.trim().toLowerCase()');
+    expect(card).toContain('const kind = placeKindLine(place);');
     expect(card).toContain("[place.name, kind].filter(Boolean).join(', ')");
     expect(card).toMatch(/\) : kind \? \(\s*<Text style=\{\[styles\.kind, readOnly && styles\.clearsCloseOnly\]\}/);
   });
@@ -102,6 +102,15 @@ describe('map place card on an ended festival', () => {
     expect(lineupDay).toBe(1);
     openStageSets(1);
     expect(calls).toEqual([['clear'], ['stages', ['main']], ['day', 1], ['close'], ['go', '/(tabs)']]);
+  });
+
+  it('opens Lineup on every stage of a group', () => {
+    const { lineupDay, openStageSets, calls } = run({
+      place: { id: 'stages:side', kind: 'stage', isGroup: true, memberIds: ['side', 'main'] }, stageCount: 3,
+    });
+    expect(lineupDay).toBe(1);
+    openStageSets(1);
+    expect(calls).toContainEqual(['stages', ['side', 'main']]);
   });
 
   it('has no row on a live festival or for an amenity', () => {

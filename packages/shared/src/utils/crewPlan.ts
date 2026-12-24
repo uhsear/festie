@@ -236,7 +236,7 @@ export function compareAloneCopy(
 /** What the map says in place of crew layers: sign-in, no crew, or a crew that belongs to another festival. */
 export function mapCrewHintCopy(signedIn: boolean, otherFestivalName: string | null): string {
   if (!signedIn) return 'Sign in and join a crew to see friends and meeting points here.';
-  if (otherFestivalName) return `Your crew is for ${otherFestivalName}. Switch to that festival on the Lineup tab to see it here.`;
+  if (otherFestivalName) return `Your crew is for ${otherFestivalName}. Switch to it on the Lineup tab.`;
   return 'Join a crew to see friends and meeting points here.';
 }
 

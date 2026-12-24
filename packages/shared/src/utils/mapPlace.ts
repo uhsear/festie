@@ -144,6 +144,8 @@ export interface MapPlace {
   amenityType?: AmenityType;
   /** Stages with no spot yet: `coord` is a placeholder, so nothing may lead to it. */
   isGroup?: true;
+  /** The stage ids of a group. */
+  memberIds?: string[];
 }
 
 export function placeFromPin(pin: MapPin): MapPlace {
@@ -157,7 +159,7 @@ export function placeFromPin(pin: MapPin): MapPlace {
     kindLabel,
     coord: { latitude: pin.latitude, longitude: pin.longitude },
     ...(pin.amenityType ? { amenityType: pin.amenityType } : {}),
-    ...(pin.memberIds ? { isGroup: true as const } : {}),
+    ...(pin.memberIds ? { isGroup: true as const, memberIds: pin.memberIds } : {}),
   };
 }
 
@@ -189,24 +191,31 @@ function externalMapUrl(coord: Coord): string {
   return `https://maps.google.com/?q=${round6(coord.latitude)},${round6(coord.longitude)}`;
 }
 
-/** `${name} (${kindLabel}): ${externalMapUrl(coord)}`, without the bracket when the kind repeats the name. */
+/** The kind line, or null when the name already says it in whole words ("Water station" is Water, "Mainstage" is not Stage). */
+export function placeKindLine(place: Pick<MapPlace, 'name' | 'kindLabel'>): string | null {
+  const words = (text: string) => ` ${text.toLowerCase().split(/[^a-z0-9]+/).join(' ').trim()} `;
+  return words(place.name).includes(words(place.kindLabel)) ? null : place.kindLabel;
+}
+
+/** `${name} (${kindLabel}): ${externalMapUrl(coord)}`, without the bracket when the name already says the kind. */
 export function placeShareText(place: MapPlace): string {
-  const kind = place.name.trim().toLowerCase() === place.kindLabel.toLowerCase() ? '' : ` (${place.kindLabel})`;
-  return `${place.name}${kind}: ${externalMapUrl(place.coord)}`;
+  const kind = placeKindLine(place);
+  return `${place.name}${kind ? ` (${kind})` : ''}: ${externalMapUrl(place.coord)}`;
 }
 
 /**
- * The day to open the lineup on for one stage's sets: the chosen day when the stage has a set then, else
- * its first day with one. Null when the stage has no set, or is the only stage: the lineup ignores that filter.
+ * The day to open the lineup on for the sets of one stage, or of a group: the chosen day when it has a set
+ * then, else its first day with one. Null when it has no set, or is every stage: the lineup ignores that filter.
  */
 export function stageLineupDay(
-  stageId: string,
+  stageId: string | readonly string[],
   stageCount: number,
   sets: readonly Pick<FestivalSet, 'stageId' | 'dayIndex'>[],
   selectedDay: number,
 ): number | null {
-  if (stageCount < 2) return null;
-  const days = sets.flatMap((s) => (s.stageId === stageId && s.dayIndex !== undefined ? [s.dayIndex] : []));
+  const ids = [stageId].flat();
+  if (stageCount <= ids.length) return null;
+  const days = sets.flatMap((s) => (ids.includes(s.stageId) && s.dayIndex !== undefined ? [s.dayIndex] : []));
   if (days.length === 0) return null;
   return days.includes(selectedDay) ? selectedDay : Math.min(...days);
 }
@@ -274,9 +283,9 @@ export function farNoticeDistanceM(
   return accuracyM != null && accuracyM > distanceM ? null : distanceM;
 }
 
-/** Notice for a fix outside the festival map, e.g. "You're 120.4 km from EDC Orlando. ..." */
+/** Notice for a fix outside the festival map, e.g. "You're 120.4 km from EDC Orlando, ..." */
 export function farFromFestivalCopy(distanceM: number, festivalName?: string | null): string {
-  return `You're ${formatDistance(distanceM)} from ${festivalName || 'the festival'}. The map shows the festival grounds only.`;
+  return `You're ${formatDistance(distanceM)} from ${festivalName || 'the festival'}, so the map stays there.`;
 }
 
 /** Walk from origin to a stage, against the time left before startMs. */
@@ -441,6 +450,7 @@ export const MAP_COPY = {
   showWay: 'Show the way',
   setMeetingPoint: 'Set as meeting point',
   stageSets: "See this stage's sets",
+  groupSets: "See these stages' sets",
   share: 'Share',
   copied: 'Copied',
   copyFailed: 'Could not copy the link.',

@@ -10,6 +10,7 @@ import {
   artistDisplayName,
   fmtStartsIn,
   locationPromptCopy,
+  placeKindLine,
   placeShareText,
   placeWalkLine,
   resolveFestivalTimeZone,
@@ -57,7 +58,7 @@ export default function MapPlaceCard({
   const styles = useStyles();
   const largeText = useLargeText();
   const router = useRouter();
-  // Stages with no spot yet have nowhere to lead to, so their card is as inert as on an ended festival.
+  // Stages with no spot yet have nowhere to lead to, so their card has no more actions than on an ended festival.
   const readOnly = useFestivalReadOnly() || !!place.isGroup;
   const sets = useFestivalDataStore((s) => s.sets);
   const stageCount = useFestivalDataStore((s) => s.stages.length);
@@ -81,21 +82,21 @@ export default function MapPlaceCard({
       when: `, ${fmtStartsIn(start, nowMs, timeZone)}`,
     });
   }
-  // On an ended festival the lineup is the one thing left to do with a stage.
+  // The lineup is the one thing left to do with a stage on an ended festival, or with stages that have no spot.
   const lineupDay =
-    place.kind === 'stage' && readOnly ? stageLineupDay(place.id, stageCount, sets, selectedDay) : null;
+    place.kind === 'stage' && readOnly ? stageLineupDay(place.memberIds ?? place.id, stageCount, sets, selectedDay) : null;
   const openStageSets = (day: number) => {
     const { clearScheduleFilters, setActiveStages, setSelectedDay } = useFestivalUIStore.getState();
     clearScheduleFilters(); // a saved search or My picks could leave the list empty
-    setActiveStages([place.id]);
+    setActiveStages(place.memberIds ?? [place.id]);
     setSelectedDay(day);
     onClose();
     router.navigate(SCHEDULE_HREF);
   };
   const walkLine = placeWalkLine(selfCoord, place);
+  const stageSetsLabel = place.isGroup ? MAP_COPY.groupSets : MAP_COPY.stageSets;
   // An amenity is often named after its own kind ("Restrooms"); say it once.
-  const kind =
-    place.kindLabel.trim().toLowerCase() === place.name.trim().toLowerCase() ? null : place.kindLabel;
+  const kind = placeKindLine(place);
 
   // The card opens outside the screen reader's focus, so say what a marker tap opened. The walk line
   // is left out: it changes with every GPS fix and would re-announce.
@@ -129,6 +130,12 @@ export default function MapPlaceCard({
         >
           {place.name}
         </Text>
+        {/* The link does not say why a group has no Show the way, so its kind line stays above it. */}
+        {place.isGroup && lineupDay !== null ? (
+          <Text style={[styles.kind, styles.clearsCloseOnly]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {kind}
+          </Text>
+        ) : null}
         {setRows.length ? (
           setRows.map((row) => (
             <AppPressable
@@ -157,10 +164,10 @@ export default function MapPlaceCard({
             onPress={() => openStageSets(lineupDay)}
             style={styles.setRow}
             accessibilityRole="button"
-            accessibilityLabel={MAP_COPY.stageSets}
+            accessibilityLabel={stageSetsLabel}
           >
             <Text style={styles.setText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {MAP_COPY.stageSets}
+              {stageSetsLabel}
             </Text>
             <Ionicons name="chevron-forward" size={t.iconSize.xs} color={t.colors.text.muted} />
           </AppPressable>
