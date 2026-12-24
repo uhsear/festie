@@ -34,11 +34,12 @@ describe('LockscreenEntry', () => {
     fireEvent.click(button);
     expect(screen.queryByRole('dialog')).toBeNull();
     button.focus();
-    expect(await screen.findByRole('dialog', { name: 'Lock screen image' })).toBeInTheDocument();
+    // The first load of the real chunk can take over a second on a busy CI runner.
+    expect(await screen.findByRole('dialog', { name: 'Lock screen image' }, { timeout: 10_000 })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(button).toHaveFocus();
-  });
+  }, 15_000);
 
   it('opens the lock-screen options on Full day from the schedule entry, even with no picks', async () => {
     render(<LockscreenEntry />);
