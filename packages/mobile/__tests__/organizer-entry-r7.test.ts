@@ -35,6 +35,12 @@ describe('organizer entry on mobile (R4-291)', () => {
     expect(manage).toContain('canEditOrgFestival(current.role) && current.status');
   });
 
+  it('says View, not Edit, to a viewer and in a paused organization', () => {
+    expect(manage).toContain("const canEdit = !!current && canEditOrgFestival(current.role) && current.status !== 'suspended';");
+    expect(manage).toContain('label={canEdit ? COPY.edit : COPY.view}');
+    expect(manage).toContain('accessibilityLabel={canEdit ? COPY.editA11y(festival.name) : COPY.viewA11y(festival.name)}');
+  });
+
   it('shares the public link only for a live festival, and no longer has an Open on the web card', () => {
     expect(manage).toContain("status.state === 'live' ? organizerPublicLink(festival.slug) : null");
     expect(manage).toContain('Share.share(');

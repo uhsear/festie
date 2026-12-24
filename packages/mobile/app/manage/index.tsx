@@ -30,9 +30,10 @@ import { TAB_ROLE } from '../../lib/tabRole';
 
 /**
  * Organizer home on mobile: the screen behind Account > Manage your festivals. It mirrors the web /manage
- * states. GET /manage/me first claims every pending membership that matches the confirmed email. Edit and
- * Announcements open the admin screens in `manage` scope. Team, Artists, Organization profile and (owner only)
- * Activity open their own manage screens for the current organization. A long festival list gets a search field.
+ * states. GET /manage/me first claims every pending membership that matches the confirmed email. Edit
+ * (View for a viewer or a paused organization) and Announcements open the admin screens in `manage` scope.
+ * Team, Artists, Organization profile and (owner only) Activity open their own manage screens for the current
+ * organization. A long festival list gets a search field.
  */
 
 /** Web ManageFestivalList.tsx SEARCH_FROM: the search field shows once the organization has more festivals than this. */
@@ -151,7 +152,7 @@ export default function ManageScreen() {
 
   const organizations = me.organizations;
   const current = organizations.find((o) => o.id === orgId) ?? organizations[0];
-  const canCreate = !!current && canEditOrgFestival(current.role) && current.status !== 'suspended';
+  const canEdit = !!current && canEditOrgFestival(current.role) && current.status !== 'suspended';
   const mine = (festivals ?? []).filter((f) => !f.deleted && f.organizationId === current?.id);
   // A carried-over query keeps the field visible so it can always be edited or cleared.
   const searchable = mine.length > SEARCH_FROM || query.trim() !== '';
@@ -193,7 +194,7 @@ export default function ManageScreen() {
   } else if (!festivals) {
     body = me.emailConfirmed ? <LoadingState label={COPY.festivalsLoading} /> : null;
   } else if (mine.length === 0) {
-    const empty = canCreate ? COPY.noFestivalsCanCreate : COPY.noFestivals;
+    const empty = canEdit ? COPY.noFestivalsCanCreate : COPY.noFestivals;
     body = <EmptyState icon="calendar-outline" title={empty.title} message={empty.message} />;
   } else {
     body = shown.length === 0 ? (
@@ -213,10 +214,10 @@ export default function ManageScreen() {
           <Text style={styles.meta}>{organizerFestivalDates(festival)}</Text>
           <View style={styles.actions}>
             <Button
-              label={COPY.edit}
+              label={canEdit ? COPY.edit : COPY.view}
               variant="secondary"
               size="sm"
-              accessibilityLabel={COPY.editA11y(festival.name)}
+              accessibilityLabel={canEdit ? COPY.editA11y(festival.name) : COPY.viewA11y(festival.name)}
               onPress={() => router.push({ pathname: '/admin/festival-edit', params: { id: festival.id, scope: 'manage', orgId: current.id } })}
             />
             {announcementsOpen ? (
@@ -313,7 +314,7 @@ export default function ManageScreen() {
           ) : null}
         </View>
       ) : null}
-      {canCreate ? (
+      {canEdit ? (
         <Button label={COPY.newFestival} onPress={() => router.push({ pathname: '/admin/festival-edit', params: { scope: 'manage', orgId: current.id } })} />
       ) : null}
       {deleteNote ? (
