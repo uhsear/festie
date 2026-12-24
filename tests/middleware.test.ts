@@ -802,6 +802,37 @@ describe('middleware: idempotency key logic', () => {
     assert.equal(resB.replayed, null);
   });
 
+  for (const status of [503, 429]) {
+    it(`only one of two waiting duplicates of a ${status} runs, and the other replays it`, async () => {
+      const { middleware } = makeIdem();
+      const req = { method: 'POST', headers: { 'idempotency-key': `k-${status}-two` }, ip: '1.2.3.4' };
+      let executions = 0;
+      let finishA: any;
+      let finishB: any;
+      const resA = mkIdemRes();
+      middleware(req, resA, () => {
+        executions += 1;
+        finishA = () => resA.status(status).json({ error: 'failed' });
+      });
+      const resB = mkIdemRes();
+      middleware(req, resB, () => {
+        executions += 1;
+        finishB = () => resB.json({ id: 'expense-1' });
+      });
+      const resC = mkIdemRes();
+      middleware(req, resC, () => { executions += 1; });
+
+      finishA();
+      await new Promise((r) => setImmediate(r));
+      assert.equal(executions, 2, 'only B executes after A failed');
+
+      finishB();
+      await new Promise((r) => setImmediate(r));
+      assert.deepEqual(resC.body, { id: 'expense-1' });
+      assert.equal(resC.replayed, 'true');
+    });
+  }
+
   it('an entry older than ttl re-executes', async (t) => {
     t.mock.timers.enable({ apis: ['Date'] });
     const { middleware } = createIdempotencyMiddleware({ ttl: 50, maxEntries: 5000 });

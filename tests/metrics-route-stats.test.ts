@@ -5,6 +5,7 @@ import request from 'supertest';
 
 import { createMetrics, httpRouteStats, metricsMiddleware } from '../lib/metrics.js';
 import createAdminMetricsRoutes from '../routes/admin-metrics.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 // prom-client keeps one global registry per process, so createMetrics() runs once per test file.
 const metrics: any = createMetrics();
@@ -124,9 +125,9 @@ describe('GET /internal/metrics-json', () => {
     const deps: any = {
       adminAuth: (_req: any, _res: any, next: any) => next(),
       setNoStore() {},
-      sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-      sendError: (res: any, status: number, message: string) => res.status(status).json({ data: null, error: { message } }),
-      ErrorCodes: { FORBIDDEN: 'FORBIDDEN' },
+      sendSuccess,
+      sendError,
+      ErrorCodes,
       metrics: { totalRequests: 5, statusCodes: {} },
       promMetrics: metrics,
     };

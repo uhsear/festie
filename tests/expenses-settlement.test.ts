@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { describe, test, mock } from 'node:test';
 import express from 'express';
 import request from 'supertest';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const noop = () => {};
 const noopMw = (_req: any, _res: any, next: any) => next();
@@ -23,10 +24,9 @@ function buildDeps(overrides: { expense?: any; members?: any[] } = {}) {
       req.user = { userId: 'user-1' };
       next();
     },
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) =>
-      res.status(status).json({ data: null, error: { message, status, code } }),
-    ErrorCodes: { INVALID_INPUT: 'INVALID_INPUT', NOT_FOUND: 'NOT_FOUND', FORBIDDEN: 'FORBIDDEN', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: () => noopMw,
     sanitizeIdentifier: (s: string) => s,
     schemas: {},

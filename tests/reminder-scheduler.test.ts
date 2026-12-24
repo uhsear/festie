@@ -130,7 +130,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
             id: 'fp-1',
             userId: 'user-1',
             remindersJson: JSON.stringify({ 'set-1': 15 }),
-            picksJson: '{}',
           }],
         };
       }
@@ -200,7 +199,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
             id: 'fp-1',
             userId: 'user-1',
             remindersJson: JSON.stringify({ 'set-1': 15 }),
-            picksJson: '{}',
           }],
         };
       }
@@ -264,7 +262,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
             id: 'fp-1',
             userId: 'user-1',
             remindersJson: JSON.stringify({ 'set-1': 15 }),
-            picksJson: '{}',
           }],
         };
       }
@@ -316,7 +313,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
           rows: [{
             id: 'fp-1', userId: 'u1',
             remindersJson: JSON.stringify({ 'set-1': 15 }),
-            picksJson: '{}',
           }],
         };
       }
@@ -347,7 +343,7 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
       }
       if (sql.includes('festival_profiles')) {
         return {
-          rows: [{ id: 'fp-1', userId: 'u1', remindersJson: '{invalid json', picksJson: '{}' }],
+          rows: [{ id: 'fp-1', userId: 'u1', remindersJson: '{invalid json' }],
         };
       }
       return { rows: [] };
@@ -405,7 +401,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
             id: 'fp-1',
             userId: 'user-1',
             remindersJson: JSON.stringify({ 'set-1': 15 }),
-            picksJson: '{}',
           }],
         };
       }
@@ -440,7 +435,7 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
           return { rows: [{ id: 'set-1', day_index: 0, artist: 'DJ Alpha', artists: null, stage_id: null, startTime, endTime: '23:59' }] };
         }
         if (sql.includes('festival_profiles')) {
-          return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: JSON.stringify({ 'set-1': 15 }), picksJson: '{}' }] };
+          return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: JSON.stringify({ 'set-1': 15 }) }] };
         }
         return { rows: [] };
       });
@@ -509,7 +504,7 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
           return { rows: [{ id: 'set-1', day_index: 0, artist: 'A', artists: null, stage_id: 's1', startTime, endTime: '23:00' }] };
         }
         if (sql.includes('festival_profiles')) {
-          return { rows: [{ id: 'fp-1', userId: 'u1', remindersJson: JSON.stringify({ 'set-1': 15 }), picksJson: '{}', setReminders }] };
+          return { rows: [{ id: 'fp-1', userId: 'u1', remindersJson: JSON.stringify({ 'set-1': 15 }), setReminders }] };
         }
         return { rows: [] };
       });
@@ -558,6 +553,18 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
     assert.deepEqual(lineupQueries, []);
   });
 
+  it('does not load the unused picks document on a tick', async () => {
+    const queries: string[] = [];
+    const query = async (sql: string) => {
+      queries.push(sql);
+      return { rows: sql.includes('FROM festivals') ? [{ id: 'f1', name: 'F' }] : [] };
+    };
+    await createReminderScheduler(makeDeps({ pool: { query } })).tick();
+    const profileSql = queries.find((q) => q.includes('festival_profiles'));
+    assert.ok(profileSql, 'the profiles query ran');
+    assert.doesNotMatch(profileSql, /picks_json/);
+  });
+
   it('reads only festivals with a day within 2 days of today', { skip }, async () => {
     await ensureTestSchema(TEST_DATABASE_URL!);
     const run = `rs${Date.now().toString(36)}`;
@@ -600,7 +607,7 @@ describe('reminder-scheduler: after-midnight sets', () => {
       }
       if (sql.includes('festival_profiles')) {
         const reminders = Object.fromEntries(startTimes.map((_, i) => [`set-${i + 1}`, 15]));
-        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: JSON.stringify(reminders), picksJson: '{}' }] };
+        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: JSON.stringify(reminders) }] };
       }
       return { rows: [] };
     });
@@ -701,7 +708,7 @@ describe('reminder-scheduler: overlapping ticks', () => {
         return { rows: [{ id: 'set-1', day_index: 0, artist: 'DJ Alpha', artists: null, stage_id: null, startTime }] };
       }
       if (sql.includes('festival_profiles')) {
-        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: { 'set-1': 15 }, picksJson: '{}' }] };
+        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: { 'set-1': 15 } }] };
       }
       return { rows: [] };
     });
@@ -742,7 +749,7 @@ describe('reminder-scheduler: bounded parallel sends', () => {
     const setDate = new Date(startClock.getHours() < 6 ? setStartMs - 86_400_000 : setStartMs);
     const date = `${setDate.getFullYear()}-${String(setDate.getMonth() + 1).padStart(2, '0')}-${String(setDate.getDate()).padStart(2, '0')}`;
     const startTime = `${String(startClock.getHours()).padStart(2, '0')}:${String(startClock.getMinutes()).padStart(2, '0')}`;
-    const profiles = Array.from({ length: 25 }, (_, i) => ({ id: `fp-${i}`, userId: `user-${i}`, remindersJson: { 'set-1': 15 }, picksJson: '{}' }));
+    const profiles = Array.from({ length: 25 }, (_, i) => ({ id: `fp-${i}`, userId: `user-${i}`, remindersJson: { 'set-1': 15 } }));
     const queryFn = async (sql: string) => {
       if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
       if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'Day 1', date }] };
@@ -782,7 +789,7 @@ describe('reminder-scheduler: quiet hours', () => {
         return { rows: [{ id: 'set-1', day_index: 0, artist: 'DJ Alpha', artists: null, stage_id: null, startTime, endTime: '23:59' }] };
       }
       if (sql.includes('festival_profiles')) {
-        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: JSON.stringify({ 'set-1': 15 }), picksJson: '{}', setReminders }] };
+        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: JSON.stringify({ 'set-1': 15 }), setReminders }] };
       }
       return { rows: [] };
     });
@@ -832,7 +839,7 @@ describe('reminder-scheduler: catch-up after a failed tick', () => {
         return { rows: [{ id: 'set-1', day_index: 0, artist: 'DJ Alpha', artists: null, stage_id: null, startTime }] };
       }
       if (sql.includes('festival_profiles')) {
-        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: { 'set-1': 15 }, picksJson: '{}' }] };
+        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: { 'set-1': 15 } }] };
       }
       return { rows: [] };
     });

@@ -11,6 +11,7 @@ import express from 'express';
 import request from 'supertest';
 
 import { schemas, validate, validateParams, validateQuery } from '../lib/schemas.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { ioEmitter } from './_io-emitter';
 
 const noop = () => {};
@@ -22,17 +23,9 @@ function buildDeps() {
       req.user = { userId: 'outsider', username: 'outsider' };
       next();
     },
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) =>
-      res.status(status).json({ data: null, error: { message, status, code } }),
-    ErrorCodes: {
-      INVALID_INPUT: 'INVALID_INPUT',
-      NOT_FOUND: 'NOT_FOUND',
-      FORBIDDEN: 'FORBIDDEN',
-      CONFLICT: 'CONFLICT',
-      INTERNAL_ERROR: 'INTERNAL_ERROR',
-      SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
-    },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: () => (_req: any, _res: any, next: any) => next(),
     sanitizeIdentifier: (s: string) => s,
     createOpaqueId: () => 'opaque-1',

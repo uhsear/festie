@@ -9,6 +9,7 @@ import express from 'express';
 import request from 'supertest';
 import { createAnalyticsStore } from '../lib/db/stores/analytics.js';
 import createAdminStatusRoutes from '../routes/admin-status.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const FESTIVAL = {
   id: 'f1',
@@ -44,10 +45,9 @@ function makeApp({ pool = { query: queryMock() } as any, festival = FESTIVAL as 
     config: {},
     log: { info() {}, warn() {}, error() {}, debug() {} },
     setNoStore: (res: any) => res.setHeader('Cache-Control', 'no-store'),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) =>
-      res.status(status).json({ data: null, error: { message, code } }),
-    ErrorCodes: { NOT_FOUND: 'NOT_FOUND', SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     adminAuth: (_req: any, res: any, next: any) => (isAdmin ? next() : res.status(403).json({ data: null })),
     stores: {
       festivals: { getById: mock.fn(async (id: string) => (id === festival?.id ? festival : null)) },

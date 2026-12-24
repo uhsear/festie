@@ -4,6 +4,7 @@ import express from 'express';
 import request from 'supertest';
 import createAdminStatusRoutes from '../routes/admin-status.js';
 import { loadConfig } from '../lib/config.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 function makeApp(label: string | undefined, isAdmin = true) {
   const deps: any = {
@@ -11,9 +12,9 @@ function makeApp(label: string | undefined, isAdmin = true) {
     config: { FESTIE_ENV_LABEL: label },
     log: { info() {}, warn() {}, error() {}, debug() {} },
     setNoStore: (res: any) => res.setHeader('Cache-Control', 'no-store'),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, msg: string) => res.status(status).json({ data: null, error: { message: msg } }),
-    ErrorCodes: {},
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     adminAuth: (_req: any, res: any, next: any) => (isAdmin ? next() : res.status(403).json({ data: null })),
   };
   const app = express();

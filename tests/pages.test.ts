@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { readFileSync } from 'node:fs';
 
 import { PAGE_THEME_CSP_HASH } from '../lib/page-theme-script';
+import { sendError, ErrorCodes } from '../lib/response';
 import createPageRoutes from '../routes/pages';
 
 // ---------------------------------------------------------------------------
@@ -91,8 +92,8 @@ function buildDeps(overrides: any = {}) {
       error: mock.fn(),
       debug: mock.fn(),
     },
-    sendError: (res: any, status: any, msg: any, code: any) => res.status(status).json({ data: null, error: { message: msg, status, code: code || 'ERROR' } }),
-    ErrorCodes: { NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendError,
+    ErrorCodes,
     ...overrides,
   };
 }

@@ -239,7 +239,6 @@ function createReminderScheduler({ pool, notificationService, log, config }: any
             fp.id,
             fp.user_id AS "userId",
             fp.reminders_json AS "remindersJson",
-            fp.picks_json AS "picksJson",
             np.set_reminders AS "setReminders",
             np.must_see_reminder_minutes AS "mustSeeLead",
             CASE WHEN np.must_see_reminder_minutes IS NULL THEN '[]'::jsonb ELSE

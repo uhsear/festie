@@ -5,6 +5,7 @@ import { describe, test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
 import createProfilesRoutes from '../routes/profiles.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const noop = () => {};
 const pass = (_req: any, _res: any, next: any) => next();
@@ -34,9 +35,9 @@ function setup() {
     },
     normalizePickPayload: (picks: any) => ({ value: picks }),
     serializeOwnProfile: (p: any) => p,
-    sendSuccess: (res: any, data: any) => res.json({ data }),
-    sendError: (res: any, status: number, message: string) => res.status(status).json({ error: message }),
-    ErrorCodes: {},
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: () => pass,
     emitter: { profileUpdated: noop },
     schemas: {},

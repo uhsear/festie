@@ -18,6 +18,7 @@ import { after, afterEach, describe, mock, test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
 import createFestivalsRoutes from '../routes/festivals.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 import { pollAuditRows } from './_audit-rows';
 
@@ -99,10 +100,9 @@ describe('set times: PUT and publish send no festival-wide alert', () => {
       publishChecklist: () => [],
       sanitizeFestivalPayload: (body: any, current: any) => ({ ...current, ...body }),
       getRequestIp: () => '127.0.0.1',
-      sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-      sendError: (res: any, status: number, message: string, code: string) =>
-        res.status(status).json({ data: null, error: { message, code } }),
-      ErrorCodes: { NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR', INVALID_INPUT: 'INVALID_INPUT' },
+      sendSuccess,
+      sendError,
+      ErrorCodes,
       rateLimit: pass,
       stores: {
         festivals: {

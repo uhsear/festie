@@ -10,6 +10,7 @@ import express from 'express';
 import request from 'supertest';
 import createFestivalsRoutes from '../routes/festivals.js';
 import { sendOrganizationStatusEmail, sendPublishDecisionEmail } from '../lib/email.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const pass = () => (req: any, _res: any, next: any) => {
   req.validatedBody = req.body;
@@ -126,9 +127,9 @@ describe('the routes send one decision email per owner', () => {
       getFestivalById: async () => festival,
       publishChecklist: () => [],
       getRequestIp: () => '127.0.0.1',
-      sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-      sendError: (res: any, status: number, message: string, code: string) => res.status(status).json({ data: null, error: { message, code } }),
-      ErrorCodes: { NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR', CONFLICT: 'CONFLICT', FORBIDDEN: 'FORBIDDEN' },
+      sendSuccess,
+      sendError,
+      ErrorCodes,
       rateLimit: pass,
       stores: {
         festivals: { publish: async () => ({ publishedAt: '2026-11-20T00:00:00.000Z' }) },

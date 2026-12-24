@@ -4,6 +4,7 @@ import http from 'http';
 import express from 'express';
 
 import createHealthCoreRoutes from '../routes/health-core.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -23,9 +24,9 @@ function makeDeps(overrides: any = {}) {
       MAX_NOTE_LENGTH: 500,
       MAX_STATUS_TEXT: 100,
     },
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, msg: string, code: string, _details: any, data: any = null) => res.status(status).json({ data, error: { message: msg, status, code: code || 'ERROR' } }),
-    ErrorCodes: { MISSING_FIELD: 'MISSING_FIELD', INVALID_INPUT: 'INVALID_INPUT', SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: () => (req: any, res: any, next: any) => next(),
     redis: overrides.redis || null,
     ...overrides,

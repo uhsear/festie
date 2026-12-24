@@ -12,6 +12,7 @@ import express from 'express';
 import request from 'supertest';
 
 import { schemas, validate, validateParams } from '../lib/schemas.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { ioEmitter } from './_io-emitter';
 
 function noop() {}
@@ -42,10 +43,9 @@ function makeApp(over: { member?: boolean; dayCount?: number; userId?: string } 
       next();
     },
     sanitizeIdentifier: (s: any) => (typeof s === 'string' ? s.trim() : ''),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: any, msg: any, code: any) =>
-      res.status(status).json({ data: null, error: { message: msg, status, code } }),
-    ErrorCodes: { FORBIDDEN: 'FORBIDDEN', VALIDATION_ERROR: 'VALIDATION_ERROR', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: () => (_req: any, _res: any, next: any) => next(),
     validate,
     validateParams,
