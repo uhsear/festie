@@ -838,6 +838,16 @@ describe('CrewMap place card and Nearest', () => {
       expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
     });
 
+    it('ends on a mouse wheel, whose zoom starts without the event that caused it', async () => {
+      await farAway();
+      const handler = (type: string) => mapInstances[0]!.on.mock.calls.find((c) => c[0] === type)?.[1] as ((e: object) => void) | undefined;
+      act(() => {
+        handler('wheel')?.({ originalEvent: new Event('wheel') });
+        handler('movestart')?.({});
+      });
+      expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    });
+
     it('does not come back when a place card closes', async () => {
       extractStagePins.mockReturnValue([STAGE_PIN]);
       await farAway();

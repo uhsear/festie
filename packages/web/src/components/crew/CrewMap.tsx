@@ -729,11 +729,12 @@ export default function CrewMap({
           map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
           setStatus('ready');
         });
-        // The far notice says the map stays at the festival, so it ends when the user moves the map. Only a
-        // user's move carries the event that caused it.
+        // The far notice says the map stays at the festival, so it ends when the user moves the map. A move the
+        // map makes itself has no original event. Neither has a mouse-wheel zoom, so the wheel is heard directly.
         map.on('movestart', (e) => {
           if (e.originalEvent) setFarNoticeM(null);
         });
+        map.on('wheel', () => setFarNoticeM(null));
         // Authoring: report each map click's coord to the current handler (if
         // any). Wired once; the ref keeps it pointing at the latest callback.
         map.on('click', (e) => {
