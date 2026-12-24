@@ -117,7 +117,7 @@ export default function SchedulePollComposer({ festivalIsCurrent, onSubmit, isSu
           </h3>
           <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={onCancel} />
         </div>
-        <p className="text-sm text-text-muted">
+        <p tabIndex={-1} data-focus-sink data-reveal-focus className="text-sm text-text-muted">
           {scheduleSlotsEmptyReason(festivalIsCurrent, sets.length)}
         </p>
       </div>

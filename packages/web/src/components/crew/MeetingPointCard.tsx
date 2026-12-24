@@ -53,7 +53,7 @@ export default function MeetingPointCard({
         className={`w-5 h-5 shrink-0 mt-0.5 ${isEmergency ? 'text-accent-coral-strong' : 'text-text-secondary'}`}
         aria-hidden="true"
       />
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-[min(10rem,calc(100%-2rem))]">
         <div className="flex flex-wrap items-center gap-x-2">
           <span className="font-semibold text-text-primary break-words min-w-0">{p.label}</span>
           <span className="text-xs text-text-muted uppercase tracking-wide whitespace-nowrap">{meta.label}</span>
@@ -104,8 +104,8 @@ export default function MeetingPointCard({
           </div>
         )}
       </div>
-      {/* Under 480px the buttons drop to their own row so the title keeps the width. */}
-      <div className="flex basis-full items-center justify-end gap-1 shrink-0 min-[480px]:basis-auto">
+      {/* Under 480px, or when large text leaves the title too little room, the buttons drop to their own row. */}
+      <div className="flex flex-wrap basis-full items-center justify-end gap-1 ml-auto min-[480px]:basis-auto">
         <Button
           type="button"
           variant="secondary"

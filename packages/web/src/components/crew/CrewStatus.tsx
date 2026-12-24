@@ -24,6 +24,7 @@ import {
 } from '@festie/shared/utils';
 import { CREW_STATUS_HONESTY } from '@festie/shared/constants';
 import { useToast } from '../../lib/toastContext';
+import { useRevealForm } from '../../hooks/useRevealForm';
 import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
@@ -103,6 +104,10 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
 
   const [showPresets, setShowPresets] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  // Both hand focus back to the trigger (id share-status-new), which unmounts while either is open.
+  // A send can wait 10 s for GPS, so closing must not scroll the page back.
+  const presetsRef = useRevealForm(showPresets ? 'new' : null, 'share-status-', true);
+  const formRef = useRevealForm<HTMLFormElement>(showForm ? 'new' : null, 'share-status-', true);
   const [targetId, setTargetId] = useState<string>('');
   const [manualEta, setManualEta] = useState<string>('');
   const [note, setNote] = useState('');
@@ -255,7 +260,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
           <Navigation className="w-4 h-4 text-accent-aqua" aria-hidden="true" /> Crew status
         </h3>
         {!showForm && !showPresets && (
-          <Button variant="secondary" onClick={() => setShowPresets(true)} className="text-xs">
+          <Button id="share-status-new" variant="secondary" onClick={() => setShowPresets(true)} className="text-xs">
             {mine ? 'Update mine' : 'Share status'}
           </Button>
         )}
@@ -267,7 +272,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
       </p>
 
       {showPresets && (
-        <div className={inlineFormCard}>
+        <div ref={presetsRef} className={inlineFormCard}>
           <div className="flex items-center justify-between">
             <span className="font-semibold text-sm text-text-primary">Share my status</span>
             <button
@@ -280,12 +285,13 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
             </button>
           </div>
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Status presets">
-            {CREW_STATUS_PRESETS.filter((p) => p.key !== 'at-stage' || stageName).map((p) => {
+            {CREW_STATUS_PRESETS.filter((p) => p.key !== 'at-stage' || stageName).map((p, i) => {
               const { Icon } = STATUS_META[p.key];
               return (
                 <button
                   key={p.key}
                   type="button"
+                  data-reveal-focus={i === 0 ? '' : undefined}
                   disabled={busy}
                   onClick={() => sendPreset(p.key)}
                   className="px-2 py-2 rounded-xl border border-border bg-bg-card text-text-secondary hover:border-border-light text-xs font-medium min-h-11 flex items-center gap-2 text-left transition-colors"
@@ -300,7 +306,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
       )}
 
       {showForm && (
-        <form onSubmit={submit} className={inlineFormCard}>
+        <form ref={formRef} onSubmit={submit} className={inlineFormCard}>
           <div className="flex items-center justify-between">
             <span className="font-semibold text-sm text-text-primary">On my way</span>
             <button
