@@ -162,7 +162,11 @@ export function matchCandidateSets(
 const SAMPLE = 3;
 const nameList = (names: string[]) =>
   names.length > SAMPLE ? `${names.slice(0, SAMPLE).join(', ')} and ${names.length - SAMPLE} more` : names.join(', ');
-const entryName = (e: LineupEntry) => e.displayName || e.artists.map((a) => a.name).join(' b2b ');
+
+/** The poster name, or the artists joined with the festival's B2B separator. */
+export function lineupEntryName(entry: Pick<LineupEntry, 'displayName' | 'artists'>, separator?: string): string {
+  return entry.displayName || (entry.artists ?? []).map((artist) => artist.name).join(` ${separator || 'b2b'} `);
+}
 
 /**
  * Heads-up lines for the save summary, computed on the form state. `savedDays` are the days as
@@ -175,6 +179,7 @@ export function lineupNotices(
   savedDays?: CoverDay[],
 ): string[] {
   const notices: string[] = [];
+  const entryName = (e: LineupEntry) => lineupEntryName(e, separator);
   const cover = coverLineup(lineup, days, separator);
   const unmatched = lineup.filter((e) => cover[e.id]!.state === 'announced');
   const anySets = days.some((d) => (d.sets ?? []).length > 0);

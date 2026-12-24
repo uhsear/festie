@@ -44,6 +44,17 @@ describe('DP-35 set card spine (source-level guards)', () => {
     expect(card).toContain('`Pick ${artistName}`');
   });
 
+  it('keeps one node per option, so the tapped button becomes the pill, and animates only a touched card', () => {
+    expect(card).toContain('const options = expanded ? PRIORITY_BUTTONS : chosen ? [chosen] : [];');
+    expect(card).toContain('if (!touched) return pill;');
+    expect(card).toContain('pickTouched && !unscheduled ? SlideBeside : Fragment');
+  });
+
+  it('shows the clock for a queued pick only, so an online save swaps no icon', () => {
+    expect(card.match(/'time-outline'/g)).toHaveLength(2);
+    expect(card.match(/pending === 'queued' \? 'time-outline'/g)).toHaveLength(2);
+  });
+
   it('shows nothing when read-only without a pick, and a plain label with one', () => {
     expect(card).toContain('if (readOnly && !chosen) return null;');
     expect(card).toMatch(/if \(readOnly\) \{\s*return \(\s*<View style=\{pillStyle\} accessible accessibilityRole="text"/);

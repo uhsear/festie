@@ -54,6 +54,7 @@ import { safeStageColor } from '../../lib/stageColor';
 import { priorityColor } from '../../lib/priorityColor';
 import { undoNotifier } from '../../lib/undoNotifier';
 import { setReturnTo } from '../../lib/returnTo';
+import { chunkCells, useColumns } from '../../lib/columns';
 import { CONCEPT_IONICON } from '../../lib/conceptIcons';
 import ScreenHeader from '../../components/ScreenHeader';
 import StaleRow from '../../components/StaleRow';
@@ -93,6 +94,9 @@ type Row =
   | { kind: 'gap'; key: string; minutes: number }
   | { kind: 'meet'; key: string; label: string; location: string; timeLabel: string }
   | { kind: 'planItem'; key: string; item: PlanListItem; listKind: PlanListKind };
+type SetRow = Extract<Row, { kind: 'set' }>;
+/** A list row as drawn: on a wide screen, neighbouring sets share one. */
+type GridRow = Row | { kind: 'cells'; key: string; items: SetRow[] };
 
 const colorOf = (t: Parameters<typeof priorityColor>[0], p?: Priority) => (p ? priorityColor(t, p) : undefined);
 
@@ -176,7 +180,7 @@ function PicksScreen() {
   const readOnly = useFestivalReadOnly();
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [listenOpen, setListenOpen] = useState(false);
-  const listRef = useRef<FlatList<Row>>(null);
+  const listRef = useRef<FlatList<GridRow>>(null);
   // The clash chip on the schedule opens this tab with show=clashes.
   const { show } = useLocalSearchParams<{ show?: string }>();
   const [clashY, setClashY] = useState<number | null>(null);
@@ -389,11 +393,17 @@ function PicksScreen() {
     conflictGroups,
   ]);
 
+  // My day stays one column: its walk, gap and meet rows sit between the sets and show an order in time.
+  const cols = useColumns(300);
+  const gridRows = useMemo(
+    () => chunkCells(listRows, myDayMode ? 1 : cols, (row) => row.kind === 'set'),
+    [listRows, myDayMode, cols],
+  );
+
   const handlePickChange = useCallback(
     (set: FestivalSet, priority: Priority | null) => {
       if (!currentFestival || readOnly) return;
       if (priority === null) {
-        haptics.select();
         clearPick(set.id, artistDisplayName(set, currentFestival.b2bSeparator));
       } else {
         savePick(currentFestival.id, set.id, priority).catch((e) => {
@@ -479,8 +489,43 @@ function PicksScreen() {
     [bulkAdd, bulkPriority, haptics],
   );
 
+  const renderCard = useCallback(
+    // No Reanimated entering/exiting/layout on rows: FlatList recycles and
+    // re-mounts rows while scrolling, so each one replayed its animation and
+    // the layout transition re-measured every visible row on each pick change.
+    (item: SetRow) => (
+      <SetCardMobile
+        set={item.set}
+        stageName={getStageName(item.set.stageId) || ''}
+        stageColor={safeStageColor(getStageColor(item.set.stageId), t.colors.text.muted)}
+        myPick={getMyPick(item.set.id)}
+        onPickChange={(priority) => handlePickChange(item.set, priority)}
+        onPress={() => router.push(`/set/${item.set.id}`)}
+        hasConflict={conflictIds.has(item.set.id)}
+        clashLabel={clashBadges.get(item.set.id)?.label}
+        hasNote={!!getMyNote(item.set.id)}
+        b2bSeparator={currentFestival?.b2bSeparator}
+        onListen={() => router.push(`/set/${item.set.id}?listen=1`)}
+        reminderMinutes={getMyReminder(item.set.id)}
+      />
+    ),
+    [
+      getStageName,
+      getStageColor,
+      getMyPick,
+      getMyNote,
+      getMyReminder,
+      handlePickChange,
+      conflictIds,
+      clashBadges,
+      router,
+      t,
+      currentFestival?.b2bSeparator,
+    ],
+  );
+
   const renderItem = useCallback(
-    ({ item }: { item: Row }) => {
+    ({ item }: { item: GridRow }) => {
       if (item.kind === 'group') {
         return (
           <AppPressable
@@ -539,45 +584,27 @@ function PicksScreen() {
           />
         );
       }
-      // No Reanimated entering/exiting/layout on rows: FlatList recycles and
-      // re-mounts rows while scrolling, so each one replayed its animation and
-      // the layout transition re-measured every visible row on each pick change.
-      return (
-        <SetCardMobile
-          set={item.set}
-          stageName={getStageName(item.set.stageId) || ''}
-          stageColor={safeStageColor(getStageColor(item.set.stageId), t.colors.text.muted)}
-          myPick={getMyPick(item.set.id)}
-          onPickChange={(priority) => handlePickChange(item.set, priority)}
-          onPress={() => router.push(`/set/${item.set.id}`)}
-          hasConflict={conflictIds.has(item.set.id)}
-          clashLabel={clashBadges.get(item.set.id)?.label}
-          hasNote={!!getMyNote(item.set.id)}
-          b2bSeparator={currentFestival?.b2bSeparator}
-          onListen={() => router.push(`/set/${item.set.id}?listen=1`)}
-          reminderMinutes={getMyReminder(item.set.id)}
-        />
-      );
+      if (item.kind === 'cells') {
+        return (
+          <View style={styles.cellRow}>
+            {item.items.map((cell) => (
+              <View key={cell.key} style={styles.cell}>
+                {renderCard(cell)}
+              </View>
+            ))}
+            {/* Empty cells keep a lone last card at its column width. */}
+            {Array.from({ length: cols - item.items.length }, (_, i) => (
+              <View key={i} style={styles.cell} />
+            ))}
+          </View>
+        );
+      }
+      return renderCard(item);
     },
-    [
-      styles,
-      separator,
-      getStageName,
-      getStageColor,
-      getMyPick,
-      getMyNote,
-      getMyReminder,
-      handlePickChange,
-      conflictIds,
-      clashBadges,
-      router,
-      t,
-      toggleCollapse,
-      currentFestival?.b2bSeparator,
-    ],
+    [styles, separator, getStageName, router, t, toggleCollapse, renderCard, cols],
   );
 
-  const keyExtractor = useCallback((item: Row) => item.key, []);
+  const keyExtractor = useCallback((item: GridRow) => item.key, []);
 
   const handleRefresh = useCallback(async () => {
     if (currentFestival) {
@@ -861,7 +888,7 @@ function PicksScreen() {
       <>
       <FlatList
         ref={listRef}
-        data={listRows}
+        data={gridRows}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
         contentContainerStyle={listContentStyle}

@@ -98,6 +98,14 @@ describe('lineupNotices', () => {
     const out = lineupNotices([entry('1', 'A'), entry('2', 'B'), entry('3', 'C'), entry('4', 'D'), entry('5', 'E')], [day('Fri', ['A'])], 'b2b');
     expect(out).toEqual(['4 announced acts have no matching set: B, C, D and 1 more. Fix the spelling, or link the set by hand.']);
   });
+  it('joins a back-to-back act with the festival separator', () => {
+    const duo = { ...entry('1', 'A', 'cancelled'), artists: [{ name: 'A' }, { name: 'B' }] };
+    const open = { ...duo, id: '2', status: 'announced', artists: [{ name: 'C' }, { name: 'D' }] } as LineupEntry;
+    expect(lineupNotices([duo, open], [day('Fri', ['A x B'])], 'x')).toEqual([
+      '1 announced act has no matching set: C x D. Fix the spelling, or link the set by hand.',
+      'A x B is cancelled but still has 1 set on Fri.',
+    ]);
+  });
   it('names acts that a removed set unschedules, and cancelled acts that still have a set', () => {
     const saved = [day('Fri', ['A', 'X'])];
     const out = lineupNotices([entry('1', 'A'), entry('2', 'X', 'cancelled')], [day('Fri', ['X'])], 'b2b', saved);

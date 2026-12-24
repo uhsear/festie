@@ -9,6 +9,7 @@
  */
 
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import createFestivalsStore from '../lib/db/stores/festivals.js';
 import { describe, test, mock, beforeEach, afterEach } from 'node:test';
 import request from 'supertest';
@@ -128,6 +129,7 @@ function makeMockDeps(overrides: any = {}) {
         create: mock.fn(async (d) => d),
         getById: mock.fn(async () => null),
         getByUsername: mock.fn(async () => null),
+        emailInUse: mock.fn(async () => false),
         countActive: mock.fn(async () => 0),
         update: mock.fn(async (id, data) => ({ id, username: data.username || 'testuser', ...data })),
         findDeletedByUsername: mock.fn(async () => null),
@@ -148,6 +150,7 @@ function makeMockDeps(overrides: any = {}) {
       emailTokens: {
         getPendingEmailChange: mock.fn(async () => null),
         checkEmailExists: mock.fn(async () => false),
+        createVerificationToken: mock.fn(async () => {}),
         replaceVerificationToken: mock.fn(async () => {}),
         invalidatePendingEmailChanges: mock.fn(async () => {}),
       },
@@ -233,6 +236,22 @@ function makeMockDeps(overrides: any = {}) {
   deps.stores.festivals = { ...createFestivalsStore(livePool, {}), ...deps.stores.festivals };
 
   return deps;
+}
+
+const fakeSocket = (userId: string, userSessionToken?: string) => ({
+  data: { userId, userSessionToken },
+  emit: mock.fn(),
+  disconnect: mock.fn(),
+});
+
+function assertRevoked(socket: any, reason: string) {
+  assert.deepEqual(socket.emit.mock.calls.map((c: any) => c.arguments), [['session:revoked', { reason }]]);
+  assert.deepEqual(socket.disconnect.mock.calls.map((c: any) => c.arguments), [[true]]);
+}
+
+function assertUntouched(socket: any) {
+  assert.equal(socket.emit.mock.calls.length, 0);
+  assert.equal(socket.disconnect.mock.calls.length, 0);
 }
 
 function createApp(router: any, prefix = '') {
@@ -396,13 +415,14 @@ describe('routes/auth.js — createAuthRoutes', () => {
           users: {
             create: mock.fn(async (d) => d),
             getByUsername: mock.fn(async () => null),
+            emailInUse: mock.fn(async () => true),
             countActive: mock.fn(async () => 0),
           },
           profiles: {
             update: mock.fn(async () => {}),
             claimOrphanProfiles: mock.fn(async () => {}),
           },
-          pool: { query: mock.fn(async () => ({ rows: [{ id: 'u-exist' }] })) },
+          pool: { query: mock.fn(async () => ({ rows: [] })) },
           roles: { getUserRoles: mock.fn(async () => []) },
           sessions: {
             deleteUserSession: mock.fn(async () => {}),
@@ -422,6 +442,46 @@ describe('routes/auth.js — createAuthRoutes', () => {
 
       assert.equal(res.status, 400);
       assert.equal(res.body.error.code, 'ALREADY_EXISTS');
+      assert.equal(res.body.error.message, 'Email address already in use');
+      assert.deepEqual(deps.stores.users.emailInUse.mock.calls[0].arguments, ['taken@example.com']);
+    });
+
+    test('stores a verification token for the new email', async () => {
+      const deps = makeMockDeps();
+      const app = createApp(createAuthRoutes(deps));
+
+      const res = await request(app).post('/register').send({
+        username: 'newuser',
+        password: 'Str0ngTest!Pw',
+        confirmPassword: 'Str0ngTest!Pw',
+        email: 'New@Example.com',
+      });
+
+      assert.equal(res.status, 201);
+      const calls = deps.stores.emailTokens.createVerificationToken.mock.calls;
+      assert.equal(calls.length, 1);
+      const [userId, tokenHash, email, ttlHours] = calls[0].arguments;
+      assert.equal(userId, 'opaque-123');
+      assert.match(tokenHash, /^[0-9a-f]{64}$/);
+      assert.equal(email, 'new@example.com');
+      assert.equal(ttlHours, 24);
+    });
+
+    test('a failed verification token insert does not fail sign-up', async () => {
+      const deps = makeMockDeps();
+      deps.stores.emailTokens.createVerificationToken = mock.fn(async () => {
+        throw new Error('db down');
+      });
+      const app = createApp(createAuthRoutes(deps));
+
+      const res = await request(app).post('/register').send({
+        username: 'newuser',
+        password: 'Str0ngTest!Pw',
+        confirmPassword: 'Str0ngTest!Pw',
+        email: 'new@example.com',
+      });
+
+      assert.equal(res.status, 201);
     });
 
     test('returns 500 on internal error', async () => {
@@ -989,6 +1049,10 @@ describe('routes/auth.js — createAuthRoutes', () => {
         findRotated: mock.fn(async () => ({ userId: 'u-1', familyId: 'fam-1', ageMs: 60_000 })),
         revokeFamily: revokeFn,
       };
+      const inFamily = fakeSocket('u-1', 'raw-1');
+      const spared = [fakeSocket('u-1', 'raw-2'), fakeSocket('u-2', 'raw-1'), fakeSocket('u-1')];
+      deps.hashSessionToken = (t: any) => (t === 'raw-1' ? 'sess-hash-1' : `hashed-${t}`);
+      deps.fetchRevocationSockets = mock.fn(async () => [inFamily, ...spared]);
       const app = createApp(createAuthRoutes(deps));
 
       const res = await request(app).post('/refresh-token').send({ refreshToken: 'rt-replayed' });
@@ -996,7 +1060,62 @@ describe('routes/auth.js — createAuthRoutes', () => {
       assert.equal(res.status, 401);
       assert.equal(res.body.error.code, 'TOKEN_EXPIRED');
       assert.deepEqual(revokeFn.mock.calls[0]?.arguments, ['fam-1']);
+      assertRevoked(inFamily, 'refresh-token-reuse');
+      for (const socket of spared) assertUntouched(socket);
     });
+
+    test('a family with no live session looks up no sockets', async () => {
+      const deps = makeMockDeps();
+      deps.stores.refreshTokens = {
+        validate: mock.fn(async () => null),
+        findRotated: mock.fn(async () => ({ userId: 'u-1', familyId: 'fam-1', ageMs: 60_000 })),
+        revokeFamily: mock.fn(async () => []),
+      };
+      const app = createApp(createAuthRoutes(deps));
+
+      const res = await request(app).post('/refresh-token').send({ refreshToken: 'rt-replayed' });
+
+      assert.equal(res.status, 401);
+      assert.equal(deps.fetchRevocationSockets.mock.calls.length, 0);
+    });
+  });
+
+  describe('session tokens in the response body', () => {
+    const calls: Array<[string, Record<string, string>, string[]]> = [
+      ['/register', { username: 'newuser', password: 'pw' }, ['token', 'refreshToken']],
+      ['/login', { username: 'testuser', password: 'pw' }, ['token', 'refreshToken']],
+      ['/refresh', {}, ['token']],
+      ['/refresh-token', { refreshToken: 'rt-valid' }, ['token', 'refreshToken']],
+      ['/change-password', { currentPassword: 'old', newPassword: 'new', confirmPassword: 'new' }, ['token']],
+    ];
+
+    function send(path: string, body: Record<string, string>, headers: Record<string, string>) {
+      const deps = makeMockDeps();
+      deps.stores.users.getByUsername = mock.fn(async () => ({ id: 'user-1', username: 'testuser', passwordHash: 'hashed-pw' }));
+      deps.stores.refreshTokens = {
+        validate: mock.fn(async () => ({ userId: 'user-1', familyId: 'fam-1' })),
+        claim: mock.fn(async () => ({ userId: 'user-1' })),
+        create: mock.fn(async () => {}),
+        revokeAll: mock.fn(async () => {}),
+      };
+      return request(createApp(createAuthRoutes(deps))).post(path).set(headers).send(body);
+    }
+
+    for (const [path, body, keys] of calls) {
+      test(`${path} sends them to a native client only`, async () => {
+        const web = await send(path, body, { Origin: 'https://festie.us' });
+        assert.ok(web.status < 300, JSON.stringify(web.body));
+        assert.equal('token' in web.body.data, false);
+        assert.equal('refreshToken' in web.body.data, false);
+
+        const nativeHeaders: Array<Record<string, string>> = [{ Origin: 'https://festie.us', 'X-Festie-Client': 'native' }, {}];
+        for (const headers of nativeHeaders) {
+          const native = await send(path, body, headers);
+          assert.equal(native.status, web.status);
+          for (const key of keys) assert.equal(typeof native.body.data[key], 'string', key);
+        }
+      });
+    }
   });
 
   // ── GET /sessions ─────────────────────────────────────────────────
@@ -1077,6 +1196,21 @@ describe('routes/auth.js — createAuthRoutes', () => {
 
       assert.equal(res.status, 404);
       assert.equal(res.body.error.code, 'NOT_FOUND');
+    });
+
+    test('disconnects only the sockets of the revoked session', async () => {
+      const deps = makeMockDeps();
+      deps.stores.sessions.listUserSessions = mock.fn(async () => [{ token: 'hashed-raw-1' }, { token: 'hashed-raw-2' }]);
+      const target = fakeSocket('user-1', 'raw-1');
+      const spared = [fakeSocket('user-1', 'raw-2'), fakeSocket('user-2', 'raw-1'), fakeSocket('user-1')];
+      deps.fetchRevocationSockets = mock.fn(async () => [target, ...spared]);
+      const id = crypto.createHash('sha256').update('hashed-raw-1').digest('hex').slice(0, 16);
+
+      const res = await request(createApp(createAuthRoutes(deps))).delete(`/sessions/${id}`);
+
+      assert.equal(res.status, 200);
+      assertRevoked(target, 'Session revoked by user');
+      for (const socket of spared) assertUntouched(socket);
     });
   });
 });
@@ -2361,7 +2495,7 @@ describe('routes/festivals.js — read routes (characterisation)', () => {
       'POST / 4',
       'PUT /:id 5',
       'GET /:id/impact 3',
-      'POST /:id/publish 4',
+      'POST /:id/publish 5',
       'POST /:id/publish/decline 5',
       'POST /:id/restore 4',
       'POST /:id/archive 5',
@@ -2634,6 +2768,7 @@ describe('POST /register — signup ref counts', () => {
         users: {
           create: mock.fn(async (d: any) => d),
           getByUsername: mock.fn(async () => null),
+          emailInUse: mock.fn(async () => false),
           countActive: mock.fn(async () => 0),
         },
         profiles: { claimOrphanProfiles: mock.fn(async () => {}) },

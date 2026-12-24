@@ -9,11 +9,24 @@ describe('T26 mobile crew layout', () => {
     expect(crew).toContain('crew-action-share-plan-planning');
   });
 
-  it('the SOS row stands after the tab body in flow, and no list pads for it', () => {
-    expect(crew).toMatch(/<CrewMoneyTab[^>]*\/>\s*\)\}\s*<SosControl docked crewId=\{crew\.id\} \/>\s*<\/View>/);
+  it('the row with the crew tabs and SOS stands after the tab body in flow, and no list pads for it', () => {
+    expect(crew).toMatch(
+      /<CrewMoneyTab[^>]*\/>\s*\)\}\s*\{\/\*[^*]*\*\/\}\s*<SosControl docked crewId=\{crew\.id\}>\s*<CrewTabBar\s+activeTab=\{crewTab\}[\s\S]{0,250}?\/>\s*<\/SosControl>\s*<\/View>/,
+    );
+    expect(crew.match(/<CrewTabBar\s/g)).toHaveLength(1);
     expect(crew).not.toContain('SOS_CONTROL_CLEARANCE');
     expect(crew).toContain('const listBottomPad = useListBottomInset({ includeSafeArea: false });');
     expect(crew.match(/\{ paddingBottom: listBottomPad \}/g)).toHaveLength(3);
+  });
+
+  it('the loading skeleton holds the tabs place in the docked row, not at the top', () => {
+    const loading = read('components/crew/CrewLoadingState.tsx');
+    const row = loading.indexOf('<SosControl docked crewId={null}>');
+    expect(row).toBeGreaterThan(loading.indexOf('<Skeleton height={96} card />'));
+    expect(loading.match(/<Skeleton height=\{44\}/g)).toHaveLength(1);
+    expect(loading.indexOf('<Skeleton height={44}')).toBeGreaterThan(row);
+    // The body takes the slack, so the row stands at the bottom.
+    expect(loading).toContain('style={[styles.crewChrome, styles.flex1, tabletInset]}');
   });
 
   it('no longer reads map-pin params', () => {

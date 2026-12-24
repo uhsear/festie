@@ -19,6 +19,7 @@ import { festieNameArt } from '../../packages/shared/src/brand/festieMark';
 import { colors } from '../../packages/shared/src/tokens/colors';
 import { posterBand } from '../../packages/shared/src/utils/festivalTint';
 import { festivalStartMinutes } from '../time-zone.js';
+import { shownSetName } from '../artist-key.js';
 
 // Point fontconfig at the bundled fonts before sharp renders its first text. The helper sits two
 // folders below the repo root under tsx and one below it in the dist/server.js bundle.
@@ -206,9 +207,9 @@ export function pickOgArtists(festival: any, picks: Record<string, string>, sep:
       const rank = OG_RANK[picks?.[set.id] as string];
       if (rank === undefined) continue;
       const timed = CLOCK_TIME_RE.test(String(set.startTime || ''));
-      const names = Array.isArray(set.artists) ? set.artists.map((a: any) => a?.name).filter(Boolean) : [];
       rows.push({
-        name: set.displayName || (names.length > 0 ? names.join(` ${sep} `) : String(set.artist || '')),
+        // shownSetName says 'Unknown' for a set with no name; the card leaves that set out.
+        name: set.displayName || set.artist || set.artists?.length ? shownSetName(set, sep) : '',
         rank,
         tba: timed ? 0 : 1,
         day: dayIndex,

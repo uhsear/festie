@@ -17,11 +17,12 @@ describe('T10 crew large-text guards', () => {
     expect(src).not.toContain('Alerts your whole crew');
   });
 
-  it('CrewTabBar drops icons, not labels, at large text and keeps a11y and testID', () => {
+  it('CrewTabBar shows labels and no icons at every text size and keeps a11y and testID', () => {
     const src = read('components/CrewTabBar.tsx');
-    expect(src).toContain('useLargeText()');
-    expect(src).toContain('{!largeText ? (');
-    expect(src).not.toContain('!largeText || active');
+    expect(src).not.toContain('Ionicons');
+    expect(src).not.toMatch(/largeText/i);
+    // Straight after the comment: a condition around the label would stand between them.
+    expect(src).toMatch(/\*\/\}\s*<Text\s+style=\{\[styles\.label, active && styles\.labelActive\]\}/);
     expect(src).toContain('accessibilityLabel=');
     expect(src).toContain('testID={`crew-tab-${tab.key}`}');
   });

@@ -43,3 +43,12 @@ describe('ClashCards (source-level guards)', () => {
     expect(src).toMatch(/onBlur=\{\(\) => \{\s*clearTimer\(\);\s*hideBarLater\(\);/);
   });
 });
+
+describe('ClashCards on a wide screen (source-level guards)', () => {
+  it('puts the acts two to a line when two fit, so an odd act stays half width', () => {
+    expect(src).toContain('const wide = useColumns(280) > 1;');
+    expect(src).toContain('style={[styles.clashActList, wide && styles.clashActListWide]}');
+    expect(src).toContain('style={[styles.clashActRow, wide && styles.clashActRowWide]}');
+    expect(src).toMatch(/clashActRowWide: \{\s*width: '48%',\s*\}/);
+  });
+});

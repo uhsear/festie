@@ -12,6 +12,7 @@ import 'dotenv/config';
 
 import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
+import createFestivalsStore from '../lib/db/stores/festivals.js';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 import { pollAuditRows } from './_audit-rows';
 
@@ -178,6 +179,51 @@ describe('the admin decision', { skip }, () => {
     assert.deepEqual([state.publish_requested_at, state.publish_review_note], [null, null]);
     assert.equal((await o.as(server, adminToken).get(`${QUEUE}/review-queue`)).body.data.requests.length, 0);
     assert.equal((await o.as(server, users.ownerA.token).post(`${MANAGE}/${id}/publish-request`)).status, 409, 'live now');
+  });
+
+  test('approve from the review queue: a withdrawn or declined request is 409 and stays a draft', async () => {
+    const { server, users, adminToken } = await boot();
+    const admin = o.as(server, adminToken);
+    const owner = o.as(server, users.ownerA.token);
+    const id = await create(server, users.ownerA.token, dated('org-a'));
+    const refused = async (why: string) => {
+      const res = await admin.post(`${ADMIN}/${id}/publish?review=1`);
+      assert.equal(res.status, 409, why);
+      assert.deepEqual([res.body.error.code, res.body.error.message], ['CONFLICT', 'No review request is waiting for this festival.']);
+      assert.equal((await row(server, id)).published_at, null, why);
+    };
+
+    await owner.post(`${MANAGE}/${id}/publish-request`).expect(200);
+    await owner.delete(`${MANAGE}/${id}/publish-request`).expect(200);
+    await refused('withdrawn');
+
+    await owner.post(`${MANAGE}/${id}/publish-request`).expect(200);
+    await admin.post(`${ADMIN}/${id}/publish/decline`, { note: 'Add the map' }).expect(200);
+    await refused('declined');
+    assert.equal((await row(server, id)).publish_review_note, 'Add the map', 'the refusal keeps the note');
+
+    // The store holds the rule too, for a request withdrawn between the route's read and its write.
+    const pool = new h.Pool({ connectionString: server.databaseUrl });
+    try {
+      assert.equal(await createFestivalsStore(pool, {}).publish(id, null, { requestedOnly: true }), null);
+    } finally {
+      await pool.end();
+    }
+    assert.equal((await row(server, id)).published_at, null);
+
+    await owner.post(`${MANAGE}/${id}/publish-request`).expect(200);
+    assert.equal((await admin.post(`${ADMIN}/${id}/publish?review=1`)).status, 200);
+    assert.ok((await row(server, id)).published_at);
+    assert.equal((await admin.post(`${ADMIN}/${id}/publish?review=1`)).status, 200, 'a repeated approve of a live festival');
+  });
+
+  test('without the review mark an admin publishes a draft with no request, and the mark means nothing to an organizer', async () => {
+    const { server, users, adminToken } = await boot();
+    const direct = await create(server, users.ownerA.token, dated('org-a'));
+    assert.equal((await o.as(server, adminToken).post(`${ADMIN}/${direct}/publish`)).status, 200);
+    const own = await create(server, users.ownerA.token, dated('org-a', 'Own Fest'));
+    await o.sql(server, "UPDATE organizations SET verified_at = NOW() WHERE id = 'org-a'");
+    assert.equal((await o.as(server, users.ownerA.token).post(`${MANAGE}/${own}/publish?review=1`)).status, 200);
   });
 
   test('unverified organizations cannot publish directly, verified ones can, editors never', async () => {

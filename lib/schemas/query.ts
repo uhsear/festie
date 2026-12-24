@@ -74,6 +74,12 @@ export const festivalDeleteQuery = z.object({
   hard: z.enum(['true', 'false']).optional(),
 });
 
+// ── Festival publish query schema ─────────────────────────────
+/** `review=1` marks an approval from the review queue: it publishes only while a request waits. */
+export const festivalPublishQuery = z.object({
+  review: z.literal('1').optional(),
+});
+
 // ── Crew search query schema ──────────────────────────────────
 export const crewUserSearchQuery = z.object({
   q: z.string().trim().max(100).optional(),

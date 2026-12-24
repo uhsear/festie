@@ -78,10 +78,6 @@ export default function createOAuthRoutes(deps: RouteDeps): Router {
     return sendError(res, 500, 'Sign-in failed', ErrorCodes.INTERNAL_ERROR);
   }
 
-  async function emailInUse(email: string): Promise<boolean> {
-    return stores.users.emailInUse(email);
-  }
-
   const { loadIdentityUser, suggestUsername } = createIdentityHelpers(deps);
 
   // Undo a user created by a sign-up that lost the identity race. Orphan profiles
@@ -143,7 +139,7 @@ export default function createOAuthRoutes(deps: RouteDeps): Router {
         if (await stores.identities.findBySubject(provider, subject)) {
           return sendError(res, 409, OAUTH_MESSAGES.IDENTITY_LINKED_ELSEWHERE, ErrorCodes.IDENTITY_LINKED_ELSEWHERE);
         }
-        if (email && (await emailInUse(email))) {
+        if (email && (await stores.users.emailInUse(email))) {
           return sendError(res, 409, OAUTH_MESSAGES.IDENTITY_EMAIL_IN_USE, ErrorCodes.IDENTITY_EMAIL_IN_USE);
         }
 
@@ -211,7 +207,7 @@ export default function createOAuthRoutes(deps: RouteDeps): Router {
         }
 
         // Never auto-link by email (decision 1), whatever the provider says about it.
-        if (claims.email && (await emailInUse(claims.email))) {
+        if (claims.email && (await stores.users.emailInUse(claims.email))) {
           return sendError(res, 409, OAUTH_MESSAGES.IDENTITY_EMAIL_IN_USE, ErrorCodes.IDENTITY_EMAIL_IN_USE);
         }
 

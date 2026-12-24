@@ -32,7 +32,7 @@ import { useAnnounce, useAnnounceIos } from '../hooks/useAnnounce';
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.bg.primary },
-  inner: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: t.spacing[6] },
+  inner: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: t.spacing[6], width: '100%', maxWidth: 528, alignSelf: 'center' },
   icon: { alignSelf: 'center' as const, marginBottom: t.spacing[3] },
   title: {
     // Same heading style as the other auth screens; the brand block above carries the wordmark.

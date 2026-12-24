@@ -481,9 +481,11 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
     },
 
     // Keeps an earlier published_at and slug, so a second publish changes nothing visible.
+    // `requestedOnly` publishes only while a review request waits, and answers null when none does.
     async publish(
       festivalId: string,
       userId: string | null = null,
+      { requestedOnly = false } = {},
     ): Promise<{ publishedAt: string; slug: string | null } | null> {
       const run = () =>
         pool.query(
@@ -499,11 +501,15 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
   WHERE
     id = $1
     AND deleted_at IS NULL
+    AND (
+      NOT $3::boolean
+      OR publish_requested_at IS NOT NULL
+    )
   RETURNING
     published_at AS "publishedAt",
     slug
 `,
-          [festivalId, userId],
+          [festivalId, userId, requestedOnly],
         );
       let result;
       try {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useSegments } from 'expo-router';
 import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
-import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { FullWindowOverlay } from 'react-native-screens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -112,6 +112,8 @@ function ToastCard({ toast, reduceMotion, passive = false }: { toast: Toast; red
     <Animated.View
       entering={reduceMotion ? undefined : FadeInDown.duration(durationSpatial.med)}
       exiting={reduceMotion ? undefined : FadeOut.duration(durationEffects.fast)}
+      // The other toasts glide to their new place when one arrives or leaves.
+      layout={reduceMotion ? undefined : LinearTransition.duration(durationSpatial.fast)}
       style={[styles.card, { borderLeftColor: accent }]}
       accessibilityRole={toast.kind === 'error' || toast.kind === 'warning' ? 'alert' : undefined}
     >

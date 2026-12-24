@@ -5,8 +5,16 @@ describe('crew horizontal rows fit or hint that they scroll', () => {
   it('CrewTabBar shares the fit-or-fade pattern: tight tabs that grow, EndFade when they overflow', () => {
     const src = read('components/CrewTabBar.tsx');
     expect(src).toContain('useScrollMore()');
-    expect(src).toContain('<EndFade visible={more}');
+    expect(src).toContain('<EndFade visible={more} chevron />');
+    expect(src).toContain('<EndFade side="left" visible={less} chevron />');
     expect(src).toMatch(/tab: \{\s*flexGrow: 1,/);
+  });
+
+  it('CrewTabBar badges lie over the pill, inside the padding that the scroll view does not clip', () => {
+    const src = read('components/CrewTabBar.tsx');
+    expect(src).toMatch(/countBadge: \{\s*position: 'absolute',\s*top: -6,\s*right: -2,[^}]*backgroundColor: t\.colors\.bg\.primary/);
+    expect(src).toMatch(/dotBadge: \{\s*position: 'absolute',\s*top: 2,\s*right: 2,/);
+    expect(src).toMatch(/bar: \{[^}]*paddingVertical: t\.spacing\[2\]/);
   });
 
   it('CrewFacesRow gaps leave four 80dp faces inside a 361dp row and fade when more exist', () => {

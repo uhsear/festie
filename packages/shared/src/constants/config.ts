@@ -337,6 +337,7 @@ export const CHECKIN_COPY = {
   idleBody:
     "Walking somewhere alone? Start a timer. If you don't check in on time, your crew gets an SOS with your last location.",
   startHeading: 'Start a timer',
+  starting: 'Starting…',
   startA11y: startTimerLabel,
   confirmTitle: (duration: string) => `${startTimerLabel(duration)}?`,
   confirmBody: "If you don't check in on time, your crew gets an SOS with your last location.",

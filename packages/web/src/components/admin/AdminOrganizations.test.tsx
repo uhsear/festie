@@ -310,8 +310,21 @@ describe('AdminOrganizations', () => {
     expect(screen.getByRole('tab', { name: 'Held alerts (1)' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Approve Venue Fest' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }));
-    await waitFor(() => expect(publishFestival).toHaveBeenCalledWith('f1'));
+    await waitFor(() => expect(publishFestival).toHaveBeenCalledWith('f1', 'admin', { review: true }));
     expect(toast).toHaveBeenCalledWith('Venue Fest is live. The owners get an email.', 'success');
+  });
+
+  it('a refused approve shows the error and drops the request that is gone', async () => {
+    const gone = new Error('No review request is waiting for this festival.');
+    publishFestival.mockRejectedValue(gone);
+    render();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Review queue (1)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Approve Venue Fest' }));
+    svc.fetchReviewQueue.mockResolvedValue(queue({ requests: [] }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByText('Nothing is waiting for review.')).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith(gone, expect.any(String));
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it('declines with a note, and keeps Decline disabled until there is one', async () => {

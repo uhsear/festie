@@ -32,7 +32,7 @@ import { useAnnounceIos } from '../../hooks/useAnnounce';
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.bg.primary },
-  inner: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: t.spacing[6] },
+  inner: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: t.spacing[6], width: '100%', maxWidth: 528, alignSelf: 'center' },
   title: { ...typeStyle('title'), color: t.colors.text.primary, textAlign: 'center', marginBottom: t.spacing[1] },
   body: { ...typeStyle('body'), color: t.colors.text.secondary, textAlign: 'center', marginBottom: t.spacing[6] },
   error: { ...typeStyle('label'), color: t.colors.text.danger, textAlign: 'center', marginBottom: t.spacing[4] },

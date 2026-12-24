@@ -233,20 +233,27 @@ export function createAnnouncementsStore(pool: Pool) {
       await pool.query('UPDATE festival_announcements SET recipient_count = $2 WHERE id = $1', [id, n]);
     },
 
-    /** Idempotent: a second cancel keeps the first cancelled_at. Null when no row in this festival. */
-    async cancel(festivalId: string, id: string): Promise<AnnouncementRow | null> {
+    /**
+     * Idempotent: a second cancel keeps the first cancelled_at. Null when no row in this festival. With
+     * `organizationOnly`, a row Festie sent (no organizationId) comes back unchanged, so the caller can refuse it.
+     */
+    async cancel(festivalId: string, id: string, { organizationOnly = false } = {}): Promise<AnnouncementRow | null> {
       const { rows } = await pool.query(
         `
   UPDATE festival_announcements
   SET
-    cancelled_at = COALESCE(cancelled_at, NOW())
+    cancelled_at = CASE
+      WHEN $3::boolean
+      AND organization_id IS NULL THEN cancelled_at
+      ELSE COALESCE(cancelled_at, NOW())
+    END
   WHERE
     id = $2
     AND festival_id = $1
   RETURNING
     *
 `,
-        [festivalId, id],
+        [festivalId, id, organizationOnly],
       );
       return rows[0] ? mapRow(rows[0]) : null;
     },

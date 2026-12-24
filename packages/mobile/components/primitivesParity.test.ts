@@ -32,8 +32,12 @@ describe('mobile primitives parity with web (source guards)', () => {
     expect(pressScale).toBe(0.96);
   });
 
-  it('the pick pop springs instead of timing', () => {
-    expect(read('SetCardMobile.tsx')).toContain('withSequence(withSpring(1.12, spring.touch), withSpring(1, spring.touch))');
+  it('the pick pop peaks on the fast duration, springs back, and is one hook for the card and the set sheet', () => {
+    expect(read('../hooks/usePickPop.ts')).toContain(
+      'withSequence(withTiming(1.08, { duration: duration.fast }), withSpring(1, spring.touch))',
+    );
+    expect(read('SetCardMobile.tsx')).toContain('usePickPop(');
+    expect(read('../app/set/[setId].tsx')).toContain('usePickPop(');
   });
 
   it('Button disabled is a token pair, never an opacity', () => {

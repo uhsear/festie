@@ -11,6 +11,7 @@ export const useStyles = makeStyles((t) => ({
   },
   listContent: {
     padding: t.spacing[4],
+    paddingTop: t.spacing[2],
     paddingBottom: t.spacing[6],
   },
   headerIcon: {
@@ -103,6 +104,16 @@ export const useStyles = makeStyles((t) => ({
   },
   separator: {
     height: t.spacing[2],
+  },
+  cellRow: {
+    flexDirection: 'row',
+    // A card with a clash chip or a long name is taller; its neighbour keeps its own height.
+    alignItems: 'flex-start',
+    gap: t.spacing[2],
+  },
+  cell: {
+    flex: 1,
+    minWidth: 0,
   },
   // ── Summary / focus-filter chips ─────────────────────────────────────────
   chipRow: {
@@ -361,8 +372,7 @@ export const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[3],
-    marginTop: t.spacing[4],
-    marginBottom: t.spacing[2],
+    marginTop: t.spacing[2],
     minHeight: 44,
   },
   dayLabel: {
@@ -374,8 +384,7 @@ export const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
-    marginTop: t.spacing[3],
-    marginBottom: t.spacing[1],
+    marginTop: t.spacing[2],
   },
   dot: {
     width: 10,

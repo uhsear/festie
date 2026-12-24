@@ -25,8 +25,7 @@ import {
 import { escapeHtml } from './helpers/sanitize.js';
 import { CLOCK_TIME_RE, plural } from './helpers/share-og-image.js';
 import { formatInviteDateRange } from './invite-preview.js';
-import { coverLineup } from './lineup.js';
-import { artistDisplayName } from './schemas.js';
+import { coverLineup, lineupEntryName } from './lineup.js';
 import { festivalStartMinutes } from './time-zone.js';
 
 /** The festival's `YYYY-MM-DD` day dates, sorted; other date values are skipped. */
@@ -95,11 +94,6 @@ export function buildFestivalPageDays(festival: any) {
   });
 }
 
-/** The poster name of an entry: its own name, or the artists joined with the festival separator. */
-function lineupEntryName(entry: any, separator: string | undefined): string {
-  return entry.displayName || artistDisplayName(entry.artists ?? [], separator);
-}
-
 /**
  * The announced acts that no set covers, placed for the page: per day (index matches the days
  * array), the ones with no day or a removed day by tier then billing order, and the cancelled
@@ -116,7 +110,7 @@ export function buildFestivalPageLineup(festival: any) {
   lineup.forEach((entry, order) => {
     const placed = cover[entry.id];
     if (!placed) return;
-    const name = escapeHtml(lineupEntryName(entry, separator));
+    const name = escapeHtml(lineupEntryName(entry, separator) || 'Unknown');
     if (placed.state === 'cancelled') cancelled.push(name);
     else if (placed.state !== 'announced') return;
     else if (placed.dayIndex >= 0) perDay[placed.dayIndex]!.push(name);
