@@ -13,6 +13,8 @@ import Skeleton from '../ui/Skeleton';
 
 interface Props {
   festivalId: string;
+  /** Shown above the status on a page that is not about one festival. */
+  festivalName?: string;
   className?: string;
 }
 
@@ -131,7 +133,7 @@ function DownloadAnnouncer({ summary }: { summary: ReturnType<typeof useOfflineD
  * The "saved N ago" labels advance from the device clock via a 30s tick,
  * the same offline-honesty pattern as FreshnessChip.
  */
-export default function OfflineReadinessCard({ festivalId, className }: Props) {
+export default function OfflineReadinessCard({ festivalId, festivalName, className }: Props) {
   const { steps, summary, download, isDownloading, mapBytes, hasMap, mapProgress, mapReady, mapMessage, removeMap } =
     useOfflineDownload(festivalId);
   const offlineMode = useUIStore((s) => s.offlineMode);
@@ -205,6 +207,7 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
           )}
         </span>
         <span className="flex-1 min-w-0 text-sm leading-tight font-medium text-text-primary">
+          {festivalName && <span className="block text-xs font-normal text-text-secondary">{festivalName}</span>}
           {offlineCardTitle(summary)}
           {sizeNote}
         </span>

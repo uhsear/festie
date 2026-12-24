@@ -15,11 +15,10 @@ describe('t11 schedule header labels', () => {
     expect(src).toContain('onTitlePress');
     expect(src).toContain('<DisplayWords');
   });
-  it('ScreenHeader draws no icon but its own chevrons, and the screens pass none', () => {
+  it('ScreenHeader draws no icon but its own chevron, and the screens pass none', () => {
     const src = read('components/ScreenHeader.tsx');
     expect(src).not.toContain('name={icon}');
     expect(src.match(/<Ionicons[^>]*?name="[^"]+"/g)).toEqual([
-      '<Ionicons name="chevron-back"',
       '<Ionicons name="chevron-down"',
     ]);
     for (const [tab, title, uses] of [

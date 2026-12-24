@@ -39,12 +39,12 @@ describe('native stack headers', () => {
     expect(header).toMatch(/titleRow: \{[^}]*minHeight: 44,/);
   });
 
-  it('ScreenHeader keeps the title, the bell and the back chevron on one 44pt line on every screen', () => {
+  it('ScreenHeader keeps the title and the bell on one 44pt line, and leaves Back to the native header', () => {
     const header = read('components/ScreenHeader.tsx');
     expect(header).toMatch(/\n {2}row: \{[^}]*alignItems: 'flex-start'/);
     expect(header).toMatch(/<View style=\{styles\.titleLine\}>\{titleText\}<\/View>\s*\{subtitleText\}/);
     expect(header).toMatch(/titleLine: \{\s*justifyContent: 'center',\s*minHeight: 44,\s*\}/);
-    expect(header).toMatch(/\n {2}back: \{[^}]*height: 44,/);
+    expect(header).not.toMatch(/chevron-back|onBack/);
   });
 
   it('ScreenHeader draws the chevron after the last word of a title that may wrap', () => {

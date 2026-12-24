@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import AppSwitch from './AppSwitch';
 import AppPressable from './AppPressable';
+import { stackedRowStyles } from './account/styles';
 import { makeStyles, useLargeText } from '../hooks/useTokens';
 
 /**
@@ -40,6 +41,7 @@ export default function ToggleRow({
     >
       {large ? <View style={styles.stackedBody}>{children}</View> : children}
       <AppSwitch
+        style={large && styles.switchStacked}
         value={value}
         disabled={disabled}
         onValueChange={onValueChange}
@@ -64,6 +66,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'column',
     alignItems: 'flex-end',
   },
+  switchStacked: stackedRowStyles.switchStacked,
   // Keeps the text block in a row: its flex:1 would collapse it in the stacked column.
   stackedBody: {
     alignSelf: 'stretch',

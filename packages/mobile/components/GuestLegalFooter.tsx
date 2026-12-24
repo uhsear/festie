@@ -58,7 +58,7 @@ interface LegalLink {
 }
 
 /** One centred line of quiet text links with dots between them. */
-export function LegalLinks({ items, testID }: { items: LegalLink[]; testID?: string }) {
+function LegalLinks({ items, testID }: { items: LegalLink[]; testID?: string }) {
   const styles = useStyles();
   return (
     <View style={styles.row} testID={testID}>

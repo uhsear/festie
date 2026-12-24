@@ -124,6 +124,7 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
           <Button label="Open Settings" size="sm" variant="secondary" onPress={() => void Linking.openSettings()} />
         ) : (
         <AppSwitch
+          style={large && styles.switchStacked}
           value={registered}
           onValueChange={(v) => void onToggle(v)}
           disabled={switchDisabled}
@@ -156,14 +157,6 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
 const useStyles = makeStyles((t) => ({
   ...accountSectionStyles(t),
   card: { ...accountSectionStyles(t).card, paddingBottom: 0 },
-  rowStacked: {
-    flexDirection: 'column',
-    alignItems: 'flex-end',
-  },
-  rowBodyStacked: {
-    flex: 0,
-    alignSelf: 'stretch',
-  },
   rowIcon: {
     width: 24,
     alignSelf: 'flex-start',

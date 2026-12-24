@@ -6,6 +6,7 @@ import { useAuthStore } from '@festie/shared/stores/authStore';
 import { ACCOUNT_COPY, ACCOUNT_SECTIONS, COPY } from '@festie/shared/constants';
 import type { AccountSectionId } from '@festie/shared/constants';
 import AccountIdentityCard from '../components/account/AccountIdentityCard';
+import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import ProfileSection from '../components/account/ProfileSection';
 import EmailSection from '../components/account/EmailSection';
@@ -23,6 +24,7 @@ import HistorySection from '../components/account/HistorySection';
 import DataExportSection from '../components/account/DataExportSection';
 import DangerZone from '../components/account/DangerZone';
 import LowPowerToggle from '../components/features/LowPowerToggle';
+import OfflineReadinessCard from '../components/features/OfflineReadinessCard';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { unregisterPushOnSignOut } from '../hooks/usePushNotifications';
@@ -63,6 +65,7 @@ function AccountPageInner() {
   // A rail jump mounts every section first: the ones above the target would otherwise mount during the scroll and push it away.
   const [mountAll, setMountAll] = useState(false);
   const offlineMode = useUIStore((s) => s.offlineMode);
+  const festival = useFestivalStore((s) => s.currentFestival);
   const unsent = useUIStore((s) => s.pendingSync + s.failedSync.length);
 
   useEffect(() => {
@@ -138,6 +141,9 @@ function AccountPageInner() {
     ),
     offline: (
       <>
+        {festival ? (
+          <OfflineReadinessCard festivalId={festival.id} festivalName={festival.name} className="mb-4 py-2" />
+        ) : null}
         <LowPowerToggle />
         <DataExportSection />
       </>

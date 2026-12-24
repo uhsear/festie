@@ -14,7 +14,7 @@ describe('design sweep r3: mobile a11y misc', () => {
     const group = src.indexOf('accessibilityRole="radiogroup"');
     expect(group).toBeGreaterThan(-1);
     expect(src.indexOf('testID="haptics-switch"')).toBeGreaterThan(group);
-    expect(src.slice(group)).toMatch(/\}\)\}\s*<\/View>\s*<\/View>\s*<View style=\{styles\.card\}>\s*<View style=\{styles\.row\}>\s*<View style=\{styles\.rowIcon\}[^>]*>/);
+    expect(src.slice(group)).toMatch(/\}\)\}\s*<\/View>\s*<\/View>\s*<View style=\{styles\.card\}>\s*<View style=\{\[styles\.row, large && styles\.rowStacked\]\}>\s*<RowIcon name="phone-portrait-outline"[^>]*\/>/);
   });
 
   it('join screen has an accessible title', () => {

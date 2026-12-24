@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { AUTH_COPY, COPY, PROVIDER_COPY } from '@festie/shared/constants';
@@ -63,11 +64,14 @@ const useStyles = makeStyles((t) => ({
   unavailable: { ...typeStyle('caption'), color: t.colors.text.muted, textAlign: 'center' as const },
   retry: { alignItems: 'center' as const, justifyContent: 'center' as const, minHeight: 44 },
   retryText: { ...typeStyle('label', 600), color: t.colors.accent.aqua },
-  linkRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: t.spacing[3], minHeight: 56, paddingVertical: t.spacing[1] },
+  linkRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: t.spacing[3], minHeight: 56, paddingVertical: t.spacing[3] },
+  // The 24pt icon column of the settings rows.
+  linkIcon: { width: 24, alignItems: 'center' as const },
   linkBody: { flex: 1, gap: t.spacing[1] },
   linkName: { ...typeStyle('body'), color: t.colors.text.primary },
   linkHint: { ...typeStyle('caption'), color: t.colors.text.secondary },
-  linkApple: { marginBottom: t.spacing[2] },
+  // Keeps what stands under a link row off the edge of the card.
+  linkBelow: { marginBottom: t.spacing[3] },
 }));
 
 interface Props {
@@ -81,6 +85,17 @@ interface Props {
 }
 
 type AppleModule = NonNullable<Awaited<ReturnType<typeof loadAppleAuthentication>>>;
+
+/** The provider's logo in the icon column of a settings row. The name beside it is what screen readers say. */
+export function ProviderIcon({ provider }: { provider: ProviderName }) {
+  const t = useTokens();
+  const styles = useStyles();
+  return (
+    <View style={styles.linkIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Ionicons name={`logo-${provider}`} size={t.iconSize.md} color={t.colors.text.secondary} />
+    </View>
+  );
+}
 
 export default function ProviderButtons({ mode, onCredential, only, name }: Props) {
   const styles = useStyles();
@@ -145,10 +160,13 @@ export default function ProviderButtons({ mode, onCredential, only, name }: Prop
     );
   }
   const nameText = (
-    <View style={styles.linkBody}>
-      <Text style={styles.linkName}>{name}</Text>
-      <Text style={styles.linkHint}>{PROVIDER_COPY.notLinked}</Text>
-    </View>
+    <>
+      {only?.[0] ? <ProviderIcon provider={only[0]} /> : null}
+      <View style={styles.linkBody}>
+        <Text style={styles.linkName}>{name}</Text>
+        <Text style={styles.linkHint}>{PROVIDER_COPY.notLinked}</Text>
+      </View>
+    </>
   );
   const nameRow = name ? <View style={styles.linkRow}>{nameText}</View> : null;
   if (!loaded) return nameRow;
@@ -231,7 +249,7 @@ export default function ProviderButtons({ mode, onCredential, only, name }: Prop
       {providers.includes('apple') ? nameRow : null}
       {providers.map((p) =>
         p === 'apple' && apple ? (
-          <View key={p} style={[busy && styles.appleBusy, name ? styles.linkApple : null]} pointerEvents={busy ? 'none' : 'auto'}>
+          <View key={p} style={[busy && styles.appleBusy, name ? styles.linkBelow : null]} pointerEvents={busy ? 'none' : 'auto'}>
           <apple.AppleAuthenticationButton
             buttonType={apple.AppleAuthenticationButtonType.CONTINUE}
             // Apple's guidance: a white button on the dark stage theme, a black one on daylight.
@@ -288,7 +306,7 @@ export default function ProviderButtons({ mode, onCredential, only, name }: Prop
         ),
       )}
       {error ? (
-        <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+        <Text style={[styles.error, name ? styles.linkBelow : null]} accessibilityRole="alert" accessibilityLiveRegion="assertive">
           {error}
         </Text>
       ) : null}

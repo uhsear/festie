@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, MODERATION_COPY, PRIVACY_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { fetchSharingStatus, stopAllSharing } from '@festie/shared/services';
@@ -9,7 +8,8 @@ import { useAuthStore, useCrewStore, useLiveLocationStore, useModerationStore, u
 import { buildPrivacySummary } from '@festie/shared/utils';
 import Button from './Button';
 import LiveText from './LiveText';
-import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
+import SectionLabel from './SectionLabel';
+import { makeStyles, typeStyle, useLargeText } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { notifyDiscordSharingChanged, useDiscordSharingVersion } from '../lib/discordConsent';
 
@@ -23,7 +23,6 @@ const formatClock = (iso: string) =>
  * not only the open one; it falls back to local data when that call fails.
  */
 export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSignal?: number }) {
-  const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
   const largeText = useLargeText();
@@ -162,19 +161,9 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
 
   return (
     <>
+      <View>
+      <SectionLabel>{PRIVACY_COPY.title}</SectionLabel>
       <View style={styles.card}>
-        <View style={styles.header}>
-          <Ionicons
-            name="shield-checkmark-outline"
-            size={t.iconSize.md}
-            color={t.colors.text.secondary}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-          <Text style={styles.title} accessibilityRole="header">
-            {PRIVACY_COPY.title}
-          </Text>
-        </View>
         {summary.rows.map((row) => (
           <View key={row.key} style={styles.item} accessible accessibilityLabel={`${row.label}: ${row.value}`}>
             {row.short && !largeText ? (
@@ -214,8 +203,10 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
         />
         {!summary.canStop && summary.statusKnown ? <Text style={styles.guarantee}>{PRIVACY_COPY.stopHintNone}</Text> : null}
       </View>
+      </View>
+      <View>
+      <SectionLabel>{MODERATION_COPY.blockedListTitle}</SectionLabel>
       <View style={styles.card}>
-        <Text style={styles.blockedTitle} accessibilityRole="header">{MODERATION_COPY.blockedListTitle}</Text>
         {blockedUsers.length === 0 && !blockedLoaded ? (
           blockedFailed ? (
             <>
@@ -247,27 +238,20 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
           );
         })}
       </View>
+      </View>
     </>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
     overflow: 'hidden',
-    paddingBottom: t.spacing[2],
+    paddingVertical: t.spacing[2],
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-  },
-  title: { ...typeStyle('body', 700), color: t.colors.text.primary, flex: 1 },
   item: {
     flexDirection: 'row',
     paddingHorizontal: t.spacing[4],
@@ -297,7 +281,6 @@ const useStyles = makeStyles((t) => ({
     marginHorizontal: t.spacing[4],
     marginTop: t.spacing[2],
   },
-  blockedTitle: { ...typeStyle('body'), color: t.colors.text.primary, paddingHorizontal: t.spacing[4], paddingTop: t.spacing[3] },
   blockedRow: {
     flexDirection: 'row',
     alignItems: 'center',

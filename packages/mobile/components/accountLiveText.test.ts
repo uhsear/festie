@@ -35,6 +35,12 @@ describe('account messages reach VoiceOver', () => {
     expect(src).not.toMatch(/style=\{styles\.identityText\}\s+accessible/);
   });
 
+  it('identity card speaks the Admin badge in the label of its button, because iOS never reads a label nested inside one', () => {
+    const src = read('components/AccountIdentityCard.tsx');
+    expect(src).toMatch(/accessibilityLabel=\{`Account\. Signed in as [^\n]*\$\{isAdmin \? ', Administrator' : ''\}`\}/);
+    expect(src).toContain('<View style={styles.chipAdmin}>');
+  });
+
   it('visible labels are the accessible names on account rows', () => {
     for (const f of accountFiles) {
       const src = read(`components/${f}`);

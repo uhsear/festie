@@ -62,6 +62,7 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
       <View style={styles.row}>
         <Text style={styles.title}>{DISCORD_MOBILE_COPY.sharingTitle}</Text>
         <AppSwitch
+          style={{ alignSelf: 'center' }}
           value={enabled === true}
           onValueChange={(v) => void change(v)}
           disabled={enabled === null || saving || disabled}
@@ -102,7 +103,13 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
 }
 
 const useStyles = makeStyles((t) => ({
-  block: { gap: t.spacing[1], paddingHorizontal: t.spacing[4], paddingVertical: t.spacing[1] },
+  // The left inset is the icon column (24) plus its gap, so the row starts where the provider names start.
+  block: {
+    gap: t.spacing[1],
+    paddingLeft: t.spacing[4] + 24 + t.spacing[3],
+    paddingRight: t.spacing[4],
+    paddingBottom: t.spacing[3],
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[3], minHeight: 48 },
   title: { ...typeStyle('body'), color: t.colors.text.primary, flex: 1 },
   help: { ...typeStyle('caption'), color: t.colors.text.secondary },

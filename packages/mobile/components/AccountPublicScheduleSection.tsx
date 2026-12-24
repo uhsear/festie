@@ -3,11 +3,11 @@ import { Alert, Linking, Platform, Share, View, Text } from 'react-native';
 import { ACCOUNT_COPY, PRIVACY_COPY } from '@festie/shared/constants';
 import LiveText from './LiveText';
 import AppSwitch from './AppSwitch';
-import { Ionicons } from '@expo/vector-icons';
+import { RowIcon } from './AccountNotificationsSection';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { fetchSharingStatus, resetShareLinks, type SharingStatus } from '@festie/shared/services';
 import { buildPublicScheduleUrl, nativeSharePayload } from '@festie/shared/utils';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
 import { accountSectionStyles } from './account/styles';
@@ -23,6 +23,7 @@ const RESET_LABEL = PRIVACY_COPY.resetLinks.button;
 export default function AccountPublicScheduleSection({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const t = useTokens();
   const styles = useStyles();
+  const large = useLargeText();
   const haptics = useHaptics();
   const user = useAuthStore((s) => s.user);
   const setPublicSchedule = useAuthStore((s) => s.setPublicSchedule);
@@ -104,21 +105,14 @@ export default function AccountPublicScheduleSection({ refreshSignal = 0 }: { re
 
   return (
     <View style={styles.card}>
-      <View style={styles.row}>
-        <View style={styles.switchIcon}>
-          <Ionicons
-            name="globe-outline"
-            size={t.iconSize.md}
-            color={t.colors.text.secondary}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-        </View>
-        <View style={styles.rowBody}>
+      <View style={[styles.row, large && styles.rowStacked]}>
+        <RowIcon name="globe-outline" color={t.colors.text.secondary} />
+        <View style={[styles.rowBody, large && styles.rowBodyStacked]}>
           <Text style={styles.rowTitle}>{PRIVACY_COPY.publicPage.label}</Text>
           <Text style={styles.rowHint}>{ACCOUNT_COPY.publicScheduleHint}</Text>
         </View>
         <AppSwitch
+          style={large && styles.switchStacked}
           value={on}
           disabled={saving || offlineMode}
           onValueChange={(v) => void onChange(v)}
@@ -172,15 +166,7 @@ export default function AccountPublicScheduleSection({ refreshSignal = 0 }: { re
         </>
       ) : null}
       <View style={styles.row}>
-        <View style={styles.rowIcon}>
-          <Ionicons
-            name="refresh-outline"
-            size={t.iconSize.md}
-            color={t.colors.text.secondary}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-        </View>
+        <RowIcon name="refresh-outline" color={t.colors.text.secondary} />
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{RESET_LABEL}</Text>
           <Text style={styles.rowHint}>{PRIVACY_COPY.resetLinks.hint}</Text>
@@ -201,16 +187,7 @@ export default function AccountPublicScheduleSection({ refreshSignal = 0 }: { re
 
 const useStyles = makeStyles((t) => ({
   ...accountSectionStyles(t),
-  card: { ...accountSectionStyles(t).card, backgroundColor: t.colors.bg.secondary },
   row: { ...accountSectionStyles(t).row, minHeight: 52 },
-  // Level with the title, not centred on title plus hint.
-  switchIcon: {
-    width: 24,
-    height: typeStyle('body').lineHeight,
-    alignSelf: 'flex-start',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   rowBody: { ...accountSectionStyles(t).rowBody, gap: 2 },
   link: {
     ...typeStyle('caption'),

@@ -29,4 +29,11 @@ describe('account rows show their real state', () => {
     // The row is read from its text, so a hint with the same words would be spoken twice.
     expect(src).not.toContain('accessibilityHint');
   });
+
+  it('Download my data has one icon, level with its title like Save battery, and a spinner only while it runs', () => {
+    const src = read('components/AccountDataSection.tsx');
+    expect(src).not.toContain('share-outline');
+    expect(src.match(/<RowIcon\b/g)).toHaveLength(2);
+    expect(src).toMatch(/\{busy \? <ActivityIndicator [^>]*\/> : null\}/);
+  });
 });

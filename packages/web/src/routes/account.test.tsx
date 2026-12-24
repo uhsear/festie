@@ -76,12 +76,20 @@ vi.mock('../components/features/LowPowerToggle', () => ({
   default: () => <div data-testid="low-power-toggle" />,
 }));
 
+vi.mock('../components/features/OfflineReadinessCard', () => ({
+  default: ({ festivalId, festivalName }: { festivalId: string; festivalName?: string }) => (
+    <div data-testid="offline-card">{`${festivalId} ${festivalName}`}</div>
+  ),
+}));
+
 // Pass-through error boundary so a render throw isn't swallowed in tests.
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { useFestivalStore } from '@festie/shared/stores/festivalStore';
+import type { Festival } from '@festie/shared/types';
 import AccountPage from './account';
 
 const mockLogout = vi.fn().mockResolvedValue(undefined);
@@ -341,6 +349,19 @@ describe('AccountPage', () => {
   it('links Festival Wrap to /wrap', () => {
     render(<AccountPage />);
     expect(screen.getByRole('link', { name: /Festival Wrap/ })).toHaveAttribute('href', '/wrap');
+  });
+
+  it('offers the named offline download first under Offline and data, and nothing without a festival', () => {
+    useFestivalStore.setState({ currentFestival: null });
+    const { unmount } = render(<AccountPage />);
+    expect(screen.queryByTestId('offline-card')).toBeNull();
+    unmount();
+    useFestivalStore.setState({ currentFestival: { id: 'f1', name: 'Demo Fest' } as Festival });
+    render(<AccountPage />);
+    const card = within(document.getElementById('offline')!).getByTestId('offline-card');
+    expect(card).toHaveTextContent('f1 Demo Fest');
+    expect(card.compareDocumentPosition(screen.getByTestId('low-power-toggle'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    useFestivalStore.setState({ currentFestival: null });
   });
 
   it('shows the offline note only while offline', () => {

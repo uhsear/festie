@@ -12,7 +12,7 @@ import { configureApi, setAuthToken, drainQueue, refreshPendingCount } from '@fe
 import { decideFlap } from '../lib/connectivityHysteresis';
 import { API_ORIGIN } from '../lib/apiOrigin';
 import { useAuthStore, useUIStore, isTransientAuthError, renewAgingSession } from '@festie/shared/stores';
-import { COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, COPY } from '@festie/shared/constants';
 import { scrubSensitiveUrl } from '@festie/shared/utils';
 import { colors as stageColors, colorsDaylight, duration } from '@festie/shared/tokens';
 import { useFonts } from 'expo-font';
@@ -723,7 +723,7 @@ function AuthGate() {
             />
             <Stack.Screen
               name="privacy"
-              options={{ presentation: 'card', headerShown: false }}
+              options={{ presentation: 'card', headerShown: true, title: ACCOUNT_COPY.privacyTitle }}
             />
             <Stack.Screen name="reset-password" options={{ presentation: 'card', headerShown: false }} />
           </Stack>

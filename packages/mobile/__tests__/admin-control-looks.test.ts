@@ -55,6 +55,14 @@ describe('admin control looks', () => {
     expect(src).not.toContain('placeholder="Festival, artist');
   });
 
+  it('admin Find looks like a search field: a hidden magnifier and a short placeholder', () => {
+    const src = read('app/admin/index.tsx');
+    const field = src.slice(src.indexOf('label="Find"'), src.indexOf('findResults.length > 0 ?'));
+    expect(field).toContain('placeholder="Search everything"');
+    expect(field).toMatch(/leading=\{\s*<Ionicons\s+name="search"[^>]*accessibilityElementsHidden/);
+    expect(read('components/admin/AdminFields.tsx')).toMatch(/leading=\{leading\}\s+rowStyle=\{leading \? styles\.fieldInput : undefined\}/);
+  });
+
   it('an empty audit log says so once, and one entry is singular', () => {
     const src = read('app/admin/audit.tsx');
     expect(src).not.toContain("'No entries'");
