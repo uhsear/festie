@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import type { FestivalSet } from '@festie/shared/types';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -70,7 +72,9 @@ vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-import CardsView from './cards';
+import CardsView, { resetLineupEntrance } from './cards';
+
+beforeEach(() => resetLineupEntrance());
 
 const mkSet = (id: string, start: string, end: string): FestivalSet =>
   makeFestivalSet({ id, dayIndex: 0, startTime: start, endTime: end, stageId: 's1', artist: id });
@@ -585,5 +589,99 @@ describe('CardsView progressive mount', () => {
     const animated = screen.getAllByTestId('set-card').map((card) => card.parentElement!.style.animationDelay !== '');
     expect(animated.filter(Boolean)).toHaveLength(8);
     expect(animated.slice(0, 8).every(Boolean)).toBe(true);
+  });
+});
+
+describe('CardsView list motion', () => {
+  beforeEach(() => {
+    Object.assign(festivalState, {
+      currentFestival: { id: 'f1', timeZone: 'UTC', startDate: '2026-11-07', endDate: '2026-11-08' },
+      days: [
+        { index: 0, date: '2026-11-07', label: 'Day 1' },
+        { index: 1, date: '2026-11-08', label: 'Day 2' },
+      ],
+      sets: [mkSet('a', '22:00', '23:00'), mkSet('b', '22:30', '23:30'), { ...mkSet('c', '22:00', '23:00'), dayIndex: 1 }],
+      selectedDay: 0,
+      stages: [],
+      searchQuery: '',
+      hideId: undefined,
+      isLoading: false,
+      error: null,
+    });
+  });
+  afterEach(() => {
+    delete festivalState.scheduleGroupBy;
+    Object.assign(festivalState, { selectedDay: 0, hideId: undefined });
+  });
+
+  const grid = () => screen.getByRole('region', { name: 'Card view' });
+  const delays = () => screen.getAllByTestId('set-card').map((card) => card.parentElement!.style.animationDelay);
+
+  it('turns the block motion off for reduced motion, where the shortened animation still paints a transparent frame', () => {
+    render(<CardsView />);
+    expect(grid()).toHaveClass('motion-reduce:!animate-none');
+  });
+
+  it('gives a card no motion of its own for its crew row, which would replay with every new list', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/pages.css'), 'utf8');
+    expect(css).not.toContain('card-crew-in');
+  });
+
+  it('enters the first list card by card, with no motion on the block', () => {
+    render(<CardsView />);
+    expect(delays()).toEqual(['0ms', '30ms']);
+    expect(grid().className).not.toMatch(/day-enter|page-fade-in/);
+  });
+
+  it('moves the whole list once from the side of the new day, with no card entrance', () => {
+    const { rerender } = render(<CardsView />);
+    const first = grid();
+    festivalState.selectedDay = 1;
+    rerender(<CardsView />);
+    expect(grid()).not.toBe(first);
+    expect(grid()).toHaveClass('day-enter-next');
+    expect(delays()).toEqual(['']);
+    festivalState.selectedDay = 0;
+    rerender(<CardsView />);
+    expect(grid()).toHaveClass('day-enter-prev');
+    expect(grid()).not.toHaveClass('day-enter-next');
+    expect(delays()).toEqual(['', '']);
+  });
+
+  it('fades the list in after a change of grouping', () => {
+    const { rerender } = render(<CardsView />);
+    festivalState.scheduleGroupBy = 'az';
+    rerender(<CardsView />);
+    expect(grid()).toHaveClass('page-fade-in');
+    expect(delays()).toEqual(['', '']);
+  });
+
+  it('keeps the list in place for a filter, and does not replay the entrance of a card it brings back', () => {
+    const { rerender } = render(<CardsView />);
+    const first = grid();
+    festivalState.hideId = 'b';
+    rerender(<CardsView />);
+    festivalState.hideId = undefined;
+    rerender(<CardsView />);
+    expect(grid()).toBe(first);
+    expect(delays()).toEqual(['0ms', '']);
+  });
+
+  it('does not slide the list again when a search empties it and is cleared', () => {
+    const { rerender } = render(<CardsView />);
+    festivalState.selectedDay = 1;
+    rerender(<CardsView />);
+    festivalState.hideId = 'c';
+    rerender(<CardsView />);
+    festivalState.hideId = undefined;
+    rerender(<CardsView />);
+    expect(grid().className).not.toMatch(/day-enter|page-fade-in/);
+  });
+
+  it('plays no entrance on a return to the Lineup', () => {
+    render(<CardsView />).unmount();
+    render(<CardsView />);
+    expect(delays()).toEqual(['', '']);
+    expect(grid().className).not.toMatch(/day-enter|page-fade-in/);
   });
 });

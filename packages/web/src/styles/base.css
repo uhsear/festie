@@ -266,12 +266,13 @@ button {
   outline-offset: var(--focus-ring-offset);
 }
 
-/* Lucide stroke: one weight for every icon. Regular-weight rows set a lighter stroke through --icon-stroke. */
+/* Icon stroke: one weight for every icon. Regular-weight rows set a lighter stroke through --icon-stroke. */
 .font-normal {
   --icon-stroke: 1.5;
 }
 
-.lucide {
+.lucide,
+.festie-icon {
   stroke-width: var(--icon-stroke, 1.75);
 }
 

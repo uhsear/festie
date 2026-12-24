@@ -262,6 +262,14 @@ export function amenityGlyph(
   return theme === 'daylight' ? { color: shadeForDaylight(base.color) } : base;
 }
 
+/** The type's name on screen and its default label: the enum value in title case ('water' → 'Water'), except ATM and Restrooms. */
+export function humanizeAmenityType(amenityType: AmenityType | string): string {
+  const s = String(amenityType || '');
+  if (s === 'atm') return 'ATM';
+  if (s === 'toilet') return 'Restrooms';
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Amenity';
+}
+
 /** Geographic centre of a set of pins, for an initial map camera. Null if none. */
 export function pinsCentroid(pins: MapPin[]): Coord | null {
   if (pins.length === 0) return null;

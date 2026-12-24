@@ -110,6 +110,17 @@ describe('admin list stores (database)', { skip }, () => {
     assert.equal(typeof live.picks, 'number');
   });
 
+  test('getByUserAndFestival returns the row getById returns, and null for a soft-deleted or missing profile', async () => {
+    await pool.query(`INSERT INTO festival_profile_notes (profile_id, set_id, text) VALUES ($1, $2, 'front left')`, [`${P}p1`, `${P}s1`]);
+    await pool.query(`UPDATE festival_profiles SET reminders_json = '{"als-s1":15}', interests_json = '{"e1":{"state":"open"}}' WHERE id = $1`, [`${P}p1`]);
+    const found = await profiles.getByUserAndFestival(`${P}a`, `${P}f1`);
+    assert.deepEqual(found, await profiles.getById(`${P}p1`));
+    assert.deepEqual([found.id, Object.keys(found.picks).length, found.notes], [`${P}p1`, 2, { [`${P}s1`]: 'front left' }]);
+    assert.deepEqual([found.reminders, found.interests], [{ 'als-s1': 15 }, { e1: { state: 'open' } }]);
+    assert.equal(await profiles.getByUserAndFestival(`${P}c`, `${P}f1`), null, 'soft-deleted profile');
+    assert.equal(await profiles.getByUserAndFestival(`${P}b`, `${P}f1`), null, 'never joined');
+  });
+
   test('pick counts per set cover live profiles of the festival and skip the viewer', async () => {
     // f1 holds p1 (user a, 2 picks), p3 (soft-deleted, 3 picks) and p4 (user d, 1 pick); p2 is on another festival.
     assert.deepEqual(await profiles.pickCountsByFestival(`${P}f1`, `${P}none`), { [`${P}s1`]: 2, [`${P}s2`]: 1 });

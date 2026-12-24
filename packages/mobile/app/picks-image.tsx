@@ -909,7 +909,7 @@ export default function PicksImageScreen() {
             {heading('Colours')}
             <SegmentedControl options={THEME_OPTIONS} value={theme} onChange={setTheme} accessibilityLabel="Colours" showHeading={false} />
             {canvas === 'lockscreen'
-              ? switchRow('Glow', lockStyle === 'poster', (v) => setLockStyle(v ? 'poster' : 'standard'))
+              ? switchRow('Flag', lockStyle === 'poster', (v) => setLockStyle(v ? 'poster' : 'standard'))
               : null}
             {grid ? switchRow('Split long days into 2 images', !onePage, (v) => setOnePage(!v)) : null}
             {heading('Phone size')}

@@ -18,6 +18,7 @@ import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useKeptScroll, type SectionPlaces } from '../../hooks/useKeptScroll';
 import { useKeyboardScrollInset } from '../../hooks/useKeyboardScrollInset';
 import AppPressable from '../AppPressable';
+import CountBadge from '../CountBadge';
 import SectionLabel from '../SectionLabel';
 import CrewPolls from '../CrewPolls';
 import CrewPacking from '../CrewPacking';
@@ -95,14 +96,10 @@ export default function CrewPlanTab({
   const router = useRouter();
   // The top picks card reads the crew of the selected festival and would open that crew over this one.
   const crewFits = useCurrentFestivalCrew() !== null;
-  // Everyday primary: the offline-native "what's my crew's plan"
-  // digest. Emphasized (aqua-tinted fill + border) so the most-used
-  // action carries more weight than the rest of the tab. Coral is
-  // reserved for danger/SOS, so these nav actions are aqua.
   const planRow = (
     <AppPressable
       testID="crew-action-plan"
-      style={[styles.overlapToggle, styles.overlapTogglePrimary]}
+      style={styles.overlapToggle}
       onPress={() => router.push('/crew-plan')}
       activeOpacity={0.8}
       accessibilityRole="button"
@@ -110,7 +107,7 @@ export default function CrewPlanTab({
       accessibilityHint="Opens your crew's plan"
     >
       <Ionicons name="calendar-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-      <Text style={styles.overlapTogglePrimaryText}>Crew plan</Text>
+      <Text style={styles.overlapToggleText}>Crew plan</Text>
       <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
     </AppPressable>
   );
@@ -129,9 +126,7 @@ export default function CrewPlanTab({
               accessibilityLabel={`Jump to ${label}, ${count} ${suffix}`}
             >
               <Text style={styles.overlapToggleText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>{label}</Text>
-              <View style={styles.countBadge}>
-                <Text style={styles.countBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{count}</Text>
-              </View>
+              <CountBadge>{count}</CountBadge>
             </AppPressable>
           ))}
         </View>
@@ -185,13 +180,9 @@ export default function CrewPlanTab({
               <View style={styles.sectionHeadTitle}>
                 <SectionLabel style={styles.sectionLabelFlush}>Polls</SectionLabel>
                 {openPollCount > 0 ? (
-                  <View
-                    style={styles.countBadge}
-                    accessible
-                    accessibilityLabel={`${openPollCount} open ${openPollCount === 1 ? 'poll' : 'polls'}`}
-                  >
-                    <Text style={styles.countBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{openPollCount}</Text>
-                  </View>
+                  <CountBadge accessible accessibilityLabel={`${openPollCount} open ${openPollCount === 1 ? 'poll' : 'polls'}`}>
+                    {openPollCount}
+                  </CountBadge>
                 ) : null}
               </View>
             }
@@ -216,13 +207,9 @@ export default function CrewPlanTab({
                 <Text style={styles.donePillText} maxFontSizeMultiplier={MAX_FONT_SCALE}>All claimed</Text>
               </View>
             ) : packingLeft > 0 ? (
-              <View
-                style={styles.countBadge}
-                accessible
-                accessibilityLabel={`${packingLeft} packing ${packingLeft === 1 ? 'item' : 'items'} unclaimed`}
-              >
-                <Text style={styles.countBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{packingLeft}</Text>
-              </View>
+              <CountBadge accessible accessibilityLabel={`${packingLeft} packing ${packingLeft === 1 ? 'item' : 'items'} unclaimed`}>
+                {packingLeft}
+              </CountBadge>
             ) : null}
           </View>
           <CrewPacking crewId={crew.id} currentUserId={user.id} isOwner={isOwner && !readOnly} onFormShown={(y) => scrollToForm('packing', y)} />
@@ -239,13 +226,9 @@ export default function CrewPlanTab({
               <View style={styles.sectionHeadTitle}>
                 <SectionLabel style={styles.sectionLabelFlush}>Rides</SectionLabel>
                 {rideCount > 0 ? (
-                  <View
-                    style={styles.countBadge}
-                    accessible
-                    accessibilityLabel={`${rideCount} ${rideCount === 1 ? 'ride' : 'rides'} on the board`}
-                  >
-                    <Text style={styles.countBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{rideCount}</Text>
-                  </View>
+                  <CountBadge accessible accessibilityLabel={`${rideCount} ${rideCount === 1 ? 'ride' : 'rides'} on the board`}>
+                    {rideCount}
+                  </CountBadge>
                 ) : null}
               </View>
             }

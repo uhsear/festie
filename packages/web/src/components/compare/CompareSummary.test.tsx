@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import CompareSummary from './CompareSummary';
 
@@ -7,6 +7,9 @@ vi.mock('@tanstack/react-router', () => ({
     <a href={to} className={className}>{children}</a>
   ),
 }));
+
+const readOnly = vi.hoisted(() => ({ value: false }));
+vi.mock('@festie/shared/hooks', () => ({ useFestivalReadOnly: () => readOnly.value }));
 
 const columns = [
   { profileId: 'p1', name: 'Alice', isMe: true, color: 'rgb(1, 2, 3)' },
@@ -18,6 +21,20 @@ const set = (id: string, artist: string) => ({ id, artist }) as never;
 const openSummary = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('CompareSummary', () => {
+  beforeEach(() => {
+    readOnly.value = false;
+  });
+
+  it('keeps the free times but offers no meeting point on an archived festival', () => {
+    readOnly.value = true;
+    render(
+      <CompareSummary columns={columns} freeTogether={[{ startMs: at(18), endMs: at(19), minutes: 60 }]} together={[]} timeZone={TZ} />,
+    );
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    expect(screen.getByText(/6:00 PM – 7:00 PM · 1 h/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Add meeting point' })).toBeNull();
+  });
+
   it('lists one key item per column, with "You" for the current user', () => {
     render(<CompareSummary columns={columns} freeTogether={[]} together={[]} timeZone={TZ} />);
     const items = within(screen.getByRole('list', { name: 'Crew colour key' })).getAllByRole('listitem');

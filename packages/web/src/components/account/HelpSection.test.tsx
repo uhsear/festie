@@ -18,7 +18,7 @@ describe('HelpSection', () => {
       'Privacy policy',
       'How to delete your account',
       'Support Festie',
-      'Third-party notices',
+      'Open-source licenses',
       'Install Festie',
       'Festie web',
     ].map((label) => text.indexOf(label));

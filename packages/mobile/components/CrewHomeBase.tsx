@@ -162,7 +162,7 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
   }
 
   if (!hasHomeBase) {
-    return <Button variant="secondary" icon="add" label={COPY.homeBase.set} onPress={() => setEditing(true)} />;
+    return <Button variant="ghost" icon="add" label={COPY.homeBase.set} onPress={() => setEditing(true)} />;
   }
 
   const body = (

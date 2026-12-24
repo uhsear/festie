@@ -8,7 +8,6 @@ import {
   formatDistance,
   haversineMeters,
   compass8,
-  etaWalkMinutes,
   formatEta,
   nearestPin,
   buildPursuit,
@@ -81,6 +80,12 @@ describe('geo.etaMinutes', () => {
   it('returns null when a coord is missing (no geo ETA available)', () => {
     expect(etaMinutes(A, null)).toBeNull();
     expect(etaMinutes(undefined, B)).toBeNull();
+  });
+
+  it('gives no estimate beyond 10 km', () => {
+    // 0.089 and 0.091 degrees of latitude are about 9.9 km and 10.1 km.
+    expect(etaMinutes(A, { latitude: 40.089, longitude: -74.0 })).toBe(132);
+    expect(etaMinutes(A, { latitude: 40.091, longitude: -74.0 })).toBeNull();
   });
 });
 
@@ -175,34 +180,7 @@ describe('geo.compass8', () => {
   });
 });
 
-describe('geo.etaWalkMinutes (metre-input) + formatEta', () => {
-  it('returns 0 for zero distance', () => {
-    expect(etaWalkMinutes(0)).toBe(0);
-  });
-
-  it('rounds UP and clamps a tiny positive distance to 1 min', () => {
-    expect(etaWalkMinutes(1)).toBe(1);
-    expect(etaWalkMinutes(60)).toBe(1); // 60 m / 1.3 / 60 ≈ 0.77 → ceil 1
-  });
-
-  it('uses the default 1.3 m/s pace', () => {
-    // 1300 m / 1.3 / 60 ≈ 16.67 → ceil 17.
-    expect(etaWalkMinutes(1300)).toBe(17);
-  });
-
-  it('honours a custom pace and falls back when pace is non-positive', () => {
-    // 600 m / 2 / 60 = 5 min exactly.
-    expect(etaWalkMinutes(600, 2)).toBe(5);
-    // pace 0 → default 1.3: 600 / 1.3 / 60 ≈ 7.69 → 8.
-    expect(etaWalkMinutes(600, 0)).toBe(8);
-    expect(etaWalkMinutes(600, -1)).toBe(8);
-  });
-
-  it('returns null for non-finite / negative distance', () => {
-    expect(etaWalkMinutes(NaN)).toBeNull();
-    expect(etaWalkMinutes(-10)).toBeNull();
-  });
-
+describe('geo.formatEta', () => {
   it('formats minutes into human labels', () => {
     expect(formatEta(null)).toBe('—');
     expect(formatEta(NaN)).toBe('—');
@@ -262,7 +240,7 @@ describe('geo.buildPursuit', () => {
     expect(p.distanceM).toBeGreaterThan(1100);
     expect(p.distanceM).toBeLessThan(1120);
     expect(p.distanceLabel).toMatch(/km$/);
-    // ~1112 m / 1.3 / 60 ≈ 14.3 → 15 min.
+    // ~1112 m / 1.25 / 60 ≈ 14.8 → 15 min.
     expect(p.etaLabel).toBe('15 min');
   });
 

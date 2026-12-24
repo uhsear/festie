@@ -3,7 +3,7 @@ import { DISCORD_CONSENT_VERSION } from '@festie/shared/constants/discordCopy';
 import { api } from '@festie/shared/services/api';
 
 export const DISCORD_SHARING_KEY = ['account', 'discord-sharing'] as const;
-/** The query behind useSharingStatus. It lives here so this hook does not import services/sharing, which loads zod. */
+/** The query behind useSharingStatus. It lives here so this hook does not import services/sharing, which loads the live location store. */
 export const SHARING_STATUS_KEY = ['account', 'sharing'] as const;
 
 /** The "Share my picks in Discord" setting. Off until the user turns it on. Enabled only once Discord is linked. */

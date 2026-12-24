@@ -175,6 +175,15 @@ describe('LockscreenPanel', () => {
     expect(screen.getByRole('button', { name: 'Big clock' })).toBeTruthy();
   });
 
+  it('names the second look Flag and keeps the saved value poster', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Flag' }));
+    expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ style: 'poster' }));
+    cleanup();
+    setup();
+    expect(screen.getByRole('button', { name: 'Flag' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('passes theme, clock and the day choice to the model', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Daylight' }));

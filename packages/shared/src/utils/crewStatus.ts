@@ -1,6 +1,6 @@
 import type { CrewMeetingPoint, CrewMemberStatus, CrewStatusKey } from '../types/domain';
 import type { NowNextSelection } from './dayOf';
-import { haversineMeters } from './geo';
+import { etaMinutes, haversineMeters } from './geo';
 
 /** A status is shown for this long after `updated_at`; the server keeps the row. */
 const STATUS_TTL_MS = 4 * 60 * 60_000;
@@ -76,6 +76,26 @@ export function arrivalTarget<T extends CrewMeetingPoint>(
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !point) return null;
   const meters = haversineMeters({ latitude: coord.lat, longitude: coord.lng }, { latitude, longitude });
   return meters <= ARRIVE_RADIUS_M ? point : null;
+}
+
+/**
+ * Minutes an "On my way" status sends: the walk from the captured position to the target, else the typed
+ * estimate. Null when unknown or negative; the server takes at most a day.
+ */
+export function statusEtaMinutes(
+  coords: { lat: number; lng: number } | null,
+  target: Pick<CrewMeetingPoint, 'latitude' | 'longitude'> | null,
+  manualEta: string,
+): number | null {
+  const walk =
+    coords && typeof target?.latitude === 'number' && typeof target.longitude === 'number'
+      ? etaMinutes(
+          { latitude: coords.lat, longitude: coords.lng },
+          { latitude: target.latitude, longitude: target.longitude },
+        )
+      : null;
+  const eta = Math.round(walk ?? (manualEta.trim() ? Number(manualEta) : NaN));
+  return Number.isFinite(eta) && eta >= 0 ? Math.min(eta, 1440) : null;
 }
 
 export const NO_STATUS_LINE = 'No one has shared a status yet';

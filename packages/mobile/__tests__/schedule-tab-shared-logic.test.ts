@@ -1,3 +1,5 @@
+import type { FestivalSet, Stage } from '@festie/shared/types';
+import { searchEmptyCopy, searchHiddenByFilters, splitDaySets } from '@festie/shared/utils';
 import { read } from './read-source';
 
 
@@ -35,8 +37,28 @@ describe('T17 mobile Schedule tab', () => {
 
   it('lists other-day search matches under a drawn Timeline too; without one the empty state lists them', () => {
     expect(read('components/schedule/ScheduleTimelineView.tsx')).toMatch(
-      /\{tbaSection\}\s*\{hasTimeline \? <View[^>]*>\{otherDayMatches\}<\/View> : null\}/,
+      /\{tbaSection\}\s*\{hasTimeline \|\| !emptyScheduleState \? <View[^>]*>\{otherDayMatches\}<\/View> : null\}/,
     );
+  });
+
+  it('shows untimed search matches in an open TBA list, with no empty state above them', () => {
+    expect(index).toMatch(
+      /const untimedSearch = searchQuery\.trim\(\) !== '' && timedSets\.length === 0 && timelessSets\.length > 0;/,
+    );
+    expect(index).toMatch(/const emptyScheduleState =\s*untimedSearch \? null : emptyReason === 'search' \? \(\s*searchEmptyState/);
+    // The key holds no query text, so typing on does not remount the list.
+    expect(index).toContain("key={untimedSearch ? 'search' : 'day'}");
+  });
+
+  it('still blames the filters, with their button, when they hide every match', () => {
+    const stages = [{ id: 'main', name: 'Main' }] as Stage[];
+    const daySets = [{ id: 's1', artist: 'Tipper', stageId: 'main', startTime: null, endTime: null }] as unknown as FestivalSet[];
+    // The filter leaves no set, so untimedSearch is false and the search empty state stays.
+    expect(splitDaySets([], stages).timelessSets).toHaveLength(0);
+    const hidden = searchHiddenByFilters(daySets, 'tipper', stages);
+    expect(hidden).toBe(true);
+    expect(searchEmptyCopy('tipper', 'Friday', false, hidden).actionLabel).toBe('Clear filters');
+    expect(index).toMatch(/searchHidden\s*\? \{ label: searchCopy\.actionLabel, onPress: \(\) => clearScheduleFilters\(\{ keepSearch: true \}\) \}/);
   });
 
   it('drops the old hide-model stage toggle and per-load default ref', () => {

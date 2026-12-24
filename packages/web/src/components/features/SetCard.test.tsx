@@ -228,6 +228,13 @@ describe('SetCard', () => {
     expect(cls.match(/(^|\s)transition-/g)).toHaveLength(1);
   });
 
+  // jsdom has no hit testing; set-card-pick.spec.ts taps the space in a real browser.
+  it('lets a press beside the footer controls fall through to the card', () => {
+    render(<SetCard {...defaultProps} />);
+    const footer = screen.getByTestId('set-card').querySelector('.card-footer')!;
+    expect(footer).toHaveClass('pointer-events-none', '[&>button]:pointer-events-auto', '[&>[role=group]]:pointer-events-auto');
+  });
+
   it('moves the spotlight without a React render, only for a fine hover pointer', () => {
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));

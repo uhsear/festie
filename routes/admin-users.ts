@@ -369,6 +369,17 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
         const existingUser = await getUserById(targetUserId);
         if (!existingUser) return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
 
+        // The membership row goes with the user, so deleting the last owner would orphan the organization.
+        const lastOwnerOf = await stores.organizations.lastOwnerOrganizationNames(targetUserId);
+        if (lastOwnerOf.length > 0) {
+          return sendError(
+            res,
+            409,
+            `This person is the only owner of ${lastOwnerOf.join(', ')}. Add another owner first.`,
+            ErrorCodes.LAST_ORG_OWNER,
+          );
+        }
+
         // Apple requires the revoke on delete. It runs first because the hard delete
         // cascades the identity rows away. Best effort: it never throws.
         await revokeAppleForUser(targetUserId, deps);

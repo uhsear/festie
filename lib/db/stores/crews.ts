@@ -392,8 +392,8 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
     },
 
     /**
-     * Crew mates of the given users within one festival, for presence fan-out.
-     * Loads only the crews those users belong to, never every crew in the festival.
+     * Crew mates of the given users within one festival, for presence fan-out and the profiles list.
+     * Loads only the crews those users belong to, never every crew in the festival. Leaves out deleted users.
      * Each user maps to the ids of everyone sharing a crew with them, themselves included.
      */
     async listCrewmateIds(userIds: string[], festivalId: string): Promise<Map<string, string[]>> {
@@ -408,6 +408,8 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
           crew_members me
           JOIN crews c ON c.id = me.crew_id
           JOIN crew_members mate ON mate.crew_id = me.crew_id
+          JOIN users u ON u.id = mate.user_id
+          AND u.deleted_at IS NULL
         WHERE
           me.user_id = ANY($1)
           AND c.festival_id = $2

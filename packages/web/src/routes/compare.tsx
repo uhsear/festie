@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useFestivalStore, useAuthStore, useCrewStore } from '@festie/shared/stores';
-import { useFestivalCrew, useCrewCompare, useCrewPickAdd, useFestival } from '@festie/shared/hooks';
+import { useFestivalCrew, useCrewCompare, useCrewPickAdd, useFestival, useFestivalReadOnly } from '@festie/shared/hooks';
 import {
   compareAloneCopy,
   formatDayChip,
@@ -67,6 +67,7 @@ function CompareViewInner() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const currentFestival = useFestivalStore((s) => s.currentFestival);
+  const readOnly = useFestivalReadOnly();
   const [sort, setSort] = useState<'time' | 'mix'>('time');
 
   const { status, crew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
@@ -335,7 +336,7 @@ function CompareViewInner() {
                       stageName={getStageName(set.stageId) ?? ''}
                       isConsensus={pickers === columns.length && columns.length > 1}
                       b2bSeparator={b2bSeparator}
-                      onAdd={handleAdd}
+                      onAdd={readOnly ? undefined : handleAdd}
                     />
                   ))}
                 </tbody>

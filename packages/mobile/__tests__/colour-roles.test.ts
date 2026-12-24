@@ -67,6 +67,23 @@ describe('colour roles (DP-29)', () => {
     expect(src).not.toMatch(/ffaa00|9999bb/i);
   });
 
+  it('crew activity colours only SOS coral and battery-low amber', () => {
+    const src = read('components/CrewActivity.tsx');
+    expect(src).not.toContain('accent.green');
+    // The whole row icon colour: the "Show more" text and chevron below stay aqua.
+    expect(src.replace(/\s+/g, ' ')).toContain(
+      "color={ it.type === 'sos_raised' ? t.colors.accent.coral : it.type === 'battery-low' ? t.colors.accent.amber : t.colors.text.secondary }",
+    );
+  });
+
+  it('the check-in timer icon is amber only while a timer runs', () => {
+    expect(read('components/CrewCheckIn.tsx')).toContain('color={checkin ? t.colors.accent.amber : t.colors.text.secondary}');
+  });
+
+  it('the average rating tile is not drawn like a link', () => {
+    expect(read('components/AccountHistorySection.tsx')).not.toContain('statValueAccent');
+  });
+
   it('floating controls spread the elevation tokens instead of copying shadow props', () => {
     for (const file of [
       'components/SosControl.tsx',

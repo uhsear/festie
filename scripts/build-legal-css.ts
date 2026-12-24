@@ -9,7 +9,7 @@
  *   node --import tsx/esm scripts/build-legal-css.ts --check   fail when a committed file is stale
  *
  * Generated: public/legal.css (the archived privacy pages still link it), the inline mark, legal css and
- * theme script in each current legal page, the token block, the inline mark and the theme script in
+ * theme script in each current legal page, the token block, the inline picture and the theme script in
  * public/offline.html, the token block and the inline mark in public/export-template.html, and
  * public/page-theme.js. The legal pages inline their css and the theme script so the first paint waits for
  * no second request; the CSP covers both through the hashes lib/helpers.ts takes from these files. The
@@ -21,10 +21,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { brandCss, brandSvg } from '../lib/brand-html';
+import { brandCss, brandSvg, pictureCss, pictureHtml } from '../lib/brand-html';
 import { designCss, stageVars, webFontFaceCss } from '../lib/design-css';
 import { LEGAL_PAGES } from '../lib/legal-pages';
 import { PAGE_THEME_SCRIPT } from '../lib/page-theme-script';
+import { colors } from '../packages/shared/src/tokens/colors';
+import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
@@ -111,10 +113,18 @@ const stageDeclarations = Object.entries(stageVars)
 const exportTokens = `:root{color-scheme:dark;${stageDeclarations}}
 ${webFontFaceCss}\n${brandCss}`;
 
-/** The offline page needs both schemes, the fonts, the base rules and the CTA pill, inline. */
-const offlineTokens = `${designCss}\n${brandCss}`;
+const warningVar = (c: typeof colors | typeof colorsDaylight) => `--ds-warning: ${c.accent.amber};`;
 
-type Block = 'design-css' | 'legal-css' | 'design-mark' | 'page-theme';
+/** The amber of the offline picture, in the same four scheme blocks as `designCss`. */
+const warningCss = `:root { ${warningVar(colors)} }
+@media (prefers-color-scheme: light) { :root { ${warningVar(colorsDaylight)} } }
+:root[data-theme="stage"] { ${warningVar(colors)} }
+:root[data-theme="daylight"] { ${warningVar(colorsDaylight)} }`;
+
+/** The offline page needs both schemes, the fonts, the base rules and the CTA pill, inline. */
+const offlineTokens = `${designCss}\n${warningCss}\n${pictureCss}`;
+
+type Block = 'design-css' | 'legal-css' | 'design-mark' | 'design-picture' | 'page-theme';
 
 const isCssBlock = (name: Block) => name === 'design-css' || name === 'legal-css';
 const begin = (name: Block) => (isCssBlock(name) ? `/* ${name}:begin */` : `<!-- ${name}:begin -->`);
@@ -148,7 +158,7 @@ export function buildAll(read: (file: string) => string): Record<string, string>
         return [file, replaceBlock(replaceBlock(html, 'legal-css', legalPageCss), 'page-theme', inlineThemeScript)];
       }),
     ),
-    'offline.html': replaceBlock(replaceBlock(replaceBlock(read('offline.html'), 'design-css', offlineTokens), 'design-mark', mark), 'page-theme', inlineThemeScript),
+    'offline.html': replaceBlock(replaceBlock(replaceBlock(read('offline.html'), 'design-css', offlineTokens), 'design-picture', pictureHtml('offline')), 'page-theme', inlineThemeScript),
     'export-template.html': replaceBlock(replaceBlock(read('export-template.html'), 'design-css', exportTokens), 'design-mark', mark),
   };
 }

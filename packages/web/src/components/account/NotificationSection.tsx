@@ -31,6 +31,7 @@ import Switch from '../ui/Switch';
 import { Card } from '../ui/Card';
 import Select from '../ui/Select';
 import SectionTitle from './SectionTitle';
+import { useOfflineControl } from './useOfflineControl';
 
 function Toggle({
   label,
@@ -54,7 +55,10 @@ function Toggle({
   const id = useId();
   const hintId = `${id}-hint`;
   const warningId = `${id}-warning`;
-  const describedBy = [hint ? hintId : null, warning ? warningId : null].filter(Boolean).join(' ') || undefined;
+  const offlineProps = useOfflineControl()(disabled);
+  const describedBy =
+    [hint ? hintId : null, warning ? warningId : null, offlineProps['aria-describedby']].filter(Boolean).join(' ') ||
+    undefined;
   return (
     // A label around the switch makes a tap on the text press it; the switch keeps its own aria-label.
     <label className="flex items-center justify-between gap-3 py-2">
@@ -76,7 +80,7 @@ function Toggle({
         onChange={onChange}
         label={ariaLabel ?? label}
         describedBy={describedBy}
-        disabled={disabled}
+        disabled={offlineProps.disabled}
       />
     </label>
   );
@@ -113,7 +117,6 @@ function SkeletonRows({ count }: { count: number }) {
 function FestivalTopicsSubsection({ onRetry }: { onRetry: () => void }) {
   const { toast } = useToast();
   const prefs = useNotificationPrefsStore((s) => s.prefs);
-  const offlineMode = useUIStore((s) => s.offlineMode);
   const { festival, subs, error, setTopic } = useNotificationTopics();
   if (!festival) return null;
 
@@ -149,7 +152,7 @@ function FestivalTopicsSubsection({ onRetry }: { onRetry: () => void }) {
               ariaLabel={`${label} for ${festival.name}`}
               hint={globalOff ? NOTIFICATION_TOPIC_COPY.topicOffEverywhere : undefined}
               checked={!globalOff && subs[topic]}
-              disabled={globalOff || offlineMode}
+              disabled={globalOff}
               onChange={(v) =>
                 setTopic(topic, v).catch(() => toast(notificationSaveErrorMessage(), 'error'))
               }
@@ -161,8 +164,9 @@ function FestivalTopicsSubsection({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function QuietHoursEditor({ start, end, disabled }: { start: string; end: string; disabled?: boolean }) {
+function QuietHoursEditor({ start, end }: { start: string; end: string }) {
   const updatePrefs = usePrefsUpdater();
+  const offlineProps = useOfflineControl()();
   const [from, setFrom] = useState(start);
   const [to, setTo] = useState(end);
   const [problem, setProblem] = useState<string | null>(null);
@@ -198,6 +202,9 @@ function QuietHoursEditor({ start, end, disabled }: { start: string; end: string
     if (nextFrom !== start || nextTo !== end) commit({ dndStart: nextFrom, dndEnd: nextTo });
   };
 
+  const inputDescribedBy =
+    [problem ? problemId : null, offlineProps['aria-describedby']].filter(Boolean).join(' ') || undefined;
+
   return (
     <div className="pb-2">
       <div className="flex flex-wrap gap-2 mb-2">
@@ -208,7 +215,7 @@ function QuietHoursEditor({ start, end, disabled }: { start: string; end: string
               key={p.id}
               type="button"
               aria-pressed={active}
-              disabled={disabled}
+              {...offlineProps}
               onClick={() => commit({ dndStart: p.start, dndEnd: p.end })}
               className={cn(
                 'min-h-11 px-3 rounded-full border text-xs inline-flex items-center gap-1 disabled:opacity-60',
@@ -231,8 +238,8 @@ function QuietHoursEditor({ start, end, disabled }: { start: string; end: string
             step="900"
             value={from}
             aria-invalid={problem ? true : undefined}
-            aria-describedby={problem ? problemId : undefined}
-            disabled={disabled}
+            aria-describedby={inputDescribedBy}
+            disabled={offlineProps.disabled}
             onChange={(e) => {
               setFrom(e.target.value);
               setSaved(false);
@@ -249,8 +256,8 @@ function QuietHoursEditor({ start, end, disabled }: { start: string; end: string
             step="900"
             value={to}
             aria-invalid={problem ? true : undefined}
-            aria-describedby={problem ? problemId : undefined}
-            disabled={disabled}
+            aria-describedby={inputDescribedBy}
+            disabled={offlineProps.disabled}
             onChange={(e) => {
               setTo(e.target.value);
               setSaved(false);
@@ -413,6 +420,7 @@ function PrefsSubsection({ push }: { push: PushState }) {
   const loaded = useNotificationPrefsStore((s) => s.loaded);
   const error = useNotificationPrefsStore((s) => s.error);
   const offlineMode = useUIStore((s) => s.offlineMode);
+  const offline = useOfflineControl();
   const loadPrefs = useNotificationPrefsStore((s) => s.loadPrefs);
   const updatePrefs = usePrefsUpdater();
   // Remounting the festival subsection re-runs its topics request.
@@ -464,7 +472,6 @@ function PrefsSubsection({ push }: { push: PushState }) {
                 hint={row.hint}
                 warning={row.key === 'setReminders' && reminderNeedsPush ? 'Needs notifications on in this browser.' : undefined}
                 checked={prefs[row.key]}
-                disabled={offlineMode}
                 onChange={(v) => void updatePrefs({ [row.key]: v })}
               />
               {row.key === 'setReminders' ? (
@@ -476,7 +483,7 @@ function PrefsSubsection({ push }: { push: PushState }) {
                   <Select
                     id="must-see-reminder"
                     value={prefs.mustSeeReminderMinutes ?? ''}
-                    disabled={offlineMode}
+                    {...offline(!prefs.setReminders)}
                     onChange={(e) =>
                       void updatePrefs({
                         mustSeeReminderMinutes: e.target.value === '' ? null : (Number(e.target.value) as ReminderLead),
@@ -502,12 +509,11 @@ function PrefsSubsection({ push }: { push: PushState }) {
             label="Quiet hours"
             hint={quietHint}
             checked={quietOn}
-            disabled={offlineMode}
             onChange={(v) =>
               void updatePrefs(v ? { dndStart: win.start, dndEnd: win.end } : { dndStart: null, dndEnd: null })
             }
           />
-          {quietOn ? <QuietHoursEditor start={win.start} end={win.end} disabled={offlineMode} /> : null}
+          {quietOn ? <QuietHoursEditor start={win.start} end={win.end} /> : null}
         </>
       )}
       {loaded ? <FestivalTopicsSubsection key={topicsAttempt} onRetry={() => setTopicsAttempt((n) => n + 1)} /> : null}

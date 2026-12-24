@@ -47,6 +47,17 @@ describe('selectCrewFaces', () => {
     expect(selectCrewFaces({ ...base, viewer: old })[0]!.caption).toBe('Live now');
   });
 
+  it('shows Live now instead of a walk time for a member beyond walking range', () => {
+    const faces = selectCrewFaces({
+      whereabouts: [row({ userId: 'a', live: 'live', liveAt: NOW })],
+      peers: { a: { lat: 28.0, lng: -81.0 } },
+      stages,
+      viewer: { coord: { latitude: 29.0, longitude: -81.0 }, at: NOW },
+      nowMs: NOW,
+    });
+    expect(faces[0]!.caption).toBe('Live now');
+  });
+
   it('shows how long ago a stale or lost member was seen, and no stage away from every stage', () => {
     const faces = selectCrewFaces({
       whereabouts: [

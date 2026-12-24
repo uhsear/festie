@@ -37,7 +37,6 @@ import { useNow } from '../hooks/useNow';
 import AppSwitch from './AppSwitch';
 import AppPressable from './AppPressable';
 import Button from './Button';
-import EmptyState from './EmptyState';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
@@ -829,11 +828,7 @@ export default function CrewMeetingPoints({
           onRetry={() => void loadMeetingPoints(crewId).catch(() => {})}
         />
       ) : noPoints ? (
-        <EmptyState
-          illustration="emptyList"
-          title="No meeting points yet"
-          message="Drop a pin so your crew knows where to meet."
-        />
+        <Text style={styles.toggleHint}>No meeting points yet.</Text>
       ) : (
         current.map((point) => renderRow(point, false))
       )}

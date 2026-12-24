@@ -136,6 +136,14 @@ describe('OfflineReadinessCard', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('still lets a past festival delete its saved map', () => {
+    setState({}, { phase: 'post', map: ready });
+    render(<OfflineReadinessCard festivalId="fest-1" />);
+    expect(screen.queryByRole('button', { name: 'Download' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete downloaded map' }));
+    expect(h.removeMap).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the map download percentage and a progress bar while it downloads', () => {
     setState({}, { map: { status: 'syncing', syncedAt: null }, mapProgress: 0.42 });
     render(<OfflineReadinessCard festivalId="fest-1" />);

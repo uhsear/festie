@@ -249,18 +249,6 @@ export const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
-  // Emphasized variant for the everyday-primary action (Crew plan): aqua-tinted
-  // fill + aqua border so it carries more weight than the plain toolbox rows,
-  // without becoming a loud solid-aqua CTA.
-  overlapTogglePrimary: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.aquaAlpha[10],
-  },
-  overlapTogglePrimaryText: {
-    ...typeStyle('label', 700),
-    color: t.colors.accent.aqua,
-    flex: 1,
-  },
   planIndexRow: {
     flexDirection: 'row',
     gap: t.spacing[2],
@@ -290,8 +278,10 @@ export const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     gap: t.spacing[2],
   },
+  // The top space of tabScroll, so the first row stands where it does on the other tabs.
   memberList: {
     paddingHorizontal: t.spacing[4],
+    paddingTop: t.spacing[1],
     paddingBottom: t.spacing[6],
   },
   // Cold-start skeleton in the order of Find (the default tab), with the top space of tabScroll.
@@ -325,19 +315,6 @@ export const useStyles = makeStyles((t) => ({
   sectionLabelFlush: {
     marginTop: 0,
     marginBottom: 0,
-  },
-  countBadge: {
-    minWidth: 18,
-    paddingHorizontal: t.spacing[1],
-    paddingVertical: 1,
-    borderRadius: t.radii.pill,
-    backgroundColor: t.colors.aquaAlpha[15],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  countBadgeText: {
-    ...typeStyle('caption', 700),
-    color: t.colors.accent.aqua,
   },
   // "All packed" affordance — a calm aqua confirmation pill (not coral; this is
   // a positive done-state, not an alarm) shown when nothing is left to claim.

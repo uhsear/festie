@@ -115,6 +115,27 @@ export default function createNotificationsStore(pool: Pool, _utils: any) {
       return result.rows;
     },
 
+    /**
+     * The session `writer` added a reminder: the user's other phones may not hold it, so push set reminders to
+     * them until they report again. `mustOnly`: only when the user has a lead time for Must picks.
+     * Unlinked rows (session_token NULL) stay: such an app may be the writer, and may never report again.
+     * True when such a phone exists. A phone without coverage counts: its report for an earlier reminder may be on the way.
+     */
+    async clearLocalReminders({ userId, festivalId, writer, mustOnly }: { userId: string; festivalId: string; writer: string; mustOnly: boolean }) {
+      const result = await pool.query(
+        `
+        UPDATE device_tokens
+        SET local_reminders_festival_id = NULL, local_reminders_covers_until = NULL
+        WHERE user_id = $1 AND COALESCE(local_reminders_festival_id, $2) = $2 AND session_token <> $3 AND platform <> 'web'
+          AND (NOT $4 OR EXISTS (
+            SELECT 1 FROM notification_preferences p WHERE p.user_id = $1 AND p.must_see_reminder_minutes IS NOT NULL
+          ))
+      `,
+        [userId, festivalId, writer, mustOnly],
+      );
+      return result.rowCount !== 0;
+    },
+
     async deleteByUser(userId: string) {
       await pool.query('DELETE FROM device_tokens WHERE user_id = $1', [userId]);
     },

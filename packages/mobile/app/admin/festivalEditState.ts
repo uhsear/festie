@@ -9,7 +9,7 @@
  * unit-tested without rendering the screen. All functions are pure: they take
  * the prior FormState and return a new one (the component still owns useState).
  *
- * These shapes mirror the web form's Festival/Day/SetRow and the editor's local
+ * The day, set and form shapes mirror the web form's and the editor's local
  * interfaces; kept local (not in @festie/shared) because they're the editor's
  * editable view-model, not domain types.
  */
@@ -17,20 +17,9 @@
 import { ANNOUNCED_NAMES_COPY } from '@festie/shared/constants/announcedNamesCopy';
 import type { Artist, FestivalMapConfig } from '@festie/shared/types';
 import { countFestivalChanges, joinArtistNames, setFromLineupEntry, shiftSetTimes, sortLineup, withArtistNames } from '@festie/shared/utils';
-import type { EditableFestival, LineupDraft } from '@festie/shared/utils';
+import type { EditableFestival, LineupDraft, MapStageRow } from '@festie/shared/utils';
 
-export interface StageRow {
-  id: string;
-  name: string;
-  color: string;
-  /**
-   * M6 stage pin coords (degrees). null when the stage has no pin. Authored from
-   * the map editor's "Set location" flow; sent on the stage rows in the festival
-   * write payload (Phase A backend contract). Additive + backward-compatible.
-   */
-  latitude: number | null;
-  longitude: number | null;
-}
+export type StageRow = MapStageRow;
 
 export interface SetRow {
   id: string;

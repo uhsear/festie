@@ -28,6 +28,12 @@ vi.mock('@festie/shared/stores', async (orig) => {
 });
 const authUser: { value: unknown } = { value: { id: 'u1' } };
 
+const readOnly = vi.hoisted(() => ({ value: false }));
+vi.mock('@festie/shared/hooks', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  useFestivalReadOnly: () => readOnly.value,
+}));
+
 const toast = vi.fn();
 const toastUndo = vi.fn();
 const toastError = vi.fn();
@@ -66,6 +72,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   search.from = 'tok123';
   authUser.value = { id: 'u1' };
+  readOnly.value = false;
   Object.assign(storeState, {
     currentFestivalId: 'f1',
     festivals: [{ id: 'f1' }],
@@ -149,6 +156,16 @@ describe('FriendPicksView', () => {
     expect(navigate).toHaveBeenLastCalledWith({ to: '/login', search: { next: '/friend-picks?from=tok123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
     expect(navigate).toHaveBeenLastCalledWith({ to: '/register', search: { next: '/friend-picks?from=tok123' } });
+  });
+
+  it('still compares on an archived festival, with nothing to tick or add', async () => {
+    readOnly.value = true;
+    const { container } = renderView();
+    expect(await screen.findByText('1 in common · 2 only alice · 0 only you')).toBeTruthy();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(container.querySelector('#add')).toBeNull();
+    expect(screen.queryByRole('button', { name: /to my picks/ })).toBeNull();
+    expect(screen.queryByText(/Their Must See picks are ticked/)).toBeNull();
   });
 
   it('pins the add bar outside the add section so it spans the whole list', async () => {
@@ -256,6 +273,15 @@ describe('FriendPicksView', () => {
     renderView();
     expect(await screen.findByText("You haven't joined EDC yet. Join it to compare and add picks.")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open EDC' })).toBeTruthy();
+  });
+
+  it('does not ask a viewer without a profile to join an archived festival', async () => {
+    readOnly.value = true;
+    Object.assign(storeState, { currentProfile: null });
+    renderView();
+    await screen.findByText('Two');
+    expect(screen.queryByText(/haven't joined/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open EDC' })).toBeNull();
   });
 
   it('shows the bad-link text without fetching', () => {

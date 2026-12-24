@@ -640,10 +640,12 @@ describe('festivalDataStore', () => {
       useUIStore.setState({ pendingSync: 1 });
 
       // Server returns the stale profile (pre-drain — 'set-offline' data not there yet)
-      const staleServerProfile: Profile = { ...mockProfile, picks: { 'set-1': 'must' } };
+      const staleServerProfile: Profile = { ...mockProfile, picks: { 'set-1': 'must' }, updatedAt: '2026-01-02T00:00:00Z' };
       vi.mocked(api.get).mockResolvedValueOnce([staleServerProfile]);
 
       await useFestivalDataStore.getState().loadProfiles('fest-1');
+      // The server's maps were not taken, so its version is not either.
+      expect(useFestivalDataStore.getState().currentProfile?.updatedAt).toBe(mockProfile.updatedAt);
 
       // The whole offline payload must survive — drain hasn't written it to the server yet
       const cp = useFestivalDataStore.getState().currentProfile;

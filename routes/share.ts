@@ -23,7 +23,7 @@ import { PRIORITY_LABEL, PRIORITY_LABELS } from '../packages/shared/src/constant
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import type { Priority } from '../packages/shared/src/types/domain';
-import { brandCss, brandLinkHtml } from '../lib/brand-html.js';
+import { brandCss, brandLinkHtml, pictureHtml, pictureStartCss } from '../lib/brand-html.js';
 import { ctaOutlineCss, designCss } from '../lib/design-css.js';
 import { dayHeadingDate, setArtistName } from '../lib/festival-page.js';
 import { escapeHtml } from '../lib/helpers/sanitize.js';
@@ -58,7 +58,7 @@ export default function createShareRoutes(deps: RouteDeps) {
     res.status(status);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Content-Security-Policy', SHARE_CSP);
-    return res.send(renderShareErrorPage(title, message, config.PUBLIC_ORIGIN || '/'));
+    return res.send(renderShareErrorPage(title, message, config.PUBLIC_ORIGIN || '/', status < 500));
   }
 
   // Express already URL-decodes the param. Accepts what validateUsername accepts
@@ -386,13 +386,13 @@ h1.share-username { margin: 0 0 0.25rem; font-size: 2rem; line-height: 1.1; over
 .error-box h1 { margin: 0; font-size: 2rem; line-height: 1.1; }
 .error-msg { margin: 0; color: var(--ds-text-secondary); }`;
 
-export function renderShareErrorPage(title: string, message: string, origin: string) {
+export function renderShareErrorPage(title: string, message: string, origin: string, deadLink = false) {
   return `<!DOCTYPE html>
 <html lang="en">
-${pageHead({ title: escapeHtml(title), css: `${designCss}\n${brandCss}\n${SHARE_STYLE}`, extra: '<meta name="robots" content="noindex">' })}
+${pageHead({ title: escapeHtml(title), css: `${designCss}\n${brandCss}\n${SHARE_STYLE}${deadLink ? `\n${pictureStartCss}` : ''}`, extra: '<meta name="robots" content="noindex">' })}
 <body>
   <main class="error-box">
-    ${brandLinkHtml('name', origin)}
+    ${brandLinkHtml('name', origin)}${deadLink ? `\n    ${pictureHtml('notFound')}` : ''}
     <h1>${escapeHtml(title)}</h1>
     <p class="error-msg">${escapeHtml(message)}</p>
     <a class="ds-cta" href="${escapeHtml(origin)}">Open Festie</a>

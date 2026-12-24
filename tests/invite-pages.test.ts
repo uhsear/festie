@@ -228,6 +228,19 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(html.includes('href="/join/A%22B%3Cx%3E/save.ics"'));
     assert.ok(!html.includes('A"B<x>'));
   });
+
+  it('invite join page leaves out the icon links and keeps both browser-bar colours', () => {
+    const join = renderInviteJoinPage(defaultArgs);
+    const error = renderInviteErrorPage('Nope');
+    assert.doesNotMatch(join, /rel="(?:icon|apple-touch-icon)"/);
+    assert.equal(join.match(/<meta name="theme-color"/g)?.length, 2);
+    assert.match(error, /rel="icon"/);
+    assert.match(error, /rel="apple-touch-icon"/);
+  });
+
+  it('invite join page carries the chosen-theme rules the script switches on', () => {
+    assert.ok(renderInviteJoinPage(defaultArgs).includes(':root[data-theme="daylight"]'));
+  });
 });
 
 // ---------------------------------------------------------------------------

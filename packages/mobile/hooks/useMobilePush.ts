@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
 import { api, isApiClientError, mapErrorToUserMessage } from '@festie/shared/services';
 import { isTransientAuthError, useAuthStore } from '@festie/shared/stores/authStore';
+import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { useNotificationPrefsStore } from '@festie/shared/stores/notificationPrefsStore';
 import { createSendGuard, isRateLimited } from '../lib/pushSendGuard';
 
@@ -40,31 +41,40 @@ function afterLastTokenPost(send: () => Promise<void>): Promise<void> {
 // Every path that cancels the reminders must clear it, or register() must check for that path: a stale value turns the server push off and the user gets no reminder.
 let lastCoverage: { userId: string | undefined; festivalId: string | null; cutoff: number | null } | null = null;
 
+// The server forgets this phone's coverage when another device adds a reminder. Only a profile reload brings a
+// new version, never a local pick, so a report per version restores it without a request per pick.
+let reportedVersion: string | undefined;
+
 /**
  * Tell the server which festival this phone schedules local set reminders for,
  * so the reminder scheduler skips the duplicate push. Pass null to turn the
  * skip off. `coversUntil` limits the skip to reminders firing at or before that
  * time (the phone holds only its soonest 64); null covers the whole festival.
- * Sends nothing without a registered token or when the values are unchanged.
+ * Sends nothing without a registered token, or when the values and the loaded profile version are unchanged.
  */
 export async function reportLocalRemindersFestival(festivalId: string | null, coversUntil: number | null = null): Promise<void> {
   const cutoff = festivalId ? coversUntil : null;
   // Recorded now, not on its turn: a sign-out while it waits must be able to clear it.
   lastCoverage = { userId: useAuthStore.getState().user?.id, festivalId, cutoff };
+  const version = useFestivalDataStore.getState().currentProfile?.updatedAt;
   try {
-    await afterLastTokenPost(() => postLocalReminders(festivalId, cutoff));
+    await afterLastTokenPost(() => postLocalReminders(festivalId, cutoff, version));
   } catch (e) {
     if (!isRateLimited(e)) Sentry.captureException(e);
   }
 }
 
-async function postLocalReminders(festivalId: string | null, cutoff: number | null): Promise<void> {
+async function postLocalReminders(festivalId: string | null, cutoff: number | null, version: string | undefined): Promise<void> {
   const token = await signedInToken();
   if (!token) return;
   const reported = await AsyncStorage.getItem(LOCAL_FESTIVAL_KEY);
   const reportedUntil = await AsyncStorage.getItem(LOCAL_COVERS_KEY);
-  if (reported === (festivalId ?? NO_FESTIVAL) && (reportedUntil || null) === (cutoff === null ? null : String(cutoff))) return;
-  await localRemindersGuard.run(JSON.stringify([token, festivalId, cutoff]), async () => {
+  if (reported === (festivalId ?? NO_FESTIVAL) && (reportedUntil || null) === (cutoff === null ? null : String(cutoff))) {
+    // After a launch the relink has just sent these values, so the first version needs no report.
+    reportedVersion ??= version;
+    if (!festivalId || !version || version === reportedVersion) return;
+  }
+  await localRemindersGuard.run(JSON.stringify([token, festivalId, cutoff, version]), async () => {
     await api.post('/notifications/token', {
       token,
       platform: Platform.OS,
@@ -72,6 +82,7 @@ async function postLocalReminders(festivalId: string | null, cutoff: number | nu
       localRemindersFestivalId: festivalId,
       localRemindersCoversUntil: cutoff,
     });
+    reportedVersion = version;
     await storeReported(festivalId, cutoff);
   });
 }

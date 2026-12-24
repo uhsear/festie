@@ -10,6 +10,7 @@ import Input from '../ui/Input';
 import { AtSign, User } from 'lucide-react';
 import { Card } from '../ui/Card';
 import SectionTitle from './SectionTitle';
+import { useOfflineControl } from './useOfflineControl';
 
 const DISPLAY_NAME_MAX = 50;
 
@@ -24,6 +25,7 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
   const { toast } = useToast();
   const updateDisplayName = useAuthStore((s) => s.updateDisplayName);
   const offlineMode = useUIStore((s) => s.offlineMode);
+  const offline = useOfflineControl();
 
   // Only the user's edit is state, so a refreshed name shows through an untouched field.
   const [draft, setDraft] = useState<string | null>(null);
@@ -71,8 +73,7 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
             variant="primary"
             size="md"
             isLoading={savingDisplayName}
-            disabled={offlineMode || !!markupError || !displayName.trim() || displayName.trim() === (user.name ?? '')}
-            aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
+            {...offline(!!markupError || !displayName.trim() || displayName.trim() === (user.name ?? ''))}
             className="min-h-[44px] min-w-[44px]"
           >
             {ACCOUNT_COPY.save}

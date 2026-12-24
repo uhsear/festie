@@ -27,6 +27,7 @@
 
 import type { AmenityType, FestivalMapConfig } from '../types/domain';
 import type { MapStageRow } from './adminFestivalTools';
+import { humanizeAmenityType } from './mapPins';
 import { buildSiteplan, setSiteplan, SITEPLAN_CORNER_COUNT } from './mapSiteplan';
 import type { ZoneFeature } from './mapZones';
 import { isHexColor, ZONE_DEFAULT_COLOR } from './mapZones';
@@ -99,14 +100,6 @@ export function buildAmenityFeature(
       label: trimmed || humanizeAmenityType(amenityType),
     },
   };
-}
-
-/** The type's name on screen and its default label: the enum value in title case ('water' → 'Water'), except ATM and Restrooms. */
-export function humanizeAmenityType(amenityType: AmenityType | string): string {
-  const s = String(amenityType || '');
-  if (s === 'atm') return 'ATM';
-  if (s === 'toilet') return 'Restrooms';
-  return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Amenity';
 }
 
 /**

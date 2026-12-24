@@ -17,7 +17,7 @@ describe('organizer entry on mobile (R4-291)', () => {
     expect(manage).toContain('fetchManageMe');
     expect(manage).toContain('fetchManageFestivals');
     expect(manage).toContain('organizerPlatform === false');
-    expect(manage).toContain('resendVerification');
+    expect(manage).toContain('useResendVerification');
     expect(manage).toContain('COPY.noOrganization');
     expect(manage).toContain('onPress: () => void loadMe()');
     expect(manage).toContain('onPress: () => void loadFestivals()');

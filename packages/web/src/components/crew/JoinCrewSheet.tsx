@@ -81,7 +81,11 @@ export default function JoinCrewSheet({ code, onClose, returnFocusTo }: JoinCrew
         {!unusable && !full && !checking && <p>Crew members can see your picks and your status.</p>}
         {switchNote && <p>{switchNote}</p>}
         {statusMessage && <p role="status">{statusMessage}</p>}
-        {joinError && <p role="alert">{joinError}</p>}
+        {joinError && (
+          <p role="alert" className="text-[var(--color-text-danger)] field-error-enter">
+            {joinError}
+          </p>
+        )}
       </div>
       <div className="flex gap-2 pt-2">
         {unusable ? (

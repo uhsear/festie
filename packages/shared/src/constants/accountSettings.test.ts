@@ -9,10 +9,10 @@ describe('ACCOUNT_SECTIONS', () => {
   it('starts with the five agreed labels', () => {
     expect(ACCOUNT_SECTIONS.slice(0, 5).map((s) => s.label)).toEqual([
       'Account',
-      'Notifications',
+      'Notification settings',
       'Privacy and sharing',
       'Offline and data',
-      'Appearance and accessibility',
+      'Appearance',
     ]);
   });
   it('marks only admin as adminOnly', () => {
@@ -29,7 +29,7 @@ describe('THEME_MODE_OPTIONS', () => {
 
 describe('NOTIFICATION_TOPIC_COPY', () => {
   it('holds the labels web and mobile both render', () => {
-    expect(NOTIFICATION_TOPIC_COPY.mustSeeTitle).toBe('Must See reminders');
-    expect(NOTIFICATION_TOPIC_COPY.topicLabels).toEqual({ crew: 'Crew picks', schedule: 'Schedule changes' });
+    expect(NOTIFICATION_TOPIC_COPY.mustSeeTitle).toBe('All my Must See sets');
+    expect(NOTIFICATION_TOPIC_COPY.topicLabels).toEqual({ crew: 'Crew updates', schedule: 'Schedule changes' });
   });
 });

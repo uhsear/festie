@@ -63,6 +63,7 @@ function AccountPageInner() {
   // A rail jump mounts every section first: the ones above the target would otherwise mount during the scroll and push it away.
   const [mountAll, setMountAll] = useState(false);
   const offlineMode = useUIStore((s) => s.offlineMode);
+  const unsent = useUIStore((s) => s.pendingSync + s.failedSync.length);
 
   useEffect(() => {
     // Keep the hash so /delete-account's link lands on the danger zone after sign-in.
@@ -145,7 +146,6 @@ function AccountPageInner() {
       <>
         <ThemeSection />
         <HapticsSection />
-        <p className="px-1 text-xs text-text-muted">{ACCOUNT_COPY.motionNote}</p>
       </>
     ),
     festivals: (
@@ -202,7 +202,7 @@ function AccountPageInner() {
           open={confirmSignOut}
           onOpenChange={setConfirmSignOut}
           title={COPY.auth.signOut}
-          description={COPY.auth.signOutConfirm}
+          description={COPY.auth.signOutConfirm(unsent)}
           confirmLabel={COPY.auth.signOut}
           destructive
           onConfirm={handleSignOut}
@@ -217,10 +217,7 @@ function AccountPageInner() {
       <div className="max-w-[600px] lg:max-w-[60rem] mx-auto pb-6 space-y-4 lg:space-y-0 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8">
         {/* This column stretches to the height of the settings, which is what lets the rail stay sticky. */}
         <div className="space-y-4 lg:space-y-2 min-w-0">
-          <div>
-            <h1 className="text-xl font-display font-bold text-text-primary">{ACCOUNT_COPY.title}</h1>
-            <p className="text-sm text-text-secondary">{ACCOUNT_COPY.subtitle}</p>
-          </div>
+          <h1 className="text-xl font-display font-bold text-text-primary">{ACCOUNT_COPY.title}</h1>
 
           <AccountIdentityCard />
 

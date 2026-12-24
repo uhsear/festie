@@ -19,6 +19,21 @@ describe('empty states are wired to EmptyState with an illustration', () => {
     expect(src).toContain(title);
   });
 
+  it.each([
+    ['app/(tabs)/index.tsx', 'illustration="lineup"'],
+    ['app/(tabs)/index.tsx', "illustration={allSets.length === 0 ? 'lineup' : undefined}"],
+    ['app/(tabs)/index.tsx', "illustration={dayTimesPending ? 'lineup' : undefined}"],
+    ['app/grid.tsx', 'illustration={empty.illustration}'],
+    ['components/OfflineMap.tsx', 'illustration="map"'],
+    ['app/rate.tsx', 'illustration="done"'],
+    ['app/rate.tsx', 'illustration="notFound"'],
+    ['app/caught.tsx', 'illustration="notFound"'],
+    ['app/friend-picks.tsx', 'illustration="notFound"'],
+    ['app/set/[setId].tsx', 'illustration="notFound"'],
+  ])('%s draws %s', (file, picture) => {
+    expect(read(file)).toContain(picture);
+  });
+
   it('the empty Picks tab draws no example row and names the Pick button', () => {
     const src = read('app/(tabs)/picks.tsx');
     expect(src).toContain('title="No picks yet"');

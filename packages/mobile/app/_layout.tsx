@@ -14,7 +14,7 @@ import { API_ORIGIN } from '../lib/apiOrigin';
 import { useAuthStore, useUIStore, isTransientAuthError } from '@festie/shared/stores';
 import { COPY } from '@festie/shared/constants';
 import { scrubSensitiveUrl } from '@festie/shared/utils';
-import { colors as stageColors, colorsDaylight } from '@festie/shared/tokens';
+import { colors as stageColors, colorsDaylight, duration } from '@festie/shared/tokens';
 import { useFonts } from 'expo-font';
 import {
   SpaceGrotesk_400Regular,
@@ -61,6 +61,8 @@ import DiscordConsentHost from '../components/DiscordConsentHost';
 // 4-second bootTimedOut ceiling is the forced-hide backstop so the app never
 // wedges. preventAutoHideAsync must run at module scope (before any render).
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// The native splash of an older store build holds the earlier logo, so it melts into the flag of BootOverlay.
+SplashScreen.setOptions({ duration: duration.fast, fade: true });
 
 // Set the root view background so Android gesture-nav's system navigation bar
 // inherits the app background instead of defaulting to white (which flashes
@@ -435,7 +437,7 @@ function AuthGate() {
   // Persisted festival/profile data can render before the saved session has
   // been revalidated. Never publish those personal picks to a notification or
   // Live Activity until auth is known-good for this launch.
-  // The device-local "Festival status card" switch (Account > Notifications) can turn it off;
+  // The device-local status card switch (More > Notification settings) can turn it off;
   // off also ends the Live Activity and clears the widget snapshot via the hook's disabled path.
   const statusCardPref = useStatusCardPref();
   useOngoingNotification(sessionChecked && !!user && statusCardPref === true);

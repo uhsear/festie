@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAuthStore, useCrewStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { api, ApiClientError } from '@festie/shared/services/api';
-import type { FestivalSet, Profile } from '@festie/shared/types';
+import type { Crew, FestivalSet, Profile } from '@festie/shared/types';
 import type { PlanSnapshot } from '@festie/shared/utils';
 import { MEETING_POINT_KINDS } from '@festie/shared/constants';
 import { addMeetingPoint, buildPreview, importScan, undoScan } from '../components/PlanQRScan';
@@ -185,6 +185,19 @@ describe('importing a scanned plan when the viewer has no picks loaded', () => {
 });
 
 describe('adding the meeting point of a scanned plan', () => {
+  afterEach(() => useCrewStore.setState({ activeCrew: null, meetingPoints: [] }));
+
+  it.each([
+    ['the open festival', 'f1', { id: 'c1', name: 'Crew' }],
+    ['no festival', undefined, { id: 'c1', name: 'Crew' }],
+    ['another festival', 'f2', null],
+  ])('offers a crew of %s the right target', (_name, festivalId, target) => {
+    useFestivalDataStore.setState({ currentFestivalId: 'f1' });
+    useCrewStore.setState({ activeCrew: { id: 'c1', name: 'Crew', festivalId } as Crew, meetingPoints: [] });
+    const plan = { ...friendPlan, meetingPoint: { label: 'Gate', lat: 1, lng: 2 } };
+    expect(buildPreview(plan).meetingTarget).toEqual(target);
+  });
+
   it('sends a type the server accepts', async () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue({ meetingPoint: { id: 'm1' } } as never);
     await addMeetingPoint({ ...friendPlan, meetingPoint: { label: 'Gate', lat: 1, lng: 2 } }, 'c1');

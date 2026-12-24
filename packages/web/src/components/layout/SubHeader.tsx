@@ -23,6 +23,7 @@ import {
 } from '@festie/shared/utils';
 import { getStageBadgeStyle } from '../ui/StageBadge';
 import { useAnswerFirst } from '../../hooks/useAnswerFirst';
+import { useGlide } from '../../hooks/useGlide';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useNow } from '../../hooks/useSetStatus';
 import { useStageColor } from '../../hooks/useStageColor';
@@ -104,6 +105,8 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
     : days.map((_, i) => i);
 
   const { shown: shownDay, answer: answerDay } = useAnswerFirst(selectedDay);
+  const dayTrackRef = useRef<HTMLDivElement>(null);
+  useGlide(dayTrackRef, shownDay);
   const { shown: shownGroupBy, answer: answerGroupBy } = useAnswerFirst(groupBy);
 
   const handleDaySelect = (dayIndex: number) => {
@@ -308,7 +311,8 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               {/* w-max sizes the row to its chips; below md min-w-full stretches a row that fits across the rail. */}
               <div className="flex gap-[var(--space-3)] w-max max-md:min-w-full">
               {/* Equal cells: every column takes the widest day chip's width, or an even share of the stretched row. */}
-              <div className="day-chip-grid grid grid-flow-col auto-cols-fr gap-[var(--space-3)] flex-1">
+              <div ref={dayTrackRef} className="day-chip-grid relative isolate grid grid-flow-col auto-cols-fr gap-[var(--space-3)] flex-1">
+              <span className="glide-thumb bg-day-tab-active" aria-hidden="true" />
               {visibleDays.map((i) => {
                 const day = days[i];
                 if (!day) return null;
@@ -336,6 +340,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                     )}
                     type="button"
                     aria-pressed={selectedDay === i}
+                    data-glide-on={isActive ? '' : undefined}
                     onClick={() => handleDaySelect(i)}
                   >
                     <span className="inline-flex items-center gap-1.5 text-[length:var(--font-size-14)] font-semibold">

@@ -20,89 +20,31 @@ export default function PullRefreshIndicator({ progress, isRefreshing, ref }: Pu
       role="status"
       aria-live="polite"
       aria-label={isRefreshing ? 'Refreshing content' : 'Pull to refresh'}
-      // With reduced motion the content stays in place, so the disc has to paint over it.
-      className="absolute mt-2 self-center pointer-events-none motion-reduce:z-[var(--z-dropdown)]"
+      // With reduced motion the content stays in place, so the ring lies over it and needs a solid ground.
+      className="absolute mt-3.5 flex size-7 items-center justify-center self-center rounded-full pointer-events-none motion-reduce:z-[var(--z-dropdown)] motion-reduce:mt-2 motion-reduce:size-10 motion-reduce:border motion-reduce:border-border motion-reduce:bg-bg-elevated"
       style={{ opacity: 'calc((var(--pull, 0) - 0.1) / 0.4)' }}
     >
-      <div className="relative w-10 h-10">
-        {/* Glass background circle */}
-        <div className={cn(
-          'absolute inset-0 rounded-full',
-          'bg-glass border border-border-light',
-          'backdrop-blur-md',
-        )} />
-
-        {/* Progress ring background */}
-        <svg
-          className="absolute inset-0 w-10 h-10 transform -rotate-90"
-          viewBox="0 0 40 40"
-        >
-          {/* Background circle */}
-          <circle
-            cx="20"
-            cy="20"
-            r="16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className="text-border opacity-30"
-          />
-
-          {/* Progress arc: fills while pulling, then becomes the one spinner while refreshing. */}
-          <circle
-            cx="20"
-            cy="20"
-            r="16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className={cn(
-              'text-accent-aqua',
-              isRefreshing &&
-                'animate-spin motion-reduce:animate-none transition-[stroke-dashoffset] duration-(--duration-fast)',
-            )}
-            style={{
-              transformOrigin: '20px 20px',
-              strokeDashoffset: isRefreshing ? '75px' : 'calc(100.5px * (1 - var(--pull, 0)))',
-            }}
-            strokeDasharray={100.5}
-            strokeLinecap="round"
-          />
-        </svg>
-
-        {/* Center icon */}
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div>
-            {/* Refresh/arrow icon SVG */}
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              className="text-accent-aqua"
-            >
-              {/* Curved arrow icon */}
-              <path
-                d="M3 10a7 7 0 1 1 14 0"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-              />
-              {/* Arrowhead */}
-              <path
-                d="M14 6v4h4"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-              />
-            </svg>
-          </div>
-        </div>
-      </div>
+      <svg className="size-7 shrink-0 -rotate-90" viewBox="0 0 28 28" fill="none" strokeWidth="3">
+        <circle cx="14" cy="14" r="12" stroke="currentColor" className="text-border" />
+        {/* Fills while pulling, then becomes the one spinner while refreshing. */}
+        <circle
+          cx="14"
+          cy="14"
+          r="12"
+          stroke="currentColor"
+          className={cn(
+            'text-accent-aqua',
+            isRefreshing &&
+              'animate-spin motion-reduce:animate-none transition-[stroke-dashoffset] duration-(--duration-fast)',
+          )}
+          style={{
+            transformOrigin: '14px 14px',
+            strokeDashoffset: isRefreshing ? '56.5px' : 'calc(75.4px * (1 - var(--pull, 0)))',
+          }}
+          strokeDasharray={75.4}
+          strokeLinecap="round"
+        />
+      </svg>
     </div>
   );
 }

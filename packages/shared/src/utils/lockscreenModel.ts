@@ -1,3 +1,4 @@
+import { PRIORITY_SYMBOLS } from '../constants/config';
 import type { FestivalSet, Priority, Stage } from '../types/domain';
 import { colors } from '../tokens/colors';
 import { POSTER } from '../tokens/poster';
@@ -13,6 +14,7 @@ import {
   type LockscreenGridPage,
   type LockscreenHeader,
   type LockscreenInput,
+  type LockscreenLegendItem,
   type LockscreenListPage,
   type LockscreenListRow,
   type LockscreenModel,
@@ -21,7 +23,7 @@ import {
   type LockscreenTheme,
   type LockscreenTier,
 } from './lockscreen';
-import { buildPosterArt, buildPosterPage, mixHex } from './lockscreenPoster';
+import { buildPosterArt, mixHex } from './lockscreenPoster';
 import { posterBand } from './festivalTint';
 import { formatDayChip } from './scheduleFormat';
 import { festivalStartMinutes, getSetTimeBounds, setMinuteRange, startsAfterMidnight } from './setStatus';
@@ -41,7 +43,10 @@ const LIGHT_SHEET = '#ffffff';
 const NEAR_BLACK = '#0a0a0a';
 const WHITE = '#ffffff';
 const FALLBACK_STAGE = colors.text.secondary;
-const LEGEND = '■ pick  ★ must  ● want  ○ maybe';
+const LEGEND: LockscreenLegendItem[] = [
+  { mark: 'square', word: 'pick' },
+  ...(['must', 'want-to-see', 'maybe'] as const).map((p) => ({ mark: PRIORITY_SYMBOLS[p].icon, word: PRIORITY_SYMBOLS[p].short.toLowerCase() })),
+];
 /** Grid text floor: hour labels, stage headers, block times, names and the legend. */
 const GRID_LABEL_U = 2.8;
 /** Smallest artist size in a grid block before the name moves to a footnote. */
@@ -868,14 +873,6 @@ function gridPageModels(items: Item[], ctx: Ctx): GridPlan[] {
   return result;
 }
 
-/** Theme-adjusted marks of the stages a page draws, in festival stage order. */
-function pageStageMarks(setIds: string[], ctx: Ctx): string[] {
-  const shown = new Set(ctx.input.sets.filter((s) => setIds.includes(s.id)).map((s) => s.stageId));
-  return [...shown]
-    .sort((a, b) => (ctx.stageOrder.get(a) ?? 1e6) - (ctx.stageOrder.get(b) ?? 1e6))
-    .map((id) => stageColors(ctx.stageById.get(id), ctx.input.theme).mark);
-}
-
 // ---- entry point --------------------------------------------------------
 
 export function buildLockscreenModel(input: LockscreenInput): LockscreenModel {
@@ -936,23 +933,12 @@ export function buildLockscreenModel(input: LockscreenInput): LockscreenModel {
     });
   }
 
-  const poster =
-    input.style === 'poster' && canvas === 'lockscreen'
-      ? buildPosterArt({
-          stageMarks: input.stages.map((st) => stageColors(st, theme).mark),
-          palette: ctx.palette,
-          theme,
-          sideU: ctx.sideU,
-          artEndU: contentTopU - 2,
-          contentTopU,
-          contentEndU: ctx.contentEndU,
-        })
-      : null;
+  const hue = posterBand(input.festival.name).colour;
+  const poster = input.style === 'poster' && canvas === 'lockscreen' ? buildPosterArt({ hue, theme, topU: contentTopU - 2, width }) : null;
   const flat = series.flatMap((s) => s.pages);
   const saved = `Saved ${savedStamp(input.savedAt).replace(',', '')}`;
   const pages: LockscreenPageModel[] = flat.map((p, i) => ({
     ...p,
-    ...(poster && { poster: buildPosterPage(poster, p.header.day, pageStageMarks(p.setIds, ctx), ctx.sideU, p.header.y + p.header.height) }),
     footer: {
       // At most LOCKSCREEN_FOOTER_MAX characters, so it fits between the torch and camera buttons.
       text: flat.length > 1 ? `${saved} · ${i + 1} of ${flat.length}` : `festie.us · ${saved}`,
@@ -973,8 +959,8 @@ export function buildLockscreenModel(input: LockscreenInput): LockscreenModel {
     background: {
       color: DARK_BG,
       sheet: theme === 'dark' ? null : { color: LIGHT_SHEET, topU: contentTopU - 2, radiusU: 3 },
-      // The one festival-hue band across the top edge, as on the share posters; it replaces the dark glow.
-      band: { color: posterBand(input.festival.name).colour, heightU: (POSTER.band.height / POSTER.width) * 100 },
+      // One festival-hue area per image: the flag, or this band across the top edge, as on the share posters.
+      band: poster ? null : { color: hue, heightU: (POSTER.band.height / POSTER.width) * 100 },
     },
     contentTopU,
     contentEndU: ctx.contentEndU,

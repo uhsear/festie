@@ -15,7 +15,7 @@ test.describe('account deep links', () => {
 
   for (const [hash, heading] of [
     ['danger', 'Danger zone'],
-    ['notifications', 'Notifications'],
+    ['notifications', 'Notification settings'],
   ] as const) {
     test(`/account#${hash} scrolls to a mounted section`, async ({ app, page }) => {
       await page.goto(`${app.baseUrl}/account#${hash}`);

@@ -676,10 +676,15 @@ export default function TimelineScreen() {
 
   const handleSetPress = useCallback((set: FestivalSet) => router.push(`/set/${set.id}`), [router]);
 
+  // The search matches only untimed sets on this day: the TBA list is the result, not an empty state.
+  const untimedSearch = searchQuery.trim() !== '' && timedSets.length === 0 && timelessSets.length > 0;
+
   // Shared TBA section, reused as a footer across all three views.
   const tbaSection =
     timelessSets.length > 0 ? (
       <TBASection
+        // defaultExpanded is read at mount only, so such a search remounts the list to open it.
+        key={untimedSearch ? 'search' : 'day'}
         sets={timelessSets}
         stages={stages}
         canPick={canPick}
@@ -785,7 +790,7 @@ export default function TimelineScreen() {
   // A festival with no days at all has no "other day" to pick, so "No sets for this day" would mislead.
   const noDaysState = (
     <EmptyState
-      icon="time-outline"
+      illustration="lineup"
       title={DISCOVER_COPY.banner.title}
       message={COPY.grid.noDaysBody}
     />
@@ -800,7 +805,7 @@ export default function TimelineScreen() {
     timelessSets.length > 0 &&
     dayTimesNotOut(currentFestival, festivalDays, allSets.filter((s) => s.dayIndex === selectedDay));
   const emptyScheduleState =
-    emptyReason === 'search' ? (
+    untimedSearch ? null : emptyReason === 'search' ? (
       searchEmptyState
     ) : emptyReason !== 'day' && !dayTimesPending ? (
       filterEmptyState(emptyReason)
@@ -823,6 +828,7 @@ export default function TimelineScreen() {
     ) : (
       <EmptyState
         icon="musical-notes"
+        illustration={dayTimesPending ? 'lineup' : undefined}
         title={dayTimesPending ? COPY.grid.tbaTitle : COPY.grid.noSetsTitle}
         message={dayTimesPending ? COPY.grid.tbaBody : COPY.grid.noSetsBody}
         action={dayTimesPending ? { label: COPY.grid.openCards, onPress: () => setScheduleView('cards') } : showAnotherDayAction}
@@ -845,6 +851,7 @@ export default function TimelineScreen() {
   ) : (
     <EmptyState
       icon="musical-notes"
+      illustration={allSets.length === 0 ? 'lineup' : undefined}
       title={allSets.length === 0 ? COPY.grid.lineupNotOutTitle : COPY.grid.noSetsTitle}
       message={allSets.length === 0 ? COPY.grid.lineupNotOutBody : COPY.grid.noSetsBody}
       action={showAnotherDayAction}

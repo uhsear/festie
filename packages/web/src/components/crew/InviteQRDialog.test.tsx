@@ -19,6 +19,14 @@ describe('InviteQRDialog', () => {
     expect(spy).toHaveBeenCalledWith('AB12CD', window.location.origin);
   });
 
+  it('keeps a 4 module quiet zone and lets the code shrink to a 320 px screen', () => {
+    render(<InviteQRDialog open onOpenChange={vi.fn()} crewName="Night Owls" code="AB12CD" />);
+    const svg = screen.getByTestId('invite-qr-code').querySelector('svg')!;
+    // The second path draws the modules; the first finder pattern starts after the margin.
+    expect(svg.querySelectorAll('path')[1]!.getAttribute('d')).toMatch(/^M4[ ,]4\D/);
+    expect(svg).toHaveClass('w-full', 'h-auto');
+  });
+
   it('renders nothing when closed', () => {
     render(<InviteQRDialog open={false} onOpenChange={vi.fn()} crewName="Night Owls" code="AB12CD" />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

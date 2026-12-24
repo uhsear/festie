@@ -87,7 +87,17 @@ vi.mock('../features/DetailPanel', () => {
     },
   };
 });
-vi.mock('../features/OfflineBanner', () => ({ default: () => <div data-testid="offline-banner" /> }));
+const banner = vi.hoisted(() => ({ queue: undefined as unknown }));
+vi.mock('../features/OfflineBanner', async () => {
+  const { useContext } = await import('react');
+  const { OfflineQueueContext } = await import('../../hooks/useOfflineQueueBridge');
+  return {
+    default: function OfflineBannerMock() {
+      banner.queue = useContext(OfflineQueueContext);
+      return <div data-testid="offline-banner" />;
+    },
+  };
+});
 vi.mock('../features/UpdatePrompt', () => ({ default: () => <div data-testid="update-prompt" /> }));
 let mockIosShouldShow = false;
 vi.mock('../features/IOSInstallDrawer', () => ({ default: ({ open }: { open: boolean }) => <div data-testid="ios-install" data-open={String(open)} /> }));
@@ -132,6 +142,7 @@ vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: mockToast }
 import AppShell from './AppShell';
 import { prefetchMainRoutes } from '../../router';
 import { useFestivalLoader } from '../../hooks/useFestivalLoader';
+import { useOfflineQueueBridge } from '../../hooks/useOfflineQueueBridge';
 
 describe('AppShell', () => {
   beforeEach(() => {
@@ -324,6 +335,15 @@ describe('AppShell', () => {
       expect(screen.getByTestId('detail-panel')).toHaveTextContent('20:00');
       expect(mockSetDetailSet).not.toHaveBeenCalled();
     });
+  });
+
+  it("gives the sync bar the offline queue on sign-in pages, so Sync now and Try again work", () => {
+    mockPathname = '/verify-email';
+    const bridge = {} as ReturnType<typeof useOfflineQueueBridge>;
+    vi.mocked(useOfflineQueueBridge).mockReturnValue(bridge);
+    render(<AppShell />);
+    expect(banner.queue).toBe(bridge);
+    vi.mocked(useOfflineQueueBridge).mockReset();
   });
 
   it('syncs the theme on sign-in pages, which render no Header', () => {

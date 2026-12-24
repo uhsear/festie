@@ -26,11 +26,9 @@ import { hashSessionToken, mintEmailToken } from '../lib/crypto-auth';
 import { createEmailWindowLimit, createPasswordResetRateLimit } from '../lib/rate-limiting';
 import { sendEmailChangedEmail, sendPasswordResetEmail, sendVerificationEmail, unsubscribeSecret, verifyEmailUrl, verifyUnsubscribeToken } from '../lib/email';
 import { escapeHtml } from '../lib/helpers/sanitize';
-import { brandCss, brandLinkHtml } from '../lib/brand-html';
+import { brandCss, brandLinkHtml, pictureCss, pictureHtml } from '../lib/brand-html';
 import { ctaOutlineCss, designCss } from '../lib/design-css';
 import { pageHead } from '../lib/helpers/public-page';
-import { colors } from '../packages/shared/src/tokens/colors';
-import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import type { RouteDeps } from '../lib/types';
 
 export default function createEmailAuthRoutes(deps: RouteDeps): Router {
@@ -275,7 +273,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
         res,
         200,
         'Turn off Festie lineup, crew and Wrap messages?',
-        'This turns off the emails and alerts for New lineups, days and set times, Crew re-forms, and Wrap and rating nudges.',
+        'This turns off the emails and alerts for New lineups and set times, Crew back together, and Rate your sets and Wrap.',
         { action: `/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}&from=page`, label: 'Turn them off', keepHref: '/account' },
       );
     } catch (error: any) {
@@ -299,7 +297,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
             res,
             200,
             'Lineup, crew and Wrap messages are off',
-            'We turned off emails and alerts for New lineups, days and set times, Crew re-forms, and Wrap and rating nudges. You can turn them back on in your notification settings.',
+            'We turned off emails and alerts for New lineups and set times, Crew back together, and Rate your sets and Wrap. You can turn them back on in your notification settings.',
             undefined,
             NOTIFICATION_SETTINGS,
           )
@@ -416,8 +414,7 @@ const NOTIFICATION_SETTINGS: VerifyAction = { label: 'Open notification settings
 // A POST form in place of the link button. `action` is a same-origin path built by the route.
 type UnsubscribeForm = { action: string; label: string; keepHref?: string };
 
-// Tokens, fonts, base rules and the pill CTA come from lib/design-css.ts. The status icon takes
-// `live` (success) and danger from the shared tokens, one value per scheme.
+// Tokens, fonts, base rules and the pill CTA come from lib/design-css.ts.
 // `action` carries fixed strings only; `title` too. `message` is escaped.
 function _verifyEmailPage(
   status: number,
@@ -428,9 +425,8 @@ function _verifyEmailPage(
   { retryHint: showRetryHint = true, form }: { retryHint?: boolean; form?: UnsubscribeForm } = {},
 ) {
   const success = status < 400;
-  // A page with a form asks a question, so it gets a neutral icon instead of a success check.
-  const icon = form ? '?' : success ? '&#10003;' : '&#10007;';
-  const tone = form ? 'var(--ds-text-secondary)' : success ? 'var(--ok)' : 'var(--ds-danger)';
+  // A page with a form asks a question, and a 500 is not the link's fault: neither gets a picture.
+  const picture = form || status >= 500 ? '' : pictureHtml(success ? 'done' : 'notFound');
   // A 500 is not the link's fault, so it gets no "send another" advice; nor does a page that is not about a sign-in link.
   const retryHint =
     showRetryHint && !success && status !== 500
@@ -444,11 +440,10 @@ ${pageHead({
 ${designCss}
 ${ctaOutlineCss}
 ${brandCss}
-  :root { --ok: ${colors.live.text}; }
-  @media (prefers-color-scheme: light) { :root { --ok: ${colorsDaylight.live.text}; } }
+${pictureCss}
   body { padding: 16px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
   .card { background: var(--ds-card); border: 1px solid var(--ds-border); border-radius: 16px; padding: 40px 32px; text-align: center; max-width: 400px; width: 100%; }
-  .icon { font-size: 48px; margin: 16px 0; color: ${tone}; }
+  .ds-picture { margin: 16px auto; }
   h1 { font-size: 22px; margin: 0 0 12px; }
   p { color: var(--ds-text-secondary); font-size: 15px; line-height: 1.6; margin: 0; }
   .ds-cta { margin-top: 24px; }
@@ -459,7 +454,7 @@ ${brandCss}
 <body>
 <main class="card">
   ${brandLinkHtml('name')}
-  <div class="icon" aria-hidden="true">${icon}</div>
+  ${picture}
   <h1>${title}</h1>
   <p>${escapeHtml(message)}</p>
   ${

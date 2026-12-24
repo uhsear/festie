@@ -89,7 +89,7 @@ export default function ScheduleViewSwitcher({
     return (
       <View style={[styles.searchBar, { paddingHorizontal: hPad }, rowCap]}>
         <View style={styles.searchRow}>
-          <Ionicons name="search" size={t.iconSize.sm} color={t.colors.text.placeholder} />
+          <Ionicons name="search" size={t.iconSize.sm} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           {/* Raw TextInput on purpose: the searchRow owns the border, icon and clear button, so TextField's own row would double them. */}
           <TextInput
             style={styles.searchInput}

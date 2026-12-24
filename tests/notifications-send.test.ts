@@ -122,7 +122,7 @@ describe('notifications/send: days_out', () => {
     return svc.send({ userId: 'u1', type: 'days_out', title: 'WL days are out', body: 'b', data: {} });
   }
 
-  it('is an allowed type and delivers when New lineups, days and set times is on', async () => {
+  it('is an allowed type and delivers when New lineups and set times is on', async () => {
     assert.ok(ALLOWED_NOTIFICATION_TYPES.has('days_out'));
     assert.equal((await sendWith({ lineupDrops: 1 })).sent, 1);
   });

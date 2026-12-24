@@ -99,6 +99,8 @@ import {
   listTimeZones,
   pickShiftTargets,
   pluralize,
+  stageRowsFrom,
+  stageRowsRequest,
   type ChecklistItem,
   type DeleteImpact,
   type FestivalIssue,
@@ -355,13 +357,7 @@ export default function FestivalEditScreen() {
     setLoadError(false);
     try {
       const full = (await fetchAdminFestival(editingId, scope)) as unknown as FestivalDetail;
-      const stages: StageRow[] = (full.stages || []).map((s) => ({
-        id: s.id || uid('stage'),
-        name: s.name || '',
-        color: s.color || DEFAULT_STAGE_COLOR,
-        latitude: typeof s.latitude === 'number' ? s.latitude : null,
-        longitude: typeof s.longitude === 'number' ? s.longitude : null,
-      }));
+      const stages = stageRowsFrom(full.stages, () => uid('stage'));
       const days: DayRow[] = (full.days || []).map((d) => ({
         id: d.id || uid('day'),
         label: d.label || '',
@@ -802,13 +798,7 @@ export default function FestivalEditScreen() {
       // Preserve stage pin coords (authored in the map editor) so saving the
       // text fields here never silently drops a stage's location. null when
       // unpinned (Phase A contract: per-stage latitude/longitude).
-      stages: form.stages.map((s) => ({
-        id: s.id,
-        name: s.name.trim(),
-        color: s.color,
-        latitude: s.latitude,
-        longitude: s.longitude,
-      })),
+      stages: stageRowsRequest(form.stages),
       // Round-trip the festival map-config (amenities/center/etc, authored in the
       // map editor). Sending the loaded value back keeps it on save; explicit
       // null clears it (Phase A: omit=keep, null=clear, object=replace).

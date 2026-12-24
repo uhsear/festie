@@ -1420,11 +1420,10 @@ function makeProfileDeps(overrides: Record<string, unknown> = {}) {
         readByUserAndFestival: mock.fn(async () => null),
       },
       users: {
-        getByIds: mock.fn(async () => new Map()),
+        getAvatarsByIds: mock.fn(async () => new Map()),
       },
       crews: {
-        listByUserAndFestival: mock.fn(async () => []),
-        getMembersForCrews: mock.fn(async () => new Map()),
+        listCrewmateIds: mock.fn(async () => new Map()),
       },
     },
     ...overrides,
@@ -1482,7 +1481,7 @@ describe('routes/profiles.js', () => {
             pickCountsByFestival: mock.fn(async () => ({ s1: 1, s2: 1 })),
           },
           users: {
-            getByIds: mock.fn(async () => new Map([
+            getAvatarsByIds: mock.fn(async () => new Map([
               ['user-1', { id: 'user-1', username: 'a' }],
               ['user-2', { id: 'user-2', username: 'b' }],
             ])),
@@ -1511,7 +1510,7 @@ describe('routes/profiles.js', () => {
             ...makeProfileDeps().stores.profiles,
             listPicksPageByFestival: mock.fn(async () => ({ profiles, pagination })),
           },
-          users: { getByIds: mock.fn(async () => new Map([['user-1', { id: 'user-1', username: 'a' }]])) },
+          users: { getAvatarsByIds: mock.fn(async () => new Map([['user-1', { id: 'user-1', username: 'a' }]])) },
         },
       });
       const res = await request(app).get('/profiles/f1?limit=10');
@@ -1525,20 +1524,20 @@ describe('routes/profiles.js', () => {
         { id: 'p2', userId: 'user-2', festivalId: 'other' },
       ];
       const listPicksByFestival = mock.fn(async (festivalId: string, _userIds: string[]) => profiles.filter((p) => p.festivalId === festivalId));
-      const getByIds = mock.fn(async (_ids: string[]) => new Map([['user-1', { id: 'user-1', username: 'a' }]]));
+      const getAvatarsByIds = mock.fn(async (_ids: string[]) => new Map([['user-1', { id: 'user-1', username: 'a' }]]));
       const { app } = await buildProfileApp({
         getUserFestivalProfile: mock.fn(async () => profiles[0]),
         stores: {
           ...makeProfileDeps().stores,
           profiles: { ...makeProfileDeps().stores.profiles, listPicksByFestival },
-          users: { getByIds },
+          users: { getAvatarsByIds },
         },
       });
       const res = await request(app).get('/profiles/f1');
       assert.equal(res.status, 200);
       assert.deepEqual(res.body.data.map((p: { id: string }) => p.id), ['p1']);
       assert.deepEqual(listPicksByFestival.mock.calls[0]!.arguments, ['f1', ['user-1']]);
-      assert.deepEqual(getByIds.mock.calls[0]!.arguments, [['user-1']]);
+      assert.deepEqual(getAvatarsByIds.mock.calls[0]!.arguments, [['user-1']]);
     });
   });
 

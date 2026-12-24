@@ -231,8 +231,23 @@ describe('BottomNav', () => {
     mockUser = { id: 'u1', username: 'alice' };
     render(<BottomNav />);
     const picks = screen.getByLabelText('Picks').querySelector('svg')!;
-    expect(picks.getAttribute('class')).toContain('lucide-list-checks');
+    expect(picks).toHaveAttribute('data-icon', 'picks');
     expect(picks.getAttribute('class')).not.toContain('lucide-star');
+  });
+
+  it('draws the lit tab solid and the others as outlines, from the press on', () => {
+    mockUser = { id: 'u1', username: 'alice' };
+    render(<BottomNav />);
+    const fills = () =>
+      within(screen.getByRole('navigation', { name: 'Primary' })).getAllByRole('link').map((l) => l.querySelector('svg')!.getAttribute('fill'));
+    expect(fills()).toEqual(['currentColor', 'none', 'none', 'none', 'none']);
+    fireEvent.click(screen.getByLabelText('Map'));
+    expect(fills()).toEqual(['none', 'none', 'none', 'currentColor', 'none']);
+  });
+
+  it('shows the tab names in normal case, like the phone', () => {
+    render(<BottomNav />);
+    expect(screen.getByLabelText('Lineup')).toHaveClass('normal-case', 'tracking-normal');
   });
 
   it('renders label text for each section', () => {

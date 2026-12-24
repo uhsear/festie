@@ -8,6 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useCrewDaysIndex } from '@festie/shared/hooks';
 import { useFestivalStore, useModerationStore } from '@festie/shared/stores';
 import { COPY, DEFAULT_CREW_MAX_MEMBERS, MODERATION_COPY } from '@festie/shared/constants';
 import {
@@ -18,6 +19,7 @@ import {
   memberIsOwner,
   crewMemberLabel,
   memberCountLabel,
+  memberDayChips,
 } from '@festie/shared/utils';
 import type { Crew, CrewMember, Festival, User } from '@festie/shared/types';
 import { useTokens, useLargeText, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -148,6 +150,7 @@ export default function CrewMembersTab({
   const t = useTokens();
   const largeText = useLargeText();
   const blockedUserIds = useModerationStore((s) => s.blockedUserIds);
+  const daysIndex = useCrewDaysIndex();
   const rows = chunkCells(
     members.map((m): MemberRow => ({ ...m, key: m.userId })),
     paneWidth ? 2 : 1,
@@ -194,20 +197,25 @@ export default function CrewMembersTab({
     </AppPressable>
   ) : null;
   const newCrewLabel = reformBusy ? COPY.crewReform.busy : COPY.crewReform.action;
-  // First row on an ended festival, where it is the one next step; under Manage otherwise.
-  const newCrewRow = (
+  const newCrewProps = {
+    testID: 'crew-action-reform',
+    onPress: () => handleReform(crew.id, crew.festivalId),
+    accessibilityHint: 'Starts a new crew for another festival',
+  };
+  // A filled button first on an ended festival, where it is the one next step; a row under Manage otherwise.
+  const newCrewRow = readOnly ? (
+    <Button {...newCrewProps} icon="people-outline" label={newCrewLabel} loading={reformBusy} maxFontSizeMultiplier={MAX_FONT_SCALE} />
+  ) : (
     <AppPressable
-      testID="crew-action-reform"
-      style={[styles.overlapToggle, readOnly && styles.overlapTogglePrimary]}
-      onPress={() => handleReform(crew.id, crew.festivalId)}
+      {...newCrewProps}
+      style={styles.overlapToggle}
       disabled={reformBusy}
       activeOpacity={0.8}
       accessibilityRole="button"
       accessibilityLabel={newCrewLabel}
-      accessibilityHint="Starts a new crew for another festival"
     >
       <Ionicons name="people-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-      <Text style={readOnly ? styles.overlapTogglePrimaryText : styles.overlapToggleText}>{newCrewLabel}</Text>
+      <Text style={styles.overlapToggleText}>{newCrewLabel}</Text>
       {reformBusy ? (
         <ActivityIndicator size="small" color={t.colors.accent.aqua} />
       ) : (
@@ -216,31 +224,32 @@ export default function CrewMembersTab({
     </AppPressable>
   );
   const renderMember = (item: CrewMember) => {
-    const rowIsOwner = memberIsOwner(item, crew.owner);
+    const role = memberIsOwner(item, crew.owner) ? 'Owner' : undefined;
     const displayName = crewMemberLabel(item);
     const isSelf = item.userId === user.id;
+    const blockedBadge = blockedUserIds.includes(item.userId) ? MODERATION_COPY.blockedBadge : null;
     const menuLabel = canManageMember(item) ? MODERATION_COPY.memberOptionsLabel : MODERATION_COPY.menuLabel;
+    const memberDays = crewFestival ? festivalDays : [];
+    const rowLabel = [
+      isSelf ? `${displayName} (you)` : displayName,
+      role,
+      blockedBadge,
+      memberDayChips(daysIndex, item.userId, memberDays, readOnly).a11y,
+    ].filter(Boolean).join(', ');
     return (
       <View key={item.userId} style={[styles.memberRow, largeText && styles.memberRowWrap, paneWidth ? { width: paneWidth } : null]}>
         <Avatar name={displayName} image={memberAvatarUrl(item, FESTIE_ORIGIN)} size="md" decorative />
-        <View style={styles.memberInfo}>
-          {/* One stop for a screen reader. "(you)" stays outside the name, so a cut-off name never hides it. */}
-          <View
-            accessible={isSelf}
-            accessibilityLabel={isSelf ? `${displayName} (you)` : undefined}
-            style={{ flexDirection: 'row', alignItems: 'baseline', gap: t.spacing[1] }}
-          >
+        {/* One stop for a screen reader. The menu button stays outside it, because iOS hides what is inside. */}
+        <View style={styles.memberInfo} accessible accessibilityLabel={rowLabel}>
+          {/* "(you)" stays outside the name, so a cut-off name never hides it. */}
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: t.spacing[1] }}>
             <Text style={[styles.memberName, { flexShrink: 1 }]} numberOfLines={2}>
               {displayName}
             </Text>
             {isSelf ? <Text style={styles.memberName}>(you)</Text> : null}
           </View>
-          {blockedUserIds.includes(item.userId) ? <Text style={styles.memberRole}>{MODERATION_COPY.blockedBadge}</Text> : null}
-          <MemberDayChips
-            userId={item.userId}
-            role={rowIsOwner ? 'Owner' : undefined}
-            days={crewFestival ? festivalDays : []}
-          />
+          {blockedBadge ? <Text style={styles.memberRole}>{blockedBadge}</Text> : null}
+          <MemberDayChips userId={item.userId} role={role} days={memberDays} />
         </View>
         {!isSelf ? (
           <AppPressable

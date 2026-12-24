@@ -10,7 +10,7 @@ import {
   type ManageFestival,
   type ManageOrganization,
 } from '@festie/shared/services/organizer';
-import { localShortDate } from '@festie/shared/utils/format';
+import { formatFestivalDateRange, localShortDate } from '@festie/shared/utils/format';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 import { INPUT_CLASS, PANEL_CLASS } from '../admin/adminStyles';
@@ -72,7 +72,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
     : organizations.some((o) => o.role === 'owner')
       ? 'Creating festivals is paused while your access is paused.'
       : 'Your team has no festivals yet. An owner of your organization creates the first one.';
-  const [qr, setQr] = useState<{ name: string; link: string } | null>(null);
+  const [qr, setQr] = useState<{ name: string; dates: string | null; link: string } | null>(null);
 
   const copy = async (link: string) => {
     try {
@@ -117,7 +117,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
               <Button size="sm" variant="secondary" onClick={() => void copy(link)} aria-label={`Copy link to ${festival.name}`}>
                 Copy link
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => setQr({ name: festival.name, link })} aria-label={`Show QR code for ${festival.name}`}>
+              <Button size="sm" variant="secondary" onClick={() => setQr({ name: festival.name, dates: formatFestivalDateRange(festival.startDate, festival.endDate), link })} aria-label={`Show QR code for ${festival.name}`}>
                 QR code
               </Button>
             </>
@@ -226,7 +226,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
           .
         </p>
       )}
-      {qr && <FestivalLinkQRDialog open onOpenChange={(open) => !open && setQr(null)} festivalName={qr.name} link={qr.link} />}
+      {qr && <FestivalLinkQRDialog open onOpenChange={(open) => !open && setQr(null)} festivalName={qr.name} dates={qr.dates} link={qr.link} />}
     </div>
   );
 }

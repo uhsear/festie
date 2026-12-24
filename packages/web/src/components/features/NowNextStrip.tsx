@@ -15,12 +15,14 @@ import { useNow } from '../../hooks/useSetStatus';
 import { cn } from '../../lib/utils';
 import ArtistName, { RowOpenButton } from './ArtistName';
 
-/** What the strip announces, or null when it renders nothing. The festival-day banner reads it to step aside. */
-export function useNowNextFocus() {
+/**
+ * Today's pick playing now or next, whatever day is being looked at. The festival-day banner reads it to step aside:
+ * reading the selected day there would add and remove the banner, and move the day tabs, on every day tap.
+ */
+export function useNowNextToday() {
   const user = useAuthStore((s) => s.user);
   const sets = useFestivalStore((s) => s.sets);
   const days = useFestivalStore((s) => s.days);
-  const selectedDay = useFestivalStore((s) => s.selectedDay);
   const picks = useFestivalStore((s) => s.currentProfile?.picks);
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const nowMs = useNow();
@@ -34,8 +36,16 @@ export function useNowNextFocus() {
   const current = selection?.current[0];
   const focus = current ?? selection?.upcoming[0];
   if (!focus) return null;
-  if (isAnotherDayThanToday(selectedDay, days, nowMs, timeZone)) return null;
-  return { selection: selection!, current, focus, selectedDay, nowMs, timeZone, currentFestival };
+  return { selection: selection!, current, focus, nowMs, timeZone, currentFestival };
+}
+
+/** What the strip announces, or null when it renders nothing: it steps aside while another day is selected. */
+export function useNowNextFocus() {
+  const found = useNowNextToday();
+  const days = useFestivalStore((s) => s.days);
+  const selectedDay = useFestivalStore((s) => s.selectedDay);
+  if (!found || isAnotherDayThanToday(selectedDay, days, found.nowMs, found.timeZone)) return null;
+  return { ...found, selectedDay };
 }
 
 /**

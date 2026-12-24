@@ -16,7 +16,7 @@ import { useTokens, makeStyles, typeStyle, iconSize } from '../hooks/useTokens';
  *  - `LowPowerToggle` — the labelled Switch row (lives on the Account screen's
  *    Offline and data section). Copy comes from
  *    the shared LOW_POWER_COPY so web and mobile use one name.
- *  - `LowPowerIndicator` — a compact "Low power" chip rendered wherever a gated
+ *  - `LowPowerIndicator` — a compact "Saving battery" chip rendered wherever a gated
  *    feature would otherwise run, so the user knows WHY it's quiet.
  */
 export function LowPowerToggle() {
@@ -28,7 +28,13 @@ export function LowPowerToggle() {
   return (
     <View style={styles.row}>
       <View style={styles.rowLead}>
-        <Ionicons name="battery-half-outline" size={iconSize.md} color={t.colors.accent.amber} />
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons
+            name="battery-half-outline"
+            size={iconSize.md}
+            color={lowPowerMode ? t.colors.accent.amber : t.colors.text.secondary}
+          />
+        </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{LOW_POWER_COPY.name}</Text>
           <Text style={styles.rowHint}>{LOW_POWER_COPY.hint}</Text>
@@ -58,23 +64,25 @@ export function DaylightToggle() {
   return (
     <View style={styles.row}>
       <View style={styles.rowLead}>
-        <Ionicons name="sunny-outline" size={iconSize.md} color={t.colors.accent.aqua} />
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name="sunny-outline" size={iconSize.md} color={daylight ? t.colors.accent.aqua : t.colors.text.secondary} />
+        </View>
         <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>Daylight mode</Text>
-          <Text style={styles.rowHint}>High contrast for bright sun</Text>
+          <Text style={styles.rowTitle}>Light mode</Text>
+          <Text style={styles.rowHint}>Easier to read in bright sun</Text>
         </View>
       </View>
       <AppSwitch
         value={daylight}
         onValueChange={(v) => setTheme(v ? 'daylight' : 'stage')}
-        accessibilityLabel="Daylight mode"
+        accessibilityLabel="Light mode"
       />
     </View>
   );
 }
 
 /**
- * Compact "Low power" status chip. Renders nothing when low-power mode is off,
+ * Compact "Saving battery" status chip. Renders nothing when low-power mode is off,
  * so callers can drop it inline next to (or in place of) a gated feature.
  */
 export function LowPowerIndicator() {
@@ -85,10 +93,10 @@ export function LowPowerIndicator() {
   if (!lowPowerMode) return null;
 
   return (
-    <View style={styles.chip} accessible accessibilityRole="text" accessibilityLabel="Low power mode on">
+    <View style={styles.chip} accessible accessibilityRole="text" accessibilityLabel={LOW_POWER_COPY.chipSpoken}>
       <Ionicons name="battery-half-outline" size={iconSize.xs} color={t.colors.accent.amber} />
       <Text style={styles.chipText} numberOfLines={1}>
-        Low power
+        {LOW_POWER_COPY.chip}
       </Text>
     </View>
   );
@@ -106,13 +114,17 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   rowLead: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: t.spacing[3],
     flex: 1,
+  },
+  rowIcon: {
+    width: 24,
+    alignItems: 'center',
   },
   rowBody: {
     flex: 1,

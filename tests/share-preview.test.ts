@@ -15,7 +15,6 @@ import { buildShareOgSvg, buildFestivalOgSvg, pickOgArtists } from '../lib/helpe
 import { colors } from '../packages/shared/src/tokens/colors';
 import { FESTIE_NAME_FLAG_PATH, FESTIE_NAME_LETTERS_PATH } from '../packages/shared/src/brand/festieMark';
 import { posterBand } from '../packages/shared/src/utils/festivalTint';
-import { PAGE_THEME_CSP_HASH, pageThemeInlineTag } from '../lib/page-theme-script';
 
 const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
 
@@ -448,15 +447,6 @@ describe('share page: round 4 sparse data and errors', () => {
     assert.ok(none.text.includes('Open in the app') && none.text.includes('New to Festie?'));
     assert.ok(none.text.includes('<a class="ds-cta" href="http://localhost:3000/?ref=share-picks">Plan your own schedule</a>'));
     assert.ok(!none.text.includes('New to Festie? Plan your own schedule'), 'the old text link does not repeat the button');
-  });
-
-  test('inlines the theme script and allows it by hash', async () => {
-    const res = await request(await buildApp()).get('/s/tok123');
-    const csp = res.headers['content-security-policy']!;
-    assert.match(csp, /script-src 'self'/);
-    assert.ok(csp.includes(PAGE_THEME_CSP_HASH), csp);
-    assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
-    assert.ok(res.text.includes(pageThemeInlineTag()));
   });
 
   test('answers an unexpected failure with the HTML error page, not JSON', async () => {

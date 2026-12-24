@@ -402,6 +402,23 @@ describe('ExpensesTab', () => {
     );
   });
 
+  it('keeps what was typed in the add form while a row is edited', async () => {
+    mockApi([expense({})]);
+    setup();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+    await userEvent.type(screen.getByLabelText('Description'), 'Gas money');
+    const pencil = screen.getByRole('button', { name: 'Edit expense: Groceries' });
+    await userEvent.click(pencil);
+    expect(screen.getByRole('heading', { name: 'New expense', hidden: true })).not.toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument();
+    const ids = [...document.querySelectorAll('[id]')].map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('heading', { name: 'New expense' })).toBeVisible();
+    expect(screen.getByLabelText('Description')).toHaveValue('Gas money');
+    expect(pencil).toHaveFocus();
+  });
+
   it('filters the ledger between actual and planned and tracks aria-selected', async () => {
     mockApi([expense({}), expense({ id: 'e2', description: 'Tent budget', planned: true, amount: 100 })]);
     setup();

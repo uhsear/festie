@@ -1,4 +1,5 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -7,6 +8,7 @@ import {
   useState,
   type Dispatch,
   type RefObject,
+  type ReactNode,
   type SetStateAction,
 } from 'react';
 import {
@@ -46,7 +48,7 @@ import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { safeStageColor } from '../lib/stageColor';
 import { ensureStageTextContrast } from '../lib/stageTextContrast';
 import { useNow } from '../hooks/useNow';
-import { useNowIndicator, type TimeBounds } from '../hooks/useNowIndicator';
+import { useFade, useNowIndicator, type TimeBounds } from '../hooks/useNowIndicator';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useQuickPick } from '../hooks/useQuickPick';
 import { priorityIconName } from '../lib/prioritySymbol';
@@ -79,6 +81,43 @@ const STAGE_NAME_W = 96;
 const DOTS_HEADING_W = 44;
 const STAGE_DOT_W = 8;
 const NOW_DOT_W = 10;
+const COLUMN_GAP = 8;
+// How far a stage name slides per page of the swipe.
+const STAGE_NAME_SLIDE = 24;
+const STAGE_LINE_H = 3;
+// One shared array, so a stage without sets keeps the same prop on every render.
+const NO_SETS: FestivalSet[] = [];
+
+/** The carousel offsets where each stage rests on a phone. The content can end before the last stage is all the way left. */
+export function stageRestOffsets(count: number, pageStride: number, endOffset: number): number[] {
+  return Array.from({ length: count }, (_, i) => Math.max(0, Math.min(i * pageStride, endOffset)));
+}
+
+/** The stage that rests at `x`, or -1 between two stages. */
+export function restingStage(restOffsets: number[], x: number): number {
+  return restOffsets.findIndex((offset) => Math.abs(offset - x) <= 1);
+}
+
+/** The page and offset the carousel takes after a new width or stage filter. */
+export function carouselPlace({
+  wasWide,
+  wide,
+  page,
+  lastPage,
+  pageStride,
+  restOffsets,
+}: {
+  wasWide: boolean;
+  wide: boolean;
+  page: number;
+  lastPage: number;
+  pageStride: number;
+  restOffsets: number[];
+}): { page: number; offset: number } {
+  // A page of several columns is not a page of one, so a window that turns narrow starts at the first stage.
+  const next = wasWide && !wide ? 0 : Math.min(page, lastPage);
+  return { page: next, offset: wide ? next * pageStride : (restOffsets[next] ?? 0) };
+}
 
 /** The columns that the sticky strip and the carousel share, so each stage name stays over its column. */
 export function useTimelineColumns(stageCount: number) {
@@ -89,17 +128,48 @@ export function useTimelineColumns(stageCount: number) {
   const [scrollX] = useState(() => new Animated.Value(0));
   const wide = width >= MULTI_COLUMN_W;
   // Single column per page on phones, with a touch of peek so swipe is discoverable.
-  if (!wide) return { wide, gutterW, columnWidth: Math.min(width - 24, 360), visible: 1, scrollX };
-  const { columnW, visible } = fitStageColumns(
-    width - 2 * t.spacing[3] - gutterW,
-    Math.min(fontScale, MAX_FONT_SCALE),
-    stageCount,
-    t.spacing[2],
+  const { columnW, visible } = wide
+    ? fitStageColumns(
+        width - 2 * t.spacing[3] - gutterW,
+        Math.min(fontScale, MAX_FONT_SCALE),
+        stageCount,
+        t.spacing[2],
+      )
+    : { columnW: Math.min(width - 24, 360), visible: 1 };
+  const pageStride = columnW + COLUMN_GAP;
+  const endOffset = 2 * t.spacing[3] + stageCount * pageStride - COLUMN_GAP - width;
+  const restOffsets = useMemo(
+    () => stageRestOffsets(stageCount, pageStride, endOffset),
+    [stageCount, pageStride, endOffset],
   );
-  return { wide, gutterW, columnWidth: columnW, visible, scrollX };
+  return { wide, gutterW, columnWidth: columnW, visible, scrollX, pageStride, restOffsets };
 }
 
 type TimelineColumns = ReturnType<typeof useTimelineColumns>;
+
+/**
+ * Why the timeline is on show: its first jump to NOW is done, the person touched it first, the layout came
+ * too late, or this day has no jump to do.
+ */
+export type Reveal = 'placed' | 'touched' | 'late' | 'nothing';
+
+/** The first jump to NOW is never seen: the timeline stays hidden until it is done, or until something cancels the wait. */
+export function hidesUntilPlaced(now: number | null, autoScroll: boolean, reveal: Reveal | null): boolean {
+  return now !== null && autoScroll && reveal === null;
+}
+
+/** hidesUntilPlaced for one mount: once shown, the timeline never hides again, also not on a day change. */
+export function useReveal(now: number | null, autoScroll: boolean) {
+  const [reveal, setReveal] = useState<Reveal | null>(null);
+  const hidden = hidesUntilPlaced(now, autoScroll, reveal);
+  if (!hidden && reveal === null) setReveal('nothing');
+  return { hidden, setReveal };
+}
+
+/** Whether the NOW line at `nowY` is inside the `h` points of timeline that start at `y`. */
+export function nowLineInView(nowY: number, y: number, h: number): boolean {
+  return nowY >= y && nowY <= y + h;
+}
 
 export interface TimelineViewProps {
   columns: TimelineColumns;
@@ -157,9 +227,29 @@ export function useTimelineScroll({
   // Never pull a reading user back: once they drag or open the filters, auto-scroll stays
   // off for the life of the page, and it only fires when the NOW line is off-screen.
   const userScrolledRef = useRef(false);
+  const { hidden, setReveal } = useReveal(nowIndicator, autoScroll && !filtersOpenedByHand);
+  const showLate = useCallback(() => setReveal('late'), [setReveal]);
+  const onTouchStart = useCallback(() => {
+    if (!hidden) return;
+    userScrolledRef.current = true;
+    setReveal('touched');
+  }, [hidden, setReveal]);
+
+  // True until the layout is known, so the Now button never flashes up while the page opens.
+  const [nowInView, setNowInView] = useState(true);
+  const isNowInView = useCallback(() => {
+    if (nowIndicator === null || !timeBounds || gridOffset === null) return true;
+    const nowY = (nowIndicator / 100) * timeBounds.totalSlots * ROW_HEIGHT;
+    return nowLineInView(nowY, pageYRef.current - gridOffset, viewportH - stripH);
+  }, [nowIndicator, timeBounds, gridOffset, viewportH, stripH]);
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     pageYRef.current = e.nativeEvent.contentOffset.y;
-  }, []);
+    setNowInView(isNowInView());
+  }, [isNowInView]);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setNowInView(isNowInView()));
+    return () => cancelAnimationFrame(id);
+  }, [isNowInView]);
 
   // The day last drawn, and the page as a day change found it.
   const drawnRef = useRef<(DayGrid & { dayDate?: string }) | null>(null);
@@ -206,18 +296,31 @@ export function useTimelineScroll({
   useEffect(() => {
     if (filtersOpenedByHand) userScrolledRef.current = true;
     if (!autoScroll || nowIndicator === null || gridOffset === null || userScrolledRef.current) return;
-    const id = requestAnimationFrame(() => {
-      if (userScrolledRef.current || !timeBounds) return;
-      const nowY = (nowIndicator / 100) * timeBounds.totalSlots * ROW_HEIGHT;
-      const y = pageYRef.current - gridOffset;
-      const h = viewportH - stripH;
-      if (nowY >= y && nowY <= y + h) return;
-      scrollToNow();
+    let id = requestAnimationFrame(() => {
+      if (userScrolledRef.current) return;
+      if (!isNowInView()) scrollToNow(!hidden);
+      if (!hidden) return;
+      // A frame after the jump, so the fade never shows the old offset. The scroll event can come later still.
+      id = requestAnimationFrame(() => {
+        setNowInView(true);
+        setReveal('placed');
+      });
     });
     return () => cancelAnimationFrame(id);
-  }, [autoScroll, filtersOpenedByHand, nowIndicator, gridOffset, timeBounds, viewportH, stripH, scrollToNow]);
+  }, [autoScroll, filtersOpenedByHand, nowIndicator, gridOffset, isNowInView, scrollToNow, hidden, setReveal]);
 
-  return { nowIndicator, scrollToNow, setStripH, onRowsHeight, onScroll, onScrollBeginDrag };
+  return {
+    nowIndicator,
+    nowInView,
+    hidden,
+    showLate,
+    scrollToNow,
+    setStripH,
+    onRowsHeight,
+    onScroll,
+    onScrollBeginDrag,
+    onTouchStart,
+  };
 }
 
 /** Block top in px. Shared by the block and the clash chip so they cannot drift. */
@@ -319,9 +422,10 @@ function HourLines({ timeBounds, gutterW }: { timeBounds: TimeBounds; gutterW: n
 /**
  * One swipeable stage column at the full height of the day: the stage's set blocks,
  * positioned absolutely by start/duration, beside its own time gutter on a phone.
- * The page scrolls it, so every column shows the same hours.
+ * The page scrolls it, so every column shows the same hours. Memoised, so a swipe that ends does not
+ * draw the columns again: keep every prop referentially stable.
  */
-function StageColumn({
+const StageColumn = memo(function StageColumn({
   stage,
   sets,
   timeBounds,
@@ -498,10 +602,115 @@ function StageColumn({
       </View>
     </View>
   );
+});
+
+/** The carousel's position in stages: 1.5 is halfway between the second and the third. It stops at both ends. */
+function useStagePosition(scrollX: Animated.Value, restOffsets: number[]) {
+  return useMemo(() => {
+    const last = restOffsets.length - 1;
+    return scrollX.interpolate({
+      // The extra point gives a single stage the second point that interpolate needs.
+      inputRange: [...restOffsets, restOffsets[last]! + 1],
+      outputRange: [...restOffsets.keys(), last],
+      extrapolate: 'clamp',
+    });
+  }, [scrollX, restOffsets]);
+}
+
+/** Every stage name and colour line of a phone strip, stacked. They follow the swipe on the native thread. */
+function SwipedStages({
+  scrollX,
+  restOffsets,
+  stages,
+  settled,
+  getStageColor,
+}: Pick<TimelineColumns, 'scrollX' | 'restOffsets'> & {
+  stages: Stage[];
+  /** The stage at rest. It sets the height, and only its name reaches a screen reader. */
+  settled: Stage;
+  getStageColor: (stageId: string) => string;
+}) {
+  const t = useTokens();
+  const styles = useStyles();
+  const slide = useReduceMotion() ? 0 : STAGE_NAME_SLIDE;
+  const position = useStagePosition(scrollX, restOffsets);
+  const follow = useMemo(
+    () =>
+      stages.map((_, i) => {
+        const fade = (reach: number) =>
+          position.interpolate({ inputRange: [i - reach, i, i + reach], outputRange: [0, 1, 0], extrapolate: 'clamp' });
+        return {
+          // Half a page: one name is gone before the next comes, so two names never overprint.
+          name: fade(0.5),
+          line: fade(1),
+          x: position.interpolate({ inputRange: [i - 1, i + 1], outputRange: [slide, -slide], extrapolate: 'clamp' }),
+        };
+      }),
+    [stages, position, slide],
+  );
+  const colors = stages.map((st) => safeStageColor(getStageColor(st.id), t.colors.text.muted));
+  return (
+    <>
+      <View style={styles.stripStage}>
+        {stages.map((st, i) => {
+          const atRest = st.id === settled.id;
+          return (
+            <Animated.View
+              key={st.id}
+              style={[
+                styles.stageName,
+                !atRest && styles.stageNameOver,
+                { opacity: follow[i]!.name, transform: [{ translateX: follow[i]!.x }] },
+              ]}
+              accessibilityElementsHidden={!atRest}
+              importantForAccessibility={atRest ? 'auto' : 'no-hide-descendants'}
+            >
+              <StageName stage={st} stageColor={colors[i]!} />
+            </Animated.View>
+          );
+        })}
+      </View>
+      {stages.map((st, i) => (
+        <Animated.View key={st.id} style={[styles.stageLine, { backgroundColor: colors[i], opacity: follow[i]!.line }]} />
+      ))}
+    </>
+  );
+}
+
+/** The ring that travels over the resting dots with the swipe. It fills with aqua, or with the live colour on a live stage. */
+function StageMarker({
+  scrollX,
+  restOffsets,
+  stages,
+  liveStageIds,
+}: Pick<TimelineColumns, 'scrollX' | 'restOffsets'> & { stages: Stage[]; liveStageIds: Set<string> }) {
+  const t = useTokens();
+  const styles = useStyles();
+  const position = useStagePosition(scrollX, restOffsets);
+  const { x, aqua } = useMemo(
+    () => ({
+      x: Animated.multiply(position, DOT_TARGET_H),
+      aqua: position.interpolate({
+        inputRange: [...stages.keys()],
+        outputRange: stages.map((st) => (liveStageIds.has(st.id) ? 0 : 1)),
+      }),
+    }),
+    [position, stages, liveStageIds],
+  );
+  return (
+    <Animated.View style={[styles.dotTarget, styles.dotMarker, { transform: [{ translateX: x }] }]} pointerEvents="none">
+      <View style={[styles.dot, styles.dotActive, { backgroundColor: t.colors.live.fill }]} />
+      <Animated.View style={[styles.dot, styles.dotActive, styles.dotMarkerAqua, { opacity: aqua }]} />
+    </Animated.View>
+  );
 }
 
 interface TimelineStageStripProps {
   columns: TimelineColumns;
+  /** Hides the strip with the timeline while the page opens. The strip takes it itself, as only a direct child of the page sticks. */
+  opacity: Animated.Value;
+  /** Runs on a dot tap, for the haptic. */
+  onDotTap: () => void;
   visibleStages: Stage[];
   timedSets: FestivalSet[];
   timeBounds: TimeBounds | null;
@@ -518,7 +727,9 @@ interface TimelineStageStripProps {
  * Where several columns show at once it names each one, and the dots go when every stage is on screen.
  */
 export function TimelineStageStrip({
-  columns: { wide, gutterW, columnWidth, visible, scrollX },
+  columns: { wide, gutterW, columnWidth, visible, scrollX, restOffsets },
+  opacity,
+  onDotTap,
   visibleStages,
   timedSets,
   timeBounds,
@@ -537,10 +748,12 @@ export function TimelineStageStrip({
   const [nameWidths, setNameWidths] = useState<{ name: string; w: number }[]>([]);
 
   const jumpToStage = (index: number) => {
+    onDotTap();
     // viewOffset takes the carousel's side padding back out, so the jump lands on a snap point.
     carouselRef.current?.scrollToIndex({ index, viewOffset: wide ? 0 : t.spacing[3], animated: !reduceMotion });
+    // On a phone the page follows when the scroll arrives. Without an animation it is there now.
     // The carousel stops with the last stage at the right edge.
-    setActivePage(Math.min(index, visibleStages.length - visible));
+    if (wide || reduceMotion) setActivePage(Math.min(index, visibleStages.length - visible));
   };
 
   // Stage ids with a set on stage RIGHT NOW (for the live dot in the indicator).
@@ -560,7 +773,6 @@ export function TimelineStageStrip({
   // A stage filter can leave the page past the end for one render, before TimelineView clamps it.
   const stage = visibleStages[activePage] ?? visibleStages[0];
   if (!stage) return null;
-  const stageColor = safeStageColor(getStageColor(stage.id), t.colors.text.muted);
   // The heading is the first thing to go: the stage's own name must stay readable, on one line.
   const roomBesideHeading =
     width - t.spacing[3] * 2 - t.spacing[2] * 2 - visibleStages.length * DOT_TARGET_H - DOTS_HEADING_W * fontScale;
@@ -570,14 +782,18 @@ export function TimelineStageStrip({
     roomBesideHeading >= Math.max(STAGE_NAME_W, STAGE_DOT_W + t.spacing[2] + nameWidth.w);
 
   return (
-    <View
-      style={[styles.strip, wide ? styles.stripWide : { borderBottomColor: stageColor }]}
+    <Animated.View
+      style={[styles.strip, wide && styles.stripWide, { opacity }]}
       onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
     >
       {wide ? null : (
-        <View style={styles.stripStage}>
-          <StageName stage={stage} stageColor={stageColor} />
-        </View>
+        <SwipedStages
+          scrollX={scrollX}
+          restOffsets={restOffsets}
+          stages={visibleStages}
+          settled={stage}
+          getStageColor={getStageColor}
+        />
       )}
       {/* Stage position indicator. With ≤8 stages each gets a tappable dot
           (filled aqua = current page, coral = a set is live on that stage,
@@ -626,13 +842,22 @@ export function TimelineStageStrip({
                     <View
                       style={[
                         styles.dot,
-                        active && styles.dotActive,
+                        // On a phone the marker draws the active dot.
+                        wide && active && styles.dotActive,
                         live && { backgroundColor: t.colors.live.fill },
                       ]}
                     />
                   </AppPressable>
                 );
               })}
+              {wide ? null : (
+                <StageMarker
+                  scrollX={scrollX}
+                  restOffsets={restOffsets}
+                  stages={visibleStages}
+                  liveStageIds={liveStageIds}
+                />
+              )}
             </View>
           </>
         ) : (
@@ -659,28 +884,54 @@ export function TimelineStageStrip({
           </View>
         </View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
-/** Floats over the page, above the tab bar. */
-export function TimelineNowButton({ onPress, bottomInset }: { onPress: () => void; bottomInset: number }) {
+/** Fades the "Jump to now" button of the Timeline or the Grid. Hidden, it takes no touch and no screen reader focus. */
+export function NowButtonFade({ shown, children }: { shown: boolean; children: ReactNode }) {
+  const styles = useStyles();
+  const opacity = useFade(shown);
+  return (
+    <Animated.View
+      style={[styles.fabLayer, { opacity }]}
+      pointerEvents={shown ? 'box-none' : 'none'}
+      accessibilityElementsHidden={!shown}
+      importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Floats over the page, above the tab bar, while the NOW line is outside the visible part. */
+export function TimelineNowButton({
+  shown,
+  onPress,
+  bottomInset,
+}: {
+  shown: boolean;
+  onPress: () => void;
+  bottomInset: number;
+}) {
   const t = useTokens();
   const styles = useStyles();
   return (
-    <AppPressable
-      // DC19 — aqua per the accent rule (coral is reserved for danger/SOS);
-      // jumping to now is a primary navigation action. Dark ink on the aqua
-      // fill keeps AA contrast (text.onLightAccent).
-      style={[styles.fab, { backgroundColor: t.colors.accent.aqua, bottom: t.spacing[5] + bottomInset }]}
-      onPress={onPress}
-      activeOpacity={0.8}
-      accessibilityRole="button"
-      accessibilityLabel={COPY.jumpToNow.a11y}
-    >
-      <Ionicons name={CONCEPT_IONICON.jumpToNow} size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
-      <Text style={styles.fabText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COPY.jumpToNow.label}</Text>
-    </AppPressable>
+    <NowButtonFade shown={shown}>
+      <AppPressable
+        // DC19 — aqua per the accent rule (coral is reserved for danger/SOS);
+        // jumping to now is a primary navigation action. Dark ink on the aqua
+        // fill keeps AA contrast (text.onLightAccent).
+        style={[styles.fab, { backgroundColor: t.colors.accent.aqua, bottom: t.spacing[5] + bottomInset }]}
+        onPress={onPress}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={COPY.jumpToNow.a11y}
+      >
+        <Ionicons name={CONCEPT_IONICON.jumpToNow} size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
+        <Text style={styles.fabText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COPY.jumpToNow.label}</Text>
+      </AppPressable>
+    </NowButtonFade>
   );
 }
 
@@ -750,7 +1001,7 @@ export function TimelineStatus({ allSets, days, picks, b2bSeparator }: TimelineS
  * floats over it; useTimelineScroll ties the three to the page.
  */
 export default function TimelineView({
-  columns: { wide, gutterW, columnWidth, visible, scrollX },
+  columns: { wide, gutterW, columnWidth, visible, scrollX, pageStride, restOffsets },
   visibleStages,
   timedSets,
   timeBounds,
@@ -776,22 +1027,22 @@ export default function TimelineView({
     return m;
   }, [timedSets, getOtherPicks]);
 
-  const pageStride = columnWidth + 8;
-
   // A carousel that mounts (a search that found sets again) starts at its first stage. A new day does not
   // mount one, so the same stage stays up and two days can be compared.
-  // Before paint, so the strip never shows the stage of the last day.
+  // Before paint, so the strip never shows the stage where the unmounted carousel stood.
   useLayoutEffect(() => {
     setActivePage(0);
   }, [setActivePage]);
-  // Which stage page is centered, for the strip. The carousel reports scroll; we
-  // round to the nearest snapped page.
+  // The page for the strip: the nearest one where several columns show. On a phone the strip follows the
+  // swipe without it, so it changes only when the carousel rests on a stage.
   const handleCarouselScroll = useCallback(
     (e: { nativeEvent: { contentOffset: { x: number } } }) => {
-      const page = Math.round(e.nativeEvent.contentOffset.x / pageStride);
+      const { x } = e.nativeEvent.contentOffset;
+      const page = wide ? Math.round(x / pageStride) : restingStage(restOffsets, x);
+      if (page < 0) return;
       setActivePage((prev) => (prev === page ? prev : page));
     },
-    [pageStride, setActivePage],
+    [wide, pageStride, restOffsets, setActivePage],
   );
   const onCarouselScroll = useMemo(
     () =>
@@ -807,13 +1058,21 @@ export default function TimelineView({
   useEffect(() => {
     pageRef.current = activePage;
   }, [activePage]);
+  const wasWideRef = useRef(wide);
   useLayoutEffect(() => {
-    if (!wide) return;
-    const page = Math.min(pageRef.current, lastPage);
+    const { page, offset } = carouselPlace({
+      wasWide: wasWideRef.current,
+      wide,
+      page: pageRef.current,
+      lastPage,
+      pageStride,
+      restOffsets,
+    });
+    wasWideRef.current = wide;
     setActivePage(page);
-    scrollX.setValue(page * pageStride);
-    carouselRef.current?.scrollToOffset({ offset: page * pageStride, animated: false });
-  }, [wide, lastPage, pageStride, scrollX, carouselRef, setActivePage]);
+    scrollX.setValue(offset);
+    carouselRef.current?.scrollToOffset({ offset, animated: false });
+  }, [wide, lastPage, pageStride, restOffsets, scrollX, carouselRef, setActivePage]);
   // A stage filter can shrink the carousel below the active page; the FlatList
   // clamps its offset without a guaranteed onScroll, so clamp the page here.
   useEffect(() => {
@@ -843,7 +1102,7 @@ export default function TimelineView({
     ({ item }) => (
       <StageColumn
         stage={item}
-        sets={setsByStage.get(item.id) || []}
+        sets={setsByStage.get(item.id) ?? NO_SETS}
         timeBounds={timeBounds!}
         stageColor={safeStageColor(getStageColor(item.id), t.colors.text.muted)}
         nowIndicator={nowIndicator}
@@ -925,9 +1184,12 @@ export default function TimelineView({
           horizontal
           showsHorizontalScrollIndicator={false}
           snapToInterval={pageStride}
+          // Android cuts an interval to whole pixels, so late stages would rest further and further off their offset.
+          snapToOffsets={wide ? undefined : restOffsets}
           decelerationRate="fast"
           onScroll={onCarouselScroll}
-          scrollEventThrottle={wide ? 16 : 32}
+          // Above 16, Android can drop the last event of a scroll, and the strip would stop between two stages.
+          scrollEventThrottle={16}
           // No height: the page scrolls, so the carousel is as tall as its columns.
           style={styles.carouselFill}
           contentContainerStyle={[styles.carousel, wide && styles.carouselWide]}
@@ -977,13 +1239,21 @@ const useStyles = makeStyles((t) => ({
     columnGap: t.spacing[2],
     minHeight: DOT_TARGET_H,
     paddingHorizontal: t.spacing[3],
-    borderBottomWidth: 3,
+    // The room for stageLine.
+    paddingBottom: STAGE_LINE_H,
     backgroundColor: t.colors.bg.sticky,
   },
   // Each stage name carries its own coloured line.
   stripWide: {
     minHeight: 0,
-    borderBottomWidth: 0,
+    paddingBottom: 0,
+  },
+  stageLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: STAGE_LINE_H,
   },
   // The full width puts the names on their own line, under the dots.
   stageNames: {
@@ -999,12 +1269,24 @@ const useStyles = makeStyles((t) => ({
   stripStage: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: t.spacing[2],
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: STAGE_NAME_W,
     minWidth: STAGE_NAME_W,
     minHeight: t.spacing[8],
+  },
+  stageName: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+  },
+  stageNameOver: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   nameMeasure: {
     position: 'absolute',
@@ -1041,6 +1323,15 @@ const useStyles = makeStyles((t) => ({
     // The ring keeps the active page readable when the live fill replaces the aqua.
     borderWidth: 2,
     borderColor: t.colors.accent.aqua,
+  },
+  dotMarker: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+  },
+  // Over the live fill, at the same centre.
+  dotMarkerAqua: {
+    position: 'absolute',
   },
   pageLabel: {
     ...typeStyle('caption', 600),
@@ -1196,6 +1487,13 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 2,
     backgroundColor: t.colors.live.fill,
     borderColor: t.colors.bg.primary,
+  },
+  fabLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   fab: {
     position: 'absolute',

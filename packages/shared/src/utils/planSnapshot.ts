@@ -26,7 +26,7 @@
 
 // Before zod: sets zod jitless so the web CSP never sees the eval probe (see zodJitless.ts).
 import '../zodJitless';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { CrewMeetingPoint, Priority } from '../types';
 import { planBLine } from '../constants/copy';
 import { PRIORITY_WEIGHT } from './crewNudges';
@@ -42,13 +42,15 @@ export const PLAN_SNAPSHOT_VERSION_PLAN_B = 2 as const;
 export const PLAN_B_MAX = 140;
 
 /**
- * Hard cap on the ENCODED string length. A version-2 QR code at error
- * correction L tops out well under this; SMS segments are even smaller. We check
- * this on the raw input BEFORE base64-decoding so an attacker can't force us to
- * allocate a huge buffer from a tiny-looking trigger. ~4 KB of encoded text is
- * generous for the bounded payload below and still scans/sends reliably.
+ * Hard cap on the ENCODED string length for DECODING: we check this on the raw
+ * input BEFORE base64-decoding so an attacker can't force us to allocate a huge
+ * buffer from a tiny-looking trigger. It is larger than a QR code can hold, so
+ * use {@link isPlanQrTooLong} before drawing one.
  */
 export const MAX_ENCODED_LENGTH = 4096;
+
+/** True past the 2331 bytes of a level-M QR code, where the QR libraries throw. The URL is ASCII. */
+export const isPlanQrTooLong = (url: string): boolean => url.length > 2331;
 
 /** Max picks carried in a snapshot. Keeps the QR small and bounds parse work. */
 export const MAX_PICKS = 50;
@@ -58,45 +60,39 @@ const PICK_PRIORITIES = ['must', 'want', 'maybe'] as const;
 export type PickPriority = (typeof PICK_PRIORITIES)[number];
 
 /**
- * Zod schema for ONE pick. Kept tiny: a set id + a priority. `.strict()` so an
+ * Zod schema for ONE pick. Kept tiny: a set id + a priority. `strictObject` so an
  * attacker can't smuggle extra fields through.
  */
-const pickSchema = z
-  .object({
-    setId: z.string().min(1).max(128),
-    priority: z.enum(PICK_PRIORITIES),
-  })
-  .strict();
+const pickSchema = z.strictObject({
+  setId: z.string().check(z.minLength(1), z.maxLength(128)),
+  priority: z.enum(PICK_PRIORITIES),
+});
 
 /** Optional meeting point: a human label + a coord. Lat/lng range-checked. */
-const meetingPointSchema = z
-  .object({
-    label: z.string().min(1).max(120),
-    lat: z.number().finite().min(-90).max(90),
-    lng: z.number().finite().min(-180).max(180),
-  })
-  .strict();
+const meetingPointSchema = z.strictObject({
+  label: z.string().check(z.minLength(1), z.maxLength(120)),
+  lat: z.number().check(z.gte(-90), z.lte(90)),
+  lng: z.number().check(z.gte(-180), z.lte(180)),
+});
 
 /**
  * Full versioned envelope. `v` is validated FIRST (as a literal) so an unknown
  * version is reported as a clean version mismatch rather than a field error.
  */
 const envelopeFields = {
-  festivalId: z.string().min(1).max(128),
-  festivalName: z.string().min(1).max(200),
-  picks: z.array(pickSchema).max(MAX_PICKS),
-  meetingPoint: meetingPointSchema.optional(),
+  festivalId: z.string().check(z.minLength(1), z.maxLength(128)),
+  festivalName: z.string().check(z.minLength(1), z.maxLength(200)),
+  picks: z.array(pickSchema).check(z.maxLength(MAX_PICKS)),
+  meetingPoint: z.optional(meetingPointSchema),
 };
 
-const envelopeSchema = z.object({ v: z.literal(PLAN_SNAPSHOT_VERSION), ...envelopeFields }).strict();
+const envelopeSchema = z.strictObject({ v: z.literal(PLAN_SNAPSHOT_VERSION), ...envelopeFields });
 
-const envelopeSchemaPlanB = z
-  .object({
-    v: z.literal(PLAN_SNAPSHOT_VERSION_PLAN_B),
-    ...envelopeFields,
-    planB: z.string().min(1).max(PLAN_B_MAX).optional(),
-  })
-  .strict();
+const envelopeSchemaPlanB = z.strictObject({
+  v: z.literal(PLAN_SNAPSHOT_VERSION_PLAN_B),
+  ...envelopeFields,
+  planB: z.optional(z.string().check(z.minLength(1), z.maxLength(PLAN_B_MAX))),
+});
 
 /** The validated, decoded snapshot a consumer receives (v1, or v2 with Plan B). */
 export type PlanSnapshot = z.infer<typeof envelopeSchema> | z.infer<typeof envelopeSchemaPlanB>;
@@ -280,7 +276,7 @@ export function encodePlanSnapshot(input: PlanSnapshotInput): string {
  *   - non-base64url / malformed-utf8 / non-JSON content,
  *   - unknown envelope version,
  *   - any field that fails the Zod schema (wrong type, out-of-range coord, too
- *     many picks, extra keys via `.strict()`).
+ *     many picks, extra keys via `strictObject`).
  */
 export function decodePlanSnapshot(text: unknown): DecodeResult {
   if (typeof text !== 'string' || text.length === 0) {

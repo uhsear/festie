@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 
 import { shownSetName } from './artist-key.js';
-import { brandCss, brandLinkHtml } from './brand-html.js';
+import { brandCss, brandLinkHtml, pictureHtml, pictureStartCss } from './brand-html.js';
 import { designCss } from './design-css.js';
 import { festivalEndMs } from './festival-archive.js';
 import {
@@ -416,14 +416,14 @@ ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
 export const LEGAL_NAV_HTML = `<nav class="fp-legal" aria-label="Legal and help"><a class="fp-link" href="/privacy.html">Privacy</a><a class="fp-link" href="/terms.html">Terms</a><a class="fp-link" href="/support.html">Support</a></nav>`;
 
 /** `messageHtml` is an HTML-safe fragment: callers escape any text in it. */
-function renderFestivalMessagePage(title: string, messageHtml: string, linkHref: string, linkLabel: string) {
+function renderFestivalMessagePage(title: string, messageHtml: string, linkHref: string, linkLabel: string, deadLink = false) {
   return `<!DOCTYPE html>
 <html lang="en">
-${pageHead({ title: escapeHtml(title), css: `${designCss}\n${brandCss}\n${PAGE_STYLE}`, extra: '<meta name="robots" content="noindex">' })}
+${pageHead({ title: escapeHtml(title), css: `${designCss}\n${brandCss}\n${PAGE_STYLE}${deadLink ? `\n${pictureStartCss}\n.fp-error .ds-picture { margin-block: 1rem; }` : ''}`, extra: '<meta name="robots" content="noindex">' })}
 <body>
   <div class="fp-container fp-error">
     <main>
-      ${brandLinkHtml('name', '/')}
+      ${brandLinkHtml('name', '/')}${deadLink ? `\n      ${pictureHtml('notFound')}` : ''}
       <h1>${escapeHtml(title)}</h1>
       <p>${messageHtml}</p>
       <a class="ds-cta" href="${escapeHtml(linkHref)}">${escapeHtml(linkLabel)}</a>
@@ -436,7 +436,7 @@ ${pageHead({ title: escapeHtml(title), css: `${designCss}\n${brandCss}\n${PAGE_S
 
 /** The one 404 page for drafts, deleted festivals and unknown slugs, so a 404 reveals nothing. */
 export function renderFestivalNotFoundPage(_origin: string) {
-  return renderFestivalMessagePage('Festival not found', escapeHtml("We couldn't find this festival. It may not be published yet, or the link may be wrong."), '/', 'Open Festie');
+  return renderFestivalMessagePage('Festival not found', escapeHtml("We couldn't find this festival. It may not be published yet, or the link may be wrong."), '/', 'Open Festie', true);
 }
 
 /** The 500 page: the link may be fine, so it says to try again and offers a retry link to the same page. */

@@ -227,6 +227,8 @@ export default function CompassScreen() {
             target={target}
             note={usePeer ? FIND_FRIEND_COPY.peerNote(name) : hasExplicit ? FIND_FRIEND_COPY.explicitNote : undefined}
             subNote={usePeer && peer ? FIND_FRIEND_COPY.peerAge(formatStaleness(peer.serverAt)) : undefined}
+            // Explicit coordinates may be any place, whatever their label says.
+            planted={!hasExplicit && !usePeer && (mp != null || targets[0]?.kind === 'meeting-point')}
           />
         ) : peerGone ? (
           <EmptyState

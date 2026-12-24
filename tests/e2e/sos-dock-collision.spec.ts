@@ -131,7 +131,7 @@ for (const width of [1024, 1279, 1280, 1366]) {
     await expect(header.getByRole('status').first()).toContainText('Live updates paused', { timeout: 15_000 });
 
     const nav = await boxOf(header.getByRole('navigation', { name: 'Main navigation' }));
-    const bell = await boxOf(header.getByRole('link', { name: /^Notifications/ }));
+    const bell = await boxOf(header.getByRole('link', { name: /^Inbox/ }));
     const dock = await boxOf(page.getByTestId('sos-control'));
     expect(nav.x + nav.width, 'the tabs run under the bell').toBeLessThanOrEqual(bell.x);
     expect(dock.x + dock.width).toBeLessThanOrEqual(width);

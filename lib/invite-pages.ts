@@ -8,7 +8,7 @@
 
 import { fontFamily, letterSpacing, wordSpacing } from '../packages/shared/src/tokens/typography';
 import { inviteStateLine, inviteStatusMessage } from '../packages/shared/src/utils/invite';
-import { brandCss, brandLinkHtml } from './brand-html.js';
+import { brandCss, brandLinkHtml, pictureHtml, pictureStartCss } from './brand-html.js';
 import { baseCss, chosenThemeCss, ctaCss, daylightCss, designCss, fontFaceCss, stageRootCss } from './design-css.js';
 import { addDaysCompact, buildVCalendar } from './helpers/ics-builder.js';
 import { pageHead } from './helpers/public-page.js';
@@ -169,7 +169,7 @@ export function renderInviteIcs({ festivalName, crewName, startDate, endDate, in
 }
 
 export function renderInviteErrorPage(message: string) {
-  return renderInviteMessagePage("This invite doesn't work", message, '/', 'Open Festie');
+  return renderInviteMessagePage("This invite doesn't work", message, '/', 'Open Festie', true);
 }
 
 /** The 500 page: the link may be fine, so it says to try again. The empty href reloads the same invite URL. */
@@ -178,14 +178,14 @@ export function renderInviteLoadErrorPage() {
 }
 
 /** `title` and `action` are fixed copy from this file and go in as they are; `message` is escaped. */
-function renderInviteMessagePage(title: string, message: string, href: string, action: string) {
+function renderInviteMessagePage(title: string, message: string, href: string, action: string, deadLink = false) {
   return `<!DOCTYPE html>
 <html lang="en">
-${pageHead({ title, css: `${designCss}${brandCss}${PAGE_STYLE}`, extra: '<meta name="robots" content="noindex">' })}
+${pageHead({ title, css: `${designCss}${brandCss}${PAGE_STYLE}${deadLink ? `\n${pictureStartCss}\n.iv .ds-picture { margin-bottom: 0.75rem; }` : ''}`, extra: '<meta name="robots" content="noindex">' })}
 <body>
   <main>
     <div class="iv">
-      ${brandLinkHtml('display', '/')}
+      ${brandLinkHtml('display', '/')}${deadLink ? `\n      ${pictureHtml('notFound')}` : ''}
       <h1>${title}</h1>
       <p>${escapeHtml(message)}</p>
       <a href="${escapeHtml(href)}" class="ds-cta">${action}</a>

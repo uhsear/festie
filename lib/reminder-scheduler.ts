@@ -13,6 +13,7 @@
  * notifications (4x fan-out). Other workers return a no-op start/stop.
  */
 
+import { shownSetName } from './artist-key.js';
 import { isLeader } from './process-role.js';
 import { appLink } from './notifications/links.js';
 import { formatClock12 } from './time-zone.js';
@@ -265,7 +266,7 @@ function createReminderScheduler({ pool, notificationService, log, config }: any
           pool.query('SELECT day_index, label, date FROM festival_days WHERE festival_id = $1', [festival.id]),
           pool.query('SELECT id, name FROM festival_stages WHERE festival_id = $1', [festival.id]),
           pool.query(
-            'SELECT id, day_index, artist, artists, stage_id, start_time AS "startTime", end_time AS "endTime" FROM festival_sets WHERE festival_id = $1',
+            'SELECT id, day_index, artist, artists, display_name AS "displayName", stage_id, start_time AS "startTime", end_time AS "endTime" FROM festival_sets WHERE festival_id = $1',
             [festival.id],
           ),
         ]);
@@ -280,17 +281,11 @@ function createReminderScheduler({ pool, notificationService, log, config }: any
           if (!day) continue;
           const startMs = computeSetStartMs(day.date, set.startTime, festival.timeZone);
           if (!startMs) continue;
-          let artistName: string;
-          if (set.artists && Array.isArray(set.artists) && set.artists.length > 0) {
-            artistName = set.artists.map((a: any) => a.name || a).join(' b2b ');
-          } else {
-            artistName = set.artist || 'Unknown';
-          }
           const stage = stageMap.get(set.stage_id);
           setLookup.set(set.id, {
             startMs,
             startTime: set.startTime,
-            artistName,
+            artistName: shownSetName(set),
             stageName: stage ? stage.name : '',
           });
         }

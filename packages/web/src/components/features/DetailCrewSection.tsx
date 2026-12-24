@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { getAvatarColor, getInitials, viewAsButtonLabel, whoGoingEmptyLine } from '@festie/shared/utils';
-import { PRIORITY_LABELS, SET_SHEET_COPY } from '@festie/shared/constants';
+import { PRIORITY_LABELS } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import { avatarInk } from '../../lib/avatarInk';
 import { PRIORITY_COLOR } from '../ui/PriorityIcon';
@@ -14,16 +14,9 @@ interface OtherPick {
   priority: string;
 }
 
-interface CrewNote {
-  profileId: string;
-  name: string;
-  note: string;
-}
-
 interface Props {
   title: string;
   others: OtherPick[];
-  crewNotes: CrewNote[];
   /** Anonymous count of everyone going; non-zero with no rows means the picks are hidden from this user. */
   total: number;
   canViewAs?: (profileId: string) => boolean;
@@ -32,9 +25,9 @@ interface Props {
 
 const COLLAPSED_ROWS = 8;
 
-export default function DetailCrewSection({ title, others, crewNotes, total, canViewAs, onViewAs }: Props) {
+export default function DetailCrewSection({ title, others, total, canViewAs, onViewAs }: Props) {
   const [showAll, setShowAll] = useState(false);
-  const emptyLine = whoGoingEmptyLine({ going: others.length, notes: crewNotes.length, total, over: useFestivalReadOnly() });
+  const emptyLine = whoGoingEmptyLine({ going: others.length, total, over: useFestivalReadOnly() });
   const shown = showAll ? others : others.slice(0, COLLAPSED_ROWS);
   return (
     <div className="mb-6">
@@ -99,18 +92,6 @@ export default function DetailCrewSection({ title, others, crewNotes, total, can
         >
           {showAll ? 'Show fewer' : `Show all ${others.length}`}
         </button>
-      )}
-
-      {crewNotes.length > 0 && (
-        <div className="border-t border-glass-border py-2">
-          <SectionLabel as="h3">{SET_SHEET_COPY.crewNotes}</SectionLabel>
-          {crewNotes.map((cn) => (
-            <div key={cn.profileId} className="py-1 text-[length:var(--font-size-14)] break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
-              <strong className="text-text-secondary">{cn.name + ': '}</strong>
-              {cn.note}
-            </div>
-          ))}
-        </div>
       )}
     </div>
   );

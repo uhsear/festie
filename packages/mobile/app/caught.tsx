@@ -29,10 +29,8 @@ import {
   festivalLoadState,
   findSetsToAdd,
   formatTime,
-  isWrapUnlocked,
   isWrapUpcoming,
   lineupFromDays,
-  resolveFestivalTimeZone,
 } from '@festie/shared/utils';
 import type { ChecklistRow } from '@festie/shared/utils';
 import type { FestivalDay, FestivalSet, Stage, WrapCaughtSet, WrapResponse } from '@festie/shared/types';
@@ -303,7 +301,7 @@ function CaughtBody() {
       <View style={styles.screen}>
         {header}
         <EmptyState
-          icon="musical-notes-outline"
+          illustration="notFound"
           title={WRAP_STATE_COPY.notFound.title}
           message={WRAP_STATE_COPY.notFound.description}
           action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
@@ -495,15 +493,13 @@ function AddPanel({
   const { sets: results, truncated } = useMemo(() => {
     if (!data) return { sets: [], truncated: false };
     return findSetsToAdd({
+      wrap: data,
       lineup,
       days: lineupDays,
-      excludeIds: new Set([...data.planned, ...(data.caughtExtra ?? [])].map((s) => s.setId)),
       query: deferredQuery,
       stages,
       // eslint-disable-next-line react-hooks/purity -- recomputed only when the inputs change; wall-clock is an input
       nowMs: Date.now(),
-      timeZone: resolveFestivalTimeZone(data.festival),
-      festivalOver: isWrapUnlocked(data.festival),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lineupDays follows lineup
   }, [data, lineup, deferredQuery, stages]);

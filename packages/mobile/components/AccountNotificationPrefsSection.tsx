@@ -337,7 +337,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
         reminders={
           <>
             {rows.filter((r) => r.onDevice).map(renderRow)}
-            {/* The Set reminders switch also stops these, so the row is off with it. */}
+            {/* The "Remind me before sets" switch also stops these, so the row is off with it. */}
             <ModalSelect
               variant="row"
               label={NOTIFICATION_TOPIC_COPY.mustSeeTitle}

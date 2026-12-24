@@ -1,20 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useUIStore } from '../stores/uiStore';
 
-interface UseOfflineReturn {
-  isOffline: boolean;
-  pendingSync: number;
-}
-
-export function useOffline(): UseOfflineReturn {
+export function useOffline(): void {
   const setOfflineMode = useUIStore((state) => state.setOfflineMode);
-  const pendingSync = useUIStore((state) => state.pendingSync);
-  const [isOnline, setIsOnline] = useState(() => {
-    if (typeof navigator !== 'undefined') {
-      return navigator.onLine;
-    }
-    return true;
-  });
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -23,19 +11,10 @@ export function useOffline(): UseOfflineReturn {
     // festival case — dead signal before the app is even opened), in which case
     // no 'offline' event ever fires. Seed the store from navigator.onLine so the
     // banner shows and the api-layer write queue engages from the first action.
-    const online = navigator.onLine;
-    setIsOnline(online);
-    setOfflineMode(!online);
+    setOfflineMode(!navigator.onLine);
 
-    const handleOnline = () => {
-      setIsOnline(true);
-      setOfflineMode(false);
-    };
-
-    const handleOffline = () => {
-      setIsOnline(false);
-      setOfflineMode(true);
-    };
+    const handleOnline = () => setOfflineMode(false);
+    const handleOffline = () => setOfflineMode(true);
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -45,9 +24,4 @@ export function useOffline(): UseOfflineReturn {
       window.removeEventListener('offline', handleOffline);
     };
   }, [setOfflineMode]);
-
-  return {
-    isOffline: !isOnline,
-    pendingSync,
-  };
 }

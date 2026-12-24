@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
-import { renderWithQueryClient } from '../test-utils';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { createTestQueryClient, renderWithQueryClient } from '../test-utils';
 import RatePage from './rate';
 
 const mocks = vi.hoisted(() => ({
@@ -12,10 +12,13 @@ const mocks = vi.hoisted(() => ({
   search: { festival: 'f1' } as { festival?: string },
   loadState: 'ready',
   markCaught: vi.fn(async () => ({})),
+  archived: false as boolean | undefined,
+  navigate: vi.fn(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
   useSearch: () => mocks.search,
+  useNavigate: () => mocks.navigate,
   Link: ({
     to,
     search,
@@ -58,6 +61,7 @@ vi.mock('@festie/shared/utils', () => ({
 }));
 vi.mock('@festie/shared/hooks', () => ({
   useFestival: () => ({ getStageColor: (id: string) => (id === 's-main' ? '#496ea2' : 'fallback') }),
+  useFestivalArchivedById: () => mocks.archived,
 }));
 vi.mock('../components/features/RatingButtons', () => ({
   default: ({ onRated }: { onRated?: (n: number) => void }) => (
@@ -98,7 +102,9 @@ describe('RatePage', () => {
     mocks.current = { id: 'f1' };
     mocks.search = { festival: 'f1' };
     mocks.loadState = 'ready';
+    mocks.archived = false;
     mocks.markCaught.mockClear();
+    mocks.navigate.mockClear();
   });
 
   it('shows the festival load error with no festival when the list failed to load', () => {
@@ -145,6 +151,14 @@ describe('RatePage', () => {
     fireEvent.click(screen.getByText('rate-five'));
     expect(await screen.findByText('All rated')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See your Festival Wrap' })).toHaveAttribute('href', '/wrap?festival=f1');
+  });
+
+  it('puts one line above the card and the way out below it', async () => {
+    renderPage();
+    const link = await screen.findByRole('link', { name: 'See the full list' });
+    expect(screen.getByText('1 of 2').closest('p')).toHaveTextContent('Moonlit Orchard Fest · 1 of 2');
+    const skip = screen.getByRole('button', { name: 'Skip' });
+    expect(skip.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('links the full list from the flow, the All rated state and the empty state', async () => {
@@ -285,6 +299,29 @@ describe('RatePage', () => {
     expect(screen.getByText('Moonlit Orchard Fest')).toBeInTheDocument();
   });
 
+  it('says ratings are closed on an archived festival and links its wrap and list', async () => {
+    mocks.archived = true;
+    renderPage();
+    expect(await screen.findByText('This festival is archived')).toBeInTheDocument();
+    expect(screen.getByText('Ratings are closed.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See your Festival Wrap' })).toHaveAttribute('href', '/wrap?festival=f1');
+    expect(screen.getByRole('link', { name: 'See the full list' })).toHaveAttribute('href', '/caught?festival=f1');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('keeps the skeleton while the archived state is unknown, then offers the full queue', async () => {
+    mocks.archived = undefined;
+    const client = createTestQueryClient();
+    const { rerender } = renderWithQueryClient(<RatePage />, client);
+    await waitFor(() => expect(client.getQueryData(['wrap', 'f1'])).toBeDefined());
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.queryByText('Artist A')).toBeNull();
+    mocks.archived = false;
+    rerender(<RatePage />);
+    expect(await screen.findByText('Artist A')).toBeInTheDocument();
+    expect(screen.getByText('1 of 2')).toBeInTheDocument();
+  });
+
   it('shows a retry action when the load fails', async () => {
     mocks.fail = true;
     renderPage();
@@ -299,6 +336,18 @@ describe('RatePage', () => {
     expect(await screen.findByText('Festival not found')).toBeInTheDocument();
     expect(screen.queryByText('Nothing to rate right now')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it.each([
+    ['no festival is chosen', 'Nothing to rate right now', () => { mocks.current = null; mocks.search = {}; mocks.loadState = 'none'; }],
+    ['the festival is not found', 'Festival not found', () => { mocks.fail = 'notFound'; }],
+    ['the festival has not started', "The festival hasn't started", () => { mocks.upcoming = true; }],
+  ])('offers a way to choose a festival when %s', async (_case, title, arrange) => {
+    arrange();
+    renderPage();
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a festival' }));
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/' });
   });
 
   it('asks the user to come back once an upcoming festival starts', async () => {
