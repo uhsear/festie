@@ -265,14 +265,13 @@ describe('the phone carousel', () => {
   });
 });
 
-describe('the "Stages" heading beside the dots', () => {
+describe('the stage dots', () => {
   const stage = (name: string) => ({ id: name, name });
-  const measured = [{ name: 'Main', w: 29 }, { name: 'Forbidden Garden Stage', w: 158 }, { name: 'Temple', w: 43 }];
 
-  /** Whether the heading shows while the carousel rests on each stage in turn. */
-  const headingPerPage = (names: string[], widths: { name: string; w: number }[], width: number) =>
+  /** Whether the word "Stages" shows while the carousel rests on each stage in turn. */
+  const headingPerPage = (names: string[], width: number) =>
     names.map((_, activePage) => {
-      Object.assign(h, { s: 0, states: [widths], window: { width, fontScale: 1 } });
+      Object.assign(h, { s: 0, states: [], window: { width, fontScale: 1 } });
       const strip = TimelineStageStrip({
         columns: { wide: false, visible: 1 },
         visibleStages: names.map(stage),
@@ -290,12 +289,11 @@ describe('the "Stages" heading beside the dots', () => {
     });
 
   it.each([
-    ['stays out on every stage when one name needs its room', ['Main', 'Forbidden Garden Stage', 'Temple'], measured, 375, false],
-    ['stays on every stage when all names leave room', ['Main', 'Temple'], measured, 375, true],
-    ['does not count a name that the filter hides', ['Main', 'Temple', 'Main 2'], [...measured, { name: 'Main 2', w: 43 }], 375, true],
-    ['waits until every name is measured', ['Main', 'Temple'], [{ name: 'Main', w: 29 }], 375, false],
-  ])('%s', (_name, names, widths, width, shown) => {
-    expect(headingPerPage(names, widths, width)).toEqual(names.map(() => shown));
+    ['with a long name', ['Main', 'Forbidden Garden Stage', 'Temple'], 375],
+    ['with short names that leave room', ['Main', 'Temple'], 375],
+    ['on the widest phone', ['Main', 'Temple', 'Main 2'], 430],
+  ])('never put the word "Stages" beside the stage name, %s', (_name, names, width) => {
+    expect(headingPerPage(names, width)).toEqual(names.map(() => false));
   });
 });
 
