@@ -81,7 +81,7 @@ function writeCopySeen() {
 // The toggle sits on its act's name line, at the right edge, so it never lands between two acts. The name and badges wrap
 // beside it. Below 17rem (large text on a phone) there is no room beside it, so it goes under them.
 const rowClass = (toggle: boolean) =>
-  cn('relative flex flex-wrap items-baseline gap-x-2 gap-y-1 py-1.5 break-inside-avoid', toggle && 'min-[17rem]:pr-24');
+  cn('relative flex flex-wrap items-baseline gap-x-2 gap-y-1 py-1.5 break-inside-avoid', toggle && 'min-[17rem]:pr-[5.5rem]');
 const rowNameClass = 'inline-flex flex-wrap content-center items-baseline gap-x-1 min-h-11 text-text-primary';
 const rowToggleClass = 'min-[17rem]:absolute min-[17rem]:right-0 min-[17rem]:top-1.5';
 

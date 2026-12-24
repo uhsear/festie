@@ -5,7 +5,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import SpotifyAttribution from '../SpotifyAttribution';
 import { COPY, DISCOVER_COPY, genreChipLabel } from '@festie/shared/constants';
+import { useFestivalDataStore } from '@festie/shared/stores';
 import {
+  lineupHasNoDays,
   SCHEDULE_GROUP_BYS,
   type ScheduleGroupBy,
   toggleGenreFilter,
@@ -140,7 +142,9 @@ export default function ScheduleControls({
   const timeline = viewMode === 'timeline';
   // A one-day ticket holder hides days before and during the festival; afterwards it has no use.
   // On two days it could only hide one of the two day tabs, and it reads as a second day switcher.
-  const showDaysGoing = days.length > 2 && phase !== 'post';
+  // While no act has a day, hiding a day changes nothing.
+  const noDays = useFestivalDataStore((st) => lineupHasNoDays(st.currentFestival, st.days, st.sets));
+  const showDaysGoing = days.length > 2 && phase !== 'post' && !noDays;
   // With no picks the filter would blank the lineup, so there is no chip.
   const showMyPicks = !!currentProfile && canFilterMine;
   const queryIsOnlyFilter = !stageFilterActive && !genreFilterActive && !mineActive && !viewAs.target;

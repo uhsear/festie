@@ -129,8 +129,10 @@ describe('announced lineup wiring (source guards)', () => {
   });
 
   it('says that marks become picks the crew sees, in every view until the first mark, and only once', () => {
-    expect(component).toMatch(/\{view === 'interested' \|\| interestedRows\.length === 0 \? \(\s*<Text[^>]*>\s*\{INTEREST_COPY\}/);
-    expect(component.match(/\{INTEREST_COPY\}/g)).toHaveLength(1);
+    expect(component).toMatch(/\{view === 'interested' \|\| interestedRows\.length === 0 \? \(\s*<Text[^>]*>\s*\{interestCopy\}/);
+    expect(component.match(/\{interestCopy\}/g)).toHaveLength(1);
+    // A guest has no crew that could see the picks.
+    expect(component).toContain('useAuthStore((s) => s.user) ? INTEREST_COPY : GUEST_INTEREST_COPY');
   });
 
   it('keeps the toggle beside the wrapping name and badges, in both views', () => {

@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
-import { useFestivalDataStore, useFestivalStore } from '@festie/shared/stores';
+import { useAuthStore, useFestivalDataStore, useFestivalStore } from '@festie/shared/stores';
 import { useInterestedRows } from '@festie/shared/hooks/useInterest';
 import type { LineupEntry } from '@festie/shared/types';
 import {
+  GUEST_INTEREST_COPY,
   INTEREST_COPY,
   LINEUP_VIEW_KEY,
   interestStatusText,
@@ -56,6 +57,7 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
   // A tap on the switch beats a saved-view read that is still in flight.
   const userChose = useRef(false);
   const interestedRows = useInterestedRows();
+  const interestCopy = useAuthStore((s) => s.user) ? INTEREST_COPY : GUEST_INTEREST_COPY;
 
   useEffect(() => {
     AsyncStorage.getItem(LINEUP_VIEW_KEY)
@@ -171,7 +173,7 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
       ) : null}
       {view === 'interested' || interestedRows.length === 0 ? (
         <Text style={styles.summary} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {INTEREST_COPY}
+          {interestCopy}
         </Text>
       ) : null}
 
