@@ -159,7 +159,7 @@ export default function FriendPicksScreen() {
 
   // Sign-in sends the user back to this shared link instead of the home tab.
   const goAuth = (route: '/(auth)/login' | '/(auth)/register') => {
-    setReturnTo(`/friend-picks?from=${encodeURIComponent(from ?? '')}`);
+    setReturnTo(`/friend-picks?from=${encodeURIComponent(from ?? '')}${add === '1' ? '&add=1' : ''}`);
     router.push(route);
   };
 
@@ -219,7 +219,7 @@ export default function FriendPicksScreen() {
   const banner = !user ? (
     <View style={styles.banner}>
       <Text style={styles.bannerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {signInTo('compare these picks with yours')}
+        {signInTo(add === '1' ? 'add these picks' : 'compare these picks with yours')}
       </Text>
       <View style={styles.bannerActions}>
         <Button label={COPY.auth.signIn} size="sm" onPress={() => goAuth('/(auth)/login')} />

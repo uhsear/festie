@@ -13,6 +13,13 @@ describe('P7b phase band and map shortcuts', () => {
     expect(src).toContain('homeActions.length > 0');
     expect(src).not.toContain("'/find'");
   });
+  it('Lineup leaves the Wrap to the archived banner and keeps every other shortcut', () => {
+    const [, keep] = /const homeActions = getHomeActions\([^)]*\)\.filter\(\s*(\(a\) => [^\n]*),\n/.exec(read('app/(tabs)/index.tsx'))!;
+    const shown = (readOnly: boolean) =>
+      [{ key: 'wrap' }, { key: 'settle' }].filter(new Function('readOnly', `return ${keep}`)(readOnly)).map((a) => a.key);
+    expect(shown(true)).toEqual(['settle']);
+    expect(shown(false)).toEqual(['wrap', 'settle']);
+  });
   it('festival-mode has no /find route', () => {
     expect(read('app/festival-mode.tsx')).not.toContain("'/find'");
   });

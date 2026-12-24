@@ -38,6 +38,7 @@ import {
 } from '@festie/shared/hooks';
 import { COPY, DISCOVER_COPY } from '@festie/shared/constants';
 import {
+  lineupHasNoDays,
   artistDisplayName,
   detectConflicts,
   clashBadgeBySetId,
@@ -323,7 +324,10 @@ export default function TimelineScreen() {
   const expenseBalances = useCrewStore((s) => s.expenseBalances);
   const myBalance =
     festivalCrew && !readOnly ? (expenseBalances.find((b) => b.userId === user?.id)?.balance ?? null) : null;
-  const homeActions = getHomeActions({ phase, signedIn: !!user, pickCount, hasCrew, myBalance });
+  // The archived banner on this screen links the Wrap, so a shortcut to it would only push the lineup down.
+  const homeActions = getHomeActions({ phase, signedIn: !!user, pickCount, hasCrew, myBalance }).filter(
+    (a) => !(readOnly && a.key === 'wrap'),
+  );
 
   // Device notification permission for the Festival ready checklist. Re-read on
   // focus so it updates after the user comes back from system settings.
@@ -380,10 +384,11 @@ export default function TimelineScreen() {
   const filteredSets = useMemo(() => [...earlierSets, ...restSets], [earlierSets, restSets]);
 
   // The rows of the filter panel in ScheduleControls. With none of them the filter icon would open nothing.
+  const noDays = useFestivalDataStore((s) => lineupHasNoDays(s.currentFestival, s.days, s.sets));
   const hasFilterPanel =
     (!!currentProfile && canFilterMine) ||
     canFilterStages ||
-    (days.length > 2 && phase !== 'post') ||
+    (days.length > 2 && phase !== 'post' && !noDays) ||
     genreChips.length > 0 ||
     (viewMode === 'cards' && filteredSets.length > 0);
   // An open panel hides the ready card and the status line, so close one that lost its last row: its icon is gone too.

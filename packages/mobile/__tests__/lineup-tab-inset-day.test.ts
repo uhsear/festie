@@ -6,14 +6,24 @@ import { dayChipWidth } from '../lib/dayChipWidth';
 
 const platform = vi.hoisted(() => ({ OS: 'ios' }));
 vi.mock('react-native', () => ({ Platform: platform }));
+// What an iPhone reports inside a tab: the 49 pt bar plus the 34 pt home indicator.
+const insets = vi.hoisted(() => ({ top: 59, bottom: 83, left: 0, right: 0 }));
 vi.mock('react-native-safe-area-context', () => ({
-  // What an iPhone reports inside a tab: the 49 pt bar plus the 34 pt home indicator.
-  useSafeAreaInsets: () => ({ top: 59, bottom: 83, left: 0, right: 0 }),
+  useSafeAreaInsets: () => insets,
+  initialWindowMetrics: { insets: { top: 59, bottom: 34, left: 0, right: 0 } },
 }));
 
 describe('tab body inset', () => {
   beforeEach(() => {
     platform.OS = 'ios';
+    insets.bottom = 83;
+  });
+
+  it('clears the bar on the first frame, when the tab still reports the window inset', () => {
+    insets.bottom = 34;
+    expect(useTabBarInset()).toBe(83);
+    platform.OS = 'android';
+    expect(useTabBarInset()).toBe(0);
   });
 
   it('counts the iOS tab bar once, and adds nothing on Android', () => {

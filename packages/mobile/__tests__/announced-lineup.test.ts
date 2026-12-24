@@ -129,8 +129,25 @@ describe('announced lineup wiring (source guards)', () => {
   });
 
   it('says that marks become picks the crew sees, in every view until the first mark, and only once', () => {
-    expect(component).toMatch(/\{view === 'interested' \|\| interestedRows\.length === 0 \? \(\s*<Text[^>]*>\s*\{INTEREST_COPY\}/);
-    expect(component.match(/\{INTEREST_COPY\}/g)).toHaveLength(1);
+    expect(component).toMatch(/\{view === 'interested' \|\| interestedRows\.length === 0 \? \(\s*<Text[^>]*>\s*\{interestCopy\}/);
+    expect(component.match(/\{interestCopy\}/g)).toHaveLength(1);
+    // A guest has no crew that could see the picks.
+    expect(component).toContain('useAuthStore((s) => s.user) ? INTEREST_COPY : GUEST_INTEREST_COPY');
+  });
+
+  it('keeps the toggle beside the wrapping name and badges, in both views', () => {
+    expect(component.match(/<\/View>\s*\{(cover\.state === 'announced'|row\.status !== 'cancelled') \? <InterestToggle/g)).toHaveLength(2);
+    expect(component.match(/style=\{styles\.rowText\}/g)).toHaveLength(2);
+    expect(component).toMatch(/ row: \{ flexDirection: 'row', alignItems: 'flex-start'/);
+  });
+
+  it('hides the day chips while no act has a day, and never says "No picks yet" under a marked act', () => {
+    const chips = read('components/ScheduleDayChips.tsx');
+    expect(chips).toContain('lineupHasNoDays(s.currentFestival, s.days, s.sets)');
+    expect(chips).toContain('if (days.length <= 1 || noDays) return null;');
+    const picks = read('app/(tabs)/picks.tsx');
+    expect(picks.indexOf('stats.total === 0 && hasOpenMarks ? (')).toBeGreaterThan(-1);
+    expect(picks.indexOf('stats.total === 0 && hasOpenMarks ? (')).toBeLessThan(picks.indexOf('title="No picks yet"'));
   });
 
   it('a scheduled row opens its set and a cancelled one is struck through', () => {

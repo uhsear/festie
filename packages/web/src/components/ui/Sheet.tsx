@@ -92,7 +92,7 @@ function SheetBody({
           <div aria-hidden="true" className="mx-auto mt-3 mb-2 h-1.5 w-12 rounded-full bg-text-muted/30 flex-shrink-0 lg:hidden" />
 
           {/* Outside the scroll area, so Close stays in view and the header always drags the sheet. */}
-          <div className="flex flex-shrink-0 items-start justify-between gap-3 px-5 pb-2 lg:pt-5">
+          <div className="flex flex-shrink-0 items-start justify-between gap-3 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pb-2 lg:pt-5">
             <div className="flex items-center gap-3 min-w-0">
               {icon}
               <div className="min-w-0">
@@ -111,7 +111,7 @@ function SheetBody({
           </div>
           <div
             data-sheet-body
-            className="flex min-h-0 flex-col space-y-4 overflow-y-auto overscroll-contain px-5 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))]"
+            className="flex min-h-0 flex-col space-y-4 overflow-y-auto overscroll-contain pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pt-4 pb-[max(2rem,env(safe-area-inset-bottom))]"
           >
             {children}
           </div>

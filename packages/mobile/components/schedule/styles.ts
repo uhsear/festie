@@ -21,8 +21,7 @@ export const useStyles = makeStyles((t) => ({
   // gap[1] (4px) instead of gap[2] (8px) recovers ~12px so both "Timeline" and
   // "Cards" labels fit without clipping on ~360dp phones (toggle targets are 44px
   // so they still comfortably meet WCAG 2.5.5 without the extra gap).
-  // The switcher draws a heading above its track, so the row aligns to the bottom; the buttons'
-  // 4px bottom margin then centres their 44px on the 52px track.
+  // The row aligns to the bottom; the buttons' 4px bottom margin then centres their 44px on the 52px track.
   // No vertical padding: the header above and the day row below bring the gaps.
   viewSwitcher: {
     flexDirection: 'row',
@@ -30,8 +29,8 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
     paddingHorizontal: t.spacing[4],
   },
-  // Before set times are out the row holds a search button and the filter icon, with no heading or
-  // track to line up with. It is as high as searchBar, so opening search moves nothing below it.
+  // Before set times are out the row holds a search button and the filter icon, with no track to
+  // line up with. It is as high as searchBar, so opening search moves nothing below it.
   viewSwitcherUntimed: {
     alignItems: 'center',
     gap: t.spacing[2],

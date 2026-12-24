@@ -155,6 +155,15 @@ describe('JoinCrewSheet', () => {
     expect(h.navigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'members' } });
   });
 
+  it.each(['joined', 'already'])('closes before it navigates when the outcome is %s, so the crew page shows', async (kind) => {
+    h.join.mockResolvedValue({ kind, crew: { name: 'Bass Gang' } });
+    const onClose = renderSheet();
+    fireEvent.click(screen.getByRole('button', { name: 'Join crew' }));
+    await waitFor(() => expect(h.navigate).toHaveBeenCalledOnce());
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(h.navigate.mock.invocationCallOrder[0]!);
+  });
+
   it('tells the user a queued join finishes when back online, without navigating', async () => {
     h.join.mockResolvedValue({ kind: 'queued' });
     const onClose = renderSheet();

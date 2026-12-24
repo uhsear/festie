@@ -75,6 +75,24 @@ describe('ChangeEmailModal', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('refuses the address already on the account, in any letter case', async () => {
+    const user = userEvent.setup();
+    renderModal('Old@example.com');
+    await fillForm(user, ' OLD@Example.com ');
+    await user.click(screen.getByRole('button', { name: /send verification link/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent('That is already your email.');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('sends the current address while a change is pending, because that cancels the change', async () => {
+    const user = userEvent.setup();
+    render(<ChangeEmailModal currentEmail="old@example.com" pendingEmail="typo@example.com" onClose={onClose} onSubmit={onSubmit} />);
+    await fillForm(user, 'old@example.com');
+    await user.click(screen.getByRole('button', { name: /send verification link/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('old@example.com', 'hunter2hunter2'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('shows the server message inline when the password is wrong', async () => {
     const user = userEvent.setup();
     onSubmit.mockRejectedValue(

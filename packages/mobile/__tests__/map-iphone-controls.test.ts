@@ -13,6 +13,7 @@ import {
   nextAmenityType,
   type MapPin,
 } from '@festie/shared/utils';
+import { spacing } from '@festie/shared/tokens';
 import { read } from './read-source';
 
 const src = read('components/OfflineMap.tsx');
@@ -251,6 +252,9 @@ describe('bottom-left corner and first view', () => {
     expect(button).toContain("{MAP_COPY.showFestival + '\\u00A0'}");
     expect(button).not.toContain('<Ionicons');
     expect(button).toMatch(/bottom: zoomButtons\s+\? [^:]*24 \+ 88[^:]*\+ coveredBottom\s+: styles\.recenterFab\.bottom \+ fabInset,/);
+    // The credit (two lines, 44 high, when open) sits 8 above the tab bar, and the zoom buttons (88) sit 12 above it.
+    const bottom = new Function('t', 'coveredBottom', `return ${/zoomButtons\s+\? ([^:]*\S)\s+:/.exec(button)![1]};`);
+    expect(bottom({ spacing }, 0) - (8 + 44 + 12 + 88)).toBe(12);
   });
 
   it('marks the chosen chip with a tint and an aqua label, not the border alone', () => {

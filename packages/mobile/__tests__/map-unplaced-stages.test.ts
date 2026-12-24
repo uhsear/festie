@@ -74,7 +74,7 @@ describe('stages that share one placeholder point', () => {
   it('are one neutral marker on the crew map, beside the placed stages', () => {
     expect(drawn(false).map((p) => [p.label, p.color])).toEqual([
       ['Main', '#ff00aa'],
-      ['3 stages, spots not set yet', 'neutral'],
+      ['3 stages, locations TBA', 'neutral'],
     ]);
   });
 
@@ -114,7 +114,7 @@ describe('stages that share one placeholder point', () => {
       selfCoord: { latitude: 28.52, longitude: -81.4 }, haversineDistance, formatDistance, pin,
     }, "placeRow(pin, pin.memberNames?.join(', '), null)") as Node;
     expect(row(group())).toMatchObject({
-      type: 'View', props: { accessibilityLabel: '3 stages, spots not set yet, Basscon, Mutate, Unreal' },
+      type: 'View', props: { accessibilityLabel: '3 stages, locations TBA, Basscon, Mutate, Unreal' },
     });
     expect(row(drawn(false)[0]!)).toMatchObject({
       type: 'AppPressable', props: { accessibilityLabel: expect.stringMatching(/^Main, .+ away$/) },
@@ -138,7 +138,7 @@ describe('stages that share one placeholder point', () => {
     )({ createElement }, { Marker }, [{ kind: 'stage', label: group().label, group: true }, { kind: 'stage', label: 'Main' }]);
     const tags = made.filter((el) => el.textContent);
     expect(tags.map((el) => [el.style.maxWidth, el.attrs['aria-label']])).toEqual([
-      ['none', '3 stages, spots not set yet'],
+      ['none', '3 stages, locations TBA'],
       [undefined, 'Stage: Main'],
     ]);
   });
@@ -147,7 +147,7 @@ describe('stages that share one placeholder point', () => {
 type Node = ReactElement<Record<string, unknown> & { children?: unknown }>;
 
 /** The text and the control names of the card, in order. */
-function card(place: MapPlace): string[] {
+function card(place: MapPlace, titleLines: unknown[] = []): string[] {
   const out: string[] = [];
   const walk = (node: unknown): void => {
     if (Array.isArray(node)) return node.forEach(walk);
@@ -156,6 +156,7 @@ function card(place: MapPlace): string[] {
     const { type, props } = node as Node;
     if (typeof type === 'function') return walk((type as (p: unknown) => unknown)(props));
     if (type === 'Button' || type === 'AppPressable') out.push(`[${String(props.label ?? props.accessibilityLabel)}]`);
+    if (props.accessibilityRole === 'header') titleLines.push(props.numberOfLines);
     walk(props.children);
   };
   walk(MapPlaceCard({
@@ -168,11 +169,18 @@ function card(place: MapPlace): string[] {
 describe('the card of stages with no spot', () => {
   beforeEach(() => { h.readOnly = false; });
 
-  it('has the label, the names and Close, on a live and on an ended festival', () => {
-    const expected = ['3 stages, spots not set yet', 'Basscon, Mutate, Unreal', '[Close]'];
+  it('has the names, that the locations are not out, and Close, on a live and on an ended festival', () => {
+    const expected = ['Basscon, Mutate, Unreal', 'Exact locations not announced yet', '[Close]'];
     expect(card(placeFromPin(group()))).toEqual(expected);
     h.readOnly = true;
     expect(card(placeFromPin(group()))).toEqual(expected);
+  });
+
+  it('never cuts the names of a group, and keeps the limit on one long name', () => {
+    const lines: unknown[] = [];
+    card(placeFromPin(group()), lines);
+    card(placeFromPin(drawn(false)[0]!), lines);
+    expect(lines).toEqual([undefined, 3]);
   });
 
   it('keeps every action on a placed stage', () => {

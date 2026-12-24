@@ -102,7 +102,16 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
     <div className="space-y-6">
       {backButton}
       <div>
-        <h2 ref={headingRef} tabIndex={-1} data-focus-sink className="type-heading text-text-primary break-words">@{user.username}</h2>
+        <h2 ref={headingRef} tabIndex={-1} data-focus-sink className="type-heading text-text-primary break-words">
+          @
+          {/* An underscore gives no line break, so a long name would break inside a word. */}
+          {user.username.split('_').map((part, i) => (
+            <React.Fragment key={i}>
+              {i > 0 && <>_<wbr /></>}
+              {part}
+            </React.Fragment>
+          ))}
+        </h2>
         {user.displayName && <p className="text-text-secondary break-words">{user.displayName}</p>}
         <p className="text-xs text-text-muted">{PRIVATE_VIEW_NOTICE}</p>
       </div>

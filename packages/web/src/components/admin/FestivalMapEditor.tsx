@@ -482,7 +482,7 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
             type="text"
             aria-invalid={venueError ? true : undefined}
             aria-describedby={venueError ? 'venue-coordinates-error' : undefined}
-            placeholder="Paste coordinates, e.g. 28.53834, -81.37923"
+            placeholder="e.g. 28.53834, -81.37923"
             value={venueText}
             onChange={(e) => setVenueText(e.target.value)}
             onKeyDown={(e) => {

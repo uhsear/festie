@@ -222,7 +222,7 @@ export default function TimelineGrid({
   // must match this exactly, or it starts inside the first column instead of
   // at its edge.
   // 52px matches TimelineSkeleton and leaves enough room for labels such as
-  // "12pm" or "21:00" at the 320px viewport without clipping the leading digit.
+  // "12 PM" or "21:00" at the 320px viewport without clipping the leading digit.
   const gutterW = vpW <= 430 ? 52 : 70;
   const compact = vpW < 640;
 
@@ -281,8 +281,10 @@ export default function TimelineGrid({
       aria-label={COPY.grid.gridLabel}
       data-day={selectedDay}
       style={{
+        // The rem floors widen the columns with large text, so a short name does not break inside a word. The phone floor is
+        // the 320px column at the default font size, so two stages still fit there.
         gridTemplateColumns: `${gutterW}px repeat(${visibleStages.length}, ${
-          compact ? `${twoUpColumnWidth(vpW, gutterW)}px` : 'minmax(140px, 1fr)'
+          compact ? `max(${twoUpColumnWidth(vpW, gutterW)}px, 8.375rem)` : 'minmax(8.75rem, 1fr)'
         })`,
         gridTemplateRows: `auto repeat(${timeBounds.totalSlots}, ${rowHeight}px)`,
       }}

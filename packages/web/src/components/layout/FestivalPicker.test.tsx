@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { closeForPageBack } from '../../hooks/usePageBackCloses';
 import FestivalPicker from './FestivalPicker';
 
 interface TestFestival {
@@ -108,6 +109,13 @@ describe('FestivalPicker trigger', () => {
 });
 
 describe('FestivalPicker dialog', () => {
+  it('closes when Back changes the page', async () => {
+    render(<FestivalPicker />);
+    await openPicker();
+    act(() => closeForPageBack());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('groups festivals in order with dates and place, and marks the current one', async () => {
     state.festivals = [
       fest('past', 'Past Fest', -30, -28, 'Orlando'),

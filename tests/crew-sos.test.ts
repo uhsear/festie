@@ -440,6 +440,19 @@ describe('routes/crew-sos.ts — POST /:crewId/sos', () => {
     assert.match(second.body.error.message, /^You just sent an SOS\. Wait \d+ seconds before sending another\.$/);
   });
 
+  test('an SOS that failed to send can be sent again at once, and only the sent one counts', async () => {
+    const { app, deps } = await buildApp();
+    const toCrew = deps.emitter.toCrew;
+    deps.emitter.toCrew = () => {
+      throw new Error('socket adapter down');
+    };
+    assert.equal((await request(app).post('/crew-1/sos').send({ message: 'help' })).status, 500);
+
+    deps.emitter.toCrew = toCrew;
+    assert.equal((await request(app).post('/crew-1/sos').send({ message: 'help' })).status, 200);
+    assert.equal((await request(app).post('/crew-1/sos').send({ message: 'help' })).status, 429);
+  });
+
   test('throttle is per crew: raising in another crew is allowed', async () => {
     const { app } = await buildApp();
     assert.equal((await request(app).post('/crew-1/sos').send({})).status, 200);

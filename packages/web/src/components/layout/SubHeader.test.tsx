@@ -545,6 +545,29 @@ describe('SubHeader phone fold', () => {
     await waitFor(() => expect(storeState.setScheduleGroupBy).toHaveBeenCalledWith('stage'));
   });
 
+  it('hides the day tabs and Days I’m going on the Lineup views while no announced act has a day', () => {
+    const { currentFestival, days } = storeState;
+    onTestFinished(() => {
+      Object.assign(storeState, { currentFestival, days });
+    });
+    const act = (dayDate: string | null) => ({ id: 'a', artists: [{ name: 'A' }], status: 'announced', announcedAt: '2026-01-01', linkedSetIds: [], dayDate });
+    // A far date, so the festival never reads as over.
+    const threeDays = ['2099-05-29', '2099-05-30', '2099-05-31'].map((date, i) => ({ id: `d${i}`, label: 'Day', date }));
+    const show = (path: string, dayDate: string | null) => {
+      mockPathname = path;
+      Object.assign(storeState, { days: threeDays, currentFestival: { ...currentFestival, lineup: [act(dayDate)] } });
+      const { unmount } = render(<SubHeader dayOnly={path === '/picks'} festivalOnly={false} />);
+      if (path !== '/picks') fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+      const seen = [screen.queryByRole('group', { name: 'Festival days' }) !== null, screen.queryByText(/days i.m going/i) !== null];
+      unmount();
+      return seen;
+    };
+    expect(show('/cards', null)).toEqual([false, false]);
+    expect(show('/grid', null)).toEqual([false, false]);
+    expect(show('/cards', '2099-05-30')).toEqual([true, true]);
+    expect(show('/picks', null)[0]).toBe(true);
+  });
+
   it('offers no Group by on Grid', () => {
     mockPathname = '/grid';
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
@@ -595,6 +618,22 @@ describe('SubHeader genre chips', () => {
     expect(screen.getByRole('button', { name: 'House' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'All genres' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['', [], false],
+    ['kil', [], true],
+    ['kil', ['house'], false],
+  ])('with the search "%s" and the genres %j, folds the genre row on a phone: %s', (query, genres, folded) => {
+    storeState.sets = richSets;
+    storeState.activeGenres = genres;
+    storeState.searchQuery = query;
+    onTestFinished(() => {
+      storeState.searchQuery = '';
+    });
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    const row = screen.getByRole('group', { name: 'Filter by genre' }).closest('.genre-filter-scroll')!;
+    expect(row.classList.contains('max-md:hidden')).toBe(folded);
   });
 
   it('paints every filter chip the same when on and off, and keeps the genre chips on one line', () => {
@@ -908,6 +947,29 @@ describe('SubHeader phone path', () => {
     mockPathname = to;
     rerender(<SubHeader dayOnly={false} festivalOnly={false} />);
     expect(fade()).toBe(fades);
+  });
+
+  it.each([
+    ['', false],
+    ['kil', true],
+  ])('while the search is "%s", folds Group by and the days row on a phone: %s', (query, folded) => {
+    const twoDays = storeState.days;
+    storeState.days = [...twoDays, { id: 'd3', label: 'Sun', date: '2026-05-31' }];
+    storeState.searchQuery = query;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-05-29T18:00:00'));
+    onTestFinished(() => {
+      vi.useRealTimers();
+      storeState.days = twoDays;
+      storeState.searchQuery = '';
+    });
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    for (const name of ['Group by', "Only show the days I'm going"]) {
+      expect(screen.getByRole('group', { name }).classList.contains('max-md:hidden')).toBe(folded);
+    }
+    // My picks and the stage chips narrow a search, so they stay.
+    expect(screen.getByRole('button', { name: 'Show only my picks' })).not.toHaveClass('max-md:hidden');
+    expect(screen.getByRole('group', { name: 'Filter by stage' }).parentElement).not.toHaveClass('max-md:hidden');
   });
 
   it('leaves the phone fold alone: the filters stay folded and the stage chips stay full width', () => {

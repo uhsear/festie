@@ -56,7 +56,7 @@ export default function CrewMyDays({ crewId, myUserId, days, columnWidth }: Crew
   const dayOptions = useMemo(
     () =>
       days.map((day) =>
-        OPTIONS.map((option) => ({ ...option, a11yLabel: `${option.label}, ${formatDayChip(day).label}`, disabled: !daysLoaded })),
+        OPTIONS.map((option) => ({ ...option, a11yLabel: `${option.label}, ${formatDayChip(day).a11y}`, disabled: !daysLoaded })),
       ),
     [days, daysLoaded],
   );
@@ -74,9 +74,12 @@ export default function CrewMyDays({ crewId, myUserId, days, columnWidth }: Crew
         const date = chip.date ?? (Number(day.date?.slice(8, 10)) || null);
         return (
           <View key={day.id} style={[styles.dayRow, stacked && styles.dayRowStacked]}>
-            <Text style={[styles.dayLabel, !stacked && styles.dayColumn]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {[dayShortLabel(day, dayIndex), date].filter(Boolean).join(stacked ? ', ' : '\n')}
-            </Text>
+            {/* Each answer already says its day and date. */}
+            <View style={!stacked && styles.dayColumn} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Text style={styles.dayLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {[dayShortLabel(day, dayIndex), date].filter(Boolean).join(stacked ? ', ' : '\n')}
+              </Text>
+            </View>
             <View style={!stacked && styles.control}>
               <SegmentedControl<Choice>
                 options={dayOptions[dayIndex] ?? OPTIONS}

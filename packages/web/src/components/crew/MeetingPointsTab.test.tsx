@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 // --- Mocks ---
@@ -128,15 +128,21 @@ vi.mock('./CrewStatus', () => ({ default: () => null }));
 vi.mock('./CrewMap', () => ({
   default: ({
     festival,
+    focusSosUserId,
+    sosArrival,
     onMapClick,
     onSetMeetingPoint,
   }: {
     festival?: { id: string } | null;
+    focusSosUserId?: string;
+    sosArrival?: number;
     onMapClick?: (c: { latitude: number; longitude: number }) => void;
     onSetMeetingPoint?: (p: { id: string; kind: 'stage'; name: string; kindLabel: string; coord: { latitude: number; longitude: number } }) => void;
   }) => (
     <>
       <span data-testid="map-festival">{festival?.id ?? 'none'}</span>
+      <span data-testid="map-sos-focus">{focusSosUserId ?? 'none'}</span>
+      <span data-testid="map-sos-arrival">{sosArrival ?? 'none'}</span>
       <button type="button" onClick={() => onMapClick?.({ latitude: 1, longitude: 2 })}>
         fake map click
       </button>
@@ -598,6 +604,67 @@ describe('MeetingPointsTab', () => {
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
     expect(document.querySelector('.ring-2')).toBeNull();
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'find' }, replace: true });
+  });
+
+  describe('opened from an SOS', () => {
+    const sos = { crewId: 'c1', userId: 'u2', username: 'Dana', raisedAt: '2026-06-01T00:00:00Z' };
+    const position = { lat: 41.88, lng: -87.62 };
+    const setSos = (list: unknown[]) => act(() => useLiveLocationStore.setState({ activeSosList: list as never }));
+    const scrolledTo = () => vi.mocked(Element.prototype.scrollIntoView).mock.contexts as Element[];
+    const clearedUrl = { to: '/crew', search: { tab: 'find' }, replace: true };
+    const tab = (raiser?: string) => <MeetingPointsTab crewId="c1" currentUserId="u1" focusSosUserId={raiser} />;
+
+    beforeEach(() => {
+      vi.mocked(Element.prototype.scrollIntoView).mockClear();
+      useLiveLocationStore.getState().reset();
+      useLiveLocationStore.getState().setActiveCrew('c1');
+      setQuery({ data: [POINT] });
+    });
+
+    it('scrolls to the map, clears the URL and keeps the map aimed at the raiser', async () => {
+      setSos([{ ...sos, position }]);
+      const { rerender } = render(tab('u2'));
+      expect(scrolledTo()).toHaveLength(1);
+      expect(mockNavigate).toHaveBeenCalledWith(clearedUrl);
+      rerender(tab());
+      expect(await screen.findByTestId('map-sos-focus')).toHaveTextContent('u2');
+      expect(scrolledTo()[0]).toContainElement(screen.getByTestId('map-sos-focus'));
+    });
+
+    it('scrolls to the SOS card when the raiser has no position, because the map has no marker', () => {
+      setSos([sos]);
+      render(tab('u2'));
+      expect(scrolledTo()).toEqual([screen.getByTestId('sos-banner')]);
+    });
+
+    it('scrolls again on a second tap, also from the list', async () => {
+      setSos([{ ...sos, position }]);
+      const { rerender } = render(tab('u2'));
+      rerender(tab());
+      await userEvent.click(screen.getByRole('tab', { name: /List/ }));
+      rerender(tab('u2'));
+      expect(scrolledTo()).toHaveLength(2);
+      expect(await screen.findByTestId('map-sos-focus')).toBeInTheDocument();
+    });
+
+    it('tells the map about each tap for the same raiser', async () => {
+      setSos([{ ...sos, position }]);
+      const { rerender } = render(tab('u2'));
+      const first = (await screen.findByTestId('map-sos-arrival')).textContent;
+      rerender(tab());
+      expect(screen.getByTestId('map-sos-arrival')).toHaveTextContent(first!);
+      rerender(tab('u2'));
+      expect(screen.getByTestId('map-sos-arrival')).not.toHaveTextContent(first!);
+    });
+
+    it('waits for the SOS to load before it scrolls or clears the URL', () => {
+      render(tab('u2'));
+      expect(scrolledTo()).toHaveLength(0);
+      expect(mockNavigate).not.toHaveBeenCalled();
+      setSos([{ ...sos, position }]);
+      expect(scrolledTo()).toHaveLength(1);
+      expect(mockNavigate).toHaveBeenCalledWith(clearedUrl);
+    });
   });
 
   it('scopes the live-location store to the open crew so peer guards filter', () => {

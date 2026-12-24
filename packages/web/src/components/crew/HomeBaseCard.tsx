@@ -92,7 +92,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
             <HomeIcon className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
-            {COPY.homeBase.set}
+            {hasHomeBase ? COPY.homeBase.edit : COPY.homeBase.set}
           </h3>
           <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={() => setEditing(false)} />
         </div>

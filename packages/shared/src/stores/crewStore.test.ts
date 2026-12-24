@@ -1489,6 +1489,45 @@ describe('crewStore', () => {
       expect(useCrewStore.getState().crewDays).toEqual([{ userId: 'u2', dayIndex: 0, answer: 'no' }]);
     });
 
+    describe('applyStatusUpdate with a row that has no name', () => {
+      const bare: CrewMemberStatus = {
+        crew_id: 'crew-1',
+        user_id: 'user-2',
+        status: 'lost',
+        target_meeting_point_id: null,
+        eta_minutes: null,
+        note: null,
+        updated_at: '2026-01-01T00:05:00Z',
+      };
+      const apply = (status: CrewMemberStatus) => {
+        useCrewStore.getState().applyStatusUpdate(status);
+        return useCrewStore.getState().crewStatuses[0];
+      };
+
+      it('names a first status from the member list', () => {
+        useCrewStore.setState({
+          crewStatuses: [],
+          crewMembers: [{ userId: 'user-2', username: 'dana', name: 'Dana', avatarKey: 'k', avatarVersion: '2' }],
+        });
+        expect(apply(bare)).toMatchObject({
+          status: 'lost',
+          username: 'dana',
+          name: 'Dana',
+          avatar_key: 'k',
+          avatar_version: '2',
+        });
+      });
+
+      it('keeps the name of the row it replaces, and lets a name on the new row win', () => {
+        useCrewStore.setState({
+          crewStatuses: [{ ...bare, status: 'here', username: 'dana', name: 'Dana', updated_at: '2026-01-01T00:00:00Z' }],
+          crewMembers: [],
+        });
+        expect(apply(bare)).toMatchObject({ status: 'lost', username: 'dana', name: 'Dana' });
+        expect(apply({ ...bare, name: 'Dana B' })).toMatchObject({ username: 'dana', name: 'Dana B' });
+      });
+    });
+
     it('updateMyStatus rolls back only my row, keeping a concurrent peer status', async () => {
       const mine: CrewMemberStatus = {
         crew_id: 'crew-1',

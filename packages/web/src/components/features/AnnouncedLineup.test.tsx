@@ -1,12 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const state: Record<string, unknown> = {};
 const NOW = Date.UTC(2099, 0, 20, 12);
 
+const auth = { user: { id: 'u1' } as { id: string } | null };
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: (sel: (s: Record<string, unknown>) => unknown) => sel(state),
+  useAuthStore: (sel: (s: typeof auth) => unknown) => sel(auth),
 }));
 vi.mock('../../hooks/useSetStatus', () => ({ useNow: () => NOW }));
 // The viewer's marks come from shared hooks that read the real store; the tests drive them directly.
@@ -321,6 +323,20 @@ describe('AnnouncedLineup interest marks', () => {
     expect(screen.queryByText(COPY)).not.toBeInTheDocument();
   });
 
+  it('tells a guest nothing about a crew, in the list or in the Interested view', async () => {
+    onTestFinished(() => {
+      auth.user = { id: 'u1' };
+    });
+    auth.user = null;
+    setFestival([entry('1', 'Open Act')]);
+    render(<AnnouncedLineup />);
+    const guestCopy = 'Marked acts become want-to-see picks when sets are out.';
+    expect(screen.getByText(guestCopy)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Interested \(/ }));
+    expect(screen.getAllByText(guestCopy)).toHaveLength(2);
+    expect(screen.queryByText(/Your crew/)).not.toBeInTheDocument();
+  });
+
   it('the header counts marks, and the Interested view lists real-picks status with Add to picks', async () => {
     setFestival([entry('1', 'Wait Act'), entry('2', 'Picked Act'), entry('3', 'Dropped Act')], [set('s1', 'Dropped Act', 0, '20:00')]);
     interest.rows = [
@@ -350,7 +366,7 @@ describe('AnnouncedLineup interest marks', () => {
   it('attributes a Spotify photo or genres in the act sheet with the logo and a link to the artist page', async () => {
     const page = 'https://open.spotify.com/artist/abc123';
     setFestival([
-      entry('1', 'Spotify Act', { artists: [{ name: 'Spotify Act', photo: 'https://i.scdn.co/image/1', genres: ['House'], links: { spotify: page } }] }),
+      entry('1', 'Spotify Act', { artists: [{ name: 'Spotify Act', photo: 'https://i.scdn.co/image/1', genres: ['House'], links: { spotify: page, instagram: 'https://instagram.com/act' } }] }),
       entry('2', 'Plain Act', { artists: [{ name: 'Plain Act', genres: ['House'] }] }),
     ]);
     render(<AnnouncedLineup />);
@@ -359,6 +375,9 @@ describe('AnnouncedLineup interest marks', () => {
     const link = within(dialog).getByTestId('spotify-attribution');
     expect(link).toHaveAttribute('href', page);
     expect(link).toHaveAccessibleName('Listen on Spotify');
+    // A bordered link like the others, first on their row.
+    expect(link).toHaveClass('border', 'rounded-full');
+    expect(link.nextElementSibling).toBe(within(dialog).getByRole('link', { name: 'Spotify Act on Instagram' }));
   });
 
   it('a search result opens its artist sheet', async () => {

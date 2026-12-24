@@ -11,6 +11,10 @@ describe('account email section', () => {
     expect(src).toContain('useAuthStore.getState().checkSession()');
     expect(src).toContain('ACCOUNT_COPY.emailPending(user.pendingEmail)');
   });
+
+  it('refuses the current address only when no change is pending, because sending it cancels the change', () => {
+    expect(read('components/AccountEmailSection.tsx')).toMatch(/current && !user\?\.pendingEmail && .*return ACCOUNT_COPY\.emailSame/);
+  });
 });
 
 describe('error mapping', () => {

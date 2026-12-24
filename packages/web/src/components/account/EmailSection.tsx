@@ -67,6 +67,7 @@ export default function EmailSection() {
       {showChange && (
         <ChangeEmailModal
           currentEmail={user.email}
+          pendingEmail={user.pendingEmail}
           needsPassword={!providerOnly}
           onClose={() => setShowChange(false)}
           onSubmit={handleChange}

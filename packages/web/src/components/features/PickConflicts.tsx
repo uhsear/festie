@@ -6,7 +6,7 @@ import { useFestival, useFestivalReadOnly, useClashResolver } from '@festie/shar
 import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { Priority } from '@festie/shared/types';
 import { ClashMark } from '../ui/ClashHatch';
-import { artistDisplayName, formatTime, fmtDurationMinutes } from '@festie/shared/utils';
+import { artistDisplayName, formatSetTimeRange, spokenSetTimeRange, fmtDurationMinutes } from '@festie/shared/utils';
 import type { ConflictGroup, ConflictPick } from '@festie/shared/utils';
 import StageBadge from '../ui/StageBadge';
 import PriorityIcon from '../ui/PriorityIcon';
@@ -135,9 +135,6 @@ export default function PickConflicts({ groups }: { groups: ConflictGroup[] }) {
                 const stageName = getStageName(pick.set.stageId) || pick.set.stageName || '';
                 const stageColor = getStageColor(pick.set.stageId);
                 const chip = PRIORITY_CHIP[pick.priority];
-                const startLabel = pick.set.startTime ? formatTime(pick.set.startTime) : 'TBA';
-                const endLabel = pick.set.endTime ? formatTime(pick.set.endTime) : '';
-                const timeRange = endLabel ? `${startLabel} – ${endLabel}` : startLabel;
 
                 return (
                   <li
@@ -172,7 +169,8 @@ export default function PickConflicts({ groups }: { groups: ConflictGroup[] }) {
 
                     <div data-testid="clash-row-time" className="-mt-1 flex flex-nowrap items-center gap-x-2 text-xs text-text-muted">
                       <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="shrink-0 tabular-nums whitespace-nowrap">{timeRange}</span>
+                      <span aria-hidden="true" className="shrink-0 tabular-nums whitespace-nowrap">{formatSetTimeRange(pick.set) || 'TBA'}</span>
+                      <span className="sr-only">{spokenSetTimeRange(pick.set) || 'TBA'}</span>
                       {stageName && <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} className="min-w-0" />}
                     </div>
 

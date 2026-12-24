@@ -234,6 +234,8 @@ function CardsViewInner() {
     return map;
   }, [getDays]);
   const q = searchQuery.trim();
+  // On a phone the rows above the list that are not results step aside while a search is on.
+  const phoneSearchFold = q !== '' && 'max-md:hidden';
 
   // Per-set badge naming the other set it clashes with and the overlap. Reads the whole day: a filter must not hide a clash.
   const clashBadges = useMemo(
@@ -279,7 +281,7 @@ function CardsViewInner() {
     <>
       <StaleNote show={refreshFailed} onRetry={() => selectFestival(currentFestival.id)} />
       {/* The Now strip and this phase's next steps share one row where they fit. Both can render nothing, so an empty row takes no space. */}
-      <div className="empty:hidden flex flex-wrap items-center gap-x-4 gap-y-2 w-full max-w-[1440px] mx-auto mb-[var(--space-3)]">
+      <div className={cn('empty:hidden flex flex-wrap items-center gap-x-4 gap-y-2 w-full max-w-[1440px] mx-auto mb-[var(--space-3)]', phoneSearchFold)}>
         <NowNextStrip />
         {shortcutsShown ? (
           <PhaseHomeActions
@@ -290,13 +292,14 @@ function CardsViewInner() {
         ) : null}
       </div>
       {/* Before the festival the Festival ready checklist takes the next steps' place until it is done or hidden. */}
-      {ready.visible && <FestivalReadyCard ready={ready} />}
-
-      <SetTimesBanner />
+      <div className={cn(phoneSearchFold)}>
+        {ready.visible && <FestivalReadyCard ready={ready} />}
+        <SetTimesBanner />
+      </div>
       <DiscoverRow />
 
       {/* With the shortcut band showing, the chip rides its row instead (above), so the lineup starts sooner. */}
-      {user && !shortcutsShown ? <OfflineStatusChip className="mb-[var(--space-4)]" remind /> : null}
+      {user && !shortcutsShown ? <OfflineStatusChip className={cn('mb-[var(--space-4)]', phoneSearchFold)} remind /> : null}
 
       {/* Card grid. The slices also wrap the empty states, so clearing a search brings every card back at once. */}
       <CardSlices
@@ -411,9 +414,16 @@ function CardsViewInner() {
                       'md:grid md:items-start md:[grid-template-rows:subgrid]',
                       'md:[grid-row:span_var(--span-md)] lg:[grid-row:span_var(--span-lg)] xl:[grid-row:span_var(--span-xl)]',
                     ]
-                  : // A small group stays whole in one column; a big one (e.g. a lineup that is all "Stage and time TBA")
-                    // flows across the columns so it is not one long scroll. Cards themselves never split.
-                    cn('md:mb-4', group.sets.length <= KEEP_GROUP_WHOLE_MAX && 'md:break-inside-avoid'),
+                  : // A small group stays whole in one column; a big one flows across them, so it is not one long scroll.
+                    // A lone big group (a lineup that is all "Stage and time TBA") is a grid instead, so its cards line up.
+                    // Beside other groups a full-width grid would cut the columns and leave blanks. Cards never split.
+                    cn(
+                      'md:mb-4',
+                      group.sets.length <= KEEP_GROUP_WHOLE_MAX
+                        ? 'md:break-inside-avoid'
+                        : groups.length === 1 &&
+                            'md:grid md:items-start md:[column-span:all] md:[grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]',
+                    ),
               )}
               style={
                 stageColumns
@@ -425,7 +435,7 @@ function CardsViewInner() {
                   : undefined
               }
             >
-              <h2 id={`cards-group-${groupIndex}`} className="mt-[var(--space-2)] text-[length:var(--font-size-14)] font-semibold text-text-secondary md:break-after-avoid">
+              <h2 id={`cards-group-${groupIndex}`} className={cn('mt-[var(--space-2)] text-[length:var(--font-size-14)] font-semibold text-text-secondary md:break-after-avoid', !stageColumns && 'md:col-span-full')}>
                 {group.label}
               </h2>
               {group.sets.map((set) => {

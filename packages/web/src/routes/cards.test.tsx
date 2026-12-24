@@ -69,9 +69,9 @@ vi.mock('../components/features/NowNextStrip', () => ({
 }));
 vi.mock('../components/features/OtherDayMatches', () => ({ default: () => null }));
 vi.mock('../hooks/useOfflineDownload', () => ({ useOfflineDownload: () => ({ mapStatus: null }) }));
-vi.mock('../components/features/OfflineStatusChip', () => ({ default: () => <div data-testid="offline-chip" /> }));
+vi.mock('../components/features/OfflineStatusChip', () => ({ default: ({ className }: { className?: string }) => <div data-testid="offline-chip" className={className} /> }));
 vi.mock('../components/features/ScheduleEmptyState', () => ({ default: () => <div data-testid="empty-state" /> }));
-vi.mock('../components/features/SetTimesBanner', () => ({ default: () => null }));
+vi.mock('../components/features/SetTimesBanner', () => ({ default: () => <div data-testid="set-times-banner" /> }));
 vi.mock('../components/features/DiscoverRow', () => ({ default: () => null }));
 vi.mock('../components/features/FestivalReadyCard', () => ({ default: () => <div data-testid="ready-card" /> }));
 vi.mock('../components/ui/skeletons/CardsSkeleton', () => ({ default: () => <div data-testid="cards-skeleton" /> }));
@@ -250,6 +250,26 @@ describe('CardsView order and earlier row', () => {
     expect(ids()).toEqual(['early', 'mid', 'now', 'late']);
   });
 
+  it.each([
+    ['', false],
+    ['early', true],
+  ])('while the search is "%s", folds the rows above the list on a phone: %s', (query, folded) => {
+    festivalState.searchQuery = query;
+    authState.user = { id: 'u1' };
+    ready.visible = true;
+    render(<CardsView />);
+    ready.visible = false;
+    authState.user = null;
+    for (const el of [
+      screen.getByTestId('now-strip').parentElement!,
+      screen.getByTestId('ready-card').parentElement!,
+      screen.getByTestId('set-times-banner').parentElement!,
+      screen.getByTestId('offline-chip'),
+    ]) {
+      expect(el.classList.contains('max-md:hidden')).toBe(folded);
+    }
+  });
+
   it('shows no earlier row before the festival starts', () => {
     festivalState.days = [{ index: 0, date: '2026-11-20', label: 'Day 1' }];
     render(<CardsView />);
@@ -317,6 +337,20 @@ describe('CardsView announced lineup', () => {
     await waitFor(() => expect(cardIds()).toHaveLength(30));
     expect(section().className).not.toContain('md:break-inside-avoid');
     for (const card of screen.getAllByTestId('set-card')) expect(card.parentElement!.className).toContain('md:break-inside-avoid');
+  });
+
+  it('lays a big group on a full-width grid only when it is the only group, so mixed groups keep the column flow', async () => {
+    const sections = () => [...screen.getByRole('region', { name: 'Card view' }).querySelectorAll('section')];
+    setLineup(Array.from({ length: 7 }, (_, i) => entry(String(i), `Act ${i}`)));
+    const { unmount } = render(<CardsView />);
+    await waitFor(() => expect(cardIds()).toHaveLength(7));
+    expect(sections().map((s) => s.className.includes('md:[column-span:all]'))).toEqual([true]);
+    unmount();
+    festivalState.sets = [mkSet('timed', '18:00', '19:00')];
+    render(<CardsView />);
+    await waitFor(() => expect(cardIds()).toHaveLength(8));
+    expect(sections()).toHaveLength(2);
+    for (const section of sections()) expect(section.className).not.toContain('column-span:all');
   });
 
   it('names a stage in the unscheduled group only when the festival has stages', () => {

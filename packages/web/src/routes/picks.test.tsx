@@ -350,6 +350,19 @@ describe('PicksView', () => {
     expect(screen.queryByText(/Day 1/)).toBeNull();
   });
 
+  it('lists a marked act without "No picks yet" under it, and keeps the way to the lineup', () => {
+    const entry = { id: 'lu-1', artists: [{ name: 'Marked Act' }], displayName: null, tier: null, dayDate: null, status: 'announced', announcedAt: '2026-01-01', linkedSetIds: [] };
+    setStoreState({
+      festival: { id: 'f1', name: 'Bonnaroo', timeZone: 'UTC', lineup: [entry] },
+      profile: { ...picksOf({}), interests: { 'lu-1': { state: 'open' } } },
+    });
+    render(<PicksView />);
+    expect(screen.getByText('Marked Act')).toBeInTheDocument();
+    expect(screen.queryByText('No picks yet')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Browse the lineup' }));
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/cards' });
+  });
+
   it.each([
     ['joined with no picks', picksOf({})],
     ['never joined', null],
@@ -826,6 +839,22 @@ describe('PicksView', () => {
     await openTab('Notes · 1');
     expect(screen.getByTestId('plan-notes-list')).toHaveTextContent('notes:1');
     expect(screen.queryByTestId('empty-state')).toBeNull();
+  });
+
+  it.each([
+    ['notes', { notes: { s1: 'Bring water' }, reminders: { s1: 15 } }],
+    ['reminders', { notes: {}, reminders: { s1: 15 } }],
+  ])('opens an archived festival with no picks on its %s, and All picks stays reachable', async (kind, lists) => {
+    setStoreState({
+      festival: { id: 'f1', name: 'Bonnaroo', timeZone: 'UTC', archivedAt: '2026-07-01T00:00:00.000Z' },
+      sets: [makeSet('s1', 'Daft Punk')],
+      profile: { id: 'p1', userId: 'u1', picks: {}, ...lists },
+    });
+    render(<PicksView />);
+    expect(screen.getByTestId('plan-notes-list')).toHaveTextContent(`${kind}:1`);
+    expect(screen.queryByText('You had no picks here')).toBeNull();
+    await openTab('All picks');
+    expect(screen.getByText('You had no picks here')).toBeInTheDocument();
   });
 
   it('hides the tab row when there are no picks, notes or reminders', () => {

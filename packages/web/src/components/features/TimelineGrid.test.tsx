@@ -63,29 +63,29 @@ describe('TimelineGrid', () => {
     // 75% of a 240 minute axis from 10:00 is 13:00, an axis label.
     const on = renderGrid(1024, 75);
     const labels = (c: HTMLElement) => [...c.querySelectorAll('[class*="sticky left-0"]')].map((n) => n.textContent);
-    expect(labels(on.container)).not.toContain('1pm');
-    expect(labels(on.container)).toContain('12pm');
+    expect(labels(on.container)).not.toContain('1 PM');
+    expect(labels(on.container)).toContain('12 PM');
     on.unmount();
     const off = renderGrid(1024, null);
-    expect(labels(off.container)).toContain('1pm');
+    expect(labels(off.container)).toContain('1 PM');
     off.unmount();
     // 10:20 is 20 minutes past the 10:00 label, clear of it.
     const between = renderGrid(1024, (20 / 240) * 100 + 0);
-    expect(labels(between.container)).toContain('10am');
+    expect(labels(between.container)).toContain('10 AM');
   });
 
   it('labels whole hours only; the half hours keep their line without text', () => {
     const { container } = renderGrid(1024, null);
     const labels = [...container.querySelectorAll('[class*="sticky left-0"]')].map((n) => n.textContent);
-    expect(labels.filter(Boolean)).toEqual(['10am', '11am', '12pm', '1pm']);
+    expect(labels.filter(Boolean)).toEqual(['10 AM', '11 AM', '12 PM', '1 PM']);
   });
 
   it('blanks the hour label that sits a pill below the now line, not only the one beside it', () => {
     const labels = (c: HTMLElement) => [...c.querySelectorAll('[class*="sticky left-0"]')].map((n) => n.textContent);
     // 11:10 at 36px per slot: the 11:00 label is centred 12px under its line, 24px above the now line, so the two pills overlap.
     const below = renderGrid(1024, (70 / 240) * 100);
-    expect(labels(below.container)).not.toContain('11am');
-    expect(labels(below.container)).toContain('12pm');
+    expect(labels(below.container)).not.toContain('11 AM');
+    expect(labels(below.container)).toContain('12 PM');
   });
 
   it('finds the axis label under the pill by pixel distance at every zoom', () => {

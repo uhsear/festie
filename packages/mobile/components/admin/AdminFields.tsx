@@ -495,6 +495,7 @@ function IosPickerField({
       </View>
       {picking && editable ? (
         <DateTimePicker
+          style={{ alignSelf: 'center' }}
           value={pickerDateFromValue(kind, value)}
           mode={kind}
           display="spinner"

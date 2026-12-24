@@ -7,6 +7,7 @@ import * as Location from 'expo-location';
 import { useCheckIn, useFestivalReadOnly } from '@festie/shared/hooks';
 import { checkinErrorMessage, toSosPosition, type SosPosition } from '@festie/shared/services';
 import { useUIStore } from '@festie/shared/stores';
+import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { CHECKIN_COPY, CHECKIN_DURATIONS } from '@festie/shared/constants';
 import { durationEffects } from '@festie/shared/tokens';
 import { formatCountdown } from '@festie/shared/utils';
@@ -58,14 +59,20 @@ export default function CrewCheckIn({ crewId, solo }: { crewId: string; solo: bo
         const position = await (Date.now() - askedAt <= FIX_REUSE_MS ? fix : lastLocation());
         const timer = await start(minutes, position);
         haptics.success();
-        if (timer) AccessibilityInfo.announceForAccessibility(CHECKIN_COPY.started(clockOf(new Date(timer.dueAt).getTime())));
+        if (!timer) return;
+        AccessibilityInfo.announceForAccessibility(CHECKIN_COPY.started(clockOf(new Date(timer.dueAt).getTime())));
+        // A live share to this crew gives the SOS its position, so then nothing is missing.
+        const share = useLiveLocationStore.getState().shareIntent;
+        if (!position && (share?.crewId !== crewId || share.paused)) {
+          useUIStore.getState().showToast(CHECKIN_COPY.noLocation, { kind: 'warning' });
+        }
       } catch (err) {
         Alert.alert(CHECKIN_COPY.title, checkinErrorMessage(err, 'start'));
       } finally {
         setStartingMinutes(null);
       }
     },
-    [startingMinutes, busy, start, haptics],
+    [startingMinutes, busy, start, haptics, crewId],
   );
 
   const askStart = (minutes: number, label: string) => {

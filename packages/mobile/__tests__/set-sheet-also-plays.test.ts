@@ -119,7 +119,7 @@ describe('set sheet order and same-time cap (DP-36)', () => {
   });
 
   it('says Before and After to a screen reader too', () => {
-    expect(read('components/SetContextSection.tsx')).toContain('openA11y(artist, stage, e.time, lead)');
+    expect(read('components/SetContextSection.tsx')).toContain('openA11y(artist, stage, spokenSetTimeRange(e.set), lead)');
   });
 
   it('offers no dead pick or compass control on a read-only festival', () => {

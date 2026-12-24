@@ -82,9 +82,9 @@ describe('placeFromPin', () => {
 
   it('names the stages of a group and marks it, and marks nothing else', () => {
     const group: MapPin = {
-      id: 'stages:a', kind: 'stage', label: '2 stages, spots not set yet', memberIds: ['a', 'b'], memberNames: ['Basscon', 'Mutate'], ...at,
+      id: 'stages:a', kind: 'stage', label: '2 stages, locations TBA', memberIds: ['a', 'b'], memberNames: ['Basscon', 'Mutate'], ...at,
     };
-    expect(placeFromPin(group)).toMatchObject({ name: group.label, kindLabel: 'Basscon, Mutate', isGroup: true });
+    expect(placeFromPin(group)).toMatchObject({ name: 'Basscon, Mutate', kindLabel: 'Exact locations not announced yet', isGroup: true });
     expect(placeFromPin({ id: 's', kind: 'stage', label: 'Main', ...at })).not.toHaveProperty('isGroup');
   });
 });

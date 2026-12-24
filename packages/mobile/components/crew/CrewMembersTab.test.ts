@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { festivalForCrew } from '@festie/shared/utils';
+import { crewCopy, festivalForCrew } from '@festie/shared/utils';
 import { read } from '../../__tests__/read-source';
+import CrewColumns from './CrewColumns';
 import CrewMembersTab from './CrewMembersTab';
 
 const h = vi.hoisted(() => ({ ended: false }));
@@ -105,7 +106,14 @@ describe('CrewMembersTab invite code', () => {
     }
   });
 
-  it('offers no share or QR code on an expired invite, and one New code to the owner', () => {
+  it('replaces a valid code from the invite card with a quiet button, not from Manage', () => {
+    const columns = find(tree(false, true), 'FlatList')!.ListFooterComponent as { props: { children: unknown } };
+    const { left, right } = find(columns, CrewColumns as unknown as string) as { left: unknown; right: unknown };
+    expect(find(left, 'Button')).toMatchObject({ variant: 'ghost', label: 'Replace invite code' });
+    expect(testIds(right)).not.toContain('crew-action-regenerate-invite');
+  });
+
+  it('offers no share or QR code on an expired invite, and one new-code button to the owner', () => {
     for (const isOwner of [true, false]) {
       const rendered = tree(true, isOwner);
       const ids = testIds(rendered);
@@ -114,6 +122,28 @@ describe('CrewMembersTab invite code', () => {
       expect(ids.filter((id) => id === 'crew-action-regenerate-invite')).toHaveLength(isOwner ? 1 : 0);
       expect(find(rendered, 'EmptyState')?.action).toBeUndefined();
     }
+  });
+});
+
+describe('CrewMembersTab totem row', () => {
+  const totemRow = (totem: object) => {
+    const rows = (node: unknown): Record<string, unknown>[] => {
+      if (!node || typeof node !== 'object') return [];
+      const own = (node as { props?: Record<string, unknown> }).props;
+      return [...(own?.testID === 'crew-action-edit-totem' ? [own] : []), ...Object.values(node).flatMap(rows)];
+    };
+    const crew = { id: 'c1', name: 'Crew', owner: 'u1', ...totem };
+    const props = { crew, isOwner: true, user: { id: 'u1' }, members: [] };
+    return rows(CrewMembersTab(props as unknown as Parameters<typeof CrewMembersTab>[0]))[0]!;
+  };
+
+  it('explains a totem inside its row, seen and spoken, until the crew has one', () => {
+    const empty = totemRow({});
+    expect(empty.accessibilityHint).toBe(crewCopy.totemExplainer);
+    expect(JSON.stringify(empty.children)).toContain(crewCopy.totemExplainer);
+    const set = totemRow({ totem_emoji: '🦩' });
+    expect(set).toMatchObject({ accessibilityLabel: 'Edit crew totem', accessibilityHint: undefined });
+    expect(JSON.stringify(set.children)).not.toContain(crewCopy.totemExplainer);
   });
 });
 

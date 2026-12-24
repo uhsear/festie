@@ -280,6 +280,21 @@ export default function MeetingPointsTab({
     row?.focus();
   }, [highlightId, view]);
 
+  // /crew?sos=<userId>: scroll to the raiser once the SOS has loaded, then clear the URL, so a second tap on the banner
+  // is a new arrival. The map has no marker for an SOS without a position, so that one scrolls to its card.
+  const mapBoxRef = useRef<HTMLDivElement>(null);
+  const [sosOnMap, setSosOnMap] = useState<{ userId: string; arrival: number }>();
+  const focusedSos = sosList.find((e) => e.userId === focusSosUserId);
+  const sosLoaded = !!focusedSos;
+  const sosPlaced = !!focusedSos?.position;
+  useEffect(() => {
+    if (!focusSosUserId || !sosLoaded || isLoading || view !== 'map') return;
+    const target = (sosPlaced && mapBoxRef.current) || document.getElementById(`sos-card-${focusSosUserId}`);
+    target?.scrollIntoView?.({ block: 'center' });
+    setSosOnMap((prev) => ({ userId: focusSosUserId, arrival: (prev?.arrival ?? 0) + 1 }));
+    void navigate({ to: '/crew', search: { tab: 'find' }, replace: true });
+  }, [focusSosUserId, sosLoaded, sosPlaced, isLoading, view, navigate]);
+
   const createPoint = useMutation({
     mutationFn: (payload: MeetingPointPayload) => createMeetingPoint(crewId, payload),
     // Show the point and close the form at once; the POST answer swaps in the real row under the same key.
@@ -662,6 +677,7 @@ export default function MeetingPointsTab({
             Tap or click the map where you want to meet.
           </p>
         )}
+        <div ref={mapBoxRef}>
         <Suspense
           fallback={
             <div className="h-72 rounded-xl border border-border bg-bg-secondary flex items-center justify-center text-sm text-text-secondary">
@@ -669,13 +685,15 @@ export default function MeetingPointsTab({
             </div>
           }
         >
-          <CrewMap hasList meetingPoints={current} peers={peers} activeSosList={sosList} festival={mapFestival} focusSosUserId={focusSosUserId}
+          <CrewMap hasList meetingPoints={current} peers={peers} activeSosList={sosList} festival={mapFestival} focusSosUserId={sosOnMap?.userId}
+            sosArrival={sosOnMap?.arrival}
             onMapClick={placing && !readOnly ? startCreateAt : undefined}
             onSetMeetingPoint={readOnly || ended ? undefined : handleSetMeetingPoint}
             authoring={placing && !readOnly}
             draftPoints={showForm && !editingId && coords ? [{ latitude: coords.lat, longitude: coords.lng }] : undefined}
           />
         </Suspense>
+        </div>
         </>
       )}
 

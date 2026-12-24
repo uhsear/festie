@@ -102,6 +102,35 @@ describe('useUndoableRemove', () => {
     expect(result.current.hiddenIds.has('a')).toBe(true);
   });
 
+  it('keeps the row hidden after the list remounts, and Undo shows it in the new list', () => {
+    const commit = makeCommit('sent');
+    const { notify, tapUndo } = makeNotify();
+    const mount = () => renderHook(() => useUndoableRemove(commit, 'Fail', notify));
+    const first = mount();
+    act(() => first.result.current.remove('remounted', 'Tent'));
+    first.unmount();
+    const second = mount();
+    expect(second.result.current.hiddenIds.has('remounted')).toBe(true);
+    act(() => tapUndo());
+    expect(second.result.current.hiddenIds.has('remounted')).toBe(false);
+  });
+
+  it.each([
+    ['fails', new Error('boom')],
+    ['is queued, when the store has dropped the row', 'queued' as const],
+  ])('lets go of the row in a remounted list when the delete %s', async (_, outcome) => {
+    const commit = makeCommit(outcome);
+    const { notify } = makeNotify();
+    const mount = () => renderHook(() => useUndoableRemove(commit, 'Fail', notify));
+    const first = mount();
+    act(() => first.result.current.remove('let-go', 'Tent'));
+    first.unmount();
+    const second = mount();
+    expect(second.result.current.hiddenIds.has('let-go')).toBe(true);
+    await expireWindow();
+    expect(second.result.current.hiddenIds.has('let-go')).toBe(false);
+  });
+
   it('uses the latest notifier without changing remove', async () => {
     const commit = makeCommit('queued');
     const first = makeNotify().notify;

@@ -41,7 +41,8 @@ import {
   nowPositionPercent,
   setMinuteRange,
   fmtHour,
-  fmtShort,
+  formatSetTimeRange,
+  formatTime,
   gridShareText,
   withLink,
   buildFestivalPageUrl,
@@ -106,7 +107,7 @@ import { useStyles as useScheduleStyles } from '../components/schedule/styles';
 // Sticky left time gutter. Matches the timeline gutter width so the two schedule
 // surfaces line up visually.
 const GUTTER_W = 48;
-// Fits "12PM" in the micro role at the 1.4 cap plus the right inset and a left margin.
+// Fits "12 PM" in the caption role at the 1.4 cap plus the right inset and a left margin.
 const GUTTER_W_LARGE = 56;
 // Stage-column width is twoUpColumnWidth(windowW, gutterW) on a phone: two stages
 // fill the width next to the gutter (clamped to 120-220 px). From MULTI_COLUMN_W
@@ -171,7 +172,7 @@ function createGridScroll() {
  * day + active-stage filter, usePicks for the user's pick + crew overlap,
  * useDayClashes for clash marks and the clash chip, and useFestival for stage
  * color/name resolution. The pure grid math (zoom levels, two-up column width,
- * fmtHour, fmtShort, bounds) is imported from @festie/shared/utils.
+ * fmtHour, bounds) is imported from @festie/shared/utils.
  *
  * Holding a cell cycles its pick (useQuickPick). Screen readers get the same
  * picks as accessibility actions. The native long-press menu (SetPickMenu) stays
@@ -1092,7 +1093,7 @@ const GridColumn = memo(function GridColumn({
             </View>
             {height >= 48 ? (
               <Text style={styles.cellTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {fmtShort(set.startTime!)}–{fmtShort(set.endTime!)}
+                {formatSetTimeRange(set)}
               </Text>
             ) : null}
             {/* Not pressable: a tap lands on the tile and opens the set. The tile's own label names the crew. */}
@@ -1131,7 +1132,7 @@ const GridColumn = memo(function GridColumn({
               const key = e.nativeEvent.actionName as Priority | 'remove';
               setPick(set.id, nextPickFromMenu(pick, key));
             }}
-            accessibilityLabel={`${COPY.scheduleLabels.cellA11y(dn, stageName,fmtShort(set.startTime!), set.endTime ? fmtShort(set.endTime) : undefined)}${pick ? ', ' + PRIORITY_SYMBOLS[pick].label : ''}${overlapLabel}${mark ? ', ' + mark.text : ''}`}
+            accessibilityLabel={`${COPY.scheduleLabels.cellA11y(dn, stageName, formatTime(set.startTime), set.endTime ? formatTime(set.endTime) : undefined)}${pick ? ', ' + PRIORITY_SYMBOLS[pick].label : ''}${overlapLabel}${mark ? ', ' + mark.text : ''}`}
           >
             {inner}
           </AppPressable>

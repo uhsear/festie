@@ -1,7 +1,7 @@
 import type { FestivalDay, FestivalSet } from '../types';
 import { dayShortLabel } from './crewDays';
 import { formatTime } from './format';
-import { formatSetTimeRange } from './scheduleFormat';
+import { formatSetTimeRange, spokenSetTimeRange } from './scheduleFormat';
 import { createDateInLocalFrame } from './setStatus';
 
 export const SET_MOVE_WINDOW_MS = 48 * 60 * 60 * 1000; // keep in sync with lib/set-moves.ts SET_MOVE_WINDOW_MS
@@ -34,21 +34,21 @@ export function describeSetMove(
   if (Number.isNaN(at) || ctx.nowMs - at >= SET_MOVE_WINDOW_MS) return null;
 
   const day = ctx.days[movedFrom.dayIndex];
-  const time = movedFrom.start
-    ? movedFrom.start === set.startTime
-      ? formatSetTimeRange({ startTime: movedFrom.start, endTime: movedFrom.end ?? '' })
-      : formatTime(movedFrom.start)
-    : '';
   const stage = movedFrom.stageId ? ctx.stageName(movedFrom.stageId) : undefined;
 
-  const build = (dayText: string): string => {
+  const build = (dayText: string, range: typeof formatSetTimeRange): string => {
+    const time = !movedFrom.start
+      ? ''
+      : movedFrom.start === set.startTime
+        ? range({ startTime: movedFrom.start, endTime: movedFrom.end ?? '' })
+        : formatTime(movedFrom.start);
     const when = [dayText, time].filter(Boolean).join(' ');
     const head = [when, stage].filter(Boolean).join(', ');
     return head ? `Moved from ${head}` : 'Moved';
   };
   return {
     chip: 'Moved',
-    line: build(day ? dayShortLabel(day, movedFrom.dayIndex) : ''),
-    a11y: build(day ? longDayLabel(day, movedFrom.dayIndex) : ''),
+    line: build(day ? dayShortLabel(day, movedFrom.dayIndex) : '', formatSetTimeRange),
+    a11y: build(day ? longDayLabel(day, movedFrom.dayIndex) : '', spokenSetTimeRange),
   };
 }

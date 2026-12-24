@@ -2227,7 +2227,17 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         }
       }
       const others = state.crewStatuses.filter((s) => s.user_id !== status.user_id);
-      return { crewStatuses: [{ ...status, _optimistic: false }, ...others] };
+      // The event carries only the status columns, so the name and avatar come from the old row or the member list.
+      const member = state.crewMembers.find((m) => m.userId === status.user_id);
+      const named: CrewMemberStatus = {
+        ...status,
+        username: status.username ?? existing?.username ?? member?.username,
+        name: status.name ?? existing?.name ?? member?.name,
+        avatar_key: status.avatar_key ?? existing?.avatar_key ?? member?.avatarKey,
+        avatar_version: status.avatar_version ?? existing?.avatar_version ?? member?.avatarVersion,
+        _optimistic: false,
+      };
+      return { crewStatuses: [named, ...others] };
     });
   },
 

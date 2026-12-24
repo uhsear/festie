@@ -92,7 +92,7 @@ env:
           optional: true
       # Fall back to placeholder text tap — whatever is visible for the input.
       - tapOn:
-          text: "Sunset Squad"
+          text: "e.g. Sunset Squad"
           optional: true
       - inputText: "Maestro Test Crew"
       - hideKeyboard
@@ -171,7 +171,7 @@ env:
       visible: "Join with code"
     commands:
       - tapOn:
-          text: "K7XQ2M"
+          text: "e.g. K7XQ2M"
           optional: true
       - tapOn:
           text: "Invite code"

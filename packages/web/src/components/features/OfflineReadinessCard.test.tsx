@@ -54,6 +54,17 @@ describe('OfflineReadinessCard', () => {
     expect(screen.queryByText('Weather')).not.toBeInTheDocument();
   });
 
+  it('opens from the whole title row, with Download above that area', () => {
+    render(<OfflineReadinessCard festivalId="fest-1" />);
+    // jsdom has no layout, so this checks the classes that stretch the chevron button over its row.
+    const toggle = screen.getByRole('button', { name: 'Show offline download details' });
+    expect(toggle).toHaveClass('after:absolute', 'after:inset-0');
+    expect(toggle.className).not.toMatch(/(^| )relative( |$)/);
+    expect(toggle.parentElement).toHaveClass('relative');
+    expect(toggle.parentElement).toContainElement(screen.getByText('Not saved for offline'));
+    expect(screen.getByRole('button', { name: 'Download' })).toHaveClass('relative', 'z-10');
+  });
+
   it('opens the checklist with the no-map description and Not saved rows', () => {
     render(<OfflineReadinessCard festivalId="fest-1" />);
     open();

@@ -45,7 +45,7 @@ import {
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
 import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
 import { useAuthStore } from '@festie/shared/stores';
-import { describeVersionDifferences, type EditableFestival } from '@festie/shared/utils/festivalAdmin';
+import { describeVersionDifferences, festivalRequiredErrors, type EditableFestival } from '@festie/shared/utils/festivalAdmin';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import AppSwitch from '../../components/AppSwitch';
@@ -740,11 +740,7 @@ export default function FestivalEditScreen() {
   }));
 
   // Inline messages follow the form, so each clears once its field is filled.
-  const requiredErrors = {
-    name: showRequired && !form.name.trim() ? 'Festival name is required.' : null,
-    location: showRequired && !form.location.trim() ? 'Location is required.' : null,
-    timeZone: showRequired && !form.timeZone ? "Choose the festival's time zone." : null,
-  };
+  const requiredErrors = showRequired ? festivalRequiredErrors(form) : { name: null, location: null, timeZone: null };
 
   // ── Save ──────────────────────────────────────────────────────────────────
   const handleSave = async () => {

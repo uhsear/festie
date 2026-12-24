@@ -526,7 +526,7 @@ function CrewViewInner() {
         title="Join crew"
         fieldLabel="Invite code"
         description="Type the 6-character code, or paste the invite link."
-        placeholder="K7XQ2M"
+        placeholder="e.g. K7XQ2M"
         confirmLabel="Join"
         maxLength={64}
         parsePaste={parseInviteCode}

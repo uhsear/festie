@@ -177,21 +177,28 @@ export default function CrewPlanTab({
           Plan (moved out of the mid-festival "Find" cluster). The count
           pills give an at-a-glance "what's outstanding" without expanding. */}
       {hideSection('packing', packingRows) ? null : (
-        <View ref={packingRef} style={styles.column}>
-          <View style={styles.sectionLabelRow}>
-            <SectionLabel style={styles.sectionLabelFlush}>Packing</SectionLabel>
-            {packingDone ? (
-              <View style={styles.donePill} accessible accessibilityLabel="All packing items claimed">
-                <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-                <Text style={styles.donePillText} maxFontSizeMultiplier={MAX_FONT_SCALE}>All claimed</Text>
+        <View ref={packingRef}>
+          <CrewPacking
+            crewId={crew.id}
+            currentUserId={user.id}
+            isOwner={isOwner && !readOnly}
+            onFormShown={scrollToPackingForm}
+            heading={
+              <View style={styles.sectionHeadTitle}>
+                <SectionLabel style={styles.sectionLabelFlush}>Packing</SectionLabel>
+                {packingDone ? (
+                  <View style={styles.donePill} accessible accessibilityLabel="All packing items claimed">
+                    <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
+                    <Text style={styles.donePillText} maxFontSizeMultiplier={MAX_FONT_SCALE}>All claimed</Text>
+                  </View>
+                ) : packingLeft > 0 ? (
+                  <CountBadge accessible accessibilityLabel={`${packingLeft} packing ${packingLeft === 1 ? 'item' : 'items'} unclaimed`}>
+                    {packingLeft}
+                  </CountBadge>
+                ) : null}
               </View>
-            ) : packingLeft > 0 ? (
-              <CountBadge accessible accessibilityLabel={`${packingLeft} packing ${packingLeft === 1 ? 'item' : 'items'} unclaimed`}>
-                {packingLeft}
-              </CountBadge>
-            ) : null}
-          </View>
-          <CrewPacking crewId={crew.id} currentUserId={user.id} isOwner={isOwner && !readOnly} onFormShown={scrollToPackingForm} />
+            }
+          />
         </View>
       )}
 

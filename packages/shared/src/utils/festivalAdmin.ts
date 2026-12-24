@@ -59,6 +59,19 @@ type EditableLineupEntry = {
   linkedSetIds?: string[];
 };
 
+/** The message beside each field a save needs, or null once that field is filled. */
+export function festivalRequiredErrors(f: Pick<EditableFestival, 'name' | 'location' | 'timeZone'>): {
+  name: string | null;
+  location: string | null;
+  timeZone: string | null;
+} {
+  return {
+    name: f.name?.trim() ? null : 'Festival name is required.',
+    location: f.location?.trim() ? null : 'Location is required.',
+    timeZone: f.timeZone ? null : "Choose the festival's time zone.",
+  };
+}
+
 /** Everything an editor can change on an entry, so any edit makes the signatures differ. */
 function lineupSignature(lineup: EditableLineupEntry[] | undefined): string {
   return JSON.stringify(
@@ -268,11 +281,79 @@ export function describeVersionDifferences(theirs: EditableFestival, mine: Edita
   const sets = (f: EditableFestival) => (f.days ?? []).reduce((n, d) => n + (d.sets?.length ?? 0), 0);
   count('Sets', sets(theirs), sets(mine));
   count('Announced names', theirs.lineup?.length ?? 0, mine.lineup?.length ?? 0);
-  // Same counts, different content: name the number of changed items so the list never reads as "no difference".
-  if (lines.length === 0) {
-    const { total } = countFestivalChanges(theirs, mine);
-    if (total > 0) lines.push(`${total} ${total === 1 ? 'detail differs' : 'details differ'} inside the stages, days or sets.`);
+  field('B2B separator', theirs.b2bSeparator, mine.b2bSeparator);
+  field('Series', theirs.seriesId, mine.seriesId);
+  if (theirs.lineup?.length === mine.lineup?.length && lineupSignature(theirs.lineup) !== lineupSignature(mine.lineup)) {
+    lines.push('The announced names differ.');
   }
+
+  const items = describeItemDifferences(theirs, mine);
+  const more = items.length - MAX_ITEM_DIFFERENCES;
+  return [...lines, ...items.slice(0, MAX_ITEM_DIFFERENCES), ...(more > 0 ? [`And ${pluralize(more, 'more difference')}.`] : [])];
+}
+
+const MAX_ITEM_DIFFERENCES = 5;
+
+/** One line per differing field of each stage, day and set, matched as countFestivalChanges does: days by position, the rest by id. */
+function describeItemDifferences(theirs: EditableFestival, mine: EditableFestival): string[] {
+  const lines: string[] = [];
+  const compare = (item: string, fields: [label: string, a?: string | null, b?: string | null][]) => {
+    for (const [label, a, b] of fields) {
+      if (norm(a) !== norm(b)) lines.push(`${item}, ${label}: theirs "${norm(a)}", yours "${norm(b)}".`);
+    }
+  };
+
+  // When the counts differ, the count line already says so.
+  const onlyIn = (sameCount: boolean, item: string, whose: 'your' | 'their') => {
+    if (sameCount) lines.push(`${item} is only in ${whose} version.`);
+  };
+
+  const stageName = (f: EditableFestival, id?: string | null) => f.stages?.find((s) => s.id === id)?.name || id;
+  const theirStages = new Map((theirs.stages ?? []).map((s) => [s.id, s]));
+  const sameStageCount = theirStages.size === (mine.stages?.length ?? 0);
+  for (const s of mine.stages ?? []) {
+    const old = theirStages.get(s.id);
+    if (!old) onlyIn(sameStageCount, `Stage "${norm(s.name)}"`, 'your');
+    else compare(`Stage "${norm(old.name)}"`, [['name', old.name, s.name], ['colour', old.color, s.color]]);
+    theirStages.delete(s.id);
+  }
+  for (const s of theirStages.values()) onlyIn(sameStageCount, `Stage "${norm(s.name)}"`, 'their');
+
+  const dayName = (f: EditableFestival, i: number) => f.days?.[i]?.label || `Day ${i + 1}`;
+  (theirs.days ?? []).forEach((d, i) => {
+    const other = mine.days?.[i];
+    if (other) compare(dayName(theirs, i), [['label', d.label, other.label], ['date', d.date, other.date]]);
+  });
+
+  const setsOf = (f: EditableFestival) =>
+    new Map((f.days ?? []).flatMap((d, day) => (d.sets ?? []).map((s) => [s.id, { s, day }] as const)));
+  const setName = (f: EditableFestival, { s, day }: { s: EditableSet; day: number }) =>
+    `"${norm(s.artist)}" (${[dayName(f, day), stageName(f, s.stageId)].filter(Boolean).join(', ')})`;
+  const time = (t?: string | null) => (normTime(t) ? formatTime(normTime(t)) : 'TBA');
+  const names = (s: EditableSet) => (s.artists ?? []).map((a) => a.name).join(', ');
+  const theirSets = setsOf(theirs);
+  const mySets = setsOf(mine);
+  const sameSetCount = theirSets.size === mySets.size;
+  for (const [id, now] of mySets) {
+    const old = theirSets.get(id);
+    theirSets.delete(id);
+    if (!old) {
+      onlyIn(sameSetCount, setName(mine, now), 'your');
+      continue;
+    }
+    const sameArtist = norm(old.s.artist) === norm(now.s.artist);
+    compare(setName(theirs, old), [
+      ['artist', old.s.artist, now.s.artist],
+      // The joined name covers this unless one name was split into two artists.
+      ...(sameArtist ? [['artists', names(old.s), names(now.s)] as [string, string, string]] : []),
+      ...(old.day === now.day ? [] : [['day', dayName(theirs, old.day), dayName(mine, now.day)] as [string, string, string]]),
+      ...(norm(old.s.stageId) === norm(now.s.stageId) ? [] : [['stage', stageName(theirs, old.s.stageId), stageName(mine, now.s.stageId)] as [string, string, string]]),
+      ['start', time(old.s.startTime), time(now.s.startTime)],
+      ['end', time(old.s.endTime), time(now.s.endTime)],
+      ['link', old.s.linkUrl, now.s.linkUrl],
+    ]);
+  }
+  for (const gone of theirSets.values()) onlyIn(sameSetCount, setName(theirs, gone), 'their');
   return lines;
 }
 

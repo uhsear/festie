@@ -391,7 +391,7 @@ describe('CrewView', () => {
     render(<CrewView />);
     const join = h.prompts['Join crew']!;
     expect(join.description).toBe('Type the 6-character code, or paste the invite link.');
-    expect(join.placeholder).toBe('K7XQ2M');
+    expect(join.placeholder).toBe('e.g. K7XQ2M');
     expect(join.maxLength).toBe(64);
     expect(join.parsePaste).toBeTypeOf('function');
     expect(JSON.stringify(join)).not.toMatch(/6-letter|A1B2C3/);

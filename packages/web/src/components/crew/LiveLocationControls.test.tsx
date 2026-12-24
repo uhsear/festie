@@ -260,6 +260,13 @@ describe('LiveLocationControls — active SOS banner', () => {
     expect(within(banner).getByRole('button', { name: /mark dana's sos resolved/i })).toBeInTheDocument();
   });
 
+  it('puts the SOS above the check-in timer', () => {
+    setSos([{ ...baseSos }]);
+    render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
+    const order = screen.getByTestId('sos-banner').compareDocumentPosition(screen.getByTestId('checkin-card'));
+    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('shows who has seen the SOS', () => {
     setSos([{ ...baseSos }]);
     const { unmount } = render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);

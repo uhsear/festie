@@ -257,7 +257,8 @@ export const checkinStartSchema = z
 
 // ── Crew carpool / ride-board schemas (M2 logistics) ────────────────
 // A new offer must carry something a rider can read, so explicit nulls and direction alone do not count.
-// Mirrors rideFormRequest in packages/shared/src/utils/crewLogistics.ts, which both ride forms use.
+// Both ride forms are stricter for a new ride (rideFormRequest in packages/shared/src/utils/crewLogistics.ts):
+// a driver alone still passes here, because older apps and queued offline posts can send it.
 export const rideCreateSchema = z
   .object({
     driver: z.string().trim().max(100).optional().nullable(),

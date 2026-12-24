@@ -81,10 +81,12 @@ export default function BottomNav() {
         'rail:fixed rail:inset-y-0 rail:right-0 rail:w-(--nav-rail-w) rail:flex-col rail:items-stretch rail:border-t-0 rail:border-l',
         'rail:p-0 rail:pr-[env(safe-area-inset-right)] rail:pb-[min(env(safe-area-inset-bottom),100dvh-276px)]',
         'print:hidden',
+        // Pixel spacing here and capped text below, as in a native tab bar, so a large browser font cuts no label.
+        '[--spacing:4px]',
       )}
       data-bottom-nav
     >
-      <nav className="flex justify-around flex-1 min-w-0 max-md:gap-0.5 rail:flex-col rail:gap-0" aria-label="Primary">
+      <nav className="flex justify-around flex-1 min-w-0 max-md:gap-0.5 rail:flex-col rail:gap-0 [--font-size-10:min(0.625rem,12px)] [--font-size-12:min(0.75rem,12px)]" aria-label="Primary">
         {APP_SECTIONS.map((section) => {
           const href = section.key === 'lineup' ? lineupHref : SECTION_HREF[section.key];
           const isGuestTab = section.key === 'more' && !user;
@@ -162,7 +164,7 @@ export default function BottomNav() {
         })}
       </nav>
       {/* SosDock puts the SOS button here below lg. The negative margin lets it use the bar's own padding, so the bar keeps its height. */}
-      <div id="sos-slot-bar" className="shrink-0 px-2 -my-1.5 rail:px-1 rail:my-0 empty:hidden" />
+      <div id="sos-slot-bar" className="shrink-0 px-2 -my-1.5 rail:px-1 rail:my-0 rail:self-center [--font-size-14:min(0.875rem,14px)] empty:hidden" />
     </div>
   );
 }

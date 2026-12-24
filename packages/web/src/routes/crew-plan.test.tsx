@@ -310,6 +310,11 @@ describe('CrewPlanView', () => {
     expect(link.querySelector('button')).toBeNull();
   });
 
+  it('names the Up next link with both times in full', () => {
+    render(<CrewPlanView />);
+    expect(screen.getByText('Disclosure').closest('a')).toHaveAccessibleName(/3:00 PM to 4:00 PM/);
+  });
+
   it('opens the set panel in place on a plain click, not on a modified click', () => {
     setDetailSet.mockClear();
     render(<CrewPlanView />);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ElementType } from 'react';
+import type { ElementType, ReactNode } from 'react';
 import { View, Text, Pressable, AccessibilityInfo, Alert, BackHandler } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,6 +28,7 @@ import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import Avatar from './Avatar';
 import TextField from './TextField';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
+import { useStyles as useCrewStyles } from './crew/styles';
 import { crewFormStyles } from './crew/formStyles';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -38,6 +39,8 @@ interface CrewPackingProps {
   isOwner: boolean;
   /** Called with the form's y offset when it opens, so the parent can scroll to it. */
   onFormShown?: (y: number) => void;
+  /** The section title. It stands here so the add button can share its row. */
+  heading?: ReactNode;
 }
 
 /**
@@ -48,9 +51,10 @@ interface CrewPackingProps {
  * user); only the claimer or the owner can release it, and only the claimer can
  * tick "Packed". Tapping a label renames it inline. The screen owns loading.
  */
-export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShown }: CrewPackingProps) {
+export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShown, heading }: CrewPackingProps) {
   const t = useTokens();
   const styles = useStyles();
+  const crewStyles = useCrewStyles();
   const reduceMotion = useReduceMotion();
   const haptics = useHaptics();
 
@@ -178,6 +182,12 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
 
   return (
     <View style={styles.container}>
+      <View style={crewStyles.sectionHead}>
+        {heading}
+        {readOnly || showForm ? null : (
+          <Button variant="secondary" icon="add" label="Add packing item" size="sm" onPress={() => setShowForm(true)} />
+        )}
+      </View>
       {readOnly ? (
         <Text style={styles.templateHint}>{crewFormCopy.readOnly}</Text>
       ) : showForm ? (
@@ -197,6 +207,8 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
           <Text style={styles.fieldLabel}>Item</Text>
           <TextField
             style={styles.fieldFlush}
+            // A failed add reopens the form with its label, and must not raise the keyboard on its own.
+            autoFocus={!label}
             placeholder="Tent, cooler, sunscreen…"
             value={label}
             onChangeText={setLabel}
@@ -214,9 +226,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
           />
           {!canCreate ? <Text style={styles.templateHint}>{crewFormCopy.packing.needsFields}</Text> : null}
         </View>
-      ) : (
-        <Button variant="secondary" icon="add" label="Add packing item" onPress={() => setShowForm(true)} />
-      )}
+      ) : null}
 
       {visibleItems.length === 0 && status !== 'loaded' ? (
         <CrewSectionPlaceholder

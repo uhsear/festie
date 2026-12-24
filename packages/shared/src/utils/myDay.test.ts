@@ -7,6 +7,7 @@ import {
   dayPartForHour,
   dayPartTitle,
   nightLabelFor,
+  planListWithoutPicks,
   reminderBeforeLabel,
   type BuildMyDayInput,
   type MyDayItem,
@@ -273,6 +274,19 @@ describe('buildPlanList', () => {
       ['sun', 1, 60],
       ['tba', null, 5],
     ]);
+  });
+});
+
+describe('planListWithoutPicks', () => {
+  const ended = { readOnly: true, picks: 0, notes: 0, reminders: 0 };
+  it.each([
+    ['notes first', { ...ended, notes: 1, reminders: 2 }, 'notes'],
+    ['reminders without notes', { ...ended, reminders: 2 }, 'reminders'],
+    ['nothing to list', ended, null],
+    ['any pick keeps the plan', { ...ended, picks: 1, notes: 1 }, null],
+    ['a festival still open for picks', { ...ended, readOnly: false, notes: 1 }, null],
+  ])('%s', (_case, input, expected) => {
+    expect(planListWithoutPicks(input)).toBe(expected);
   });
 });
 

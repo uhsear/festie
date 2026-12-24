@@ -37,6 +37,10 @@ describe('control group headings', () => {
     expect(read('app/set/[setId].tsx')).toContain('showHeading={false}');
   });
 
+  it('the Lineup view switch has no heading, because Cards, Timeline and Grid name it', () => {
+    expect(read('components/schedule/ScheduleViewSwitcher.tsx')).toMatch(/<SegmentedControl[^>]*>[^>]*showHeading=\{false\}/);
+  });
+
   it('the Lineup Group by chips print their visible header-role heading', () => {
     const controls = read('components/schedule/ScheduleControls.tsx');
     expect(controls).toMatch(
