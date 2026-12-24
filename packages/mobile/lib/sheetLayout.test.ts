@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSheetDrag, releaseClosesSheet, sheetBottomInset } from './sheetLayout';
+import { isSheetDrag, releaseClosesSheet, sheetBottomInset, sheetDragOffset } from './sheetLayout';
 
 describe('isSheetDrag', () => {
   it('claims a downward pull past the slop', () => {
@@ -23,6 +23,14 @@ describe('releaseClosesSheet', () => {
     expect(releaseClosesSheet(80, 0)).toBe(false);
     expect(releaseClosesSheet(20, 0.5)).toBe(false);
     expect(releaseClosesSheet(-5, 0.6)).toBe(false);
+  });
+});
+
+describe('sheetDragOffset', () => {
+  it('sticks to the finger going down and gives a fifth of the way going up', () => {
+    expect(sheetDragOffset(120)).toBe(120);
+    expect(sheetDragOffset(0)).toBe(0);
+    expect(sheetDragOffset(-100)).toBe(-20);
   });
 });
 

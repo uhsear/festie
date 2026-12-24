@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 
 const root = join(__dirname, '..');
 
-const DRAG_CALLS = ['Gesture.Pan(', 'PanResponder.create('];
+const DRAG_CALLS = ['Gesture.Pan(', 'usePanGesture(', 'PanResponder.create('];
 
 // Files allowed to make a drag call. Add a file here only with its button alternative.
 const PAN_ALLOWED: string[] = [

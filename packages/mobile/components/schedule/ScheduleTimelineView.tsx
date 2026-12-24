@@ -150,7 +150,6 @@ export default function ScheduleTimelineView({
         {hasTimeline ? (
           <View style={styles.timelineBody}>
             <TimelineView
-              key={selectedDay}
               columns={columns}
               visibleStages={visibleStages}
               timedSets={timedSets}

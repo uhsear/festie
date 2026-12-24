@@ -442,6 +442,10 @@ button[aria-label='Back to app'] {
 :root:not([data-theme='daylight']) .festie-map-canvas .maplibregl-ctrl-attrib-button {
   filter: invert(1);
 }
+/* maplibre clears the focus ring that a tap leaves on its other buttons, but not on this one. */
+.festie-map-canvas .maplibregl-ctrl-attrib-button:focus:not(:focus-visible) {
+  box-shadow: none;
+}
 .festie-map-canvas .maplibregl-ctrl-attrib a {
   color: var(--color-text-primary);
   display: inline-block;
@@ -590,9 +594,13 @@ button[aria-label='Back to app'] {
   border: 2px solid #fff;
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
   cursor: pointer;
-  /* Above amenity discs, which are added later and would cover the stage name. Below the
-     meeting point (2), which the name tag would otherwise hide. */
-  z-index: 1;
+  /* Below amenity discs (1): the crew map draws only first aid, the chosen type and the open place, so a
+     stage name must not hide one of them. Below the meeting point (2) too. */
+  z-index: 0;
+}
+/* The editor draws every amenity, and that many discs would bury the names. */
+.festie-map-editor .festie-stage-marker {
+  z-index: 2;
 }
 .festie-stage-tag {
   position: absolute;
@@ -625,6 +633,7 @@ button[aria-label='Back to app'] {
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
   color: var(--text-on-light-accent);
   cursor: pointer;
+  z-index: 1;
 }
 /* Daylight map (light ground): the amenity fills are tuned for the dark basemap and
    the white ring vanishes. Shade the fill to 3:1 (same 0.6 factor as shared

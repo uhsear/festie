@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { colors, colorsDaylight } from '@festie/shared/tokens';
-import { amenityDiscsToKeep, shadeForDaylight, type MapPin } from '@festie/shared/utils';
+import { colors, colorsDaylight, durationSpatial } from '@festie/shared/tokens';
+import { AMENITY_ICON_STROKE, amenityDiscsToKeep, amenityIconPath, shadeForDaylight, type MapPin } from '@festie/shared/utils';
 import { buildMapHtml } from './mapDocument';
 import {
   MAPLIBRE_CSS_SRC,
@@ -149,6 +149,18 @@ describe('map document attribution', () => {
     );
     expect(html).toContain(`.maplibregl-ctrl-attrib a { color: ${c.text.primary}; }`);
     expect(html.includes('.maplibregl-ctrl-attrib-button { filter: invert(1); }')).toBe(theme !== 'daylight');
+    // MapLibre clears the ring a tap leaves on its other buttons, but not on this one.
+    expect(html).toContain('.maplibregl-ctrl-attrib-button:focus:not(:focus-visible) { box-shadow: none; }');
+  });
+
+  it('names the (i) button in plain words and gives it a 44px target that stays off the credit link', () => {
+    const [, html] = VARIANTS[0]!;
+    expect(html).toContain("locale: { 'AttributionControl.ToggleAttribution': 'Map credits' },");
+    const inset = html.match(/\.maplibregl-ctrl-attrib-button::after \{ content: ''; position: absolute; inset: -(\d+)px -(\d+)px -(\d+)px -(\d+)px; \}/)!;
+    const [top, right, bottom, left] = inset.slice(1).map(Number) as [number, number, number, number];
+    // The button is 24px, and the open credit's text starts 28px from its left edge.
+    expect([left + 24 + right, top + 24 + bottom]).toEqual([44, 44]);
+    expect(24 + right).toBeLessThanOrEqual(28);
   });
 });
 
@@ -326,11 +338,24 @@ describe('map document live markers', () => {
 
   it('ranks markers by z-index, so an SOS stays above a peer added after it', () => {
     const ranks = ['festie-amenity', 'festie-stage', 'festie-marker', 'festie-peer', 'festie-self', 'festie-sos'].map(zIndex);
-    expect(ranks).toEqual([0, 1, 3, 4, 5, 6]);
+    expect(ranks).toEqual([1, 0, 3, 4, 5, 6]);
+  });
+
+  it('keeps stage names over the discs in the organizer editor, which draws every pin', () => {
+    const setter = html.slice(html.indexOf('window.__festieSetMapData ='), html.indexOf('window.__festieSetZones ='));
+    const toggled: unknown[][] = [];
+    const win: Record<string, (markers: unknown[], keepAll?: boolean) => void> = {};
+    new Function('window', 'document', 'map', 'renderMapData', 'post', setter)(
+      win, { body: { classList: { toggle: (...args: unknown[]) => toggled.push(args) } } }, {}, () => {}, () => {},
+    );
+    win.__festieSetMapData!([], true);
+    win.__festieSetMapData!([]);
+    expect(toggled).toEqual([['festie-editor', true], ['festie-editor', false]]);
+    expect(zIndex('festie-editor \\.festie-stage')).toBeGreaterThan(zIndex('festie-amenity'));
   });
 
   describe('place markers', () => {
-    interface Place { id: string; label: string; kind: string; latitude: number; longitude: number; color?: string; amenityType?: string }
+    interface Place { id: string; label: string; kind: string; latitude: number; longitude: number; color?: string; amenityType?: string; icon?: string }
     interface PlaceMarker { festiePlace: string; getElement: () => StubElement; options: { anchor: string; offset?: number[] } }
     /** The element a screen reader stops on: a stage's name tag, or the whole marker. */
     const buttonOf = (m: PlaceMarker) =>
@@ -464,6 +489,25 @@ describe('map document live markers', () => {
       expect(html).toMatch(/\.festie-medical \{ width: 24px; height: 24px/);
     });
 
+    it('draws an amenity as the shared icon of its type, in the ink of the theme', () => {
+      const doc = loadPlaces();
+      const icon = amenityIconPath('water');
+      doc.renderMapData({}, [place('amenity', 'tap', { amenityType: 'water', icon })]);
+      const el = doc.markers[0]!.getElement();
+      expect(el.textContent).toBe('');
+      const svg = el.children[0]!;
+      expect(svg.attrs).toMatchObject({ viewBox: '0 0 24 24', width: '14', height: '14', 'aria-hidden': 'true' });
+      expect(svg.children[0]!.attrs).toMatchObject({
+        d: icon, fill: 'none', stroke: 'currentColor', 'stroke-width': String(AMENITY_ICON_STROKE),
+      });
+      for (const [theme, c] of [['stage', colors], ['daylight', colorsDaylight]] as const) {
+        const rule = buildMapHtml(CENTER, RASTER_STYLE, null, null, theme).match(/\.festie-amenity \{[^}]*\}/)![0];
+        expect(rule, theme).toContain(` color: ${c.text.onLightAccent};`);
+      }
+      // First aid grows with the text size.
+      expect(html).toMatch(/\.festie-medical svg \{ width: 1\.25em; height: 1\.25em; \}/);
+    });
+
     it('makes the name tag the stage button, so its frame is the tag and not the clipped text around it', () => {
       const doc = loadPlaces();
       doc.renderMapData({}, [place('stage', 'main', { label: 'Neon Garden' }), place('amenity', 'tap')]);
@@ -484,7 +528,7 @@ describe('map document live markers', () => {
       expect(shared).toBeGreaterThan(-1);
       expect(behind).toBeGreaterThan(shared);
       // The marker's own z-index makes it a stacking context, so -1 stays inside the marker.
-      expect(zIndex('festie-stage')).toBe(1);
+      expect(html).toMatch(/\.festie-stage \{[^}]*z-index: 0;/);
     });
 
     describe('amenity discs that would sit on each other', () => {
@@ -585,22 +629,41 @@ describe('map document place taps and camera padding', () => {
   });
 
   interface Padding { top: number; bottom: number; left: number; right: number }
-  /** Runs the document's fitTo on a stub map: a site of w x h units, zoomed to fill what the padding leaves. */
-  function fit(site: { w: number; h: number }, inset: [number, number, number], screen = { w: 390, h: 600 }) {
+  /**
+   * Runs the document's fitTo on a stub map: a site of w x h units, zoomed to fill what the padding leaves.
+   * `tags` gives each stage name's left and right edge after a fit with that padding.
+   */
+  function fitRun(
+    site: { w: number; h: number },
+    inset: [number, number, number],
+    { screen = { w: 390, h: 600 }, tags = () => [], duration = 0, minZoom = -2 }: {
+      screen?: { w: number; h: number }; tags?: (p: Padding) => [number, number][]; duration?: number; minZoom?: number;
+    } = {},
+  ) {
     const start = html.indexOf('var INSET =');
     const code = html.slice(start, html.indexOf("// The festival's own view.", start));
-    let used: Padding | undefined;
+    const used: Padding[] = [];
+    let floor = minZoom;
     const map = {
       cameraForBounds: (_b: unknown, o: { padding: Padding }) => {
         const [w, h] = [screen.w - o.padding.left - o.padding.right, screen.h - o.padding.top - o.padding.bottom];
         return w > 0 && h > 0 ? { zoom: Math.log2(Math.min(w / site.w, h / site.h)) } : undefined;
       },
-      fitBounds: (_b: unknown, o: { padding: Padding }) => (used = o.padding),
+      fitBounds: (_b: unknown, o: { padding: Padding }) => used.push(o.padding),
+      getMinZoom: () => floor,
+      setMinZoom: (zoom: number) => (floor = zoom),
+      getContainer: () => ({ clientWidth: screen.w }),
+    };
+    const doc = {
+      querySelectorAll: () =>
+        tags(used.at(-1)!).map(([left, right]) => ({ getBoundingClientRect: () => ({ left, right }) })),
     };
     const [bottom, stackHeight, stackWidth] = inset;
-    new Function('map', `${code}; INSET = { bottom: ${bottom}, stackHeight: ${stackHeight}, stackWidth: ${stackWidth} }; fitTo(map, null, 17, 0);`)(map);
-    return used!;
+    new Function('map', 'document', `${code}; INSET = { bottom: ${bottom}, stackHeight: ${stackHeight}, stackWidth: ${stackWidth} }; fitTo(map, null, 17, ${duration});`)(map, doc);
+    return { used, floor };
   }
+  const fit = (site: { w: number; h: number }, inset: [number, number, number], screen = { w: 390, h: 600 }) =>
+    fitRun(site, inset, { screen }).used.at(-1)!;
 
   it('opens a wide site above the button column and a tall one beside it, both clear of the tab bar', () => {
     const crew: [number, number, number] = [83, 287, 80];
@@ -613,6 +676,102 @@ describe('map document place taps and camera padding', () => {
 
   it('keeps an even 16 around the site in the organizer editor, where nothing covers the map', () => {
     expect(fit({ w: 300, h: 150 }, [0, 0, 0])).toEqual({ top: 40, left: 16, right: 16, bottom: 16 });
+  });
+
+  describe('a stage name over the side edge', () => {
+    const editor: [number, number, number] = [0, 0, 0];
+    const wide = { w: 300, h: 150 };
+    const lefts = (run: { used: Padding[] }) => run.used.map((p) => [p.left, p.right]);
+
+    it('moves the site in by what is cut off, on that side only', () => {
+      // The name starts 9px off screen and moves in with the padding.
+      expect(lefts(fitRun(wide, editor, { tags: (p) => [[p.left - 25, p.left + 75]] }))).toEqual([[16, 16], [33, 16]]);
+      expect(lefts(fitRun(wide, editor, { tags: (p) => [[320 - p.right, 412 - p.right]] }))).toEqual([[16, 16], [16, 30]]);
+      // Beside the button column the right padding is wider to begin with.
+      expect(lefts(fitRun({ w: 150, h: 400 }, [83, 287, 80], { tags: () => [[-5, 90]] }))).toEqual([[16, 88], [29, 88]]);
+    });
+
+    it('fits once when every name is whole, and never more than twice', () => {
+      expect(fitRun(wide, editor, { tags: () => [[0, 390]] }).used).toHaveLength(1);
+      expect(fitRun(wide, editor, { tags: () => [[-5, 90]] }).used).toHaveLength(2);
+    });
+
+    it('leaves a stage outside the bounds off screen, and never measures a moving map', () => {
+      expect(fitRun(wide, editor, { tags: () => [[-300, -100], [500, 600]] }).used).toHaveLength(1);
+      expect(fitRun(wide, editor, { tags: () => [[-9, 91]], duration: 320 }).used).toHaveLength(1);
+    });
+  });
+
+  it('lowers the zoom limit for a crew spread wider than the grounds, and only then', () => {
+    // 358px of map is left between the side paddings, so this spread needs zoom -1.
+    expect(fitRun({ w: 716, h: 100 }, [0, 0, 0], { minZoom: 1 }).floor).toBe(-1);
+    expect(fitRun({ w: 100, h: 100 }, [0, 0, 0], { minZoom: 1 }).floor).toBe(1);
+  });
+
+  it('stops zooming out one step past the festival view, but only for bounds the organizer set', () => {
+    const start = html.indexOf('window.__festieFitBounds =');
+    const code = html.slice(start, html.indexOf('} catch (err) {\n        post({ type: \'error\', reason: \'init-throw\'', start));
+    const floors: unknown[] = [];
+    const win: Record<string, (...args: (number | boolean)[]) => void> = {};
+    new Function('window', 'map', 'post', `var HOME; function fitTo() {} function checkAway() {} ${code}`)(
+      win,
+      { getCenter: () => [0, 0], getZoom: () => 15.5, setMinZoom: (zoom: unknown) => floors.push(zoom) },
+      (msg: unknown) => { throw new Error(JSON.stringify(msg)); },
+    );
+    win.__festieFitBounds!(-81.41, 28.53, -81.39, 28.55, true);
+    // Bounds that only frame the pins clear the limit of the festival before.
+    win.__festieFitBounds!(-81.41, 28.53, -81.39, 28.55, false);
+    expect(floors).toEqual([14.5, null]);
+  });
+
+  describe('a drag off the saved basemap', () => {
+    const load = (editor = false) => {
+      const start = html.indexOf('function keepDragOnBasemap(');
+      const code = html.slice(start, html.indexOf('// Place-marker taps', start));
+      const on: Record<string, (e: { originalEvent?: object }) => void> = {};
+      const eased: [number, number][] = [];
+      let center = { lng: 0.5, lat: 0.5 };
+      const map = {
+        on: (type: string, fn: (e: object) => void) => (on[type] = fn),
+        getCenter: () => center,
+        easeTo: (o: { center: [number, number] }) => eased.push(o.center),
+      };
+      new Function('map', 'KEEP_ALL_DISCS', `${code}; keepDragOnBasemap(map, [0, 0, 1, 1]);`)(map, editor);
+      const end = (lng: number, lat: number, e: object) => {
+        center = { lng, lat };
+        on.moveend!(e);
+        return eased.splice(0);
+      };
+      return {
+        drag: (lng: number, lat: number) => end(lng, lat, { originalEvent: {} }),
+        fly: (lng: number, lat: number) => end(lng, lat, {}),
+        pulledTo: (lng: number, lat: number) => end(lng, lat, { pullBack: true }),
+      };
+    };
+
+    it('goes back to the nearest edge, also when the next drag cuts that short', () => {
+      const { drag, pulledTo } = load();
+      expect(drag(0.9, 0.9)).toEqual([]);
+      expect(drag(1.4, 0.3)).toEqual([[1, 0.3]]);
+      pulledTo(1, 0.3);
+      expect(drag(-2, 3)).toEqual([[0, 1]]);
+      pulledTo(-1, 2);
+      expect(drag(-1.5, 2)).toEqual([[0, 1]]);
+    });
+
+    it('never pulls back a flight to an SOS, or a drag that starts out there', () => {
+      const { drag, fly } = load();
+      expect(fly(5, 5)).toEqual([]);
+      expect(drag(6, 6)).toEqual([]);
+      // Back on the basemap, the edge holds again.
+      expect(drag(0.5, 0.5)).toEqual([]);
+      expect(drag(6, 6)).toEqual([[1, 1]]);
+      expect(html.slice(html.indexOf('function init(mod)'))).not.toMatch(/maxBounds/i);
+    });
+
+    it('leaves the organizer editor free, where the site may not be on the saved map yet', () => {
+      expect(load(true).drag(1.4, 0.3)).toEqual([]);
+    });
   });
 
   it('posts camera-away only when the festival view is left or found again', () => {
@@ -642,13 +801,13 @@ describe('map document place taps and camera padding', () => {
   it('moves an opened place only when its card or the tab bar covers it, and always when a zoom is asked for', () => {
     const start = html.indexOf('window.__festieReveal =');
     const code = html.slice(start, html.indexOf('// Sent before the first fit', start));
-    const moves: { zoom: number; offset: number[] }[] = [];
+    const moves: { zoom: number; offset: number[]; duration: number }[] = [];
     let y = 0;
     const map = {
       getContainer: () => ({ clientHeight: 600 }),
       project: () => ({ y }),
       getZoom: () => 15,
-      easeTo: (o: { zoom: number; offset: number[] }) => moves.push(o),
+      easeTo: (o: { zoom: number; offset: number[]; duration: number }) => moves.push(o),
     };
     const win: Record<string, (...args: (number | null)[]) => void> = {};
     new Function('window', 'map', 'INSET', 'post', code)(win, map, { bottom: 80 }, (msg: unknown) => {
@@ -664,7 +823,9 @@ describe('map document place taps and camera padding', () => {
     expect(reveal(496)).toEqual([]);
     expect(reveal(223)).toMatchObject([{ center: [-81.4, 28.5], zoom: 15, offset: [0, 60] }]);
     expect(reveal(497)).toHaveLength(1);
-    expect(reveal(300, 17)).toMatchObject([{ zoom: 17, offset: [0, 60] }]);
+    expect(reveal(300, 17)).toMatchObject([{ zoom: 17, offset: [0, 60], duration: durationSpatial.slow }]);
+    // A card's own nudge settles with the card; the long move to a stage keeps the long duration.
+    expect(reveal(223)).toMatchObject([{ duration: durationSpatial.med }]);
     // A marker that hangs 40 below its point ends the clear area 40 higher, at 456.
     expect(reveal(456, null, 40)).toEqual([]);
     expect(reveal(457, null, 40)).toMatchObject([{ zoom: 15, offset: [0, 40] }]);

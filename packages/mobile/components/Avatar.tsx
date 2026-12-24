@@ -30,6 +30,9 @@ interface AvatarProps {
 /** Smallest initials size that stays legible. */
 const MIN_INITIALS_PX = 10;
 
+// Avatars remount constantly (set cards, list rows); a photo that loaded once must not flash initials again.
+const loadedImages = new Set<string>();
+
 /**
  * A circular avatar that mirrors the web Avatar: an image when available,
  * otherwise a deterministic colored circle with the person's initials. Color
@@ -55,6 +58,9 @@ export default function Avatar({
   // An artist photo renders as Spotify's small variant; if that fails, retry the original once before the initials.
   const [fullImage, setFullImage] = useState<string | undefined>();
   const showImage = !!image && failedImage !== image;
+  // Only triggers the re-render that drops the initials; loadedImages is what is read.
+  const [, setLoadedImage] = useState<string | undefined>();
+  const photoReady = showImage && loadedImages.has(image);
   const src = fullImage === image ? image : spotifySmallImage(image, sz);
 
   return (
@@ -66,7 +72,7 @@ export default function Avatar({
           height: sz,
           borderRadius: sz / 2,
           borderColor: borderColor ?? t.colors.bg.card,
-          backgroundColor: showImage ? t.colors.bg.secondary : fallbackColor,
+          backgroundColor: photoReady ? t.colors.bg.secondary : fallbackColor,
         },
       ]}
       accessible={!decorative}
@@ -75,14 +81,7 @@ export default function Avatar({
       accessibilityRole="image"
       accessibilityLabel={normalizedName}
     >
-      {showImage ? (
-        <Image
-          source={{ uri: src }}
-          style={styles.image}
-          resizeMode="cover"
-          onError={() => (src !== image ? setFullImage(image) : setFailedImage(image))}
-        />
-      ) : (
+      {photoReady ? null : (
         <Text
           style={[styles.initials, { color: initialsColor, fontSize: Math.max(MIN_INITIALS_PX, Math.round(sz / 3)) }]}
           numberOfLines={1}
@@ -92,6 +91,20 @@ export default function Avatar({
           {initials}
         </Text>
       )}
+      {showImage ? (
+        <Image
+          source={{ uri: src }}
+          style={styles.image}
+          resizeMode="cover"
+          // onLoad fires as Android's default fade starts, so the initials would leave a bare disc under it.
+          fadeDuration={0}
+          onLoad={() => {
+            loadedImages.add(image);
+            setLoadedImage(image);
+          }}
+          onError={() => (src !== image ? setFullImage(image) : setFailedImage(image))}
+        />
+      ) : null}
     </View>
   );
 }
@@ -104,6 +117,10 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
   image: {
+    // Out of flow so it covers the initials instead of sitting beside them.
+    position: 'absolute',
+    top: 0,
+    left: 0,
     width: '100%',
     height: '100%',
     borderRadius: 9999,

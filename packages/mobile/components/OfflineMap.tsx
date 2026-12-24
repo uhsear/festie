@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useMemo, useRef, useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, SectionList, ActivityIndicator, Linking, Platform, AccessibilityInfo, BackHandler, AppState, findNodeHandle, useWindowDimensions, type HostInstance, type LayoutChangeEvent } from 'react-native';
+import Animated, { FadeIn, FadeInUp, FadeOut } from 'react-native-reanimated';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { WebView } from 'react-native-webview';
@@ -18,6 +19,7 @@ import {
   extractSiteplan,
   siteplanImageSource,
   amenityGlyph,
+  amenityIconPath,
   pickFestivalCamera,
   formatStaleness,
   isPeerStale,
@@ -66,10 +68,12 @@ import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
 import { FIND_FRIEND_COPY, LIVE_SHARE_COPY } from '@festie/shared/constants';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { useFestivalReadOnly, useNudge } from '@festie/shared/hooks';
-import { colors, durationSpatial, elevation } from '@festie/shared/tokens';
+import { colors, duration as motionDuration, durationSpatial, elevation } from '@festie/shared/tokens';
 import { useAnnounceIos } from '../hooks/useAnnounce';
 import { useTokens, makeStyles, typeStyle, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
+import { useHaptics } from '../hooks/useHaptics';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import AppPressable from './AppPressable';
 import { useNow } from '../hooks/useNow';
 import { appStateAction, canAttachWatch, foregroundPermission, shouldResume } from '../lib/mapGps';
@@ -97,9 +101,9 @@ const PLACEMENT_ANNOUNCEMENT = `${PLACEMENT_HINT}. Or open a stage or amenity an
 
 /**
  * A static festival map-data marker (stage or amenity) pushed into the WebView
- * via window.__festieSetMapData. Glyph + color are resolved on the RN side from
- * the shared `amenityGlyph` map (single source of truth) so the inline document
- * needs no category logic of its own.
+ * via window.__festieSetMapData. Icon + color are resolved on the RN side from
+ * the shared `amenityIconPath` and `amenityGlyph` (single source of truth) so the
+ * inline document needs no category logic of its own.
  */
 interface MapMarker {
   id: string;
@@ -109,8 +113,8 @@ interface MapMarker {
   longitude: number;
   /** Fill color: stage brand color, or the amenity category color. */
   color: string;
-  /** Emoji glyph for amenities; empty for stages (which show a label tag). */
-  glyph?: string;
+  /** Icon path of an amenity, 24 x 24 viewBox; absent for stages (which show a label tag). */
+  icon?: string;
   /** Amenity category: the document draws first aid larger. */
   amenityType?: AmenityType;
 }
@@ -375,7 +379,10 @@ export default function OfflineMap({
   // The one amenity type the chip row draws besides first aid.
   const [chosenAmenity, setChosenAmenity] = useState<AmenityType | null>(null);
   // The open place card. It shares the top slot with the pursue bar: opening one clears the other.
-  const [place, setPlace] = useState<MapPlace | null>(null);
+  // `swap`: this card replaced an open one, so it only fades in.
+  const [place, setPlace] = useState<(MapPlace & { swap: boolean }) | null>(null);
+  const reduceMotion = useReduceMotion();
+  const haptics = useHaptics();
   // Counts the cards opened. It keys the top slot, so every opened card reports its own height once it is laid out.
   const [cardSeq, setCardSeq] = useState(0);
   // A Nearest tap waiting for the first GPS fix, and the "none mapped" notice.
@@ -414,7 +421,7 @@ export default function OfflineMap({
     [amenityPins, chosenAmenity, keepAmenityId, inEditor],
   );
 
-  // Resolve stage + amenity pins into WebView markers, attaching glyph + color
+  // Resolve stage + amenity pins into WebView markers, attaching icon + color
   // from the shared source so the inline document carries no category logic.
   const mapMarkers = useMemo<MapMarker[]>(() => {
     const out: MapMarker[] = [];
@@ -429,15 +436,14 @@ export default function OfflineMap({
       });
     }
     for (const a of drawnAmenityPins) {
-      const { glyph, color } = amenityGlyph(a.amenityType);
       out.push({
         id: a.id,
         kind: 'amenity',
         label: a.label,
         latitude: a.latitude,
         longitude: a.longitude,
-        color,
-        glyph,
+        color: amenityGlyph(a.amenityType).color,
+        icon: amenityIconPath(a.amenityType),
         amenityType: a.amenityType,
       });
     }
@@ -453,7 +459,12 @@ export default function OfflineMap({
     () => [...pins, ...stagePins, ...amenityPins, ...zonePins],
     [pins, stagePins, amenityPins, zonePins],
   );
-  const camera = useMemo(() => pickFestivalCamera(festival, staticPins), [festival, staticPins]);
+  const camera = useMemo(() => {
+    const picked = pickFestivalCamera(festival, staticPins);
+    // Bounds an organizer set are the grounds, so zooming out stops near them. Bounds drawn around the pins are
+    // only a guess, and the editor must be able to find the site.
+    return { ...picked, limitZoomOut: !inEditor && picked.bounds === festival?.mapConfig?.bounds };
+  }, [festival, staticPins, inEditor]);
   const center = camera.center;
 
   const hasLive = (peers?.length ?? 0) > 0 || sosList.length > 0;
@@ -806,7 +817,7 @@ export default function OfflineMap({
 
   const allPins = useMemo(() => [...pins, ...stagePins, ...amenityPins], [pins, stagePins, amenityPins]);
   const selectPin = useCallback((pin: Pin) => {
-    setPlace(placeFromPin(pin));
+    setPlace((open) => ({ ...placeFromPin(pin), swap: open !== null }));
     setCardSeq((n) => n + 1);
     setPursue(null);
     setNearestNotice(null);
@@ -1143,7 +1154,10 @@ export default function OfflineMap({
         if (!interactive || typeof id !== 'string') return;
         if (kind !== 'meeting-point' && kind !== 'stage' && kind !== 'amenity') return;
         const pin = findMapPin(kind, id, allPins);
-        if (pin) selectPin(pin);
+        if (pin) {
+          haptics.select();
+          selectPin(pin);
+        }
       } else if (msg.type === 'camera-away') {
         setCameraAway(msg.away === true);
       } else if (msg.type === 'placement') {
@@ -1196,7 +1210,7 @@ export default function OfflineMap({
           handleLoadFailure();
       }
     },
-    [applyRecovery, handleLoadFailure, onMapPress, authoringMode, interactive, allPins, selectPin, localArchive],
+    [applyRecovery, handleLoadFailure, onMapPress, authoringMode, interactive, allPins, selectPin, localArchive, haptics],
   );
 
   // Arm a load timeout on load start: if the document never signals 'ready'
@@ -1361,7 +1375,7 @@ export default function OfflineMap({
     if (![west, south, east, north].every((n) => Number.isFinite(n))) return;
     fitBoundsRef.current = true;
     webRef.current.injectJavaScript(
-      `window.__festieFitBounds && window.__festieFitBounds(${west}, ${south}, ${east}, ${north}); true;`,
+      `window.__festieFitBounds && window.__festieFitBounds(${west}, ${south}, ${east}, ${north}, ${camera.limitZoomOut}); true;`,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fits bounds once per map document; boundsKey stands in for camera.bounds
   }, [phase, docGen, boundsKey]);
@@ -1522,7 +1536,7 @@ export default function OfflineMap({
       const [[west, south], [east, north]] = camera.bounds;
       if ([west, south, east, north].every((n) => Number.isFinite(n)) && webRef.current) {
         webRef.current.injectJavaScript(
-          `window.__festieFitBounds && window.__festieFitBounds(${west}, ${south}, ${east}, ${north}); true;`,
+          `window.__festieFitBounds && window.__festieFitBounds(${west}, ${south}, ${east}, ${north}, ${camera.limitZoomOut}); true;`,
         );
         return;
       }
@@ -1794,9 +1808,11 @@ export default function OfflineMap({
             item.pin,
             item.sub,
             item.glyph ? (
-              <Text style={styles.rowGlyph} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                {amenityGlyph(item.pin.amenityType).glyph}
-              </Text>
+              <AmenityIcon
+                type={item.pin.amenityType ?? 'info'}
+                size={iconSize.action}
+                color={amenityGlyph(item.pin.amenityType, theme).color}
+              />
             ) : (
               <Ionicons name="musical-notes" size={iconSize.action} color={t.colors.accent.aqua} />
             ),
@@ -2207,20 +2223,25 @@ export default function OfflineMap({
                 </AppPressable>
               </View>
             ) : showCard && place && !nearestNotice ? (
-              <MapPlaceCard
-                place={place}
-                selfCoord={selfCoord}
-                geoState={geoState}
-                onShowWay={() => {
-                  setPursue(placeTarget(place));
-                  setPlace(null);
-                  if (!selfCoord) locate();
-                }}
-                onSetMeetingPoint={onSetMeetingPoint}
-                onLocate={locate}
-                onOpenSettings={settingsOnly || servicesOff ? openLocationSettings : undefined}
-                onClose={closePlace}
-              />
+              <Animated.View
+                entering={reduceMotion ? undefined : place.swap ? FadeIn.duration(motionDuration.fast) : FadeInUp.duration(motionDuration.med)}
+                exiting={reduceMotion ? undefined : FadeOut.duration(motionDuration.fast)}
+              >
+                <MapPlaceCard
+                  place={place}
+                  selfCoord={selfCoord}
+                  geoState={geoState}
+                  onShowWay={() => {
+                    setPursue(placeTarget(place));
+                    setPlace(null);
+                    if (!selfCoord) locate();
+                  }}
+                  onSetMeetingPoint={onSetMeetingPoint}
+                  onLocate={locate}
+                  onOpenSettings={settingsOnly || servicesOff ? openLocationSettings : undefined}
+                  onClose={closePlace}
+                />
+              </Animated.View>
             ) : interactive && (nearestNotice || pendingNearest || pendingRecenter || farNoticeM !== null) ? (
               <View style={styles.notice}>
                 <View style={styles.noticeRow}>
@@ -2661,11 +2682,6 @@ const useStyles = makeStyles((t) => ({
   groupLabel: {
     ...typeStyle('caption', 600),
     color: t.colors.text.secondary,
-  },
-  rowGlyph: {
-    ...typeStyle('body'),
-    width: iconSize.action,
-    textAlign: 'center',
   },
   stageNote: {
     ...typeStyle('caption'),

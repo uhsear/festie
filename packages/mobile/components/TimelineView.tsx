@@ -160,13 +160,14 @@ export function useTimelineScroll({
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     pageYRef.current = e.nativeEvent.contentOffset.y;
   }, []);
-  const onScrollBeginDrag = useCallback(() => {
-    userScrolledRef.current = true;
-  }, []);
 
   // The day last drawn, and the page as a day change found it.
   const drawnRef = useRef<(DayGrid & { dayDate?: string }) | null>(null);
   const dayChangeRef = useRef<{ y: number; from: DayGrid } | null>(null);
+  const onScrollBeginDrag = useCallback(() => {
+    userScrolledRef.current = true;
+    dayChangeRef.current = null;
+  }, []);
   const showSameHour = useCallback(
     (y: number, from: DayGrid, to: DayGrid) => {
       pageYRef.current = offsetAtSameHour(y, from, to, ROW_HEIGHT / SLOT_MINUTES);
@@ -174,6 +175,15 @@ export function useTimelineScroll({
     },
     [scrollRef],
   );
+  // The new day's rows can be taller or shorter (the how-to line), so its layout sets the final offset.
+  const onRowsHeight = useCallback((height: number) => {
+    setRowsH(height);
+    const change = dayChangeRef.current;
+    dayChangeRef.current = null;
+    // Measured now: the clash chip can change this height with the day, and the prop still holds the old day's.
+    const controlsH = controlsRef.current?.offsetHeight ?? 0;
+    if (change && timeBounds) showSameHour(change.y, change.from, { minMin: timeBounds.minMin, gridOffset: controlsH + height });
+  }, [timeBounds, controlsRef, showSameHour]);
   useEffect(() => {
     const last = drawnRef.current;
     const drawn = timeBounds && gridOffset !== null ? { dayDate, minMin: timeBounds.minMin, gridOffset } : null;
@@ -181,18 +191,17 @@ export function useTimelineScroll({
     if (!drawn) dayChangeRef.current = null;
     if (!drawn || !last || last.dayDate === dayDate) return;
     const y = pageYRef.current;
-    dayChangeRef.current = y > last.gridOffset ? { y, from: last } : null;
+    const change = y > last.gridOffset ? { y, from: last } : null;
+    dayChangeRef.current = change;
     if (dayChangeRef.current) showSameHour(y, last, drawn);
-  }, [dayDate, timeBounds, gridOffset, showSameHour]);
-  // The new day's rows can be taller or shorter (the how-to line), so its layout sets the final offset.
-  const onRowsHeight = (height: number) => {
-    setRowsH(height);
-    const change = dayChangeRef.current;
-    dayChangeRef.current = null;
-    // Measured now: the clash chip can change this height with the day, and the prop still holds the old day's.
-    const controlsH = controlsRef.current?.offsetHeight ?? 0;
-    if (change && timeBounds) showSameHour(change.y, change.from, { minMin: timeBounds.minMin, gridOffset: controlsH + height });
-  };
+    // Rows that keep their place and size report no layout, and a change left open would move the page at a
+    // later one (a rotation). So close it here, on the second frame: a layout event can come with the first.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (change && dayChangeRef.current === change && rowsH !== null) onRowsHeight(rowsH);
+      }),
+    );
+  }, [dayDate, timeBounds, gridOffset, rowsH, showSameHour, onRowsHeight]);
 
   useEffect(() => {
     if (filtersOpenedByHand) userScrolledRef.current = true;
@@ -769,7 +778,8 @@ export default function TimelineView({
 
   const pageStride = columnWidth + 8;
 
-  // A carousel that mounts (a new day, or a search that found sets again) starts at its first stage.
+  // A carousel that mounts (a search that found sets again) starts at its first stage. A new day does not
+  // mount one, so the same stage stays up and two days can be compared.
   // Before paint, so the strip never shows the stage of the last day.
   useLayoutEffect(() => {
     setActivePage(0);
@@ -791,7 +801,7 @@ export default function TimelineView({
       }),
     [scrollX, handleCarouselScroll],
   );
-  // A new day, width or stage filter can move the carousel without a scroll event, so set it and the names together.
+  // A new width or stage filter can move the carousel without a scroll event, so set it and the names together.
   const lastPage = Math.max(0, visibleStages.length - visible);
   const pageRef = useRef(0);
   useEffect(() => {

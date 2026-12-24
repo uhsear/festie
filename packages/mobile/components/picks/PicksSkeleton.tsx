@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { useTokens } from '../../hooks/useTokens';
-import { Skeleton } from '../Skeleton';
+import { Skeleton, SkeletonGroup } from '../Skeleton';
 import { useStyles } from './styles';
 
 /**
@@ -11,7 +11,7 @@ export default function PicksSkeleton() {
   const t = useTokens();
   const styles = useStyles();
   return (
-    <View style={styles.listContent} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading your picks">
+    <SkeletonGroup style={styles.listContent} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading your picks">
       <Skeleton width="40%" height={20} radius={t.radii.xs} style={styles.skeletonDay} />
       {[0, 1, 2, 3].map((i) => (
         <View key={i} style={styles.skeletonCard}>
@@ -22,6 +22,6 @@ export default function PicksSkeleton() {
           <Skeleton width={72} height={28} radius={t.radii.pill} />
         </View>
       ))}
-    </View>
+    </SkeletonGroup>
   );
 }

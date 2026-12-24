@@ -6,6 +6,7 @@ import {
   amenitiesToDraw,
   amenityChipTypes,
   amenityGlyph,
+  amenityIconPath,
   mapPlaceRef,
   nearestStep,
   nearestTarget,
@@ -44,7 +45,7 @@ describe('what the map draws', () => {
       stagePins: [{ id: 'main', kind: 'stage', label: 'Main', latitude: 28.5, longitude: -81.4 }],
       amenityPins: PINS,
       place: null, pursue: null, chosenAmenity: null, inEditor: false,
-      amenitiesToDraw, mapPlaceRef, amenityGlyph,
+      amenitiesToDraw, mapPlaceRef, amenityGlyph, amenityIconPath,
       ...over,
     };
     return (run(block, scope, 'mapMarkers') as { id: string }[]).map((m) => m.id);

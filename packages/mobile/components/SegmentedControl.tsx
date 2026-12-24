@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { View, Text, useWindowDimensions } from 'react-native';
-import type { LayoutChangeEvent } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { duration, easing } from '@festie/shared/tokens';
+import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { spring } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { inkOnFill } from '../lib/inkOnFill';
 import { TAB_ROLE } from '../lib/tabRole';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useHaptics } from '../hooks/useHaptics';
+import { useInstantChoice } from '../hooks/useInstantChoice';
 import PressableScale from './PressableScale';
 
 // "Timeline" clips at the 1.4 global cap; segments size to their label, and 1.2 keeps
@@ -24,6 +25,46 @@ export interface SegmentOption<T extends string> {
   a11yLabel?: string;
   /** Dims the segment and makes it inert, for a view the screen cannot show right now. */
   disabled?: boolean;
+  /** Opens something else and never becomes `value`, so the thumb stays where it is. */
+  momentary?: boolean;
+}
+
+export interface SlidingThumbHandle {
+  moveTo: (choice: string | number, x: number) => void;
+}
+
+interface SlidingThumbProps {
+  ref?: Ref<SlidingThumbHandle>;
+  /** The chosen option. Only a new choice slides; the same choice in a new place (rotation, a hidden day) jumps. */
+  choice: string | number;
+  x: number;
+  width: number;
+  style: StyleProp<ViewStyle>;
+}
+
+/**
+ * The aqua fill behind the chosen option. Mount it once the option's place is known: it starts there at rest.
+ * A press handler calls `moveTo`, so the slide starts before React renders; a change from outside comes by props.
+ */
+export function SlidingThumb({ ref, choice, x, width, style }: SlidingThumbProps) {
+  const reduceMotion = useReduceMotion();
+  const left = useSharedValue(x);
+  const target = useRef({ choice, x });
+  const moveTo = useCallback(
+    (nextChoice: string | number, nextX: number) => {
+      const from = target.current;
+      if (from.choice === nextChoice && from.x === nextX) return;
+      target.current = { choice: nextChoice, x: nextX };
+      left.set(from.choice === nextChoice || reduceMotion ? nextX : withSpring(nextX, spring.touch));
+    },
+    [left, reduceMotion],
+  );
+  useImperativeHandle(ref, () => ({ moveTo }), [moveTo]);
+  useLayoutEffect(() => {
+    moveTo(choice, x);
+  }, [choice, x, moveTo]);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: left.value }] }));
+  return <Animated.View pointerEvents="none" style={[style, { width }, slide]} />;
 }
 
 interface SegmentedControlProps<T extends string> {
@@ -39,7 +80,7 @@ interface SegmentedControlProps<T extends string> {
 interface SegmentProps<T extends string> {
   option: SegmentOption<T>;
   active: boolean;
-  onPress: (value: T) => void;
+  onPress: () => void;
 }
 
 /**
@@ -56,7 +97,7 @@ function Segment<T extends string>({ option, active, onPress }: SegmentProps<T>)
     <PressableScale
       testID={`segment-${option.value}`}
       style={[s.segment, option.disabled && s.segmentDisabled]}
-      onPress={() => onPress(option.value)}
+      onPress={onPress}
       disabled={option.disabled}
       accessibilityRole={TAB_ROLE}
       accessibilityState={{ selected: active, disabled: !!option.disabled }}
@@ -84,8 +125,8 @@ function Segment<T extends string>({ option, active, onPress }: SegmentProps<T>)
  * the Timeline tab to switch schedule view modes without adding bottom tabs.
  *
  * The active aqua fill is an absolutely-positioned "thumb" that slides between
- * segments (DC20) — measured from each segment's onLayout. Under Reduce Motion
- * the thumb jumps instantly (withTiming(duration 0)).
+ * segments (DC20) — measured from each segment's onLayout. It leaves on the tap,
+ * one frame before the screen behind it changes. Under Reduce Motion it jumps.
  */
 export default function SegmentedControl<T extends string>({
   options,
@@ -95,28 +136,13 @@ export default function SegmentedControl<T extends string>({
   showHeading = true,
 }: SegmentedControlProps<T>) {
   const s = useStyles();
-  const reduceMotion = useReduceMotion();
   const haptics = useHaptics();
+  const { shown, choose } = useInstantChoice(value, onChange);
+  const thumbRef = useRef<SlidingThumbHandle>(null);
   // Per-segment measured frames (x + width), indexed to `options`.
   const [frames, setFrames] = useState<Record<number, { x: number; width: number }>>({});
 
-  const thumbX = useSharedValue(0);
-  const thumbW = useSharedValue(0);
-
-  const activeIndex = options.findIndex((o) => o.value === value);
-
-  const moveThumb = useCallback(
-    (index: number, framesMap: Record<number, { x: number; width: number }>) => {
-      const f = framesMap[index];
-      if (!f) return;
-      const config = { duration: reduceMotion ? 0 : duration.med, easing: Easing.bezier(...easing.standard.bezier) };
-      // eslint-disable-next-line react-hooks/immutability -- imperative Reanimated shared-value write; .value mutation is the sliding-thumb animation API, no derived-state equivalent
-      thumbX.value = withTiming(f.x, config);
-      // eslint-disable-next-line react-hooks/immutability -- imperative Reanimated shared-value write; .value mutation is the sliding-thumb animation API, no derived-state equivalent
-      thumbW.value = withTiming(f.width, config);
-    },
-    [reduceMotion, thumbX, thumbW],
-  );
+  const activeFrame = frames[options.findIndex((o) => o.value === shown)];
 
   const handleSegmentLayout = useCallback(
     (index: number) => (e: LayoutChangeEvent) => {
@@ -129,32 +155,25 @@ export default function SegmentedControl<T extends string>({
     [],
   );
 
-  // The thumb follows `value`, not the last tap: the screen can change the view
-  // itself (per-festival default, deep link), and frames arrive after first paint.
-  useEffect(() => {
-    moveThumb(activeIndex, frames);
-  }, [activeIndex, frames, moveThumb]);
-
-  const handleChange = useCallback(
-    (next: T) => {
-      if (next !== value) haptics.select();
-      onChange(next);
-    },
-    [value, haptics, onChange],
-  );
-
-  const thumbStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: thumbX.value }],
-    width: thumbW.value,
-  }));
+  const handlePress = (option: SegmentOption<T>, index: number) => {
+    const frame = frames[index];
+    if (frame && !option.momentary) thumbRef.current?.moveTo(option.value, frame.x);
+    if (option.value !== shown) haptics.select();
+    if (option.momentary) onChange(option.value);
+    else choose(option.value);
+  };
 
   // A label on a non-accessible View is never read on iOS, so the group is named by a visible heading instead.
   const track = (
     <View style={s.track} accessibilityRole="tablist">
-      <Animated.View pointerEvents="none" style={[s.thumb, thumbStyle]} />
+      {activeFrame ? (
+        <SlidingThumb ref={thumbRef} choice={shown} x={activeFrame.x} width={activeFrame.width} style={s.thumb} />
+      ) : null}
       {options.map((opt, i) => (
         <View key={opt.value} style={s.segmentSlot} onLayout={handleSegmentLayout(i)}>
-          <Segment option={opt} active={opt.value === value} onPress={handleChange} />
+          {/* Stands in for the thumb until its segment is measured, so no screen opens without it. */}
+          {opt.value === shown && !activeFrame ? <View pointerEvents="none" style={[s.thumb, s.thumbUnmeasured]} /> : null}
+          <Segment option={opt} active={opt.value === shown} onPress={() => handlePress(opt, i)} />
         </View>
       ))}
     </View>
@@ -201,6 +220,12 @@ const useStyles = makeStyles((t) => ({
     left: 0,
     borderRadius: t.radii.pill,
     backgroundColor: t.colors.accent.aqua,
+  },
+  // Inside the slot, which already sits within the track's padding.
+  thumbUnmeasured: {
+    top: 0,
+    right: 0,
+    bottom: 0,
   },
   // Size to content, then share the leftover equally. Equal flex:1 slots gave the
   // short labels ("Cards", "Grid") room they did not need and cut "Timeline" to

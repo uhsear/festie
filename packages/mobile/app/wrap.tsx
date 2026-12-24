@@ -41,7 +41,7 @@ import Button from '../components/Button';
 import LoadErrorState from '../components/LoadErrorState';
 import SectionLabel from '../components/SectionLabel';
 import SegmentedControl from '../components/SegmentedControl';
-import { Skeleton } from '../components/Skeleton';
+import { Skeleton, SkeletonGroup } from '../components/Skeleton';
 import { ArtistNameButton } from '../components/ArtistName';
 import CrewWrapPoster, { type CrewWrapData } from '../components/CrewWrapPoster';
 import WrapCardPoster from '../components/wrap/WrapCardPoster';
@@ -517,7 +517,7 @@ function WrapSkeleton({ label = `Loading your ${COPY.wrap.name}` }: { label?: st
   const t = useTokens();
   const styles = useStyles();
   return (
-    <View style={styles.skeletonWrap} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel={label}>
+    <SkeletonGroup style={styles.skeletonWrap} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel={label}>
       <View style={styles.skeletonHeader}>
         <Skeleton width={140} height={12} radius={t.radii.xs} />
         <Skeleton width={200} height={24} radius={t.radii.xs} />
@@ -530,7 +530,7 @@ function WrapSkeleton({ label = `Loading your ${COPY.wrap.name}` }: { label?: st
       {[0, 1, 2].map((i) => (
         <Skeleton key={i} height={64} radius={t.radii.default} />
       ))}
-    </View>
+    </SkeletonGroup>
   );
 }
 

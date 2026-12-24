@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { makeStyles } from '../hooks/useTokens';
 import { ModalToastHost } from './Toaster';
-import KeyboardAvoidingRoot from './KeyboardAvoidingRoot';
+import KeyboardAvoidingRoot, { keyboardGlide } from './KeyboardAvoidingRoot';
 
 /**
  * Shared shell for centered core-RN dialogs: fade <Modal>, scrim, a sibling
@@ -24,12 +26,18 @@ interface DialogShellProps {
 
 export default function DialogShell({ visible, onClose, cardStyle, keyboardAvoiding = true, scroll = false, contentStyle, children }: DialogShellProps) {
   const styles = useStyles();
+  const reduceMotion = useReduceMotion();
   const body = (
-    <View style={styles.scrim}>
+    <View style={styles.center}>
       {/* A sibling backdrop avoids Pressable grouping the entire dialog into
           one screen-reader target. */}
       <Pressable style={styles.backdrop} onPress={onClose} accessible={false} />
-      <View style={[styles.cap, cardStyle]} accessibilityViewIsModal onAccessibilityEscape={onClose}>
+      <Animated.View
+        style={[styles.cap, cardStyle]}
+        layout={reduceMotion ? undefined : keyboardGlide}
+        accessibilityViewIsModal
+        onAccessibilityEscape={onClose}
+      >
         {scroll ? (
           <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={contentStyle}>
             {children}
@@ -37,12 +45,15 @@ export default function DialogShell({ visible, onClose, cardStyle, keyboardAvoid
         ) : (
           children
         )}
-      </View>
+      </Animated.View>
     </View>
   );
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      {keyboardAvoiding ? <KeyboardAvoidingRoot style={styles.fill}>{body}</KeyboardAvoidingRoot> : body}
+      {/* The scrim stays outside the keyboard padding, so no undimmed band shows while the keyboard slides. */}
+      <View style={styles.scrim}>
+        {keyboardAvoiding ? <KeyboardAvoidingRoot style={styles.fill}>{body}</KeyboardAvoidingRoot> : body}
+      </View>
       {visible ? <ModalToastHost /> : null}
     </Modal>
   );
@@ -59,6 +70,9 @@ const useStyles = makeStyles((t) => ({
   scrim: {
     flex: 1,
     backgroundColor: t.colors.scrim,
+  },
+  center: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: t.spacing[5],

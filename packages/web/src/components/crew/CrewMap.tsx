@@ -888,7 +888,7 @@ export default function CrewMap({
         )}
         <div
           ref={containerRef}
-          className={`festie-map-canvas ${fill ? 'h-full' : canvasClassName} w-full`}
+          className={`festie-map-canvas ${authoring ? 'festie-map-editor ' : ''}${fill ? 'h-full' : canvasClassName} w-full`}
           role="region"
           tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: focus enables arrow-key map pan/zoom (see aria-describedby help below); rule only exempts role=tabpanel
           aria-label={mapLabel}

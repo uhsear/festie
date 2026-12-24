@@ -1,6 +1,7 @@
-import { type DimensionValue, type ViewStyle } from 'react-native';
+import { type DimensionValue, type ViewProps, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
+  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -10,7 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useEffect } from 'react';
 import { useFestivalModeStore } from '@festie/shared/stores';
-import { easing } from '@festie/shared/tokens';
+import { durationEffects, easing } from '@festie/shared/tokens';
 import { useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { shouldPulse } from '../lib/ambientMotion';
@@ -99,6 +100,22 @@ export function Skeleton({ width = '100%', height = 16, radius, card = false, st
         animatedStyle,
         style,
       ]}
+    />
+  );
+}
+
+/**
+ * Root of a content-shaped placeholder: the whole of it fades out as one when the content replaces it.
+ * The exit belongs here, not on each block, because Reanimated keeps a plain parent (a skeleton card) at
+ * full strength until its animated children finish.
+ */
+export function SkeletonGroup(props: ViewProps) {
+  const reduceMotion = useReduceMotion();
+  return (
+    <Animated.View
+      {...props}
+      exiting={reduceMotion ? undefined : FadeOut.duration(durationEffects.fast)}
+      pointerEvents="none"
     />
   );
 }
