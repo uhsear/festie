@@ -121,7 +121,8 @@ export default function MapPlaceCard({
             lineupDay !== null && styles.titleClearsButtons,
             readOnly && styles.clearsCloseOnly,
           ]}
-          numberOfLines={3}
+          // A group's names are all the card has to say, so none may be cut; the card scrolls.
+          numberOfLines={place.isGroup ? undefined : 3}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           accessibilityRole="header"
           accessibilityLabel={place.name}

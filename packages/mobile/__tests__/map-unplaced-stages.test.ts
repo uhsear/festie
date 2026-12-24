@@ -147,7 +147,7 @@ describe('stages that share one placeholder point', () => {
 type Node = ReactElement<Record<string, unknown> & { children?: unknown }>;
 
 /** The text and the control names of the card, in order. */
-function card(place: MapPlace): string[] {
+function card(place: MapPlace, titleLines: unknown[] = []): string[] {
   const out: string[] = [];
   const walk = (node: unknown): void => {
     if (Array.isArray(node)) return node.forEach(walk);
@@ -156,6 +156,7 @@ function card(place: MapPlace): string[] {
     const { type, props } = node as Node;
     if (typeof type === 'function') return walk((type as (p: unknown) => unknown)(props));
     if (type === 'Button' || type === 'AppPressable') out.push(`[${String(props.label ?? props.accessibilityLabel)}]`);
+    if (props.accessibilityRole === 'header') titleLines.push(props.numberOfLines);
     walk(props.children);
   };
   walk(MapPlaceCard({
@@ -173,6 +174,13 @@ describe('the card of stages with no spot', () => {
     expect(card(placeFromPin(group()))).toEqual(expected);
     h.readOnly = true;
     expect(card(placeFromPin(group()))).toEqual(expected);
+  });
+
+  it('never cuts the names of a group, and keeps the limit on one long name', () => {
+    const lines: unknown[] = [];
+    card(placeFromPin(group()), lines);
+    card(placeFromPin(drawn(false)[0]!), lines);
+    expect(lines).toEqual([undefined, 3]);
   });
 
   it('keeps every action on a placed stage', () => {

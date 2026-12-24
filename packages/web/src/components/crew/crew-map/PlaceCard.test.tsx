@@ -105,6 +105,12 @@ describe('PlaceCard', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
   });
 
+  it('never cuts the names of many stages with no spot', () => {
+    const name = Array.from({ length: 9 }, (_, i) => `Long Stage Name ${i + 1}`).join(', ');
+    renderCard({ place: { ...stage, name, isGroup: true } });
+    expect(screen.getByText(name).className).not.toContain('line-clamp');
+  });
+
   it('has a neutral border, since aqua means selected', () => {
     renderCard();
     const card = screen.getByRole('dialog', { name: 'Mainstage' });

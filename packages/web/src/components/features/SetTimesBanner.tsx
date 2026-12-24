@@ -20,7 +20,7 @@ export default function SetTimesBanner() {
       aria-labelledby="set-times-banner-heading"
       className="mx-auto mb-[var(--space-3)] flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3"
     >
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
         <h2 id="set-times-banner-heading" className="text-sm font-semibold text-text-primary">
           {kind === 'days' ? copy.daysTitle : copy.title}
         </h2>
