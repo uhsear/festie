@@ -11,6 +11,7 @@ import {
   createSettleUpFlow,
   payOptionsFor,
   isPending,
+  deleteCrewConfirmMessage,
   leaveCrewConfirmMessage,
   paymentReceiptMessage,
   removeExpenseConfirmMessage,
@@ -236,6 +237,21 @@ describe('exitBalanceNotice', () => {
       "The crew has $20.00 unsettled. Deleting the crew clears every member's balance.",
     );
     expect(pick([bal('a', 0), bal('s', 0)], { action: 'delete', name: null })).toBe('');
+  });
+});
+
+describe('deleteCrewConfirmMessage', () => {
+  const rest =
+    " Its meeting points, polls, packing list, rides, expenses and activity are deleted too. This can't be undone.";
+
+  it('tells a sole member why leaving deletes the crew', () => {
+    expect(deleteCrewConfirmMessage('Alpha', 1)).toBe(
+      `Delete "Alpha"? You're the only member, so leaving deletes the crew.${rest}`,
+    );
+  });
+
+  it('says how many members lose the crew', () => {
+    expect(deleteCrewConfirmMessage('Alpha', 3)).toBe(`Delete "Alpha" for all 3 members?${rest}`);
   });
 });
 

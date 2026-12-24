@@ -217,6 +217,8 @@ describe('Toast', () => {
     await waitFor(() => expect(host.style.translate).toBe('0px -102px'));
     vi.restoreAllMocks();
 
+    // The walkthrough takes the first focus a moment after it opens; a later focus() must not lose to it.
+    await waitFor(() => expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true));
     const user = userEvent.setup();
     screen.getByRole('button', { name: 'Next' }).focus();
     await user.tab();

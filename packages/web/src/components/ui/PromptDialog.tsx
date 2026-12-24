@@ -27,6 +27,8 @@ interface Props {
   parsePaste?: (text: string) => string | null;
   /** Extra content under the buttons, such as an alternative way to confirm. */
   footer?: React.ReactNode;
+  /** Where focus lands on close when the opener is gone. */
+  returnFocusTo?: () => HTMLElement | null;
 }
 
 /**
@@ -53,6 +55,7 @@ export default function PromptDialog({
   onInputChange,
   parsePaste,
   footer,
+  returnFocusTo,
 }: Props) {
   const [value, setValue] = useState(defaultValue);
   useEffect(() => { if (open) setValue(defaultValue); }, [open, defaultValue]);
@@ -81,7 +84,7 @@ export default function PromptDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description} descriptionId={descriptionId} closeDisabled={busy}>
+    <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description} descriptionId={descriptionId} closeDisabled={busy} returnFocusTo={returnFocusTo}>
       <form onSubmit={submit} className="space-y-3" {...(busy ? { 'aria-busy': true } : {})}>
         <div className="flex gap-2">
           <input

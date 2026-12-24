@@ -17,7 +17,7 @@ export default function IntroLineup() {
 
   return (
     <div className="w-full max-w-xs rounded-xl border border-border bg-bg-secondary p-4 text-left">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="font-display text-base font-bold text-text-primary">{INTRO_LINEUP_COPY.day}</span>
         <span className="rounded-full border border-border px-3 py-0.5 text-xs font-semibold text-accent-aqua">
           {INTRO_LINEUP_COPY.picks(countIntroPicks(picks))}
@@ -30,7 +30,7 @@ export default function IntroLineup() {
             <li key={set.id}>
               <button
                 type="button"
-                className="flex min-h-11 w-full items-center gap-3 rounded-lg bg-bg-card px-3 text-left cursor-pointer"
+                className="flex min-h-11 w-full flex-wrap items-center gap-x-3 rounded-lg bg-bg-card px-3 py-0.5 text-left cursor-pointer"
                 onClick={() => setPicks((p) => ({ ...p, [set.id]: cycleIntroPick(p[set.id] ?? null) }))}
               >
                 <span className="flex-1 text-sm font-semibold text-text-primary">{set.artist}</span>
