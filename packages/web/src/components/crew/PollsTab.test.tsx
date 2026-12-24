@@ -166,6 +166,39 @@ describe('PollsTab end poll', () => {
     expect(await screen.findByText('Voting stops and everyone sees the result.')).toBeInTheDocument();
     expect(screen.queryByText(/becomes a meeting point/)).not.toBeInTheDocument();
   });
+
+  it('glides the rows above and fades the ended poll in while Decided is open', async () => {
+    const animate = vi.fn();
+    Element.prototype.animate = animate;
+    // A column of 100 px rows.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return new DOMRect(0, [...document.querySelectorAll('li')].indexOf(this as HTMLLIElement) * 100, 300, 90);
+    });
+    try {
+      const old = poll('d1', { closed: true, closed_at: '2026-01-02T00:00:00Z' });
+      closePoll.mockResolvedValue(undefined);
+      apiGet.mockResolvedValue({ polls: [poll('p1'), poll('p2'), old] });
+      renderTab();
+      fireEvent.click(await screen.findByRole('button', { name: 'Decided (1)' }));
+      fireEvent.click(screen.getByRole('button', { name: 'end p1' }));
+      animate.mockClear();
+      apiGet.mockResolvedValue({ polls: [poll('p1', { closed: true, closed_at: '2026-01-03T00:00:00Z' }), poll('p2'), old] });
+      fireEvent.click(await screen.findByRole('button', { name: 'End poll' }));
+      await screen.findByRole('button', { name: 'Decided (2)' });
+      const moves = animate.mock.calls.map(([frames], i) => [
+        (animate.mock.contexts[i] as HTMLElement).querySelector('button')!.textContent,
+        frames.translate?.[0] ?? `opacity ${frames.opacity.join('-')}`,
+      ]);
+      expect(moves).toEqual([
+        ['end p2', '0px 100px'],
+        ['Decided (2)', '0px 100px'],
+        ['end p1', 'opacity 0-1'],
+      ]);
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(Element.prototype, 'animate');
+    }
+  });
 });
 
 describe('PollsTab composer limits', () => {

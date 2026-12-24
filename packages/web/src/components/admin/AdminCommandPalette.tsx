@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { searchAdminTargets, type AdminTarget } from '@festie/shared/utils';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
+import { keepOpenForToast } from '../../lib/toastPress';
 import { useAuthStore } from '@festie/shared';
 import { useAdminArtistSearch, useAdminCrews, useAdminFestivals, useOpenReports, useOrganizations } from './adminQueries';
 import { useAdminSearch, type AdminSearch } from './useAdminSearch';
@@ -130,6 +131,7 @@ export default function AdminCommandPalette() {
         <RadixDialog.Content
           aria-describedby={undefined}
           {...returnFocus}
+          onPointerDownOutside={keepOpenForToast}
           className="fixed left-1/2 top-[15vh] z-[var(--z-modal)] w-[92vw] max-w-lg -translate-x-1/2 rounded-2xl bg-bg-card border border-border-light shadow-2xl p-4 space-y-3"
         >
           <RadixDialog.Title className="sr-only">Find</RadixDialog.Title>

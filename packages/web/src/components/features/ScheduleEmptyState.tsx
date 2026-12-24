@@ -10,6 +10,7 @@ import {
   searchEmptyCopy,
   searchHiddenByFilters,
 } from '@festie/shared/utils';
+import { useListQuery } from '../../hooks/useListQuery';
 import EmptyState from '../ui/EmptyState';
 
 interface ScheduleEmptyStateProps {
@@ -20,7 +21,7 @@ interface ScheduleEmptyStateProps {
 
 /** Empty list that blames the filter that caused it and offers the button that undoes it. */
 export default function ScheduleEmptyState({ dayLabel, otherDayMatches, dayFallback }: ScheduleEmptyStateProps) {
-  const searchQuery = useFestivalStore((s) => s.searchQuery);
+  const searchQuery = useListQuery();
   const onlyMine = useFestivalStore((s) => s.onlyMine);
   const activeStages = useFestivalStore((s) => s.activeStages);
   const stages = useFestivalStore((s) => s.stages);

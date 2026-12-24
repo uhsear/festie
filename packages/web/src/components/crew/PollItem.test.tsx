@@ -22,7 +22,6 @@ function makePoll(overrides: Partial<PollItemProps['poll']> = {}): PollItemProps
 function makeProps(overrides: Partial<PollItemProps> = {}): PollItemProps {
   return {
     poll: makePoll(),
-    index: 0,
     currentUserId: 'user-b',
     isOwner: false,
     isVotePending: false,

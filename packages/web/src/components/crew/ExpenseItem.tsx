@@ -1,4 +1,3 @@
-import React from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { formatAmount } from '@festie/shared/utils';
 import type { EXPENSE_CATEGORIES } from '@festie/shared/constants';
@@ -10,7 +9,6 @@ type CategoryDef = (typeof EXPENSE_CATEGORIES)[number];
 
 export interface ExpenseItemProps {
   id: string;
-  index: number;
   description: string;
   amount: string | number;
   paidByName: string;
@@ -39,7 +37,6 @@ export interface ExpenseItemProps {
 
 export default function ExpenseItem({
   id,
-  index,
   description,
   amount,
   paidByName,
@@ -59,10 +56,7 @@ export default function ExpenseItem({
   isRemoving,
 }: ExpenseItemProps) {
   return (
-    <li
-      className="stagger-item p-3 rounded-xl bg-bg-card border border-glass-border flex items-start gap-3 motion-reduce:!animate-none"
-      style={{ '--i': index } as React.CSSProperties}
-    >
+    <li data-flip className="p-3 rounded-xl bg-bg-card border border-glass-border flex items-start gap-3">
       <span className="text-text-secondary leading-none mt-0.5">
         <ExpenseIcon icon={category.icon} />
       </span>

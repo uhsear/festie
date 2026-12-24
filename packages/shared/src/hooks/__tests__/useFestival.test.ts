@@ -182,6 +182,25 @@ describe('useFestival hook', () => {
       expect(filtered[0]!.artist).toBe('Daft Punk');
     });
 
+    it('filters by the query it is given, and then does not render for a letter typed into the store', () => {
+      useFestivalDataStore.setState({ sets: [set1, set2], days: [day1], stages: [stage1, stage2] });
+      useFestivalUIStore.setState({ selectedDay: 0, activeStages: [], searchQuery: 'daft' });
+      let renders = 0;
+      const { result, rerender } = renderHook(
+        ({ query }) => {
+          renders++;
+          return useFestival(query);
+        },
+        { initialProps: { query: '' } },
+      );
+      const ids = () => result.current.getFilteredSets().map((s) => s.id);
+      expect(ids()).toEqual(['set-1', 'set-2']);
+      act(() => useFestivalUIStore.setState({ searchQuery: 'dead' }));
+      expect(renders).toBe(1);
+      rerender({ query: 'dead' });
+      expect(ids()).toEqual(['set-2']);
+    });
+
     it('filters by search query matching stage name', () => {
       useFestivalDataStore.setState({ sets: [set1, set2], days: [day1], stages: [stage1, stage2] });
       useFestivalUIStore.setState({ selectedDay: 0, activeStages: ['s1', 's2'], searchQuery: 'side' });

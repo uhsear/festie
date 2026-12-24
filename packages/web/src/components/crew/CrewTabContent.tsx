@@ -79,7 +79,7 @@ export default function CrewTabContent({
 }: CrewTabContentProps) {
   return (
     <div
-      className="crew-tab-panel animate-[card-in_var(--duration-med)_var(--ease-out)_both] motion-reduce:!animate-none"
+      className="crew-tab-panel animate-[fm-card-enter_var(--duration-med)_var(--ease-out)_both] motion-reduce:!animate-none"
       key={tab}
       role="tabpanel"
       id="crew-tab-panel"
@@ -114,7 +114,7 @@ export default function CrewTabContent({
           readOnly={readOnly}
           lead={findLead}
           tail={
-            <section aria-labelledby="crew-activity-heading" className="space-y-3 pt-4">
+            <section data-flip aria-labelledby="crew-activity-heading" className="space-y-3 pt-4">
               <h3 id="crew-activity-heading" className={sectionHeading}>
                 Activity
               </h3>
@@ -140,13 +140,13 @@ export default function CrewTabContent({
             </section>
           </div>
           <div className="space-y-4">
-            <section aria-labelledby="crew-packing-heading" className="space-y-3">
+            <section data-flip aria-labelledby="crew-packing-heading" className="space-y-3">
               <h3 id="crew-packing-heading" className={sectionHeading}>
                 Packing
               </h3>
               <PackingTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} readOnly={readOnly} />
             </section>
-            <section aria-labelledby="crew-rides-heading" className="space-y-3">
+            <section data-flip aria-labelledby="crew-rides-heading" className="space-y-3">
               <h3 id="crew-rides-heading" className={sectionHeading}>
                 Rides
               </h3>

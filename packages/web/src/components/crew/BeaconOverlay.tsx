@@ -9,6 +9,7 @@ import { colors } from '@festie/shared/tokens';
 import { BEACON_FLASH_MS, beaconColors, displayInitials, identityLabel } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { keepOpenForToast } from '../../lib/toastPress';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
@@ -69,6 +70,7 @@ function BeaconScreen() {
     <Dialog.Content
       aria-label={BEACON_COPY.a11y}
       aria-describedby={undefined}
+      onPointerDownOutside={keepOpenForToast}
       style={{ backgroundColor: showAlt ? alternate : primary, color: showAlt ? primary : alternate }}
       className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 p-6 text-center"
     >

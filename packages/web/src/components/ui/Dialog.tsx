@@ -3,6 +3,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
+import { keepOpenForToast } from '../../lib/toastPress';
 
 interface DialogProps {
   open: boolean;
@@ -53,6 +54,7 @@ export default function Dialog({
         <RadixDialog.Content
           ref={contentRef}
           {...returnFocus}
+          onPointerDownOutside={keepOpenForToast}
           // Radix focuses the first tabbable (Close); a form field marked data-autofocus wins instead.
           onOpenAutoFocus={(e) => {
             returnFocus.onOpenAutoFocus();

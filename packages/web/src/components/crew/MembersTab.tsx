@@ -78,18 +78,14 @@ export default function MembersTab({
           <span className="text-xs text-text-secondary">{memberCountLabel(members.length, maxMembers)}</span>
         </div>
         <div className="space-y-0.5">
-          {members.map((m, index) => {
+          {members.map((m) => {
             const rowIsOwner = memberIsOwner(m, ownerId);
             const canManage = isOwner && !readOnly && !rowIsOwner && m.userId !== currentUserId;
             const canKick = canManage && !!onKick;
             const displayName = crewMemberLabel(m);
             const open = managingId === m.userId;
             return (
-              <div
-                key={m.userId}
-                className="stagger-item motion-reduce:!animate-none"
-                style={{ '--i': index } as React.CSSProperties}
-              >
+              <div key={m.userId}>
                 <div className="crew-member-row relative min-h-14 py-2 px-2.5 rounded-md bg-bg-card border border-glass-border flex flex-wrap items-center gap-2.5">
                   <Avatar name={displayName} image={memberAvatarUrl(m)} size="sm" decorative />
                   <div className="flex-1 min-w-[5rem]">

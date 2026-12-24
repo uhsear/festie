@@ -101,13 +101,12 @@ export default function ActivityTab({ crewId }: Props) {
     <div className="space-y-2">
       <StaleNote show={isError} onRetry={() => void refetch()} />
       <ul aria-label="Crew activity" className="space-y-2">
-      {(expanded ? items : items.slice(0, COLLAPSED_LIMIT)).map((it, idx) => {
+      {(expanded ? items : items.slice(0, COLLAPSED_LIMIT)).map((it) => {
         const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds });
         return (
           <li
             key={it.id}
-            className="crew-activity-rail stagger-item p-3 rounded-xl bg-bg-card border border-border flex items-start gap-3 motion-reduce:!animate-none"
-            style={{ '--i': idx } as React.CSSProperties}
+            className="crew-activity-rail p-3 rounded-xl bg-bg-card border border-border flex items-start gap-3"
           >
             <Avatar name={it.username || crewCopy.activityActor} size="sm" decorative />
             <div className="flex-1 min-w-0">

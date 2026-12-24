@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useReducedMotion } from 'motion/react';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
@@ -48,6 +48,7 @@ import { useToast } from '../lib/toastContext';
 import { cn } from '@/lib/utils';
 import { useAnswerFirst } from '../hooks/useAnswerFirst';
 import { useMountLimit } from '../hooks/useMountLimit';
+import { useRevealShift } from '../hooks/useRevealShift';
 
 type PicksViewMode = 'plan' | 'myday' | 'reminders' | 'notes';
 
@@ -178,6 +179,9 @@ function PicksViewInner() {
   const CalendarDialog = lazyCalendar.useLazyMount(actionsOpen, closeActions);
   const ScheduleImageDialog = lazyScheduleImage.useLazyMount(actionsOpen, closeActions);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const shiftBelow = useRevealShift(filtersOpen);
+  const listRef = useRef<HTMLDivElement>(null);
+  const footRef = useRef<HTMLDivElement>(null);
   const {
     groupMode,
     setGroupMode,
@@ -186,6 +190,7 @@ function PicksViewInner() {
     effectiveFilter,
     toggleFilter,
     search,
+    listSearch,
     setSearch,
     toggleCollapsed,
     clearFilters,
@@ -194,7 +199,7 @@ function PicksViewInner() {
     conflictGroups,
     clashIds,
     rows,
-  } = usePicksPlan();
+  } = usePicksPlan({ deferSearch: true });
 
   // The clash chip on the schedule links here with #clashes. Show the clash cards, scroll to them, then drop the hash.
   // While the skeleton shows there is nothing to scroll to, so the hash waits for the data.
@@ -229,7 +234,7 @@ function PicksViewInner() {
   const myDayGroups = useMemo(() => {
     if (view !== 'myday') return null;
     // The focus filter and search narrow My day the same way they narrow All picks.
-    const picks = filterPickMap({ sets, picks: myPicks ?? undefined, stages, filter: effectiveFilter, search, clashIds });
+    const picks = filterPickMap({ sets, picks: myPicks ?? undefined, stages, filter: effectiveFilter, search: listSearch, clashIds });
     const groups: Array<{ key: string; label: string | null; myDay: MyDay }> = buildMyDayByDay({
       sets,
       myPicks: picks,
@@ -245,7 +250,7 @@ function PicksViewInner() {
       groups.push({ key: 'no-day', label: null, myDay: { sections: [], unscheduled: noDay, pickCount: noDay.length } });
     }
     return groups;
-  }, [view, sets, myPicks, days, timeZone, stages, meetingPoints, conflictGroups, currentFestival?.b2bSeparator, effectiveFilter, search, clashIds]);
+  }, [view, sets, myPicks, days, timeZone, stages, meetingPoints, conflictGroups, currentFestival?.b2bSeparator, effectiveFilter, listSearch, clashIds]);
 
   // Share needs an account (the link is a server page). The calendar file and the image draw from the
   // picks on this device, so a guest gets those and a Share button that asks them to sign in.
@@ -369,7 +374,11 @@ function PicksViewInner() {
               title="Filters"
               aria-expanded={filtersOpen}
               aria-controls="picks-filters"
-              onClick={() => setFiltersOpen((v) => !v)}
+              onClick={() => {
+                // Not the whole RefreshableView: its pull disc is position: fixed.
+                shiftBelow([listRef.current, footRef.current]);
+                setFiltersOpen((v) => !v);
+              }}
               className={cn(
                 'relative inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border cursor-pointer',
                 'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
@@ -420,7 +429,7 @@ function PicksViewInner() {
       : []),
   ];
 
-  const trimmedSearch = search.trim();
+  const trimmedSearch = listSearch.trim();
   const clashOnlyEmpty = effectiveFilter === 'clashes' && !trimmedSearch;
   const showClashes = !(trimmedSearch && rows.length === 0);
   const clashPane = showClashes && conflictGroups.length > 0;
@@ -484,7 +493,7 @@ function PicksViewInner() {
   // Reminders and notes can exist without picks, so these lists skip the empty state.
   if (view === 'reminders' || view === 'notes') {
     const listItems = view === 'reminders' ? reminderItems : noteItems;
-    const shownItems = filterPlanListItems(listItems, search, stages);
+    const shownItems = filterPlanListItems(listItems, listSearch, stages);
     return (
       <RefreshableView {...refreshable}>
         <div role="region" aria-label="My picks" className={LIST_WIDTH}>
@@ -554,40 +563,13 @@ function PicksViewInner() {
         {actionsPanel}
 
         <div role="tabpanel" id="picks-view-panel" aria-labelledby={`picks-tab-${view}`}>
-        {view === 'myday' && (
-          <div id="picks-filters" hidden={!filtersOpen} className="[&[hidden]]:hidden">
-            <div className="flex flex-wrap gap-2 mb-3">{filterChips}</div>
-            {searchRow}
-          </div>
-        )}
-        {view === 'myday' && myDayGroups && myDayGroups.length === 0 && (
-          <EmptyState
-            icon={<CalendarX className="w-9 h-9" aria-hidden="true" />}
-            title={clashOnlyEmpty ? COPY.clash.none : 'No matching picks'}
-            description={
-              clashOnlyEmpty ? COPY.clash.noneBody : trimmedSearch ? `Nothing matches “${trimmedSearch}”.` : 'No picks in this view.'
-            }
-            cta={filtersActive ? { label: 'Clear filters', onClick: clearFilters } : undefined}
-          />
-        )}
-        {view === 'myday' && myDayGroups && myDayGroups.length > 0 && (
-          <div className={myDayGroups.length > 1 ? 'page-panes' : 'max-w-[600px]'}>
-          {myDayGroups.map((group) => (
-            <div key={group.key} data-testid="my-day-group">
-              {group.label && <h2 className="mt-2 mb-2 text-sm font-bold text-text-primary">{group.label}</h2>}
-              <MyDayList myDay={group.myDay} onOpenSet={setDetailSet} timeZone={timeZone} underDayHeading={!!group.label} dayLabel={group.label || undefined} />
-            </div>
-          ))}
-          </div>
-        )}
-
-        {view === 'plan' && (
-          <>
-        {/* One chip row: priority filters, then Group by and Order, wrapping onto extra lines on phones so no control hides off-screen.
+        {/* One chip row: priority filters, then on All picks Group by and Order, wrapping onto extra lines on phones so no control hides off-screen.
             It folds with the search behind the Filters button, so the first pick starts near the top. */}
-        <div id="picks-filters" hidden={!filtersOpen} className="[&[hidden]]:hidden">
+        <div id="picks-filters" hidden={!filtersOpen} className="[&[hidden]]:hidden animate-[overlay-in_var(--duration-fast)_var(--ease-out)]">
         <div className="flex flex-wrap items-center gap-2 mb-3">
           {filterChips}
+          {view === 'plan' && (
+          <>
           <RovingGroup
             itemRole="radio"
             role="radiogroup"
@@ -625,10 +607,36 @@ function PicksViewInner() {
               </button>
             ))}
           </RovingGroup>
+          </>
+          )}
         </div>
         {searchRow}
         </div>
 
+        <div ref={listRef}>
+        {view === 'myday' && myDayGroups && myDayGroups.length === 0 && (
+          <EmptyState
+            icon={<CalendarX className="w-9 h-9" aria-hidden="true" />}
+            title={clashOnlyEmpty ? COPY.clash.none : 'No matching picks'}
+            description={
+              clashOnlyEmpty ? COPY.clash.noneBody : trimmedSearch ? `Nothing matches “${trimmedSearch}”.` : 'No picks in this view.'
+            }
+            cta={filtersActive ? { label: 'Clear filters', onClick: clearFilters } : undefined}
+          />
+        )}
+        {view === 'myday' && myDayGroups && myDayGroups.length > 0 && (
+          <div className={myDayGroups.length > 1 ? 'page-panes' : 'max-w-[600px]'}>
+          {myDayGroups.map((group) => (
+            <div key={group.key} data-testid="my-day-group">
+              {group.label && <h2 className="mt-2 mb-2 text-sm font-bold text-text-primary">{group.label}</h2>}
+              <MyDayList myDay={group.myDay} onOpenSet={setDetailSet} timeZone={timeZone} underDayHeading={!!group.label} dayLabel={group.label || undefined} />
+            </div>
+          ))}
+          </div>
+        )}
+
+        {view === 'plan' && (
+          <>
         <MarkedNoSet />
         {/* Wide windows: the clash cards sit beside the plan, or the rows share the width when nothing clashes. */}
         <div className={cn(clashPane && 'lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-6')}>
@@ -719,11 +727,14 @@ function PicksViewInner() {
           </>
         )}
         </div>
+        </div>
+        <div ref={footRef}>
         <OfflineReadinessCard festivalId={currentFestival.id} className="mt-3" />
         {/* These load after the page paints, so they sit last, below everything they could push down. */}
         <div className="mt-3 empty:hidden">
           {view === 'plan' && <RateNightBanner />}
           <CrewSuggestionStrip />
+        </div>
         </div>
       </div>
     </RefreshableView>

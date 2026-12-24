@@ -9,7 +9,6 @@ const meta = {
   tags: ['autodocs'],
   args: {
     id: 'expense-1',
-    index: 0,
     description: 'Campsite firewood',
     amount: '24.50',
     paidByName: 'Alex',

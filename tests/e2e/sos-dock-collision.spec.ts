@@ -101,6 +101,25 @@ for (const viewport of [
   });
 }
 
+for (const [width, height] of [[390, 844], [320, 568], [844, 390], [568, 320]] as const) {
+  test(`three failed sends leave Send SOS clear of the toasts at ${width}x${height}`, async ({ app, page }) => {
+    await page.setViewportSize({ width, height });
+    await signedInWithCrew(page, app, 'sosfail');
+    await page.goto(`${app.baseUrl}/crew`);
+    await page.getByTestId('sos-control').press('Enter');
+    await page.route('**/api/v1/crews/*/sos', (route) => route.abort());
+    const send = page.getByRole('dialog', { name: 'Send an SOS to your crew?' }).getByRole('button', { name: 'Send SOS' });
+    const stack = page.locator('[data-toast-host]');
+    for (const count of [1, 2, 3]) {
+      await send.click();
+      await expect(stack.locator('> div')).toHaveCount(count);
+      const button = await boxOf(send);
+      const toasts = await boxOf(stack);
+      expect(intersects(button, toasts), `Send SOS ${JSON.stringify(button)} is under the toasts ${JSON.stringify(toasts)}`).toBe(false);
+    }
+  });
+}
+
 test('an open SOS dialog and its message survive a resize across the desktop breakpoint', async ({ app, page }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
   await signedInWithCrew(page, app, 'sosturn');

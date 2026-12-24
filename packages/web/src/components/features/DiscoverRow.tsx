@@ -12,6 +12,7 @@ import {
   resolveFestivalTimeZone,
   topPickedGenres,
 } from '@festie/shared/utils';
+import { useListQuery } from '../../hooks/useListQuery';
 import { useNow } from '../../hooks/useSetStatus';
 import ArtistName, { RowOpenButton } from './ArtistName';
 
@@ -23,8 +24,8 @@ export default function DiscoverRow() {
   const sets = useFestivalStore((s) => s.sets);
   const days = useFestivalStore((s) => s.days);
   const stages = useFestivalStore((s) => s.stages);
-  const { getStageName } = useFestival();
-  const searchQuery = useFestivalStore((s) => s.searchQuery);
+  const searchQuery = useListQuery();
+  const { getStageName } = useFestival(searchQuery);
   const activeStages = useFestivalStore((s) => s.activeStages);
   const activeGenres = useFestivalStore((s) => s.activeGenres);
   const setDetailSet = useUIStore((s) => s.setDetailSet);

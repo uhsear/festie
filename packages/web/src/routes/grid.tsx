@@ -43,6 +43,7 @@ import LowPowerIndicator from '../components/features/LowPowerIndicator';
 import GridToolbar from '../components/grid/GridToolbar';
 import LockscreenEntry from '../components/features/LockscreenEntry';
 import { useGridExport } from '../components/grid/useGridExport';
+import { useListQuery } from '../hooks/useListQuery';
 import { useTimelineFilters } from '../hooks/useTimelineFilters';
 import { useTimelineViewport } from '../hooks/useTimelineViewport';
 import { useNowIndicator } from '../hooks/useNowIndicator';
@@ -78,7 +79,7 @@ function GridViewInner() {
   const days = useFestivalStore((state) => state.days);
   const sets = useFestivalStore((state) => state.sets);
   const lineupLoading = useFestivalStore((state) => state.isLoading);
-  const searchQuery = useFestivalStore((state) => state.searchQuery);
+  const searchQuery = useListQuery();
   const setSelectedDay = useFestivalStore((state) => state.setSelectedDay);
   const setActiveStages = useFestivalStore((state) => state.setActiveStages);
   const setDetailSet = useUIStore((state) => state.setDetailSet);
@@ -91,7 +92,7 @@ function GridViewInner() {
   const allProfiles = useFestivalStore((state) => state.allProfiles);
   const clearPick = usePickClear(useUndoNotifier());
   const { toast } = useToast();
-  const { getStageColor: getStageColorRaw } = useFestival();
+  const { getStageColor: getStageColorRaw } = useFestival(searchQuery);
   const getStageColor = useStageColor(getStageColorRaw);
 
   const {
@@ -103,7 +104,7 @@ function GridViewInner() {
     timedSets,
     timelessSets,
     timeBounds,
-  } = useTimelineFilters();
+  } = useTimelineFilters(searchQuery);
 
   // With an active crew: crew-scoped avatars only (same accessor as the set sheet). Without one: the plain count, as before.
   const crewBySet = useMemo(

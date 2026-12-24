@@ -60,6 +60,24 @@ describe('usePicksPlan', () => {
     expect(result.current.filtersActive).toBe(false);
   });
 
+  it.each([
+    // The phone app calls it without the option: one render per letter, with the list already filtered.
+    [undefined, ['||3', 'b|b|0']],
+    [{ deferSearch: true }, ['||3', 'b||3', 'b|b|0']],
+  ])('filters the rows by listSearch, with options %o', (options, expected) => {
+    const seen: string[] = [];
+    const { result } = renderHook(() => {
+      const plan = usePicksPlan(options);
+      seen.push(`${plan.search}|${plan.listSearch}|${plan.rows.length}`);
+      return plan;
+    });
+    act(() => {});
+    seen.splice(0, seen.length - 1);
+    act(() => result.current.setSearch('b'));
+    expect(seen).toEqual(expected);
+    expect(result.current.filtersActive).toBe(true);
+  });
+
   it('rows update when the store picks change', () => {
     const { result } = renderHook(() => usePicksPlan());
     expect(result.current.rows.filter((r) => r.kind === 'set')).toHaveLength(1);

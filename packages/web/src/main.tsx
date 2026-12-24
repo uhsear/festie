@@ -8,7 +8,7 @@ import { LazyMotion } from 'motion/react';
 import { router } from './router';
 import { startSentry } from './lib/sentry';
 import { ToastProvider } from './lib/toastContext';
-import Toast from './components/layout/Toast';
+import ToastHost, { prefetchToast } from './components/layout/ToastHost';
 import GlobalErrorBoundary from './components/layout/GlobalErrorBoundary';
 import './styles/globals.css';
 
@@ -156,13 +156,14 @@ root.render(
         >
           <ToastProvider>
             <RouterProvider router={router} />
-            <Toast />
+            <ToastHost />
           </ToastProvider>
         </PersistQueryClientProvider>
       </LazyMotion>
     </GlobalErrorBoundary>
   </React.StrictMode>,
 );
+prefetchToast();
 
 // Real User Monitoring — only in production to avoid dev-noise.
 // Backend: POST /api/v1/metrics/web-vitals (routes/client-metrics.js) records

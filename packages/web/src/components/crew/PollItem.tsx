@@ -1,4 +1,3 @@
-import React from 'react';
 import { BellRing, Check, Lock } from 'lucide-react';
 import {
   decisionSetId,
@@ -17,7 +16,6 @@ import SyncMarker from './SyncMarker';
 
 export interface PollItemProps {
   poll: CrewPoll;
-  index: number;
   currentUserId: string;
   isOwner: boolean;
   /** Archived festival: options show as results and the end and remind actions hide. */
@@ -37,7 +35,6 @@ export interface PollItemProps {
 
 export default function PollItem({
   poll,
-  index,
   currentUserId,
   isOwner,
   readOnly = false,
@@ -66,10 +63,7 @@ export default function PollItem({
   const person = (n: number) => (n === 1 ? 'person' : 'people');
 
   return (
-    <div
-      className="stagger-item rounded-xl bg-bg-card border border-border p-3 space-y-2"
-      style={{ '--i': index } as React.CSSProperties}
-    >
+    <div className="rounded-xl bg-bg-card border border-border p-3 space-y-2">
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <h4 className="font-semibold text-text-primary">{poll.question}</h4>

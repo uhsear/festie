@@ -28,6 +28,7 @@ import { useSetStatus } from '../../hooks/useSetStatus';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { mainRegion, useReturnFocus } from '../../hooks/useReturnFocus';
 import { useToast } from '../../lib/toastContext';
+import { keepOpenForToast } from '../../lib/toastPress';
 import { useUndoNotifier } from '../../hooks/useUndoNotifier';
 import { Flag, MapPin, Share2, X } from 'lucide-react';
 import LiveBadge from './LiveBadge';
@@ -148,6 +149,17 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
   useEffect(() => {
     if (autoOpenSpotify && spotifyStatus === 'ready') setSpotifyVisible(true);
   }, [autoOpenSpotify, spotifyStatus]);
+
+  // Toast.tsx puts its keyboard buttons at the foot of the panel, below the fold of a peeking sheet.
+  // They come from another React tree, so the body's onFocusCapture never sees them.
+  useEffect(() => {
+    const panel = closeBtnRef.current?.closest<HTMLElement>('[role="dialog"]');
+    const expand = (e: FocusEvent) => {
+      if ((e.target as Element).closest('[data-toast-keys]')) setSnap(1);
+    };
+    panel?.addEventListener('focusin', expand);
+    return () => panel?.removeEventListener('focusin', expand);
+  }, [closeBtnRef, setSnap]);
 
   // Share the set's own page (festie.us/set/<id>). Where the browser has no share
   // sheet, copy the link instead.
@@ -540,6 +552,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false, ope
           ref={contentRef}
           aria-label="Set detail panel"
           data-focus-sink
+          onPointerDownOutside={keepOpenForToast}
           className="fixed bottom-0 inset-x-0 z-[var(--z-modal)] h-[96dvh] flex flex-col
                      rounded-tl-[24px] rounded-tr-[24px] detail-glass outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua
                      lg:inset-y-0 lg:right-0 lg:left-auto lg:bottom-auto lg:h-dvh

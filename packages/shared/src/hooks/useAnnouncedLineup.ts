@@ -42,18 +42,19 @@ interface UnscheduledCard {
  * (see unscheduledCardEntries). Web and mobile render them with their normal set card.
  *
  * A stage or genre filter that no set can match counts as off, so a stored one does not hide the acts.
- * Pass `filtersNeedSets: false` on a screen that still shows such a filter as on.
+ * Pass `filtersNeedSets: false` on a screen that still shows such a filter as on. `query` replaces the store's
+ * search text, as in useFestival.
  */
 export function useUnscheduledCards(
   model: AnnouncedLineupModel,
-  { filtersNeedSets = true }: { filtersNeedSets?: boolean } = {},
+  { filtersNeedSets = true, query }: { filtersNeedSets?: boolean; query?: string } = {},
 ): UnscheduledCard[] {
   const festivalId = useFestivalStore((s) => s.currentFestival?.id ?? '');
   const stageFilterOn = useFestivalStore(
     (s) => isStageFilterActive(s.activeStages, s.stages.length) && (!filtersNeedSets || hasSetOnStage(s.sets, s.stages)),
   );
   const genreFilterOn = useFestivalStore((s) => s.activeGenres.length > 0 && (!filtersNeedSets || s.sets.length > 0));
-  const searchQuery = useFestivalStore((s) => s.searchQuery);
+  const searchQuery = useFestivalStore((s) => query ?? s.searchQuery);
   const onlyMine = useFestivalStore((s) => s.onlyMine);
   const marks = useFestivalStore(selectMyInterests);
   // A pick changes the picks map but rarely this answer, so subscribe to the answer.

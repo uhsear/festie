@@ -3,6 +3,7 @@ import { useFestivalStore } from '@festie/shared/stores';
 import { useFestival, useViewAs } from '@festie/shared/hooks';
 import { useAnnouncedLineup, useUnscheduledCards } from '@festie/shared/hooks/useAnnouncedLineup';
 import { hasAnyPickOrMark, isStageFilterActive, scheduleEmptyReason, scheduleResultsSummary } from '@festie/shared/utils';
+import { useListQuery } from '../../hooks/useListQuery';
 import { useNow } from '../../hooks/useSetStatus';
 import { cn } from '../../lib/utils';
 
@@ -12,16 +13,16 @@ export default function ScheduleResultsRow() {
   const stages = useFestivalStore((s) => s.stages);
   const activeStages = useFestivalStore((s) => s.activeStages);
   const activeGenres = useFestivalStore((s) => s.activeGenres);
-  const searchQuery = useFestivalStore((s) => s.searchQuery);
+  const searchQuery = useListQuery();
   const onlyMine = useFestivalStore((s) => s.onlyMine);
   const picks = useFestivalStore((s) => s.currentProfile?.picks);
   const marks = useFestivalStore((s) => s.currentProfile?.interests);
   const clearScheduleFilters = useFestivalStore((s) => s.clearScheduleFilters);
-  const { getFilteredSets } = useFestival();
+  const { getFilteredSets } = useFestival(searchQuery);
   const { target } = useViewAs();
   // Cards also lists the acts with no set yet, each as a set card, so the count includes them.
   // The stage chips stay on screen before any set exists, so a pressed one must filter.
-  const entryCards = useUnscheduledCards(useAnnouncedLineup(useNow()), { filtersNeedSets: false });
+  const entryCards = useUnscheduledCards(useAnnouncedLineup(useNow()), { filtersNeedSets: false, query: searchQuery });
 
   const hasAnyPick = hasAnyPickOrMark(picks, marks);
   const stageActive = isStageFilterActive(activeStages, stages.length);

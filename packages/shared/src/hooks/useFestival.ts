@@ -13,14 +13,15 @@ interface UseFestivalReturn {
   getStageName: (stageId: string) => string | undefined;
 }
 
-export function useFestival(): UseFestivalReturn {
+/** `query` replaces the store's search text, so a screen can filter by a deferred copy and let the typed letter paint first. */
+export function useFestival(query?: string): UseFestivalReturn {
   const days = useFestivalStore((state) => state.days);
   const sets = useFestivalStore((state) => state.sets);
   const stages = useFestivalStore((state) => state.stages);
   const selectedDay = useFestivalStore((state) => state.selectedDay);
   const activeStages = useFestivalStore((state) => state.activeStages);
   const activeGenres = useFestivalStore((state) => state.activeGenres);
-  const searchQuery = useFestivalStore((state) => state.searchQuery);
+  const searchQuery = useFestivalStore((state) => query ?? state.searchQuery);
   const onlyMine = useFestivalStore((state) => state.onlyMine);
   // "My picks" is the only filter that reads the profile. Off, a pick or a mark must not make a new
   // getFilteredSets, which would resort the whole day.
