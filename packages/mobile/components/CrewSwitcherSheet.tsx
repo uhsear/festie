@@ -47,9 +47,9 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
 
-  // Every open starts fresh in the requested mode.
+  // Every open starts fresh in the requested mode. The reset also runs on close, or the next open would
+  // first mount the last form, whose field raises the keyboard.
   useEffect(() => {
-    if (!visible) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- every open resets the form
     setMode(initialMode);
     setCode('');
@@ -94,7 +94,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
 
   return (
     <SheetShell visible={visible} onClose={onClose} backdropLabel="Close" maxHeight="85%" keyboardAvoiding>
-      <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {mode === 'create' ? 'Create a crew' : mode === 'join' ? 'Join a crew' : 'Your crews'}
       </Text>
       {mode === 'list' ? (
@@ -145,7 +145,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
         </>
       ) : mode === 'create' ? (
         <>
-          <CreateCrewForm onCreated={onClose} />
+          <CreateCrewForm onCreated={onClose} autoFocus />
           <Button label="Back" variant="ghost" onPress={() => setMode('list')} />
         </>
       ) : (

@@ -197,6 +197,8 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
           <Text style={styles.fieldLabel}>Item</Text>
           <TextField
             style={styles.fieldFlush}
+            // A failed add reopens the form with its label, and must not raise the keyboard on its own.
+            autoFocus={!label}
             placeholder="Tent, cooler, sunscreen…"
             value={label}
             onChangeText={setLabel}

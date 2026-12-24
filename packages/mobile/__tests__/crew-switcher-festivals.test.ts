@@ -18,6 +18,29 @@ describe('crew switcher festival headings', () => {
   });
 });
 
+describe('crew sheet forms and titles', () => {
+  const sheet = read('components/CrewSwitcherSheet.tsx');
+
+  it.each(['CrewSwitcherSheet', 'HandOverSheet', 'InviteQRSheet'])('%s reads its title as a heading', (name) => {
+    expect(read(`components/${name}.tsx`)).toMatch(/<Text style=\{styles\.title\} accessibilityRole="header"/);
+  });
+
+  it('focuses the crew name here, but on the crew page only when asked to', () => {
+    expect(sheet).toContain('<CreateCrewForm onCreated={onClose} autoFocus />');
+    expect(read('components/crew/CrewNoCrewView.tsx')).toContain("<CreateCrewForm autoFocus={pendingStart === 'create'} />");
+  });
+
+  it('goes back to the list on close too, so the next open does not mount a focused form first', () => {
+    expect(sheet).toMatch(/useEffect\(\(\) => \{\s*(?:\/\/[^\n]*\s*)*setMode\(initialMode\);/);
+  });
+
+  it('gives the missing name as the button hint only', () => {
+    const form = read('components/CreateCrewForm.tsx');
+    expect(form.match(/\{disabledReason\}/g)).toBeNull();
+    expect(form).toContain('accessibilityHint={!canSubmit && !busy ? (disabledReason ?? undefined) : undefined}');
+  });
+});
+
 describe('crew switcher at large text', () => {
   const sheet = read('components/CrewSwitcherSheet.tsx');
 
