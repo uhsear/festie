@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WrapCard, WrapCaughtSet, WrapFestival, WrapPlannedSet, WrapRatedSet, WrapResponse } from '../types/wrap';
-import { artistOf, buildWrapCards, historyFacts, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, wrapByline, wrapPosterKicker } from './wrap';
+import { artistOf, buildWrapCards, historyFacts, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, wrapByline, wrapHandle, wrapPosterKicker } from './wrap';
 
 const festival: WrapFestival = {
   id: 'f1',
@@ -409,6 +409,14 @@ describe('isWrapUpcoming', () => {
     expect(isWrapUpcoming(festival, new Date(Date.UTC(2026, 3, 1, 12, 0)))).toBe(true);
     expect(isWrapUpcoming(festival, new Date(Date.UTC(2026, 3, 25, 12, 0)))).toBe(false);
     expect(isWrapUpcoming(festival, new Date(Date.UTC(2026, 4, 5, 12, 0)))).toBe(false);
+  });
+});
+
+describe('wrapHandle', () => {
+  it('writes the @name only when it is shown and known', () => {
+    expect(wrapHandle('asir', true)).toBe('@asir');
+    expect(wrapHandle('asir', false)).toBeNull();
+    expect(wrapHandle(undefined, true)).toBeNull();
   });
 });
 

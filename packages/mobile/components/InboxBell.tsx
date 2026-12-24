@@ -25,7 +25,7 @@ export default function InboxBell() {
       borderless
     >
       <View>
-        <Ionicons name="notifications-outline" size={t.iconSize.lg} color={t.colors.text.secondary} />
+        <Ionicons name="notifications-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         {label ? (
           <CountBadge style={styles.countBadge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {label}

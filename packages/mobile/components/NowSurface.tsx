@@ -210,7 +210,7 @@ export function NowHero({
   } else if (!lineupMode && todayCount === 0) {
     body = (
       <Quiet
-        icon="star-outline"
+        icon={CONCEPT_IONICON.picks}
         title="No picks today"
         body={
           next
@@ -246,7 +246,7 @@ export function NowHero({
         <View style={s.nextRow}>
           {stage ? (
             <View style={s.walk}>
-              <Ionicons name="walk-outline" size={iconSize.sm} color={t.colors.accent.aqua} />
+              <Ionicons name="footsteps-outline" size={iconSize.sm} color={t.colors.accent.aqua} />
               <Text style={s.walkText}>{walk ? `Head to ${stage} · ${walk.label}` : `Head to ${stage}`}</Text>
             </View>
           ) : null}

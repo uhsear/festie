@@ -11,7 +11,7 @@ import { fetchCrewWrap, fetchWrap, isApiClientError, mapErrorToUserMessage } fro
 import { useFestivalDataStore, useCrewStore, useAuthStore, useUIStore } from '@festie/shared/stores';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { artistTargetFromName } from '@festie/shared/utils/artistSheet';
-import { artistOf, buildWrapCards, crewAwardRows, crewWrapCaption, crewWrapView, CREW_SHARE_LOCKED, formatAmount, LOVED_SECTION_LABEL, lovedTogetherLabel, overlapText, isWrapUnlocked, festivalLoadState, lovedByLabel, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapCardShareText, crewWrapShareText, withLink, buildFestivalPageUrl, buildHomeUrl } from '@festie/shared/utils';
+import { artistOf, buildWrapCards, crewAwardRows, crewWrapCaption, crewWrapView, CREW_SHARE_LOCKED, formatAmount, LOVED_SECTION_LABEL, lovedTogetherLabel, overlapText, isWrapUnlocked, festivalLoadState, lovedByLabel, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapHandle, wrapCardShareText, crewWrapShareText, withLink, buildFestivalPageUrl, buildHomeUrl } from '@festie/shared/utils';
 import type { WrapResponse } from '@festie/shared/types';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
@@ -160,7 +160,7 @@ export default function WrapScreen() {
   const festivalName = data?.festival.name ?? '';
   const wrapUrl = useWrapUrl(festivalId);
   const byline = data ? wrapByline(data.festival, username, showHandle) : null;
-  const handle = showHandle && username ? `@${username}` : null;
+  const handle = wrapHandle(username, showHandle);
   const current = cards[Math.min(cardIndex, Math.max(cards.length - 1, 0))];
   const shownTab = !tabChosen && loaded?.key === wrapKey && loaded.openOnCrew ? 'crew' : tab;
 
@@ -1106,25 +1106,6 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('title'),
     color: t.colors.text.primary,
   },
-  leadCard: {
-    padding: t.spacing[4],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-    gap: t.spacing[1],
-    marginBottom: t.spacing[2],
-  },
-  leadArtist: {
-    ...typeStyle('heading'),
-    color: t.colors.text.primary,
-  },
-  rank: {
-    ...typeStyle('label'),
-    width: 20,
-    textAlign: 'right',
-    color: t.colors.text.muted,
-  },
   ratingTag: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1186,35 +1167,6 @@ const useStyles = makeStyles((t) => ({
   previewCaption: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    padding: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-    marginBottom: t.spacing[2],
-  },
-  topInfo: {
-    flex: 1,
-    gap: t.spacing[1],
-  },
-  topMeta: {
-    ...typeStyle('caption'),
-    // Load-bearing (rank + stage name), not decorative — bumped from muted for contrast.
-    color: t.colors.text.secondary,
-  },
-  topArtist: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-  },
-  topNote: {
-    ...typeStyle('caption'),
-    fontStyle: 'italic',
-    color: t.colors.text.secondary,
   },
   allRow: {
     flexDirection: 'row',

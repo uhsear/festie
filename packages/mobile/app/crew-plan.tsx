@@ -259,7 +259,7 @@ export default function CrewPlanScreen() {
         {!hub.isPast && hub.mix.length > 0 ? (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
-              <Ionicons name="people" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
+              <Ionicons name="people-outline" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
               <Text style={styles.cardTitle} accessibilityRole="header">Crew mix</Text>
             </View>
             {hub.mix.map((e) => <CrewMixRow key={e.set.id} set={e.set} text={crewPickCountLabel(e.count, 'want')} />)}
@@ -269,7 +269,7 @@ export default function CrewPlanScreen() {
         {hub.whereabouts.length > 0 ? (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
-              <Ionicons name="navigate" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
+              <Ionicons name="navigate-outline" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
               <Text style={styles.cardTitle} accessibilityRole="header">Where everyone is</Text>
             </View>
             {hub.whereabouts.map((w) => (

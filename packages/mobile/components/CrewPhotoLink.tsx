@@ -205,7 +205,7 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, readOnly = false 
             accessibilityRole="button"
             accessibilityLabel="Edit crew photo album link"
           >
-            <Ionicons name="pencil" size={t.iconSize.compact} color={t.colors.text.secondary} />
+            <Ionicons name="pencil-outline" size={t.iconSize.compact} color={t.colors.text.secondary} />
           </AppPressable>
         )}
       </View>

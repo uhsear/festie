@@ -51,7 +51,7 @@ import { useScrollProgress } from '../hooks/useScrollProgress';
 import { useNow } from '../hooks/useSetStatus';
 import { useStageColor } from '../hooks/useStageColor';
 import { useAnnouncedLineup } from '@festie/shared/hooks/useAnnouncedLineup';
-import { CalendarX, Music, Filter } from 'lucide-react';
+import { CalendarX, Music, SlidersHorizontal } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
 import { CONCEPT_ICON } from '../lib/conceptIcons';
 import { cn } from '../lib/utils';
@@ -355,7 +355,7 @@ function GridViewInner() {
     return (
       <RefreshableView {...refreshable}>
         <EmptyState
-          icon={<Filter className="w-9 h-9" aria-hidden="true" />}
+          icon={<SlidersHorizontal className="w-9 h-9" aria-hidden="true" />}
           title={COPY.grid.stagesFilteredTitle}
           description={COPY.grid.stagesFilteredBody}
           cta={{ label: COPY.grid.showAllStages, onClick: () => setActiveStages([]) }}

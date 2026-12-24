@@ -41,7 +41,7 @@ const prefetchActions = () => {
   lazyCalendar.prefetch();
   lazyScheduleImage.prefetch();
 };
-import { CalendarX, ChevronDown, Search, X, Share2, Ellipsis, Filter } from 'lucide-react';
+import { CalendarX, ChevronDown, Search, X, Share2, Ellipsis, SlidersHorizontal } from 'lucide-react';
 import Button from '../components/ui/Button';
 import { createLazyMount } from '../lib/lazyMount';
 import { useToast } from '../lib/toastContext';
@@ -385,7 +385,7 @@ function PicksViewInner() {
                 filtersOpen ? 'border-accent-aqua text-accent-aqua' : 'border-border text-text-secondary hover:bg-bg-card-hover',
               )}
             >
-              <Filter className="w-4 h-4" aria-hidden="true" />
+              <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
               {filterCount > 0 && (
                 <CountBadge tone="solid" className="absolute -right-1 -top-1" aria-hidden="true">
                   {filterCount}

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -9,6 +9,15 @@ describe('T13 tabs, picks, wrap, account and clash words', () => {
   it('tab layout no longer uses the star for Picks', () => {
     expect(read('app/(tabs)/_layout.tsx')).not.toContain("'star'");
     expect(read('app/(tabs)/_layout.web.tsx')).not.toContain('star');
+  });
+  it('no screen in either app draws an icon-font star: the star means Must, drawn by the priority symbols', () => {
+    const sources = (dir: string) =>
+      (readdirSync(join(root, dir), { recursive: true }) as string[])
+        .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f))
+        .map((f) => join(dir, f));
+    const phone = [...sources('app'), ...sources('components')].filter((f) => /['"]star(-outline|-half)?['"]/.test(read(f)));
+    const web = sources('../web/src').filter((f) => /import\s*\{[^}]*\bStar\b[^}]*\}\s*from\s*'lucide-react'/.test(read(f)));
+    expect([...phone, ...web]).toEqual([]);
   });
   it('each tab draws the outline at rest and the solid cut when selected, tinted by the bar', () => {
     const src = read('app/(tabs)/_layout.tsx');

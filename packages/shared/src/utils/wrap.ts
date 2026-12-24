@@ -134,8 +134,13 @@ export function historyFacts(row: LifetimeResponse['byFestival'][number]): strin
   ];
 }
 
+/** The "@name" that opens the byline, or null when the person hides it. */
+export function wrapHandle(username: string | null | undefined, showHandle: boolean): string | null {
+  return showHandle && username ? `@${username}` : null;
+}
+
 export function wrapByline(festival: WrapFestival, username: string | null, showHandle: boolean): string | null {
-  const handle = showHandle && username ? `@${username}` : null;
+  const handle = wrapHandle(username, showHandle);
   const dates = formatFestivalDateRange(festival.days[0]?.date, festival.days[festival.days.length - 1]?.date);
   const parts = [handle, dates].filter((p): p is string => !!p);
   return parts.length ? parts.join(' · ') : null;

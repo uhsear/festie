@@ -37,7 +37,7 @@ import type { ThemePreference } from '@festie/shared/stores';
  *   sm: 16       — in-line action icons (buttons, tab icons)
  *   action: 18   — row-action icons (most-used size in the app)
  *   md: 20       — medium stand-alone controls
- *   lg: 24       — screen-level leading icons, header icons
+ *   lg: 24       — screen-level leading icons; in headers only the back arrow (header actions are md)
  *   xl: 48       — empty-state icons
  *   hero: 64     — empty-state hero icons
  */

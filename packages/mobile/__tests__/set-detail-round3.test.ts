@@ -249,7 +249,7 @@ describe('mobile set detail sheet, design sweep round 3', () => {
 
   it('uses AppPressable for the reminder panel, chips and status actions', () => {
     expect(screen).not.toMatch(/<TouchableOpacity\s+style=\{(styles\.panelButton|styles\.statusAction|\[\s*styles\.reminderChip)/);
-    expect(screen).toContain("canRemind ? 'notifications-outline' : 'create-outline'");
+    expect(screen).toContain("canRemind ? 'notifications-outline' : 'document-text-outline'");
   });
 
   it('imports only declared deps and shared subpaths', () => {

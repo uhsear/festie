@@ -24,6 +24,7 @@ import {
 } from '@festie/shared/stores';
 import AppPressable from '../../components/AppPressable';
 import { useOfflineMapStatus } from '../../hooks/useOfflineDownload';
+import { CONCEPT_IONICON } from '../../lib/conceptIcons';
 import {
   usePickActions,
   useCanPick,
@@ -783,7 +784,7 @@ export default function TimelineScreen() {
     const copy = scheduleEmptyCopy(reason, selectedDayLabel ?? COPY.schedule.thisDay, viewAs.target?.name);
     return (
       <EmptyState
-        icon={reason === 'picks' || reason === 'viewAs' ? 'star-outline' : 'filter-outline'}
+        icon={reason === 'picks' || reason === 'viewAs' ? CONCEPT_IONICON.picks : 'options-outline'}
         title={copy.title}
         message={copy.message}
         action={copy.actionLabel ? { label: copy.actionLabel, onPress: () => undoScheduleFilter(reason) } : undefined}

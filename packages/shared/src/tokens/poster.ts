@@ -30,7 +30,7 @@ export const POSTER = {
     /** Room for a name beside the rating icon, and beside a count such as "12 of 14". */
     nameWidth: 724, countNameWidth: 580,
     subGap: 24, sectionGap: 52, crewRowMin: 92, crewRowPad: 10,
-    /** `footerHeight` holds a two-line festival name and the byline. Over `festivalChars` the name takes the small size. */
+    /** `footerHeight` holds a two-line festival name and a one-line byline. The name takes the small size over `festivalChars`, and under a two-line byline to stay clear of the body. */
     footerBottom: 72, footerHeight: 163, footerGap: 40, festivalChars: 22,
     /** The name drawing has empty space around it: the inset puts its letters on the margin. */
     markSize: 82, markInset: -14,

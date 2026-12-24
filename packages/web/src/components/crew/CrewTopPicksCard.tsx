@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Star } from 'lucide-react';
+// The picks sign (CONCEPT_ICON.picks), imported alone so this card does not load every concept icon.
+import { ListChecks } from 'lucide-react';
 import { useCrewHub } from '@festie/shared/hooks';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { artistDisplayName, crewPickCountLabel, CREW_TOP_PICKS_TITLE, type CrewMixEntry } from '@festie/shared/utils';
@@ -70,7 +71,7 @@ export default function CrewTopPicksCard({
   return (
     <Card padding="md">
       <Card.Header className={CARD_HEADER}>
-        <Star className={CARD_ICON} aria-hidden="true" />
+        <ListChecks className={CARD_ICON} aria-hidden="true" />
         <Heading className={CARD_TITLE}>{CREW_TOP_PICKS_TITLE}</Heading>
       </Card.Header>
       <Card.Body className="space-y-2">

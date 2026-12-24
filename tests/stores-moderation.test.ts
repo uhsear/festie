@@ -124,6 +124,40 @@ describe('moderation store', { skip }, () => {
     }
   });
 
+  test('listReportsSent names the festival and the set, and no id, note or decision maker', async () => {
+    const setId = `${run}-sent-set`;
+    await pool.query(`INSERT INTO festival_stages (festival_id, id, name, color, sort_order) VALUES ($1, 'st-sent', 'Second', '#ff3366', 1)`, [festId]);
+    await pool.query(`INSERT INTO festival_sets (id, festival_id, day_index, artist, stage_id) VALUES ($1, $2, 0, 'Artist Y', 'st-sent')`, [setId, festId]);
+    await store.createSetReport({ id: `${run}q-set`, reporterId: c, reporterUsername: c, festivalId: festId, setId, reason: 'cancelled', details: 'x' });
+    await store.createReport({ id: `${run}q-member`, reporterId: c, reportedUserId: b, reporterUsername: c, reportedUsername: b, crewId, crewName: 'Crew', reason: 'spam', details: 'y' });
+    await store.resolveReport({ id: `${run}q-member`, status: 'actioned', note: 'warned', adminId: a });
+
+    const sent = (await store.listReportsSent(c)).filter((r) => r.id.startsWith(`${run}q-`));
+    const byId = Object.fromEntries(sent.map(({ createdAt: _createdAt, ...r }) => [r.id, r]));
+    assert.deepEqual(byId, {
+      [`${run}q-set`]: {
+        id: `${run}q-set`, reportedUsername: '', crewName: '', festivalName: 'Mod Fest', setLabel: 'Mod Fest - Artist Y', reason: 'cancelled', details: 'x', status: 'open',
+      },
+      [`${run}q-member`]: {
+        id: `${run}q-member`, reportedUsername: b, crewName: 'Crew', festivalName: null, setLabel: '', reason: 'spam', details: 'y', status: 'actioned',
+      },
+    });
+  });
+
+  test('listReportsSent leaves out the name of a festival that is not public any more', async () => {
+    const nameNow = async () => (await store.listReportsSent(c)).find((r) => r.id === `${run}q-set`)?.festivalName;
+    const { rows } = await pool.query('SELECT published_at FROM festivals WHERE id = $1', [festId]);
+    try {
+      await pool.query('UPDATE festivals SET published_at = NULL WHERE id = $1', [festId]);
+      assert.equal(await nameNow(), null);
+      await pool.query('UPDATE festivals SET published_at = NOW(), deleted_at = NOW() WHERE id = $1', [festId]);
+      assert.equal(await nameNow(), null);
+    } finally {
+      await pool.query('UPDATE festivals SET published_at = $2, deleted_at = NULL WHERE id = $1', [festId, rows[0].published_at]);
+    }
+    assert.equal(await nameNow(), 'Mod Fest');
+  });
+
   test('listReportsSent lists only the reporter, and the purge deletes only reports past the window', async () => {
     const base = { reportedUserId: c, reporterUsername: a, reportedUsername: c, crewId, crewName: 'Crew', reason: 'harassment' as const, details: 'd' };
     await store.createReport({ ...base, id: `${run}p-new`, reporterId: b });

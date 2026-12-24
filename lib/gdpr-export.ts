@@ -4,19 +4,21 @@
 import { collectAuthoredRecords } from './account-export-records';
 import { isoOrNull } from './db/connection';
 import type { Identity } from './db/stores/identities';
+import { buildAvatarUrl } from './helpers/export-utils';
 import type { RouteDeps } from './types';
 
 /**
  * Collect all user data for GDPR export (exportVersion 1.2). Gathers the
- * account (email, display name, date of birth, payment handles, sharing
- * settings), profiles with picks, notes and reminders, device tokens, crews,
- * sessions with their device label, notification preferences, topic
- * subscriptions, linked Google, Apple and Discord sign-ins, and the
- * crew statuses the user has posted (with their stored location). Then the
- * records the user wrote (lib/account-export-records.ts): ratings, caught
- * sets, followed festivals, expenses, polls created, poll votes, packing
- * items, ride offers and seats, meeting points, crew activity, calendar feeds,
- * payment reminders sent, crew days and meet-up "I'll be there" taps.
+ * account (email and when it was verified, display name, date of birth, terms
+ * acceptance, photo address, payment handles, sharing settings), profiles with
+ * picks, notes and reminders, device tokens, crews, sessions with their device
+ * label, notification preferences, topic subscriptions, linked Google, Apple
+ * and Discord sign-ins, and the crew statuses the user has posted (with their
+ * stored location). Then the records the user wrote
+ * (lib/account-export-records.ts): ratings, caught sets, followed festivals,
+ * expenses, polls created, poll votes, packing items, ride offers and seats,
+ * meeting points, crew activity, calendar feeds, payment reminders sent, crew
+ * days and meet-up "I'll be there" taps.
  */
 export async function collectGdprData(
   userId: string,
@@ -29,12 +31,18 @@ export async function collectGdprData(
     venmoHandle?: string | null;
     cashappCashtag?: string | null;
     paypalHandle?: string | null;
+    tosAcceptedAt?: string | null;
+    tosVersion?: number | null;
+    emailVerifiedAt?: string | null;
+    avatarKey?: string | null;
+    avatarVersion?: string | number | null;
     createdAt?: string;
     updatedAt?: string;
   },
   deps: RouteDeps,
 ) {
-  const { stores, log } = deps;
+  const { stores, log, config } = deps;
+  const avatarPath = buildAvatarUrl(currentUser);
 
   // GDPR dump is an open-ended, section-by-section accumulator over loosely
   // typed store rows; its shape is the export contract, not a domain type.
@@ -57,6 +65,12 @@ export async function collectGdprData(
       },
       createdAt: currentUser.createdAt,
       updatedAt: currentUser.updatedAt,
+      tosAcceptedAt: currentUser.tosAcceptedAt,
+      tosVersion: currentUser.tosVersion,
+      // null while the email is not verified
+      emailVerifiedAt: currentUser.emailVerifiedAt,
+      // Absolute, because the file is read outside the app. Left out when there is no photo.
+      ...(avatarPath && { avatarUrl: `${config.PUBLIC_ORIGIN}${avatarPath}` }),
     },
     profiles: [],
     deviceTokens: [],

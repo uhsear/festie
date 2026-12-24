@@ -8,6 +8,7 @@ import { COPY } from '@festie/shared/constants';
 import type { FestivalSet } from '@festie/shared/types';
 import { useTokens, makeStyles, typeStyle, iconSize } from '../../hooks/useTokens';
 import { useNow } from '../../hooks/useNow';
+import { CONCEPT_IONICON } from '../../lib/conceptIcons';
 import AppPressable from '../AppPressable';
 import Button from '../Button';
 import { ArtistNameRuns, artistOpenActions } from '../ArtistName';
@@ -50,7 +51,7 @@ export default function CrewTopPicksCard({ fallback = null }: { fallback?: React
   return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
-        <Ionicons name="star-outline" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
+        <Ionicons name={CONCEPT_IONICON.picks} size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
         <Text style={styles.cardTitle} accessibilityRole="header">{CREW_TOP_PICKS_TITLE}</Text>
       </View>
       {hub.howWeDid.length === 0 ? (

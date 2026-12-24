@@ -178,7 +178,7 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
         {storedPlanB ? <Text style={styles.hint}>{planBLine(storedPlanB)}</Text> : null}
         <Text style={styles.hint}>{COPY.homeBase.hint}</Text>
       </View>
-      {isOwner ? <Ionicons name="pencil" size={t.iconSize.compact} color={t.colors.text.secondary} /> : null}
+      {isOwner ? <Ionicons name="pencil-outline" size={t.iconSize.compact} color={t.colors.text.secondary} /> : null}
     </>
   );
 

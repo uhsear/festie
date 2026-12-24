@@ -51,7 +51,7 @@ export default function PhaseHomeActions({ actions, onDismiss, compact }: PhaseH
         if (a.kind === 'hint' || a.key === 'first-pick') {
           return (
             <View key={a.key} testID={`phase-action-${a.key}`} style={compact ? styles.chipCompact : styles.chip} accessible accessibilityLabel={a.a11y}>
-              <Ionicons name="star-outline" size={t.iconSize.sm} color={t.colors.text.secondary} />
+              <Ionicons name={CONCEPT_IONICON.picks} size={t.iconSize.sm} color={t.colors.text.secondary} />
               <Text style={styles.chipText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {a.label + '\u00A0'}
               </Text>

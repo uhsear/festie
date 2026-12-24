@@ -627,7 +627,7 @@ export default function AdminScreen() {
                       <View style={styles.rowActions}>
                         {(
                           [
-                            { label: 'Edit', icon: 'create-outline', path: 'festival-edit', a11y: `Edit ${f.name}` },
+                            { label: 'Edit', icon: 'pencil-outline', path: 'festival-edit', a11y: `Edit ${f.name}` },
                             {
                               label: 'Import',
                               icon: 'cloud-upload-outline',

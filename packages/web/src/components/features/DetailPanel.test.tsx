@@ -789,6 +789,22 @@ describe('DetailPanel', () => {
     expect(mockSaveNote).toHaveBeenCalledWith({ festivalId: 'fest-1', setId: 'set-1', note: 'meet at the rail' });
   });
 
+  it('redraws nothing outside the note while it is typed in, and keeps the draft while closed', () => {
+    render(<DetailPanel {...defaultProps} />);
+    const expander = screen.getByRole('button', { name: /Remind me/ });
+    fireEvent.click(expander);
+    const note = screen.getByLabelText('Your note');
+    fireEvent.focus(note); // grows the sheet, which redraws the panel once
+    // The panel body reads this hook once per render.
+    vi.mocked(useDetailPanelData).mockClear();
+    fireEvent.change(note, { target: { value: 'meet' } });
+    fireEvent.change(note, { target: { value: 'meet at the rail' } });
+    expect(useDetailPanelData).not.toHaveBeenCalled();
+    fireEvent.click(expander);
+    fireEvent.click(expander);
+    expect(screen.getByLabelText('Your note')).toHaveValue('meet at the rail');
+  });
+
   it('calls saveReminder when a reminder option is selected', async () => {
     const user = userEvent.setup();
     render(<DetailPanel {...defaultProps} />);

@@ -57,7 +57,7 @@ const ACTIVITY_ICON: Record<string, IconName> = {
   'home-base-updated': 'home-outline',
   'meeting-point-added': 'location',
   'meeting-point-removed': 'location-outline',
-  'crew-updated': 'create-outline',
+  'crew-updated': 'pencil-outline',
   sos_raised: 'alert-circle',
   sos_cleared: 'shield-checkmark-outline',
   'checkin-started': 'timer-outline',
