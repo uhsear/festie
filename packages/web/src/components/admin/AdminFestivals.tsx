@@ -369,7 +369,12 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     if (firstMissing) {
       setShowRequired(true);
       // After the render, so the field already carries its message when a screen reader lands on it.
-      setTimeout(() => document.getElementById(`festival-${firstMissing}`)?.focus(), 0);
+      setTimeout(() => {
+        const input = document.getElementById(`festival-${firstMissing}`);
+        input?.focus();
+        // focus() alone can leave the field and its message under the sticky headers or the save bar.
+        input?.scrollIntoView?.({ block: 'center' });
+      }, 0);
       return;
     }
 

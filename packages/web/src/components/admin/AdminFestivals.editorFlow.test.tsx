@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { ApiClientError } from '@festie/shared/services/api';
 import type { ManageOrganization } from '@festie/shared/services/organizer';
@@ -118,6 +118,12 @@ describe('AdminFestivals with the real edit form', () => {
   });
 
   it('marks and focuses the first missing field of a refused save, and clears each message once filled', async () => {
+    // jsdom has no scrollIntoView.
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    onTestFinished(() => {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    });
     render();
     await waitFor(() => expect(nameInput().value).toBe('Fest'));
     const name = nameInput();
@@ -127,6 +133,8 @@ describe('AdminFestivals with the real edit form', () => {
     expect(location).not.toHaveAttribute('aria-invalid');
     fireEvent.click(screen.getByRole('button', { name: 'Save 2 changes' }));
     await waitFor(() => expect(name).toHaveFocus());
+    expect(scroll.mock.contexts.at(-1)).toBe(name);
+    expect(scroll).toHaveBeenLastCalledWith({ block: 'center' });
     expect(mockPut).not.toHaveBeenCalled();
     expect(name).toHaveAccessibleDescription('Festival name is required.');
     expect(location).toHaveAccessibleDescription('Location is required.');
@@ -136,6 +144,7 @@ describe('AdminFestivals with the real edit form', () => {
     expect(screen.queryByText('Festival name is required.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save 2 changes' }));
     await waitFor(() => expect(location).toHaveFocus());
+    expect(scroll.mock.contexts.at(-1)).toBe(location);
     fireEvent.change(location, { target: { value: 'There' } });
     expect(location).not.toHaveAttribute('aria-invalid');
   });
