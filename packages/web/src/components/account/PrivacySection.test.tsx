@@ -86,12 +86,11 @@ describe('PrivacySection', () => {
     expect(useModerationStore.getState().unblock).toHaveBeenCalledWith('u2');
   });
 
-  it('renders the six labels and the guarantee line, without the price line', async () => {
+  it('renders the four labels and the guarantee line, without the public page, which has its own section, or the price line', async () => {
     renderWithQueryClient(<PrivacySection />);
     await waitFor(() => expect(mockFetchStatus).toHaveBeenCalled());
+    expect(screen.queryByText(PRIVACY_COPY.publicPage.label)).not.toBeInTheDocument();
     for (const label of [
-      PRIVACY_COPY.publicPage.label,
-      PRIVACY_COPY.picksLinks.label,
       PRIVACY_COPY.paymentHandles.label,
       PRIVACY_COPY.liveLocation.label,
       PRIVACY_COPY.statusLocation.label,

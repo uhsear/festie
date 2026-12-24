@@ -22,14 +22,11 @@ describe('buildPrivacySummary', () => {
     const r = buildPrivacySummary(input());
     expect(r.canStop).toBe(false);
     expect(r.rows.map((x) => x.key)).toEqual([
-      'publicPage',
-      'picksLinks',
       'paymentHandles',
       'liveLocation',
       'statusLocation',
       'profile',
     ]);
-    expect(row(r, 'publicPage').value).toBe(C.publicPage.off);
     expect(row(r, 'paymentHandles').value).toBe(C.paymentHandles.none);
     expect(row(r, 'liveLocation').value).toBe(C.liveLocation.off);
     expect(row(r, 'statusLocation').value).toBe(C.statusLocation.off);
@@ -47,10 +44,16 @@ describe('buildPrivacySummary', () => {
     expect(off.canStop).toBe(false);
   });
 
-  it('public page and two handles', () => {
-    const r = buildPrivacySummary(input({ user: { publicSchedule: true, venmoHandle: 'v', paypalHandle: 'p' } }));
+  it('a public page has no row, because its own switch says it, but can be stopped', () => {
+    const r = buildPrivacySummary(input({ user: { publicSchedule: true } }));
     expect(r.canStop).toBe(true);
-    expect(row(r, 'publicPage').active).toBe(true);
+    expect(r.rows).toEqual(buildPrivacySummary(input()).rows);
+  });
+
+  it('two handles', () => {
+    const r = buildPrivacySummary(input({ user: { venmoHandle: 'v', paypalHandle: 'p' } }));
+    expect(r.canStop).toBe(false);
+    expect(row(r, 'paymentHandles').active).toBe(true);
     expect(row(r, 'paymentHandles').value).toBe('Your crews see Venmo · PayPal.');
   });
 
@@ -117,8 +120,6 @@ describe('buildPrivacySummary', () => {
 
   it('gives a short word only to rows that lose no fact by it', () => {
     expect(shorts(buildPrivacySummary(input({ discordSharing: false })))).toEqual({
-      publicPage: undefined,
-      picksLinks: undefined,
       paymentHandles: 'None',
       liveLocation: 'Off on this device',
       statusLocation: undefined,
@@ -139,10 +140,11 @@ describe('buildPrivacySummary', () => {
     expect(r.rows.filter((x) => x.short !== undefined)).toEqual([]);
   });
 
-  it('says on the row itself who sees picks and what an offline status can carry', () => {
+  it('says who sees picks, by crew and by shared link, and what an offline status can carry', () => {
     const r = buildPrivacySummary(input());
-    expect(row(r, 'publicPage').value).toBe(C.publicPage.off);
-    expect(row(r, 'publicPage').short).toBeUndefined();
+    expect(row(r, 'profile').value).toMatch(/^Your crews see them and your picks\./);
+    expect(row(r, 'profile').short).toBeUndefined();
+    expect(C.resetLinks.hint).toContain("Anyone with a picks link can see that festival's picks.");
     expect(row(r, 'statusLocation').value).toBe(C.statusLocation.off);
     expect(row(r, 'statusLocation').short).toBeUndefined();
   });
