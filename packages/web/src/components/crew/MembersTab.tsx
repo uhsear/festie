@@ -177,7 +177,6 @@ export default function MembersTab({
           <Button variant="secondary" onClick={onDeleteCrew} className={`min-h-11 text-sm ${dangerOutline}`}>
             <Trash2 className="w-4 h-4" aria-hidden="true" /> Delete crew…
           </Button>
-          <p className="text-xs text-text-muted">Deletes the crew for everyone.</p>
         </section>
       )}
       </div>

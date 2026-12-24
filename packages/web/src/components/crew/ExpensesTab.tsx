@@ -651,7 +651,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
         <EmptyState
           compact
           title="No expenses yet"
-          description={`Add the first one, for example: Gas, ${formatAmount(60, currency)}, split 4 ways.`}
+          description={crewFormCopy.expense.emptyHint}
         />
       ) : visibleExpenses.length === 0 ? (
         <EmptyState

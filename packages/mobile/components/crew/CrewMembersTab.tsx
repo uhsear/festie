@@ -178,26 +178,40 @@ export default function CrewMembersTab({
     const isSelf = member.userId === user.id;
     return isOwner && !readOnly && !rowIsOwner && !isSelf;
   };
-  // Cancels the current code, so it sits apart from Share. With an expired code it is the invite card's only button.
-  const newCodeButton = isOwner ? (
+  const hasTotem = !!(crew.totem_emoji || crew.totem_name);
+  const newCodeProps = {
+    testID: 'crew-action-regenerate-invite',
+    onPress: () => handleRegenerate(crew.id),
+    accessibilityHint: 'The old code stops working.',
+  };
+  // Cancels the current code, so it looks quieter than Share. With an expired code it is the invite card's only button.
+  const newCodeButton = !isOwner ? null : inviteExpired ? (
     <AppPressable
-      testID="crew-action-regenerate-invite"
-      onPress={() => handleRegenerate(crew.id)}
+      {...newCodeProps}
       disabled={regenBusy}
-      style={inviteExpired ? styles.inviteActionButton : styles.overlapToggle}
+      style={styles.inviteActionButton}
       activeOpacity={0.7}
       accessibilityRole="button"
-      accessibilityLabel="New code"
-      accessibilityHint="Replaces the invite code. The old code stops working."
+      accessibilityLabel="Get a new code"
     >
       {regenBusy ? (
         <ActivityIndicator size="small" color={t.colors.accent.aqua} />
       ) : (
         <Ionicons name="refresh" size={t.iconSize.sm} color={t.colors.accent.aqua} />
       )}
-      <Text style={inviteExpired ? styles.inviteActionLabel : styles.overlapToggleText} maxFontSizeMultiplier={MAX_FONT_SCALE}>New code</Text>
+      <Text style={styles.inviteActionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>Get a new code</Text>
     </AppPressable>
-  ) : null;
+  ) : (
+    <Button
+      {...newCodeProps}
+      variant="ghost"
+      size="sm"
+      label="Replace invite code"
+      loading={regenBusy}
+      maxFontSizeMultiplier={MAX_FONT_SCALE}
+      style={styles.flexButton}
+    />
+  );
   const newCrewLabel = reformBusy ? COPY.crewReform.busy : COPY.crewReform.action;
   const newCrewProps = {
     testID: 'crew-action-reform',
@@ -206,7 +220,7 @@ export default function CrewMembersTab({
   };
   // A filled button first on an ended festival, where it is the one next step; a row under Manage otherwise.
   const newCrewRow = readOnly ? (
-    <Button {...newCrewProps} icon="people-outline" label={newCrewLabel} loading={reformBusy} maxFontSizeMultiplier={MAX_FONT_SCALE} />
+    <Button {...newCrewProps} icon="arrow-redo-outline" label={newCrewLabel} loading={reformBusy} maxFontSizeMultiplier={MAX_FONT_SCALE} />
   ) : (
     <AppPressable
       {...newCrewProps}
@@ -216,7 +230,7 @@ export default function CrewMembersTab({
       accessibilityRole="button"
       accessibilityLabel={newCrewLabel}
     >
-      <Ionicons name="people-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+      <Ionicons name="arrow-redo-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
       <Text style={styles.overlapToggleText}>{newCrewLabel}</Text>
       {reformBusy ? (
         <ActivityIndicator size="small" color={t.colors.accent.aqua} />
@@ -337,9 +351,7 @@ export default function CrewMembersTab({
                             : inviteExpiry}
                         </Text>
                       ) : null}
-                      {inviteExpired ? (
-                        isOwner ? <View style={styles.inviteActions}>{newCodeButton}</View> : null
-                      ) : (
+                      {inviteExpired ? null : (
                         <View style={[styles.inviteActions, largeText && styles.inviteActionsWrap]}>
                           <AppPressable
                             testID="crew-action-share-invite"
@@ -365,6 +377,7 @@ export default function CrewMembersTab({
                           </AppPressable>
                         </View>
                       )}
+                      {newCodeButton ? <View style={styles.inviteActions}>{newCodeButton}</View> : null}
                       {crew.maxMembers && members.length >= crew.maxMembers ? (
                         <Text style={styles.inviteExpiry} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                           {crewCopy.inviteCrewFull(isOwner)}
@@ -389,7 +402,6 @@ export default function CrewMembersTab({
 
                 {newCrewRow}
                 {isOwner && !readOnly && crew.inviteCode ? <CrewLockRow crewId={crew.id} /> : null}
-                {crew.inviteCode && !inviteExpired ? newCodeButton : null}
 
                 {/* Owner-only crew totem editor (rally marker: emoji + name). */}
                 {isOwner ? (
@@ -440,17 +452,18 @@ export default function CrewMembersTab({
                       onPress={() => openTotemEditor(crew)}
                       activeOpacity={0.8}
                       accessibilityRole="button"
-                      accessibilityLabel={crew.totem_emoji || crew.totem_name ? 'Edit crew totem' : crewCopy.addTotem}
+                      accessibilityLabel={hasTotem ? 'Edit crew totem' : crewCopy.addTotem}
+                      accessibilityHint={hasTotem ? undefined : crewCopy.totemExplainer}
                     >
                       <FestieIcon name="crew" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                      <Text style={styles.overlapToggleText}>
-                        {crew.totem_emoji || crew.totem_name ? 'Edit crew totem' : crewCopy.addTotem}
-                      </Text>
+                      <View style={styles.overlapToggleLabelStack}>
+                        <Text style={styles.overlapToggleText}>{hasTotem ? 'Edit crew totem' : crewCopy.addTotem}</Text>
+                        {hasTotem ? null : <Text style={styles.overlapToggleHint}>{crewCopy.totemExplainer}</Text>}
+                      </View>
                       <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                     </AppPressable>
                   )
                 ) : null}
-                {isOwner && !totemEditOpen ? <Text style={styles.formHint}>{crewCopy.totemExplainer}</Text> : null}
 
                 {/* Rename (owner). */}
                 {isOwner ? (
@@ -581,7 +594,6 @@ export default function CrewMembersTab({
                       <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
                       <Text style={styles.dangerButtonText}>Delete crew</Text>
                     </AppPressable>
-                    <Text style={styles.formHint}>Deletes the crew for everyone.</Text>
                   </View>
                 ) : null}
               </>

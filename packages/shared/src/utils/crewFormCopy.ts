@@ -4,6 +4,7 @@
 export const crewFormCopy = {
   readOnly: 'This festival has ended. This list is read-only.',
   expense: {
+    emptyHint: 'Add a shared cost and Festie works out who owes what.',
     plannedHint: "(budget only — won't affect who owes what)",
     needsFields: 'Add a description and an amount to save this expense.',
     splitEmpty: 'Pick at least one person to split with.',

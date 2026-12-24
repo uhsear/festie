@@ -459,6 +459,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
         {heading}
         {readOnly || shownKind ? null : (
           <Button
+            variant="secondary"
             label="Create poll"
             icon="add"
             size="sm"

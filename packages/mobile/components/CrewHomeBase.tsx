@@ -162,7 +162,22 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
   }
 
   if (!hasHomeBase) {
-    return <Button variant="ghost" icon="add" label={COPY.homeBase.set} onPress={() => setEditing(true)} />;
+    // The same row as 'Add a shared photo album', which stands under it.
+    return (
+      <AppPressable
+        style={styles.addRow}
+        onPress={() => setEditing(true)}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={COPY.homeBase.set}
+      >
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name={CONCEPT_IONICON.homeBase} size={t.iconSize.md} color={t.colors.accent.aqua} />
+        </View>
+        <Text style={styles.editTitle}>{COPY.homeBase.set}</Text>
+        <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+      </AppPressable>
+    );
   }
 
   const body = (
@@ -210,6 +225,18 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
 
 const useStyles = makeStyles((t) => ({
   ...crewFormStyles(t),
+  addRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[3],
+    padding: t.spacing[3],
+    minHeight: 56,
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    backgroundColor: t.colors.bg.secondary,
+  },
+  rowIcon: { width: 28, alignItems: 'center' },
   card: {
     flexDirection: 'row',
     alignItems: 'center',

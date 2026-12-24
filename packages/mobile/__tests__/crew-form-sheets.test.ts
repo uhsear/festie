@@ -525,6 +525,51 @@ describe('meeting point form', () => {
     expect(typed(form)).toEqual([true, 'New meeting point', '', '']);
   });
 
+  describe('section on Find', () => {
+    /** What Find draws from the title down, in order, with the meeting points section opened up. */
+    const drawn = (homeBaseLocation: string | null, noPoints = false) => {
+      const tab = { crew: { id: 'c1', members: [], homeBaseLocation }, user: { id: 'u1' } };
+      const render = () => {
+        h.at = 0;
+        return CrewFindTab(tab as unknown as Parameters<typeof CrewFindTab>[0]);
+      };
+      const section = () => elements(render()).find(({ type }) => type === CrewMeetingPoints)!;
+      if (noPoints) (section().props.onEmptyChange as (empty: boolean) => void)(true);
+      const walk = (node: unknown): string[] => {
+        if (Array.isArray(node)) return node.flatMap(walk);
+        if (!node || typeof node !== 'object' || !('props' in node)) return [];
+        const { type, props: own } = node as Element;
+        if (type === CrewMeetingPoints) {
+          h.at = 100;
+          return noPoints ? [] : walk(CrewMeetingPoints(own as unknown as Parameters<typeof CrewMeetingPoints>[0]));
+        }
+        if (type === 'SectionLabel') return [String(own.children)];
+        if (type === 'Button') return [`${own.label} (${own.variant}, ${own.size})`];
+        if (type === 'CrewHomeBase') return ['Home Base'];
+        if (type === 'RowActions') return [String(own.name)];
+        return type === CrewFormSheet ? [] : walk(own.children);
+      };
+      const { left } = elements(render()).find(({ type }) => type === 'CrewColumns')!.props;
+      const all = walk(left);
+      return all.slice(all.indexOf('Live location') + 1);
+    };
+    const button = 'Add meeting point (primary, sm)';
+
+    it('puts the small add button in the title row, and a saved Home Base before the points', () => {
+      expect(drawn('Camp 4')).toEqual(['Meeting points', button, 'Home Base', 'Gate']);
+    });
+
+    it('offers to set a Home Base below the points', () => {
+      expect(drawn(null)).toEqual(['Meeting points', button, 'Gate', 'Home Base']);
+    });
+
+    it('keeps the title and a saved Home Base when an ended festival has no points, and no title without one', () => {
+      expect(drawn('Camp 4', true)).toEqual(['Meeting points', 'Home Base']);
+      // CrewHomeBase draws nothing here: nobody can set one on an ended festival.
+      expect(drawn(null, true)).toEqual(['Home Base']);
+    });
+  });
+
   it('stays inline on its own page, which is a sheet already', () => {
     h.at = 0;
     const page = elements(CrewMeetingPoints({ ...props, formOnly: true }));
