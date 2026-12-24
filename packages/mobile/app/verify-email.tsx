@@ -24,6 +24,8 @@ type Outcome =
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.bg.primary, justifyContent: 'center', paddingHorizontal: t.spacing[6] },
+  // The container paints the whole screen, so the readable width sits on this inner column.
+  column: { width: '100%', maxWidth: 480, alignSelf: 'center' as const },
   icon: { alignSelf: 'center' as const, marginBottom: t.spacing[3] },
   title: { ...typeStyle('title'), color: t.colors.text.primary, textAlign: 'center', marginBottom: t.spacing[2] },
   body: { ...typeStyle('body'), color: t.colors.text.secondary, textAlign: 'center', marginBottom: t.spacing[6] },
@@ -78,15 +80,17 @@ export default function VerifyEmailScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <View style={styles.icon}>
-        <BrandMark />
+      <View style={styles.column}>
+        <View style={styles.icon}>
+          <BrandMark />
+        </View>
+        <Text accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
+        <Text style={styles.body}>{body}</Text>
+        {outcome.kind === 'busy' ? <ActivityIndicator accessibilityLabel="Confirming your email" /> : null}
+        {action ? <Button label={action.label} onPress={action.onPress} /> : null}
       </View>
-      <Text accessibilityRole="header" style={styles.title}>
-        {title}
-      </Text>
-      <Text style={styles.body}>{body}</Text>
-      {outcome.kind === 'busy' ? <ActivityIndicator accessibilityLabel="Confirming your email" /> : null}
-      {action ? <Button label={action.label} onPress={action.onPress} /> : null}
     </View>
   );
 }

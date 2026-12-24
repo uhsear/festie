@@ -69,6 +69,7 @@ import {
 import type { FestivalSet, Priority, Stage } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE, type Tokens } from '../hooks/useTokens';
 import { safeStageColor } from '../lib/stageColor';
+import { fitStageColumns, MULTI_COLUMN_W } from '../lib/compareColumns';
 import { cellTitleLines, microLineHeight } from '../lib/gridCellText';
 import { priorityIconName } from '../lib/prioritySymbol';
 import { useNow } from '../hooks/useNow';
@@ -102,9 +103,10 @@ import { useStyles as useScheduleStyles } from '../components/schedule/styles';
 const GUTTER_W = 48;
 // Fits "12PM" in the micro role at the 1.4 cap plus the right inset and a left margin.
 const GUTTER_W_LARGE = 56;
-// Stage-column width is twoUpColumnWidth(windowW, gutterW): two stages fill
-// the width next to the gutter (clamped to 120-220 px), and the horizontal
-// scroll snaps by one column.
+// Stage-column width is twoUpColumnWidth(windowW, gutterW) on a phone: two stages
+// fill the width next to the gutter (clamped to 120-220 px). From MULTI_COLUMN_W
+// fitStageColumns fills it with as many whole stages as fit, like the Timeline.
+// The horizontal scroll snaps by one column.
 // Header row height (stage name labels) above the scrollable body.
 const HEADER_H = 40;
 // WCAG 2.5.5 — a 15-min set at the smallest zoom is only 21px; bump cells to a 44px
@@ -148,7 +150,6 @@ export default function GridScreen() {
   // Two lines of the header label outgrow the static 40 at large Dynamic Type / Android font scale.
   const headerH = Math.ceil(HEADER_H * textScale);
   const gutterW = useLargeText() ? GUTTER_W_LARGE : GUTTER_W;
-  const colW = twoUpColumnWidth(windowW, gutterW);
   const [zoom, setZoom] = useState(() => defaultZoomIndex(windowW));
   const pxPerMin = GRID_ZOOM_LEVELS[zoom]!;
   const { count: clashCount, marks, picked } = useDayClashes();
@@ -213,6 +214,9 @@ export default function GridScreen() {
       return stages.filter((st) => activeStages.includes(st.id));
     return stages;
   }, [stages, activeStages]);
+  const wide = windowW >= MULTI_COLUMN_W;
+  const fit = fitStageColumns(windowW - gutterW, textScale, visibleStages.length);
+  const colW = wide ? fit.columnW : twoUpColumnWidth(windowW, gutterW);
 
   // Timed sets for the selected day, through the same shared filter (stages,
   // My picks, search) as the Schedule tab. Timed sets on a stage with no column
@@ -796,7 +800,7 @@ export default function GridScreen() {
         <View style={styles.hintRow}>
           <Ionicons name="swap-horizontal" size={t.iconSize.xs} color={t.colors.text.muted} />
           <Text style={styles.hintText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {visibleStages.length > 1 ? COPY.grid.swipeAndHold : COPY.grid.holdToPick}
+            {visibleStages.length > (wide ? fit.visible : 1) ? COPY.grid.swipeAndHold : COPY.grid.holdToPick}
           </Text>
         </View>
       ) : null}
@@ -824,7 +828,7 @@ export default function GridScreen() {
           </View>
         </ScrollView>
         {/* More stage columns sit off to the right; the hint row goes once a set is picked, the fade stays. */}
-        <EndFade visible={firstCol + Math.ceil((windowW - gutterW) / colW) < visibleStages.length} chevron />
+        <EndFade visible={firstCol + (wide ? fit.visible : Math.ceil((windowW - gutterW) / colW)) < visibleStages.length} chevron />
       </View>
       <View style={styles.bodyRow}>
         <ScrollView
@@ -877,7 +881,8 @@ export default function GridScreen() {
             onScroll={(e) => {
               const x = e.nativeEvent.contentOffset.x;
               headerScrollRef.current?.scrollTo({ x, animated: false });
-              const col = Math.max(0, Math.floor(x / colW));
+              // Whole columns leave a few px over, so the last stop sits just short of its column's edge.
+              const col = Math.max(0, wide ? Math.round(x / colW) : Math.floor(x / colW));
               setFirstCol((prev) => (prev === col ? prev : col));
             }}
             // The horizontal scroll lives inside the vertical one so both axes

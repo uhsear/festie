@@ -1,12 +1,13 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View, Text, Pressable, Platform, AccessibilityInfo } from 'react-native';
 import Animated, {
   Easing,
-  interpolateColor,
+  FadeIn,
+  FadeOut,
+  LayoutAnimationConfig,
+  LinearTransition,
   useAnimatedStyle,
   useSharedValue,
-  withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,6 +31,7 @@ import { makeStyles, typeStyle, useTokens, typeScaleCap, MAX_FONT_SCALE } from '
 import { useSetStatus } from '../hooks/useSetStatus';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { PickPressable, usePickPop, useRepeatPress } from '../hooks/usePickPop';
 import AppPressable from './AppPressable';
 import { ClashSwatch } from './ClashHatch';
 import { priorityColor } from '../lib/priorityColor';
@@ -40,8 +42,6 @@ import Avatar from './Avatar';
 import LiveBadge from './LiveBadge';
 import { artistOpenActions } from './ArtistName';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /** Width of the stage-colour rail on the card's left edge. */
 const RAIL_WIDTH = 6;
@@ -101,89 +101,50 @@ interface SetCardMobileProps {
 // truth: must=0, want-to-see=1, maybe=2 — lower rank sorts earlier (must
 // first) — and one "N must, M want" phrasing.
 
+type PriorityOption = (typeof PRIORITY_BUTTONS)[number];
+
 interface PriorityButtonProps {
-  option: (typeof PRIORITY_BUTTONS)[number];
+  option: PriorityOption;
   active: boolean;
-  /** The pick is still saving or queued offline: show a clock instead of the symbol. */
+  /** Spoken while the pick saves. The clock shows only for a queued one, so an online save swaps no icon. */
   pending?: 'saving' | 'queued' | null;
+  /** Set while this button is the control's resting pill: a press opens the trio instead of picking. */
+  restingLabel?: string;
+  isRepeat: (priority: Priority) => boolean;
   onPress: (priority: Priority | null) => void;
 }
 
-function PriorityButton({ option, active, pending = null, onPress }: PriorityButtonProps) {
+function PriorityButton({ option, active, pending = null, restingLabel, isRepeat, onPress }: PriorityButtonProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
-  const [pressed, setPressed] = useState(false);
-  const reduceMotion = useReduceMotion();
-  const accent = priorityColor(t, option.value);
-  // A must pick is a coral outline with a filled glyph: filled coral is reserved for SOS.
-  const outline = option.value === 'must';
+  const { accent, outline, play, style, press } = usePickPop(option.value, active);
+  const resting = restingLabel !== undefined;
 
-  // DC21: the pick is the product's core loop — confirm it with a scale pop +
-  // color timing instead of an instant style flip. `progress` (0→1) drives the
-  // fill/border interpolation; `scale` springs on each activation. Both honor
-  // Reduce Motion: progress jumps instantly and the pop is skipped.
-  const progress = useSharedValue(active ? 1 : 0);
-  const scale = useSharedValue(1);
-
-  useEffect(() => {
-    progress.value = reduceMotion
-      ? active
-        ? 1
-        : 0
-      : withTiming(active ? 1 : 0, {
-          duration: duration.fast,
-          easing: Easing.bezier(...easing.standard.bezier),
-        });
-  }, [active, reduceMotion, progress]);
-
-  const animatedStyle = useAnimatedStyle(() => {
-    const bg = interpolateColor(progress.value, [0, 1], [t.colors.overlay[3], outline ? t.colors.overlay[3] : accent]);
-    const border = interpolateColor(progress.value, [0, 1], [t.colors.border.light, accent]);
-    return {
-      backgroundColor: bg,
-      borderColor: border,
-      transform: [{ scale: scale.value }],
-    };
-  });
-
-  const handlePress = useCallback(() => {
-    // Taptic feedback on iOS (selectionAsync), tuned Vibration on Android —
-    // additive on the existing handler; the no-op fallback keeps picks
-    // working on devices without a vibrator/Taptic Engine.
+  const handlePress = () => {
+    if (isRepeat(option.value)) return;
     haptics.select();
-    // Scale pop only when ACTIVATING (not when toggling off) — the celebration
-    // is for committing to a pick. Skipped under Reduce Motion.
-    if (!active && !reduceMotion) {
-      // eslint-disable-next-line react-hooks/immutability -- imperative Reanimated shared-value write in the press handler; the pick-confirm scale pop has no derived-state equivalent
-      scale.value = withSequence(withSpring(1.12, spring.touch), withSpring(1, spring.touch));
-    }
+    if (!resting) play(!active);
     onPress(active ? null : option.value);
-  }, [haptics, active, reduceMotion, scale, onPress, option.value]);
-
-  // Small control → ripple on Android, opacity fade on iOS/web (matching the
-  // AppPressable convention), applied directly so the Reanimated fill/scale
-  // style can ride on an animated component.
-  const android_ripple = Platform.OS === 'android' ? { color: t.colors.overlay[4], borderless: false } : undefined;
+  };
 
   return (
-    <AnimatedPressable
-      style={[styles.priorityButton, animatedStyle, Platform.OS !== 'android' && pressed ? styles.priorityPressed : null]}
+    <PickPressable
+      {...press}
+      style={[styles.priorityButton, style]}
       onPress={handlePress}
-      onPressIn={() => setPressed(true)}
-      onPressOut={() => setPressed(false)}
-      android_ripple={android_ripple}
       accessibilityRole="button"
-      accessibilityState={{ selected: active }}
+      accessibilityState={resting ? { expanded: false } : { selected: active }}
       accessibilityLabel={
-        active && pending
+        restingLabel ??
+        (active && pending
           ? `${option.label}, ${pending === 'queued' ? 'waiting to sync' : 'saving'}`
-          : option.label
+          : option.label)
       }
     >
       {/* DC25: 15 is off-grid; snap to iconSize.sm (16). */}
       <Ionicons
-        name={active && pending ? 'time-outline' : option.icon}
+        name={active && pending === 'queued' ? 'time-outline' : option.icon}
         size={t.iconSize.sm}
         color={active && !outline ? t.colors.text.onLightAccent : accent}
       />
@@ -196,7 +157,7 @@ function PriorityButton({ option, active, pending = null, onPress }: PriorityBut
       >
         {option.short + '\u00A0'}
       </Text>
-    </AnimatedPressable>
+    </PickPressable>
   );
 }
 
@@ -205,41 +166,41 @@ interface PickControlProps {
   myPick: Priority | null | undefined;
   pending: 'saving' | 'queued' | null;
   onPick: (priority: Priority | null) => void;
+  /** False where the open trio wraps to its own line: the options then only fade. */
+  slides?: boolean;
+  /** The first tap on this control, so the parent can let what sits beside it slide too. */
+  onFirstOpen?: () => void;
 }
 
 /**
  * One compact pick control. At rest it shows the chosen state with icon and label (or "Pick").
- * One tap expands the Must, Want and Maybe trio in place, and the next tap picks and collapses it.
+ * One tap expands the Must, Want and Maybe trio in place, and the next tap picks and collapses it:
+ * each option is one node, so the tapped button itself becomes the resting pill.
  */
-export function PickControl({ artistName, myPick, pending, onPick }: PickControlProps) {
+export function PickControl({ artistName, myPick, pending, onPick, slides = true, onFirstOpen }: PickControlProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
+  const isRepeat = useRepeatPress();
   // Archived festivals are read-only: without a pick there is nothing to show.
   const readOnly = useFestivalReadOnly();
   const [expanded, setExpanded] = useState(false);
+  // Until the first tap the control is one plain pill, so a list row costs no animated nodes.
+  const [touched, setTouched] = useState(false);
   const chosen = PRIORITY_BUTTONS.find((option) => option.value === myPick);
 
   if (readOnly && !chosen) return null;
 
-  if (expanded && !readOnly) {
-    return (
-      <View style={styles.priorityGroup}>
-        {PRIORITY_BUTTONS.map((option) => (
-          <PriorityButton
-            key={option.value}
-            option={option}
-            active={myPick === option.value}
-            pending={pending}
-            onPress={(priority) => {
-              setExpanded(false);
-              onPick(priority);
-            }}
-          />
-        ))}
-      </View>
-    );
-  }
+  const open = () => {
+    if (touched) {
+      setExpanded(true);
+      return;
+    }
+    setTouched(true);
+    onFirstOpen?.();
+    // One frame later: the pill must be on screen as an animated node first, or it jumps to its place.
+    requestAnimationFrame(() => setExpanded(true));
+  };
 
   const outline = chosen?.value === 'must';
   const ink = chosen ? (outline ? t.colors.text.primary : t.colors.text.onLightAccent) : t.colors.text.secondary;
@@ -255,7 +216,7 @@ export function PickControl({ artistName, myPick, pending, onPick }: PickControl
     : `Pick ${artistName}`;
   const content = (
     <>
-      <Ionicons name={chosen ? (pending ? 'time-outline' : chosen.icon) : 'star-outline'} size={t.iconSize.sm} color={outline ? priorityColor(t, 'must') : ink} />
+      <Ionicons name={chosen ? (pending === 'queued' ? 'time-outline' : chosen.icon) : 'star-outline'} size={t.iconSize.sm} color={outline ? priorityColor(t, 'must') : ink} />
       <Text style={[styles.priorityLabel, { color: ink }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {(chosen ? chosen.short : 'Pick') + ' '}
       </Text>
@@ -271,21 +232,99 @@ export function PickControl({ artistName, myPick, pending, onPick }: PickControl
     );
   }
 
-  return (
+  const restingLabel = chosen ? `${label}. Change priority` : label;
+  const pill = (
     <AppPressable
       style={pillStyle}
       onPress={() => {
+        if (chosen && isRepeat(chosen.value)) return;
         haptics.select();
-        setExpanded(true);
+        open();
       }}
       accessibilityRole="button"
       accessibilityState={{ expanded: false }}
-      accessibilityLabel={chosen ? `${label}. Change priority` : label}
+      accessibilityLabel={restingLabel}
     >
       {content}
     </AppPressable>
   );
+  if (!touched) return pill;
+
+  return (
+    <PickOptions pill={pill} chosen={chosen} expanded={expanded} slides={slides}>
+      {(option) => (
+        <PriorityButton
+          option={option}
+          active={myPick === option.value}
+          pending={pending}
+          restingLabel={expanded ? undefined : restingLabel}
+          isRepeat={isRepeat}
+          onPress={(priority) => {
+            if (!expanded) {
+              open();
+              return;
+            }
+            setExpanded(false);
+            onPick(priority);
+          }}
+        />
+      )}
+    </PickOptions>
+  );
 }
+
+interface PickOptionsProps {
+  /** The plain "Pick" pill, shown while nothing is chosen and the trio is closed. */
+  pill: ReactNode;
+  chosen: PriorityOption | undefined;
+  expanded: boolean;
+  slides: boolean;
+  children: (option: PriorityOption) => ReactNode;
+}
+
+/** The touched pick control: options fade in and out, and the one that stays slides to its new place. */
+function PickOptions({ pill, chosen, expanded, slides, children }: PickOptionsProps) {
+  const styles = useStyles();
+  const reduceMotion = useReduceMotion();
+  const options = expanded ? PRIORITY_BUTTONS : chosen ? [chosen] : [];
+  return (
+    // skipEntering: the pill that was already there must not fade in. skipExiting: a row that leaves the list goes at once.
+    <LayoutAnimationConfig skipEntering skipExiting>
+      <View style={styles.priorityGroup}>
+        {expanded || chosen ? null : (
+          <Animated.View
+            style={styles.prioritySlot}
+            entering={reduceMotion ? undefined : FadeIn.duration(duration.fast)}
+            exiting={reduceMotion ? undefined : FadeOut.duration(duration.fast)}
+          >
+            {pill}
+          </Animated.View>
+        )}
+        {options.map((option) => (
+          <Animated.View
+            key={option.value}
+            style={styles.prioritySlot}
+            entering={reduceMotion ? undefined : FadeIn.duration(duration.fast)}
+            exiting={reduceMotion ? undefined : FadeOut.duration(duration.fast)}
+            layout={reduceMotion ? undefined : slides ? touchSlide() : undefined}
+          >
+            {children(option)}
+          </Animated.View>
+        ))}
+      </View>
+    </LayoutAnimationConfig>
+  );
+}
+
+/** Holds what sits beside the pick control, so it slides with the options instead of jumping. */
+function SlideBeside({ children }: { children: ReactNode }) {
+  const reduceMotion = useReduceMotion();
+  return <Animated.View layout={reduceMotion ? undefined : touchSlide()}>{children}</Animated.View>;
+}
+
+/** spring.touch as a layout transition. */
+const touchSlide = () =>
+  LinearTransition.springify().mass(spring.touch.mass).stiffness(spring.touch.stiffness).damping(spring.touch.damping);
 
 /**
  * The festival set card for mobile — a presentational mirror of the web
@@ -320,6 +359,7 @@ function SetCardMobileImpl({
   const haptics = useHaptics();
   const readOnly = useFestivalReadOnly();
   const [retrying, setRetrying] = useState(false);
+  const [pickTouched, setPickTouched] = useState(false);
   // retryPick never rejects: a second failure shows as the entry being `failed` again.
   const handleRetry = useCallback(async () => {
     setRetrying(true);
@@ -379,6 +419,8 @@ function SetCardMobileImpl({
     dimmed || hasNote || reminderMinutes != null || !!move || hasConflict;
 
   const handlePick = useCallback((priority: Priority | null) => onPickChange(priority), [onPickChange]);
+  // The open trio pushes Listen aside; beside an act with no set the trio wraps to its own line instead.
+  const ListenSlot = pickTouched && !unscheduled ? SlideBeside : Fragment;
 
   // The name is plain text, so the whole body opens the set; a screen reader gets the artist as an action.
   // The tappable card body and the priority footer are SIBLINGS inside a plain
@@ -475,17 +517,19 @@ function SetCardMobileImpl({
 
       {showPick || canListen || hasFriends ? (
         <View style={[styles.footer, unscheduled && styles.footerUnscheduled]}>
-          <PickControl artistName={artistName} myPick={myPick} pending={pickPending} onPick={handlePick} />
+          <PickControl artistName={artistName} myPick={myPick} pending={pickPending} onPick={handlePick} slides={!unscheduled} onFirstOpen={() => setPickTouched(true)} />
 
           {canListen ? (
-            <AppPressable
-              style={styles.listenButton}
-              onPress={onListen}
-              accessibilityRole="button"
-              accessibilityLabel={`Listen to ${artistName}`}
-            >
-              <Ionicons name="play" size={t.iconSize.sm} color={t.colors.text.secondary} />
-            </AppPressable>
+            <ListenSlot>
+              <AppPressable
+                style={styles.listenButton}
+                onPress={onListen}
+                accessibilityRole="button"
+                accessibilityLabel={`Listen to ${artistName}`}
+              >
+                <Ionicons name="play" size={t.iconSize.sm} color={t.colors.text.secondary} />
+              </AppPressable>
+            </ListenSlot>
           ) : null}
 
           {hasFriends ? <CrewCluster friendProfiles={friendProfiles!} /> : null}
@@ -810,6 +854,10 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     flexShrink: 1,
   },
+  prioritySlot: {
+    minWidth: 44,
+    flexShrink: 1,
+  },
   dimmedText: {
     color: t.colors.text.secondary,
   },
@@ -897,9 +945,6 @@ const useStyles = makeStyles((t) => ({
   },
   retryingInk: {
     color: t.colors.accent.amber,
-  },
-  priorityPressed: {
-    opacity: 0.7,
   },
   priorityLabel: {
     // F4: typeStyle('micro', 700) selects SpaceGrotesk_700Bold instead of the

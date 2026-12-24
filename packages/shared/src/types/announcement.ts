@@ -18,6 +18,8 @@ export interface AdminAnnouncement extends Omit<FestivalAnnouncement, 'sentAt'> 
   recipientCount: number | null;
   createdBy: string | null;
   createdAt: string;
+  /** The organization that sent it. Empty on an announcement Festie sent. */
+  organizationId?: string | null;
 }
 
 export type AnnouncementStatus = 'scheduled' | 'sent' | 'cancelled' | 'expired';

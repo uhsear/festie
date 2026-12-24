@@ -418,8 +418,16 @@ describe('pickOgArtists', () => {
   });
 
   test('joins B2B artists with the festival separator', () => {
-    const festival = { days: [{ sets: [{ id: 's1', artist: 'ignored', artists: [{ name: 'A' }, { name: 'B' }], startTime: '20:00' }] }] };
+    const festival = { days: [{ sets: [{ id: 's1', artist: 'A x B', artists: [{ name: 'A' }, { name: 'B' }], startTime: '20:00' }] }] };
     assert.deepEqual(pickOgArtists(festival, { s1: 'must' }, 'x'), ['A x B']);
+  });
+
+  test('keeps a custom flat name as the share page does, and drops a set with no name', () => {
+    const sets = [
+      { id: 's1', artist: 'A x B (Sunset Set)', artists: [{ name: 'A' }, { name: 'B' }], startTime: '20:00' },
+      { id: 's2', artist: '', artists: [], startTime: '21:00' },
+    ];
+    assert.deepEqual(pickOgArtists({ days: [{ sets }] }, { s1: 'must', s2: 'must' }, 'x'), ['A x B (Sunset Set)']);
   });
 });
 

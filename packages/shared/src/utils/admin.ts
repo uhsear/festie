@@ -2,7 +2,7 @@ import type { Festival, FestivalDay, FestivalSet, Stage } from '../types/domain'
 import { DELETED_FESTIVAL_PURGE } from './festivalAdmin';
 import { artistDisplayName, formatFestivalDateRange, formatTime } from './format';
 import { byStartTime } from './scheduleFormat';
-import { coverLineup } from './lineupCover';
+import { coverLineup, lineupEntryName } from './lineupCover';
 
 /** "asir@example.com" -> "a@…e.com": first letter of the local part plus the last 5 characters of the domain. */
 export function maskEmail(email: string | null | undefined): string {
@@ -174,7 +174,7 @@ export function buildFestivalPreview(detail: FestivalPreviewInput): FestivalPrev
     const c = cover[entry.id]!;
     return {
       id: entry.id,
-      name: entry.displayName || entry.artists.map((a) => a.name).join(` ${detail.b2bSeparator || 'b2b'} `),
+      name: lineupEntryName(entry, detail.b2bSeparator),
       tier: entry.tier,
       dayLabel: c.dayIndex >= 0 ? days[c.dayIndex]!.label : '',
       status: entry.status,

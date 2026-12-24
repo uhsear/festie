@@ -23,7 +23,7 @@ import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTo
 import { safeStageColor } from '../lib/stageColor';
 import { ensureStageTextContrast } from '../lib/stageTextContrast';
 import { useHaptics } from '../hooks/useHaptics';
-import { fitCompareColumns } from '../lib/compareColumns';
+import { fitCompareColumns, isWideCompare, nextRowHeights, TWO_PANE_W } from '../lib/compareColumns';
 import { priorityIconName } from '../lib/prioritySymbol';
 import AppPressable from '../components/AppPressable';
 import Avatar from '../components/Avatar';
@@ -38,12 +38,14 @@ import { ArtistNameRuns, artistOpenActions } from '../components/ArtistName';
 const ROW_HEADER_W = 128;
 // The narrowest pick cell; cells grow to fill the width with whole columns.
 const CELL_W = 76;
-// Equal heights keep the pinned set column and the scrolling pick cells aligned
-// row for row (they render in two separate views). The row grows with the
-// system font scale (capped at MAX_FONT_SCALE) so three lines of artist name plus
-// the time, picked-count and stage lines never spill into the next row.
-const HEADER_H = 64;
-const ROW_H = 120;
+// The pinned set column and the scrolling pick cells are two separate views. The
+// set cell has only a minimum height (one name line plus its caption lines,
+// scaled with the capped font size); a taller cell is measured and the pick row
+// takes the same height.
+const ROW_H = 93;
+// Wide screens: a wider set column holds time and stage on one line.
+const WIDE_ROW_HEADER_W = 240;
+const WIDE_ROW_H = 84;
 function compareRowHeight(fontScale: number): number {
   return Math.ceil(ROW_H * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
 }
@@ -57,13 +59,16 @@ function memberPickSummary(columns: { profileId: string; name: string; isMe: boo
 export default function CrewCompareScreen() {
   const t = useTokens();
   const styles = useStyles();
-  const rowHeight = compareRowHeight(useWindowDimensions().fontScale);
+  const narrowRowHeight = compareRowHeight(useWindowDimensions().fontScale);
   const router = useRouter();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
   // The set column and pick cells widen with the user's font scale (capped like the text) so a pill never spills into its neighbour.
   const { fontScale, width } = useWindowDimensions();
-  const rowHeaderW = Math.round(ROW_HEADER_W * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
+  const textScale = Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE);
+  const twoPane = width >= TWO_PANE_W;
+  // The avatar and its gap, plus one caption line.
+  const headerH = Math.ceil(30 + 18 * textScale);
   const minCellW = Math.round(CELL_W * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
 
   const user = useAuthStore((s) => s.user);
@@ -83,6 +88,10 @@ export default function CrewCompareScreen() {
   // The hook reloads the profiles the grid reads once the crew and festival have settled.
   const { columns, rows, freeTogether, together, notThere, timeZone, alone, loading, refreshing, error, refresh } =
     useCrewCompare(sort, ready);
+  const wideHeaderW = Math.round(WIDE_ROW_HEADER_W * textScale);
+  const wide = isWideCompare(width, width - 2 * t.spacing[4], columns.length, minCellW, wideHeaderW);
+  const rowHeaderW = wide ? wideHeaderW : Math.round(ROW_HEADER_W * textScale);
+  const rowHeight = wide ? Math.ceil(WIDE_ROW_H * textScale) : narrowRowHeight;
   const { cellW, visible } = fitCompareColumns(width - 2 * t.spacing[4] - rowHeaderW, minCellW, columns.length);
   const maxScrollX = (columns.length - visible) * cellW;
   const { savePick } = usePicks();
@@ -106,6 +115,11 @@ export default function CrewCompareScreen() {
     const handle = findNodeHandle(node);
     if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
   }, [rows]);
+
+  // Only rows taller than the minimum are stored, so the others never re-render the grid.
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  const measureRow = (setId: string, height: number) =>
+    setHeights((prev) => nextRowHeights(prev, setId, height, rowHeight));
 
   // A failed refresh keeps a grid that already loaded; only an empty grid gets the full-screen error.
   useEffect(() => {
@@ -282,9 +296,10 @@ export default function CrewCompareScreen() {
       <Text style={styles.crewLine} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {`${activeCrew.name} · ${festivalName}`}
       </Text>
-      <View style={styles.topWrap}>
-        <CrewSuggestionStrip title="Your crew is seeing, you're missing" />
+      <View style={[styles.topWrap, twoPane && styles.topRow]}>
+        <CrewSuggestionStrip title="Your crew is seeing, you're missing" style={twoPane ? styles.topCard : undefined} />
         <CrewCompareSummary
+          style={twoPane ? styles.topCard : undefined}
           columns={columns}
           freeTogether={freeTogether}
           together={together}
@@ -335,7 +350,7 @@ export default function CrewCompareScreen() {
             {dayChips}
             <View style={styles.stickyHeader}>
               <AppPressable
-                style={[styles.rowHeaderCell, styles.cornerCell, styles.cornerPad, { width: rowHeaderW }]}
+                style={[styles.rowHeaderCell, styles.cornerCell, styles.cornerPad, { width: rowHeaderW, height: headerH }]}
                 onPress={() => setSort(sort === 'time' ? 'mix' : 'time')}
                 activeOpacity={0.7}
                 accessibilityRole="button"
@@ -348,7 +363,9 @@ export default function CrewCompareScreen() {
                 </Text>
               </AppPressable>
               <View style={styles.headerClip}>
-                <Animated.View style={[styles.headerRow, { transform: [{ translateX: Animated.multiply(scrollX, -1) }] }]}>
+                <Animated.View
+                  style={[styles.headerRow, { height: headerH, transform: [{ translateX: Animated.multiply(scrollX, -1) }] }]}
+                >
                   {columns.map((col) => (
                     <View key={col.profileId} style={[styles.colHeader, { width: cellW }]}>
                       <Avatar name={col.name} size="xs" />
@@ -414,7 +431,14 @@ export default function CrewCompareScreen() {
                 return (
                   <AppPressable
                     key={set.id}
-                    style={[styles.rowHeaderCell, styles.gridRowHeight, { width: rowHeaderW, height: rowHeight }]}
+                    style={[
+                      styles.rowHeaderCell,
+                      styles.gridRowHeight,
+                      styles.setCell,
+                      wide && styles.setCellWide,
+                      { width: rowHeaderW, minHeight: rowHeight },
+                    ]}
+                    onLayout={(e) => measureRow(set.id, e.nativeEvent.layout.height)}
                     onPress={() => router.push(`/set/${set.id}`)}
                     activeOpacity={0.7}
                     accessibilityRole="button"
@@ -424,16 +448,17 @@ export default function CrewCompareScreen() {
                     {...artistOpenActions(set, currentFestival?.b2bSeparator)}
                   >
                     <View style={styles.rowHeaderText}>
-                      <Text style={styles.setArtist} numberOfLines={3} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      <Text style={styles.setArtist} numberOfLines={wide ? 2 : 3} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         <ArtistNameRuns set={set} separator={currentFestival?.b2bSeparator} />
                       </Text>
                       <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {timeRange}
+                        {wide && stageName ? <Text style={{ color: stageColor }}>{` · ${stageName}`}</Text> : null}
                       </Text>
                       <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {pickedBy} of {columns.length} picked
                       </Text>
-                      {stageName ? (
+                      {!wide && stageName ? (
                         <Text
                           style={[styles.setTime, { color: stageColor }]}
                           numberOfLines={1}
@@ -458,7 +483,7 @@ export default function CrewCompareScreen() {
             >
               <View>
                 {rows.map(({ set, picks, topPriority }) => (
-                  <View key={set.id} style={[styles.gridRow, styles.gridRowHeight, { height: rowHeight }]}>
+                  <View key={set.id} style={[styles.gridRow, styles.gridRowHeight, { height: heights[set.id] ?? rowHeight }]}>
                     {columns.map((col) => {
                       const p = picks[col.profileId];
                       if (!p && col.isMe && !readOnly) {
@@ -466,7 +491,7 @@ export default function CrewCompareScreen() {
                         return (
                           <AppPressable
                             key={col.profileId}
-                            style={[styles.cell, styles.addCell, { width: cellW, height: rowHeight }]}
+                            style={[styles.cell, styles.addCell, { width: cellW, height: heights[set.id] ?? rowHeight }]}
                             onPress={() => handleAdd(set.id, artist, topPriority, `${set.id}:${col.profileId}`)}
                             activeOpacity={0.7}
                             accessibilityRole="button"
@@ -576,7 +601,8 @@ const useStyles = makeStyles((t) => ({
     flexGrow: 1,
   },
   daysWrap: {
-    paddingVertical: t.spacing[3],
+    paddingTop: t.spacing[2],
+    paddingBottom: t.spacing[1],
   },
   daysContent: {
     paddingHorizontal: t.spacing[4],
@@ -613,7 +639,15 @@ const useStyles = makeStyles((t) => ({
   },
   topWrap: {
     paddingHorizontal: t.spacing[4],
-    paddingTop: t.spacing[3],
+    paddingTop: t.spacing[2],
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: t.spacing[3],
+  },
+  topCard: {
+    flex: 1,
   },
   notThere: {
     ...typeStyle('caption'),
@@ -661,16 +695,22 @@ const useStyles = makeStyles((t) => ({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    height: HEADER_H,
   },
   cornerCell: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: t.spacing[1],
-    height: HEADER_H,
   },
   gridRowHeight: {
     justifyContent: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: t.colors.border.default,
+  },
+  setCell: {
+    paddingVertical: t.spacing[2] - 2,
+  },
+  setCellWide: {
+    paddingVertical: t.spacing[1] / 2,
   },
   cornerText: {
     ...typeStyle('caption', 700),

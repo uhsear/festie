@@ -12,16 +12,15 @@
 
 import type { Request, Response, Router } from 'express';
 import { withTransaction } from '../lib/db/connection';
-import type { Identity, IdentityProvider } from '../lib/db/stores/identities';
+import type { IdentityProvider } from '../lib/db/stores/identities';
 import { CLEAR_DISCORD_SHARING } from '../lib/db/stores/users';
-import { publicIdentity } from '../lib/auth/identity-helpers';
+import { linkIdentity, PROVIDER_ALREADY_LINKED_MESSAGE, publicIdentity } from '../lib/auth/identity-helpers';
 import { revokeAppleToken } from '../lib/oauth/revoke-user';
 import { acceptProviderToken, OAUTH_MESSAGES, ProviderRejection } from '../lib/oauth/accept';
 import type {} from '../lib/types';
 import type { RouteDeps } from '../lib/types';
 
 const MESSAGES = {
-  PROVIDER_ALREADY_LINKED: 'You already linked an account from this provider. Unlink it first.',
   LAST_SIGN_IN_METHOD: 'Add another way to sign in before you remove this one.',
   PASSWORD_ALREADY_SET: 'You already have a password. Use Change password instead.',
 } as const;
@@ -79,44 +78,32 @@ export default function createIdentityRoutes(deps: RouteDeps): Router {
         setNoStore(res);
         const { claims, appleRefreshTokenEnc } = await acceptProviderToken(provider, req.validatedBody as any, deps);
 
-        // An identity already linked to this user makes the call idempotent.
-        const answeredByExisting = async (): Promise<boolean> => {
-          const existing = await stores.identities.findBySubject(provider, claims.subject);
-          if (!existing) return false;
-          if (existing.userId !== userId) {
-            sendError(res, 409, OAUTH_MESSAGES.IDENTITY_LINKED_ELSEWHERE, ErrorCodes.IDENTITY_LINKED_ELSEWHERE);
-          } else {
-            await stores.identities.touch(existing.id, appleRefreshTokenEnc);
-            sendSuccess(res, publicIdentity(existing));
-          }
-          return true;
-        };
-        if (await answeredByExisting()) return undefined;
-
-        let created: Identity;
-        try {
-          // The provider email stays on the identity; users.email does not change.
-          created = await stores.identities.create({
+        const link = await linkIdentity(
+          {
             userId,
             provider,
             subject: claims.subject,
+            // The provider email stays on the identity; users.email does not change.
             email: claims.email ? claims.email.toLowerCase() : null,
             emailVerified: claims.emailVerified,
             isPrivateEmail: claims.isPrivateEmail,
             appleRefreshTokenEnc,
-          });
-        } catch (err: any) {
-          if (err?.code !== '23505') throw err;
-          // Either a parallel link of the same subject won, or this user already has the provider.
-          if (await answeredByExisting()) return undefined;
-          return sendError(res, 409, MESSAGES.PROVIDER_ALREADY_LINKED, ErrorCodes.PROVIDER_ALREADY_LINKED);
+          },
+          stores,
+        );
+        if (link.kind === 'elsewhere') {
+          return sendError(res, 409, OAUTH_MESSAGES.IDENTITY_LINKED_ELSEWHERE, ErrorCodes.IDENTITY_LINKED_ELSEWHERE);
         }
-
-        // eslint-disable-next-line require-atomic-updates -- res is request-scoped
-        res.locals.auditDetail = { provider, outcome: 'linked' };
-        log.info('identity:linked', { userId, provider });
-        res.status(201);
-        return sendSuccess(res, publicIdentity(created));
+        if (link.kind === 'provider-taken') {
+          return sendError(res, 409, PROVIDER_ALREADY_LINKED_MESSAGE, ErrorCodes.PROVIDER_ALREADY_LINKED);
+        }
+        if (link.kind === 'created') {
+          // eslint-disable-next-line require-atomic-updates -- res is request-scoped
+          res.locals.auditDetail = { provider, outcome: 'linked' };
+          log.info('identity:linked', { userId, provider });
+          res.status(201);
+        }
+        return sendSuccess(res, publicIdentity(link.identity));
       } catch (err) {
         if (err instanceof ProviderRejection) return sendError(res, err.status, err.message, err.code);
         log.error('identity link failed', { error: (err as Error).message, userId, provider });

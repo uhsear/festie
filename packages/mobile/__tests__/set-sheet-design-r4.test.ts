@@ -32,7 +32,7 @@ describe('set sheet design sweep round 4', () => {
     for (const rel of ['app/set/[setId].tsx', 'components/set-detail/CloseButton.tsx', 'components/set-detail/NoteStatus.tsx', 'components/AlsoPickedSection.tsx']) {
       expect(read(rel)).not.toContain('TouchableOpacity');
     }
-    expect(sheet).toContain('<PressableScale');
+    expect(sheet).toContain('<PickPressable');
   });
 
   // A form sheet starts below the status bar; a cold link opens the same route as a full-screen card.
@@ -65,7 +65,7 @@ describe('set sheet design sweep round 4', () => {
   });
 
   it('leads with the time and shows a check on the active reminder chip', () => {
-    const time = sheet.indexOf('<Text style={[styles.time, nameScrolledOff && styles.timeCovered]}');
+    const time = sheet.indexOf('<Animated.Text style={[styles.time, dateLineStyle]}');
     expect(time).toBeGreaterThan(-1);
     expect(time).toBeLessThan(sheet.indexOf('Priority picker'));
     expect(sheet).toContain('name="checkmark"');

@@ -13,8 +13,13 @@ describe('mobile timeline height (FND-025)', () => {
     expect(timeline()).not.toMatch(/<ScrollView\b/);
     expect(timeline()).not.toContain('nestedScrollEnabled');
     // The one list in the timeline pages sideways through the stages.
-    expect(timeline().match(/<FlatList\n/g)).toHaveLength(1);
-    expect(timeline()).toMatch(/<FlatList\n[^>]*\n\s*horizontal\n/);
+    expect(timeline().match(/<(?:Animated\.)?FlatList\n/g)).toHaveLength(1);
+    expect(timeline()).toMatch(/<(?:Animated\.)?FlatList\n[^>]*\n\s*horizontal\n/);
+  });
+  it('measures the row that holds the hours and the carousel, since inside it the list always sits at 0', () => {
+    expect(timeline()).toMatch(
+      /<View\s+style=\{\[styles\.carouselRow, wide && styles\.carouselRowWide\]\}\s+onLayout=\{\(e\) => onRowsHeight\(e\.nativeEvent\.layout\.y\)\}/,
+    );
   });
   it('puts no height cap on the carousel, so every column is as tall as its day', () => {
     expect(timeline()).not.toMatch(/minHeight: Math\.round\(windowHeight/);

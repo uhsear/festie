@@ -220,6 +220,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `PRIORITY_SYMBOLS` | `packages/shared/src/constants/config.ts:14` | The one icon key, long and short label and colour token per priority. | `packages/web/src/components/features/SetCard.tsx` |
 | `PRIORITY_LABEL / PRIORITY_OPTIONS / PRIORITY_LABELS` | `packages/shared/src/constants/config.ts:28` | Short label, ordered option list with sort, and full labels. | `packages/mobile/app/friend-picks.tsx` |
 | `useQuickPick / quickPick` | `packages/mobile/hooks/useQuickPick.ts` | Hold-to-pick gesture and screen-reader actions (QUICK_PICK_ACTIONS, priorityForAction). | `packages/mobile/app/grid.tsx:119` |
+| `usePickPop / useShownPick / useRepeatPress / PickPressable` | `packages/mobile/hooks/usePickPop.ts` | Fill, pop and press feedback of one Must, Want or Maybe button (call `play` in the press handler), the newest press until the store has it, and the 400 ms same-option guard. | `packages/mobile/app/set/[setId].tsx` |
 | `shared picks and clash hooks` | `packages/shared/src/hooks/usePicks.ts` | Picks state with offline queue. Business logic lives in shared. | `packages/mobile/app/(tabs)/picks.tsx:162` |
 
 ## Split money

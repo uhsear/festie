@@ -75,8 +75,9 @@ export const fetchAdminFestival = (id: string, scope: FestivalScope = 'admin') =
 export const fetchDeleteImpact = (id: string, scope: FestivalScope = 'admin') =>
   api.get<DeleteImpact>(`${festivalPath(id, scope)}/impact`);
 
-export const publishFestival = (id: string, scope: FestivalScope = 'admin') =>
-  api.post<{ publishedAt: string; checklist: ChecklistItem[] }>(`${festivalPath(id, scope)}/publish`);
+/** `review` marks an approval from the review queue: the server answers 409 when no request waits any more. */
+export const publishFestival = (id: string, scope: FestivalScope = 'admin', { review = false } = {}) =>
+  api.post<{ publishedAt: string; checklist: ChecklistItem[] }>(`${festivalPath(id, scope)}/publish${review ? '?review=1' : ''}`);
 
 export const restoreFestival = (id: string) =>
   api.post<{ id: string; published: boolean }>(`${festivalPath(id)}/restore`);

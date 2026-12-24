@@ -27,6 +27,9 @@ describe('SheetShell', () => {
     expect(src).toContain('offset.set(reduceMotion ? 0 : withTiming(0');
     expect(src).toContain('Math.max(0, g.dy)');
   });
+  it('stays a centred, readable width on a tablet', () => {
+    expect(src).toContain("style={{ maxHeight, width: '100%', maxWidth: 520, alignSelf: 'center' }}");
+  });
   it('caps the bottom inset at the window inset', () => {
     expect(src).toContain('sheetBottomInset(useSafeAreaInsets().bottom, initialWindowMetrics?.insets.bottom)');
   });

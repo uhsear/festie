@@ -67,6 +67,8 @@ export default function AdminReviewQueue({ section, queue }: Props) {
         setAction(null);
         toastError(err, fail);
       }
+      // The failure can mean that the row is already decided. Not awaited: offline, the refetch waits for a connection.
+      void refresh();
     } finally {
       setBusy(false);
     }
@@ -74,7 +76,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
 
   const approve = (request: ReviewRequest) =>
     run(async () => {
-      await publishFestival(request.festivalId);
+      await publishFestival(request.festivalId, 'admin', { review: true });
       return `${request.name} is live. The owners get an email.`;
     }, "Couldn't publish it. Open the festival to see what is missing.");
 

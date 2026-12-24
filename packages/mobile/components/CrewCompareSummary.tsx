@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -20,6 +20,7 @@ interface Props {
   freeTogether: FreeSlot[];
   together: CrewTogether[];
   timeZone: string | undefined;
+  style?: StyleProp<ViewStyle>;
 }
 
 const LIMIT = 3;
@@ -48,7 +49,7 @@ function Limited<T>({ items, label, children }: { items: T[]; label: string; chi
  * One closed row above Compare's grid. Open, it lists the times when nobody in
  * the crew has a pick and the sets it can share.
  */
-export default function CrewCompareSummary({ columns, freeTogether, together, timeZone }: Props) {
+export default function CrewCompareSummary({ columns, freeTogether, together, timeZone, style }: Props) {
   const styles = useStyles();
   const t = useTokens();
   const [open, setOpen] = useState(false);
@@ -65,7 +66,7 @@ export default function CrewCompareSummary({ columns, freeTogether, together, ti
     together.length === 0 ? 'Free times' : freeTogether.length === 0 ? 'Sets together' : 'Free times and sets together';
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, style]}>
       <AppPressable
         style={styles.toggle}
         onPress={() => setOpen(!open)}
