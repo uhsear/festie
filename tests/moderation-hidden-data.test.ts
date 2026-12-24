@@ -128,4 +128,14 @@ describe('blocked users are hidden from the blocker only', { skip }, () => {
     assert.equal(await sosFrom(b), 0);
     assert.equal(await sosFrom(c), 1);
   });
+
+  test("someone else's clear of the blocker's SOS is hidden from the member they blocked too", async () => {
+    await pool.query('UPDATE users SET display_name = $2 WHERE id = $1', [a, `${a} Shown`]);
+    for (const detail of [a, `${a} Shown`, b]) await activity.log({ crewId, userId: c, type: 'sos_cleared', detail });
+    const clearedFor = async (viewer: string) =>
+      (await activity.getByCrew(crewId, {}, viewer)).items.filter((r: any) => r.user_id === c && r.type === 'sos_cleared').map((r: any) => r.detail).sort();
+    assert.deepEqual(await clearedFor(b), [b]);
+    assert.deepEqual(await clearedFor(c), [a, `${a} Shown`, b]);
+    assert.deepEqual(await clearedFor(a), [a, `${a} Shown`, b]);
+  });
 });

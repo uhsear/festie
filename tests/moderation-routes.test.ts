@@ -14,7 +14,7 @@ const noop = () => {};
 const SET_REPORT = { festivalId: 'fest-1', setId: 'set-1', reason: 'wrong_time', details: 'starts at 9' };
 const REPORT = { reportedUserId: 'user-2', crewId: 'crew-1', reason: 'harassment', details: 'rude messages' };
 
-function build(opts: { setFound?: boolean; members?: string[]; mailThrows?: boolean; created?: boolean; users?: Record<string, any> } = {}) {
+function build(opts: { activeSos?: string[]; lookupFails?: boolean; setFound?: boolean; members?: string[]; mailThrows?: boolean; created?: boolean; users?: Record<string, any> } = {}) {
   const members = new Set(opts.members ?? ['user-1', 'user-2']);
   const users: Record<string, any> = opts.users ?? { 'user-1': { username: 'ann' }, 'user-2': { username: 'bob' } };
   const sendNotice = mock.fn(async (_arg: any) => {
@@ -27,6 +27,7 @@ function build(opts: { setFound?: boolean; members?: string[]; mailThrows?: bool
   const block = mock.fn(async () => {});
   const unblock = mock.fn(async () => {});
   const clearBlockCache = mock.fn(async (_userId: string) => {});
+  const toRoom = mock.fn((_room: string, _event: string, _payload: any) => {});
   const listBlocks = mock.fn(async () => [{ userId: 'user-2', username: 'bob', name: null, createdAt: '2026-11-26T00:00:00.000Z' }]);
   const logs = { info: mock.fn(noop), warn: mock.fn(noop), error: mock.fn(noop), debug: noop };
   const parse = (schema: any, source: string) => (req: any, res: any, next: any) => {
@@ -57,16 +58,17 @@ function build(opts: { setFound?: boolean; members?: string[]; mailThrows?: bool
     schemas: { reportCreate: reportCreateSchema, setReportCreate: setReportCreateSchema, blockCreate: blockCreateSchema, blockUserParams },
     getUserById: async (id: string) => users[id] ?? null,
     stores: {
-      crews: { getMember: async (_crew: string, user: string) => (members.has(user) ? { role: 'member' } : null), getById: async () => ({ name: 'Tent 9' }) },
+      crews: { getMember: async (_crew: string, user: string) => (members.has(user) ? { role: 'member' } : null), getById: async () => ({ name: 'Tent 9' }), listByUser: async () => { if (opts.lookupFails) throw new Error('down'); return [{ id: 'crew-1' }, { id: 'crew-2' }]; } },
       moderation: { createReport, createSetReport, block, unblock, listBlocks },
     },
-    emitter: { clearBlockCache },
+    emitter: { clearBlockCache, toRoom },
+    redis: { hexists: async (key: string, field: string) => ((opts.activeSos ?? []).includes(`${key}|${field}`) ? 1 : 0) },
     sendReportNoticeEmail: sendNotice,
   };
   const app = express();
   app.use(express.json());
   app.use('/api/v1/moderation', createModerationRoutes(deps));
-  return { app, rateLimits, createSetReport, sendNotice, createReport, block, unblock, logs, clearBlockCache };
+  return { app, rateLimits, createSetReport, sendNotice, createReport, block, unblock, logs, clearBlockCache, toRoom };
 }
 
 describe('POST /moderation/reports', () => {
@@ -190,6 +192,28 @@ describe('blocks', () => {
     assert.deepEqual(unblock.mock.calls[0]!.arguments, ['user-1', 'user-2']);
     // Both changes drop the blocker's cached live-location skip list.
     assert.deepEqual(clearBlockCache.mock.calls.map((c) => c.arguments[0]), ['user-1', 'user-1']);
+  });
+
+  test("a block takes the blocker's active SOS off the blocked member's screen, and tells nobody else", async () => {
+    const { app, toRoom } = build({ activeSos: ['sos:raisers:crew-1|user-1', 'sos:raisers:crew-2|user-2'] });
+    assert.equal((await request(app).post('/api/v1/moderation/blocks').send({ userId: 'user-2' })).status, 200);
+    assert.equal(toRoom.mock.callCount(), 1);
+    const [room, event, payload] = toRoom.mock.calls[0]!.arguments;
+    assert.equal(room, 'user:user-2');
+    assert.equal(event, 'sos:cleared');
+    assert.deepEqual({ ...payload, clearedAt: '' }, { _v: 1, crewId: 'crew-1', userId: 'user-1', clearedBy: 'ann', clearedById: 'user-1', clearedAt: '' });
+  });
+
+  test('a block sends nothing without an active SOS or outside a shared crew, and a failed lookup does not fail it', async () => {
+    const idle = build();
+    await request(idle.app).post('/api/v1/moderation/blocks').send({ userId: 'user-2' });
+    assert.equal(idle.toRoom.mock.callCount(), 0);
+    const apart = build({ members: ['user-1'], activeSos: ['sos:raisers:crew-1|user-1'] });
+    await request(apart.app).post('/api/v1/moderation/blocks').send({ userId: 'user-2' });
+    assert.equal(apart.toRoom.mock.callCount(), 0);
+    const down = build({ lookupFails: true });
+    assert.equal((await request(down.app).post('/api/v1/moderation/blocks').send({ userId: 'user-2' })).status, 200);
+    assert.equal(down.logs.warn.mock.callCount(), 1);
   });
 
   test('400 when blocking yourself, 404 when the user is missing', async () => {

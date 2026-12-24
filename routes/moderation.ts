@@ -2,7 +2,9 @@
 // All Rights Reserved. See the LICENSE file.
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
+import { crewNameOf } from '../lib/helpers/crew-name';
 import { sendReportNoticeEmail } from '../lib/moderation-email';
+import { isSosActive } from '../lib/sos-state';
 import type { RouteDeps } from '../lib/types';
 
 /**
@@ -16,7 +18,7 @@ import type { RouteDeps } from '../lib/types';
  * `details` is never logged.
  */
 export default function createModerationRoutes(deps: RouteDeps) {
-  const { log, config, userAuth, sanitizeIdentifier, sendSuccess, sendError, ErrorCodes, rateLimit, stores, schemas, validate, validateParams, getUserById } = deps as any;
+  const { log, config, userAuth, sanitizeIdentifier, sendSuccess, sendError, ErrorCodes, rateLimit, stores, schemas, validate, validateParams, getUserById, redis } = deps as any;
   const sendNotice = (deps as any).sendReportNoticeEmail ?? sendReportNoticeEmail;
   const router = Router();
 
@@ -26,6 +28,29 @@ export default function createModerationRoutes(deps: RouteDeps) {
       await deps.emitter?.clearBlockCache(userId);
     } catch (error: any) {
       log.warn('moderation:block-cache-clear-failed', { error: error?.message });
+    }
+  }
+
+  /**
+   * The clear of an SOS skips the members the raiser blocked, so an alert that the blocked member already sees must go now.
+   * It looks like the raiser's own clear, and only the blocked member gets it. Never fails the request.
+   */
+  async function hideActiveSos(blocker: any, blockedId: string) {
+    try {
+      const { userId } = blocker;
+      for (const { id: crewId } of await stores.crews.listByUser(userId)) {
+        if (!(await isSosActive(redis, crewId, userId)) || !(await stores.crews.getMember(crewId, blockedId))) continue;
+        deps.emitter?.toRoom('user:' + blockedId, 'sos:cleared', {
+          _v: 1,
+          crewId,
+          userId,
+          clearedBy: crewNameOf(blocker, 'A crew member'),
+          clearedById: userId,
+          clearedAt: new Date().toISOString(),
+        });
+      }
+    } catch (error: any) {
+      log.warn('moderation:block-sos-hide-failed', { error: error?.message });
     }
   }
 
@@ -109,7 +134,7 @@ export default function createModerationRoutes(deps: RouteDeps) {
       if (blockedId === req.user.userId) return sendError(res, 400, 'You cannot block yourself.', ErrorCodes.INVALID_INPUT);
       if (!(await getUserById(blockedId))) return sendError(res, 404, 'That member was not found.', ErrorCodes.NOT_FOUND);
       await stores.moderation.block(req.user.userId, blockedId);
-      await clearBlockCache(req.user.userId);
+      await Promise.all([clearBlockCache(req.user.userId), hideActiveSos(req.user, blockedId)]);
       return sendSuccess(res, { blocked: true });
     } catch (error: any) {
       log.error('moderation block error', { error: error.message });

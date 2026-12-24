@@ -100,9 +100,15 @@ export function createActivityStore(pool: Pool) {
         params.push(viewerId);
         const viewer = `$${params.length}`;
         // A blocked member's SOS stays visible to the blocker. An SOS from a member who blocked the viewer does not (owner decision 3).
+        // A clear by someone else names the raiser in its detail only, so that name is matched to the viewer's blockers in this crew.
         // A battery line comes from a live-location fix, so a block hides it both ways.
         blockClause = `AND CASE
-           WHEN a.type IN ('sos_raised', 'sos_cleared') THEN ${notBlockerOf('a.user_id', viewer)}
+           WHEN a.type = 'sos_raised' THEN ${notBlockerOf('a.user_id', viewer)}
+           WHEN a.type = 'sos_cleared' THEN ${notBlockerOf('a.user_id', viewer)} AND NOT EXISTS (
+             SELECT 1 FROM user_blocks ub
+             JOIN crew_members cm ON cm.user_id = ub.blocker_id AND cm.crew_id = a.crew_id
+             JOIN users r ON r.id = ub.blocker_id
+             WHERE ub.blocked_id = ${viewer} AND a.detail IN (r.display_name, r.username, r.id))
            WHEN a.type = 'battery-low' THEN ${notBlockedBy('a.user_id', viewer)} AND ${notBlockerOf('a.user_id', viewer)}
            ELSE ${notBlockedBy('a.user_id', viewer)} END`;
       }
