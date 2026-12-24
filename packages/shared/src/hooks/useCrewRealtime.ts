@@ -17,7 +17,7 @@
  * mobile use the crewStore sink without duplicating the routing/guard logic.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { Socket } from '../services/socket';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import { useAuthStore } from '../stores/authStore';
@@ -37,6 +37,7 @@ import {
   routeSosCleared,
 } from '../realtime/crewEventRouter';
 import type { CrewRealtimeSink } from '../realtime/crewRealtimeSink';
+import { sosResolvedNoticeText } from '../utils/crewNotices';
 import type {
   CrewHomeBaseUpdatedPayload,
   CrewMeetingPointPayload,
@@ -75,11 +76,17 @@ interface UseCrewRealtimeOptions {
    * leave:crew on cleanup / change. Set false if the caller manages rooms.
    */
   joinRoom?: boolean;
+  /** Shows a lasting notice when someone else ended my SOS. `null` takes it away: my new SOS is showing. */
+  onSosNotice?: (message: string | null) => void;
 }
 
 const DEBOUNCE_MS = 300;
 
-export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true }: UseCrewRealtimeOptions): void {
+export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true, onSosNotice }: UseCrewRealtimeOptions): void {
+  // Held in a ref so an inline callback from the caller does not re-register listeners on every render.
+  const onSosNoticeRef = useRef(onSosNotice);
+  onSosNoticeRef.current = onSosNotice;
+
   // Re-run when the socket identity or the active crew id changes so we leave
   // the old crew room and join the new one. getActiveCrewId is read both for
   // the dependency snapshot and live inside handlers.
@@ -258,12 +265,19 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
 
     const handleSosRaised = (data: SosRaisedPayload) => {
       const intent = routeSosRaised(data, getActiveCrewId());
-      if (intent) sink.onSosRaised(intent.crewId, intent.sos);
+      if (!intent) return;
+      if (intent.sos.userId === useAuthStore.getState().user?.id) onSosNoticeRef.current?.(null);
+      sink.onSosRaised(intent.crewId, intent.sos);
     };
 
     const handleSosCleared = (data: SosClearedPayload) => {
       const intent = routeSosCleared(data, getActiveCrewId());
-      if (intent) sink.onSosCleared(intent.crewId, intent.userId, intent.clearedBy);
+      if (!intent) return;
+      const { userId, clearedBy, clearedById } = intent;
+      const endedMine = userId === useAuthStore.getState().user?.id && userId in useLiveLocationStore.getState().sosByUser;
+      // Without an id (an older server) my own "I'm safe" looks the same, so say nothing.
+      if (endedMine && clearedById && clearedById !== userId) onSosNoticeRef.current?.(sosResolvedNoticeText(clearedBy));
+      sink.onSosCleared(intent.crewId, userId, clearedBy);
     };
 
     // Written straight to the store: no app sink needs to change for seen-by.

@@ -651,6 +651,7 @@ describe('routes/crew-sos.ts — clear by raiserId', () => {
     const payload = (ioObj._emit.mock.calls as any[])[0].arguments[1];
     assert.equal(payload.userId, 'user-a');
     assert.equal(payload.clearedBy, 'testuser');
+    assert.equal(payload.clearedById, 'user-1');
     const row = (logFn.mock.calls as any[])[0].arguments[0];
     assert.equal(row.userId, 'user-1');
     assert.equal(row.type, 'sos_cleared');

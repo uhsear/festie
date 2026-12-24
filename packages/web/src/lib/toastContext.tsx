@@ -20,7 +20,8 @@ export interface Toast {
 }
 
 interface ToastContextType {
-  toast: (message: string, type: ToastType, duration?: number) => void;
+  /** Returns the id for removeToast (typed with void, so a handler may end with `return toast(...)`). Duration 0 keeps the toast until it is dismissed. */
+  toast: (message: string, type: ToastType, duration?: number) => string | void;
   toastUndo: (message: string, onUndo: () => void, duration?: number) => void;
   /** Show a plain-sentence error toast for a thrown value (5 s: a sentence needs longer than 3 s to read). */
   toastError: (err: unknown, fallback: string) => void;
@@ -128,6 +129,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       if (fields.duration > 0) {
         scheduleRemoval(id, fields.duration);
       }
+      return id;
     },
     [scheduleRemoval, announce, clearTimer],
   );
@@ -136,7 +138,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     (message: string, type: ToastType = 'info', duration?: number) => {
       // A sentence about a failure needs longer than 3 s to read; matches the mobile store.
       duration ??= type === 'error' || type === 'warning' ? 5000 : 3000;
-      push({ message, type, duration }, message);
+      return push({ message, type, duration }, message);
     },
     [push],
   );

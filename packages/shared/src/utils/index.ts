@@ -59,6 +59,7 @@ export * from './planImport';
 export * from './reminderDelivery';
 export * from './saveStatus';
 export * from './crewActivity';
+export * from './crewNotices';
 export * from './picksPlan';
 export * from './polls';
 export * from './lineupImport';

@@ -138,6 +138,7 @@ interface SosClearedIntent {
   crewId: string;
   userId: string;
   clearedBy: string;
+  clearedById?: string;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -316,6 +317,7 @@ export function routeSosCleared(payload: SosClearedPayload, activeCrewId: string
     crewId: payload.crewId,
     userId: payload.userId,
     clearedBy: payload.clearedBy,
+    clearedById: payload.clearedById,
   };
 }
 

@@ -37,6 +37,7 @@ const h = vi.hoisted(() => {
     getSocket: null as null | (() => unknown),
     sink: {},
     createStoreSink: vi.fn(),
+    alert: vi.fn(),
   };
 });
 
@@ -52,7 +53,7 @@ vi.mock('react', () => ({
   },
 }));
 vi.mock('react-native', () => ({
-  Alert: { alert: vi.fn() },
+  Alert: { alert: h.alert },
   AppState: {
     currentState: 'active',
     addEventListener: (_: string, fn: (s: string) => void) => {
@@ -166,6 +167,13 @@ describe('useRealtimeSync: connection gating', () => {
     expect(h.createSocket).toHaveBeenCalledWith('tok', 'https://api.test', expect.any(Function));
     expect(h.setLiveSocket).toHaveBeenCalledWith(socket);
     expect(h.useCrewRealtime).toHaveBeenCalledWith(expect.objectContaining({ socket: 'live-socket', joinRoom: true }));
+  });
+
+  it('says in an alert that a crewmate ended my SOS', () => {
+    mount();
+    h.useCrewRealtime.mock.calls[0]![0].onSosNotice('Riley marked your SOS resolved.');
+    h.useCrewRealtime.mock.calls[0]![0].onSosNotice(null);
+    expect(h.alert.mock.calls).toEqual([['Your SOS was marked resolved', 'Riley marked your SOS resolved.']]);
   });
 
   it('routes a revoked session to the login screen', () => {

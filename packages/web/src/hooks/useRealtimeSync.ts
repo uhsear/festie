@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import type { Socket } from '@festie/shared/services/socket';
 import { useNavigate } from '@tanstack/react-router';
 import { useSocket } from '@festie/shared/hooks/useSocket';
@@ -48,18 +48,23 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
   // default ON) disable the feature for every client without a rebuild.
   const crewSink = useCrewQuerySink();
   const getActiveCrewId = useCallback(() => useCrewStore.getState().activeCrew?.id ?? null, []);
+  const { toast, removeToast } = useToast();
+  const sosNotice = useRef<string | void>(undefined);
   useCrewRealtime({
     socket,
     getActiveCrewId,
     sink: crewSink,
     joinRoom: true,
+    onSosNotice: (message) => {
+      if (sosNotice.current) removeToast(sosNotice.current);
+      sosNotice.current = message ? toast(message, 'warning', 0) : undefined;
+    },
   });
 
   // ── Authorization revocation ─────────────────────────────────────────────
   // session:revoked / crew:access-revoked / crew:member-kicked / festival:deleted / festival:access-revoked. State teardown
   // lives in @festie/shared; only the navigation is web-specific.
   const navigate = useNavigate();
-  const { toast } = useToast();
   useRevocationRealtime({
     socket,
     onSessionRevoked: () => {

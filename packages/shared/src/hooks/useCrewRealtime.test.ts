@@ -151,6 +151,55 @@ describe('useCrewRealtime reconnect resync cost', () => {
   });
 });
 
+describe('useCrewRealtime: a crewmate ends my SOS', () => {
+  const clear = (userId: string, clearedById?: string) => ({ _v: 1, crewId: 'c1', userId, clearedBy: 'Riley', clearedById, clearedAt: 'x' });
+  let onSosNotice: ReturnType<typeof vi.fn<(message: string | null) => void>>;
+  let fire: ReturnType<typeof makeFakeSocket>['fire'];
+
+  beforeEach(() => {
+    useAuthStore.setState({ user: { id: 'me' } as never });
+    useLiveLocationStore.getState().reset();
+    for (const userId of ['me', 'friend']) {
+      useLiveLocationStore.getState().applySos({ crewId: 'c1', userId, username: userId, raisedAt: '2026-06-06T12:00:00.000Z' });
+    }
+    const fake = makeFakeSocket(true);
+    fire = fake.fire;
+    onSosNotice = vi.fn();
+    const sink = { onSosRaised: vi.fn(), onSosCleared: (_c: string, id: string) => useLiveLocationStore.getState().clearSos(id) } as unknown as CrewRealtimeSink;
+    renderHook(() => useCrewRealtime({ socket: fake.socket, getActiveCrewId: () => 'c1', sink, onSosNotice }));
+  });
+  afterEach(() => {
+    useLiveLocationStore.getState().reset();
+    useAuthStore.setState({ user: null });
+  });
+
+  it('tells me once, by name, and still clears the alert', () => {
+    fire('sos:cleared', clear('me', 'riley'));
+    fire('sos:cleared', clear('me', 'riley'));
+    expect(onSosNotice).toHaveBeenCalledTimes(1);
+    expect(onSosNotice.mock.calls[0]![0]).toBe('Riley marked your SOS resolved. If you still need help, send it again.');
+    expect(Object.keys(useLiveLocationStore.getState().sosByUser)).toEqual(['friend']);
+  });
+
+  it('takes the notice away when my new SOS is up, not for a new SOS of someone else', () => {
+    const raised = (userId: string) => ({ _v: 1, crewId: 'c1', userId, username: userId, activityId: '', raisedAt: '2026-06-06T12:05:00.000Z' });
+    fire('sos:raised', raised('friend'));
+    expect(onSosNotice).not.toHaveBeenCalled();
+    fire('sos:raised', raised('me'));
+    expect(onSosNotice.mock.calls).toEqual([[null]]);
+  });
+
+  it.each([
+    ['I cleared it, here or on another device', clear('me', 'me')],
+    ['it was the SOS of someone else', clear('friend', 'riley')],
+    ['an older server does not say who cleared it', clear('me')],
+  ])('stays silent when %s', (_name, payload) => {
+    fire('sos:cleared', payload);
+    expect(onSosNotice).not.toHaveBeenCalled();
+    expect(useLiveLocationStore.getState().sosByUser).not.toHaveProperty(payload.userId);
+  });
+});
+
 describe('useCrewRealtime crew room join', () => {
   it('joins the room as soon as a crew opens, without waiting for another render', () => {
     useCrewStore.setState({ activeCrew: null });

@@ -273,13 +273,14 @@ export interface SosSeenPayload extends VersionedPayload {
 
 /**
  * server→client: emitted by POST /crews/:crewId/sos/clear. `userId` is the
- * raiser whose SOS was cleared; `clearedBy` is the username of the person who
- * cleared it. Late joiners read the active entries with GET /crews/:crewId/sos.
+ * raiser whose SOS was cleared; `clearedBy` is the name and `clearedById` the id
+ * of the person who cleared it (an older server sends no id). Late joiners read the active entries with GET /crews/:crewId/sos.
  */
 export interface SosClearedPayload extends VersionedPayload {
   crewId: string;
   userId: string;
   clearedBy: string;
+  clearedById?: string;
   activityId?: string;
   clearedAt: string;
 }
