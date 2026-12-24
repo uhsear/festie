@@ -1,4 +1,4 @@
-import { Link, useLocation } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useAuthStore, useFestivalStore, useUIStore } from '@festie/shared';
 import { useInboxStore, selectInboxUnread } from '@festie/shared/stores/inboxStore';
@@ -15,6 +15,7 @@ import DaylightToggle from '../features/DaylightToggle';
 import CountBadge from '../ui/CountBadge';
 import { crewTabName } from './crewTabName';
 import { SECTION_HREF, activeSection } from './sections';
+import { useAnswerFirst } from '../../hooks/useAnswerFirst';
 import { useLineupHref } from '../../hooks/useLineupHref';
 import { useCrewAttention } from '../../hooks/useCrewAttention';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
@@ -45,6 +46,8 @@ export default function Header() {
   // Desktop nav tabs: the five shared sections. Guests skip More because the
   // "Sign in" button in the right section already covers it.
   const current = activeSection(location.pathname);
+  const navigate = useNavigate();
+  const { shown, answerLink } = useAnswerFirst(current);
   const lineupHref = useLineupHref();
   const desktopTabs = APP_SECTIONS.filter((section) => user || section.key !== 'more');
 
@@ -153,20 +156,21 @@ export default function Header() {
         <nav aria-label="Main navigation" className="max-lg:hidden">
           <div className="hidden lg:flex gap-1 ml-6">
             {desktopTabs.map((tab) => {
-              const active = current === tab.key;
+              const href = tab.key === 'lineup' ? lineupHref : SECTION_HREF[tab.key];
               const badged = tab.key === 'crew' && crewBadge.label !== null;
               return (
                 <Link
                   key={tab.key}
-                  to={tab.key === 'lineup' ? lineupHref : SECTION_HREF[tab.key]}
-                  aria-current={active ? 'page' : undefined}
+                  to={href}
+                  onClick={(e) => answerLink(e, tab.key, () => navigate({ to: href }))}
+                  aria-current={current === tab.key ? 'page' : undefined}
                   aria-label={badged ? crewTabName(tab.label, crewBadge.label) : undefined}
                   className={cn(
                     'relative inline-flex items-center min-h-11 px-4 max-xl:px-3 py-2 no-underline bg-transparent text-text-secondary text-[length:var(--font-size-14)] font-semibold rounded-sm',
-                    'transition-colors duration-(--duration-slow) ease-(--ease-standard) tracking-[0.3px]',
+                    'tracking-[0.3px]',
                     'hover:text-text-primary',
                     'border border-transparent',
-                    active && 'bg-aqua-a12 text-accent-aqua !border-aqua-a2 !rounded-xl',
+                    shown === tab.key && 'bg-aqua-a12 text-accent-aqua !border-aqua-a2 !rounded-xl',
                   )}
                 >
                   {/* The space keeps the visible text "Crew 3", not "Crew3", for Label in Name checks. */}

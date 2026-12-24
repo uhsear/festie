@@ -5,6 +5,7 @@ import { ChevronDown, Loader2, Plus, LogIn, Check } from 'lucide-react';
 import Button from '../ui/Button';
 import { cn } from '@/lib/utils';
 import { useHaptics } from '@/hooks/useHaptics';
+import { useExit } from '@/hooks/useExit';
 
 interface CrewSelectorProps {
   crews: Crew[];
@@ -34,6 +35,7 @@ export default function CrewSelector({
   switching = false,
 }: CrewSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const panel = useExit(isOpen);
   const panelId = useId();
   const selectedCrew = crews.find((c) => c.id === selectedCrewId) || crews[0];
   const groups = useMemo(
@@ -167,7 +169,7 @@ export default function CrewSelector({
         )}
       </button>
 
-      {isOpen && (
+      {panel.mounted && (
         // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape, arrows and Tab bubble up from the child buttons
         <div
           ref={panelRef}
@@ -175,11 +177,14 @@ export default function CrewSelector({
           role="dialog"
           aria-label="Switch crew"
           onKeyDown={handlePanelKeyDown}
+          data-state={panel.state}
+          inert={!isOpen}
+          aria-hidden={!isOpen || undefined}
           className={cn(
             'absolute top-full mt-1 left-0 right-0 z-[var(--z-modal)]',
             'bg-bg-secondary border border-border rounded-xl overflow-hidden',
             'shadow-lg',
-            'animate-[card-in_var(--duration-med)_var(--ease-out)_both] origin-top motion-reduce:!animate-none',
+            'menu-pop origin-top',
           )}
         >
           {crews.length > 0 && (

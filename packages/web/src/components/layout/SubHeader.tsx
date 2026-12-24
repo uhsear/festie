@@ -22,6 +22,7 @@ import {
   setTimesPending,
 } from '@festie/shared/utils';
 import { getStageBadgeStyle } from '../ui/StageBadge';
+import { useAnswerFirst } from '../../hooks/useAnswerFirst';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useNow } from '../../hooks/useSetStatus';
 import { useStageColor } from '../../hooks/useStageColor';
@@ -102,13 +103,13 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
     ? visibleDayIndexes(days.length, hiddenDays, selectedDay)
     : days.map((_, i) => i);
 
-  const handleDaySelect = useCallback(
-    (dayIndex: number) => {
-      selectHaptic();
-      setSelectedDay(dayIndex);
-    },
-    [selectHaptic, setSelectedDay],
-  );
+  const { shown: shownDay, answer: answerDay } = useAnswerFirst(selectedDay);
+  const { shown: shownGroupBy, answer: answerGroupBy } = useAnswerFirst(groupBy);
+
+  const handleDaySelect = (dayIndex: number) => {
+    selectHaptic();
+    answerDay(dayIndex, () => setSelectedDay(dayIndex));
+  };
 
   const handleStageToggle = useCallback(
     (stageId: string) => {
@@ -311,7 +312,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               {visibleDays.map((i) => {
                 const day = days[i];
                 if (!day) return null;
-                const isActive = selectedDay === i;
+                const isActive = shownDay === i;
                 const isToday = i === todayIndex;
                 const chip = formatDayChip(day);
                 return (
@@ -321,7 +322,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                       'day-tab-underline',
                       'py-1.5 px-3 rounded-full cursor-pointer leading-tight',
                       'whitespace-nowrap snap-center min-h-[44px] min-w-[64px] inline-flex flex-col items-center justify-center',
-                      'transition-[background,color,border-color,box-shadow,scale] duration-(--duration-med) ease-(--ease-out)',
+                      'transition-[scale] duration-(--duration-med) motion-reduce:!transition-none ease-(--ease-out)',
                       'press-scale',
                       'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2 focus-visible:border-accent-aqua',
                       isActive
@@ -334,7 +335,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                         : 'bg-bg-card border border-border-light text-text-secondary',
                     )}
                     type="button"
-                    aria-pressed={isActive}
+                    aria-pressed={selectedDay === i}
                     onClick={() => handleDaySelect(i)}
                   >
                     <span className="inline-flex items-center gap-1.5 text-[length:var(--font-size-14)] font-semibold">
@@ -484,12 +485,12 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                   aria-pressed={groupBy === key}
                   onClick={() => {
                     selectHaptic();
-                    setGroupBy(key);
+                    answerGroupBy(key, () => setGroupBy(key));
                   }}
                   className={cn(
                     'rounded-full px-3 min-h-11 text-[length:var(--font-size-14)] font-semibold cursor-pointer',
                     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
-                    groupBy === key
+                    shownGroupBy === key
                       ? 'bg-accent-aqua text-[var(--text-on-light-accent)]'
                       : 'bg-transparent text-text-secondary hover:text-text-primary',
                   )}

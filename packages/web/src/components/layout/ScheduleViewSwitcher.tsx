@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
-import { Link, useLocation } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { LayoutGrid, Columns3 } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared';
 import { COPY } from '@festie/shared/constants';
 import { SCHEDULE_VIEWS, isScheduleView } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
+import { useAnswerFirst } from '../../hooks/useAnswerFirst';
 
 /**
  * In-page switcher for the schedule views (Cards / Grid),
@@ -37,6 +38,8 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
 
   const sets = useFestivalStore((s) => s.sets) ?? [];
   const activeKey = location.pathname === '/' ? '/cards' : location.pathname;
+  const navigate = useNavigate();
+  const { shown, answerLink } = useAnswerFirst(activeKey);
   // The grid lays sets out by time, so while no set has a time (or there is no set yet) only Cards shows every act.
   // The Grid segment stays, disabled, like mobile; a deep link to /grid keeps it active.
   const timesNotOut = !sets.some((set) => set.startTime && set.endTime);
@@ -71,14 +74,15 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
             <Link
               key={key}
               to={key}
+              onClick={(e) => answerLink(e, key, () => navigate({ to: key }))}
               aria-current={active ? 'page' : undefined}
               title={label}
               className={cn(
                 'inline-flex no-underline items-center justify-center gap-1.5 rounded-full px-3.5 max-sm:px-3 max-sm:min-w-11 min-h-11 text-[length:var(--font-size-14)] font-semibold',
-                'cursor-pointer transition-[color,background-color,scale] duration-(--duration-med) ease-(--ease-out) press-scale',
+                'cursor-pointer transition-[scale] duration-(--duration-med) motion-reduce:!transition-none ease-(--ease-out) press-scale',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
                 '[&_svg]:w-4 [&_svg]:h-4',
-                active
+                key === shown
                   ? 'bg-accent-aqua text-[var(--text-on-light-accent)]'
                   : 'bg-transparent text-text-secondary hover:text-text-primary',
               )}

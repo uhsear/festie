@@ -26,7 +26,9 @@ export function useRovingTabs(containerRef: RefObject<HTMLElement | null>, verti
 
     const syncTabIndex = () => {
       for (const t of tabs()) {
-        t.tabIndex = t.getAttribute(stateAttr) === 'true' ? 0 : -1;
+        const next = t.getAttribute(stateAttr) === 'true' ? '0' : '-1';
+        // Every write makes the browser redo the tab's style, also when the value stays the same.
+        if (t.getAttribute('tabindex') !== next) t.setAttribute('tabindex', next);
       }
     };
     syncTabIndex();

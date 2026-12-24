@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Link, useLocation } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Map as MapIcon } from 'lucide-react';
 import { useAuthStore } from '@festie/shared';
 import { APP_SECTIONS, type AppSectionKey } from '@festie/shared/utils';
@@ -7,6 +7,7 @@ import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import { SECTION_HREF, activeSection } from './sections';
+import { useAnswerFirst } from '../../hooks/useAnswerFirst';
 import { useLineupHref } from '../../hooks/useLineupHref';
 import { useCrewAttention } from '../../hooks/useCrewAttention';
 import CountBadge from '../ui/CountBadge';
@@ -94,6 +95,8 @@ export default function BottomNav() {
   // Picks/Crew gate in-place via GuestTeaser, and the More slot reads "Sign in"
   // and opens /login directly.
   const current = activeSection(location.pathname);
+  const navigate = useNavigate();
+  const { shown, answerLink } = useAnswerFirst(current);
   const lineupHref = useLineupHref();
 
   return (
@@ -123,7 +126,10 @@ export default function BottomNav() {
           const href = section.key === 'lineup' ? lineupHref : SECTION_HREF[section.key];
           const isGuestTab = section.key === 'more' && !user;
           const label = isGuestTab ? GUEST_PROMPT_COPY.signIn : section.label;
-          const active = current === section.key;
+          const target = {
+            to: isGuestTab ? '/login' : href,
+            search: isGuestTab ? { next: location.pathname === '/p' ? '/p' : location.href } : undefined,
+          };
           const badged = section.key === 'crew' && badge.label !== null;
           const tabLabel = (
             <span
@@ -140,9 +146,9 @@ export default function BottomNav() {
           return (
             <Link
               key={section.key}
-              to={isGuestTab ? '/login' : href}
-              search={isGuestTab ? { next: location.pathname === '/p' ? '/p' : location.href } : undefined}
-              aria-current={active ? 'page' : undefined}
+              {...target}
+              // The route, not the pressed tab: components.css drops the page's side padding while Map is current.
+              aria-current={current === section.key ? 'page' : undefined}
               aria-label={badged ? crewTabName(label, badge.label) : label}
               className={cn(
                 'flex flex-col items-center gap-1 px-3 py-2',
@@ -150,13 +156,14 @@ export default function BottomNav() {
                 'rounded-sm min-h-11 min-w-0 flex-1 overflow-hidden',
                 // Short landscape phones: icons only (the link keeps its aria-label) to give the page the height.
                 'short:justify-center short:py-1',
-                'transition-[color,scale] duration-(--duration-fast) ease-(--ease-out) press-scale [&_svg]:transition-[fill] [&_svg]:duration-(--duration-fast)',
+                'transition-[scale] duration-(--duration-fast) motion-reduce:!transition-none ease-(--ease-out) press-scale',
                 '[&_svg]:size-5 md:[&_svg]:size-6',
                 'max-[480px]:px-[2px] max-[480px]:py-1.5 max-[480px]:gap-1',
                 'max-[375px]:min-h-11 max-[375px]:px-1 max-[375px]:py-[5px]',
                 'max-[359px]:justify-center max-[359px]:px-0 max-[359px]:py-1.5',
-                active && ['text-accent-aqua', '[&_svg]:fill-current/25'],
+                shown === section.key && ['text-accent-aqua', '[&_svg]:fill-current/25'],
               )}
+              onClick={(e) => answerLink(e, section.key, () => navigate(target))}
               onPointerEnter={() => prefetchers[href]?.().catch(() => {})}
               onPointerDown={() => prefetchers[href]?.().catch(() => {})}
             >

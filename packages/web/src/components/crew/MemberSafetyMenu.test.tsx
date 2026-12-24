@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiClientError } from '@festie/shared/services/api';
 import { useModerationStore } from '@festie/shared/stores/moderationStore';
@@ -53,6 +53,22 @@ describe('MemberSafetyMenu', () => {
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Report or block: Bob' })).toHaveFocus();
+  });
+
+  it('drops the panel at once, with no exit, when the window resizes', async () => {
+    renderMenu();
+    await openMenu();
+    fireEvent(window, new Event('resize'));
+    expect(screen.queryByRole('menu', { hidden: true })).not.toBeInTheDocument();
+  });
+
+  it.each(['Report', 'Block'])('returns focus to the trigger when the %s dialog is dismissed', async (item) => {
+    renderMenu();
+    await openMenu();
+    await userEvent.click(screen.getByRole('menuitem', { name: item }));
+    await screen.findByRole('dialog');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Report or block: Bob' })).toHaveFocus());
   });
 
   it('asks for confirmation, then blocks and shows a toast', async () => {

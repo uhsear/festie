@@ -1,33 +1,28 @@
-import { m, useReducedMotion } from 'motion/react';
+import type { Ref } from 'react';
 import { cn } from '@/lib/utils';
 
 interface PullRefreshIndicatorProps {
+  /** Above 0 during a pull. How far it is comes from the --pull variable (0 to 1), which the gesture sets on this element. */
   progress: number;
   isRefreshing: boolean;
+  ref?: Ref<HTMLDivElement>;
 }
 
-export default function PullRefreshIndicator({ progress, isRefreshing }: PullRefreshIndicatorProps) {
-  const prefersReducedMotion = useReducedMotion();
+export default function PullRefreshIndicator({ progress, isRefreshing, ref }: PullRefreshIndicatorProps) {
   // Don't render if no progress and not refreshing
   if (progress === 0 && !isRefreshing) {
     return null;
   }
 
-  const opacity = Math.max(0, Math.min(1, (progress - 0.1) / 0.4));
-  const scale = 0.5 + progress * 0.5;
-
   return (
-    <m.div
+    <div
+      ref={ref}
       role="status"
       aria-live="polite"
       aria-label={isRefreshing ? 'Refreshing content' : 'Pull to refresh'}
-      className="fixed top-4 left-1/2 z-[var(--z-overlay)] flex items-center justify-center -translate-x-1/2"
-      animate={{
-        opacity: isRefreshing ? 1 : opacity,
-        scale: isRefreshing ? 1 : scale,
-      }}
-      // The finger drives opacity and scale, so a tween would lag it; ease only on release.
-      transition={{ duration: isRefreshing ? 0.12 : 0 }}
+      // With reduced motion the content stays in place, so the disc has to paint over it.
+      className="absolute mt-2 self-center pointer-events-none motion-reduce:z-[var(--z-dropdown)]"
+      style={{ opacity: 'calc((var(--pull, 0) - 0.1) / 0.4)' }}
     >
       <div className="relative w-10 h-10">
         {/* Glass background circle */}
@@ -54,26 +49,23 @@ export default function PullRefreshIndicator({ progress, isRefreshing }: PullRef
           />
 
           {/* Progress arc: fills while pulling, then becomes the one spinner while refreshing. */}
-          <m.circle
+          <circle
             cx="20"
             cy="20"
             r="16"
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
-            className="text-accent-aqua"
-            style={{ transformOrigin: '20px 20px' }}
+            className={cn(
+              'text-accent-aqua',
+              isRefreshing &&
+                'animate-spin motion-reduce:animate-none transition-[stroke-dashoffset] duration-(--duration-fast)',
+            )}
+            style={{
+              transformOrigin: '20px 20px',
+              strokeDashoffset: isRefreshing ? '75px' : 'calc(100.5px * (1 - var(--pull, 0)))',
+            }}
             strokeDasharray={100.5}
-            animate={{
-              strokeDashoffset: isRefreshing ? 75 : 100.5 - progress * 100.5,
-              rotate: isRefreshing && !prefersReducedMotion ? 360 : 0,
-            }}
-            transition={{
-              strokeDashoffset: { duration: isRefreshing ? 0.12 : 0 },
-              rotate: isRefreshing && !prefersReducedMotion
-                ? { duration: 1, repeat: Infinity, ease: 'linear' }
-                : { duration: 0 },
-            }}
             strokeLinecap="round"
           />
         </svg>
@@ -111,6 +103,6 @@ export default function PullRefreshIndicator({ progress, isRefreshing }: PullRef
           </div>
         </div>
       </div>
-    </m.div>
+    </div>
   );
 }

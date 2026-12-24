@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import SubHeader from './SubHeader';
 
@@ -60,6 +60,7 @@ vi.mock('@festie/shared/hooks', () => ({
 let mockPathname = '/cards';
 vi.mock('@tanstack/react-router', () => ({
   useLocation: () => ({ pathname: mockPathname }),
+  useNavigate: () => vi.fn(),
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
     <a href={to} {...rest}>
       {children}
@@ -523,13 +524,23 @@ describe('SubHeader phone fold', () => {
     expect(screen.queryByRole('navigation', { name: 'Schedule view' })).not.toBeInTheDocument();
   });
 
-  it('folds Group by into the filters on Cards, and picking Stage saves it', () => {
+  it('lights the pressed day at once, then shows that day', async () => {
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    const saturday = screen.getByRole('button', { name: 'Sat May 30' });
+    fireEvent.click(saturday);
+    expect(saturday).toHaveClass('bg-day-tab-active', 'transition-[scale]', 'motion-reduce:!transition-none');
+    expect(screen.getByRole('button', { name: 'Fri May 29' })).not.toHaveClass('bg-day-tab-active');
+    expect(storeState.setSelectedDay).not.toHaveBeenCalled();
+    await waitFor(() => expect(storeState.setSelectedDay).toHaveBeenCalledWith(1));
+  });
+
+  it('folds Group by into the filters on Cards, and picking Stage saves it', async () => {
     mockPathname = '/cards';
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
     const filters = document.getElementById('subheader-filters') as HTMLElement;
     expect(filters).toContainElement(screen.getByRole('group', { name: 'Group by' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stage' }));
-    expect(storeState.setScheduleGroupBy).toHaveBeenCalledWith('stage');
+    await waitFor(() => expect(storeState.setScheduleGroupBy).toHaveBeenCalledWith('stage'));
   });
 
   it('offers no Group by on Grid', () => {

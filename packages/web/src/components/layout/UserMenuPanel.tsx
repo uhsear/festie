@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useKeyboardTrap } from '../../hooks/useKeyboardTrap';
 
 interface UserMenuPanelProps {
+  /** False while the panel plays its exit: it is inert and lets taps through. */
+  open: boolean;
   /** Label for the dialog (used by screen readers). */
   ariaLabel: string;
   /** Called when the user clicks the backdrop or presses Escape. */
@@ -15,10 +17,10 @@ interface UserMenuPanelProps {
  * dismiss, ARIA `dialog` role, and keyboard focus trapping. The change
  * email and password modals use the shared ui/Dialog shell instead.
  */
-export default function UserMenuPanel({ ariaLabel, onClose, children }: UserMenuPanelProps) {
+export default function UserMenuPanel({ open, ariaLabel, onClose, children }: UserMenuPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
-  useKeyboardTrap(panelRef, true, onClose);
+  useKeyboardTrap(panelRef, open, onClose);
 
   // Portal to <body>: the trigger lives inside the blurred header, whose
   // backdrop-filter creates a containing block / stacking context — a fixed
@@ -28,17 +30,20 @@ export default function UserMenuPanel({ ariaLabel, onClose, children }: UserMenu
   return createPortal(
     <>
       {/* Backdrop is a plain sibling: a role=button parent would flatten the dialog's children for screen readers. Escape and the trap cover keyboard dismissal. */}
-      <div className="fixed inset-0 z-[var(--z-overlay)]" aria-hidden="true" onClick={onClose} />
+      <div className={`fixed inset-0 z-[var(--z-overlay)]${open ? '' : ' pointer-events-none'}`} aria-hidden="true" onClick={onClose} />
       <div
         // right/padding previously pointed at var(--space-9)/var(--space-7),
         // which have never existed in the scale — the invalid `right` made the
         // panel fall to the LEFT edge. Use real utilities (right-6 = 24px,
         // p-6 = 24px) and the neutral surface (old value was blue-tinted).
-        className="user-menu-panel fixed top-[max(68px,calc(env(safe-area-inset-top)+60px))] right-6 z-[var(--z-modal)] w-[min(360px,calc(100vw-48px))] max-h-[min(calc(100dvh-92px-env(safe-area-inset-bottom)),760px)] overflow-y-auto rounded-DEFAULT border border-border-light bg-[var(--menu-panel-bg)] p-6 shadow-[0_18px_48px_rgba(0,0,0,.55),inset_0_1px_0_var(--color-overlay-2)] backdrop-saturate-[180%] backdrop-blur-[24px] pb-6 overscroll-contain"
+        className="user-menu-panel menu-pop origin-top-right fixed top-[max(68px,calc(env(safe-area-inset-top)+60px))] right-6 z-[var(--z-modal)] w-[min(360px,calc(100vw-48px))] max-h-[min(calc(100dvh-92px-env(safe-area-inset-bottom)),760px)] overflow-y-auto rounded-DEFAULT border border-border-light bg-[var(--menu-panel-bg)] p-6 shadow-[0_18px_48px_rgba(0,0,0,.55),inset_0_1px_0_var(--color-overlay-2)] backdrop-saturate-[180%] backdrop-blur-[24px] pb-6 overscroll-contain"
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}
+        data-state={open ? 'open' : 'closed'}
+        inert={!open}
+        aria-hidden={!open || undefined}
       >
         {children}
       </div>
