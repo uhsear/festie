@@ -58,7 +58,7 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
       )}
       {/* Top bar. -top-4 cancels the scroller's py-4 so no content shows above it once stuck. */}
       <div className="sticky -top-4 z-30 border-b border-glass-border bg-bg-card/80 backdrop-blur-xl">
-        <div className="flex items-center justify-between px-4 py-4 md:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 md:px-6">
           <div className="flex items-center gap-4">
             <button
               type="button"

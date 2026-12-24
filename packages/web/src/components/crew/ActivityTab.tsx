@@ -110,7 +110,7 @@ export default function ActivityTab({ crewId }: Props) {
           >
             <Avatar name={it.username || crewCopy.activityActor} size="sm" decorative />
             <div className="flex-1 min-w-0">
-              <div className="text-sm text-text-primary">
+              <div className="text-sm text-text-primary [overflow-wrap:anywhere]">
                 <span className="font-semibold">{it.username || crewCopy.activityActor}</span> <span className="text-text-secondary">{verb}</span>
                 {detail && <span className="text-text-secondary">: {detail}</span>}
               </div>

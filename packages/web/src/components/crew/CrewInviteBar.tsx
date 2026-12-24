@@ -113,7 +113,7 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
         Invite: <span className="text-text-primary font-mono">{inviteCode}</span>
       </span>
       {expiryText && <span className="text-xs text-text-muted whitespace-nowrap">{expiryText}</span>}
-      <div className="flex items-center gap-2 ml-auto flex-shrink-0">
+      <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
         {isOwner && (
           <Button
             variant="secondary"

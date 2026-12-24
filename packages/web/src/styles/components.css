@@ -59,9 +59,6 @@
   .crew-type-grid {
     grid-template-columns: repeat(2, 1fr) !important;
   }
-  .crew-stats-grid {
-    grid-template-columns: 1fr !important;
-  }
 }
 
 /* Auth breathing circle. Fixed on the viewport centre, not the box: the box grows when the form and its footer
