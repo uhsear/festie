@@ -10,7 +10,7 @@ import { COPY, GUEST_PROMPT_COPY, PRIORITY_LABEL, signInTo } from '@festie/share
 import type { FestivalSet } from '@festie/shared/types';
 import { useTokens, makeStyles, typeStyle, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { setReturnTo } from '../lib/returnTo';
-import { priorityIconName } from '../lib/prioritySymbol';
+import PriorityIcon from '../components/PriorityIcon';
 import { priorityColor } from '../lib/priorityColor';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { useNow } from '../hooks/useNow';
@@ -234,7 +234,7 @@ export default function CrewPlanScreen() {
                             {...artistOpenActions(g.set)}
                           >
                             <View style={styles.priorityBadge}>
-                              <Ionicons name={priorityIconName(g.priority)} size={iconSize.xs} color={priorityColor(t, g.priority)} />
+                              <PriorityIcon priority={g.priority} size={iconSize.xs} color={priorityColor(t, g.priority)} filled />
                               <Text style={styles.priorityText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                                 {PRIORITY_LABEL[g.priority]}
                               </Text>

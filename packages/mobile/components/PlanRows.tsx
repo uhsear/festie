@@ -5,7 +5,7 @@ import type { PlanListItem, PlanListKind } from '@festie/shared/utils';
 import { artistDisplayName, formatTime, fmtDurationMinutes, reminderBeforeLabel } from '@festie/shared/utils';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { priorityColor } from '../lib/priorityColor';
-import { priorityIconName } from '../lib/prioritySymbol';
+import PriorityIcon from './PriorityIcon';
 import AppPressable from './AppPressable';
 import ArtistName, { artistOpenActions } from './ArtistName';
 
@@ -89,12 +89,7 @@ export function PlanListRow({
     >
       <View style={styles.planHead}>
         {item.priority ? (
-          <Ionicons
-            name={priorityIconName(item.priority)}
-            size={t.iconSize.xs}
-            color={priorityColor(t, item.priority)}
-            aria-hidden
-          />
+          <PriorityIcon priority={item.priority} size={t.iconSize.xs} color={priorityColor(t, item.priority)} filled />
         ) : null}
         <ArtistName set={item.set} separator={b2bSeparator} textStyle={styles.rowTitle} numberOfLines={2} />
       </View>

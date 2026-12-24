@@ -11,7 +11,7 @@ import { COPY } from '@festie/shared/constants';
 import { festivalLoadState, buildClashMarks, buildMyDayByDay, buildPlanList, filterPickMap, filterPlanListItems, isSetScheduled, resolveFestivalTimeZone } from '@festie/shared/utils';
 import type { MyDay, PicksFilter, PicksGroupMode, PicksOrder, PicksRow } from '@festie/shared/utils';
 import PriorityIcon from '../components/ui/PriorityIcon';
-import ClashHatch from '../components/ui/ClashHatch';
+import { ClashMark } from '../components/ui/ClashHatch';
 import FestivalLoadError from '../components/features/FestivalLoadError';
 import StaleNote from '../components/crew/StaleNote';
 import PicksSkeleton from '../components/ui/skeletons/PicksSkeleton';
@@ -440,7 +440,7 @@ function PicksViewInner() {
               <PriorityIcon priority={c.priority} className="w-4 h-4" filled />
             </span>
           )}
-          {c.clash && <ClashHatch className="h-4 w-1.5" />}
+          {c.clash && <ClashMark />}
           {c.label}
           <Badge variant={c.priority ? PRIORITY_STYLE[c.priority].badge : 'count'}>{c.count}</Badge>
         </button>

@@ -208,7 +208,7 @@ export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days,
       })}
       {quiet.length > 0 ? (
         <View style={styles.quiet}>
-          <ClashSwatch color={t.colors.clash.mark} height={12} />
+          <ClashSwatch color={t.colors.clash.mark} size={t.iconSize.xs} />
           <Text style={styles.quietText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {clashesWith(quiet.map((c) => artistDisplayName(c, b2bSeparator)))}
           </Text>

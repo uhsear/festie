@@ -1,7 +1,9 @@
 import { useId } from 'react';
 import type { ViewStyle } from 'react-native';
-import Svg, { Defs, Pattern, Rect } from 'react-native-svg';
+import Svg, { Defs, Path, Pattern, Rect } from 'react-native-svg';
+import { FESTIE_ICON_VIEWBOX, festieIconParts } from '@festie/shared/brand/icons';
 import type { ClashSegment } from '@festie/shared/utils';
+import { useTokens } from '../hooks/useTokens';
 
 interface ClashHatchProps {
   segments: ClashSegment[];
@@ -10,7 +12,7 @@ interface ClashHatchProps {
   width?: number;
 }
 
-/** One hatched bar. Stripes: 2 px colour, 3 px clear. The one clash shape on every surface. */
+/** One hatched bar. Stripes: 2 px colour, 3 px clear. */
 function HatchBar({ width, height, color, style }: { width: number; height: number; color: string; style?: ViewStyle }) {
   const id = `clash-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
@@ -42,7 +44,24 @@ export default function ClashHatch({ segments, height, color, width = 6 }: Clash
   );
 }
 
-/** The same hatch as an inline swatch, for chips and headings that name a clash. */
-export function ClashSwatch({ color, height = 14, width = 6 }: { color: string; height?: number; width?: number }) {
-  return <HatchBar width={width} height={height} color={color} />;
+/** The clash mark for chips and headings that name a clash: the same stripes as three whole bars. */
+export function ClashSwatch({ color, size }: { color: string; size?: number }) {
+  const { iconSize } = useTokens();
+  const side = size ?? iconSize.compact;
+  return (
+    <Svg
+      width={side}
+      height={side}
+      viewBox={FESTIE_ICON_VIEWBOX}
+      fill="none"
+      stroke={color}
+      strokeLinecap="round"
+      pointerEvents="none"
+      accessible={false}
+    >
+      {festieIconParts('clash').map((part) => (
+        <Path key={part.d} {...part} />
+      ))}
+    </Svg>
+  );
 }

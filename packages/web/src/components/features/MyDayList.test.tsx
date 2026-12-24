@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import type { MyDay } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
+import { useFestivalStore } from '@festie/shared/stores';
 import MyDayList from './MyDayList';
 
 vi.mock('@festie/shared/stores', () => ({
@@ -29,7 +30,10 @@ vi.mock('../ui/StageBadge', () => ({
   default: ({ stageName }: { stageName: string }) => <span data-testid="stage-badge">{stageName}</span>,
 }));
 
-vi.mock('../ui/PriorityIcon', () => ({ default: () => <span data-testid="priority-icon" /> }));
+vi.mock('../ui/PriorityIcon', () => ({
+  default: ({ filled }: { filled?: boolean }) => <span data-testid="priority-icon" data-filled={String(!!filled)} />,
+  PRIORITY_COLOR: { must: 'red', 'want-to-see': 'teal', maybe: 'orange' },
+}));
 
 const setA = { id: 'a', artist: 'Fisher', stageId: 'st1', startTime: '21:00', endTime: '22:30' } as FestivalSet;
 const setB = { id: 'b', artist: 'Chris Lake', stageId: 'st2', startTime: '22:00', endTime: '23:30' } as FestivalSet;
@@ -95,6 +99,15 @@ describe('MyDayList', () => {
     render(<MyDayList myDay={myDay} onOpenSet={vi.fn()} underDayHeading dayLabel="Friday" />);
     expect(screen.getByRole('heading', { name: 'Friday, Evening' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Friday, Late night' })).toBeInTheDocument();
+  });
+
+  it('draws every pick, timed or not, as a solid mark in its priority colour', () => {
+    vi.mocked(useFestivalStore).mockImplementation(((sel: (s: Record<string, unknown>) => unknown) =>
+      sel({ currentProfile: { picks: { c: 'want-to-see' } } })) as typeof useFestivalStore);
+    render(<MyDayList myDay={myDay} onOpenSet={vi.fn()} />);
+    const marks = screen.getAllByTestId('priority-icon');
+    expect(marks.map((m) => m.dataset.filled)).toEqual(['true', 'true', 'true']);
+    expect(marks.map((m) => m.parentElement?.style.color)).toEqual(['red', 'orange', 'teal']);
   });
 
   it('calls onOpenSet with the set when a row is clicked', () => {

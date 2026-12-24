@@ -164,7 +164,7 @@ describe('createSosRaiser.raise', () => {
     assert.deepEqual(sends[0].data, {
       crewId: 'c1',
       userId: 'raiser',
-      deepLink: 'https://example.test/crew?sos=raiser',
+      deepLink: 'https://example.test/crew?sos=raiser&crew=c1',
       lat: '1',
       lng: '2',
     });

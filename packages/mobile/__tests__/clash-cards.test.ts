@@ -55,7 +55,7 @@ vi.mock('../hooks/useHaptics', () => ({
 vi.mock('../hooks/useNow', () => ({ useNow: () => 0 }));
 vi.mock('../lib/columns', () => ({ useColumns: () => 1 }));
 vi.mock('../lib/priorityColor', () => ({ priorityColor: () => '' }));
-vi.mock('../lib/prioritySymbol', () => ({ priorityIconName: () => '' }));
+vi.mock('../components/PriorityIcon', () => ({ default: 'PriorityIcon' }));
 
 const clash = (...ids: string[]) =>
   ({ picks: ids.map((id) => ({ set: { id }, startMs: 0, endMs: 1 })) }) as unknown as ConflictGroup;

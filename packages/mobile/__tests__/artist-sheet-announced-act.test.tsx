@@ -54,6 +54,7 @@ vi.mock('../lib/undoNotifier', () => ({ undoNotifier: {} }));
 vi.mock('../components/AppPressable', () => ({ default: mocks.host }));
 vi.mock('../components/ArtistLinkPill', () => ({ default: ({ label }: { label: string }) => `[${label}]` }));
 vi.mock('../components/Avatar', () => mocks.none);
+vi.mock('../components/PriorityIcon', () => ({ default: () => null }));
 vi.mock('../components/PressableScale', () => ({
   default: (props: Pill) => {
     mocks.pills.push(props);

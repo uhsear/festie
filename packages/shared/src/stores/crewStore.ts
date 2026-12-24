@@ -2,7 +2,7 @@ import { create, StateCreator } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { api, randomId } from '../services/api';
 import { registerCreateReconciler } from '../services/offlineQueue';
-import { mapErrorToUserMessage } from '../services/errors';
+import { mapErrorToUserMessage, parseRetryAfterMs } from '../services/errors';
 import { getStorage } from '../platform/storage';
 import { writeOutcomeOf, type WriteOutcome } from '../utils/crewWrites';
 import { expenseFromCreate, fetchCrewSettlementPlan } from '../services/crewExpenses';
@@ -135,6 +135,9 @@ interface CrewState {
   crewStatuses: CrewMemberStatus[];
   // T43: each member's per-day answers for the active crew (no row = no answer).
   crewDays: CrewMemberDay[];
+  // True once a days read of the open crew landed. My Days sends my full answer set, so an answer
+  // given before that would delete the saved days this device does not know about.
+  crewDaysLoaded: boolean;
   expenses: CrewExpense[];
   // Settle-up payments of every crew that this device still has to send, or that the server refused.
   // A crew switch and a reload keep them: a dropped row lets the user pay twice. Filter by `crew_id`.
@@ -333,6 +336,7 @@ export const emptyCrewData = () =>
     rideOffers: [],
     crewStatuses: [],
     crewDays: [],
+    crewDaysLoaded: false,
     expenses: [],
     expenseBalances: [],
     settlements: [],
@@ -360,6 +364,9 @@ function notePick(crewId: string): void {
   const festivalId = useFestivalDataStore.getState().currentFestivalId;
   _pick = crewId === defaultCrewId(useCrewStore.getState().crews, festivalId) ? null : { crewId, festivalId };
 }
+
+/** My Days writes still open and finished, so that a days read can tell that one crossed it. */
+const _dayWrites = { open: 0, done: 0 };
 
 /** False when another crew is open or opening: a load or a late answer for this one must not touch that crew's data. */
 function isOpenCrew(crewId: string): boolean {
@@ -1028,14 +1035,15 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       const meetingPoints = await fetchMeetingPoints(crewId);
       if (!isOpenCrew(crewId)) return;
       // Reload-dedup: discard lingering optimistic placeholders.
-      set({
+      // Rows and status land in one update: that is how web's manageSavedCrewData tells a load from an edit.
+      set((state) => ({
         meetingPoints: mergeInFlight(
           inFlightListKey('meeting-points', crewId),
           dropOptimistic(meetingPoints),
           placeMeetingPoint,
         ),
-      });
-      markSection(set, 'meetingPoints', 'loaded');
+        sectionStatus: { ...state.sectionStatus, meetingPoints: 'loaded' },
+      }));
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
       const message = mapErrorToUserMessage(err, 'Failed to load meeting points');
@@ -1721,14 +1729,21 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // GET /crews/:crewId/days -> { days }. An old server answers 404: treat it as
   // "no answers" so a new client never breaks against it.
   loadCrewDays: async (crewId: string) => {
+    const writesDone = _dayWrites.done;
     try {
       const res = await api.get<{ days: CrewMemberDay[] } | CrewMemberDay[]>(`/crews/${crewId}/days`);
       const days = Array.isArray(res) ? res : (res?.days ?? []);
-      setForCrew(crewId, { crewDays: days });
+      setForCrew(crewId, (state) => {
+        const crossedWrite = _dayWrites.open > 0 || _dayWrites.done !== writesDone;
+        if (!crossedWrite || !state.crewDaysLoaded) return { crewDays: days, crewDaysLoaded: true };
+        // This answer can be older than my write, so my own rows stay.
+        const me = useAuthStore.getState().user?.id;
+        return { crewDays: [...days.filter((d) => d.userId !== me), ...state.crewDays.filter((d) => d.userId === me)] };
+      });
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
       if ((err as { status?: number } | null)?.status === 404) {
-        set({ crewDays: [] });
+        set({ crewDays: [], crewDaysLoaded: true });
         return;
       }
       throw err;
@@ -1746,6 +1761,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       prevMine = state.crewDays.filter((d) => d.userId === myUserId);
       return { crewDays: [...state.crewDays.filter((d) => d.userId !== myUserId), ...nextMine] };
     });
+    _dayWrites.open++;
     try {
       const res = await api.put<{ days: CrewMemberDay[] } | (typeof body & { _optimistic: true })>(
         `/crews/${crewId}/days`,
@@ -1768,6 +1784,9 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       }));
       set({ error: message });
       throw err;
+    } finally {
+      _dayWrites.open--;
+      _dayWrites.done++;
     }
   },
 
@@ -2228,7 +2247,7 @@ export const useCrewStore = create<CrewStore>()(
     // v2 (M5): added the persisted `crewStatuses` read-cache. Old v1 blobs lack
     // the key; the migrate below backfills it to an empty list so a rehydrate
     // from v1 never yields `crewStatuses: undefined`.
-    version: 3,
+    version: 4,
     storage: createJSONStorage(() => getStorage()),
     // Persist ONLY the read-cache for the active crew so a cold start with no
     // signal (the festival condition) renders the crew's members / meeting
@@ -2247,6 +2266,7 @@ export const useCrewStore = create<CrewStore>()(
       rideOffers: state.rideOffers.slice(0, MAX_CACHED_RIDES),
       crewStatuses: state.crewStatuses.slice(0, MAX_CACHED_STATUSES),
       crewDays: state.crewDays.slice(0, MAX_CACHED_CREW_DAYS),
+      crewDaysLoaded: state.crewDaysLoaded,
       expenses: withoutInFlight(state.expenses).slice(0, MAX_CACHED_EXPENSES),
       unsentPayments: state.unsentPayments,
       expenseBalances: state.expenseBalances,
@@ -2265,6 +2285,8 @@ export const useCrewStore = create<CrewStore>()(
       if (version < 2 && !Array.isArray(s.crewStatuses)) next = { ...next, crewStatuses: [] };
       // v2 -> v3 (T43): backfill the crew days read-cache.
       if (version < 3 && !Array.isArray(s.crewDays)) next = { ...next, crewDays: [] };
+      // v3 -> v4: days saved before the flag existed stay editable offline when they are the open crew's.
+      if (version === 3) next = { ...next, crewDaysLoaded: !!s.activeCrew && s.activeCrew.id === s._cachedCrewId };
       return next as CrewStore;
     },
   }),
@@ -2294,6 +2316,35 @@ export function followFestivalCrew(): void {
   // A select of this crew is already fetching it; activeCrew is null until it lands.
   if (crewLoading && _lastSelectCrewId === match.id) return;
   selectCrew(match.id).catch((err) => console.warn('crew follow festival failed', err));
+}
+
+/**
+ * Reads a crew's days again until a read lands, for a card that takes no answer before that. It waits
+ * first, because opening the crew already sends one read. Returns the cancel.
+ */
+export function retryCrewDays(crewId: string): () => void {
+  let timer: ReturnType<typeof setTimeout>;
+  let cancelled = false;
+  const readAfter = (wait: number, backoff: number) => {
+    timer = setTimeout(() => {
+      useCrewStore
+        .getState()
+        .loadCrewDays(crewId)
+        .catch((err: { status?: number; retryAfter?: number | string | null } | null) => {
+          const status = err?.status ?? 0;
+          // Waiting does not change a refusal such as 403. A 401 can clear once the session is renewed.
+          const refused = status >= 400 && status < 500 && status !== 401 && status !== 429;
+          if (cancelled || refused) return;
+          const next = Math.min(backoff * 2, 30_000);
+          readAfter(Math.max(next, parseRetryAfterMs(err?.retryAfter) ?? 0), next);
+        });
+    }, wait);
+  };
+  readAfter(2_000, 2_000);
+  return () => {
+    cancelled = true;
+    clearTimeout(timer);
+  };
 }
 
 type PlaceholderKey = 'polls' | 'meetingPoints' | 'packingItems' | 'rideOffers';

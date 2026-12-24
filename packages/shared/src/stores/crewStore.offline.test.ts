@@ -17,7 +17,12 @@ import { expenseShareLine } from '../utils/expenseSplit';
 import { isPending, QUEUED_WRITE_MESSAGE, writeOutcomeMessage } from '../utils/crewWrites';
 import { isPaymentWaiting, spendingExpenses } from '../utils/money';
 import { splitMeetingPoints } from '../utils/meetingPoints';
-import type { CrewMeetingPoint, UpdateCrewMeetingPointRequest, UpdateCrewRideOfferRequest } from '../types';
+import type {
+  CrewMeetingPoint,
+  UpdateCrewMeetingPointRequest,
+  UpdateCrewMemberStatusRequest,
+  UpdateCrewRideOfferRequest,
+} from '../types';
 
 const QUEUE_KEY = 'festie-offline-queue';
 
@@ -882,6 +887,37 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
       fetchSpy.mockResolvedValue(envelope({ items: [] }));
       await useCrewStore.getState().loadPacking('crew-1');
       expect(useCrewStore.getState().packingItems).toHaveLength(0);
+    });
+  });
+
+  describe('a Lost position queued before another status', () => {
+    const pin = { lat: 1, lng: 2 };
+    const update = (request: UpdateCrewMemberStatusRequest) => useCrewStore.getState().updateMyStatus('crew-1', request, 'u1');
+
+    beforeEach(() => useCrewStore.setState({ crewStatuses: [] }));
+
+    it.each<[string, UpdateCrewMemberStatusRequest]>([
+      ['a preset', { status: 'at-stage', note: 'Main' }],
+      ['Clear', { status: null, targetMeetingPointId: null, etaMinutes: null, note: null }],
+    ])('is sent with %s, at the time my own row shows', async (_name, next) => {
+      useUIStore.setState({ offlineMode: true });
+      await update({ status: 'lost', position: pin });
+      const lostAt = useCrewStore.getState().crewStatuses[0]!.location_captured_at;
+      await new Promise((r) => setTimeout(r, 5));
+      await update(next);
+
+      const mine = useCrewStore.getState().crewStatuses[0]!;
+      expect(mine).toMatchObject({ status: next.status, location_captured_at: lostAt });
+      expect(mine.updated_at).not.toBe(lostAt);
+
+      useUIStore.setState({ offlineMode: false });
+      fetchSpy.mockResolvedValue(envelope({ status: { user_id: 'u1' } }));
+      await drainQueue();
+
+      expect(fetchSpy.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([
+        { ...next, capturedAt: mine.updated_at, position: { ...pin, capturedAt: lostAt } },
+      ]);
+      expect(readQueue()).toHaveLength(0);
     });
   });
 

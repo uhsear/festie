@@ -3,7 +3,7 @@ import { FestivalDay, FestivalSet, Priority, Stage } from '@festie/shared/types'
 import { formatTime, artistDisplayName, festivalStartMinutes, buildLeaveAtPlan, leaveAtLine } from '@festie/shared/utils';
 import { clashPromptCopy, clashesWith } from '@festie/shared/constants';
 import Button from '../ui/Button';
-import ClashHatch from '../ui/ClashHatch';
+import { ClashMark } from '../ui/ClashHatch';
 import ArtistName from './ArtistName';
 
 interface Props {
@@ -122,7 +122,7 @@ export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days,
             className="rounded-DEFAULT bg-[var(--color-clash-tint)] p-4"
           >
             <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--color-text-danger)]">
-              <ClashHatch className="h-4 w-1.5" />
+              <ClashMark />
               <span>{title}</span>
             </div>
             <div className="mt-1 text-[length:var(--font-size-14)] text-text-secondary">{body}</div>
@@ -176,7 +176,7 @@ export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days,
       })}
       {quietNames.length > 0 && (
         <div className="flex items-center gap-1.5 text-xs text-text-muted">
-          <ClashHatch className="h-4 w-1.5" />
+          <ClashMark />
           <span>{clashesWith(quietNames)}</span>
         </div>
       )}

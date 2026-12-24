@@ -428,7 +428,7 @@ const crewRoute = new Route({
   // mp* prefill the add form from a map place; mp focuses one meeting point on the Find tab.
   validateSearch: (
     search: Record<string, unknown>,
-  ): { sos?: string; tab?: CrewTabKey; start?: 'create' | 'join'; mp?: string } & Partial<MeetingPointPrefillSearch> => {
+  ): { sos?: string; crew?: string; tab?: CrewTabKey; start?: 'create' | 'join'; mp?: string } & Partial<MeetingPointPrefillSearch> => {
     const out: { sos?: string; tab?: CrewTabKey; start?: 'create' | 'join'; mp?: string } & Partial<MeetingPointPrefillSearch> = {};
     if (typeof search.sos === 'string') out.sos = search.sos;
     if (search.start === 'create' || search.start === 'join') out.start = search.start;
@@ -438,6 +438,7 @@ const crewRoute = new Route({
     const prefill = parseMeetingPointPrefillSearch(search);
     return {
       ...out,
+      crew: typeof search.crew === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(search.crew) ? search.crew : undefined,
       mp: parseMeetingPointFocusId(search.mp) ?? undefined,
       mpLat: prefill?.mpLat,
       mpLng: prefill?.mpLng,

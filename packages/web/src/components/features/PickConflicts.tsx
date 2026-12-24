@@ -5,7 +5,7 @@ import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useFestival, useFestivalReadOnly, useClashResolver } from '@festie/shared/hooks';
 import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { Priority } from '@festie/shared/types';
-import ClashHatch from '../ui/ClashHatch';
+import { ClashMark } from '../ui/ClashHatch';
 import { artistDisplayName, formatTime, fmtDurationMinutes } from '@festie/shared/utils';
 import type { ConflictGroup, ConflictPick } from '@festie/shared/utils';
 import StageBadge from '../ui/StageBadge';
@@ -112,8 +112,8 @@ export default function PickConflicts({ groups }: { groups: ConflictGroup[] }) {
             key={`${group.recommendedKeepId}-${gi}`}
             className="rounded-lg border border-border bg-bg-card p-3"
           >
-            <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <ClashHatch className="h-4 w-1.5" />
+            <div className="mb-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <ClashMark />
               {/* The item before the meta holds the auto margin, so the meta sits right on this row but left once it wraps. */}
               <h2 className={cn('text-sm font-bold text-text-primary', !planned && 'mr-auto')}>
                 {`${group.tight ? COPY.clash.tight : COPY.clash.one}${dayLabel ? ` · ${dayLabel}` : ''}`}

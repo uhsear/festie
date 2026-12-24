@@ -8,7 +8,7 @@ describe('design sweep r4: picks clash cards, plan rows, save image (source-leve
   it('clash rows name the priority, time range and stage, with an icon not a colour dot', () => {
     const src = read('components/ClashCards.tsx');
     expect(src).toContain('PRIORITY_SYMBOLS[pick.priority].short');
-    expect(src).toContain('priorityIconName(pick.priority)');
+    expect(src).toContain('<PriorityIcon priority={pick.priority}');
     expect(src).toContain('getStageName(pick.set.stageId)');
     expect(src).not.toContain('clashPriorityDot');
   });
@@ -23,7 +23,7 @@ describe('design sweep r4: picks clash cards, plan rows, save image (source-leve
   it('plan rows speak the priority and show its icon', () => {
     const src = read('components/PlanRows.tsx');
     expect(src).toContain('PRIORITY_SYMBOLS[item.priority].short');
-    expect(src).toContain('priorityIconName(item.priority)');
+    expect(src).toContain('<PriorityIcon priority={item.priority}');
   });
 
   it('save image: Light name, empty-day cue, shape control first, page sync and token colours', () => {

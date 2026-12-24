@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   clearOfflineQueue: vi.fn(),
   clearPersistedFailed: vi.fn(),
   clear: vi.fn(),
+  setQueryDefaults: vi.fn(),
   render: vi.fn(),
   sentryInit: vi.fn(),
 }));
@@ -19,6 +20,7 @@ vi.mock('@tanstack/react-query', async (orig) => {
   const actual = await orig<typeof import('@tanstack/react-query')>();
   class FakeClient extends actual.QueryClient {
     clear = m.clear;
+    setQueryDefaults = m.setQueryDefaults;
   }
   return { ...actual, QueryClient: FakeClient };
 });
@@ -106,6 +108,11 @@ describe('main.tsx wiring', { timeout: 30000 }, () => {
     useAuthStore.setState({ user: null, refreshToken: vi.fn().mockRejectedValue(new Error('no')) });
     await handler();
     expect(m.noticeSignedOut).toHaveBeenCalledWith(false);
+  });
+
+  it('keeps the saved crew lists for 24 hours', async () => {
+    await loadMain();
+    expect(m.setQueryDefaults).toHaveBeenCalledWith(['meeting-points'], { gcTime: 24 * 60 * 60 * 1000 });
   });
 
   it('clears the query cache and offline queue when the user changes', async () => {

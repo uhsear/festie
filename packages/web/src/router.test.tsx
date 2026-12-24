@@ -72,6 +72,13 @@ describe('crew route search', () => {
   it('keeps the sos param', () => {
     expect(validateCrewSearch({ sos: 'u1', tab: 'meeting' })).toEqual({ sos: 'u1', tab: 'find' });
   });
+
+  it('keeps a valid crew id and returns any other value as an explicit undefined', () => {
+    expect(validateCrewSearch({ crew: 'c-1' })).toHaveProperty('crew', 'c-1');
+    for (const crew of ['../users/me', '', 7, 'x'.repeat(101)]) {
+      expect(validateCrewSearch({ crew })).toHaveProperty('crew', undefined);
+    }
+  });
 });
 
 describe('crew route meeting-point prefill search', () => {

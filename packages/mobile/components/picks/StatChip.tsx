@@ -1,4 +1,5 @@
-import { View, Text } from 'react-native';
+import type { ReactElement } from 'react';
+import { Text } from 'react-native';
 import AppPressable from '../AppPressable';
 import { ClashSwatch } from '../ClashHatch';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,7 +10,6 @@ import { useStyles } from './styles';
 export default function StatChip({
   label,
   count,
-  color,
   icon,
   active,
   clash,
@@ -18,10 +18,9 @@ export default function StatChip({
 }: {
   label: string;
   count: number;
-  color?: string;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: keyof typeof Ionicons.glyphMap | ReactElement;
   active: boolean;
-  /** Draws the clash hatch swatch in place of an icon. */
+  /** Draws the clash mark in place of an icon. */
   clash?: boolean;
   /** Noun the screen reader says after the count. */
   unit?: string;
@@ -39,12 +38,12 @@ export default function StatChip({
       accessibilityLabel={`Filter: ${label}, ${count} ${unit}`}
     >
       {clash ? (
-        <ClashSwatch color={t.colors.clash.mark} />
-      ) : icon ? (
-        <Ionicons name={icon} size={t.iconSize.xs} color={color ?? t.colors.text.muted} />
-      ) : color ? (
-        <View style={[styles.statDot, { backgroundColor: color }]} />
-      ) : null}
+        <ClashSwatch color={t.colors.clash.mark} size={t.iconSize.xs} />
+      ) : typeof icon === 'string' ? (
+        <Ionicons name={icon} size={t.iconSize.xs} color={t.colors.text.muted} />
+      ) : (
+        icon
+      )}
       <Text
         style={[styles.statLabel, active && { color: t.colors.accent.aqua }]}
         maxFontSizeMultiplier={MAX_FONT_SCALE}

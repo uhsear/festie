@@ -9,6 +9,7 @@ import Avatar from './Avatar';
 import AppPressable from './AppPressable';
 import { priorityColor } from '../lib/priorityColor';
 import { PRIORITY_BUTTONS } from '../lib/prioritySymbol';
+import PriorityIcon from './PriorityIcon';
 
 import { safeStageColor } from '../lib/stageColor';
 import ArtistName, { artistOpenActions } from './ArtistName';
@@ -108,10 +109,11 @@ function TBACard({
                 accessibilityState={{ selected: active }}
                 accessibilityLabel={`${option.label}: ${name}`}
               >
-                <Ionicons
-                  name={option.icon}
+                <PriorityIcon
+                  priority={option.value}
                   size={t.iconSize.xs} // DC25: 13 is off-grid; snap to iconSize.xs (12).
                   color={active ? (outline ? accent : activeInk) : t.colors.text.muted}
+                  filled={active}
                 />
                 <Text
                   style={[styles.pickText, active && { color: activeInk }]}

@@ -15,7 +15,7 @@ import {
 } from '@festie/shared/utils';
 import StageBadge from '../ui/StageBadge';
 import PriorityIcon, { PRIORITY_COLOR } from '../ui/PriorityIcon';
-import ClashHatch from '../ui/ClashHatch';
+import { ClashMark } from '../ui/ClashHatch';
 import { useToast } from '../../lib/toastContext';
 import { useUndoNotifier } from '../../hooks/useUndoNotifier';
 import { cn } from '@/lib/utils';
@@ -107,7 +107,7 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
               )}
               {hasClash && (
                 <span className="inline-flex items-center gap-1 font-semibold text-[var(--color-clash)]">
-                  <ClashHatch className="h-4 w-1.5" />
+                  <ClashMark />
                   {COPY.clash.badge}
                   {clashMin ? <span data-clash-minutes className="tabular-nums">{clashMinutes(clashMin)}</span> : null}
                 </span>

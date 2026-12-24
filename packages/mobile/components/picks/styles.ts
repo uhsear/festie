@@ -146,11 +146,6 @@ export const useStyles = makeStyles((t) => ({
     borderColor: t.colors.accent.aqua,
     backgroundColor: t.colors.aquaAlpha[10],
   },
-  statDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
   statLabel: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
@@ -385,11 +380,6 @@ export const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[2],
     marginTop: t.spacing[2],
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
   },
   sectionLabel: {
     ...typeStyle('label'),

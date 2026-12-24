@@ -27,7 +27,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { useNow } from '../hooks/useNow';
 import { inkOnFill } from '../lib/inkOnFill';
 import { priorityColor } from '../lib/priorityColor';
-import { priorityIconName } from '../lib/prioritySymbol';
+import PriorityIcon from './PriorityIcon';
 import { holdGroup } from '../lib/settle';
 import { useColumns } from '../lib/columns';
 
@@ -321,12 +321,7 @@ function ClashCard({
                 accessibilityLabel={`Open details for ${name}, ${PRIORITY_SYMBOLS[pick.priority].short}, ${caption}`}
                 {...artistOpenActions(pick.set, separator)}
               >
-                <Ionicons
-                  name={priorityIconName(pick.priority)}
-                  size={t.iconSize.xs}
-                  color={priorityColor(t, pick.priority)}
-                  aria-hidden
-                />
+                <PriorityIcon priority={pick.priority} size={t.iconSize.xs} color={priorityColor(t, pick.priority)} filled />
                 <View style={styles.clashActMain}>
                   <Text
                     style={[styles.clashActName, recommended && styles.clashActNameKeep]}

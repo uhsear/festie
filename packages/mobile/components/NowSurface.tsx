@@ -24,7 +24,7 @@ import { COPY, PRIORITY_SYMBOLS, wrapUpBalanceLine } from '@festie/shared/consta
 import { makeStyles, typeScaleCap, typeStyle, useLargeText, useTokens, iconSize } from '../hooks/useTokens';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { priorityColor } from '../lib/priorityColor';
-import { priorityIconName } from '../lib/prioritySymbol';
+import PriorityIcon from './PriorityIcon';
 import AppPressable from './AppPressable';
 import Avatar from './Avatar';
 import Button from './Button';
@@ -161,7 +161,7 @@ export function NowHero({
               <Text style={s.secondary}>{`${stage ? `${stage} · ` : ''}until ${fmtZonedClock(end, timeZone)}`}</Text>
               {priority ? (
                 <View style={s.priorityRow} testID="fm-live-priority">
-                  <Ionicons name={priorityIconName(priority)} size={iconSize.sm} color={priorityColor(t, priority)} />
+                  <PriorityIcon priority={priority} size={iconSize.sm} color={priorityColor(t, priority)} filled />
                   <Text style={[s.secondary, { color: priorityColor(t, priority) }]}>{PRIORITY_SYMBOLS[priority].short}</Text>
                 </View>
               ) : null}

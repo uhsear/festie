@@ -9,7 +9,7 @@ import {
 } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
-import { priorityIconName } from '../../lib/prioritySymbol';
+import PriorityIcon from '../PriorityIcon';
 import StatChip from './StatChip';
 import { useStyles } from './styles';
 
@@ -72,8 +72,7 @@ export default function PicksSummaryRow({
     <StatChip
       label="Must"
       count={stats.must}
-      color={t.colors.priority.must}
-      icon={priorityIconName('must')}
+      icon={<PriorityIcon priority="must" size={t.iconSize.xs} color={t.colors.priority.must} filled />}
       active={effectiveFilter === 'must' && !activePlanList}
       onPress={() => setFocusFilter('must')}
     />
@@ -82,8 +81,7 @@ export default function PicksSummaryRow({
     <StatChip
       label="Want"
       count={stats.want}
-      color={t.colors.priority.want}
-      icon={priorityIconName('want-to-see')}
+      icon={<PriorityIcon priority="want-to-see" size={t.iconSize.xs} color={t.colors.priority.want} filled />}
       active={effectiveFilter === 'want-to-see' && !activePlanList}
       onPress={() => setFocusFilter('want-to-see')}
     />
@@ -92,8 +90,7 @@ export default function PicksSummaryRow({
     <StatChip
       label="Maybe"
       count={stats.maybe}
-      color={t.colors.priority.maybe}
-      icon={priorityIconName('maybe')}
+      icon={<PriorityIcon priority="maybe" size={t.iconSize.xs} color={t.colors.priority.maybe} filled />}
       active={effectiveFilter === 'maybe' && !activePlanList}
       onPress={() => setFocusFilter('maybe')}
     />

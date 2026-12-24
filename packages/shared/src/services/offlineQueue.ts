@@ -481,7 +481,7 @@ function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean {
   return map !== undefined && queued.url === write.url && queued.clientId.startsWith(map);
 }
 
-/** What is left of a rating or a clear that newer stars replace: its unsent note ('' for a clear), with the new stars. Null when they carry a note or it has none. */
+/** What is left of a rating or a clear that newer stars replace: its unsent note ('' for a clear), with the new stars. Null when they carry a note or it has none. The same for an unsent status position. */
 function noteWithNewStars<T extends WriteTarget>(newer: WriteTarget, older: T): T | null {
   const merged = keepQueuedNote(newer, older);
   if (merged === newer) return null;

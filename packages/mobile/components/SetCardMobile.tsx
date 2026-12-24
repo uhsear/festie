@@ -37,6 +37,7 @@ import { ClashSwatch } from './ClashHatch';
 import { priorityColor } from '../lib/priorityColor';
 import { ARCHIVE_COPY, COPY } from '@festie/shared/constants';
 import { PRIORITY_BUTTONS } from '../lib/prioritySymbol';
+import PriorityIcon from './PriorityIcon';
 
 import Avatar from './Avatar';
 import LiveBadge from './LiveBadge';
@@ -120,6 +121,8 @@ function PriorityButton({ option, active, pending = null, restingLabel, isRepeat
   const haptics = useHaptics();
   const { accent, outline, play, style, press } = usePickPop(option.value, active);
   const resting = restingLabel !== undefined;
+  const clock = active && pending === 'queued' ? 'time-outline' : null;
+  const markInk = active && !outline ? t.colors.text.onLightAccent : accent;
 
   const handlePress = () => {
     if (isRepeat(option.value)) return;
@@ -143,11 +146,11 @@ function PriorityButton({ option, active, pending = null, restingLabel, isRepeat
       }
     >
       {/* DC25: 15 is off-grid; snap to iconSize.sm (16). */}
-      <Ionicons
-        name={active && pending === 'queued' ? 'time-outline' : option.icon}
-        size={t.iconSize.sm}
-        color={active && !outline ? t.colors.text.onLightAccent : accent}
-      />
+      {clock ? (
+        <Ionicons name={clock} size={t.iconSize.sm} color={markInk} />
+      ) : (
+        <PriorityIcon priority={option.value} size={t.iconSize.sm} color={markInk} filled={active} />
+      )}
       <Text
         style={[
           styles.priorityLabel,
@@ -214,9 +217,15 @@ export function PickControl({ artistName, myPick, pending, onPick, slides = true
   const label = chosen
     ? `${chosen.label}${pending ? (pending === 'queued' ? ', waiting to sync' : ', saving') : ''}, ${artistName}`
     : `Pick ${artistName}`;
+  const clock = chosen && pending === 'queued' ? 'time-outline' : null;
+  const markInk = outline ? priorityColor(t, 'must') : ink;
   const content = (
     <>
-      <Ionicons name={chosen ? (pending === 'queued' ? 'time-outline' : chosen.icon) : 'star-outline'} size={t.iconSize.sm} color={outline ? priorityColor(t, 'must') : ink} />
+      {clock ? (
+        <Ionicons name={clock} size={t.iconSize.sm} color={markInk} />
+      ) : (
+        <PriorityIcon priority={chosen?.value ?? 'must'} size={t.iconSize.sm} color={markInk} filled={!!chosen} />
+      )}
       <Text style={[styles.priorityLabel, { color: ink }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {(chosen ? chosen.short : 'Pick') + ' '}
       </Text>
@@ -505,7 +514,7 @@ function SetCardMobileImpl({
           ) : null}
           {hasConflict ? (
             <View style={styles.conflictBadge}>
-              <ClashSwatch color={t.colors.clash.mark} height={12} />
+              <ClashSwatch color={t.colors.clash.mark} size={t.iconSize.xs} />
               <Text style={styles.conflictText} numberOfLines={1}>
                 {clashLabel ?? COPY.clash.badge}
               </Text>

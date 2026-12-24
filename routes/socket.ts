@@ -220,7 +220,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
       // The caller acks first, then disconnects: the disconnect closes the transport, so a later ack arrives as {}.
       return { ok: false, error: 'Authentication required', code: 'AUTH_REQUIRED', disconnect: true };
     }
-    if (!consumeSocketRateLimit(`join:${session.userId}`,config.SOCKET_JOIN_RATE_LIMIT)) {
+    if (!consumeSocketRateLimit(`join:${session.userId}`, config.SOCKET_JOIN_RATE_LIMIT)) {
       socket.emit('error', { message: 'Realtime rate limit exceeded', code: 'RATE_LIMITED' });
       return { ok: false, error: 'Rate limited', code: 'RATE_LIMITED' };
     }

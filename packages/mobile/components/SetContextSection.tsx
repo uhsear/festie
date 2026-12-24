@@ -10,7 +10,7 @@ import type { SetContextEntry } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { priorityColor } from '../lib/priorityColor';
-import { priorityIconName } from '../lib/prioritySymbol';
+import PriorityIcon from './PriorityIcon';
 import AppPressable from './AppPressable';
 import { artistOpenActions } from './ArtistName';
 
@@ -55,7 +55,7 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
         </View>
         {pick ? (
           <View style={styles.pickChip}>
-            <Ionicons name={priorityIconName(pick)} size={t.iconSize.xs} color={priorityColor(t, pick)} />
+            <PriorityIcon priority={pick} size={t.iconSize.xs} color={priorityColor(t, pick)} filled />
             <Text style={[styles.pick, { color: priorityColor(t, pick) }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {PRIORITY_LABELS[pick]}
             </Text>

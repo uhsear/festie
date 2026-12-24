@@ -201,6 +201,15 @@ describe('NowHero lead object', () => {
     expect(screen.getByTestId('fm-stage-rail')).toHaveStyle({ background: 'rgb(1, 2, 3)' });
   });
 
+  it('marks a live pick solid in its priority colour and keeps the word in ink', () => {
+    render(<NowHero {...props} selection={liveSel(NOW + 30 * 60_000, 'must')} />);
+    const mark = screen.getByTestId('fm-now-card').querySelector('svg[data-mark="must"]');
+    expect(mark).toHaveAttribute('fill', 'currentColor');
+    expect(mark?.parentElement?.getAttribute('style')).toContain('var(--color-priority-must)');
+    expect(screen.getByText('Must')).toHaveClass('text-text-primary');
+    expect(screen.getByText('Must').getAttribute('style')).toBeNull();
+  });
+
   it('keeps one fixed row per live card: stage and end time left, countdown right', () => {
     render(<NowHero {...props} selection={liveSel(NOW + 30 * 60_000, 'must')} />);
     const card = screen.getByTestId('fm-now-card');

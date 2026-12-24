@@ -8,7 +8,7 @@ import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
 import { priorityColor } from '../../lib/priorityColor';
-import { priorityIconName } from '../../lib/prioritySymbol';
+import PriorityIcon from '../PriorityIcon';
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import SpotifyAttribution from '../SpotifyAttribution';
 import BulkPill from './BulkPill';
@@ -94,7 +94,7 @@ export default function PicksBulkPanel({
               accessibilityLabel={`${p.label} priority`}
               style={[styles.bulkChip, active && styles.bulkChipActive]}
             >
-              <Ionicons name={priorityIconName(p.value)} size={t.iconSize.xs} color={priorityColor(t, p.value)} />
+              <PriorityIcon priority={p.value} size={t.iconSize.xs} color={priorityColor(t, p.value)} filled={active} />
               <Text style={[styles.bulkChipText, active && styles.bulkChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{p.label}</Text>
             </AppPressable>
           );

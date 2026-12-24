@@ -1,7 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { renderWithQueryClient } from '../../test-utils';
+import { onlineManager } from '@tanstack/react-query';
+import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import { api } from '@festie/shared';
+import { STATUS_ROW_COPY } from '@festie/shared/constants/statusRowCopy';
+import { useCrewStore } from '@festie/shared/stores/crewStore';
+import { manageSavedCrewData } from '../../lib/queryPersist';
 import MeetingPointsTab from './MeetingPointsTab';
 
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
@@ -129,5 +133,56 @@ describe('MeetingPointsTab edit saved offline', () => {
     expect(api.get).toHaveBeenCalledTimes(2);
     // The Edit button is gone, so focus goes to its row.
     await waitFor(() => expect(document.getElementById('meeting-point-m1')).toHaveFocus());
+  });
+});
+
+describe('MeetingPointsTab with downloaded points and no earlier visit', () => {
+  beforeEach(() => useCrewStore.setState({ meetingPoints: [serverPoint('m1', 'Totem')] }));
+  afterEach(() => {
+    onlineManager.setOnline(true);
+    useCrewStore.setState({ meetingPoints: [] });
+  });
+
+  it('shows them offline', () => {
+    onlineManager.setOnline(false);
+    renderWithQueryClient(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
+    expect(screen.getByText('Totem')).toBeInTheDocument();
+    expect(screen.queryByText("You're offline")).not.toBeInTheDocument();
+  });
+
+  it('keeps showing them when the request fails', async () => {
+    vi.mocked(api.get).mockRejectedValue(new Error('no route'));
+    renderWithQueryClient(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
+    expect(await screen.findByText(STATUS_ROW_COPY.staleRefresh)).toBeInTheDocument();
+    expect(screen.getByText('Totem')).toBeInTheDocument();
+  });
+
+  it('replaces them with the server list when online', async () => {
+    serve(serverPoint('m2', 'Ferris wheel'));
+    renderWithQueryClient(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
+    expect(await screen.findByText('Ferris wheel')).toBeInTheDocument();
+    expect(screen.queryByText('Totem')).not.toBeInTheDocument();
+  });
+
+  it('shows newer downloaded points offline instead of the list saved at the last visit', async () => {
+    const qc = createTestQueryClient();
+    const stop = manageSavedCrewData(qc);
+    useCrewStore.setState({ activeCrew: { id: 'c1' } as never });
+    qc.setQueryData(['meeting-points', 'c1'], [serverPoint('m1', 'Totem')]);
+    serve(serverPoint('m2', 'Ferris wheel'));
+    await useCrewStore.getState().loadMeetingPoints('c1');
+    onlineManager.setOnline(false);
+    renderWithQueryClient(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />, qc);
+    expect(screen.getByText('Ferris wheel')).toBeInTheDocument();
+    expect(screen.queryByText('Totem')).not.toBeInTheDocument();
+    stop();
+    useCrewStore.setState({ activeCrew: null });
+  });
+
+  it('does not show the points of another crew', () => {
+    onlineManager.setOnline(false);
+    renderWithQueryClient(<MeetingPointsTab crewId="c2" currentUserId="u1" isOwner />);
+    expect(screen.getByText("You're offline")).toBeInTheDocument();
+    expect(screen.queryByText('Totem')).not.toBeInTheDocument();
   });
 });

@@ -14,7 +14,7 @@ import LiveBadge from './LiveBadge';
 import SetPickControl from './SetPickControl';
 import ArtistName from './ArtistName';
 import CrewOverlapAvatars from './CrewOverlapAvatars';
-import ClashHatch from '../ui/ClashHatch';
+import { ClashMark } from '../ui/ClashHatch';
 import Skeleton from '../ui/Skeleton';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -379,7 +379,7 @@ function SetCard({
               )}
               title={clashMore > 0 ? `${clashLabel} +${clashMore} more` : clashLabel}
             >
-              <ClashHatch className="h-4 w-1.5 shrink-0" />
+              <ClashMark />
               <span className="min-w-0 break-words">{clashLabel}</span>
             </span>
           )}

@@ -12,7 +12,7 @@ import type { MyDay, MyDayItem } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
 import { useStageColor } from '../../hooks/useStageColor';
 import StageBadge from '../ui/StageBadge';
-import PriorityIcon from '../ui/PriorityIcon';
+import PriorityIcon, { PRIORITY_COLOR } from '../ui/PriorityIcon';
 import ArtistName, { RowOpenButton } from './ArtistName';
 
 interface MyDayListProps {
@@ -57,8 +57,8 @@ export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading,
           <span className="flex-1 basis-40 text-sm font-bold min-w-[10rem] break-words">
             <ArtistName set={set} separator={b2bSeparator} />
           </span>
-          <span className="inline-flex items-center">
-            <PriorityIcon priority={item.priority} className="w-4 h-4" />
+          <span className="inline-flex items-center" style={{ color: PRIORITY_COLOR[item.priority] }}>
+            <PriorityIcon priority={item.priority} className="w-4 h-4" filled />
             <span className="sr-only">{PRIORITY_SYMBOLS[item.priority].short}</span>
           </span>
           {stageName && <StageBadge variant="pick" stageName={stageName} stageColor={stageColor(set.stageId)} />}
@@ -129,8 +129,8 @@ export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading,
                 <ArtistName set={set} separator={b2bSeparator} />
               </span>
               {priority && (
-                <span className="inline-flex items-center">
-                  <PriorityIcon priority={priority} className="w-4 h-4" />
+                <span className="inline-flex items-center" style={{ color: PRIORITY_COLOR[priority] }}>
+                  <PriorityIcon priority={priority} className="w-4 h-4" filled />
                   <span className="sr-only">{PRIORITY_SYMBOLS[priority].short}</span>
                 </span>
               )}

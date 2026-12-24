@@ -2,7 +2,7 @@ import { Share2, ZoomIn, ZoomOut } from 'lucide-react';
 import { COPY, clashChip, clashChipA11y } from '@festie/shared/constants';
 import { GRID_ZOOM_LEVELS } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
-import ClashHatch from '../ui/ClashHatch';
+import { ClashMark } from '../ui/ClashHatch';
 
 interface GridToolbarProps {
   clashCount: number;
@@ -41,13 +41,13 @@ export default function GridToolbar({
           onClick={onShowClash}
           aria-label={clashChipA11y(clashCount)}
           className={cn(
-            'inline-flex items-center gap-1.5 cursor-pointer',
-            'bg-[var(--color-clash-tint)] border border-[var(--color-clash)] text-text-primary rounded-full min-h-11 px-3',
+            'inline-flex items-center gap-1 cursor-pointer',
+            'bg-[var(--color-clash-tint)] border border-[var(--color-clash)] text-text-primary rounded-full min-h-11 px-2',
             'text-[length:var(--font-size-12)] font-semibold',
             'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
           )}
         >
-          <ClashHatch className="h-4 w-1.5" />
+          <ClashMark />
           <span>{clashChip(clashCount)}</span>
         </button>
       )}
