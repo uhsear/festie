@@ -6,18 +6,24 @@ import { describe, it } from 'node:test';
 import { buildAll, buildLegalCss, INLINE_LEGAL_PAGES } from '../scripts/build-legal-css';
 import { PAGE_THEME_CSP_HASH, PAGE_THEME_SCRIPT } from '../lib/page-theme-script';
 import { headSnippet } from '../lib/design-css';
+import { LEGAL_PAGES } from '../lib/legal-pages';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import { contrastRatioRgb, parseHex } from '../packages/shared/src/utils/contrast';
 
 const PUBLIC_DIR = path.join(import.meta.dirname, '..', 'public');
 const read = (file: string) => fs.readFileSync(path.join(PUBLIC_DIR, file), 'utf8');
-const LEGAL_PAGES = ['terms.html', 'privacy.html', 'privacy-previous.html', 'privacy-2026-11-18.html', 'support.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html'];
 const STATIC_PAGES = [...LEGAL_PAGES, 'offline.html', 'export-template.html'];
 const RETIRED = [/a8d8ea/i, /00e5a0/i, /1a1a2e/i, /syncopate/i];
 const ratio = (a: string, b: string) => contrastRatioRgb(parseHex(a)!, parseHex(b)!);
 
 describe('generated static page parts', () => {
+  it('lib/legal-pages.ts lists every legal page under public/', () => {
+    const others = ['index.html', 'offline.html', 'export-template.html'];
+    const pages = fs.readdirSync(PUBLIC_DIR).filter((file) => file.endsWith('.html') && !others.includes(file));
+    assert.deepEqual([...LEGAL_PAGES].sort(), pages.sort());
+  });
+
   for (const [file, expected] of Object.entries(buildAll(read))) {
     it(`${file} matches lib/design-css.ts (run: node --import tsx/esm scripts/build-legal-css.ts)`, () => {
       assert.equal(read(file), expected);
@@ -81,7 +87,7 @@ describe('static page design', () => {
     assert.doesNotMatch(read('export-template.html'), /theme-color[^>]*prefers-color-scheme: light/);
   });
 
-  for (const file of LEGAL_PAGES.filter((f) => !['privacy-previous.html', 'privacy-2026-11-18.html'].includes(f))) {
+  for (const file of INLINE_LEGAL_PAGES) {
     it(`${file} names the site and describes the share image`, () => {
       const html = read(file);
       assert.match(html, /<meta property="og:site_name" content="Festie">/);
@@ -146,7 +152,7 @@ describe('legal page structure, targets and meta', () => {
     });
   }
 
-  for (const file of LEGAL_PAGES.filter((f) => !['privacy-previous.html', 'privacy-2026-11-18.html'].includes(f))) {
+  for (const file of INLINE_LEGAL_PAGES) {
     it(`${file} has a canonical link and Open Graph tags`, () => {
       const html = read(file);
       assert.match(html, /<link rel="canonical" href="https:\/\/festie\.us\/[^"]+">/);

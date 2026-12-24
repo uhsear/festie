@@ -27,7 +27,8 @@ import { createEmailWindowLimit, createPasswordResetRateLimit } from '../lib/rat
 import { sendEmailChangedEmail, sendPasswordResetEmail, sendVerificationEmail, unsubscribeSecret, verifyEmailUrl, verifyUnsubscribeToken } from '../lib/email';
 import { escapeHtml } from '../lib/helpers/sanitize';
 import { brandCss, brandLinkHtml } from '../lib/brand-html';
-import { ctaOutlineCss, designCss, headSnippet } from '../lib/design-css';
+import { ctaOutlineCss, designCss } from '../lib/design-css';
+import { pageHead } from '../lib/helpers/public-page';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import type { RouteDeps } from '../lib/types';
@@ -85,7 +86,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
     await stores.emailTokens.createResetToken(user.id, tokenHash);
 
     const resetUrl = `${config.PUBLIC_ORIGIN}/reset-password?token=${resetToken}`;
-    const sent = await sendPasswordResetEmail({ to: cleanEmail, username: user.username, resetUrl, config, log, redis: deps.redis });
+    const sent = await sendPasswordResetEmail({ to: cleanEmail, username: user.username, resetUrl, config, log });
     if (!sent) {
       // The response stays identical so it cannot reveal accounts. sendEmail has already logged
       // the provider error; this line says which request lost its reset mail.
@@ -343,7 +344,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
         config.EMAIL_VERIFY_TOKEN_TTL_HOURS,
       );
       const verifyUrl = verifyEmailUrl(config, verifyToken);
-      const sent = await sendVerificationEmail({ to: user.email, username: user.username, verifyUrl, config, log, redis: deps.redis });
+      const sent = await sendVerificationEmail({ to: user.email, username: user.username, verifyUrl, config, log });
       if (!sent) {
         return sendError(res, 503, 'We could not send the verification email. Try again in a few minutes.', ErrorCodes.SERVICE_UNAVAILABLE);
       }
@@ -355,21 +356,8 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
     }
   });
 
-  /**
-   * Resolve the reset token to a userId by consuming its DB row.
-   * Returns { userId } or { error } with status/message/code.
-   */
   // TOKEN_EXPIRED lets clients tell a dead link from a weak password without matching text.
   const RESET_LINK_EXPIRED = 'This reset link has expired or was already used';
-
-  async function resolveResetToken(token: string) {
-    const tokenHash = hashSessionToken(token);
-
-    const consumed = await stores.emailTokens.consumeResetToken(tokenHash);
-    if (consumed) return { userId: consumed.user_id };
-
-    return { error: { status: 400, message: RESET_LINK_EXPIRED, code: ErrorCodes.TOKEN_EXPIRED } };
-  }
 
   // POST /reset-password — Validate token and reset password (public, no auth)
   router.post(
@@ -393,11 +381,9 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
           return sendError(res, 400, pwError, ErrorCodes.INVALID_INPUT);
         }
 
-        const resolved = await resolveResetToken(token);
-        if (resolved.error) {
-          return sendError(res, resolved.error.status, resolved.error.message, resolved.error.code);
-        }
-        const { userId: targetUserId } = resolved;
+        const consumed = await stores.emailTokens.consumeResetToken(hashSessionToken(token));
+        if (!consumed) return sendError(res, 400, RESET_LINK_EXPIRED, ErrorCodes.TOKEN_EXPIRED);
+        const targetUserId = consumed.user_id;
 
         const user = await getUserById(targetUserId);
         if (!user) {
@@ -453,11 +439,9 @@ function _verifyEmailPage(
       : '';
   return `<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${pageTitle} · Festie</title>
-${headSnippet}
-<script src="/page-theme.js"></script>
-<style>
+${pageHead({
+    title: pageTitle,
+    css: `
 ${designCss}
 ${ctaOutlineCss}
 ${brandCss}
@@ -471,8 +455,8 @@ ${brandCss}
   .ds-cta { margin-top: 24px; }
   button.ds-cta { border: 0; cursor: pointer; }
   .hint { margin-top: 16px; font-size: 13px; }
-  .hint .ds-cta { margin-top: 0; }
-</style></head>
+  .hint .ds-cta { margin-top: 0; }`,
+  })}
 <body>
 <main class="card">
   ${brandLinkHtml('name')}

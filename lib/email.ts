@@ -187,6 +187,10 @@ function _buttonHtml(url: any, label: any) {
   </td></tr></table>`;
 }
 
+function _paragraphs(lines: string[]) {
+  return lines.map((line) => `<p style="${BODY_P}">${escapeHtml(line)}</p>`).join('\n    ');
+}
+
 function _urlFallback(url: any) {
   return `<p style="color:${emailColors.textMuted};font-size:13px;line-height:1.5;margin:24px 0 0">If the button doesn't work, copy and paste this URL into your browser:</p>
     <p style="color:${emailColors.accent};font-size:12px;line-height:1.5;word-break:break-all;margin:8px 0 0">${escapeHtml(url)}</p>`;
@@ -206,7 +210,7 @@ function _hoursText(config: any) {
 /**
  * Send password reset email.
  */
-export async function sendPasswordResetEmail({ to, username, resetUrl, config, log, _client, redis }: any) {
+export async function sendPasswordResetEmail({ to, username, resetUrl, config, log, _client }: any) {
   const minutes = _minutesText(config);
   const bodyHtml = `
     <p style="${BODY_P}">Your username is <strong style="color:${emailColors.text}">${escapeHtml(username)}</strong>.</p>
@@ -218,7 +222,7 @@ export async function sendPasswordResetEmail({ to, username, resetUrl, config, l
   const html = _wrapTemplate('Reset your password', bodyHtml, undefined, `Choose a new password. This link expires in ${minutes}.`);
   const text = `Your username is ${username}.\n\nWe received a request to reset your Festie password.\n\nReset your password: ${resetUrl}\n\nThis link expires in ${minutes}.\n\nIf you didn't request this, you can safely ignore this email.`;
 
-  return sendEmail({ to, subject: 'Reset your Festie password', html, text, config, log, _client, type: 'password_reset', redis, dedupe: false });
+  return sendEmail({ to, subject: 'Reset your Festie password', html, text, config, log, _client, type: 'password_reset', dedupe: false });
 }
 
 /** Link in a verification or email-change mail. It opens the web confirm page: a GET must never consume the token, because mail scanners prefetch links. */
@@ -229,7 +233,7 @@ export function verifyEmailUrl(config: { PUBLIC_ORIGIN: string }, token: string)
 /**
  * Send email verification email.
  */
-export async function sendVerificationEmail({ to, username, verifyUrl, config, log, _client, redis }: any) {
+export async function sendVerificationEmail({ to, username, verifyUrl, config, log, _client }: any) {
   const hours = _hoursText(config);
   const bodyHtml = `
     <p style="${BODY_P}">Hey <strong style="color:${emailColors.text}">${escapeHtml(username)}</strong>,</p>
@@ -240,7 +244,7 @@ export async function sendVerificationEmail({ to, username, verifyUrl, config, l
   const html = _wrapTemplate('Verify your email', bodyHtml, "If you didn't create this account, you can safely ignore this email.");
   const text = `Hey ${username},\n\nThanks for creating your Festie account.\n\nVerify your email: ${verifyUrl}\n\nThis link expires in ${hours}.\n\nIf you didn't create this account, you can safely ignore this email.`;
 
-  return sendEmail({ to, subject: 'Verify your Festie email', html, text, config, log, _client, type: 'verify_email', redis, dedupe: false });
+  return sendEmail({ to, subject: 'Verify your Festie email', html, text, config, log, _client, type: 'verify_email', dedupe: false });
 }
 
 /**
@@ -283,7 +287,7 @@ export async function sendEmailChangeNoticeEmail({ to, resetUrl, config, log, _c
       ? `If this was not you, tap the button below to set a new password. That cancels the change and signs out every device. This link expires in ${_hoursText(config)}.`
       : 'If this was not you, change your password immediately. Your session may be compromised. Changing it cancels the pending change and signs every device out.',
   ];
-  let bodyHtml = lines.map((line) => `<p style="${BODY_P}">${escapeHtml(line)}</p>`).join('\n    ');
+  let bodyHtml = _paragraphs(lines);
   // The HTML line points at a button; a plain-text reader has a link instead.
   const textLines = resetUrl ? [...lines.slice(0, 2), `If this was not you, open this link to set a new password: ${resetUrl}\nThat cancels the change and signs out every device. This link expires in ${_hoursText(config)}.`] : lines;
   const text = textLines.join('\n\n');
@@ -314,7 +318,7 @@ export async function sendEmailChangedEmail({ to, config, log, _client }: any) {
     'Every device was signed out. Sign in with the new address from now on.',
     'If this was not you, write to support@festie.us right away.',
   ];
-  const bodyHtml = lines.map((line) => `<p style="${BODY_P}">${escapeHtml(line)}</p>`).join('\n    ');
+  const bodyHtml = _paragraphs(lines);
   const html = _wrapTemplate('Security alert', bodyHtml, SECURITY_FOOTER, 'The email on your Festie account was changed.');
   return sendEmail({
     to,
@@ -327,6 +331,16 @@ export async function sendEmailChangedEmail({ to, config, log, _client }: any) {
     type: 'email_changed',
     dedupe: false,
   });
+}
+
+/** The frame the organizer emails share: paragraphs, one button to Manage and why the reader gets the mail. `footer` is plain text. */
+function _sendOrganizerEmail({ to, subject, heading, lines, cta, footer, type, config, log, _client }: any) {
+  const url = `${appOrigin(config)}/manage`;
+  const bodyHtml = `${_paragraphs(lines)}
+    ${_buttonHtml(url, cta)}`;
+  const html = _wrapTemplate(heading, bodyHtml, escapeHtml(footer));
+  const text = `${lines.join('\n\n')}\n\n${cta}: ${url}\n\n${footer}`;
+  return sendEmail({ to, subject, html, text, config, log, _client, type, dedupe: false });
 }
 
 /**
@@ -346,21 +360,19 @@ export async function sendPublishDecisionEmail({ to, organizationName, festivalN
         `Note from Festie: ${noteText}${/[?!]$/.test(noteText) ? '' : '.'}`,
         'Edit your festival, then submit it again.',
       ];
-  const bodyHtml = `${lines.map((line) => `<p style="${BODY_P}">${escapeHtml(line)}</p>`).join('\n    ')}
-    ${_buttonHtml(`${appOrigin(config)}/manage`, 'Open your festivals')}`;
   const reason = recipientRole === 'requester' ? `you asked Festie to review ${festivalName}` : `you are an owner of ${organizationName}`;
-  const footer = `You get this email because ${escapeHtml(reason)} on Festie.`;
   const subjectName = String(festivalName).replace(/[\r\n]+/g, ' ');
-  return sendEmail({
+  return _sendOrganizerEmail({
     to,
     subject: approved ? `${subjectName} is live on Festie` : `Festie asked for changes to ${subjectName}`,
-    html: _wrapTemplate(approved ? 'Festival live' : 'Changes requested', bodyHtml, footer),
-    text: `${lines.join('\n\n')}\n\nOpen your festivals: ${appOrigin(config)}/manage\n\nYou get this email because ${reason} on Festie.`,
+    heading: approved ? 'Festival live' : 'Changes requested',
+    lines,
+    cta: 'Open your festivals',
+    footer: `You get this email because ${reason} on Festie.`,
+    type: approved ? 'publish_approved' : 'publish_declined',
     config,
     log,
     _client,
-    type: approved ? 'publish_approved' : 'publish_declined',
-    dedupe: false,
   });
 }
 
@@ -378,19 +390,17 @@ export async function sendOrganizationStatusEmail({ to, organizationName, status
         reasonText ? `Reason: ${reasonText}${/[?!]$/.test(reasonText) ? '' : '.'}` : 'Contact support@festie.us.',
       ]
     : [`${organizationName} is active again on Festie. You can edit its festivals now.`];
-  const bodyHtml = `${lines.map((line) => `<p style="${BODY_P}">${escapeHtml(line)}</p>`).join('\n    ')}
-    ${_buttonHtml(`${appOrigin(config)}/manage`, 'Open your festivals')}`;
-  const footer = `You get this email because you are an owner of ${escapeHtml(organizationName)} on Festie.`;
-  return sendEmail({
+  return _sendOrganizerEmail({
     to,
     subject: suspended ? 'Your Festie organization is paused' : 'Your Festie organization is active again',
-    html: _wrapTemplate(suspended ? 'Organization paused' : 'Organization active', bodyHtml, footer),
-    text: `${lines.join('\n\n')}\n\nOpen your festivals: ${appOrigin(config)}/manage\n\nYou get this email because you are an owner of ${organizationName} on Festie.`,
+    heading: suspended ? 'Organization paused' : 'Organization active',
+    lines,
+    cta: 'Open your festivals',
+    footer: `You get this email because you are an owner of ${organizationName} on Festie.`,
+    type: suspended ? 'organization_suspended' : 'organization_activated',
     config,
     log,
     _client,
-    type: suspended ? 'organization_suspended' : 'organization_activated',
-    dedupe: false,
   });
 }
 
@@ -406,20 +416,17 @@ export async function sendOrganizationMemberEmail({ to, organizationName: stored
     `You were added to ${organizationName} on Festie as ${role === 'viewer' ? 'a viewer' : `an ${role}`}.`,
     'Sign in with this email address, or create an account with it and confirm it. Then open Manage to see the festivals of your team.',
   ];
-  const url = `${appOrigin(config)}/manage`;
-  const bodyHtml = `${lines.map((line) => `<p style="${BODY_P}">${escapeHtml(line)}</p>`).join('\n    ')}
-    ${_buttonHtml(url, 'Open Manage')}`;
-  const footer = `You get this email because ${escapeHtml(organizationName)} added this address on Festie. If this is a mistake, ignore it.`;
-  return sendEmail({
+  return _sendOrganizerEmail({
     to,
     subject: `You were added to ${String(organizationName).replace(/[\r\n]+/g, ' ')} on Festie`,
-    html: _wrapTemplate('Added to a team', bodyHtml, footer),
-    text: `${lines.join('\n\n')}\n\nOpen Manage: ${url}\n\nYou get this email because ${organizationName} added this address on Festie. If this is a mistake, ignore it.`,
+    heading: 'Added to a team',
+    lines,
+    cta: 'Open Manage',
+    footer: `You get this email because ${organizationName} added this address on Festie. If this is a mistake, ignore it.`,
+    type: 'organization_member_added',
     config,
     log,
     _client,
-    type: 'organization_member_added',
-    dedupe: false,
   });
 }
 

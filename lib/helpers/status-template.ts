@@ -4,8 +4,8 @@
 import { colors } from '../../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../../packages/shared/src/tokens/colorsDaylight';
 import { brandCss, brandLinkHtml } from '../brand-html.js';
-import { designCss, headSnippet } from '../design-css.js';
-import { pageThemeInlineTag } from '../page-theme-script.js';
+import { designCss } from '../design-css.js';
+import { pageHead } from './public-page.js';
 
 // design-css has no status variables, so the page maps ok and warning to the status tokens itself.
 const statusVarsCss = `:root { --ds-ok: ${colors.status.verified}; --ds-warn: ${colors.status.warning}; }
@@ -23,13 +23,10 @@ export function renderStatusPage(data: any) {
 
   return `<!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin status · Festie</title>
-  ${headSnippet}
-  ${pageThemeInlineTag(nonceAttr)}
-  <style${nonceAttr}>
+${pageHead({
+    title: 'Admin status',
+    nonceAttr,
+    css: `
     ${designCss}
     ${brandCss}
     ${statusVarsCss}
@@ -104,9 +101,8 @@ export function renderStatusPage(data: any) {
       border-top: 1px solid var(--ds-border);
       color: var(--ds-text-muted);
       font-size: 12px;
-    }
-  </style>
-</head>
+    }`,
+  })}
 <body>
   <div class="container">
     <header>

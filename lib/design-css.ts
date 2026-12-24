@@ -103,17 +103,14 @@ time, .ds-time { font-variant-numeric: tabular-nums; }`;
 export const ctaCss = `.ds-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 24px; border-radius: 999px; background: var(--ds-accent); color: var(--ds-accent-ink); font-family: inherit; font-size: 1rem; font-weight: 600; text-decoration: none; }
 .ds-cta:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 3px; }`;
 
-const lockupCss = `.ds-lockup { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--ds-text); text-decoration: none; }
-.ds-lockup svg { width: 2rem; height: 2rem; }`;
-
 /**
  * The demoted CTA, used as `class="ds-cta ds-cta-outline"`, with the 70% aqua border of the app's secondary button.
  * Only pages that show one add it, after `designCss`. Without color-mix() the border falls back to the text colour.
  */
 export const ctaOutlineCss = `.ds-cta-outline { background: transparent; color: var(--ds-text); border: 1px solid; border-color: color-mix(in srgb, var(--ds-accent) 70%, transparent); }`;
 
-/** Everything a server page needs inside one `<style>`: tokens, fonts, base rules, CTA and lockup. */
-export const designCss = [stageRootCss, daylightCss, chosenThemeCss, fontFaceCss, baseCss, ctaCss, lockupCss].join('\n');
+/** Everything a server page needs inside one `<style>`: tokens, fonts, base rules and CTA. */
+export const designCss = [stageRootCss, daylightCss, chosenThemeCss, fontFaceCss, baseCss, ctaCss].join('\n');
 
 /** Icons and the browser-bar colour, one per scheme, for the `<head>` of every server page. */
 export const headSnippet = [

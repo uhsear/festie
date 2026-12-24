@@ -28,6 +28,7 @@ import { makeFakeRedis } from './_fake-redis.js';
 import { createRequestHelpers } from '../lib/app-context/request-helpers.js';
 import { createSessionHelpers } from '../lib/app-context/session.js';
 import { createArchivedGuard } from '../lib/archived-guard.js';
+import { LEGAL_PAGES } from '../lib/legal-pages.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -1252,7 +1253,7 @@ describe('middleware: keyed write looks up the session once', () => {
 describe('middleware: legal pages revalidate, other HTML stays no-store', () => {
   const { app } = makeMiddlewareApp({ ctx: { setNoStore: (res: any) => res.setHeader('Cache-Control', 'no-store') } });
 
-  for (const file of ['privacy.html', 'privacy-previous.html', 'terms.html', 'support.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html']) {
+  for (const file of LEGAL_PAGES) {
     it(`/${file} sends no-cache with an ETag`, async () => {
       const res = await request(app).get(`/${file}`);
       assert.equal(res.status, 200);

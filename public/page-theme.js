@@ -4,7 +4,8 @@
 // entry of @festie/shared uiStore (THEME_STORAGE_KEY), as packages/web/public/theme-init.js does.
 // The festival, invite, legal and offline pages inline the same code; this file serves the pages that
 // still link it. The CSP has no 'unsafe-inline' for scripts. When the visitor follows the system
-// or nothing is stored, it does nothing and the prefers-color-scheme rules apply.
+// or nothing is stored, it sets no theme and the prefers-color-scheme rules apply. It also starts
+// loading the size-matched fallback faces of a stylesheet that comes before it.
 try {
   var t = JSON.parse(localStorage.getItem('festie-ui-theme-v1') || 'null');
   var s = t && t.state;
@@ -15,4 +16,12 @@ try {
   }
 } catch (e) {
   /* storage unavailable or malformed: keep the system scheme */
+}
+if (document.fonts) {
+  document.fonts.forEach(function (face) {
+    if (face.family.indexOf('Fallback') === -1) return;
+    face.load().catch(function () {
+      /* the local() font is not installed (Android has no Arial): the next family shows */
+    });
+  });
 }

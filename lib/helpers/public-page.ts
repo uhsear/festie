@@ -3,11 +3,44 @@
 
 /**
  * Helpers shared by the server-rendered public pages: the pick share page
- * (routes/share.ts) and the festival page (lib/festival-page.ts).
+ * (routes/share.ts) and the festival page (lib/festival-page.ts). `pageHead`
+ * builds the <head> of every server page.
  */
 
+import { headSnippet } from '../design-css.js';
+import { pageThemeInlineTag } from '../page-theme-script.js';
 import { CLOCK_TIME_RE } from './share-og-image.js';
 import { formatClock12 } from '../time-zone.js';
+
+const ICON_HEAD = headSnippet.split('\n').join('\n  ');
+const THEME_COLOR_HEAD = headSnippet
+  .split('\n')
+  .filter((line) => line.startsWith('<meta name="theme-color"'))
+  .join('\n  ');
+
+type PageHeadArgs = {
+  /** Already HTML-escaped; ` · Festie` is added here. */
+  title: string;
+  css: string;
+  /** The page's own description, robots, og and canonical tags. */
+  extra?: string;
+  /** false leaves out the icon links and keeps the browser-bar colours. */
+  icons?: boolean;
+  nonceAttr?: string;
+};
+
+// The theme script follows the <style>, so it can start loading the fallback faces that the style declares.
+export function pageHead({ title, css, extra = '', icons = true, nonceAttr = '' }: PageHeadArgs) {
+  return `<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title} · Festie</title>
+  ${icons ? ICON_HEAD : THEME_COLOR_HEAD}${extra && `\n  ${extra}`}
+  <style${nonceAttr}>${css}
+  </style>
+  ${pageThemeInlineTag(nonceAttr)}
+</head>`;
+}
 
 export function getStageNameById(stages: any, stageId: any) {
   const stage = (stages || []).find((s: any) => s.id === stageId);
@@ -35,15 +68,20 @@ export function shareTimeText(start: any, end: any) {
 
 export const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}/;
 
-// schema.org Event from raw festival values. The escapes keep a festival name
-// from closing the <script> block; JSON-LD is data and does not run under the CSP.
-export function buildEventJsonLd(festival: any, { shareUrl, ogUrl, description }: { shareUrl: string; ogUrl: string; description: string }) {
-  // Festivals carry no start or end date of their own; the days' dates give the range.
-  const dates = (festival.days || [])
+/** The festival's `YYYY-MM-DD` day dates, sorted; other date values are skipped. */
+export function festivalDates(festival: any): string[] {
+  return (festival.days || [])
     .map((day: any) => String(day?.date || ''))
     .filter((date: string) => ISO_DATE_RE.test(date))
     .map((date: string) => date.slice(0, 10))
     .sort();
+}
+
+// schema.org Event from raw festival values. The escapes keep a festival name
+// from closing the <script> block; JSON-LD is data and does not run under the CSP.
+export function buildEventJsonLd(festival: any, { shareUrl, ogUrl, description }: { shareUrl: string; ogUrl: string; description: string }) {
+  // Festivals carry no start or end date of their own; the days' dates give the range.
+  const dates = festivalDates(festival);
   const event: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Event',

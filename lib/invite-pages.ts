@@ -9,12 +9,12 @@
 import { fontFamily, letterSpacing, wordSpacing } from '../packages/shared/src/tokens/typography';
 import { inviteStateLine, inviteStatusMessage } from '../packages/shared/src/utils/invite';
 import { brandCss, brandLinkHtml } from './brand-html.js';
-import { baseCss, chosenThemeCss, ctaCss, daylightCss, designCss, fontFaceCss, headSnippet, stageRootCss } from './design-css.js';
+import { baseCss, chosenThemeCss, ctaCss, daylightCss, designCss, fontFaceCss, stageRootCss } from './design-css.js';
 import { addDaysCompact, buildVCalendar } from './helpers/ics-builder.js';
+import { pageHead } from './helpers/public-page.js';
 import { escapeHtml } from './helpers/sanitize.js';
 import { LEGAL_NAV_CSS, LEGAL_NAV_HTML } from './festival-page.js';
 import { formatInviteDateRange, inviteCountdown, type InvitePreview } from './invite-preview.js';
-import { pageThemeInlineTag } from './page-theme-script.js';
 
 export const INVITE_ERROR_MESSAGES = {
   expired: inviteStatusMessage('expired', false)!,
@@ -29,11 +29,6 @@ const INVITE_FULL_MESSAGE = 'This crew is full. Ask the owner to make room.';
 // loads only the Clash Display face (the body falls back to system-ui) and carries the browser-bar
 // colours without the icon links. The error page is small and takes the whole module.
 const CLASH_FACE = fontFaceCss.split('\n').filter((face) => face.includes('Clash Display'));
-const THEME_COLOR_META = headSnippet
-  .split('\n')
-  .filter((line) => line.startsWith('<meta name="theme-color"'))
-  .join('\n  ');
-
 const SHARED_CSS = [stageRootCss, daylightCss, chosenThemeCss, ...CLASH_FACE, baseCss, ctaCss, brandCss].join('\n');
 
 // The 32px and 24px display text tracks at zero (at -0.02em its glyphs touch), and the face's narrow space gets the
@@ -80,7 +75,6 @@ export function renderInviteJoinPage({
   const countdown = inviteCountdown(startDate, endDate, now, festivalTimeZone);
   const description = `${[festivalName, dates, stateLine].filter(Boolean).join(' · ')}. Plan your sets together on Festie.`;
   const title = escapeHtml(`Join ${crewName} on Festie`);
-  const pageTitle = escapeHtml(`Join ${crewName} · Festie`);
   const code = encodeURIComponent(inviteCode);
   const pageUrl = escapeHtml(`${origin}/join/${code}`);
   // In-page links stay relative so they keep the origin the visitor is on (and its session); only the
@@ -116,14 +110,12 @@ export function renderInviteJoinPage({
 
   return `<!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${pageTitle}</title>
-  <meta name="description" content="${escapeHtml(description)}">
+${pageHead({
+    title: escapeHtml(`Join ${crewName}`),
+    css: `${SHARED_CSS}${PAGE_STYLE}`,
+    icons: false,
+    extra: `<meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="noindex">
-  ${THEME_COLOR_META}
-  ${pageThemeInlineTag()}
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:url" content="${pageUrl}">
@@ -134,10 +126,8 @@ export function renderInviteJoinPage({
   <meta property="og:image:alt" content="Festie">
   <meta property="og:site_name" content="Festie">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="${imageUrl}">
-  <style>${SHARED_CSS}${PAGE_STYLE}
-  </style>
-</head>
+  <meta name="twitter:image" content="${imageUrl}">`,
+  })}
 <body>
   <main>
     <div class="iv">
@@ -191,16 +181,7 @@ export function renderInviteLoadErrorPage() {
 function renderInviteMessagePage(title: string, message: string, href: string, action: string) {
   return `<!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title} · Festie</title>
-  <meta name="robots" content="noindex">
-  ${headSnippet}
-  ${pageThemeInlineTag()}
-  <style>${designCss}${brandCss}${PAGE_STYLE}
-  </style>
-</head>
+${pageHead({ title, css: `${designCss}${brandCss}${PAGE_STYLE}`, extra: '<meta name="robots" content="noindex">' })}
 <body>
   <main>
     <div class="iv">

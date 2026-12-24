@@ -3,13 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { join as joinPath } from 'node:path';
 import { describe, it, mock } from 'node:test';
+import { runInNewContext } from 'node:vm';
 
 import sharp from 'sharp';
 
 import createPageRoutes from '../routes/pages';
 import { buildFestivalPageDays, buildFestivalPageLineup, festivalTimeZoneLine, parseSpaWarmList, renderFestivalPage, spaWarmList, renderFestivalNotFoundPage, renderFestivalErrorPage } from '../lib/festival-page';
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image';
-import { PAGE_THEME_CSP_HASH, pageThemeInlineTag } from '../lib/page-theme-script';
+import { PAGE_THEME_CSP_HASH, PAGE_THEME_SCRIPT, pageThemeInlineTag } from '../lib/page-theme-script';
 import { FESTIE_NAME_FLAG_PATH } from '../packages/shared/src/brand/festieMark';
 
 // Public festival page /f/:slug and its preview image (T50). No DB: the routes are
@@ -168,6 +169,37 @@ describe('festival page: GET /f/:slug', () => {
       assert.ok(!/\.fp-error \{ padding: /.test(html) && !/\.fp-footer \{[^}]*padding: /.test(html), 'no padding shorthand overrides the inline padding');
     }
     assert.ok(renderFestivalErrorPage('x').includes('href="mailto:support@festie.us"'));
+    assert.match(renderFestivalErrorPage('x'), /\.fp-error p \.fp-link \{ display: inline;/);
+  });
+
+  it('runs the theme script after the stylesheet, so it finds the fallback faces', () => {
+    const pages = [renderFestivalPage({ festival: FESTIVAL, origin: 'https://festie.us', slug: 'x' }), renderFestivalNotFoundPage('x')];
+    for (const html of pages) {
+      assert.ok(html.indexOf(pageThemeInlineTag()) > html.indexOf('</style>'));
+      assert.ok(html.indexOf(pageThemeInlineTag()) < html.indexOf('</head>'));
+    }
+  });
+
+  it('theme script loads only the fallback faces and survives missing fonts or storage', async () => {
+    const run = (document: object, getItem: () => string | null = () => null) =>
+      runInNewContext(PAGE_THEME_SCRIPT, { document, localStorage: { getItem } });
+    const loaded: string[] = [];
+    const face = (family: string) => ({
+      family,
+      load: () => {
+        loaded.push(family);
+        return Promise.reject(new Error('local() font not installed'));
+      },
+    });
+    const fonts = [face('Space Grotesk'), face('Space Grotesk Fallback'), face('"Clash Display Fallback Roboto"')];
+
+    run({ fonts }, () => {
+      throw new Error('storage blocked');
+    });
+    // An unhandled rejection fails the test here.
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(loaded, ['Space Grotesk Fallback', '"Clash Display Fallback Roboto"']);
+    assert.doesNotThrow(() => run({}));
   });
 
   it('uses the brand shell: token CTA, inline mark, folded lineup, no legacy crimson or coral', async () => {

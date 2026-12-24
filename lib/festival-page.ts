@@ -11,14 +11,15 @@ import fs from 'node:fs';
 
 import { shownSetName } from './artist-key.js';
 import { brandCss, brandLinkHtml } from './brand-html.js';
-import { designCss, headSnippet } from './design-css.js';
-import { pageThemeInlineTag } from './page-theme-script.js';
+import { designCss } from './design-css.js';
 import { festivalEndMs } from './festival-archive.js';
 import {
   buildEventJsonLd,
+  festivalDates,
   getStageColorById,
   getStageNameById,
   ISO_DATE_RE,
+  pageHead,
   sanitizeColor,
   shareTimeText,
 } from './helpers/public-page.js';
@@ -27,15 +28,6 @@ import { CLOCK_TIME_RE, plural } from './helpers/share-og-image.js';
 import { formatInviteDateRange } from './invite-preview.js';
 import { coverLineup, lineupEntryName } from './lineup.js';
 import { festivalStartMinutes } from './time-zone.js';
-
-/** The festival's `YYYY-MM-DD` day dates, sorted; other date values are skipped. */
-function festivalDates(festival: any): string[] {
-  return (festival.days || [])
-    .map((day: any) => String(day?.date || ''))
-    .filter((date: string) => ISO_DATE_RE.test(date))
-    .map((date: string) => date.slice(0, 10))
-    .sort();
-}
 
 /** "Jul 18 – Jul 20, 2026", or null when no day has a date. */
 export function festivalDateRange(festival: any): string | null {
@@ -53,13 +45,17 @@ export function festivalEnded(festival: any, now = Date.now()): boolean {
   return Boolean(festival.archivedAt) || (endMs !== null && now >= endMs);
 }
 
+// Built once: a formatter costs far more to construct than to use, and these pages render on every request.
+const DAY_HEADING_FORMAT = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const ZONE_NAME_FORMATS = new Map<string, Intl.DateTimeFormat>();
+
 /** "Fri, Jul 18" for a stored calendar date, or '' when it is not `YYYY-MM-DD`. */
 export function dayHeadingDate(date: unknown): string {
   const value = String(date || '');
   if (!ISO_DATE_RE.test(value)) return '';
   const parsed = new Date(`${value.slice(0, 10)}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return '';
-  return parsed.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return DAY_HEADING_FORMAT.format(parsed);
 }
 
 /** The shown name of a set, with an 'Artist TBA' fallback. Not escaped. */
@@ -127,7 +123,12 @@ export function festivalTimeZoneLine(festival: any): string {
   const first = festivalDates(festival)[0];
   const at = first ? new Date(`${first}T12:00:00Z`) : new Date();
   try {
-    const abbr = new Intl.DateTimeFormat('en-US', { timeZone: festival.timeZone, timeZoneName: 'short' })
+    let format = ZONE_NAME_FORMATS.get(festival.timeZone);
+    if (!format) {
+      format = new Intl.DateTimeFormat('en-US', { timeZone: festival.timeZone, timeZoneName: 'short' });
+      ZONE_NAME_FORMATS.set(festival.timeZone, format);
+    }
+    const abbr = format
       .formatToParts(at)
       .find((part) => part.type === 'timeZoneName')?.value;
     return abbr ? `Times are local to the festival (${abbr}).` : plain;
@@ -141,7 +142,10 @@ export function festivalTimeZoneLine(festival: any): string {
 export const LEGAL_NAV_CSS = `    .fp-legal { margin-top: 0.5rem; display: flex; flex-wrap: wrap; column-gap: 1rem; }
     .fp-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ds-text); font-weight: 600; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 0.25em; }`;
 
-// Page-specific rules only: colours, fonts, the CTA and the lockup come from lib/design-css.ts.
+// Page-specific rules only: colours, fonts and the CTA come from lib/design-css.ts, the lockup from lib/brand-html.ts.
+// @media print: paper is white, so it drops the theme colours and prints the lineup open where the browser supports it.
+// The last @media (min-width: 900px): phones fold the lineup under "Full lineup"; wide screens show it open where the
+// browser supports this, and others keep the toggle.
 const PAGE_STYLE = `
     h1, h2, p, ul { margin: 0; }
     ul { padding: 0; }
@@ -183,14 +187,15 @@ const PAGE_STYLE = `
     .fp-footer { max-width: 40rem; font-size: 0.8125rem; color: var(--ds-text-secondary); padding-block: 1.5rem; border-top: 1px solid var(--ds-border); }
 ${LEGAL_NAV_CSS}
     .fp-error { padding-block: 3rem; max-width: 40rem; }
+    .fp-error main { padding-bottom: 3rem; }
     .fp-error p { font-size: 0.875rem; color: var(--ds-text-secondary); margin: 0.75rem 0 1.5rem; }
+    .fp-error p .fp-link { display: inline; padding: 0.75rem 0; margin: -0.75rem 0; }
     @media (min-width: 900px) {
       .fp-container { padding: 2rem 2rem 3rem; }
       .fp-days { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); align-items: start; }
       .fp-days .fp-section { margin-bottom: 0; }
       .fp-days .fp-wide { grid-column: 1 / -1; }
     }
-    /* Paper is white: drop the theme colours, and print the lineup open where the browser supports it. */
     @media print {
       :root, :root[data-theme] { --ds-bg: #fff; --ds-card: #fff; --ds-text: #000; --ds-text-secondary: #222; --ds-text-muted: #333; --ds-accent: #000; --ds-accent-ink: #fff; --ds-border: #999; }
       @supports selector(::details-content) {
@@ -198,7 +203,6 @@ ${LEGAL_NAV_CSS}
         .fp-full::details-content { content-visibility: visible; display: block; }
       }
     }
-    /* Phones fold the lineup under "Full lineup". Wide screens show it open where the browser supports this; others keep the toggle. */
     @media (min-width: 900px) {
       @supports selector(::details-content) {
         .fp-full > summary { display: none; }
@@ -361,14 +365,11 @@ export function renderFestivalPage({
 
   return `<!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(`${pageTitle} · Festie`)}</title>
-  <meta name="description" content="${escapeHtml(description)}">
+${pageHead({
+    title: escapeHtml(pageTitle),
+    css: `${designCss}\n${brandCss}\n${PAGE_STYLE}`,
+    extra: `<meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="noindex">
-  ${headSnippet}
-  ${pageThemeInlineTag()}
   <meta property="og:site_name" content="Festie">
   <meta property="og:title" content="${escapeHtml(pageTitle)}">
   <meta property="og:description" content="${escapeHtml(description)}">
@@ -382,12 +383,8 @@ export function renderFestivalPage({
   <meta name="twitter:image" content="${escapeHtml(ogUrl)}">
   <meta name="apple-itunes-app" content="app-id=6776245156, app-argument=${escapeHtml(pageUrl)}">
   <link rel="canonical" href="${escapeHtml(pageUrl)}">
-  <script type="application/ld+json">${buildEventJsonLd(festival, { shareUrl: pageUrl, ogUrl, description })}</script>
-  <style>${designCss}
-${brandCss}
-${PAGE_STYLE}
-  </style>
-</head>
+  <script type="application/ld+json">${buildEventJsonLd(festival, { shareUrl: pageUrl, ogUrl, description })}</script>`,
+  })}
 <body>
   <div class="fp-container">
     <header class="fp-header">
@@ -422,26 +419,17 @@ export const LEGAL_NAV_HTML = `<nav class="fp-legal" aria-label="Legal and help"
 function renderFestivalMessagePage(title: string, messageHtml: string, linkHref: string, linkLabel: string) {
   return `<!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(title)} · Festie</title>
-  <meta name="robots" content="noindex">
-  ${headSnippet}
-  ${pageThemeInlineTag()}
-  <style>${designCss}
-${brandCss}
-${PAGE_STYLE}
-  </style>
-</head>
+${pageHead({ title: escapeHtml(title), css: `${designCss}\n${brandCss}\n${PAGE_STYLE}`, extra: '<meta name="robots" content="noindex">' })}
 <body>
-  <main class="fp-container fp-error">
-    ${brandLinkHtml('name', '/')}
-    <h1>${escapeHtml(title)}</h1>
-    <p>${messageHtml}</p>
-    <a class="fp-link" href="${escapeHtml(linkHref)}">${escapeHtml(linkLabel)}</a>
-  </main>
-  <footer class="fp-container fp-footer">${LEGAL_NAV_HTML}</footer>
+  <div class="fp-container fp-error">
+    <main>
+      ${brandLinkHtml('name', '/')}
+      <h1>${escapeHtml(title)}</h1>
+      <p>${messageHtml}</p>
+      <a class="ds-cta" href="${escapeHtml(linkHref)}">${escapeHtml(linkLabel)}</a>
+    </main>
+    <footer class="fp-footer">${LEGAL_NAV_HTML}</footer>
+  </div>
 </body>
 </html>`;
 }
