@@ -889,7 +889,8 @@ describe('CrewMap place markers', () => {
 
   describe('stages that share one placeholder point', () => {
     const UNPLACED = ['Basscon', 'Mutate', 'Unreal'].map((label, i) => ({ ...STAGE_PIN, id: `u${i}`, label, color: '#ff00aa' }));
-    const GROUP = '3 stages, spots not set yet';
+    const GROUP = '3 stages, locations TBA';
+    const NAMES = 'Basscon, Mutate, Unreal';
     const stageMarkers = () => markerElements.filter((el) => el.classList.contains('festie-stage-marker'));
     beforeEach(() => extractStagePins.mockReturnValue(UNPLACED));
 
@@ -900,12 +901,12 @@ describe('CrewMap place markers', () => {
       expect(stageMarkers()[0]!.style.getPropertyValue('--stage-color')).toBe('var(--color-border)');
       expect(screen.getByText(/· 3 stages$/)).toBeInTheDocument();
       fireEvent.click(stageMarkers()[0]!);
-      expect(screen.getByRole('dialog', { name: GROUP })).toHaveTextContent('Basscon, Mutate, Unreal');
+      expect(screen.getByRole('dialog', { name: NAMES })).toHaveTextContent(`${NAMES}Exact locations not announced yet`);
     });
 
     it('open the group card when a set asks for one of them', async () => {
       await renderReadyMap({ focusPinId: 'u2' });
-      expect(await screen.findByRole('dialog', { name: GROUP })).toBeInTheDocument();
+      expect(await screen.findByRole('dialog', { name: NAMES })).toBeInTheDocument();
       expect(mapInstances[0]!.flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [-81.4, 28.5], zoom: 17 }));
     });
 

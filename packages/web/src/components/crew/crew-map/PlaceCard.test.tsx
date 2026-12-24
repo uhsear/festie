@@ -98,9 +98,9 @@ describe('PlaceCard', () => {
 
   it('gives stages with no spot yet their names and Close only', () => {
     renderCard({
-      place: { ...stage, id: 'stages:s1', name: '3 stages, spots not set yet', kindLabel: 'Basscon, Mutate, Unreal', isGroup: true },
+      place: { ...stage, id: 'stages:s1', name: 'Basscon, Mutate, Unreal', kindLabel: 'Exact locations not announced yet', isGroup: true },
     });
-    expect(screen.getByRole('dialog')).toHaveTextContent(/^3 stages, spots not set yetBasscon, Mutate, Unreal$/);
+    expect(screen.getByRole('dialog')).toHaveTextContent(/^Basscon, Mutate, UnrealExact locations not announced yet$/);
     expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Close']);
     expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
   });

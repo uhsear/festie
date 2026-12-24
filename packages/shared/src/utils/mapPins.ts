@@ -152,7 +152,7 @@ export function groupStagePins(stagePins: readonly MapPin[]): { placed: MapPin[]
     groups.push({
       id: `stages:${first.id}`,
       kind: 'stage',
-      label: `${members.length} stages, spots not set yet`,
+      label: `${members.length} stages, locations TBA`,
       latitude: first.latitude,
       longitude: first.longitude,
       memberIds: members.map((m) => m.id),
