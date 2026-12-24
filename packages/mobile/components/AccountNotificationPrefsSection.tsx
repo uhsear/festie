@@ -128,13 +128,17 @@ function SettingGroups({ reminders, children }: { reminders?: ReactNode; childre
   const styles = useStyles();
   return (
     <>
-      <SectionLabel>Reminders</SectionLabel>
-      <View style={styles.card}>
-        {reminders}
-        <StatusCardRow />
+      <View>
+        <SectionLabel>Reminders</SectionLabel>
+        <View style={styles.card}>
+          {reminders}
+          <StatusCardRow />
+        </View>
       </View>
-      <SectionLabel>From your crew and Festie</SectionLabel>
-      <View style={styles.card}>{children}</View>
+      <View>
+        <SectionLabel>From your crew and Festie</SectionLabel>
+        <View style={styles.card}>{children}</View>
+      </View>
     </>
   );
 }
@@ -143,7 +147,7 @@ function SettingGroups({ reminders, children }: { reminders?: ReactNode; childre
  * Per-festival mute for the current festival (GET/PUT /notifications/topics/:festivalId).
  * Renders nothing unless the user joined the current festival and it is not archived.
  */
-function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
+function FestivalTopicsRows({ pushOn, onRetry }: { pushOn: boolean; onRetry: () => void }) {
   const styles = useStyles();
   const t = useTokens();
   const haptics = useHaptics();
@@ -162,7 +166,7 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
   };
 
   return (
-    <>
+    <View>
       <SectionLabel>Only for {festival.name}</SectionLabel>
       <View style={styles.card}>
         <Text style={styles.cardCaption}>Turn off here to mute this festival only.</Text>
@@ -190,7 +194,7 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
                 disabled={globalOff || offlineMode}
                 onValueChange={(v) => onTopic(r.key, v)}
               >
-                <RowIcon name={r.icon} color={!globalOff && subs[r.key] ? t.colors.accent.aqua : t.colors.text.secondary} centred={!globalOff} />
+                <RowIcon name={r.icon} color={!globalOff && subs[r.key] && pushOn ? t.colors.accent.aqua : t.colors.text.secondary} centred={!globalOff} />
                 <View style={styles.rowBody}>
                   <Text style={styles.rowTitle}>{r.title}</Text>
                   {globalOff ? <Text style={styles.rowHint}>{NOTIFICATION_TOPIC_COPY.topicOffEverywhere}</Text> : null}
@@ -200,7 +204,7 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
           })
         )}
       </View>
-    </>
+    </View>
   );
 }
 
@@ -352,7 +356,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
           </>
         }
       >
-        {pushOn ? null : <Text style={styles.cardCaption}>Push is off on this phone. These still show in your inbox (the bell).</Text>}
+        {pushOn ? null : <Text style={styles.cardCaption}>Push is off on this phone. These still show in your inbox.</Text>}
         {rows.filter((r) => !r.onDevice).map(renderRow)}
 
         <ToggleRow
@@ -438,7 +442,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
           </AppPressable>
         ) : null}
       </SettingGroups>
-      <FestivalTopicsRows key={topicsAttempt} onRetry={() => setTopicsAttempt((n) => n + 1)} />
+      <FestivalTopicsRows key={topicsAttempt} pushOn={pushOn} onRetry={() => setTopicsAttempt((n) => n + 1)} />
     </>
   );
 }

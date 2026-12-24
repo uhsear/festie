@@ -398,6 +398,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
     <View style={styles.switchRow}>
       <Text style={styles.switchLabel}>Allow more than one answer</Text>
       <AppSwitch
+        style={{ alignSelf: 'center' }}
         value={multiAnswer}
         onValueChange={setMultiAnswer}
         accessibilityLabel="Allow more than one answer"

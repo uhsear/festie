@@ -26,8 +26,6 @@ interface ScreenHeaderProps {
   titleLines?: number;
   /** Puts `right` and the bell on their own line, so the title gets the full width. */
   actionsBelow?: boolean;
-  /** Shows a 44pt back chevron before the title; for pushed screens that hide the native header. */
-  onBack?: () => void;
 }
 
 /**
@@ -36,11 +34,9 @@ interface ScreenHeaderProps {
  * reads the auth and inbox stores (via InboxBell) to show the notification bell.
  *
  * ## Adoption rule
- * Use ScreenHeader on **tab-root screens** (Schedule, Picks, Crew, Account)
- * and on privacy, which passes `onBack` and hides the native header so the
- * top banners never cover its title or back button. Other pushed
- * non-sheet screens (map, compass, find, plan-share,
- * crew-compare, festival-mode, wrap, crew-plan) use the native Stack
+ * Use ScreenHeader on **tab-root screens** (Schedule, Picks, Crew, Account).
+ * Pushed non-sheet screens (map, compass, find, plan-share,
+ * crew-compare, festival-mode, wrap, crew-plan, privacy) use the native Stack
  * header (`Stack.Screen options={{ headerShown: true, title: '...' }}`) so the
  * platform back chevron is always visible — the root Stack in `_layout.tsx`
  * already styles those headers dark to match the app.
@@ -64,7 +60,6 @@ export default function ScreenHeader({
   titleAccessibilityLabel,
   titleLines = 1,
   actionsBelow = false,
-  onBack,
 }: ScreenHeaderProps) {
   const t = useTokens();
   const styles = useStyles();
@@ -93,17 +88,6 @@ export default function ScreenHeader({
   ) : null;
   return (
     <View style={[styles.row, actionsBelow && styles.rowWrapped, { paddingTop: topInset + t.spacing[2] }]}>
-      {onBack ? (
-        <AppPressable
-          onPress={onBack}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          style={styles.back}
-          borderless
-        >
-          <Ionicons name="chevron-back" size={t.iconSize.lg} color={t.colors.accent.aqua} />
-        </AppPressable>
-      ) : null}
       <View style={styles.titleBlock}>
         {/* A long festival or crew name is cut with "…" at the normal size.
             Shrink-to-fit is no option: React Native ignores minimumFontScale,
@@ -149,7 +133,7 @@ function TitleChevron() {
 const useStyles = makeStyles((t) => ({
   row: {
     flexDirection: 'row',
-    // The title line, the back chevron and the right slot are each 44pt tall, so from the top they share one
+    // The title line and the right slot are each 44pt tall, so from the top they share one
     // line on every screen, whatever stands below the title.
     alignItems: 'flex-start',
     gap: t.spacing[3],
@@ -171,13 +155,6 @@ const useStyles = makeStyles((t) => ({
     // The face's own line height, not the role's: a fixed one would move the words in the 44pt title line.
     lineHeight: undefined,
     color: t.colors.text.primary,
-  },
-  back: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: -t.spacing[2],
   },
   titleLine: {
     justifyContent: 'center',

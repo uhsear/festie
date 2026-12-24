@@ -29,11 +29,11 @@ describe('T10 schedule large-text guards', () => {
     expect(shrinking).toEqual(['components/CrewExpenses.tsx']);
   });
 
-  it('the fixed page titles stay whole in large text: the native header caps the scale, Privacy policy may wrap', () => {
+  it('the fixed page titles stay whole in large text: the native header caps the scale, Privacy policy included', () => {
     const texts = read('components/HeaderTitle.tsx').match(/<Text\s[^>]*>/g)!;
     expect(texts).toHaveLength(2);
     for (const text of texts) expect(text).toContain('maxFontSizeMultiplier={MAX_FONT_SCALE}');
-    expect(read('app/privacy.tsx')).toMatch(/title=\{ACCOUNT_COPY\.privacyTitle\}[^>]*titleLines=\{2\}/);
+    expect(read('app/_layout.tsx')).toMatch(/name="privacy"\s+options=\{\{[^}]*headerShown: true, title: ACCOUNT_COPY\.privacyTitle \}\}/);
   });
 
   it('SegmentedControl sizes slots to content and keeps the 44 target, so Timeline is not cut', () => {

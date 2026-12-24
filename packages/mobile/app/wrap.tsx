@@ -405,7 +405,7 @@ export default function WrapScreen() {
             <Text style={styles.handleLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {handleText}
             </Text>
-            <AppSwitch value={showHandle} onValueChange={setShowHandle} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
+            <AppSwitch style={{ alignSelf: 'center' }} value={showHandle} onValueChange={setShowHandle} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
           </AppPressable>
         ) : null}
 

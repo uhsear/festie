@@ -6,7 +6,6 @@ import { join } from 'node:path';
 const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
 
 const GROUPS: [string, string][] = [
-  ['app/settings/[section].tsx', 'ACCOUNT_COPY.themeTitle'],
   ['components/picks/PicksControlsRow.tsx', 'Group picks by'],
   ['components/picks/PicksOrderRow.tsx', 'Order sets'],
   ['components/schedule/ScheduleControls.tsx', 'DISCOVER_COPY.genres.groupA11y'],
@@ -21,6 +20,16 @@ describe('control group headings', () => {
     expect(src).toMatch(/accessibilityRole="header"/);
     expect(src).toMatch(/typeStyle\('caption', 600\)/);
     expect(src).toMatch(/text\.secondary/);
+  });
+
+  it('the theme options print a visible header-role heading, drawn by SectionLabel like every settings group', () => {
+    expect(read('app/settings/[section].tsx')).toMatch(
+      /<SectionLabel>\{ACCOUNT_COPY\.themeTitle\}<\/SectionLabel>\s*<View style=\{styles\.card\} accessibilityRole="radiogroup">/,
+    );
+    const label = read('components/SectionLabel.tsx');
+    expect(label).toMatch(/accessibilityRole="header"/);
+    expect(label).toMatch(/typeStyle\('caption'\)/);
+    expect(label).toMatch(/text\.secondary/);
   });
 
   it('SegmentedControl and RatingButtons take showHeading, default true', () => {

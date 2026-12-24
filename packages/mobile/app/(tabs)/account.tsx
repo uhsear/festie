@@ -21,9 +21,8 @@ import { APP_VERSION_TEXT } from '../../lib/appVersion';
 import DeferUntilFocused from '../../components/DeferUntilFocused';
 import { accountSectionStyles } from '../../components/account/styles';
 
-/** The sections that get a row here. Sign out and Delete account stay on this screen. */
+/** The sections that get a row here. The identity card opens Account; Sign out and Delete account stay on this screen. */
 const ROW_ICON: Partial<Record<AccountSectionId, keyof typeof Ionicons.glyphMap>> = {
-  account: 'person-outline',
   notifications: 'notifications-outline',
   privacy: 'shield-checkmark-outline',
   offline: 'cloud-offline-outline',
@@ -36,7 +35,7 @@ const ROW_ICON: Partial<Record<AccountSectionId, keyof typeof Ionicons.glyphMap>
 const pathOf = (id: AccountSectionId) => (id === 'admin' ? '/admin' : (`/settings/${id}` as const));
 
 /**
- * The More tab: the identity card, one row per settings page, Sign out and Delete account.
+ * The More tab: the identity card (opens Account), one row per other settings page, Sign out and Delete account.
  *
  * The rows follow ACCOUNT_SECTIONS, the list that web renders as one page, so the two apps
  * cannot drift. Each row opens app/settings/[section].tsx, except Admin, which opens /admin.
@@ -71,7 +70,7 @@ function AccountScreen() {
       router.setParams({ section: undefined });
       const section = ACCOUNT_SECTIONS.find((s) => s.id === pendingSection);
       if (!section) return;
-      if (ROW_ICON[section.id]) router.push(pathOf(section.id));
+      if (section.id === 'account' || ROW_ICON[section.id]) router.push(pathOf(section.id));
       else scrollRef.current?.scrollToEnd();
     }, [pendingSection, router]),
   );
@@ -173,39 +172,39 @@ function AccountScreen() {
           ))}
         </View>
 
-        <View style={[styles.card, styles.signOutCard]}>
-          <AppPressable
-            style={styles.row}
-            onPress={confirmLogout}
-            disabled={loggingOut}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={COPY.auth.signOut}
-            accessibilityHint={ACCOUNT_COPY.signOutAccountHint}
-            accessibilityState={{ disabled: loggingOut, busy: loggingOut }}
+        <View style={styles.signOutCard}>
+          <AccountDangerSection
+            hasPassword={identities?.hasPassword ?? true}
+            identitiesStatus={identitiesStatus}
+            onRetryIdentities={() => void refreshIdentities()}
+            onOpened={() => scrollRef.current?.scrollToEnd()}
+            onDeleted={() => {
+              void unregisterPushOnSignOut();
+              router.replace('/(auth)/login');
+            }}
           >
-            <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Ionicons name="log-out-outline" size={t.iconSize.md} color={t.colors.text.danger} />
-            </View>
-            <View style={styles.rowBody}>
-              <Text style={styles.signOutText}>{COPY.auth.signOut}</Text>
-            </View>
-            {loggingOut ? (
-              <ActivityIndicator size="small" color={t.colors.text.danger} accessibilityRole="progressbar" accessibilityLabel={ACCOUNT_COPY.signingOut} />
-            ) : null}
-          </AppPressable>
+            <AppPressable
+              style={styles.row}
+              onPress={confirmLogout}
+              disabled={loggingOut}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={COPY.auth.signOut}
+              accessibilityHint={ACCOUNT_COPY.signOutAccountHint}
+              accessibilityState={{ disabled: loggingOut, busy: loggingOut }}
+            >
+              <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Ionicons name="log-out-outline" size={t.iconSize.md} color={t.colors.text.danger} />
+              </View>
+              <View style={styles.rowBody}>
+                <Text style={styles.signOutText}>{COPY.auth.signOut}</Text>
+              </View>
+              {loggingOut ? (
+                <ActivityIndicator size="small" color={t.colors.text.danger} accessibilityRole="progressbar" accessibilityLabel={ACCOUNT_COPY.signingOut} />
+              ) : null}
+            </AppPressable>
+          </AccountDangerSection>
         </View>
-
-        <AccountDangerSection
-          hasPassword={identities?.hasPassword ?? true}
-          identitiesStatus={identitiesStatus}
-          onRetryIdentities={() => void refreshIdentities()}
-          onOpened={() => scrollRef.current?.scrollToEnd()}
-          onDeleted={() => {
-            void unregisterPushOnSignOut();
-            router.replace('/(auth)/login');
-          }}
-        />
 
         {/* App version footer — a quiet build stamp for support/debugging. */}
         {APP_VERSION_TEXT ? (

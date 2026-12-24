@@ -127,8 +127,8 @@ env:
 - extendedWaitUntil:
     visible: "Contact support"
     timeout: 20000
-- tapOn: "Privacy"
-- extendedWaitUntil:
-    visible: "Privacy"
-    timeout: 20000
+- tapOn: "Privacy policy"
+- scrollUntilVisible:
+    element: "1. Who runs Festie"
+    timeout: 30000
 - takeScreenshot: c12-privacy

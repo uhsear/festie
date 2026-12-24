@@ -17,8 +17,9 @@ import {
   THEME_MODE_OPTIONS,
 } from '@festie/shared/constants';
 import type { AccountSectionId } from '@festie/shared/constants';
-import { themeModeOf, useAuthStore, useNotificationPrefsStore, useUIStore } from '@festie/shared/stores';
-import { LegalLinks, openPage } from '../../components/GuestLegalFooter';
+import { themeModeOf, useAuthStore, useFestivalDataStore, useNotificationPrefsStore, useUIStore } from '@festie/shared/stores';
+import { openPage } from '../../components/GuestLegalFooter';
+import { SCHEDULE_HREF } from '../../lib/dayOfRoutes';
 import { CONCEPT_IONICON } from '../../lib/conceptIcons';
 import { APP_VERSION_TEXT } from '../../lib/appVersion';
 import AppPressable from '../../components/AppPressable';
@@ -34,14 +35,19 @@ import AccountPasswordSection from '../../components/AccountPasswordSection';
 import AccountSignInMethodsSection from '../../components/AccountSignInMethodsSection';
 import AccountEmailSection from '../../components/AccountEmailSection';
 import AccountDevicesSection from '../../components/AccountDevicesSection';
-import AccountNotificationsSection from '../../components/AccountNotificationsSection';
+import AccountNotificationsSection, { RowIcon } from '../../components/AccountNotificationsSection';
 import AccountNotificationPrefsSection from '../../components/AccountNotificationPrefsSection';
 import AccountHistorySection from '../../components/AccountHistorySection';
 import AccountDataSection from '../../components/AccountDataSection';
-import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
+import OfflineReadinessCard from '../../components/OfflineReadinessCard';
+import SectionLabel from '../../components/SectionLabel';
+import Button from '../../components/Button';
+import { accountSectionStyles } from '../../components/account/styles';
+import { makeStyles, useLargeText, useTokens } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useIdentities } from '../../hooks/useIdentities';
 import { useMobilePush } from '../../hooks/useMobilePush';
+import { useOfflineDownload } from '../../hooks/useOfflineDownload';
 
 interface PageProps {
   /** Bumped by pull to refresh, so each section reads its own data again. */
@@ -125,8 +131,25 @@ function PrivacyPage({ historyReload }: PageProps) {
 }
 
 function OfflinePage() {
+  const t = useTokens();
+  const styles = useStyles();
+  const router = useRouter();
+  const festival = useFestivalDataStore((s) => s.currentFestival);
+  // The card draws nothing for a past festival, so the page then says what to do instead.
+  const { summary } = useOfflineDownload(festival?.id ?? '');
   return (
     <>
+      {festival && !summary.hidden ? (
+        <View>
+          <SectionLabel>{festival.name}</SectionLabel>
+          <OfflineReadinessCard festivalId={festival.id} hideDeleteMap style={{ backgroundColor: t.colors.bg.card }} />
+        </View>
+      ) : (
+        <View style={[styles.card, styles.noFestival]}>
+          <Text style={styles.rowTitle}>Pick an upcoming festival to save it for no signal.</Text>
+          <Button label="Browse the lineup" variant="secondary" size="sm" onPress={() => router.navigate(SCHEDULE_HREF)} />
+        </View>
+      )}
       <LowPowerToggle />
       <AccountDataSection />
     </>
@@ -136,6 +159,7 @@ function OfflinePage() {
 function AppearancePage() {
   const t = useTokens();
   const styles = useStyles();
+  const large = useLargeText();
   const haptics = useHaptics();
   // Theme choice: persisted device preference. `theme` is what is painted;
   // themeModeOf adds the "Same as device" state on top of it.
@@ -151,9 +175,9 @@ function AppearancePage() {
 
   return (
     <>
-      <View style={styles.card}>
-        <Text style={styles.groupHeading} accessibilityRole="header">{ACCOUNT_COPY.themeTitle}</Text>
-        <View accessibilityRole="radiogroup">
+      <View>
+        <SectionLabel>{ACCOUNT_COPY.themeTitle}</SectionLabel>
+        <View style={styles.card} accessibilityRole="radiogroup">
         {THEME_MODE_OPTIONS.filter((o) => o.value !== 'system' || canMatchSystem).map((o, i) => {
           // Without "Same as device" the stored mode can still be 'system'; check the painted theme.
           const checked = (!canMatchSystem && themeMode === 'system' ? theme : themeMode) === o.value;
@@ -189,21 +213,16 @@ function AppearancePage() {
         </View>
       </View>
       <View style={styles.card}>
-        <View style={styles.row}>
-          <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Ionicons
-              name="phone-portrait-outline"
-              size={t.iconSize.md}
-              color={hapticsEnabled ? t.colors.accent.aqua : t.colors.text.secondary}
-            />
-          </View>
-          <View style={styles.rowBody}>
+        <View style={[styles.row, large && styles.rowStacked]}>
+          <RowIcon name="phone-portrait-outline" color={hapticsEnabled ? t.colors.accent.aqua : t.colors.text.secondary} />
+          <View style={[styles.rowBody, large && styles.rowBodyStacked]}>
             <Text style={styles.rowTitle}>{ACCOUNT_COPY.vibrationTitle}</Text>
             <Text style={styles.rowHint}>
               {ACCOUNT_COPY.vibrationHint}
             </Text>
           </View>
           <AppSwitch
+            style={large && styles.switchStacked}
             value={hapticsEnabled}
             onValueChange={(v) => {
               setHapticsEnabled(v);
@@ -295,21 +314,27 @@ function HelpPage() {
           onPress={contactSupport}
         />
       </View>
-      <LegalLinks
-        items={[
-          {
-            label: GUEST_LEGAL_COPY.terms,
-            hint: 'Opens the terms of service in a browser',
-            onPress: () => void openPage(GUEST_LEGAL_COPY.termsPath),
-          },
-          { label: GUEST_LEGAL_COPY.privacy, hint: 'Opens the privacy policy', onPress: () => router.push('/privacy') },
-          {
-            label: 'Licenses',
-            hint: 'Opens the open-source licenses in a browser',
-            onPress: () => void openPage('/third-party-notices.txt'),
-          },
-        ]}
-      />
+      <View style={styles.card}>
+        <LinkRow
+          icon="document-text-outline"
+          title={ACCOUNT_COPY.terms}
+          external
+          onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
+        />
+        <LinkRow
+          divider
+          icon="shield-checkmark-outline"
+          title={ACCOUNT_COPY.privacyTitle}
+          onPress={() => router.push('/privacy')}
+        />
+        <LinkRow
+          divider
+          icon="code-slash-outline"
+          title={ACCOUNT_COPY.thirdPartyNotices}
+          external
+          onPress={() => void openPage('/third-party-notices.txt')}
+        />
+      </View>
     </>
   );
 }
@@ -395,11 +420,10 @@ export default function SettingsPage() {
 }
 
 const useStyles = makeStyles((t) => ({
-  groupHeading: {
-    ...typeStyle('caption', 600),
-    color: t.colors.text.secondary,
-    paddingHorizontal: t.spacing[4],
-    paddingTop: t.spacing[3],
+  ...accountSectionStyles(t),
+  noFestival: {
+    padding: t.spacing[4],
+    gap: t.spacing[3],
   },
   container: {
     flex: 1,
@@ -421,32 +445,8 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     overflow: 'hidden',
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    minHeight: 56,
-  },
   rowDivider: {
     borderTopWidth: 1,
     borderTopColor: t.colors.border.default,
-  },
-  rowIcon: {
-    width: 24,
-    alignItems: 'center',
-  },
-  rowBody: {
-    flex: 1,
-    gap: t.spacing[1],
-  },
-  rowTitle: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  rowHint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
   },
 }));

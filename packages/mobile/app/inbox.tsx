@@ -171,7 +171,7 @@ export default function InboxScreen() {
               accessibilityLabel={settingsAction.label}
               style={styles.headerButton}
             >
-              <Ionicons name="options-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
+              <Ionicons name="settings-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
             </AppPressable>
           ),
         }}
@@ -206,7 +206,7 @@ const useStyles = makeStyles((t) => ({
   dotHidden: { opacity: 0 },
   rowTitle: { ...typeStyle('body', 600), color: t.colors.text.primary },
   rowTitleRead: { ...typeStyle('body', 500) },
-  chevron: { marginTop: t.spacing[1] },
+  chevron: { alignSelf: 'center' },
   // 14px like web text-sm: the message is the row's main content.
   rowBody: { ...typeStyle('label', 400), color: t.colors.text.secondary },
   rowTime: { ...typeStyle('caption'), color: t.colors.text.secondary },

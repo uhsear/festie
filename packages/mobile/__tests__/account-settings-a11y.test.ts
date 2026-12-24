@@ -40,7 +40,8 @@ describe('account settings a11y and offline states', () => {
 
   it('marks the history card titles as headers', () => {
     const src = read('components/AccountHistorySection.tsx');
-    expect(src).toContain('<Text style={styles.cardLabel} accessibilityRole="header">Your festival timeline</Text>');
-    expect(src).toContain('<Text style={styles.cardLabel} accessibilityRole="header">Your all-time top artists</Text>');
+    expect(src).toContain('<SectionLabel>Your festival timeline</SectionLabel>');
+    expect(src).toContain('<SectionLabel>Your all-time top artists</SectionLabel>');
+    expect(read('components/SectionLabel.tsx')).toContain('<Text accessibilityRole="header"');
   });
 });

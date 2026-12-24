@@ -39,7 +39,7 @@ export function deviceSubtitle(d: SignedInDevice): string {
   if (d.current) return ACCOUNT_COPY.thisDevice;
   const ago = timeAgo(Date.parse(d.lastAccess));
   const started = sessionStart(d.createdAt);
-  return started ? `Session started ${started}, last active ${ago}` : ACCOUNT_COPY.lastActive(ago);
+  return started ? `Active ${ago} · since ${started}` : ACCOUNT_COPY.lastActive(ago);
 }
 
 export function useSignedInDevices(enabled = true) {

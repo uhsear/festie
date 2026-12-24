@@ -189,7 +189,7 @@ export default function SetTimeAlertsPanel({ festivalId, refreshKey = 0, onLoade
           {partialText ? (
             <View style={styles.toggleRow}>
               <Text style={styles.toggleLabel}>{`${partialText} Send anyway. This date cannot be sent again.`}</Text>
-              <AppSwitch value={partialOk} onValueChange={setPartialOk} accessibilityLabel={`Send ${target.label} anyway`} />
+              <AppSwitch style={{ alignSelf: 'center' }} value={partialOk} onValueChange={setPartialOk} accessibilityLabel={`Send ${target.label} anyway`} />
             </View>
           ) : null}
           <Button label="Review and send" disabled={!!partialText && !partialOk} onPress={() => setConfirmOpen(true)} />
