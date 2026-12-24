@@ -25,7 +25,7 @@ import 'express';
 // Request, which breaks `router.get(path, handler)` assignability.
 declare module 'express-serve-static-core' {
   interface Request {
-    user: { userId: string; username: string };
+    user: { userId: string; username: string; displayName?: string | null };
     userToken: string;
     userAuthSource: string;
     membership: { role: string };

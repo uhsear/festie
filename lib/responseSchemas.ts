@@ -211,8 +211,8 @@ const festivalResponseSchema = z.object({
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * A crew member as emitted by `serializeCrewWithMembers`. `name` mirrors the
- * `username` (the route uses the handle as the display name); avatar fields are
+ * A crew member as emitted by `serializeCrewWithMembers`. `name` is the
+ * display name, else the `username`; avatar fields are
  * null when unset; `role` is owner|member.
  */
 const crewMemberResponseSchema = z.object({

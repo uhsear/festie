@@ -9,6 +9,7 @@ import { logCrewActivity } from '../lib/db/stores/activity.js';
 import { simplifyDebts } from '../lib/db/stores/expenses.js';
 import { formatMoney, toCents } from '../lib/helpers/export-utils.js';
 import { appLink } from '../lib/notifications/links.js';
+import { crewNameOf } from '../lib/helpers/crew-name';
 
 // Display name, else username. Names only, never a user id.
 function nameOf(members: any[], userId: string | undefined) {
@@ -433,7 +434,7 @@ export default function createExpenseRoutes(deps: RouteDeps) {
           req.user.userId,
           crewId,
           'Payment marked as paid',
-          `${req.user.username || 'A crewmate'} marked ${money} paid to you. Open Festie to confirm you got it.`,
+          `${crewNameOf(req.user)} marked ${money} paid to you. Open Festie to confirm you got it.`,
           settlement.id,
         );
         res.status(201);
@@ -491,7 +492,7 @@ export default function createExpenseRoutes(deps: RouteDeps) {
             req.user.userId,
             crewId,
             'Payment not received',
-            `${req.user.username || 'A crewmate'} says your ${money} payment hasn't arrived. Check with them.`,
+            `${crewNameOf(req.user)} says your ${money} payment hasn't arrived. Check with them.`,
             expenseId,
           );
         }
@@ -537,7 +538,7 @@ export default function createExpenseRoutes(deps: RouteDeps) {
           req.user.userId,
           crewId,
           'Settle-up reminder',
-          `${req.user.username || 'A crewmate'} sent a reminder: you owe them ${formatMoney(transfer.amountCents, currency)}.`,
+          `${crewNameOf(req.user)} sent a reminder: you owe them ${formatMoney(transfer.amountCents, currency)}.`,
         );
         return sendSuccess(res, { reminded: true });
       } catch (err) {

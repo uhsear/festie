@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { randomUUID } from 'crypto';
 import { buildUpdate } from '../utils';
 import { notBlockedBy } from './moderation';
+import { crewNameSql } from '../../helpers/crew-name';
 
 /**
  * An item with its claim. The crew_members join drops a holder who left the
@@ -78,7 +79,7 @@ export function createCrewPackingStore(pool: Pool) {
       const result = await pool.query(
         `
         SELECT ${ITEM_COLUMNS},
-          u.username AS creator_name
+          ${crewNameSql('u')} AS creator_name
         FROM
           crew_packing_items pi
           JOIN users u ON u.id = pi.created_by

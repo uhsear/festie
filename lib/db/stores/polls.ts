@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import type { Pool } from 'pg';
 import { notBlockedBy } from './moderation';
+import { crewNameSql } from '../../helpers/crew-name';
 
 // Safe JSON parse — returns fallback on any error
 function safeParseJson(value: any, fallback: any) {
@@ -98,7 +99,7 @@ export default function createPollsStore(pool: Pool, _utils: any) {
           json_agg(json_build_object(
             'option_index', v.option_index,
             'user_id', u.id,
-            'username', u.username
+            'username', ${crewNameSql('u')}
           )) FILTER (WHERE v.option_index IS NOT NULL) as votes
         FROM crew_polls p
         LEFT JOIN crew_poll_votes v ON p.id = v.poll_id

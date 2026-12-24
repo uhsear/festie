@@ -18,6 +18,7 @@ import type { Request, Response } from 'express';
 import type { z } from 'zod';
 import type { RouteDeps } from '../lib/types';
 import type { Params } from '../lib/types/app-context';
+import { crewNameOf } from '../lib/helpers/crew-name';
 
 export default function createCrewPollRoutes(deps: RouteDeps) {
   const {
@@ -231,7 +232,7 @@ export default function createCrewPollRoutes(deps: RouteDeps) {
             crewId,
             userIds: userIds.filter((id: string) => !hidden.has(id)),
             actorId: userId,
-            text: `${req.user.username} is waiting for your vote: ${truncate(poll.question, 80)}`,
+            text: `${crewNameOf(req.user)} is waiting for your vote: ${truncate(poll.question, 80)}`,
           }),
         ).catch((err: Error) => log.warn('poll reminder push failed', { crewId, pollId, error: err.message }));
         return sendSuccess(res, { nudged: userIds.length });

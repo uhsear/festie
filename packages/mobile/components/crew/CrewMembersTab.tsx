@@ -17,6 +17,7 @@ import {
   memberAvatarUrl,
   FESTIE_ORIGIN,
   memberIsOwner,
+  crewMemberHandle,
   crewMemberLabel,
   memberCountLabel,
   memberDayChips,
@@ -227,12 +228,14 @@ export default function CrewMembersTab({
   const renderMember = (item: CrewMember) => {
     const role = memberIsOwner(item, crew.owner) ? 'Owner' : undefined;
     const displayName = crewMemberLabel(item);
+    const handle = crewMemberHandle(item);
     const isSelf = item.userId === user.id;
     const blockedBadge = blockedUserIds.includes(item.userId) ? MODERATION_COPY.blockedBadge : null;
     const menuLabel = canManageMember(item) ? MODERATION_COPY.memberOptionsLabel : MODERATION_COPY.menuLabel;
     const memberDays = crewFestival ? festivalDays : [];
     const rowLabel = [
       isSelf ? `${displayName} (you)` : displayName,
+      handle,
       role,
       blockedBadge,
       memberDayChips(daysIndex, item.userId, memberDays, readOnly).a11y,
@@ -249,6 +252,7 @@ export default function CrewMembersTab({
             </Text>
             {isSelf ? <Text style={styles.memberName}>(you)</Text> : null}
           </View>
+          {handle ? <Text style={styles.memberRole} numberOfLines={1}>{handle}</Text> : null}
           {blockedBadge ? <Text style={styles.memberRole}>{blockedBadge}</Text> : null}
           <MemberDayChips userId={item.userId} role={role} days={memberDays} />
         </View>

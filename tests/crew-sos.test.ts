@@ -233,6 +233,21 @@ describe('routes/crew-sos.ts — POST /:crewId/sos', () => {
     assert.equal((deps.emitter.crewActivityLogged as any).mock.calls.length, 0);
   });
 
+  test('the alert and the push carry the display name when the raiser has one', async () => {
+    const ioObj = makeIo();
+    const { app, deps } = await buildApp({
+      io: ioObj,
+      userAuth: (req: any, _res: any, next: any) => {
+        req.user = { userId: 'user-1', username: 'testuser', displayName: 'Tess K' };
+        next();
+      },
+    });
+    await request(app).post('/crew-1/sos').send({}).expect(200);
+    assert.equal((ioObj._emit.mock.calls as any[])[0].arguments[1].username, 'Tess K');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal((deps._notificationService.send.mock.calls as any[])[0].arguments[0].title, 'Tess K raised an SOS');
+  });
+
   // ── Durable side-effect #2: socket broadcast ────────────────────────
   test('broadcasts sos:raised to the crew room with the payload', async () => {
     const ioObj = makeIo();

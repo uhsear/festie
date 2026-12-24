@@ -16,6 +16,7 @@ import {
   writeLivePosition,
 } from '../lib/live-location-cache.js';
 import { noteBatteryLevel } from '../lib/battery-low.js';
+import { crewNameOf } from '../lib/helpers/crew-name';
 
 /**
  * Crew live location over HTTP (background sharing, T41).
@@ -95,7 +96,7 @@ export default function createCrewLiveLocationRoutes(deps: RouteDeps) {
         }
 
         const payload = buildPeerUpdatePayload(
-          { crewId, userId, username: req.user.username },
+          { crewId, userId, username: crewNameOf(req.user) },
           body,
           nowMs,
         );

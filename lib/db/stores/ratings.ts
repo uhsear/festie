@@ -3,6 +3,7 @@ import { takePage } from '../../pagination';
 import { notBlockedBy } from './moderation';
 import { aggregateCrewWrap } from './ratings-crew-wrap.js';
 import type { CrewHighRating, CrewMemberCount, CrewWrap, CrewWrapExpense, CrewWrapMember } from './ratings-crew-wrap.js';
+import { crewNameSql } from '../../helpers/crew-name';
 
 // One row per performer of the set `s` (key = artist id, else lower-cased name).
 // jsonb_typeof guards a null or scalar `artists`: jsonb_array_elements raises on
@@ -147,7 +148,7 @@ export function createRatingsStore(pool: Pool) {
       const result = await pool.query(
         `
         SELECT r.id, r.set_id AS "setId", r.user_id AS "userId", r.rating,
-               u.username, s.artist
+               ${crewNameSql('u')} AS username, s.artist
         FROM set_ratings r
         JOIN festival_sets s ON s.id = r.set_id
         JOIN crew_members cm ON cm.user_id = r.user_id AND cm.crew_id = $1
@@ -205,7 +206,7 @@ export function createRatingsStore(pool: Pool) {
           `
           SELECT
             cm.user_id AS "userId",
-            COALESCE(NULLIF(u.display_name, ''), u.username) AS "name"
+            ${crewNameSql('u')} AS "name"
             ${viewerId ? `, ${notBlockedBy('cm.user_id', '$2')} AS "visible"` : ''}
           FROM
             crew_members cm

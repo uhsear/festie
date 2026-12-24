@@ -20,6 +20,7 @@ import {
 } from '../lib/sos-state.js';
 import { sanitizeString } from '../lib/helpers/sanitize.js';
 import { coarsePosition, createSosRaiser } from '../lib/sos-raise.js';
+import { crewNameOf } from '../lib/helpers/crew-name';
 
 /**
  * Crew SOS (Live Location + SOS, safety-critical path).
@@ -84,7 +85,7 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
         const body = req.validatedBody as z.infer<typeof sosRaiseSchema>;
         const crewId = sanitizeIdentifier(params.crewId);
         const userId = req.user.userId;
-        const username = req.user.username || 'A crew member';
+        const username = crewNameOf(req.user, 'A crew member');
 
 
         // Precise per-user-per-crew throttle (1 per 120s), reset when the SOS is
@@ -174,7 +175,7 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
         const body = req.validatedBody as z.infer<typeof sosClearSchema>;
         const crewId = sanitizeIdentifier(params.crewId);
         const userId = req.user.userId;
-        const username = req.user.username || 'A crew member';
+        const username = crewNameOf(req.user, 'A crew member');
         const raiserId = body.raiserId ?? userId;
 
 
@@ -185,7 +186,7 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
           const members = await stores.crews.getMembers(crewId);
           const raiser = members.find((m: any) => m.userId === raiserId);
           if (raiser) {
-            raiserUsername = raiser.username || 'A crew member';
+            raiserUsername = crewNameOf(raiser, 'A crew member');
           } else {
             // A raiser who left, was kicked or deleted their account keeps the
             // hash field until its TTL; still let the crew dismiss that SOS.
@@ -276,7 +277,7 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
         const body = req.validatedBody as z.infer<typeof sosSeenSchema>;
         const crewId = sanitizeIdentifier(params.crewId);
         const userId = req.user.userId;
-        const username = req.user.username || 'A crew member';
+        const username = crewNameOf(req.user, 'A crew member');
         const { raiserId } = body;
 
 

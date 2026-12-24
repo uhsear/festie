@@ -33,6 +33,7 @@ import type { createLogger } from '../lib/logger.js';
 import { leaveCrewRooms, presenceDeltaRoom, resetCrewMembershipCache } from '../lib/presence.js';
 import type { createPresenceManager, PresenceIo, RealtimeSocket } from '../lib/presence.js';
 import type { AppState, RouteDeps, Stores } from '../lib/types/app-context.js';
+import { crewNameOf } from '../lib/helpers/crew-name';
 
 type Log = ReturnType<typeof createLogger>;
 type Ack = (response: unknown) => void;
@@ -277,6 +278,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
     else socket.leave(presenceDeltaRoom(session.userId));
     socket.data.userId = session.userId;
     socket.data.username = session.username;
+    socket.data.crewName = crewNameOf(session);
     socket.data.festivalId = festivalId;
     socket.data.profileId = profile.id;
     socket.data.userSessionToken = sessionToken;
@@ -497,6 +499,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         socket.data.userSessionToken = sessionToken;
         socket.data.userId = session.userId;
         socket.data.username = session.username;
+        socket.data.crewName = crewNameOf(session);
         socket.data.sharingCrewId = crewId;
         socket.data.sharingSince = Date.now();
         // The accepted window end: later updates may not outlive it or claim a later one.
@@ -520,7 +523,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         // sharer without waiting for the first periodic update tick.
         if (position) {
           const payload = buildPeerUpdatePayload(
-            { crewId, userId: session.userId, username: session.username },
+            { crewId, userId: session.userId, username: crewNameOf(session) },
             { ...position, expiresAt },
             Date.now(),
           );
@@ -610,7 +613,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         }
 
         const payload = buildPeerUpdatePayload(
-          { crewId, userId, username: socket.data.username as string },
+          { crewId, userId, username: socket.data.crewName as string },
           { lat, lng, accuracy, heading, speed, battery, lowPower, expiresAt, capturedAt },
           nowMs,
         );
