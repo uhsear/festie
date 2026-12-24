@@ -2123,7 +2123,8 @@ describe('routes/share.js', () => {
       const res = await request(app).get('/s/u/Jane%20Doe');
       assert.equal(res.status, 200);
       assert.equal(getByUsername.mock.calls[0]!.arguments[0], 'jane doe');
-      assert.ok(res.text.includes('Fri, Jul 10'));
+      assert.ok(res.text.includes('Jul 10'));
+      assert.ok(!res.text.includes('Fri, Jul 10'), 'the day label already names the weekday');
       assert.ok(!res.text.includes('share-date">2026-07-10'));
       assert.ok(res.text.includes('/s/u/jane%20doe'));
       assert.equal(res.headers['x-robots-tag'], 'noindex');

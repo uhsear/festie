@@ -165,7 +165,7 @@ export default function createShareRoutes(deps: RouteDeps) {
             (a.startTime ? festivalStartMinutes(a.startTime) : Number.MAX_SAFE_INTEGER) -
             (b.startTime ? festivalStartMinutes(b.startTime) : Number.MAX_SAFE_INTEGER),
         );
-      return { label: escapeHtml(day.label || `Day ${dayIndex + 1}`), date: escapeHtml(dayHeadingDate(day.date)), sets: daySets };
+      return { label: escapeHtml(day.label || `Day ${dayIndex + 1}`), date: escapeHtml(dayHeadingDate(day.date, day.label)), sets: daySets };
     }).filter((day: any) => day.sets.length > 0);
   }
 
