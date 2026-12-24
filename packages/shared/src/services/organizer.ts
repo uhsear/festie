@@ -311,8 +311,11 @@ export function describeUpload(upload: { usedBytes: number; capBytes: number }):
 
 // ── Two editors at once (plan-v3 5.9) ───────────────────────────────────────────────────────────
 
-/** The storage key of the edits a member had in the form when someone else saved first. */
-export const editBackupKey = (festivalId: string) => `festie:manage-edits:${festivalId}`;
+/**
+ * The storage key of the edits a member had in the form when someone else saved first. The edits stay after a
+ * sign-out, so the key names the account: the next member on a shared device is never offered them.
+ */
+export const editBackupKey = (userId: string, festivalId: string) => `festie:manage-edits:${userId}:${festivalId}`;
 
 interface EditBackup {
   savedAt: string;
@@ -322,18 +325,18 @@ interface EditBackup {
 type BackupStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 /** Keeps the form across a reload. Storage that is full or blocked loses the backup and nothing else. */
-export function saveEditBackup(storage: BackupStorage, festivalId: string, form: unknown, now: Date = new Date()): boolean {
+export function saveEditBackup(storage: BackupStorage, userId: string, festivalId: string, form: unknown, now: Date = new Date()): boolean {
   try {
-    storage.setItem(editBackupKey(festivalId), JSON.stringify({ savedAt: now.toISOString(), form } satisfies EditBackup));
+    storage.setItem(editBackupKey(userId, festivalId), JSON.stringify({ savedAt: now.toISOString(), form } satisfies EditBackup));
     return true;
   } catch {
     return false;
   }
 }
 
-export function loadEditBackup(storage: BackupStorage, festivalId: string): EditBackup | null {
+export function loadEditBackup(storage: BackupStorage, userId: string, festivalId: string): EditBackup | null {
   try {
-    const raw = storage.getItem(editBackupKey(festivalId));
+    const raw = storage.getItem(editBackupKey(userId, festivalId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<EditBackup>;
     return typeof parsed.savedAt === 'string' && parsed.form && typeof parsed.form === 'object' ? (parsed as EditBackup) : null;
@@ -342,9 +345,9 @@ export function loadEditBackup(storage: BackupStorage, festivalId: string): Edit
   }
 }
 
-export function clearEditBackup(storage: BackupStorage, festivalId: string): void {
+export function clearEditBackup(storage: BackupStorage, userId: string, festivalId: string): void {
   try {
-    storage.removeItem(editBackupKey(festivalId));
+    storage.removeItem(editBackupKey(userId, festivalId));
   } catch {
     /* storage is blocked: there is nothing to clear */
   }

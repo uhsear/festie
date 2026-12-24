@@ -31,6 +31,7 @@ import { useAnnouncedLineup, useUnscheduledCards } from '@festie/shared/hooks/us
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import SetCard from '../components/features/SetCard';
+import NowNextStrip from '../components/features/NowNextStrip';
 import PhaseHomeActions from '../components/features/PhaseHomeActions';
 import OfflineStatusChip from '../components/features/OfflineStatusChip';
 import FestivalReadyCard from '../components/features/FestivalReadyCard';
@@ -256,17 +257,19 @@ function CardsViewInner() {
   return (
     <>
       <StaleNote show={refreshFailed} onRetry={() => selectFestival(currentFestival.id)} />
-      {/* Before the festival the Festival ready checklist takes the band's place until it is done or hidden. */}
-      {/* Next useful steps for this phase; empty (hidden) when there is nothing to do or dismissed. */}
-      {ready.visible ? (
-        <FestivalReadyCard ready={ready} />
-      ) : actions.length > 0 && phase && dismissedPhase !== phase ? (
-        <PhaseHomeActions
-          actions={actions}
-          onDismiss={() => dismissPhaseBand(phase)}
-          trailing={user ? <OfflineStatusChip remind compact /> : null}
-        />
-      ) : null}
+      {/* The Now strip and this phase's next steps share one row where they fit. Both can render nothing, so an empty row takes no space. */}
+      <div className="empty:hidden flex flex-wrap items-center gap-x-4 gap-y-2 w-full max-w-[1440px] mx-auto mb-[var(--space-3)]">
+        <NowNextStrip />
+        {shortcutsShown ? (
+          <PhaseHomeActions
+            actions={actions}
+            onDismiss={() => dismissPhaseBand(phase)}
+            trailing={user ? <OfflineStatusChip remind compact /> : null}
+          />
+        ) : null}
+      </div>
+      {/* Before the festival the Festival ready checklist takes the next steps' place until it is done or hidden. */}
+      {ready.visible && <FestivalReadyCard ready={ready} />}
 
       <SetTimesBanner />
       <DiscoverRow />

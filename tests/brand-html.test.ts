@@ -16,6 +16,8 @@ import { renderInviteErrorPage, renderInviteJoinPage } from '../lib/invite-pages
 import {
   FESTIE_DISPLAY_NAME_FLAG_PATH,
   FESTIE_DISPLAY_NAME_LETTERS_PATH,
+} from '../packages/shared/src/brand/festieDisplayName';
+import {
   FESTIE_MARK_PATH,
   FESTIE_NAME_FLAG_PATH,
   FESTIE_NAME_LETTERS_PATH,

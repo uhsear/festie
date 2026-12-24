@@ -56,20 +56,25 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
     }
   };
 
+  // Idle is the short title on one row; the sent and error messages are long and need the room.
+  const idle = !error && !sent;
+  const pad = idle ? 0 : t.spacing[2];
+
   return (
-    <View style={[s.banner, { paddingTop: (padTop ? insets.top : 0) + t.spacing[2] }]}>
-      <View style={s.message}>
+    <View style={[s.banner, { paddingTop: (padTop ? insets.top : 0) + pad, paddingBottom: pad }]}>
+      <View style={[s.message, idle && s.messageIdle]}>
         <Ionicons
           name={error ? 'alert-circle-outline' : 'mail-unread-outline'}
           size={iconSize.md}
           color={error ? t.colors.text.danger : t.colors.accent.amber}
         />
         <Text
-          style={[s.text, error ? { color: t.colors.text.danger } : null]}
+          style={[idle ? s.textIdle : s.text, error ? { color: t.colors.text.danger } : null]}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           accessibilityLiveRegion="polite"
+          accessibilityLabel={idle ? ACCOUNT_COPY.verifyBannerBody(user.email) : undefined}
         >
-          {error || (sent ? ACCOUNT_COPY.verifyBannerSent(user.email) : ACCOUNT_COPY.verifyBannerBody(user.email))}
+          {error || (idle ? ACCOUNT_COPY.verifyBannerTitle : ACCOUNT_COPY.verifyBannerSent(user.email))}
         </Text>
       </View>
       <View style={s.actions}>
@@ -105,7 +110,6 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[2],
     paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[2],
     minHeight: 48,
     backgroundColor: t.colors.bg.secondary,
     borderBottomWidth: 2,
@@ -122,6 +126,8 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[2],
   },
+  // The short title shares the row with the buttons and wraps beside them at large text.
+  messageIdle: { flexBasis: 0, minWidth: 0 },
   actions: {
     flexDirection: 'row',
     marginLeft: 'auto',
@@ -130,6 +136,11 @@ const useStyles = makeStyles((t) => ({
   text: {
     flex: 1,
     ...typeStyle('body'),
+    color: t.colors.text.secondary,
+  },
+  textIdle: {
+    flex: 1,
+    ...typeStyle('label'),
     color: t.colors.text.secondary,
   },
   action: {

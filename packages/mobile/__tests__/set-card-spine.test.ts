@@ -31,11 +31,28 @@ describe('DP-35 set card spine (source-level guards)', () => {
     expect(card).not.toContain('ensureWhiteContrast');
   });
 
+  it('draws the rail and its gutter only for a card with a stage', () => {
+    expect(card).toMatch(/\{stageName \? \(\s*<View style=\{\[styles\.rail,/);
+    expect(card).toContain('stageName ? styles.cardRail : null');
+    expect(card).toMatch(/cardRail: \{[^}]*paddingLeft: t\.spacing\[4\] \+ RAIL_WIDTH/);
+  });
+
   it('shows one pick control that expands the trio on tap and collapses after a pick', () => {
     expect(card).toContain('<PickControl');
     expect(card).toContain('accessibilityState={{ expanded: false }}');
     expect(card).toContain('setExpanded(false)');
     expect(card).toContain('`Pick ${artistName}`');
+  });
+
+  it('keeps one node per option, so the tapped button becomes the pill, and animates only a touched card', () => {
+    expect(card).toContain('const options = expanded ? PRIORITY_BUTTONS : chosen ? [chosen] : [];');
+    expect(card).toContain('if (!touched) return pill;');
+    expect(card).toContain('pickTouched && !unscheduled ? SlideBeside : Fragment');
+  });
+
+  it('shows the clock for a queued pick only, so an online save swaps no icon', () => {
+    expect(card.match(/'time-outline'/g)).toHaveLength(2);
+    expect(card.match(/pending === 'queued' \? 'time-outline'/g)).toHaveLength(2);
   });
 
   it('shows nothing when read-only without a pick, and a plain label with one', () => {

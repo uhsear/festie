@@ -171,9 +171,11 @@ function CaughtList({ festivalId }: { festivalId: string }) {
 
   const countLine = checklistCountLine(checklist.counts);
   const isEmpty = checklist.days.length === 0;
+  // Only several days have something to put beside each other; one day alone would stretch.
+  const multiDay = checklist.days.length > 1;
 
   return (
-    <div className="max-w-[560px] mx-auto w-full py-4">
+    <div className={cn('max-w-[560px] mx-auto w-full py-4', multiDay && 'lg:max-w-6xl')}>
       <h1 id="caught-heading" tabIndex={-1} className="text-lg font-bold text-text-primary outline-none">
         {CAUGHT_COPY.title}
       </h1>
@@ -182,7 +184,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
         {countLine}
       </p>
       {isError && (
-        <div className="mt-2 flex flex-wrap items-center gap-2" role="status" data-testid="caught-stale">
+        <div className="mt-2 flex max-w-[560px] flex-wrap items-center gap-2" role="status" data-testid="caught-stale">
           <p className="text-xs text-text-secondary">{CAUGHT_COPY.staleBanner}</p>
           <Button type="button" variant="secondary" size="sm" onClick={() => refetch()} disabled={isFetching}>
             {COPY.festivalLoad.retry}
@@ -206,83 +208,85 @@ function CaughtList({ festivalId }: { festivalId: string }) {
       {/* Under the count line, as on mobile, so Add never hides below hundreds of rows. */}
       <AddSet festivalId={festivalId} data={data} onAdd={apply} onlyAction={isEmpty} />
 
-      {checklist.days.map((day) => {
-        const dayKey = String(day.dayIndex ?? 'tba');
-        return (
-        <section key={dayKey} className="mt-5">
-          <h2 id={`caught-day-${dayKey}`} tabIndex={-1} className="text-sm font-bold text-text-primary mb-2 outline-none">
-            {day.label}
-          </h2>
-          <ul className="rounded-lg border border-border bg-bg-card divide-y divide-border">
-            {day.rows.map((row) => {
-              const name = row.artist || CAUGHT_COPY.unknownArtist;
-              const meta = [row.stageName, row.startTime ? formatTime(row.startTime) : null]
-                .filter(Boolean)
-                .join(' · ');
-              return (
-                <li key={row.setId} className="p-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="min-w-0 flex-[1_1_12rem]">
-                      <div className="break-words [overflow-wrap:anywhere] font-semibold text-text-primary">
-                        <BilledName name={row.artist} separator={b2bSeparator} />
-                        {row.added && (
-                          <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-text-secondary">
-                            Added
-                          </span>
+      <div className={cn(multiDay && 'page-panes lg:mt-5')}>
+        {checklist.days.map((day) => {
+          const dayKey = String(day.dayIndex ?? 'tba');
+          return (
+            <section key={dayKey} className={cn('mt-5', multiDay && 'lg:mt-0')}>
+              <h2 id={`caught-day-${dayKey}`} tabIndex={-1} className="text-sm font-bold text-text-primary mb-2 outline-none">
+                {day.label}
+              </h2>
+              <ul className="rounded-lg border border-border bg-bg-card divide-y divide-border">
+                {day.rows.map((row) => {
+                  const name = row.artist || CAUGHT_COPY.unknownArtist;
+                  const meta = [row.stageName, row.startTime ? formatTime(row.startTime) : null]
+                    .filter(Boolean)
+                    .join(' · ');
+                  return (
+                    <li key={row.setId} className="p-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="min-w-0 flex-[1_1_10rem]">
+                          <div className="break-words [overflow-wrap:anywhere] font-semibold text-text-primary">
+                            <BilledName name={row.artist} separator={b2bSeparator} />
+                            {row.added && (
+                              <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-text-secondary">
+                                Added
+                              </span>
+                            )}
+                          </div>
+                          {meta && <div className="text-xs text-text-secondary">{meta}</div>}
+                        </div>
+                        {!row.started && <span className="text-xs text-text-secondary">Not played yet</span>}
+                        {row.started && row.added && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Remove ${name}`}
+                            onClick={() => {
+                              apply(row.setId, null, '');
+                              toast(`Removed ${name}`, 'success');
+                              focusAfterRemove(dayKey);
+                            }}
+                          >
+                            Remove
+                          </Button>
+                        )}
+                        {row.started && !row.added && (
+                          <SeenToggle
+                            name={name}
+                            value={row.caught}
+                            onChange={(next) =>
+                              row.caught === next
+                                ? apply(row.setId, null, `Removed mark for ${name}`)
+                                : apply(row.setId, next, `Marked ${name} as ${next ? 'seen' : 'missed'}`)
+                            }
+                          />
                         )}
                       </div>
-                      {meta && <div className="text-xs text-text-secondary">{meta}</div>}
-                    </div>
-                    {!row.started && <span className="text-xs text-text-secondary">Not played yet</span>}
-                    {row.started && row.added && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Remove ${name}`}
-                        onClick={() => {
-                          apply(row.setId, null, '');
-                          toast(`Removed ${name}`, 'success');
-                          focusAfterRemove(dayKey);
-                        }}
-                      >
-                        Remove
-                      </Button>
-                    )}
-                    {row.started && !row.added && (
-                      <SeenToggle
-                        name={name}
-                        value={row.caught}
-                        onChange={(next) =>
-                          row.caught === next
-                            ? apply(row.setId, null, `Removed mark for ${name}`)
-                            : apply(row.setId, next, `Marked ${name} as ${next ? 'seen' : 'missed'}`)
-                        }
-                      />
-                    )}
-                  </div>
-                  {row.started && (row.caught === true || row.added) && (
-                    <div className="mt-2">
-                      <RatingButtons
-                        setId={row.setId}
-                        festivalId={festivalId}
-                        name={name}
-                        compact
-                        showMemory={false}
-                        showCaption={false}
-                        onRated={() => {
-                          if (row.caught !== true) apply(row.setId, true, `Marked ${name} as seen`);
-                        }}
-                      />
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-        );
-      })}
+                      {row.started && (row.caught === true || row.added) && (
+                        <div className="mt-2">
+                          <RatingButtons
+                            setId={row.setId}
+                            festivalId={festivalId}
+                            name={name}
+                            compact
+                            showMemory={false}
+                            showCaption={false}
+                            onRated={() => {
+                              if (row.caught !== true) apply(row.setId, true, `Marked ${name} as seen`);
+                            }}
+                          />
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -386,7 +390,7 @@ function AddSet({
         </Button>
       </div>
       {open && (
-        <div id="caught-add-panel" className="mt-3">
+        <div id="caught-add-panel" className="mt-3 max-w-[560px]">
           <label htmlFor="caught-search" className="sr-only">
             Search the lineup
           </label>

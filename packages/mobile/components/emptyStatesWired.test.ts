@@ -6,7 +6,6 @@ import { read } from '../__tests__/read-source';
 describe('empty states are wired to EmptyState with an illustration', () => {
   it.each([
     ['components/crew/CrewNoCrewView.tsx', 'ghostRow="crew"', 'title="No crew yet"'],
-    ['app/(tabs)/picks.tsx', 'ghostRow="picks"', 'title="No picks yet"'],
     ['app/(tabs)/picks.tsx', 'illustration="emptyList"', 'title="You had no picks here"'],
     ['components/CrewExpenses.tsx', 'illustration="emptyList"', 'title="No expenses yet"'],
     ['components/CrewPolls.tsx', 'illustration="emptyList"', 'title="No polls yet"'],
@@ -18,6 +17,13 @@ describe('empty states are wired to EmptyState with an illustration', () => {
     expect(src).toContain('<EmptyState');
     expect(src).toContain(illustration);
     expect(src).toContain(title);
+  });
+
+  it('the empty Picks tab draws no example row and names the Pick button', () => {
+    const src = read('app/(tabs)/picks.tsx');
+    expect(src).toContain('title="No picks yet"');
+    expect(src).toContain('message="Tap Pick on any act and it shows up here."');
+    expect(src).not.toContain('ghostRow');
   });
 
   it('the joining state shows the offline art through LoadErrorState', () => {

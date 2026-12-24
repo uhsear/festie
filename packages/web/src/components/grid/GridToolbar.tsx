@@ -62,7 +62,7 @@ export default function GridToolbar({
           'flex items-center gap-1.5',
           'fixed left-3 z-30 rounded-full px-1',
           'bottom-[calc(var(--bottom-nav-h,88px)+8px+env(safe-area-inset-bottom,0px))]',
-          'lg:bottom-[calc(24px+var(--sos-dock-h,0px))]',
+          'lg:bottom-6',
           'bg-bg-card border border-border shadow-lg',
         )}
       >

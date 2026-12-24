@@ -11,6 +11,7 @@ import {
   ANNOUNCEMENT_SCREENS,
   ANNOUNCEMENT_TITLE_MAX,
   announcementBlockReason,
+  announcementCanCancel,
   announcementCanTakeDown,
   announcementNeedsConfirm,
   announcementSendAt,
@@ -260,6 +261,7 @@ export default function FestivalAnnouncementsScreen() {
       ) : (
         items.map((a) => {
           const status = announcementStatus(a);
+          const canCancel = announcementCanCancel(a, organizer);
           const whenText = new Date(status === 'sent' && a.sentAt ? a.sentAt : a.sendAt).toLocaleString(undefined, { timeZoneName: 'short' });
           return (
             <View key={a.id} style={styles.card}>
@@ -271,7 +273,7 @@ export default function FestivalAnnouncementsScreen() {
               <Text style={styles.hint}>
                 {organizer && status === 'sent' ? COPY.organizer.sentLine(whenText) : COPY.statusLine(status, whenText, a.recipientCount)}
               </Text>
-              {status === 'scheduled' ? (
+              {canCancel && status === 'scheduled' ? (
                 <AppPressable
                   onPress={() => void cancel(a, false)}
                   disabled={busy}
@@ -283,7 +285,7 @@ export default function FestivalAnnouncementsScreen() {
                   <Text style={styles.secondaryBtnText}>{COPY.rowCancel}</Text>
                 </AppPressable>
               ) : null}
-              {announcementCanTakeDown(a, loadedAt) ? (
+              {canCancel && announcementCanTakeDown(a, loadedAt) ? (
                 <AppPressable
                   onPress={() => setTakeDown(a)}
                   disabled={busy}

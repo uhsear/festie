@@ -140,6 +140,27 @@ jobs:
           PLAYWRIGHT_ARTIFACT_DIR: output/playwright/critical-flows
         run: npx playwright test --project=chromium tests/e2e/critical-flows.spec.ts
 
+      - name: Run the other in-process specs (chromium)
+        # brand-mark, brand-wordmark, static-pages, web-load-smoke and the visual-regression specs need a running server.
+        if: ${{ !cancelled() && !inputs.update_snapshots }}
+        env:
+          DATABASE_URL: postgres://test_user:test_password@localhost:5432/festie_test
+          TEST_DATABASE_URL: postgres://test_user:test_password@localhost:5432/festie_test
+          PLAYWRIGHT_ARTIFACT_DIR: output/playwright/in-process
+        run: >-
+          npx playwright test --project=chromium
+          tests/e2e/chunk-load.spec.ts
+          tests/e2e/day-stage-rows.spec.ts
+          tests/e2e/dialog-outside-tap.spec.ts
+          tests/e2e/lazy-overlays.spec.ts
+          tests/e2e/offline-reload-drain.spec.ts
+          tests/e2e/organizer.spec.ts
+          tests/e2e/server-page-festival.spec.ts
+          tests/e2e/server-page-invite.spec.ts
+          tests/e2e/server-page-share.spec.ts
+          tests/e2e/set-card-pick.spec.ts
+          tests/e2e/sos-dock-collision.spec.ts
+
       - name: Run responsive visual regression (chromium)
         if: always()
         env:

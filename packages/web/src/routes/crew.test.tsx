@@ -153,7 +153,14 @@ vi.mock('@festie/shared/services', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@festie/shared/services')>()),
   fetchCrewSettlementPlan: vi.fn(async () => h.plan),
 }));
-vi.mock('../components/crew/MeetingPointsTab', () => ({ default: () => <div data-testid="MeetingPointsTab" /> }));
+vi.mock('../components/crew/MeetingPointsTab', () => ({
+  default: ({ lead, tail }: { lead?: React.ReactNode; tail?: React.ReactNode }) => (
+    <div data-testid="MeetingPointsTab">
+      {lead}
+      {tail}
+    </div>
+  ),
+}));
 vi.mock('../components/crew/PollsTab', () => ({ default: () => <div data-testid="PollsTab" /> }));
 vi.mock('../components/crew/PackingTab', () => ({ default: () => <div data-testid="PackingTab" /> }));
 vi.mock('../components/crew/RidesTab', () => ({ default: () => <div data-testid="RidesTab" /> }));
@@ -485,7 +492,24 @@ describe('CrewView', () => {
     const tabs = screen.getByTestId('crew-tab-bar');
     const faces = screen.getByTestId('crew-faces');
     expect(tabs.compareDocumentPosition(faces) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(document.querySelector('.crew-content')!.firstElementChild).toBe(tabs);
+    const row = document.querySelector('.crew-content')!.firstElementChild!;
+    expect(row.firstElementChild).toContainElement(tabs);
+    expect(row).toContainElement(screen.getByTestId('freshness-chip'));
+  });
+
+  it.each([
+    ['an open crew', undefined, true],
+    ['a loading crew', 'loading', true],
+    ['no crew', 'none', false],
+    ['a crew that is being joined', 'joining', false],
+    ['a crew that did not load', 'error', false],
+  ])('widens the page for %s only when it has two panes to fill it', (_name, status, wide) => {
+    if (status) h.status = status;
+    else ownerCrew([me, bob]);
+    render(<CrewView />);
+    const page = document.querySelector('.crew-page')!;
+    expect(page).toHaveClass('max-w-[600px]');
+    expect(page.classList.contains('lg:max-w-6xl')).toBe(wide);
   });
 
   it('puts the tab in the URL when a tab is clicked', () => {

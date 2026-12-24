@@ -8,6 +8,7 @@
 // `brandCss`.
 
 import { FESTIE_MARK_PATH, FESTIE_MARK_VIEWBOX, festieNameArt } from '../packages/shared/src/brand/festieMark';
+import { FESTIE_DISPLAY_NAME } from '../packages/shared/src/brand/festieDisplayName';
 import { escapeHtml } from './helpers/sanitize.js';
 
 /** `name` is the one-line name, `display` the large one. The flag is in both, so never pair them with `mark`. */
@@ -19,7 +20,7 @@ const brandSvgMarkup = (variant: BrandVariant, viewBox: string, parts: { fill: s
 
 const VAR_FILLS = { text: { primary: 'var(--ds-text)' }, brand: { nameFlag: 'var(--ds-name-flag)' } };
 const NAME = festieNameArt(VAR_FILLS);
-const DISPLAY = festieNameArt(VAR_FILLS, true);
+const DISPLAY = festieNameArt(VAR_FILLS, FESTIE_DISPLAY_NAME);
 
 const SVG_BY_VARIANT: Record<BrandVariant, string> = {
   mark: brandSvgMarkup('mark', FESTIE_MARK_VIEWBOX, [{ fill: 'var(--ds-accent)', d: FESTIE_MARK_PATH }]),

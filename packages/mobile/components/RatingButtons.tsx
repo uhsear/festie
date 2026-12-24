@@ -150,9 +150,6 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
           onCleared?.();
         } else {
           await rateSet(setId, n);
-          // Success notification only when COMMITTING a rating (not clearing) —
-          // a small "logged it" confirmation, distinct from the per-tap select.
-          haptics.success();
           onRated?.(n);
         }
       } catch (e) {

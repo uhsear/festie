@@ -67,7 +67,7 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  * Admin home — the hub of the mobile admin console
  * (packages/web/src/components/admin). Top to bottom: a Find box (festivals,
  * users, crews, invite codes), the festival list (GET /admin/festivals, drafts
- * included, with an Archived view), the Admin actions links, five rows of
+ * included, with a Deleted view), the Admin actions links, five rows of
  * recent admin activity with a "See all" link to the audit screen, a one-line
  * stats summary that expands to the four counts, and a one-sentence health
  * line with a Details toggle. The full audit list lives on /admin/audit only.
@@ -89,7 +89,7 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  *   /admin/festival-links?id= — the Artists screen: links and notes for a festival's artists
  *
  * Gated on useAuthStore isAdmin; a non-admin sees an "Admins only" EmptyState.
- * The Festivals card has a Select mode: tick festivals, then Archive them through
+ * The Festivals card has a Select mode: tick festivals, then Delete them through
  * a ConfirmDialog and a re-auth-wrapped POST /admin/bulk/archive-festivals.
  * Pull-to-refresh re-runs the GETs. Endpoints resolve under /api/v1:
  *   GET /admin/dashboard → { stats, health, recentActivity (enriched) }
@@ -569,7 +569,7 @@ export default function AdminScreen() {
             <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           </AppPressable>
 
-          {/* Festivals — each row links to edit, lineup import, map, links and preview; Select mode bulk-archives. */}
+          {/* Festivals — each row links to edit, lineup import, map, links and preview; Select mode deletes in bulk. */}
           <View style={styles.sectionHeader}>
             <View style={styles.rowBody}>
               <SectionLabel>Festivals</SectionLabel>
@@ -586,7 +586,7 @@ export default function AdminScreen() {
               </AppPressable>
             ) : null}
           </View>
-          {selectMode ? <Text style={styles.rowHint}>Tap festivals to choose them, then archive them.</Text> : null}
+          {selectMode ? <Text style={styles.rowHint}>Tap festivals to choose them, then delete them.</Text> : null}
           <View style={styles.card}>
             <AppPressable
               style={[styles.row, styles.rowDivider]}
@@ -704,11 +704,11 @@ export default function AdminScreen() {
               activeOpacity={0.7}
               onPress={toggleArchived}
               accessibilityRole="button"
-              accessibilityLabel={showArchived ? 'Hide archived' : 'Show archived'}
+              accessibilityLabel={showArchived ? 'Hide deleted' : 'Show deleted'}
               accessibilityState={{ expanded: showArchived }}
             >
               <View style={styles.rowBody}>
-                <Text style={styles.rowTitle}>{showArchived ? 'Hide archived' : 'Show archived'}</Text>
+                <Text style={styles.rowTitle}>{showArchived ? 'Hide deleted' : 'Show deleted'}</Text>
               </View>
             </AppPressable>
           </View>
@@ -718,14 +718,14 @@ export default function AdminScreen() {
               {archivedState === 'loading' ? (
                 <View style={styles.row}>
                   <Text style={styles.rowHint} accessibilityLiveRegion="polite">
-                    Loading archived festivals…
+                    Loading deleted festivals…
                   </Text>
                 </View>
               ) : archivedState === 'error' ? (
                 <View style={styles.row}>
                   <View style={styles.rowBody}>
                     <Text style={[styles.rowHint, styles.failedText]} accessibilityRole="alert" accessibilityLiveRegion="polite">
-                      Couldn't load archived festivals.
+                      Couldn't load deleted festivals.
                     </Text>
                   </View>
                   <AppPressable
@@ -733,7 +733,7 @@ export default function AdminScreen() {
                     activeOpacity={0.7}
                     onPress={() => void loadArchived()}
                     accessibilityRole="button"
-                    accessibilityLabel={`${RETRY_LABEL} loading archived festivals`}
+                    accessibilityLabel={`${RETRY_LABEL} loading deleted festivals`}
                   >
                     <Text style={styles.restoreText}>{RETRY_LABEL}</Text>
                   </AppPressable>
@@ -764,7 +764,7 @@ export default function AdminScreen() {
                 ))
               ) : (
                 <View style={styles.row}>
-                  <Text style={styles.rowHint}>No archived festivals.</Text>
+                  <Text style={styles.rowHint}>No deleted festivals.</Text>
                 </View>
               )}
             </View>
@@ -936,7 +936,7 @@ export default function AdminScreen() {
 
       <SelectionBar
         count={selected.size}
-        actionLabel="Archive"
+        actionLabel="Delete"
         onAction={() => setConfirmArchive(true)}
         onClear={() => {
           setSelected(new Set());

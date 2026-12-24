@@ -195,4 +195,30 @@ describe('/manage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('You are not part of an organization on Festie yet')).toBeInTheDocument();
   });
+
+  const pageBox = () => screen.getByRole('heading', { level: 1 }).parentElement!;
+
+  it('widens the page for an organization, and keeps the Team, Artists and Activity panels narrow', async () => {
+    const me = { emailConfirmed: true, organizations: [{ id: 'o1', name: 'Venue A', role: 'owner', status: 'active', verified: false }] };
+    const detail = { role: 'owner', status: 'active', id: 'o1', name: 'Venue A', displayName: null, contactEmail: null, website: null, kind: 'venue', verified: false, members: [], pending: [], artists: [], items: [], upload: { usedBytes: 0, capBytes: 1048576 } };
+    mockGet.mockImplementation((path: string) =>
+      Promise.resolve(path === '/manage/me' ? me : path.includes('/manage/organizations') && !path.includes('/audit') ? detail : []),
+    );
+    render();
+    await screen.findByText('festivals organizer: Venue A owner');
+    expect(pageBox()).toHaveClass('lg:max-w-6xl');
+    expect(screen.getByRole('tabpanel')).not.toHaveClass('max-w-[46rem]');
+    for (const name of ['Team', 'Artists', 'Activity']) {
+      await userEvent.click(screen.getByRole('tab', { name }));
+      expect(screen.getByRole('tabpanel')).toHaveClass('max-w-[46rem]');
+    }
+  });
+
+  it('stays narrow without an organization', async () => {
+    answer({ emailConfirmed: true, organizations: [] });
+    render();
+    await screen.findByText('You are not part of an organization on Festie yet');
+    expect(pageBox()).toHaveClass('max-w-3xl');
+    expect(pageBox()).not.toHaveClass('lg:max-w-6xl');
+  });
 });

@@ -219,6 +219,7 @@ export default function FestivalEditScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const isAdmin = useAuthStore((s) => s.isAdmin);
+  const userId = useAuthStore((s) => s.user?.id ?? '');
   const { id, created, scope: scopeParam, orgId } = useLocalSearchParams<{
     id?: string;
     created?: string;
@@ -510,17 +511,17 @@ export default function FestivalEditScreen() {
   // Offers the edits a 409 kept on this device (web restoreEdits). Reads the cache that the mount effect hydrates.
   const offerKeptEdits = useCallback(() => {
     if (!editingId) return;
-    const kept = loadEditBackup(backupStorage, editingId);
+    const kept = loadEditBackup(backupStorage, userId, editingId);
     if (!kept) return;
     const at = new Date(kept.savedAt);
     const when = Number.isNaN(at.getTime()) ? undefined : at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
     setBanner({ text: MANAGE_EDIT_COPY.keptEdits(when) });
     setKeptKind('restore');
-  }, [editingId, backupStorage]);
+  }, [userId, editingId, backupStorage]);
 
   useEffect(() => {
     if (!manage || !editingId) return;
-    const key = editBackupKey(editingId);
+    const key = editBackupKey(userId, editingId);
     let cancelled = false;
     AsyncStorage.getItem(key)
       .then((raw) => {
@@ -532,7 +533,7 @@ export default function FestivalEditScreen() {
     return () => {
       cancelled = true;
     };
-  }, [manage, editingId, offerKeptEdits]);
+  }, [manage, userId, editingId, offerKeptEdits]);
 
   const reloadAfterStale = async () => {
     setKeptKind(null);
@@ -560,15 +561,15 @@ export default function FestivalEditScreen() {
   // Puts the kept edits back into the form, on top of the version that is saved now.
   const restoreEdits = () => {
     if (!editingId) return;
-    const kept = loadEditBackup(backupStorage, editingId);
+    const kept = loadEditBackup(backupStorage, userId, editingId);
     if (kept) updateForm(() => kept.form as FormState);
-    clearEditBackup(backupStorage, editingId);
+    clearEditBackup(backupStorage, userId, editingId);
     setKeptKind(null);
     setBanner(null);
   };
 
   const dropKeptEdits = () => {
-    if (editingId) clearEditBackup(backupStorage, editingId);
+    if (editingId) clearEditBackup(backupStorage, userId, editingId);
     setKeptKind(null);
     setBanner(null);
   };
@@ -580,13 +581,13 @@ export default function FestivalEditScreen() {
   }, [router]);
 
   const discardAndLeave = useCallback(() => {
-    if (editingId) clearEditBackup(backupStorage, editingId);
+    if (editingId) clearEditBackup(backupStorage, userId, editingId);
     allowLeave.current = true;
     const action = blockedAction.current;
     blockedAction.current = null;
     if (action) navigation.dispatch(action as never);
     else goBack();
-  }, [navigation, goBack, editingId, backupStorage]);
+  }, [navigation, goBack, userId, editingId, backupStorage]);
 
   // Open the dedicated map editor for this festival. The map screen loads the
   // festival by id and persists stage pins + amenities itself, so geo authoring
@@ -865,7 +866,7 @@ export default function FestivalEditScreen() {
         if (confirmRemovals && res === null) return; // password prompt cancelled
         // Saved changes confirm in the banner (scrolled into view and announced); a schedule notice joins that text.
         if (res?.scheduleNotice) scheduleText = describeScheduleNotice(res.scheduleNotice);
-        clearEditBackup(backupStorage, editingId);
+        clearEditBackup(backupStorage, userId, editingId);
       } else {
         const createdFestival = manage
           ? await createManageFestival({ ...payload, organizationId: org?.id })
@@ -896,7 +897,7 @@ export default function FestivalEditScreen() {
       const summary = removalFromError(err);
       if (manage && editingId && err instanceof ApiClientError && err.code === 'FESTIVAL_CHANGED') {
         // The form keeps its values; the edits go to the device first so a reload cannot lose them (plan-v3 5.9).
-        saveEditBackup(backupStorage, editingId, form);
+        saveEditBackup(backupStorage, userId, editingId, form);
         setTheirVersion(null);
         setFormError(describeStaleSave(err.details));
         setKeptKind('stale');

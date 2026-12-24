@@ -21,7 +21,7 @@ const INVALID_LINK_MESSAGE = 'This invite link is not valid. Ask the crew owner 
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.bg.primary },
-  inner: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: t.spacing[6] },
+  inner: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: t.spacing[6], width: '100%', maxWidth: 528, alignSelf: 'center' },
   title: {
     ...typeStyle('heading'),
     color: t.colors.text.primary,

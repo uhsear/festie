@@ -28,7 +28,7 @@ import { dayRunsLate, formatSetLength, isCalendarDate, setTimeFlags, validateCol
 import { artistNameKey } from './artist-key';
 import { setMinuteRange } from './time-zone';
 import { ARTIST_LINK_LABELS, detectPlatform, normalizeArtistLink, type ArtistLinkPlatform } from './artist-links';
-import { MAX_LINEUP_ENTRIES, lineupEntryKey, lineupFoldKey, lineupNameKey, todayInZone } from './lineup';
+import { MAX_LINEUP_ENTRIES, lineupEntryKey, lineupEntryName, lineupFoldKey, lineupNameKey, todayInZone } from './lineup';
 import type {
   LineupImportPlan as SharedPlan,
   LineupImportPlanRow as SharedPlanRow,
@@ -1131,7 +1131,6 @@ function findUnmatchedActs(ctx: Ctx): LineupImportPlan['unmatchedActs'] {
     .flatMap((entry) => {
       const day = entry.dayDate ? ctx.days.find((d) => d.date === entry.dayDate) : undefined;
       if (!day || !ctx.filledDays.has(day.key)) return [];
-      const name = entry.displayName || (entry.artists ?? []).map((a: any) => a.name).join(` ${ctx.sep} `);
-      return [{ entryId: entry.id, name, dayLabel: day.label || day.date }];
+      return [{ entryId: entry.id, name: lineupEntryName(entry, ctx.sep), dayLabel: day.label || day.date }];
     });
 }

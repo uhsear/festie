@@ -47,6 +47,15 @@ describe('VerifyEmailBanner', () => {
     expect(screen.getByRole('status')).toHaveClass('min-w-[8rem]');
   });
 
+  it('drops the mail icon on phones but never the error icon', async () => {
+    resendVerification.mockRejectedValue(new Error('boom'));
+    const { container } = render(<VerifyEmailBanner />);
+    expect(container.querySelector('svg')).toHaveClass('max-sm:hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }));
+    await screen.findByRole('alert');
+    expect(container.querySelector('svg')).not.toHaveClass('max-sm:hidden');
+  });
+
   it('hides after dismiss', () => {
     render(<VerifyEmailBanner />);
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));

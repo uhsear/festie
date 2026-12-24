@@ -1,7 +1,8 @@
 import type { Festival, FestivalDay, FestivalSet, Stage } from '../types/domain';
+import { DELETED_FESTIVAL_PURGE } from './festivalAdmin';
 import { artistDisplayName, formatFestivalDateRange, formatTime } from './format';
 import { byStartTime } from './scheduleFormat';
-import { coverLineup } from './lineupCover';
+import { coverLineup, lineupEntryName } from './lineupCover';
 
 /** "asir@example.com" -> "a@…e.com": first letter of the local part plus the last 5 characters of the domain. */
 export function maskEmail(email: string | null | undefined): string {
@@ -52,6 +53,7 @@ export function removeMemberCopy(username: string, crewName: string): ConfirmCop
   };
 }
 
+// 'archive' is a soft delete. The name follows the endpoint, /admin/bulk/archive-festivals, that shipped apps call.
 type BulkKind = 'force-logout' | 'archive';
 
 export function bulkConfirmCopy(kind: BulkKind, n: number): ConfirmCopy {
@@ -64,9 +66,9 @@ export function bulkConfirmCopy(kind: BulkKind, n: number): ConfirmCopy {
     };
   }
   return {
-    title: `Archive ${n} ${n === 1 ? 'festival' : 'festivals'}?`,
-    message: 'Attendees and crews lose access, and the festival leaves the festival picker.',
-    confirmLabel: 'Archive',
+    title: `Delete ${n} ${n === 1 ? 'festival' : 'festivals'}?`,
+    message: `Attendees and crews lose access, and the festival leaves the festival picker. You can restore it from Deleted. ${DELETED_FESTIVAL_PURGE}`,
+    confirmLabel: 'Delete',
   };
 }
 
@@ -77,7 +79,7 @@ export function summarizeBulkResults(
   const n = results.length;
   const ok = results.filter((r) => r.status === 'logged_out' || r.status === 'archived').length;
   const noun = kind === 'force-logout' ? 'user' : 'festival';
-  const verb = kind === 'force-logout' ? 'Signed out' : 'Archived';
+  const verb = kind === 'force-logout' ? 'Signed out' : 'Deleted';
   const failed = n - ok;
   return `${verb} ${ok} of ${n} ${noun}${n === 1 ? '' : 's'}.${failed > 0 ? ` ${failed} failed.` : ''}`;
 }
@@ -172,7 +174,7 @@ export function buildFestivalPreview(detail: FestivalPreviewInput): FestivalPrev
     const c = cover[entry.id]!;
     return {
       id: entry.id,
-      name: entry.displayName || entry.artists.map((a) => a.name).join(` ${detail.b2bSeparator || 'b2b'} `),
+      name: lineupEntryName(entry, detail.b2bSeparator),
       tier: entry.tier,
       dayLabel: c.dayIndex >= 0 ? days[c.dayIndex]!.label : '',
       status: entry.status,

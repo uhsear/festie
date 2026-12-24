@@ -40,6 +40,7 @@ import {
 import { discordCallbackQuerySchema, discordLinkTicketSchema, discordRedeemSchema, discordStartQuerySchema } from './schemas/oauth-discord';
 import { botPicksQuerySchema } from './schemas/bot';
 import { discordSharingSchema } from './schemas/account';
+import { festivalPublishQuery } from './schemas/query';
 import { blockCreateSchema, reportCreateSchema, setReportCreateSchema } from './schemas/moderation';
 import { responseSchemas } from './responseSchemas';
 
@@ -492,10 +493,10 @@ export function generateOpenAPISpec(config: any) {
         get: { tags: ['Admin'], summary: 'Count who loses access if the festival is deleted', security: [{ bearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: '{ profiles, crews, picks }' }, 404: { description: 'Festival not found' } } },
       },
       '/api/v1/admin/festivals/{id}/publish': {
-        post: { tags: ['Admin'], summary: 'Publish a draft festival', security: [{ bearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: '{ publishedAt, checklist }' }, 404: { description: 'Festival not found' }, 409: { description: 'PUBLISH_BLOCKED: the checklist has a todo item (error.checklist)' } } },
+        post: { tags: ['Admin'], summary: 'Publish a draft festival', security: [{ bearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }, ...queryParams(festivalPublishQuery)], responses: { 200: { description: '{ publishedAt, checklist }' }, 404: { description: 'Festival not found' }, 409: { description: 'PUBLISH_BLOCKED: the checklist has a todo item (error.checklist). CONFLICT: review=1 and no review request is waiting' } } },
       },
       '/api/v1/admin/festivals/{id}/restore': {
-        post: { tags: ['Admin'], summary: 'Restore a deleted festival', security: [{ bearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: '{ id, published }' }, 404: { description: 'This festival is not in Archived.' } } },
+        post: { tags: ['Admin'], summary: 'Restore a deleted festival', security: [{ bearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: '{ id, published }' }, 404: { description: 'This festival is not in Deleted.' } } },
       },
       '/api/v1/admin/festivals/{id}/archive': {
         post: { tags: ['Admin'], summary: 'Archive a festival now: it leaves the main list and becomes read-only, nothing is deleted', security: [{ bearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: '{ id, archivedAt }' }, 404: { description: 'Festival not found' } } },
@@ -507,7 +508,7 @@ export function generateOpenAPISpec(config: any) {
         get: { tags: ['Admin'], summary: 'Environment label for the admin header band', security: [{ bearerAuth: [] }], responses: { 200: { description: '{ label: string | null }' } } },
       },
       '/api/v1/admin/bulk/archive-festivals': {
-        post: { tags: ['Admin'], summary: 'Bulk archive festivals', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Results' } } },
+        post: { tags: ['Admin'], summary: 'Soft-delete festivals in bulk; the path name is older than the archive feature', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Results' } } },
       },
       '/health/live': {
         get: { tags: ['Health'], summary: 'Liveness probe (no DB, no auth)', responses: { 200: { description: 'Alive' } } },

@@ -4,6 +4,7 @@
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { sendPublishDecisionEmail } from '../lib/email.js';
 import { ENGAGEMENT_MIN_COUNT, organizerAudience } from '../lib/organizer-engagement.js';
+import { festivalPublishQuery } from '../lib/schemas/query.js';
 import type { Request, Response } from 'express';
 import type { RouteDeps } from '../lib/types';
 import type { Params, Query } from '../lib/types/app-context';
@@ -129,10 +130,13 @@ export function registerFestivalLifecycleRoutes(
     })().catch((err: Error) => log.warn('publish decision email failed', { organizationId, error: err.message }));
   }
 
+  const noRequestWaiting = (res: Response) => sendError(res, 409, 'No review request is waiting for this festival.', ErrorCodes.CONFLICT);
+
   // Publish a draft once the checklist has no 'todo' item. There is no unpublish:
   // it would cut off attendees with picks. Delete and Restore cover mistakes.
   // An admin publishes any festival and so approves a request. An organization publishes its own only once Festie
   // has verified it (owner decision 8); every other organization submits for review instead.
+  // The review queue sends ?review=1, so a stale queue cannot publish a draft whose request is gone.
   router.post(
     '/:id/publish',
     festivalAccess({
@@ -142,20 +146,28 @@ export function registerFestivalLifecycleRoutes(
     }),
     rateLimit(10, 'festival-publish'),
     validateParams(schemas.genericIdParams),
+    validateQuery(festivalPublishQuery),
     async (req: Request, res: Response) => {
       try {
         const festival = await getFestivalById((req.validatedParams as Params).id);
         if (!festival) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
         const checklist = publishChecklist(config, festival, { ambiguousNames: await ambiguousNamesOf(festival, req) });
         if (festival.publishedAt) return sendSuccess(res, { publishedAt: festival.publishedAt, checklist });
+        const byAdmin = !isMemberReq(req);
+        // Read before the publish, which clears the request.
+        const waiting = byAdmin && !!(await stores.festivalReview?.reviewState?.(festival.id))?.requestedAt;
+        const review = byAdmin && (req.validatedQuery as Query | undefined)?.review === '1';
+        if (review && !waiting) return noRequestWaiting(res);
         if (checklist.some((item: any) => item.status === 'todo')) {
           return sendError(res, 409, 'Finish the checklist before you publish.', ErrorCodes.PUBLISH_BLOCKED, {
             checklist,
           });
         }
-        // Read before the publish, which clears the request.
-        const waiting = !isMemberReq(req) && !!(await stores.festivalReview?.reviewState?.(festival.id))?.requestedAt;
-        const row = await stores.festivals.publish(festival.id, req.user?.userId ?? null);
+        const userId = req.user?.userId ?? null;
+        const row = review
+          ? await stores.festivals.publish(festival.id, userId, { requestedOnly: true })
+          : await stores.festivals.publish(festival.id, userId);
+        if (!row && review) return noRequestWaiting(res);
         if (!row) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
         invalidateFestivalCache();
         invalidateFestivalListCache();
@@ -190,7 +202,7 @@ export function registerFestivalLifecycleRoutes(
         if (!declined) {
           const festival = await getFestivalById(id);
           if (!festival) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
-          return sendError(res, 409, 'No review request is waiting for this festival.', ErrorCodes.CONFLICT);
+          return noRequestWaiting(res);
         }
         audit(AUDIT_ACTIONS.FESTIVAL_PUBLISH_DECLINED, 'festival', id, req, { name: declined.name, note });
         log.info('festival:publish-declined', { festivalId: id });
@@ -213,7 +225,7 @@ export function registerFestivalLifecycleRoutes(
       try {
         const id = (req.validatedParams as Params).id as string;
         const row = await stores.festivals.restore(id, req.user?.userId ?? null);
-        if (!row) return sendError(res, 404, 'This festival is not in Archived.', ErrorCodes.NOT_FOUND);
+        if (!row) return sendError(res, 404, 'This festival is not in Deleted.', ErrorCodes.NOT_FOUND);
         invalidateFestivalCache();
         invalidateFestivalListCache();
         const festival = await getFestivalById(id);

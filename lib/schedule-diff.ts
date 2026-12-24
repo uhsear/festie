@@ -10,6 +10,7 @@
  */
 
 import { festivalStartMinutes, formatClock12 } from './time-zone.js';
+import { lineupEntryName } from '../packages/shared/src/utils/lineupCover';
 import { MAX_BODY_LENGTH, truncate } from './notifications/payload.js';
 
 // dayKey and stageId are the identity; dayLabel and stageName are display text that an admin can rename.
@@ -96,7 +97,7 @@ export function diffCancelledEntries(before: any, after: any): EntryCancelled[] 
     .map((entry: any) => ({
       kind: 'entry_cancelled' as const,
       entryId: entry.id,
-      artist: entry.displayName || (entry.artists || []).map((artist: any) => artist.name).join(` ${sep} `),
+      artist: lineupEntryName(entry, sep),
     }));
 }
 

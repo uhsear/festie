@@ -40,8 +40,24 @@ describe('design sweep round 3: schedule timeline and grid', () => {
     expect(read('app/grid.tsx')).toContain('const nextStart = stageSets.reduce');
   });
 
-  it('widens timeline columns on tablets', () => {
-    expect(read('components/TimelineView.tsx')).toContain('width >= 900 ? 3 : 2');
+  // lib/compareColumns.test.ts pins the counts and widths.
+  it('fits the stage columns of the timeline and the grid with one helper on wide screens', () => {
+    for (const file of ['components/TimelineView.tsx', 'app/grid.tsx']) {
+      expect(read(file), file).toContain('fitStageColumns(');
+      expect(read(file), file).toContain('>= MULTI_COLUMN_W');
+    }
+  });
+
+  it('keeps every stage name over its column on wide screens, moved by the carousel on the native thread', () => {
+    const src = read('components/TimelineView.tsx');
+    const strip = src.slice(src.indexOf('export function TimelineStageStrip('), src.indexOf('export function TimelineNowButton('));
+    expect(strip).toMatch(/translateX: Animated\.multiply\(scrollX, -1\)[^]*visibleStages\.map\(\(st\) =>[^]*<StageName stage=\{st\}/);
+    expect(src).toMatch(/contentOffset: \{ x: scrollX \}[^]*useNativeDriver: true,\s*listener: handleCarouselScroll/);
+  });
+
+  it('says "Swipe for stages" on wide screens only while a stage is off-screen', () => {
+    expect(read('components/TimelineView.tsx')).toContain('visibleStages.length > visible ? COPY.grid.swipeAndHold : COPY.grid.holdToPick');
+    expect(read('app/grid.tsx')).toContain('visibleStages.length > (wide ? fit.visible : 1) ? COPY.grid.swipeAndHold : COPY.grid.holdToPick');
   });
 
   it('guards unreadable times and a festival without stages on the grid and the tab', () => {

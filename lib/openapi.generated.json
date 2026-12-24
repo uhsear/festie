@@ -6282,6 +6282,17 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "review",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
           }
         ],
         "responses": {
@@ -6292,7 +6303,7 @@
             "description": "Festival not found"
           },
           "409": {
-            "description": "PUBLISH_BLOCKED: the checklist has a todo item (error.checklist)"
+            "description": "PUBLISH_BLOCKED: the checklist has a todo item (error.checklist). CONFLICT: review=1 and no review request is waiting"
           }
         }
       }
@@ -6323,7 +6334,7 @@
             "description": "{ id, published }"
           },
           "404": {
-            "description": "This festival is not in Archived."
+            "description": "This festival is not in Deleted."
           }
         }
       }
@@ -6413,7 +6424,7 @@
         "tags": [
           "Admin"
         ],
-        "summary": "Bulk archive festivals",
+        "summary": "Soft-delete festivals in bulk; the path name is older than the archive feature",
         "security": [
           {
             "bearerAuth": []

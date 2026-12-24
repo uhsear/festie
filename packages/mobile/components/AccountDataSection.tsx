@@ -49,7 +49,6 @@ export default function AccountDataSection() {
         disabled={disabled}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
         accessibilityState={{ disabled, busy }}
       >
         <View style={styles.rowIcon}>
@@ -63,7 +62,7 @@ export default function AccountDataSection() {
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{DATA_COPY.title}</Text>
-          <Text style={styles.rowHint}>{busy ? DATA_COPY.busy : DATA_COPY.hint}</Text>
+          <Text style={styles.rowHint}>{busy ? DATA_COPY.busy : offlineMode ? ACCOUNT_COPY.offlineHint : DATA_COPY.hint}</Text>
         </View>
         {busy ? (
           <ActivityIndicator size="small" color={t.colors.accent.aqua} />

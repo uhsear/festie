@@ -98,6 +98,8 @@ describe('SosRaiseButton', () => {
     fireEvent.click(control, { detail: 1 });
     expect(screen.getByRole('status')).toHaveTextContent('Hold to send SOS');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // Above the bottom bar on phones and tablets, below the header from lg: the other side is off the screen.
+    expect(screen.getByRole('status')).toHaveClass('bottom-full', 'lg:bottom-auto', 'lg:top-full');
   });
 
   it('opens the dialog on a short press by a non-mouse, non-touch pointer', () => {

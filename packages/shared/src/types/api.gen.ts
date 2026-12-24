@@ -106,7 +106,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Bulk archive festivals */
+        /** Soft-delete festivals in bulk; the path name is older than the archive feature */
         post: {
             parameters: {
                 query?: never;
@@ -949,7 +949,9 @@ export type paths = {
         /** Publish a draft festival */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    review?: "1";
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -972,7 +974,7 @@ export type paths = {
                     };
                     content?: never;
                 };
-                /** @description PUBLISH_BLOCKED: the checklist has a todo item (error.checklist) */
+                /** @description PUBLISH_BLOCKED: the checklist has a todo item (error.checklist). CONFLICT: review=1 and no review request is waiting */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1015,7 +1017,7 @@ export type paths = {
                     };
                     content?: never;
                 };
-                /** @description This festival is not in Archived. */
+                /** @description This festival is not in Deleted. */
                 404: {
                     headers: {
                         [name: string]: unknown;

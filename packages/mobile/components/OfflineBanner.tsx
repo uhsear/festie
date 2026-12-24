@@ -10,6 +10,7 @@ import { RETRY_ALL_LABEL, RETRY_LABEL } from '@festie/shared/constants/retryCopy
 import { useSocketDownCue, SOCKET_DOWN_COPY } from '@festie/shared/hooks/useSocketDownCue';
 import { failedBarText, offlineBarText, timeAgo } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { useSyncingLong } from '../hooks/useSyncingLong';
 import AppPressable from './AppPressable';
 import SheetShell from './SheetShell';
 
@@ -92,7 +93,8 @@ function confirmDismiss(title: string, message: string, confirmLabel: string, on
  *     Retry / Dismiss.
  *  2. OFFLINE — offlineMode: a slim persistent status row (neutral ground, amber on the
  *     icon only) "Offline, N changes waiting". It carries no action, so it has no dismiss.
- *  3. SYNCING — online with pendingSync > 0: "Syncing {n}…".
+ *  3. SYNCING — online with pendingSync > 0: "Syncing {n}…" in the slim neutral row. A drain that
+ *     lasts 2 s turns into the filled bar with Sync now.
  *  4. SOCKET DOWN — online and signed in to a festival, but the live-updates socket has been
  *     down for 5 s: the same slim neutral row, "Live updates paused, reconnecting…". Lowest priority.
  *
@@ -106,9 +108,9 @@ interface OfflineBannerProps {
    */
   onActiveChange?: (active: boolean) => void;
   /**
-   * Reports whether the bar has a coloured fill (FAILED / SYNCING), whose ink is the opposite of the
-   * theme's. The root flips the status bar icons over it; the neutral OFFLINE and SOCKET DOWN rows
-   * keep the theme's icons.
+   * Reports whether the bar has a coloured fill (FAILED, or SYNCING after 2 s), whose ink is the
+   * opposite of the theme's. The root flips the status bar icons over it; the neutral rows keep the
+   * theme's icons.
    */
   onFilledChange?: (filled: boolean) => void;
 }
@@ -149,6 +151,7 @@ export default function OfflineBanner({ onActiveChange, onFilledChange }: Offlin
   const showOffline = offlineMode;
   const showSyncing = !offlineMode && pendingSync > 0;
   const showSocketDown = socketDown && !showFailed && !showOffline && !showSyncing;
+  const syncingLong = useSyncingLong(showSyncing);
   const active = showFailed || showOffline || showSyncing || showSocketDown;
 
   // Report the bar's live presence to the chrome so the stack below it knows whether a bar
@@ -160,7 +163,7 @@ export default function OfflineBanner({ onActiveChange, onFilledChange }: Offlin
     return () => onActiveChange?.(false);
   }, [active, onActiveChange]);
 
-  const filled = showFailed || showSyncing;
+  const filled = showFailed || syncingLong;
   useEffect(() => {
     onFilledChange?.(filled);
     return () => onFilledChange?.(false);
@@ -254,7 +257,7 @@ export default function OfflineBanner({ onActiveChange, onFilledChange }: Offlin
         </AppPressable>
       );
     }
-    if (showOffline || showSocketDown) {
+    if (showOffline || showSocketDown || (showSyncing && !syncingLong)) {
       return (
         <View
           style={[styles.statusRow, { paddingTop: insets.top }]}

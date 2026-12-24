@@ -40,6 +40,9 @@ const useStyles = makeStyles((t) => ({
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: t.spacing[6],
+    width: '100%',
+    maxWidth: 528,
+    alignSelf: 'center',
   },
   subtitle: {
     ...typeStyle('body'),

@@ -9,7 +9,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'festival.updated': 'Festival updated',
   'festival.deleted': 'Festival deleted',
   'festival.purged': 'Festival deleted permanently',
-  'festival.archived': 'Festival archived',
+  // The bulk soft delete. A real archive writes festival.auto_archived or festival.past_archived.
+  'festival.archived': 'Festival deleted in bulk',
   'festival.auto_archived': 'Festival archived automatically (read-only)',
   'festival.past_archived': 'Festival archived by an admin (read-only)',
   'festival.unarchived': 'Festival unarchived',

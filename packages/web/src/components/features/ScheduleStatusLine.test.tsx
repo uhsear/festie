@@ -94,6 +94,20 @@ describe('ScheduleStatusLine', () => {
     expect(screen.getByTestId('schedule-status-line')).not.toHaveTextContent('Updated');
   });
 
+  it.each([
+    ['saved', true],
+    ['saving', true],
+    ['syncing', true],
+    ['offline', false],
+    ['failed', false],
+  ])('when compact, hides the %s word below md only if the state is quiet (%s)', (kind, hidden) => {
+    mockStatus = { kind, label: kind };
+    mockCachedAt = null;
+    render(<ScheduleStatusLine showFreshness={false} compact />);
+    expect(screen.getByRole('status')).toHaveTextContent(kind);
+    expect(screen.getByText(kind).classList.contains('max-md:sr-only')).toBe(hidden);
+  });
+
   it('keeps its fixed height when idle, so Saved appearing shifts nothing', () => {
     mockStatus = null;
     mockCachedAt = null;

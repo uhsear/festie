@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useAuthStore, useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useToast } from '../lib/toastContext';
+import { cn } from '../lib/utils';
 import { useFestivalCrew, useCrewHub, usePicks } from '@festie/shared/hooks';
 import {
   artistDisplayName,
@@ -154,9 +155,15 @@ function CrewPlanContent() {
   // After the festival an empty section has nothing to show and nothing left to add.
   const showMeetUp = !isPast || !!meetingPoint;
   const showHomeBase = !isPast || !!(crew.homeBaseLocation || crew.homeBaseTime);
+  const hasMeetPane = showMeetUp || showHomeBase;
+  // CrewTopPicksCard renders nothing for a crew of one.
+  const hasPicksPane = !isPast || hub.memberCount >= 2;
+  const hasMorePane = (!isPast && mix.length > 0) || whereabouts.length > 0 || openPolls.length > 0;
+  // A lone pane would stretch across the wide page.
+  const severalPanes = [hasMeetPane, hasPicksPane, hasMorePane].filter(Boolean).length > 1;
 
   return (
-    <div className="space-y-4 pb-6 max-w-[600px] mx-auto w-full min-w-0">
+    <div className={cn('space-y-4 pb-6 max-w-[600px] mx-auto w-full min-w-0', severalPanes && 'lg:max-w-6xl')}>
       <BackLink />
 
       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -172,248 +179,254 @@ function CrewPlanContent() {
 
       <CrewFacesRow />
 
-      {/* Where the crew meets: the next meeting point, and the standing Home Base. */}
-      {(showMeetUp || showHomeBase) && (
-        <Card padding="md" className="divide-y divide-border-light">
-          {showMeetUp && (
-            <section className="pb-4 last:pb-0" aria-labelledby="plan-meetup-heading">
-              <Card.Header className={CARD_HEADER}>
-                <MapPin className={CARD_ICON} aria-hidden="true" />
-                <h2 id="plan-meetup-heading" className={CARD_TITLE}>Meet up</h2>
-              </Card.Header>
-              <Card.Body>
-                {meetingPoint ? (
-                  <div className="space-y-1">
-                    <p className="text-text-primary font-medium break-words">{meetingPoint.label}</p>
-                    <p className="type-label text-text-secondary break-words">{meetingPoint.location}</p>
-                    {meetingPoint.meet_at && (
-                      <p className="type-label text-accent-aqua font-medium">
-                        {
-                          meetingTimeDisplay(
-                            meetingPoint.meet_at,
-                            meetingPoint.recurs_daily,
-                            festivalDays,
-                            new Date(),
-                            resolveFestivalTimeZone(currentFestival),
-                          ).label
-                        }
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <p className="type-label text-text-secondary">No meeting point yet.</p>
-                    <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
-                      Add meeting point
-                    </Button>
-                  </div>
-                )}
-              </Card.Body>
-            </section>
-          )}
-          {showHomeBase && (
-            <section className="pt-4 first:pt-0" aria-labelledby="plan-homebase-heading">
-              <Card.Header className={CARD_HEADER}>
-                <Home className={CARD_ICON} aria-hidden="true" />
-                <h2 id="plan-homebase-heading" className={CARD_TITLE}>{COPY.homeBase.name}</h2>
-              </Card.Header>
-              <Card.Body>
-                {crew.homeBaseLocation || crew.homeBaseTime ? (
-                  <div className="space-y-1">
-                    {crew.homeBaseLocation && <p className="text-text-primary font-medium break-words">{crew.homeBaseLocation}</p>}
-                    {crew.homeBaseTime && (
-                      <p className="type-label text-text-secondary break-words">
-                        {formatTimeOrRaw(crew.homeBaseTime)}
-                      </p>
-                    )}
-                  </div>
-                ) : isOwner ? (
-                  <div className="space-y-2">
-                    <p className="type-label text-text-secondary">No Home Base yet.</p>
-                    <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
-                      {COPY.homeBase.set}
-                    </Button>
-                  </div>
-                ) : (
-                  <p className="type-label text-text-secondary">
-                    No Home Base yet. Ask {ownerName ?? 'the crew owner'} to set one.
-                  </p>
-                )}
-              </Card.Body>
-            </section>
-          )}
-        </Card>
-      )}
+      <div className="page-panes space-y-4 lg:space-y-0">
+        {/* Where the crew meets: the next meeting point, and the standing Home Base. */}
+        {hasMeetPane && (
+          <Card padding="md" className="divide-y divide-border-light">
+            {showMeetUp && (
+              <section className="pb-4 last:pb-0" aria-labelledby="plan-meetup-heading">
+                <Card.Header className={CARD_HEADER}>
+                  <MapPin className={CARD_ICON} aria-hidden="true" />
+                  <h2 id="plan-meetup-heading" className={CARD_TITLE}>Meet up</h2>
+                </Card.Header>
+                <Card.Body>
+                  {meetingPoint ? (
+                    <div className="space-y-1">
+                      <p className="text-text-primary font-medium break-words">{meetingPoint.label}</p>
+                      <p className="type-label text-text-secondary break-words">{meetingPoint.location}</p>
+                      {meetingPoint.meet_at && (
+                        <p className="type-label text-accent-aqua font-medium">
+                          {
+                            meetingTimeDisplay(
+                              meetingPoint.meet_at,
+                              meetingPoint.recurs_daily,
+                              festivalDays,
+                              new Date(),
+                              resolveFestivalTimeZone(currentFestival),
+                            ).label
+                          }
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <p className="type-label text-text-secondary">No meeting point yet.</p>
+                      <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
+                        Add meeting point
+                      </Button>
+                    </div>
+                  )}
+                </Card.Body>
+              </section>
+            )}
+            {showHomeBase && (
+              <section className="pt-4 first:pt-0" aria-labelledby="plan-homebase-heading">
+                <Card.Header className={CARD_HEADER}>
+                  <Home className={CARD_ICON} aria-hidden="true" />
+                  <h2 id="plan-homebase-heading" className={CARD_TITLE}>{COPY.homeBase.name}</h2>
+                </Card.Header>
+                <Card.Body>
+                  {crew.homeBaseLocation || crew.homeBaseTime ? (
+                    <div className="space-y-1">
+                      {crew.homeBaseLocation && <p className="text-text-primary font-medium break-words">{crew.homeBaseLocation}</p>}
+                      {crew.homeBaseTime && (
+                        <p className="type-label text-text-secondary break-words">
+                          {formatTimeOrRaw(crew.homeBaseTime)}
+                        </p>
+                      )}
+                    </div>
+                  ) : isOwner ? (
+                    <div className="space-y-2">
+                      <p className="type-label text-text-secondary">No Home Base yet.</p>
+                      <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
+                        {COPY.homeBase.set}
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="type-label text-text-secondary">
+                      No Home Base yet. Ask {ownerName ?? 'the crew owner'} to set one.
+                    </p>
+                  )}
+                </Card.Body>
+              </section>
+            )}
+          </Card>
+        )}
 
-      {isPast && <CrewTopPicksCard />}
-      {!isPast && (
-        <Card padding="md">
-          <Card.Header className={CARD_HEADER}>
-            <CalendarClock className={CARD_ICON} aria-hidden="true" />
-            <h2 className={CARD_TITLE}>Up next</h2>
-          </Card.Header>
-          <Card.Body className="space-y-4">
-            {upNext.length === 0 ? (
-              <div className="space-y-2">
-                <p className="type-label text-text-secondary">No crew picks coming up.</p>
-                <div className="flex flex-wrap gap-x-4">
-                  <Link to="/cards" className={PILL_LINK}>
-                    Browse the lineup
-                  </Link>
-                  <Link to="/crew" search={{ tab: 'members' }} className={PILL_LINK}>
-                    Invite your crew
-                  </Link>
+        {isPast && <CrewTopPicksCard />}
+        {!isPast && (
+          <Card padding="md">
+            <Card.Header className={CARD_HEADER}>
+              <CalendarClock className={CARD_ICON} aria-hidden="true" />
+              <h2 className={CARD_TITLE}>Up next</h2>
+            </Card.Header>
+            <Card.Body className="space-y-4">
+              {upNext.length === 0 ? (
+                <div className="space-y-2">
+                  <p className="type-label text-text-secondary">No crew picks coming up.</p>
+                  <div className="flex flex-wrap gap-x-4">
+                    <Link to="/cards" className={PILL_LINK}>
+                      Browse the lineup
+                    </Link>
+                    <Link to="/crew" search={{ tab: 'members' }} className={PILL_LINK}>
+                      Invite your crew
+                    </Link>
+                  </div>
                 </div>
-              </div>
-            ) : (
-              upNext.map((slot) => (
-                <div key={slot.startMs} className="space-y-2">
-                  <h3 className="type-caption uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary font-semibold">
-                    {slotHeading(slot, festivalDays ?? [])}
-                  </h3>
-                  <ul className="list-none m-0 p-0 space-y-1.5">
-                    {slot.groups.map((g) => {
-                      const stageName = stages?.find((st) => st.id === g.set.stageId)?.name;
-                      return (
-                        <li key={g.set.id} className="flex items-center gap-2">
-                          <Link
-                            to="/set/$setId"
-                            params={{ setId: g.set.id }}
-                            onClick={openSetInPlace(setDetailSet, g.set)}
-                            className="flex flex-1 min-w-0 items-start gap-2 min-h-11 type-label hover:underline"
-                          >
-                            <span
-                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded type-caption font-bold flex-shrink-0 ${PRIORITY_BADGE[g.priority]}`}
+              ) : (
+                upNext.map((slot) => (
+                  <div key={slot.startMs} className="space-y-2">
+                    <h3 className="type-caption uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary font-semibold">
+                      {slotHeading(slot, festivalDays ?? [])}
+                    </h3>
+                    <ul className="list-none m-0 p-0 space-y-1.5">
+                      {slot.groups.map((g) => {
+                        const stageName = stages?.find((st) => st.id === g.set.stageId)?.name;
+                        return (
+                          <li key={g.set.id} className="flex items-center gap-2">
+                            <Link
+                              to="/set/$setId"
+                              params={{ setId: g.set.id }}
+                              onClick={openSetInPlace(setDetailSet, g.set)}
+                              className="flex flex-1 min-w-0 items-start gap-2 min-h-11 type-label hover:underline"
                             >
-                              <PriorityIcon priority={g.priority} className="w-4 h-4" filled />
-                              {PRIORITY_LABEL[g.priority]}
-                            </span>
-                            <span className="min-w-0 break-words">
-                              <span className="text-text-primary font-medium">{artistDisplayName(g.set)}</span>
-                              <span className="text-text-secondary tabular-nums"> · {formatSetTimeRange(g.set) || 'TBA'}</span>
-                              {stageName && <span className="text-text-secondary"> · {stageName}</span>}
-                              <span className="text-text-secondary"> · {memberSummary(g.names)}</span>
-                            </span>
-                          </Link>
-                          {myPicks[g.set.id] ? (
-                            <span
-                              role="status"
-                              tabIndex={-1}
-                              data-pick-control={g.set.id}
-                              aria-label={`${artistDisplayName(g.set)} added to my picks`}
-                              className="inline-flex items-center gap-1 min-h-11 px-2 type-label text-text-secondary outline-none"
-                            >
-                              <Check className="w-4 h-4" aria-hidden="true" />
-                              Added
-                            </span>
-                          ) : currentFestival && (
-                            <Button
-                              variant="utility"
-                              size="sm"
-                              aria-label={`Add ${artistDisplayName(g.set)} to my picks`}
-                              data-pick-control={g.set.id}
-                              onClick={() => {
-                                focusAfterSwap.current = g.set.id;
-                                const festivalId = currentFestival.id;
-                                const message = crewPickAddedMessage({
-                                  set: g.set,
-                                  priority: g.priority,
-                                  sets: sets ?? [],
-                                  myPicks,
-                                  days: festivalDays ?? [],
-                                  timeZone: resolveFestivalTimeZone(currentFestival),
-                                  stages,
-                                  b2bSeparator: currentFestival.b2bSeparator,
-                                });
-                                toastUndo(message, () => {
+                              <span
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded type-caption font-bold flex-shrink-0 ${PRIORITY_BADGE[g.priority]}`}
+                              >
+                                <PriorityIcon priority={g.priority} className="w-4 h-4" filled />
+                                {PRIORITY_LABEL[g.priority]}
+                              </span>
+                              <span className="min-w-0 break-words">
+                                <span className="text-text-primary font-medium">{artistDisplayName(g.set)}</span>
+                                <span className="text-text-secondary tabular-nums"> · {formatSetTimeRange(g.set) || 'TBA'}</span>
+                                {stageName && <span className="text-text-secondary"> · {stageName}</span>}
+                                <span className="text-text-secondary"> · {memberSummary(g.names)}</span>
+                              </span>
+                            </Link>
+                            {myPicks[g.set.id] ? (
+                              <span
+                                role="status"
+                                tabIndex={-1}
+                                data-pick-control={g.set.id}
+                                aria-label={`${artistDisplayName(g.set)} added to my picks`}
+                                className="inline-flex items-center gap-1 min-h-11 px-2 type-label text-text-secondary outline-none"
+                              >
+                                <Check className="w-4 h-4" aria-hidden="true" />
+                                Added
+                              </span>
+                            ) : currentFestival && (
+                              <Button
+                                variant="utility"
+                                size="sm"
+                                aria-label={`Add ${artistDisplayName(g.set)} to my picks`}
+                                data-pick-control={g.set.id}
+                                onClick={() => {
                                   focusAfterSwap.current = g.set.id;
-                                  removePick(festivalId, g.set.id).catch((err: unknown) => {
-                                    focusAfterSwap.current = null;
-                                    toastError(err, COPY.crewPickAdded.undoFailed);
+                                  const festivalId = currentFestival.id;
+                                  const message = crewPickAddedMessage({
+                                    set: g.set,
+                                    priority: g.priority,
+                                    sets: sets ?? [],
+                                    myPicks,
+                                    days: festivalDays ?? [],
+                                    timeZone: resolveFestivalTimeZone(currentFestival),
+                                    stages,
+                                    b2bSeparator: currentFestival.b2bSeparator,
                                   });
-                                });
-                                savePick(festivalId, g.set.id, g.priority).catch((err: unknown) => {
-                                  focusAfterSwap.current = null;
-                                  toastError(err, COPY.crewPickAdded.failed);
-                                });
-                              }}
-                            >
-                              Add
-                            </Button>
-                          )}
-                        </li>
-                      );
-                    })}
+                                  toastUndo(message, () => {
+                                    focusAfterSwap.current = g.set.id;
+                                    removePick(festivalId, g.set.id).catch((err: unknown) => {
+                                      focusAfterSwap.current = null;
+                                      toastError(err, COPY.crewPickAdded.undoFailed);
+                                    });
+                                  });
+                                  savePick(festivalId, g.set.id, g.priority).catch((err: unknown) => {
+                                    focusAfterSwap.current = null;
+                                    toastError(err, COPY.crewPickAdded.failed);
+                                  });
+                                }}
+                              >
+                                Add
+                              </Button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))
+              )}
+            </Card.Body>
+          </Card>
+        )}
+
+        {hasMorePane && (
+          <div className="space-y-4">
+            {!isPast && mix.length > 0 && (
+              <Card padding="md">
+                <Card.Header className={CARD_HEADER}>
+                  <Sparkles className={CARD_ICON} aria-hidden="true" />
+                  <h2 className={CARD_TITLE}>Crew mix</h2>
+                </Card.Header>
+                <Card.Body>
+                  <CrewMixList entries={mix} verb="want" />
+                </Card.Body>
+              </Card>
+            )}
+
+            {whereabouts.length > 0 && (
+              <Card padding="md">
+                <Card.Header className={CARD_HEADER}>
+                  <Navigation className={CARD_ICON} aria-hidden="true" />
+                  <h2 className={CARD_TITLE}>Where everyone is</h2>
+                </Card.Header>
+                <Card.Body className="space-y-2">
+                  <ul className="list-none m-0 p-0 space-y-1">
+                    {whereabouts.map((w) => (
+                      <li
+                        key={w.userId}
+                        className={`type-label break-words ${w.sos ? 'text-text-danger font-semibold' : 'text-text-secondary'}`}
+                      >
+                        {whereaboutLine(w)}
+                      </li>
+                    ))}
                   </ul>
-                </div>
-              ))
+                  {hub.whereaboutsMore > 0 && (
+                    <p className="type-label text-text-secondary">
+                      +{hub.whereaboutsMore} more. Open {COPY.find.name} to see everyone.
+                    </p>
+                  )}
+                  <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
+                    {`Open ${COPY.find.name}`}
+                  </Button>
+                </Card.Body>
+              </Card>
             )}
-          </Card.Body>
-        </Card>
-      )}
 
-      {!isPast && mix.length > 0 && (
-        <Card padding="md">
-          <Card.Header className={CARD_HEADER}>
-            <Sparkles className={CARD_ICON} aria-hidden="true" />
-            <h2 className={CARD_TITLE}>Crew mix</h2>
-          </Card.Header>
-          <Card.Body>
-            <CrewMixList entries={mix} verb="want" />
-          </Card.Body>
-        </Card>
-      )}
-
-      {whereabouts.length > 0 && (
-        <Card padding="md">
-          <Card.Header className={CARD_HEADER}>
-            <Navigation className={CARD_ICON} aria-hidden="true" />
-            <h2 className={CARD_TITLE}>Where everyone is</h2>
-          </Card.Header>
-          <Card.Body className="space-y-2">
-            <ul className="list-none m-0 p-0 space-y-1">
-              {whereabouts.map((w) => (
-                <li
-                  key={w.userId}
-                  className={`type-label break-words ${w.sos ? 'text-text-danger font-semibold' : 'text-text-secondary'}`}
-                >
-                  {whereaboutLine(w)}
-                </li>
-              ))}
-            </ul>
-            {hub.whereaboutsMore > 0 && (
-              <p className="type-label text-text-secondary">
-                +{hub.whereaboutsMore} more. Open {COPY.find.name} to see everyone.
-              </p>
+            {openPolls.length > 0 && (
+              <Card padding="md">
+                <Card.Header className={CARD_HEADER}>
+                  <Vote className={CARD_ICON} aria-hidden="true" />
+                  <h2 className={CARD_TITLE}>Open polls</h2>
+                </Card.Header>
+                <Card.Body className="space-y-2">
+                  <ul className="list-none m-0 p-0 space-y-1">
+                    {openPolls.slice(0, 2).map((p) => (
+                      <li key={p.id} className="type-label text-text-primary">
+                        {p.question}
+                      </li>
+                    ))}
+                  </ul>
+                  {openPolls.length > 2 && <p className="type-label text-text-secondary">+{openPolls.length - 2} more</p>}
+                  <Button variant="secondary" size="sm" onClick={() => openCrew('plan')}>
+                    Vote
+                  </Button>
+                </Card.Body>
+              </Card>
             )}
-            <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
-              {`Open ${COPY.find.name}`}
-            </Button>
-          </Card.Body>
-        </Card>
-      )}
-
-      {openPolls.length > 0 && (
-        <Card padding="md">
-          <Card.Header className={CARD_HEADER}>
-            <Vote className={CARD_ICON} aria-hidden="true" />
-            <h2 className={CARD_TITLE}>Open polls</h2>
-          </Card.Header>
-          <Card.Body className="space-y-2">
-            <ul className="list-none m-0 p-0 space-y-1">
-              {openPolls.slice(0, 2).map((p) => (
-                <li key={p.id} className="type-label text-text-primary">
-                  {p.question}
-                </li>
-              ))}
-            </ul>
-            {openPolls.length > 2 && <p className="type-label text-text-secondary">+{openPolls.length - 2} more</p>}
-            <Button variant="secondary" size="sm" onClick={() => openCrew('plan')}>
-              Vote
-            </Button>
-          </Card.Body>
-        </Card>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

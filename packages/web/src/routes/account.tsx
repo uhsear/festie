@@ -214,34 +214,35 @@ function AccountPageInner() {
 
   return (
     <div className="bg-bg-primary">
-      <div className="max-w-[600px] lg:max-w-4xl mx-auto pb-6 space-y-4">
-        <div>
-          <h1 className="text-xl font-display font-bold text-text-primary">{ACCOUNT_COPY.title}</h1>
-          <p className="text-sm text-text-secondary">{ACCOUNT_COPY.subtitle}</p>
-        </div>
-
-        <AccountIdentityCard />
-
-        {offlineMode ? (
-          <p
-            id={ACCOUNT_COPY.offlineNoteId}
-            role="status"
-            className="flex items-center gap-2 rounded-lg border border-border-light bg-bg-card px-3 py-2 text-sm text-text-secondary"
-          >
-            <WifiOff className="h-4 w-4 shrink-0 text-accent-amber" aria-hidden="true" />
-            {ACCOUNT_COPY.offlineNote}
-          </p>
-        ) : null}
-
-        <div className="lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-8 lg:items-start">
-          <SectionRail sections={railSections} onBeforeJump={() => flushSync(() => setMountAll(true))} />
-          <div className="space-y-4 min-w-0">
-            {visibleSections.map((s) => (
-              <Section key={s.id} id={s.id} label={s.label} lazy={LAZY_SECTIONS.has(s.id)} eager={mountAll || s.id === hashTarget}>
-                {body[s.id]}
-              </Section>
-            ))}
+      <div className="max-w-[600px] lg:max-w-[60rem] mx-auto pb-6 space-y-4 lg:space-y-0 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8">
+        {/* This column stretches to the height of the settings, which is what lets the rail stay sticky. */}
+        <div className="space-y-4 lg:space-y-2 min-w-0">
+          <div>
+            <h1 className="text-xl font-display font-bold text-text-primary">{ACCOUNT_COPY.title}</h1>
+            <p className="text-sm text-text-secondary">{ACCOUNT_COPY.subtitle}</p>
           </div>
+
+          <AccountIdentityCard />
+
+          <SectionRail sections={railSections} onBeforeJump={() => flushSync(() => setMountAll(true))} />
+        </div>
+        <div className="space-y-4 min-w-0 lg:[&_form]:max-w-[480px]">
+          {offlineMode ? (
+            <p
+              id={ACCOUNT_COPY.offlineNoteId}
+              role="status"
+              className="flex items-center gap-2 rounded-lg border border-border-light bg-bg-card px-3 py-2 text-sm text-text-secondary"
+            >
+              <WifiOff className="h-4 w-4 shrink-0 text-accent-amber" aria-hidden="true" />
+              {ACCOUNT_COPY.offlineNote}
+            </p>
+          ) : null}
+
+          {visibleSections.map((s) => (
+            <Section key={s.id} id={s.id} label={s.label} lazy={LAZY_SECTIONS.has(s.id)} eager={mountAll || s.id === hashTarget}>
+              {body[s.id]}
+            </Section>
+          ))}
         </div>
       </div>
     </div>

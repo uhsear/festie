@@ -652,6 +652,12 @@ describe('SetCard', () => {
     expect(screen.getByText('Main Stage')).toHaveClass('text-text-primary');
   });
 
+  it('draws no rail and no rail gutter for an act with no stage', () => {
+    render(<SetCard {...defaultProps} stageName="" />);
+    expect(screen.queryByTestId('set-card-rail')).not.toBeInTheDocument();
+    expect(screen.getByTestId('set-card')).not.toHaveClass('pl-6');
+  });
+
   it('leads with the time in tabular numerals, above the stage and the artist', () => {
     render(<SetCard {...defaultProps} />);
     const time = screen.getByText('2:00 PM – 3:00 PM').parentElement!;

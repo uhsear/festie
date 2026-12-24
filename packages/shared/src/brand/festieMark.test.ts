@@ -6,9 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { colors } from '../tokens/colors';
 import { colorsDaylight } from '../tokens/colorsDaylight';
 import {
-  FESTIE_DISPLAY_NAME_FLAG_PATH,
-  FESTIE_DISPLAY_NAME_LETTERS_PATH,
-  FESTIE_DISPLAY_NAME_VIEWBOX,
   FESTIE_MARK_PATH,
   FESTIE_MARK_SMALL_PATH,
   FESTIE_NAME_FLAG_PATH,
@@ -17,6 +14,12 @@ import {
   festieMarkPath,
   festieNameArt,
 } from './festieMark';
+import {
+  FESTIE_DISPLAY_NAME,
+  FESTIE_DISPLAY_NAME_FLAG_PATH,
+  FESTIE_DISPLAY_NAME_LETTERS_PATH,
+  FESTIE_DISPLAY_NAME_VIEWBOX,
+} from './festieDisplayName';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = (p: string) => readFileSync(resolve(here, '../../../..', p), 'utf8');
@@ -80,7 +83,7 @@ describe('docs/brand masters match the shared path and the theme tokens', () => 
     ['docs/brand/display-name-daylight.svg', colorsDaylight, true],
   ])('%s is the flag, then the letters', (file, palette, display) => {
     const svg = repo(file);
-    const { viewBox, parts } = festieNameArt(palette, display);
+    const { viewBox, parts } = festieNameArt(palette, display ? FESTIE_DISPLAY_NAME : undefined);
     expect(svg).toContain(viewBox.replace(/\.0\b/g, ''));
     expect(pathsOf(svg)).toEqual(parts.map((p) => p.d));
     expect(fillsOf(svg)).toEqual(parts.map((p) => p.fill.toLowerCase()));
@@ -139,7 +142,7 @@ describe('festieNameArt', () => {
         { fill: palette.text.primary, d: FESTIE_NAME_LETTERS_PATH },
       ],
     });
-    expect(festieNameArt(palette, true)).toEqual({
+    expect(festieNameArt(palette, FESTIE_DISPLAY_NAME)).toEqual({
       viewBox: FESTIE_DISPLAY_NAME_VIEWBOX,
       aspect: 532.7 / 195.5,
       parts: [

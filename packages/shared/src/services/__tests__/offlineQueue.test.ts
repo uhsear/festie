@@ -481,6 +481,27 @@ describe('offlineQueue', () => {
       expect(api.put).not.toHaveBeenCalled(); // still backing off
     });
 
+    it('holds later writes to a method and URL that answered 429, and still sends the others', async () => {
+      const t = Date.now();
+      seed([
+        makeMutation({ clientId: 'a', createdAt: t }),
+        makeMutation({ clientId: 'b', createdAt: t + 1 }),
+        makeMutation({ clientId: 'other-url', url: '/profiles/p2', createdAt: t + 2 }),
+        makeMutation({ clientId: 'other-method', method: 'DELETE', createdAt: t + 3 }),
+      ]);
+      vi.mocked(api.put).mockResolvedValue(undefined);
+      vi.mocked(api.put).mockRejectedValueOnce(Object.assign(new ApiClientError('Slow down', 429), { retryAfter: '60' }));
+
+      const result = await drainQueue();
+
+      expect(vi.mocked(api.put).mock.calls.map(([url]) => url)).toEqual(['/profiles/p1', '/profiles/p2']);
+      expect(api.delete).toHaveBeenCalledTimes(1);
+      const left = readPersisted();
+      expect(left.map((q) => q.clientId)).toEqual(['a', 'b']);
+      expect(left.map((q) => q.notBefore)).toEqual([result.deferredUntil, result.deferredUntil]);
+      expect(left.map((q) => q.retries ?? 0)).toEqual([0, 0]);
+    });
+
     it('reports a rate-limited entry as deferred and a concurrent call as busy', async () => {
       seed([makeMutation({ clientId: 'a' })]);
       vi.mocked(api.put).mockRejectedValue(Object.assign(new ApiClientError('Slow down', 429), { retryAfter: '60' }));
@@ -644,10 +665,8 @@ describe('offlineQueue', () => {
       expect(useUIStore.getState().failedSync.map((f) => f.body)).toEqual([{ claimed: true }]);
     });
 
-    it.each([
-      ['a 500', new ApiClientError('Server error', 500)],
-      ['a 429', Object.assign(new ApiClientError('Slow down', 429), { retryAfter: '60' })],
-    ])('drops an older note held by %s once a newer one, which carries the whole map, is sent', async (_n, failure) => {
+    it('drops an older note held by a 500 once a newer one, which carries the whole map, is sent', async () => {
+      const failure = new ApiClientError('Server error', 500);
       const t = Date.now();
       const entry = (clientId: string, createdAt: number) => makeMutation({ clientId, body: { v: clientId }, createdAt });
       seed([entry('note-p1-a', t), entry('reminder-p1-a', t + 1), entry('note-p1-b', t + 2), entry('note-p1-c', t + 3)]);
@@ -656,6 +675,21 @@ describe('offlineQueue', () => {
         if ((body as { v: string }).v !== 'note-p1-b') throw failure;
         return undefined as never;
       });
+      await drainQueue();
+      expect(readPersisted().map((q) => q.clientId)).toEqual(['reminder-p1-a', 'note-p1-c']);
+      expect(useUIStore.getState().pendingSync).toBe(2);
+      expect(useUIStore.getState().failedSync).toEqual([]);
+    });
+
+    it('drops an older note that an earlier 429 still holds once a newer one, which carries the whole map, is sent', async () => {
+      const t = Date.now();
+      seed([
+        makeMutation({ clientId: 'note-p1-a', createdAt: t, notBefore: t + 60_000 }),
+        makeMutation({ clientId: 'reminder-p1-a', createdAt: t + 1, notBefore: t + 60_000 }),
+        makeMutation({ clientId: 'note-p1-b', createdAt: t + 2 }),
+        makeMutation({ clientId: 'note-p1-c', createdAt: t + 3, notBefore: t + 60_000 }),
+      ]);
+      vi.mocked(api.put).mockResolvedValue(undefined);
       await drainQueue();
       expect(readPersisted().map((q) => q.clientId)).toEqual(['reminder-p1-a', 'note-p1-c']);
       expect(useUIStore.getState().pendingSync).toBe(2);

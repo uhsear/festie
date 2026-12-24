@@ -43,20 +43,20 @@ export default function VerifyEmailBanner() {
       role="region"
       aria-label={COPY.verifyBannerTitle}
       data-testid="verify-email-banner"
-      className="flex flex-wrap items-center gap-x-2 border-b border-border bg-bg-card px-4 py-2 text-sm"
+      className="flex flex-wrap items-center gap-x-2 border-b border-border bg-bg-card px-4 py-2 text-sm max-sm:gap-x-1 max-sm:py-1 max-sm:pr-1"
     >
       {error ? (
         <AlertCircle className="h-5 w-5 shrink-0 text-text-danger" aria-hidden="true" />
       ) : (
-        <MailWarning className="h-5 w-5 shrink-0 text-accent-amber" aria-hidden="true" />
+        <MailWarning className="h-5 w-5 shrink-0 text-accent-amber max-sm:hidden" aria-hidden="true" />
       )}
       <p
-        className={`min-w-[8rem] flex-1 [overflow-wrap:anywhere] ${error ? 'text-text-danger' : 'text-text-secondary'}`}
+        className={`min-w-[8rem] flex-1 [overflow-wrap:anywhere] max-sm:text-xs max-sm:leading-[18px] ${error ? 'text-text-danger' : 'text-text-secondary'}`}
         role={error ? 'alert' : 'status'}
       >
         {error || (sent ? COPY.verifyBannerSent(user.email) : COPY.verifyBannerBody(user.email))}
       </p>
-      <div className="ml-auto flex items-center gap-x-2">
+      <div className="ml-auto flex items-center gap-x-2 max-sm:gap-x-1">
         <Button type="button" variant="ghost" size="sm" isLoading={busy} loadingLabel="Sending…" onClick={resend}>
           {error ? 'Try again' : sent ? COPY.verifyResendLink : COPY.verifySendLink}
         </Button>

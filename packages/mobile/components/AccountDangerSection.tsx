@@ -256,7 +256,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
           {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
 
           <View style={styles.actions}>
-            <Button label={ACCOUNT_COPY.deleteCancel} variant="ghost" onPress={toggle} disabled={submitting} style={styles.actionCancel} />
+            <Button label={ACCOUNT_COPY.deleteCancel} variant="ghost" onPress={toggle} disabled={submitting} />
             <Button
               label={ACCOUNT_COPY.deleteButton}
               variant="danger"
@@ -371,9 +371,6 @@ const useStyles = makeStyles((t) => ({
   actions: {
     flexDirection: 'row',
     gap: t.spacing[2],
-  },
-  actionCancel: {
-    flex: 1,
   },
   actionDelete: {
     flex: 1,

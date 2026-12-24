@@ -604,7 +604,6 @@ export default function TimelineScreen() {
             set={set}
             name={lineupEntryName(entry, currentFestival?.b2bSeparator)}
             b2bSeparator={currentFestival?.b2bSeparator}
-            stageColor={t.colors.text.muted}
             onEntryPick={handleEntryPick}
             onOpenEntry={openEntry}
           />

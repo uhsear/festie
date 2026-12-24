@@ -251,13 +251,13 @@ describe('AdminFestivals', () => {
     expect(await screen.findByRole('button', { name: 'save form' })).toBeInTheDocument();
   });
 
-  it('lists archived festivals and restores one', async () => {
+  it('lists deleted festivals and restores one', async () => {
     fetchArchivedFestivals.mockResolvedValue([
       { id: 'a1', name: 'Old Fest', location: 'There', deletedAt: '2026-10-01T00:00:00.000Z', publishedAt: null },
     ]);
     restoreFestival.mockResolvedValue({ id: 'a1', published: false });
     render(<AdminFestivals />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Archived' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Deleted' }));
     expect(await screen.findByText('Old Fest')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Restore Old Fest' }));
     // Asks first: nothing is restored until the owner confirms.
@@ -274,7 +274,7 @@ describe('AdminFestivals', () => {
     ]);
     restoreFestival.mockClear();
     render(<AdminFestivals />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Archived' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Deleted' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Restore Old Fest' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(restoreFestival).not.toHaveBeenCalled();

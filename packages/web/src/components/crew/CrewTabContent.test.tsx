@@ -17,7 +17,15 @@ vi.mock('@festie/shared/hooks', () => ({
   },
 }));
 vi.mock('./MembersTab', () => ({ default: () => null }));
-vi.mock('./MeetingPointsTab', () => ({ default: () => <div data-testid="meeting-points" /> }));
+vi.mock('./MeetingPointsTab', () => ({
+  default: ({ lead, tail }: { lead?: React.ReactNode; tail?: React.ReactNode }) => (
+    <>
+      {lead}
+      <div data-testid="meeting-points" />
+      {tail}
+    </>
+  ),
+}));
 vi.mock('./PollsTab', () => ({ default: () => <button type="button">Create poll</button> }));
 vi.mock('./PackingTab', () => ({ default: () => null }));
 vi.mock('./RidesTab', () => ({ default: () => null }));
@@ -102,9 +110,23 @@ describe('CrewTabContent Plan tab on an archived festival', () => {
 });
 
 describe('CrewTabContent Find tab', () => {
-  it('renders the lead rows above the meeting points', () => {
+  it('renders the lead rows above the meeting points and Activity under them', () => {
     render(<CrewTabContent {...props} tab="find" findLead={<div data-testid="lead" />} />);
     const lead = screen.getByTestId('lead');
-    expect(lead.compareDocumentPosition(screen.getByTestId('meeting-points')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const points = screen.getByTestId('meeting-points');
+    expect(lead.compareDocumentPosition(points) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const activity = screen.getByRole('heading', { name: 'Activity' });
+    expect(points.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('CrewTabContent Plan tab panes', () => {
+  it('puts the links and Polls in the first pane, Packing and Rides in the second', () => {
+    const { container } = render(<CrewTabContent {...props} tab="plan" />);
+    const [first, second, ...rest] = container.querySelector('.page-panes')!.children as unknown as HTMLElement[];
+    expect(rest).toHaveLength(0);
+    expect(within(first!).getAllByRole('link').map((l) => l.textContent)).toEqual(['Crew plan', 'Compare schedules']);
+    expect(within(first!).getByRole('heading', { name: 'Polls' })).toBeInTheDocument();
+    expect(within(second!).getAllByRole('heading').map((x) => x.textContent)).toEqual(['Packing', 'Rides']);
   });
 });

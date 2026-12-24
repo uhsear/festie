@@ -230,6 +230,25 @@ describe('CrewPlanView', () => {
     expect(page).toHaveClass('max-w-[600px]');
   });
 
+  it('puts the cards in panes on a wide page, with the extra cards together', () => {
+    hubState.openPolls = [{ id: 'p1', question: 'Pizza?' }];
+    hubState.mix = [{ set: setS1, count: 2, total: 2 }];
+    const { container } = render(<CrewPlanView />);
+    expect(container.firstElementChild).toHaveClass('lg:max-w-6xl');
+    const panes = container.querySelector('.page-panes')!;
+    expect(panes.children).toHaveLength(3);
+    for (const name of ['Crew mix', 'Open polls']) {
+      expect(panes.children[2]).toContainElement(screen.getByRole('heading', { name }));
+    }
+  });
+
+  it('stays narrow, with no empty pane, when only one card is left', () => {
+    Object.assign(hubState, baseHub({ isPast: true, upNext: [], meetingPoint: null, crew: { ...baseCrew(), homeBaseLocation: null, homeBaseTime: null } }));
+    const { container } = render(<CrewPlanView />);
+    expect(container.firstElementChild).not.toHaveClass('lg:max-w-6xl');
+    expect(container.querySelector('.page-panes')!.children).toHaveLength(1);
+  });
+
   it('shows a recurring meet-up time in the festival zone, not the device zone', () => {
     festivalState.currentFestival = { id: 'f1', name: 'Forbidden Kingdom', timeZone: 'Asia/Tokyo' };
     festivalState.days = [];

@@ -23,6 +23,11 @@ describe('mobile announcements screen', () => {
     expect(src).toContain("severity: organizer ? 'info' : severity");
     expect(src).toContain('{!organizer ? (');
   });
+  it('hides both cancel buttons from an organizer on a row Festie sent', () => {
+    expect(src).toContain('announcementCanCancel(a, organizer)');
+    expect(src).toContain("{canCancel && status === 'scheduled' ? (");
+    expect(src).toContain('{canCancel && announcementCanTakeDown(a, loadedAt) ? (');
+  });
   it('shows a no-access state on 403, and uses house components', () => {
     expect(src).toContain('loadError.status === 403');
     expect(src).toContain('COPY.noAccess.title');

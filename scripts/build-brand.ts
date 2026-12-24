@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 import { FESTIE_MARK_PATH, FESTIE_MARK_SMALL_PATH, festieNameArt } from '../packages/shared/src/brand/festieMark';
+import { FESTIE_DISPLAY_NAME } from '../packages/shared/src/brand/festieDisplayName';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 
@@ -49,7 +50,7 @@ const svg = (w: number, h: number, body: string, opts: { title?: string; ground?
 
 /** The name's paths, scaled by `s` and moved. */
 const nameArt = (c: Palette, display: boolean, s: number, tx: number, ty: number) =>
-  festieNameArt(c, display).parts.map((part) => pathEl(part.fill, place(part.d, s, tx, ty))).join('');
+  festieNameArt(c, display ? FESTIE_DISPLAY_NAME : undefined).parts.map((part) => pathEl(part.fill, place(part.d, s, tx, ty))).join('');
 
 // ── Flag placement ───────────────────────────────────────────────────
 /** Each mark path with the centre and the height of the flag in it. */

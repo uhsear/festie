@@ -3,7 +3,7 @@
  * All Rights Reserved. See the LICENSE file.
  */
 /**
- * Provider sign-in pieces shared by routes/oauth.ts and routes/oauth-discord.ts.
+ * Provider identity pieces shared by routes/oauth.ts, routes/oauth-discord.ts and routes/identities.ts.
  */
 
 import crypto from 'crypto';
@@ -30,6 +30,49 @@ export interface PendingSignup {
   avatarUrl?: string | null;
   /** The anonymous ?ref= of the Discord flow; /oauth/complete counts it when the body has none. */
   ref?: string;
+}
+
+export const PROVIDER_ALREADY_LINKED_MESSAGE = 'You already linked an account from this provider. Unlink it first.';
+
+interface LinkInput {
+  userId: string;
+  provider: IdentityProvider;
+  subject: string;
+  email: string | null;
+  emailVerified: boolean;
+  isPrivateEmail?: boolean;
+  appleRefreshTokenEnc?: string | null;
+}
+
+type LinkResult =
+  | { kind: 'existing' | 'created'; identity: Identity }
+  | { kind: 'elsewhere' }
+  | { kind: 'provider-taken' };
+
+/**
+ * Attach a provider identity to a signed-in user. An identity never moves between accounts: one that another
+ * account holds is refused, and one that this user already holds makes the call idempotent.
+ */
+export async function linkIdentity(input: LinkInput, stores: any): Promise<LinkResult> {
+  const { userId, provider, subject, appleRefreshTokenEnc } = input;
+
+  const findLinked = async (): Promise<LinkResult | null> => {
+    const identity: Identity | null = await stores.identities.findBySubject(provider, subject);
+    if (!identity) return null;
+    if (identity.userId !== userId) return { kind: 'elsewhere' };
+    await stores.identities.touch(identity.id, appleRefreshTokenEnc);
+    return { kind: 'existing', identity };
+  };
+
+  const linked = await findLinked();
+  if (linked) return linked;
+  try {
+    return { kind: 'created', identity: await stores.identities.create(input) };
+  } catch (err: any) {
+    if (err?.code !== '23505') throw err;
+    // Either a parallel link of the same subject won, or this user already has the provider.
+    return (await findLinked()) ?? { kind: 'provider-taken' };
+  }
 }
 
 /** A username suggestion only: the given name, else the email local part. */

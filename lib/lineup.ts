@@ -13,13 +13,14 @@ import {
   coverLineup,
   foldNameCore,
   lineupEntryKey,
+  lineupEntryName,
   lineupFoldKey,
   lineupNameKey,
   type LineupCover,
 } from '../packages/shared/src/utils/lineupCover';
 import { planInterestConversion } from '../packages/shared/src/utils/guestPicks';
 
-export { coverLineup, foldNameCore, lineupEntryKey, lineupFoldKey, lineupNameKey, planInterestConversion, type LineupCover };
+export { coverLineup, foldNameCore, lineupEntryKey, lineupEntryName, lineupFoldKey, lineupNameKey, planInterestConversion, type LineupCover };
 
 export const MAX_LINEUP_ENTRIES = 500;
 const MAX_LINKED_SETS = 10;
