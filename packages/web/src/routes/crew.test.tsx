@@ -24,7 +24,7 @@ const storeState: Record<string, unknown> = {};
 
 // Last props each PromptDialog received, keyed by title, plus the toast spy.
 const h = vi.hoisted(() => ({
-  prompts: {} as Record<string, { description?: string; placeholder?: string; maxLength?: number; parsePaste?: unknown; error?: string; onInputChange?: () => void; onConfirm: (v: string) => void }>,
+  prompts: {} as Record<string, { description?: string; placeholder?: string; maxLength?: number; defaultValue?: string; parsePaste?: unknown; error?: string; onInputChange?: () => void; onConfirm: (v: string) => void }>,
   toast: vi.fn(),
   search: {} as Record<string, unknown>,
   status: undefined as string | undefined,
@@ -209,7 +209,13 @@ vi.mock('../components/admin/UserPickerDialog', () => ({
 }));
 
 vi.mock('../components/crew/JoinCrewSheet', () => ({
-  default: ({ code }: { code: string | null }) => (code ? <div data-testid="join-sheet">{code}</div> : null),
+  default: ({ code, onTryAnother }: { code: string | null; onTryAnother: () => void }) =>
+    code ? (
+      <div data-testid="join-sheet">
+        {code}
+        <button onClick={onTryAnother}>Type an invite code</button>
+      </div>
+    ) : null,
 }));
 
 vi.mock('../components/ui/ConfirmDialog', () => ({
@@ -402,6 +408,17 @@ describe('CrewView', () => {
     act(() => h.prompts['Join crew']!.onConfirm('https://festie.us/join/k7xq2m'));
     expect(await screen.findByTestId('join-sheet')).toHaveTextContent('K7XQ2M');
     expect(storeState.joinByCode).not.toHaveBeenCalled();
+  });
+
+  it('goes back from the invite sheet to the prompt with the typed code kept, and a fresh open starts empty', async () => {
+    render(<CrewView />);
+    act(() => h.prompts['Join crew']!.onConfirm('zzzzz9'));
+    fireEvent.click(await screen.findByText('Type an invite code'));
+    expect(screen.queryByTestId('join-sheet')).not.toBeInTheDocument();
+    expect(screen.getByTestId('prompt-open')).toHaveTextContent('Join crew');
+    expect(h.prompts['Join crew']!.defaultValue).toBe('ZZZZZ9');
+    fireEvent.click(screen.getByText('Join with code'));
+    expect(h.prompts['Join crew']!.defaultValue).toBe('');
   });
 
   it('says so when the join sheet cannot load, so the typed code does not just vanish', async () => {
