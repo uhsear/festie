@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { QUEUED_WRITE_MESSAGE, UNDO_WINDOW_MS, scheduleUndoable, type WriteOutcome } from '../utils/crewWrites';
 import { mapErrorToUserMessage } from '../services/errors';
+import { useKeptState } from './useKeptState';
 
 /** Platform toast adapter: web wraps useToast(), mobile wraps uiStore.showToast. */
 export interface UndoNotifier {
@@ -19,7 +20,8 @@ export function useUndoableRemove(
   failMessage: string,
   notify: UndoNotifier,
 ): { hiddenIds: ReadonlySet<string>; remove: (id: string, label: string) => void } {
-  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(() => new Set());
+  // Kept across an unmount, because the delete timer is: a tab switch must not bring the row back.
+  const [hiddenIds, setHiddenIds] = useKeptState<ReadonlySet<string>>('undoable-remove', () => new Set());
   // Held in a ref so callers need not memoise their notifier.
   const notifyRef = useRef(notify);
   notifyRef.current = notify;
@@ -36,7 +38,10 @@ export function useUndoableRemove(
       const action = scheduleUndoable(() => {
         commit(id)
           .then((outcome) => {
-            if (outcome === 'queued') notifyRef.current.info(QUEUED_WRITE_MESSAGE);
+            if (outcome !== 'queued') return;
+            // The store has dropped the row. If the queued delete fails later, the row must be able to show again.
+            unhide();
+            notifyRef.current.info(QUEUED_WRITE_MESSAGE);
           })
           .catch((e: unknown) => {
             unhide();
@@ -53,7 +58,7 @@ export function useUndoableRemove(
         UNDO_WINDOW_MS,
       );
     },
-    [commit, failMessage],
+    [commit, failMessage, setHiddenIds],
   );
 
   return { hiddenIds, remove };

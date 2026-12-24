@@ -157,13 +157,14 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
         role="group"
         aria-label={stepTitle}
         data-focus-sink
+        data-toast-modal
         className={cn(
           'relative my-auto mx-auto w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-hidden rounded-2xl border border-border-light',
           'bg-bg-primary shadow-2xl flex flex-col items-center text-center',
         )}
       >
-        {/* Close button */}
-        <div className="absolute top-2 right-2">
+        {/* Close button, above the scroll area below, which is positioned too and comes later. */}
+        <div className="absolute top-2 right-2 z-10">
           <IconButton icon={<X className="w-5 h-5" />} label="Dismiss onboarding" onClick={dismiss} />
         </div>
 
