@@ -32,7 +32,7 @@ import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useListQuery } from '../hooks/useListQuery';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useMountLimit } from '../hooks/useMountLimit';
-import { useKeptPlace } from '../hooks/useScrollReset';
+import { useKeptPlace } from '../hooks/useKeptPlace';
 import SetCard from '../components/features/SetCard';
 import NowNextStrip from '../components/features/NowNextStrip';
 import PhaseHomeActions from '../components/features/PhaseHomeActions';

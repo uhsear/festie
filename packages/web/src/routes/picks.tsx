@@ -49,7 +49,7 @@ import { cn } from '@/lib/utils';
 import { useAnswerFirst } from '../hooks/useAnswerFirst';
 import { useMountLimit } from '../hooks/useMountLimit';
 import { useRevealShift } from '../hooks/useRevealShift';
-import { useKeptPlace } from '../hooks/useScrollReset';
+import { useKeptPlace } from '../hooks/useKeptPlace';
 
 type PicksViewMode = 'plan' | 'myday' | 'reminders' | 'notes';
 

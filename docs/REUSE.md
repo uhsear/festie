@@ -329,7 +329,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `Sheet` | `packages/web/src/components/ui/Sheet.tsx` | Radix Dialog bottom sheet with drag (useSheetDrag), modal or non-modal, icon, focus return. | `packages/web/src/components/features/PendingSyncSheet.tsx` |
 | `useReturnFocus / useKeyboardTrap` | `packages/web/src/hooks/useReturnFocus.ts, packages/web/src/hooks/useKeyboardTrap.ts` | Restore focus after a Radix dialog; trap focus and Escape for a custom overlay. | `packages/web/src/components/features/Onboarding.tsx` |
 | `useBackCloses` | `packages/web/src/hooks/useBackCloses.ts` | Android Back closes the top layer of an open Radix sheet instead of changing the page. | `packages/web/src/components/ui/Sheet.tsx` |
-| `useKeptPlace / pressTab` | `packages/web/src/hooks/useScrollReset.ts` | Reopens a long list on the row where it was left (mark rows with `data-place`); pressTab scrolls a page that is already open to its top. | `packages/web/src/routes/cards.tsx` |
+| `useKeptPlace / pressTab` | `packages/web/src/hooks/useKeptPlace.ts, packages/web/src/hooks/useScrollReset.ts` | Reopens a long list on the row where it was left (mark rows with `data-place`); pressTab scrolls a page that is already open to its top. | `packages/web/src/routes/cards.tsx` |
 | `useSheetDrag` | `packages/web/src/hooks/useSheetDrag.ts` | Catch, drag and throw for a Radix bottom sheet. | `packages/web/src/components/ui/Sheet.tsx` |
 
 ## Show a toast or undo

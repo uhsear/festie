@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { MouseEvent } from 'react';
-import { leavePage, pressTab, useKeptPlace, useScrollReset } from './useScrollReset';
+import { useKeptPlace } from './useKeptPlace';
+import { leavePage, pressTab, useScrollReset } from './useScrollReset';
 
 describe('useScrollReset', () => {
   let rafCallbacks: FrameRequestCallback[];
