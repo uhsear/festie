@@ -24,6 +24,7 @@ import { getStageBadgeStyle } from '../ui/StageBadge';
 import { useAnswerFirst } from '../../hooks/useAnswerFirst';
 import { useGlide } from '../../hooks/useGlide';
 import { useHaptics } from '../../hooks/useHaptics';
+import { useListQuery } from '../../hooks/useListQuery';
 import { useRevealShift } from '../../hooks/useRevealShift';
 import { useNow } from '../../hooks/useSetStatus';
 import { useStageColor } from '../../hooks/useStageColor';
@@ -72,6 +73,8 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const selectedDay = useFestivalStore((s) => s.selectedDay);
   const activeStages = useFestivalStore((s) => s.activeStages);
   const searchQuery = useFestivalStore((s) => s.searchQuery);
+  // Below md a search folds the controls that do not narrow it, so the first result shows above the tab bar.
+  const phoneSearchFold = useListQuery().trim() !== '' && 'max-md:hidden';
   const setSelectedDay = useFestivalStore((s) => s.setSelectedDay);
   const setActiveStages = useFestivalStore((s) => s.setActiveStages);
   const sets = useFestivalStore((s) => s.sets);
@@ -493,7 +496,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
         )}
 
         {showGroupBy && (
-          <div className="flex items-center gap-2 md:order-2 lg:order-none" role="group" aria-labelledby="cards-group-by">
+          <div className={cn('flex items-center gap-2 md:order-2 lg:order-none', phoneSearchFold)} role="group" aria-labelledby="cards-group-by">
             <span id="cards-group-by" className="text-[length:var(--font-size-14)] text-text-secondary">
               Group by
             </span>
@@ -613,6 +616,8 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
             className={cn(
               'genre-filter-scroll relative min-w-0 w-full md:order-6 md:flex md:items-center md:gap-[var(--space-3)]',
               !filtersOpen && 'md:hidden',
+              // A chosen genre narrows the search, so its row stays to show it and to undo it.
+              activeGenres.length === 0 && phoneSearchFold,
             )}
           >
             <ScrollRow
@@ -657,7 +662,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
           <div
             role="group"
             aria-label={COPY.schedule.daysGoing}
-            className={cn('flex items-center gap-[var(--space-3)] flex-wrap w-full md:order-6', !filtersOpen && 'md:hidden')}
+            className={cn('flex items-center gap-[var(--space-3)] flex-wrap w-full md:order-6', !filtersOpen && 'md:hidden', phoneSearchFold)}
           >
             <span className="type-caption text-text-muted">{COPY.schedule.daysGoing}</span>
             {days.map((day, i) => {
