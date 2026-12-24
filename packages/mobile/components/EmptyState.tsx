@@ -17,7 +17,7 @@ export interface EmptyStateProps {
   /** Optional call-to-action button. */
   action?: { label: string; onPress: () => void };
   /** Optional second action, rendered under the primary one; `ghost` draws it as plain text. */
-  secondaryAction?: { label: string; onPress: () => void; variant?: 'secondary' | 'ghost' };
+  secondaryAction?: { label: string; onPress: () => void; variant?: 'secondary' | 'ghost'; icon?: keyof typeof Ionicons.glyphMap };
   /**
    * The state, drawn as its picture instead of the icon. `loadError` and `offline` also announce the title, with or
    * without the picture. `emptyList` draws nothing: the crew sections that pass it share their screen with others.
@@ -89,7 +89,7 @@ export default function EmptyState({ icon, title, message, action, secondaryActi
       {/* R21: CTA button aqua pill per R3 spec (canonical Button primitive). */}
       {action ? <Button label={action.label} onPress={action.onPress} style={styles.action} /> : null}
       {secondaryAction ? (
-        <Button label={secondaryAction.label} onPress={secondaryAction.onPress} variant={secondaryAction.variant ?? 'secondary'} style={styles.action} />
+        <Button label={secondaryAction.label} onPress={secondaryAction.onPress} variant={secondaryAction.variant ?? 'secondary'} icon={secondaryAction.icon} style={styles.action} />
       ) : null}
     </Content>
   );

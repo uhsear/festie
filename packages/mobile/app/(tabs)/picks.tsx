@@ -925,6 +925,7 @@ function PicksScreen() {
         secondaryAction={{
           label: "Scan a friend's QR",
           variant: 'ghost',
+          icon: 'qr-code-outline',
           onPress: () => router.push({ pathname: '/plan-share', params: { tab: 'scan' } }),
         }}
       />
