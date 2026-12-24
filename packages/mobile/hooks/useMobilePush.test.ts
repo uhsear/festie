@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { useNotificationPrefsStore } from '@festie/shared/stores/notificationPrefsStore';
 
 import {
@@ -329,6 +330,47 @@ describe('useMobilePush', () => {
     h.post.mockRejectedValueOnce(failure({ status: 400 }));
     await relinkPushToken();
     await vi.waitFor(() => expect(render(useMobilePush).registered).toBe(false));
+  });
+});
+
+describe('a reminder report after another device changed the profile', () => {
+  const loaded = (updatedAt: string) =>
+    useFestivalDataStore.setState({ currentProfile: { id: 'p1', userId: 'user-1', festivalId: 'fest-1', picks: {}, notes: {}, updatedAt } });
+
+  beforeEach(async () => {
+    await resetRemindersOnForcedSignOut();
+    h.store.set(SAVED, 'token-1');
+    loaded('v1');
+    await reportLocalRemindersFestival('fest-1', 500);
+    h.post.mockClear();
+  });
+  afterEach(() => useFestivalDataStore.setState({ currentProfile: null }));
+
+  it('goes out once per reloaded version, although the festival and cutoff are unchanged', async () => {
+    await reportLocalRemindersFestival('fest-1', 500);
+    expect(h.post).not.toHaveBeenCalled();
+    loaded('v2');
+    await reportLocalRemindersFestival('fest-1', 500);
+    await reportLocalRemindersFestival('fest-1', 500);
+    expect(h.post).toHaveBeenCalledExactlyOnceWith(
+      '/notifications/token',
+      expect.objectContaining({ localRemindersFestivalId: 'fest-1', localRemindersCoversUntil: 500 }),
+    );
+  });
+
+  it('is tried again after a failed send', async () => {
+    loaded('v2');
+    h.post.mockRejectedValueOnce(failure({ isNetworkError: true }));
+    await reportLocalRemindersFestival('fest-1', 500);
+    await reportLocalRemindersFestival('fest-1', 500);
+    expect(h.post).toHaveBeenCalledTimes(2);
+  });
+
+  it('is not repeated while the phone covers nothing', async () => {
+    await reportLocalRemindersFestival(null);
+    loaded('v2');
+    await reportLocalRemindersFestival(null);
+    expect(h.post).toHaveBeenCalledTimes(1);
   });
 });
 

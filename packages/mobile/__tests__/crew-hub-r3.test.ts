@@ -37,7 +37,9 @@ describe('crew hub design sweep round 3', () => {
 
   it('shows join-code errors under the Join input (R3-57)', () => {
     const view = read('components/crew/CrewNoCrewView.tsx');
-    expect(view.indexOf('{joinError}')).toBeGreaterThan(view.indexOf('accessibilityLabel="Invite code"'));
+    const input = view.indexOf('accessibilityLabel="Invite code or link"');
+    expect(input).toBeGreaterThan(-1);
+    expect(view.indexOf('{joinError}')).toBeGreaterThan(input);
   });
 
   it('uses shared crew copy for badges and common errors (R3-58, R3-59)', () => {

@@ -4,6 +4,7 @@
 import { ensureFestivalProfile } from '../lib/festival-profile.js';
 import { coverLineup } from '../lib/lineup.js';
 import { REMINDER_MINUTE_VALUES } from '../lib/constants.js';
+import { hashSessionToken } from '../lib/crypto-auth';
 import type { RouteDeps } from '../lib/types';
 
 // Id sets derived from a festival's lineup, kept per festival object. The festival cache hands out a new
@@ -147,6 +148,27 @@ export default function createProfilesRoutes(deps: RouteDeps) {
     return sendError(res, 409, 'Profile was modified since your last fetch', ErrorCodes.VERSION_MISMATCH, {
       current: serializeOwnProfile(current, user),
     });
+  }
+
+  // A phone that schedules a festival's reminders itself gets no push for them, so it would miss one added elsewhere.
+  // True when the user's other phones must reload to schedule it.
+  async function resumeReminderPushes(req: any, before: any, after: any): Promise<boolean> {
+    const reminderAdded = Object.entries(after.reminders || {}).some(([id, lead]) => before.reminders?.[id] !== lead);
+    const mustAdded = Object.entries(after.picks || {}).some(([id, pick]) => pick === 'must' && before.picks?.[id] !== 'must');
+    if (!reminderAdded && !mustAdded) return false;
+    try {
+      const phones = await stores.deviceTokens?.clearLocalReminders({
+        userId: after.userId,
+        festivalId: after.festivalId,
+        writer: hashSessionToken(req.userToken),
+        mustOnly: !reminderAdded,
+      });
+      return phones === true;
+    } catch (error: any) {
+      // The profile is saved, so the request must not fail.
+      log.error('reminder push resume failed', { error: error.message, profileId: after.id });
+      return false;
+    }
   }
 
   // PUT and PATCH both accept partial payloads. `picks`, `notes` and `reminders` replace the whole map
@@ -293,6 +315,8 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         maxReminders: Math.min(MAX_ENTRIES, deps.config?.MAX_REMINDERS ?? MAX_ENTRIES),
       });
       if (!profile) return sendError(res, 500, 'Failed to update profile', ErrorCodes.INTERNAL_ERROR);
+      // Before the event below makes the other phones reload, or their new report would be cleared.
+      const reloadPhones = await resumeReminderPushes(req, currentProfile, profile);
 
       log.info('profile:updated', { profileId, userId: req.user.userId, fields: Object.keys(updateFields) });
       const user = await getUserById(profile.userId);
@@ -304,7 +328,8 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         prevUpdatedAt: currentProfile.updatedAt,
         changedFields: {
           picks: nextPicks !== undefined || pickDeltas !== undefined,
-          interests: interestAdd !== undefined || interestRemove !== undefined || interestPriority !== undefined,
+          // Reminders never travel in the event either, and this flag makes the author's devices reload.
+          interests: reloadPhones || interestAdd !== undefined || interestRemove !== undefined || interestPriority !== undefined,
         },
       });
 

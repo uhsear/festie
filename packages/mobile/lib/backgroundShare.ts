@@ -33,6 +33,14 @@ export const BACKGROUND_SHARE_AVAILABLE = requireOptionalNativeModule('ExpoTaskM
 let running: { crewId: string } | null = null;
 let lastSentAt: number | null = null;
 let lastSentCoord: LatLng | null = null;
+let stopRequest: Promise<void> = Promise.resolve();
+
+/** Sign-out calls this first: the stop request needs the session that logout ends. */
+export async function endShareBeforeSignOut(): Promise<void> {
+  useLiveLocationStore.getState().endShare('user');
+  // Bounded, so a dead connection cannot hold up sign-out.
+  await Promise.race([stopRequest, new Promise<void>((resolve) => setTimeout(resolve, 1500))]);
+}
 
 async function stopNativeUpdates(): Promise<void> {
   try {
@@ -99,7 +107,7 @@ function stopRunning(): void {
   const { crewId } = running;
   running = null;
   void stopNativeUpdates();
-  stopLiveFix(crewId).catch(console.warn);
+  stopRequest = stopLiveFix(crewId).catch(console.warn);
 }
 
 function installBackgroundShare(): void {

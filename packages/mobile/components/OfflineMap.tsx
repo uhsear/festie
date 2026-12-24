@@ -836,11 +836,14 @@ export default function OfflineMap({
     setPendingRecenter(false);
   }, []);
   // Close a card whose pin is no longer mapped (deleted, coords removed, crew or
-  // festival changed).
+  // festival changed), and refresh it when the pin was renamed or moved.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- closes the card when its pin is no longer mapped
-    if (place && !findMapPin(place.kind, place.id, allPins)) setPlace(null);
-  }, [place, allPins]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the card is a copy of its pin, so a live change must reach it
+    setPlace((open) => {
+      const pin = open && findMapPin(open.kind, open.id, allPins);
+      return open && pin ? { ...placeFromPin(pin), swap: open.swap } : null;
+    });
+  }, [allPins]);
   // Leaving the interactive map (authoring, placing) or switching festival drops the card and any Nearest.
   // Coming back must not: a chip tap ends placement and leaves its answer in the same update.
   // Only a festival switch ends the way too: its target can be a place of the old festival.

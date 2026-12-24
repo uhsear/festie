@@ -27,7 +27,9 @@ describe('crew Find tab after the festival', () => {
     expect(photos).toContain('if (editing && !readOnly) {');
     expect(photos).toContain('if (readOnly) return null;');
     const pencil = photos.indexOf('accessibilityLabel="Edit crew photo album link"');
-    expect(photos.lastIndexOf('{readOnly ? null : (', pencil)).toBeGreaterThan(photos.indexOf('label="Open crew photo album"'));
+    const open = photos.indexOf('accessibilityLabel="Open crew photo album"');
+    expect(open).toBeGreaterThan(-1);
+    expect(photos.lastIndexOf('{readOnly ? null : (', pencil)).toBeGreaterThan(open);
   });
 
   it('drops the meeting points section only once the past points loaded and there are none', () => {
