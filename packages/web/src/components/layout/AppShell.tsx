@@ -351,6 +351,8 @@ export default function AppShell() {
               'content-area',
               'flex-1 overflow-auto px-4 sm:px-6 py-4 short:pt-2',
               '[-webkit-overflow-scrolling:touch] [overscroll-behavior-y:contain]',
+              // A focused control scrolls clear of a docked bar, with 6px for its focus ring.
+              'scroll-pb-[calc(var(--sticky-bar-h,0px)+6px)]',
             )}
           >
             <Suspense fallback={<RouteFallback />}>
