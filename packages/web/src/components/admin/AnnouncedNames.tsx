@@ -71,7 +71,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 
 const FIELD =
-  'px-2 py-1.5 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua';
+  'px-2 py-1.5 min-h-11 rounded-xl bg-bg-primary border border-border-input text-base md:text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua';
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 const SMALL_BUTTON = `px-3 py-1.5 min-h-11 rounded-xl bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium ${FOCUS}`;
 

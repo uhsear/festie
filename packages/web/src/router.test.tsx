@@ -1,9 +1,12 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, renderHook, screen } from '@testing-library/react';
 import { useAuthStore } from '@festie/shared';
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { FestivalSet } from '@festie/shared/types';
+import type { ArtistSheetTarget } from '@festie/shared/utils/artistSheet';
 import { Suspense } from 'react';
+import { usePageBackCloses } from './hooks/usePageBackCloses';
 import { leavePage } from './hooks/useScrollReset';
 import { watchLeaving } from './lib/pageLeaving';
 import { holdChunkErrorWhileLeaving, lazyRouteComponent, prefetchMainRoutes, router } from './router';
@@ -226,6 +229,30 @@ describe('return to a page', () => {
     expect(useUIStore.getState().detailSet).toBe(detailSet);
     router.history.back();
     await vi.waitFor(() => expect(useUIStore.getState()).toMatchObject({ detailSet: null, detailAutoSpotify: false }));
+    stop();
+  });
+
+  it('closes the artist sheet and the shell overlays on a Back that changes the page, and not on a link or a refused Back', async () => {
+    const stop = router.history.subscribe(router.load);
+    const closeOverlay = vi.fn();
+    const overlay = renderHook(() => usePageBackCloses(closeOverlay));
+    await router.navigate({ to: '/forgot-password' });
+    useArtistSheetStore.getState().open({} as ArtistSheetTarget);
+    await router.navigate({ to: '/reset-password' });
+    const unblock = router.history.block({ blockerFn: () => true, enableBeforeUnload: false });
+    const pops = vi.fn();
+    window.addEventListener('popstate', pops);
+    router.history.back();
+    await vi.waitFor(() => expect(pops).toHaveBeenCalledTimes(2));
+    window.removeEventListener('popstate', pops);
+    unblock();
+    expect(useArtistSheetStore.getState().isOpen).toBe(true);
+    expect(closeOverlay).not.toHaveBeenCalled();
+    router.history.back();
+    await vi.waitFor(() => expect(useArtistSheetStore.getState().isOpen).toBe(false));
+    expect(closeOverlay).toHaveBeenCalledTimes(1);
+    overlay.unmount();
+    useArtistSheetStore.setState({ target: null });
     stop();
   });
 });
