@@ -33,8 +33,6 @@ interface AccountHistorySectionProps {
 export default function AccountHistorySection({ refreshSignal = 0 }: AccountHistorySectionProps) {
   const t = useTokens();
   const styles = useStyles();
-  // Theme tokens keep the top-three ring visible on Daylight (fixed pastels were 1.5:1).
-  const medal = [t.colors.accent.amber, t.colors.text.secondary, t.colors.text.muted] as const;
   const reduceMotion = useReduceMotion();
   const largeText = useLargeText();
   const router = useRouter();
@@ -270,28 +268,22 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
               RATING_LABEL[a.bestRating] ?? `${a.bestRating}/5`,
               ...(a.timesRated > 1 ? [`rated ${a.timesRated} times`] : []),
             ];
-            const rating = (
-              <View style={styles.artistMetaWrap}>
-                <Ionicons
-                  name={RATING_IONICON[a.bestRating] ?? 'trophy'}
-                  size={t.iconSize.xs}
-                  color={t.colors.text.secondary}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                />
-                <Text style={styles.artistMeta}>{facts.join(' · ')}</Text>
-              </View>
-            );
+            const rating = <Text style={styles.artistMeta}>{facts.join(' · ')}</Text>;
             return (
               <ArtistNameRow
                 key={a.artist}
                 name={a.artist}
-                detail={[`number ${i + 1}`, ...facts].join(', ')}
+                detail={facts.join(', ')}
                 style={[styles.artistRow, i === topArtists.length - 1 && styles.lastRow]}
               >
-                <View style={[styles.rank, i < 3 && { borderColor: medal[i] }]}>
-                  <Text style={styles.rankText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{i + 1}</Text>
-                </View>
+                {/* The rating leads, not a rank: equal ratings have no order. */}
+                <Ionicons
+                  name={RATING_IONICON[a.bestRating] ?? 'trophy'}
+                  size={t.iconSize.compact}
+                  color={t.colors.text.secondary}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
                 <View style={styles.artistCell}>
                   <Text style={styles.artistName} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                     {a.artist}
@@ -448,30 +440,12 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[2],
     minHeight: t.minTarget,
   },
-  rank: {
-    width: 24,
-    height: 24,
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rankText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
   artistCell: {
     flex: 1,
   },
   artistName: {
     ...typeStyle('body'),
     color: t.colors.text.primary,
-  },
-  artistMetaWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
   },
   artistMeta: {
     ...typeStyle('caption'),

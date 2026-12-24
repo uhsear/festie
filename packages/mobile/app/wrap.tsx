@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { View, Text, ScrollView, FlatList, Share, useWindowDimensions, type HostInstance, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
+import { View, Text, ScrollView, FlatList, Platform, Share, useWindowDimensions, type HostInstance, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import * as Linking from 'expo-linking';
@@ -42,7 +42,7 @@ import LoadErrorState from '../components/LoadErrorState';
 import SectionLabel from '../components/SectionLabel';
 import SegmentedControl from '../components/SegmentedControl';
 import { Skeleton, SkeletonGroup } from '../components/Skeleton';
-import { ArtistNameButton } from '../components/ArtistName';
+import { ArtistNameRow } from '../components/ArtistName';
 import CrewWrapPoster, { type CrewWrapData } from '../components/CrewWrapPoster';
 import WrapCardPoster from '../components/wrap/WrapCardPoster';
 
@@ -320,43 +320,55 @@ export default function WrapScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}
       >
         <View style={styles.posterBlock}>
-          <Animated.FlatList
-            // Remount on a size change (rotation, split view) so the list opens on the current card, not a stale pixel offset.
-            key={`${view.width}x${cardW}`}
-            ref={cardListRef}
-            initialScrollIndex={Math.min(cardIndex, cards.length - 1)}
-            data={view.height > 0 ? cards : []}
-            horizontal
-            snapToInterval={cardStep}
-            decelerationRate="fast"
-            disableIntervalMomentum
-            contentContainerStyle={{ paddingHorizontal: (view.width - cardStep) / 2 }}
-            showsHorizontalScrollIndicator={false}
-            keyExtractor={(c) => c.kind}
-            onScroll={onPagerScroll}
-            // A fresh list opens on the current card without a scroll event.
-            onLayout={() => {
-              pagerX.value = Math.min(cardIndex, cards.length - 1) * cardStep;
-            }}
-            onMomentumScrollEnd={(e) => {
-              if (!atSnapPoint(e.nativeEvent.contentOffset.x / cardStep)) return;
-              settleCard(Math.max(0, Math.min(Math.round(e.nativeEvent.contentOffset.x / cardStep), cards.length - 1)));
-            }}
-            getItemLayout={(_, i) => ({ length: cardStep, offset: cardStep * i, index: i })}
-            renderItem={({ item, index }) => (
+          <View>
+            <Animated.FlatList
+              // Remount on a size change (rotation, split view) so the list opens on the current card, not a stale pixel offset.
+              key={`${view.width}x${cardW}`}
+              ref={cardListRef}
+              initialScrollIndex={Math.min(cardIndex, cards.length - 1)}
+              data={view.height > 0 ? cards : []}
+              horizontal
+              snapToInterval={cardStep}
+              decelerationRate="fast"
+              disableIntervalMomentum
+              contentContainerStyle={{ paddingHorizontal: (view.width - cardStep) / 2 }}
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(c) => c.kind}
+              onScroll={onPagerScroll}
+              // A fresh list opens on the current card without a scroll event.
+              onLayout={() => {
+                pagerX.value = Math.min(cardIndex, cards.length - 1) * cardStep;
+              }}
+              onMomentumScrollEnd={(e) => {
+                if (!atSnapPoint(e.nativeEvent.contentOffset.x / cardStep)) return;
+                settleCard(Math.max(0, Math.min(Math.round(e.nativeEvent.contentOffset.x / cardStep), cards.length - 1)));
+              }}
+              getItemLayout={(_, i) => ({ length: cardStep, offset: cardStep * i, index: i })}
+              renderItem={({ item, index }) => (
+                <View
+                  style={{ width: cardStep }}
+                  accessible
+                  accessibilityLabel={`Card ${index + 1} of ${cards.length}. ${wrapCardShareText(item, festivalName).replace(/\n/g, '. ')}`}
+                >
+                  <PagerCard index={index} x={pagerX} step={cardStep} width={cardW} still={reduceMotion}>
+                    <PosterPreview width={cardW}>
+                      <WrapCardPoster card={item} festivalName={festivalName} byline={byline} handle={handle} />
+                    </PosterPreview>
+                  </PagerCard>
+                </View>
+              )}
+            />
+            {/* iOS holds the back swipe until the pager under the finger lets go, which it never does.
+                A touch that starts on this strip does not reach the pager. */}
+            {Platform.OS === 'ios' ? (
               <View
-                style={{ width: cardStep }}
-                accessible
-                accessibilityLabel={`Card ${index + 1} of ${cards.length}. ${wrapCardShareText(item, festivalName).replace(/\n/g, '. ')}`}
-              >
-                <PagerCard index={index} x={pagerX} step={cardStep} width={cardW} still={reduceMotion}>
-                  <PosterPreview width={cardW}>
-                    <WrapCardPoster card={item} festivalName={festivalName} byline={byline} handle={handle} />
-                  </PosterPreview>
-                </PagerCard>
-              </View>
-            )}
-          />
+                style={styles.backSwipeEdge}
+                collapsable={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+            ) : null}
+          </View>
           <View style={[styles.dots, styles.posterInset]}>
             {cards.map((c, i) => (
               <AppPressable
@@ -417,18 +429,24 @@ export default function WrapScreen() {
         {allSorted.length > 0 ? (
           <View onLayout={onRatedLayout}>
             <SectionLabel>Everything you rated</SectionLabel>
-            {(showAllRated ? allSorted : allSorted.slice(0, RATED_PREVIEW_ROWS)).map((s) => (
-              <View key={s.setId} style={styles.allRow}>
+            {(showAllRated ? allSorted : allSorted.slice(0, RATED_PREVIEW_ROWS)).map((s, i, shown) => (
+              <ArtistNameRow
+                key={s.setId}
+                name={artistOf(s)}
+                detail={[RATING_LABEL[s.rating] ?? `${s.rating}/5`, s.stageName].filter(Boolean).join(', ')}
+                style={[styles.allRow, i === shown.length - 1 && styles.allRowLast]}
+              >
                 <RatingTag rating={s.rating} compact />
-                <View style={styles.allArtistCell}>
-                  <ArtistNameButton name={artistOf(s)} textStyle={styles.allArtistText} numberOfLines={2} />
-                </View>
+                <Text style={styles.allArtistText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  {artistOf(s)}
+                </Text>
                 {s.stageName ? (
                   <Text style={styles.allStage} numberOfLines={1}>
                     {s.stageName}
                   </Text>
                 ) : null}
-              </View>
+                <Ionicons name="chevron-forward" size={iconSize.xs} color={t.colors.text.muted} />
+              </ArtistNameRow>
             ))}
             {allSorted.length > RATED_PREVIEW_ROWS ? (
               <Button
@@ -876,13 +894,19 @@ function CrewWrapTab({
             {wrap.setsSeenTogether.length > 0 ? (
               <View onLayout={(e) => { seenListY.current = e.nativeEvent.layout.y; }}>
                 <SectionLabel>{LOVED_SECTION_LABEL}</SectionLabel>
-                {(showAllSets ? wrap.setsSeenTogether : wrap.setsSeenTogether.slice(0, RATED_PREVIEW_ROWS)).map((set) => (
-                  <View key={set.setId} style={styles.allRow}>
-                    <View style={styles.allArtistCell}>
-                      <ArtistNameButton name={artistOf(set)} textStyle={styles.allArtistText} numberOfLines={2} />
-                    </View>
+                {(showAllSets ? wrap.setsSeenTogether : wrap.setsSeenTogether.slice(0, RATED_PREVIEW_ROWS)).map((set, i, shown) => (
+                  <ArtistNameRow
+                    key={set.setId}
+                    name={artistOf(set)}
+                    detail={lovedByLabel(set.count)}
+                    style={[styles.allRow, i === shown.length - 1 && styles.allRowLast]}
+                  >
+                    <Text style={styles.allArtistText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      {artistOf(set)}
+                    </Text>
                     <Text style={styles.seenCount}>{lovedByLabel(set.count)}</Text>
-                  </View>
+                    <Ionicons name="chevron-forward" size={iconSize.xs} color={t.colors.text.muted} />
+                  </ArtistNameRow>
                 ))}
                 {wrap.setsSeenTogether.length > RATED_PREVIEW_ROWS ? (
                   <Button
@@ -1172,14 +1196,16 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[3],
+    minHeight: 44,
     paddingVertical: t.spacing[2],
     borderBottomWidth: 1,
     borderBottomColor: t.colors.border.default,
   },
-  allArtistCell: { flex: 1 },
+  allRowLast: { borderBottomWidth: 0 },
   allArtistText: {
     ...typeStyle('caption'),
     color: t.colors.text.primary,
+    flex: 1,
   },
   allStage: {
     ...typeStyle('caption'),
@@ -1223,6 +1249,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[3],
     marginHorizontal: -t.spacing[4],
   },
+  backSwipeEdge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 20 },
   posterInset: { marginHorizontal: t.spacing[4] },
   tabBar: {
     margin: t.spacing[4],

@@ -269,6 +269,15 @@ describe('buildWrapCards', () => {
     expect(cards[1]!.rows).toHaveLength(2);
   });
 
+  it('names no number 1 when the top rating is shared, and counts every set that has it', () => {
+    const all = [5, 5, 5, 5, 5, 5, 4].map((rating, i) => rated({ setId: `s${i}`, rating }));
+    const stats = { totalRated: 7, avgRating: 4.9, stagesVisited: 1, daysAttended: 1, totalHours: 7 };
+    const card = buildWrapCards(wrap({ topSets: all.slice(0, 5), allRatings: all, stats }))[0]!;
+    expect(card).toMatchObject({ kind: 'top', headline: 'sets rated Fire', dominant: { value: '6', label: 'sets rated Fire' } });
+    expect(card.sub).toBeUndefined();
+    expect(card.rows).toHaveLength(5);
+  });
+
   it('uses the singular for one rated set and "Unknown artist" for a missing artist', () => {
     const top = [rated({ setId: 'x', rating: 5, artist: null })];
     const card = buildWrapCards(
@@ -476,18 +485,12 @@ describe('historyFacts', () => {
     totalRated: 3, avgRating: 4.5, stagesVisited: 2, daysAttended: 2, totalHours: 5,
   };
 
-  it('lists the facts of one festival in order', () => {
-    expect(historyFacts(row)).toEqual(['3 rated', 'avg 4.5 of 5', '2 stages', '2 days', '5.0 hours']);
+  it('says only what was rated, with no average, stage, day or hour count', () => {
+    expect(historyFacts(row)).toEqual(['3 sets rated']);
   });
 
-  it('uses the singular for one, and leaves out an unknown average', () => {
-    expect(historyFacts({ ...row, totalRated: 1, avgRating: null, stagesVisited: 1, daysAttended: 1, totalHours: 1 })).toEqual([
-      '1 rated', '1 stage', '1 day', '1 hour',
-    ]);
-  });
-
-  it('counts unknown hours as zero', () => {
-    expect(historyFacts({ ...row, totalHours: null })).toContain('0.0 hours');
+  it('uses the singular for one', () => {
+    expect(historyFacts({ ...row, totalRated: 1 })).toEqual(['1 set rated']);
   });
 });
 
