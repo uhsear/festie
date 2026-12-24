@@ -17,10 +17,10 @@
     list-style: none;
   }
 
-  /* The browser default is a 2px groove box that cannot shrink below its content. */
+  /* Preflight is off, so a fieldset would keep the browser's grooved box and its content-sized minimum width. */
   fieldset {
-    border: 0;
     min-width: 0;
+    border: 0;
   }
 }
 
