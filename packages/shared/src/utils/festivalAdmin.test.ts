@@ -6,6 +6,7 @@ import {
   shiftSetTimes,
   countFestivalChanges,
   describeVersionDifferences,
+  festivalRequiredErrors,
   festivalStatusLine,
   describeDeleteImpact,
   describeHeldChange,
@@ -25,6 +26,17 @@ const set = (id: string, over: Partial<EditableSet> = {}): EditableSet => ({
   startTime: '20:00',
   endTime: '21:00',
   ...over,
+});
+
+describe('festivalRequiredErrors', () => {
+  it('names each field a save needs, and counts spaces as empty', () => {
+    expect(festivalRequiredErrors({ name: ' ', timeZone: null })).toEqual({
+      name: 'Festival name is required.',
+      location: 'Location is required.',
+      timeZone: "Choose the festival's time zone.",
+    });
+    expect(festivalRequiredErrors({ name: 'Fest', location: 'Here', timeZone: 'UTC' })).toEqual({ name: null, location: null, timeZone: null });
+  });
 });
 
 describe('sortLineup', () => {

@@ -59,6 +59,19 @@ type EditableLineupEntry = {
   linkedSetIds?: string[];
 };
 
+/** The message beside each field a save needs, or null once that field is filled. */
+export function festivalRequiredErrors(f: Pick<EditableFestival, 'name' | 'location' | 'timeZone'>): {
+  name: string | null;
+  location: string | null;
+  timeZone: string | null;
+} {
+  return {
+    name: f.name?.trim() ? null : 'Festival name is required.',
+    location: f.location?.trim() ? null : 'Location is required.',
+    timeZone: f.timeZone ? null : "Choose the festival's time zone.",
+  };
+}
+
 /** Everything an editor can change on an entry, so any edit makes the signatures differ. */
 function lineupSignature(lineup: EditableLineupEntry[] | undefined): string {
   return JSON.stringify(
