@@ -54,6 +54,6 @@ describe('tab controls', () => {
   });
 
   it('CrewMyDays names the day after the visible answer', () => {
-    expect(read('components/CrewMyDays.tsx')).toContain('a11yLabel: `${option.label}, ${formatDayChip(day).label}`');
+    expect(read('components/CrewMyDays.tsx')).toContain('a11yLabel: `${option.label}, ${formatDayChip(day).a11y}`');
   });
 });

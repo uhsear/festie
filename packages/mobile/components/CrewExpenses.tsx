@@ -828,7 +828,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
           onRetry={() => void loadExpenses(crewId).catch(() => {})}
         />
       ) : expenses.length === 0 ? (
-        <Text style={styles.fieldLabel}>No expenses yet.</Text>
+        <>
+          <Text style={styles.fieldLabel}>No expenses yet.</Text>
+          <Text style={styles.fieldLabel}>{crewFormCopy.expense.emptyHint}</Text>
+        </>
       ) : visibleExpenses.length === 0 ? (
         <Text style={styles.empty}>Nothing spent yet.</Text>
       ) : (

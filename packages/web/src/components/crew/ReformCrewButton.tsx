@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { Users } from 'lucide-react';
+import { Redo2 } from 'lucide-react';
 import { useCrewStore } from '@festie/shared/stores';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import type { ReformCrewResponse } from '@festie/shared/types';
@@ -69,7 +69,7 @@ export default function ReformCrewButton({ crewId, sourceFestivalId, crewName }:
   return (
     <>
       <Button variant="secondary" fullWidth className="min-h-11" onClick={() => setOpen(true)}>
-        <Users className="w-4 h-4" aria-hidden="true" /> {COPY.crewReform.action}
+        <Redo2 className="w-4 h-4" aria-hidden="true" /> {COPY.crewReform.action}
       </Button>
       <Dialog
         open={open}

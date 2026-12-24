@@ -273,14 +273,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
       <View style={styles.header}>
         <SectionLabel style={styles.headerLabel}>Crew status</SectionLabel>
         {!readOnly ? (
-          <AppPressable
-            style={styles.headerButton}
-            onPress={() => setShowPresets(true)}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-          >
-            <Text style={styles.headerButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{mine ? 'Update mine' : 'Share status'}</Text>
-          </AppPressable>
+          <Button variant="secondary" size="sm" label={mine ? 'Update mine' : 'Share status'} onPress={() => setShowPresets(true)} />
         ) : null}
       </View>
 
@@ -502,20 +495,6 @@ const useStyles = makeStyles((t) => ({
   },
   // No margins: the label shares its centre line with the button, and the container has a gap.
   headerLabel: { marginTop: 0, marginBottom: 0 },
-  headerButton: {
-    justifyContent: 'center',
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[2],
-    minHeight: 44, // WCAG 2.5.5 / Apple HIG minimum touch target
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.input,
-  },
-  headerButtonText: {
-    ...typeStyle('caption'),
-    color: t.colors.accent.aqua,
-  },
   banner: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,

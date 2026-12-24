@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View, Text, type TextInputInstance, Alert, Platform, Linking, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -43,6 +43,7 @@ import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
 import RowActions from './RowActions';
 import CrewFormSheet from './crew/CrewFormSheet';
+import { useStyles as useCrewStyles } from './crew/styles';
 import { crewFormStyles } from './crew/formStyles';
 
 // F4: capture the device's current GPS position via expo-location to fill
@@ -74,6 +75,10 @@ interface CrewMeetingPointsProps {
   onEmptyChange?: (empty: boolean) => void;
   /** Width of the column that holds the list; without it, the list spans the window. */
   columnWidth?: number | null;
+  /** The section title. It stands here so the add button can share its row. */
+  heading?: ReactNode;
+  /** The saved Home Base card, drawn between the title and the points. */
+  homeBase?: ReactNode;
 }
 
 /** The sign of a meeting point type. The meet-up flag is drawn, the rest are Ionicons. */
@@ -108,12 +113,15 @@ export default function CrewMeetingPoints({
   onDone,
   onEmptyChange,
   columnWidth,
+  heading,
+  homeBase,
 }: CrewMeetingPointsProps) {
   const t = useTokens();
   const pickerTheme = useUIStore((s) => s.theme) === 'daylight' ? 'light' : 'dark';
   const router = useRouter();
   const haptics = useHaptics();
   const styles = useStyles();
+  const crewStyles = useCrewStyles();
 
   // Anchor a recurring point's time-of-day in the festival's zone when known,
   // else the device-local frame (resolveFestivalTimeZone returns undefined).
@@ -838,23 +846,30 @@ export default function CrewMeetingPoints({
 
   return (
     <View style={styles.container}>
+      {formOnly ? null : (
+        <>
+          <View style={crewStyles.sectionHead}>
+            {heading}
+            {readOnly || showForm ? null : (
+              <Button
+                variant={inviteCardShown ? 'secondary' : 'primary'}
+                icon="add"
+                label="Add meeting point"
+                size="sm"
+                onPress={openCreate}
+                accessibilityLabel="Add meeting point"
+              />
+            )}
+          </View>
+          {homeBase}
+        </>
+      )}
       {readOnly ? (
         <Text style={styles.toggleHint}>{crewFormCopy.readOnly}</Text>
       ) : !formOnly ? (
-        <>
-          {showForm ? null : (
-            <Button
-              variant={inviteCardShown ? 'secondary' : 'primary'}
-              icon="add"
-              label="Add meeting point"
-              onPress={openCreate}
-              accessibilityLabel="Add meeting point"
-            />
-          )}
-          <CrewFormSheet visible={showForm} title={formTitle} onClose={closeForm} footer={formButton}>
-            {formFields}
-          </CrewFormSheet>
-        </>
+        <CrewFormSheet visible={showForm} title={formTitle} onClose={closeForm} footer={formButton}>
+          {formFields}
+        </CrewFormSheet>
       ) : showForm ? (
         <View style={styles.formBox}>
           <View style={styles.formHeader}>

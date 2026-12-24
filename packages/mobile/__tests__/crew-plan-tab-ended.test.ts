@@ -86,6 +86,10 @@ describe('crew lists on an archived festival', () => {
     );
   });
 
+  it('Money says what it does while a live crew has no expenses', () => {
+    expect(expenses).toMatch(/>No expenses yet\.<\/Text>\s*<Text style=\{styles\.fieldLabel\}>\{crewFormCopy\.expense\.emptyHint\}<\/Text>/);
+  });
+
   it('Money names the currency only next to amounts', () => {
     expect(expenses).toMatch(/\) : expenses\.length > 0 \? \(\s*<Text style=\{styles\.splitHint\}>Amounts in \{currency\}<\/Text>\s*\) : null\}/);
   });
