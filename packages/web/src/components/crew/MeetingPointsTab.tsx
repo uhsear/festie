@@ -23,11 +23,13 @@ import {
   meetingPointPrefill,
   parseMeetingPointPrefillSearch,
   placeFromMeetingPointPrefill,
+  queuedMeetingPointEdit,
   type MapPlace,
 } from '@festie/shared/utils';
 import { useCurrentPosition } from '@festie/shared/hooks';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useToast } from '../../lib/toastContext';
+import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import MeetingPointCard from './MeetingPointCard';
 import MeetingPointForm from './MeetingPointForm';
 import PastMeetingPointCard from './PastMeetingPointCard';
@@ -47,7 +49,7 @@ import {
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { meetingPointKind } from '@festie/shared/constants';
 import { dropInFlightRow, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../../lib/queryPersist';
-import { changedMeetingPointFields, mergeMeetingPointEdit } from '@festie/shared/utils/crewWrites';
+import { changedMeetingPointFields } from '@festie/shared/utils/crewWrites';
 import { isInFlight, rowKey, withoutFlag } from '@festie/shared/utils/inFlightRows';
 import CrewStatus from './CrewStatus';
 import LiveLocationControls from './LiveLocationControls';
@@ -171,10 +173,7 @@ export default function MeetingPointsTab({
   const labelInputRef = useRef<HTMLInputElement>(null);
   // Minute tick so a point moves to Past without a reload.
   const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, []);
+  useVisibleInterval(() => setNowMs(Date.now()), 60_000);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const { label, location, stageRef, type, meetAt, recursDaily, coords } = form;
@@ -338,7 +337,7 @@ export default function MeetingPointsTab({
       const outcome = writeOutcomeOf(result);
       if (outcome === 'queued') {
         qc.setQueryData<CrewMeetingPoint[]>(['meeting-points', crewId], (old) =>
-          old?.map((p) => (p.id === id ? { ...mergeMeetingPointEdit(p, payload), _optimistic: true } : p)),
+          old?.map((p) => (p.id === id ? { ...queuedMeetingPointEdit(p, payload), _optimistic: true } : p)),
         );
       } else {
         qc.invalidateQueries({ queryKey: ['meeting-points', crewId] });
@@ -632,7 +631,7 @@ export default function MeetingPointsTab({
         />
       )}
 
-      <div id="meeting-points-panel">
+      <div id="meeting-points-panel" className="space-y-3">
       {view === 'map' && (
         <>
         {!readOnly && (

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import { buildAll, buildLegalCss, INLINE_LEGAL_PAGES } from '../scripts/build-legal-css';
+import { pictureHtml } from '../lib/brand-html';
 import { PAGE_THEME_CSP_HASH, PAGE_THEME_SCRIPT } from '../lib/page-theme-script';
 import { headSnippet } from '../lib/design-css';
 import { LEGAL_PAGES } from '../lib/legal-pages';
@@ -73,9 +74,10 @@ describe('static page design', () => {
     assert.ok(ratio(colorsDaylight.accent.aqua, colorsDaylight.bg.primary) >= 4.5);
   });
 
-  it('offline page draws the mark inline and makes no off-origin request', () => {
+  it('offline page draws its picture inline and makes no off-origin request', () => {
     const html = read('offline.html');
-    assert.match(html, /<svg[^>]*aria-label="Festie"/);
+    assert.ok(html.includes(pictureHtml('offline')));
+    assert.doesNotMatch(html, /<img|<picture/);
     assert.doesNotMatch(html, /(?:src|href)="https?:/);
     assert.match(html, /<a class="ds-cta" href="">Retry<\/a>/);
     assert.match(html, /<meta name="robots" content="noindex">/);

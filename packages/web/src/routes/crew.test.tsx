@@ -1,3 +1,4 @@
+import { Profiler } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, within, act, waitFor } from '@testing-library/react';
 import { createTestQueryClient, renderWithQueryClient } from '../test-utils';
@@ -465,6 +466,40 @@ describe('CrewView', () => {
     client.setQueryData(['polls', crewId], [{ id: 'p1', closed: false }, { id: 'p2', closed: true }]);
     renderWithQueryClient(<CrewView />, client);
     expect(storeState.markCrewBadgeSeen).toHaveBeenCalledWith(crewId, { pollIds: ['p1'] });
+  });
+
+  it.each([
+    [0, 0],
+    [-7.25, -725],
+  ])('marks my balance of %s seen on the Money tab', (balance, cents) => {
+    h.search = { tab: 'money' };
+    crewWithActive();
+    const client = createTestQueryClient({ queries: { retry: false, staleTime: Infinity } });
+    client.setQueryData(['expense-balances', 'c1'], [{ userId: 'u1', balance }]);
+    renderWithQueryClient(<CrewView />, client);
+    expect(storeState.markCrewBadgeSeen).toHaveBeenCalledWith('c1', { balanceCents: cents });
+  });
+
+  it('does not re-render the page on a crewmate vote', async () => {
+    h.search = { tab: 'find' };
+    crewWithActive();
+    const client = createTestQueryClient({ queries: { retry: false, staleTime: Infinity } });
+    const poll = { id: 'p1', closed: false, votes: [] as { user_id: string }[] };
+    client.setQueryData(['polls', 'c1'], [poll]);
+    client.setQueryData(['expense-balances', 'c1'], [{ userId: 'u1', balance: 0 }]);
+    const onRender = vi.fn();
+    renderWithQueryClient(
+      <Profiler id="crew" onRender={onRender}>
+        <CrewView />
+      </Profiler>,
+      client,
+    );
+    const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+    await settle();
+    onRender.mockClear();
+    client.setQueryData(['polls', 'c1'], [{ ...poll, votes: [{ user_id: 'u2' }] }]);
+    await settle();
+    expect(onRender).not.toHaveBeenCalled();
   });
 
   it('shows the plan links and Polls heading on the Plan tab, not in the setup footer', () => {

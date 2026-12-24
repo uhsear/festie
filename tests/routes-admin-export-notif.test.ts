@@ -51,8 +51,9 @@ function makeDeps(overrides: any = {}) {
       RATE_LIMITED: 'RATE_LIMITED',
       MISSING_FIELD: 'MISSING_FIELD',
       SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+      LAST_ORG_OWNER: 'LAST_ORG_OWNER',
     },
-    userAuth: (req: any, res: any, next: any) => {
+    userAuth:(req: any, res: any, next: any) => {
       req.userId = 'user-1';
       req.user = { userId: 'user-1' };
       next();
@@ -220,6 +221,7 @@ function makeDeps(overrides: any = {}) {
         invalidatePendingEmailChanges: mock.fn(async () => {}),
         invalidateResetTokens: mock.fn(async () => {}),
       },
+      organizations: { lastOwnerOrganizationNames: mock.fn(async () => []) },
       pool: {
         query: mock.fn(async () => ({ rows: [] })),
         totalCount: 10,
@@ -1198,6 +1200,17 @@ describe('routes/admin-users.js', () => {
     assert.equal(res.body.data.success, true);
     assert.equal(deps.stores.auditLog.insert.mock.calls.length, 1);
     assert.ok(deps.invalidateUserSessions.mock.calls.length > 0);
+  });
+
+  test('DELETE /users/:id refuses the last owner of an organization and changes nothing', async () => {
+    const { app, deps } = await buildUserRouter();
+    deps.stores.organizations.lastOwnerOrganizationNames = mock.fn(async () => ['Venue X', 'Venue Y']);
+    const res = await request(app).delete('/users/user-2').expect(409);
+    assert.equal(res.body.error.code, 'LAST_ORG_OWNER');
+    assert.match(res.body.error.message, /only owner of Venue X, Venue Y/);
+    assert.deepEqual(deps.stores.organizations.lastOwnerOrganizationNames.mock.calls[0].arguments, ['user-2']);
+    assert.equal(deps.stores.profiles.deleteByUserId.mock.calls.length, 0);
+    assert.equal(deps.stores.users.hardDelete.mock.calls.length, 0);
   });
 
   test('DELETE /users/:id returns 404 for missing user', async () => {

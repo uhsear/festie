@@ -26,7 +26,7 @@ interface CrewMyDaysProps {
   columnWidth?: number | null;
 }
 
-/** "Your days": one Going / Maybe / Not going control per festival day. Tap the selected answer to clear it. */
+/** "Which days are you going?": one Going / Maybe / Not going control per festival day. Tap the selected answer to clear it. */
 export default function CrewMyDays({ crewId, myUserId, days, columnWidth }: CrewMyDaysProps) {
   const styles = useStyles();
   const index = useCrewDaysIndex();
@@ -59,16 +59,16 @@ export default function CrewMyDays({ crewId, myUserId, days, columnWidth }: Crew
   return (
     <View style={styles.card}>
       <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
-        Your days
+        Which days are you going?
       </Text>
       {days.map((day, dayIndex) => {
         const chip = formatDayChip(day);
         const current = index.get(myUserId)?.get(dayIndex);
-        const dayOfMonth = Number(day.date?.slice(8, 10)) || '';
+        const date = chip.date ?? (Number(day.date?.slice(8, 10)) || null);
         return (
           <View key={day.id} style={[styles.dayRow, stacked && styles.dayRowStacked]}>
             <Text style={[styles.dayLabel, !stacked && styles.dayColumn]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {`${dayShortLabel(day, dayIndex)} ${dayOfMonth}`.trim()}
+              {[dayShortLabel(day, dayIndex), date].filter(Boolean).join(stacked ? ', ' : '\n')}
             </Text>
             <View style={!stacked && styles.control}>
               <SegmentedControl<Choice>

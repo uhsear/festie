@@ -2,7 +2,7 @@
 // host (as map-pending-fix.test.ts does) and records what the component sends to the map document.
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { mapPlaceRef, placeFromPin, placeTarget, type MapPin, type MapPlace } from '@festie/shared/utils';
+import { findMapPin, mapPlaceRef, placeFromPin, placeTarget, type MapPin, type MapPlace } from '@festie/shared/utils';
 import { durationSpatial } from '@festie/shared/tokens';
 import { safeJsonForScript } from '../lib/webviewBridge';
 import { read } from './read-source';
@@ -19,7 +19,7 @@ function between(from: string, to: string): string {
 
 const blocks = ts.transpileModule(
   between('const pursueId = ', 'const pursueName') +
-    between('const selectPin = useCallback(', '// Close a card whose pin') +
+    between('const selectPin = useCallback(', '// Leaving the interactive map') +
     between('const selectedArgs = ', '// Push zone polygons') +
     between('const sosFlightAtRef = ', '// Toggle placement mode in the WebView'),
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
@@ -29,6 +29,7 @@ interface Props {
   docGen: number;
   focusPinId: string | null;
   sosList: { userId: string; position: { lat: number; lng: number } }[];
+  allPins: MapPin[];
 }
 interface View {
   place: MapPlace | null;
@@ -44,7 +45,7 @@ const WATER: MapPin = { id: 'tap', kind: 'amenity', label: 'Water', amenityType:
 const MEET: MapPin = { id: 'mp1', kind: 'meeting-point', label: 'Totem', latitude: 28.7, longitude: -81.2 };
 
 function mountMap(initial: Partial<Props> = {}) {
-  let props: Props = { docGen: 1, focusPinId: null, sosList: [], ...initial };
+  let props: Props = { docGen: 1, focusPinId: null, sosList: [], allPins: [STAGE, WATER, MEET], ...initial };
   const states: unknown[] = [];
   const refs: { current: unknown }[] = [];
   const effects: unknown[][] = [];
@@ -53,8 +54,8 @@ function mountMap(initial: Partial<Props> = {}) {
   let dirty = false;
   const run = new Function(
     'useState', 'useEffect', 'useMemo', 'useCallback', 'useRef', 'props', 'webRef', 'stagePins', 'Date',
-    'mapPlaceRef', 'placeFromPin', 'safeJsonForScript', 'durationSpatial',
-    `const { docGen, focusPinId, sosList } = props;
+    'mapPlaceRef', 'placeFromPin', 'safeJsonForScript', 'durationSpatial', 'findMapPin',
+    `const { docGen, focusPinId, sosList, allPins } = props;
      const phase = 'map', onFocusHandled = undefined, framedSosRef = useRef(new Set());
      const [place, setPlace] = useState(null);
      const [cardSeq, setCardSeq] = useState(0);
@@ -93,7 +94,7 @@ function mountMap(initial: Partial<Props> = {}) {
         { current: { injectJavaScript: (js: string) => sent.push(js.replace(/^window\.\w+ && window\.__festie|; true;$/g, '')) } },
         [STAGE],
         { now: () => clock.now },
-        mapPlaceRef, placeFromPin, safeJsonForScript, durationSpatial,
+        mapPlaceRef, placeFromPin, safeJsonForScript, durationSpatial, findMapPin,
       ) as View;
       for (const fn of due) fn();
     } while (dirty);
@@ -201,5 +202,20 @@ describe('the camera when a card opens', () => {
     map.take();
     map.act((v) => v.revealPlace(layout(200)));
     expect(map.take()).toHaveLength(1);
+  });
+});
+
+describe('an open card when its pin changes', () => {
+  it('follows a rename and a move without moving the camera again, and closes when the pin goes', () => {
+    const map = mountMap();
+    const opened = map.act((v) => v.selectPin(MEET));
+    map.act((v) => v.revealPlace(layout(200)));
+    map.take();
+    const moved = map.update({ allPins: [STAGE, WATER, { ...MEET, label: 'Gate', latitude: 28.8, longitude: -81.1 }] });
+    expect(placeTarget(moved.place!)).toMatchObject({ label: 'Gate', coord: { latitude: 28.8, longitude: -81.1 } });
+    expect(moved.cardSeq).toBe(opened.cardSeq);
+    map.act((v) => v.revealPlace(layout(200)));
+    expect(map.take()).toEqual([]);
+    expect(map.update({ allPins: [STAGE, WATER] }).place).toBeNull();
   });
 });

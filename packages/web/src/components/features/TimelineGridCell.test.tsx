@@ -3,7 +3,7 @@ import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { FestivalSet } from '@festie/shared/types';
 import type { ClashMark, GridCrewAvatars } from '@festie/shared/utils';
-import TimelineGridCell from './TimelineGridCell';
+import TimelineGridCell, { type TileEntrance } from './TimelineGridCell';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 
 const ROW_HEIGHT = 36;
@@ -17,12 +17,13 @@ function renderCell(
   topSlot: number,
   spanSlots: number,
   myPick: 'must' | 'want-to-see' | null = null,
-  extra: { clash?: ClashMark; compact?: boolean; tabbable?: boolean; canPick?: boolean; crew?: GridCrewAvatars; columnIndex?: number } = {},
+  extra: { clash?: ClashMark; compact?: boolean; tabbable?: boolean; canPick?: boolean; crew?: GridCrewAvatars; columnIndex?: number; entrance?: TileEntrance } = {},
 ) {
   const onNavKey = vi.fn();
   const { container } = render(
     <TimelineGridCell
       set={makeSet(id)}
+      entrance={extra.entrance}
       stageName="Main"
       stageColor="#ff3366"
       columnIndex={extra.columnIndex ?? 0}
@@ -405,5 +406,19 @@ describe('TimelineGridCell entrance animation', () => {
     expect(entering(below)).toBe(false);
     expect(below.className).not.toContain('animation-delay');
     expect(entering(renderCell('far-column', 0, 4, null, { columnIndex: 8 }))).toBe(false);
+  });
+});
+
+describe('TimelineGridCell after a day change', () => {
+  it.each(['day-enter-next', 'day-enter-prev'] as const)('moves a first-screen block with %s and no stagger', (entrance) => {
+    const el = renderCell('moved', 0, 4, null, { entrance, columnIndex: 3 });
+    expect(el).toHaveClass(entrance);
+    expect(el.className).not.toContain('animate-[timeline-set-enter');
+    expect(el.className).not.toContain('animation-delay');
+  });
+
+  it('moves a block far down the grid too, since the grid keeps its scroll, and none mounted later', () => {
+    expect(renderCell('below', 40, 4, null, { entrance: 'day-enter-next', columnIndex: 8 })).toHaveClass('day-enter-next');
+    expect(renderCell('later', 0, 4, null, { entrance: 'none' }).className).not.toMatch(/day-enter|timeline-set-enter/);
   });
 });

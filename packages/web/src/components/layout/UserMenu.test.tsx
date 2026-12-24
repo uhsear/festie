@@ -11,7 +11,25 @@ vi.mock('./UserMenuProfileCard', () => ({ default: () => null }));
 const { unregisterPush } = vi.hoisted(() => ({ unregisterPush: vi.fn() }));
 vi.mock('../../hooks/usePushNotifications', () => ({ unregisterPushOnSignOut: unregisterPush }));
 
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import UserMenu from './UserMenu';
+
+const { contentLoads } = vi.hoisted(() => ({ contentLoads: vi.fn() }));
+vi.mock('./UserMenuContent', async (importOriginal) => {
+  contentLoads();
+  return importOriginal();
+});
+
+describe('UserMenu content', () => {
+  // First in the file: the chunk loads once per module.
+  it('loads the menu on pointer down, not with the page', async () => {
+    render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
+    expect(contentLoads).not.toHaveBeenCalled();
+    fireEvent.pointerDown(screen.getByTestId('profile-badge'));
+    await waitFor(() => expect(contentLoads).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
 
 describe('UserMenu sign out', () => {
   it('asks before signing out, like Account > Sign out, and removes the browser push token first', async () => {
@@ -19,15 +37,25 @@ describe('UserMenu sign out', () => {
     unregisterPush.mockReturnValue(new Promise<void>((resolve) => { finishCleanup = resolve; }));
     render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
     fireEvent.click(screen.getByTestId('profile-badge'));
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }, { timeout: 5000 }));
     expect(logout).not.toHaveBeenCalled();
     // The confirm dialog is its own chunk; the first import compiles it, which is slow on a loaded CI runner.
-    const dialog = await screen.findByRole('dialog', {}, { timeout: 5000 });
+    const dialog = await screen.findByRole('dialog', { name: /sign out/i }, { timeout: 5000 });
     fireEvent.click(screen.getAllByRole('button', { name: 'Sign out' }).find((b) => dialog.contains(b))!);
     expect(unregisterPush).toHaveBeenCalledTimes(1);
     expect(logout).not.toHaveBeenCalled();
     await act(async () => finishCleanup());
     expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('says how many unsent and failed changes signing out loses', async () => {
+    useUIStore.setState({ pendingSync: 2, failedSync: [{ clientId: 'c1', label: 'Pick', error: 'x', at: 0 }] as never });
+    render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
+    fireEvent.click(screen.getByTestId('profile-badge'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }, { timeout: 5000 }));
+    const dialog = await screen.findByRole('dialog', { name: /sign out/i }, { timeout: 5000 });
+    expect(dialog).toHaveTextContent('3 unsent changes will be lost.');
+    useUIStore.setState({ pendingSync: 0, failedSync: [] });
   });
 
   it('gives the avatar trigger a pressed state', () => {
@@ -40,7 +68,7 @@ describe('UserMenu sign out', () => {
     const badge = screen.getByTestId('profile-badge');
     badge.focus();
     fireEvent.click(badge);
-    const panel = screen.getByRole('dialog');
+    const panel = await screen.findByRole('dialog');
     await waitFor(() => expect(panel).toContainElement(document.activeElement as HTMLElement));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(badge).toHaveFocus();
@@ -49,10 +77,10 @@ describe('UserMenu sign out', () => {
     expect(panel).toHaveAttribute('data-state', 'closed');
   });
 
-  it('keeps the menu dialog out of any role=button backdrop', () => {
+  it('keeps the menu dialog out of any role=button backdrop', async () => {
     render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
     fireEvent.click(screen.getByTestId('profile-badge'));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     expect(dialog.closest('[role="button"]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
   });

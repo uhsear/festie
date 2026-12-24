@@ -18,37 +18,42 @@ describe('useOffline hook', () => {
     Object.defineProperty(navigator, 'onLine', { writable: true, value: true });
   });
 
-  it('returns isOffline=false when online', () => {
-    const { result } = renderHook(() => useOffline());
-    expect(result.current.isOffline).toBe(false);
+  it('leaves the store online when online', () => {
+    renderHook(() => useOffline());
+    expect(useUIStore.getState().offlineMode).toBe(false);
   });
 
-  it('returns pendingSync from store', () => {
-    useUIStore.setState({ pendingSync: 3 });
-    const { result } = renderHook(() => useOffline());
-    expect(result.current.pendingSync).toBe(3);
+  it('does not re-render its host when pendingSync changes', () => {
+    let renders = 0;
+    renderHook(() => {
+      renders += 1;
+      useOffline();
+    });
+    const before = renders;
+    act(() => useUIStore.setState({ pendingSync: 3 }));
+    expect(renders).toBe(before);
   });
 
   it('responds to online event', () => {
     Object.defineProperty(navigator, 'onLine', { writable: true, value: false });
-    const { result } = renderHook(() => useOffline());
-    expect(result.current.isOffline).toBe(true);
+    renderHook(() => useOffline());
+    expect(useUIStore.getState().offlineMode).toBe(true);
 
     act(() => {
       Object.defineProperty(navigator, 'onLine', { writable: true, value: true });
       window.dispatchEvent(new Event('online'));
     });
-    expect(result.current.isOffline).toBe(false);
+    expect(useUIStore.getState().offlineMode).toBe(false);
   });
 
   it('responds to offline event', () => {
-    const { result } = renderHook(() => useOffline());
-    expect(result.current.isOffline).toBe(false);
+    renderHook(() => useOffline());
+    expect(useUIStore.getState().offlineMode).toBe(false);
 
     act(() => {
       window.dispatchEvent(new Event('offline'));
     });
-    expect(result.current.isOffline).toBe(true);
+    expect(useUIStore.getState().offlineMode).toBe(true);
   });
 
   it('seeds offlineMode from navigator.onLine on cold-start mount (no event)', () => {

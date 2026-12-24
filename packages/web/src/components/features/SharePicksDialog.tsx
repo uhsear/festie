@@ -7,7 +7,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Share2 } from 'lucide-react';
 import { useFestivalStore, useCrewStore, useAuthStore } from '@festie/shared/stores';
 import { fetchShareLink, mapErrorToUserMessage } from '@festie/shared/services';
-import { picksShareText, encodePlanSnapshot, buildPlanSnapshotInput, buildPlanQrUrl, MAX_ENCODED_LENGTH } from '@festie/shared/utils';
+import { picksShareText, encodePlanSnapshot, buildPlanSnapshotInput, buildPlanQrUrl, isPlanQrTooLong } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { colors } from '@festie/shared/tokens';
 import { useToast } from '../../lib/toastContext';
@@ -148,15 +148,17 @@ function QrSection() {
 
   const qr = useMemo(() => {
     if (!currentFestival || !currentProfile) return null;
+    // A crew from another festival never leaks its meeting point or Plan B into this festival's code.
+    const crew = activeCrew && (!activeCrew.festivalId || activeCrew.festivalId === currentFestival.id) ? activeCrew : null;
     const { input } = buildPlanSnapshotInput({
       festival: { id: currentFestival.id, name: currentFestival.name },
       picks: currentProfile.picks as Record<string, Priority> | undefined,
-      meetingPoints,
-      planB: activeCrew?.festivalId === currentFestival.id ? activeCrew.homeBasePlanB : null,
+      meetingPoints: crew ? meetingPoints : undefined,
+      planB: crew?.homeBasePlanB,
       nowMs: Date.now(),
     });
-    const encoded = encodePlanSnapshot(input);
-    return { encoded, tooLong: encoded.length > MAX_ENCODED_LENGTH };
+    const url = buildPlanQrUrl(encodePlanSnapshot(input), window.location.origin);
+    return { url, tooLong: isPlanQrTooLong(url) };
   }, [currentFestival, currentProfile, meetingPoints, activeCrew]);
 
   return (
@@ -175,18 +177,19 @@ function QrSection() {
           </p>
           {/* High-contrast dark-on-white tile so cameras lock fast in low festival light. */}
           <div
-            className="rounded-lg bg-white p-4"
+            className="w-full max-w-[272px] overflow-hidden rounded-2xl bg-white"
             data-testid="plan-qr-code"
             role="img"
             aria-label="QR code that opens your picks in a browser"
           >
             <QRCodeSVG
-              value={buildPlanQrUrl(qr.encoded, window.location.origin)}
-              size={200}
+              value={qr.url}
+              size={272}
               level="M"
               fgColor={colors.bg.primary}
               bgColor="#FFFFFF"
-              marginSize={0}
+              marginSize={4}
+              className="block h-auto w-full"
             />
           </div>
           <p className="text-xs text-text-muted text-center">

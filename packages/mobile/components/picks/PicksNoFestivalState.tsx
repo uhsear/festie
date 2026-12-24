@@ -34,7 +34,7 @@ loadState === 'error' ? (
     action={{ label: COPY.festivalLoad.retry, onPress: () => void loadFestivals().catch(() => {}) }}
   />
 ) : loadState === 'loading' ? (
-  <LoadingState />
+  <LoadingState compact />
 ) : (
   <EmptyState
     icon="calendar-outline"

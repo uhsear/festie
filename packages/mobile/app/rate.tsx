@@ -238,7 +238,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
       <View style={styles.screen}>
         {header}
         <EmptyState
-          icon="musical-notes-outline"
+          illustration="notFound"
           title={WRAP_STATE_COPY.notFound.title}
           message={WRAP_STATE_COPY.notFound.description}
         />
@@ -300,7 +300,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
       <View style={styles.screen}>
         {header}
         <EmptyState
-          icon="checkmark-circle-outline"
+          illustration="done"
           title={doneTitle}
           message={ratedCount > 0 ? `Thanks. Your ratings go into your ${COPY.wrap.name}.` : 'Rate any set from the full list whenever you like.'}
           action={{

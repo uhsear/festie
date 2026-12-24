@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, within, waitFor } from '@testing-library/react';
-import { renderWithQueryClient } from '../test-utils';
+import { createTestQueryClient, renderWithQueryClient } from '../test-utils';
 import CaughtPage from './caught';
 
 const mocks = vi.hoisted(() => ({
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   toast: vi.fn(),
   festivalsLoaded: true,
+  archived: false as boolean | undefined,
 }));
 
 vi.mock('@tanstack/react-router', () => ({ useSearch: () => mocks.search, useNavigate: () => mocks.navigate }));
@@ -29,6 +30,7 @@ vi.mock('@festie/shared/services', () => {
     markCaught: mocks.markCaught,
   };
 });
+vi.mock('@festie/shared/hooks', () => ({ useFestivalArchivedById: () => mocks.archived }));
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: mocks.toast, toastError: vi.fn() }) }));
 vi.mock('@festie/shared/stores', () => {
   const state = {
@@ -112,6 +114,7 @@ describe('CaughtPage', () => {
     mocks.markCaught.mockClear();
     mocks.toast.mockClear();
     mocks.festivalsLoaded = true;
+    mocks.archived = false;
     mocks.wrap = {
       festival,
       planned: [planned({}), planned({ setId: 'b', artist: 'Artist B', dayIndex: 1, startTime: '19:00', caught: true })],
@@ -199,6 +202,45 @@ describe('CaughtPage', () => {
     // The only action on an empty page: filled and centred, as the empty-state copy above it is.
     expect(add.className).toContain('bg-accent-aqua');
     expect(add.parentElement!.className).toContain('justify-center');
+  });
+
+  it('is a read-only list on an archived festival', async () => {
+    mocks.archived = true;
+    mocks.wrap = {
+      festival,
+      planned: [planned({}), planned({ setId: 'b', artist: 'Artist B', rating: 5 }), planned({ setId: 'c', artist: 'Artist C', caught: false })],
+      caughtExtra: [planned({ setId: 'x', artist: 'Artist X', caught: true })],
+    };
+    renderPage();
+    await screen.findByText('Artist A');
+    const row = (artist: string) => screen.getByText(artist).closest('li')!;
+    expect(within(row('Artist A')).getByText('Not marked')).toBeInTheDocument();
+    expect(within(row('Artist B')).getByText('Saw it · Fire')).toBeInTheDocument();
+    expect(within(row('Artist C')).getByText('Missed it')).toBeInTheDocument();
+    expect(within(row('Artist X')).getByText('Saw it')).toBeInTheDocument();
+    expect(screen.getByText('2 seen · 1 missed')).toBeInTheDocument();
+    expect(screen.queryByText('Added')).toBeNull();
+    expect(screen.queryByText('Mark what you saw, then rate it.')).toBeNull();
+    // Only the artist names are left to press.
+    for (const button of screen.getAllByRole('button')) expect(button).toHaveAccessibleName(/^Open Artist/);
+  });
+
+  it('asks for nothing when an archived festival has no picks or marks', async () => {
+    mocks.archived = true;
+    mocks.wrap = { festival, planned: [] };
+    renderPage();
+    expect(await screen.findByText('Nothing marked')).toBeInTheDocument();
+    expect(screen.getByText("You didn't pick or mark any sets at this festival.")).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('keeps the skeleton while the archived state is unknown', async () => {
+    mocks.archived = undefined;
+    const client = createTestQueryClient();
+    renderWithQueryClient(<CaughtPage />, client);
+    await waitFor(() => expect(client.getQueryData(['wrap', 'f1'])).toBeDefined());
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.queryByText('Artist A')).toBeNull();
   });
 
   it('widens into day panes only when there are several days', async () => {

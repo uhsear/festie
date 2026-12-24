@@ -173,6 +173,7 @@ describe('JoinCrewSheet', () => {
     expect(h.toast).not.toHaveBeenCalledWith('Crew is full', 'error', 5000);
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent('Crew is full');
+    expect(screen.getByRole('alert')).toHaveClass('text-[var(--color-text-danger)]');
     expect(h.navigate).not.toHaveBeenCalled();
   });
 });

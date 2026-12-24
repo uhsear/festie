@@ -11,12 +11,15 @@ import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import path from 'path';
 import { afterEach, describe, test } from 'node:test';
+import express from 'express';
 import request from 'supertest';
 import { Pool } from 'pg';
 import { bootServer } from './_boot-server';
 import { registerUser as registerSharedUser } from './_integration-helpers';
 import { requireTestDatabaseUrl } from './_test-schema';
 import { unsubscribeToken } from '../lib/email';
+import { pictureHtml } from '../lib/brand-html';
+import createEmailAuthRoutes from '../routes/email-auth';
 import { FESTIE_NAME_FLAG_PATH } from '../packages/shared/src/brand/festieMark';
 
 const DEFAULT_PASSWORD = 'Str0ngTest!Pw';
@@ -178,12 +181,12 @@ describe('email-auth: verify-email', { concurrency: 1 }, () => {
     assert.match(res.text, /This verification link is not valid\. Sign in to Festie/);
     assert.match(res.text, /Link not valid/);
     assert.match(res.text, /href="\/"/);
-    // The result page is built from lib/design-css.ts: tokens, the lockup, the pill CTA and a danger icon.
+    // The result page is built from lib/design-css.ts: tokens, the lockup, the pill CTA and the dead-link picture.
     assert.match(res.text, /--ds-bg:/);
     assert.match(res.text, /class="ds-lockup"/);
     assert.ok(res.text.includes(`d="${FESTIE_NAME_FLAG_PATH}"`), 'inline name from the shared path');
     assert.match(res.text, /class="ds-cta"/);
-    assert.match(res.text, /\.icon \{[^}]*color: var\(--ds-danger\)/);
+    assert.ok(res.text.includes(pictureHtml('notFound')));
     assert.doesNotMatch(res.text, /#22c55e|#ef4444|\.btn/i);
   });
 
@@ -675,8 +678,7 @@ describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
     assert.equal(res.status, 200);
     assert.match(res.text, /Lineup, crew and Wrap messages are off/);
     assert.match(res.text, /href="\/account">Open notification settings/);
-    assert.match(res.text, /\.icon \{[^}]*color: var\(--ok\)/);
-    assert.match(res.text, /--ok: #39ff14;/i);
+    assert.ok(res.text.includes(pictureHtml('done')));
     const row = await prefs(userId);
     assert.deepEqual([row.lineup_drops, row.crew_reformed, row.wrap_ready], [0, 0, 0]);
     assert.equal(row.set_reminders, 1, 'unrelated switches stay on');
@@ -687,13 +689,27 @@ describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
     const { server, userId } = await setup(`unsub-origin-${Date.now()}`);
     const token = unsubscribeToken(userId, SECRET);
     const get = await server.request.get(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`);
-    assert.doesNotMatch(get.text, /&#10003;/);
+    assert.doesNotMatch(get.text, /class="ds-picture"/);
     const url = `/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}&from=page`;
     // A same-origin form POST sends Origin: null under Referrer-Policy: no-referrer.
     const res = await server.request.post(url).set('Origin', 'null');
     assert.equal(res.status, 200);
     assert.match(res.text, /Lineup, crew and Wrap messages are off/);
     assert.match(res.text, /href="\/account">Open notification settings/);
+  });
+
+  test('a server error draws no picture, because the link is not at fault', async () => {
+    const pass = (_req: unknown, _res: unknown, next: () => void) => next();
+    const app = express();
+    app.use(createEmailAuthRoutes({
+      express, config: { SESSION_SECRET: SECRET }, log: { error() {} }, schemas: {},
+      userAuth: pass, validate: () => pass, rateLimit: () => pass,
+      getUserById: async () => { throw new Error('db down'); },
+    } as never));
+    const res = await request(app).get(`/unsubscribe?token=${encodeURIComponent(unsubscribeToken('u1', SECRET))}`);
+    assert.equal(res.status, 500);
+    assert.match(res.text, /Something went wrong/);
+    assert.doesNotMatch(res.text, /class="ds-picture"/);
   });
 
   test('POST (RFC 8058 one-click) with a valid token unsubscribes', async () => {

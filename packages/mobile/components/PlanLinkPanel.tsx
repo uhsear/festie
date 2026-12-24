@@ -115,7 +115,7 @@ export default function PlanLinkPanel() {
       </Text>
 
       {view.status === 'loading' ? (
-        <LoadingState label="Getting your link…" />
+        <LoadingState label="Getting your link…" compact />
       ) : null}
       {view.status === 'error' && view.message === NO_PROFILE ? (
         <>

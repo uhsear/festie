@@ -1,5 +1,5 @@
 import type { InvitePreview } from '../types/api';
-import { formatFestivalDateRange } from './format';
+import { formatFestivalDateRange, pluralize } from './format';
 
 const CODE_RE = /^[A-Z0-9]{4,12}$/;
 
@@ -58,9 +58,9 @@ export function formatInviteExpiry(expiresAt: string | null | undefined, now = D
   if (!Number.isFinite(diff)) return null;
   if (diff <= 0) return 'Expired';
   const m = Math.floor(diff / 60_000);
-  if (m < 60) return `Expires in ${Math.max(m, 1)}m`;
+  if (m < 60) return `Expires in ${pluralize(Math.max(m, 1), 'minute')}`;
   const h = Math.floor(m / 60);
-  return h < 24 ? `Expires in ${h}h` : `Expires in ${Math.floor(h / 24)}d`;
+  return `Expires in ${h < 24 ? pluralize(h, 'hour') : pluralize(Math.floor(h / 24), 'day')}`;
 }
 
 export type InviteStatus = 'loading' | 'ready' | 'invalid' | 'expired' | 'locked' | 'unreachable';

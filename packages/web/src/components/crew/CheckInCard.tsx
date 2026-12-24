@@ -8,6 +8,7 @@ import { useCheckIn } from '@festie/shared/hooks';
 import { CHECKIN_COPY, CHECKIN_DURATIONS } from '@festie/shared/constants';
 import { fmtZonedClock, formatCountdown } from '@festie/shared/utils';
 import { useToast } from '../../lib/toastContext';
+import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 
@@ -42,11 +43,9 @@ export default function CheckInCard({ crewId }: Props) {
 
   // Keeps "{n} min left" true. Same 30 s cadence as the share card.
   useEffect(() => {
-    if (!checkin) return;
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(id);
+    if (checkin) setNow(Date.now());
   }, [checkin]);
+  useVisibleInterval(() => setNow(Date.now()), 30_000, !!checkin);
 
   async function begin(minutes: number) {
     // Close first: an unanswered browser location prompt has no timeout and would lock the dialog.

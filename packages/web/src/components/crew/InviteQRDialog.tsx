@@ -15,24 +15,29 @@ interface InviteQRDialogProps {
 export default function InviteQRDialog({ open, onOpenChange, crewName, code }: InviteQRDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={`Scan to join ${crewName}`}>
-      <div className="flex flex-col items-center gap-3">
+      {/* Stage aqua in both themes (the Daylight aqua is a dark green), reaching the dialog's edges. */}
+      <div
+        className="-mx-5 -mb-5 rounded-b-2xl p-4"
+        style={{ backgroundColor: colors.accent.aqua, color: colors.bg.primary }}
+      >
         {/* Dark on light in every theme so cameras lock on in dark mode. */}
         <div
-          className="rounded-lg bg-white p-4"
+          className="overflow-hidden rounded-2xl bg-white"
           data-testid="invite-qr-code"
           role="img"
           aria-label={`QR code to join ${crewName}`}
         >
           <QRCodeSVG
             value={buildJoinUrl(code, window.location.origin)}
-            size={240}
+            size={352}
             level="M"
             fgColor={colors.bg.primary}
             bgColor="#FFFFFF"
-            marginSize={0}
+            marginSize={4}
+            className="block h-auto w-full"
           />
         </div>
-        <p className="text-lg font-mono tracking-widest text-text-primary">{code}</p>
+        <p className="mt-3 text-center font-mono text-xl font-bold tracking-widest">{code}</p>
       </div>
     </Dialog>
   );

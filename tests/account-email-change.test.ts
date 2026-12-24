@@ -11,7 +11,7 @@
  *   - an address already registered elsewhere is refused,
  *   - the scoped rate limit fires,
  *   - concurrent requests leave exactly one live change token,
- *   - a pending change token dies with any password rotation,
+ *   - a pending change token dies with any password rotation and with account deletion,
  *   - an unclicked signup token survives an email-change request,
  *   - promoting the address signs every session out,
  *   - an address taken between request and confirm gives 409, not 500,
@@ -476,6 +476,28 @@ describe('account: POST /email (change-email request)', { concurrency: 1 }, () =
     const clicked = await server.request.get(`/api/v1/auth/verify-email?token=${raw}`).set('Accept', 'application/json');
     assert.equal(clicked.status, 400, 'recovery must revoke a pending change link as well');
     assert.equal((await readUser(user.id)).email, oldEmail);
+  });
+
+  test('deleting the account kills the pending change link, so the old email still restores it', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const oldEmail = `${unique('old')}@example.com`;
+    const user = await registerUser(server, unique('ec-del'), oldEmail);
+
+    assert.equal((await changeEmail(server, user.token, `${unique('new')}@example.com`)).status, 200);
+    const { raw } = await stealPendingToken(user.id);
+
+    const deleted = await server.request
+      .delete('/api/v1/account')
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .set('x-user-token', user.token)
+      .send({ password: DEFAULT_PASSWORD });
+    assert.equal(deleted.status, 200, JSON.stringify(deleted.body));
+
+    const clicked = await server.request.get(`/api/v1/auth/verify-email?token=${raw}`).set('Accept', 'application/json');
+    assert.equal(clicked.status, 400, 'the pending link must be dead after the account is deleted');
+    assert.equal((await readUser(user.id)).email, oldEmail, 'the identity must not move');
+    assert.ok((await liveTokenEmails(user.id)).includes(oldEmail), 'the signup token is not collateral damage');
   });
 
   test('address taken between request and confirm: 409, not a 500 that claims to be retryable', async () => {

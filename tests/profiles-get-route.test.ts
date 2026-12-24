@@ -61,8 +61,7 @@ function buildApp(stores: any, extra: Record<string, unknown> = {}) {
 
 function crewStores(delayMs = 0) {
   return {
-    listByUserAndFestival: mock.fn(async () => { await tick(delayMs); return [{ id: 'c1' }]; }),
-    getMembersForCrews: mock.fn(async () => new Map([['c1', [{ userId: 'u-own' }, { userId: 'u-mate' }]]])),
+    listCrewmateIds: mock.fn(async () => { await tick(delayMs); return new Map([['u-own', ['u-own', 'u-mate']]]); }),
   };
 }
 
@@ -73,7 +72,7 @@ describe('GET /profiles/:festivalId response body', () => {
         listPicksByFestival: mock.fn(async () => [{ ...own, notes: {}, reminders: {} }, mate]),
         pickCountsByFestival: mock.fn(async () => ({ s1: 2, s3: 1 })),
       },
-      users: { getByIds: mock.fn(async () => users) },
+      users: { getAvatarsByIds: mock.fn(async () => users) },
       crews: crewStores(),
     };
     const res = await request(buildApp(stores)).get('/profiles/f1');
@@ -96,7 +95,7 @@ describe('GET /profiles/:festivalId response body', () => {
         })),
         pickCountsByFestival: mock.fn(async () => ({ s1: 2 })),
       },
-      users: { getByIds: mock.fn(async () => users) },
+      users: { getAvatarsByIds: mock.fn(async () => users) },
       crews: crewStores(),
     };
     const res = await request(buildApp(stores)).get('/profiles/f1?limit=5');
@@ -114,7 +113,7 @@ describe('GET /profiles/:festivalId response body', () => {
     const pickCountsByFestival = mock.fn(async (_festivalId: string, _excludeUserId: string) => ({ s1: 2, s3: 1 }));
     const stores = {
       profiles: { listPicksByFestival, pickCountsByFestival },
-      users: { getByIds: mock.fn(async () => users) },
+      users: { getAvatarsByIds: mock.fn(async () => users) },
       crews: crewStores(),
     };
     const res = await request(buildApp(stores)).get('/profiles/f1');
@@ -129,7 +128,7 @@ describe('GET /profiles/:festivalId response body', () => {
   test('a viewer who has not joined gets an empty list and no counts', async () => {
     const stores = {
       profiles: { listPicksByFestival: mock.fn(async () => []), pickCountsByFestival: mock.fn(async () => ({})) },
-      users: { getByIds: mock.fn(async () => users) },
+      users: { getAvatarsByIds: mock.fn(async () => users) },
       crews: crewStores(),
     };
     const app = buildApp(stores, { getUserFestivalProfile: async () => null });
@@ -143,7 +142,7 @@ describe('GET /profiles/:festivalId response body', () => {
     const stores = { profiles: {}, users: {}, crews: crewStores() };
     const res = await request(buildApp(stores)).get('/profiles/nope');
     assert.equal(res.status, 404);
-    assert.equal(stores.crews.listByUserAndFestival.mock.callCount(), 0);
+    assert.equal(stores.crews.listCrewmateIds.mock.callCount(), 0);
   });
 
   test('a failed counts read is a 500, not a hang or a partial body', async () => {
@@ -152,7 +151,7 @@ describe('GET /profiles/:festivalId response body', () => {
         listPicksByFestival: mock.fn(async () => { await tick(); return [own]; }),
         pickCountsByFestival: mock.fn(async () => { throw new Error('boom'); }),
       },
-      users: { getByIds: mock.fn(async () => users) },
+      users: { getAvatarsByIds: mock.fn(async () => users) },
       crews: crewStores(),
     };
     const res = await request(buildApp(stores)).get('/profiles/f1');
@@ -174,11 +173,8 @@ describe('GET /profiles/:festivalId overlaps independent reads', () => {
         listPicksByFestival: mock.fn(timed('list', [own])),
         pickCountsByFestival: mock.fn(timed('counts', {})),
       },
-      users: { getByIds: mock.fn(async () => users) },
-      crews: {
-        listByUserAndFestival: mock.fn(timed('crews', [])),
-        getMembersForCrews: mock.fn(async () => new Map()),
-      },
+      users: { getAvatarsByIds: mock.fn(async () => users) },
+      crews: { listCrewmateIds: mock.fn(timed('crews', new Map())) },
     };
     const app = buildApp(stores, { getUserFestivalProfile: timed('own', own) });
     const res = await request(app).get('/profiles/f1');

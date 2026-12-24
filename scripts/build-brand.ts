@@ -5,7 +5,7 @@
  * Writes every brand file from the shared path data in packages/shared/src/brand/festieMark.ts and the
  * colour tokens, so a change to the mark reaches each platform with one command:
  *
- *   node --import tsx/esm scripts/build-brand.ts          masters, icons, favicon, email header
+ *   node --import tsx/esm scripts/build-brand.ts          masters, icons, favicon, email header, phone tab icons
  *   node --import tsx/esm scripts/build-brand.ts --text   also the four graphics that hold sentences
  *
  * The --text graphics (og-image.png, the GitHub social preview, the Play feature graphic and
@@ -18,6 +18,7 @@
  * `npm run check:brand-gaps` and `npm run check:brand-rasters`.
  */
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +26,7 @@ import sharp from 'sharp';
 
 import { FESTIE_MARK_PATH, FESTIE_MARK_SMALL_PATH, festieNameArt } from '../packages/shared/src/brand/festieMark';
 import { FESTIE_DISPLAY_NAME } from '../packages/shared/src/brand/festieDisplayName';
+import { APP_SECTION_ICON, FESTIE_ICON_TAB_STROKE, festieIconParts } from '../packages/shared/src/brand/icons';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 
@@ -185,6 +187,30 @@ async function writeIcons() {
   // Always the palette encoding: its soft edges need more than 256 colours, which halving the download is worth.
   const header = svg(1200, 264, pathEl(AQUA, headerCloth()) + nameArt(ink, false, 1.02, 56, 26));
   write('public/icons/email-header-2.png', await sharp(Buffer.from(header)).png({ palette: true, compressionLevel: 9, effort: 10, quality: 100 }).toBuffer());
+<<<<<<< origin/main
+=======
+}
+
+/** The phone tab icons: white, 24 pt, at 1x to 4x. The tab bar tints them. icons.test.ts compares paths.sha256 with the shared paths. */
+async function writeTabIcons() {
+  const cuts = Object.values(APP_SECTION_ICON).flatMap((name) =>
+    ([['line', false], ['solid', true]] as const).map(([cut, solid]) => ({ file: `${name}-${cut}`, solid, parts: festieIconParts(name, solid) })),
+  );
+  for (const { file, solid, parts } of cuts) {
+    const paths = parts
+      .map((p) => `<path d="${p.d}"${p.strokeWidth ? ` fill="none" stroke-width="${p.strokeWidth}"` : ''}/>`)
+      .join('');
+    const art =
+      `<g fill="${solid ? '#ffffff' : 'none'}" fill-rule="evenodd" stroke="#ffffff" stroke-width="${FESTIE_ICON_TAB_STROKE}" ` +
+      `stroke-linecap="round" stroke-linejoin="round">${paths}</g>`;
+    for (const scale of [1, 2, 3, 4]) {
+      const px = 24 * scale;
+      write(`packages/mobile/assets/tabs/${file}${scale > 1 ? `@${scale}x` : ''}.png`, await png(svg(24, 24, art, { px: [px, px] })));
+    }
+  }
+  const drawn = JSON.stringify([FESTIE_ICON_TAB_STROKE, cuts.map(({ file, parts }) => [file, parts])]);
+  write('packages/mobile/assets/tabs/paths.sha256', `${createHash('sha256').update(drawn).digest('hex')}\n`);
+>>>>>>> land/g-one-icon-set
 }
 
 // ── Graphics that hold sentences ─────────────────────────────────────
@@ -248,4 +274,5 @@ async function writeTextGraphics() {
 writeMasters();
 write('docs/brand/clear-space.svg', clearSpaceSvg());
 await writeIcons();
+await writeTabIcons();
 if (withText) await writeTextGraphics();

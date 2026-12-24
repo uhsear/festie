@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFestivalStore, useAuthStore, useCrewStore, selectMyPicks, selectMyInterests } from '@festie/shared/stores';
 import { COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -52,6 +52,40 @@ import { stageColumnCounts, stageRowSpans } from '../lib/stageColumns';
 
 // Time and A-Z groups up to this many cards stay whole in one column; bigger groups flow across columns.
 const KEEP_GROUP_WHOLE_MAX = 6;
+
+// Module level, so it outlives the route: the card-by-card entrance answers the skeleton, once a visit.
+let lineupEntered = false;
+
+export function resetLineupEntrance() {
+  lineupEntered = false;
+}
+
+/**
+ * What moves when the list changes: the first cards one by one on the first lineup of the visit, the whole grid from
+ * the new day's side on a day change, a plain fade on a regroup. A filter, a search or a return moves nothing.
+ */
+function useListMotion(day: number, groupBy: string, cards: ReadonlyMap<string, number>, ready: boolean) {
+  const [list, setList] = useState({ day, groupBy, className: '' });
+  const changed = list.day !== day || list.groupBy !== groupBy;
+  if (changed) {
+    const move = list.day === day ? 'page-fade-in' : day > list.day ? 'day-enter-next' : 'day-enter-prev';
+    setList({ day, groupBy, className: lineupEntered ? move : '' });
+  } else if (list.className && cards.size === 0) {
+    // The grid unmounts with an empty list, so filling it again would repeat the move.
+    setList({ ...list, className: '' });
+  }
+  // The cards owed their entrance. A regroup or leaving the list strikes a card off, so it cannot play again.
+  const [entering, setEntering] = useState<ReadonlySet<string> | null>(null);
+  if (!entering) {
+    if (ready) setEntering(new Set(lineupEntered ? [] : [...cards.keys()].slice(0, stagger.maxItems)));
+  } else if ([...entering].some((id) => changed || !cards.has(id))) {
+    setEntering(new Set(changed ? [] : [...entering].filter((id) => cards.has(id))));
+  }
+  useEffect(() => {
+    if (ready) lineupEntered = true;
+  }, [ready]);
+  return { className: list.className, entering };
+}
 
 export default function CardsView() {
   return (
@@ -150,6 +184,7 @@ function CardsViewInner() {
   const rowSpans = stageRowSpans(groups.map((group) => group.sets.length));
   // Position in render order, for the stagger entrance.
   const renderIndex = useMemo(() => new Map(groups.flatMap((g) => g.sets).map((set, i) => [set.id, i])), [groups]);
+  const motion = useListMotion(selectedDay, groupBy, renderIndex, !!currentFestival && renderIndex.size > 0);
   // Mount order. Side-by-side stage columns fill row by row, so every column has its first cards before any has its last.
   const wideColumns = useMediaQuery('(min-width: 768px)');
   const { mountRank, mountTotal } = useMemo(() => {
@@ -259,7 +294,7 @@ function CardsViewInner() {
             dayLabel={dayLabels[selectedDay] ?? 'this day'}
             dayFallback={
               sets.length === 0
-                ? { title: COPY.grid.lineupNotOutTitle, description: COPY.grid.lineupNotOutBody }
+                ? { title: COPY.grid.lineupNotOutTitle, description: COPY.grid.lineupNotOutBody, illustration: 'lineup' }
                 : {
                     title: 'No sets for this day',
                     description: 'Pick another day from the day selector to browse the schedule.',
@@ -279,6 +314,8 @@ function CardsViewInner() {
           />
       ) : (
         <div
+          // A new node per day and grouping, so a second tap in the same direction restarts the move.
+          key={`${selectedDay}|${groupBy}`}
           // `card-grid` is kept for its behavioral hooks (scroll-container
           // detection, focus-visible, priority-button styling).
           // Layout: one column on a phone. From md up, stage groups are side-by-side columns (one column of
@@ -287,6 +324,9 @@ function CardsViewInner() {
           // here: the shell `#main-content` (`px-4 sm:px-6 py-4`) owns the single inset for every route.
           className={cn(
             'card-grid w-full mx-auto max-w-[1440px] md:[--cards-gap:var(--space-4)]',
+            motion.className,
+            // The global reduced-motion rule only shortens an animation, so the block would still paint its transparent first frame.
+            'motion-reduce:!animate-none',
             stageColumns
               ? [
                   'grid items-start',
@@ -395,7 +435,7 @@ function CardsViewInner() {
                     // prefers reduced motion. Only the first screenful animates: staggerDelay stops
                     // at the eighth item, so later cards would all fade in together, unseen.
                     style={
-                      prefersReducedMotion || idx >= stagger.maxItems
+                      prefersReducedMotion || !motion.entering?.has(set.id)
                         ? undefined
                         : ({
                             animation: 'stagger-fade-in var(--duration-med) var(--ease-out) both',

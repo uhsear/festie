@@ -33,6 +33,23 @@ describe('T28 mobile SOS tools', () => {
     }
   });
 
+  it('caps the Beacon row text, so the row does not fill the screen at the largest sizes', () => {
+    const src = read('components/BeaconModal.tsx');
+    expect(src).toContain('<Text style={styles.rowTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>');
+    expect(src).toContain('<Text style={styles.rowSub} maxFontSizeMultiplier={MAX_FONT_SCALE}>');
+  });
+
+  it.each([
+    ['components/CrewCheckIn.tsx', '<Ionicons name="timer-outline"'],
+    ['components/schedule/ScheduleViewSwitcher.tsx', '<Ionicons name="search"'],
+    ['components/OfflineReadinessCard.tsx', '<View style={styles.statusIcon}'],
+  ])('%s keeps its decorative icon away from screen readers', (file, icon) => {
+    const src = read(file);
+    const tag = src.slice(src.indexOf(icon), src.indexOf('>', src.indexOf(icon)));
+    expect(tag).toContain('accessibilityElementsHidden');
+    expect(tag).toContain('importantForAccessibility="no-hide-descendants"');
+  });
+
   it('CrewSos walk sheet adds no status-bar inset on iOS, where pageSheet starts below it', () => {
     const src = read('components/CrewSos.tsx');
     expect(src).toContain("paddingTop: Platform.OS === 'ios' ? 0 : insets.top,");

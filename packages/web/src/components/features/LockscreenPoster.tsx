@@ -1,16 +1,17 @@
 import type { CSSProperties } from 'react';
-import { LOCKSCREEN_TAG_SCALE } from '@festie/shared/utils';
+import { FESTIE_MARK_VIEWBOX, festieMarkPath } from '@festie/shared/brand';
+import { FESTIE_ICON_VIEWBOX, festieIconParts } from '@festie/shared/brand/icons';
+import { PRIORITY_SYMBOLS, type PrioritySymbolKey } from '@festie/shared/constants';
+import { LOCKSCREEN_MARK_ICON, LOCKSCREEN_MARK_STROKE, LOCKSCREEN_MARK_U, LOCKSCREEN_TAG_SCALE } from '@festie/shared/utils';
 import type {
   LockscreenGridPage,
   LockscreenListPage,
   LockscreenModel,
   LockscreenPageModel,
 } from '@festie/shared/utils';
-import type { Priority } from '@festie/shared/types';
 
 const CLASH = "'Clash Display', system-ui, sans-serif";
 const GROTESK = "'Space Grotesk', system-ui, sans-serif";
-const GLYPH: Record<Priority, string> = { must: '★', 'want-to-see': '●', maybe: '○' };
 
 type Px = (n: number) => string;
 type Abs = (x: number, y: number, w?: number, h?: number) => CSSProperties;
@@ -21,10 +22,25 @@ interface BodyProps<T> {
   abs: Abs;
 }
 
-const hexAlpha = (a: number) =>
-  Math.round(a * 255)
-    .toString(16)
-    .padStart(2, '0');
+function PickMark({ icon, size, color, style }: { icon: PrioritySymbolKey; size: string; color: string; style?: CSSProperties }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={FESTIE_ICON_VIEWBOX}
+      fill={color}
+      stroke={color}
+      strokeWidth={LOCKSCREEN_MARK_STROKE}
+      strokeLinejoin="round"
+      style={{ flex: 'none', ...style }}
+      aria-hidden="true"
+    >
+      {festieIconParts(LOCKSCREEN_MARK_ICON[icon]).map((part) => (
+        <path key={part.d} {...part} />
+      ))}
+    </svg>
+  );
+}
 
 /**
  * One lock-screen image. Every box is absolutely positioned in `u` (1% of the image width) from the
@@ -42,8 +58,7 @@ export default function LockscreenPoster({ model, page }: { model: LockscreenMod
     ...(h !== undefined && { height: px(h) }),
   });
   const { header, footer } = page;
-  const art = model.poster;
-  const rule = page.poster?.rule;
+  const flag = model.poster;
 
   return (
     <div
@@ -57,35 +72,18 @@ export default function LockscreenPoster({ model, page }: { model: LockscreenMod
         fontFamily: GROTESK,
       }}
     >
-      <div style={{ ...abs(0, 0, 100, bg.band.heightU), backgroundColor: bg.band.color }} />
+      {bg.band && <div style={{ ...abs(0, 0, 100, bg.band.heightU), backgroundColor: bg.band.color }} />}
+      {flag && (
+        <svg data-poster="cloth" width={model.width} height={model.height} style={{ position: 'absolute', top: 0, left: 0 }} aria-hidden="true">
+          <path fill={flag.color} d={flag.path} />
+        </svg>
+      )}
       {bg.sheet && (
         <div
           style={{
             ...abs(0, bg.sheet.topU, 100, model.heightU - bg.sheet.topU),
             backgroundColor: bg.sheet.color,
             borderRadius: `${px(bg.sheet.radiusU)} ${px(bg.sheet.radiusU)} 0 0`,
-          }}
-        />
-      )}
-
-      {art?.beams.map((b) => (
-        <div
-          key={b.x}
-          style={{
-            ...abs(b.x, b.y, b.width, b.height),
-            backgroundImage: `linear-gradient(to bottom, ${b.color}00, ${b.color}${hexAlpha(0.55)})`,
-            filter: `blur(${px(1.2)})`,
-          }}
-        />
-      ))}
-      {art && (
-        <div
-          style={{
-            ...abs(art.panel.x, art.panel.y, art.panel.width, art.panel.height),
-            boxSizing: 'border-box',
-            backgroundColor: art.panel.fill,
-            border: `${px(0.15)} solid ${art.panel.border}`,
-            borderRadius: px(art.panel.radiusU),
           }}
         />
       )}
@@ -98,7 +96,7 @@ export default function LockscreenPoster({ model, page }: { model: LockscreenMod
           justifyContent: 'space-between',
           paddingBottom: px(1.6),
           boxSizing: 'border-box',
-          borderBottom: rule ? undefined : `${px(0.15)} solid ${c.border}`,
+          borderBottom: flag ? undefined : `${px(0.15)} solid ${c.border}`,
         }}
       >
         <div
@@ -114,7 +112,7 @@ export default function LockscreenPoster({ model, page }: { model: LockscreenMod
             whiteSpace: 'nowrap',
           }}
         >
-          {page.poster ? <span>{[...header.day].map((ch, n) => <span key={n} style={{ color: page.poster!.dayColors[n] }}>{ch}</span>)}</span> : header.day}
+          {header.day}
           {header.pageChip && (
             <span
               style={{
@@ -137,10 +135,6 @@ export default function LockscreenPoster({ model, page }: { model: LockscreenMod
         </div>
       </div>
 
-      {rule?.map((r) => (
-        <div key={r.x} style={{ ...abs(r.x, r.y - r.height, r.width, r.height), backgroundColor: r.color }} />
-      ))}
-
       {page.body.kind === 'list' ? (
         <ListBody body={page.body} model={model} px={px} abs={abs} />
       ) : (
@@ -153,7 +147,7 @@ export default function LockscreenPoster({ model, page }: { model: LockscreenMod
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: px(1.2),
+          gap: px(0.8),
           fontSize: px(footer.sizeU),
           lineHeight: 1,
           whiteSpace: 'nowrap',
@@ -162,10 +156,10 @@ export default function LockscreenPoster({ model, page }: { model: LockscreenMod
         }}
       >
         {footer.showMark && (
-          <span
-            aria-hidden="true"
-            style={{ width: px(1.8), height: px(1.8), borderRadius: '50%', backgroundColor: c.want, flex: 'none' }}
-          />
+          // The small master: the mark is about 14 pt wide on the phone, whatever the pixel size of the image.
+          <svg width={px(3.7)} height={px(3.7)} viewBox={FESTIE_MARK_VIEWBOX} style={{ flex: 'none', margin: `${px(-0.7)} 0` }} aria-hidden="true">
+            <path fill={c.want} d={festieMarkPath(14)} />
+          </svg>
         )}
         {footer.text}
       </div>
@@ -312,9 +306,7 @@ function ListBody({ body, model, px, abs }: BodyProps<LockscreenListPage>) {
               </span>
             )}
             {r.priority && (
-              <span style={{ fontSize: px(3.6), lineHeight: 1, color: r.glyphColor ?? c.text }}>
-                {GLYPH[r.priority]}
-              </span>
+              <PickMark icon={PRIORITY_SYMBOLS[r.priority].icon} size={px(LOCKSCREEN_MARK_U.row)} color={r.glyphColor ?? c.text} />
             )}
           </div>
         </div>
@@ -399,8 +391,8 @@ function GridBody({ body, model, px, abs }: BodyProps<LockscreenGridPage>) {
             }}
           >
             {b.timeShown && (
-              <div style={{ fontSize: px(body.labelSizeU), fontWeight: 600, whiteSpace: 'nowrap', lineHeight: 1.1 }}>
-                {b.priority === 'must' && '★ '}
+              <div style={{ display: 'flex', alignItems: 'center', gap: px(0.5), fontSize: px(body.labelSizeU), fontWeight: 600, whiteSpace: 'nowrap', lineHeight: 1.1 }}>
+                {b.priority === 'must' && <PickMark icon={PRIORITY_SYMBOLS.must.icon} size={px(LOCKSCREEN_MARK_U.time)} color={b.ink} />}
                 {b.time}
               </div>
             )}
@@ -418,11 +410,12 @@ function GridBody({ body, model, px, abs }: BodyProps<LockscreenGridPage>) {
               ))}
             </div>
             {b.picked && b.priority && b.priority !== 'must' && (
-              <span
-                style={{ position: 'absolute', top: px(0.4), right: px(0.6), fontSize: px(body.labelSizeU), lineHeight: 1, color: b.ink }}
-              >
-                {GLYPH[b.priority]}
-              </span>
+              <PickMark
+                icon={PRIORITY_SYMBOLS[b.priority].icon}
+                size={px(LOCKSCREEN_MARK_U.corner)}
+                color={b.ink}
+                style={{ position: 'absolute', top: px(0.5), right: px(0.6) }}
+              />
             )}
           </div>
         );
@@ -443,7 +436,9 @@ function GridBody({ body, model, px, abs }: BodyProps<LockscreenGridPage>) {
         <div
           style={{
             ...abs(body.legendX, body.legendY, body.legendWidth),
-            textAlign: 'center',
+            display: 'flex',
+            justifyContent: 'center',
+            gap: px(1.6),
             fontSize: px(body.labelSizeU),
             lineHeight: 1.1,
             color: c.text2,
@@ -451,7 +446,16 @@ function GridBody({ body, model, px, abs }: BodyProps<LockscreenGridPage>) {
             whiteSpace: 'nowrap',
           }}
         >
-          {body.legend}
+          {body.legend.map(({ mark, word }) => (
+            <span key={word} style={{ display: 'flex', alignItems: 'center', gap: px(0.7) }}>
+              {mark === 'square' ? (
+                <i style={{ flex: 'none', width: px(2), height: px(2), borderRadius: px(0.3), backgroundColor: c.text2 }} />
+              ) : (
+                <PickMark icon={mark} size={px(LOCKSCREEN_MARK_U.legend)} color={c.text2} />
+              )}
+              {word}
+            </span>
+          ))}
         </div>
       )}
     </>

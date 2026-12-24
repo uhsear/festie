@@ -7,7 +7,7 @@ export type NoteSaveStatus = 'idle' | 'saving' | 'saved' | 'queued' | 'failed';
 export interface UseDebouncedNoteArgs {
   festivalId: string | undefined;
   profileId: string | undefined;
-  /** set.id, or 'crew:' + set.id */
+  /** set.id */
   noteKey: string;
   initialValue: string;
   /** Default 500. */

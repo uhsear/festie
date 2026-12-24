@@ -18,22 +18,22 @@ beforeEach(() => {
 });
 
 describe('ThemeSection', () => {
-  it('renders three radios with Stage checked', () => {
+  it('renders three radios with Dark checked', () => {
     render(<ThemeSection />);
     expect(screen.getAllByRole('radio')).toHaveLength(3);
-    expect(screen.getByRole('radio', { name: /Stage/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /^Dark/ })).toBeChecked();
   });
 
-  it('clicking Match system calls setThemeMode("system")', async () => {
+  it('clicking Same as device calls setThemeMode("system")', async () => {
     const user = userEvent.setup();
     render(<ThemeSection />);
-    await user.click(screen.getByRole('radio', { name: /Match system/ }));
+    await user.click(screen.getByRole('radio', { name: /Same as device/ }));
     expect(mockSetThemeMode).toHaveBeenCalledWith('system');
   });
 
-  it('checks Match system when followSystemTheme is true', () => {
+  it('checks Same as device when followSystemTheme is true', () => {
     uiState = { ...uiState, theme: 'daylight', followSystemTheme: true };
     render(<ThemeSection />);
-    expect(screen.getByRole('radio', { name: /Match system/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Same as device/ })).toBeChecked();
   });
 });

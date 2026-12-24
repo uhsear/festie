@@ -1,3 +1,5 @@
+import { ACCOUNT_FIRST_LOAD_COPY, AVATAR_COPY, AVATAR_SIZE_PX } from './accountFirstLoadCopy';
+
 /**
  * Account settings contract shared by web and mobile. Each app maps
  * ACCOUNT_SECTIONS in order to its own section components, so the order and
@@ -5,10 +7,10 @@
  */
 export const ACCOUNT_SECTIONS = [
   { id: 'account', label: 'Account' },
-  { id: 'notifications', label: 'Notifications' },
+  { id: 'notifications', label: 'Notification settings' },
   { id: 'privacy', label: 'Privacy and sharing' },
   { id: 'offline', label: 'Offline and data' },
-  { id: 'appearance', label: 'Appearance and accessibility' },
+  { id: 'appearance', label: 'Appearance' },
   { id: 'festivals', label: 'Your festivals' },
   { id: 'help', label: 'Help and legal' },
   { id: 'admin', label: 'Admin', adminOnly: true },
@@ -18,10 +20,7 @@ export const ACCOUNT_SECTIONS = [
 export type AccountSectionId = (typeof ACCOUNT_SECTIONS)[number]['id'];
 
 export const ACCOUNT_COPY = {
-  // The Account screen title and the fifth tab label are one string (APP_SECTIONS reads it).
-  title: 'More',
-  subtitle: 'Settings & preferences',
-  motionNote: "Motion follows your device's Reduce Motion setting.",
+  ...ACCOUNT_FIRST_LOAD_COPY,
   adminTitle: 'Admin',
   adminHint: 'Dashboard, activity & festivals',
   manageTitle: 'Manage your festivals',
@@ -47,21 +46,13 @@ export const ACCOUNT_COPY = {
   emailInvalid: 'Enter a valid email address.',
   emailSame: 'That is already your email.',
   emailPasswordRequired: 'Enter your current password.',
-  emailSendFailed: "Couldn't send the link. Try again.",
-  verifySendLink: 'Send link',
-  verifyResendLink: 'Resend link',
   verifySendA11y: 'Send link to confirm your email',
   verifyResendA11y: 'Resend link to confirm your email',
-  verifySending: 'Sending…',
   verifyCooldownA11y: (seconds: number) => `Available again in ${seconds} seconds`,
   verifyCardTitle: 'Verify your email',
   verifyCardSent: 'Sent. Check your inbox and spam for the link.',
   verifyCardHint: 'Verify to secure your account and keep recovery options open.',
   verifySendFailedShort: "Couldn't send. Try again.",
-  verifyBannerTitle: 'Confirm your email',
-  verifyBannerBody: (email: string) => `Confirm ${email} so you can reset your password.`,
-  verifyBannerSent: (email: string) => `Link sent to ${email}. Check your inbox and spam.`,
-  verifyBannerDismiss: 'Dismiss',
   deleteTitle: 'Delete account',
   deleteHelp: 'How to delete your account',
   deleteFailed: "Couldn't delete account. Try again.",
@@ -121,11 +112,10 @@ export const ACCOUNT_COPY = {
   deleteConfirmTitle: 'Delete account?',
   deleteConfirmBody: 'We delete your account in 30 days. Sign in before then to cancel.',
   deletedAfter30Days: 'Deleted after 30 days',
-  deletedHint: 'Deleted 30 days after you ask',
+  deletedHint: 'You have 30 days to change your mind',
   deleteScheduledTitle: 'Account deletion scheduled',
   deletePasswordRequired: 'Enter your password to confirm.',
-  thirdPartyNotices: 'Third-party notices',
-  thirdPartyNoticesHint: 'Open-source licenses',
+  thirdPartyNotices: 'Open-source licenses',
   vibrationTitle: 'Vibration',
   publicScheduleHint: 'Anyone with your link can see your picks for your newest festival. Off by default.',
   identitiesLoadFailed: "Couldn't load sign-in methods. Try again.",
@@ -146,7 +136,6 @@ export const ACCOUNT_COPY = {
   contactSupportNoMail: (email: string) => `Write to ${email}.`,
   terms: 'Terms of service',
   privacy: 'Privacy policy',
-  supportFestie: 'Support Festie',
   supportFestieHint: 'Chip in for the servers',
   installTitle: 'Install Festie',
   installHint: 'Add Festie to your home screen for push alerts and offline use.',
@@ -157,7 +146,7 @@ export const ACCOUNT_COPY = {
 } as const;
 
 export const NOTIFICATION_TOPIC_COPY = {
-  mustSeeTitle: 'Must See reminders',
+  mustSeeTitle: 'All my Must See sets',
   mustSeeHint: 'Reminds you before every set you mark Must See.',
   pushPitch: 'Crew updates, schedule changes and new lineups, even when the app is closed.',
   pushUnsupported: "This browser can't show push notifications. Try Chrome, Edge or Safari on a recent version.",
@@ -167,38 +156,17 @@ export const NOTIFICATION_TOPIC_COPY = {
   pushDismissed: 'You closed the prompt. Notifications are still off.',
   updateFailed: "Couldn't update notification setting. Try again.",
   updateFailedOffline: "You're offline. Connect to change this.",
-  topicLabels: { crew: 'Crew picks', schedule: 'Schedule changes' },
+  topicLabels: { crew: 'Crew updates', schedule: 'Schedule changes' },
   topicOffEverywhere: 'Off for every festival',
   quietSameTime: "Start and end can't be the same.",
 } as const;
 
-export const AVATAR_COPY = {
-  rules: 'JPG, PNG, GIF or WebP, up to 5 MB.',
-  tooBig: 'Photo is over 5 MB. Choose a smaller one.',
-  wrongType: 'Use a JPG, PNG, GIF or WebP photo.',
-  uploading: 'Uploading photo…',
-  removing: 'Removing photo…',
-  updated: 'Photo updated',
-  removed: 'Photo removed',
-  uploadFailed: "Couldn't upload your photo. Try again.",
-  removeFailed: "Couldn't remove your photo. Try again.",
-  change: 'Change profile photo',
-  add: 'Add a profile photo',
-  remove: 'Remove photo',
-  removeConfirmTitle: 'Remove photo?',
-  removeConfirmBody: 'Your crew will see your initials instead.',
-  openFailed: "Couldn't open your photos. Try again.",
-  permissionDenied: 'Allow photo access in Settings to choose a profile photo.',
-  openSettings: 'Open Settings',
-} as const;
-
-/** Avatar diameters (px) for each size preset. Web and mobile Avatar both read this. */
-export const AVATAR_SIZE_PX = { xxs: 16, xs: 24, sm: 32, md: 40, lg: 56 } as const;
+export { AVATAR_COPY, AVATAR_SIZE_PX };
 
 export const THEME_MODE_OPTIONS = [
-  { value: 'stage', label: 'Stage', hint: 'Dark, for night sets' },
-  { value: 'daylight', label: 'Daylight', hint: 'High contrast for bright sun' },
-  { value: 'system', label: 'Match system', hint: 'Follows your device' },
+  { value: 'stage', label: 'Dark', hint: 'For night sets' },
+  { value: 'daylight', label: 'Light', hint: 'Easier to read in bright sun' },
+  { value: 'system', label: 'Same as device', hint: undefined },
 ] as const;
 
 export const PAYMENT_FIELDS = [
@@ -208,10 +176,10 @@ export const PAYMENT_FIELDS = [
 ] as const;
 
 export const PAYMENT_COPY = {
-  title: 'Payment handles',
+  title: 'How crew pays you',
   intro: 'Crewmates use these to pay you back when you settle up. All optional. Leave a field blank to hide it.',
   test: 'Test',
   testLabel: (label: string) => `Open your ${label} profile to check it`,
-  saved: 'Payment handles updated',
-  saveFailed: "Couldn't update payment handles. Try again.",
+  saved: 'Saved how crew pays you',
+  saveFailed: "Couldn't save that. Try again.",
 } as const;

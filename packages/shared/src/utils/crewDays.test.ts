@@ -74,6 +74,9 @@ describe('memberDayChips', () => {
     ]);
     expect(a11y).toBe('going Friday; maybe Saturday; not going Sunday');
   });
+  it('uses the past tense once the festival has ended', () => {
+    expect(memberDayChips(index, 'a', days, true).a11y).toBe('went Friday; maybe Saturday; did not go Sunday');
+  });
   it('returns nothing for a member with no answers', () => {
     expect(memberDayChips(index, 'nobody', days)).toEqual({ chips: [], a11y: null });
   });

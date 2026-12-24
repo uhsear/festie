@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   crewState: { status: 'ready', crew: { id: 'c1', name: 'Sam Crew' }, festivalName: 'Forbidden Kingdom', hasCrews: true, retry: vi.fn() },
   festival: { id: 'f1' } as Record<string, unknown>,
   festivals: [] as unknown[],
+  readOnly: false,
   selectFestival: vi.fn(() => Promise.resolve()),
   compare: vi.fn(),
   strip: vi.fn(),
@@ -55,6 +56,7 @@ vi.mock('@festie/shared/stores/festivalStore', () => ({
 }));
 vi.mock('@festie/shared/hooks', async () => ({
   useFestivalCrew: () => mocks.crewState,
+  useFestivalReadOnly: () => mocks.readOnly,
   useCrewCompare: (sort: string, ready: boolean) => mocks.compare(sort, ready),
   useFestival: () => ({ getStageColor: () => '#fff', getStageName: () => 'Main' }),
   ...(await vi.importActual<typeof import('@festie/shared/hooks/useCrewPickAdd')>('@festie/shared/hooks/useCrewPickAdd')),
@@ -96,6 +98,7 @@ beforeEach(() => {
   mocks.crewState = { status: 'ready', crew: { id: 'c1', name: 'Sam Crew' }, festivalName: 'Forbidden Kingdom', hasCrews: true, retry: vi.fn() };
   mocks.festival = { id: 'f1' };
   mocks.festivals = [];
+  mocks.readOnly = false;
   mocks.days = [
     { id: 'd0', date: '2999-11-08', label: 'Friday' },
     { id: 'd1', date: '2999-11-09', label: 'Saturday' },
@@ -138,6 +141,16 @@ describe('CompareView', () => {
     });
     render(<CompareView />);
     expect(screen.getByText('Swipe the grid sideways for more members.')).toBeInTheDocument();
+  });
+
+  it('offers Add in my empty cell, but not on an archived festival', () => {
+    const { unmount } = render(<CompareView />);
+    expect(screen.getByRole('button', { name: /^Add Daft Punk/ })).toBeInTheDocument();
+    unmount();
+    mocks.readOnly = true;
+    render(<CompareView />);
+    expect(screen.queryByRole('button', { name: /^Add Daft Punk/ })).toBeNull();
+    expect(screen.getByText('No pick')).toBeInTheDocument();
   });
 
   it('scrolls the picks table below lg only, so from lg up the header pins to the page', () => {

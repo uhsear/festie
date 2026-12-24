@@ -668,13 +668,6 @@ describe('festival page: announced lineup', () => {
 });
 
 describe('festival page: round 4 server-page fixes', () => {
-  it('allows same-origin scripts and the hashed inline theme script', async () => {
-    const { deps } = buildDeps();
-    const res = await getPage(deps, 'edc-orlando-2026');
-    assert.match(res._headers['Content-Security-Policy'], /script-src 'self' 'sha256-[A-Za-z0-9+/]+=*'/);
-    assert.doesNotMatch(res._headers['Content-Security-Policy'], /script-src[^;]*unsafe-inline/);
-  });
-
   it('puts banner and contentinfo outside main and labels the lockup nav', () => {
     const html = renderFestivalPage({ festival: FESTIVAL, origin: 'https://festie.us', slug: 'x' });
     assert.doesNotMatch(html, /aria-label="Festie home"/);

@@ -9,7 +9,6 @@ import { useAccountDeletion } from '@festie/shared/hooks/useAccountDeletion';
 import { crewCopy } from '@festie/shared/utils/crewManage';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { withReauth } from '@festie/shared/services/admin';
-import { useUIStore } from '@festie/shared/stores/uiStore';
 import { ACCOUNT_COPY, DATA_COPY } from '@festie/shared/constants';
 import { exportErrorMessage } from '@festie/shared/services/account';
 import { useToast } from '../../lib/toastContext';
@@ -21,12 +20,13 @@ import Input from '../ui/Input';
 import { AlertTriangle, Download } from 'lucide-react';
 import { Card } from '../ui/Card';
 import Select from '../ui/Select';
+import { useOfflineControl } from './useOfflineControl';
 
 export default function DangerZone() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const deleteAccount = useAuthStore((s) => s.deleteAccount);
-  const offlineMode = useUIStore((s) => s.offlineMode);
+  const offline = useOfflineControl();
   const { data: identities, isError: identitiesFailed, refetch: refetchIdentities } = useIdentities();
   const providerOnly = identities?.hasPassword === false;
   // Hold the password field until the sign-in methods load, so a provider-only user is never asked for one.
@@ -185,8 +185,7 @@ export default function DangerZone() {
               variant="secondary"
               fullWidth
               isLoading={downloading}
-              disabled={deleting || offlineMode}
-              aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
+              {...offline(deleting)}
               onClick={handleDownloadFirst}
               className="min-h-[44px]"
             >
@@ -213,8 +212,7 @@ export default function DangerZone() {
                 type="submit"
                 variant="danger"
                 isLoading={deleting}
-                disabled={offlineMode || crewsBlocked || identitiesPending || (!providerOnly && !deletePassword)}
-                aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
+                {...offline(crewsBlocked || identitiesPending || (!providerOnly && !deletePassword))}
                 className="flex-1 min-h-[44px]"
               >
                 {ACCOUNT_COPY.deleteConfirm}

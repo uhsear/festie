@@ -4,6 +4,13 @@
  * M, L, C and Z only, so web, mobile and server drawing code all take the same string.
  */
 
+<<<<<<< origin/main
+=======
+import { colorsDaylight } from '../tokens/colorsDaylight';
+import { posterBand } from '../utils/festivalTint';
+import { inkOn } from '../utils/lockscreenModel';
+
+>>>>>>> land/g-one-icon-set
 type Point = [x: number, y: number];
 
 /** Sideways shift of the pole per unit of height, from the mark. */
@@ -79,3 +86,30 @@ export function clothPath({ x, y, pole, foot, drop, w, t, a }: ClothSpec): strin
     'Z',
   ].join('');
 }
+<<<<<<< origin/main
+=======
+
+/** The printed festival QR poster (A4 at 150 dpi), so web and mobile draw the same picture. */
+export function qrPosterLayout(name: string, link: string) {
+  const width = 1240;
+  const color = posterBand(name).colour;
+  const cloth = { x: 176, y: -20, pole: 80, foot: 630, drop: 90, w: width * 1.02, t: 410, a: 60 };
+  const short = name.length <= 18;
+  const address = link.replace(/^https?:\/\//, '');
+  return {
+    width,
+    height: 1754,
+    paper: '#ffffff',
+    ink: colorsDaylight.text.primary,
+    left: 204,
+    cloth: { path: clothPath(cloth), height: cloth.y + cloth.foot, color, ink: inkOn(color) },
+    title: { top: 82, width: 976, height: 400, size: short ? 98 : 76, dateSize: short ? 60 : 52 },
+    heading: { top: 560, size: 72, line: 76 },
+    // The paper around the code is its quiet zone: at least 4 modules on every side.
+    code: { top: 752, size: 690 },
+    footer: { right: 72, bottom: 58, nameHeight: 96 },
+    address,
+    addressSize: address.length > 34 ? 32 : 38,
+  };
+}
+>>>>>>> land/g-one-icon-set

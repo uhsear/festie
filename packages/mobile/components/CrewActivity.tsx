@@ -36,40 +36,33 @@ interface CrewActivityProps {
 const COLLAPSED_LIMIT = 8;
 
 type IconName = keyof typeof Ionicons.glyphMap;
-type Tint = 'aqua' | 'green' | 'coral' | 'amber' | 'muted';
-
-// Map each crew event type to a scannable icon + tint, so the feed reads at a
-// glance (join vs. spend vs. removal) instead of a wall of identical avatars.
-// Tints stay within the documented accent rule: coral = removal/danger only,
-// green = positive/settled, aqua = neutral crew action, amber = config change.
-const ACTIVITY_VISUAL: Record<string, { icon: IconName; tint: Tint }> = {
-  'member-joined': { icon: 'person-add', tint: 'green' },
-  'member-left': { icon: 'exit-outline', tint: 'muted' },
-  'member-kicked': { icon: 'person-remove', tint: 'coral' },
-  'owner-changed': { icon: 'ribbon-outline', tint: 'amber' },
-  'battery-low': { icon: 'battery-dead-outline', tint: 'amber' },
-  'poll-closed': { icon: 'checkmark-done', tint: 'green' },
-  'meeting-point-updated': { icon: 'location', tint: 'aqua' },
-  expense_settled: { icon: 'checkmark-done', tint: 'green' },
-  'packing-created': { icon: 'bag-outline', tint: 'aqua' },
-  'ride-created': { icon: 'car-outline', tint: 'aqua' },
-  'photo-album-updated': { icon: 'images-outline', tint: 'aqua' },
-  'poll-created': { icon: 'bar-chart', tint: 'aqua' },
-  'poll-voted': { icon: 'checkmark-circle-outline', tint: 'aqua' },
-  'expense-added': { icon: 'cash-outline', tint: 'aqua' },
-  'expense-deleted': { icon: 'trash-outline', tint: 'coral' },
-  'expense-settled': { icon: 'checkmark-done', tint: 'green' },
-  'home-base-updated': { icon: 'home-outline', tint: 'aqua' },
-  'meeting-point-added': { icon: 'location', tint: 'aqua' },
-  'meeting-point-removed': { icon: 'location-outline', tint: 'muted' },
-  'crew-updated': { icon: 'create-outline', tint: 'amber' },
-  sos_raised: { icon: 'alert-circle', tint: 'coral' },
-  sos_cleared: { icon: 'shield-checkmark-outline', tint: 'green' },
-  'checkin-started': { icon: 'timer-outline', tint: 'amber' },
-  'checkin-done': { icon: 'checkmark-circle-outline', tint: 'green' },
+// One icon per event type, so the feed scans without reading (join vs. spend vs. removal).
+const ACTIVITY_ICON: Record<string, IconName> = {
+  'member-joined': 'person-add',
+  'member-left': 'exit-outline',
+  'member-kicked': 'person-remove',
+  'owner-changed': 'ribbon-outline',
+  'battery-low': 'battery-dead-outline',
+  'poll-closed': 'checkmark-done',
+  'meeting-point-updated': 'location',
+  expense_settled: 'checkmark-done',
+  'packing-created': 'bag-outline',
+  'ride-created': 'car-outline',
+  'photo-album-updated': 'images-outline',
+  'poll-created': 'bar-chart',
+  'poll-voted': 'checkmark-circle-outline',
+  'expense-added': 'cash-outline',
+  'expense-deleted': 'trash-outline',
+  'expense-settled': 'checkmark-done',
+  'home-base-updated': 'home-outline',
+  'meeting-point-added': 'location',
+  'meeting-point-removed': 'location-outline',
+  'crew-updated': 'create-outline',
+  sos_raised: 'alert-circle',
+  sos_cleared: 'shield-checkmark-outline',
+  'checkin-started': 'timer-outline',
+  'checkin-done': 'checkmark-circle-outline',
 };
-
-const FALLBACK_VISUAL = { icon: 'ellipse-outline' as IconName, tint: 'muted' as Tint };
 
 /**
  * Crew activity feed — chronological log of crew events. crew:activity
@@ -78,8 +71,8 @@ const FALLBACK_VISUAL = { icon: 'ellipse-outline' as IconName, tint: 'muted' as 
  * producer ages out to shipped clients (mirrors the web ActivityTab). Reads
  * from the shared crewStore; the initial load is kicked off here on mount.
  *
- * Each row carries a typed, tinted icon (join / spend / poll / removal …) so the
- * feed is scannable at a glance, and collapses past COLLAPSED_LIMIT behind a
+ * Each row carries a typed icon (join / spend / poll / removal …), coloured only
+ * for SOS and low battery. The feed collapses past COLLAPSED_LIMIT behind a
  * "Show more" toggle to stay tidy on a long-running crew.
  */
 export default function CrewActivity({ crewId }: CrewActivityProps) {
@@ -196,13 +189,6 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
 
   const hasMore = dedupedActivity.length > COLLAPSED_LIMIT;
   const visible = expanded ? dedupedActivity : dedupedActivity.slice(0, COLLAPSED_LIMIT);
-  const tintColor: Record<Tint, string> = {
-    aqua: t.colors.accent.aqua,
-    green: t.colors.accent.green,
-    coral: t.colors.accent.coral,
-    amber: t.colors.accent.amber,
-    muted: t.colors.text.muted,
-  };
 
   return (
     <View style={styles.container}>
@@ -217,12 +203,17 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
       <View>
         {visible.map((it, idx) => {
           const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds });
-          const visual = ACTIVITY_VISUAL[it.type] ?? FALLBACK_VISUAL;
           const when = activityTimeLabel(Date.parse(it.created_at));
           return (
             <Animated.View key={it.id} entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)} style={[styles.row, idx === visible.length - 1 && styles.rowLast]}>
               <View style={styles.iconColumn} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Ionicons name={visual.icon} size={t.iconSize.sm} color={tintColor[visual.tint]} />
+                <Ionicons
+                  name={ACTIVITY_ICON[it.type] ?? 'ellipse-outline'}
+                  size={t.iconSize.sm}
+                  color={
+                    it.type === 'sos_raised' ? t.colors.accent.coral : it.type === 'battery-low' ? t.colors.accent.amber : t.colors.text.secondary
+                  }
+                />
               </View>
               <View style={styles.info}>
                 {/* One stop for who, what and when; the Show on map button stays its own element. */}

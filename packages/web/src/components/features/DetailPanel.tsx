@@ -22,7 +22,6 @@ import AlsoPlaysSection from './AlsoPlaysSection';
 import SetContextSection from './SetContextSection';
 import { isSchedulePath } from '../layout/ScheduleViewSwitcher';
 import AlsoPickedSection from './AlsoPickedSection';
-import DetailNotesSection from './DetailNotesSection';
 import { useDetailPanelData } from './useDetailPanelData';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useSetStatus } from '../../hooks/useSetStatus';
@@ -66,7 +65,7 @@ const DRAG_CLOSE_TOP = 0.75;
 
 // Share and Close float over the sheet corner; IconButton owns the 44px target, label and focus ring.
 const overlayButtonClass =
-  'transition-[background-color,color,border-color] duration-(--duration-med) ease-(--ease-standard) absolute top-4 rounded-full bg-bg-card border border-border-light text-text-secondary hover:bg-accent-aqua hover:text-[var(--text-on-light-accent)] hover:border-accent-aqua focus-visible:border-accent-aqua z-10';
+  'transition-[background-color,color,border-color,scale] duration-(--duration-med) ease-(--ease-standard) absolute top-4 rounded-full bg-bg-card border border-border-light text-text-secondary hover:bg-accent-aqua hover:text-[var(--text-on-light-accent)] hover:border-accent-aqua focus-visible:border-accent-aqua z-10';
 
 /**
  * Everything inside the panel. Keyed by set id, so each set starts with its own notes, player and scroll position.
@@ -101,7 +100,6 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
     allGenres,
     conflicts,
     others,
-    crewNotes,
     whoTitle,
     whoTotal,
     savePick,
@@ -132,14 +130,6 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
     profileId: currentProfile?.id,
     noteKey: set.id,
     initialValue: currentProfile?.notes?.[set.id] || '',
-    onSaved: successHaptic,
-    onError: warningHaptic,
-  });
-  const crew = useDebouncedNote({
-    festivalId: currentFestival?.id,
-    profileId: currentProfile?.id,
-    noteKey: 'crew:' + set.id,
-    initialValue: currentProfile?.notes?.['crew:' + set.id] || '',
     onSaved: successHaptic,
     onError: warningHaptic,
   });
@@ -407,20 +397,10 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
         <DetailCrewSection
           title={whoTitle}
           others={others}
-          crewNotes={crewNotes}
           total={whoTotal}
           canViewAs={viewAs.canView}
           onViewAs={handleViewAs}
         />
-
-        {currentProfile && (!readOnly || crew.value) && (
-          <DetailNotesSection
-            crewNote={crew.value}
-            onCrewChange={crew.setValue}
-            crewStatus={crew.status}
-            onRetryCrew={crew.retry}
-          />
-        )}
 
         {user && currentProfile ? (
           <DetailReminderNotePanel

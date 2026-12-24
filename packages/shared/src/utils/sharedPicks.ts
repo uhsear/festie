@@ -1,5 +1,5 @@
 import type { FestivalSet, Priority } from '../types/domain';
-import type { SharedPicksPayload } from '../services/sharing';
+import type { SharedPicksPayload } from '../services/sharedPicks';
 import { isApiClientError, mapErrorToUserMessage } from '../services/errors';
 import { PRIORITY_WEIGHT } from './crewNudges';
 import { artistDisplayName, formatTime } from './format';

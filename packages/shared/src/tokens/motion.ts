@@ -93,6 +93,15 @@ export const durationSpatial = {
   slow: 480,
 } as const;
 
+<<<<<<< origin/main
+=======
+/** Rare moments a person worked for. Nothing may wait for one to finish. */
+export const durationCelebration = {
+  /** One gust through the flag, from still to still. */
+  gust: 1200,
+} as const;
+
+>>>>>>> land/g-one-icon-set
 /**
  * Spring preset for anything A FINGER TOUCHES or that CAN BE INTERRUPTED —
  * press states, drag release, sheet snap, any gesture-driven transform. A

@@ -58,6 +58,18 @@ describe('UpdatePrompt', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
+  it('treats the second controllerchange of a first visit as an update', () => {
+    const sw = stubServiceWorker(null);
+    render(<UpdatePrompt />);
+    act(() => {
+      sw.dispatchEvent(new Event('controllerchange'));
+    });
+    act(() => {
+      sw.dispatchEvent(new Event('controllerchange'));
+    });
+    expect(screen.getByRole('status').textContent).toContain('A new version of Festie is ready.');
+  });
+
   it('Reload reloads and Later hides the bar', () => {
     const sw = stubServiceWorker({});
     render(<UpdatePrompt />);

@@ -14,12 +14,19 @@ describe('ADMIN_CHUNK', () => {
     'assets/adminFestivalTools-B7o2ysA7.js',
     'assets/LineupImport-BZgr3Bq3.js',
     'assets/lineupImport-B6-pEnG6.js',
+    'assets/manage-DRVnM7Gm.js',
+    'assets/FestivalArtists-Dgr-qyJc.js',
+    'assets/SelectionBar-BsNXQzy4.js',
   ])('matches %s', (url) => expect(ADMIN_CHUNK.test(url)).toBe(true));
 
-  it.each(['assets/index-DDJqLU2r.js', 'assets/Cards-abc.js', 'assets/crew-abc.js', 'fonts/admin.css', 'assets/AdminUsers-abc.css'])(
-    'leaves %s precached',
-    (url) => expect(ADMIN_CHUNK.test(url)).toBe(false),
-  );
+  it.each([
+    'assets/index-DDJqLU2r.js',
+    'assets/Cards-abc.js',
+    'assets/crew-abc.js',
+    'assets/manageTeamCopy-abc.js',
+    'fonts/admin.css',
+    'assets/AdminUsers-abc.css',
+  ])('leaves %s precached', (url) => expect(ADMIN_CHUNK.test(url)).toBe(false));
 });
 
 describe('adminOnlyUrls', () => {
@@ -41,9 +48,9 @@ describe('adminOnlyUrls', () => {
 
   it('follows a chain: a kept chunk keeps its admin dependency, which keeps its own', () => {
     const dropped = adminOnlyUrls(
-      entries('manage-a', 'AdminFestivals-b', 'festivalAdmin-c', 'AdminUsers-d'),
+      entries('crew-a', 'AdminFestivals-b', 'festivalAdmin-c', 'AdminUsers-d'),
       sources({
-        'manage-a': "import{a}from'./AdminFestivals-b.js'",
+        'crew-a':"import{a}from'./AdminFestivals-b.js'",
         'AdminFestivals-b': 'import"./festivalAdmin-c.js"',
         'festivalAdmin-c': 'export{}',
         'AdminUsers-d': 'export{}',

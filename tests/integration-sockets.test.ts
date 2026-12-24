@@ -749,7 +749,7 @@ describe('Integration — Sockets', { concurrency: 1 }, () => {
     assert.equal(server.planner.state.onlineUsers.size, 0);
   });
 
-  test('reconnect:restore — restores festival room subscription on reconnect', async () => {
+  test('a second socket rejoins the festival room after the first disconnects', async () => {
     const server = await startServer();
     servers.push(server);
 
@@ -765,36 +765,24 @@ describe('Integration — Sockets', { concurrency: 1 }, () => {
     // Disconnect the first socket
     socket1.disconnect();
 
-    // Second connection — simulate reconnect:restore
+    // Second connection — rejoin the way a reconnecting client does
     const socket2 = connectSocket(server.baseUrl);
     await waitForEvent(socket2, 'connect');
 
-    const restoreAck: any = await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('reconnect:restore ack timeout')), 4000);
-      socket2.emit('reconnect:restore', { festivalId: 'fest-1', userToken: alice.token }, (response: any) => {
+    const rejoinAck: any = await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('rejoin ack timeout')), 4000);
+      socket2.emit('join:festival', 'fest-1', { userToken: alice.token }, (response: any) => {
         clearTimeout(timeout);
         resolve(response);
       });
     });
-    assert.equal(restoreAck.ok, true);
-    assert.ok(restoreAck.profileId, 'restore should return profileId');
+    assert.equal(rejoinAck.ok, true);
+    assert.ok(rejoinAck.profileId, 'rejoin should return profileId');
 
-    // Verify presence is active after restore
+    // Verify presence is active after the rejoin
     await waitForEvent(socket2, 'presence:update', (p) => p.online.length >= 1);
 
     socket2.close();
-  });
-
-  test('reconnect:restore — rejects unauthenticated restore with disconnect', async () => {
-    const server = await startServer();
-    servers.push(server);
-
-    const socket = connectSocket(server.baseUrl);
-    await waitForEvent(socket, 'connect');
-
-    const disconnected = waitForEvent(socket, 'disconnect', () => true);
-    socket.emit('reconnect:restore', { festivalId: 'fest-1', userToken: 'invalid-token' }, () => {});
-    await disconnected;
   });
 
   test('rejects a bad handshake auth.token with a 401 status the client can act on', async () => {
@@ -851,7 +839,7 @@ describe('Integration — Sockets', { concurrency: 1 }, () => {
     socket.close();
   });
 
-  test('answers SCHEMA_MISMATCH to join:crew and reconnect:restore with a null payload', async () => {
+  test('answers SCHEMA_MISMATCH to join:crew with a null payload', async () => {
     const server = await startServer();
     servers.push(server);
     const alice = await registerUser(server, 'socket-null-payload');
@@ -860,8 +848,6 @@ describe('Integration — Sockets', { concurrency: 1 }, () => {
     await waitForEvent(socket, 'connect');
     const crew = await new Promise<any>((resolve) => socket.emit('join:crew', null, resolve));
     assert.deepEqual(crew, { ok: false, error: 'SCHEMA_MISMATCH', code: 'SCHEMA_MISMATCH' });
-    const restore = await new Promise<any>((resolve) => socket.emit('reconnect:restore', null, resolve));
-    assert.deepEqual(restore, { ok: false, error: 'SCHEMA_MISMATCH', code: 'SCHEMA_MISMATCH', requiredVersion: 1 });
     const festival = await new Promise<any>((resolve) => socket.emit('join:festival', 'fest-1', null, resolve));
     assert.notEqual(festival?.code, 'SERVER_ERROR');
     socket.emit('leave:crew', null);

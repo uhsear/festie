@@ -3,6 +3,7 @@ import { AccessibilityInfo, findNodeHandle, View, Text, FlatList } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { selectMyPicks, useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { fetchSharedPicks, mapErrorToUserMessage, type SharedPicksPayload } from '@festie/shared/services';
 import {
@@ -48,6 +49,7 @@ export default function FriendPicksScreen() {
   const currentFestivalId = useFestivalDataStore((s) => s.currentFestivalId);
   const currentProfile = useFestivalDataStore((s) => s.currentProfile);
   const myPicks = useFestivalDataStore(selectMyPicks);
+  const readOnly = useFestivalReadOnly();
   // On a cold start the festival list is still empty, so a null current festival is not yet a real choice.
   const festivalsPending = useFestivalDataStore((s) => s.isLoading || (s.festivals.length === 0 && !s.error));
 
@@ -107,7 +109,7 @@ export default function FriendPicksScreen() {
     [ticked],
   );
 
-  const canAdd = !!user && !!currentProfile && !!mine;
+  const canAdd = !!user && !!currentProfile && !!mine && !readOnly;
   const addableCount = items.filter((i) => i.kind === 'row' && i.row.addable).length;
   const plan = useMemo(() => (comparison ? planSharedPicksAdd(comparison, ticked) : null), [comparison, ticked]);
 
@@ -170,7 +172,7 @@ export default function FriendPicksScreen() {
     return (
       <>
         {screen}
-        <EmptyState icon="link-outline" title={BAD_LINK} action={openFestie} />
+        <EmptyState icon="link-outline" title={BAD_LINK} action={openFestie} illustration="notFound" />
       </>
     );
   }
@@ -245,7 +247,7 @@ export default function FriendPicksScreen() {
         }}
       />
     </View>
-  ) : !currentProfile ? (
+  ) : !currentProfile && !readOnly ? (
     <View style={styles.banner}>
       <Text style={styles.bannerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         You haven't joined {festivalName} yet. Join it to compare and add picks.

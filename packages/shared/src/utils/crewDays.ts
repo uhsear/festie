@@ -57,14 +57,22 @@ interface MemberDayChip {
   answer: CrewDayAnswer;
 }
 
+/** A day answer in words for a screen reader; `past` once the festival has ended. */
+export function dayAnswerText(answer: CrewDayAnswer, past = false): string {
+  if (answer === 'maybe') return 'maybe';
+  if (answer === 'going') return past ? 'went' : 'going';
+  return past ? 'did not go' : 'not going';
+}
+
 /**
  * One chip per answered day, in day order. `a11y` reads `going Saturday; maybe
- * Sunday`, without the member name (callers prefix `{name}: `).
+ * Sunday`, without the member name (the caller adds it). `past` reads `went Saturday`.
  */
 export function memberDayChips(
   index: CrewDaysIndex,
   userId: string,
   days: FestivalDay[],
+  past = false,
 ): { chips: MemberDayChip[]; a11y: string | null } {
   const byDay = index.get(userId);
   const chips: MemberDayChip[] = [];
@@ -79,7 +87,7 @@ export function memberDayChips(
   if (chips.length === 0) return { chips, a11y: null };
   const parts = (['going', 'maybe', 'no'] as const)
     .filter((a) => long[a].length > 0)
-    .map((a) => `${a === 'no' ? 'not going' : a} ${long[a].join(', ')}`);
+    .map((a) => `${dayAnswerText(a, past)} ${long[a].join(', ')}`);
   return { chips, a11y: parts.join('; ') };
 }
 

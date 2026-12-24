@@ -5,9 +5,9 @@ describe('design sweep r6: set sheet (mobile)', () => {
   const sheet = read('app/set/[setId].tsx');
   const styles = read('components/set-detail/styles.ts');
 
-  it('read-only note inputs wear the disabled token pair, not an opacity', () => {
+  it('a read-only note input wears the disabled token pair, not an opacity', () => {
     expect(sheet).not.toContain('opacity: 0.6');
-    expect(sheet.match(/readOnly && styles\.noteInputLocked/g)).toHaveLength(2);
+    expect(sheet.match(/readOnly && styles\.noteInputLocked/g)).toHaveLength(1);
     expect(styles).toMatch(/noteInputLocked:\s*\{[^}]*bg\.disabled[^}]*text\.disabled/s);
   });
 

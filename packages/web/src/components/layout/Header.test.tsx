@@ -98,20 +98,20 @@ describe('Header', () => {
 
   it('shows the inbox bell only when signed in', () => {
     render(<Header />);
-    expect(screen.queryByRole('link', { name: /^Notifications/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Inbox/ })).not.toBeInTheDocument();
   });
 
   it('gives the bell a pressed state', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     render(<Header />);
-    expect(screen.getByRole('link', { name: /^Notifications/ })).toHaveClass('press-scale');
+    expect(screen.getByRole('link', { name: /^Inbox/ })).toHaveClass('press-scale');
   });
 
   it('labels the bell with the unread count', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     useInboxStore.setState({ items: unreadItems(3), seenAt: '2026-11-01T00:00:00.000Z' });
     render(<Header />);
-    const bell = screen.getByRole('link', { name: 'Notifications, 3 unread' });
+    const bell = screen.getByRole('link', { name: 'Inbox, 3 unread' });
     expect(bell).toHaveAttribute('href', '/inbox');
     expect(bell).toHaveTextContent('3');
   });
@@ -132,7 +132,7 @@ describe('Header', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     useInboxStore.setState({ items: unreadItems(12), seenAt: '2026-11-01T00:00:00.000Z' });
     render(<Header />);
-    expect(screen.getByRole('link', { name: 'Notifications, 12 unread' })).toHaveTextContent('9+');
+    expect(screen.getByRole('link', { name: 'Inbox, 12 unread' })).toHaveTextContent('9+');
   });
 
   it('renders the FESTIE logo', () => {
@@ -321,7 +321,7 @@ describe('Header', () => {
 
     it('renders the Daylight toggle, unpressed by default', () => {
       render(<Header />);
-      expect(screen.getByLabelText('Daylight mode')).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.getByLabelText('Light mode')).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('stage theme leaves data-theme unset and keeps the dark chrome colour', () => {
@@ -335,12 +335,12 @@ describe('Header', () => {
     it('tapping the toggle switches to daylight and back', async () => {
       const user = userEvent.setup();
       render(<HeaderWithThemeSync />);
-      await user.click(screen.getByLabelText('Daylight mode'));
+      await user.click(screen.getByLabelText('Light mode'));
       expect(document.documentElement.dataset.theme).toBe('daylight');
       expect(document.documentElement.style.colorScheme).toBe('light');
       expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#f4f4f7');
-      expect(screen.getByLabelText('Daylight mode')).toHaveAttribute('aria-pressed', 'true');
-      await user.click(screen.getByLabelText('Daylight mode'));
+      expect(screen.getByLabelText('Light mode')).toHaveAttribute('aria-pressed', 'true');
+      await user.click(screen.getByLabelText('Light mode'));
       expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
     });
   });

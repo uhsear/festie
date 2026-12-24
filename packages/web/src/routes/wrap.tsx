@@ -187,7 +187,7 @@ function WrapPageInner() {
         onChange={setTab}
         tone="soft"
         className="grid grid-cols-2 gap-1 bg-bg-card"
-        tabClassName="min-h-11 text-sm transition-colors"
+        tabClassName="min-h-11 text-sm"
       />
     </div>
   );
@@ -260,7 +260,7 @@ function WrapPageInner() {
           </div>
         )}
 
-        {toRate.length > 0 && (
+        {archived === false && toRate.length > 0 && (
           <div className="flex items-center gap-3 rounded-lg border border-accent-aqua/40 bg-accent-aqua/10 p-4">
             <p className="flex-1 text-sm font-medium text-text-primary">
               {toRate.length} {toRate.length === 1 ? 'set' : 'sets'} still to rate
@@ -525,17 +525,23 @@ function CrewWrapTab({
             <>
               <EmptyState
                 icon={<Trophy className="w-12 h-12" aria-hidden="true" />}
-                title={`Your ${COPY.wrap.crewName} is still empty`}
-                description="It fills with the sets you rated together and the money your crew split."
+                title={archived ? `Your ${COPY.wrap.crewName} is empty` : `Your ${COPY.wrap.crewName} is still empty`}
+                description={
+                  archived
+                    ? 'Nobody in this crew rated a set or added an expense.'
+                    : 'It fills with the sets you rated together and the money your crew split.'
+                }
               />
-              <div className="flex flex-wrap justify-center gap-3">
-                <Link to="/rate" search={{ festival: festivalId }} className={CTA_LINK}>
-                  Rate your sets
-                </Link>
-                <Link to="/crew" search={{ tab: 'money' }} className={CTA_LINK}>
-                  Add an expense
-                </Link>
-              </div>
+              {archived === false && (
+                <div className="flex flex-wrap justify-center gap-3">
+                  <Link to="/rate" search={{ festival: festivalId }} className={CTA_LINK}>
+                    Rate your sets
+                  </Link>
+                  <Link to="/crew" search={{ tab: 'money' }} className={CTA_LINK}>
+                    Add an expense
+                  </Link>
+                </div>
+              )}
             </>
           )}
         </Card>

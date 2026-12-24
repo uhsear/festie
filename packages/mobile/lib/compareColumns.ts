@@ -3,6 +3,11 @@ export const MULTI_COLUMN_W = 600;
 /** The narrowest stage column that keeps an artist name readable at normal text size. */
 const STAGE_COLUMN_MIN_W = 140;
 
+/** The narrowest Compare pick cell. It stops at 100 dp so two people still fit on a 411 dp screen at large text. */
+export function compareMinCellW(scaledCellW: number): number {
+  return Math.min(Math.round(scaledCellW), 100);
+}
+
 /** Splits the width beside Compare's set column into whole member columns, so no column is cut at either end of the scroll. */
 export function fitCompareColumns(available: number, minCell: number, count: number): { cellW: number; visible: number } {
   const visible = Math.max(1, Math.min(Math.floor(available / minCell), count));

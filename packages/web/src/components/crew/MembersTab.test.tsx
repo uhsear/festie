@@ -76,8 +76,21 @@ describe('MembersTab', () => {
     useCrewStore.setState({ activeCrew: { id: 'c1', festivalId: 'f1' } as never, crewDays: [] } as never);
     render(<MembersTab {...makeProps()} />);
     const lastMember = screen.getByText('Charlie');
-    const days = screen.getByRole('heading', { name: 'Your days' });
+    const days = screen.getByRole('heading', { name: 'Which days are you going?' });
     expect(lastMember.compareDocumentPosition(days) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([
+    [false, 'Fri, going'],
+    [true, 'Fri, went'],
+  ])('reads a day answer in the right tense (ended: %s)', (readOnly, text) => {
+    useFestivalStore.setState({ currentFestival: { id: 'f1' } as never, days: [{ id: 'd0', festivalId: 'f1', date: '2026-11-06', label: 'Friday' }] as never });
+    useCrewStore.setState({
+      activeCrew: { id: 'c1', festivalId: 'f1' } as never,
+      crewDays: [{ userId: 'u3', dayIndex: 0, answer: 'going' }],
+    } as never);
+    render(<MembersTab {...makeProps({ readOnly })} />);
+    expect(within(screen.getByRole('list', { name: 'Charlie' })).getByRole('listitem')).toHaveTextContent(text);
   });
 
   it('shows owner badge for member matching ownerId even without role', () => {
@@ -190,6 +203,10 @@ describe('MembersTab', () => {
     );
     expect(screen.getByRole('heading', { name: 'Danger zone' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Delete crew/ })).toBeInTheDocument();
+    for (const name of [/Leave crew/, /Delete crew/]) {
+      expect(screen.getByRole('button', { name })).toHaveClass('border-accent-coral/60', 'hover:text-text-danger');
+      expect(screen.getByRole('button', { name })).not.toHaveClass('hover:text-text-primary');
+    }
     expect(screen.getByRole('button', { name: /Leave crew/ })).toBeInTheDocument();
     rerender(<MembersTab {...makeProps({ onLeaveCrew: vi.fn(), onDeleteCrew: vi.fn() })} />);
     expect(screen.queryByRole('button', { name: /Delete crew/ })).not.toBeInTheDocument();

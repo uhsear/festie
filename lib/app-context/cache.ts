@@ -76,11 +76,7 @@ export function createCacheHelpers({ stores, redis, log }: { stores: any; redis:
 
   async function getUserFestivalProfile(userId: any, festivalId: any) {
     if (!userId || !festivalId) return null;
-    if (stores.profiles.readByUserAndFestival) {
-      const row = await stores.profiles.readByUserAndFestival(userId, festivalId);
-      if (!row) return null;
-      return stores.profiles.getById(row.id);
-    }
+    if (stores.profiles.getByUserAndFestival) return stores.profiles.getByUserAndFestival(userId, festivalId);
     const profiles = await getProfiles();
     return profiles.find((profile: any) => profile.userId === userId && profile.festivalId === festivalId) || null;
   }

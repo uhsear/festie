@@ -1,16 +1,16 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { Map as MapIcon } from 'lucide-react';
 import { useAuthStore } from '@festie/shared';
-import { APP_SECTIONS, type AppSectionKey } from '@festie/shared/utils';
+import { APP_SECTION_ICON, FESTIE_ICON_TAB_STROKE } from '@festie/shared/brand';
+import { APP_SECTIONS } from '@festie/shared/utils';
 import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
-import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import { SECTION_HREF, activeSection } from './sections';
 import { useAnswerFirst } from '../../hooks/useAnswerFirst';
 import { useLineupHref } from '../../hooks/useLineupHref';
 import { useCrewAttention } from '../../hooks/useCrewAttention';
 import CountBadge from '../ui/CountBadge';
+import FestieIcon from '../ui/FestieIcon';
 import { crewTabName } from './crewTabName';
 
 // Per-tab chunk prefetchers. Called from onPointerDown so the tap-up navigation
@@ -23,44 +23,6 @@ const prefetchers: Record<string, () => Promise<unknown>> = {
   '/crew': () => import('../../routes/crew'),
   '/map': () => import('../../routes/map'),
   '/account': () => import('../../routes/account'),
-};
-
-/** Schedule icon — matches legacy createSvgIcon('cards') */
-const ScheduleIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-    <rect x="3" y="3" width="7" height="7" rx="1" />
-    <rect x="14" y="3" width="7" height="7" rx="1" />
-    <rect x="3" y="14" width="7" height="7" rx="1" />
-    <rect x="14" y="14" width="7" height="7" rx="1" />
-  </svg>
-);
-
-/** Crew icon — people */
-const CrewIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-  </svg>
-);
-
-/** Profile icon — user silhouette. Mobile needs a direct entry to /account
-   because the header profile badge can get clipped off-screen at 390 px when
-   the header utility strip (Install App) hogs .header-left width. */
-const ProfileIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-    <circle cx="12" cy="7" r="4" />
-  </svg>
-);
-
-const SECTION_ICON: Record<AppSectionKey, React.ReactNode> = {
-  lineup: <ScheduleIcon />,
-  myPlan: <CONCEPT_ICON.picks aria-hidden="true" />,
-  crew: <CrewIcon />,
-  map: <MapIcon aria-hidden="true" />,
-  more: <ProfileIcon />,
 };
 
 export default function BottomNav() {
@@ -131,6 +93,8 @@ export default function BottomNav() {
             search: isGuestTab ? { next: location.pathname === '/p' ? '/p' : location.href } : undefined,
           };
           const badged = section.key === 'crew' && badge.label !== null;
+          const lit = shown === section.key;
+          const icon = <FestieIcon name={APP_SECTION_ICON[section.key]} solid={lit} strokeWidth={FESTIE_ICON_TAB_STROKE} />;
           const tabLabel = (
             <span
               className={cn(
@@ -152,7 +116,7 @@ export default function BottomNav() {
               aria-label={badged ? crewTabName(label, badge.label) : label}
               className={cn(
                 'flex flex-col items-center gap-1 px-3 py-2',
-                'bg-transparent text-text-muted type-micro no-underline',
+                'bg-transparent text-text-muted type-micro normal-case tracking-normal no-underline',
                 'rounded-sm min-h-11 min-w-0 flex-1 overflow-hidden',
                 // Short landscape phones: icons only (the link keeps its aria-label) to give the page the height.
                 'short:justify-center short:py-1',
@@ -161,7 +125,7 @@ export default function BottomNav() {
                 'max-[480px]:px-[2px] max-[480px]:py-1.5 max-[480px]:gap-1',
                 'max-[375px]:min-h-11 max-[375px]:px-1 max-[375px]:py-[5px]',
                 'max-[359px]:justify-center max-[359px]:px-0 max-[359px]:py-1.5',
-                shown === section.key && ['text-accent-aqua', '[&_svg]:fill-current/25'],
+                lit && 'text-accent-aqua',
               )}
               onClick={(e) => answerLink(e, section.key, () => navigate(target))}
               onPointerEnter={() => prefetchers[href]?.().catch(() => {})}
@@ -173,7 +137,7 @@ export default function BottomNav() {
                 <>
                   {tabLabel}{' '}
                   <span className="relative inline-flex order-1">
-                    {SECTION_ICON[section.key]}
+                    {icon}
                     {badge.label === '' ? (
                       <span aria-hidden="true" className="absolute -top-1 -right-2 w-1.5 h-1.5 rounded-full bg-accent-aqua" />
                     ) : (
@@ -185,7 +149,7 @@ export default function BottomNav() {
                 </>
               ) : (
                 <>
-                  {SECTION_ICON[section.key]}
+                  {icon}
                   {tabLabel}
                 </>
               )}

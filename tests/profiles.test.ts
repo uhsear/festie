@@ -548,11 +548,8 @@ describe('profiles: festival list reads picks only', () => {
         getByFestival: mock.fn(async () => []),
         pickCountsByFestival: mock.fn(async () => ({ s1: 1 })),
       },
-      users: { getByIds: mock.fn(async () => new Map()) },
-      crews: {
-        listByUserAndFestival: mock.fn(async () => []),
-        getMembersForCrews: mock.fn(async () => new Map()),
-      },
+      users: { getAvatarsByIds: mock.fn(async () => new Map()) },
+      crews: { listCrewmateIds: mock.fn(async () => new Map()) },
     };
     const pass = () => (_req: any, _res: any, next: any) => next();
     const router = createProfilesRoutes({
@@ -668,5 +665,48 @@ describe('profiles: festival list pages in SQL', { concurrency: 1 }, () => {
       .set('x-user-token', user.token)
       .expect(200);
     assert.equal(res.body.data.length, 1);
+  });
+
+  test('lists the viewer and live crew mates only: no deleted, removed or crewless user; a blocked mate stays', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const festivalId = server.festival.id;
+    const tag = Date.now();
+    const people: Record<string, { token: string; id: string }> = {};
+    for (const name of ['viewer', 'mate', 'blocked', 'deleted', 'removed', 'stranger']) {
+      const user = await registerUser(server, `vis-${tag}-${name}`);
+      await joinFestival(server, user.token, festivalId);
+      people[name] = { token: user.token, id: user.user.id };
+    }
+    const names = async (query = '') => {
+      const res = await server.request.get(`/api/v1/profiles/${festivalId}${query}`).set('x-user-token', people.viewer!.token).expect(200);
+      const nameById = new Map(Object.entries(people).map(([name, { id }]) => [id, name]));
+      return { rows: res.body.data, names: res.body.data.map((p: any) => nameById.get(p.userId)).sort(), total: res.body.meta.pagination?.total };
+    };
+    assert.deepEqual((await names()).names, ['viewer'], 'a viewer without a crew sees their own profile');
+
+    const crew = (
+      await server.request.post('/api/v1/crews').set('x-user-token', people.viewer!.token).send({ name: 'Visible', festivalId }).expect(201)
+    ).body.data;
+    for (const name of ['mate', 'blocked', 'deleted', 'removed']) {
+      await server.request.post('/api/v1/crews/join').set('x-user-token', people[name]!.token).send({ inviteCode: crew.inviteCode }).expect(200);
+    }
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      await pool.query('INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)', [people.viewer!.id, people.blocked!.id]);
+      await pool.query('DELETE FROM crew_members WHERE crew_id = $1 AND user_id = $2', [crew.id, people.removed!.id]);
+      await pool.query(`UPDATE users SET avatar_key = 'vis-key', avatar_version = 'v1' WHERE id = $1`, [people.mate!.id]);
+      // Only the users row is deleted: the profile and the crew membership are still live.
+      await pool.query('UPDATE users SET deleted_at = NOW() WHERE id = $1', [people.deleted!.id]);
+    } finally {
+      await pool.end();
+    }
+
+    const list = await names();
+    assert.deepEqual(list.names, ['blocked', 'mate', 'viewer']);
+    assert.equal(list.rows.find((p: any) => p.userId === people.mate!.id).avatarUrl, '/uploads/avatars/vis-key.webp?v=v1');
+    const page = await names('?limit=10');
+    assert.deepEqual(page.names, ['blocked', 'mate', 'viewer']);
+    assert.equal(page.total, 3);
   });
 });

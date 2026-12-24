@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useReducedMotion } from 'motion/react';
 import { fetchWrap, isApiClientError, markCaught } from '@festie/shared/services';
-import { useFestival } from '@festie/shared/hooks';
+import { useFestival, useFestivalArchivedById } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { WrapPlannedSet, WrapResponse } from '@festie/shared/types';
 import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
 import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
-import { CheckCircle2, Music } from 'lucide-react';
+import { Archive, Music } from 'lucide-react';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
+import Picture from '../components/ui/Picture';
 import FestivalLoadError from '../components/features/FestivalLoadError';
 import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import RatingButtons from '../components/features/RatingButtons';
@@ -54,6 +55,7 @@ function RatePageInner() {
   const search = useSearch({ from: '/rate' });
   const festivalId = useRouteFestivalId(search.festival);
   const loadState = useFestivalStore((s) => festivalLoadState(s));
+  const navigate = useNavigate();
   if (!festivalId) {
     if (loadState === 'error') return <FestivalLoadError />;
     if (loadState === 'loading') return <RateSkeleton />;
@@ -63,6 +65,7 @@ function RatePageInner() {
         icon={<Music className="w-9 h-9" aria-hidden="true" />}
         title="Nothing to rate right now"
         description="Sets you picked show up here after they end."
+        cta={{ label: COPY.festivalLoad.noneCta, onClick: () => void navigate({ to: '/' }) }}
       />
     );
   }
@@ -71,6 +74,8 @@ function RatePageInner() {
 
 function RateFlow({ festivalId }: { festivalId: string }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  const archived = useFestivalArchivedById(festivalId);
   const reduceMotion = useReducedMotion();
   const [queue, setQueue] = useState<WrapPlannedSet[] | null>(null);
   const [index, setIndex] = useState(0);
@@ -147,14 +152,35 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     [userId, toastError],
   );
 
+  if (archived) {
+    return (
+      <div className="max-w-[480px] mx-auto w-full py-4">
+        <EmptyState
+          headingLevel={1}
+          icon={<Archive className="w-9 h-9" aria-hidden="true" />}
+          title="This festival is archived"
+          description="Ratings are closed."
+        />
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link to="/wrap" search={{ festival: festivalId }} className={linkClass}>
+            {COPY.wrap.open}
+          </Link>
+          <Link to="/caught" search={{ festival: festivalId }} className={outlineLinkClass}>
+            See the full list
+          </Link>
+        </div>
+      </div>
+    );
+  }
   if (isError) {
     if (isApiClientError(error) && error.status === 404) {
       return (
         <EmptyState
           headingLevel={1}
-          icon={<Music className="w-9 h-9" aria-hidden="true" />}
+          illustration="notFound"
           title={WRAP_STATE_COPY.notFound.title}
           description={WRAP_STATE_COPY.notFound.description}
+          cta={{ label: COPY.festivalLoad.noneCta, onClick: () => void navigate({ to: '/' }) }}
         />
       );
     }
@@ -168,7 +194,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
       />
     );
   }
-  if (isLoading || !data || queue === null) {
+  if (isLoading || !data || queue === null || archived === undefined) {
     return <RateSkeleton />;
   }
   if (isWrapUpcoming(data.festival)) {
@@ -178,6 +204,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
         icon={<Music className="w-9 h-9" aria-hidden="true" />}
         title={WRAP_STATE_COPY.notStarted.title}
         description={WRAP_STATE_COPY.notStarted.description}
+        cta={{ label: COPY.festivalLoad.noneCta, onClick: () => void navigate({ to: '/' }) }}
       />
     );
   }
@@ -209,7 +236,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     const allRated = ratedCount === queue.length;
     return (
       <div className="max-w-[480px] mx-auto w-full flex flex-col items-center gap-4 py-10 text-center">
-        <CheckCircle2 className="w-10 h-10 text-accent-aqua" aria-hidden="true" />
+        <Picture name="done" />
         <h1 ref={doneRef} tabIndex={-1} data-focus-sink className="text-xl font-bold text-text-primary">{ratedCount === 0 ? "That's everything for now" : allRated ? 'All rated' : `Nice work, ${ratedCount} rated`}</h1>
         <p className="text-sm text-text-secondary">
           {ratedCount > 0 ? `Thanks. Your ratings go into your ${COPY.wrap.name}.` : 'Rate any set from the full list whenever you like.'}
@@ -238,12 +265,11 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   return (
     <div className="max-w-[480px] mx-auto w-full py-4">
       <h1 className="text-lg font-bold text-text-primary">{RATE_TITLE}</h1>
-      <p className="text-sm text-text-secondary mt-1">{data.festival.name}</p>
-      <Link to="/caught" search={{ festival: festivalId }} className={listLinkClass}>
-        See the full list
-      </Link>
-      <p className="text-xs text-text-secondary mt-1">
-        {index + 1} of {queue.length}
+      <p className="text-sm text-text-secondary mt-1">
+        {data.festival.name} ·{' '}
+        <span className="whitespace-nowrap">
+          {index + 1} of {queue.length}
+        </span>
       </p>
       <p className="sr-only" role="status">
         {status}
@@ -309,6 +335,11 @@ function RateFlow({ festivalId }: { festivalId: string }) {
         <Button type="button" variant="ghost" onClick={advance} className="ml-auto min-h-11 border-border">
           Skip
         </Button>
+      </div>
+      <div className="mt-2 flex justify-center">
+        <Link to="/caught" search={{ festival: festivalId }} className={listLinkClass}>
+          See the full list
+        </Link>
       </div>
     </div>
   );

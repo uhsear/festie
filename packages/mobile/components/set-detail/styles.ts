@@ -331,21 +331,6 @@ export const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
-  crewNoteRow: {
-    gap: t.spacing[1],
-    paddingVertical: t.spacing[2],
-    borderTopWidth: 1,
-    // R2 hairline: neutral white 0.08 section divider (was border.default 0.06).
-    borderTopColor: t.colors.glass.border,
-  },
-  crewNoteName: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
-  crewNoteText: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
   statusRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

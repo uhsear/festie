@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   lifetime: {} as unknown,
   phase: 'post' as string | null,
   navigate: vi.fn(),
+  readOnly: false,
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -28,6 +29,7 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 vi.mock('@festie/shared/services', () => ({ fetchLifetime: vi.fn(async () => mocks.lifetime) }));
+vi.mock('@festie/shared/hooks', () => ({ useFestivalReadOnly: () => mocks.readOnly }));
 vi.mock('@festie/shared/stores', () => ({
   useAuthStore: (sel: (s: unknown) => unknown) => sel({ user: { id: 'u1' } }),
   useFestivalStore: (sel: (s: unknown) => unknown) =>
@@ -64,6 +66,7 @@ const totals = { totalRated: 3, avgRating: 4, festivalsAttended: 1, stagesVisite
 describe('HistorySection', () => {
   beforeEach(() => {
     mocks.phase = 'post';
+    mocks.readOnly = false;
     mocks.navigate.mockClear();
   });
 
@@ -123,6 +126,14 @@ describe('HistorySection', () => {
     renderSection();
     fireEvent.click(await screen.findByRole('button', { name: 'Rate sets from Now Fest' }));
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/rate', search: { festival: 'f9' } });
+  });
+
+  it('hides the empty-state CTA on an archived festival', async () => {
+    mocks.readOnly = true;
+    mocks.lifetime = { totals: { ...totals, totalRated: 0 }, byFestival: [], topArtists: [] };
+    renderSection();
+    await screen.findByText('No festival history yet');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('hides the empty-state CTA before the festival starts', async () => {

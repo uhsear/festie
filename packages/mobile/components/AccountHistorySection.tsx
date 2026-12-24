@@ -198,7 +198,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
         <View style={styles.statGrid}>
           <Stat icon="musical-notes-outline" label="Festivals" value={String(totals.festivalsAttended)} />
           <Stat icon="checkmark-circle-outline" label="Sets rated" value={String(totals.totalRated)} />
-          <Stat label="Avg rating" value={avg} accent />
+          <Stat label="Avg rating" value={avg} />
           <Stat icon="time-outline" label="Hours" value={(totals.totalHours ?? 0).toFixed(1)} />
         </View>
       ) : null}
@@ -315,12 +315,10 @@ function Stat({
   icon,
   label,
   value,
-  accent,
 }: {
   icon?: keyof typeof Ionicons.glyphMap;
   label: string;
   value: string;
-  accent?: boolean;
 }) {
   const t = useTokens();
   const styles = useStyles();
@@ -332,7 +330,7 @@ function Stat({
           <Ionicons
             name={icon}
             size={t.iconSize.xs}
-            color={accent ? t.colors.accent.aqua : t.colors.text.secondary}
+            color={t.colors.text.secondary}
             style={styles.statIcon}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
@@ -342,7 +340,7 @@ function Stat({
           {label}
         </Text>
       </View>
-      <Text style={[styles.statValue, accent && styles.statValueAccent]}>{value}</Text>
+      <Text style={styles.statValue}>{value}</Text>
     </View>
   );
 }
@@ -407,9 +405,6 @@ const useStyles = makeStyles((t) => ({
   statValue: {
     ...typeStyle('title'),
     color: t.colors.text.primary,
-  },
-  statValueAccent: {
-    color: t.colors.accent.aqua,
   },
   festRow: {
     borderBottomWidth: 1,

@@ -35,9 +35,9 @@ vi.mock('lucide-react', () => ({
 
 let lastQRValue: string | null = null;
 vi.mock('qrcode.react', () => ({
-  QRCodeSVG: ({ value }: { value: string }) => {
+  QRCodeSVG: ({ value, marginSize, className }: { value: string; marginSize?: number; className?: string }) => {
     lastQRValue = value;
-    return <svg data-testid="qr-svg" data-value={value} />;
+    return <svg data-testid="qr-svg" data-value={value} data-margin={marginSize} className={className} />;
   },
 }));
 
@@ -163,6 +163,21 @@ describe('SharePicksDialog', () => {
     expect(planBOf()).toBeUndefined();
   });
 
+  it.each([
+    ['this festival', 'f1', { label: 'Main gate', lat: 1, lng: 2 }],
+    ['no festival', undefined, { label: 'Main gate', lat: 1, lng: 2 }],
+    ['another festival', 'f2', undefined],
+  ])('encodes the right meeting point for a crew of %s', (_name, festivalId, expected) => {
+    Object.assign(crewState, {
+      activeCrew: { festivalId },
+      meetingPoints: [{ id: 'm1', label: 'Main gate', active: true, meet_at: null, latitude: 1, longitude: 2 }],
+    });
+    render(<SharePicksDialog />);
+    open();
+    const decoded = decodePlanSnapshot(extractPlanSnapshotText(lastQRValue));
+    expect(decoded.ok && decoded.data.meetingPoint).toEqual(expected);
+  });
+
   it('puts a /p# URL in the QR that round-trips to the snapshot', () => {
     render(<SharePicksDialog />);
     open();
@@ -173,6 +188,23 @@ describe('SharePicksDialog', () => {
       expect(decoded.data.festivalId).toBe('f1');
       expect(decoded.data.picks).toHaveLength(2);
     }
+  });
+
+  it('keeps a 4 module quiet zone and lets the code shrink to a 320 px screen', () => {
+    render(<SharePicksDialog />);
+    open();
+    expect(screen.getByTestId('qr-svg')).toHaveAttribute('data-margin', '4');
+    expect(screen.getByTestId('qr-svg')).toHaveClass('w-full', 'h-auto');
+  });
+
+  it('says a plan is too big for a QR code and keeps the link section', async () => {
+    const picks = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`set-${String(i).padStart(36, '0')}`, 'must']));
+    setState({ profile: { picks } });
+    render(<SharePicksDialog />);
+    open();
+    expect(screen.getByTestId('plan-qr-too-large')).toBeInTheDocument();
+    expect(screen.queryByTestId('qr-svg')).toBeNull();
+    expect(await screen.findByTestId('share-link-url')).toBeInTheDocument();
   });
 
   it('reports the public page status', () => {

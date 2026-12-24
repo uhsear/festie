@@ -18,7 +18,7 @@ export type NotificationBoolKey =
 export interface NotificationTypeRow {
   key: NotificationBoolKey;
   label: string;
-  hint: string;
+  hint?: string;
   /** True when the reminder is scheduled on the device, so it does not depend on push. */
   onDevice: boolean;
   /** False until a sender exists for the type. */
@@ -27,17 +27,17 @@ export interface NotificationTypeRow {
 
 // Tranches 24, 26 and 30 set `live: true` on their row when they add a sender.
 export const NOTIFICATION_TYPE_ROWS: readonly NotificationTypeRow[] = [
-  { key: 'setReminders', label: 'Set reminders', hint: 'Before a set you asked to be reminded about.', onDevice: true, live: true },
-  { key: 'scheduleChanges', label: NOTIFICATION_TOPIC_COPY.topicLabels.schedule, hint: 'When a set you picked moves or is removed, and announcements from Festie about your festival.', onDevice: false, live: true },
-  { key: 'crewUpdates', label: NOTIFICATION_TOPIC_COPY.topicLabels.crew, hint: 'When someone in your crew changes their picks.', onDevice: false, live: true },
-  { key: 'crewNudges', label: 'Nudges from your crew', hint: 'When a crewmate nudges you to check in. These still arrive during quiet hours.', onDevice: false, live: true },
-  { key: 'crewMeetingPoints', label: 'Meeting points', hint: "When your crew sets a meeting point, or moves or cancels one you're coming to.", onDevice: false, live: true },
+  { key: 'setReminders', label: 'Remind me before sets', onDevice: true, live: true },
+  { key: 'scheduleChanges', label: NOTIFICATION_TOPIC_COPY.topicLabels.schedule, hint: 'Your sets that move or are cancelled, and festival news', onDevice: false, live: true },
+  { key: 'crewUpdates', label: NOTIFICATION_TOPIC_COPY.topicLabels.crew, hint: 'Picks, new members, polls and money', onDevice: false, live: true },
+  { key: 'crewNudges', label: 'Looking for you', hint: 'Also during quiet hours', onDevice: false, live: true },
+  { key: 'crewMeetingPoints', label: 'Meeting points', onDevice: false, live: true },
   { key: 'crewPolls', label: 'Polls', hint: 'When your crew starts or closes a poll.', onDevice: false, live: false },
   { key: 'crewMoney', label: 'Money', hint: 'Expenses and settle-up in your crew.', onDevice: false, live: false },
   { key: 'crewRides', label: 'Rides', hint: 'Ride offers and changes in your crew.', onDevice: false, live: false },
-  { key: 'lineupDrops', label: 'New lineups, days and set times', hint: 'A festival you follow or went to before posts its lineup, days or set times. By push and email.', onDevice: false, live: true },
-  { key: 'crewReformed', label: 'Crew re-forms', hint: 'A past crew reunites for a new festival. By push and email.', onDevice: false, live: true },
-  { key: 'wrapReady', label: 'Wrap and rating nudges', hint: "A morning nudge to rate yesterday's sets, and your Festival Wrap when it is ready.", onDevice: false, live: true },
+  { key: 'lineupDrops', label: 'New lineups and set times', hint: 'Push and email', onDevice: false, live: true },
+  { key: 'crewReformed', label: 'Crew back together', hint: 'Push and email', onDevice: false, live: true },
+  { key: 'wrapReady', label: 'Rate your sets and Wrap', hint: 'The morning after, and when your Wrap is ready', onDevice: false, live: true },
 ];
 
 export function visibleNotificationRows(): NotificationTypeRow[] {
@@ -45,12 +45,12 @@ export function visibleNotificationRows(): NotificationTypeRow[] {
 }
 
 /** Matches DND_EXEMPT_TYPES in lib/notifications/send.ts: SOS and crew nudges still come through. */
-const QUIET_EXCEPTIONS = 'except SOS and nudges from your crew';
+const QUIET_EXCEPTIONS = 'SOS and "Looking for you" still come through.';
 
 /** The quiet-hours hint both platforms show. `window` is the formatted time range, `zone` an optional city. */
 export function quietHoursHint(window?: string | null, zone?: string | null): string {
-  if (!window) return `Mutes alerts during your chosen window, ${QUIET_EXCEPTIONS}.`;
-  return `Mutes alerts ${window}${zone ? ` (${zone} time)` : ''}, ${QUIET_EXCEPTIONS}.`;
+  if (!window) return QUIET_EXCEPTIONS;
+  return `${window}${zone ? ` (${zone} time)` : ''}. ${QUIET_EXCEPTIONS}`;
 }
 
 /** Label for the action that leads from the inbox to the notification settings. */

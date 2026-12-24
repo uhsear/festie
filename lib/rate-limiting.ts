@@ -17,9 +17,7 @@
  *     DEFAULTS) instead of process.env directly. This keeps config surface
  *     consistent and testable.
  *   - Added password-reset limiter factory (per-email, not per-IP).
- *   - Added socket-event limiters for pick/note/status/presence fanout.
- *   - Added admin-write limiter factory bound to ADMIN_WRITE_RATE_LIMIT_MAX.
- */
+ *   - Added socket-event limiters for pick/note/status/presence fanout. */
 
 import crypto from 'crypto';
 import { loadConfig } from './config.js';
@@ -541,22 +539,6 @@ function createEmailWindowLimit(config: any, { redis, scope, max, windowMs }: an
 }
 
 // ─────────────────────────────────────────────────────────────────────────
-// Admin-write rate limiter factory
-// ─────────────────────────────────────────────────────────────────────────
-//
-// AUDIT FIX (2026-04-14): config key ADMIN_WRITE_RATE_LIMIT_MAX existed but
-// there was no visible factory binding it to a middleware. Expose one so
-// admin routes can wire `rateLimit(config.ADMIN_WRITE_RATE_LIMIT_MAX, 'admin-write')`
-// without re-reading config. `rateLimiters` is the object returned by
-// `createRateLimiters()` so we can piggy-back its Redis + fallback logic.
-function createAdminWriteRateLimit(config: any, rateLimiters: any) {
-  if (!rateLimiters || typeof rateLimiters.rateLimit !== 'function') {
-    throw new Error('createAdminWriteRateLimit requires the object returned by createRateLimiters()');
-  }
-  return rateLimiters.rateLimit(config.ADMIN_WRITE_RATE_LIMIT_MAX, 'admin-write');
-}
-
-// ─────────────────────────────────────────────────────────────────────────
 // Socket-event rate limiters (per-user, in-memory with cluster-aware math)
 // ─────────────────────────────────────────────────────────────────────────
 //
@@ -654,7 +636,6 @@ export {
   createRateLimiters,
   createPasswordResetRateLimit,
   createEmailWindowLimit,
-  createAdminWriteRateLimit,
   // Socket event limiters
   LOCATION_UPDATE_LIMIT,
   SOS_RAISE_LIMIT,

@@ -14,9 +14,11 @@ import { DISCORD_SHARING_KEY, SHARING_STATUS_KEY } from '../../hooks/useDiscordS
 import { useSharingStatus } from '../../hooks/useSharingStatus';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
+import { dangerOutline } from '../ui/dangerOutline';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { Card } from '../ui/Card';
 import SectionTitle from './SectionTitle';
+import { useOfflineControl } from './useOfflineControl';
 
 const formatClock = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -31,6 +33,7 @@ export default function PrivacySection() {
   const activeCrew = useCrewStore((s) => s.activeCrew);
   const crewStatuses = useCrewStore((s) => s.crewStatuses);
   const offlineMode = useUIStore((s) => s.offlineMode);
+  const offline = useOfflineControl();
   const { status, loading: statusLoading, failed: statusFailed, refetch: refetchStatus } = useSharingStatus();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -151,7 +154,7 @@ export default function PrivacySection() {
         disabled={!canStop || offlineMode || stopping}
         aria-describedby={stopDescribedBy}
         onClick={() => setConfirmOpen(true)}
-        className="min-h-[44px] text-text-danger"
+        className={`min-h-[44px] ${dangerOutline}`}
       >
         {PRIVACY_COPY.stopButton}
       </Button>
@@ -188,8 +191,7 @@ export default function PrivacySection() {
                 <span className="text-sm text-text-secondary truncate">{b.name || b.username}</span>
                 <Button
                   variant="secondary"
-                  disabled={offlineMode || unblockingId === b.userId}
-                  aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
+                  {...offline(unblockingId === b.userId)}
                   onClick={() => void handleUnblock(b.userId)}
                   className="min-h-[44px]"
                   aria-label={`${MODERATION_COPY.unblockAction} ${b.name || b.username}`}

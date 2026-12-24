@@ -118,7 +118,8 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
         className={cn(
           'card-priority-toggle',
           'relative h-11 min-w-11 min-h-11 px-3 gap-1.5 rounded-full flex items-center justify-center',
-          'bg-[var(--color-overlay-3)] border border-border-light text-sm text-text-secondary cursor-pointer press-scale',
+          'bg-[var(--color-overlay-3)] border border-border-light text-sm text-text-secondary cursor-pointer',
+          'transition-[scale] duration-(--duration-fast) ease-(--ease-out) press-scale',
           'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-[-2px]',
           myPick && ACTIVE_CLASS[PRI_KEY[myPick]],
         )}

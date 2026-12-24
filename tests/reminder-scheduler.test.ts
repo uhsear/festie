@@ -641,6 +641,46 @@ describe('reminder-scheduler: after-midnight sets', () => {
   });
 });
 
+describe('reminder-scheduler: the name in the title', () => {
+  async function titleFor(names: { artist: string; displayName: string | null }) {
+    const startMs = Date.parse('2026-09-04T16:00:00Z');
+    const mockNow = mock.method(Date, 'now', () => startMs - 15 * 60_000);
+    const notifyFn = mock.fn(async () => ({ sent: 1 }));
+    const queryFn = mock.fn(async (sql: string) => {
+      if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest', timeZone: 'UTC' }] };
+      if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'Fri', date: '2026-09-04' }] };
+      if (sql.includes('festival_sets')) {
+        const artists = [{ name: 'A' }, { name: 'B' }];
+        return { rows: [{ id: 'set-1', day_index: 0, ...names, artists, stage_id: null, startTime: '16:00' }] };
+      }
+      if (sql.includes('festival_profiles')) {
+        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: '{"set-1":15}' }] };
+      }
+      return { rows: [] };
+    });
+    try {
+      const scheduler = createReminderScheduler(
+        makeDeps({ pool: { query: queryFn }, notificationService: { send: notifyFn } }),
+      );
+      await scheduler.tick();
+    } finally {
+      mockNow.mock.restore();
+    }
+    // A mocked row would hide a column the query does not select.
+    const setsSql = queryFn.mock.calls.map((c) => c.arguments[0]).find((sql) => sql.includes('festival_sets'));
+    assert.match(setsSql!, /display_name AS "displayName"/);
+    return (notifyFn.mock.calls as any[])[0].arguments[0].title;
+  }
+
+  it('keeps the festival b2b separator stored in artist', async () => {
+    assert.equal(await titleFor({ artist: 'A x B', displayName: null }), 'A x B in 15 min');
+  });
+
+  it('uses the billed name over the joined artists', async () => {
+    assert.equal(await titleFor({ artist: 'A b2b B', displayName: 'Billed Name' }), 'Billed Name in 15 min');
+  });
+});
+
 describe('reminder-scheduler: must-see reminders and set links', () => {
   async function runTick(profileRow: any) {
     const setStartMs = Date.now() + 16 * 60_000;

@@ -40,15 +40,22 @@ describe('t43 member day chips', () => {
 describe('t43 mobile wiring', () => {
   it('CrewMyDays offers the three answers and the group name', () => {
     const src = read('components/CrewMyDays.tsx');
-    for (const needle of ["'Going'", "'Maybe'", "'Not going'", 'Your days', ': are you going?', "Couldn't save your days. Try again."]) {
+    for (const needle of ["'Going'", "'Maybe'", "'Not going'", 'Which days are you going?', ': are you going?', "Couldn't save your days. Try again."]) {
       expect(src).toContain(needle);
     }
+    // The date reads as on the Lineup day tabs, and a label that already holds its date keeps the day number.
+    expect(src).toContain('chip.date ?? (Number(day.date?.slice(8, 10)) || null)');
   });
 
-  it('MemberDayChips labels the line from the shared helper, without the name the row already reads', () => {
+  it('says went, not going, once the festival has ended', () => {
+    expect(read('components/crew/CrewMembersTab.tsx')).toContain('memberDayChips(daysIndex, item.userId, memberDays, readOnly).a11y');
+  });
+
+  it('the member row labels the days from the shared helper, and MemberDayChips adds no second label', () => {
+    const row = read('components/crew/CrewMembersTab.tsx');
+    expect(row).toMatch(/style=\{styles\.memberInfo\} accessible accessibilityLabel=\{rowLabel\}/);
     const src = read('components/MemberDayChips.tsx');
-    expect(src).toContain('memberDayChips(');
-    expect(src).toContain("accessibilityLabel={`${role ? `${role}: ` : ''}${a11y}`}");
+    expect(src).not.toContain('accessib');
     expect(src).not.toContain('${name}');
     expect(src).not.toContain('name: string');
     expect(src).toContain('memberDaysLine(');

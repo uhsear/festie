@@ -8,6 +8,15 @@ const read = (p: string) => readFileSync(join(root, p), 'utf8');
 describe('T13 tabs, picks, wrap, account and clash words', () => {
   it('tab layout no longer uses the star for Picks', () => {
     expect(read('app/(tabs)/_layout.tsx')).not.toContain("'star'");
+    expect(read('app/(tabs)/_layout.web.tsx')).not.toContain('star');
+  });
+  it('each tab draws the outline at rest and the solid cut when selected, tinted by the bar', () => {
+    const src = read('app/(tabs)/_layout.tsx');
+    for (const icon of ['lineup', 'picks', 'crew', 'map', 'more']) {
+      expect(src).toContain(`default: require('../../assets/tabs/${icon}-line.png'), selected: require('../../assets/tabs/${icon}-solid.png')`);
+    }
+    // iOS draws the resting icon in its own white without this, because Stage sets no iconColor.
+    expect(src).toContain('<NativeTabs.Trigger.Icon src={route.icon} renderingMode="template" />');
   });
   it('PhaseHomeActions uses no star, sparkles or "Find each other"', () => {
     const src = read('components/PhaseHomeActions.tsx');

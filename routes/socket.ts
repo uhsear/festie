@@ -4,10 +4,10 @@
 /**
  * Real-time Socket.IO handlers for presence and live updates
  * Inbound events handled here: join:festival, leave:festival, join:crew,
- * leave:crew, reconnect:restore, disconnect, location:share, location:update,
- * location:stop, location:sync.
+ * leave:crew, disconnect, location:share, location:update, location:stop,
+ * location:sync.
  *
- * Join, leave and reconnect are limited by `consumeSocketRateLimit`.
+ * Join and leave are limited by `consumeSocketRateLimit`.
  */
 
 import crypto from 'crypto';
@@ -85,15 +85,6 @@ const joinFestivalEventSchema = z
     festivalId: z.string().min(1).max(100),
     userToken: z.string().optional().nullable(),
     presenceDelta: z.boolean().optional().default(false),
-  })
-  .strip();
-
-/** Reconnect and restore presence state */
-const reconnectRestoreEventSchema = z
-  .object({
-    _v: z.number().int().min(1).default(1),
-    festivalId: z.string().min(1).max(100),
-    userToken: z.string().optional().nullable(),
   })
   .strip();
 
@@ -216,22 +207,20 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
     socket.to(`crew:${crewId}`).emit('location:peer-stopped', { _v: 1, crewId, userId, reason });
   }
 
-  // ── Shared auth + room join helper ─────────────────────────────────
-  // Used by both join:festival and reconnect:restore to avoid ~40 lines
-  // of duplicated auth validation, room management, and presence logic.
+  // ── Auth + room join helper ────────────────────────────────────────
   /**
    * Authenticate a socket, validate festival membership, join the room,
    * and update presence state.
    */
-  async function authenticateAndJoinRoom(socket: RealtimeSocket, festivalId: string, userToken: string | null | undefined, { rateLimitScope, presenceDelta = false }: { rateLimitScope: string; presenceDelta?: boolean }): Promise<JoinResult> {
+  async function authenticateAndJoinRoom(socket: RealtimeSocket, festivalId: string, userToken: string | null | undefined, { presenceDelta = false }: { presenceDelta?: boolean }): Promise<JoinResult> {
     // Auth + rate limit BEFORE any DB lookups
     const sessionToken = resolveSocketToken(socket, userToken, config.USER_SESSION_COOKIE);
     const session = await validateUserSession(sessionToken);
     if (!session) {
-      // Callers ack first, then disconnect: the disconnect closes the transport, so a later ack arrives as {}.
+      // The caller acks first, then disconnects: the disconnect closes the transport, so a later ack arrives as {}.
       return { ok: false, error: 'Authentication required', code: 'AUTH_REQUIRED', disconnect: true };
     }
-    if (!consumeSocketRateLimit(`${rateLimitScope}:${session.userId}`, config.SOCKET_JOIN_RATE_LIMIT)) {
+    if (!consumeSocketRateLimit(`join:${session.userId}`,config.SOCKET_JOIN_RATE_LIMIT)) {
       socket.emit('error', { message: 'Realtime rate limit exceeded', code: 'RATE_LIMITED' });
       return { ok: false, error: 'Rate limited', code: 'RATE_LIMITED' };
     }
@@ -337,7 +326,6 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
 
         const { festivalId: validatedFestivalId } = validation.data;
         const result = await authenticateAndJoinRoom(socket, validatedFestivalId, validation.data.userToken, {
-          rateLimitScope: 'join',
           presenceDelta: validation.data.presenceDelta,
         });
         if (!result.ok) {
@@ -732,51 +720,6 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
       } catch (error) {
         log.error('location:sync error', { error: (error as Error).message, socketId: socket.id, userId: socket.data?.userId });
         respond({ ok: false, error: 'SERVER_ERROR', code: 'SERVER_ERROR', peers: [] });
-      }
-    });
-
-    // #17: Reconnection recovery — re-auth and rejoin the room. No server gap-fill: the client refetches missed state.
-    // Security: Always re-validate session on reconnect (not just initial connection)
-    socket.on('reconnect:restore', async (data: { _v?: number; festivalId?: string; userToken?: string | null } = {}, ack?: Ack) => {
-      const respond = withAckTimeout(typeof ack === 'function' ? ack : null, log, connectionId);
-      try {
-        // Schema validation for reconnect:restore event
-        const eventData = {
-          _v: data?._v || 1,
-          festivalId: data?.festivalId || '',
-          userToken: data?.userToken || null,
-        };
-        const validation = reconnectRestoreEventSchema.safeParse(eventData);
-        if (!validation.success) {
-          log.info('reconnect:restore schema validation failed', { errors: validation.error.issues });
-          return respond({ ok: false, error: 'SCHEMA_MISMATCH', code: 'SCHEMA_MISMATCH', requiredVersion: 1 });
-        }
-
-        const { festivalId } = validation.data;
-        const result = await authenticateAndJoinRoom(socket, festivalId, validation.data.userToken, {
-          rateLimitScope: 'restore',
-        });
-        if (!result.ok) {
-          if (result.error === 'Authentication required') {
-            log.warn('reconnect:restore session validation failed', { festivalId, socketId: socket.id });
-          }
-          respond({ ok: false, error: result.error, code: result.code });
-          if (result.disconnect) disconnectSocket(socket, io);
-          return;
-        }
-
-        log.info('reconnect:restore success', { userId: result.session.userId, festivalId });
-        respond({
-          ok: true,
-          profileId: result.profile.id,
-        });
-      } catch (error) {
-        log.error('reconnect:restore error', {
-          error: (error as Error).message,
-          socketId: socket.id,
-          userId: socket.data?.userId,
-        });
-        respond({ ok: false, error: 'Server error', code: 'SERVER_ERROR' });
       }
     });
 

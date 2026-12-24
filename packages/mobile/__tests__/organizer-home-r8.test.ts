@@ -32,6 +32,15 @@ describe('organizer home R8: QR code', () => {
   it('names the control for a screen reader', () => {
     expect(ORGANIZER_COPY.qrA11y('Foo')).toBe('Show QR code for Foo');
   });
+  it.each(['InviteQRSheet', 'PlanQRShare', 'manage/FestivalLinkQRSheet'])('%s gives the code a 4 module quiet zone', (name) => {
+    expect(read(`components/${name}.tsx`)).toMatch(/quietZone=\{qrQuietZone\((\w+), size\)\}/);
+    expect(read('components/manage/FestivalLinkPoster.tsx')).toContain("(4 * size) / (genMatrix(value, 'M')");
+  });
+  it('saves a poster that shows the address as text, drawn only while saving', () => {
+    expect(read('components/manage/FestivalLinkPoster.tsx')).toContain('{p.address}');
+    expect(qr).toContain('{saving ? (');
+    expect(qr).toContain('COPY.posterSave');
+  });
 });
 
 describe('organizer home R8: interest', () => {

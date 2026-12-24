@@ -198,6 +198,49 @@ describe('planSnapshot malformed input', () => {
   });
 });
 
+describe('planSnapshot field limits', () => {
+  const envelope = {
+    v: PLAN_SNAPSHOT_VERSION_PLAN_B,
+    festivalId: 'f'.repeat(128),
+    festivalName: 'n'.repeat(200),
+    picks: [{ setId: 's'.repeat(128), priority: 'must' }],
+    meetingPoint: { label: 'm'.repeat(120), lat: -90, lng: 180 },
+    planB: 'p'.repeat(PLAN_B_MAX),
+  };
+  const accepts = (over: object) =>
+    decodePlanSnapshot(Buffer.from(JSON.stringify({ ...envelope, ...over }), 'utf8').toString('base64url')).ok;
+  const pick = envelope.picks[0]!;
+  const point = envelope.meetingPoint;
+
+  it('accepts every field at its limit', () => {
+    expect(accepts({})).toBe(true);
+    expect(accepts({ meetingPoint: { ...point, lat: 90, lng: -180 } })).toBe(true);
+  });
+
+  it.each([
+    ['empty festivalId', { festivalId: '' }],
+    ['long festivalId', { festivalId: 'f'.repeat(129) }],
+    ['empty festivalName', { festivalName: '' }],
+    ['long festivalName', { festivalName: 'n'.repeat(201) }],
+    ['empty setId', { picks: [{ ...pick, setId: '' }] }],
+    ['long setId', { picks: [{ ...pick, setId: 's'.repeat(129) }] }],
+    ['unknown priority', { picks: [{ ...pick, priority: 'want-to-see' }] }],
+    ['extra pick key', { picks: [{ ...pick, evil: 1 }] }],
+    ['empty point label', { meetingPoint: { ...point, label: '' } }],
+    ['long point label', { meetingPoint: { ...point, label: 'm'.repeat(121) } }],
+    ['lat below range', { meetingPoint: { ...point, lat: -90.1 } }],
+    ['lat above range', { meetingPoint: { ...point, lat: 90.1 } }],
+    ['lng below range', { meetingPoint: { ...point, lng: -180.1 } }],
+    ['lng above range', { meetingPoint: { ...point, lng: 180.1 } }],
+    ['extra point key', { meetingPoint: { ...point, evil: 1 } }],
+    ['null point', { meetingPoint: null }],
+    ['empty planB', { planB: '' }],
+    ['long planB', { planB: 'p'.repeat(PLAN_B_MAX + 1) }],
+  ])('rejects %s', (_name, over) => {
+    expect(accepts(over)).toBe(false);
+  });
+});
+
 describe('buildPlanSnapshotInput', () => {
   const festival = { id: 'f1', name: 'Fest' };
   const mp = (id: string, over: Partial<CrewMeetingPoint> = {}) =>

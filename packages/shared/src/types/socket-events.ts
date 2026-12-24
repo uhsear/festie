@@ -33,7 +33,10 @@ export interface ProfileUpdatedPayload extends VersionedPayload {
   prevUpdatedAt?: string;
   /** With `picksDelta`: how many picks the profile has after the change. A client that counts another number reloads. */
   picksCount?: number;
-  /** An interest mark changed or converted. The marks themselves never travel: they are private to their owner. */
+  /**
+   * An interest mark changed or converted, or the author's other phones lack a new reminder. Neither travels in
+   * the event, because they are private to their owner, so the author's devices reload.
+   */
   interestsChanged?: boolean;
   updatedAt?: string;
 }

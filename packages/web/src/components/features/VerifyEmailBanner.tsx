@@ -1,10 +1,11 @@
 import { AlertCircle, MailWarning, X } from 'lucide-react';
 import { useAuthStore } from '@festie/shared';
 import { useActiveSos } from '@festie/shared/hooks';
-import { useResendVerification } from '@festie/shared/hooks/useResendVerification';
+import { useResendVerification, useVerificationSent } from '@festie/shared/hooks/useResendVerification';
 import { useAnnouncementStore } from '@festie/shared/stores/announcementStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { ACCOUNT_COPY as COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY } from '@festie/shared/constants';
+import { ACCOUNT_FIRST_LOAD_COPY as COPY } from '@festie/shared/constants/accountFirstLoadCopy';
 import { pickBannerAnnouncement, shouldShowVerifyEmailBanner } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
@@ -18,6 +19,7 @@ export default function VerifyEmailBanner() {
   const sosActive = useActiveSos().length > 0;
   const announcementShowing = useAnnouncementStore((s) => !!pickBannerAnnouncement(s.items, s.dismissed));
   const { busy, sent, error, resend } = useResendVerification();
+  const { cooldown } = useVerificationSent();
 
   if (sosActive || announcementShowing || !shouldShowVerifyEmailBanner(user, dismissed) || !user?.email) return null;
 
@@ -40,7 +42,7 @@ export default function VerifyEmailBanner() {
         {error || (sent ? COPY.verifyBannerSent(user.email) : COPY.verifyBannerBody(user.email))}
       </p>
       <div className="ml-auto flex items-center gap-x-2 max-sm:gap-x-1">
-        <Button type="button" variant="ghost" size="sm" isLoading={busy} loadingLabel={COPY.verifySending} onClick={resend}>
+        <Button type="button" variant="ghost" size="sm" isLoading={busy} loadingLabel={COPY.verifySending} disabled={cooldown > 0} title={cooldown > 0 ? ACCOUNT_COPY.verifyCooldownA11y(cooldown) : undefined} onClick={resend}>
           {error ? 'Try again' : sent ? COPY.verifyResendLink : COPY.verifySendLink}
         </Button>
         <IconButton label={COPY.verifyBannerDismiss} icon={<X className="h-5 w-5" aria-hidden="true" />} onClick={dismiss} />

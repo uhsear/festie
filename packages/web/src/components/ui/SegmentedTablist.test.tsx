@@ -1,6 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
 import SegmentedTablist from './SegmentedTablist';
+
+const select = vi.hoisted(() => vi.fn());
+vi.mock('@/hooks/useHaptics', () => ({ useHaptics: () => ({ select }) }));
 
 const options = [
   { value: 'a', label: 'One' },
@@ -38,5 +41,21 @@ describe('SegmentedTablist radius', () => {
     );
     expect(screen.getByRole('tablist').className).toContain('rounded-xl');
     expect(screen.getByRole('tab', { name: 'Two' }).className).toContain('rounded-lg');
+  });
+});
+
+describe('SegmentedTablist answer', () => {
+  it('buzzes for a new tab only, and marks the selected tab for the sliding mark', () => {
+    const onChange = vi.fn();
+    render(<SegmentedTablist label="Test" panelId="p" options={options} value="a" onChange={onChange} />);
+    const [one, two] = screen.getAllByRole('tab');
+    expect(one).toHaveAttribute('data-glide-on');
+    expect(two).not.toHaveAttribute('data-glide-on');
+    expect(two).toHaveClass('press-scale', 'transition-[scale]', 'motion-reduce:!transition-none');
+    fireEvent.click(one!);
+    expect(select).not.toHaveBeenCalled();
+    fireEvent.click(two!);
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith('b');
   });
 });

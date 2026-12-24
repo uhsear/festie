@@ -39,7 +39,7 @@ describe('set sheet design sweep round 2', () => {
 
   it('marks section labels as headings and labels the player', () => {
     const flat = src.replace(/\s+/g, ' ');
-    for (const label of ['Your pick', 'Your note', 'Rate this set', '{SET_SHEET_COPY.crewNotes}', 'Crew note (your crew sees this)']) {
+    for (const label of ['Your pick', 'Your note', 'Rate this set']) {
       expect(flat).toContain(`accessibilityRole="header"> ${label} </Text>`);
     }
     expect(src).toContain('Spotify player for');

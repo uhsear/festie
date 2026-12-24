@@ -212,6 +212,22 @@ describe('AdminFestivals', () => {
     expect(mockPut.mock.calls[1]![1].lineup).toHaveLength(2);
   });
 
+  it('leaves the loaded venue point out of the save and keeps stage points', async () => {
+    const stages = [{ id: 's1', name: 'Main', color: '#fff', latitude: 28.1, longitude: -81.1 }];
+    fetchAdminFestival.mockResolvedValue({ ...FULL, latitude: 28.5, longitude: -81.3, stages });
+    mockPut.mockResolvedValueOnce({ ...FULL });
+
+    render(<AdminFestivals />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Fest' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'save form' }));
+
+    await waitFor(() => expect(mockPut).toHaveBeenCalled());
+    const body = mockPut.mock.calls[0]![1];
+    expect(body).not.toHaveProperty('latitude');
+    expect(body).not.toHaveProperty('longitude');
+    expect(body.stages).toEqual(stages);
+  });
+
   it('sends notify: false when the box is unchecked', async () => {
     mockPut.mockResolvedValueOnce({ ...FULL });
     render(<AdminFestivals />);

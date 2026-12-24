@@ -12,6 +12,7 @@ import PasswordStrengthMeter from '../auth/PasswordStrengthMeter';
 import { Lock } from 'lucide-react';
 import { Card } from '../ui/Card';
 import SectionTitle from './SectionTitle';
+import { useOfflineControl } from './useOfflineControl';
 
 interface NewPasswordFieldsProps {
   newPassword: string;
@@ -80,6 +81,7 @@ export default function PasswordSection() {
   const { toast } = useToast();
   const changePassword = useAuthStore((s) => s.changePassword);
   const offlineMode = useUIStore((s) => s.offlineMode);
+  const offline = useOfflineControl();
   const user = useAuthStore((s) => s.user);
   const { data: identities } = useIdentities();
 
@@ -141,15 +143,13 @@ export default function PasswordSection() {
           variant="primary"
           fullWidth
           isLoading={savingPassword}
-          disabled={
-            offlineMode ||
+          {...offline(
             !currentPassword ||
-            !newPassword ||
-            !confirmPassword ||
-            passwordPolicyError(newPassword, { username: user?.username, email: user?.email }) !== null ||
-            newPassword !== confirmPassword
-          }
-          aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
+              !newPassword ||
+              !confirmPassword ||
+              passwordPolicyError(newPassword, { username: user?.username, email: user?.email }) !== null ||
+              newPassword !== confirmPassword,
+          )}
           className="min-h-[44px]"
         >
           {ACCOUNT_COPY.updatePassword}

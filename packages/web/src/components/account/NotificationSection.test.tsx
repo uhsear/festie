@@ -64,7 +64,7 @@ vi.mock('@festie/shared/hooks', () => ({
   useNotificationTopics: () => ({ ...topicsState, setTopic: mockSetTopic }),
 }));
 
-import { NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import NotificationSection from './NotificationSection';
 import '@/test-a11y';
@@ -196,8 +196,8 @@ describe('NotificationSection preferences', () => {
   it('renders the heading and all toggle switches', () => {
     render(<NotificationSection />);
     expect(screen.getByText('Notification types')).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Set reminders' })).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Crew picks' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Remind me before sets' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Crew updates' })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Schedule changes' })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Quiet hours' })).toBeInTheDocument();
   });
@@ -218,15 +218,15 @@ describe('NotificationSection preferences', () => {
       },
     });
     render(<NotificationSection />);
-    expect(screen.getByRole('switch', { name: 'Set reminders' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('switch', { name: 'Crew picks' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('switch', { name: 'Remind me before sets' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('switch', { name: 'Crew updates' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByRole('switch', { name: 'Schedule changes' })).toHaveAttribute('aria-checked', 'false');
   });
 
   it('calls updatePrefs to turn OFF an enabled toggle', async () => {
     const user = userEvent.setup();
     render(<NotificationSection />);
-    await user.click(screen.getByRole('switch', { name: 'Set reminders' }));
+    await user.click(screen.getByRole('switch', { name: 'Remind me before sets' }));
     expect(mockUpdatePrefs).toHaveBeenCalledWith({ setReminders: false });
   });
 
@@ -242,14 +242,14 @@ describe('NotificationSection preferences', () => {
       },
     });
     render(<NotificationSection />);
-    await user.click(screen.getByRole('switch', { name: 'Crew picks' }));
+    await user.click(screen.getByRole('switch', { name: 'Crew updates' }));
     expect(mockUpdatePrefs).toHaveBeenCalledWith({ crewUpdates: true });
   });
 
   it('shows quiet hours OFF when no DND window is set', () => {
     render(<NotificationSection />);
     expect(screen.getByRole('switch', { name: 'Quiet hours' })).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByText('Mutes alerts 11:00 PM–8:00 AM, except SOS and nudges from your crew.')).toBeInTheDocument();
+    expect(screen.getByText('11:00 PM–8:00 AM. SOS and "Looking for you" still come through.')).toBeInTheDocument();
   });
 
   it('shows quiet hours ON when a DND window is set', () => {
@@ -278,7 +278,7 @@ describe('NotificationSection preferences', () => {
       },
     });
     render(<NotificationSection />);
-    expect(screen.getByText('Mutes alerts 11:00 PM–8:00 AM (Los Angeles time), except SOS and nudges from your crew.')).toBeInTheDocument();
+    expect(screen.getByText('11:00 PM–8:00 AM (Los Angeles time). SOS and "Looking for you" still come through.')).toBeInTheDocument();
   });
 
   it('enabling quiet hours sends a DND start/end window to updatePrefs', async () => {
@@ -308,7 +308,7 @@ describe('NotificationSection preferences', () => {
     resetStore({ isLoading: true, loaded: true });
     render(<NotificationSection />);
     // Already loaded: a background refresh keeps the toggles on screen.
-    expect(screen.getByRole('switch', { name: 'Set reminders' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Remind me before sets' })).toBeInTheDocument();
   });
 
   it('shows the load error with a retry, not default switches, when the first load failed', async () => {
@@ -316,7 +316,7 @@ describe('NotificationSection preferences', () => {
     resetStore({ error: "Couldn't load your notification settings. Try again.", loaded: false });
     render(<NotificationSection />);
     expect(screen.getByText('Notification types')).toBeInTheDocument();
-    expect(screen.queryByRole('switch', { name: 'Crew picks' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Crew updates' })).toBeNull();
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load your notification settings. Try again.");
     mockLoadPrefs.mockClear();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
@@ -365,7 +365,7 @@ describe('NotificationSection preferences', () => {
   it('shows skeletons from the very first render, before the load has even started', () => {
     resetStore({ isLoading: false, loaded: false });
     render(<NotificationSection />);
-    expect(screen.queryByRole('switch', { name: 'Set reminders' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Remind me before sets' })).toBeNull();
   });
 
   it('shows skeletons, not switches, until the first load finishes', () => {
@@ -375,7 +375,7 @@ describe('NotificationSection preferences', () => {
     expect(screen.getAllByRole('status')).toHaveLength(1);
     resetStore({ isLoading: false, loaded: true });
     rerender(<NotificationSection />);
-    expect(screen.getByRole('switch', { name: 'Set reminders' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Remind me before sets' })).toBeInTheDocument();
   });
 
   it('does not repeat a failed save inline, because it is already toasted', () => {
@@ -420,12 +420,12 @@ describe('NotificationSection preferences', () => {
     expect(screen.queryByText(/Only for/)).toBeNull();
   });
 
-  it('disables the festival Crew picks switch when the global crewUpdates is off', () => {
+  it('disables the festival Crew updates switch when the global crewUpdates is off', () => {
     resetStore({ prefs: { ...basePrefs, crewUpdates: false }, loaded: true });
     topicsState = { festival: { id: 'f1', name: 'EDC' }, subs: { crew: true, schedule: true }, error: false };
     render(<NotificationSection />);
-    expect(screen.getAllByRole('switch', { name: 'Crew picks' })).toHaveLength(1);
-    const festivalSwitch = screen.getByRole('switch', { name: 'Crew picks for EDC' });
+    expect(screen.getAllByRole('switch', { name: 'Crew updates' })).toHaveLength(1);
+    const festivalSwitch = screen.getByRole('switch', { name: 'Crew updates for EDC' });
     expect(festivalSwitch).toBeDisabled();
     expect(festivalSwitch).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByText('Off for every festival')).toBeInTheDocument();
@@ -458,14 +458,20 @@ describe('NotificationSection preferences', () => {
   it('saves the must-see lead time through updatePrefs', async () => {
     const user = userEvent.setup();
     render(<NotificationSection />);
-    await user.selectOptions(screen.getByLabelText(/Must See reminders/), '15');
+    await user.selectOptions(screen.getByLabelText(/All my Must See sets/), '15');
     expect(mockUpdatePrefs).toHaveBeenCalledWith({ mustSeeReminderMinutes: 15 });
+  });
+
+  it('disables the Must See choice while the reminder switch is off', () => {
+    resetStore({ prefs: { ...basePrefs, setReminders: false }, loaded: true });
+    render(<NotificationSection />);
+    expect(screen.getByLabelText(/All my Must See sets/)).toBeDisabled();
   });
 
   it('says the lineup and reform toggles cover email as well as push', () => {
     render(<NotificationSection />);
-    expect(screen.getAllByText(/By push and email\./)).toHaveLength(2);
-    expect(screen.getByText('Wrap and rating nudges')).toBeInTheDocument();
+    expect(screen.getAllByText('Push and email')).toHaveLength(2);
+    expect(screen.getByText('Rate your sets and Wrap')).toBeInTheDocument();
   });
 
   it('says notifications are off, with no alert promise, when permission is granted but unsubscribed', () => {
@@ -479,16 +485,16 @@ describe('NotificationSection preferences', () => {
 
   it('links each hint to its switch with aria-describedby', () => {
     render(<NotificationSection />);
-    const sw = screen.getByRole('switch', { name: 'Nudges from your crew' });
+    const sw = screen.getByRole('switch', { name: 'Looking for you' });
     const hint = document.getElementById(sw.getAttribute('aria-describedby') ?? '');
-    expect(hint).toHaveTextContent(/still arrive during quiet hours/);
+    expect(hint).toHaveTextContent(/Also during quiet hours/);
   });
 
-  it('warns on Set reminders when this browser is not subscribed, and not when it is', () => {
+  it('warns on the reminder switch when this browser is not subscribed, and not when it is', () => {
     render(<NotificationSection />);
     const warning = 'Needs notifications on in this browser.';
     expect(screen.getByText(warning)).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Set reminders' }).getAttribute('aria-describedby')).toContain('warning');
+    expect(screen.getByRole('switch', { name: 'Remind me before sets' }).getAttribute('aria-describedby')).toContain('warning');
     cleanup();
     push.permission = 'granted';
     push.subscribed = true;
@@ -503,7 +509,7 @@ describe('NotificationSection preferences', () => {
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load settings for EDC.");
     topicsState = { festival: { id: 'f1', name: 'EDC' }, subs: { crew: true, schedule: true }, error: false };
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(screen.getByRole('switch', { name: 'Crew picks for EDC' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Crew updates for EDC' })).toBeInTheDocument();
   });
 
   it('spells the Festival nights window from the preset times', () => {
@@ -522,6 +528,14 @@ describe('NotificationSection preferences', () => {
     expect(container.querySelector('select')).toBeDisabled();
     for (const input of Array.from(container.querySelectorAll('input[type="time"]'))) expect(input).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Nights' })).toBeDisabled();
+    const controls = [
+      ...screen.getAllByRole('switch'),
+      ...container.querySelectorAll('select, input[type="time"]'),
+      screen.getByRole('button', { name: 'Nights' }),
+    ];
+    for (const control of controls) {
+      expect(control.getAttribute('aria-describedby')?.split(' ')).toContain(ACCOUNT_COPY.offlineNoteId);
+    }
   });
 
   it('shows an SOS row that needs push, and always-on once subscribed', () => {

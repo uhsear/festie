@@ -145,7 +145,8 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
                 data-step-state={active ? 'active' : filled ? 'filled' : 'empty'}
                 onClick={() => handleClick(r.n)}
                 className={cn(
-                  'w-11 h-11 rounded-full flex items-center justify-center transition-[background-color,color] cursor-pointer',
+                  'w-11 h-11 rounded-full flex items-center justify-center cursor-pointer',
+                  'transition-[background-color,color,scale] duration-(--duration-fast) ease-(--ease-out) press-scale',
                   'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
                   active && 'bg-accent-aqua text-[var(--text-on-light-accent)]',
                   filled && 'bg-accent-aqua/20 border border-accent-aqua/40 text-accent-aqua',

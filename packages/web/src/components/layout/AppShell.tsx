@@ -233,6 +233,7 @@ export default function AppShell() {
   // Auth routes don't use app shell layout
   if (isAuthRoute) {
     return (
+      <OfflineQueueContext.Provider value={offlineQueue}>
       <main
         id="main-content"
         tabIndex={-1}
@@ -262,6 +263,7 @@ export default function AppShell() {
         {/* The sign-in pages render their own footer (withSkeleton in router.tsx): beside the fallback it jumped down when the page replaced it. */}
         {joinCrewSheet}
       </main>
+      </OfflineQueueContext.Provider>
     );
   }
 

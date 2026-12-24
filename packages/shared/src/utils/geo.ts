@@ -84,27 +84,35 @@ export function bearing(from: Coord | null | undefined, to: Coord | null | undef
  */
 const WALK_SPEED_M_PER_S = 1.25;
 
+/** Beyond this straight-line distance (metres) no walking ETA is shown: a multi-hour walk estimate is noise. */
+const MAX_WALK_ETA_M = 10_000;
+
 /**
  * Rough ETA in whole MINUTES to walk from one coord to another, via straight-line
  * distance ÷ a conservative walking speed. Returns null when either coord is
- * missing/invalid (no target coord → no computed ETA; the member's self-reported
- * etaMinutes is used instead). Always rounds UP and clamps to a minimum of 1
- * minute when the two points differ, so a non-zero distance never shows "0 min".
+ * missing/invalid or the two are more than MAX_WALK_ETA_M apart (no computed
+ * ETA; the member's self-reported etaMinutes is used instead). Always rounds UP
+ * and clamps to a minimum of 1 minute when the two points differ, so a non-zero
+ * distance never shows "0 min".
  *
  * NOTE: this is a coarse estimate for a degraded-sync snapshot — it is NOT a
  * live routed ETA and must never be presented as real-time.
  */
 export function etaMinutes(from: Coord | null | undefined, to: Coord | null | undefined): number | null {
   const meters = haversineDistance(from, to);
+  return meters > MAX_WALK_ETA_M ? null : walkMinutes(meters);
+}
+
+function walkMinutes(meters: number): number | null {
   if (!Number.isFinite(meters)) return null;
   if (meters <= 0) return 0;
-  const minutes = meters / WALK_SPEED_M_PER_S / 60;
-  return Math.max(1, Math.ceil(minutes));
+  return Math.max(1, Math.ceil(meters / WALK_SPEED_M_PER_S / 60));
 }
 
 /**
- * Walking minutes between two stages, via `etaMinutes` (straight line, a floor,
- * not a route). Same stage gives 0. A missing stage id, stage or pin gives null.
+ * Walking minutes between two stages (straight line, a floor, not a route). Same
+ * stage gives 0. A missing stage id, stage or pin gives null. No range limit: a
+ * clash check must still see that two far stages cannot both be reached.
  */
 export function stageWalkMinutes(
   stages: ReadonlyArray<Pick<Stage, 'id' | 'latitude' | 'longitude'>> | undefined,
@@ -119,7 +127,7 @@ export function stageWalkMinutes(
       ? { latitude: stage.latitude, longitude: stage.longitude }
       : null;
   };
-  return etaMinutes(pin(fromStageId), pin(toStageId));
+  return walkMinutes(haversineDistance(pin(fromStageId), pin(toStageId)));
 }
 
 /**
@@ -192,31 +200,7 @@ export function compass8(bearingDeg: number): Compass8 | null {
 }
 
 /**
- * Average walking pace (m/s) for festival-floor pursuit ETAs. 1.3 m/s
- * (~4.7 km/h) is a brisk-but-realistic walking default; callers can override
- * (e.g. a denser crowd → slower) via the second arg.
- */
-const DEFAULT_WALK_M_PER_S = 1.3;
-
-/**
- * Walking ETA in whole MINUTES for a straight-line distance in metres, at
- * `mPerSec` (default 1.3). Returns null for a non-finite/negative distance.
- * 0 m → 0 min; any positive distance rounds UP and clamps to ≥1 min so a few
- * metres never reads "0 min". A non-positive speed is treated as the default
- * so a caller passing 0 can't divide by zero.
- *
- * NOTE: coarse straight-line estimate, NOT a routed ETA — never present as
- * real-time turn-by-turn.
- */
-export function etaWalkMinutes(meters: number, mPerSec: number = DEFAULT_WALK_M_PER_S): number | null {
-  if (!Number.isFinite(meters) || meters < 0) return null;
-  if (meters === 0) return 0;
-  const speed = Number.isFinite(mPerSec) && mPerSec > 0 ? mPerSec : DEFAULT_WALK_M_PER_S;
-  return Math.max(1, Math.ceil(meters / speed / 60));
-}
-
-/**
- * Human ETA label from a minutes count (e.g. from `etaWalkMinutes`). null →
+ * Human ETA label from a minutes count (e.g. from `etaMinutes`). null →
  * "—" (no fix); 0 → "now"; <60 → "N min"; else "Hh Mm" / "Hh". This is a
  * floor-style estimate label, never a live promise.
  */
@@ -291,9 +275,6 @@ export interface Pursuit {
 export const ARRIVED_WITHIN_M = 15;
 export const ARRIVED_LABEL = "You're here";
 
-/** Beyond this straight-line distance (metres) no walking ETA is shown. */
-const MAX_WALK_ETA_M = 10_000;
-
 /**
  * Build the pursuit bundle from `self` → `target` in one call: bearing,
  * distance, distance label, 8-point compass, and walking ETA label. Pure and
@@ -306,8 +287,7 @@ export function buildPursuit(self: Coord | null | undefined, target: Coord | nul
   if (distanceM < ARRIVED_WITHIN_M) {
     return { bearingDeg: NaN, distanceM, distanceLabel: ARRIVED_LABEL, compass: null, etaLabel: '—', arrived: true };
   }
-  // A multi-day walk estimate is noise: past this range show the distance only.
-  const etaLabel = distanceM > MAX_WALK_ETA_M ? '—' : formatEta(etaWalkMinutes(distanceM));
+  const etaLabel = formatEta(etaMinutes(self, target));
   return {
     bearingDeg,
     distanceM,

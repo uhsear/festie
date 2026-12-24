@@ -2,7 +2,7 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useMemo } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text, ScrollView, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import QRCode from 'react-native-qrcode-svg';
 import { selectMyPicks, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
@@ -10,24 +10,24 @@ import {
   encodePlanSnapshot,
   buildPlanSnapshotInput,
   buildPlanQrUrl,
-  MAX_ENCODED_LENGTH,
+  isPlanQrTooLong,
 } from '@festie/shared/utils';
-import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useCurrentFestivalCrew, useFestivalReadOnly } from '@festie/shared/hooks';
 import { planBLine, SET_SHEET_COPY } from '@festie/shared/constants';
 import { colors } from '@festie/shared/tokens';
 import type { CrewMeetingPoint, Priority } from '@festie/shared/types';
-import { makeStyles, typeStyle } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { useNow } from '../hooks/useNow';
 import EmptyState from './EmptyState';
+import { qrQuietZone } from './manage/FestivalLinkPoster';
 
 // ── Snapshot assembly (offline-native, zero network) ───────────────────────
 // Builds the compact P2P snapshot ENTIRELY from the persisted stores already in
 // memory — currentFestival + the viewer's picks (festivalDataStore) and the
 // active meeting point (crewStore). No fetches: this works on a dead-signal
-// device. Picks are priority-ranked (must > want > maybe) and capped to MAX_PICKS
-// so an over-long plan still produces a single scannable code; the codec also
-// truncates defensively.
+// device. Picks are priority-ranked (must > want > maybe) and capped to MAX_PICKS;
+// the codec also truncates defensively.
 
 /**
  * Renders a QR code of the encoded plan snapshot. A nearby crew member scans it
@@ -35,17 +35,19 @@ import EmptyState from './EmptyState';
  * either phone.
  */
 export default function PlanQRShare({ onScan }: { onScan: () => void }) {
+  const t = useTokens();
   const styles = useStyles();
+  const { width } = useWindowDimensions();
   const bottomPad = useListBottomInset();
   const readOnly = useFestivalReadOnly();
 
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
   // A guest's picks live outside currentProfile, so read the viewer's picks through the selector.
   const myPicks = useFestivalDataStore(selectMyPicks);
-  const meetingPoints = useCrewStore((s) => s.meetingPoints);
-  const activeCrew = useCrewStore((s) => s.activeCrew);
-  // A crew from another festival never leaks its Plan B into this festival's code.
-  const planB = activeCrew && activeCrew.festivalId === currentFestival?.id ? activeCrew.homeBasePlanB ?? null : null;
+  // A crew from another festival never leaks its meeting point or Plan B into this festival's code.
+  const crew = useCurrentFestivalCrew();
+  const meetingPoints = useCrewStore((s) => (crew ? s.meetingPoints : undefined));
+  const planB = crew?.homeBasePlanB ?? null;
   // Ticks so the "active now" share meeting point stays current without an
   // impure Date.now() in the memo factory (react-hooks/purity).
   const now = useNow();
@@ -73,7 +75,7 @@ export default function PlanQRShare({ onScan }: { onScan: () => void }) {
       encoded: enc,
       picksCount,
       meetingPoint: mp,
-      tooLong: enc.length > MAX_ENCODED_LENGTH,
+      tooLong: isPlanQrTooLong(buildPlanQrUrl(enc)),
     };
   }, [currentFestival, myPicks, meetingPoints, now, planB]);
 
@@ -87,8 +89,7 @@ export default function PlanQRShare({ onScan }: { onScan: () => void }) {
     );
   }
 
-  // Defensive: the codec is size-bounded, but if a plan somehow exceeds the
-  // scannable limit, say so honestly rather than render an unscannable code.
+  // A long plan passes MAX_PICKS but not a QR code: say so instead of letting the QR library throw.
   if (!encoded || tooLong) {
     return (
       <EmptyState
@@ -112,6 +113,9 @@ export default function PlanQRShare({ onScan }: { onScan: () => void }) {
     );
   }
 
+  const url = buildPlanQrUrl(encoded);
+  const size = Math.min(272, width - 2 * t.spacing[4]);
+
   return (
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
       <Text accessibilityRole="header" style={styles.heading}>{currentFestival.name}</Text>
@@ -127,8 +131,9 @@ export default function PlanQRShare({ onScan }: { onScan: () => void }) {
         accessibilityLabel="QR code that opens your picks in a browser"
       >
         <QRCode
-          value={buildPlanQrUrl(encoded)}
-          size={240}
+          value={url}
+          size={size}
+          quietZone={qrQuietZone(url, size)}
           // High-contrast on a light tile so cameras lock fast in low festival light.
           color={colors.bg.primary}
           backgroundColor="#FFFFFF"
@@ -159,9 +164,8 @@ const useStyles = makeStyles((t) => ({
     textAlign: 'center',
   },
   qrCard: {
-    backgroundColor: '#FFFFFF',
-    padding: t.spacing[4],
     borderRadius: t.radii.default,
+    overflow: 'hidden',
   },
   instructions: {
     ...typeStyle('body'),

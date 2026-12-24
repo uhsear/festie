@@ -107,6 +107,8 @@ The mark carries no exception to the product rule that the danger colour means d
 2. **Display name** on the sign-in screens, the invite pages and the 1200 by 630 `og-image.png`. At large
    text, the mobile sign-in screens show the one-line name, so the form keeps its room.
 3. **Mark alone** where no name is shown: an error state, a square slot, a loading screen and the app icons.
+   The offline page is the exception: it shows the offline picture and no mark.
+   In the phone's compass it also stands at a crew meeting point when you arrive.
 
 The server OG cards (`lib/helpers/share-og-image.ts`) and the share posters draw the name from
 `festieNameArt()`, so they need no font. The static `packages/web/public/og-image.png` is a 24-bit PNG on
@@ -132,12 +134,21 @@ and a name together.
 - Do not add effects such as a shadow, glow, outline or gradient.
 - Do not crop the mark or place it inside a tile. The app icons and the cropped flag above are the only exceptions.
 - Do not stretch, straighten or redraw the flag. The pictures below hold the only other flags.
+<<<<<<< origin/main
+=======
+- Do not move the flag except through `packages/shared/src/brand/festieFlagWave.ts`. The pole stands still,
+  and every movement starts from the still mark.
+>>>>>>> land/g-one-icon-set
 
 ## Pictures
 
 Empty and error screens draw one family of eight pictures: crew, picks, map, alerts, lineup, done, offline
 and not found. The path data is in `packages/shared/src/illustrations/pictures.ts`. Both apps draw it with
 their own `Picture` component, through `EmptyState`.
+<<<<<<< origin/main
+=======
+The server pages draw it with `pictureHtml()` in `lib/brand-html.ts`: offline, done and not found.
+>>>>>>> land/g-one-icon-set
 
 - A picture flag has one strip of cloth. The logo has two, so a picture never stands in for the logo.
 - The corners, the wave and the forward lean of 0.105 are the logo's.
@@ -152,6 +163,21 @@ their own `Picture` component, through `EmptyState`.
 | Flag | `accent.aqua`. The offline picture uses `accent.amber`. |
 | Ink | `text.primary` |
 | Quiet | `text.primary` at 0.3 opacity |
+<<<<<<< origin/main
+=======
+
+## Icons
+
+Festie's own icons are path data on a 24 grid in `packages/shared/src/brand/icons.ts`. Both apps draw them
+with their own `FestieIcon` component. The five tabs use them on every platform.
+
+- At rest, an icon is the line cut. Selected, it is the solid cut in `accent.aqua`.
+- The solid cut is a fill plus the same stroke, so both cuts have one outline. The picks icon has no closed
+  shape, so its solid cut has a heavier stroke.
+- The stroke is 2 in a tab bar. Elsewhere it is the app-wide icon weight, 1.75.
+- The phone tab bar takes images only. `npm run build:brand` writes its PNGs to `packages/mobile/assets/tabs/`.
+  `icons.test.ts` fails when the PNGs and the shared paths drift.
+>>>>>>> land/g-one-icon-set
 
 ## Decisions on record
 

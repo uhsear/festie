@@ -1,4 +1,4 @@
-import { AVATAR_COPY } from '../constants/accountSettings';
+import { AVATAR_COPY } from '../constants/accountFirstLoadCopy';
 
 // Mirrors the AVATAR_MAX_UPLOAD_BYTES default in lib/config.ts and ALLOWED_AVATAR_MIME_TYPES in lib/app-context/avatar.ts.
 export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;

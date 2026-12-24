@@ -8,7 +8,7 @@ describe('set sheet join and opening label (R3-27, R4-35)', () => {
 
   it('labels the deep-link spinner without naming the unknown set', () => {
     expect(SET_SHEET_COPY.opening).toBe('Opening set…');
-    expect(src).toContain('<LoadingState label={SET_SHEET_COPY.opening} />');
+    expect(src).toContain('<LoadingState label={SET_SHEET_COPY.opening} compact />');
   });
 
   it('puts a one-tap join button beside the join line, hidden when archived', () => {

@@ -531,7 +531,7 @@ export async function sendWrapReadyEmail({ festivalName, festivalId, ...recipien
   const leadHtml = festivalName ? `<strong style="color:${emailColors.text}">${escapeHtml(festivalName)}</strong> wrapped up. ` : '';
   return _sendMarketingEmail(recipient, {
     type: 'wrap_ready',
-    label: 'Wrap and rating nudges',
+    label: 'Rate your sets and Wrap',
     heading: 'Your Wrap is ready',
     subject: festivalName ? `${festivalName}: your Wrap is ready` : 'Your Wrap is ready',
     leadHtml: `<p style="${BODY_P}">${leadHtml}Your Wrap is ready: top sets, crew superlatives and your numbers.</p>`,
@@ -552,7 +552,7 @@ export async function sendLineupDropEmail({ festivalName, festivalId, hasTimes =
     : "is out. See who is playing. We'll tell you when set times are out.";
   return _sendMarketingEmail(recipient, {
     type: 'lineup_drop',
-    label: 'New lineups, days and set times',
+    label: 'New lineups and set times',
     heading: 'New lineup',
     subject: hasTimes ? `${name} lineup just dropped` : `${name} lineup is out`,
     leadHtml: `<p style="${BODY_P}">The lineup for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> ${escapeHtml(sentence)}</p>`,
@@ -570,7 +570,7 @@ export async function sendDaysOutEmail({ festivalName, festivalId, ...recipient 
   const sentence = 'See who plays which day. Set times come later.';
   return _sendMarketingEmail(recipient, {
     type: 'days_out',
-    label: 'New lineups, days and set times',
+    label: 'New lineups and set times',
     heading: 'Days are out',
     subject: `${name} days are out`,
     leadHtml: `<p style="${BODY_P}">The days for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> are out. ${sentence}</p>`,
@@ -598,7 +598,7 @@ export async function sendSetTimesOutEmail({ festivalName, festivalId, dayLabels
   const noteText = note ? `\n\n${note}` : '';
   return _sendMarketingEmail(recipient, {
     type: 'set_times_out',
-    label: 'New lineups, days and set times',
+    label: 'New lineups and set times',
     heading: 'Set times are out',
     subject: days ? `${name}: ${days} set times are out` : `${name} set times are out`,
     leadHtml: `<p style="${BODY_P}">${escapeHtml(the)} for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> are out. Pick your sets and spot clashes.</p>
@@ -617,7 +617,7 @@ export async function sendCrewReformEmail({ crewName, festivalName, inviteUrl, .
   const fest = festivalName ? ` for ${festivalName}` : '';
   return _sendMarketingEmail(recipient, {
     type: 'crew_reformed',
-    label: 'Crew re-forms',
+    label: 'Crew back together',
     heading: 'Your crew is back together',
     subject: `${crew} reformed${fest}`,
     leadHtml: `<p style="${BODY_P}"><strong style="color:${emailColors.text}">${escapeHtml(crew)}</strong> is back together${escapeHtml(fest)}. Jump in.</p>`,

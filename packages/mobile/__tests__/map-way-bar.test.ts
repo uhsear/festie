@@ -57,10 +57,10 @@ function run(code: string, scope: Record<string, unknown>, result: string): unkn
 
 describe('"Looking for you" in the way bar', () => {
   const nudge = (status: string, message: string | null) => {
-    const useAnnounceIos = vi.fn();
-    const scope = { useStyles: names, useNudge: () => ({ send: () => {}, status, message }), useAnnounceIos, FIND_FRIEND_COPY, MAX_FONT_SCALE: 1.4 };
+    const useAnnounce = vi.fn();
+    const scope = { useStyles: names, useNudge: () => ({ send: () => {}, status, message }), useAnnounce, FIND_FRIEND_COPY, MAX_FONT_SCALE: 1.4 };
     const tree = run(between('function PursueNudge(', 'function sosHasFix('), scope, "PursueNudge({ crewId: 'c', userId: 'u', name: 'Alex' })");
-    return { note: named(tree, 'Text').at(-1)!, all: texts(tree), useAnnounceIos };
+    return { note: named(tree, 'Text').at(-1)!, all: texts(tree), useAnnounce };
   };
 
   it('says what the button does, then puts the result in the same line', () => {
@@ -71,9 +71,16 @@ describe('"Looking for you" in the way bar', () => {
   it('shows and speaks a failure', () => {
     const failed = nudge('error', FIND_FRIEND_COPY.nudgeOffline);
     expect(failed.note.children).toEqual([FIND_FRIEND_COPY.nudgeOffline]);
-    expect(failed.note.props).toMatchObject({ accessibilityRole: 'alert', accessibilityLiveRegion: 'polite', maxFontSizeMultiplier: 1.4 });
-    expect(failed.useAnnounceIos).toHaveBeenCalledWith(FIND_FRIEND_COPY.nudgeOffline);
+    expect(failed.note.props).toMatchObject({ accessibilityRole: 'alert', maxFontSizeMultiplier: 1.4 });
+    expect(failed.useAnnounce).toHaveBeenCalledWith(FIND_FRIEND_COPY.nudgeOffline);
     expect(nudge('sent', 'Sent.').note.props.accessibilityRole).toBeUndefined();
+  });
+
+  it('speaks results only, never the hint that comes back after a retry or the cooldown', () => {
+    const idle = nudge('idle', null);
+    // A live region would read the returning hint to TalkBack, and would say each result twice.
+    expect(idle.note.props.accessibilityLiveRegion).toBeUndefined();
+    expect(idle.useAnnounce.mock.calls).toEqual([[null]]);
   });
 });
 

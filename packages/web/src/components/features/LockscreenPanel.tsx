@@ -421,7 +421,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
         <div role="group" aria-label="Look" className="flex flex-wrap gap-2">
           {(['standard', 'poster'] as const).map((l) => (
             <button key={l} type="button" aria-pressed={lockStyle === l} className={optionClass(lockStyle === l)} onClick={() => setLockStyle(l)}>
-              {l === 'standard' ? 'Plain' : 'Glow'}
+              {l === 'standard' ? 'Plain' : 'Flag'}
             </button>
           ))}
         </div>
