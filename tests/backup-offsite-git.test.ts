@@ -1,7 +1,7 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { dumpStamp, hasCommand, makeTempDir, runScript, stubEnv, writeStub } from './_backup-stubs';
 
@@ -39,7 +39,7 @@ describe('scripts/backup-offsite-git.sh', { skip }, () => {
     mkdirSync(dumpsDir, { recursive: true });
     const bin = path.join(work, 'bin');
     // diff exits 1 so the script sees changes; rm exits 1 so its plain rm -f fallback runs.
-    writeStub(bin, 'git', 'case "$*" in "diff --cached --quiet"|"diff --quiet"|"rm "*) exit 1;; esac; exit 0');
+    writeStub(bin, 'git', 'case "$*" in "diff --cached --quiet"|"diff --quiet"|"rm "*) exit 1;; commit-tree*) echo c0ffee;; esac; exit 0');
     // Only the decrypt-to-verify step calls gpg now: the dump is already encrypted.
     writeStub(bin, 'gpg', 'while [ $# -gt 0 ]; do [ "$1" = "--output" ] && echo decrypted > "$2"; shift; done; exit "${GPG_RC:-0}"');
     writeStub(bin, 'pg_restore', 'echo "pg_restore: stub failure" >&2; exit "${PG_RESTORE_RC:-0}"');
@@ -172,5 +172,69 @@ describe('scripts/backup-offsite-git.sh', { skip }, () => {
     assert.match(log(), /retention prune failed/);
     assert.ok(pushed().includes(name), 'the new dump is still pushed');
     assert.match(readFileSync(path.join(work, 'stub.log'), 'utf8'), /^git push /m);
+  });
+
+  describe('with real git and a local remote', () => {
+    let remote: string;
+    const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    const tree = () => git(remote, 'ls-tree', '-r', '--name-only', 'main').split('\n').sort();
+    const objects = (repo: string) => git(repo, 'cat-file', '--batch-all-objects', '--batch-check=%(objectname)').split('\n');
+
+    beforeEach(() => {
+      rmSync(path.join(work, 'bin', 'git'));
+      rmSync(path.join(work, 'clone'), { recursive: true });
+      remote = path.join(work, 'remote.git');
+      git(work, 'init', '-q', '--bare', '-b', 'main', remote);
+      env.BACKUP_GIT_REPO = `file://${remote}`;
+    });
+
+    it('fills an empty repo', () => {
+      const name = writeDump(1);
+      assert.equal(run().status, 0, log());
+      assert.deepEqual(tree(), [`dumps/${counts(name)}`, `dumps/${name}`]);
+    });
+
+    it('leaves one commit, so a pruned dump is in neither the remote history nor the local clone', () => {
+      const seed = path.join(work, 'seed');
+      const old = `fp_${dumpStamp(100 * 24)}.dump.gpg`;
+      const recent = `fp_${dumpStamp(5 * 24)}.dump.gpg`;
+      git(work, 'clone', '-q', remote, seed);
+      mkdirSync(path.join(seed, 'dumps'));
+      for (const name of [old, recent]) {
+        writeFileSync(path.join(seed, 'dumps', name), `data of ${name}`);
+        git(seed, 'add', '-A');
+        git(seed, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', name);
+      }
+      git(seed, 'push', '-q', 'origin', 'HEAD:main');
+      const oldBlob = git(seed, 'rev-parse', `HEAD:dumps/${old}`);
+
+      const first = writeDump(2);
+      assert.equal(run().status, 0, log());
+      assert.equal(git(remote, 'rev-list', '--count', 'main'), '1');
+      assert.deepEqual(tree(), [recent, first, counts(first)].map((n) => `dumps/${n}`).sort());
+      const fresh = path.join(work, 'fresh');
+      git(work, 'clone', '-q', `file://${remote}`, fresh);
+      assert.ok(!objects(fresh).includes(oldBlob), 'a full clone does not hold the pruned dump');
+      assert.ok(!objects(path.join(work, 'clone')).includes(oldBlob), 'the local clone does not hold it');
+
+      const second = writeDump(1);
+      assert.equal(run().status, 0, log());
+      assert.equal(git(remote, 'rev-list', '--count', 'main'), '1', 'the next run replaces the commit');
+      assert.ok(tree().includes(`dumps/${recent}`) && tree().includes(`dumps/${first}`) && tree().includes(`dumps/${second}`));
+    });
+
+    it('refuses to replace a repo it could not read', () => {
+      writeDump(2);
+      assert.equal(run().status, 0, log());
+      const before = git(remote, 'rev-parse', 'main');
+      rmSync(path.join(work, 'clone'), { recursive: true });
+      writeDump(1);
+      // Clone and fetch fail, push works: the run knows nothing about the remote's dumps.
+      const real = execFileSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+      writeStub(path.join(work, 'bin'), 'git', `case "$1" in clone|fetch) exit 1;; esac; exec ${real} "$@"`);
+      assert.equal(run().status, 1);
+      assert.match(log(), /git push failed/);
+      assert.equal(git(remote, 'rev-parse', 'main'), before);
+    });
   });
 });

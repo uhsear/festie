@@ -3,7 +3,7 @@ set -euo pipefail
 # =============================================================================
 # backup-offsite-git.sh
 #
-# Off-site, encrypted, version-controlled DB backups for Festie prod.
+# Off-site, encrypted DB backups for Festie prod, in a git repo without history.
 #
 # WHAT IT DOES
 #   1. Finds the NEWEST fp_*.dump.gpg in $BACKUP_DIR (default ~/backups/festie),
@@ -20,7 +20,8 @@ set -euo pipefail
 #      timestamps only, no PII).
 #   4. Prunes the repo by scripts/lib/backup-retention.cjs: every dump from the
 #      last 48 h, the newest per day for 30 days, the newest per ISO week for
-#      12 weeks. Older ones are git-removed and committed.
+#      12 weeks. The rest is published as ONE commit without a parent, so the
+#      repo has no history: a pruned dump is gone, as the privacy policy promises.
 #   5. Takes the shared $BACKUP_DIR/.backup.lock (same as backup-pg.sh). Waits
 #      BACKUP_LOCK_WAIT seconds (default 120; 0 = do not wait), then exits 75.
 #
@@ -234,8 +235,19 @@ fi
 # Commit + push if anything changed
 if ! git diff --cached --quiet || ! git diff --quiet; then
   git add -A "$DUMPS_SUBDIR"
-  git commit -q -m "backup: $BASENAME ($(date '+%Y-%m-%d %H:%M:%S'))" >>"$LOG_FILE" 2>&1 || true
-  if git push -q origin main >>"$LOG_FILE" 2>&1; then
+  # A normal commit would keep every pruned dump readable in the history.
+  TREE="$(git write-tree)"
+  COMMIT="$(git commit-tree "$TREE" -m "backup: $BASENAME ($(date '+%Y-%m-%d %H:%M:%S'))")"
+  [ -n "$COMMIT" ] || { log "ERROR: git commit-tree returned no commit -- nothing pushed."; exit 1; }
+  # Replace only the commit this run started from. A repo with no known main gets a plain
+  # push, which git refuses when main exists after all.
+  LEASE=()
+  if BASE="$(git rev-parse -q --verify refs/remotes/origin/main)"; then LEASE=("--force-with-lease=main:$BASE"); fi
+  if git push -q "${LEASE[@]}" origin "$COMMIT:refs/heads/main" >>"$LOG_FILE" 2>&1; then
+    git reset -q --hard "$COMMIT"
+    # The local clone must not keep the pruned dumps either.
+    { git reflog expire --expire=now --all && git gc -q --prune=now; } >>"$LOG_FILE" 2>&1 \
+      || log "WARNING: old dumps were not cleaned from $CLONE_DIR."
     log "Pushed to $REPO_SSH (main). Repo now holds $(ls -1 "$DUMPS_SUBDIR"/*.gpg 2>/dev/null | wc -l) dumps."
   else
     log "ERROR: git push failed -- check deploy key / network."
