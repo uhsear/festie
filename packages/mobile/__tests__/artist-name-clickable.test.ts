@@ -76,9 +76,23 @@ describe('artist names open the shared artist sheet', () => {
     expect(card).toContain('{...artistOpenActions(set, b2bSeparator)}');
   });
 
-  it('the set card does not clip a B2B name', () => {
+  it('the set card does not clip a B2B name, or any name or subtitle that shares its row with Listen and the crew', () => {
     const card = read('components/SetCardMobile.tsx');
-    expect(card).toContain('numberOfLines={(set.artists?.length ?? 0) > 1 ? undefined : 2}');
+    const limitOf = (style: string) => {
+      const [, limit] = new RegExp(`<Text\\s+style=\\{${style}\\}\\s+numberOfLines=\\{([^}]*)\\}`).exec(card)!;
+      return new Function('set', 'oneRow', `return ${limit}`);
+    };
+    const name = limitOf('\\[styles\\.artist,[^}]*');
+    const one = set({ artists: [{ name: 'Ana' }] });
+    const several = set({ artists: [{ name: 'Ana' }, { name: 'Bo' }] });
+    expect(name(several, false)).toBeUndefined();
+    expect(name(one, false)).toBe(2);
+    expect(name(set({}), false)).toBe(2);
+    expect(name(one, true)).toBeUndefined();
+    expect(name(several, true)).toBeUndefined();
+    const subtitle = limitOf('styles\\.subtitle');
+    expect(subtitle(several, false)).toBe(2);
+    expect(subtitle(several, true)).toBeUndefined();
   });
 
   it.each(['components/TimelineView.tsx', 'app/grid.tsx'])(

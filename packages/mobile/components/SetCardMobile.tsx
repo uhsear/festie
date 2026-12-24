@@ -428,6 +428,7 @@ function SetCardMobileImpl({
   const showPick = !readOnly || !!myPick;
   const hasFriends = !!friendProfiles && friendProfiles.length > 0;
   // With no pick control, Listen and the crew sit beside the name instead of on a row of their own.
+  // That narrows the name, so it gets no line limit there: the card grows instead of cutting it.
   const oneRow = !showPick && (canListen || hasFriends);
 
   const showMeta =
@@ -480,13 +481,13 @@ function SetCardMobileImpl({
         )}
         <Text
           style={[styles.artist, dimmed && styles.dimmedText]}
-          numberOfLines={(set.artists?.length ?? 0) > 1 ? undefined : 2}
+          numberOfLines={oneRow || (set.artists?.length ?? 0) > 1 ? undefined : 2}
           maxFontSizeMultiplier={typeScaleCap('title')}
         >
           {artistName}
         </Text>
         {subtitle ? (
-          <Text style={styles.subtitle} numberOfLines={2}>
+          <Text style={styles.subtitle} numberOfLines={oneRow ? undefined : 2}>
             {subtitle}
           </Text>
         ) : null}
