@@ -129,17 +129,20 @@ vi.mock('./CrewMap', () => ({
   default: ({
     festival,
     focusSosUserId,
+    sosArrival,
     onMapClick,
     onSetMeetingPoint,
   }: {
     festival?: { id: string } | null;
     focusSosUserId?: string;
+    sosArrival?: number;
     onMapClick?: (c: { latitude: number; longitude: number }) => void;
     onSetMeetingPoint?: (p: { id: string; kind: 'stage'; name: string; kindLabel: string; coord: { latitude: number; longitude: number } }) => void;
   }) => (
     <>
       <span data-testid="map-festival">{festival?.id ?? 'none'}</span>
       <span data-testid="map-sos-focus">{focusSosUserId ?? 'none'}</span>
+      <span data-testid="map-sos-arrival">{sosArrival ?? 'none'}</span>
       <button type="button" onClick={() => onMapClick?.({ latitude: 1, longitude: 2 })}>
         fake map click
       </button>
@@ -642,6 +645,16 @@ describe('MeetingPointsTab', () => {
       rerender(tab('u2'));
       expect(scrolledTo()).toHaveLength(2);
       expect(await screen.findByTestId('map-sos-focus')).toBeInTheDocument();
+    });
+
+    it('tells the map about each tap for the same raiser', async () => {
+      setSos([{ ...sos, position }]);
+      const { rerender } = render(tab('u2'));
+      const first = (await screen.findByTestId('map-sos-arrival')).textContent;
+      rerender(tab());
+      expect(screen.getByTestId('map-sos-arrival')).toHaveTextContent(first!);
+      rerender(tab('u2'));
+      expect(screen.getByTestId('map-sos-arrival')).not.toHaveTextContent(first!);
     });
 
     it('waits for the SOS to load before it scrolls or clears the URL', () => {

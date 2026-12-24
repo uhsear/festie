@@ -280,7 +280,7 @@ export default function MeetingPointsTab({
   // /crew?sos=<userId>: scroll to the raiser once the SOS has loaded, then clear the URL, so a second tap on the banner
   // is a new arrival. The map has no marker for an SOS without a position, so that one scrolls to its card.
   const mapBoxRef = useRef<HTMLDivElement>(null);
-  const [sosOnMap, setSosOnMap] = useState<string>();
+  const [sosOnMap, setSosOnMap] = useState<{ userId: string; arrival: number }>();
   const focusedSos = sosList.find((e) => e.userId === focusSosUserId);
   const sosLoaded = !!focusedSos;
   const sosPlaced = !!focusedSos?.position;
@@ -288,7 +288,7 @@ export default function MeetingPointsTab({
     if (!focusSosUserId || !sosLoaded || isLoading || view !== 'map') return;
     const target = (sosPlaced && mapBoxRef.current) || document.getElementById(`sos-card-${focusSosUserId}`);
     target?.scrollIntoView?.({ block: 'center' });
-    setSosOnMap(focusSosUserId);
+    setSosOnMap((prev) => ({ userId: focusSosUserId, arrival: (prev?.arrival ?? 0) + 1 }));
     void navigate({ to: '/crew', search: { tab: 'find' }, replace: true });
   }, [focusSosUserId, sosLoaded, sosPlaced, isLoading, view, navigate]);
 
@@ -682,7 +682,8 @@ export default function MeetingPointsTab({
             </div>
           }
         >
-          <CrewMap hasList meetingPoints={current} peers={peers} activeSosList={sosList} festival={mapFestival} focusSosUserId={focusSosUserId ?? sosOnMap}
+          <CrewMap hasList meetingPoints={current} peers={peers} activeSosList={sosList} festival={mapFestival} focusSosUserId={sosOnMap?.userId}
+            sosArrival={sosOnMap?.arrival}
             onMapClick={placing && !readOnly ? startCreateAt : undefined}
             onSetMeetingPoint={readOnly ? undefined : handleSetMeetingPoint}
             authoring={placing && !readOnly}
