@@ -75,6 +75,15 @@ describe('ChangeEmailModal', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('refuses the address already on the account, in any letter case', async () => {
+    const user = userEvent.setup();
+    renderModal('Old@example.com');
+    await fillForm(user, ' OLD@Example.com ');
+    await user.click(screen.getByRole('button', { name: /send verification link/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent('That is already your email.');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('shows the server message inline when the password is wrong', async () => {
     const user = userEvent.setup();
     onSubmit.mockRejectedValue(

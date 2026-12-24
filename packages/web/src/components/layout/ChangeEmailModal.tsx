@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import Dialog from '../ui/Dialog';
 import Button from '../ui/Button';
@@ -21,6 +22,10 @@ export default function ChangeEmailModal({ currentEmail, needsPassword = true, o
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (currentEmail && email.trim().toLowerCase() === currentEmail.toLowerCase()) {
+      setError(ACCOUNT_COPY.emailSame);
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
