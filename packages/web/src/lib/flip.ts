@@ -1,11 +1,9 @@
 import { Component } from 'react';
 import { duration, durationSpatial, easing } from '@festie/shared/tokens';
+import { prefersReducedMotion } from './reducedMotion';
 
 /** A shorter way than this is a layout nudge, not a journey, so the control pops in place. */
 const MIN_TRAVEL_PX = 8;
-
-/** The reduced-motion block in animations.css does not reach the Web Animations API, so its callers ask here. */
-export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * The pop of a pick control. With `from`, the rect of the button the finger pressed, the control also slides
