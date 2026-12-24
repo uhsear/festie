@@ -140,6 +140,8 @@ export default function SegmentedControl<T extends string>({
   const [frames, setFrames] = useState<Record<number, { x: number; width: number }>>({});
 
   const activeFrame = frames[options.findIndex((o) => o.value === shown)];
+  // Without a chosen option there is no thumb, so each segment draws its own edge to look tappable.
+  const unanswered = !options.some((o) => o.value === shown);
 
   const handleSegmentLayout = useCallback(
     (index: number) => (e: LayoutChangeEvent) => {
@@ -170,6 +172,7 @@ export default function SegmentedControl<T extends string>({
         <View key={opt.value} style={s.segmentSlot} onLayout={handleSegmentLayout(i)}>
           {/* Stands in for the thumb until its segment is measured, so no screen opens without it. */}
           {opt.value === shown && !activeFrame ? <View pointerEvents="none" style={[s.thumb, s.thumbUnmeasured]} /> : null}
+          {unanswered ? <View pointerEvents="none" style={s.segmentEdge} /> : null}
           <Segment option={opt} active={opt.value === shown} onPress={() => handlePress(opt, i)} />
         </View>
       ))}
@@ -223,6 +226,18 @@ const useStyles = makeStyles((t) => ({
     top: 0,
     right: 0,
     bottom: 0,
+  },
+  // An overlay, so it adds no width and nothing shifts after the first answer.
+  segmentEdge: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: t.radii.pill,
+    borderWidth: 1,
+    borderColor: t.colors.border.light,
+    backgroundColor: t.colors.bg.card,
   },
   // Size to content, then share the leftover equally. Equal flex:1 slots gave the
   // short labels ("Cards", "Grid") room they did not need and cut "Timeline" to

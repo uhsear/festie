@@ -1,7 +1,7 @@
 import { View, Text } from 'react-native';
 import { crewCopy } from '@festie/shared/utils';
 import type { Crew } from '@festie/shared/types';
-import { MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { MAX_FONT_SCALE, useLargeText } from '../../hooks/useTokens';
 import Button from '../Button';
 import type { Dispatch, SetStateAction } from 'react';
 import { useStyles } from './styles';
@@ -18,25 +18,26 @@ export default function CrewInviteCard({
   setInviteQrOpen,
 }: CrewInviteCardProps) {
   const styles = useStyles();
+  const largeText = useLargeText();
   return (
     <View style={styles.inviteCard}>
-      <Text style={styles.inviteCardTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {crewCopy.inviteCardTitle}
-      </Text>
-      <Text style={styles.inviteCardBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {crewCopy.inviteCardBody(crew.name)}
-      </Text>
-      <View style={styles.forceAddRow}>
+      <Text style={styles.inviteCardTitle}>{crewCopy.inviteCardTitle}</Text>
+      <Text style={styles.inviteCardBody}>{crewCopy.inviteCardBody(crew.name)}</Text>
+      <View style={[styles.forceAddRow, largeText && styles.buttonsStacked]}>
         <Button
-          label="Share invite link"
+          icon="share-outline"
+          label="Share link"
           onPress={() => handleShareInvite(crew.inviteCode!, crew.name)}
-          style={styles.flexButton}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          style={!largeText && styles.flexButton}
         />
         <Button
-          label="Show QR code"
+          icon="qr-code-outline"
+          label="QR code"
           variant="secondary"
           onPress={() => setInviteQrOpen(true)}
-          style={styles.flexButton}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          style={!largeText && styles.flexButton}
         />
       </View>
     </View>

@@ -104,7 +104,7 @@ export function usePickPop(value: Priority, active: boolean) {
   );
 
   const animatedStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(progress.value, [0, 1], [t.colors.overlay[3], outline ? t.colors.overlay[3] : accent]),
+    backgroundColor: interpolateColor(progress.value, [0, 1], [t.colors.bg.card, outline ? t.colors.bg.card : accent]),
     borderColor: interpolateColor(progress.value, [0, 1], [t.colors.border.light, accent]),
     transform: [{ scale: scale.value }],
   }));

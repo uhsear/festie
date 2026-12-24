@@ -316,11 +316,8 @@ export default function ExpenseForm({
       </div>
       {/* Planned = budget/forecast row. Excluded from balances + settle-up. */}
       <Checkbox
-        label={
-          <>
-            Planned expense <span className="text-text-muted">{crewFormCopy.expense.plannedHint}</span>
-          </>
-        }
+        label="Planned expense"
+        description={crewFormCopy.expense.plannedHint}
         checked={planned}
         onChange={(e) => setPlanned(e.target.checked)}
         className="select-none"

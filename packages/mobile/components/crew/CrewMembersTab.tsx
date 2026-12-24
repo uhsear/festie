@@ -180,39 +180,21 @@ export default function CrewMembersTab({
     return isOwner && !readOnly && !rowIsOwner && !isSelf;
   };
   const hasTotem = !!(crew.totem_emoji || crew.totem_name);
-  const newCodeProps = {
-    testID: 'crew-action-regenerate-invite',
-    onPress: () => handleRegenerate(crew.id),
-    accessibilityHint: 'The old code stops working.',
-  };
   // Cancels the current code, so it looks quieter than Share. With an expired code it is the invite card's only button.
-  const newCodeButton = !isOwner ? null : inviteExpired ? (
-    <AppPressable
-      {...newCodeProps}
-      disabled={regenBusy}
-      style={styles.inviteActionButton}
-      activeOpacity={0.7}
-      accessibilityRole="button"
-      accessibilityLabel="Get a new code"
-    >
-      {regenBusy ? (
-        <ActivityIndicator size="small" color={t.colors.accent.aqua} />
-      ) : (
-        <Ionicons name="refresh" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-      )}
-      <Text style={styles.inviteActionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>Get a new code</Text>
-    </AppPressable>
-  ) : (
+  const newCodeButton = isOwner ? (
     <Button
-      {...newCodeProps}
-      variant="ghost"
+      testID="crew-action-regenerate-invite"
+      onPress={() => handleRegenerate(crew.id)}
+      accessibilityHint="The old code stops working."
+      variant={inviteExpired ? 'secondary' : 'ghost'}
       size="sm"
-      label="Replace invite code"
+      icon={inviteExpired ? 'refresh' : undefined}
+      label={inviteExpired ? 'Get a new code' : 'Replace invite code'}
       loading={regenBusy}
       maxFontSizeMultiplier={MAX_FONT_SCALE}
       style={styles.flexButton}
     />
-  );
+  ) : null;
   const newCrewLabel = reformBusy ? COPY.crewReform.busy : COPY.crewReform.action;
   const newCrewProps = {
     testID: 'crew-action-reform',
@@ -354,28 +336,26 @@ export default function CrewMembersTab({
                       ) : null}
                       {inviteExpired ? null : (
                         <View style={[styles.inviteActions, largeText && styles.inviteActionsWrap]}>
-                          <AppPressable
+                          <Button
                             testID="crew-action-share-invite"
+                            variant="secondary"
+                            size="sm"
+                            icon="share-outline"
+                            label="Share link"
                             onPress={() => handleShareInvite(crew.inviteCode!, crew.name)}
-                            style={[styles.inviteActionButton, !largeText && styles.inviteActionEqual]}
-                            activeOpacity={0.7}
-                            accessibilityRole="button"
-                            accessibilityLabel="Share invite link"
-                          >
-                            <Ionicons name="share-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                            <Text style={styles.inviteActionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>Share</Text>
-                          </AppPressable>
-                          <AppPressable
+                            maxFontSizeMultiplier={MAX_FONT_SCALE}
+                            style={largeText ? styles.growButton : styles.flexButton}
+                          />
+                          <Button
                             testID="crew-action-show-invite-qr"
+                            variant="secondary"
+                            size="sm"
+                            icon="qr-code-outline"
+                            label="QR code"
                             onPress={() => setInviteQrOpen(true)}
-                            style={[styles.inviteActionButton, !largeText && styles.inviteActionEqual]}
-                            activeOpacity={0.7}
-                            accessibilityRole="button"
-                            accessibilityLabel="Show QR code"
-                          >
-                            <Ionicons name="qr-code-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                            <Text style={styles.inviteActionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>QR code</Text>
-                          </AppPressable>
+                            maxFontSizeMultiplier={MAX_FONT_SCALE}
+                            style={largeText ? styles.growButton : styles.flexButton}
+                          />
                         </View>
                       )}
                       {newCodeButton ? <View style={styles.inviteActions}>{newCodeButton}</View> : null}
@@ -430,19 +410,21 @@ export default function CrewMembersTab({
                           accessibilityLabel="Crew totem name"
                         />
                       </View>
-                      <View style={styles.forceAddRow}>
+                      <View style={[styles.forceAddRow, largeText && styles.buttonsStacked]}>
                         <Button
                           variant="secondary"
                           label="Cancel"
                           onPress={() => setTotemEditOpen(false)}
                           accessibilityHint="Closes the totem editor"
-                          style={styles.flexButton}
+                          maxFontSizeMultiplier={MAX_FONT_SCALE}
+                          style={!largeText && styles.flexButton}
                         />
                         <Button
                           label={totemBusy ? 'Saving…' : 'Save totem'}
                           onPress={() => handleSaveTotem(crew.id)}
                           disabled={totemBusy}
-                          style={styles.flexButton}
+                          maxFontSizeMultiplier={MAX_FONT_SCALE}
+                          style={!largeText && styles.flexButton}
                         />
                       </View>
                     </View>
@@ -480,19 +462,21 @@ export default function CrewMembersTab({
                         onSubmitEditing={() => handleSaveRename(crew.id)}
                         accessibilityLabel="Crew name"
                       />
-                      <View style={styles.forceAddRow}>
+                      <View style={[styles.forceAddRow, largeText && styles.buttonsStacked]}>
                         <Button
                           variant="secondary"
                           label="Cancel"
                           onPress={() => setRenameOpen(false)}
                           accessibilityHint="Closes the rename form"
-                          style={styles.flexButton}
+                          maxFontSizeMultiplier={MAX_FONT_SCALE}
+                          style={!largeText && styles.flexButton}
                         />
                         <Button
                           label={renameBusy ? 'Saving…' : 'Save'}
                           onPress={() => handleSaveRename(crew.id)}
                           disabled={renameBusy || !renameText.trim() || renameText.trim() === crew.name}
-                          style={styles.flexButton}
+                          maxFontSizeMultiplier={MAX_FONT_SCALE}
+                          style={!largeText && styles.flexButton}
                         />
                       </View>
                     </View>
@@ -532,7 +516,7 @@ export default function CrewMembersTab({
                         onSubmitEditing={() => handleForceAdd(crew.id)}
                         accessibilityLabel="Username to add"
                       />
-                      <View style={styles.forceAddRow}>
+                      <View style={[styles.forceAddRow, largeText && styles.buttonsStacked]}>
                         <Button
                           variant="secondary"
                           label="Cancel"
@@ -541,13 +525,15 @@ export default function CrewMembersTab({
                             setForceAddName('');
                           }}
                           accessibilityHint="Closes the add member form"
-                          style={styles.flexButton}
+                          maxFontSizeMultiplier={MAX_FONT_SCALE}
+                          style={!largeText && styles.flexButton}
                         />
                         <Button
                           label={forceAddBusy ? 'Adding…' : 'Add'}
                           onPress={() => handleForceAdd(crew.id)}
                           disabled={forceAddBusy || !forceAddName.trim()}
-                          style={styles.flexButton}
+                          maxFontSizeMultiplier={MAX_FONT_SCALE}
+                          style={!largeText && styles.flexButton}
                         />
                       </View>
                     </View>

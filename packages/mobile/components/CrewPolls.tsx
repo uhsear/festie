@@ -32,7 +32,7 @@ import { mapErrorToUserMessage } from '@festie/shared/services';
 import { useFestivalArchivedById, useFestivalEnded, useFestivalReadOnly } from '@festie/shared/hooks';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import AppSwitch from './AppSwitch';
 import AppPressable from './AppPressable';
@@ -447,8 +447,9 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
         disabled={!submit.ready}
         accessibilityLabel={submit.spoken}
         accessibilityHint={submit.ready ? undefined : submit.needs}
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
       />
-      {submit.ready ? null : <Text style={styles.helperText}>{submit.needs}</Text>}
+      {submit.ready ? null : <Text style={styles.helperText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{submit.needs}</Text>}
     </>
   ) : null;
 
@@ -457,7 +458,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
 
   return (
     <View style={styles.container}>
-      {ended ? heading : (
+      {ended ? <View style={crewStyles.sectionLabelAlone}>{heading}</View> : (
         <View style={crewStyles.sectionHead}>
           {heading}
           {readOnly || shownKind ? null : (

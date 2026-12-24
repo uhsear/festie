@@ -267,7 +267,7 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     // R2 hairline: neutral white 0.08 separator (was border.light 0.1).
     borderColor: t.colors.glass.border,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   pollHeader: {
     flexDirection: 'row',
@@ -297,8 +297,8 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     borderRadius: t.radii.default,
     borderWidth: 1,
-    // R2 hairline: neutral white 0.08 separator (was border.default 0.06).
-    borderColor: t.colors.glass.border,
+    // The card behind it has the same fill in Light, so the border carries the edge.
+    borderColor: t.colors.border.light,
     backgroundColor: t.colors.bg.input,
   },
   // Non-colour cue for the leading option, matching web's dashed border.

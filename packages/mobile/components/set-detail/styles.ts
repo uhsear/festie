@@ -262,7 +262,7 @@ export const useStyles = makeStyles((t) => ({
     paddingHorizontal: 2,
     paddingVertical: t.spacing[3],
     borderRadius: t.radii.pill,
-    backgroundColor: t.colors.overlay[3],
+    backgroundColor: t.colors.bg.card,
     borderWidth: 1,
     borderColor: t.colors.border.light,
   },
@@ -279,7 +279,7 @@ export const useStyles = makeStyles((t) => ({
     // passed into typeStyle so the correct SpaceGrotesk_500Medium cut is
     // selected on native (a post-spread fontWeight override is inert there).
     ...typeStyle('caption', 500),
-    color: t.colors.text.muted,
+    color: t.colors.text.secondary,
     textAlign: 'center',
     flexShrink: 1,
   },

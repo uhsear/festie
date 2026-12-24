@@ -214,7 +214,7 @@ export function PickControl({ artistName, myPick, pending, onPick, slides = true
   const pillStyle = [
     styles.priorityButton,
     chosen && {
-      backgroundColor: outline ? t.colors.overlay[3] : priorityColor(t, chosen.value),
+      backgroundColor: outline ? t.colors.bg.card : priorityColor(t, chosen.value),
       borderColor: priorityColor(t, chosen.value),
     },
   ];
@@ -937,7 +937,7 @@ const useStyles = makeStyles((t) => ({
     minHeight: 44,
     paddingHorizontal: t.spacing[2],
     borderRadius: t.radii.pill,
-    backgroundColor: t.colors.overlay[3],
+    backgroundColor: t.colors.bg.card,
     borderWidth: 1,
     borderColor: t.colors.border.light,
     flexShrink: 1,

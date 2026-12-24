@@ -110,6 +110,7 @@ vi.mock('../hooks/useNow', () => ({ useNow: () => Date.parse('2026-06-01T00:00:0
 vi.mock('../hooks/useTokens', () => ({
   MAX_FONT_SCALE: 1,
   makeStyles: () => () => h.token,
+  typeScaleCap: (role: string) => `${role} cap`,
   typeStyle: () => ({}),
   useLargeText: () => false,
   useTokens: () => h.token,
@@ -232,6 +233,10 @@ describe('CrewFormSheet', () => {
     expect(body).not.toHaveProperty('automaticallyAdjustKeyboardInsets');
   });
 
+  it('lets its title grow to the cap of a title, so it stays larger than the labels below it', () => {
+    expect(tree().find(({ props }) => props.accessibilityRole === 'header')!.props.maxFontSizeMultiplier).toBe('title cap');
+  });
+
   it('shows the error of a failed save above the fields, and leaves a failed load to the screen', () => {
     const errors = () => tree().filter(({ type }) => type === 'LiveText').map(({ props }) => props.children);
     expect(errors()).toEqual([]);
@@ -283,6 +288,34 @@ describe('CrewFormSheet', () => {
     expect(fade().visible).toBe(true);
     props.onScroll!({ nativeEvent: { contentOffset: { x: 0, y: 300 } } });
     expect(fade().visible).toBe(false);
+  });
+});
+
+describe('the pinned footer of an empty form', () => {
+  const props = { crewId: 'c1', currentUserId: 'u1', isOwner: true };
+  it.each([
+    ['poll', () => CrewPolls(props), 'Create poll'],
+    ['ride', () => CrewRides(props), 'Post a ride'],
+    ['meeting point', () => CrewMeetingPoints(props), 'Add meeting point'],
+    ['expense', () => CrewExpenses({ crewId: 'c1', currentUserId: 'u1', members: [{ userId: 'u1', username: 'asir' }] }), 'Add expense'],
+  ] as [string, () => ReactNode, string][])('caps the %s button and its hint, so large text leaves room for the fields', (_name, render, open) => {
+    const form = driver(render);
+    form.press(open);
+    const footer = elements(form.sheet().footer);
+    const parts = footer.filter(({ type }) => type === 'Button' || type === 'Text');
+    expect(parts.map(({ type }) => type)).toEqual(['Button', 'Text']);
+    for (const { props } of parts) expect(props.maxFontSizeMultiplier).toBe(1);
+  });
+});
+
+describe('planned expense', () => {
+  it('speaks the words it shows, the note about balances too', () => {
+    const form = driver(() => CrewExpenses({ crewId: 'c1', currentUserId: 'u1', members: [] }));
+    form.press('Add expense');
+    const box = form.find('accessibilityRole', 'checkbox')!;
+    const shown = elements(box.children).filter(({ type }) => type === 'Text').map(({ props }) => props.children);
+    expect(shown).toEqual(['Planned expense', "Budget only. Doesn't change who owes what."]);
+    expect(box.accessibilityLabel).toBe(shown.join('. '));
   });
 });
 

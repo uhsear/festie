@@ -140,7 +140,7 @@ describe('CrewStatus', () => {
   it('shows one plain line, without avatars or a count, when nobody has a status', async () => {
     h.members = [1, 2, 3].map((n) => ({ userId: `u${n}`, name: `User ${n}` }));
     renderStatus();
-    const line = await screen.findByText('No one has shared a status yet');
+    const line = await screen.findByText('No one has shared a status yet.');
     expect(line).toHaveAttribute('role', 'note');
     expect(line.children).toHaveLength(0);
   });

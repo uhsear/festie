@@ -98,7 +98,7 @@ export function statusEtaMinutes(
   return Number.isFinite(eta) && eta >= 0 ? Math.min(eta, 1440) : null;
 }
 
-export const NO_STATUS_LINE = 'No one has shared a status yet';
+export const NO_STATUS_LINE = 'No one has shared a status yet.';
 
 export function arrivedMessage(label: string): string {
   return `You're at ${label}. Your crew can see you're here.`;
