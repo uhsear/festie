@@ -48,7 +48,6 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
   const crewsResult = createCrewsStore(pool, utils);
   const crews = crewsResult.crews;
   const topicSubscriptions = crewsResult.topicSubscriptions;
-  crews.meetingPoints = crewsResult.meetingPoints;
   const crewPacking = crewsResult.crewPacking;
   const crewRides = crewsResult.crewRides;
   const crewStatus = crewsResult.crewStatus;

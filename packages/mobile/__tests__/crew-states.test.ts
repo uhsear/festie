@@ -37,7 +37,9 @@ describe('crew tab states', () => {
     expect(src).toContain('settlingRef.current = true');
     expect(src).toContain('settlingRef.current = false');
     expect(src).toContain('setSettling(false)');
-    expect(src).toContain('disabled={settling}');
+    // Also off while an earlier payment to that person is not sent yet.
+    expect(src).toContain('disabled={settling || waiting}');
+    expect(src).toContain('accessibilityState={{ disabled: settling || waiting, busy: settling }}');
   });
   it('crewFestival re-exports the shared helper', () => {
     expect(read('lib/crewFestival.ts')).toContain("from '@festie/shared/utils'");

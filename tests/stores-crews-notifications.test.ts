@@ -410,15 +410,6 @@ describe('createCrewsStore — crews', () => {
     assert.strictEqual(await crews.getMemberCount('c1'), 5);
   });
 
-  it('updateMemberRole sends correct SQL params', async () => {
-    const pool = mockPool([]);
-    const { crews } = createCrewsStore(pool, mockUtils);
-
-    await crews.updateMemberRole('c1', 'u1', 'admin');
-
-    assert.deepStrictEqual(pool.queries[0].params, ['admin', 'c1', 'u1']);
-  });
-
   it('getCrewPickOverlap returns rows with picks', async () => {
     const pool = mockPool([
       {
@@ -483,15 +474,6 @@ describe('createCrewsStore — crews', () => {
     await crews.updatePhotoAlbum('c1', { photoAlbumUrl: null });
 
     assert.strictEqual(pool.queries[0].params[0], null);
-  });
-
-  it('deleteByFestival removes all crews for festival', async () => {
-    const pool = mockPool([]);
-    const { crews } = createCrewsStore(pool, mockUtils);
-
-    await crews.deleteByFestival('f1');
-
-    assert.deepStrictEqual(pool.queries[0].params, ['f1']);
   });
 });
 

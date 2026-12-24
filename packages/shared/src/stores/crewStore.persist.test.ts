@@ -157,6 +157,7 @@ describe('crewStore persistence', () => {
       expect(state).toHaveProperty('meetingPoints');
       expect(state).toHaveProperty('polls');
       expect(state).toHaveProperty('expenses');
+      expect(state).toHaveProperty('unsentPayments');
       expect(state).toHaveProperty('expenseBalances');
       expect(state).toHaveProperty('activity');
       expect(state._cachedAt).toBe(1234);

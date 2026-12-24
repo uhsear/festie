@@ -47,6 +47,7 @@ import {
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { meetingPointKind } from '@festie/shared/constants';
 import { dropInFlightRow, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../../lib/queryPersist';
+import { changedMeetingPointFields, mergeMeetingPointEdit } from '@festie/shared/utils/crewWrites';
 import { isInFlight, rowKey, withoutFlag } from '@festie/shared/utils/inFlightRows';
 import CrewStatus from './CrewStatus';
 import LiveLocationControls from './LiveLocationControls';
@@ -78,6 +79,29 @@ interface Props {
   /** Rows under the meeting points, in the right pane. */
   tail?: React.ReactNode;
 }
+
+interface MeetingPointFormFields {
+  label: string;
+  location: string;
+  stageRef: string;
+  type: string;
+  /** datetime-local value ("YYYY-MM-DDTHH:mm") in the festival zone; '' = no time. */
+  meetAt: string;
+  /** 055: repeat this timed point every festival day at meet_at's time-of-day. */
+  recursDaily: boolean;
+  /** F4: optional captured GPS coords. null = no coord (free-text only). */
+  coords: { lat: number; lng: number } | null;
+}
+
+const EMPTY_FORM: MeetingPointFormFields = {
+  label: '',
+  location: '',
+  stageRef: '',
+  type: 'during',
+  meetAt: '',
+  recursDaily: false,
+  coords: null,
+};
 
 /** The two panes of the Find tab. Every load state renders this one frame, so a form open in `lead` stays open when the list lands. */
 function FindPanes({
@@ -152,25 +176,12 @@ export default function MeetingPointsTab({
     return () => clearInterval(id);
   }, []);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [label, setLabel] = useState('');
-  const [location, setLocation] = useState('');
-  const [stageRef, setStageRef] = useState('');
-  const [type, setType] = useState<string>('during');
-  const [meetAt, setMeetAt] = useState('');
-  // 055: repeat this timed point every festival day at meet_at's time-of-day.
-  const [recursDaily, setRecursDaily] = useState(false);
-  // F4: optional captured GPS coords. null = no coord (free-text only).
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
-  // Form values when an edit began, so submit sends only what the user changed.
-  const editBaseline = useRef<{
-    label: string;
-    location: string;
-    type: string;
-    stageRef: string;
-    meetAt: string;
-    recursDaily: boolean;
-    coords: { lat: number; lng: number } | null;
-  } | null>(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const { label, location, stageRef, type, meetAt, recursDaily, coords } = form;
+  // Functional, because a GPS fix can land after more typing.
+  const patchForm = (patch: Partial<MeetingPointFormFields>) => setForm((f) => ({ ...f, ...patch }));
+  // The point and its shown time when an edit began, so submit sends only what the user changed.
+  const editBaseline = useRef<{ point: CrewMeetingPoint; meetAt: string } | null>(null);
   const { locating, getCurrentPosition } = useCurrentPosition();
   // List vs Map view. Map is lazy + reveals <CrewMap/> only when chosen.
   const [view, setView] = useState<'list' | 'map'>(focusSosUserId ? 'map' : 'list');
@@ -241,7 +252,7 @@ export default function MeetingPointsTab({
     prefillRead.current = true;
     if (!readOnly) {
       handleSetMeetingPoint(placeFromMeetingPointPrefill(prefill));
-      setLabel(prefill.mpLabel);
+      patchForm({ label: prefill.mpLabel });
       setView('list');
     }
     void navigate({ to: '/crew', search: { tab: 'find' }, replace: true });
@@ -283,7 +294,6 @@ export default function MeetingPointsTab({
         active: true,
         created_at: new Date().toISOString(),
       }));
-      const form = { label, location, stageRef, type, meetAt, recursDaily, coords };
       reset();
       return { placeholder, form };
     },
@@ -312,13 +322,9 @@ export default function MeetingPointsTab({
       if (ctx) {
         dropInFlightRow(qc, 'meeting-points', crewId, ctx.placeholder.id);
         // Hand the typed point back so the user can send it again.
-        setLabel(ctx.form.label);
-        setLocation(ctx.form.location);
-        setStageRef(ctx.form.stageRef);
-        setType(ctx.form.type);
-        setMeetAt(ctx.form.meetAt);
-        setRecursDaily(ctx.form.recursDaily);
-        setCoords(ctx.form.coords);
+        // An edit opened meanwhile would otherwise save these values onto its row.
+        setEditingId(null);
+        setForm(ctx.form);
         setShowForm(true);
       }
       toastError(e, "Couldn't add meeting point. Try again.");
@@ -328,9 +334,15 @@ export default function MeetingPointsTab({
   const updatePoint = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Partial<MeetingPointPayload> }) =>
       updateMeetingPoint(crewId, id, payload),
-    onSuccess: (result) => {
-      qc.invalidateQueries({ queryKey: ['meeting-points', crewId] });
+    onSuccess: (result, { id, payload }) => {
       const outcome = writeOutcomeOf(result);
+      if (outcome === 'queued') {
+        qc.setQueryData<CrewMeetingPoint[]>(['meeting-points', crewId], (old) =>
+          old?.map((p) => (p.id === id ? { ...mergeMeetingPointEdit(p, payload), _optimistic: true } : p)),
+        );
+      } else {
+        qc.invalidateQueries({ queryKey: ['meeting-points', crewId] });
+      }
       toast(writeOutcomeMessage(outcome, 'Meeting point updated'), outcome === 'queued' ? 'info' : 'success');
       reset();
     },
@@ -349,16 +361,13 @@ export default function MeetingPointsTab({
   }, "Couldn't remove meeting point. Try again.");
 
   function reset() {
-    // Hand focus back to the row's Edit button: the form unmounts with it.
+    // Hand focus back to the row's Edit button: the form unmounts with it. A queued row has no Edit button.
     const returnId = editingId ? `edit-meeting-point-${editingId}` : 'add-meeting-point';
-    if (editingId || showForm) requestAnimationFrame(() => document.getElementById(returnId)?.focus());
-    setLabel('');
-    setLocation('');
-    setStageRef('');
-    setType('during');
-    setMeetAt('');
-    setRecursDaily(false);
-    setCoords(null);
+    const rowId = `meeting-point-${editingId}`;
+    if (editingId || showForm) {
+      requestAnimationFrame(() => (document.getElementById(returnId) ?? document.getElementById(rowId))?.focus());
+    }
+    setForm(EMPTY_FORM);
     setEditingId(null);
     setShowForm(false);
   }
@@ -373,14 +382,8 @@ export default function MeetingPointsTab({
   }
 
   function startCreateAt({ latitude, longitude }: { latitude: number; longitude: number }) {
-    setLabel('');
-    setLocation('');
-    setStageRef('');
-    setType('during');
-    setMeetAt('');
-    setRecursDaily(false);
+    setForm({ ...EMPTY_FORM, coords: { lat: latitude, lng: longitude } });
     setEditingId(null);
-    setCoords({ lat: latitude, lng: longitude });
     setShowForm(true);
     setPlacing(false);
     requestAnimationFrame(() => {
@@ -392,33 +395,23 @@ export default function MeetingPointsTab({
   function handleSetMeetingPoint(place: MapPlace) {
     startCreateAt(place.coord);
     const prefill = meetingPointPrefill(place);
-    setLabel(prefill.label);
-    setLocation(prefill.location);
-    setStageRef(prefill.stageReference);
+    patchForm({ label: prefill.label, location: prefill.location, stageRef: prefill.stageReference });
   }
 
   function startEdit(p: CrewMeetingPoint) {
-    const startCoords =
-      typeof p.latitude === 'number' && typeof p.longitude === 'number' ? { lat: p.latitude, lng: p.longitude } : null;
     const startMeetAt = p.meet_at ? meetAtToWallInput(p.meet_at, festivalTimeZone) : '';
-    editBaseline.current = {
+    editBaseline.current = { point: p, meetAt: startMeetAt };
+    setEditingId(p.id);
+    setForm({
       label: p.label,
       location: p.location,
-      type: meetingPointKind(p.type).type,
       stageRef: p.stage_reference || '',
+      type: meetingPointKind(p.type).type,
       meetAt: startMeetAt,
       recursDaily: !!p.recurs_daily,
-      coords: startCoords,
-    };
-    setEditingId(p.id);
-    setLabel(p.label);
-    setLocation(p.location);
-    setStageRef(p.stage_reference || '');
-    setType(meetingPointKind(p.type).type);
-    // datetime-local wants "YYYY-MM-DDTHH:mm", shown in the festival zone.
-    setMeetAt(startMeetAt);
-    setRecursDaily(!!p.recurs_daily);
-    setCoords(startCoords);
+      coords:
+        typeof p.latitude === 'number' && typeof p.longitude === 'number' ? { lat: p.latitude, lng: p.longitude } : null,
+    });
     setShowForm(true);
     // The form renders above the list; bring it on screen and focus its first field.
     requestAnimationFrame(() => {
@@ -438,7 +431,7 @@ export default function MeetingPointsTab({
       ),
     );
     if (pos) {
-      setCoords({ lat: pos.lat, lng: pos.lng });
+      patchForm({ coords: { lat: pos.lat, lng: pos.lng } });
       toast('Location captured', 'success');
     }
   }
@@ -515,17 +508,9 @@ export default function MeetingPointsTab({
       if (!base) return;
       // A re-sent minute-precision time can differ from the stored instant, so
       // untouched fields stay out of the body.
-      const changed: Partial<MeetingPointPayload> = {};
-      if (label.trim() !== base.label) changed.label = payload.label;
-      if (location.trim() !== base.location) changed.location = payload.location;
-      if (type !== base.type) changed.type = type;
-      if (stageRef.trim() !== base.stageRef) changed.stageReference = payload.stageReference;
+      const changed: Partial<MeetingPointPayload> = changedMeetingPointFields(base.point, payload);
       if (meetAt !== base.meetAt) changed.meetAt = payload.meetAt;
-      if ((meetAt ? recursDaily : false) !== base.recursDaily) changed.recursDaily = payload.recursDaily;
-      if (coords?.lat !== base.coords?.lat || coords?.lng !== base.coords?.lng) {
-        changed.latitude = payload.latitude;
-        changed.longitude = payload.longitude;
-      }
+      if (payload.recursDaily !== !!base.point.recurs_daily) changed.recursDaily = payload.recursDaily;
       if (Object.keys(changed).length === 0) {
         reset();
         return;
@@ -630,13 +615,15 @@ export default function MeetingPointsTab({
           festivalTimeZone={festivalTimeZone}
           locating={locating}
           submitting={submitting}
-          onTypeChange={setType}
-          onLabelChange={setLabel}
-          onLocationChange={setLocation}
-          onStageRefChange={setStageRef}
-          onMeetAtChange={setMeetAt}
-          onRecursDailyChange={setRecursDaily}
-          onCoordsChange={setCoords}
+          onTypeChange={(next) => patchForm({ type: next })}
+          onLabelChange={(next) => patchForm({ label: next })}
+          onLocationChange={(next) => patchForm({ location: next })}
+          onStageRefChange={(next) => patchForm({ stageRef: next })}
+          onMeetAtChange={(next) => patchForm({ meetAt: next })}
+          onRecursDailyChange={(next) =>
+            setForm((f) => ({ ...f, recursDaily: typeof next === 'function' ? next(f.recursDaily) : next }))
+          }
+          onCoordsChange={(next) => patchForm({ coords: next })}
           onSubmit={submit}
           onReset={reset}
           onCapture={captureLocation}

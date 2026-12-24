@@ -139,14 +139,14 @@ export default function createCrewRoutes(deps: RouteDeps) {
       maxMembers: crew.maxMembers,
       // Lineage: which crew this one was reformed from (M3). Nullable; absent on
       // crews created the normal way. Lets the UI show "your crew last year".
-      reformedFrom: crew.reformedFrom ?? crew.reformed_from ?? null,
+      reformedFrom: crew.reformedFrom ?? null,
       createdAt: crew.createdAt,
       updatedAt: crew.updatedAt,
-      homeBaseLocation: crew.homeBaseLocation || crew.home_base_location || null,
-      homeBaseTime: crew.homeBaseTime || crew.home_base_time || null,
-      homeBaseUpdatedAt: crew.homeBaseUpdatedAt || crew.home_base_updated_at || null,
+      homeBaseLocation: crew.homeBaseLocation || null,
+      homeBaseTime: crew.homeBaseTime || null,
+      homeBaseUpdatedAt: crew.homeBaseUpdatedAt || null,
       // M6 Crew Photo Wall (Phase 1): shared-album link-out URL.
-      photoAlbumUrl: crew.photoAlbumUrl || crew.photo_album_url || null,
+      photoAlbumUrl: crew.photoAlbumUrl || null,
       // Crew totem: crowd-finding sign name + emoji. Snake-cased on the wire.
       totem_name: crew.totemName ?? null,
       totem_emoji: crew.totemEmoji ?? null,
@@ -157,8 +157,8 @@ export default function createCrewRoutes(deps: RouteDeps) {
     // Every member can share the invite; only the owner can regenerate it.
     // Broadcasts pass no requester, so they never carry the code.
     if (membership) {
-      result.role = membership.role || crew.role;
-      result.joinedAt = membership.joinedAt || crew.joinedAt;
+      result.role = membership.role;
+      result.joinedAt = membership.joinedAt;
       result.inviteCode = crew.inviteCode;
       result.inviteExpiresAt = crew.inviteExpiresAt || null;
     }
@@ -261,14 +261,7 @@ export default function createCrewRoutes(deps: RouteDeps) {
 
   // Returns 'crew-limit' when the atomic per-festival cap refused the insert.
   async function persistCrew(crewData: any) {
-    if (stores.crews.createWithOwner) {
-      const result = await stores.crews.createWithOwner(crewData, { maxCrewsPerFestival: MAX_CREWS_PER_FESTIVAL });
-      if (result === 'crew-limit') return 'crew-limit' as const;
-    } else {
-      await stores.crews.create(crewData);
-      await stores.crews.addMember({ crewId: crewData.id, userId: crewData.createdBy, role: 'owner' });
-    }
-    return undefined;
+    return stores.crews.createWithOwner(crewData, { maxCrewsPerFestival: MAX_CREWS_PER_FESTIVAL });
   }
 
   // ── POST / — Create a crew ──────────────────────────────────────

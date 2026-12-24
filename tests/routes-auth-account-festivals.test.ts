@@ -2201,7 +2201,6 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
           pool: { query: mock.fn(async () => ({ rows: [] })) },
           roles: { getUserRoles: mock.fn(async () => []) },
           sessions: { deleteUserSession: mock.fn(async () => {}), listUserSessions: mock.fn(async () => []) },
-          crews: { deleteByFestival: mock.fn(async () => {}) },
         },
       });
       const router = createFestivalsRoutes(deps);

@@ -4,7 +4,13 @@ import { logCrewActivity } from '../lib/db/stores/activity';
 import { revokeCrewMember } from '../lib/presence.js';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
+import type { Request, Response } from 'express';
+import type { z } from 'zod';
 import type { RouteDeps } from '../lib/types';
+import type { Params } from '../lib/types/app-context';
+import type { crewAddMemberSchema, crewTransferSchema } from '../lib/schemas/crew';
+import type { crewIdParams, crewIdUserIdParams } from '../lib/schemas/params';
+import type { crewUserSearchQuery } from '../lib/schemas/query';
 
 export default function createCrewMemberRoutes(deps: RouteDeps) {
   const {
@@ -40,10 +46,10 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
     adminAuth,
     rateLimit(30, 'crew-user-search'),
     validateQuery(schemas.crewUserSearchQuery),
-    async (req: any, res: any) => {
+    async (req: Request, res: Response) => {
       try {
         setNoStore(res);
-        const q = (req.validatedQuery.q || '').trim();
+        const q = ((req.validatedQuery as z.infer<typeof crewUserSearchQuery>).q || '').trim();
         if (!q || q.length < 1) return sendSuccess(res, []);
 
         // Escape LIKE metacharacters to prevent wildcard injection
@@ -56,8 +62,8 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
         );
 
         return sendSuccess(res, matches);
-      } catch (error: any) {
-        log.error('crew user search failed', { error: error.message });
+      } catch (error) {
+        log.error('crew user search failed', { error: (error as Error).message });
         return sendError(res, 500, 'Failed to search users', ErrorCodes.INTERNAL_ERROR);
       }
     },
@@ -69,9 +75,10 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
     userAuth,
     rateLimit(10, 'crew-leave'),
     validateParams(schemas.crewIdParams),
-    async (req: any, res: any) => {
+    async (req: Request, res: Response) => {
       try {
-        const crewId = sanitizeIdentifier(req.validatedParams.crewId, 100);
+        const params = req.validatedParams as z.infer<typeof crewIdParams>;
+        const crewId = sanitizeIdentifier(params.crewId, 100);
         if (!crewId) return sendError(res, 400, 'Invalid crew ID', ErrorCodes.INVALID_INPUT);
 
         const crew = await stores.crews.getById(crewId);
@@ -101,8 +108,11 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
 
         log.info('crew:left', { crewId, userId: req.user.userId });
         return sendSuccess(res, { success: true });
-      } catch (error: any) {
-        log.error('crew leave failed', { error: error.message, crewId: req.validatedParams?.crewId });
+      } catch (error) {
+        log.error('crew leave failed', {
+          error: (error as Error).message,
+          crewId: (req.validatedParams as Params | undefined)?.crewId,
+        });
         return sendError(res, 500, 'Failed to leave crew', ErrorCodes.INTERNAL_ERROR);
       }
     },
@@ -114,10 +124,11 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
     userAuth,
     rateLimit(10, 'crew-kick'),
     validateParams(schemas.crewIdUserIdParams),
-    async (req: any, res: any) => {
+    async (req: Request, res: Response) => {
       try {
-        const crewId = sanitizeIdentifier(req.validatedParams.crewId, 100);
-        const targetUserId = req.validatedParams.userId;
+        const params = req.validatedParams as z.infer<typeof crewIdUserIdParams>;
+        const crewId = sanitizeIdentifier(params.crewId, 100);
+        const targetUserId = params.userId;
         if (!crewId) return sendError(res, 400, 'Invalid IDs', ErrorCodes.INVALID_INPUT);
 
         const resolved = await resolveCrewOwnership(res, crewId, req.user.userId, 'kick members');
@@ -154,8 +165,11 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
 
         log.info('crew:member-kicked', { crewId, targetUserId, byUserId: req.user.userId });
         return sendSuccess(res, { success: true });
-      } catch (error: any) {
-        log.error('crew kick failed', { error: error.message, crewId: req.validatedParams?.crewId });
+      } catch (error) {
+        log.error('crew kick failed', {
+          error: (error as Error).message,
+          crewId: (req.validatedParams as Params | undefined)?.crewId,
+        });
         return sendError(res, 500, 'Failed to kick member', ErrorCodes.INTERNAL_ERROR);
       }
     },
@@ -168,37 +182,29 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
     rateLimit(5, 'crew-transfer'),
     validateParams(schemas.crewIdParams),
     validate(schemas.crewTransfer),
-    async (req: any, res: any) => {
+    async (req: Request, res: Response) => {
       try {
-        const crewId = sanitizeIdentifier(req.validatedParams.crewId, 100);
+        const params = req.validatedParams as z.infer<typeof crewIdParams>;
+        const body = req.validatedBody as z.infer<typeof crewTransferSchema>;
+        const crewId = sanitizeIdentifier(params.crewId, 100);
         if (!crewId) return sendError(res, 400, 'Invalid crew ID', ErrorCodes.INVALID_INPUT);
 
         const resolved = await resolveCrewOwnership(res, crewId, req.user.userId, 'transfer');
         if (!resolved) return;
 
-        const targetUserId = sanitizeIdentifier(req.validatedBody.userId, 100);
+        const targetUserId = sanitizeIdentifier(body.userId, 100);
         if (!targetUserId) return sendError(res, 400, 'Target user ID required', ErrorCodes.MISSING_FIELD);
         if (targetUserId === req.user.userId) return sendError(res, 400, 'Already the owner', ErrorCodes.INVALID_INPUT);
 
         const target = await stores.crews.getMember(crewId, targetUserId);
         if (!target) return sendError(res, 404, 'Target is not a crew member', ErrorCodes.NOT_FOUND);
 
-        // Use transactional transferOwnership when available; fallback to separate calls
         try {
-          if (stores.crews.transferOwnership) {
-            await stores.crews.transferOwnership(crewId, req.user.userId, targetUserId);
-          } else {
-            await stores.crews.updateMemberRole(crewId, targetUserId, 'owner');
-            await stores.crews.updateMemberRole(crewId, req.user.userId, 'member');
-            await pool.query('UPDATE crews SET created_by = $1, updated_at = NOW() WHERE id = $2', [
-              targetUserId,
-              crewId,
-            ]);
-          }
-        } catch (err: any) {
+          await stores.crews.transferOwnership(crewId, req.user.userId, targetUserId);
+        } catch (err) {
           // crews_reform_idem_uidx: the target already owns a reform of the same
           // source crew in this festival.
-          if (err?.code === '23505') {
+          if ((err as NodeJS.ErrnoException)?.code === '23505') {
             return sendError(
               res,
               409,
@@ -219,7 +225,7 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
           emitter.toCrew(crewId, 'crew:updated', broadcastData);
         }
 
-        const newOwner = members.find((m: any) => m.userId === targetUserId);
+        const newOwner = members.find((m) => m.userId === targetUserId);
         await logCrewActivity(deps, {
           crewId,
           userId: req.user.userId,
@@ -229,8 +235,11 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
 
         log.info('crew:ownership-transferred', { crewId, from: req.user.userId, to: targetUserId });
         return sendSuccess(res, serializeCrewWithMembers(crew, members, req.user.userId));
-      } catch (error: any) {
-        log.error('crew transfer failed', { error: error.message, crewId: req.validatedParams?.crewId });
+      } catch (error) {
+        log.error('crew transfer failed', {
+          error: (error as Error).message,
+          crewId: (req.validatedParams as Params | undefined)?.crewId,
+        });
         return sendError(res, 500, 'Failed to transfer ownership', ErrorCodes.INTERNAL_ERROR);
       }
     },
@@ -242,10 +251,11 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
     userAuth,
     rateLimit(60, 'crew-overlap'),
     validateParams(schemas.crewIdParams),
-    async (req: any, res: any) => {
+    async (req: Request, res: Response) => {
       try {
         setNoStore(res);
-        const crewId = sanitizeIdentifier(req.validatedParams.crewId, 100);
+        const params = req.validatedParams as z.infer<typeof crewIdParams>;
+        const crewId = sanitizeIdentifier(params.crewId, 100);
         if (!crewId) return sendError(res, 400, 'Invalid crew ID', ErrorCodes.INVALID_INPUT);
 
         const crew = await stores.crews.getById(crewId);
@@ -257,7 +267,8 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
         const rows = await stores.crews.getCrewPickOverlap(crew.festivalId, crewId, req.user.userId);
 
         // Aggregate picks by setId — use null-prototype object to prevent pollution
-        const overlap: any = Object.create(null);
+        const overlap: Record<string, { userId: string; username: string; name: string | null; priority: unknown }[]> =
+          Object.create(null);
         for (const row of rows) {
           // picks_json is a JSONB column — node-postgres returns it as a JS object
           // (a string only on legacy paths). parseJsonObject handles object, string,
@@ -267,8 +278,7 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
           for (const [setId, priority] of Object.entries(picks)) {
             if (typeof setId !== 'string' || setId === '__proto__' || setId === 'constructor' || setId === 'prototype')
               continue;
-            if (!overlap[setId]) overlap[setId] = [];
-            overlap[setId].push({ userId: row.userId, username: row.username, name: row.name || null, priority });
+            (overlap[setId] ??= []).push({ userId: row.userId, username: row.username, name: row.name || null, priority });
           }
         }
 
@@ -278,8 +288,11 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
           memberCount: rows.length,
           overlap,
         });
-      } catch (error: any) {
-        log.error('crew overlap failed', { error: error.message, crewId: req.validatedParams?.crewId });
+      } catch (error) {
+        log.error('crew overlap failed', {
+          error: (error as Error).message,
+          crewId: (req.validatedParams as Params | undefined)?.crewId,
+        });
         return sendError(res, 500, 'Failed to get overlap', ErrorCodes.INTERNAL_ERROR);
       }
     },
@@ -292,12 +305,14 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
     rateLimit(10, 'crew-add-member'),
     validateParams(schemas.crewIdParams),
     validate(schemas.crewAddMember),
-    async (req: any, res: any) => {
+    async (req: Request, res: Response) => {
       try {
-        const crewId = sanitizeIdentifier(req.validatedParams.crewId, 100);
+        const params = req.validatedParams as z.infer<typeof crewIdParams>;
+        const body = req.validatedBody as z.infer<typeof crewAddMemberSchema>;
+        const crewId = sanitizeIdentifier(params.crewId, 100);
         if (!crewId) return sendError(res, 400, 'Invalid crew ID', ErrorCodes.INVALID_INPUT);
 
-        const targetUserId = sanitizeIdentifier(req.validatedBody.userId, 100);
+        const targetUserId = sanitizeIdentifier(body.userId, 100);
         if (!targetUserId) return sendError(res, 400, 'User ID required', ErrorCodes.MISSING_FIELD);
 
         const crew = await stores.crews.getById(crewId);
@@ -344,8 +359,11 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
 
         log.info('crew:admin-add-member', { crewId: crew.id, targetUserId, byAdmin: req.user.userId });
         return sendSuccess(res, serializeCrewWithMembers(crew, members, req.user.userId));
-      } catch (error: any) {
-        log.error('crew admin add member failed', { error: error.message, crewId: req.validatedParams?.crewId });
+      } catch (error) {
+        log.error('crew admin add member failed', {
+          error: (error as Error).message,
+          crewId: (req.validatedParams as Params | undefined)?.crewId,
+        });
         return sendError(res, 500, 'Failed to add member', ErrorCodes.INTERNAL_ERROR);
       }
     },

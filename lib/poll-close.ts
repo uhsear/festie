@@ -12,6 +12,7 @@
  */
 
 import { MAX_MEETING_POINTS_PER_CREW } from './constants.js';
+import { meetingPointExpiry } from './meeting-point-expiry.js';
 
 function joinNames(names: string[]) {
   if (names.length <= 1) return names[0] ?? '';
@@ -65,7 +66,7 @@ export function createPollCloser({ stores, emitter, crewNotify, createOpaqueId, 
             type: 'set',
             meetAt,
             stageReference: ref.stageReference ?? null,
-            expiresAt: meetAt ? new Date(new Date(meetAt).getTime() + 30 * 60_000).toISOString() : null,
+            expiresAt: meetingPointExpiry(meetAt, false),
             latitude: null,
             longitude: null,
             recursDaily: false,

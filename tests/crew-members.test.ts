@@ -57,7 +57,7 @@ function makeDeps(overrides: any = {}) {
       getMemberCount: mock.fn(async () => 2),
       addMember: mock.fn(async () => {}),
       removeMember: mock.fn(async () => {}),
-      updateMemberRole: mock.fn(async () => {}),
+      transferOwnership: mock.fn(async () => {}),
       getCrewPickOverlap: mock.fn(async () => []),
     },
     roles: {
@@ -641,18 +641,18 @@ describe('routes/crew-members.js — PUT /:crewId/transfer', () => {
 
   // ── Happy path ────────────────────────────────────────────────────
   test('transfers ownership successfully', async () => {
-    const updateMemberRole = mock.fn(async () => {});
+    const transferOwnership = mock.fn(async () => {});
     const newMembers = [
       { userId: 'owner-1', username: 'crewowner', role: 'member', joinedAt: '2026-01-01' },
       { userId: 'user-2', username: 'member2', role: 'owner', joinedAt: '2026-01-02' },
     ];
-    const { app, deps } = await buildApp({
+    const { app } = await buildApp({
       stores: {
         crews: {
           getById: mock.fn(async () => ({ ...DEFAULT_CREW })),
           getMember: mock.fn(async () => ({ userId: 'user-2', role: 'member' })),
           getMembers: mock.fn(async () => newMembers),
-          updateMemberRole,
+          transferOwnership,
         },
       },
       resolveCrewOwnership: mock.fn(async () => ({
@@ -668,17 +668,8 @@ describe('routes/crew-members.js — PUT /:crewId/transfer', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.error, null);
     assert.equal(res.body.data.id, 'crew-1');
-    // The fallback path (no transferOwnership) also moves crews.created_by.
-    const createdByUpdate = (deps.pool.query.mock.calls as any[]).find((c) =>
-      String(c.arguments[0]).includes('UPDATE crews SET created_by'),
-    );
-    assert.deepEqual(createdByUpdate?.arguments[1], ['user-2', 'crew-1']);
-    // updateMemberRole should be called twice: once for new owner, once for old owner
-    assert.equal(updateMemberRole.mock.calls.length, 2);
-    assert.equal((updateMemberRole.mock.calls as any[])[0].arguments[1], 'user-2');
-    assert.equal((updateMemberRole.mock.calls as any[])[0].arguments[2], 'owner');
-    assert.equal((updateMemberRole.mock.calls as any[])[1].arguments[1], 'user-1');
-    assert.equal((updateMemberRole.mock.calls as any[])[1].arguments[2], 'member');
+    assert.equal(transferOwnership.mock.calls.length, 1);
+    assert.deepEqual((transferOwnership.mock.calls as any[])[0].arguments, ['crew-1', 'user-1', 'user-2']);
   });
 
   test('emits crew:updated via Socket.IO without inviteCode', async () => {
@@ -694,7 +685,6 @@ describe('routes/crew-members.js — PUT /:crewId/transfer', () => {
           getById: mock.fn(async () => ({ ...DEFAULT_CREW })),
           getMember: mock.fn(async () => ({ userId: 'user-2', role: 'member' })),
           getMembers: mock.fn(async () => newMembers),
-          updateMemberRole: mock.fn(async () => {}),
         },
       },
       resolveCrewOwnership: mock.fn(async () => ({

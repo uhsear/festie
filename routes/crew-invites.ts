@@ -2,7 +2,12 @@ import { Router } from 'express';
 import { generateUniqueInviteCode, inviteExpiryFor } from '../lib/invite-code.js';
 import { ensureFestivalProfile, profileRefusal } from '../lib/festival-profile.js';
 import { logCrewActivity } from '../lib/db/stores/activity.js';
+import type { Request, Response } from 'express';
+import type { z } from 'zod';
 import type { RouteDeps } from '../lib/types';
+import type { Params } from '../lib/types/app-context';
+import type { crewJoinSchema } from '../lib/schemas/crew';
+import type { crewIdParams } from '../lib/schemas/params';
 
 export default function createCrewInviteRoutes(deps: RouteDeps) {
   const {
@@ -27,15 +32,15 @@ export default function createCrewInviteRoutes(deps: RouteDeps) {
 
   const router = Router({ mergeParams: true });
 
-  function refuseLocked(res: any, crewId: string, userId: string) {
+  function refuseLocked(res: Response,crewId: string, userId: string) {
     log.info('crew:join-refused-locked', { crewId, userId });
     return sendError(res, 403, "This crew isn't taking new members.", ErrorCodes.CREW_LOCKED);
   }
 
   // ── POST /join — Join a crew via invite code ────────────────────
-  router.post('/join', userAuth, rateLimit(10, 'crew-join'), validate(schemas.crewJoin), async (req: any, res: any) => {
+  router.post('/join', userAuth, rateLimit(10, 'crew-join'), validate(schemas.crewJoin), async (req: Request, res: Response) => {
     try {
-      const code = req.validatedBody.inviteCode.toUpperCase().trim();
+      const code = (req.validatedBody as z.infer<typeof crewJoinSchema>).inviteCode.toUpperCase().trim();
 
       const crew = await stores.crews.getByInviteCode(code);
       if (!crew) {
@@ -131,8 +136,8 @@ export default function createCrewInviteRoutes(deps: RouteDeps) {
 
       log.info('crew:joined', { crewId: crew.id, festivalId: crew.festivalId, userId: req.user.userId });
       return sendSuccess(res, serializeCrewWithMembers(crew, members, req.user.userId));
-    } catch (error: any) {
-      log.error('crew join failed', { error: error.message, userId: req.user.userId });
+    } catch (error) {
+      log.error('crew join failed', { error: (error as Error).message, userId: req.user.userId });
       return sendError(res, 500, 'Failed to join crew', ErrorCodes.INTERNAL_ERROR);
     }
   });
@@ -143,9 +148,10 @@ export default function createCrewInviteRoutes(deps: RouteDeps) {
     userAuth,
     rateLimit(5, 'crew-invite'),
     validateParams(schemas.crewIdParams),
-    async (req: any, res: any) => {
+    async (req: Request, res: Response) => {
       try {
-        const crewId = sanitizeIdentifier(req.validatedParams.crewId, 100);
+        const params = req.validatedParams as z.infer<typeof crewIdParams>;
+        const crewId = sanitizeIdentifier(params.crewId, 100);
         if (!crewId) return sendError(res, 400, 'Invalid crew ID', ErrorCodes.INVALID_INPUT);
 
         const resolved = await resolveCrewOwnership(res, crewId, req.user.userId, 'regenerate invite codes');
@@ -165,15 +171,18 @@ export default function createCrewInviteRoutes(deps: RouteDeps) {
 
         log.info('crew:invite-regenerated', { crewId, userId: req.user.userId });
         return sendSuccess(res, { inviteCode: newCode, inviteExpiresAt });
-      } catch (error: any) {
-        log.error('crew invite regen failed', { error: error.message, crewId: req.validatedParams?.crewId });
+      } catch (error) {
+        log.error('crew invite regen failed', {
+          error: (error as Error).message,
+          crewId: (req.validatedParams as Params | undefined)?.crewId,
+        });
         return sendError(res, 500, 'Failed to regenerate invite code', ErrorCodes.INTERNAL_ERROR);
       }
     },
   );
 
   // ── GET /join/:inviteCode — Moved to the /join/:code invite page ─
-  router.get('/join/:inviteCode', rateLimit(30, 'crew-invite-page'), (req: any, res: any) => {
+  router.get('/join/:inviteCode', rateLimit(30, 'crew-invite-page'), (req: Request, res: Response) => {
     const code = String(req.params.inviteCode || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 12);
     return res.redirect(301, code ? `/join/${encodeURIComponent(code)}` : '/');
   });

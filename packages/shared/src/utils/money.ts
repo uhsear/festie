@@ -102,6 +102,22 @@ export function settlementPayments<T extends { category?: string | null }>(list:
   return list.filter(isSettlement);
 }
 
+/** True while `payerId`'s payment to `toUserId` is saved on this device but not sent. A second one now would be recorded twice. */
+export function isPaymentWaiting(
+  list: { category?: string | null; paid_by: string; split_with: string[]; _optimistic?: boolean }[],
+  payerId: string,
+  toUserId: string,
+): boolean {
+  return settlementPayments(list).some(
+    (p) => p._optimistic === true && p.paid_by === payerId && p.split_with[0] === toUserId,
+  );
+}
+
+/** Why the "I've paid" button is off while a payment waits. */
+export function paymentWaitingNote(toName: string): string {
+  return `Your payment to ${toName} isn't sent yet. You can record another once it is.`;
+}
+
 export function ledgerRows<T extends { planned?: boolean; category?: string | null }>(
   list: T[],
   view: 'all' | 'actual' | 'planned',

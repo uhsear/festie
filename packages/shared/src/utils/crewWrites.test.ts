@@ -3,6 +3,8 @@ import {
   QUEUED_WRITE_MESSAGE,
   UNDO_WINDOW_MS,
   FAILED_ROW_LABEL,
+  changedMeetingPointFields,
+  mergeMeetingPointEdit,
   failedBarText,
   offlineBarText,
   exitBalanceNotice,
@@ -18,7 +20,7 @@ import {
   writeOutcomeMessage,
   writeOutcomeOf,
 } from './crewWrites';
-import type { CrewSettlement } from '../types';
+import type { CrewMeetingPoint, CrewSettlement } from '../types';
 
 describe('write outcome copy', () => {
   it('treats the synthetic queued result as queued and anything else as sent', () => {
@@ -44,6 +46,66 @@ describe('write outcome copy', () => {
     expect(rowSyncState({ id: 'POST:/a:1', _optimistic: true }, ['POST:/a:1'])).toBe('failed');
     expect(rowSyncState({ id: 'POST:/a:2', _optimistic: true }, ['POST:/a:1'])).toBe('pending');
     expect(rowSyncState({ id: 'e1' }, [])).toBeNull();
+  });
+});
+
+describe('meeting point edits', () => {
+  const point: CrewMeetingPoint = {
+    id: 'm1',
+    crew_id: 'c1',
+    created_by: 'u1',
+    label: 'Gate',
+    location: 'North',
+    type: 'general',
+    meet_at: '2026-06-01T15:00:00.000Z',
+    stage_reference: null,
+    latitude: 1,
+    longitude: 2,
+    recurs_daily: true,
+    active: true,
+    created_at: '2026-06-01T00:00:00Z',
+    coming: ['u2'],
+  };
+  const untouched = { label: 'Gate', location: 'North', type: 'during', stageReference: null, latitude: 1, longitude: 2 };
+
+  it('finds no change in an untouched form, also for a legacy type or an empty stage', () => {
+    expect(changedMeetingPointFields(point, untouched)).toEqual({});
+    expect(changedMeetingPointFields({ ...point, stage_reference: '' }, untouched)).toEqual({});
+  });
+
+  it('keeps only the changed fields, with the coordinates as a pair', () => {
+    expect(changedMeetingPointFields(point, { ...untouched, label: 'West gate' })).toEqual({ label: 'West gate' });
+    expect(changedMeetingPointFields(point, { ...untouched, type: 'emergency' })).toEqual({ type: 'emergency' });
+    expect(changedMeetingPointFields(point, { ...untouched, longitude: 3 })).toEqual({ latitude: 1, longitude: 3 });
+    expect(changedMeetingPointFields({ ...point, stage_reference: 'Main' }, untouched)).toEqual({ stageReference: null });
+  });
+
+  it('merges every request key onto its row key', () => {
+    const edit = {
+      label: 'Tent',
+      location: 'South',
+      type: 'emergency',
+      meetAt: '2026-06-02T15:00:00.000Z',
+      stageReference: 'Main',
+      latitude: 3,
+      longitude: 4,
+      recursDaily: false,
+    };
+    expect(mergeMeetingPointEdit(point, edit)).toEqual({
+      ...point,
+      label: 'Tent',
+      location: 'South',
+      type: 'emergency',
+      meet_at: '2026-06-02T15:00:00.000Z',
+      stage_reference: 'Main',
+      latitude: 3,
+      longitude: 4,
+      recurs_daily: false,
+    });
+  });
+
+  it('leaves the keys the request does not hold alone, and applies a null', () => {
+    expect(mergeMeetingPointEdit(point, { meetAt: null })).toEqual({ ...point, meet_at: null });
   });
 });
 

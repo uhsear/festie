@@ -42,6 +42,8 @@ import {
   removeExpenseConfirmMessage,
   undoPaymentConfirmMessage,
   settlementPayments,
+  isPaymentWaiting,
+  paymentWaitingNote,
   describePayment,
   QUEUED_WRITE_MESSAGE,
   writeOutcomeMessage,
@@ -105,7 +107,12 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
   const haptics = useHaptics();
   const reduceMotion = useReduceMotion();
 
-  const expenses = useCrewStore((s) => s.expenses);
+  const loadedExpenses = useCrewStore((s) => s.expenses);
+  const unsentPayments = useCrewStore((s) => s.unsentPayments);
+  const expenses = useMemo(
+    () => [...unsentPayments.filter((p) => p.crew_id === crewId), ...loadedExpenses],
+    [unsentPayments, loadedExpenses, crewId],
+  );
   const status = useCrewStore((s) => s.sectionStatus.expenses);
   const loadExpenses = useCrewStore((s) => s.loadExpenses);
   const balances = useCrewStore((s) => s.expenseBalances);
@@ -973,6 +980,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
                 {/* You owe {name} — settle-able net transfers. */}
                 {myPayments.map((s) => {
                   const options = payOptionsFor(s, currency);
+                  const waiting = isPaymentWaiting(expenses, currentUserId, s.toUserId);
                   return (
                     <View key={`pay-${s.toUserId}`} style={styles.settleGroup}>
                       <Text style={[styles.ledgerName, styles.tabularNums]}>
@@ -1002,18 +1010,19 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
                       )}
                       {readOnly ? null : (
                       <AppPressable
-                        style={[styles.settleButton, settling && { opacity: 0.5 }]}
+                        style={[styles.settleButton, (settling || waiting) && { opacity: 0.5 }]}
                         onPress={() => handleConfirmPaid(s)}
-                        disabled={settling}
+                        disabled={settling || waiting}
                         activeOpacity={0.8}
                         accessibilityRole="button"
-                        accessibilityState={{ disabled: settling, busy: settling }}
+                        accessibilityState={{ disabled: settling || waiting, busy: settling }}
                         accessibilityLabel={`I've paid ${s.toName}. Record the payment`}
                       >
                         <Ionicons name="cash-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
                         <Text style={styles.settleButtonText}>I've paid {s.toName} </Text>
                       </AppPressable>
                       )}
+                      {waiting && !readOnly ? <Text style={styles.splitHint}>{paymentWaitingNote(s.toName)}</Text> : null}
                     </View>
                   );
                 })}
@@ -1187,6 +1196,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
                 {paymentStatusLine(p, members, currentUserId) ? (
                   <Text style={styles.splitHint}>{paymentStatusLine(p, members, currentUserId)}</Text>
                 ) : null}
+                <CrewSyncMarker item={p} />
               </View>
               {!readOnly && p.paid_by === currentUserId && !isPending(p) ? (
                 <AppPressable

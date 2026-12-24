@@ -9,12 +9,13 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useCrewStore } from './crewStore';
-import { drainQueue, type QueuedMutation } from '../services/offlineQueue';
+import { dismissFailed, drainQueue, type QueuedMutation } from '../services/offlineQueue';
 import { useUIStore } from '../stores/uiStore';
 import { useAuthStore } from './authStore';
 import { getStorage } from '../platform/storage';
 import { expenseShareLine } from '../utils/expenseSplit';
 import { isPending, QUEUED_WRITE_MESSAGE, writeOutcomeMessage } from '../utils/crewWrites';
+import { isPaymentWaiting, spendingExpenses } from '../utils/money';
 import type { UpdateCrewMeetingPointRequest, UpdateCrewRideOfferRequest } from '../types';
 
 const QUEUE_KEY = 'festie-offline-queue';
@@ -34,6 +35,7 @@ function resetStore() {
     meetingPoints: [],
     crewDays: [],
     expenses: [],
+    unsentPayments: [],
     expenseBalances: [],
     packingItems: [],
     rideOffers: [],
@@ -578,6 +580,185 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
       const outcome = await useCrewStore.getState().settleExpense('crew-1', { toUserId: 'u2', amount: 12.5 });
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(outcome).toBe('queued');
+    });
+  });
+
+  describe('a settle-up recorded offline', () => {
+    const plan = [
+      { fromUserId: 'u1', toUserId: 'u2', amount: 12.5, amountCents: 1250 },
+      { fromUserId: 'u1', toUserId: 'u3', amount: 4, amountCents: 400 },
+    ];
+    const settle = () => useCrewStore.getState().settleExpense('crew-1', { toUserId: 'u2', amount: 12.5 });
+    const rows = () => [...useCrewStore.getState().unsentPayments, ...useCrewStore.getState().expenses];
+    const waiting = () => isPaymentWaiting(rows(), 'u1', 'u2');
+    const owedTo = () => useCrewStore.getState().settlements.map((s) => s.toUserId);
+    const isSettlePost = (url: unknown) => String(url).endsWith('/expenses/settle');
+    const settlePosts = () => fetchSpy.mock.calls.filter(([url]) => isSettlePost(url));
+    const serverRow = {
+      id: 'pay-1',
+      crew_id: 'crew-1',
+      paid_by: 'u1',
+      description: 'Settlement payment',
+      amount: '12.50',
+      split_with: '["u2"]',
+      category: 'settlement',
+      created_at: '2026-06-03T00:00:00Z',
+    };
+
+    beforeEach(async () => {
+      useAuthStore.setState({ user: { id: 'u1', username: 'ann', name: 'Ann', createdAt: '', updatedAt: '' } });
+      useUIStore.setState({ offlineMode: true });
+      useCrewStore.setState({ settlements: plan as never });
+      await settle();
+    });
+
+    it('shows as an unsent payment row to that person only, not as spending', () => {
+      const expenses = rows();
+      expect(expenses).toHaveLength(1);
+      expect(expenses[0]).toMatchObject({
+        id: readQueue()[0]!.clientId,
+        category: 'settlement',
+        paid_by: 'u1',
+        paid_by_name: 'Ann',
+        amount: 12.5,
+        split_with: ['u2'],
+        _optimistic: true,
+      });
+      expect(spendingExpenses(expenses)).toEqual([]);
+      expect(waiting()).toBe(true);
+      expect(isPaymentWaiting(expenses, 'u1', 'u3')).toBe(false);
+    });
+
+    it('becomes the sent payment after the drain and reads the plan again', async () => {
+      useUIStore.setState({ offlineMode: false });
+      fetchSpy.mockImplementation(async (url: unknown) =>
+        envelope(isSettlePost(url) ? serverRow : { balances: [], settlements: [plan[1]], currency: 'EUR' }),
+      );
+      await drainQueue();
+
+      const expenses = rows();
+      expect(expenses).toHaveLength(1);
+      expect(expenses[0]).toMatchObject({ id: 'pay-1', split_with: ['u2'], paid_by_name: 'Ann', _optimistic: false });
+      expect(waiting()).toBe(false);
+      await vi.waitFor(() => expect(useCrewStore.getState().expenseCurrency).toBe('EUR'));
+      expect(owedTo()).toEqual(['u3']);
+    });
+
+    it('does not offer the old amount again when the plan cannot be read after the drain', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      useUIStore.setState({ offlineMode: false });
+      fetchSpy.mockImplementation(async (url: unknown) => {
+        if (isSettlePost(url)) return envelope(serverRow);
+        throw new TypeError('Failed to fetch');
+      });
+      await drainQueue();
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledWith('Crew balances reload failed', expect.anything()));
+      expect(owedTo()).toEqual(['u3']);
+      warn.mockRestore();
+    });
+
+    it('keeps waiting when a reload lands before the payment is sent', async () => {
+      useUIStore.setState({ offlineMode: false });
+      fetchSpy.mockImplementation(async (url: unknown) =>
+        envelope(String(url).endsWith('/settlement-plan') ? { balances: [], settlements: plan } : []),
+      );
+      await useCrewStore.getState().loadExpenses('crew-1');
+      expect(waiting()).toBe(true);
+    });
+
+    describe('and another crew opened', () => {
+      const openCrew = (id: string) => useCrewStore.getState().selectCrew(id);
+      /** The server before (`sent: false`) and after it records the payment to u2. */
+      const serve = () => {
+        const server = { sent: false };
+        fetchSpy.mockImplementation(async (url: unknown) => {
+          const path = String(url);
+          if (isSettlePost(path)) {
+            server.sent = true;
+            return envelope(serverRow);
+          }
+          if (path.endsWith('/settlement-plan')) return envelope({ balances: [], settlements: server.sent ? [plan[1]] : plan });
+          return envelope(/\/crews\/crew-\d$/.test(path) ? { id: path.slice(-6), members: [] } : []);
+        });
+      };
+      const planReads = () => fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/crew-1/expenses/settlement-plan')).length;
+
+      beforeEach(async () => {
+        useUIStore.setState({ offlineMode: false });
+        serve();
+        await openCrew('crew-2');
+      });
+
+      // The store remembers the last opened crew outside its state, and the other tests write to crew-1.
+      afterEach(async () => {
+        useUIStore.setState({ offlineMode: false });
+        await openCrew('crew-1');
+      });
+
+      it('still waits back in the first crew, and the drain reads the plan again', async () => {
+        await useCrewStore.getState().loadExpenses('crew-2');
+        await openCrew('crew-1');
+        await useCrewStore.getState().loadExpenses('crew-1');
+        expect(owedTo()).toEqual(['u2', 'u3']);
+        expect(waiting()).toBe(true);
+
+        const readsBefore = planReads();
+        await drainQueue();
+        expect(waiting()).toBe(false);
+        expect(owedTo()).toEqual(['u3']);
+        await vi.waitFor(() => expect(planReads()).toBe(readsBefore + 1));
+      });
+
+      it('is sent without touching the open crew', async () => {
+        useCrewStore.setState({ settlements: plan as never });
+        await drainQueue();
+        expect(settlePosts()).toHaveLength(1);
+        expect(rows()).toEqual([]);
+        expect(owedTo()).toEqual(['u2', 'u3']);
+      });
+
+      it('keeps a payment that is queued after the switch', async () => {
+        useUIStore.setState({ offlineMode: true });
+        await useCrewStore.getState().settleExpense('crew-1', { toUserId: 'u3', amount: 4 });
+        expect(isPaymentWaiting(rows(), 'u1', 'u3')).toBe(true);
+      });
+    });
+
+    it('reads the plan again after the drain when the row is gone', async () => {
+      useUIStore.setState({ offlineMode: false });
+      useCrewStore.setState({ unsentPayments: [] });
+      fetchSpy.mockImplementation(async (url: unknown) =>
+        envelope(isSettlePost(url) ? serverRow : { balances: [], settlements: [plan[1]] }),
+      );
+      await drainQueue();
+      await vi.waitFor(() => expect(owedTo()).toEqual(['u3']));
+    });
+
+    it('stops waiting when the refused payment is dismissed', async () => {
+      useUIStore.setState({ offlineMode: false });
+      fetchSpy.mockResolvedValue({
+        ok: false,
+        status: 400,
+        headers: { get: () => null },
+        json: async () => ({ data: null, error: { message: 'Settlement target is not a crew member' } }),
+      } as unknown as Response);
+      await drainQueue();
+      const [failed] = useUIStore.getState().failedSync;
+      expect(waiting()).toBe(true);
+      await dismissFailed(failed!.clientId);
+      expect(waiting()).toBe(false);
+    });
+
+    it('a second payment after the first one synced is a separate payment', async () => {
+      useUIStore.setState({ offlineMode: false });
+      fetchSpy.mockImplementation(async (url: unknown) =>
+        envelope(isSettlePost(url) ? serverRow : String(url).endsWith('/settlement-plan') ? { balances: [], settlements: plan } : []),
+      );
+      await drainQueue();
+      expect(await settle()).toBe('sent');
+      const keys = settlePosts().map(([, init]) => init.headers['Idempotency-Key']);
+      expect(keys).toHaveLength(2);
+      expect(new Set(keys).size).toBe(2);
     });
   });
 

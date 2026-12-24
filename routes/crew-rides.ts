@@ -4,7 +4,12 @@ import { logCrewActivity } from '../lib/db/stores/activity';
 import { isCreatorOrOwner } from '../lib/helpers/creator-or-owner';
 import { MAX_CREW_LIST_ITEMS } from '../lib/helpers/crew-list-cap';
 import { randomUUID } from 'crypto';
+import type { Request, Response } from 'express';
+import type { z } from 'zod';
 import type { RouteDeps } from '../lib/types';
+import type { Params } from '../lib/types/app-context';
+import type { rideCreateSchema, rideUpdateSchema } from '../lib/schemas/crew-activity';
+import type { crewIdItemIdParams, crewIdParams } from '../lib/schemas/params';
 
 /**
  * Crew carpool / ride board (M2 logistics) — a shared "who's driving" board.
@@ -37,13 +42,17 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
     rateLimit(120, 'crew-rides-list'),
     validateParams(schemas.crewIdParams),
     crewMember,
-    async (req: any, res: any) => {
+    async (req: Request, res: Response) => {
       try {
-        const crewId = sanitizeIdentifier(req.validatedParams.crewId);
+        const params = req.validatedParams as z.infer<typeof crewIdParams>;
+        const crewId = sanitizeIdentifier(params.crewId);
         const offers = await stores.crewRides.listByCrew(crewId, req.user.userId);
         return sendSuccess(res, { offers });
-      } catch (err: any) {
-        log.error('get rides error', { error: err.message, crewId: req.validatedParams?.crewId });
+      } catch (err) {
+        log.error('get rides error', {
+          error: (err as Error).message,
+          crewId: (req.validatedParams as Params | undefined)?.crewId,
+        });
         return sendError(res, 500, 'Failed to list ride offers', ErrorCodes.INTERNAL_ERROR);
       }
     },
@@ -57,10 +66,12 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
     validateParams(schemas.crewIdParams),
     validate(schemas.rideCreate),
     crewMember,
-    async (req: any, res: any) => {
+    async (req: Request, res: Response) => {
       try {
-        const crewId = sanitizeIdentifier(req.validatedParams.crewId);
-        const { driver, seats, departFrom, departAt, note, direction, departTime } = req.validatedBody;
+        const params = req.validatedParams as z.infer<typeof crewIdParams>;
+        const body = req.validatedBody as z.infer<typeof rideCreateSchema>;
+        const crewId = sanitizeIdentifier(params.crewId);
+        const { driver, seats, departFrom, departAt, note, direction, departTime } = body;
         const userId = req.user.userId;
 
         const count = await stores.crewRides.countByCrew(crewId);
@@ -88,8 +99,8 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
           detail: (offer.driver || offer.depart_from || 'Ride').slice(0, 100),
         });
         return sendSuccess(res, { offer });
-      } catch (err: any) {
-        log.error('create ride offer error', { error: err.message });
+      } catch (err) {
+        log.error('create ride offer error', { error: (err as Error).message });
         return sendError(res, 500, 'Failed to add ride offer', ErrorCodes.INTERNAL_ERROR);
       }
     },
@@ -103,10 +114,12 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
     validateParams(schemas.crewIdItemIdParams),
     validate(schemas.rideUpdate),
     crewMember,
-    async (req: any, res: any) => {
+    async (req: Request, res: Response) => {
       try {
-        const crewId = sanitizeIdentifier(req.validatedParams.crewId);
-        const itemId = sanitizeIdentifier(req.validatedParams.itemId);
+        const params = req.validatedParams as z.infer<typeof crewIdItemIdParams>;
+        const body = req.validatedBody as z.infer<typeof rideUpdateSchema>;
+        const crewId = sanitizeIdentifier(params.crewId);
+        const itemId = sanitizeIdentifier(params.itemId);
         const userId = req.user.userId;
 
         const existing = await stores.crewRides.getById(itemId);
@@ -122,7 +135,7 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
           );
         }
         const riders = existing.passenger_ids?.length ?? 0;
-        const { seats } = req.validatedBody;
+        const { seats } = body;
         if (typeof seats === 'number' && seats < riders) {
           const message =
             riders === 1
@@ -131,11 +144,11 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
           return sendError(res, 409, message, ErrorCodes.CONFLICT);
         }
 
-        const offer = await stores.crewRides.update(itemId, req.validatedBody);
+        const offer = await stores.crewRides.update(itemId, body);
         emitter.toCrew(crewId, 'crew:ride-updated', { crewId, offer });
         return sendSuccess(res, { offer });
-      } catch (err: any) {
-        log.error('update ride offer error', { error: err.message });
+      } catch (err) {
+        log.error('update ride offer error', { error: (err as Error).message });
         return sendError(res, 500, 'Failed to update ride offer', ErrorCodes.INTERNAL_ERROR);
       }
     },
@@ -148,10 +161,11 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
     rateLimit(30, 'crew-rides-delete'),
     validateParams(schemas.crewIdItemIdParams),
     crewMember,
-    async (req: any, res: any) => {
+    async (req: Request, res: Response) => {
       try {
-        const crewId = sanitizeIdentifier(req.validatedParams.crewId);
-        const itemId = sanitizeIdentifier(req.validatedParams.itemId);
+        const params = req.validatedParams as z.infer<typeof crewIdItemIdParams>;
+        const crewId = sanitizeIdentifier(params.crewId);
+        const itemId = sanitizeIdentifier(params.itemId);
         const userId = req.user.userId;
 
         const existing = await stores.crewRides.getById(itemId);
@@ -165,8 +179,8 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
         await stores.crewRides.delete(itemId);
         emitter.toCrew(crewId, 'crew:ride-deleted', { crewId, itemId });
         return sendSuccess(res, { deleted: true });
-      } catch (err: any) {
-        log.error('delete ride offer error', { error: err.message });
+      } catch (err) {
+        log.error('delete ride offer error', { error: (err as Error).message });
         return sendError(res, 500, 'Failed to remove ride offer', ErrorCodes.INTERNAL_ERROR);
       }
     },
@@ -175,10 +189,11 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
   // ── POST / DELETE /:crewId/rides/:itemId/seat ──────────────────
   // Take or give up a seat. The store locks the offer row, so two people
   // racing for the last seat get one 200 and one 409.
-  const seatHandler = (take: boolean) => async (req: any, res: any) => {
+  const seatHandler = (take: boolean) => async (req: Request, res: Response) => {
     try {
-      const crewId = sanitizeIdentifier(req.validatedParams.crewId);
-      const itemId = sanitizeIdentifier(req.validatedParams.itemId);
+      const params = req.validatedParams as z.infer<typeof crewIdItemIdParams>;
+      const crewId = sanitizeIdentifier(params.crewId);
+      const itemId = sanitizeIdentifier(params.itemId);
       const userId = req.user.userId;
 
       const existing = await stores.crewRides.getById(itemId);
@@ -192,8 +207,8 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
       if (offer === 'full') return sendError(res, 409, 'This ride is full.', ErrorCodes.CONFLICT);
       emitter.toCrew(crewId, 'crew:ride-updated', { crewId, offer });
       return sendSuccess(res, { offer });
-    } catch (err: any) {
-      log.error('ride seat error', { error: err.message, take });
+    } catch (err) {
+      log.error('ride seat error', { error: (err as Error).message, take });
       return sendError(res, 500, 'Failed to update your seat', ErrorCodes.INTERNAL_ERROR);
     }
   };

@@ -26,6 +26,7 @@ import { defaultCrewId } from '../utils/crewPlan';
 import { useAuthStore } from './authStore';
 import { useFestivalDataStore } from './festivalDataStore';
 import { useLiveLocationStore } from './liveLocationStore';
+import { useUIStore } from './uiStore';
 import {
   Crew,
   CrewMember,
@@ -134,6 +135,9 @@ interface CrewState {
   // T43: each member's per-day answers for the active crew (no row = no answer).
   crewDays: CrewMemberDay[];
   expenses: CrewExpense[];
+  // Settle-up payments of every crew that this device still has to send, or that the server refused.
+  // A crew switch and a reload keep them: a dropped row lets the user pay twice. Filter by `crew_id`.
+  unsentPayments: CrewExpense[];
   expenseBalances: CrewExpenseBalance[];
   // Netted who-pays-whom plan (greedy min-cash-flow) + payee handles. Loaded
   // alongside balances from the settlement-plan endpoint.
@@ -313,8 +317,8 @@ const idleSections = (): Record<CrewSectionKey, CrewSectionStatus> => ({
 
 /**
  * Every field that belongs to one crew, emptied. Add a new per-crew field here, so that a crew
- * switch, a lost crew and sign-out all clear it. The cache stamps (`_cached*`) and `remindedOn`
- * stay out: a crew switch must keep them.
+ * switch, a lost crew and sign-out all clear it. The cache stamps (`_cached*`), `remindedOn` and
+ * `unsentPayments` stay out: a crew switch must keep them.
  */
 export const emptyCrewData = () =>
   ({
@@ -407,6 +411,15 @@ function dropOptimistic<T extends { _optimistic?: boolean }>(list: T[]): T[] {
 }
 
 /**
+ * Drops the reloaded crew's payments that nothing holds any more. While the queue has entries they stay:
+ * the reconnect reload can land before the drain sends the payment.
+ */
+function keepUnsentPayments(list: CrewExpense[], crewId: string): CrewExpense[] {
+  const { pendingSync, failedSync } = useUIStore.getState();
+  return list.filter((p) => p.crew_id !== crewId || pendingSync > 0 || failedSync.some((f) => f.clientId === p.id));
+}
+
+/**
  * After sign-in nothing else picks the festival the crew is at, so Map would stay on
  * "No festival selected". Fills an empty selection only: a chosen festival, a deep link
  * or a push landing has already set currentFestivalId, and selectFestival sets it
@@ -433,6 +446,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   ...emptyCrewData(),
   crews: [],
   activeCrew: null,
+  unsentPayments: [],
   remindedOn: {},
   crewLoading: false,
   error: null,
@@ -1775,7 +1789,10 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       const expenses = Array.isArray(res) ? res : (res?.expenses ?? []);
       // Reload-dedup: discard lingering optimistic placeholders so an
       // offline-created expense isn't duplicated once the server list arrives.
-      set({ expenses: mergeInFlight(inFlightListKey('expenses', crewId), dropOptimistic(expenses), placeFirst) });
+      set((state) => ({
+        expenses: mergeInFlight(inFlightListKey('expenses', crewId), dropOptimistic(expenses), placeFirst),
+        unsentPayments: keepUnsentPayments(state.unsentPayments, crewId),
+      }));
     };
     try {
       await Promise.all([loadList(), loadBalances(crewId)]);
@@ -1979,10 +1996,26 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     try {
       // Random per-call key (api.ts): a repeat settle of the same amount is a real second payment.
       // The timeout re-queue reuses the call's key; the UI must block double taps while in flight.
-      const res = await api.post(`/crews/${crewId}/expenses/settle`, request);
+      const res = await api.post<{ id: string }>(`/crews/${crewId}/expenses/settle`, request);
       // Queued offline: nothing was recorded server-side yet, and a refetch
-      // would fail offline anyway.
-      if (writeOutcomeOf(res) === 'queued') return 'queued';
+      // would fail offline anyway. The unsent row blocks a second payment to the same person.
+      if (writeOutcomeOf(res) === 'queued') {
+        const me = useAuthStore.getState().user;
+        const queued: CrewExpense = {
+          id: res.id,
+          crew_id: crewId,
+          paid_by: me?.id ?? '',
+          paid_by_name: me?.name ?? me?.username ?? '',
+          description: 'Settlement payment',
+          amount: request.amount,
+          split_with: [request.toUserId],
+          category: 'settlement',
+          created_at: new Date().toISOString(),
+          _optimistic: true,
+        };
+        set((state) => ({ unsentPayments: placeFirst(state.unsentPayments, queued) }));
+        return 'queued';
+      }
       try {
         await useCrewStore.getState().loadExpenses(crewId);
       } catch {
@@ -2182,6 +2215,7 @@ export const useCrewStore = create<CrewStore>()(
       crewStatuses: state.crewStatuses.slice(0, MAX_CACHED_STATUSES),
       crewDays: state.crewDays.slice(0, MAX_CACHED_CREW_DAYS),
       expenses: withoutInFlight(state.expenses).slice(0, MAX_CACHED_EXPENSES),
+      unsentPayments: state.unsentPayments,
       expenseBalances: state.expenseBalances,
       settlements: state.settlements,
       expenseCurrency: state.expenseCurrency,
@@ -2301,6 +2335,29 @@ registerCreateReconciler((clientId, serverResponse) => {
 
   if (clientId.includes('/rides')) {
     swapPlaceholder('rideOffers', clientId, (res?.offer ?? res) as CrewRideOffer | undefined);
+    return;
+  }
+
+  const settledCrewId = /\/crews\/([^/]+)\/expenses\/settle/.exec(clientId)?.[1];
+  if (settledCrewId) {
+    useCrewStore.setState((state) => {
+      const sent = state.unsentPayments.find((p) => p.id === clientId);
+      if (!sent) return {};
+      const unsentPayments = removeRow(state.unsentPayments, clientId);
+      if (!isOpenCrew(settledCrewId)) return { unsentPayments };
+      // The real row may already be here (e.g. from a socket event), so never add a second copy.
+      const add = typeof res?.id === 'string' && !state.expenses.some((e) => e.id === res.id);
+      return {
+        unsentPayments,
+        expenses: add
+          ? placeFirst(state.expenses, { ...expenseFromCreate(res as unknown as CrewExpense, sent), _optimistic: false })
+          : state.expenses,
+        // The plan on screen still asks for this payment. Drop that line now: the reload below can fail on a weak signal.
+        settlements: state.settlements.filter((s) => s.fromUserId !== sent.paid_by || s.toUserId !== sent.split_with[0]),
+      };
+    });
+    // Also without the row: the plan that was read before the payment is old.
+    void loadBalances(settledCrewId).catch((err) => console.warn('Crew balances reload failed', err));
     return;
   }
 

@@ -114,13 +114,13 @@ export async function undoScan({ preview, profileId }: ScanPreview): Promise<voi
   await restorePicks(preview.previous);
 }
 
-async function addMeetingPoint(snapshot: PlanSnapshot, crewId: string): Promise<void> {
+export async function addMeetingPoint(snapshot: PlanSnapshot, crewId: string): Promise<void> {
   const mp = snapshot.meetingPoint;
   if (!mp) return;
   await useCrewStore.getState().createMeetingPoint(crewId, {
     label: mp.label,
     location: mp.label,
-    type: 'shared',
+    type: 'during',
     latitude: mp.lat,
     longitude: mp.lng,
   });
