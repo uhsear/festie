@@ -215,7 +215,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             />
-            <Text style={styles.cardLabel}>Your festival timeline</Text>
+            <Text style={styles.cardLabel} accessibilityRole="header">Your festival timeline</Text>
           </View>
           {byFestival.map((f, i) => {
             const span = formatDateSpan(f.startDate, f.endDate);
@@ -263,7 +263,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             />
-            <Text style={styles.cardLabel}>Your all-time top artists</Text>
+            <Text style={styles.cardLabel} accessibilityRole="header">Your all-time top artists</Text>
           </View>
           {topArtists.map((a, i) => {
             const facts = [
@@ -324,8 +324,9 @@ function Stat({
 }) {
   const t = useTokens();
   const styles = useStyles();
+  const spoken = value === '—' ? 'not rated yet' : value;
   return (
-    <View style={styles.stat}>
+    <View style={styles.stat} accessible accessibilityLabel={`${label}: ${spoken}`}>
       <View style={styles.statHead}>
         {icon ? (
           <Ionicons

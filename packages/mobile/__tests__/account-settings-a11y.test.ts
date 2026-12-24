@@ -31,4 +31,16 @@ describe('account settings a11y and offline states', () => {
     expect(src).toContain('accessibilityLabel="Read the previous policy"');
     expect(src).not.toContain('Open the account deletion page');
   });
+
+  it('reads each history stat tile as one label and value', () => {
+    const src = read('components/AccountHistorySection.tsx');
+    expect(src).toContain("const spoken = value === '—' ? 'not rated yet' : value;");
+    expect(src).toContain('<View style={styles.stat} accessible accessibilityLabel={`${label}: ${spoken}`}>');
+  });
+
+  it('marks the history card titles as headers', () => {
+    const src = read('components/AccountHistorySection.tsx');
+    expect(src).toContain('<Text style={styles.cardLabel} accessibilityRole="header">Your festival timeline</Text>');
+    expect(src).toContain('<Text style={styles.cardLabel} accessibilityRole="header">Your all-time top artists</Text>');
+  });
 });

@@ -79,6 +79,11 @@ describe('T10 schedule large-text guards', () => {
     expect(prefs).not.toContain('styles.rowIcon');
   });
 
+  it('PhaseHomeActions caps both shortcut chip labels', () => {
+    const src = read('components/PhaseHomeActions.tsx');
+    expect(src.match(/<Text style=\{styles\.chipText\} numberOfLines=\{1\} maxFontSizeMultiplier=\{MAX_FONT_SCALE\}>/g)).toHaveLength(2);
+  });
+
   it('FestivalList caps the name and allows two location lines', () => {
     const src = read('components/FestivalList.tsx');
     expect(src).toContain("typeScaleCap('title')");

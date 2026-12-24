@@ -70,6 +70,7 @@ export function createRatingsStore(pool: Pool) {
       return result.rows[0];
     },
 
+    // '06:00' is FESTIVAL_DAY_START_HOUR: an earlier start belongs to the end of that festival day.
     async getByUser(userId: string, festivalId: string) {
       const result = await pool.query(
         `
@@ -97,6 +98,7 @@ export function createRatingsStore(pool: Pool) {
         ORDER BY
           r.rating DESC,
           s.day_index,
+          (s.start_time < '06:00'),
           s.start_time
       `,
         [userId, festivalId],

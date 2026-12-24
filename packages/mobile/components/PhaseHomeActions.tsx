@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import type { HomeAction, HomeActionKey } from '@festie/shared/utils';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { MAX_FONT_SCALE, makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 
 interface ActionTarget {
   icon: keyof typeof Ionicons.glyphMap;
@@ -52,7 +52,7 @@ export default function PhaseHomeActions({ actions, onDismiss, compact }: PhaseH
           return (
             <View key={a.key} testID={`phase-action-${a.key}`} style={compact ? styles.chipCompact : styles.chip} accessible accessibilityLabel={a.a11y}>
               <Ionicons name="star-outline" size={t.iconSize.sm} color={t.colors.text.secondary} />
-              <Text style={styles.chipText} numberOfLines={1}>
+              <Text style={styles.chipText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {a.label + '\u00A0'}
               </Text>
             </View>
@@ -77,7 +77,7 @@ export default function PhaseHomeActions({ actions, onDismiss, compact }: PhaseH
             accessibilityLabel={a.a11y}
           >
             <Ionicons name={target.icon} size={t.iconSize.sm} color={iconColor} />
-            <Text style={styles.chipText} numberOfLines={1}>
+            <Text style={styles.chipText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {a.label + '\u00A0'}
             </Text>
           </AppPressable>

@@ -138,7 +138,7 @@ export default function AccountPaymentHandlesSection({ divider, onFormShown }: A
             <Text style={styles.countText}>{count}</Text>
           </View>
         ) : null}
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
 
       {open ? (

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { finishCheckin, getCheckin, startCheckin, type CheckinState } from '../services/checkin';
+import { isApiClientError } from '../services/errors';
 import type { SosPosition } from '../services/sos';
+
+// Waits between reads until one lands; the last one repeats.
+const READ_RETRY_MS = [5_000, 15_000, 30_000, 60_000];
 
 interface UseCheckIn {
   checkin: CheckinState | null;
@@ -19,15 +23,50 @@ export function useCheckIn(crewId: string | null): UseCheckIn {
   const [busy, setBusy] = useState(false);
   const crewRef = useRef(crewId);
   crewRef.current = crewId;
+  // start() and done() bump this when they begin and when they succeed, so an older read is dropped.
+  const seqRef = useRef(0);
+  // True once a read, start() or done() has told us the server's state for this crew.
+  const knownRef = useRef(false);
 
+  // Without the timer the card cannot offer "I'm OK", and the crew gets a false SOS. So read until one lands.
   useEffect(() => {
     setCheckin(null);
+    knownRef.current = false;
     if (!crewId) return;
-    getCheckin(crewId)
-      .then((c) => {
-        if (crewRef.current === crewId) setCheckin(c);
-      })
-      .catch((err) => console.warn('[useCheckIn] load failed; keeping current state', err));
+    let cancelled = false;
+    let warned = false;
+    let attempt = 0;
+    let retryId: ReturnType<typeof setTimeout> | undefined;
+
+    const retryLater = () => {
+      if (knownRef.current) return;
+      retryId = setTimeout(load, READ_RETRY_MS[Math.min(attempt++, READ_RETRY_MS.length - 1)]);
+    };
+    const load = () => {
+      if (knownRef.current) return;
+      const seq = seqRef.current;
+      getCheckin(crewId)
+        .then((c) => {
+          if (cancelled) return;
+          if (seq !== seqRef.current) return retryLater();
+          knownRef.current = true;
+          setCheckin(c);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          if (!warned) console.warn('[useCheckIn] load failed; keeping current state', err);
+          warned = true;
+          // No longer in this crew: another read cannot succeed.
+          if (isApiClientError(err) && err.status === 403) return;
+          retryLater();
+        });
+    };
+    load();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(retryId);
+    };
   }, [crewId]);
 
   // The server fires the timer at dueAt and deletes it. Drop it here too, so the
@@ -46,10 +85,15 @@ export function useCheckIn(crewId: string | null): UseCheckIn {
     async (minutes: number, position?: SosPosition) => {
       if (!crewId) return null;
       setBusy(true);
+      seqRef.current++;
       try {
         const res = await startCheckin(crewId, { minutes, position });
         const next = { dueAt: res.dueAt, minutes: res.minutes };
-        if (crewRef.current === crewId) setCheckin(next);
+        if (crewRef.current === crewId) {
+          seqRef.current++;
+          knownRef.current = true;
+          setCheckin(next);
+        }
         return next;
       } finally {
         setBusy(false);
@@ -61,9 +105,14 @@ export function useCheckIn(crewId: string | null): UseCheckIn {
   const done = useCallback(async () => {
     if (!crewId) return false;
     setBusy(true);
+    seqRef.current++;
     try {
       const { cleared } = await finishCheckin(crewId);
-      if (crewRef.current === crewId) setCheckin(null);
+      if (crewRef.current === crewId) {
+        seqRef.current++;
+        knownRef.current = true;
+        setCheckin(null);
+      }
       return cleared;
     } finally {
       setBusy(false);

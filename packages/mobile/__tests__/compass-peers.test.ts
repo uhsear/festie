@@ -28,6 +28,15 @@ describe('T52 mobile compass points at people', () => {
     expect(src).toContain('router.setParams({ peer: fallbackPeerId })');
   });
 
+  it('an archived festival drops old points from the targets but still opens a tapped ?mpId=', () => {
+    const src = read('app/compass.tsx');
+    expect(src).toContain('const readOnly = useFestivalReadOnly();');
+    expect(src).toContain('meetingPoints: readOnly ? [] : meetingPoints');
+    expect(src).toContain('[meetingPoints, readOnly, peers, selfId, now]');
+    expect(src).toContain('meetingPoints.find((p) => p.id === mpId');
+    expect(src).toContain('action={readOnly ? undefined : {');
+  });
+
   it('a peer missing from crewMembers is not named Someone', () => {
     const src = read('app/compass.tsx');
     expect(src).toContain("member ? crewMemberName(member) : ''");

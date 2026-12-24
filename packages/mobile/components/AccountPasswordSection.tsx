@@ -147,7 +147,7 @@ function SetPasswordForm({ onDone, divider, onFormShown }: RowProps & { onDone: 
           <Text style={styles.rowTitle}>{PROVIDER_COPY.setPassword}</Text>
           <Text style={styles.rowHint}>So you can also sign in with a password</Text>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
       {open ? (
         <View style={styles.form} onLayout={onFormLayout}>
@@ -304,7 +304,7 @@ function ChangePasswordForm({ divider, onFormShown }: RowProps) {
           <Text style={styles.rowTitle}>{ACCOUNT_COPY.changePasswordTitle}</Text>
           <Text style={styles.rowHint}>{ACCOUNT_COPY.changePasswordHint}</Text>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
 
       {open ? (

@@ -25,6 +25,7 @@ import {
   Alert,
   ActivityIndicator,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -230,7 +231,8 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
         statusBarTranslucent
         navigationBarTranslucent
       >
-        <View style={[styles.modal, { paddingTop: insets.top, paddingBottom: insets.bottom }]} accessibilityViewIsModal>
+        {/* The iOS pageSheet already starts below the status bar; Android ignores pageSheet and draws under it. */}
+        <View style={[styles.modal, { paddingTop: Platform.OS === 'ios' ? 0 : insets.top, paddingBottom: insets.bottom }]} accessibilityViewIsModal>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle} numberOfLines={1}>
               Walk toward {navEntry?.username}

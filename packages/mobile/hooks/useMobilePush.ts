@@ -390,7 +390,7 @@ export function useMobilePush(): MobilePush {
 
       const { data: token } = await Notifications.getDevicePushTokenAsync();
       await afterLastTokenPost(async () => {
-        // useLocalReminders cancels the reminders without a report when the set-reminders preference is off.
+        // The preference can be off while useLocalReminders is still cancelling, before it has reported null.
         const remindersOn = useNotificationPrefsStore.getState().prefs.setReminders;
         const coverage = remindersOn && lastCoverage?.userId === useAuthStore.getState().user?.id ? lastCoverage : null;
         await api.post('/notifications/token', {

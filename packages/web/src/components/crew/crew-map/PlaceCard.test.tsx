@@ -105,6 +105,13 @@ describe('PlaceCard', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
   });
 
+  it('has a neutral border, since aqua means selected', () => {
+    renderCard();
+    const card = screen.getByRole('dialog', { name: 'Mainstage' });
+    expect(card).toHaveClass('border-border');
+    expect(card).not.toHaveAttribute('style');
+  });
+
   it('sits above the map attribution button instead of covering it', () => {
     renderCard();
     expect(screen.getByRole('dialog', { name: 'Mainstage' }).className).toContain('bottom-9');

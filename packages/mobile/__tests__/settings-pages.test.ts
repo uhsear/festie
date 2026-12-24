@@ -72,8 +72,13 @@ describe('More tab index and settings pages', () => {
   it.each(cards)('%s hides its decorative icons from screen readers', (file) => {
     const src = read(file);
     for (const [tag] of src.matchAll(/<View style=\{styles\.rowIcon\}[^>]*>/g)) expect(tag).toContain('accessibilityElementsHidden');
-    for (const [tag] of src.matchAll(/<Ionicons[^>]*'chevron-forward'[^>]*>/g)) expect(tag).toContain('accessibilityElementsHidden');
+    for (const [tag] of src.matchAll(/<Ionicons[^>]*'chevron-(?:forward|down)'[^>]*>/g)) expect(tag).toContain('accessibilityElementsHidden');
     for (const [tag] of src.matchAll(/<Ionicons[^>]*styles\.(?:saved|notice|match|callout)Icon[^>]*>/g)) expect(tag).toContain('accessible={false}');
+  });
+
+  // A forward chevron means "opens a page".
+  it.each(['Danger', 'Devices', 'DisplayName', 'Email', 'Password', 'PaymentHandles'])('the closed %s row unfolds with a down chevron', (name) => {
+    expect(read(`components/Account${name}Section.tsx`)).not.toContain("'chevron-up' : 'chevron-forward'");
   });
 
   it.each([cards[0]!, cards[1]!, cards[3]!, cards[8]!, cards[9]!])('%s fills its card with bg.card, so it does not look switched off in Daylight', (file) => {
