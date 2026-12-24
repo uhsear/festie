@@ -28,7 +28,7 @@ describe('inboxCopy', () => {
   });
 
   it('bell label uses the real count', () => {
-    expect(INBOX_COPY.bellLabelUnread(12)).toBe('Notifications, 12 unread');
+    expect(INBOX_COPY.bellLabelUnread(12)).toBe('Inbox, 12 unread');
   });
 
   it('never says "Log in"', () => {

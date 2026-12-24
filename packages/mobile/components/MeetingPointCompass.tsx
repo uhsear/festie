@@ -26,10 +26,11 @@ import { buildPursuit, relativeArrowAngle, formatDistance, COMPASS_COPY, MAP_COP
 import type { Coord } from '@festie/shared/utils';
 import { useFestivalModeStore } from '@festie/shared/stores';
 import { FIND_FRIEND_COPY, LIVE_SHARE_COPY } from '@festie/shared/constants';
-import { headingFromReading, needsCalibration, smoothHeading } from '../lib/compass';
+import { headingFromReading, needsCalibration, smoothHeading, trackArrival, type Arrivals } from '../lib/compass';
 import { describeDirection } from '../lib/compassDirection';
 import Button from './Button';
-import { useTokens, makeStyles, typeStyle, typeScaleCap, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { PlantedFlag } from './LivingFlag';
+import { useTokens, makeStyles, typeStyle, typeScaleCap, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useAnnounceIos } from '../hooks/useAnnounce';
 import DisplayWords from './DisplayWords';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -47,6 +48,8 @@ interface MeetingPointCompassProps {
   note?: string;
   /** Extra line under the note, same style. */
   subNote?: string;
+  /** The target is a crew meeting point: arriving plants the flag there. Never for a person or an SOS. */
+  planted?: boolean;
 }
 
 const SMOOTHING_ALPHA = 0.15; // low-pass factor — small = calm needle
@@ -59,10 +62,11 @@ const DIRECTION_ANNOUNCE_MS = 3_000;
 
 type Phase = 'init' | 'denied' | 'no-sensor' | 'no-fix' | 'no-coords' | 'ready';
 
-export default function MeetingPointCompass({ target, note, subNote }: MeetingPointCompassProps) {
+export default function MeetingPointCompass({ target, note, subNote, planted = false }: MeetingPointCompassProps) {
   const t = useTokens();
   const styles = useStyles();
   const reduceMotion = useReduceMotion();
+  const largeText = useLargeText();
 
   // Memoized on the coord primitives. The sensor/GPS effect depends only on
   // `hasTarget`, so a moving target never restarts the watchers.
@@ -193,6 +197,14 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
   const arrowAngle = heading == null ? NaN : relativeArrowAngle(p.bearingDeg, heading);
   const hasFix = Number.isFinite(arrowAngle);
 
+  // This component stays mounted when a chip changes the target, so arrivals are kept per place.
+  const place = planted ? `${target.latitude},${target.longitude}` : '';
+  const [arrivals, setArrivals] = useState<Arrivals>({ planting: null, seen: {} });
+  if (Number.isFinite(distanceM)) {
+    const next = trackArrival(arrivals, place, p.arrived);
+    if (next !== arrivals) setArrivals(next);
+  }
+
   // The direction text only changes per 45 degree sector. It is also rate-limited so a
   // wobbling needle cannot flood a screen reader.
   const direction = describeDirection(arrowAngle, p.compass);
@@ -292,8 +304,12 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
   if (arrived) {
     return (
       <ScrollView contentContainerStyle={styles.stateScroll} nestedScrollEnabled>
-        {/* hero exception: full-screen state glyph, not a token-scale icon */}
-        <Ionicons name="checkmark-circle-outline" size={t.iconSize.xl} color={t.colors.accent.aqua} />
+        {planted ? (
+          <PlantedFlag key={place} size={largeText ? 64 : 112} color={t.colors.accent.aqua} planting={arrivals.planting === place} />
+        ) : (
+          // hero exception: full-screen state glyph, not a token-scale icon
+          <Ionicons name="checkmark-circle-outline" size={t.iconSize.xl} color={t.colors.accent.aqua} />
+        )}
         <Text
           style={styles.stateTitle}
           maxFontSizeMultiplier={typeScaleCap('title')}

@@ -575,7 +575,7 @@ export default function SetDetailScreen() {
       return (
         <View style={[styles.container, styles.loadingContainer]}>
           <CloseButton onPress={dismiss} style={[styles.floatingClose, { top: topInset }]} />
-          <LoadingState label={SET_SHEET_COPY.opening} />
+          <LoadingState label={SET_SHEET_COPY.opening} compact />
         </View>
       );
     }

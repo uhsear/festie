@@ -98,20 +98,20 @@ describe('Header', () => {
 
   it('shows the inbox bell only when signed in', () => {
     render(<Header />);
-    expect(screen.queryByRole('link', { name: /^Notifications/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Inbox/ })).not.toBeInTheDocument();
   });
 
   it('gives the bell a pressed state', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     render(<Header />);
-    expect(screen.getByRole('link', { name: /^Notifications/ })).toHaveClass('press-scale');
+    expect(screen.getByRole('link', { name: /^Inbox/ })).toHaveClass('press-scale');
   });
 
   it('labels the bell with the unread count', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     useInboxStore.setState({ items: unreadItems(3), seenAt: '2026-11-01T00:00:00.000Z' });
     render(<Header />);
-    const bell = screen.getByRole('link', { name: 'Notifications, 3 unread' });
+    const bell = screen.getByRole('link', { name: 'Inbox, 3 unread' });
     expect(bell).toHaveAttribute('href', '/inbox');
     expect(bell).toHaveTextContent('3');
   });
@@ -132,7 +132,7 @@ describe('Header', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     useInboxStore.setState({ items: unreadItems(12), seenAt: '2026-11-01T00:00:00.000Z' });
     render(<Header />);
-    expect(screen.getByRole('link', { name: 'Notifications, 12 unread' })).toHaveTextContent('9+');
+    expect(screen.getByRole('link', { name: 'Inbox, 12 unread' })).toHaveTextContent('9+');
   });
 
   it('renders the FESTIE logo', () => {

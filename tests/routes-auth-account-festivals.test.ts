@@ -1417,6 +1417,7 @@ describe('routes/account.js — createAccountRoutes', () => {
           crews: { handOverOwnedCrews: mock.fn(async () => []) },
           refreshTokens: { revokeAll: mock.fn(async () => {}) },
           deviceTokens: { deleteByUser: mock.fn(async () => {}) },
+          emailTokens: { invalidatePendingEmailChanges: mock.fn(async () => {}) },
         },
       });
       const router = createAccountRoutes(deps);

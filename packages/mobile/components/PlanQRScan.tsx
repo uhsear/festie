@@ -38,7 +38,7 @@ import { ArtistNameRuns } from './ArtistName';
 interface ScanPreview {
   snapshot: PlanSnapshot;
   preview: PlanImportPreview;
-  /** Active crew the meeting point can go into; null when none or it is a duplicate. */
+  /** Active crew the meeting point can go into; null when none, it is of another festival, or the point is a duplicate. */
   meetingTarget: { id: string; name: string } | null;
   /** The profile compared against; null for a guest, or when no profile is loaded. */
   profileId: string | null;
@@ -61,7 +61,9 @@ export function buildPreview(snapshot: PlanSnapshot): ScanPreview {
 
   let meetingTarget: ScanPreview['meetingTarget'] = null;
   const mp = snapshot.meetingPoint;
-  if (mp && crew.activeCrew && !preview.festivalMismatch) {
+  // The open crew can belong to another festival, and a point added there shows to all its members.
+  const crewFits = !crew.activeCrew?.festivalId || crew.activeCrew.festivalId === fest.currentFestivalId;
+  if (mp && crew.activeCrew && crewFits && !preview.festivalMismatch) {
     // Epsilon-based coord compare: identical points can serialize with tiny
     // floating-point drift across devices, so strict equality would admit a
     // duplicate. ~0.0001° ≈ 11m.
@@ -282,7 +284,7 @@ export default function PlanQRScan() {
 
   // Permission still loading.
   if (!permission) {
-    return <LoadingState label="Checking camera access" />;
+    return <LoadingState label="Checking camera access" compact />;
   }
 
   // Permission not granted. Once the OS will no longer prompt, only Settings can fix it.

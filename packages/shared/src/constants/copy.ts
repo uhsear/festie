@@ -70,7 +70,10 @@ export const COPY = {
   auth: {
     signIn: 'Sign in', signingIn: 'Signing in…', createAccount: 'Create account',
     creatingAccount: 'Creating account…', signOut: 'Sign out',
-    signOutConfirm: 'Are you sure you want to sign out?', signInRequired: 'Sign in required',
+    /** `unsent` counts queued and failed changes: sign-out deletes both. */
+    signOutConfirm: (unsent: number): string =>
+      `Are you sure you want to sign out?${unsent ? ` ${unsent} unsent ${unsent === 1 ? 'change' : 'changes'} will be lost.` : ''}`,
+    signInRequired: 'Sign in required',
   },
   crewPickAdded: {
     added: (name: string): string => `Added ${name}.`,

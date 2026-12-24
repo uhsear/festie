@@ -1,6 +1,47 @@
 import { describe, expect, it } from 'vitest';
+import { trackArrival, type Arrivals } from '../lib/compass';
 import { read } from './read-source';
 
+/** Feeds fixes in order and returns, for each one, the place whose arrival plays. */
+function walk(...fixes: [place: string, inside: boolean][]): (string | null)[] {
+  let arrivals: Arrivals = { planting: null, seen: {} };
+  return fixes.map(([place, inside]) => (arrivals = trackArrival(arrivals, place, inside)).planting);
+}
+
+describe('the flag is planted once, by someone who walked there', () => {
+  it('stands still when the compass opens at the place', () => {
+    expect(walk(['a', true], ['a', true])).toEqual([null, null]);
+  });
+
+  it('plays when a fix outside is followed by one inside, and lasts while inside', () => {
+    expect(walk(['a', false], ['a', true], ['a', true])).toEqual([null, 'a', 'a']);
+  });
+
+  it('stops on the way out, and GPS noise out and in again does not repeat it', () => {
+    expect(walk(['a', false], ['a', true], ['a', false], ['a', true])).toEqual([null, 'a', null, null]);
+  });
+
+  it('keeps each place apart when the target changes', () => {
+    expect(walk(['a', false], ['b', true])).toEqual([null, null]);
+    expect(walk(['a', false], ['a', true], ['b', true], ['a', true])).toEqual([null, 'a', null, null]);
+    expect(walk(['a', false], ['a', true], ['b', false], ['b', true])).toEqual([null, 'a', null, 'b']);
+  });
+
+  it('returns the same record when nothing changed, so a render never loops', () => {
+    const outside = trackArrival({ planting: null, seen: {} }, 'a', false);
+    expect(trackArrival(outside, 'a', false)).toBe(outside);
+    const inside = trackArrival(outside, 'a', true);
+    expect(trackArrival(inside, 'a', true)).toBe(inside);
+  });
+
+  it('is only for a crew meeting point: an SOS, a crewmate and explicit coordinates keep the tick', () => {
+    expect(read('components/CrewSos.tsx')).not.toContain('planted');
+    expect(read('components/MeetingPointCompass.tsx')).toContain('planted = false');
+    expect(read('app/compass.tsx')).toContain(
+      "planted={!hasExplicit && !usePeer && (mp != null || targets[0]?.kind === 'meeting-point')}",
+    );
+  });
+});
 
 const FILES = ['app/compass.tsx', 'components/MeetingPointCompass.tsx', 'components/PeerNudge.tsx'];
 const ALLOWED = [

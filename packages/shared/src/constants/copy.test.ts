@@ -165,3 +165,12 @@ describe('COPY.crewLock hints', () => {
     expect(COPY.crewLock.hintOff).not.toMatch(/can't join|can join|no one/i);
   });
 });
+
+describe('signOutConfirm', () => {
+  it('keeps the plain question with nothing unsent, and says how many changes will be lost', () => {
+    const plain = 'Are you sure you want to sign out?';
+    expect(COPY.auth.signOutConfirm(0)).toBe(plain);
+    expect(COPY.auth.signOutConfirm(1)).toBe(`${plain} 1 unsent change will be lost.`);
+    expect(COPY.auth.signOutConfirm(3)).toBe(`${plain} 3 unsent changes will be lost.`);
+  });
+});

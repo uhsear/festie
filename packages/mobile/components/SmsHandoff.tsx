@@ -38,8 +38,10 @@ export default function SmsHandoff() {
   const currentFestivalId = useFestivalDataStore((s) => s.currentFestivalId);
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
   const activeCrew = useCrewStore((s) => s.activeCrew);
-  // A crew from another festival never leaks its Plan B into this festival's text.
-  const planB = activeCrew && activeCrew.festivalId === currentFestivalId ? activeCrew.homeBasePlanB ?? null : null;
+  // A crew from another festival never leaks its meeting point or Plan B into this festival's text.
+  // Compares the id the link below uses: it changes before currentFestival while a festival switch loads.
+  const crew = activeCrew && (!activeCrew.festivalId || activeCrew.festivalId === currentFestivalId) ? activeCrew : null;
+  const planB = crew?.homeBasePlanB ?? null;
   const timeZone = resolveFestivalTimeZone(currentFestival);
 
   const [available, setAvailable] = useState<boolean | null>(null);
@@ -63,7 +65,7 @@ export default function SmsHandoff() {
   // Ticks so the active meeting point stays current without an impure Date.now()
   // in the memo factory (react-hooks/purity).
   const now = useNow();
-  const meetingPoint = useMemo(() => pickShareMeetingPoint(meetingPoints, now), [meetingPoints, now]);
+  const meetingPoint = useMemo(() => (crew ? pickShareMeetingPoint(meetingPoints, now) : null), [crew, meetingPoints, now]);
   const message = useMemo(
     () => buildHandoffSms({ meetingPoint, planB, festivalId: currentFestivalId, timeZone }),
     [meetingPoint, planB, currentFestivalId, timeZone],

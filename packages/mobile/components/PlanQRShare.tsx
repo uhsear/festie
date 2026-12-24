@@ -12,7 +12,7 @@ import {
   buildPlanQrUrl,
   MAX_ENCODED_LENGTH,
 } from '@festie/shared/utils';
-import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useCurrentFestivalCrew, useFestivalReadOnly } from '@festie/shared/hooks';
 import { planBLine, SET_SHEET_COPY } from '@festie/shared/constants';
 import { colors } from '@festie/shared/tokens';
 import type { CrewMeetingPoint, Priority } from '@festie/shared/types';
@@ -45,10 +45,10 @@ export default function PlanQRShare({ onScan }: { onScan: () => void }) {
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
   // A guest's picks live outside currentProfile, so read the viewer's picks through the selector.
   const myPicks = useFestivalDataStore(selectMyPicks);
-  const meetingPoints = useCrewStore((s) => s.meetingPoints);
-  const activeCrew = useCrewStore((s) => s.activeCrew);
-  // A crew from another festival never leaks its Plan B into this festival's code.
-  const planB = activeCrew && activeCrew.festivalId === currentFestival?.id ? activeCrew.homeBasePlanB ?? null : null;
+  // A crew from another festival never leaks its meeting point or Plan B into this festival's code.
+  const crew = useCurrentFestivalCrew();
+  const meetingPoints = useCrewStore((s) => (crew ? s.meetingPoints : undefined));
+  const planB = crew?.homeBasePlanB ?? null;
   // Ticks so the "active now" share meeting point stays current without an
   // impure Date.now() in the memo factory (react-hooks/purity).
   const now = useNow();

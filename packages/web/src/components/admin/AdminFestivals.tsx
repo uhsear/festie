@@ -346,8 +346,9 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
 
   // The whole lineup can be large (JSON_LIMIT is 256 kb), so a save resends it only when it changed.
   // A PUT without `lineup` keeps the stored list.
+  // The form cannot edit the venue point, and sending the loaded one back would overwrite a newer server geocode.
   const festivalBody = () => {
-    const { lineup, ...rest } = formData;
+    const { lineup, latitude: _latitude, longitude: _longitude, ...rest } = formData;
     const changed =
       countFestivalChanges({ lineup: original?.lineup } as EditableFestival, { lineup } as EditableFestival).total > 0;
     return changed ? { ...rest, lineup } : rest;
