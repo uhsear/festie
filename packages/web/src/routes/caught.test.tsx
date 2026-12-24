@@ -5,7 +5,7 @@ import CaughtPage from './caught';
 
 const mocks = vi.hoisted(() => ({
   wrap: null as unknown,
-  fail: false as boolean | 'notFound',
+  fail: false as boolean | 'notFound' | 'server',
   current: { id: 'f1' } as { id: string } | null,
   loadState: 'ready',
   search: { festival: 'f1' } as { festival?: string },
@@ -20,6 +20,7 @@ vi.mock('@tanstack/react-router', () => ({ useSearch: () => mocks.search, useNav
 vi.mock('@festie/shared/services', () => {
   const load = async () => {
     if (mocks.fail === 'notFound') throw Object.assign(new Error('not found'), { status: 404 });
+    if (mocks.fail === 'server') throw Object.assign(new Error('raw'), { name: 'ApiClientError', status: 500 });
     if (mocks.fail) throw new Error('boom');
     return JSON.parse(JSON.stringify(mocks.wrap));
   };
@@ -270,6 +271,13 @@ describe('CaughtPage', () => {
     expect(await screen.findByText("Couldn't load your sets")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.getByText('Check your connection, then try again.')).toBeInTheDocument();
+  });
+
+  it('does not blame the connection when the server fails', async () => {
+    mocks.fail = 'server';
+    renderPage();
+    expect(await screen.findByText('Something went wrong on our side. Try again in a minute.')).toBeInTheDocument();
+    expect(screen.queryByText('Check your connection, then try again.')).toBeNull();
   });
 
   it('puts the one add toggle under the count line, before the day sections, and confirms an add', async () => {

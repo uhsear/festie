@@ -165,7 +165,7 @@ export default function createShareRoutes(deps: RouteDeps) {
             (a.startTime ? festivalStartMinutes(a.startTime) : Number.MAX_SAFE_INTEGER) -
             (b.startTime ? festivalStartMinutes(b.startTime) : Number.MAX_SAFE_INTEGER),
         );
-      return { label: escapeHtml(day.label || `Day ${dayIndex + 1}`), date: escapeHtml(dayHeadingDate(day.date)), sets: daySets };
+      return { label: escapeHtml(day.label || `Day ${dayIndex + 1}`), date: escapeHtml(dayHeadingDate(day.date, day.label)), sets: daySets };
     }).filter((day: any) => day.sets.length > 0);
   }
 
@@ -380,6 +380,8 @@ h1.share-username { margin: 0 0 0.25rem; font-size: 2rem; line-height: 1.1; over
 .share-cta { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; padding: 1.5rem 0; margin-top: 1rem; border-top: 1px solid var(--ds-border); text-align: center; }
 .share-cta p { margin: 0; font-size: 0.875rem; color: var(--ds-text-secondary); }
 .share-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ds-text); font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
+/* A computer has no app to open, so the link would do nothing there. */
+@media (hover: hover) and (pointer: fine) { .share-app { display: none; } }
 .share-empty { padding: 2.5rem 0; color: var(--ds-text-secondary); }
 .error-box { max-width: 26rem; margin: 0 auto; padding: 3rem 1.5rem; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1rem; }
 .error-box h1 { margin: 0; font-size: 2rem; line-height: 1.1; }
@@ -462,7 +464,7 @@ ${pageHead({
       ${totalPicks === 0 ? `<p>New to Festie?</p>
       <a class="ds-cta" href="${origin}/?ref=share-picks">Plan your own schedule</a>` : `<a class="ds-cta" href="${compareUrl}">Compare with my picks</a>
       <a class="ds-cta ds-cta-outline" href="${addUrl}">Add their picks to my plan</a>`}
-      <p>Have the Festie app? <a class="share-link" href="${appUrl}">Open in the app</a></p>
+      <p class="share-app">Have the Festie app? <a class="share-link" href="${appUrl}">Open in the app</a></p>
       ${totalPicks === 0 ? '' : `<p><a class="share-link" href="${origin}/?ref=share-picks">New to Festie? Plan your own schedule</a></p>`}
       ${reportUrl ? `<p><a class="share-link" href="${reportUrl}">Report this page</a></p>` : ''}
     </div>

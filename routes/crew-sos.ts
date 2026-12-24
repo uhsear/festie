@@ -117,7 +117,12 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
         const message = sanitizeString(body.message, 280) || undefined;
         const position = body.position ? coarsePosition(body.position) : undefined;
 
-        const { activityId, raisedAt } = await raise({ crewId, userId, username, message, position });
+        // An SOS that failed must not count: the retry would be told "You just sent an SOS".
+        const { activityId, raisedAt } = await raise({ crewId, userId, username, message, position }).catch((err) => {
+          SOS_RAISE_MIN_GAP.release(userId);
+          SOS_RAISE_LIMIT.release(`${crewId}:${userId}`);
+          throw err;
+        });
         return sendSuccess(res, { code: 'OK', activityId: activityId || null, raisedAt });
       } catch (err) {
         log.error('sos raise failed', { error: (err as Error).message, crewId: (req.validatedParams as any)?.crewId });

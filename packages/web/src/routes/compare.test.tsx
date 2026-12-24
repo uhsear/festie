@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   festival: { id: 'f1' } as Record<string, unknown>,
   festivals: [] as unknown[],
   readOnly: false,
+  refreshFailed: false,
   selectFestival: vi.fn(() => Promise.resolve()),
   compare: vi.fn(),
   strip: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock('@festie/shared/stores', () => ({
       selectedDay: 1,
       festivals: mocks.festivals,
       selectFestival: mocks.selectFestival,
+      refreshFailed: mocks.refreshFailed,
     }),
 }));
 // The store the real useCrewPickAdd reads.
@@ -99,6 +101,7 @@ beforeEach(() => {
   mocks.festival = { id: 'f1' };
   mocks.festivals = [];
   mocks.readOnly = false;
+  mocks.refreshFailed = false;
   mocks.days = [
     { id: 'd0', date: '2999-11-08', label: 'Friday' },
     { id: 'd1', date: '2999-11-09', label: 'Saturday' },
@@ -197,6 +200,47 @@ describe('CompareView', () => {
     render(<CompareView />);
     expect(screen.getByText('Daft Punk')).toBeInTheDocument();
     expect(mocks.toast).toHaveBeenCalledWith('Offline', 'error');
+  });
+
+  it('says the grid shows saved data after a failed refresh, and reloads the crew picks on Try again', async () => {
+    const { rerender } = render(<CompareView />);
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    mocks.refreshFailed = true;
+    rerender(<CompareView />);
+    expect(screen.getByRole('status')).toHaveTextContent("Couldn't refresh. Showing saved data.");
+    expect(screen.getByText('Daft Punk')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled());
+  });
+
+  it('shows the empty day, not the old load error, after Try again worked', async () => {
+    const base = mocks.compare();
+    mocks.refreshFailed = true;
+    mocks.compare.mockReturnValue({ ...base, error: 'Offline' });
+    // Only the hook's own refresh clears its load error.
+    mocks.refresh.mockImplementationOnce(async () => {
+      mocks.refreshFailed = false;
+      mocks.compare.mockReturnValue(base);
+    });
+    const { rerender } = render(<CompareView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Refreshing…' })).toBeNull());
+    mocks.compare.mockReturnValue({ ...mocks.compare(), rows: [] });
+    rerender(<CompareView />);
+    expect(screen.getByText('No picks on this day yet')).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load crew picks")).toBeNull();
+  });
+
+  it('gives member names more room from lg up only while the columns are few', () => {
+    const base = mocks.compare();
+    const { unmount } = render(<CompareView />);
+    expect(screen.getByText('Bob', { selector: 'th span' })).toHaveClass('max-w-[96px]', 'lg:max-w-48');
+    unmount();
+    const extra = ['p3', 'p4', 'p5'].map((id) => ({ profileId: id, userId: id, name: id, isMe: false, color: 'x' }));
+    mocks.compare.mockReturnValue({ ...base, columns: [...base.columns, ...extra] });
+    render(<CompareView />);
+    expect(screen.getByText('Bob', { selector: 'th span' })).not.toHaveClass('lg:max-w-48');
   });
 
   it('leaves the rows alone when the screen redraws with the same picks', () => {

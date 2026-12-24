@@ -46,6 +46,17 @@ test.describe('set card pick control, touch at 390 by 844', () => {
 test.describe('set card pick control, keyboard at 1440 by 900', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
+  test('offers all three picks to a screen reader before hover or focus', async ({ app, page }) => {
+    await openSchedule(page, app);
+    const card = page.locator('[data-testid="set-card"][data-artist="Alpha"]');
+    for (const name of ['Must See', 'Want to See', 'Maybe']) {
+      const button = card.getByRole('button', { name: new RegExp(`^${name}: Alpha`) });
+      await expect(button).toHaveCount(1);
+      // Clipped, so the card still looks compact.
+      expect((await button.boundingBox())!.width).toBeLessThanOrEqual(1);
+    }
+  });
+
   test('sets each priority in one step after focus, and axe passes', async ({ app, page }) => {
     await openSchedule(page, app);
     const card = page.locator('[data-testid="set-card"][data-artist="Alpha"]');

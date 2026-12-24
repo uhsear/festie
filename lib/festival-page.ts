@@ -47,15 +47,22 @@ export function festivalEnded(festival: any, now = Date.now()): boolean {
 
 // Built once: a formatter costs far more to construct than to use, and these pages render on every request.
 const DAY_HEADING_FORMAT = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' });
 const ZONE_NAME_FORMATS = new Map<string, Intl.DateTimeFormat>();
 
-/** "Fri, Jul 18" for a stored calendar date, or '' when it is not `YYYY-MM-DD`. */
-export function dayHeadingDate(date: unknown): string {
+/**
+ * "Fri, Jul 18" for a stored calendar date, or '' when it is not `YYYY-MM-DD`. The weekday is dropped
+ * when the unescaped day `label` beside it already names it ("Friday", "Fri").
+ */
+export function dayHeadingDate(date: unknown, label: unknown = ''): string {
   const value = String(date || '');
   if (!ISO_DATE_RE.test(value)) return '';
   const parsed = new Date(`${value.slice(0, 10)}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return '';
-  return DAY_HEADING_FORMAT.format(parsed);
+  const heading = DAY_HEADING_FORMAT.format(parsed);
+  const weekday = WEEKDAY_FORMAT.format(parsed);
+  const named = new RegExp(`\\b(${weekday}|${weekday.slice(0, 3)})\\b`, 'i').test(String(label || ''));
+  return named ? heading.slice(heading.indexOf(' ') + 1) : heading;
 }
 
 /** The shown name of a set, with an 'Artist TBA' fallback. Not escaped. */
@@ -84,7 +91,7 @@ export function buildFestivalPageDays(festival: any) {
       .map(({ minutes: _minutes, ...row }: any) => row);
     return {
       label: escapeHtml(day?.label || `Day ${dayIndex + 1}`),
-      date: escapeHtml(dayHeadingDate(day?.date)),
+      date: escapeHtml(dayHeadingDate(day?.date, day?.label)),
       sets,
     };
   });
@@ -190,6 +197,10 @@ ${LEGAL_NAV_CSS}
     .fp-error main { padding-bottom: 3rem; }
     .fp-error p { font-size: 0.875rem; color: var(--ds-text-secondary); margin: 0.75rem 0 1.5rem; }
     .fp-error p .fp-link { display: inline; padding: 0.75rem 0; margin: -0.75rem 0; }
+    /* A computer has no app to open, so the link would do nothing there. */
+    @media (hover: hover) and (pointer: fine) {
+      .fp-app { display: none; }
+    }
     @media (min-width: 900px) {
       .fp-container { padding: 2rem 2rem 3rem; }
       .fp-days { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); align-items: start; }
@@ -394,12 +405,12 @@ ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
   archived
     ? `      <p class="fp-ended">This festival has ended. The lineup stays here as a record.</p>
       <a class="ds-cta" href="${escapeHtml(appUrl)}">See it in Festie</a>
-      <p class="fp-hint"><a class="fp-link" href="${escapeHtml(openInAppUrl)}">Open in app</a></p>
+      <p class="fp-hint fp-app"><a class="fp-link" href="${escapeHtml(openInAppUrl)}">Open in app</a></p>
 `
     : `      <a class="ds-cta" href="${escapeHtml(appUrl)}">Plan your days in Festie</a>
       <p class="fp-hint">Pick sets, see clashes and plan with your crew. You can start without an account.</p>
       <p class="fp-hint"><a class="fp-link" href="${escapeHtml(followUrl)}">Get alerts (free account)</a></p>
-      <p class="fp-hint"><a class="fp-link" href="${escapeHtml(openInAppUrl)}">Open in app</a></p>
+      <p class="fp-hint fp-app"><a class="fp-link" href="${escapeHtml(openInAppUrl)}">Open in app</a></p>
 `}      <p class="fp-hint">${escapeHtml(festivalTimeZoneLine(festival))}</p>
     </header>
     <main>
