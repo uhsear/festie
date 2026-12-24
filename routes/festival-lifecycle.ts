@@ -2,6 +2,7 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
+import { createAdminAuditWriter } from '../lib/audit-middleware.js';
 import { sendPublishDecisionEmail } from '../lib/email.js';
 import { ENGAGEMENT_MIN_COUNT, organizerAudience } from '../lib/organizer-engagement.js';
 import { festivalPublishQuery } from '../lib/schemas/query.js';
@@ -11,7 +12,6 @@ import type { Params, Query } from '../lib/types/app-context';
 import { evictCrewRoomSockets } from '../lib/presence.js';
 
 type LifecycleHelpers = {
-  audit: (action: any, targetType: any, targetId: any, req: Request, details?: any) => void;
   isMemberReq: (req: Request) => boolean;
   refusal: (message: string) => { status: number; code: 'FORBIDDEN'; message: string };
   ambiguousNamesOf: (festival: any, req: Request) => Promise<number>;
@@ -23,7 +23,7 @@ type LifecycleHelpers = {
 export function registerFestivalLifecycleRoutes(
   router: any,
   deps: RouteDeps,
-  { audit, isMemberReq, refusal, ambiguousNamesOf, invalidateFestivalListCache }: LifecycleHelpers,
+  { isMemberReq, refusal, ambiguousNamesOf, invalidateFestivalListCache }: LifecycleHelpers,
 ) {
   const {
     config,
@@ -47,6 +47,7 @@ export function registerFestivalLifecycleRoutes(
     validateParams,
     invalidateFestivalCache,
   } = deps;
+  const writeAdminAudit = createAdminAuditWriter({ stores, log, getRequestIp });
 
   /**
    * H1 (festival hard delete): evict members from every `crew:${crewId}` room under a
@@ -171,9 +172,14 @@ export function registerFestivalLifecycleRoutes(
         if (!row) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
         invalidateFestivalCache();
         invalidateFestivalListCache();
-        audit(AUDIT_ACTIONS.FESTIVAL_PUBLISHED, 'festival', festival.id, req, {
-          name: festival.name,
-          warnings: checklist.filter((item: any) => item.status === 'warn').map((item: any) => item.key),
+        await writeAdminAudit(req, res, {
+          action: AUDIT_ACTIONS.FESTIVAL_PUBLISHED,
+          targetType: 'festival',
+          targetId: festival.id,
+          details: {
+            name: festival.name,
+            warnings: checklist.filter((item: any) => item.status === 'warn').map((item: any) => item.key),
+          },
         });
         log.info('festival:published', { festivalId: festival.id, name: festival.name });
         emitter.festivalCreated({ id: festival.id, name: festival.name });
@@ -204,7 +210,7 @@ export function registerFestivalLifecycleRoutes(
           if (!festival) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
           return noRequestWaiting(res);
         }
-        audit(AUDIT_ACTIONS.FESTIVAL_PUBLISH_DECLINED, 'festival', id, req, { name: declined.name, note });
+        await writeAdminAudit(req, res, { action: AUDIT_ACTIONS.FESTIVAL_PUBLISH_DECLINED, targetType: 'festival', targetId: id, details: { name: declined.name, note } });
         log.info('festival:publish-declined', { festivalId: id });
         emailDecision(declined.organizationId, id, declined.name, 'declined', note);
         return sendSuccess(res, { declined: true });
@@ -230,7 +236,7 @@ export function registerFestivalLifecycleRoutes(
         invalidateFestivalListCache();
         const festival = await getFestivalById(id);
         const name = festival?.name ?? '';
-        audit(AUDIT_ACTIONS.FESTIVAL_RESTORED, 'festival', id, req, { name });
+        await writeAdminAudit(req, res, { action: AUDIT_ACTIONS.FESTIVAL_RESTORED, targetType: 'festival', targetId: id, details: { name } });
         log.info('festival:restored', { festivalId: id, name });
         const published = !!row.publishedAt;
         if (published) emitter.festivalCreated({ id, name });
@@ -260,7 +266,7 @@ export function registerFestivalLifecycleRoutes(
           invalidateFestivalCache();
           invalidateFestivalListCache();
           const festival = await getFestivalById(id);
-          audit(archived ? AUDIT_ACTIONS.FESTIVAL_PAST_ARCHIVED : AUDIT_ACTIONS.FESTIVAL_UNARCHIVED, 'festival', id, req, { name: festival?.name ?? null });
+          await writeAdminAudit(req, res, { action: archived ? AUDIT_ACTIONS.FESTIVAL_PAST_ARCHIVED : AUDIT_ACTIONS.FESTIVAL_UNARCHIVED, targetType: 'festival', targetId: id, details: { name: festival?.name ?? null } });
           log.info(`festival:${path}d`, { festivalId: id });
           return sendSuccess(res, { id, archivedAt: row.archivedAt });
         } catch (error) {
@@ -313,8 +319,11 @@ export function registerFestivalLifecycleRoutes(
 
         await removeFestivalSockets(festivalId, io);
         invalidateFestivalListCache();
-        audit(hardDelete ? AUDIT_ACTIONS.FESTIVAL_PURGED : AUDIT_ACTIONS.FESTIVAL_DELETED, 'festival', festivalId, req, {
-          name: festival.name,
+        await writeAdminAudit(req, res, {
+          action: hardDelete ? AUDIT_ACTIONS.FESTIVAL_PURGED : AUDIT_ACTIONS.FESTIVAL_DELETED,
+          targetType: 'festival',
+          targetId: festivalId,
+          details: { name: festival.name },
         });
         log.info('admin:delete-festival', {
           festivalId,

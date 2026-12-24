@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import { planPickerAlerts } from '../lib/picker-alerts.js';
 import { diffCancelledEntries } from '../lib/schedule-diff.js';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
-import { auditContext } from '../lib/audit-middleware.js';
+import { createAdminAuditWriter } from '../lib/audit-middleware.js';
 import { deliverScheduleAlert } from '../lib/alert-hold.js';
 import { appOrigin } from '../lib/notifications/links.js';
 import { absolutizeTilesUrl } from '../lib/tiles.js';
@@ -167,31 +167,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
 
   const { invalidateFestivalListCache } = registerFestivalReadRoutes(router, deps, { isAdminReq, isMemberReq, visible, ambiguousNamesOf });
 
-  // Audit log helper — writes to audit_log table if available (async, fire-and-forget with error handling).
-  // Every caller sits behind festivalAccess, so the actor is the signed-in admin or an organization member.
-  function audit(action: any, targetType: any, targetId: any, req: Request, details: any = {}) {
-    if (!stores.auditLog) return;
-    // Tells the generic audit middleware this request already has its row.
-    if (req.res?.locals) req.res.locals.auditWritten = true;
-    // Fire async without awaiting to avoid blocking HTTP response
-    Promise.resolve().then(async () => {
-      try {
-        await stores.auditLog.insert({
-          id: crypto.randomUUID(),
-          ...auditContext(req),
-          actorId: req.user?.userId,
-          action,
-          targetType,
-          targetId,
-          detailsJson: Object.keys(details).length > 0 ? JSON.stringify(details) : null,
-          ip: getRequestIp(req),
-          requestId: req.id,
-        });
-      } catch (e) {
-        log.warn('audit log write failed', { error: (e as NodeJS.ErrnoException).message });
-      }
-    });
-  }
+  const writeAdminAudit = createAdminAuditWriter({ stores, log, getRequestIp });
 
   const setsOf = (festival: any): any[] => (festival?.days || []).flatMap((d: any) => d.sets || []);
 
@@ -306,7 +282,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
         invalidateFestivalCache();
         invalidateFestivalListCache();
         log.info('festival:created', { festivalId: festival.id, name: festival.name });
-        audit(AUDIT_ACTIONS.FESTIVAL_CREATED, 'festival', festival.id, req, { name: festival.name });
+        await writeAdminAudit(req, res, { action: AUDIT_ACTIONS.FESTIVAL_CREATED, targetType: 'festival', targetId: festival.id, details: { name: festival.name } });
         const venueGuessed =
           typeof festival.latitude !== 'number' && (await fillVenueCoords(festival.id, festival.location));
         res.status(201);
@@ -543,7 +519,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
               const result = await sending;
               if (result.held) {
                 alertHeld = true;
-                audit(AUDIT_ACTIONS.FESTIVAL_ALERT_HELD, 'festival', festival.id, req, { changes: result.changes, people: result.people });
+                await writeAdminAudit(req, res, { action: AUDIT_ACTIONS.FESTIVAL_ALERT_HELD, targetType: 'festival', targetId: festival.id, details: { changes: result.changes, people: result.people } });
               }
             } catch (err) {
               log.error('schedule alert hold failed', { festivalId: festival.id, error: (err as Error).message });
@@ -554,12 +530,17 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
         if (alertHeld && scheduleNotice.notified) Object.assign(scheduleNotice, { notified: false, held: true });
         // The saved row lacks stages and days, so those come from the payload that was written.
         const fieldChanges = festivalAuditChanges(existingFestival, { ...nextFestival, ...festival }, daysSent);
-        audit(AUDIT_ACTIONS.FESTIVAL_UPDATED, 'festival', festival.id, req, {
-          name: festival.name,
-          ...stats,
-          scheduleChanges: changes.length + cancelled.length,
-          notifiedPeople: scheduleNotice.notified ? people : 0,
-          ...(Object.keys(fieldChanges).length > 0 ? { changes: fieldChanges } : {}),
+        await writeAdminAudit(req, res, {
+          action: AUDIT_ACTIONS.FESTIVAL_UPDATED,
+          targetType: 'festival',
+          targetId: festival.id,
+          details: {
+            name: festival.name,
+            ...stats,
+            scheduleChanges: changes.length + cancelled.length,
+            notifiedPeople: scheduleNotice.notified ? people : 0,
+            ...(Object.keys(fieldChanges).length > 0 ? { changes: fieldChanges } : {}),
+          },
         });
         // A draft has no attendees, and the event goes to every socket.
         if (existingFestival.publishedAt) emitter.festivalUpdated({ festival });
@@ -616,7 +597,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
     },
   );
 
-  registerFestivalLifecycleRoutes(router, deps, { audit, isMemberReq, refusal, ambiguousNamesOf, invalidateFestivalListCache });
+  registerFestivalLifecycleRoutes(router, deps, { isMemberReq, refusal, ambiguousNamesOf, invalidateFestivalListCache });
 
   return router;
 }

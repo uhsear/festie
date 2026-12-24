@@ -1933,6 +1933,26 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
       assert.equal(insert.mock.calls[0]!.arguments[0].requestId, 'req-42');
     });
 
+    test('leaves the request to the generic audit row when its own row cannot be saved', async () => {
+      const insert = mock.fn(async (_entry: any) => {
+        throw new Error('audit table down');
+      });
+      const deps = makeMockDeps({ stores: { auditLog: { insert }, festivals: { create: mock.fn(async (d) => d) } } });
+      const app = express();
+      let locals: any;
+      app.use((_req: any, res: any, next: any) => {
+        locals = res.locals;
+        next();
+      });
+      app.use(createApp(createFestivalsRoutes(deps)));
+
+      const res = await request(app).post('/').send({ name: 'New Fest', location: 'NYC' });
+
+      assert.equal(res.status, 201);
+      assert.equal(insert.mock.calls.length, 1);
+      assert.equal(locals.auditWritten, undefined);
+    });
+
     test('returns 400 with structured issues when validation fails', async () => {
       const issues = [
         { code: 'name_required', message: 'Festival name is required', target: { kind: 'festival', field: 'name' } },
