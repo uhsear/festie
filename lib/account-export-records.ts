@@ -9,10 +9,12 @@
  *
  * Only the user's own data leaves here: no other member's id, vote, seat, day
  * answer or tap, and no secret (a calendar token id is the feed secret).
+ * An activity line names another member only while the crew feed does.
  */
 
 import type { Pool } from 'pg';
 import { isoOrNull } from './db/connection';
+import { hideFormerMemberNames } from './db/stores/activity';
 
 type ExportRow = Record<string, unknown>;
 type ExportLog = { warn: (message: string, meta?: Record<string, unknown>) => void };
@@ -21,9 +23,15 @@ const numberOrNull = (value: unknown) => (value === null || value === undefined 
 
 export async function collectAuthoredRecords(pool: Pick<Pool, 'query'>, userId: string, log: ExportLog) {
   // Sections run in sequence: one export a day per user needs no parallel queries.
-  const section = async (name: string, sql: string, mapRow: (r: ExportRow) => Record<string, unknown>) => {
+  const section = async (
+    name: string,
+    sql: string,
+    mapRow: (r: ExportRow) => Record<string, unknown>,
+    redact?: (rows: ExportRow[]) => Promise<void>,
+  ) => {
     try {
       const { rows } = await pool.query(sql, [userId]);
+      await redact?.(rows);
       return (rows as ExportRow[]).map(mapRow);
     } catch (error) {
       log.warn('gdpr-export:partial-failure', { section: name, userId, error: (error as Error).message });
@@ -366,6 +374,7 @@ export async function collectAuthoredRecords(pool: Pick<Pool, 'query'>, userId: 
     created_at
 `,
     (r) => ({ crewId: r.crew_id, type: r.type, detail: r.detail ?? null, createdAt: isoOrNull(r.created_at) }),
+    (rows) => hideFormerMemberNames(pool, rows),
   );
 
   // Never the id: it is the feed URL secret.

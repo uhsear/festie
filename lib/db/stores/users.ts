@@ -254,6 +254,9 @@ export default function createUsersStore(pool: Pool, utils: any) {
         await client.query('DELETE FROM crew_poll_votes WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM crew_polls WHERE created_by = $1', [userId]);
         await client.query('DELETE FROM crew_meeting_points WHERE created_by = $1', [userId]);
+        // Deletes the user's feed lines and takes their name out of the other members' lines (migration 136).
+        // It reads crew_members and crew_expenses.paid_by to find the crews, so it runs before both change.
+        await client.query('SELECT purge_crew_activity(ARRAY[$1::text])', [userId]);
         await client.query('DELETE FROM crew_members WHERE user_id = $1', [userId]);
         // crew_member_status.user_id has no FK to users (migration 051) — RESTRICT
         // wouldn't even block this delete, the rows (incl. GPS/ETA breadcrumbs) would
@@ -263,7 +266,6 @@ export default function createUsersStore(pool: Pool, utils: any) {
         await client.query('DELETE FROM crew_ride_offers WHERE created_by = $1', [userId]);
         // Keep the expenses so the other members' balances stay put; migration 116 seeds the placeholder.
         await client.query('UPDATE crew_expenses SET paid_by = $2 WHERE paid_by = $1', [userId, DELETED_USER_ID]);
-        await client.query('DELETE FROM crew_activity WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM login_failures WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM email_verification_tokens WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM password_reset_tokens WHERE user_id = $1', [userId]);

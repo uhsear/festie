@@ -314,16 +314,24 @@ export function createExpensesStore(pool: Pool) {
       return result.rowCount === 1;
     },
 
+    // What a deleted account paid stays listed, like the rows of a member who left, but under the placeholder.
+    // The split keeps its stored ids: clients work out the shares from them.
     async getByCrew(crewId: string) {
       const { rows } = await pool.query(
         `
   SELECT
     ${EXPENSE_COLUMN_NAMES.map((c) => `e.${c}`).join(', ')},
-    u.username as paid_by_name
+    u.username as paid_by_name,
+    u.deleted_at IS NOT NULL AS payer_deleted,
+    creator.id AS live_creator,
+    editor.id AS live_editor
   FROM
     crew_expenses e
     JOIN users u ON u.id = e.paid_by
-    AND u.deleted_at IS NULL
+    LEFT JOIN users creator ON creator.id = e.created_by
+    AND creator.deleted_at IS NULL
+    LEFT JOIN users editor ON editor.id = e.updated_by
+    AND editor.deleted_at IS NULL
   WHERE
     e.crew_id = $1
   ORDER BY
@@ -331,7 +339,13 @@ export function createExpensesStore(pool: Pool) {
 `,
         [crewId],
       );
-      return rows.map((r: any) => {
+      return rows.map(({ payer_deleted, live_creator, live_editor, ...r }: any) => {
+        if (payer_deleted) {
+          r.paid_by = DELETED_USER_ID;
+          r.paid_by_name = 'Deleted member';
+          r.created_by &&= live_creator ?? DELETED_USER_ID;
+          r.updated_by &&= live_editor ?? DELETED_USER_ID;
+        }
         let splitWith = r.split_with || [];
         if (typeof r.split_with === 'string') {
           try {

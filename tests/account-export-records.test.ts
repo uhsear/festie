@@ -605,4 +605,51 @@ describe('account export 1.2 records (database)', { concurrency: 1, skip }, () =
     assert.ok(!text.includes(shareToken), 'no share token');
     assert.ok(!/apple_refresh_token_enc|appleRefreshTokenEnc|"subject"/.test(text), 'no provider credential');
   });
+
+  test('names only current members in the activity lines, like the crew feed', async () => {
+    const { collectAuthoredRecords } = await import('../lib/account-export-records');
+    const pool = new helpers!.Pool({ connectionString: helpers!.TEST_DATABASE_URL });
+    const p = `exp-names-${Date.now().toString(36)}`;
+    const [me, stays, gone] = [`${p}-me`, `${p}-stays`, `${p}-gone`];
+    try {
+      await pool.query("INSERT INTO festivals (id, name) VALUES ($1, 'Names')", [p]);
+      for (const id of [me, stays, gone]) {
+        await pool.query('INSERT INTO users (id, username, created_at) VALUES ($1, $2, NOW())', [id, id]);
+      }
+      const addCrew = async (crewId: string, members: string[]) => {
+        await pool.query("INSERT INTO crews (id, festival_id, name, created_by) VALUES ($1, $2, 'C', $3)", [crewId, p, me]);
+        for (const id of members) {
+          await pool.query('INSERT INTO crew_members (crew_id, user_id) VALUES ($1, $2)', [crewId, id]);
+        }
+      };
+      await addCrew(`${p}-a`, [me, stays, gone]);
+      await addCrew(`${p}-b`, [me]);
+      const lines = [
+        [`${p}-a`, 'expense-settled', `$5.00 to ${gone}`, '$5.00 to a crewmate'],
+        [`${p}-a`, 'expense-settled', `$6.00 to ${stays}`, `$6.00 to ${stays}`],
+        [`${p}-a`, 'owner-changed', gone, 'a crewmate'],
+        [`${p}-a`, 'packing-created', gone, gone],
+        // A current member of the other crew, not of this one.
+        [`${p}-b`, 'expense-settled', `$7.00 to ${stays}`, '$7.00 to a crewmate'],
+      ];
+      for (const [i, [crewId, type, detail]] of lines.entries()) {
+        await pool.query(
+          "INSERT INTO crew_activity (id, crew_id, user_id, type, detail, created_at) VALUES ($1, $2, $3, $4, $5, NOW() + $6 * interval '1 second')",
+          [`${p}-${i}`, crewId, me, type, detail, i],
+        );
+      }
+      await pool.query('UPDATE users SET deleted_at = NOW() WHERE id = $1', [gone]);
+
+      const { crewActivity } = await collectAuthoredRecords(pool, me, { warn: (message) => assert.fail(message) });
+      assert.deepEqual(
+        crewActivity.map((a) => [a.crewId, a.type, a.detail]),
+        lines.map(([crewId, type, , after]) => [crewId, type, after]),
+      );
+    } finally {
+      await pool.query('DELETE FROM crews WHERE festival_id = $1', [p]);
+      await pool.query('DELETE FROM festivals WHERE id = $1', [p]);
+      await pool.query('DELETE FROM users WHERE id = ANY ($1)', [[me, stays, gone]]);
+      await pool.end();
+    }
+  });
 });

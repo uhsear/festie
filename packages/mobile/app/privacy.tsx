@@ -428,7 +428,7 @@ const SECTIONS: PolicySection[] = [
         heading: 'When you delete your account',
         paragraphs: [
           'In More, choose Delete account and confirm with your password, or by signing in again if you use Apple, Google or Discord. You are signed out everywhere, your devices stop getting notifications and your festival plans are hidden from others at once. Your picks stop being shared in Discord at once.',
-          "If you sign in again within 30 days, your account comes back. After 30 days we delete your account and its data for good. A crew you created passes to its longest-standing member, or is deleted if you were the only member. An expense another member paid and split with you stays in that crew's records.",
+          "If you sign in again within 30 days, your account comes back. After 30 days we delete your account and its data for good. A crew you created passes to its longest-standing member, or is deleted if you were the only member. Expenses you paid or shared stay in that crew's records, without your name.",
         ],
       },
     ],

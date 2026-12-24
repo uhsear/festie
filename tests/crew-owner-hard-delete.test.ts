@@ -235,6 +235,59 @@ describe('GDPR delete — owned-crew ownership handling', { skip }, () => {
       ]);
       assert.ok(await userGone(`${p}-leaver`), 'the user row is deleted');
     });
+
+    test(`${name} takes the purged member's names out of the stored crew activity`, async () => {
+      const p = `gdpr-test-names-${name}`;
+      const [gone, keep, twin] = [`${p}-gone`, `${p}-keep`, `${p}-twin`];
+      await mkFestival(p);
+      for (const id of [gone, keep, twin]) await mkUser(id);
+      await pool.query("UPDATE users SET display_name = 'Dana (DJ)' WHERE id = ANY ($1)", [[gone, twin]]);
+      const [crew, left, twins, stranger] = [`${p}-crew`, `${p}-left`, `${p}-twins`, `${p}-stranger`];
+      for (const c of [crew, left, twins, stranger]) {
+        await mkCrew(c, p, keep);
+        await addMember(c, keep, 'owner', '2020-01-01T00:00:00Z');
+      }
+      await addMember(crew, gone, 'member', '2020-02-01T00:00:00Z');
+      await addMember(twins, gone, 'member', '2020-02-01T00:00:00Z');
+      await addMember(twins, twin, 'member', '2020-02-01T00:00:00Z');
+      await stores.activity.log({ crewId: left, userId: gone, type: 'member-left' });
+      // The fourth value is the text after the purge; a line without one must not change.
+      const lines: [crewId: string, type: string, before: string, after?: string][] = [
+        [crew, 'expense-added', 'Gas $90.00 (paid by Dana (DJ))', 'Gas $90.00 (paid by a crewmate)'],
+        [crew, 'expense-settled', '$1,200.00 to Dana (DJ)', '$1,200.00 to a crewmate'],
+        [crew, 'expense_settled', `$12.00 to ${gone}`, '$12.00 to a crewmate'],
+        [crew, 'settlement-undone', '$12.00 to Dana (DJ)', '$12.00 to a crewmate'],
+        [crew, 'payment-confirmed', '$12.00 from Dana (DJ)', '$12.00 from a crewmate'],
+        [crew, 'payment-disputed', '$12.00 from Dana (DJ)', '$12.00 from a crewmate'],
+        [crew, 'owner-changed', 'Dana (DJ)', 'a crewmate'],
+        [crew, 'sos_cleared', gone, 'a crewmate'],
+        [left, 'owner-changed', 'Dana (DJ)', 'a crewmate'],
+        [twins, 'sos_cleared', gone, 'a crewmate'],
+        // Text a member typed, another name around the same words, and a crew the member was never in.
+        [crew, 'expense-added', `Lunch 5.00 (paid by Dana (DJ)) $9.00 (paid by ${keep})`],
+        [crew, 'expense-added', 'Gift 5 to Dana (DJ)'],
+        [crew, 'expense-edited', 'Refund 5.00 (paid by Dana (DJ))'],
+        [crew, 'meeting-point-added', 'Dana (DJ)'],
+        [crew, 'payment-confirmed', '$12.00 from 5 to Dana (DJ)'],
+        [crew, 'owner-changed', 'Dana (DJ) 2'],
+        [stranger, 'owner-changed', 'Dana (DJ)'],
+        // The name still belongs to a current member of this crew.
+        [twins, 'owner-changed', 'Dana (DJ)'],
+      ];
+      for (const [crewId, type, detail] of lines) await stores.activity.log({ crewId, userId: keep, type, detail });
+
+      await purge(gone);
+
+      const { rows } = await pool.query(
+        'SELECT crew_id, type, detail FROM crew_activity WHERE crew_id = ANY ($1)',
+        [[crew, left, twins, stranger]],
+      );
+      assert.deepEqual(
+        rows.map((r: any) => `${r.crew_id} ${r.type}: ${r.detail}`).sort(),
+        lines.map(([crewId, type, was, now = was]) => `${crewId} ${type}: ${now}`).sort(),
+        "names replaced where a name stands, the member's own lines deleted, all other text untouched",
+      );
+    });
   }
 });
 
