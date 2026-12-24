@@ -31,7 +31,6 @@ import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { useHaptics } from '../hooks/useHaptics';
-import { useFormShown } from '../hooks/useFormShown';
 import { useUndoableRemove } from '../hooks/useUndoableRemove';
 import { useNow } from '../hooks/useNow';
 import AppSwitch from './AppSwitch';
@@ -42,6 +41,7 @@ import CrewSyncMarker from './CrewSyncMarker';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
 import RowActions from './RowActions';
+import CrewFormSheet from './crew/CrewFormSheet';
 import { crewFormStyles } from './crew/formStyles';
 
 // F4: capture the device's current GPS position via expo-location to fill
@@ -69,8 +69,6 @@ interface CrewMeetingPointsProps {
   formOnly?: boolean;
   /** Called when the form closes (saved or cancelled) in `formOnly` mode. */
   onDone?: () => void;
-  /** Called with the form's y offset when it opens, so the parent can scroll to it. */
-  onFormShown?: (y: number) => void;
   /** Called when the section starts or stops rendering nothing (archived festival with no points). */
   onEmptyChange?: (empty: boolean) => void;
   /** Width of the column that holds the list; without it, the list spans the window. */
@@ -101,7 +99,6 @@ export default function CrewMeetingPoints({
   prefillCoords = null,
   formOnly = false,
   onDone,
-  onFormShown,
   onEmptyChange,
   columnWidth,
 }: CrewMeetingPointsProps) {
@@ -142,7 +139,6 @@ export default function CrewMeetingPoints({
 
   const readOnly = useFestivalReadOnly();
   const [showForm, setShowForm] = useState(formOnly);
-  const onFormLayout = useFormShown(showForm, onFormShown);
   // The point as it was when its edit began, so a save sends only what the user changed.
   const [editing, setEditing] = useState<CrewMeetingPoint | null>(null);
   const editingId = editing?.id ?? null;
@@ -210,6 +206,36 @@ export default function CrewMeetingPoints({
     setShowForm(false);
     setEditing(null);
     if (formOnly) onDone?.();
+  };
+
+  const fields = { label, location, stageRef, type, recursDaily, dayIndex, freeDate, time, timeTouched, coords };
+  // A new point closed without saving. The add button opens it again, and an edit in between leaves it alone.
+  const [draft, setDraft] = useState<typeof fields | null>(null);
+
+  const openWith = (from: typeof fields) => {
+    setLabel(from.label);
+    setLocation(from.location);
+    setStageRef(from.stageRef);
+    setType(from.type);
+    setRecursDaily(from.recursDaily);
+    setDayIndex(from.dayIndex);
+    setFreeDate(from.freeDate);
+    setTime(from.time);
+    setTimeTouched(from.timeTouched);
+    setCoords(from.coords);
+    setShowForm(true);
+  };
+
+  const openCreate = () => {
+    openWith(draft ?? fields);
+    setDraft(null);
+  };
+
+  const closeForm = () => {
+    // A save that lands later resets the form, which must still be that edit.
+    if (createBusy) return;
+    if (!editing) setDraft(fields);
+    reset();
   };
 
   const startEdit = (point: CrewMeetingPoint) => {
@@ -358,7 +384,7 @@ export default function CrewMeetingPoints({
   // A new point shows before the POST answers (the store inserts it), so its form closes at once and the
   // answer settles in the background. A failed add (the store surfaces the error) hands the form back.
   const createAtOnce = (request: Parameters<typeof createMeetingPoint>[1]) => {
-    const snapshot = { label, location, stageRef, type, recursDaily, dayIndex, freeDate, time, timeTouched, coords };
+    const snapshot = fields;
     reset();
     createMeetingPoint(crewId, request)
       .then((saved) => {
@@ -368,17 +394,7 @@ export default function CrewMeetingPoints({
       .catch(() => {
         // An edit opened meanwhile would otherwise save these values onto its row.
         setEditing(null);
-        setLabel(snapshot.label);
-        setLocation(snapshot.location);
-        setStageRef(snapshot.stageRef);
-        setType(snapshot.type);
-        setRecursDaily(snapshot.recursDaily);
-        setDayIndex(snapshot.dayIndex);
-        setFreeDate(snapshot.freeDate);
-        setTime(snapshot.time);
-        setTimeTouched(snapshot.timeTouched);
-        setCoords(snapshot.coords);
-        setShowForm(true);
+        openWith(snapshot);
       });
   };
 
@@ -572,14 +588,253 @@ export default function CrewMeetingPoints({
 
   if (nothingToShow) return null;
 
+  const formTitle = editingId ? COPY.meetingPoint.edit : COPY.meetingPoint.add;
+  const formFields = (
+    <>
+      <View style={styles.typeGrid}>
+        {MEETING_POINT_KINDS.map((entry) => {
+          const active = type === entry.type;
+          return (
+            <AppPressable
+              key={entry.type}
+              style={[styles.typeChip, active && styles.typeChipActive]}
+              onPress={() => setType(entry.type)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={`Meeting point type ${entry.label}`}
+            >
+              <Ionicons
+                name={CONCEPT_IONICON[entry.icon]}
+                size={t.iconSize.xs}
+                color={active ? t.colors.accent.aqua : t.colors.text.secondary}
+              />
+              <Text style={[styles.typeChipText, active && styles.typeChipTextActive]}>{entry.label} </Text>
+            </AppPressable>
+          );
+        })}
+      </View>
+      <Text style={styles.fieldLabel}>{crewFormCopy.meetingPoint.name}</Text>
+      <TextField
+        testID="mp-label-input"
+        style={styles.fieldFlush}
+        placeholder="e.g. Main entrance"
+        value={label}
+        onChangeText={setLabel}
+        maxLength={100}
+        returnKeyType="next"
+        blurOnSubmit={false}
+        onSubmitEditing={() => locationRef.current?.focus()}
+        accessibilityLabel={crewFormCopy.meetingPoint.nameSpoken}
+      />
+      <Text style={styles.fieldLabel}>{crewFormCopy.meetingPoint.place}</Text>
+      <TextField
+        inputRef={locationRef}
+        testID="mp-location-input"
+        style={styles.fieldFlush}
+        placeholder="e.g. Near the food court"
+        value={location}
+        // A newly typed place makes the old "Near <stage>" line wrong.
+        onChangeText={(text) => {
+          setLocation(text);
+          setStageRef('');
+        }}
+        maxLength={200}
+        returnKeyType="done"
+        accessibilityLabel={crewFormCopy.meetingPoint.placeSpoken}
+      />
+      {/* F4: optional GPS capture. Falls back to free-text on denial. */}
+      <View style={styles.captureRow}>
+        <Button
+          variant="utility"
+          size="sm"
+          icon="locate-outline"
+          label="Use my location"
+          loadingLabel="Locating…"
+          loading={locating}
+          onPress={captureLocation}
+        />
+        {coords ? (
+          <View style={styles.coordChip}>
+            <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
+            <Text style={styles.coordChipText}>{crewFormCopy.meetingPoint.pinned}</Text>
+            <AppPressable
+              onPress={() => setCoords(null)}
+              style={styles.clearCoordButton}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel={crewFormCopy.meetingPoint.removePin}
+            >
+              <Ionicons name="close" size={t.iconSize.xs} color={t.colors.accent.aqua} />
+            </AppPressable>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.meetAtBlock}>
+        <Text style={styles.toggleTitle}>Meet at (optional)</Text>
+        <View style={styles.typeGrid}>
+          <AppPressable
+            style={[styles.typeChip, !dateChosen && styles.typeChipActive]}
+            onPress={() => {
+              setDayIndex(null);
+              setFreeDate(null);
+              setTime(null);
+              setShowIosTimePicker(false);
+              setShowIosDatePicker(false);
+              setTimeTouched(true);
+            }}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !dateChosen }}
+            accessibilityLabel="No time"
+          >
+            <Text style={[styles.typeChipText, !dateChosen && styles.typeChipTextActive]}>No time</Text>
+          </AppPressable>
+          {days.map((day, i) => {
+            const active = dayIndex === i;
+            const dayText = day.label || `Day ${i + 1}`;
+            return (
+              <AppPressable
+                key={day.id}
+                style={[styles.typeChip, active && styles.typeChipActive]}
+                onPress={() => {
+                  setDayIndex(i);
+                  setTimeTouched(true);
+                }}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`Meet on ${dayText}`}
+              >
+                <Text style={[styles.typeChipText, active && styles.typeChipTextActive]}>{dayText}</Text>
+              </AppPressable>
+            );
+          })}
+        </View>
+        {!hasDays ? (
+          <AppPressable
+            style={styles.input}
+            onPress={pickDate}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`Meeting date, ${dateLabel ?? 'not set'}, change`}
+          >
+            <Text style={styles.timeFieldText}>{dateLabel ?? 'Pick a date (or leave No time)'}</Text>
+          </AppPressable>
+        ) : null}
+        {!hasDays && Platform.OS === 'ios' && showIosDatePicker ? (
+          <DateTimePicker
+            value={freeDate ?? new Date()}
+            mode="date"
+            display="inline"
+            onChange={(_evt, selected) => {
+              if (selected) {
+                setFreeDate(selected);
+                setTimeTouched(true);
+              }
+            }}
+            themeVariant={pickerTheme}
+            textColor={t.colors.text.primary}
+          />
+        ) : null}
+        {dateChosen ? (
+          <AppPressable
+            style={styles.input}
+            onPress={pickTime}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`Meeting time, ${timeLabel ?? 'not set'}, change`}
+          >
+            <Text style={styles.timeFieldText}>{timeLabel ?? 'Pick a time (or choose No time)'}</Text>
+          </AppPressable>
+        ) : null}
+        {pastTime ? (
+          <Text style={styles.pastError} accessibilityRole="alert">
+            {MEETING_POINT_PAST_ERROR}
+          </Text>
+        ) : dateChosen && time && !recursDaily ? (
+          <Text style={styles.pastHint}>{MEETING_POINT_PAST_HINT}</Text>
+        ) : null}
+        {dateChosen && Platform.OS === 'ios' && showIosTimePicker ? (
+          <DateTimePicker
+            value={timePickerValue()}
+            mode="time"
+            display="spinner"
+            onChange={(_evt, selected) => {
+              if (selected) {
+                setTime({ hours: selected.getHours(), minutes: selected.getMinutes() });
+                setTimeTouched(true);
+              }
+            }}
+            themeVariant={pickerTheme}
+            textColor={t.colors.text.primary}
+          />
+        ) : null}
+      </View>
+
+      {/* 055: daily-recurrence toggle. On → the point repeats every festival
+          day at its time-of-day (rendered "daily 3:00 PM"). */}
+      {meetAt ? (
+        <View style={styles.toggleRow}>
+          <View style={styles.toggleBody}>
+            <Text style={styles.toggleTitle}>Repeats daily</Text>
+            <Text style={styles.toggleHint} numberOfLines={2}>
+              Meet here at the same time every festival day.
+            </Text>
+          </View>
+          <AppSwitch
+            value={recursDaily}
+            onValueChange={(v) => {
+              setRecursDaily(v);
+              setTimeTouched(true);
+            }}
+            accessibilityLabel="Repeats daily"
+          />
+        </View>
+      ) : null}
+    </>
+  );
+  const formButton = (
+    <>
+      <Button
+        label={editingId ? 'Save' : 'Add'}
+        loading={createBusy}
+        loadingLabel={editingId ? 'Saving…' : 'Adding…'}
+        disabled={!canCreate}
+        onPress={handleCreate}
+        accessibilityLabel={editingId ? 'Save meeting point' : 'Add meeting point'}
+        accessibilityHint={label.trim() && location.trim() ? undefined : crewFormCopy.meetingPoint.needsFields}
+      />
+      {label.trim() && location.trim() ? null : (
+        <Text style={styles.toggleHint}>{crewFormCopy.meetingPoint.needsFields}</Text>
+      )}
+    </>
+  );
+
   return (
     <View style={styles.container}>
       {readOnly ? (
         <Text style={styles.toggleHint}>{crewFormCopy.readOnly}</Text>
+      ) : !formOnly ? (
+        <>
+          {showForm ? null : (
+            <Button
+              variant={inviteCardShown ? 'secondary' : 'primary'}
+              icon="add"
+              label="Add meeting point"
+              onPress={openCreate}
+              accessibilityLabel="Add meeting point"
+            />
+          )}
+          <CrewFormSheet visible={showForm} title={formTitle} onClose={closeForm} footer={formButton}>
+            {formFields}
+          </CrewFormSheet>
+        </>
       ) : showForm ? (
-        <View style={styles.formBox} onLayout={onFormLayout}>
+        <View style={styles.formBox}>
           <View style={styles.formHeader}>
-            <Text style={styles.formTitle} accessibilityRole="header">{editingId ? COPY.meetingPoint.edit : COPY.meetingPoint.add}</Text>
+            <Text style={styles.formTitle} accessibilityRole="header">{formTitle}</Text>
             <AppPressable
               onPress={reset}
               style={styles.iconButton}
@@ -590,233 +845,10 @@ export default function CrewMeetingPoints({
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
             </AppPressable>
           </View>
-          <View style={styles.typeGrid}>
-            {MEETING_POINT_KINDS.map((entry) => {
-              const active = type === entry.type;
-              return (
-                <AppPressable
-                  key={entry.type}
-                  style={[styles.typeChip, active && styles.typeChipActive]}
-                  onPress={() => setType(entry.type)}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={`Meeting point type ${entry.label}`}
-                >
-                  <Ionicons
-                    name={CONCEPT_IONICON[entry.icon]}
-                    size={t.iconSize.xs}
-                    color={active ? t.colors.accent.aqua : t.colors.text.secondary}
-                  />
-                  <Text style={[styles.typeChipText, active && styles.typeChipTextActive]}>{entry.label} </Text>
-                </AppPressable>
-              );
-            })}
-          </View>
-          <Text style={styles.fieldLabel}>{crewFormCopy.meetingPoint.name}</Text>
-          <TextField
-            testID="mp-label-input"
-            style={styles.fieldFlush}
-            placeholder="e.g. Main entrance"
-            value={label}
-            onChangeText={setLabel}
-            maxLength={100}
-            returnKeyType="next"
-            blurOnSubmit={false}
-            onSubmitEditing={() => locationRef.current?.focus()}
-            accessibilityLabel={crewFormCopy.meetingPoint.nameSpoken}
-          />
-          <Text style={styles.fieldLabel}>{crewFormCopy.meetingPoint.place}</Text>
-          <TextField
-            inputRef={locationRef}
-            testID="mp-location-input"
-            style={styles.fieldFlush}
-            placeholder="e.g. Near the food court"
-            value={location}
-            // A newly typed place makes the old "Near <stage>" line wrong.
-            onChangeText={(text) => {
-              setLocation(text);
-              setStageRef('');
-            }}
-            maxLength={200}
-            returnKeyType="done"
-            accessibilityLabel={crewFormCopy.meetingPoint.placeSpoken}
-          />
-          {/* F4: optional GPS capture. Falls back to free-text on denial. */}
-          <View style={styles.captureRow}>
-            <Button
-              variant="utility"
-              size="sm"
-              icon="locate-outline"
-              label="Use my location"
-              loadingLabel="Locating…"
-              loading={locating}
-              onPress={captureLocation}
-            />
-            {coords ? (
-              <View style={styles.coordChip}>
-                <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-                <Text style={styles.coordChipText}>{crewFormCopy.meetingPoint.pinned}</Text>
-                <AppPressable
-                  onPress={() => setCoords(null)}
-                  style={styles.clearCoordButton}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={crewFormCopy.meetingPoint.removePin}
-                >
-                  <Ionicons name="close" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-                </AppPressable>
-              </View>
-            ) : null}
-          </View>
-
-          {(
-            <View style={styles.meetAtBlock}>
-              <Text style={styles.toggleTitle}>Meet at (optional)</Text>
-              <View style={styles.typeGrid}>
-                <AppPressable
-                  style={[styles.typeChip, !dateChosen && styles.typeChipActive]}
-                  onPress={() => {
-                    setDayIndex(null);
-                    setFreeDate(null);
-                    setTime(null);
-                    setShowIosTimePicker(false);
-                    setShowIosDatePicker(false);
-                    setTimeTouched(true);
-                  }}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: !dateChosen }}
-                  accessibilityLabel="No time"
-                >
-                  <Text style={[styles.typeChipText, !dateChosen && styles.typeChipTextActive]}>No time</Text>
-                </AppPressable>
-                {days.map((day, i) => {
-                  const active = dayIndex === i;
-                  const dayText = day.label || `Day ${i + 1}`;
-                  return (
-                    <AppPressable
-                      key={day.id}
-                      style={[styles.typeChip, active && styles.typeChipActive]}
-                      onPress={() => {
-                        setDayIndex(i);
-                        setTimeTouched(true);
-                      }}
-                      activeOpacity={0.8}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      accessibilityLabel={`Meet on ${dayText}`}
-                    >
-                      <Text style={[styles.typeChipText, active && styles.typeChipTextActive]}>{dayText}</Text>
-                    </AppPressable>
-                  );
-                })}
-              </View>
-              {!hasDays ? (
-                <AppPressable
-                  style={styles.input}
-                  onPress={pickDate}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Meeting date, ${dateLabel ?? 'not set'}, change`}
-                >
-                  <Text style={styles.timeFieldText}>{dateLabel ?? 'Pick a date (or leave No time)'}</Text>
-                </AppPressable>
-              ) : null}
-              {!hasDays && Platform.OS === 'ios' && showIosDatePicker ? (
-                <DateTimePicker
-                  value={freeDate ?? new Date()}
-                  mode="date"
-                  display="inline"
-                  onChange={(_evt, selected) => {
-                    if (selected) {
-                      setFreeDate(selected);
-                      setTimeTouched(true);
-                    }
-                  }}
-                  themeVariant={pickerTheme}
-                  textColor={t.colors.text.primary}
-                />
-              ) : null}
-              {dateChosen ? (
-                <AppPressable
-                  style={styles.input}
-                  onPress={pickTime}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Meeting time, ${timeLabel ?? 'not set'}, change`}
-                >
-                  <Text style={styles.timeFieldText}>{timeLabel ?? 'Pick a time (or choose No time)'}</Text>
-                </AppPressable>
-              ) : null}
-              {pastTime ? (
-                <Text style={styles.pastError} accessibilityRole="alert">
-                  {MEETING_POINT_PAST_ERROR}
-                </Text>
-              ) : dateChosen && time && !recursDaily ? (
-                <Text style={styles.pastHint}>{MEETING_POINT_PAST_HINT}</Text>
-              ) : null}
-              {dateChosen && Platform.OS === 'ios' && showIosTimePicker ? (
-                <DateTimePicker
-                  value={timePickerValue()}
-                  mode="time"
-                  display="spinner"
-                  onChange={(_evt, selected) => {
-                    if (selected) {
-                      setTime({ hours: selected.getHours(), minutes: selected.getMinutes() });
-                      setTimeTouched(true);
-                    }
-                  }}
-                  themeVariant={pickerTheme}
-                  textColor={t.colors.text.primary}
-                />
-              ) : null}
-            </View>
-          )}
-
-          {/* 055: daily-recurrence toggle. On → the point repeats every festival
-              day at its time-of-day (rendered "daily 3:00 PM"). */}
-          {meetAt ? (
-            <View style={styles.toggleRow}>
-              <View style={styles.toggleBody}>
-                <Text style={styles.toggleTitle}>Repeats daily</Text>
-                <Text style={styles.toggleHint} numberOfLines={2}>
-                  Meet here at the same time every festival day.
-                </Text>
-              </View>
-              <AppSwitch
-                value={recursDaily}
-                onValueChange={(v) => {
-                  setRecursDaily(v);
-                  setTimeTouched(true);
-                }}
-                accessibilityLabel="Repeats daily"
-              />
-            </View>
-          ) : null}
-
-          <Button
-            label={editingId ? 'Save' : 'Add'}
-            loading={createBusy}
-            loadingLabel={editingId ? 'Saving…' : 'Adding…'}
-            disabled={!canCreate}
-            onPress={handleCreate}
-            accessibilityLabel={editingId ? 'Save meeting point' : 'Add meeting point'}
-            accessibilityHint={label.trim() && location.trim() ? undefined : crewFormCopy.meetingPoint.needsFields}
-          />
-          {label.trim() && location.trim() ? null : (
-            <Text style={styles.toggleHint}>{crewFormCopy.meetingPoint.needsFields}</Text>
-          )}
+          {formFields}
+          {formButton}
         </View>
-      ) : formOnly ? null : (
-        <Button
-          variant={inviteCardShown ? 'secondary' : 'primary'}
-          icon="add"
-          label="Add meeting point"
-          onPress={() => setShowForm(true)}
-          accessibilityLabel="Add meeting point"
-        />
-      )}
+      ) : null}
 
       {!formOnly && current.length === 0 && past.length > 0 ? (
         <Text style={styles.toggleHint}>No meeting points right now.</Text>

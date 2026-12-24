@@ -56,10 +56,11 @@ describe('crew tab behaviour fixes', () => {
     expect(crew).toContain("router.push('/crew-compare')");
     expect(crew).toContain('numberOfLines={2}>');
   });
-  it('scrolls the Money tab to the expense form', () => {
+  it('opens the expense form in a sheet, with its main button in the pinned footer', () => {
     expect(crew).toContain('ref={moneyScrollRef}');
-    expect(crew).toContain('onFormShown=');
-    expect(read('components', 'CrewExpenses.tsx')).toContain('onFormShown?.(e.nativeEvent.layout.y)');
+    expect(read('components', 'CrewExpenses.tsx')).toMatch(
+      /<CrewFormSheet\s+visible=\{showForm\}[\s\S]*?footer=\{\s*<>\s*<Button\s+label=\{editing \? 'Save changes' : 'Add'\}/,
+    );
   });
   it('clears the store error on tab change', () => {
     expect(crew).toMatch(/onTabChange=\{\(tab\) => \{\s*setError\(null\);/);
@@ -80,9 +81,9 @@ describe('crew tab behaviour fixes', () => {
 });
 
 describe('expense edit while the form is open', () => {
-  it('scrolls to the open form instead of arming a stale layout flag', () => {
+  it('needs no scroll to a sheet', () => {
     const src = readFileSync(join(__dirname, '../components/CrewExpenses.tsx'), 'utf8');
-    expect(src).toMatch(/if \(showForm\) onFormShown\?\.\(formY\.current\);\s*else scrollOnLayout\.current = true;/);
+    expect(src).not.toMatch(/onFormShown|scrollOnLayout|formY/);
   });
   it('replaces the whole split, so the note about removed people does not carry over to the next row', () => {
     const src = readFileSync(join(__dirname, '../components/CrewExpenses.tsx'), 'utf8');

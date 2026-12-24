@@ -105,8 +105,7 @@ describe('expense form that outlives its screen', () => {
   });
 
   it('cannot be closed while a save runs, so the late reset cannot wipe a returned draft', () => {
-    expect(between('<View style={styles.formHeader}>', '</AppPressable>')).toMatch(
-      /onPress=\{reset\}\s*disabled=\{busy\}[\s\S]*accessibilityState=\{\{ disabled: busy \}\}/,
-    );
+    expect(between('const closeForm =', '};\n')).toMatch(/if \(busy\) return;[\s\S]*reset\(\);/);
+    expect(between('<CrewFormSheet', 'footer=')).toContain('onClose={closeForm}');
   });
 });

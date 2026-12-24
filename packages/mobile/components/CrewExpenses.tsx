@@ -81,6 +81,7 @@ import RowActions from './RowActions';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
 import CrewColumns from './crew/CrewColumns';
+import CrewFormSheet from './crew/CrewFormSheet';
 import { useStyles as useCrewStyles } from './crew/styles';
 import { crewFormStyles } from './crew/formStyles';
 
@@ -90,8 +91,6 @@ interface CrewExpensesProps {
   currentUserId: string;
   /** The section title. It stands here so the add button can share its row. */
   heading?: ReactNode;
-  /** Called with the form's y in the summary column, which it leads, so the parent can scroll it into view. */
-  onFormShown?: (y: number) => void;
 }
 
 /**
@@ -100,7 +99,7 @@ interface CrewExpensesProps {
  * crewStore actions (addExpense / removeExpense / settleExpense). The screen
  * owns the initial load.
  */
-export default function CrewExpenses({ crewId, members, currentUserId, heading, onFormShown }: CrewExpensesProps) {
+export default function CrewExpenses({ crewId, members, currentUserId, heading }: CrewExpensesProps) {
   const t = useTokens();
   const styles = useStyles();
   const crewStyles = useCrewStyles();
@@ -149,6 +148,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
   const [editing, setEditing] = useKeptState<CrewExpense | null>(`${form}:editing`, () => null);
   // Null = not chosen: only an edit may leave the payer out, a new expense needs a valid one.
   const [paidBy, setPaidBy] = useKeptState<string | null>(`${form}:paidBy`, () => currentUserId);
+  const fields = { description, amount, category, planned, split, paidBy };
+  // New expenses closed without saving, newest last. A list, because a failed add can come back while one waits.
+  const [drafts, setDrafts] = useKeptState<(typeof fields)[]>(`${form}:drafts`, () => []);
   const formerPayer = editing ? formerPayerLabel(memberIds, editing) : null;
   // Editing someone else's row: only the payer, the adder or the owner may move who paid.
   const payerLocked =
@@ -169,8 +171,6 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
   const [reminding, setReminding] = useState(false);
   // The store marks a sent reminder, or a 409 saying one already went out today.
   const remindedUserIds = useMemo(() => remindedUserIdsToday(remindedOn, crewId), [remindedOn, crewId]);
-  const scrollOnLayout = useRef(false);
-  const formY = useRef(0);
   // Planned-vs-actual filter. 'actual' = the real ledger (feeds settle-up);
   // 'planned' = the budget/forecast view; 'all' = both.
   const [view, setView] = useState<'all' | 'actual' | 'planned'>('actual');
@@ -203,12 +203,34 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
     setSplit(next);
   };
 
+  const openCreate = () => {
+    reset();
+    const draft = drafts.at(-1);
+    if (draft) {
+      // Nobody can untick a person who left the crew since, so such a split starts over.
+      const kept = draft.split.splitWith.every((id) => memberIds.includes(id)) ? draft.split : splitDraft(memberIds);
+      setDrafts((d) => d.slice(0, -1));
+      setDescription(draft.description);
+      setAmount(draft.amount);
+      setCategory(draft.category);
+      setPlanned(draft.planned);
+      setSplit(kept);
+      setPaidBy(draft.paidBy);
+      openChangedRows(draft.paidBy, kept);
+    }
+    setShowForm(true);
+  };
+
+  const closeForm = () => {
+    // A save that lands later resets the form, which must still be that edit.
+    if (busy) return;
+    if (!editing && (description.trim() || amount)) setDrafts((d) => [...d, fields]);
+    reset();
+  };
+
   const startEdit = (e: CrewExpense) => {
     // A save that lands later resets the form, which must still be that edit.
     if (busy) return;
-    // An open form does not re-layout, so scroll now instead of arming the flag.
-    if (showForm) onFormShown?.(formY.current);
-    else scrollOnLayout.current = true;
     setEditing(e);
     setDescription(e.description);
     setAmount(String(e.amount));
@@ -271,7 +293,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
   // answer settles in the background. A failed add (the store surfaces the error) hands the form back,
   // once any other form open by then has closed.
   const addAtOnce = (request: CreateCrewExpenseRequest) => {
-    const snapshot = { description, amount, category, planned, split, paidBy };
+    const snapshot = fields;
     reset();
     addExpense(crewId, request)
       .then(
@@ -281,8 +303,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
           else haptics.success();
         },
         async (err) => {
-          const held = formTurn.isTaken();
-          if (held) {
+          if (formTurn.isTaken()) {
             useUIStore
               .getState()
               .showToast(`Couldn't add "${request.description}". It comes back in Money when the open expense form closes.`, {
@@ -290,8 +311,6 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
               });
           }
           await formTurn.wait();
-          // The form closed far down the list may reopen off screen.
-          if (held) scrollOnLayout.current = true;
           throw err;
         },
       )
@@ -472,11 +491,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
           icon="add"
           label="Add expense"
           size="sm"
-          onPress={() => {
-            reset();
-            scrollOnLayout.current = true;
-            setShowForm(true);
-          }}
+          onPress={openCreate}
           accessibilityLabel="Add expense"
         />
       )}
@@ -525,7 +540,6 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
 
   const hasSummary =
     readOnly ||
-    showForm ||
     expenses.length > 0 ||
     settlements.length > 0 ||
     nonZeroBalances.length > 0 ||
@@ -534,287 +548,6 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
     <>
       {readOnly ? (
         <Text style={styles.splitHint}>{crewFormCopy.readOnly}</Text>
-      ) : showForm ? (
-        <View
-          style={styles.formBox}
-          onLayout={(e) => {
-            formY.current = e.nativeEvent.layout.y;
-            if (!scrollOnLayout.current) return;
-            scrollOnLayout.current = false;
-            onFormShown?.(e.nativeEvent.layout.y);
-          }}
-        >
-          <View style={styles.formHeader}>
-            <Text style={styles.formTitle}>{editing ? 'Edit expense' : 'New expense'}</Text>
-            {/* A save that lands later resets the form, which must still be that edit. */}
-            <AppPressable
-              onPress={reset}
-              disabled={busy}
-              accessibilityState={{ disabled: busy }}
-              style={styles.iconButton}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel={editing ? 'Cancel editing expense' : 'Cancel new expense'}
-            >
-              <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-            </AppPressable>
-          </View>
-          <Text style={styles.splitLabel}>Description</Text>
-          <TextField
-            style={styles.fieldFlush}
-            placeholder="e.g. Dinner at the food truck"
-            value={description}
-            onChangeText={setDescription}
-            maxLength={200}
-            returnKeyType="next"
-            blurOnSubmit={false}
-            onSubmitEditing={() => amountRef.current?.focus()}
-            accessibilityLabel="Expense description"
-          />
-          <Text style={styles.splitLabel}>Amount ({currency})</Text>
-          <TextField
-            inputRef={amountRef}
-            style={styles.fieldFlush}
-            placeholder="e.g. 0.00"
-            value={amount}
-            onChangeText={handleAmountChange}
-            keyboardType="decimal-pad"
-            returnKeyType="done"
-            accessibilityLabel="Expense amount"
-          />
-          {amountError ? (
-            <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
-              {amountError}
-            </Text>
-          ) : null}
-          <Text style={styles.splitLabel} accessibilityRole="header">Category</Text>
-          <View style={styles.chipGrid}>
-            {EXPENSE_CATEGORIES.map((c) => {
-              const active = category === c.id;
-              return (
-                <AppPressable
-                  key={c.id}
-                  style={[styles.chip, active && styles.chipActive]}
-                  onPress={() => setCategory(c.id)}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={`Category ${c.label}`}
-                >
-                  <Ionicons
-                    name={EXPENSE_IONICON[c.icon]}
-                    size={t.iconSize.xs}
-                    color={active ? t.colors.accent.aqua : t.colors.text.secondary}
-                  />
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{c.label} </Text>
-                </AppPressable>
-              );
-            })}
-          </View>
-          {solo ? null : (
-            <>
-              <AppPressable
-                style={[styles.currencyRow, styles.formRow]}
-                onPress={() => setPayerOpened(!payerOpen)}
-                disabled={payerLocked}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityState={payerLocked ? { disabled: true } : { expanded: payerOpen }}
-                accessibilityLabel={payerText}
-              >
-                <Text style={styles.ledgerName}>{payerText}</Text>
-                {payerLocked ? null : (
-                  <Ionicons
-                    name={payerOpen ? 'chevron-up' : 'chevron-down'}
-                    size={t.iconSize.xs}
-                    color={t.colors.text.secondary}
-                  />
-                )}
-              </AppPressable>
-              {payerOpen ? (
-                <View style={styles.chipGrid}>
-                  {formerPayer ? (
-                    <AppPressable
-                      style={[styles.chip, !paidBy && styles.chipActive]}
-                      onPress={() => setPaidBy(null)}
-                      activeOpacity={0.8}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: !paidBy }}
-                      accessibilityLabel={`Paid by ${formerPayer}`}
-                    >
-                      <Text style={[styles.chipText, !paidBy && styles.chipTextActive]}>{formerPayer}</Text>
-                    </AppPressable>
-                  ) : null}
-                  {meFirst.map((m) => {
-                    const active = paidBy === m.userId;
-                    return (
-                      <AppPressable
-                        key={m.userId}
-                        style={[styles.chip, active && styles.chipActive]}
-                        onPress={() => setPaidBy(m.userId)}
-                        activeOpacity={0.8}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                        accessibilityLabel={`Paid by ${m.userId === currentUserId ? 'you' : (nameOf(m.userId) ?? 'crewmate')}`}
-                      >
-                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                          {m.userId === currentUserId ? 'You' : (nameOf(m.userId) ?? 'Crewmate')}
-                        </Text>
-                      </AppPressable>
-                    );
-                  })}
-                </View>
-              ) : null}
-              {payerLocked ? (
-                <Text style={styles.splitHint}>
-                  Only the payer, the person who added this, or the crew owner can change who paid.
-                </Text>
-              ) : null}
-              <AppPressable
-                style={[styles.currencyRow, styles.formRow]}
-                onPress={() => setSplitOpened(!splitOpen)}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: splitOpen }}
-                accessibilityLabel={splitText}
-              >
-                <Text style={styles.ledgerName}>{splitText}</Text>
-                <Ionicons
-                  name={splitOpen ? 'chevron-up' : 'chevron-down'}
-                  size={t.iconSize.xs}
-                  color={t.colors.text.secondary}
-                />
-              </AppPressable>
-              {splitOpen ? (
-                <>
-                  <View style={styles.chipGrid}>
-                    {[...meFirst, ...formerSplit].map((m) => {
-                      const active = splitWith.includes(m.userId);
-                      return (
-                        <AppPressable
-                          key={m.userId}
-                          style={[styles.chip, active && styles.chipActive]}
-                          onPress={() => changeSplit((s) => toggleSplitMember(s, m.userId))}
-                          activeOpacity={0.8}
-                          accessibilityRole="checkbox"
-                          accessibilityState={{ checked: active }}
-                          accessibilityLabel={`Split with ${m.userId === currentUserId ? 'you' : (splitNameOf(m.userId) ?? 'crewmate')}`}
-                        >
-                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                            {m.userId === currentUserId ? 'You' : (splitNameOf(m.userId) ?? 'Crewmate')}
-                          </Text>
-                        </AppPressable>
-                      );
-                    })}
-                  </View>
-                  {splitWith.length === 0 ? (
-                    <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
-                      {crewFormCopy.expense.splitEmpty}
-                    </Text>
-                  ) : null}
-                  {uneven ? (
-                    <>
-                      {splitWith.map((uid) => (
-                        <View key={uid} style={styles.shareRow}>
-                          <Text style={styles.shareName} numberOfLines={2}>
-                            {uid === currentUserId ? 'You' : (splitNameOf(uid) ?? 'Crewmate')}
-                          </Text>
-                          <TextField
-                            style={[styles.fieldFlush, styles.shareInput]}
-                            placeholder="0.00"
-                            value={shareText[uid] ?? ''}
-                            onChangeText={(next) =>
-                              changeSplit((s) => ({
-                                ...s,
-                                shareText: { ...s.shareText, [uid]: sanitizeAmountInput(next) },
-                              }))
-                            }
-                            keyboardType="decimal-pad"
-                            accessibilityLabel={`Amount for ${uid === currentUserId ? 'you' : (splitNameOf(uid) ?? 'crewmate')}`}
-                          />
-                        </View>
-                      ))}
-                      {amt > 0 ? (
-                        <Text
-                          style={[styles.splitHint, styles.tabularNums]}
-                          accessibilityRole={assigned === totalCents ? undefined : 'alert'}
-                          accessibilityLiveRegion="polite"
-                        >
-                          {assigned === totalCents
-                            ? `Adds up to ${formatCents(assigned, currency)}`
-                            : `Left to assign: ${formatCents(totalCents - assigned, currency)}`}
-                        </Text>
-                      ) : null}
-                      {shareProblem ? (
-                        <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
-                          {shareProblem}
-                        </Text>
-                      ) : null}
-                      {canSplitByDays(split, totalCents, daysIndex, dayCount) ? (
-                        <AppPressable
-                          style={styles.textButton}
-                          onPress={() => changeSplit((s) => splitByDays(s, totalCents, daysIndex, dayCount))}
-                          activeOpacity={0.8}
-                          accessibilityRole="button"
-                        >
-                          <Text style={styles.textButtonText}>By days attending</Text>
-                        </AppPressable>
-                      ) : null}
-                      {removedNames.length > 0 ? (
-                        <Text style={styles.splitHint} accessibilityLiveRegion="polite">
-                          {memberSummary(removedNames)} not there any day, so not in this split.
-                        </Text>
-                      ) : null}
-                    </>
-                  ) : null}
-                  <AppPressable
-                    style={styles.textButton}
-                    onPress={() => changeSplit((s) => (s.uneven ? splitEvenly(s) : startUneven(s, totalCents)))}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.textButtonText}>{uneven ? 'Split evenly' : 'Split unevenly'}</Text>
-                  </AppPressable>
-                </>
-              ) : null}
-              {!uneven && splitWith.length > 0 && amt > 0 ? (
-                <Text style={[styles.splitHint, styles.tabularNums]}>
-                  {formatCents(evenShares(totalCents, splitWith)[0]?.cents ?? 0, currency)} each × {splitWith.length}
-                </Text>
-              ) : null}
-            </>
-          )}
-          {/* Planned = budget/forecast row. Excluded from balances + settle-up. */}
-          <AppPressable
-            style={styles.plannedToggle}
-            onPress={() => setPlanned((p) => !p)}
-            activeOpacity={0.8}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: planned }}
-            accessibilityLabel="Mark as a planned (budget) expense"
-          >
-            <Ionicons
-              name={planned ? 'checkbox' : 'square-outline'}
-              size={t.iconSize.md}
-              color={planned ? t.colors.accent.aqua : t.colors.text.secondary}
-            />
-            <Text style={styles.plannedToggleText}>
-              Planned expense <Text style={styles.splitHint}>{crewFormCopy.expense.plannedHint}</Text>
-            </Text>
-          </AppPressable>
-          <Button
-            label={editing ? 'Save changes' : 'Add'}
-            loading={busy}
-            loadingLabel={editing ? 'Saving…' : 'Adding…'}
-            disabled={!canAdd}
-            onPress={handleAdd}
-            accessibilityLabel={editing ? 'Save changes to expense' : 'Add expense'}
-            accessibilityHint={canAdd || splitWith.length === 0 ? undefined : crewFormCopy.expense.needsFields}
-          />
-          {!canAdd && splitWith.length > 0 && !shareProblem ? (
-            <Text style={styles.splitHint}>{crewFormCopy.expense.needsFields}</Text>
-          ) : null}
-        </View>
       ) : null}
 
       {isOwner && !readOnly && currency !== 'USD' ? (
@@ -1219,6 +952,273 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
   return (
     <View style={styles.container}>
       {head}
+      {readOnly ? null : (
+        <CrewFormSheet
+          visible={showForm}
+          title={editing ? 'Edit expense' : 'New expense'}
+          onClose={closeForm}
+          footer={
+            <>
+              <Button
+                label={editing ? 'Save changes' : 'Add'}
+                loading={busy}
+                loadingLabel={editing ? 'Saving…' : 'Adding…'}
+                disabled={!canAdd}
+                onPress={handleAdd}
+                accessibilityLabel={editing ? 'Save changes to expense' : 'Add expense'}
+                accessibilityHint={canAdd || splitWith.length === 0 ? undefined : crewFormCopy.expense.needsFields}
+              />
+              {!canAdd && splitWith.length > 0 && !shareProblem ? (
+                <Text style={styles.splitHint}>{crewFormCopy.expense.needsFields}</Text>
+              ) : null}
+            </>
+          }
+        >
+          <Text style={styles.splitLabel}>Description</Text>
+          <TextField
+            style={styles.fieldFlush}
+            placeholder="e.g. Dinner at the food truck"
+            value={description}
+            onChangeText={setDescription}
+            maxLength={200}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => amountRef.current?.focus()}
+            accessibilityLabel="Expense description"
+          />
+          <Text style={styles.splitLabel}>Amount ({currency})</Text>
+          <TextField
+            inputRef={amountRef}
+            style={styles.fieldFlush}
+            placeholder="e.g. 0.00"
+            value={amount}
+            onChangeText={handleAmountChange}
+            keyboardType="decimal-pad"
+            returnKeyType="done"
+            accessibilityLabel="Expense amount"
+          />
+          {amountError ? (
+            <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              {amountError}
+            </Text>
+          ) : null}
+          <Text style={styles.splitLabel} accessibilityRole="header">Category</Text>
+          <View style={styles.chipGrid}>
+            {EXPENSE_CATEGORIES.map((c) => {
+              const active = category === c.id;
+              return (
+                <AppPressable
+                  key={c.id}
+                  style={[styles.chip, active && styles.chipActive]}
+                  onPress={() => setCategory(c.id)}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Category ${c.label}`}
+                >
+                  <Ionicons
+                    name={EXPENSE_IONICON[c.icon]}
+                    size={t.iconSize.xs}
+                    color={active ? t.colors.accent.aqua : t.colors.text.secondary}
+                  />
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{c.label} </Text>
+                </AppPressable>
+              );
+            })}
+          </View>
+          {solo ? null : (
+            <>
+              <AppPressable
+                style={[styles.currencyRow, styles.formRow]}
+                onPress={() => setPayerOpened(!payerOpen)}
+                disabled={payerLocked}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={payerLocked ? { disabled: true } : { expanded: payerOpen }}
+                accessibilityLabel={payerText}
+              >
+                <Text style={styles.ledgerName}>{payerText}</Text>
+                {payerLocked ? null : (
+                  <Ionicons
+                    name={payerOpen ? 'chevron-up' : 'chevron-down'}
+                    size={t.iconSize.xs}
+                    color={t.colors.text.secondary}
+                  />
+                )}
+              </AppPressable>
+              {payerOpen ? (
+                <View style={styles.chipGrid}>
+                  {formerPayer ? (
+                    <AppPressable
+                      style={[styles.chip, !paidBy && styles.chipActive]}
+                      onPress={() => setPaidBy(null)}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: !paidBy }}
+                      accessibilityLabel={`Paid by ${formerPayer}`}
+                    >
+                      <Text style={[styles.chipText, !paidBy && styles.chipTextActive]}>{formerPayer}</Text>
+                    </AppPressable>
+                  ) : null}
+                  {meFirst.map((m) => {
+                    const active = paidBy === m.userId;
+                    return (
+                      <AppPressable
+                        key={m.userId}
+                        style={[styles.chip, active && styles.chipActive]}
+                        onPress={() => setPaidBy(m.userId)}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Paid by ${m.userId === currentUserId ? 'you' : (nameOf(m.userId) ?? 'crewmate')}`}
+                      >
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                          {m.userId === currentUserId ? 'You' : (nameOf(m.userId) ?? 'Crewmate')}
+                        </Text>
+                      </AppPressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+              {payerLocked ? (
+                <Text style={styles.splitHint}>
+                  Only the payer, the person who added this, or the crew owner can change who paid.
+                </Text>
+              ) : null}
+              <AppPressable
+                style={[styles.currencyRow, styles.formRow]}
+                onPress={() => setSplitOpened(!splitOpen)}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: splitOpen }}
+                accessibilityLabel={splitText}
+              >
+                <Text style={styles.ledgerName}>{splitText}</Text>
+                <Ionicons
+                  name={splitOpen ? 'chevron-up' : 'chevron-down'}
+                  size={t.iconSize.xs}
+                  color={t.colors.text.secondary}
+                />
+              </AppPressable>
+              {splitOpen ? (
+                <>
+                  <View style={styles.chipGrid}>
+                    {[...meFirst, ...formerSplit].map((m) => {
+                      const active = splitWith.includes(m.userId);
+                      return (
+                        <AppPressable
+                          key={m.userId}
+                          style={[styles.chip, active && styles.chipActive]}
+                          onPress={() => changeSplit((s) => toggleSplitMember(s, m.userId))}
+                          activeOpacity={0.8}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: active }}
+                          accessibilityLabel={`Split with ${m.userId === currentUserId ? 'you' : (splitNameOf(m.userId) ?? 'crewmate')}`}
+                        >
+                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                            {m.userId === currentUserId ? 'You' : (splitNameOf(m.userId) ?? 'Crewmate')}
+                          </Text>
+                        </AppPressable>
+                      );
+                    })}
+                  </View>
+                  {splitWith.length === 0 ? (
+                    <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                      {crewFormCopy.expense.splitEmpty}
+                    </Text>
+                  ) : null}
+                  {uneven ? (
+                    <>
+                      {splitWith.map((uid) => (
+                        <View key={uid} style={styles.shareRow}>
+                          <Text style={styles.shareName} numberOfLines={2}>
+                            {uid === currentUserId ? 'You' : (splitNameOf(uid) ?? 'Crewmate')}
+                          </Text>
+                          <TextField
+                            style={[styles.fieldFlush, styles.shareInput]}
+                            placeholder="0.00"
+                            value={shareText[uid] ?? ''}
+                            onChangeText={(next) =>
+                              changeSplit((s) => ({
+                                ...s,
+                                shareText: { ...s.shareText, [uid]: sanitizeAmountInput(next) },
+                              }))
+                            }
+                            keyboardType="decimal-pad"
+                            accessibilityLabel={`Amount for ${uid === currentUserId ? 'you' : (splitNameOf(uid) ?? 'crewmate')}`}
+                          />
+                        </View>
+                      ))}
+                      {amt > 0 ? (
+                        <Text
+                          style={[styles.splitHint, styles.tabularNums]}
+                          accessibilityRole={assigned === totalCents ? undefined : 'alert'}
+                          accessibilityLiveRegion="polite"
+                        >
+                          {assigned === totalCents
+                            ? `Adds up to ${formatCents(assigned, currency)}`
+                            : `Left to assign: ${formatCents(totalCents - assigned, currency)}`}
+                        </Text>
+                      ) : null}
+                      {shareProblem ? (
+                        <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                          {shareProblem}
+                        </Text>
+                      ) : null}
+                      {canSplitByDays(split, totalCents, daysIndex, dayCount) ? (
+                        <AppPressable
+                          style={styles.textButton}
+                          onPress={() => changeSplit((s) => splitByDays(s, totalCents, daysIndex, dayCount))}
+                          activeOpacity={0.8}
+                          accessibilityRole="button"
+                        >
+                          <Text style={styles.textButtonText}>By days attending</Text>
+                        </AppPressable>
+                      ) : null}
+                      {removedNames.length > 0 ? (
+                        <Text style={styles.splitHint} accessibilityLiveRegion="polite">
+                          {memberSummary(removedNames)} not there any day, so not in this split.
+                        </Text>
+                      ) : null}
+                    </>
+                  ) : null}
+                  <AppPressable
+                    style={styles.textButton}
+                    onPress={() => changeSplit((s) => (s.uneven ? splitEvenly(s) : startUneven(s, totalCents)))}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.textButtonText}>{uneven ? 'Split evenly' : 'Split unevenly'}</Text>
+                  </AppPressable>
+                </>
+              ) : null}
+              {!uneven && splitWith.length > 0 && amt > 0 ? (
+                <Text style={[styles.splitHint, styles.tabularNums]}>
+                  {formatCents(evenShares(totalCents, splitWith)[0]?.cents ?? 0, currency)} each × {splitWith.length}
+                </Text>
+              ) : null}
+            </>
+          )}
+          {/* Planned = budget/forecast row. Excluded from balances + settle-up. */}
+          <AppPressable
+            style={styles.plannedToggle}
+            onPress={() => setPlanned((p) => !p)}
+            activeOpacity={0.8}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: planned }}
+            accessibilityLabel="Mark as a planned (budget) expense"
+          >
+            <Ionicons
+              name={planned ? 'checkbox' : 'square-outline'}
+              size={t.iconSize.md}
+              color={planned ? t.colors.accent.aqua : t.colors.text.secondary}
+            />
+            <Text style={styles.plannedToggleText}>
+              Planned expense <Text style={styles.splitHint}>{crewFormCopy.expense.plannedHint}</Text>
+            </Text>
+          </AppPressable>
+        </CrewFormSheet>
+      )}
       <CrewColumns left={summary} right={list} />
     </View>
   );

@@ -4,15 +4,12 @@ import {
   Text,
   ScrollView,
   type ScrollViewInstance,
-  type ViewInstance,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import { useCrewStore, useFestivalStore, useFestivalModeStore, useLiveLocationStore } from '@festie/shared/stores';
 import { LOW_POWER_COPY } from '@festie/shared/constants';
 import type { Crew, Festival, User } from '@festie/shared/types';
-import { useTokens } from '../../hooks/useTokens';
-import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useKeptScroll, type SectionPlaces } from '../../hooks/useKeptScroll';
 import { useKeyboardScrollInset } from '../../hooks/useKeyboardScrollInset';
 import Button from '../Button';
@@ -66,14 +63,11 @@ export default function CrewFindTab({
   user,
 }: CrewFindTabProps) {
   const styles = useStyles();
-  const t = useTokens();
-  const reduceMotion = useReduceMotion();
   const sharingHere = useLiveLocationStore((s) => s.shareIntent?.crewId === crew.id);
   // Exactly one, not "at most one": a list that has not loaded must not hide the check-in card.
   const solo = useCrewStore((s) => (s.crewMembers.length ? s.crewMembers : crew.members)?.length === 1);
   const [pointsEmpty, setPointsEmpty] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const meetingPointsRef = useRef<ViewInstance>(null);
   const paneWidth = usePaneWidth();
   const keyboardInset = useKeyboardScrollInset(scrollRef);
   const keptScroll = useKeptScroll(sectionPlaces, 'find', (y) => scrollRef.current?.scrollTo({ y, animated: false }));
@@ -123,12 +117,10 @@ export default function CrewFindTab({
       {pointsEmpty && !crew.homeBaseLocation ? null : <SectionLabel>Meeting points</SectionLabel>}
       {crew.homeBaseLocation ? homeBase : null}
       {/* display none, not unmounted: the list inside loads the points, and an empty wrapper would still take a gap. */}
-      <View
-        ref={meetingPointsRef}
-        style={pointsEmpty ? { display: 'none' } : undefined}
-      >
-        {/* The edit form opens above the list, so scroll it into view after a far-down Edit tap. */}
+      <View style={pointsEmpty ? { display: 'none' } : undefined}>
         <CrewMeetingPoints
+          // Creating a crew swaps the open one in place, and a closed draft must not follow into it.
+          key={crew.id}
           crewId={crew.id}
           currentUserId={user.id}
           isOwner={isOwner && !readOnly}
@@ -136,15 +128,6 @@ export default function CrewFindTab({
           days={crewFestival ? festivalDays : undefined}
           onEmptyChange={setPointsEmpty}
           columnWidth={paneWidth}
-          onFormShown={(y) => {
-            // The section stands in a column, so its place in the scroll body is measured.
-            const body = scrollRef.current?.getInnerViewRef();
-            if (!body) return;
-            keptScroll.release();
-            meetingPointsRef.current?.measureLayout(body, (_x, top) =>
-              scrollRef.current?.scrollTo({ y: Math.max(0, top + y - t.spacing[2]), animated: !reduceMotion }),
-            );
-          }}
         />
       </View>
       {crew.homeBaseLocation ? null : homeBase}

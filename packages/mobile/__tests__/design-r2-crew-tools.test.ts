@@ -23,10 +23,10 @@ describe('Plan tab', () => {
     expect(src.match(/accessible/g)!.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('scrolls to the packing form, and opens the poll and ride forms in a sheet', () => {
+  it('scrolls to the packing form, and opens the other crew forms in a sheet', () => {
     expect(src).toMatch(/<CrewPacking\b[^>]*onFormShown=\{scrollToPackingForm\}/);
     expect(read('components/CrewPacking.tsx')).toContain('useFormShown(');
-    for (const f of ['CrewPolls', 'CrewRides']) {
+    for (const f of ['CrewPolls', 'CrewRides', 'CrewExpenses', 'CrewMeetingPoints']) {
       expect(read(`components/${f}.tsx`)).toContain('<CrewFormSheet');
     }
   });
@@ -39,17 +39,6 @@ describe('Plan tab', () => {
     );
     // No other ref may stand between the measured section and its list.
     expect(src).toMatch(/<View ref=\{packingRef\}(?:(?!ref=)[\s\S])*<CrewPacking\b/);
-  });
-});
-
-describe('Find tab', () => {
-  it('measures the meeting points in the scroll body and adds the form offset', () => {
-    const src = read('components/crew/CrewFindTab.tsx');
-    expect(src).toContain('const body = scrollRef.current?.getInnerViewRef();');
-    expect(src).toMatch(
-      /meetingPointsRef\.current\?\.measureLayout\(body, \(_x, top\) =>\s*scrollRef\.current\?\.scrollTo\(\{ y: Math\.max\(0, top \+ y - t\.spacing\[2\]\),/,
-    );
-    expect(src).toMatch(/ref=\{meetingPointsRef\}(?:(?!ref=)[\s\S])*<CrewMeetingPoints\b/);
   });
 });
 

@@ -137,11 +137,11 @@ describe('packing', () => {
 });
 
 describe('meeting points', () => {
-  it('scrolls the edit form into view on the Find tab', () => {
-    expect(read('components/CrewMeetingPoints.tsx')).toContain('useFormShown(showForm, onFormShown)');
-    const tab = read('components/crew/CrewFindTab.tsx');
-    expect(tab).toContain('onFormShown={(y) =>');
-    expect(tab).toContain('scrollRef.current?.scrollTo');
+  it('opens the form in a sheet with a pinned main button on the Find tab, and inline on its own page', () => {
+    const src = read('components/CrewMeetingPoints.tsx');
+    expect(src).toMatch(/<CrewFormSheet visible=\{showForm\}[^>]*footer=\{formButton\}>\s*\{formFields\}\s*<\/CrewFormSheet>/);
+    expect(src).toMatch(/<View style=\{styles\.formBox\}>[\s\S]*?\{formFields\}\s*\{formButton\}\s*<\/View>/);
+    expect(read('components/crew/CrewFindTab.tsx')).not.toContain('onFormShown');
   });
 
   it('says nothing is upcoming when only past points exist', () => {
