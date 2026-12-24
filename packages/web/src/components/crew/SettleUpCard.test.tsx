@@ -68,6 +68,9 @@ describe('SettleUpCard', () => {
     expect(heading.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(heading.parentElement).toBe(tablist.parentElement);
     expect(tablist).toHaveClass('grid', 'grid-cols-2');
+    // At large text a half-width tab cannot hold "payments", so the tabs stack.
+    expect(tablist).toHaveClass('@max-[12rem]:grid-cols-1');
+    expect(tablist.parentElement).toHaveClass('@container');
     for (const tab of screen.getAllByRole('tab')) {
       expect(tab).toHaveClass('text-sm', 'break-normal');
     }
