@@ -120,6 +120,8 @@ export interface CrewRealtimeSink {
 export function createStoreSink(
   crewStoreApi: CrewStoreSinkApi,
   liveLocationApi?: LiveLocationStoreSinkApi,
+  // A consumer whose feed reads on open passes this, so a closed feed costs no request.
+  activityFeedOpen: () => boolean = () => true,
 ): CrewRealtimeSink {
   const stillActive = (crewId: string): boolean => crewStoreApi.getState().activeCrew?.id === crewId;
 
@@ -189,7 +191,7 @@ export function createStoreSink(
         .catch(() => {});
     },
     onActivityLogged: (crewId) => {
-      if (!stillActive(crewId)) return;
+      if (!stillActive(crewId) || !activityFeedOpen()) return;
       void crewStoreApi
         .getState()
         .loadActivity(crewId)
@@ -224,7 +226,7 @@ export function createStoreSink(
         s.loadExpenses,
         s.loadPacking,
         s.loadRides,
-        s.loadActivity,
+        ...(activityFeedOpen() ? [s.loadActivity] : []),
         s.loadStatuses,
       ]) {
         void load(crewId).catch((e: unknown) => console.warn('crew resync failed', e));

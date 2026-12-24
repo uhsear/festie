@@ -39,6 +39,7 @@ let failures: string[];
 const answer = (path: string): unknown => {
   if (path === '/festivals/f1') return { id: 'f1', name: 'F', stages: [], days: [{ id: 'd1', sets: [{ id: 'set-1' }] }] };
   if (path === '/crews/c1') return { id: 'c1', name: 'C', members: [] };
+  if (path === '/crews') return [answer('/crews/c1')];
   return path.endsWith('/days') ? { days: [] } : [];
 };
 const respond = <T,>(path: string, value: T) => {
@@ -56,7 +57,8 @@ const reads = () =>
       ([name, path]) => [name, gets.filter((g) => g === path).length],
     ),
   );
-const ONCE = { festival: 1, profiles: 1, crews: 1, crew: 1, days: 1 };
+// The crew list holds the open crew with its members, so that crew is not read on its own.
+const ONCE = { festival: 1, profiles: 1, crews: 1, crew: 0, days: 1 };
 
 const mount = (first: FakeSocket) => {
   const sink = createStoreSink(useCrewStore);
@@ -148,7 +150,8 @@ it('still reads the profiles when the festival read fails', async () => {
   const { result, unmount } = await backgrounded();
   act(() => result.current.backfill());
   await wait(5000);
-  expect(reads()).toEqual(ONCE);
+  // One read left beside the festival read that failed; the retry after the failure asks for fresh ones.
+  expect(reads()).toEqual({ ...ONCE, profiles: 2 });
   unmount();
 });
 

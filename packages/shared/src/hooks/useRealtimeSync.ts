@@ -112,18 +112,10 @@ function createReloaders() {
     schedule(
       'crews',
       () => {
-        useCrewStore
-          .getState()
-          .loadCrews()
-          .catch(() => {});
-        const activeId = useCrewStore.getState().activeCrew?.id;
-        const targetId = crewId || activeId;
-        if (targetId && targetId === activeId) {
-          useCrewStore
-            .getState()
-            .selectCrew(targetId)
-            .catch(() => {});
-        }
+        const { activeCrew, loadCrews, refreshCrews } = useCrewStore.getState();
+        // An event of a crew that is not open changes the list only.
+        const reload = crewId && crewId !== activeCrew?.id ? loadCrews : refreshCrews;
+        reload().catch(() => {});
       },
       delay,
     );

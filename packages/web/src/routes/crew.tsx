@@ -16,7 +16,6 @@ import HomeBaseCard from '../components/crew/HomeBaseCard';
 import CrewTotemCard from '../components/crew/CrewTotemCard';
 import CrewPhotosCard from '../components/crew/CrewPhotosCard';
 import CrewInviteBar from '../components/crew/CrewInviteBar';
-import JoinCrewSheet from '../components/crew/JoinCrewSheet';
 import ReformCrewButton from '../components/crew/ReformCrewButton';
 import StaleNote from '../components/crew/StaleNote';
 import CrewTabBar from '../components/crew/CrewTabBar';
@@ -26,11 +25,11 @@ import HandOverDialog from '../components/crew/HandOverDialog';
 import RenameCrewDialog from '../components/crew/RenameCrewDialog';
 import GuestTeaser from '../components/features/GuestTeaser';
 import { useCrewAdmin } from '../components/crew/useCrewAdmin';
+import { createLazyMount } from '../lib/lazyMount';
 import { useToast } from '../lib/toastContext';
 import { sectionHeading } from '../lib/styles';
 import { cn } from '../lib/utils';
 import PromptDialog from '../components/ui/PromptDialog';
-import UserPickerDialog from '../components/admin/UserPickerDialog';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useActiveCrew, useFestivalReadOnly } from '@festie/shared/hooks';
@@ -54,6 +53,9 @@ import {
 } from '@festie/shared/utils';
 import type { Crew, CrewMember } from '@festie/shared/types';
 import type { CrewTabKey } from '@festie/shared/utils';
+
+const lazyJoinCrew = createLazyMount(() => import('../components/crew/JoinCrewSheet'));
+const lazyUserPicker = createLazyMount(() => import('../components/admin/UserPickerDialog'));
 
 interface CrewWithHomeBase extends Crew {
   createdBy?: string;
@@ -160,6 +162,18 @@ function CrewViewInner() {
     else setJoinOpen(true);
     navigate({ from: '/crew', to: '/crew', search: (prev) => ({ ...prev, start: undefined }), replace: true });
   }, [userId, start, navigate]);
+
+  const JoinCrewSheet = lazyJoinCrew.useLazyMount(sheetCode !== null, () => {
+    setSheetCode(null);
+    toast("Couldn't open that invite. Try again.", 'error');
+  });
+  const UserPickerDialog = lazyUserPicker.useLazyMount(adminOpen, () => setAdminOpen(false));
+  // Each chunk loads one step ahead of its dialog: while the code is typed, and on the tab that holds Add member.
+  const pickerNear = isAdmin && tab === 'members';
+  useEffect(() => {
+    if (joinOpen) lazyJoinCrew.prefetch();
+    if (pickerNear) lazyUserPicker.prefetch();
+  }, [joinOpen, pickerNear]);
 
   // Same cache entry as the Money tab: net balances and currency, fetched only while an exit dialog is open.
   const exitingUserId = kickTarget?.userId ?? userId;
@@ -508,18 +522,22 @@ function CrewViewInner() {
         onInputChange={() => setJoinError(undefined)}
         onConfirm={submitJoinCrew}
       />
-      <JoinCrewSheet
-        code={sheetCode}
-        onClose={() => setSheetCode(null)}
-        returnFocusTo={() => joinOpenerRef.current}
-      />
-      <UserPickerDialog
-        open={adminOpen}
-        onOpenChange={setAdminOpen}
-        title={`Add a member to ${activeCrew?.name ?? 'this crew'}`}
-        existingUserIds={members.map((m) => m.userId)}
-        onPick={submitForceAdd}
-      />
+      {JoinCrewSheet && (
+        <JoinCrewSheet
+          code={sheetCode}
+          onClose={() => setSheetCode(null)}
+          returnFocusTo={() => joinOpenerRef.current}
+        />
+      )}
+      {UserPickerDialog && (
+        <UserPickerDialog
+          open={adminOpen}
+          onOpenChange={setAdminOpen}
+          title={`Add a member to ${activeCrew?.name ?? 'this crew'}`}
+          existingUserIds={members.map((m) => m.userId)}
+          onPick={submitForceAdd}
+        />
+      )}
       <HandOverDialog
         open={handOverOpen}
         onOpenChange={(open) => {

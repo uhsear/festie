@@ -313,6 +313,11 @@ const newestPickWrite = new Map<string, PickSyncEntry>();
 
 let _lastSelectFestivalId: string | null = null;
 
+// The answer of the last loadProfiles, and the selectFestival call that was the newest when it began. Null when a live
+// pick patch arrived while it was out, because the answer may predate that pick.
+let _selectSeq = 0;
+let _landedProfiles: { selectSeq: number; profiles: Profile[] } | null = null;
+
 // Whose profiles the latest selectFestival fetched: a user id, or 'guest' when it fetched none. A select that
 // started before the session was known may or may not have fetched them, so a caller that shares it asks here.
 let _lastSelectViewer: { festivalId: string; viewer: string } | null = null;
@@ -646,6 +651,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   //      Removed 3 phantom sub-resource fetches (/sets, /stages, /days).
   selectFestival: async (festivalId: string) => {
     _lastSelectFestivalId = festivalId;
+    const selectSeq = ++_selectSeq;
     const cached = get();
     if (cached.currentFestival?.id === festivalId && cached.days.length > 0) {
       restoreUIForFestival(festivalId, cached.currentFestival, cached.stages, cached.days);
@@ -654,22 +660,54 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     try {
       // Festival detail is public; profiles require auth (401 for guests).
       let responseDate = null as string | null;
-      const detail = await withRetry(() =>
-        api.get<FestivalDetailResponse>(`/festivals/${festivalId}`, {
+      const before = get();
+      const viewerAtStart = useAuthStore.getState().user?.id;
+      let detailTries = 0;
+      const detailRead = withRetry(() => {
+        detailTries += 1;
+        return api.get<FestivalDetailResponse>(`/festivals/${festivalId}`, {
           onResponse: (res) => {
             responseDate = res.headers.get('Date');
           },
-        }),
-      );
+        });
+      });
+      // Neither request needs the other's answer, so a signed-in load sends both at once.
+      const earlyProfiles = viewerAtStart ? fetchProfiles(festivalId) : null;
+      // Its failure counts where it is awaited below; a failed festival read never gets there.
+      earlyProfiles?.catch(() => {});
+      const detail = await detailRead;
+      const viewerId = useAuthStore.getState().user?.id;
+      // Logged out or another user by now: the answer is not wanted (see the same check after the profiles).
+      if (viewerAtStart && viewerId !== viewerAtStart) {
+        if (_lastSelectFestivalId === festivalId) set({ isLoading: false });
+        return;
+      }
       let profiles: Profile[] = [];
       let pickCounts: Record<string, number> | null = null;
       let profilesFetchFailed = false;
-      const savedAtBefore = get().lastSavedAt;
-      const viewerId = useAuthStore.getState().user?.id;
+      let savedAtBefore = before.lastSavedAt;
+      let usedLanded = false;
       _lastSelectViewer = { festivalId, viewer: viewerId ?? 'guest' };
-      if (useAuthStore.getState().user) {
+      if (viewerId) {
         try {
-          ({ profiles, pickCounts } = await fetchProfiles(festivalId));
+          // After a retried festival read the early answer is seconds old, or failed in the same outage.
+          let read = detailTries === 1 ? await earlyProfiles : null;
+          const latest = get();
+          // A loadProfiles that began after this load and is still in the store untouched is at least as new.
+          usedLanded =
+            detailTries === 1 &&
+            latest._cachedFestivalId === festivalId &&
+            _landedProfiles?.selectSeq === selectSeq &&
+            _landedProfiles.profiles === latest.allProfiles;
+          if (usedLanded) read = { profiles: latest.allProfiles, pickCounts: latest.pickCounts };
+          // A join, another profile read or a live pick patch landed since: the early answer may predate it.
+          else if (latest.currentProfile?.id !== before.currentProfile?.id || latest.allProfiles !== before.allProfiles) read = null;
+          const stillWanted = _lastSelectFestivalId === festivalId && useAuthStore.getState().user?.id === viewerId;
+          if (!read && stillWanted) {
+            savedAtBefore = get().lastSavedAt;
+            read = await fetchProfiles(festivalId);
+          }
+          if (read) ({ profiles, pickCounts } = read);
         } catch (err) {
           // Offline (the /profiles endpoint is not service-worker-cached) or a
           // session blip. Don't trust the empty list — see currentProfile below.
@@ -699,9 +737,11 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       const userId = useAuthStore.getState().user?.id;
       const fetchedProfile = userId ? profiles.find((p) => p.userId === userId) || null : null;
       const prevState = get();
-      const currentProfile =
-        keepUnsyncedEdits(fetchedProfile, prevState, savedAtBefore) ??
-        (profilesFetchFailed && prevState.currentProfile?.festivalId === festivalId ? prevState.currentProfile : null);
+      // loadProfiles already merged its answer with the local edits. An offline join since then is only in the store.
+      const currentProfile = usedLanded
+        ? prevState.currentProfile
+        : (keepUnsyncedEdits(fetchedProfile, prevState, savedAtBefore) ??
+          (profilesFetchFailed && prevState.currentProfile?.festivalId === festivalId ? prevState.currentProfile : null));
       // Offline-preserve: when the /profiles fetch failed (offline / session blip)
       // keep the in-memory or rehydrated crew profiles INSTEAD of an empty list —
       // but only when they belong to THIS festival (staleness guard, mirroring
@@ -791,7 +831,8 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   loadProfiles: async (festivalId: string) => {
     set({ isLoading: true, error: null });
     try {
-      const savedAtBefore = get().lastSavedAt;
+      const { lastSavedAt: savedAtBefore, allProfiles: profilesBefore } = get();
+      const selectSeq = _selectSeq;
       const { profiles, pickCounts } = await fetchProfiles(festivalId);
       if (hasLeftFestival(festivalId)) {
         set({ isLoading: false });
@@ -814,6 +855,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         _profilesCachedAt: Date.now(),
         _cachedFestivalId: festivalId,
       });
+      _landedProfiles = prevState.allProfiles === profilesBefore ? { selectSeq, profiles } : null;
     } catch (err) {
       if (hasLeftFestival(festivalId)) {
         set({ isLoading: false });

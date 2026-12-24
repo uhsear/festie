@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import InstallAppRow from './InstallAppRow';
 
@@ -61,7 +61,7 @@ describe('InstallAppRow', () => {
     const user = userEvent.setup();
     render(<InstallAppRow />);
     await user.click(screen.getByRole('button', { name: 'Show me how' }));
-    expect(screen.getByTestId('ios-steps')).toBeInTheDocument();
+    expect(await screen.findByTestId('ios-steps')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Got it' }));
     expect(screen.queryByTestId('ios-steps')).not.toBeInTheDocument();
     expect(localStorage.getItem('fp:install:ios-dismissed-at')).toBeNull();
@@ -73,5 +73,26 @@ describe('InstallAppRow', () => {
       screen.getByText('To install Festie, open festie.us in Safari on iPhone or Chrome on Android.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  // The chunk loads once per module, so each case needs a fresh row. These stay last: doMock outlives its test.
+  it.each([
+    ['pointer down', fireEvent.pointerDown],
+    ['focus', fireEvent.focus],
+  ])('loads the install steps on %s, before the click', async (_name, touch) => {
+    setUA(IPHONE_SAFARI);
+    const loaded = vi.fn();
+    vi.resetModules();
+    vi.doMock('../features/IOSInstallDrawer', () => {
+      loaded();
+      return { default: () => null };
+    });
+    const { default: FreshInstallAppRow } = await import('./InstallAppRow');
+    render(<FreshInstallAppRow />);
+    await vi.dynamicImportSettled();
+    expect(loaded).not.toHaveBeenCalled();
+    touch(screen.getByRole('button', { name: 'Show me how' }));
+    await vi.dynamicImportSettled();
+    expect(loaded).toHaveBeenCalledTimes(1);
   });
 });

@@ -30,6 +30,9 @@ const h = vi.hoisted(() => ({
   status: undefined as string | undefined,
   loadError: null as string | null,
   stale: false,
+  isAdmin: false,
+  adminOpen: false,
+  chunks: [] as string[],
   retry: vi.fn(),
   confirms: {} as Record<string, { open: boolean; description?: string; onConfirm: () => void }>,
   plan: { balances: [] as { userId: string; balance: number }[], settlements: [], currency: 'USD' },
@@ -174,8 +177,8 @@ vi.mock('../components/crew/ReformCrewButton', () => ({
 
 vi.mock('../components/crew/useCrewAdmin', () => ({
   useCrewAdmin: vi.fn(() => ({
-    isAdmin: false,
-    adminOpen: false,
+    isAdmin: h.isAdmin,
+    adminOpen: h.adminOpen,
     setAdminOpen: vi.fn(),
     adminAddBusy: false,
     submitForceAdd: vi.fn(),
@@ -196,7 +199,7 @@ vi.mock('../components/ui/PromptDialog', () => ({
 }));
 
 vi.mock('../components/admin/UserPickerDialog', () => ({
-  default: () => null,
+  default: ({ open, title }: { open: boolean; title: string }) => (open ? <div data-testid="user-picker">{title}</div> : null),
 }));
 
 vi.mock('../components/crew/JoinCrewSheet', () => ({
@@ -260,6 +263,9 @@ describe('CrewView', () => {
     h.status = undefined;
     h.loadError = null;
     h.stale = false;
+    h.isAdmin = false;
+    h.adminOpen = false;
+    h.chunks = [];
     h.confirms = {};
     h.handOver = null;
     h.members = null;
@@ -383,11 +389,31 @@ describe('CrewView', () => {
     expect(JSON.stringify(join)).not.toMatch(/6-letter|A1B2C3/);
   });
 
-  it('a pasted invite link opens the join sheet for its code', () => {
+  it('a pasted invite link opens the join sheet for its code', async () => {
     render(<CrewView />);
     act(() => h.prompts['Join crew']!.onConfirm('https://festie.us/join/k7xq2m'));
-    expect(screen.getByTestId('join-sheet')).toHaveTextContent('K7XQ2M');
+    expect(await screen.findByTestId('join-sheet')).toHaveTextContent('K7XQ2M');
     expect(storeState.joinByCode).not.toHaveBeenCalled();
+  });
+
+  it('says so when the join sheet cannot load, so the typed code does not just vanish', async () => {
+    vi.resetModules();
+    vi.doMock('../components/crew/JoinCrewSheet', () => {
+      throw new Error('chunk failed');
+    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { default: FreshCrewView } = await import('./crew');
+    render(<FreshCrewView />);
+    act(() => h.prompts['Join crew']!.onConfirm('K7XQ2M'));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith("Couldn't open that invite. Try again.", 'error'));
+    logged.mockRestore();
+  });
+
+  it('opens the user picker for a site admin who adds a member', async () => {
+    h.adminOpen = true;
+    ownerCrew([me]);
+    render(<CrewView />);
+    expect(await screen.findByTestId('user-picker')).toHaveTextContent('Add a member to Squad');
   });
 
   it('an unparseable code shows an inline field error, clears on edit, and opens no sheet', () => {
@@ -740,5 +766,43 @@ describe('CrewView', () => {
     render(<CrewView />);
     expect(screen.queryByTestId('crew-faces')).not.toBeInTheDocument();
     expect(screen.queryByText('Invite your crew')).not.toBeInTheDocument();
+  });
+
+  // A dialog chunk loads once per module, so each case needs a fresh route. These stay last: doMock outlives its test.
+  describe('dialog chunks', () => {
+    const renderFresh = async () => {
+      vi.resetModules();
+      vi.doMock('../components/crew/JoinCrewSheet', () => {
+        h.chunks.push('join');
+        return { default: () => null };
+      });
+      vi.doMock('../components/admin/UserPickerDialog', () => {
+        h.chunks.push('picker');
+        return { default: () => null };
+      });
+      const { default: FreshCrewView } = await import('./crew');
+      render(<FreshCrewView />);
+      await act(() => vi.dynamicImportSettled());
+    };
+
+    it('loads the join sheet when the Join prompt opens, before a code is confirmed', async () => {
+      await renderFresh();
+      expect(h.chunks).toEqual([]);
+      fireEvent.click(screen.getByText('Join with code'));
+      await act(() => vi.dynamicImportSettled());
+      expect(h.chunks).toEqual(['join']);
+    });
+
+    it.each([
+      ['loads the user picker for a site admin on Members, before Add member is pressed', true, 'members', ['picker']],
+      ['does not load the user picker for other people on Members', false, 'members', []],
+      ['does not load the user picker for a site admin on another tab', true, 'money', []],
+    ])('%s', async (_name, isAdmin, tab, chunks) => {
+      h.isAdmin = isAdmin;
+      h.search = { tab };
+      ownerCrew([me]);
+      await renderFresh();
+      expect(h.chunks).toEqual(chunks);
+    });
   });
 });

@@ -173,6 +173,8 @@ interface CrewState {
 interface CrewActions {
   loadCrews: () => Promise<void>;
   selectCrew: (crewId: string) => Promise<void>;
+  /** Re-reads the crew list and refreshes the open crew from its row there, which saves GET /crews/:id. */
+  refreshCrews: () => Promise<void>;
   createCrew: (request: CreateCrewRequest) => Promise<Crew>;
   // PUT /crews/:crewId — general crew update (name + totem). Camel-in request
   // body; the snake_case totem_name/totem_emoji come back on the returned crew,
@@ -526,6 +528,25 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     } finally {
       if (_pendingSelectId === crewId) _pendingSelectId = null;
     }
+  },
+
+  refreshCrews: async () => {
+    const crewId = get().activeCrew?.id;
+    let crew: Crew | undefined;
+    try {
+      await get().loadCrews();
+      crew = get().crews.find((c) => c.id === crewId);
+    } catch (err) {
+      if (!crewId) throw err;
+      console.warn('crew list refresh failed; reading the open crew alone', err);
+    }
+    // The user switched crews while the list was out, or a select in flight brings its own answer.
+    if (!crewId || get().activeCrew?.id !== crewId || _pendingSelectId !== null) return;
+    // Not in the list: selectCrew asks for it by id, and forgets it on a 404 or 403.
+    if (!crew) return get().selectCrew(crewId);
+    set({ activeCrew: crew, crewMembers: crew.members ?? [], _cachedAt: Date.now(), _cachedCrewId: crewId });
+    // Fire and forget: a failed days read must not fail the refresh.
+    void Promise.resolve(get().loadCrewDays(crewId)).catch(() => {});
   },
 
   forgetCrew: (crewId: string) => {
