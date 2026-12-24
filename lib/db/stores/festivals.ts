@@ -430,6 +430,12 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
       return rows[0].n;
     },
 
+    /** The names of the given festivals in one query, as an id to name map. Deleted festivals keep their name here. */
+    async namesByIds(festivalIds: string[]): Promise<Map<string, string>> {
+      const { rows } = await pool.query('SELECT id, name FROM festivals WHERE id = ANY($1::text[])', [festivalIds]);
+      return new Map(rows.map((r: { id: string; name: string }) => [r.id, r.name]));
+    },
+
     async softDelete(festivalId: string) {
       await pool.query('UPDATE festivals SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL', [festivalId]);
     },

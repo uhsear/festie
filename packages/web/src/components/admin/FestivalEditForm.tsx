@@ -22,7 +22,7 @@ import {
 } from '@festie/shared/utils';
 import { colors } from '@festie/shared/tokens';
 import { pluralize } from '@festie/shared/utils/format';
-import type { FestivalIssue, SeriesFestival } from '@festie/shared/utils';
+import type { festivalRequiredErrors, FestivalIssue, SeriesFestival } from '@festie/shared/utils';
 import type { Artist } from '@festie/shared/types';
 import type { LineupDraft } from '@festie/shared/utils';
 import type { LineupInterestCounts, SetEngagementMap } from '@festie/shared/services';
@@ -62,6 +62,8 @@ interface FestivalEditFormProps {
   initialExpandedDays?: Set<string>;
   changes: { total: number; changedSetIds: Set<string>; newSetIds: Set<string> };
   issues: FestivalIssue[];
+  /** What a refused save still needs, beside each field; absent until a save is tried. */
+  requiredErrors?: ReturnType<typeof festivalRequiredErrors>;
   saving: boolean;
   /** The last save stored a weak geocode match for the venue. */
   venueGuessed?: boolean;
@@ -115,6 +117,7 @@ export default function FestivalEditForm({
   initialExpandedDays,
   changes,
   issues,
+  requiredErrors,
   saving,
   venueGuessed,
   savedDays,
@@ -494,7 +497,8 @@ export default function FestivalEditForm({
   const stages = formData.stages ?? NO_STAGES;
   const filtering = deferredQuery.trim() !== '';
   const total = changes.total;
-  const nameIssues = byKey.get('festival:name') ?? [];
+  const nameIssues = [...(requiredErrors?.name ? [requiredErrors.name] : []), ...(byKey.get('festival:name') ?? [])];
+  const describedBy = (...ids: (string | false | null | undefined)[]) => ids.filter(Boolean).join(' ') || undefined;
 
   const b2bField = (
     <label className="flex flex-col gap-1 text-sm font-medium text-text-primary md:col-span-2">
@@ -532,15 +536,19 @@ export default function FestivalEditForm({
             value={formData.name || ''}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
             disabled={identityLocked}
-            aria-describedby={identityLocked ? 'festival-identity-locked' : undefined}
+            aria-describedby={describedBy(identityLocked && 'festival-identity-locked', nameIssues.length > 0 && 'festival-name-error')}
             aria-invalid={nameIssues.length ? true : undefined}
             className={cn(inputBase, 'min-h-11', nameIssues.length > 0 && ERROR_RING)}
           />
-          {nameIssues.map((m, i) => (
-            <p key={i} className="mt-1 text-xs text-text-danger">
-              {m}
-            </p>
-          ))}
+          {nameIssues.length > 0 && (
+            <div id="festival-name-error">
+              {nameIssues.map((m, i) => (
+                <p key={i} className="mt-1 text-xs text-text-danger">
+                  {m}
+                </p>
+              ))}
+            </div>
+          )}
         </div>
         <div>
           <label htmlFor="festival-location" className="block text-sm font-medium text-text-primary mb-2">
@@ -553,9 +561,15 @@ export default function FestivalEditForm({
             value={formData.location || ''}
             onChange={(e) => setFormData({ ...formData, location: e.target.value })}
             disabled={identityLocked}
-            aria-describedby={identityLocked ? 'festival-identity-locked' : undefined}
-            className={cn(inputBase, 'min-h-11')}
+            aria-describedby={describedBy(identityLocked && 'festival-identity-locked', requiredErrors?.location && 'festival-location-error')}
+            aria-invalid={requiredErrors?.location ? true : undefined}
+            className={cn(inputBase, 'min-h-11', requiredErrors?.location && ERROR_RING)}
           />
+          {requiredErrors?.location && (
+            <p id="festival-location-error" className="mt-1 text-xs text-text-danger">
+              {requiredErrors.location}
+            </p>
+          )}
           {venueGuessed && (
             <p role="status" className="mt-1 text-xs text-accent-amber">
               {organizer ? 'We placed the venue from its address. Drag the pin if it is wrong.' : 'Venue location was guessed from the address. Check the map pin.'}
@@ -573,17 +587,24 @@ export default function FestivalEditForm({
         <label className="flex flex-col gap-1 text-sm font-medium text-text-primary md:col-span-2">
           Time zone
           <Select
+            id="festival-timeZone"
             aria-label="Festival time zone"
-            aria-describedby="festival-tz-hint"
+            aria-describedby={describedBy('festival-tz-hint', requiredErrors?.timeZone && 'festival-tz-error')}
+            aria-invalid={requiredErrors?.timeZone ? true : undefined}
             value={formData.timeZone || ''}
             onChange={(e) => setFormData({ ...formData, timeZone: e.target.value || null })}
-            className="w-auto"
+            className={cn('w-auto', requiredErrors?.timeZone && ERROR_RING)}
           >
             <option value="" disabled>
               Choose a time zone…
             </option>
             {timeZoneOptions}
           </Select>
+          {requiredErrors?.timeZone && (
+            <span id="festival-tz-error" className="text-xs font-normal text-text-danger">
+              {requiredErrors.timeZone}
+            </span>
+          )}
           <span id="festival-tz-hint" className="text-xs font-normal text-text-muted">Set times, countdowns and reminders use this zone.</span>
         </label>
         {organizer ? (
@@ -641,7 +662,7 @@ export default function FestivalEditForm({
         {(formData.stages || []).length === 0 && (
           <p className="mb-3 text-sm text-text-muted">No stages yet. Add one before you add artists.</p>
         )}
-        <div className="space-y-2">
+        <div className="space-y-4 sm:space-y-2">
           {(formData.stages || []).map((stage, i) => {
             const stageIssues = byKey.get(`stage:${stage.id}`) ?? byKey.get(`stage#${i}`) ?? [];
             return (
@@ -650,7 +671,7 @@ export default function FestivalEditForm({
                 data-issue-key={`stage:${stage.id}`}
                 data-issue={stageIssues.length ? 'true' : undefined}
               >
-                <div className="flex gap-2 items-end">
+                <div className="flex flex-wrap gap-2 items-end sm:flex-nowrap">
                   <input
                     type="text"
                     placeholder="Stage name"
@@ -658,7 +679,7 @@ export default function FestivalEditForm({
                     aria-invalid={stageIssues.length ? true : undefined}
                     value={stage.name}
                     onChange={(e) => handleStageName(i, e.target.value)}
-                    className={cn(inputBase, 'flex-1 min-w-0 min-h-11', stageIssues.length > 0 && ERROR_RING)}
+                    className={cn(inputBase, 'flex-1 basis-full sm:basis-0 min-w-0 min-h-11', stageIssues.length > 0 && ERROR_RING)}
                   />
                   <input
                     type="color"
@@ -670,7 +691,7 @@ export default function FestivalEditForm({
                   <button
                     onClick={() => handleRemoveStage(stage.id)}
                     aria-label={`Remove stage ${stage.name || 'new stage'}`}
-                    className="px-2 py-2 min-h-11 shrink-0 rounded-xl bg-accent-coral/20 text-text-danger hover:bg-accent-coral/30 transition-colors text-sm"
+                    className="ml-auto px-2 py-2 min-h-11 shrink-0 rounded-xl bg-accent-coral/20 text-text-danger hover:bg-accent-coral/30 transition-colors text-sm"
                   >
                     Remove
                   </button>
