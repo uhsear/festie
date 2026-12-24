@@ -11,7 +11,7 @@ import type { Coord, Pursuit } from './geo';
 import { humanizeAmenityType } from './mapAuthoring';
 import type { FestivalCamera, MapPin } from './mapPins';
 import type { MeetingPointPrefillSearch } from './meetingPointSearch';
-import type { AmenityType, PeerLocation, SosEntry, Stage } from '../types/domain';
+import type { AmenityType, FestivalSet, PeerLocation, SosEntry, Stage } from '../types/domain';
 
 /** Location state shared by web and mobile maps. */
 export type GeoState = 'idle' | 'locating' | 'denied' | 'unavailable' | 'on';
@@ -55,13 +55,14 @@ export const NEAREST_AMENITY_TYPES: AmenityType[] = ['medical', 'water', 'toilet
 
 /**
  * The types on the map's chip row, in order: the three Nearest types always, so a miss can
- * say so, then the other mapped types. Read-only has no Nearest, so it lists mapped types only.
+ * say so, then the other mapped types. Read-only has no Nearest, so it lists mapped types only, and
+ * no first aid: that is always drawn, so without a route its chip would do nothing.
  */
 export function amenityChipTypes(amenityPins: readonly MapPin[], { readOnly }: { readOnly: boolean }): AmenityType[] {
   if (amenityPins.length === 0) return [];
   const mapped = (type: AmenityType) => amenityPins.some((p) => p.amenityType === type);
   return [
-    ...NEAREST_AMENITY_TYPES.filter((type) => !readOnly || mapped(type)),
+    ...NEAREST_AMENITY_TYPES.filter((type) => !readOnly || (type !== 'medical' && mapped(type))),
     ...MAP_AMENITY_CATEGORIES.filter((type) => !NEAREST_AMENITY_TYPES.includes(type) && mapped(type)),
   ];
 }
@@ -137,15 +138,18 @@ export interface MapPlace {
   kind: MapPlaceKind;
   /** pin.label */
   name: string;
-  /** 'Stage' | 'Meeting point' | humanizeAmenityType(type) */
+  /** 'Stage' | 'Meeting point' | humanizeAmenityType(type), or a group's stage names */
   kindLabel: string;
   coord: Coord;
   amenityType?: AmenityType;
+  /** Stages with no spot yet: `coord` is a placeholder, so nothing may lead to it. */
+  isGroup?: true;
 }
 
 export function placeFromPin(pin: MapPin): MapPlace {
   const kindLabel =
-    pin.kind === 'stage' ? 'Stage' : pin.kind === 'meeting-point' ? 'Meeting point' : humanizeAmenityType(pin.amenityType ?? '');
+    pin.memberNames?.join(', ') ??
+    (pin.kind === 'stage' ? 'Stage' : pin.kind === 'meeting-point' ? 'Meeting point' : humanizeAmenityType(pin.amenityType ?? ''));
   return {
     id: pin.id,
     kind: pin.kind,
@@ -153,6 +157,7 @@ export function placeFromPin(pin: MapPin): MapPlace {
     kindLabel,
     coord: { latitude: pin.latitude, longitude: pin.longitude },
     ...(pin.amenityType ? { amenityType: pin.amenityType } : {}),
+    ...(pin.memberIds ? { isGroup: true as const } : {}),
   };
 }
 
@@ -188,6 +193,22 @@ function externalMapUrl(coord: Coord): string {
 export function placeShareText(place: MapPlace): string {
   const kind = place.name.trim().toLowerCase() === place.kindLabel.toLowerCase() ? '' : ` (${place.kindLabel})`;
   return `${place.name}${kind}: ${externalMapUrl(place.coord)}`;
+}
+
+/**
+ * The day to open the lineup on for one stage's sets: the chosen day when the stage has a set then, else
+ * its first day with one. Null when the stage has no set, or is the only stage: the lineup ignores that filter.
+ */
+export function stageLineupDay(
+  stageId: string,
+  stageCount: number,
+  sets: readonly Pick<FestivalSet, 'stageId' | 'dayIndex'>[],
+  selectedDay: number,
+): number | null {
+  if (stageCount < 2) return null;
+  const days = sets.flatMap((s) => (s.stageId === stageId && s.dayIndex !== undefined ? [s.dayIndex] : []));
+  if (days.length === 0) return null;
+  return days.includes(selectedDay) ? selectedDay : Math.min(...days);
 }
 
 /** The place's walking line, `4 min walk · 310 m`, or null when there is no fix. */
@@ -419,12 +440,14 @@ export const COMPASS_COPY = {
 export const MAP_COPY = {
   showWay: 'Show the way',
   setMeetingPoint: 'Set as meeting point',
+  stageSets: "See this stage's sets",
   share: 'Share',
   copied: 'Copied',
   copyFailed: 'Could not copy the link.',
   close: 'Close',
   stopShowingWay: 'Stop showing the way',
   showMyLocation: 'Show my location',
+  mapCredits: 'Map credits',
   nearest: 'Nearest',
   call911: 'Call 911',
   tryAgain: 'Try again',

@@ -12,6 +12,7 @@ import {
   extractMeetingPointPins,
   extractStagePins,
   extractAmenityPins,
+  groupStagePins,
   extractZones,
   zonesGeoJSON,
   zoneLabels,
@@ -117,6 +118,8 @@ interface MapMarker {
   icon?: string;
   /** Amenity category: the document draws first aid larger. */
   amenityType?: AmenityType;
+  /** Stages with no spot yet, drawn as one marker with its whole label. */
+  group?: true;
 }
 
 /** A peer/SOS marker pushed into the WebView via window.__festieSetPeers. */
@@ -402,7 +405,14 @@ export default function OfflineMap({
 
   const pins = useMemo(() => extractMeetingPointPins(meetingPoints), [meetingPoints]);
   // Stage + amenity pins from the festival's map data (Phase A/B contract).
-  const stagePins = useMemo(() => extractStagePins(festival), [festival]);
+  // `placedStages` leaves out stages whose spot is not known yet: `stagePins` holds one group pin for those.
+  const groupColor = t.colors.border.default;
+  const { stagePins, placedStages } = useMemo(() => {
+    const all = extractStagePins(festival);
+    if (inEditor) return { stagePins: all, placedStages: all };
+    const { placed, groups } = groupStagePins(all);
+    return { stagePins: [...placed, ...groups.map((g) => ({ ...g, color: groupColor }))], placedStages: placed };
+  }, [festival, inEditor, groupColor]);
   const amenityPins = useMemo(() => extractAmenityPins(festival?.mapConfig), [festival]);
   // Zone polygons (Phase 4A): filled translucent areas drawn UNDER the markers.
   const zones = useMemo(() => extractZones(festival?.mapConfig), [festival]);
@@ -433,6 +443,7 @@ export default function OfflineMap({
         latitude: s.latitude,
         longitude: s.longitude,
         color: s.color || colors.accent.aqua,
+        ...(s.memberIds ? { group: true as const } : {}),
       });
     }
     for (const a of drawnAmenityPins) {
@@ -487,7 +498,7 @@ export default function OfflineMap({
       // Peer low-power flag (#5): only cue a live (non-stale) peer in battery-saver mode.
       const lowPower = stale ? false : p.lowPower === true;
       const windowLabel = stale ? null : formatShareWindow(p.expiresAt, now);
-      const near = nearStageName({ latitude: p.lat, longitude: p.lng }, stagePins);
+      const near = nearStageName({ latitude: p.lat, longitude: p.lng }, placedStages);
       const base = stale ? `last seen ${age}` : `live · ${age}`;
       items.push({
         id: `peer:${p.userId}`,
@@ -519,7 +530,7 @@ export default function OfflineMap({
       }
     }
     return items;
-  }, [peers, sosList, now, stagePins]);
+  }, [peers, sosList, now, placedStages]);
 
   // Meeting points present but without coords — listed so they're never lost,
   // even though they can't be plotted.
@@ -1478,7 +1489,7 @@ export default function OfflineMap({
       return;
     }
     if (phase !== 'map' || !webRef.current || focusedPinRef.current === focusPinId) return;
-    const pin = stagePins.find((p) => p.id === focusPinId);
+    const pin = stagePins.find((p) => p.id === focusPinId || p.memberIds?.includes(focusPinId));
     if (!pin) return;
     focusedPinRef.current = focusPinId;
     focusZoomRef.current = 17;
@@ -1512,24 +1523,6 @@ export default function OfflineMap({
     }, [overlayOpen, placing, place, togglePlacement, closePlace, closePursue]),
   );
 
-  // "Find me": fly to the fix the shared watch already holds. With none yet, start
-  // the watch and finish the tap when the first fix lands; denied or unavailable
-  // shows the same location notice (with Try again) as Nearest.
-  // A fix far from the grounds still gets the dot, plus a notice with a way back
-  // (the offline basemap covers only the venue, so the map there is blank).
-  const flyToSelf = useCallback(
-    (fix: SelfFix) => {
-      flyTo(fix.longitude, fix.latitude, 16);
-      setFarNoticeM(farNoticeDistanceM(fix, camera, fix.accuracyM));
-    },
-    [flyTo, camera],
-  );
-  // A more accurate fix can move the user back in range: refresh or clear the shown notice.
-  useEffect(() => {
-    if (!selfCoord) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- a fresh fix refreshes or clears the far-from-festival notice
-    setFarNoticeM((m) => (m === null ? null : farNoticeDistanceM(selfCoord, camera, selfCoord.accuracyM)));
-  }, [selfCoord, camera]);
   const showFestival = useCallback(() => {
     setFarNoticeM(null);
     if (camera.bounds) {
@@ -1543,6 +1536,26 @@ export default function OfflineMap({
     }
     if (camera.center) flyTo(camera.center.longitude, camera.center.latitude, 15, true);
   }, [camera, flyTo]);
+  // "Find me": fly to the fix the shared watch already holds. With none yet, start
+  // the watch and finish the tap when the first fix lands; denied or unavailable
+  // shows the same location notice (with Try again) as Nearest.
+  // A fix far from the grounds shows the festival and a notice instead: the offline
+  // basemap covers only the venue, so the map around the user would be blank.
+  const flyToSelf = useCallback(
+    (fix: SelfFix) => {
+      const farM = farNoticeDistanceM(fix, camera, fix.accuracyM);
+      if (farM === null) flyTo(fix.longitude, fix.latitude, 16);
+      else showFestival();
+      setFarNoticeM(farM); // after showFestival, which clears it
+    },
+    [flyTo, showFestival, camera],
+  );
+  // A more accurate fix can move the user back in range: refresh or clear the shown notice.
+  useEffect(() => {
+    if (!selfCoord) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a fresh fix refreshes or clears the far-from-festival notice
+    setFarNoticeM((m) => (m === null ? null : farNoticeDistanceM(selfCoord, camera, selfCoord.accuracyM)));
+  }, [selfCoord, camera]);
   const recenterToMe = useCallback(() => {
     if (selfCoord) {
       flyToSelf(selfCoord);
@@ -1616,7 +1629,7 @@ export default function OfflineMap({
       ...pins.map<FallbackRow>((pin) => ({ kind: 'point', pin })),
       ...uncoordedPoints.map<FallbackRow>((point) => ({ kind: 'uncoorded', point })),
     ]);
-    add('Stages', listedStages.map((pin) => ({ kind: 'place', pin, glyph: false })));
+    add('Stages', listedStages.map((pin) => ({ kind: 'place', pin, sub: pin.memberNames?.join(', '), glyph: false })));
     for (const [category, group] of amenityGroups) {
       add(`Amenities · ${category}`, group.map((pin) => ({ kind: 'place', pin, sub: category, glyph: true })));
     }
@@ -1673,9 +1686,10 @@ export default function OfflineMap({
       return d === '—' ? null : `${d} away`;
     };
     // Stage and amenity rows open the offline compass at the pin, like meeting-point rows. A read-only
-    // festival's places are text: only its SOS and live people can still be walked to.
+    // festival's places are text: only its SOS and live people can still be walked to. So are stages with no
+    // spot yet, and their placeholder point has no distance to show.
     const placeRow = (pin: Pin, sub: string | undefined, leading: ReactNode) => {
-      const detail = [sub, awayFrom(pin)].filter(Boolean).join(' · ');
+      const detail = [sub, pin.memberIds ? null : awayFrom(pin)].filter(Boolean).join(' · ');
       const name = `${pin.label}${detail ? ', ' + detail : ''}`;
       const body = (
         <>
@@ -1686,6 +1700,7 @@ export default function OfflineMap({
           </View>
         </>
       );
+      if (pin.memberIds) return <View style={styles.row} accessible accessibilityLabel={name}>{body}</View>;
       if (readOnly) return <View style={styles.row} accessible accessibilityLabel={name}>{body}</View>;
       return (
         <AppPressable
@@ -1973,7 +1988,7 @@ export default function OfflineMap({
                   accessibilityLabel={findsNearest(type) ? MAP_COPY.nearestWayLabel(name) : `Show ${name} on map`}
                 >
                   <AmenityIcon type={type} size={t.iconSize.sm} color={amenityGlyph(type, theme).color} />
-                  <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  <Text style={[styles.chipText, on ? styles.chipTextOn : null]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                     {name}
                   </Text>
                 </AppPressable>
@@ -2093,21 +2108,28 @@ export default function OfflineMap({
             </AppPressable>
           ) : null}
 
-          {/* The way back to the whole site, above the credit (24 high) and the zoom buttons (88) when they show. */}
-          {interactive && cameraAway && farNoticeM === null && (camera.bounds || camera.center) ? (
+          {/* The way back to the whole site: level with the locate button, or above the credit (24 high) and
+              the zoom buttons (88) when they show. */}
+          {interactive && cameraAway && (camera.bounds || camera.center) ? (
             <AppPressable
               testID="map-show-festival"
               style={[
                 styles.recenterFab,
-                styles.showFestivalFab,
-                { bottom: styles.showFestivalFab.bottom + coveredBottom + (zoomButtons ? 88 + t.spacing[3] : 0) },
+                styles.showFestivalPill,
+                {
+                  bottom: zoomButtons
+                    ? t.spacing[5] + 24 + 88 + 2 * t.spacing[3] + coveredBottom
+                    : styles.recenterFab.bottom + fabInset,
+                },
               ]}
               onPress={showFestival}
               activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel={MAP_COPY.showFestival}
             >
-              <Ionicons name="scan-outline" size={t.iconSize.md} color={t.colors.text.primary} />
+              <Text style={styles.showFestivalText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {MAP_COPY.showFestival + '\u00A0'}
+              </Text>
             </AppPressable>
           ) : null}
 
@@ -2305,15 +2327,6 @@ export default function OfflineMap({
                     maxFontSizeMultiplier={MAX_FONT_SCALE}
                   />
                 ) : null}
-                {!nearestNotice && farNoticeM !== null ? (
-                  <Button
-                    label={MAP_COPY.showFestival}
-                    size="sm"
-                    variant="secondary"
-                    onPress={showFestival}
-                    maxFontSizeMultiplier={MAX_FONT_SCALE}
-                  />
-                ) : null}
               </View>
             ) : null}
             {onMapPress && authoringMode === 'off' && placing ? (
@@ -2377,11 +2390,16 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.secondary,
     ...elevation.low,
   },
-  // The same round control in the bottom-left corner.
-  showFestivalFab: {
+  // The same surface as a worded pill at the left edge.
+  showFestivalPill: {
     left: t.spacing[4],
     right: 'auto',
-    bottom: t.spacing[5] + 24 + t.spacing[3],
+    width: 'auto',
+    paddingHorizontal: t.spacing[4],
+  },
+  showFestivalText: {
+    ...typeStyle('caption', 600),
+    color: t.colors.text.primary,
   },
   // No insets: the button's own centring places an absolute child in its exact centre.
   locateDot: {
@@ -2522,10 +2540,14 @@ const useStyles = makeStyles((t) => ({
   },
   chipOn: {
     borderColor: t.colors.accent.aqua,
+    backgroundColor: t.colors.ring.aqua,
   },
   chipText: {
     ...typeStyle('caption', 600),
     color: t.colors.text.primary,
+  },
+  chipTextOn: {
+    color: t.colors.accent.aqua,
   },
   // Tap-to-create hint, centred in the top slot, non-interactive.
   mapHint: {

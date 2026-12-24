@@ -44,6 +44,9 @@ export interface MapPin {
   color?: string;
   /** Amenity category (only on `kind: 'amenity'`) — selects icon/color. */
   amenityType?: AmenityType;
+  /** The stages behind a `groupStagePins` group (only on a group). */
+  memberIds?: string[];
+  memberNames?: string[];
   latitude: number;
   longitude: number;
 }
@@ -123,6 +126,40 @@ export function extractStagePins(festival?: (Festival & { stages?: Stage[] }) | 
     });
   }
   return pins;
+}
+
+/**
+ * Splits stage pins into `placed` ones and `groups` of stages that share exactly one point. Such a point is
+ * a placeholder from before the site layout is known, so a group is one pin that claims no stage's place.
+ * For the crew map only: an editor must show each pin to move it.
+ */
+export function groupStagePins(stagePins: readonly MapPin[]): { placed: MapPin[]; groups: MapPin[] } {
+  const bySpot = new Map<string, MapPin[]>();
+  for (const pin of stagePins) {
+    const spot = `${pin.latitude},${pin.longitude}`;
+    const sharing = bySpot.get(spot);
+    if (sharing) sharing.push(pin);
+    else bySpot.set(spot, [pin]);
+  }
+  const placed: MapPin[] = [];
+  const groups: MapPin[] = [];
+  for (const members of bySpot.values()) {
+    const first = members[0]!;
+    if (members.length === 1) {
+      placed.push(first);
+      continue;
+    }
+    groups.push({
+      id: `stages:${first.id}`,
+      kind: 'stage',
+      label: `${members.length} stages, spots not set yet`,
+      latitude: first.latitude,
+      longitude: first.longitude,
+      memberIds: members.map((m) => m.id),
+      memberNames: members.map((m) => m.label),
+    });
+  }
+  return { placed, groups };
 }
 
 /**

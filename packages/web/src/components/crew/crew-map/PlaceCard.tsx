@@ -2,17 +2,22 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useEffect, useRef, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { X } from 'lucide-react';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
+import { useFestivalUIStore } from '@festie/shared/stores/festivalUIStore';
 import {
   MAP_COPY,
   locationPromptCopy,
   placeShareText,
   placeWalkLine,
+  stageLineupDay,
   type Coord,
   type GeoState,
   type MapPlace,
 } from '@festie/shared/utils';
-import Button from '../../ui/Button';
+import Button, { buttonClasses } from '../../ui/Button';
 
 interface Props {
   place: MapPlace;
@@ -43,8 +48,25 @@ export default function PlaceCard({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [copyState, setCopyState] = useState<'copied' | 'failed' | null>(null);
 
+  // Stages with no spot yet have nowhere to lead to, so their card is as inert as on an ended festival.
+  const readOnly = useFestivalReadOnly() || !!place.isGroup;
+  const sets = useFestivalDataStore((s) => s.sets);
+  const stageCount = useFestivalDataStore((s) => s.stages.length);
+  const selectedDay = useFestivalUIStore((s) => s.selectedDay);
+  // On an ended festival the lineup is the one thing left to do with a stage.
+  const lineupDay =
+    place.kind === 'stage' && readOnly ? stageLineupDay(place.id, stageCount, sets, selectedDay) : null;
+  const showStageSets = (day: number) => {
+    const { clearScheduleFilters, setActiveStages, setSelectedDay } = useFestivalUIStore.getState();
+    clearScheduleFilters(); // a saved search or My picks could leave the list empty
+    setActiveStages([place.id]);
+    setSelectedDay(day);
+  };
+
   useEffect(() => {
-    cardRef.current?.querySelector<HTMLButtonElement>('[data-show-way]')?.focus();
+    const card = cardRef.current;
+    // An ended festival's amenity has no action, so its first button is Close.
+    (card?.querySelector<HTMLElement>('[data-first-action]') ?? card?.querySelector('button'))?.focus();
   }, [place.kind, place.id]);
 
   useEffect(() => {
@@ -99,8 +121,8 @@ export default function PlaceCard({
           <p className="line-clamp-2 break-words text-sm font-semibold text-text-primary" title={place.name}>
             {place.name}
           </p>
-          <p className="text-xs text-text-secondary">{place.kindLabel}</p>
-          {walkLine ? (
+          {lineupDay === null && <p className="text-xs text-text-secondary">{place.kindLabel}</p>}
+          {readOnly ? null : walkLine ? (
             <p className="text-xs text-text-secondary">{walkLine}</p>
           ) : (
             <button
@@ -121,23 +143,35 @@ export default function PlaceCard({
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-2">
-        <Button data-show-way size="sm" className="min-h-11" onClick={onShowWay}>
-          {MAP_COPY.showWay}
-        </Button>
-        {onSetMeetingPoint && place.kind !== 'meeting-point' && (
-          <Button variant="secondary" size="sm" className="min-h-11" onClick={() => onSetMeetingPoint(place)}>
-            {MAP_COPY.setMeetingPoint}
+      {lineupDay !== null && (
+        <Link
+          to="/cards"
+          data-first-action
+          onClick={() => showStageSets(lineupDay)}
+          className={buttonClasses({ variant: 'secondary', size: 'sm', className: 'mt-1' })}
+        >
+          {MAP_COPY.stageSets}
+        </Link>
+      )}
+      {!readOnly && (
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <Button data-first-action size="sm" className="min-h-11" onClick={onShowWay}>
+            {MAP_COPY.showWay}
           </Button>
-        )}
-        <Button variant="secondary" size="sm" className="min-h-11" onClick={share}>
-          {MAP_COPY.share}
-        </Button>
-        {/* Always mounted so the result is announced: a live region inserted with its text is often skipped. */}
-        <span role="status" className={copyState ? 'text-xs text-text-secondary' : 'sr-only'}>
-          {copyState ? (copyState === 'copied' ? MAP_COPY.copied : MAP_COPY.copyFailed) : ''}
-        </span>
-      </div>
+          {onSetMeetingPoint && place.kind !== 'meeting-point' && (
+            <Button variant="secondary" size="sm" className="min-h-11" onClick={() => onSetMeetingPoint(place)}>
+              {MAP_COPY.setMeetingPoint}
+            </Button>
+          )}
+          <Button variant="secondary" size="sm" className="min-h-11" onClick={share}>
+            {MAP_COPY.share}
+          </Button>
+          {/* Always mounted so the result is announced: a live region inserted with its text is often skipped. */}
+          <span role="status" className={copyState ? 'text-xs text-text-secondary' : 'sr-only'}>
+            {copyState ? (copyState === 'copied' ? MAP_COPY.copied : MAP_COPY.copyFailed) : ''}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

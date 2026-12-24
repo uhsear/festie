@@ -10,7 +10,7 @@ import {
   humanizeAmenityType,
   type MapPin as Pin,
 } from '@festie/shared/utils';
-import type { GlMarker, GlRefObject, MapRefObject, MapStatus } from './mapDom';
+import { asMarkerButton, type GlMarker, type GlRefObject, type MapRefObject, type MapStatus } from './mapDom';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -74,22 +74,9 @@ export function useAmenityMarkers(
       el.className = 'festie-amenity-marker';
       el.style.setProperty('--amenity-color', amenityGlyph(p.amenityType).color);
       el.setAttribute('aria-label', `${p.amenityType ? humanizeAmenityType(p.amenityType) : 'Amenity'}: ${p.label}`);
-      el.setAttribute('role', 'button');
-      el.setAttribute('tabindex', '0');
+      asMarkerButton(el, selectRef.current && (() => selectRef.current?.(p)));
       el.append(amenityIconElement(p.amenityType));
       const marker = new gl.Marker({ element: el }).setLngLat([p.longitude, p.latitude]).addTo(map);
-      if (selectRef.current) {
-        el.addEventListener('click', (e) => {
-          e.stopPropagation();
-          selectRef.current?.(p);
-        });
-        el.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            selectRef.current?.(p);
-          }
-        });
-      }
       markersRef.current.push(marker);
       discsRef.current.push({ pin: p, el });
     }

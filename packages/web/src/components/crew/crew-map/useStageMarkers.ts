@@ -3,11 +3,11 @@
 
 import { useEffect, useRef, type MutableRefObject } from 'react';
 import type { MapPin as Pin } from '@festie/shared/utils';
-import type { GlMarker, GlRefObject, MapRefObject, MapStatus } from './mapDom';
+import { asMarkerButton, type GlMarker, type GlRefObject, type MapRefObject, type MapStatus } from './mapDom';
 
 /**
- * Stage markers (festival-mapped; stage-colored, labelled). Rebuilt when a
- * stage's coord/color changes (via `stagesKey`); the pin array is read through a
+ * Stage markers (festival-mapped; stage-colored, labelled). Rebuilt when any
+ * stage pin field changes (via `stagesKey`); the pin array is read through a
  * ref so the deps stay honest (`[status, stagesKey]`). A tap or Enter/Space calls
  * `onSelectPlace`; without it (authoring) the marker adds no listener, so a tap
  * still reaches the map click.
@@ -40,28 +40,17 @@ export function useStageMarkers(
       // Tint the marker with the stage's own brand color (falls back to the CSS
       // default in the stylesheet when absent).
       if (p.color) el.style.setProperty('--stage-color', p.color);
-      el.setAttribute('aria-label', `Stage: ${p.label}`);
-      el.setAttribute('role', 'button');
-      el.setAttribute('tabindex', '0');
+      el.setAttribute('aria-label', p.memberIds ? p.label : `Stage: ${p.label}`);
+      asMarkerButton(el, selectRef.current && (() => selectRef.current?.(p)));
       // A small always-on label tag so stages read at a glance, distinct from the
       // coral meeting dots + aqua peer discs. Text via textContent (injection-safe).
       const tag = document.createElement('span');
       tag.className = 'festie-stage-tag';
       tag.textContent = p.label;
+      // A group's label is a sentence of known length: cut at a stage name's width it would lose its point.
+      if (p.memberIds) tag.style.maxInlineSize = 'none';
       el.appendChild(tag);
       const marker = new gl.Marker({ element: el }).setLngLat([p.longitude, p.latitude]).addTo(map);
-      if (selectRef.current) {
-        el.addEventListener('click', (e) => {
-          e.stopPropagation();
-          selectRef.current?.(p);
-        });
-        el.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            selectRef.current?.(p);
-          }
-        });
-      }
       markersRef.current.push(marker);
     }
   }, [status, stagesKey, mapRef, glRef, markersRef]);

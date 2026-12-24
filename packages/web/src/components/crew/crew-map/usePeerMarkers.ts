@@ -15,6 +15,7 @@ import {
 } from '@festie/shared/utils';
 import type { PeerLocation } from '@festie/shared/types';
 import {
+  asMarkerButton,
   popupContent,
   relAge,
   subEl,
@@ -30,6 +31,8 @@ interface PeerEntry {
   el: HTMLElement;
   popup: ReturnType<GlMarker['getPopup']>;
   target: PursueTarget;
+  /** What the marker shows now, so a peer that did not change skips the DOM writes. */
+  signature: string;
 }
 
 /**
@@ -89,27 +92,37 @@ export function usePeerMarkers(
         label: name,
         coord: { latitude: peer.lat, longitude: peer.lng },
       };
+      const batteryLabel = !stale ? (formatBatteryLabel(peer.battery) ?? null) : null;
+      const lowPower = !stale && peer.lowPower === true;
+      const windowLabel = !stale ? formatShareWindow(peer.expiresAt, now) : null;
+      const signature = JSON.stringify([
+        peer.lat,
+        peer.lng,
+        name,
+        initials,
+        stale,
+        rel,
+        nearCopy,
+        peer.heading,
+        peer.accuracy,
+        batteryLabel,
+        lowPower,
+        windowLabel,
+      ]);
       let entry = entriesRef.current.get(peer.userId);
       if (!entry) {
         const el = document.createElement('div');
-        el.setAttribute('role', 'button');
-        el.setAttribute('tabindex', '0');
         const popup = new gl.Popup({ offset: 16, closeButton: false });
         const marker = new gl.Marker({ element: el }).setLngLat([peer.lng, peer.lat]).setPopup(popup).addTo(map);
-        const created: PeerEntry = { marker, el, popup, target };
+        const created: PeerEntry = { marker, el, popup, target, signature: '' };
         entry = created;
         // Click/Enter selects this peer as the pursue target (arrow + ETA toward
         // them). Tapping the same target again clears it (handled in selectPursue).
-        el.addEventListener('click', () => selectPursue(created.target));
-        el.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            marker.togglePopup();
-            selectPursue(created.target);
-          }
-        });
+        asMarkerButton(el, () => selectPursue(created.target), marker);
         entriesRef.current.set(peer.userId, entry);
       }
+      if (entry.signature === signature) continue;
+      entry.signature = signature;
       entry.target = target;
       entry.marker.setLngLat([peer.lng, peer.lat]);
       const el = entry.el;
@@ -144,13 +157,11 @@ export function usePeerMarkers(
       // Phase 4C popup chips: heading arrow, battery ("8% — regroup"), and the
       // remaining share window ("sharing ends in Nm"). Each omitted when absent.
       const headingLabel = arrowGlyph ? subEl(`Heading ${arrowGlyph}`) : null;
-      const batteryLabel = !stale ? (formatBatteryLabel(peer.battery) ?? null) : null;
       const batteryEl = batteryLabel ? subEl(`Battery ${batteryLabel}`) : null;
       // Low-power cue (#5): mirrors the mobile OfflineMap "Low power" chip —
       // shown next to the battery chip when the sharer's device is in battery-saver
       // mode. Omitted for stale peers and when the flag is absent.
-      const lowPowerEl = !stale && peer.lowPower === true ? subEl('Low power') : null;
-      const windowLabel = !stale ? formatShareWindow(peer.expiresAt, now) : null;
+      const lowPowerEl = lowPower ? subEl('Low power') : null;
       const windowEl = windowLabel ? subEl(windowLabel) : null;
       entry.popup.setDOMContent(
         popupContent([

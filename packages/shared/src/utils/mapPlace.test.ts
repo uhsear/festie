@@ -12,6 +12,7 @@ import {
   placeShareText,
   placeTargetId,
   stageCoord,
+  stageLineupDay,
   walkToStage,
   isFixRecent,
   metersPerPixel,
@@ -78,6 +79,14 @@ describe('placeFromPin', () => {
     expect(atm.coord).toEqual(at);
     expect(placeTargetId(atm)).toBe('place:amenity:a');
   });
+
+  it('names the stages of a group and marks it, and marks nothing else', () => {
+    const group: MapPin = {
+      id: 'stages:a', kind: 'stage', label: '2 stages, spots not set yet', memberIds: ['a', 'b'], memberNames: ['Basscon', 'Mutate'], ...at,
+    };
+    expect(placeFromPin(group)).toMatchObject({ name: group.label, kindLabel: 'Basscon, Mutate', isGroup: true });
+    expect(placeFromPin({ id: 's', kind: 'stage', label: 'Main', ...at })).not.toHaveProperty('isGroup');
+  });
 });
 
 describe('placeShareText', () => {
@@ -100,6 +109,27 @@ describe('placeShareText', () => {
   });
 });
 
+describe('stageLineupDay', () => {
+  const sets = [
+    { stageId: 'main', dayIndex: 2 },
+    { stageId: 'main', dayIndex: 1 },
+    { stageId: 'side', dayIndex: 0 },
+    { stageId: 'tba' },
+  ];
+
+  it('keeps the chosen day when the stage plays then, else takes its first day', () => {
+    expect(stageLineupDay('main', 2, sets, 2)).toBe(2);
+    expect(stageLineupDay('main', 2, sets, 0)).toBe(1);
+    expect(stageLineupDay('side', 2, sets, 2)).toBe(0);
+  });
+
+  it('is null for a stage with no set on a day, and for the only stage', () => {
+    expect(stageLineupDay('empty', 2, sets, 0)).toBeNull();
+    expect(stageLineupDay('tba', 2, sets, 0)).toBeNull();
+    expect(stageLineupDay('main', 1, sets, 2)).toBeNull();
+  });
+});
+
 describe('amenity chips', () => {
   const pin = (id: string, amenityType: MapPin['amenityType']): MapPin => ({
     id,
@@ -114,7 +144,9 @@ describe('amenity chips', () => {
 
   it('lists the three Nearest types first, then only the mapped types', () => {
     expect(amenityChipTypes(pins, { readOnly: false })).toEqual(['medical', 'water', 'toilet', 'food', 'charging']);
-    expect(amenityChipTypes(pins, { readOnly: true })).toEqual(['medical', 'water', 'food', 'charging']);
+    // First aid is always drawn and read-only has no route, so its chip would do nothing.
+    expect(amenityChipTypes(pins, { readOnly: true })).toEqual(['water', 'food', 'charging']);
+    expect(amenityChipTypes([pin('m', 'medical')], { readOnly: true })).toEqual([]);
     expect(amenityChipTypes([], { readOnly: false })).toEqual([]);
   });
 

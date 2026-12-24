@@ -1,7 +1,24 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
+import { useFestivalUIStore } from '@festie/shared/stores/festivalUIStore';
 import { placeShareText, type MapPlace } from '@festie/shared/utils';
 import PlaceCard from './PlaceCard';
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, children, onClick, ...rest }: { to: string; children: React.ReactNode; onClick?: () => void }) => (
+    <a
+      href={to}
+      onClick={(e) => {
+        e.preventDefault(); // jsdom cannot navigate
+        onClick?.();
+      }}
+      {...rest}
+    >
+      {children}
+    </a>
+  ),
+}));
 
 const stage: MapPlace = {
   id: 's1',
@@ -32,6 +49,44 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+describe('PlaceCard on an ended festival', () => {
+  beforeEach(() => {
+    useFestivalDataStore.setState({
+      currentFestival: { id: 'f1', archivedAt: '2026-12-01T00:00:00.000Z' } as never,
+      stages: [{ id: 's1' }, { id: 's2' }] as never,
+      sets: [{ id: 'a', stageId: 's1', dayIndex: 1 }] as never,
+    });
+    useFestivalUIStore.setState({ selectedDay: 0, onlyMine: true, searchQuery: 'x', activeGenres: ['house'], activeStages: [] });
+  });
+  afterEach(() =>
+    act(() => {
+      useFestivalDataStore.setState({ currentFestival: null, stages: [], sets: [] });
+      useFestivalUIStore.setState({ selectedDay: 0, onlyMine: false, searchQuery: '', activeGenres: [], activeStages: [] });
+    }),
+  );
+
+  it('offers only the sets of a stage, on a day it plays, with no other filter left', () => {
+    renderCard();
+    expect(screen.queryAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Close']);
+    expect(screen.queryByText('Stage')).toBeNull();
+    expect(screen.queryByText(/walk/)).toBeNull();
+    const link = screen.getByRole('link', { name: "See this stage's sets" });
+    expect(link).toHaveFocus();
+    expect(link).toHaveAttribute('href', '/cards');
+    fireEvent.click(link);
+    expect(useFestivalUIStore.getState()).toMatchObject({
+      selectedDay: 1, activeStages: ['s1'], onlyMine: false, searchQuery: '', activeGenres: [],
+    });
+  });
+
+  it('is a name and a type for a place with no sets, and focuses Close', () => {
+    renderCard({ place: { ...stage, id: 'aid', kind: 'amenity', name: 'First aid', kindLabel: 'Medical' } });
+    expect(screen.getByText('Medical')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
+});
+
 describe('PlaceCard', () => {
   it('shows the name, kind and walk line, and focuses Show the way', () => {
     renderCard();
@@ -39,6 +94,15 @@ describe('PlaceCard', () => {
     expect(screen.getByText('Stage')).toBeInTheDocument();
     expect(screen.getByText(/min walk · \d+ m/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show the way' })).toHaveFocus();
+  });
+
+  it('gives stages with no spot yet their names and Close only', () => {
+    renderCard({
+      place: { ...stage, id: 'stages:s1', name: '3 stages, spots not set yet', kindLabel: 'Basscon, Mutate, Unreal', isGroup: true },
+    });
+    expect(screen.getByRole('dialog')).toHaveTextContent(/^3 stages, spots not set yetBasscon, Mutate, Unreal$/);
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Close']);
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
   });
 
   it('sits above the map attribution button instead of covering it', () => {

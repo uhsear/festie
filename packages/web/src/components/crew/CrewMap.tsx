@@ -7,6 +7,7 @@ import {
   extractMeetingPointPins,
   extractStagePins,
   extractAmenityPins,
+  groupStagePins,
   extractZones,
   zoneCentroidPins,
   extractSiteplan,
@@ -283,7 +284,14 @@ export default function CrewMap({
   );
   // Stage + amenity pins from the festival's map data (Phase A/B contract).
   // Empty for festivals that were never mapped — the "not mapped yet" note stays.
-  const stagePins = useMemo<Pin[]>(() => extractStagePins(festival), [festival]);
+  // `placedStages` leaves out stages whose spot is not known yet: `stagePins` holds one group pin for those.
+  const { stagePins, placedStages, stageCount } = useMemo(() => {
+    const all: Pin[] = extractStagePins(festival);
+    if (authoring) return { stagePins: all, placedStages: all, stageCount: all.length };
+    const { placed, groups } = groupStagePins(all);
+    const neutral = groups.map((g) => ({ ...g, color: 'var(--color-border)' }));
+    return { stagePins: [...placed, ...neutral], placedStages: placed, stageCount: all.length };
+  }, [festival, authoring]);
   const amenityPins = useMemo<Pin[]>(() => extractAmenityPins(festival?.mapConfig), [festival]);
   // Zone polygons (Phase 4A): filled translucent areas (camping/VIP/no-go) drawn
   // UNDER the pins. Empty for festivals with no zones — no zone layer is added.
@@ -334,7 +342,12 @@ export default function CrewMap({
     () => [...pins, ...stagePins, ...amenityPins, ...zonePins],
     [pins, stagePins, amenityPins, zonePins],
   );
-  const camera = useMemo(() => pickFestivalCamera(festival, staticPins), [festival, staticPins]);
+  const camera = useMemo(() => {
+    const picked = pickFestivalCamera(festival, staticPins);
+    // Bounds an organizer set are the grounds, so zooming out stops near them. Bounds drawn around the pins are
+    // only a guess, and the editor must be able to find the site.
+    return { ...picked, limitZoomOut: !authoring && picked.bounds === festival?.mapConfig?.bounds };
+  }, [festival, staticPins, authoring]);
   const center = useMemo(() => {
     if (camera.center) return camera.center;
     if (peers[0]) return { latitude: peers[0].lat, longitude: peers[0].lng };
@@ -343,18 +356,13 @@ export default function CrewMap({
     return null;
   }, [camera, peers, sosList]);
 
-  // Stable keys so marker effects re-run only when their own coords change.
-  const pinsKey = useMemo(() => pins.map((p) => `${p.id}:${p.latitude},${p.longitude}`).join('|'), [pins]);
-  const stagesKey = useMemo(
-    () => stagePins.map((p) => `${p.id}:${p.latitude},${p.longitude}:${p.color ?? ''}`).join('|'),
-    [stagePins],
-  );
+  // Stable keys so marker effects re-run only when their own pins change. A key holds every
+  // pin field, because the marker and its place card show them all.
+  const pinsKey = useMemo(() => JSON.stringify(pins), [pins]);
+  const stagesKey = useMemo(() => JSON.stringify(stagePins), [stagePins]);
   // Keyed off the DRAWN set so a chip tap re-runs the amenity marker effect,
   // while the camera-fit effect keys off the full set below.
-  const amenitiesKey = useMemo(
-    () => drawnAmenityPins.map((p) => `${p.id}:${p.latitude},${p.longitude}:${p.amenityType ?? ''}`).join('|'),
-    [drawnAmenityPins],
-  );
+  const amenitiesKey = useMemo(() => JSON.stringify(drawnAmenityPins), [drawnAmenityPins]);
   const allAmenitiesKey = useMemo(
     () => amenityPins.map((p) => `${p.id}:${p.latitude},${p.longitude}`).join('|'),
     [amenityPins],
@@ -506,24 +514,21 @@ export default function CrewMap({
     else setPendingNearest(null); // the last tap wins over a Nearest tap still waiting for a fix
   };
 
-  // A fix far from the grounds still gets the dot, plus a notice with a way back
-  // (the offline basemap covers only the venue, so the map there is blank).
+  // A fix far from the grounds shows the festival and a notice instead: the offline
+  // basemap covers only the venue, so the map around the user would be blank.
   const flyToSelf = useCallback((fix: Coord) => {
-    mapRef.current?.flyTo({ center: [fix.longitude, fix.latitude], zoom: 16, duration: cameraDuration() });
-    setFarNoticeM(farNoticeDistanceM(fix, cameraRef.current, accuracyM));
+    const farM = farNoticeDistanceM(fix, cameraRef.current, accuracyM);
+    setFarNoticeM(farM);
+    const { bounds, center: venue } = cameraRef.current;
+    if (farM === null) mapRef.current?.flyTo({ center: [fix.longitude, fix.latitude], zoom: 16, duration: cameraDuration() });
+    else if (bounds) mapRef.current?.fitBounds(bounds, { padding: 56, maxZoom: 17, duration: cameraDuration() });
+    else if (venue) mapRef.current?.flyTo({ center: [venue.longitude, venue.latitude], zoom: 15, duration: cameraDuration() });
   }, [accuracyM]);
   // A more accurate fix can move the user back in range: refresh or clear the shown notice.
   useEffect(() => {
     if (!selfCoord) return;
     setFarNoticeM((m) => (m === null ? null : farNoticeDistanceM(selfCoord, cameraRef.current, accuracyM)));
   }, [selfCoord, accuracyM]);
-  const showFestival = useCallback(() => {
-    setFarNoticeM(null);
-    focusLocate();
-    const { bounds, center: venue } = cameraRef.current;
-    if (bounds) mapRef.current?.fitBounds(bounds, { padding: 56, maxZoom: 17, duration: cameraDuration() });
-    else if (venue) mapRef.current?.flyTo({ center: [venue.longitude, venue.latitude], zoom: 15, duration: cameraDuration() });
-  }, [focusLocate]);
   const showMyLocation = useCallback(() => {
     if (selfCoord) {
       flyToSelf(selfCoord);
@@ -544,14 +549,17 @@ export default function CrewMap({
   const locating = awaitingSelf && geoState === 'locating';
   const awaitingFix = !nearestNotice && (pendingNearest !== null || awaitingSelf);
 
-  // Close the card when its pin is gone (stage deleted, festival or crew changed).
-  // The check uses the full pin list, not only the drawn amenities.
-  const allPinsKey = [pinsKey, stagesKey, allAmenitiesKey].join('|');
+  // Close the card when its pin is gone (stage deleted, festival or crew changed), and refresh it
+  // when the pin was renamed or moved. The key can use the drawn amenities: an open card's pin is drawn.
+  const allPinsKey = [pinsKey, stagesKey, amenitiesKey].join('|');
   const allPinsRef = useRef<Pin[]>([]);
   allPinsRef.current = [...pins, ...stagePins, ...amenityPins];
   useEffect(() => {
-    if (place && !findMapPin(place.kind, place.id, allPinsRef.current)) setPlace(null);
-  }, [place, allPinsKey]);
+    setPlace((open) => {
+      const pin = open && findMapPin(open.kind, open.id, allPinsRef.current);
+      return pin ? placeFromPin(pin) : null;
+    });
+  }, [allPinsKey]);
   // Authoring turns the map non-interactive: drop everything that needs a tap.
   useEffect(() => {
     if (interactive) return;
@@ -563,10 +571,14 @@ export default function CrewMap({
   const festivalId = festival?.id;
   useEffect(() => {
     setPlace(null);
+    // An SOS deep link can arrive before the festival or the SOS list, so it stays.
+    setPursue((p) => (p?.id.startsWith('sos:') ? p : null));
     setChosenAmenity(null);
     setPendingNearest(null);
     setNearestNotice(null);
     setFarNoticeM(null);
+    // The camera is framed only once, so the old festival's zoom limit would stay.
+    mapRef.current?.setMinZoom(null);
   }, [festivalId]);
 
   // Keep the latest camera for the lazy map creation without making it an effect
@@ -659,6 +671,7 @@ export default function CrewMap({
           center: c ? [c.longitude, c.latitude] : [0, 0],
           zoom: c ? 14 : 1,
           attributionControl: { compact: true },
+          locale: { 'AttributionControl.ToggleAttribution': MAP_COPY.mapCredits },
           // North-locked: the pursue arrow + heading carets are north-referenced,
           // so disable rotation/pitch — a rotated basemap would desync them.
           dragRotate: false,
@@ -734,7 +747,7 @@ export default function CrewMap({
   useMeetingPointMarkers(mapRef, glRef, status, pins, pinsKey, mpMarkersRef, onSelectPlace);
   useStageMarkers(mapRef, glRef, status, stagePins, stagesKey, stageMarkersRef, onSelectPlace);
   useAmenityMarkers(mapRef, glRef, status, drawnAmenityPins, amenitiesKey, amenityMarkersRef, onSelectPlace, keepAmenityId);
-  usePeerMarkers(mapRef, glRef, status, peers, peersKey, stagePins, stagesKey, peerMarkersRef, selectPursue);
+  usePeerMarkers(mapRef, glRef, status, peers, peersKey, placedStages, stagesKey,peerMarkersRef, selectPursue);
   useSosMarkers(mapRef, glRef, status, sosList, sosIdsKey, sosCoordsKey, sosMarkersRef, sosFramedRef, selectPursue);
   useSelfMarker(mapRef, glRef, status, selfCoord, accuracyM, interactive);
   useDraftMarkers(mapRef, glRef, status, draftPoints, draftPointsKey, draftMarkersRef);
@@ -761,7 +774,7 @@ export default function CrewMap({
       return;
     }
     if (status !== 'ready' || !interactive || focusedRef.current === focusPinId) return;
-    const pin = findMapPin('stage', focusPinId, stagePinsRef.current);
+    const pin = stagePinsRef.current.find((p) => p.id === focusPinId || p.memberIds?.includes(focusPinId));
     if (!pin) return;
     focusedRef.current = focusPinId;
     mapRef.current?.flyTo({ center: [pin.longitude, pin.latitude], zoom: 17, duration: cameraDuration() });
@@ -799,7 +812,7 @@ export default function CrewMap({
   const liveCount = peerCount - lastSeenCount;
   const countCopy = [
     pins.length ? (pins.length === 1 ? '1 mapped meeting point' : `${pins.length} mapped meeting points`) : '',
-    stagePins.length ? (stagePins.length === 1 ? '1 stage' : `${stagePins.length} stages`) : '',
+    stageCount ? (stageCount === 1 ? '1 stage' : `${stageCount} stages`) : '',
     amenityPins.length ? (amenityPins.length === 1 ? '1 amenity' : `${amenityPins.length} amenities`) : '',
     liveCount ? (liveCount === 1 ? '1 live crew member' : `${liveCount} live crew members`) : '',
     lastSeenCount ? `${lastSeenCount} last seen` : '',
@@ -984,9 +997,6 @@ export default function CrewMap({
             ) : (
               <>
                 <span>{farFromFestivalCopy(farNoticeM ?? 0, festival?.name)}</span>
-                <button type="button" onClick={showFestival} className="min-h-11 text-accent-aqua underline">
-                  {MAP_COPY.showFestival}
-                </button>
                 <button
                   type="button"
                   onClick={() => {

@@ -132,8 +132,9 @@ export default function ScreenHeader({
         )}
       </View>
       <View style={styles.right}>
-        {hideBell ? null : <InboxBell />}
         {right}
+        {/* Last, so the bell keeps its place on every tab. */}
+        {hideBell ? null : <InboxBell />}
       </View>
     </View>
   );

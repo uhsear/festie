@@ -6,6 +6,7 @@ import {
   extractMeetingPointPins,
   extractStagePins,
   extractAmenityPins,
+  groupStagePins,
   pinsCentroid,
   pickFestivalCamera,
   type MapPin,
@@ -124,6 +125,47 @@ describe('extractStagePins', () => {
   it('falls back to a default label when stage name is empty', () => {
     const f = festival({ stages: [stage({ id: 'x', name: '', latitude: 1, longitude: 2 })] });
     expect(extractStagePins(f)[0]?.label).toBe('Stage');
+  });
+});
+
+describe('groupStagePins', () => {
+  const at = (id: string, latitude: number | null, longitude: number | null = -81.4) =>
+    stage({ id, name: id.toUpperCase(), latitude, longitude });
+  const group = (...stages: Stage[]) => groupStagePins(extractStagePins(festival({ stages })));
+
+  it('returns the same pins when every stage has its own spot, however close', () => {
+    const pins = extractStagePins(festival({ stages: [at('a', 28.5), at('b', 28.5000001), at('c', 28.5, -81.4000001)] }));
+    const { placed, groups } = groupStagePins(pins);
+    expect(placed).toEqual(pins);
+    expect(placed[0]).toBe(pins[0]);
+    expect(groups).toEqual([]);
+    expect(group(at('a', 28.5))).toMatchObject({ placed: [{ id: 'a' }], groups: [] });
+  });
+
+  it('makes one colourless pin of three stages on one point, and leaves the others placed', () => {
+    const { placed, groups } = group(at('a', 28.5), at('main', 28.6), at('b', 28.5), at('c', 28.5));
+    expect(placed.map((p) => p.id)).toEqual(['main']);
+    expect(groups).toEqual([
+      {
+        id: 'stages:a',
+        kind: 'stage',
+        label: '3 stages, spots not set yet',
+        latitude: 28.5,
+        longitude: -81.4,
+        memberIds: ['a', 'b', 'c'],
+        memberNames: ['A', 'B', 'C'],
+      },
+    ]);
+  });
+
+  it('keeps two shared points apart', () => {
+    const { placed, groups } = group(at('a', 28.5), at('b', 28.6), at('c', 28.5), at('d', 28.6));
+    expect(placed).toEqual([]);
+    expect(groups.map((g) => g.memberIds)).toEqual([['a', 'c'], ['b', 'd']]);
+  });
+
+  it('never groups stages without coordinates', () => {
+    expect(group(at('a', null, null), at('b', null, null))).toEqual({ placed: [], groups: [] });
   });
 });
 

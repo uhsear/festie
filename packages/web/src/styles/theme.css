@@ -23,10 +23,6 @@
   }
 }
 
-@utility glass {
-  backdrop-filter: saturate(180%) blur(var(--glass-blur-strong));
-}
-
 /* R4 (design-inspiration-deep-2026-06-10): Glass-edged set-detail surface (opaque fill: a translucent one let the tab bar ghost through).
    dark fill + blur(20px) + 1px light border +
    inset 1px top highlight (the glass edge). Used on DetailPanel Drawer.Content.
@@ -371,7 +367,7 @@
    ./theme.generated.css — they are no longer hand-maintained here so web and
    React Native can never drift. Regenerate: `pnpm --filter @festie/shared
    gen:theme`. The block below holds ONLY the CSS-only tokens that have no
-   shared-TS source (focus ring widths, glass blur radii and timeline NOW
+   shared-TS source (focus ring widths, glass blur radius and timeline NOW
    markers).
    ─────────────────────────────────────────────────────────────────────────── */
 @theme {
@@ -385,11 +381,7 @@
   --focus-ring-color: var(--color-accent-aqua);
   --focus-ring-offset: 2px;
 
-  /* ── Glass blur tokens (2026-06-04) ─────────────────────────────────────
-     Two canonical backdrop-blur radii. Chrome (header/bottom-nav) uses the
-     strong value; cards/dropdowns use the standard value. Replaces the
-     drift between 12px (components.css) and 16/20px (Header inline). */
-  --glass-blur: 12px;
+  /* Backdrop blur of the chrome (header and bottom nav). */
   --glass-blur-strong: 20px;
 }
 

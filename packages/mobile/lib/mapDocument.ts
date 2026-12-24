@@ -38,7 +38,7 @@
 
 import { colors, colorsDaylight, durationSpatial, spacing } from '@festie/shared/tokens';
 import type { ThemePreference } from '@festie/shared/stores';
-import { AMENITY_DISC_PX, AMENITY_ICON_STROKE, DAYLIGHT_SHADE, OPENFREEMAP_HOST } from '@festie/shared/utils';
+import { AMENITY_DISC_PX, AMENITY_ICON_STROKE, DAYLIGHT_SHADE, MAP_COPY, OPENFREEMAP_HOST } from '@festie/shared/utils';
 import { inkOnFill } from './inkOnFill';
 import { safeJsonForScript } from './webviewBridge';
 import {
@@ -740,6 +740,8 @@ export function buildMapHtml(
           // RN sends aqua for a stage without a colour, so these fallbacks are only a guard.
           tag.style.border = '2px solid ' + (shade(p.color) || '${ui.chipBorder}');
           tag.textContent = p.label;
+          // A group's label is a sentence of known length: cut at a stage name's width it would lose its point.
+          if (p.group) tag.style.maxWidth = 'none';
           el.appendChild(tag);
           var stem = document.createElement('span');
           stem.className = 'festie-stage-stem';
@@ -750,7 +752,7 @@ export function buildMapHtml(
           el.style.background = shade(p.color) || 'var(--festie-fallback)';
           el.appendChild(iconSvg(p.icon, '14', 'none', '${AMENITY_ICON_STROKE}'));
         }
-        var aLabel = (p.kind === 'stage' ? 'Stage: ' : 'Amenity: ') + p.label;
+        var aLabel = p.group ? p.label : (p.kind === 'stage' ? 'Stage: ' : 'Amenity: ') + p.label;
         button.setAttribute('role', 'button');
         button.setAttribute('aria-label', aLabel);
         button.setAttribute('title', aLabel);
@@ -885,7 +887,7 @@ export function buildMapHtml(
           zoom: HAS_CENTER ? 15 : 1,
           // The credit is added below at bottom-left, clear of the SOS control pinned bottom-right.
           attributionControl: false,
-          locale: { 'AttributionControl.ToggleAttribution': 'Map credits' },
+          locale: { 'AttributionControl.ToggleAttribution': '${MAP_COPY.mapCredits}' },
           // North-locked: our pursue arrow + heading carets are north-referenced,
           // so disable map rotation/pitch — a rotated basemap would desync them.
           dragRotate: false,

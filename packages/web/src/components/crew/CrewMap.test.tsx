@@ -28,10 +28,11 @@ vi.mock('maplibre-gl', () => {
     fitBounds = vi.fn();
     flyTo = vi.fn();
     getZoom = () => 15;
+    setMinZoom = vi.fn();
     container = document.createElement('div');
     getContainer = () => this.container;
     off = vi.fn();
-    constructor() {
+    constructor(readonly options?: unknown) {
       mapInstances.push(this as unknown as (typeof mapInstances)[number]);
     }
   }
@@ -47,6 +48,9 @@ vi.mock('maplibre-gl', () => {
       return this;
     }
     addTo() {
+      return this;
+    }
+    togglePopup() {
       return this;
     }
   }
@@ -83,6 +87,8 @@ const { extractMeetingPointPins, extractStagePins, extractAmenityPins, hasOfflin
   pmtilesImport: vi.fn(),
   }),
 );
+// Stands in for the box that pickFestivalCamera draws around the pins.
+const pinCamera = vi.hoisted(() => ({ bounds: null as [number, number][] | null }));
 // The pmtiles protocol is registered by a dynamic import inside the map-lifecycle
 // effect. Stub the module so the offline-basemap branch can be driven, and so a
 // failed chunk load — the normal offline-first failure — can be simulated.
@@ -101,9 +107,9 @@ vi.mock('@festie/shared/utils', async (importOriginal) => ({
     pins.length ? { latitude: pins[0]!.latitude, longitude: pins[0]!.longitude } : null,
   // Mirror the real precedence enough for these tests: with no map-config the
   // camera centres on the first pin (centroid stand-in) and never fits bounds.
-  pickFestivalCamera: (_festival: unknown, pins: Array<{ latitude: number; longitude: number }>) => ({
+  pickFestivalCamera: (festival: Festival | undefined, pins: Array<{ latitude: number; longitude: number }>) => ({
     center: pins.length ? { latitude: pins[0]!.latitude, longitude: pins[0]!.longitude } : null,
-    bounds: null,
+    bounds: festival?.mapConfig?.bounds ?? pinCamera.bounds,
   }),
   formatStaleness: () => 'as of just now',
   // Needed by the map-lifecycle effect itself: without these four the effect
@@ -165,6 +171,7 @@ beforeEach(() => {
   hasOfflineBasemap.mockReturnValue(false);
   extractStagePins.mockReturnValue([]);
   extractAmenityPins.mockReturnValue([]);
+  pinCamera.bounds = null;
 });
 
 describe('CrewMap', () => {
@@ -421,19 +428,25 @@ describe('useSosMarkers keyboard accessibility', () => {
   }
 
   function setup() {
-    const fakeMap = { flyTo: vi.fn() } as unknown as MapRefObject['current'];
+    const flyTo = vi.fn();
+    const fakeMap = { flyTo } as unknown as MapRefObject['current'];
     const fakeGl = { Marker: FakeMarker, Popup: FakePopup } as unknown as GlRefObject['current'];
     const mapRef: MapRefObject = { current: fakeMap };
     const glRef: GlRefObject = { current: fakeGl };
     const markersRef = { current: new Map<string, GlMarker>() };
     const framedRef = { current: new Set<string>() };
     const selectPursue = vi.fn();
-    renderHook(() =>
-      useSosMarkers(mapRef, glRef, 'ready', [sos], sos.userId, `${sos.userId}:41.88,-87.62`, markersRef, framedRef, selectPursue),
+    const { rerender } = renderHook(
+      ({ lat, lng }: { lat: number; lng: number }) => {
+        const entry = { ...sos, position: { lat, lng, capturedAt: 'x' } };
+        useSosMarkers(mapRef, glRef, 'ready', [entry], sos.userId, `${sos.userId}:${lat},${lng}`, markersRef, framedRef, selectPursue);
+      },
+      { initialProps: { lat: 41.88, lng: -87.62 } },
     );
     const marker = markersRef.current.get('u1') as unknown as FakeMarker;
-    return { marker, selectPursue };
+    return { marker, selectPursue, flyTo, moveTo: (lat: number, lng: number) => rerender({ lat, lng }) };
   }
+  const directions = () => popupDom?.querySelector('a.festie-sos-link');
 
   it('makes the SOS marker a keyboard-focusable button (role + tabindex), matching the other marker types', () => {
     const { marker } = setup();
@@ -461,11 +474,33 @@ describe('useSosMarkers keyboard accessibility', () => {
     expect(popupDom?.querySelector('a.festie-sos-link')).not.toBeNull();
     useAuthStore.setState({ user: { id: 'u1', username: 'Dana' } as never });
     try {
-      setup();
+      const { moveTo } = setup();
       expect(popupDom?.querySelector('a.festie-sos-link')).toBeNull();
+      moveTo(28.6, -81.3);
+      expect(directions()).toBeNull();
     } finally {
       useAuthStore.setState({ user: null });
     }
+  });
+
+  it('points Get directions at the latest position, with no second camera move or popup toggle', () => {
+    const { marker, flyTo, moveTo } = setup();
+    expect(directions()).toHaveAttribute('href', 'https://maps.google.com/?q=41.88,-87.62');
+    moveTo(28.6, -81.3);
+    expect(directions()).toHaveAttribute('href', 'https://maps.google.com/?q=28.6,-81.3');
+    expect(flyTo).toHaveBeenCalledTimes(1);
+    expect(marker.togglePopup).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a click on the marker reach the map, which opens the popup', () => {
+    const { marker, selectPursue } = setup();
+    const parentClick = vi.fn();
+    const parent = document.createElement('div');
+    parent.addEventListener('click', parentClick);
+    parent.append(marker.element);
+    marker.element.click();
+    expect(parentClick).toHaveBeenCalledTimes(1);
+    expect(selectPursue).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -516,6 +551,65 @@ describe('CrewMap attribution', () => {
     const load = map.on.mock.calls.find((c) => c[0] === 'load')![1] as () => void;
     act(() => load());
     expect(map.container.querySelector('.maplibregl-ctrl-attrib')).not.toHaveClass('maplibregl-compact-show');
+  });
+});
+
+describe('CrewMap zoom limit', () => {
+  const BOUNDS: [number, number][] = [[-81.41, 28.53], [-81.39, 28.55]];
+  const GROUNDS = { id: 'f1', mapConfig: { bounds: BOUNDS } } as unknown as Festival;
+  type StubMap = {
+    on: ReturnType<typeof vi.fn>;
+    fitBounds: ReturnType<typeof vi.fn>;
+    setMinZoom: ReturnType<typeof vi.fn>;
+  };
+
+  async function loadMap(ui: React.ReactElement) {
+    await act(async () => {});
+    mapInstances.length = 0;
+    extractMeetingPointPins.mockReturnValue([{ id: 'mp1', kind: 'meeting-point', label: 'Gate', latitude: 28.54, longitude: -81.4 }]);
+    const view = render(ui);
+    await waitFor(() => expect(mapInstances).toHaveLength(1));
+    const map = mapInstances[0] as unknown as StubMap;
+    const load = map.on.mock.calls.find((c) => c[0] === 'load')![1] as () => void;
+    act(() => load());
+    expect(map.fitBounds).toHaveBeenCalled();
+    return { view, map };
+  }
+
+  it('stops zooming out one step past the festival view, after the fit', async () => {
+    const { map } = await loadMap(<CrewMap meetingPoints={[]} festival={GROUNDS} />);
+    expect(map.setMinZoom.mock.calls).toEqual([[14]]);
+    expect(map.setMinZoom.mock.invocationCallOrder[0]!).toBeGreaterThan(map.fitBounds.mock.invocationCallOrder[0]!);
+  });
+
+  it('leaves bounds drawn around the pins without a limit', async () => {
+    pinCamera.bounds = BOUNDS;
+    const { map } = await loadMap(<CrewMap meetingPoints={[]} festival={FESTIVAL} />);
+    expect(map.setMinZoom).not.toHaveBeenCalled();
+  });
+
+  it('leaves the organizer editor without a limit, as the site has to be found', async () => {
+    const { map } = await loadMap(<CrewMap meetingPoints={[]} festival={GROUNDS} authoring />);
+    expect(map.setMinZoom).not.toHaveBeenCalled();
+  });
+
+  it('drops the limit of the old festival, because the camera is not framed again', async () => {
+    const { view, map } = await loadMap(<CrewMap meetingPoints={[]} festival={GROUNDS} />);
+    view.rerender(<CrewMap meetingPoints={[]} festival={{ ...GROUNDS, id: 'f2' }} />);
+    expect(map.setMinZoom).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe('CrewMap credit button', () => {
+  it('names the (i) button in plain words', async () => {
+    await act(async () => {});
+    mapInstances.length = 0;
+    extractMeetingPointPins.mockReturnValue([]);
+    render(<CrewMap meetingPoints={[]} festival={FESTIVAL} authoring />);
+    await waitFor(() => expect(mapInstances).toHaveLength(1));
+    expect((mapInstances[0] as unknown as { options: unknown }).options).toMatchObject({
+      locale: { 'AttributionControl.ToggleAttribution': 'Map credits' },
+    });
   });
 });
 
@@ -655,14 +749,17 @@ describe('CrewMap place card and Nearest', () => {
     expect(screen.getAllByText(/Location is off or blocked/)).toHaveLength(1);
   });
 
-  it('says how far a distant fix is and Show festival flies back to the venue', async () => {
+  it('says how far a distant fix is and shows the festival, never the empty map around the user', async () => {
     await renderReadyMap();
-    fireEvent.click(screen.getByRole('button', { name: 'Show my location' }));
+    const locate = screen.getByRole('button', { name: 'Show my location' });
+    fireEvent.click(locate);
     act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 20 } }));
+    fireEvent.click(locate);
     expect(screen.getByRole('status')).toHaveTextContent(/km from/);
-    fireEvent.click(screen.getByRole('button', { name: 'Show festival' }));
-    expect(mapInstances[0]!.flyTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [-87.62, 41.88], zoom: 15 }));
-    expect(screen.queryByText(/km from/)).toBeNull();
+    const { flyTo } = mapInstances[0]!;
+    expect(flyTo).toHaveBeenCalledTimes(2);
+    for (const [view] of flyTo.mock.calls) expect(view).toMatchObject({ center: [-87.62, 41.88], zoom: 15 });
+    expect(screen.queryByRole('button', { name: 'Show festival' })).toBeNull();
   });
 
   it('gives no far-away notice for a fix at the venue', async () => {
@@ -695,8 +792,8 @@ describe('CrewMap place card and Nearest', () => {
     await renderReadyMap();
     fireEvent.click(screen.getByRole('button', { name: 'Show the way to the nearest water' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show my location' }));
-    act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 10, longitude: 10, accuracy: 20 } }));
-    expect(mapInstances[0]!.flyTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [10, 10], zoom: 16 }));
+    act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 41.881, longitude: -87.621, accuracy: 20 } }));
+    expect(mapInstances[0]!.flyTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [-87.621, 41.881], zoom: 16 }));
     expect(screen.queryByRole('button', { name: 'Stop showing the way' })).toBeNull();
   });
 
@@ -715,6 +812,126 @@ describe('CrewMap place card and Nearest', () => {
     await renderReadyMap({ focusPinId: 'nope', onFocusHandled });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onFocusHandled).not.toHaveBeenCalled();
+  });
+});
+
+describe('CrewMap place markers', () => {
+  beforeEach(stubGeolocation);
+  const latest = (className: string) => markerElements.filter((el) => el.classList.contains(className)).at(-1)!;
+
+  it.each([
+    ['festie-map-marker', 'Main Gate'],
+    ['festie-stage-marker', 'Mainstage'],
+    ['festie-amenity-marker', 'First aid'],
+  ])('opens the card of a %s on click, Enter and Space, and keeps the click from the map', async (className, name) => {
+    extractStagePins.mockReturnValue([STAGE_PIN]);
+    extractAmenityPins.mockReturnValue([amenity('m1', 'medical', 'First aid')]);
+    await renderReadyMap();
+    const el = latest(className);
+    const parentClick = vi.fn();
+    const parent = document.createElement('div');
+    parent.addEventListener('click', parentClick);
+    parent.append(el);
+    for (const activate of [
+      () => fireEvent.click(el),
+      () => fireEvent.keyDown(el, { key: 'Enter' }),
+      () => fireEvent.keyDown(el, { key: ' ' }),
+    ]) {
+      activate();
+      expect(screen.getByRole('dialog', { name })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
+    fireEvent.keyDown(el, { key: 'a' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(parentClick).not.toHaveBeenCalled();
+  });
+
+  it('shows a new meeting point name on the marker and on its open card', async () => {
+    const view = await renderReadyMap();
+    fireEvent.click(latest('festie-map-marker'));
+    extractMeetingPointPins.mockReturnValue([
+      { id: 'mp1', kind: 'meeting-point', label: 'North Gate', sublabel: 'By the flags', latitude: 41.88, longitude: -87.62 },
+    ]);
+    view.rerender(<CrewMap meetingPoints={[POINT_WITH_COORDS]} festival={FESTIVAL} />);
+    expect(latest('festie-map-marker')).toHaveAttribute('aria-label', 'North Gate - By the flags');
+    expect(screen.getByRole('dialog', { name: 'North Gate' })).toBeInTheDocument();
+  });
+
+  it('shows a new stage name and a new amenity name on their markers', async () => {
+    extractStagePins.mockReturnValue([STAGE_PIN]);
+    extractAmenityPins.mockReturnValue([amenity('m1', 'medical', 'First aid')]);
+    const view = await renderReadyMap();
+    extractStagePins.mockReturnValue([{ ...STAGE_PIN, label: 'Sunrise' }]);
+    extractAmenityPins.mockReturnValue([amenity('m1', 'medical', 'Medic tent')]);
+    view.rerender(<CrewMap meetingPoints={[]} festival={{ ...FESTIVAL }} />);
+    expect(latest('festie-stage-marker')).toHaveTextContent('Sunrise');
+    expect(latest('festie-amenity-marker')).toHaveAttribute('aria-label', 'Medical: Medic tent');
+  });
+
+  describe('stages that share one placeholder point', () => {
+    const UNPLACED = ['Basscon', 'Mutate', 'Unreal'].map((label, i) => ({ ...STAGE_PIN, id: `u${i}`, label, color: '#ff00aa' }));
+    const GROUP = '3 stages, spots not set yet';
+    const stageMarkers = () => markerElements.filter((el) => el.classList.contains('festie-stage-marker'));
+    beforeEach(() => extractStagePins.mockReturnValue(UNPLACED));
+
+    it('are one neutral marker, whose card lists them, and still count as three', async () => {
+      await renderReadyMap();
+      expect(stageMarkers().map((el) => el.textContent)).toEqual([GROUP]);
+      expect(stageMarkers()[0]).toHaveAttribute('aria-label', GROUP);
+      expect(stageMarkers()[0]!.style.getPropertyValue('--stage-color')).toBe('var(--color-border)');
+      expect(screen.getByText(/· 3 stages$/)).toBeInTheDocument();
+      fireEvent.click(stageMarkers()[0]!);
+      expect(screen.getByRole('dialog', { name: GROUP })).toHaveTextContent('Basscon, Mutate, Unreal');
+    });
+
+    it('open the group card when a set asks for one of them', async () => {
+      await renderReadyMap({ focusPinId: 'u2' });
+      expect(await screen.findByRole('dialog', { name: GROUP })).toBeInTheDocument();
+      expect(mapInstances[0]!.flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [-81.4, 28.5], zoom: 17 }));
+    });
+
+    it('never name where a crewmate is', async () => {
+      const peers = [{ crewId: 'c1', userId: 'u1', username: 'Dana', lat: 28.5, lng: -81.4, serverAt: new Date().toISOString() }] as PeerLocation[];
+      await renderReadyMap({ peers });
+      const said = () => markerElements.map((el) => `${el.getAttribute('aria-label')} ${el.textContent}`).join('\n');
+      expect(said()).toContain('Dana');
+      expect(said()).not.toMatch(/near (Basscon|Mutate|Unreal|3 stages)/);
+    });
+
+    it('stay separate in the organizer editor, so each can be moved', async () => {
+      await renderReadyMap({ authoring: true });
+      expect(stageMarkers().map((el) => el.textContent)).toEqual(['Basscon', 'Mutate', 'Unreal']);
+    });
+  });
+});
+
+describe('CrewMap way bar when the festival changes', () => {
+  beforeEach(stubGeolocation);
+  const OTHER = { id: 'f2' } as unknown as Festival;
+
+  it('drops the way to an amenity of the old festival', async () => {
+    extractAmenityPins.mockReturnValue([amenity('a1', 'water', 'Water')]);
+    const view = await renderReadyMap();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the way to the nearest water' }));
+    act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 20 } }));
+    expect(screen.getByRole('button', { name: 'Stop showing the way' })).toBeInTheDocument();
+    view.rerender(<CrewMap meetingPoints={[]} festival={OTHER} />);
+    expect(screen.queryByRole('button', { name: 'Stop showing the way' })).toBeNull();
+  });
+
+  it('keeps the SOS from a deep link through the first load and a festival change', async () => {
+    const props = {
+      meetingPoints: [],
+      focusSosUserId: 'u1',
+      activeSosList: [
+        { crewId: 'c1', userId: 'u1', username: 'Dana', raisedAt: 'x', position: { lat: 41.88, lng: -87.62, capturedAt: 'x' } },
+      ],
+    };
+    const view = await renderReadyMap(props);
+    expect(screen.getByRole('button', { name: /Dana — SOS/ })).toBeInTheDocument();
+    view.rerender(<CrewMap {...props} festival={OTHER} />);
+    expect(screen.getByRole('button', { name: /Dana — SOS/ })).toBeInTheDocument();
   });
 });
 
@@ -774,12 +991,12 @@ describe('CrewMap focus when a control removes itself', () => {
     expect(canvas()).toHaveFocus();
   });
 
-  it.each(['Show festival', 'Dismiss'])('%s on the far-away notice moves focus to Show my location', async (name) => {
+  it('Dismiss on the far-away notice moves focus to Show my location', async () => {
     await renderReadyMap();
     const locate = screen.getByRole('button', { name: 'Show my location' });
     fireEvent.click(locate);
     act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 20 } }));
-    const button = screen.getByRole('button', { name });
+    const button = screen.getByRole('button', { name: 'Dismiss' });
     button.focus();
     fireEvent.click(button);
     expect(locate).toHaveFocus();
@@ -978,6 +1195,7 @@ describe('CrewMap amenity chips', () => {
     useFestivalStore.setState({ currentFestival: { id: 'f1', archivedAt: '2026-12-01T00:00:00.000Z' } as never });
     await renderReadyMap();
     expect(screen.queryByRole('button', { name: /nearest|Restrooms/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show Medical on map' })).toBeNull();
     expect(drawnAfter(() => fireEvent.click(chip('Show Water on map')))).toEqual(['Water: Tap', FIRST_AID]);
     expect(watchPosition).not.toHaveBeenCalled();
   });
@@ -1071,5 +1289,72 @@ describe('usePeerMarkers near-stage label', () => {
     rerender({ p: { ...peer, userId: 'u2' }, key: 'c' });
     expect(els).toHaveLength(2);
     expect(removed).toHaveLength(1);
+  });
+
+  describe('with two peers', () => {
+    const start = new Date('2026-06-05T12:00:00.000Z');
+    beforeEach(() => vi.useFakeTimers({ now: start, toFake: ['Date'] }));
+    afterEach(() => vi.useRealTimers());
+
+    function setup() {
+      const made: { element: HTMLElement; togglePopup: ReturnType<typeof vi.fn> }[] = [];
+      const setDOMContent = vi.fn();
+      class CountingPopup {
+        setDOMContent = setDOMContent;
+      }
+      class CountingMarker extends FakeMarker {
+        togglePopup = vi.fn();
+        constructor(opts: { element: HTMLElement }) {
+          super(opts);
+          made.push(this);
+        }
+      }
+      const mapRef = { current: {} } as unknown as MapRefObject;
+      const glRef = { current: { Marker: CountingMarker, Popup: CountingPopup } } as unknown as GlRefObject;
+      const markersRef = { current: [] as GlMarker[] };
+      const selectPursue = vi.fn();
+      const ana = { ...peer, serverAt: start.toISOString() };
+      const ben = { ...ana, userId: 'u2', username: 'Ben' };
+      const { rerender } = renderHook(
+        ({ peers, key }: { peers: PeerLocation[]; key: string }) =>
+          usePeerMarkers(mapRef, glRef, 'ready', peers, key, [], 's', markersRef, selectPursue),
+        { initialProps: { peers: [ana, ben], key: 'a' } },
+      );
+      return { made, setDOMContent, selectPursue, ana, ben, rerender };
+    }
+
+    it('redraws only the peer that moved', () => {
+      const { setDOMContent, ana, ben, rerender } = setup();
+      expect(setDOMContent).toHaveBeenCalledTimes(2);
+      rerender({ peers: [{ ...ana, lat: 41.9 }, ben], key: 'b' });
+      expect(setDOMContent).toHaveBeenCalledTimes(3);
+    });
+
+    it('still relabels a peer that did not move once its fix goes stale', () => {
+      const { made, ana, ben, rerender } = setup();
+      vi.setSystemTime(start.getTime() + 60 * 60_000);
+      rerender({ peers: [{ ...ana, serverAt: new Date().toISOString() }, ben], key: 'b' });
+      expect(made[0]!.element.getAttribute('aria-label')).toContain('live location');
+      expect(made[1]!.element.getAttribute('aria-label')).toContain('last seen');
+      expect(made[1]!.element).toHaveClass('festie-peer-marker--stale');
+    });
+
+    it('selects the latest position on click, which reaches the map, and toggles the popup once on Enter', () => {
+      const { made, selectPursue, ana, ben, rerender } = setup();
+      rerender({ peers: [{ ...ana, lat: 41.9 }, ben], key: 'b' });
+      const { element, togglePopup } = made[0]!;
+      const target = { id: 'peer:u1', label: 'Ana', coord: { latitude: 41.9, longitude: -87.62 } };
+      const parentClick = vi.fn();
+      const parent = document.createElement('div');
+      parent.addEventListener('click', parentClick);
+      parent.append(element);
+      element.click();
+      expect(parentClick).toHaveBeenCalledTimes(1);
+      expect(selectPursue).toHaveBeenLastCalledWith(target);
+      expect(togglePopup).not.toHaveBeenCalled();
+      fireEvent.keyDown(element, { key: 'Enter' });
+      expect(togglePopup).toHaveBeenCalledTimes(1);
+      expect(selectPursue).toHaveBeenCalledTimes(2);
+    });
   });
 });
