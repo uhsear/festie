@@ -140,7 +140,7 @@ export default function LiveLocationSharing() {
   return (
     <div
       data-testid="sharing-indicator"
-      className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-accent-aqua bg-accent-aqua/10 px-4 py-2"
+      className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-accent-aqua bg-accent-aqua/10 pl-[max(1rem,env(safe-area-inset-left))] pr-4 py-2"
     >
       {paused ? (
         <span className="w-2 h-2 shrink-0 rounded-full border-2 border-accent-aqua" aria-hidden="true" />

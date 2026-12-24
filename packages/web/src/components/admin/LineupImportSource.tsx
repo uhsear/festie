@@ -39,7 +39,7 @@ export default function LineupImportSource({
         value={text}
         onChange={(e) => onTextChange(e.target.value)}
         rows={8}
-        className="mt-2 font-mono text-sm"
+        className="mt-2 font-mono md:text-sm"
       />
     </label>
     <div className="flex flex-wrap items-center gap-3">

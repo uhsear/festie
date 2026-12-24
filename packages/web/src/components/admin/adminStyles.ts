@@ -2,7 +2,7 @@ export const INPUT_CLASS =
   'w-full min-w-0 px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-text-primary placeholder:text-text-muted text-base md:text-sm';
 
 // The next two carry no width: each caller adds w-full or flex-1.
-export const COMPACT_INPUT_CLASS = 'px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua';
+export const COMPACT_INPUT_CLASS = 'px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-base md:text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua';
 export const SEARCH_INPUT_CLASS = 'px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua';
 
 // Surface only: each caller adds its own padding, and backdrop-blur-xl where it blurs.

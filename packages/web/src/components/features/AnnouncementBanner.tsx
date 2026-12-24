@@ -78,7 +78,7 @@ export default function AnnouncementBanner() {
       role={urgent ? 'alert' : 'group'}
       aria-label={COPY.banner.label(kicker, a.title, a.body)}
       data-testid="announcement-banner"
-      className={`flex items-center gap-2.5 bg-bg-card border rounded-lg py-2.5 px-4 mx-3 my-2 text-sm text-text-primary ${urgent ? 'border-text-danger' : 'border-accent-aqua'}`}
+      className={`flex items-center gap-2.5 bg-bg-card border rounded-lg py-2.5 px-4 ml-[max(0.75rem,env(safe-area-inset-left))] mr-3 my-2 text-sm text-text-primary ${urgent ? 'border-text-danger' : 'border-accent-aqua'}`}
     >
       {urgent && <AlertTriangle className="w-5 h-5 shrink-0 text-text-danger" aria-hidden="true" />}
       <div className="min-w-0 flex-1">

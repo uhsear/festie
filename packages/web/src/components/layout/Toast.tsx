@@ -294,7 +294,7 @@ export default function Toast() {
           data-toast-host
           // Radix hides only what is in body when the modal opens, so a later stack must hide itself.
           aria-hidden={modal ? true : undefined}
-          className="fixed bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--update-bar-h,0px)+16px+env(safe-area-inset-bottom,0px))] right-[calc(1rem+var(--nav-rail-w,0px))] left-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm transition-[translate] duration-(--duration-med) ease-(--ease-standard) [body:has([data-toast-keys]:focus-within)_&]:invisible"
+          className="fixed bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--update-bar-h,0px)+16px+env(safe-area-inset-bottom,0px))] right-[calc(1rem+var(--nav-rail-w,0px))] left-[max(1rem,env(safe-area-inset-left))] z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm transition-[translate] duration-(--duration-med) ease-(--ease-standard) [body:has([data-toast-keys]:focus-within)_&]:invisible"
         >
           {toasts.map((t) => (
             <StackCard key={t.id} toast={t} tabIndex={modal ? -1 : undefined} />

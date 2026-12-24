@@ -12,6 +12,7 @@ const { unregisterPush } = vi.hoisted(() => ({ unregisterPush: vi.fn() }));
 vi.mock('../../hooks/usePushNotifications', () => ({ unregisterPushOnSignOut: unregisterPush }));
 
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { closeForPageBack } from '../../hooks/usePageBackCloses';
 import UserMenu from './UserMenu';
 
 const { contentLoads } = vi.hoisted(() => ({ contentLoads: vi.fn() }));
@@ -75,6 +76,27 @@ describe('UserMenu sign out', () => {
     expect(panel).toBeInTheDocument();
     expect(panel).toHaveAttribute('inert');
     expect(panel).toHaveAttribute('data-state', 'closed');
+  });
+
+  it('focuses the panel itself, so a short panel opens at the name and not at its first button', async () => {
+    render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
+    fireEvent.click(screen.getByTestId('profile-badge'));
+    const panel = await screen.findByRole('dialog');
+    await waitFor(() => expect(panel).toHaveFocus());
+  });
+
+  it('closes the menu, and the sign-out question, when Back changes the page', async () => {
+    render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
+    const badge = screen.getByTestId('profile-badge');
+    fireEvent.click(badge);
+    await screen.findByRole('dialog');
+    act(() => closeForPageBack());
+    expect(badge).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(badge);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('dialog', { name: /sign out/i }, { timeout: 5000 });
+    act(() => closeForPageBack());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /sign out/i })).toBeNull());
   });
 
   it('keeps the menu dialog out of any role=button backdrop', async () => {
