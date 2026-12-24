@@ -48,7 +48,7 @@ export default function MyDaysCard({ currentUserId }: { currentUserId: string })
         const chip = formatDayChip(day);
         const current = index.get(currentUserId)?.get(dayIndex);
         return (
-          <div key={day.id ?? dayIndex} className="flex flex-wrap items-center justify-between gap-2">
+          <div key={day.id ?? dayIndex} className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
             <span className="text-sm text-text-primary">
               {chip.label}
               {chip.date ? <span className="text-text-muted"> {chip.date}</span> : null}

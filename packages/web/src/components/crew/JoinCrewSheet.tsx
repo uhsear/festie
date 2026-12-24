@@ -16,6 +16,8 @@ interface JoinCrewSheetProps {
   onClose: () => void;
   /** The control that started the join flow, refocused on close when the prompt that led here is gone. */
   returnFocusTo?: () => HTMLElement | null;
+  /** Reopens the code prompt from a dead or full invite. Only for a typed code; a link has no prompt to go back to. */
+  onTryAnother?: () => void;
 }
 
 /**
@@ -23,7 +25,7 @@ interface JoinCrewSheetProps {
  * Join tap. Opens while `code` is set; reached by ?joinCrew= links and the
  * join-by-code prompt on /crew.
  */
-export default function JoinCrewSheet({ code, onClose, returnFocusTo }: JoinCrewSheetProps) {
+export default function JoinCrewSheet({ code, onClose, returnFocusTo, onTryAnother }: JoinCrewSheetProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { status, preview } = useInvitePreview(code);
@@ -88,11 +90,18 @@ export default function JoinCrewSheet({ code, onClose, returnFocusTo }: JoinCrew
           </p>
         )}
       </div>
-      <div className="flex gap-2 pt-2">
-        {unusable ? (
-          <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>
-            Done
-          </Button>
+      <div className="flex flex-wrap gap-2 pt-2">
+        {unusable || (full && onTryAnother) ? (
+          <>
+            <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>
+              Done
+            </Button>
+            {onTryAnother && (
+              <Button type="button" className="flex-auto" onClick={onTryAnother}>
+                Type an invite code
+              </Button>
+            )}
+          </>
         ) : (
           <>
             <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>

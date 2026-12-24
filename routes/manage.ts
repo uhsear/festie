@@ -380,9 +380,9 @@ export default function createManageRoutes(
     },
   );
 
-  // An owner's add always waits in the pending table until that person signs in and confirms the address at
-  // /manage/me, so the answer never says whether the address has an account. The person gets one fixed-template
-  // email, and the organization daily cap counts it.
+  // An owner's add of a current member is refused. Any other waits in the pending table until that person signs in and
+  // confirms the address at /manage/me, so the answer never says whether an address outside the team has an account.
+  // The person gets one fixed-template email, and the organization daily cap counts it.
   router.post(
     '/organizations/:id/members',
     orgAccess({ action: 'org.member.manage', param: 'id' }),

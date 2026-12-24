@@ -103,6 +103,8 @@ function CrewViewInner() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
+  // The code the prompt opens with: empty, or the one an invite sheet could not use.
+  const [joinDraft, setJoinDraft] = useState('');
   // The Join-with-code button, so focus returns to it after the prompt hands off to the invite sheet.
   const joinOpenerRef = useRef<HTMLElement | null>(null);
   const [joinError, setJoinError] = useState<string | undefined>();
@@ -160,7 +162,10 @@ function CrewViewInner() {
   useEffect(() => {
     if (!userId || !start) return;
     if (start === 'create') setCreateOpen(true);
-    else setJoinOpen(true);
+    else {
+      setJoinDraft('');
+      setJoinOpen(true);
+    }
     navigate({ from: '/crew', to: '/crew', search: (prev) => ({ ...prev, start: undefined }), replace: true });
   }, [userId, start, navigate]);
 
@@ -226,6 +231,13 @@ function CrewViewInner() {
   const handleJoinCrew = () => {
     joinOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setJoinError(undefined);
+    setJoinDraft('');
+    setJoinOpen(true);
+  };
+  // Not handleJoinCrew: that would take the sheet's own button, about to unmount, as the control to refocus.
+  const handleTryAnotherCode = () => {
+    setJoinDraft(sheetCode ?? '');
+    setSheetCode(null);
     setJoinOpen(true);
   };
   const submitJoinCrew = (input: string) => {
@@ -527,17 +539,20 @@ function CrewViewInner() {
         fieldLabel="Invite code"
         description="Type the 6-character code, or paste the invite link."
         placeholder="e.g. K7XQ2M"
+        defaultValue={joinDraft}
         confirmLabel="Join"
         maxLength={64}
         parsePaste={parseInviteCode}
         error={joinError}
         onInputChange={() => setJoinError(undefined)}
         onConfirm={submitJoinCrew}
+        returnFocusTo={() => joinOpenerRef.current}
       />
       {JoinCrewSheet && (
         <JoinCrewSheet
           code={sheetCode}
           onClose={() => setSheetCode(null)}
+          onTryAnother={handleTryAnotherCode}
           returnFocusTo={() => joinOpenerRef.current}
         />
       )}

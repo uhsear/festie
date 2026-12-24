@@ -746,6 +746,44 @@ describe('CrewMap place card and Nearest', () => {
     expect(screen.queryByRole('button', { name: 'Show my location' })).toBeNull();
   });
 
+  it('flies the editor map to a venue that changes, and not to the saved venue on load', async () => {
+    const at = (latitude: number | null, longitude: number | null) => ({ ...FESTIVAL, latitude, longitude }) as Festival;
+    const view = await renderReadyMap({ authoring: true, festival: at(28.5, -81.4) });
+    const map = mapInstances[0]!;
+    expect(map.flyTo).not.toHaveBeenCalled();
+    Object.assign(map, { getZoom: () => 1 });
+    view.rerender(<CrewMap meetingPoints={[]} authoring festival={at(41.88, -87.62)} />);
+    expect(map.flyTo).toHaveBeenCalledTimes(1);
+    expect(map.flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [-87.62, 41.88], zoom: 14 }));
+    // Another edit keeps the camera, and a closer view stays close.
+    view.rerender(<CrewMap meetingPoints={[]} authoring festival={{ ...at(41.88, -87.62), name: 'Renamed' }} />);
+    expect(map.flyTo).toHaveBeenCalledTimes(1);
+    Object.assign(map, { getZoom: () => 16 });
+    view.rerender(<CrewMap meetingPoints={[]} authoring festival={at(41.89, -87.62)} />);
+    expect(map.flyTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [-87.62, 41.89], zoom: 16 }));
+    // A cleared venue leaves the camera, and the same venue set again brings it back.
+    view.rerender(<CrewMap meetingPoints={[]} authoring festival={at(null, null)} />);
+    expect(map.flyTo).toHaveBeenCalledTimes(2);
+    view.rerender(<CrewMap meetingPoints={[]} authoring festival={at(41.89, -87.62)} />);
+    expect(map.flyTo).toHaveBeenCalledTimes(3);
+  });
+
+  it('leaves the camera of a crew map alone when the venue changes', async () => {
+    const view = await renderReadyMap();
+    const moved = { ...FESTIVAL, latitude: 41.88, longitude: -87.62 } as Festival;
+    view.rerender(<CrewMap meetingPoints={[]} festival={moved} />);
+    expect(mapInstances[0]!.flyTo).not.toHaveBeenCalled();
+    // "Add meeting point here" turns authoring on after the venue arrived.
+    view.rerender(<CrewMap meetingPoints={[]} authoring festival={moved} />);
+    expect(mapInstances[0]!.flyTo).not.toHaveBeenCalled();
+  });
+
+  it('leaves the camera alone when the venue arrives while a member places a meeting point', async () => {
+    const view = await renderReadyMap({ hasList: true, authoring: true, festival: null });
+    view.rerender(<CrewMap hasList meetingPoints={[]} authoring festival={{ ...FESTIVAL, latitude: 41.88, longitude: -87.62 } as Festival} />);
+    expect(mapInstances[0]!.flyTo).not.toHaveBeenCalled();
+  });
+
   it('offers a Skip map markers button that moves focus to Show my location', async () => {
     await renderReadyMap();
     fireEvent.click(screen.getByRole('button', { name: 'Skip map markers' }));
