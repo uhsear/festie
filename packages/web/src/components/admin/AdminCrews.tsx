@@ -251,7 +251,7 @@ export default function AdminCrews() {
       <input
         type="text"
         aria-label="Search by crew name, creator or invite code…"
-        placeholder="Search by crew name, creator or invite code…"
+        placeholder="Name, creator or invite code"
         value={searchQuery}
         onChange={(e) => {
           setSearchQuery(e.target.value);
@@ -364,26 +364,26 @@ export default function AdminCrews() {
                                   height={24}
                                   loading="lazy"
                                   decoding="async"
-                                  className="w-6 h-6 rounded-full object-cover img-outline bg-bg-primary"
+                                  className="w-6 h-6 shrink-0 rounded-full object-cover img-outline bg-bg-primary"
                                 />
                               ) : (
                                 <div
-                                  className="w-6 h-6 rounded-full bg-bg-primary border border-glass-border flex items-center justify-center text-[length:var(--font-size-10)] text-text-muted"
+                                  className="w-6 h-6 shrink-0 rounded-full bg-bg-primary border border-glass-border flex items-center justify-center text-[length:var(--font-size-10)] text-text-muted"
                                   aria-hidden="true"
                                 >
                                   {(m.username || m.userId || '?').slice(0, 1).toUpperCase()}
                                 </div>
                               )}
-                              <span className="text-text-primary">{m.username || m.userId}</span>
-                              {m.role !== 'owner' && <span className="text-text-muted capitalize">· {m.role || 'member'}</span>}
+                              <span className="min-w-0 break-all text-text-primary">{m.username || m.userId}</span>
+                              {m.role !== 'owner' && <span className="shrink-0 whitespace-nowrap text-text-muted capitalize">· {m.role || 'member'}</span>}
                               {m.role === 'owner' ? (
-                                <span className="ml-auto text-text-muted">Owner</span>
+                                <span className="ml-auto shrink-0 text-text-muted">Owner</span>
                               ) : (
                                 <button
                                   data-member-remove={`${crew.id}:${m.userId}`}
                                   onClick={() => setRemoveTarget({ crewId: crew.id, member: m })}
                                   aria-label={`Remove ${m.username || m.userId} from ${crew.name}`}
-                                  className="ml-auto inline-flex items-center min-h-11 px-3 rounded-md bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors"
+                                  className="ml-auto inline-flex shrink-0 items-center min-h-11 px-3 rounded-md bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors"
                                 >
                                   Remove
                                 </button>

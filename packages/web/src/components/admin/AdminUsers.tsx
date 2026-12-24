@@ -59,7 +59,7 @@ const SEARCH_URL_DELAY_MS = 300;
 let lastOpenedUserId: string | null = null;
 
 const cellBase =
-  'flex items-center justify-between gap-3 px-2 py-1.5 before:text-sm before:font-medium before:text-text-muted before:content-[attr(data-label)] lg:table-cell lg:px-4 lg:py-3 lg:before:content-none';
+  'flex items-center justify-between gap-3 px-2 py-1.5 before:text-sm before:font-medium before:text-text-muted before:content-[attr(data-label)] lg:table-cell lg:py-3 lg:before:content-none 2xl:px-4';
 
 function AdminUsersList() {
   const navigate = useNavigate();
@@ -292,15 +292,15 @@ function AdminUsersList() {
               <caption className="sr-only">User management</caption>
               <thead className="hidden lg:table-header-group">
                 <tr className="border-b border-glass-border bg-bg-primary/20">
-                  <th className="px-4 py-3 text-left text-text-muted font-medium">
+                  <th className="px-2 py-3 2xl:px-4 text-left text-text-muted font-medium">
                     <span className="sr-only">Select</span>
                   </th>
-                  <th className="px-4 py-3 text-left text-text-muted font-medium">Username</th>
-                  <th className="px-4 py-3 text-left text-text-muted font-medium">Email</th>
-                  <th className="px-4 py-3 text-left text-text-muted font-medium">Verified</th>
-                  <th className="px-4 py-3 text-center text-text-muted font-medium">Admin</th>
-                  <th className="px-4 py-3 text-left text-text-muted font-medium">Joined</th>
-                  <th className="px-4 py-3 text-right text-text-muted font-medium">Actions</th>
+                  <th className="px-2 py-3 2xl:px-4 text-left text-text-muted font-medium">Username</th>
+                  <th className="px-2 py-3 2xl:px-4 text-left text-text-muted font-medium">Email</th>
+                  <th className="px-2 py-3 2xl:px-4 text-left text-text-muted font-medium">Verified</th>
+                  <th className="px-2 py-3 2xl:px-4 text-center text-text-muted font-medium">Admin</th>
+                  <th className="px-2 py-3 2xl:px-4 text-left text-text-muted font-medium">Joined</th>
+                  <th className="px-2 py-3 2xl:px-4 text-right text-text-muted font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="block lg:table-row-group lg:divide-y lg:divide-glass-border">
@@ -362,7 +362,7 @@ function AdminUsersList() {
                           )}
                         </span>
                       </td>
-                      <td data-label="Verified" className={cellBase}>
+                      <td data-label="Verified" className={`${cellBase} xl:whitespace-nowrap`}>
                         {user.emailVerified ? (
                           <span className="inline-flex items-center gap-1.5 text-sm text-accent-green">
                             <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent-green" />
@@ -385,8 +385,8 @@ function AdminUsersList() {
                       <td data-label="Joined" className={`${cellBase} text-xs text-text-muted xl:whitespace-nowrap`}>
                         {formatDate(user.createdAt)}
                       </td>
-                      <td data-label="Actions" className={`${cellBase} lg:text-right`}>
-                        <span className="flex flex-wrap gap-2 lg:justify-end">
+                      <td data-label="Actions" className={`${cellBase} lg:text-right xl:whitespace-nowrap`}>
+                        <span className="flex flex-wrap gap-2 lg:justify-end xl:flex-nowrap">
                           <button
                             type="button"
                             aria-label={`Copy reset link for ${user.username}`}
