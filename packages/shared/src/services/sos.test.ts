@@ -136,6 +136,8 @@ describe('sosErrorMessage', () => {
     expect(sosErrorMessage(err(429), 'send')).toBe('This SOS was NOT sent. Wait a moment, then send it again.');
     const timed = new ApiClientError('x', 429, undefined, '10');
     expect(sosErrorMessage(timed, 'send')).toBe('This SOS was NOT sent. Wait 10 seconds, then send it again.');
+    const lastSecond = new ApiClientError('x', 429, undefined, '1');
+    expect(sosErrorMessage(lastSecond, 'send')).toBe('This SOS was NOT sent. Wait 1 second, then send it again.');
   });
 
   it('429 from the general request limit does not claim that an SOS was sent', () => {

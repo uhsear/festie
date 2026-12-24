@@ -80,8 +80,9 @@ export function sosErrorMessage(err: unknown, action: 'send' | 'clear'): string 
       if (err.message.startsWith('Too many')) {
         return 'Too many tries. This SOS was NOT sent. Call or message your crew directly.';
       }
-      const waitMs = parseRetryAfterMs(err.retryAfter);
-      return `This SOS was NOT sent. Wait ${waitMs ? `${Math.ceil(waitMs / 1000)} seconds` : 'a moment'}, then send it again.`;
+      const secs = Math.ceil((parseRetryAfterMs(err.retryAfter) ?? 0) / 1000);
+      const wait = secs ? `${secs} ${secs === 1 ? 'second' : 'seconds'}` : 'a moment';
+      return `This SOS was NOT sent. Wait ${wait}, then send it again.`;
     }
     if (err.status === 503) {
       return send ? 'SOS is turned off right now. Call or message your crew directly.' : 'SOS is turned off right now.';
