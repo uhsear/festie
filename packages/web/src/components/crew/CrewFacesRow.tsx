@@ -28,7 +28,7 @@ export default function CrewFacesRow() {
         {faces.map((f) => {
           const member = members?.find((m) => m.userId === f.userId);
           return (
-            <li key={f.userId} className="flex w-20 shrink-0 flex-col items-center gap-1 text-center">
+            <li key={f.userId} className="flex w-20 sm:w-auto sm:min-w-20 sm:max-w-48 shrink-0 flex-col items-center gap-1 text-center">
               <span
                 className={cn('rounded-full border-2 p-0.5', f.stageId ? '' : 'border-border')}
                 style={f.stageId ? { borderColor: resolveStageColor(getStageColor(f.stageId), 'var(--color-border)') } : undefined}

@@ -11,6 +11,7 @@ import {
 import type { Priority } from '@festie/shared/types';
 import GuestTeaser from '../components/features/GuestTeaser';
 import CrewSuggestionStrip from '../components/features/CrewSuggestionStrip';
+import StaleNote from '../components/crew/StaleNote';
 import EmptyState from '../components/ui/EmptyState';
 import CompareColumn from '../components/compare/CompareColumn';
 import CompareRow from '../components/compare/CompareRow';
@@ -83,6 +84,7 @@ function CompareViewInner() {
   const festivals = useFestivalStore((s) => s.festivals);
   const selectFestival = useFestivalStore((s) => s.selectFestival);
   const selectedDay = useFestivalStore((s) => s.selectedDay);
+  const refreshFailed = useFestivalStore((s) => s.refreshFailed);
   // The grid fills the space left in the main area below the summary and sort row, so page and grid do not both scroll.
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
   const [gridMaxHeight, setGridMaxHeight] = useState<number>();
@@ -239,6 +241,7 @@ function CompareViewInner() {
         <p className="text-sm text-text-secondary mt-1">
           {crew.name} {'·'} {festivalName}
         </p>
+        <StaleNote show={refreshFailed} onRetry={refresh} />
       </header>
 
       <div className="max-w-6xl mx-auto mt-2">
@@ -318,7 +321,7 @@ function CompareViewInner() {
                       Set
                     </th>
                     {columns.map((c) => (
-                      <CompareColumn key={c.profileId} id={c.profileId} name={c.name} isMe={c.isMe} color={c.color} />
+                      <CompareColumn key={c.profileId} id={c.profileId} name={c.name} isMe={c.isMe} color={c.color} roomy={columns.length <= 4} />
                     ))}
                   </tr>
                 </thead>
