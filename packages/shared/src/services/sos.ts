@@ -1,5 +1,5 @@
 import { api } from './api';
-import { isApiClientError, mapErrorToUserMessage } from './errors';
+import { isApiClientError, isEdgeUnavailable, mapErrorToUserMessage, parseRetryAfterMs } from './errors';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import type { SosEntry } from '../types';
 
@@ -18,9 +18,39 @@ export function toSosPosition(pos: {
   };
 }
 
-/** Raise an SOS for the crew. Online-only: never queued offline. */
-export function raiseSos(crewId: string, body: { message?: string; position?: SosPosition }): Promise<unknown> {
-  return api.post(`/crews/${crewId}/sos`, body);
+/**
+ * Raise an SOS for the crew. Online-only: never queued offline.
+ * 'active' means the server refused this one because the user's earlier SOS is still showing.
+ * When only the answer is lost, the crew's SOS list decides if it was sent. When that fails too,
+ * this throws a network error, and nobody may claim that the SOS was or was not sent.
+ */
+export async function raiseSos(crewId: string, body: { message?: string; position?: SosPosition }): Promise<'sent' | 'active'> {
+  try {
+    await api.post(`/crews/${crewId}/sos`, body);
+    return 'sent';
+  } catch (err) {
+    if (!isApiClientError(err)) throw err;
+    // No answer, an unreadable answer, or the edge answered for the server.
+    const answerLost = err.status < 400 || isEdgeUnavailable(err.status);
+    if (!answerLost && err.status !== 429) throw err;
+    // Loaded lazily: a static import pulls the whole store graph into the services barrel.
+    const { useAuthStore } = await import('../stores/authStore');
+    const isOwn = (e: SosEntry) => e.userId === useAuthStore.getState().user?.id;
+    const live = useLiveLocationStore.getState();
+    let own = live.activeSosList.find(isOwn);
+    if (!own) {
+      try {
+        own = (await api.get<{ sos: SosEntry[] }>(`/crews/${crewId}/sos`, { timeoutMs: 5000 })).sos.find(isOwn);
+      } catch (checkErr) {
+        console.warn('SOS check failed', checkErr);
+        if (answerLost) err.isNetworkError = true;
+        throw err;
+      }
+      if (own) live.applySos(own);
+    }
+    if (own) return answerLost ? 'sent' : 'active';
+    throw err.status < 400 ? new Error('SOS not sent') : err;
+  }
 }
 
 /** Add the late fix to the caller's own active SOS. Online-only; a 409 means the SOS was already cleared. */
@@ -43,14 +73,15 @@ export function sosErrorMessage(err: unknown, action: 'send' | 'clear'): string 
   if (isApiClientError(err)) {
     if (err.isNetworkError || err.status === 0) {
       return send
-        ? 'No signal — your SOS was NOT sent. Use your phone or radio to reach your crew directly.'
+        ? 'No signal — we cannot tell if your SOS was sent. Use your phone or radio to reach your crew directly.'
         : 'No signal — the SOS is still showing. Try again when you have signal.';
     }
     if (send && err.status === 429) {
-      // The general request limit also counts tries that failed, so it says nothing about an SOS that went out.
-      return err.message.startsWith('Too many')
-        ? 'Too many tries. This SOS was NOT sent. Call or message your crew directly.'
-        : 'You just sent an SOS. Wait a moment before sending another.';
+      if (err.message.startsWith('Too many')) {
+        return 'Too many tries. This SOS was NOT sent. Call or message your crew directly.';
+      }
+      const waitMs = parseRetryAfterMs(err.retryAfter);
+      return `This SOS was NOT sent. Wait ${waitMs ? `${Math.ceil(waitMs / 1000)} seconds` : 'a moment'}, then send it again.`;
     }
     if (err.status === 503) {
       return send ? 'SOS is turned off right now. Call or message your crew directly.' : 'SOS is turned off right now.';

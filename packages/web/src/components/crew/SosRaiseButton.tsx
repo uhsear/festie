@@ -4,7 +4,7 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { AlertCircle } from 'lucide-react';
-import { raiseSos, updateSosLocation, sosErrorMessage, isApiClientError } from '@festie/shared';
+import { raiseSos, updateSosLocation, sosErrorMessage } from '@festie/shared';
 import { toSosPosition } from '@festie/shared/services';
 import { SOS_CONTROL } from '@festie/shared/constants';
 import type { SosPosition } from '@festie/shared/services';
@@ -57,7 +57,7 @@ function oneShotPosition(): Promise<SosPosition | undefined> {
  * to reach their crew another way instead of silently queueing a stale rescue.
  */
 export default function SosRaiseButton({ crewId, alerting = false }: Props) {
-  const { toast } = useToast();
+  const { toast, removeToast } = useToast();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -69,6 +69,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
   const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const opened = useRef(false);
   const pressType = useRef('');
+  const failToast = useRef<string | void>(undefined);
   const describedBy = useId();
   const messageCountId = useId();
   const messageId = useId();
@@ -125,20 +126,25 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
     }
   }
 
+  function showFailure(err: unknown) {
+    failToast.current = toast(sosErrorMessage(err, 'send'), 'error');
+  }
+
   async function send() {
     if (busy) return;
     setBusy(true);
+    // The notice of the last failed try must not stand beside the result of this one.
+    if (failToast.current) removeToast(failToast.current);
     try {
       const text = message.trim();
-      await raiseSos(crewId, text ? { message: text } : {});
-      toast('SOS sent. Adding your location…', 'success');
+      const result = await raiseSos(crewId, text ? { message: text } : {});
+      if (result === 'active') toast(SOS_CONTROL.alreadyActiveToast, 'warning');
+      else toast('SOS sent. Adding your location…', 'success');
       setOpen(false);
       setMessage('');
       void addLocation();
     } catch (err) {
-      toast(sosErrorMessage(err, 'send'), 'error');
-      // 429: the user's own SOS is already showing, so the dialog has nothing left to do.
-      if (isApiClientError(err) && err.status === 429) setOpen(false);
+      showFailure(err);
     } finally {
       setBusy(false);
     }

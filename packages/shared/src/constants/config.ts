@@ -380,6 +380,7 @@ export const SOS_CONTROL = {
   confirmBody:
     'Everyone in this crew gets an alert with your last location so they can find you. Use this for emergencies. It alerts your crew only. It does not contact 911 or festival staff.',
   locationAddedToast: 'Location added to your SOS',
+  alreadyActiveToast: 'You just sent an SOS. Wait a moment before sending another.',
 } as const;
 
 /** T52 find-your-friends copy: the compass "Point to" row, "Looking for you", near-stage and the battery line. */

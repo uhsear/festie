@@ -27,6 +27,7 @@ vi.mock('expo-location', () => ({
   getCurrentPositionAsync: vi.fn(),
 }));
 vi.mock('@festie/shared/services', () => ({
+  isApiClientError: (err: object) => 'status' in err,
   raiseSos: h.raiseSos,
   updateSosLocation: h.updateSosLocation,
   sosErrorMessage: h.sosErrorMessage,
@@ -103,6 +104,24 @@ describe('useSosRaise', () => {
     expect(h.sosErrorMessage).toHaveBeenCalledWith(expect.any(Error), 'send');
     expect(h.alert).toHaveBeenLastCalledWith('SOS not sent', 'send failed');
     expect(h.showToast).not.toHaveBeenCalled();
+  });
+
+  it('does not claim "not sent" when nobody can tell', async () => {
+    h.raiseSos.mockRejectedValue({ status: 0, isNetworkError: true });
+    useSosRaise('c1').confirmRaise();
+    sendButton().onPress!();
+    await settled();
+    expect(h.alert).toHaveBeenLastCalledWith('SOS not confirmed', 'send failed');
+  });
+
+  it('with an SOS already active says so and adds the location to it, also when a cached fix was refused with the new one', async () => {
+    h.raiseSos.mockResolvedValue('active');
+    useSosRaise('c1').confirmRaise();
+    sendButton().onPress!();
+    await settled();
+    expect(h.showToast).toHaveBeenCalledWith('You just sent an SOS. Wait a moment before sending another.', { kind: 'warning' });
+    await vi.waitFor(() => expect(h.updateSosLocation).toHaveBeenCalledWith('c1', fix));
+    expect(h.showToast).not.toHaveBeenCalledWith('SOS sent. Adding your location…', expect.anything());
   });
 
   it('ignores a second confirm while a raise is in flight, then allows another', async () => {
