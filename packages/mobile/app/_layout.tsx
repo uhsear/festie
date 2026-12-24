@@ -665,7 +665,7 @@ function AuthGate() {
               // header ignores it), so a raw fontWeight here would trigger
               // synthetic bold and clip trailing glyphs. Use the HeaderTitle
               // component below instead — it resolves SpaceGrotesk_600SemiBold
-              // via typeStyle and renders with adjustsFontSizeToFit for long names.
+              // via typeStyle.
               headerTitleStyle: {
                 color: colors.text.primary,
                 ...headerTitleType,

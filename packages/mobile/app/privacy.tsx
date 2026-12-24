@@ -695,6 +695,8 @@ export default function PrivacyScreen() {
     <View style={styles.container}>
       <ScreenHeader
         title={ACCOUNT_COPY.privacyTitle}
+        // On a small phone in large text one line would cut it.
+        titleLines={2}
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       />
 

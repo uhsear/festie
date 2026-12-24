@@ -209,7 +209,7 @@ export default function AccountIdentityCard() {
         accessibilityRole="summary"
         accessibilityLabel={`Signed in as ${displayName}${user?.username ? `, at ${user.username}` : ''}`}
       >
-        <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+        <Text style={styles.name} numberOfLines={2}>
           {displayName}
         </Text>
         {user?.username ? (

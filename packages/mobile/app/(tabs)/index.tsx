@@ -967,7 +967,7 @@ export default function TimelineScreen() {
     <View style={styles.container} testID="schedule-screen">
       <ScreenHeader
         title={currentFestival.name}
-        // Two lines only where one would shrink the name too far: beside the Now pill, which is not drawn
+        // Two lines only where one would cut most names: beside the Now pill, which is not drawn
         // after the festival, or in large text.
         titleLines={largeText || (headerActions && phase !== 'post') ? 2 : 1}
         // Below 375 dp or at large text a long name does not fit beside the Now pill, even on two lines.

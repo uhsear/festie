@@ -757,13 +757,12 @@ export function TimelineStageStrip({
   // A stage filter can leave the page past the end for one render, before TimelineView clamps it.
   const stage = visibleStages[activePage] ?? visibleStages[0];
   if (!stage) return null;
-  // The heading is the first thing to go: the stage's own name must stay readable, on one line.
+  // The heading is the first thing to go: every stage's name must stay readable, on one line. The longest name
+  // decides for all of them, so a swipe never brings the heading or takes it away. An unmeasured name keeps it out.
   const roomBesideHeading =
     width - t.spacing[3] * 2 - t.spacing[2] * 2 - visibleStages.length * DOT_TARGET_H - DOTS_HEADING_W * fontScale;
-  const nameWidth = nameWidths.find((n) => n.name === stage.name) ?? { name: '', w: 0 };
-  const headingFits =
-    nameWidth.name === stage.name &&
-    roomBesideHeading >= Math.max(STAGE_NAME_W, STAGE_DOT_W + t.spacing[2] + nameWidth.w);
+  const longestName = Math.max(...visibleStages.map((st) => nameWidths.find((n) => n.name === st.name)?.w ?? Infinity));
+  const headingFits = roomBesideHeading >= Math.max(STAGE_NAME_W, STAGE_DOT_W + t.spacing[2] + longestName);
 
   return (
     <Animated.View
@@ -786,7 +785,7 @@ export function TimelineStageStrip({
       {visibleStages.length > visible ? (
         visibleStages.length <= 8 && visibleStages.length * DOT_TARGET_H <= width - t.spacing[3] * 2 ? (
           <>
-            {/* Unseen copies of every name, measured up front: a swipe to a stage not measured yet would blink the heading. */}
+            {/* Unseen copies of every name, measured up front: the longest one decides on the heading. */}
             <View
               style={styles.nameMeasure}
               pointerEvents="none"
