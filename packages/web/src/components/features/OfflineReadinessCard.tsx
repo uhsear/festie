@@ -187,7 +187,8 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
       className={cn('rounded-lg border border-border bg-bg-card px-4', className)}
       aria-label="Download festival for offline"
     >
-      <div className="flex items-center gap-2 min-h-11 py-1">
+      {/* The chevron button's ::after covers the row, so a click on the title opens the details too. Download sits above it. */}
+      <div className="relative isolate flex items-center gap-2 min-h-11 py-1">
         <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
           {summary.overall === 'ready' ? (
             <Check className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
@@ -215,7 +216,7 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
           disabled={isDownloading || offlineMode}
           isLoading={isDownloading}
           loadingLabel={offlineActionLabel(summary, offlineMode)}
-          className="shrink-0"
+          className="relative z-10 shrink-0"
         >
           {offlineActionLabel(summary, offlineMode)}
         </Button>
@@ -224,7 +225,7 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           aria-label="Show offline download details"
-          className="inline-flex flex-shrink-0 items-center justify-center w-11 h-11 rounded-lg text-text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+          className="inline-flex flex-shrink-0 items-center justify-center w-11 h-11 rounded-lg text-text-secondary after:content-[''] after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
         >
           <ChevronDown className={cn('w-4 h-4 transition-transform', expanded && 'rotate-180')} aria-hidden="true" />
         </button>

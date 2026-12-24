@@ -60,6 +60,18 @@ describe('device sweep 3', () => {
     expect(src).toMatch(/isPending\s*\? 'Not saved'/);
   });
 
+  it('offline card opens from its whole title row, which reads the title and whether it is open', () => {
+    const src = read('components/OfflineReadinessCard.tsx');
+    const row = /<AppPressable\s+style=\{styles\.header\}[^]*?<\/AppPressable>/.exec(src)?.[0];
+    expect(row).toContain('onPress={() => setExpanded((v) => !v)}');
+    expect(row).toContain('accessibilityLabel={offlineCardTitle(summary) + sizeNote}');
+    expect(row).toContain('accessibilityState={{ expanded }}');
+    expect(row).toContain('<Text style={styles.statusText}');
+    // The one other press surface, Download, stays outside the row.
+    expect(row).not.toContain('<Button');
+    expect(src.match(/setExpanded\(/g)).toHaveLength(1);
+  });
+
   it('picks image labels Today only for the real current day', () => {
     const src = read('app/picks-image.tsx');
     expect(src).toContain('c.index === todayIndex ?');
