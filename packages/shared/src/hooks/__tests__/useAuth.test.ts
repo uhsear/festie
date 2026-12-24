@@ -20,7 +20,6 @@ function resetStore() {
     user: null,
     userToken: null,
     isAdmin: false,
-    adminToken: null,
     isLoading: false,
     error: null,
     sessionChecked: false,

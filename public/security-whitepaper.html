@@ -215,7 +215,7 @@ if (document.fonts) {
                 <li><strong>Token Format:</strong> Cryptographically random tokens (minimum 256 bits entropy)</li>
                 <li><strong>Storage:</strong> Tokens are hashed using SHA-256 before database storage; raw tokens never stored on disk</li>
                 <li><strong>Cookie Configuration:</strong> HTTP-only flag prevents JavaScript access, Secure flag enforced on HTTPS connections, SameSite=Lax. Cross-site request forgery is also blocked by an Origin check on state-changing requests from browsers, and by a required custom request header when a cookie-authenticated request has no Origin</li>
-                <li><strong>Session Duration:</strong> A session lasts 24 hours. A signed-in client can trade its session for a fresh one before it expires, and the old one stops working</li>
+                <li><strong>Session Duration:</strong> A session lasts 30 days. A signed-in client can trade its session for a fresh one before it expires, and the old one stops working</li>
             </ul>
 
             <h3>Refresh Token Rotation</h3>
@@ -481,7 +481,7 @@ if (document.fonts) {
                     </tr>
                     <tr>
                         <td>Session Data</td>
-                        <td>24 hours per session; refresh tokens up to 90 days</td>
+                        <td>30 days per session; refresh tokens up to 90 days</td>
                         <td>Automatic expiration and invalidation</td>
                     </tr>
                 </tbody>

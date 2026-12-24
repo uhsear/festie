@@ -1,8 +1,9 @@
 import { create, StateCreator } from 'zustand';
 import { persist, PersistStorage, StorageValue } from 'zustand/middleware';
 import { redeemDiscordCode } from '../services/oauth';
-import { api, ApiClientError, setAuthToken, clearAuthToken, getApiBase, getAuthToken } from '../services/api';
+import { api, ApiClientError, setAuthToken, clearAuthToken, getApiBase, getAuthToken, renewSession } from '../services/api';
 import { mapErrorToUserMessage } from '../services/errors';
+import { readQueueRaw } from '../services/offlineQueue';
 import { TRUSTED_MUTATION_HEADER } from '../constants/config';
 import { AVATAR_COPY } from '../constants/accountFirstLoadCopy';
 import { validateAvatarFile, type AvatarUploadFile } from '../utils/avatarFile';
@@ -31,7 +32,6 @@ interface AuthState {
   user: User | null;
   userToken: string | null;
   isAdmin: boolean;
-  adminToken: string | null;
   isLoading: boolean;
   error: string | null;
   // Flips true once checkSession has run (success or failure). Consumers that
@@ -107,10 +107,10 @@ export function accountDeletionNotice(deletionDate: string | null): string {
   return `Your account will be deleted ${when}. Sign in before then to keep it.`;
 }
 
-// Credential fields kept OUT of the regular (AsyncStorage / localStorage) blob
-// and stored via the secure adapter (Keychain/Keystore on native) instead.
-const SECURE_FIELDS = ['userToken', 'adminToken'] as const;
-const SECURE_PREFIX = 'festie-secure-';
+// `userToken` is kept OUT of the regular (AsyncStorage / localStorage) blob and
+// stored via the secure adapter (Keychain/Keystore on native) under this key.
+// Shipped apps hold their session here: a new key name signs every phone out.
+const SECURE_TOKEN_KEY = 'festie-secure-userToken';
 
 /**
  * Run a secure-storage op but never let it hang or reject the persist
@@ -151,9 +151,9 @@ function safeSecure<T>(op: () => Promise<T> | T, fallback: T): Promise<T> {
  *
  * On the WEB no secure adapter is configured, so `getSecureStorage()` falls back
  * to localStorage and the session credential is the httpOnly cookie. Persisting
- * `userToken`/`adminToken` to localStorage would write a fully replayable
+ * `userToken` to localStorage would write a fully replayable
  * session token to disk (read via `x-user-token`/Bearer), defeating the httpOnly
- * cookie (security review H4). So on web we keep the tokens in memory only and
+ * cookie (security review H4). So on web we keep the token in memory only and
  * re-establish the session from the cookie via `/auth/me` (checkSession) on
  * reload. Gating on `hasSecureStorage()` (not the api auth mode) keeps this
  * decision inside the platform layer and out of the heavily-mocked api module.
@@ -164,18 +164,18 @@ function mayPersistCredentials(): boolean {
 
 /**
  * Split PersistStorage. The non-credential state always persists to the regular
- * adapter. Credential fields (userToken/adminToken) are persisted to the secure
+ * adapter. The credential (userToken) is persisted to the secure
  * adapter ONLY in bearer mode (native -- Keychain/Keystore). In cookie mode (web)
- * they are NEVER written to client storage and any stale entry is purged, so the
+ * it is NEVER written to client storage and any stale entry is purged, so the
  * session is re-established from the httpOnly cookie via /auth/me on reload.
  *
- * getItem transparently merges the secure tokens back into the returned state in
+ * getItem transparently merges the secure token back into the returned state in
  * bearer mode, so the AuthGate's onFinishHydration sees `userToken` unchanged.
  * Migration is automatic: an old blob that still carries a token is read
  * normally; the next setItem strips it from the blob (and, on web, drops it
  * instead of persisting it).
  */
-type PersistedAuthState = Pick<AuthState, 'user' | 'userToken' | 'isAdmin' | 'adminToken' | 'ownerId'>;
+type PersistedAuthState = Pick<AuthState, 'user' | 'userToken' | 'isAdmin' | 'ownerId'>;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const orNull = (v: unknown) => (typeof v === 'string' ? v : null);
@@ -188,7 +188,6 @@ function sanitizePersisted(state: Record<string, unknown>): Partial<PersistedAut
     user: validUser ? (user as unknown as User) : null,
     userToken: orNull(state.userToken),
     isAdmin: state.isAdmin === true,
-    adminToken: orNull(state.adminToken),
     ownerId: orNull(state.ownerId),
   };
 }
@@ -211,20 +210,16 @@ const defaultStorage: PersistStorage<PersistedAuthState> = {
     }
     if (parsed && parsed.state) {
       if (mayPersistCredentials()) {
-        for (const field of SECURE_FIELDS) {
-          const secureVal = await safeSecure(() => getSecureStorage().getItem(SECURE_PREFIX + field), null);
-          // Prefer the secure value; otherwise keep whatever the (old) blob had
-          // so a pre-migration install stays logged in until the next write.
-          if (secureVal != null) parsed.state[field] = secureVal;
-        }
+        const secureVal = await safeSecure(() => getSecureStorage().getItem(SECURE_TOKEN_KEY), null);
+        // Prefer the secure value; otherwise keep whatever the (old) blob had
+        // so a pre-migration install stays logged in until the next write.
+        if (secureVal != null) parsed.state.userToken = secureVal;
       } else {
         // Web/cookie mode: never load a persisted credential. Drop any value
         // that an old blob carried, and purge any stale secure-store (=local
         // storage) entry written before this hardening.
-        for (const field of SECURE_FIELDS) {
-          delete parsed.state[field];
-          await safeSecure(() => getSecureStorage().removeItem(SECURE_PREFIX + field), undefined);
-        }
+        delete parsed.state.userToken;
+        await safeSecure(() => getSecureStorage().removeItem(SECURE_TOKEN_KEY), undefined);
         // Another open tab can save the old user again. Without a saved user, the route guards wait for checkSession.
         if (await getStorage().getItem(LOGOUT_PENDING_KEY)) {
           parsed.state.user = null;
@@ -236,12 +231,7 @@ const defaultStorage: PersistStorage<PersistedAuthState> = {
     return { ...parsed, state: sanitizePersisted(parsed.state) } as StorageValue<PersistedAuthState>;
   },
   setItem: async (name, value) => {
-    const state = { ...(value.state as unknown as Record<string, unknown>) };
-    const tokens: Record<string, unknown> = {};
-    for (const field of SECURE_FIELDS) {
-      tokens[field] = state[field];
-      delete state[field]; // never write credentials to the regular blob
-    }
+    const { userToken, ...state } = value.state; // never write the credential to the regular blob
     const raw = JSON.stringify({ ...value, state });
     // Native never skips: the blob holds no token, so a new token alone would not reach the secure store.
     if (!mayPersistCredentials() && raw === lastSaved) return;
@@ -250,27 +240,24 @@ const defaultStorage: PersistStorage<PersistedAuthState> = {
     // Set before the await, so a set() in the same tick compares with this write. A failed localStorage write threw above.
     lastSaved = raw;
     await written;
-    for (const field of SECURE_FIELDS) {
-      const v = tokens[field];
-      // Web/cookie mode: do NOT persist the credential anywhere -- always remove.
-      if (mayPersistCredentials() && typeof v === 'string' && v) {
-        await safeSecure(() => getSecureStorage().setItem(SECURE_PREFIX + field, v), undefined);
-      } else {
-        await safeSecure(() => getSecureStorage().removeItem(SECURE_PREFIX + field), undefined);
-      }
+    // Web/cookie mode: do NOT persist the credential anywhere -- always remove.
+    if (mayPersistCredentials() && typeof userToken === 'string' && userToken) {
+      await safeSecure(() => getSecureStorage().setItem(SECURE_TOKEN_KEY, userToken), undefined);
+    } else {
+      await safeSecure(() => getSecureStorage().removeItem(SECURE_TOKEN_KEY), undefined);
     }
   },
   removeItem: async (name) => {
     lastSaved = null;
     await Promise.resolve(getStorage().removeItem(name));
-    for (const field of SECURE_FIELDS) {
-      await safeSecure(() => getSecureStorage().removeItem(SECURE_PREFIX + field), undefined);
-    }
+    await safeSecure(() => getSecureStorage().removeItem(SECURE_TOKEN_KEY), undefined);
   },
 };
 
 // Counts logouts, so a /auth/me answer that outlives its session cannot restore it.
 let _sessionEpoch = 0;
+
+let _renewal: Promise<void> | null = null;
 
 // Cookie mode only: set while the server still has to hear about a sign-out. Only the server can delete the httpOnly
 // cookie, so without the flag the next page load would sign the old user in again. Its own key: resetAllStores keeps it.
@@ -318,7 +305,6 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
   user: null,
   userToken: null,
   isAdmin: false,
-  adminToken: null,
   isLoading: false,
   error: null,
   sessionChecked: false,
@@ -418,6 +404,8 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
   logout: async () => {
     _sessionEpoch++;
     set({ isLoading: true, error: null });
+    // The answer to a renewal holds the session to end, and arriving later it would put a token back.
+    if (_renewal) await _renewal.catch(() => {});
     try {
       await api.post('/auth/logout', {});
     } catch (err) {
@@ -431,7 +419,6 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
       user: null,
       userToken: null,
       isAdmin: false,
-      adminToken: null,
       isLoading: false,
       // A check this logout overtakes returns early and leaves the flag to us.
       sessionChecked: true,
@@ -446,23 +433,31 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
     }
   },
 
-  refreshToken: async () => {
-    try {
-      const response = await api.post<{ token: string }>('/auth/refresh', {});
-      const { token } = response;
-      if (token) {
-        setAuthToken(token);
-        set({ userToken: token });
+  refreshToken: () => {
+    const renew = async () => {
+      try {
+        // The server ends the old session whether or not its answer arrives, so wait longer for it than for a read.
+        const response = await api.post<{ token: string }>('/auth/refresh', {}, { timeoutMs: 30_000 });
+        const { token } = response;
+        if (token) {
+          setAuthToken(token);
+          set({ userToken: token });
+        }
+      } catch (err) {
+        // Only 401/403 end the session. A network error, 429 or 5xx must not sign
+        // the user out (the web handler would also wipe the offline queue).
+        if (!isTransientAuthError(err)) {
+          clearAuthToken();
+          set({ user: null, userToken: null });
+        }
+        throw err;
       }
-    } catch (err) {
-      // Only 401/403 end the session. A network error, 429 or 5xx must not sign
-      // the user out (the web handler would also wipe the offline queue).
-      if (!isTransientAuthError(err)) {
-        clearAuthToken();
-        set({ user: null, userToken: null });
-      }
-      throw err;
-    }
+    };
+    // Shared by the api client and the socket: a second renewal would send the token the first one ended.
+    _renewal ??= renew().finally(() => {
+      _renewal = null;
+    });
+    return _renewal;
   },
 
   setUser: (user: User | null) => {
@@ -475,7 +470,7 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
     // answer 401, so settle the same state without the request. Cookie mode (web) is
     // excluded: an httpOnly cookie is invisible here.
     const s = get();
-    if (mayPersistCredentials() && !getAuthToken() && !s.userToken && !s.adminToken && !s.user) {
+    if (mayPersistCredentials() && !getAuthToken() && !s.userToken && !s.user) {
       clearAuthToken();
       set({ user: null, isAdmin: false, userToken: null, sessionChecked: true, sessionVerified: false });
       return false;
@@ -778,11 +773,42 @@ export const useAuthStore = create<AuthStore>()(
       user: state.user,
       userToken: state.userToken,
       isAdmin: state.isAdmin,
-      adminToken: state.adminToken,
       ownerId: state.ownerId,
     }),
   }),
 );
+
+const DAY_MS = 86_400_000;
+// Half of the 30 days that a session lasts in production (SESSION_TTL).
+const RENEW_AFTER_MS = 15 * DAY_MS;
+const RENEWAL_CHECK_KEY = 'festie-session-renewal-check';
+
+/**
+ * For the phone app, each time it comes to the front: a session ends a fixed time after it began, even with daily use,
+ * so renew it past half its life. Looks at most once a day. The server ends the old session as it renews it, so a lost
+ * answer costs the sign-in and, with it, unsent changes: those go first, and the request for the session's age shows
+ * that the connection works.
+ */
+export async function renewAgingSession(): Promise<void> {
+  const { userToken } = useAuthStore.getState();
+  if (!userToken || useUIStore.getState().pendingSync > 0) return;
+  try {
+    const checkedAt = Number(await getStorage().getItem(RENEWAL_CHECK_KEY));
+    if (Math.abs(Date.now() - checkedAt) < DAY_MS) return;
+    const sessions = await api.get<{ createdAt: string; lastAccess: string; current: boolean }[]>('/auth/sessions');
+    // Read the saved queue too: at a cold start `pendingSync` is still 0, and a write can fail while the request is out.
+    // Before the check is noted, so that the next foreground looks again.
+    if ((await readQueueRaw()).length > 0 || useUIStore.getState().pendingSync > 0) return;
+    await getStorage().setItem(RENEWAL_CHECK_KEY, String(Date.now()));
+    const session = sessions.find((s) => s.current);
+    // Signed out or renewed while the request was out.
+    if (!session || useAuthStore.getState().userToken !== userToken) return;
+    // This request moved lastAccess to now, so the age does not depend on the clock of the phone.
+    if (Date.parse(session.lastAccess) - Date.parse(session.createdAt) > RENEW_AFTER_MS) await renewSession();
+  } catch (err) {
+    console.warn('session renewal failed; the next check is in a day at most', err);
+  }
+}
 
 // Another open tab still sends the old cookie, so do not wait for the next page load. React Native has `window` but no addEventListener.
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {

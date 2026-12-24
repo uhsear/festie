@@ -40,4 +40,11 @@ describe('push cleanup on delete and forced sign-out (source-level guards)', () 
     expect(body.indexOf('await resetRemindersOnForcedSignOut()')).toBeGreaterThan(body.indexOf('.logout()'));
     expect(src).not.toContain('unregisterPushOnSignOut');
   });
+
+  it('the app renews its session after the launch check and on each return, only while in front', () => {
+    const src = read('app/_layout.tsx');
+    expect(src).toContain("if (AppState.currentState === 'active') void renewAgingSession();");
+    expect(src).toContain('void checkSession().then(renew);');
+    expect(src).toContain("AppState.addEventListener('change', renew)");
+  });
 });

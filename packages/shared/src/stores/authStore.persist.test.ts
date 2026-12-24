@@ -30,18 +30,18 @@ const blob = (state: unknown) => JSON.stringify({ state, version: 0 });
 let regular = memory();
 let secure = memory();
 
-async function hydrate(state: unknown, raw?: string, secureTokens: Record<string, string> = {}) {
-  useAuthStore.setState({ user: null, userToken: null, isAdmin: false, adminToken: null });
+async function hydrate(state: unknown, raw?: string, secureToken?: string) {
+  useAuthStore.setState({ user: null, userToken: null, isAdmin: false });
   // Resetting triggers an async persist write that clears the secure store; let it finish first.
   await new Promise((r) => setTimeout(r, 20));
-  for (const [k, v] of Object.entries(secureTokens)) secure.data.set(`festie-secure-${k}`, v);
+  if (secureToken) secure.data.set('festie-secure-userToken', secureToken);
   regular.data.set('festie-auth', raw ?? blob(state));
   await useAuthStore.persist.rehydrate();
-  const { user: u, userToken, isAdmin, adminToken } = useAuthStore.getState();
-  return { user: u, userToken, isAdmin, adminToken };
+  const { user: u, userToken, isAdmin } = useAuthStore.getState();
+  return { user: u, userToken, isAdmin };
 }
 
-const EMPTY = { user: null, userToken: null, isAdmin: false, adminToken: null };
+const EMPTY = { user: null, userToken: null, isAdmin: false };
 
 describe('authStore persisted state', () => {
   beforeEach(() => {
@@ -51,7 +51,7 @@ describe('authStore persisted state', () => {
 
   describe('cookie mode (no secure store)', () => {
     it('hydrates a valid user and never loads a credential from the blob', async () => {
-      const out = await hydrate({ user, isAdmin: true, userToken: 'tok', adminToken: 'adm' });
+      const out = await hydrate({ user, isAdmin: true, userToken: 'tok' });
       expect(out).toEqual({ ...EMPTY, user, isAdmin: true });
     });
 
@@ -137,13 +137,15 @@ describe('authStore persisted state', () => {
       expect(secure.data.get('festie-secure-userToken')).toBe('new');
     });
 
-    it('hydrates a valid blob and merges secure tokens', async () => {
-      const out = await hydrate({ user, isAdmin: true }, undefined, { userToken: 'tok', adminToken: 'adm' });
-      expect(out).toEqual({ user, userToken: 'tok', isAdmin: true, adminToken: 'adm' });
+    it('hydrates a valid blob and merges the secure token with one secure read', async () => {
+      const read = vi.spyOn(secure, 'getItem');
+      const out = await hydrate({ user, isAdmin: true }, undefined, 'tok');
+      expect(out).toEqual({ user, userToken: 'tok', isAdmin: true });
+      expect(read.mock.calls).toEqual([['festie-secure-userToken']]);
     });
 
     it('keeps a legacy blob token when the secure store is empty', async () => {
-      const out = await hydrate({ user, userToken: 'old', isAdmin: false, adminToken: null });
+      const out = await hydrate({ user, userToken: 'old', isAdmin: false });
       expect(out).toEqual({ ...EMPTY, user, userToken: 'old' });
     });
 
@@ -171,8 +173,8 @@ describe('authStore persisted state', () => {
       expect((await hydrate({ ...state, isAdmin: false })).user).toBeNull();
     });
 
-    it('drops wrongly typed isAdmin and tokens but keeps the valid user', async () => {
-      const out = await hydrate({ user, isAdmin: 'yes', userToken: 42, adminToken: {} });
+    it('drops a wrongly typed isAdmin and token but keeps the valid user', async () => {
+      const out = await hydrate({ user, isAdmin: 'yes', userToken: 42 });
       expect(out).toEqual({ ...EMPTY, user });
     });
   });

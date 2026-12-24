@@ -11,7 +11,7 @@ import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'reac
 import { configureApi, setAuthToken, drainQueue, refreshPendingCount } from '@festie/shared/services';
 import { decideFlap } from '../lib/connectivityHysteresis';
 import { API_ORIGIN } from '../lib/apiOrigin';
-import { useAuthStore, useUIStore, isTransientAuthError } from '@festie/shared/stores';
+import { useAuthStore, useUIStore, isTransientAuthError, renewAgingSession } from '@festie/shared/stores';
 import { COPY } from '@festie/shared/constants';
 import { scrubSensitiveUrl } from '@festie/shared/utils';
 import { colors as stageColors, colorsDaylight, duration } from '@festie/shared/tokens';
@@ -491,9 +491,14 @@ function AuthGate() {
 
   // Once hydrated, validate the session against the server.
   useEffect(() => {
-    if (hydrated) {
-      checkSession();
-    }
+    if (!hydrated) return;
+    // Only in front: the OS can suspend a background app before the new token arrives.
+    const renew = () => {
+      if (AppState.currentState === 'active') void renewAgingSession();
+    };
+    void checkSession().then(renew);
+    const sub = AppState.addEventListener('change', renew);
+    return () => sub.remove();
   }, [hydrated, checkSession]);
 
   // Redirect based on auth state once persist has rehydrated. Gating on

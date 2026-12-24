@@ -18,9 +18,9 @@ configureStorage(createDedupeStorage(AsyncStorage));
 
 // Credentials (the session bearer token) live in the OS Keychain/Keystore via
 // expo-secure-store rather than plaintext AsyncStorage. The authStore's split
-// PersistStorage routes userToken/adminToken here; everything else stays in
+// PersistStorage routes userToken here; everything else stays in
 // AsyncStorage. SecureStore is async + capped at ~2KB/value (fine for a token).
-// Every auth-store set() writes or deletes both tokens, so unchanged ones are skipped here too.
+// Every auth-store set() writes or deletes the token, so an unchanged one is skipped here too.
 configureSecureStorage(createDedupeStorage({
   getItem: (key) => SecureStore.getItemAsync(key),
   setItem: (key, value) => SecureStore.setItemAsync(key, value).then(() => undefined),

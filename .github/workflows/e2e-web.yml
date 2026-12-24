@@ -159,6 +159,7 @@ jobs:
           tests/e2e/server-page-invite.spec.ts
           tests/e2e/server-page-share.spec.ts
           tests/e2e/set-card-pick.spec.ts
+          tests/e2e/sheet-motion.spec.ts
           tests/e2e/sos-dock-collision.spec.ts
 
       - name: Run responsive visual regression (chromium)
