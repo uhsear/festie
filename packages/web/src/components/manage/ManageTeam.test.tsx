@@ -13,7 +13,7 @@ const toastError = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, hash, children }: { to: string; hash: string; children: React.ReactNode }) => <a href={`${to}#${hash}`}>{children}</a>,
 }));
-vi.mock('../../lib/toastContext',() => ({ useToast: () => ({ toast, toastError }) }));
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError }) }));
 vi.mock('../../hooks/useReauthPrompt', () => ({ useReauthPrompt: () => ({ askPassword: vi.fn(), reauthDialog: null }) }));
 
 const mockGet = vi.fn();
@@ -134,12 +134,14 @@ describe('ManageTeam', () => {
     expect(within(other!).queryByText('You')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Add it in Account' })).toHaveAttribute('href', '/account#profile');
 
-    // A name saved in Account hides the line at once, before the team reloads.
+    // A name saved in Account hides the line and names the own row at once, before the team reloads.
     act(() => {
       useAuthStore.setState({ user: { id: 'u2', username: 'sam', name: 'Sam' } as User });
     });
     expect(screen.queryByRole('link', { name: 'Add it in Account' })).not.toBeInTheDocument();
     expect(within(own!).getByText('You')).toBeInTheDocument();
+    expect(within(own!).getByText('Sam')).toBeInTheDocument();
+    expect(within(other!).getByText('A teammate')).toBeInTheDocument();
   });
 
   it('does not ask a Festie admin outside the team for a display name', async () => {

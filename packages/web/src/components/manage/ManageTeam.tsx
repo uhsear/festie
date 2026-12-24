@@ -174,7 +174,8 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
         )}
         <ul className="list-none space-y-2 p-0">
           {data.members.map((m) => {
-            const label = m.name ?? m.email ?? COPY.teammate;
+            const name = m.userId === user?.id ? user.name || m.name : m.name;
+            const label = name ?? m.email ?? COPY.teammate;
             const editable = canChangeTeamMember(canManage, m.role);
             return (
               <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-glass-border p-3">
@@ -185,7 +186,7 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
                       <span className="rounded-full bg-accent-aqua/20 px-2 py-0.5 text-xs text-accent-aqua">{COPY.you}</span>
                     )}
                   </div>
-                  {m.name && m.email && <p className="break-all text-xs text-text-muted">{m.email}</p>}
+                  {name && m.email && <p className="break-all text-xs text-text-muted">{m.email}</p>}
                   <p className="text-xs text-text-muted">
                     <span className="rounded-full border border-glass-border px-2 py-0.5 text-text-secondary">
                       {ROLE_LABEL[m.role]}

@@ -200,7 +200,8 @@ export default function ManageTeamScreen() {
         </>
       ) : null}
       {detail.members.map((m) => {
-        const label = m.name ?? m.email ?? COPY.teammate;
+        const name = m.userId === user?.id ? user.name || m.name : m.name;
+        const label = name ?? m.email ?? COPY.teammate;
         const editable = canChangeTeamMember(canManage, m.role);
         return (
           <View key={m.userId} style={styles.card}>
@@ -212,7 +213,7 @@ export default function ManageTeamScreen() {
                 </View>
               ) : null}
             </View>
-            {m.name && m.email ? <Text style={styles.meta}>{m.email}</Text> : null}
+            {name && m.email ? <Text style={styles.meta}>{m.email}</Text> : null}
             <Text style={styles.meta}>
               {TEAM_ROLE_LABEL[m.role]}. {COPY.addedBy(m.addedBy, m.active)}
             </Text>
