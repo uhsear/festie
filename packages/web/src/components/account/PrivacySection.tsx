@@ -133,7 +133,7 @@ export default function PrivacySection() {
               />
               {row.label}
             </dt>
-            <dd className="text-sm text-text-secondary">{row.value}</dd>
+            <dd className="pl-4 text-sm text-text-secondary sm:pl-0">{row.value}</dd>
           </div>
         ))}
       </dl>

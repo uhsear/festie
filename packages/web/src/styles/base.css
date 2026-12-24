@@ -16,6 +16,12 @@
   ol {
     list-style: none;
   }
+
+  /* The browser default is a 2px groove box that cannot shrink below its content. */
+  fieldset {
+    border: 0;
+    min-width: 0;
+  }
 }
 
 /* A button resets its text style to the browser default. This layered reset hands the wrapper's full style down to
