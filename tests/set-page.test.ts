@@ -118,8 +118,8 @@ describe('GET /set/:id', () => {
     const { app } = setApp();
     const { text } = await request(app).get('/set/set-timed');
     assert.equal(withoutTags(text), withoutTags(SHELL));
-    const scripts = (html: string) => html.match(/<script[\s\S]*?<\/script>/g);
-    assert.ok(scripts(SHELL)!.length > 0);
+    const scripts = (html: string) => html.split('<script').slice(1).map((part) => part.split('</script>')[0]);
+    assert.ok(scripts(SHELL).length > 0);
     assert.deepEqual(scripts(text), scripts(SHELL));
     for (const key of ['og:type', 'og:image:width', 'og:image:height', 'og:image:type', 'twitter:card', 'viewport']) {
       assert.equal(tag(text, key), tag(SHELL, key), key);

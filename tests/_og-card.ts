@@ -60,4 +60,4 @@ export async function expectLayout(svg: string, onShape: number) {
 }
 
 /** The printed words of a card, line by line. */
-export const words = (svg: string) => partsOf(svg).texts.map((t) => t.replace(/<[^>]*>/g, ''));
+export const words = (svg: string) => partsOf(svg).texts.map((t) => Array.from(t.matchAll(/>([^<]*)/g), (m) => m[1]).join(''));
