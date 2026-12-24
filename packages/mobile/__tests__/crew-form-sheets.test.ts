@@ -22,6 +22,7 @@ const h = vi.hoisted(() => {
     slots: [] as unknown[],
     at: 0,
     kept: new Map<string, unknown>(),
+    position: (): Promise<unknown> => new Promise(() => {}),
     store: Object.assign((selector: (s: Record<string, unknown>) => unknown) => selector(state), { getState: () => state }),
   };
 });
@@ -69,7 +70,11 @@ vi.mock('react-native-svg', () => ({ default: 'Svg', Defs: 'Defs', LinearGradien
 vi.mock('react-native-reanimated', () => ({ default: { View: 'Animated.View' }, FadeIn: { duration: () => undefined } }));
 vi.mock('@react-native-community/datetimepicker', () => ({ default: 'DateTimePicker', DateTimePickerAndroid: {} }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
-vi.mock('expo-location', () => ({}));
+vi.mock('expo-location', () => ({
+  Accuracy: {},
+  requestForegroundPermissionsAsync: async () => ({ status: 'granted' }),
+  getCurrentPositionAsync: () => h.position(),
+}));
 vi.mock('expo-router', () => ({ useRouter: () => ({}) }));
 vi.mock('@festie/shared/stores', () => ({
   useCrewStore: h.store,
@@ -80,6 +85,8 @@ vi.mock('@festie/shared/stores', () => ({
   useUIStore: h.store,
 }));
 vi.mock('@festie/shared/hooks', () => ({
+  useAutoArrive: () => {},
+  useFestival: () => ({ getStageName: () => '' }),
   useCrewDaysIndex: () => null,
   useCurrentFestivalCrew: () => null,
   useFestivalArchivedById: () => false,
@@ -139,6 +146,10 @@ vi.mock('../components/crew/CrewFacesRow', () => ({ default: 'CrewFacesRow' }));
 vi.mock('../components/crew/CrewSection', () => ({ default: 'CrewSection' }));
 vi.mock('../components/crew/CrewTopPicksCard', () => ({ default: 'CrewTopPicksCard' }));
 
+// The Find tab test above only needs these two as names, so their own tests load the real ones.
+const { default: CrewHomeBase } = await vi.importActual<typeof import('../components/CrewHomeBase')>('../components/CrewHomeBase');
+const { default: CrewStatus } = await vi.importActual<typeof import('../components/CrewStatus')>('../components/CrewStatus');
+
 type Props = Record<string, unknown>;
 type Element = ReactElement<Props>;
 
@@ -165,6 +176,9 @@ function driver(render: () => ReactNode) {
     find,
     sheet,
     press: (label: string) => call(find('accessibilityLabel', label) ?? find('label', label), 'onPress'),
+    /** Presses a control that is named by its visible text alone. */
+    pressText: (text: string) =>
+      call(all().find(({ type, props }) => type === 'AppPressable' && elements(props.children).some((e) => e.props.children === text))?.props, 'onPress'),
     type: (label: string, text: string) => call(find('accessibilityLabel', label), 'onChangeText', text),
     edit: (name: string) => call(find('name', name), 'onSelect', 'edit'),
     close: () => call(sheet(), 'onClose'),
@@ -642,6 +656,137 @@ describe('meeting point form', () => {
     const page = elements(CrewMeetingPoints({ ...props, formOnly: true }));
     expect(page.some(({ type }) => type === CrewFormSheet)).toBe(false);
     expect(buttons({ children: page }).fields).toContain('Add');
+  });
+});
+
+describe('status sheet', () => {
+  const status = () => driver(() => CrewStatus({ crewId: 'c1', currentUserId: 'u1' }));
+  const open = () => {
+    const form = status();
+    form.pressText('Share status');
+    return form;
+  };
+  const shown = (form: ReturnType<typeof status>) => [form.sheet().visible, form.sheet().title];
+
+  beforeEach(() => {
+    h.state.crewStatuses = [];
+    h.position = () => new Promise(() => {});
+  });
+
+  it('says that a tap sends, and moves On my way to a second step with its button pinned', () => {
+    const form = open();
+    expect(shown(form)).toEqual([true, 'Share my status']);
+    expect(form.find('children', 'Tap one to send it to your crew.')).toBeDefined();
+    expect(buttons(form.sheet())).toEqual({ footer: [], fields: [] });
+    form.press('On my way…');
+    expect(shown(form)).toEqual([true, 'On my way']);
+    expect(buttons(form.sheet())).toEqual({ footer: ['Share status'], fields: ['Use my location'] });
+    form.close();
+    expect(form.sheet().visible).toBe(false);
+  });
+
+  it('cannot close during a send, and keeps the typed note when the send fails', async () => {
+    let fail!: (e: Error) => void;
+    h.state.updateMyStatus = () => new Promise((_, reject) => { fail = reject; });
+    const form = open();
+    form.press('On my way…');
+    form.type('Status note', 'Getting water');
+    form.press('Share status');
+    form.close();
+    expect(form.sheet().visible).toBe(true);
+    fail(new Error('boom'));
+    await settled();
+    expect(shown(form)).toEqual([true, 'On my way']);
+    expect(form.value('Status note')).toBe('Getting water');
+  });
+
+  it('closes after a tapped status is sent', async () => {
+    const send = vi.fn(async () => {});
+    h.state.updateMyStatus = send;
+    const form = open();
+    form.press('At camp');
+    await settled();
+    expect(send).toHaveBeenCalledWith('c1', expect.objectContaining({ status: 'at-camp' }), 'u1');
+    expect(form.sheet().visible).toBe(false);
+  });
+
+  it('can close while Lost waits for a position, takes no second tap, and still sends it', async () => {
+    let locate!: (fix: unknown) => void;
+    h.position = () => new Promise((resolve) => { locate = resolve; });
+    const send = vi.fn(async () => {});
+    h.state.updateMyStatus = send;
+    const form = open();
+    form.press('Lost — come find me');
+    await settled();
+    form.close();
+    expect(form.sheet().visible).toBe(false);
+    form.pressText('Share status');
+    form.press('At camp');
+    expect(send).not.toHaveBeenCalled();
+    locate({ coords: { latitude: 1, longitude: 2 } });
+    await settled();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('c1', expect.objectContaining({ status: 'lost', position: { lat: 1, lng: 2 } }), 'u1');
+  });
+});
+
+describe('Home Base form', () => {
+  const card = (location: string | null = 'North gate') =>
+    driver(() => CrewHomeBase({ crewId: 'c1', location, time: null, isOwner: true }));
+
+  it('pins Save below the fields and names the sheet for what it does', () => {
+    const none = card(null);
+    none.press('Set Home Base');
+    expect(none.sheet()).toMatchObject({ visible: true, title: 'Set Home Base' });
+    expect(buttons(none.sheet())).toEqual({ footer: ['Save'], fields: [] });
+    h.slots.length = 0;
+    const set = card();
+    set.press('Home Base North gate');
+    expect(set.sheet()).toMatchObject({ visible: true, title: 'Edit Home Base' });
+    expect(buttons(set.sheet())).toEqual({ footer: ['Save'], fields: ['Remove Home Base'] });
+  });
+
+  it('moves on with Return and saves only from Plan B', () => {
+    const save = vi.fn(() => Promise.resolve('sent'));
+    h.state.updateHomeBase = save;
+    const form = card();
+    const field = (label: string) => form.find('accessibilityLabel', label)!;
+    const submit = (label: string) => (field(label).onSubmitEditing as () => void)();
+    for (const [from, to] of [['Home Base location', 'Home Base time'], ['Home Base time', 'Plan B (optional)']] as const) {
+      const focus = vi.fn();
+      (field(to).inputRef as { current: unknown }).current = { focus };
+      expect(field(from).returnKeyType).toBe('next');
+      submit(from);
+      expect(focus).toHaveBeenCalledOnce();
+    }
+    expect(save).not.toHaveBeenCalled();
+    submit('Plan B (optional)');
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('shows a bad time at the time field', () => {
+    const form = card();
+    form.press('Home Base North gate');
+    form.type('Home Base time', 'soonish');
+    form.press('Save Home Base');
+    expect(form.find('accessibilityLabel', 'Home Base time')!.error).toBe('Use a time like 6:00 PM');
+  });
+
+  it('cannot close during a save, and keeps the typed place over a close', async () => {
+    let fail!: (e: Error) => void;
+    h.state.updateHomeBase = () => new Promise((_, reject) => { fail = reject; });
+    const form = card();
+    form.press('Home Base North gate');
+    form.type('Home Base location', 'South gate');
+    form.press('Save Home Base');
+    form.close();
+    expect(form.sheet().visible).toBe(true);
+    fail(new Error('boom'));
+    await settled();
+    form.close();
+    expect(form.sheet().visible).toBe(false);
+    form.press('Home Base North gate');
+    expect(form.value('Home Base location')).toBe('South gate');
   });
 });
 

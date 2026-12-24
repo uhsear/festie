@@ -108,7 +108,6 @@ export default function CreateCrewDialog({ open, onOpenChange }: CreateCrewDialo
             onChange={(e) => setName(e.target.value)}
             className={`${inputBase} min-h-11`}
           />
-          <p className="text-xs text-text-muted">{crewCopy.createHelper}</p>
         </div>
         {archived && (
           <p role="status" className="text-sm text-text-secondary">

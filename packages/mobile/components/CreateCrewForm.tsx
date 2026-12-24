@@ -56,7 +56,7 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
   const trimmed = name.trim();
   const archived = isFestivalArchived(chosen);
   const canSubmit = canCreateCrew(chosen, cap, trimmed) && !busy;
-  // Cap, archive and festival reasons already show as text; only a missing name needs its own line.
+  // Cap, archive and festival reasons also show as text. A missing name is plain to see, so only the button's hint says it.
   const needsName = !!chosen && !archived && !cap.atCap && !trimmed;
   const disabledReason = archived
     ? ARCHIVE_COPY.readOnly
@@ -135,9 +135,6 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
           {cap.text}
         </LiveText>
       ) : null}
-      <Text style={styles.helper} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {crewCopy.createHelper}
-      </Text>
       {archived ? (
         <LiveText kind="status" style={styles.helper} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {ARCHIVE_COPY.readOnly}
@@ -147,11 +144,6 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
         <LiveText style={styles.warn} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {error}
         </LiveText>
-      ) : null}
-      {needsName ? (
-        <Text style={styles.helper} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {disabledReason}
-        </Text>
       ) : null}
       <Button
         label="Create crew"
