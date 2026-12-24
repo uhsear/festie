@@ -63,7 +63,7 @@ export default function SettleUpCard({
   readOnly = false,
 }: SettleUpCardProps) {
   return (
-  <div className={inlineFormCard}>
+  <div className={cn('@container', inlineFormCard)}>
     <h3 className="text-xs text-text-muted uppercase tracking-wide">Settle up</h3>
     <SegmentedTablist
       label="Settle-up view"
@@ -71,7 +71,7 @@ export default function SettleUpCard({
       options={SETTLE_VIEWS}
       value={settleView}
       onChange={onSettleViewChange}
-      className="grid grid-cols-2 gap-1 bg-bg-secondary"
+      className="grid grid-cols-2 @max-[12rem]:grid-cols-1 gap-1 bg-bg-secondary"
       tabClassName="px-2 py-1 text-sm text-center leading-tight break-normal"
     />
 
