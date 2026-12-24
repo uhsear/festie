@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useResendVerification, useVerificationSent } from '@festie/shared/hooks';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { accountSectionStyles } from './account/styles';
 import Button from './Button';
@@ -23,6 +23,7 @@ export default function AccountEmailVerifySection() {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
+  const largeText = useLargeText();
   const user = useAuthStore((s) => s.user);
   const offlineMode = useUIStore((s) => s.offlineMode);
 
@@ -59,7 +60,7 @@ export default function AccountEmailVerifySection() {
     <View style={styles.card}>
       <View style={styles.accentBar} />
       <View style={styles.inner}>
-        <View style={styles.row}>
+        <View style={[styles.row, largeText && styles.rowWrap]}>
           <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Ionicons name="mail-unread-outline" size={t.iconSize.md} color={t.colors.accent.amber} />
           </View>
@@ -72,7 +73,7 @@ export default function AccountEmailVerifySection() {
           <Button
             label={buttonLabel}
             size="sm"
-            style={styles.resend}
+            style={[styles.resend, largeText && styles.resendBelow]}
             onPress={handleResend}
             loading={submitting}
             disabled={disabled}
@@ -145,5 +146,12 @@ const useStyles = makeStyles((t) => ({
   },
   resend: {
     minWidth: 72,
+  },
+  rowWrap: {
+    flexWrap: 'wrap',
+  },
+  // On its own line, so a long address keeps the width of the card.
+  resendBelow: {
+    flexBasis: '100%',
   },
 }));
