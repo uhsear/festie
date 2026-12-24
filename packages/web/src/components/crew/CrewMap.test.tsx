@@ -1071,7 +1071,11 @@ describe('CrewMap way bar when the festival changes', () => {
 });
 
 describe('CrewMap arrival from an SOS banner', () => {
-  beforeEach(stubGeolocation);
+  beforeEach(() => {
+    stubGeolocation();
+    const barHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(100);
+    return () => barHeight.mockRestore();
+  });
   const sosAt = (lat: number) => [
     { crewId: 'c1', userId: 'u1', username: 'Dana', raisedAt: 'x', position: { lat, lng: -87.62, capturedAt: 'x' } },
   ];
@@ -1109,6 +1113,23 @@ describe('CrewMap arrival from an SOS banner', () => {
     fireEvent.click(wayBar()!);
     expect(screen.queryByText('Twisted ankle by the lake gate')).toBeNull();
     expect(frame).not.toHaveClass('[&_.maplibregl-popup]:hidden');
+  });
+
+  it('moves the camera above the bar when the raiser pin is tapped, and not when that tap closes the bar', async () => {
+    const props = { meetingPoints: [], festival: FESTIVAL };
+    const view = await renderReadyMap({ ...props, activeSosList: sosAt(41.88) });
+    const { flyTo } = mapInstances[0]!;
+    flyTo.mockClear();
+    const pin = markerElements.find((m) => m.classList.contains('festie-sos-marker'))!;
+    fireEvent.click(pin);
+    expect(wayBar()).toBeInTheDocument();
+    expect(flyTo).toHaveBeenCalledTimes(1);
+    expect(flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [-87.62, 41.88], offset: [0, -68], essential: true }));
+
+    view.rerender(<CrewMap {...props} activeSosList={sosAt(41.89)} />);
+    fireEvent.click(pin);
+    expect(wayBar()).toBeNull();
+    expect(flyTo).toHaveBeenCalledTimes(1);
   });
 
   it('closes an open place card, which would hide the way bar', async () => {

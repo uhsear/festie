@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
-import { keptPlace, scrollerOf, type Place } from './useScrollReset';
+import { keptPlace, scrollerOf, setHeldRow, type Place } from './useScrollReset';
 
-/** Puts the row back where it was and holds it there while the rows above it get their real heights, until the user moves. */
+/** Puts the row back where it was. */
 function holdPlace({ id, offset }: Place) {
   const row = document.querySelector(`[data-place="${CSS.escape(id)}"]`);
   const scroller = row && scrollerOf(row);
@@ -11,6 +11,14 @@ function holdPlace({ id, offset }: Place) {
     for (const el of [main, main?.parentElement]) if (el) el.scrollTop = 0;
     return;
   }
+  return holdRow(row, scroller, offset);
+}
+
+/**
+ * Holds the row at `offset` below the top of the scroller while the content above it gets its real height, until the user
+ * moves or the row leaves the page.
+ */
+export function holdRow(row: Element, scroller: HTMLElement, offset: number) {
   const put = () => {
     scroller.scrollTop += row.getBoundingClientRect().top - scroller.getBoundingClientRect().top - offset;
     return scroller.scrollTop;
@@ -18,6 +26,7 @@ function holdPlace({ id, offset }: Place) {
   // The browser's own scroll anchoring would move the scroll too, and that would read as the user's scroll below.
   scroller.style.overflowAnchor = 'none';
   let at = put();
+  setHeldRow(row);
   const held = new AbortController();
   const release = () => held.abort();
   // It runs after the browser has sized the rows and before it paints them, so a correction is never seen.
@@ -29,9 +38,12 @@ function holdPlace({ id, offset }: Place) {
   });
   held.signal.addEventListener('abort', () => {
     sizes.disconnect();
+    setHeldRow(null);
     scroller.style.overflowAnchor = '';
   });
   for (const el of scroller.children) sizes.observe(el);
+  // A child as tall as the scroller (h-full) never changes height; the wrappers inside it do.
+  for (let el = row.parentElement; el && el !== scroller; el = el.parentElement) sizes.observe(el);
   for (const input of ['pointerdown', 'keydown', 'wheel']) {
     window.addEventListener(input, release, { capture: true, passive: true, signal: held.signal });
   }

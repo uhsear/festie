@@ -29,6 +29,8 @@ import {
 import { useCurrentPosition } from '@festie/shared/hooks';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useToast } from '../../lib/toastContext';
+import { holdRow } from '../../hooks/useKeptPlace';
+import { scrollerOf } from '../../hooks/useScrollReset';
 import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import MeetingPointCard from './MeetingPointCard';
 import MeetingPointForm from './MeetingPointForm';
@@ -294,6 +296,9 @@ export default function MeetingPointsTab({
     if (!focusSosUserId || !sosLoaded || (!ownSos && (isLoading || view !== 'map'))) return;
     const target = (!ownSos && sosPlaced && mapBoxRef.current) || document.getElementById(`sos-card-${focusSosUserId}`);
     target?.scrollIntoView?.({ block: 'center' });
+    // The crew status above is often still loading, and it moves the target when it lands.
+    const scroller = target && scrollerOf(target);
+    if (scroller) holdRow(target, scroller, target.getBoundingClientRect().top - scroller.getBoundingClientRect().top);
     if (!ownSos) setSosOnMap((prev) => ({ userId: focusSosUserId, arrival: (prev?.arrival ?? 0) + 1 }));
     void navigate({ to: '/crew', search: { tab: 'find' }, replace: true });
   }, [focusSosUserId, ownSos, sosLoaded, sosPlaced, isLoading, view, navigate]);

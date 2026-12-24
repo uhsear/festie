@@ -257,10 +257,14 @@ export default function CrewMap({
     (locateButtonRef.current ?? containerRef.current)?.focus({ preventScroll: true });
   }, []);
 
+  // The raiser that an arrival or a pin tap chose, until the camera has moved there (see the effect after the layers).
+  const flyToSosRef = useRef<string | null>(null);
+  const wayBarRef = useRef<HTMLDivElement>(null);
   // Select (or toggle off) a pursue target. Stable identity so the marker
   // effects don't re-run just because this changed.
   const selectPursue = useCallback((next: PursueTarget) => {
     rememberOpener();
+    if (next.id.startsWith('sos:')) flyToSosRef.current = next.id.slice('sos:'.length);
     setPursue((prev) => (prev && prev.id === next.id ? null : next));
     setPlace(null);
   }, [rememberOpener]);
@@ -454,8 +458,6 @@ export default function CrewMap({
   }, []);
 
   // Each arrival from an SOS banner shows the way to the raiser and replaces any earlier pick.
-  // The ref holds the raiser until the camera has moved there (see the effect after the layers).
-  const flyToSosRef = useRef<string | null>(null);
   useEffect(() => {
     if (!focusSosUserId) return;
     flyToSosRef.current = focusSosUserId;
@@ -808,16 +810,18 @@ export default function CrewMap({
     map.flyTo({ center: [venueLng, venueLat], zoom: Math.max(map.getZoom(), 14), duration: cameraDuration() });
   }, [authoring, hasList, status, venueLat, venueLng]);
 
-  // Once per arrival, after the first fit and the first-appearance framing, so this raiser wins the camera.
+  // Once per arrival, or per pin tap that opens the way bar. After the first fit and the first-appearance framing, so
+  // this raiser wins the camera.
   useEffect(() => {
     if (status !== 'ready') return;
     const position = sosList.find((s) => s.userId === flyToSosRef.current)?.position;
-    if (!position) return;
+    if (!position || pursueId !== `sos:${flyToSosRef.current}`) return;
     flyToSosRef.current = null;
-    // Above the centre: on the 288px map the way bar with the message covers the lower half. Without `essential`,
-    // MapLibre drops the offset under reduced motion; the duration is already 0 there.
-    mapRef.current?.flyTo({ center: [position.lng, position.lat], zoom: 15, offset: [0, -68], essential: true, duration: cameraDuration() });
-  }, [status, sosList, focusSosUserId, sosArrival]);
+    // To the middle of the map above the way bar, which with a long name covers most of the 288px map. 36 is the bar's
+    // bottom-9. Without `essential`, MapLibre drops the offset under reduced motion; the duration is already 0 there.
+    const covered = wayBarRef.current ? wayBarRef.current.offsetHeight + 36 : 0;
+    mapRef.current?.flyTo({ center: [position.lng, position.lat], zoom: 15, offset: [0, -covered / 2], essential: true, duration: cameraDuration() });
+  }, [status, sosList, focusSosUserId, sosArrival, pursueId]);
 
   // Fly to a stage and open its card when the route asks. It runs after the first
   // fit so the fit does not undo it; the ref stops a re-run from re-focusing.
@@ -1096,6 +1100,7 @@ export default function CrewMap({
         {/* ── Pursue overlay: directional arrow + label "Alex · 210 m NE · ~3 min". */}
         {showPursueOverlay && (
           <div
+            ref={wayBarRef}
             className="absolute inset-x-2 bottom-9 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-bg-elevated/95 px-3 py-2 shadow-lg"
             style={{ borderColor: pursueIsSos ? 'var(--color-accent-coral)' : 'var(--color-accent-aqua)' }}
           >
