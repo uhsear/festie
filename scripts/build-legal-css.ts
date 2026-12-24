@@ -59,7 +59,7 @@ strong { color: var(--ds-text); }
 .toc p { margin: 0 0 0.5rem; }
 .toc ol { margin: 0; list-style: none; }
 .toc li { margin-bottom: 0; }
-.toc li a { display: inline-flex; align-items: center; min-height: 44px; }
+.toc li a { display: inline-flex; align-items: center; min-height: 44px; padding-block: 8px; }
 .contact-info p { margin: 0.5rem 0; }
 .security-feature { padding: 1rem; margin: 1rem 0; }
 .info-box { padding: 1.25rem; margin: 1.5rem 0; border-left: 4px solid var(--ds-accent); }

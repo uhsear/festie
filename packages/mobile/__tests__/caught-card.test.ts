@@ -28,6 +28,11 @@ describe('t53 mobile checklist source guards', () => {
     expect(src).toContain('buildCaughtChecklist');
     expect(src).not.toContain('api.put(');
   });
+  it('caught screen says why the load failed instead of always blaming the connection', () => {
+    const src = read('app/caught.tsx');
+    expect(src).toContain('setErrorMessage(isApiClientError(e) ? mapErrorToUserMessage(e, COPY.festivalLoad.errorBody) : COPY.festivalLoad.errorBody)');
+    expect(src).toMatch(/title=\{CAUGHT_COPY\.loadErrorTitle\}\s*message=\{errorMessage\}/);
+  });
   it('RatingButtons gates the summary on compact', () => {
     expect(read('components/RatingButtons.tsx')).toContain('compact ? null : <SetRatingSummary');
   });
