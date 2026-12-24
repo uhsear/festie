@@ -353,6 +353,8 @@ describe('CardsView announced lineup', () => {
     festivalState.activeGenres = [];
     // A genre filter hides acts with no set too, so the filter's empty state stays.
     expect(screen.getByTestId('empty-state')).toBeInTheDocument();
+    // The hook that lets the page scroll with the open Filters panel while no .card-grid renders (pages.css).
+    expect(screen.getByTestId('empty-state').closest('.cards-page')).not.toBeNull();
   });
 
   it.each([

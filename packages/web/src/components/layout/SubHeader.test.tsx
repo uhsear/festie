@@ -423,7 +423,7 @@ describe('SubHeader route scope', () => {
     // One flex row holds both, and it uses the same column widths as the page below it.
     expect(title.parentElement).toContainElement(screen.getByLabelText('Festival time'));
     expect(title.parentElement).toHaveClass('max-w-[560px]', 'lg:max-w-5xl', 'mx-auto');
-    expect(title.parentElement?.parentElement).toHaveClass('px-6');
+    expect(title.parentElement?.parentElement).toHaveClass('px-4', 'sm:px-6');
   });
 
   it('puts the /festival-mode title and clock inside a named landmark, since the header sits outside <main>', () => {
@@ -766,6 +766,48 @@ describe('SubHeader desktop row plan', () => {
     expect(search.className).not.toMatch(/(^|\s)ml-auto(\s|$)/);
     const status = screen.getByTestId('schedule-status-line');
     expect(status).toHaveClass('shrink-0', 'whitespace-nowrap');
+  });
+});
+
+describe('SubHeader in a short window (a phone held sideways)', () => {
+  afterEach(() => {
+    mockPathname = '/cards';
+  });
+  const panel = () => document.getElementById('subheader-filters')!;
+
+  it('puts every control back in DOM order on the first rows and drops the desktop row breaks', () => {
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    for (const el of [
+      screen.getByRole('navigation', { name: 'Schedule view' }),
+      screen.getByRole('button', { name: 'Filters' }),
+      dayRail(),
+      screen.getByTestId('schedule-status-line'),
+    ]) {
+      expect(el).toHaveClass('short:order-none');
+    }
+    expect(screen.getByTestId('subheader-row-break')).toHaveClass('short:hidden');
+    expect(screen.getByTestId('subheader-row-break-2')).toHaveClass('short:hidden');
+  });
+
+  it('folds every filter behind the Filters button, which shows even with no genre or days row to fold on a desktop', () => {
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    const filters = screen.getByRole('button', { name: 'Filters' });
+    expect(filters).toHaveClass('md:hidden', 'short:inline-flex');
+    expect(panel()).toHaveClass('short:hidden');
+    fireEvent.click(filters);
+    expect(filters).toHaveAttribute('aria-expanded', 'true');
+    expect(panel()).not.toHaveClass('short:hidden');
+    expect(panel()).toHaveClass('short:flex', 'short:order-5', 'short:w-full');
+  });
+
+  it.each([
+    ['/cards', false],
+    ['/grid', true],
+  ])('on %s, caps the open panel: %s, because only Cards scrolls with it', (path, capped) => {
+    mockPathname = path;
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(panel().classList.contains('short:max-h-[40dvh]')).toBe(capped);
   });
 });
 

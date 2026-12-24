@@ -74,7 +74,7 @@ describe('ScheduleResultsRow', () => {
   it('sits on the page gutter at every width, in line with the toolbar above it', () => {
     storeState.activeStages = ['s1'];
     const { container } = render(<ScheduleResultsRow />);
-    expect(container.firstElementChild).toHaveClass('px-6');
+    expect(container.firstElementChild).toHaveClass('px-4', 'sm:px-6');
     expect((container.firstElementChild as HTMLElement).className).not.toContain('px-[var(--space-3)]');
   });
 

@@ -87,7 +87,7 @@ describe('TBASection', () => {
       expect(screen.getByRole('button', { name: new RegExp(`^${name}: `) })).toHaveTextContent(word);
       expect(screen.getByRole('button', { name: new RegExp(`^${name}: `) }).className).toContain('min-h-11');
     }
-    expect((container.firstElementChild as HTMLElement).className).toContain('max-md:mx-6');
+    expect(container.firstElementChild).toHaveClass('max-sm:mx-4', 'max-md:mx-6');
   });
 
   it('draws an active Must as a coral outline with a coral glyph, never a coral fill', () => {

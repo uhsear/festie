@@ -311,7 +311,7 @@ export default function AppShell() {
             aria-label="Main content"
             className={cn(
               'content-area',
-              'flex-1 overflow-auto px-6 py-4',
+              'flex-1 overflow-auto px-4 sm:px-6 py-4 short:pt-2',
               '[-webkit-overflow-scrolling:touch] [overscroll-behavior-y:contain]',
             )}
           >

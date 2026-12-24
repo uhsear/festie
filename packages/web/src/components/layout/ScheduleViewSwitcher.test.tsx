@@ -78,6 +78,12 @@ describe('ScheduleViewSwitcher', () => {
     expect(link.className).toContain('max-sm:min-w-11');
   });
 
+  it('shows icons only on phones and in short windows, and keeps the name for screen readers', () => {
+    render(<ScheduleViewSwitcher />);
+    expect(screen.getByText('Grid')).toHaveClass('max-sm:sr-only', 'short:sr-only');
+    expect(screen.getByRole('link', { name: 'Grid' })).toBeInTheDocument();
+  });
+
   it('lists Cards, Grid in order', () => {
     render(<ScheduleViewSwitcher />);
     expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Cards', 'Grid']);
