@@ -173,6 +173,8 @@ interface PickControlProps {
   slides?: boolean;
   /** The first tap on this control, so the parent can let what sits beside it slide too. */
   onFirstOpen?: () => void;
+  /** The trio opened or closed, so the parent can give it room. */
+  onExpandedChange?: (expanded: boolean) => void;
 }
 
 /**
@@ -180,7 +182,7 @@ interface PickControlProps {
  * One tap expands the Must, Want and Maybe trio in place, and the next tap picks and collapses it:
  * each option is one node, so the tapped button itself becomes the resting pill.
  */
-export function PickControl({ artistName, myPick, pending, onPick, slides = true, onFirstOpen }: PickControlProps) {
+export function PickControl({ artistName, myPick, pending, onPick, slides = true, onFirstOpen, onExpandedChange }: PickControlProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -195,6 +197,7 @@ export function PickControl({ artistName, myPick, pending, onPick, slides = true
   if (readOnly && !chosen) return null;
 
   const open = () => {
+    onExpandedChange?.(true);
     if (touched) {
       setExpanded(true);
       return;
@@ -274,6 +277,7 @@ export function PickControl({ artistName, myPick, pending, onPick, slides = true
               return;
             }
             setExpanded(false);
+            onExpandedChange?.(false);
             onPick(priority);
           }}
         />
@@ -369,6 +373,7 @@ function SetCardMobileImpl({
   const readOnly = useFestivalReadOnly();
   const [retrying, setRetrying] = useState(false);
   const [pickTouched, setPickTouched] = useState(false);
+  const [pickOpen, setPickOpen] = useState(false);
   // retryPick never rejects: a second failure shows as the entry being `failed` again.
   const handleRetry = useCallback(async () => {
     setRetrying(true);
@@ -422,6 +427,9 @@ function SetCardMobileImpl({
   const canListen = !!onListen && primarySpotifyArtist(set) !== null;
   const showPick = !readOnly || !!myPick;
   const hasFriends = !!friendProfiles && friendProfiles.length > 0;
+  // With no pick control, Listen and the crew sit beside the name instead of on a row of their own.
+  // That narrows the name, so it gets no line limit there: the card grows instead of cutting it.
+  const oneRow = !showPick && (canListen || hasFriends);
 
   const showMeta =
     ['live', 'soon', 'upcoming'].includes(setStatus.status) ||
@@ -440,14 +448,14 @@ function SetCardMobileImpl({
   // buttons stay independently tappable and don't bubble to onPress.
   // R19: Apply live state styling when set status is 'live'.
   return (
-    <View style={[styles.card, stageName ? styles.cardRail : null, isLive && styles.cardLive, unscheduled && styles.cardUnscheduled]}>
+    <View style={[styles.card, stageName ? styles.cardRail : null, isLive && styles.cardLive, (unscheduled || oneRow) && styles.cardUnscheduled]}>
       {/* The stage colour is a decorative rail; the stage name below stays in primary text. */}
       {stageName ? (
         <View style={[styles.rail, { backgroundColor: dimmed ? t.colors.overlay[3] : stageColor }]} pointerEvents="none" />
       ) : null}
 
       <AppPressable
-        style={[styles.body, unscheduled && styles.bodyUnscheduled]}
+        style={[styles.body, unscheduled || oneRow ? styles.bodyUnscheduled : null]}
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={a11yBody}
@@ -473,13 +481,13 @@ function SetCardMobileImpl({
         )}
         <Text
           style={[styles.artist, dimmed && styles.dimmedText]}
-          numberOfLines={(set.artists?.length ?? 0) > 1 ? undefined : 2}
+          numberOfLines={oneRow || (set.artists?.length ?? 0) > 1 ? undefined : 2}
           maxFontSizeMultiplier={typeScaleCap('title')}
         >
           {artistName}
         </Text>
         {subtitle ? (
-          <Text style={styles.subtitle} numberOfLines={2}>
+          <Text style={styles.subtitle} numberOfLines={oneRow ? undefined : 2}>
             {subtitle}
           </Text>
         ) : null}
@@ -525,8 +533,8 @@ function SetCardMobileImpl({
       </AppPressable>
 
       {showPick || canListen || hasFriends ? (
-        <View style={[styles.footer, unscheduled && styles.footerUnscheduled]}>
-          <PickControl artistName={artistName} myPick={myPick} pending={pickPending} onPick={handlePick} slides={!unscheduled} onFirstOpen={() => setPickTouched(true)} />
+        <View style={[styles.footer, (unscheduled || oneRow) && styles.footerUnscheduled]}>
+          <PickControl artistName={artistName} myPick={myPick} pending={pickPending} onPick={handlePick} slides={!unscheduled} onFirstOpen={() => setPickTouched(true)} onExpandedChange={setPickOpen} />
 
           {canListen ? (
             <ListenSlot>
@@ -541,7 +549,7 @@ function SetCardMobileImpl({
             </ListenSlot>
           ) : null}
 
-          {hasFriends ? <CrewCluster friendProfiles={friendProfiles!} /> : null}
+          {hasFriends ? <CrewCluster friendProfiles={friendProfiles!} showIcon={!pickOpen} /> : null}
         </View>
       ) : null}
 
@@ -650,15 +658,17 @@ export default SetCardMobile;
 
 interface CrewClusterProps {
   friendProfiles: FriendProfile[];
+  /** False while the Must, Want and Maybe pills are open: they need the row's width. */
+  showIcon: boolean;
 }
 
 /**
- * Overlapping avatar cluster for the crew who picked this set, mirroring the
- * web SetCard footer: up to 3 ringed avatars stacked with negative margin,
+ * Overlapping avatar cluster for the crew who picked this set: the crew icon
+ * that Timeline and Grid use, up to 3 ringed avatars stacked with negative margin,
  * then a "+N" overflow badge. When no crew identity data is available, falls
  * back to a bare "N picked" count pill.
  */
-function CrewCluster({ friendProfiles }: CrewClusterProps) {
+function CrewCluster({ friendProfiles, showIcon }: CrewClusterProps) {
   const t = useTokens();
   const styles = useStyles();
   // Only a friend with no profile name needs the crew member's name, joined by userId. One string (a
@@ -699,6 +709,7 @@ function CrewCluster({ friendProfiles }: CrewClusterProps) {
 
   return (
     <View style={styles.crewCluster} accessible accessibilityRole="image" accessibilityLabel={a11yLabel}>
+      {showIcon ? <Ionicons name="people" size={t.iconSize.xs} color={t.colors.accent.aqua} style={styles.crewIcon} /> : null}
       {visible.map((f, i) => (
         <View key={f.profileId ?? `${f.name ?? 'crew'}-${i}`} style={i > 0 ? styles.avatarOverlap : undefined}>
           <Avatar name={f.name || f.initials || 'Crew'} image={f.avatarUrl} size="xs" borderColor={t.colors.bg.card} />
@@ -753,6 +764,7 @@ const useStyles = makeStyles((t) => ({
   // Live progress scrubber: a recessed track with a green fill, full content
   // width, docked under the footer. radii.pill keeps both ends rounded.
   progressTrack: {
+    width: '100%',
     height: 3,
     marginTop: t.spacing[3],
     borderRadius: t.radii.pill,
@@ -770,8 +782,8 @@ const useStyles = makeStyles((t) => ({
     alignSelf: 'stretch',
     gap: t.spacing[1],
   },
-  // An act with no set yet. The name starts from half the row: one pill fits beside it, and the
-  // open Must, Want and Maybe pills wrap to their own line instead of squeezing it.
+  // An act with no set yet, or a card with no pick control (oneRow). The name starts from half the row: one
+  // pill, or Listen and the crew, fits beside it. The open Must, Want and Maybe pills wrap to their own line.
   cardUnscheduled: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -879,6 +891,9 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     marginLeft: 'auto',
+  },
+  crewIcon: {
+    marginRight: t.spacing[1],
   },
   avatarOverlap: {
     marginLeft: -8,

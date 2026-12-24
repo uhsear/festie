@@ -323,7 +323,10 @@ export default function TimelineScreen() {
   const expenseBalances = useCrewStore((s) => s.expenseBalances);
   const myBalance =
     festivalCrew && !readOnly ? (expenseBalances.find((b) => b.userId === user?.id)?.balance ?? null) : null;
-  const homeActions = getHomeActions({ phase, signedIn: !!user, pickCount, hasCrew, myBalance });
+  // The archived banner on this screen links the Wrap, so a shortcut to it would only push the lineup down.
+  const homeActions = getHomeActions({ phase, signedIn: !!user, pickCount, hasCrew, myBalance }).filter(
+    (a) => !(readOnly && a.key === 'wrap'),
+  );
 
   // Device notification permission for the Festival ready checklist. Re-read on
   // focus so it updates after the user comes back from system settings.
