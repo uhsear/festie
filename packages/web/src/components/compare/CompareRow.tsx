@@ -26,7 +26,7 @@ interface CompareRowProps {
   isConsensus: boolean;
   b2bSeparator?: string;
   /** A rejected promise means the save failed. */
-  onAdd?: (setId: string, priority: Priority, artist: string) => void | Promise<unknown>;
+  onAdd?: (setId: string, priority: Priority) => void | Promise<unknown>;
 }
 
 export default memo(function CompareRow({
@@ -84,7 +84,7 @@ export default memo(function CompareRow({
         <CompareCell
           key={c.id}
           priority={picks[c.id]}
-          onAdd={c.isMe && !mine && onAdd ? () => onAdd(set.id, topPriority, artist) : undefined}
+          onAdd={c.isMe && !mine && onAdd ? () => onAdd(set.id, topPriority) : undefined}
           label={`Add ${artist} as ${PRIORITY_SYMBOLS[topPriority].label}`}
         />
       ))}

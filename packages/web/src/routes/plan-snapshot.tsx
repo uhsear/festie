@@ -163,7 +163,7 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
     );
   } else if (isLoading) {
     body = (
-      <p ref={loadingRef} tabIndex={-1} role="status" className="text-[length:var(--font-size-14)] text-text-secondary outline-none">
+      <p ref={loadingRef} tabIndex={-1} data-focus-sink role="status" className="text-[length:var(--font-size-14)] text-text-secondary">
         Loading your picks…
       </p>
     );
@@ -197,7 +197,7 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
   } else if (added > 0) {
     body = (
       <>
-        <p ref={addedRef} tabIndex={-1} role="status" className="text-[length:var(--font-size-14)] text-text-primary outline-none">
+        <p ref={addedRef} tabIndex={-1} data-focus-sink role="status" className="text-[length:var(--font-size-14)] text-text-primary">
           {`Added ${added} ${added === 1 ? 'pick' : 'picks'} to your picks.`}
         </p>
         <Link to="/picks" className={PRIMARY}>
@@ -427,7 +427,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
       {state !== 'gone' && <ImportPlan snapshot={snapshot} />}
 
       {state === 'loading' && (
-        <div ref={statusRef} tabIndex={-1} role="status" className="flex flex-col gap-3 outline-none" data-testid="plan-snapshot-loading">
+        <div ref={statusRef} tabIndex={-1} data-focus-sink role="status" className="flex flex-col gap-3" data-testid="plan-snapshot-loading">
           <span className="sr-only">Loading the lineup…</span>
           <div aria-hidden="true">
             <Skeleton className="h-7 w-1/3" />

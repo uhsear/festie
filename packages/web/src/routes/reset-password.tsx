@@ -69,7 +69,7 @@ function ResetPasswordPageInner() {
 
         {dead ? (
           <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4">
-            <p ref={deadRef} tabIndex={-1} className="text-text-muted text-sm focus:outline-none">
+            <p ref={deadRef} tabIndex={-1} data-focus-sink className="text-text-secondary text-sm">
               {AUTH_COPY.expiredBody}
             </p>
             <Link

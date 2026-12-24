@@ -4,7 +4,7 @@ import { useAuthStore, useCrewStore, useFestivalStore } from '@festie/shared/sto
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useToast } from '../lib/toastContext';
 import { cn } from '../lib/utils';
-import { useFestivalCrew, useCrewHub, usePicks } from '@festie/shared/hooks';
+import { useFestivalCrew, useCrewHub, useCrewPickAdd } from '@festie/shared/hooks';
 import {
   artistDisplayName,
   slotHeading,
@@ -13,7 +13,6 @@ import {
   memberSummary,
   meetingTimeDisplay,
   noFestivalCrewCopy,
-  crewPickAddedMessage,
   crewPlanTitle,
   resolveFestivalTimeZone,
   whereaboutLine,
@@ -126,9 +125,8 @@ function Gate({ children }: { children: React.ReactNode }) {
 function CrewPlanContent() {
   const navigate = useNavigate();
   const hub = useCrewHub(useNow());
-  const { savePick, removePick } = usePicks();
   const { toastUndo, toastError } = useToast();
-  const sets = useFestivalStore((s) => s.sets);
+  const addPick = useCrewPickAdd({ undo: (message, onUndo) => toastUndo(message, onUndo), error: toastError });
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const stages = useFestivalStore((s) => s.stages);
   const festivalDays = useFestivalStore((s) => s.days);
@@ -322,27 +320,13 @@ function CrewPlanContent() {
                                 data-pick-control={g.set.id}
                                 onClick={() => {
                                   focusAfterSwap.current = g.set.id;
-                                  const festivalId = currentFestival.id;
-                                  const message = crewPickAddedMessage({
-                                    set: g.set,
-                                    priority: g.priority,
-                                    sets: sets ?? [],
-                                    myPicks,
-                                    days: festivalDays ?? [],
-                                    timeZone: resolveFestivalTimeZone(currentFestival),
-                                    stages,
-                                    b2bSeparator: currentFestival.b2bSeparator,
-                                  });
-                                  toastUndo(message, () => {
-                                    focusAfterSwap.current = g.set.id;
-                                    removePick(festivalId, g.set.id).catch((err: unknown) => {
+                                  void addPick(g.set, g.priority, {
+                                    onUndo: () => {
+                                      focusAfterSwap.current = g.set.id;
+                                    },
+                                    onFailed: () => {
                                       focusAfterSwap.current = null;
-                                      toastError(err, COPY.crewPickAdded.undoFailed);
-                                    });
-                                  });
-                                  savePick(festivalId, g.set.id, g.priority).catch((err: unknown) => {
-                                    focusAfterSwap.current = null;
-                                    toastError(err, COPY.crewPickAdded.failed);
+                                    },
                                   });
                                 }}
                               >

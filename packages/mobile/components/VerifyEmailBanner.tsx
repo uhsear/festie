@@ -84,10 +84,10 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
           disabled={busy}
           accessibilityRole="button"
           accessibilityLabel={error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendA11y : ACCOUNT_COPY.verifySendA11y}
-          accessibilityState={{ disabled: busy }}
+          accessibilityState={{ disabled: busy, busy }}
         >
-          <Text style={s.actionText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink}
+          <Text style={[s.actionText, busy && { color: t.colors.text.disabled }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {busy ? ACCOUNT_COPY.verifySending : error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink}
           </Text>
         </AppPressable>
         <AppPressable

@@ -23,10 +23,22 @@ vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) => sel(festivalState)),
 }));
 
-vi.mock('@festie/shared/hooks', () => ({
+// The store the real useCrewPickAdd reads.
+vi.mock('@festie/shared/stores/festivalStore', () => ({
+  useFestivalStore: {
+    getState: () => ({
+      ...festivalState,
+      savePick: (r: { festivalId: string; setId: string; priority: string }) => savePick(r.festivalId, r.setId, r.priority),
+      removePick,
+    }),
+  },
+  selectMyPicks: () => hubState.myPicks,
+}));
+
+vi.mock('@festie/shared/hooks', async () => ({
   useFestivalCrew: () => activeCrew,
   useCrewHub: () => hubState,
-  usePicks: () => ({ savePick, removePick }),
+  ...(await vi.importActual<typeof import('@festie/shared/hooks/useCrewPickAdd')>('@festie/shared/hooks/useCrewPickAdd')),
 }));
 
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toastUndo, toastError }) }));

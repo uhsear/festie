@@ -62,6 +62,7 @@ export const AUTH_COPY = {
   verifyEmailTitle: 'Confirm your email',
   verifyEmailBody: 'Confirm this address for your Festie account.',
   verifyEmailButton: 'Confirm my email',
+  verifyEmailBusy: 'Confirming your email',
   verifyEmailDone: 'Email confirmed',
   verifyEmailDoneBody: 'Your email is confirmed. You can keep using Festie.',
   verifyEmailMovedTitle: 'Email changed',

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '@festie/shared/stores';
-import { isApiClientError, mapErrorToUserMessage } from '@festie/shared/services';
+import { verifyEmailFailure } from '@festie/shared/services';
 import { AUTH_COPY } from '@festie/shared/constants';
 import BrandMark from '../components/BrandMark';
 import Button from '../components/Button';
@@ -40,25 +40,32 @@ export default function VerifyEmailScreen() {
   // A link token works once, so a re-render or remount must not spend it twice.
   const started = useRef(false);
 
-  useEffect(() => {
-    if (!token || started.current) return;
-    started.current = true;
+  const confirm = useCallback(() => {
+    if (!token) return;
     useAuthStore
       .getState()
       .verifyEmail(token)
       .then(({ sessionsRevoked }) => setOutcome({ kind: 'done', moved: sessionsRevoked }))
       .catch((err: unknown) => {
-        // 400 = expired or already used, 409 = address taken: the link can never work again.
-        if (isApiClientError(err) && (err.status === 400 || err.status === 409)) {
-          setOutcome({ kind: 'dead', message: err.status === 409 ? err.message : undefined });
-        } else {
-          setOutcome({ kind: 'error', message: mapErrorToUserMessage(err, AUTH_COPY.verifyFailed) });
-        }
+        const failure = verifyEmailFailure(err, AUTH_COPY.verifyFailed);
+        setOutcome(failure.dead ? { kind: 'dead', message: failure.message } : { kind: 'error', message: failure.message });
       });
   }, [token]);
 
+  useEffect(() => {
+    if (!token || started.current) return;
+    started.current = true;
+    confirm();
+  }, [token, confirm]);
+
+  const retry = () => {
+    setOutcome({ kind: 'busy' });
+    confirm();
+  };
+
   let title: string = AUTH_COPY.verifyEmailTitle;
-  let body: string = AUTH_COPY.verifyEmailBody;
+  // Nothing to press while the automatic confirm runs, so the text must not ask for it.
+  let body: string = outcome.kind === 'busy' ? AUTH_COPY.verifyEmailBusy : AUTH_COPY.verifyEmailBody;
   let action: { label: string; onPress: () => void } | null = null;
   if (outcome.kind === 'done') {
     title = outcome.moved ? AUTH_COPY.verifyEmailMovedTitle : AUTH_COPY.verifyEmailDone;
@@ -88,8 +95,11 @@ export default function VerifyEmailScreen() {
           {title}
         </Text>
         <Text style={styles.body}>{body}</Text>
-        {outcome.kind === 'busy' ? <ActivityIndicator accessibilityLabel="Confirming your email" /> : null}
-        {action ? <Button label={action.label} onPress={action.onPress} /> : null}
+        {outcome.kind === 'busy' ? <ActivityIndicator /> : null}
+        {outcome.kind === 'error' ? <Button label={AUTH_COPY.tryAgain} onPress={retry} /> : null}
+        {action ? (
+          <Button label={action.label} onPress={action.onPress} variant={outcome.kind === 'error' ? 'ghost' : 'primary'} />
+        ) : null}
       </View>
     </View>
   );

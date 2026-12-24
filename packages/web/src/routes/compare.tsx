@@ -1,14 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useFestivalStore, useAuthStore, useCrewStore } from '@festie/shared/stores';
-import { useFestivalCrew, useCrewCompare, useFestival, usePicks } from '@festie/shared/hooks';
+import { useFestivalCrew, useCrewCompare, useCrewPickAdd, useFestival } from '@festie/shared/hooks';
 import {
   compareAloneCopy,
   formatDayChip,
   memberSummary,
   noFestivalCrewCopy,
 } from '@festie/shared/utils';
-import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import GuestTeaser from '../components/features/GuestTeaser';
 import CrewSuggestionStrip from '../components/features/CrewSuggestionStrip';
@@ -81,7 +80,6 @@ function CompareViewInner() {
   const festivals = useFestivalStore((s) => s.festivals);
   const selectFestival = useFestivalStore((s) => s.selectFestival);
   const selectedDay = useFestivalStore((s) => s.selectedDay);
-  const { savePick } = usePicks();
   // The grid fills the space left in the main area below the summary and sort row, so page and grid do not both scroll.
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
   const [gridMaxHeight, setGridMaxHeight] = useState<number>();
@@ -99,23 +97,42 @@ function CompareViewInner() {
     if (page) observer.observe(page);
     return () => observer.disconnect();
   }, [grid]);
-  const { toast, toastError } = useToast();
+  const { toast, toastUndo, toastError } = useToast();
   const { getStageColor: getStageColorRaw, getStageName } = useFestival();
   const getStageColor = useStageColor(getStageColorRaw);
 
-  const festivalId = currentFestival?.id;
+  const addPick = useCrewPickAdd(
+    { undo: (message, onUndo) => toastUndo(message, onUndo), error: toastError },
+    "Couldn't save your pick. Try again.",
+  );
+  // The cell moves focus to the new pick after Add; Undo swaps that pick back for Add, so focus follows it.
+  const focusAfterUndo = useRef<Element | null>(null);
+  useEffect(() => {
+    const row = focusAfterUndo.current;
+    if (!row) return;
+    const add = row.querySelector<HTMLElement>('td button');
+    // A row that left the grid (another day) must not take focus when its set shows again.
+    if (add || !row.isConnected) focusAfterUndo.current = null;
+    add?.focus();
+  }, [rows]);
   const handleAdd = useCallback(
-    (setId: string, priority: Priority, artist: string) => {
-      if (!festivalId) return;
+    async (setId: string, priority: Priority) => {
+      const index = rows.findIndex((r) => r.set.id === setId);
+      const row = rows[index];
+      if (!row) return;
+      const rowElement = grid?.querySelectorAll('tbody tr')[index] ?? null;
+      const added = await addPick(row.set, priority, {
+        onUndo: () => {
+          focusAfterUndo.current = rowElement;
+        },
+        onFailed: () => {
+          focusAfterUndo.current = null;
+        },
+      });
       // Rejects after the toast so the cell can drop its focus handoff.
-      return savePick(festivalId, setId, priority)
-        .then(() => toast(`Added ${artist} as ${PRIORITY_SYMBOLS[priority].label}.`, 'success'))
-        .catch((err) => {
-          toastError(err, "Couldn't save your pick. Try again.");
-          throw err;
-        });
+      if (!added) throw new Error('The pick was not saved.');
     },
-    [festivalId, savePick, toast, toastError],
+    [rows, grid, addPick],
   );
 
   // A failed refresh keeps a grid that already loaded; only an empty grid gets the full-screen error.

@@ -314,7 +314,7 @@ export { ApiClientError } from './apiError';
 
 // Error-classification helpers live in ./errors (type-only dependency on this
 // module) so store tests that mock '../services/api' don't clobber them.
-export { isApiClientError, parseRetryAfterMs, mapErrorToUserMessage, isResetLinkExpired, isPasswordIncorrect, isEdgeUnavailable } from './errors';
+export { isApiClientError, parseRetryAfterMs, mapErrorToUserMessage, isResetLinkExpired, isPasswordIncorrect, isEdgeUnavailable, verifyEmailFailure } from './errors';
 
 async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = false, startedAt = Date.now()): Promise<T> {
   const method = String(options.method || 'GET').toUpperCase();

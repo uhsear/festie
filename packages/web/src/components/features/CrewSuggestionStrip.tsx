@@ -1,10 +1,8 @@
 import { useMemo, useState, useCallback } from 'react';
 import { X } from 'lucide-react';
-import { usePicks, useCrewNudges, useFestival } from '@festie/shared/hooks';
-import { selectMyPicks, useFestivalStore } from '@festie/shared/stores';
-import { COPY } from '@festie/shared/constants';
-import type { FestivalSet, Priority } from '@festie/shared/types';
-import { addLabel, artistDisplayName, buildOverlapBreakdown, crewPickAddedMessage, goingLabel, resolveFestivalTimeZone } from '@festie/shared/utils';
+import { useCrewNudges, useCrewPickAdd, useFestival } from '@festie/shared/hooks';
+import { useFestivalStore } from '@festie/shared/stores';
+import { addLabel, artistDisplayName, goingLabel } from '@festie/shared/utils';
 import StageBadge from '../ui/StageBadge';
 import CrewOverlapAvatars, { OverlapFriend } from './CrewOverlapAvatars';
 import { cn } from '@/lib/utils';
@@ -31,22 +29,17 @@ function wasDismissed(setId: string): boolean {
 /**
  * "Your crew is seeing these" — a dismissible strip on /picks surfacing sets the
  * crew has consensus on that the current user hasn't picked. One-tap Add applies
- * the crew's top priority via the optimistic/offline-queued savePick; once added
+ * the crew's top priority via the optimistic/offline-queued useCrewPickAdd; once added
  * the underlying useCrewNudges drops the row (getMyPick is now set). Renders
  * nothing when there are no suggestions.
  */
 export default function CrewSuggestionStrip({ title = 'Your crew is seeing these' }: { title?: string } = {}) {
   const nudges = useCrewNudges();
-  const { savePick, removePick } = usePicks();
   const { toastUndo, toastError } = useToast();
-  const sets = useFestivalStore((state) => state.sets);
-  const days = useFestivalStore((state) => state.days);
-  const stages = useFestivalStore((state) => state.stages);
-  const myPicks = useFestivalStore(selectMyPicks);
+  const addPick = useCrewPickAdd({ undo: (message, onUndo) => toastUndo(message, onUndo), error: toastError });
   const { getStageColor: getStageColorRaw, getStageName } = useFestival();
   const getStageColor = useStageColor(getStageColorRaw);
-  const currentFestival = useFestivalStore((state) => state.currentFestival);
-  const b2bSeparator = currentFestival?.b2bSeparator;
+  const b2bSeparator = useFestivalStore((state) => state.currentFestival?.b2bSeparator);
 
   // Dismissals made on this page; earlier ones live in sessionStorage and are read at filter
   // time, because nudges load after mount and a mount-time seed would find nothing on a reload.
@@ -70,30 +63,6 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
     [nudges, dismissed],
   );
 
-  const handleAdd = useCallback(
-    (set: FestivalSet, priority: Priority) => {
-      if (!currentFestival) return;
-      const festivalId = currentFestival.id;
-      // The message is built from the picks as they are before the write.
-      const message = crewPickAddedMessage({
-        set,
-        priority,
-        sets: sets ?? [],
-        myPicks: myPicks ?? {},
-        days: days ?? [],
-        timeZone: resolveFestivalTimeZone(currentFestival),
-        stages,
-        b2bSeparator,
-      });
-      toastUndo(message, () => {
-        removePick(festivalId, set.id).catch((err: unknown) => toastError(err, COPY.crewPickAdded.undoFailed));
-      });
-      // savePick is optimistic and offline-queued; once it lands useCrewNudges drops this row.
-      savePick(festivalId, set.id, priority).catch((err: unknown) => toastError(err, COPY.crewPickAdded.failed));
-    },
-    [currentFestival, savePick, removePick, toastUndo, toastError, sets, days, stages, myPicks, b2bSeparator],
-  );
-
   if (visible.length === 0) return null;
 
   return (
@@ -108,8 +77,6 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
           const dn = artistDisplayName(set, b2bSeparator);
           const stageColor = getStageColor(set.stageId);
           const stageName = getStageName(set.stageId) || set.stageName || '';
-          // Pick-count phrasing, e.g. "3 picked — 2 must, 1 want".
-          const breakdown = buildOverlapBreakdown(nudge.backers);
           // Feed the avatar cluster the same priority-grouped shape SetCard uses.
           const friends: OverlapFriend[] = nudge.backers.map((b) => ({
             profileId: b.userId,
@@ -130,7 +97,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
                 )}
                 <div className="mt-1 flex items-center gap-2">
                   <CrewOverlapAvatars friends={friends} artistName={dn} />
-                  <span className="text-xs text-text-muted">{goingLabel(nudge.count, breakdown)}</span>
+                  <span className="text-xs text-text-muted">{goingLabel(nudge.count, nudge.breakdown)}</span>
                 </div>
               </div>
 
@@ -142,8 +109,8 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
                   'transition-[scale,box-shadow] duration-(--duration-med) press-scale',
                   'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
                 )}
-                aria-label={addLabel(dn, nudge.count, breakdown)}
-                onClick={() => handleAdd(set, nudge.topPriority)}
+                aria-label={addLabel(dn, nudge.count, nudge.breakdown)}
+                onClick={() => void addPick(set, nudge.topPriority)}
               >
                 Add
               </button>
