@@ -214,6 +214,15 @@ describe('TimelineGridCell block placement', () => {
   });
 });
 
+describe('TimelineGridCell time', () => {
+  it('prints the same range as the cards, and speaks both times in full', () => {
+    const el = renderCell('a', 0, 4);
+    // No-break spaces: the tile may wrap after the dash, never before PM.
+    expect(el.textContent).toContain('2–3\u00A0PM');
+    expect(el.textContent).toContain('a, 2:00 PM to 3:00 PM, Main');
+  });
+});
+
 describe('TimelineGridCell keyboard', () => {
   it('reports key presses from the open and pick buttons with its set id, and focus as activation', () => {
     const onNavKey = vi.fn();

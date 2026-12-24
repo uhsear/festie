@@ -21,6 +21,13 @@ describe('ArchivedBanner collapse', () => {
     expect(src).toContain('const label = ARCHIVE_COPY.banner;');
   });
 
+  it('links the Wrap from the opened detail, for a signed-in person, at a 44pt target', () => {
+    expect(src).toMatch(
+      /\{open && signedIn \? \(\s*<AppPressable style=\{s\.wrapLink\} onPress=\{\(\) => router\.push\('\/wrap'\)\} accessibilityRole="button">\s*<Text [^>]*>\{COPY\.wrap\.openNeutral\}/,
+    );
+    expect(src).toMatch(/wrapLink: \{[^}]*minHeight: 44/);
+  });
+
   it('is one caption line without an icon or padding, and overlaps the status bar only when it is the top bar', () => {
     expect(src).not.toContain('archive-outline');
     expect(src.match(/<Ionicons/g)).toHaveLength(1);

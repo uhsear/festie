@@ -44,6 +44,15 @@ describe('a short privacy row keeps the full sentence for screen readers', () =>
     expect(read('components/AccountPrivacySection.tsx')).toContain('accessibilityLabel={`${row.label}: ${row.value}`}');
   });
 
+  it('keeps blocked people in a card of their own, after Stop all sharing', () => {
+    const src = read('components/AccountPrivacySection.tsx');
+    const cards = src.split('<View style={styles.card}>');
+    expect(cards).toHaveLength(3);
+    expect(cards[1]).toContain('PRIVACY_COPY.stopButton');
+    expect(cards[1]).not.toContain('MODERATION_COPY.blockedListTitle');
+    expect(cards[2]).toContain('MODERATION_COPY.blockedListTitle');
+  });
+
   it('gives the artist name no flex, which stretched its row over several screens', () => {
     const history = read('components/AccountHistorySection.tsx');
     const style = /\n {2}artistName: \{([^}]*)\}/.exec(history)?.[1];

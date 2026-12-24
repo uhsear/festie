@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { usePathname } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ARCHIVE_COPY } from '@festie/shared/constants';
+import { ARCHIVE_COPY, COPY } from '@festie/shared/constants';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useAuthStore } from '@festie/shared/stores';
 import AppPressable from './AppPressable';
 import { useFestivalPickerOpen } from '../contexts/TopBannerContext';
 import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -26,6 +27,7 @@ export default function ArchivedBanner({ padTop, onActiveChange }: ArchivedBanne
   const s = useStyles();
   const insets = useSafeAreaInsets();
   const readOnly = useFestivalReadOnly();
+  const signedIn = useAuthStore((st) => !!st.user);
   const onWrap = usePathname() === '/wrap';
   const pickerOpen = useFestivalPickerOpen();
   const visible = readOnly && !onWrap && !pickerOpen;
@@ -62,6 +64,11 @@ export default function ArchivedBanner({ padTop, onActiveChange }: ArchivedBanne
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={iconSize.sm} color={t.colors.text.secondary} />
       </AppPressable>
       {open ? <Text style={s.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.bannerDetail}</Text> : null}
+      {open && signedIn ? (
+        <AppPressable style={s.wrapLink} onPress={() => router.push('/wrap')} accessibilityRole="button">
+          <Text style={s.wrapLinkText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COPY.wrap.openNeutral}</Text>
+        </AppPressable>
+      ) : null}
     </View>
   );
 }
@@ -88,5 +95,14 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label'),
     color: t.colors.text.secondary,
     paddingBottom: t.spacing[2],
+  },
+  wrapLink: {
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    minHeight: 44,
+  },
+  wrapLinkText: {
+    ...typeStyle('label', 600),
+    color: t.colors.accent.aqua,
   },
 }));

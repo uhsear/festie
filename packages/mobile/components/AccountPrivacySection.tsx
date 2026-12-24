@@ -17,7 +17,8 @@ const formatClock = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 /**
- * "Who can see what" card: one row per thing Festie shares, plus "Stop all sharing".
+ * "Who can see what" card: a row for each thing with no control of its own on this page, plus "Stop all sharing".
+ * The blocked people have their own card under it.
  * The status-location row comes from GET /account/sharing so it covers every crew,
  * not only the open one; it falls back to local data when that call fails.
  */
@@ -160,90 +161,93 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
   const stopDisabled = !summary.canStop || busy || offlineMode;
 
   return (
-    <View style={styles.card}>
-      <View style={styles.header}>
-        <Ionicons
-          name="shield-checkmark-outline"
-          size={t.iconSize.md}
-          color={t.colors.text.secondary}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
-        <Text style={styles.title} accessibilityRole="header">
-          {PRIVACY_COPY.title}
-        </Text>
-      </View>
-      {summary.rows.map((row) => (
-        <View key={row.key} style={styles.item} accessible accessibilityLabel={`${row.label}: ${row.value}`}>
-          <View style={styles.dotSlot}>{row.active ? <View style={styles.dot} /> : null}</View>
-          {row.short && !largeText ? (
-            <View style={styles.shortBody}>
-              <Text style={[styles.label, styles.shortLabel]}>{row.label}</Text>
-              <Text style={styles.value}>{row.short}</Text>
-            </View>
-          ) : (
-            <View style={styles.itemBody}>
-              <Text style={styles.label}>{row.label}</Text>
-              <Text style={styles.value}>{row.value}</Text>
-            </View>
-          )}
+    <>
+      <View style={styles.card}>
+        <View style={styles.header}>
+          <Ionicons
+            name="shield-checkmark-outline"
+            size={t.iconSize.md}
+            color={t.colors.text.secondary}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+          <Text style={styles.title} accessibilityRole="header">
+            {PRIVACY_COPY.title}
+          </Text>
         </View>
-      ))}
-      <Text style={styles.guarantee}>{PRIVACY_COPY.noFriendGraph}</Text>
-      {statusFailed ? (
-        <View style={styles.checkFailed}>
-          <LiveText style={styles.checkFailedText}>{PRIVACY_COPY.checkFailed}</LiveText>
-          <Button label={PRIVACY_COPY.checkRetry} variant="secondary" size="sm" onPress={retry} />
-        </View>
-      ) : null}
-      <Button
-        variant="dangerOutline"
-        label={PRIVACY_COPY.stopButton}
-        style={styles.stop}
-        onPress={confirmStop}
-        disabled={stopDisabled}
-        loading={busy}
-        accessibilityHint={
-          !summary.canStop && summary.statusKnown
-            ? PRIVACY_COPY.stopHintNone
-            : offlineMode
-              ? ACCOUNT_COPY.offlineHint
-              : undefined
-        }
-      />
-      {!summary.canStop && summary.statusKnown ? <Text style={styles.guarantee}>{PRIVACY_COPY.stopHintNone}</Text> : null}
-      <Text style={styles.blockedTitle} accessibilityRole="header">{MODERATION_COPY.blockedListTitle}</Text>
-      {blockedUsers.length === 0 && !blockedLoaded ? (
-        blockedFailed ? (
-          <>
-            <LiveText style={styles.guarantee}>{MODERATION_COPY.blockedListLoadFailed}</LiveText>
-            <Button label={ACCOUNT_COPY.tryAgain} variant="secondary" onPress={() => { setBlockedFailed(false); loadBlocked(); }} />
-          </>
-        ) : (
-          <Text style={styles.guarantee}>{MODERATION_COPY.blockedListChecking}</Text>
-        )
-      ) : blockedUsers.length === 0 ? (
-        <Text style={styles.guarantee}>{MODERATION_COPY.blockedListEmpty}</Text>
-      ) : null}
-      {blockedUsers.map((b) => {
-        const disabled = offlineMode || unblockingId === b.userId;
-        return (
-          <View key={b.userId} style={styles.blockedRow}>
-            <Text style={styles.blockedName}>{b.name || b.username}</Text>
-            <Button
-              label={MODERATION_COPY.unblockAction}
-              variant="secondary"
-              size="sm"
-              onPress={() => void unblock(b.userId)}
-              disabled={disabled}
-              loading={unblockingId === b.userId}
-              accessibilityLabel={`${MODERATION_COPY.unblockAction} ${b.name || b.username}`}
-              accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
-            />
+        {summary.rows.map((row) => (
+          <View key={row.key} style={styles.item} accessible accessibilityLabel={`${row.label}: ${row.value}`}>
+            {row.short && !largeText ? (
+              <View style={styles.shortBody}>
+                <Text style={[styles.label, styles.shortLabel]}>{row.label}</Text>
+                <Text style={styles.value}>{row.short}</Text>
+              </View>
+            ) : (
+              <View style={styles.itemBody}>
+                <Text style={styles.label}>{row.label}</Text>
+                <Text style={styles.value}>{row.value}</Text>
+              </View>
+            )}
           </View>
-        );
-      })}
-    </View>
+        ))}
+        <Text style={styles.guarantee}>{PRIVACY_COPY.noFriendGraph}</Text>
+        {statusFailed ? (
+          <View style={styles.checkFailed}>
+            <LiveText style={styles.checkFailedText}>{PRIVACY_COPY.checkFailed}</LiveText>
+            <Button label={PRIVACY_COPY.checkRetry} variant="secondary" size="sm" onPress={retry} />
+          </View>
+        ) : null}
+        <Button
+          variant="dangerOutline"
+          label={PRIVACY_COPY.stopButton}
+          style={styles.stop}
+          onPress={confirmStop}
+          disabled={stopDisabled}
+          loading={busy}
+          accessibilityHint={
+            !summary.canStop && summary.statusKnown
+              ? PRIVACY_COPY.stopHintNone
+              : offlineMode
+                ? ACCOUNT_COPY.offlineHint
+                : undefined
+          }
+        />
+        {!summary.canStop && summary.statusKnown ? <Text style={styles.guarantee}>{PRIVACY_COPY.stopHintNone}</Text> : null}
+      </View>
+      <View style={styles.card}>
+        <Text style={styles.blockedTitle} accessibilityRole="header">{MODERATION_COPY.blockedListTitle}</Text>
+        {blockedUsers.length === 0 && !blockedLoaded ? (
+          blockedFailed ? (
+            <>
+              <LiveText style={styles.guarantee}>{MODERATION_COPY.blockedListLoadFailed}</LiveText>
+              <Button label={ACCOUNT_COPY.tryAgain} variant="secondary" onPress={() => { setBlockedFailed(false); loadBlocked(); }} />
+            </>
+          ) : (
+            <Text style={styles.guarantee}>{MODERATION_COPY.blockedListChecking}</Text>
+          )
+        ) : blockedUsers.length === 0 ? (
+          <Text style={styles.guarantee}>{MODERATION_COPY.blockedListEmpty}</Text>
+        ) : null}
+        {blockedUsers.map((b) => {
+          const disabled = offlineMode || unblockingId === b.userId;
+          return (
+            <View key={b.userId} style={styles.blockedRow}>
+              <Text style={styles.blockedName}>{b.name || b.username}</Text>
+              <Button
+                label={MODERATION_COPY.unblockAction}
+                variant="secondary"
+                size="sm"
+                onPress={() => void unblock(b.userId)}
+                disabled={disabled}
+                loading={unblockingId === b.userId}
+                accessibilityLabel={`${MODERATION_COPY.unblockAction} ${b.name || b.username}`}
+                accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
+              />
+            </View>
+          );
+        })}
+      </View>
+    </>
   );
 }
 
@@ -266,12 +270,9 @@ const useStyles = makeStyles((t) => ({
   title: { ...typeStyle('body', 700), color: t.colors.text.primary, flex: 1 },
   item: {
     flexDirection: 'row',
-    gap: t.spacing[3],
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[2],
   },
-  dotSlot: { width: 20, alignItems: 'center', paddingTop: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.accent.aqua },
   itemBody: { flex: 1, gap: 2 },
   shortBody: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: t.spacing[3] },
   shortLabel: { flex: 1 },

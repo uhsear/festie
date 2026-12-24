@@ -150,7 +150,7 @@ describe('groupStagePins', () => {
       {
         id: 'stages:a',
         kind: 'stage',
-        label: '3 stages, spots not set yet',
+        label: '3 stages, locations TBA',
         latitude: 28.5,
         longitude: -81.4,
         memberIds: ['a', 'b', 'c'],

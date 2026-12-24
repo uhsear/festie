@@ -4,7 +4,7 @@ import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { Ionicons } from '@expo/vector-icons';
 import { useFestivalDataStore, useInboxStore, isInboxItemUnread, INBOX_SAVED_NOTICE, type InboxItem } from '@festie/shared/stores';
-import { INBOX_COPY, inboxRowLabel } from '@festie/shared/constants';
+import { INBOX_COPY, inboxFestivalName, inboxRowLabel } from '@festie/shared/constants';
 import { NOTIFICATION_SETTINGS_LABEL, timeAgo } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useAnnounce, useAnnounceIos } from '../hooks/useAnnounce';
@@ -91,7 +91,7 @@ export default function InboxScreen() {
           <View style={styles.rowText}>
             <Text style={[styles.rowTitle, !unread && styles.rowTitleRead]}>{item.title}</Text>
             <Text style={styles.rowBody}>{item.body}</Text>
-            <Text style={styles.rowTime}>{[ago, item.festivalName].filter(Boolean).join(' · ')}</Text>
+            <Text style={styles.rowTime}>{[ago, inboxFestivalName(item)].filter(Boolean).join(' · ')}</Text>
           </View>
           {tappable ? (
             <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} style={styles.chevron} />

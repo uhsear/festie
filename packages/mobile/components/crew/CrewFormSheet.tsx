@@ -1,8 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 import { Keyboard, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useCrewStore } from '@festie/shared/stores';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import EndFade, { useScrollMore } from '../EndFade';
 import LiveText from '../LiveText';
 import SheetShell from '../SheetShell';
 
@@ -25,19 +26,34 @@ export default function CrewFormSheet({ visible, title, onClose, footer, childre
 
   // iOS does not scroll when the keyboard shrinks the sheet, so a low field would end up behind the footer.
   const bodyRef = useRef<ScrollViewInstance>(null);
-  const labelRoom = t.spacing[10];
+  const { more, scrollProps } = useScrollMore(true);
+  // A drag closes the keyboard, and the body then grows while iOS still counts it as visible.
+  const closing = useRef(false);
+  const revealField = () => {
+    if (closing.current || !Keyboard.isVisible()) return;
+    const field = TextInput.State.currentlyFocusedInput();
+    const content = bodyRef.current?.getInnerViewRef();
+    if (!field || !content) return;
+    field.measureLayout(content, (_x, y) =>
+      bodyRef.current?.scrollTo({ y: Math.max(0, y - t.spacing[10]), animated: !reduceMotion }),
+    );
+  };
+  // The sheet can get its final height before or after this event, so the body's onLayout reveals too.
+  const onKeyboardShown = useEffectEvent(revealField);
   useEffect(() => {
     if (!visible) return;
-    const shown = Keyboard.addListener('keyboardDidShow', () => {
-      const field = TextInput.State.currentlyFocusedInput();
-      const content = bodyRef.current?.getInnerViewRef();
-      if (!field || !content) return;
-      field.measureLayout(content, (_x, y) =>
-        bodyRef.current?.scrollTo({ y: Math.max(0, y - labelRoom), animated: !reduceMotion }),
-      );
-    });
-    return () => shown.remove();
-  }, [visible, labelRoom, reduceMotion]);
+    closing.current = false;
+    const subscriptions = [
+      Keyboard.addListener('keyboardDidShow', () => {
+        closing.current = false;
+        onKeyboardShown();
+      }),
+      Keyboard.addListener('keyboardWillHide', () => {
+        closing.current = true;
+      }),
+    ];
+    return () => subscriptions.forEach((subscription) => subscription.remove());
+  }, [visible]);
 
   return (
     <SheetShell visible={visible} onClose={onClose} backdropLabel="Close" keyboardAvoiding>
@@ -45,10 +61,28 @@ export default function CrewFormSheet({ visible, title, onClose, footer, childre
         {title}
       </Text>
       {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
-      <ScrollView ref={bodyRef} style={styles.body} contentContainerStyle={styles.fields} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={bodyRef}
+        style={styles.body}
+        contentContainerStyle={styles.fields}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        {...scrollProps}
+        onLayout={(event) => {
+          scrollProps.onLayout(event);
+          revealField();
+        }}
+        // Bubbles up from the fields: Next moves the focus while the keyboard and this body stay as they are.
+        onFocus={revealField}
+      >
         {children}
       </ScrollView>
-      {footer ? <View style={styles.footer}>{footer}</View> : null}
+      {footer ? (
+        <View style={styles.footer}>
+          <EndFade side="bottom" visible={more} color={t.colors.bg.secondary} />
+          {footer}
+        </View>
+      ) : null}
     </SheetShell>
   );
 }
@@ -71,5 +105,8 @@ const useStyles = makeStyles((t) => ({
   },
   footer: {
     gap: t.spacing[2],
+    // Takes the sheet's gap inside, so the fade above it ends on the edge of the fields.
+    marginTop: -t.spacing[3],
+    paddingTop: t.spacing[3],
   },
 }));

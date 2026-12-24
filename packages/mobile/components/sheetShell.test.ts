@@ -62,6 +62,12 @@ describe('SheetShell', () => {
   it('stays a centred, readable width on a tablet', () => {
     expect(src).toContain("style={{ maxHeight, width: '100%', maxWidth: 520, alignSelf: 'center' }}");
   });
+  it('drops the bottom inset while the iOS keyboard covers it, and keeps it on Android', () => {
+    expect(src).toContain("if (!keyboardAvoiding || Platform.OS !== 'ios') return;");
+    expect(src).toContain("Keyboard.addListener('keyboardWillShow', () => setIosKeyboardUp(true))");
+    expect(src).toContain("Keyboard.addListener('keyboardWillHide', () => setIosKeyboardUp(false))");
+    expect(src).toMatch(/\{ paddingBottom: t\.spacing\[5\] \+ insets\.bottom \},\s*iosKeyboardUp && \{ paddingBottom: t\.spacing\[5\] \},/);
+  });
   it('caps the bottom inset at the window inset', () => {
     expect(src).toContain('sheetBottomInset(useSafeAreaInsets().bottom, initialWindowMetrics?.insets.bottom)');
   });

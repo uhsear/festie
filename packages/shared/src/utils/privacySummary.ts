@@ -2,8 +2,6 @@ import { PRIVACY_COPY } from '../constants/privacyCopy';
 import { DISCORD_COPY } from '../constants/discordCopy';
 
 type PrivacyRowKey =
-  | 'publicPage'
-  | 'picksLinks'
   | 'paymentHandles'
   | 'liveLocation'
   | 'statusLocation'
@@ -19,6 +17,10 @@ interface PrivacyRow {
   short?: string;
 }
 
+/**
+ * The "Who can see what" rows and whether Stop all sharing has work to do. The public page and the share links
+ * have no row: their own controls on the same page say who sees them. `canStop` still counts the public page.
+ */
 export function buildPrivacySummary(input: {
   user: {
     publicSchedule?: boolean;
@@ -86,13 +88,6 @@ export function buildPrivacySummary(input: {
   }
 
   const rows: PrivacyRow[] = [
-    {
-      key: 'publicPage',
-      label: C.publicPage.label,
-      value: publicOn ? C.publicPage.on : C.publicPage.off,
-      active: publicOn,
-    },
-    { key: 'picksLinks', label: C.picksLinks.label, value: C.picksLinks.value, active: false },
     {
       key: 'paymentHandles',
       label: C.paymentHandles.label,

@@ -368,7 +368,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
 
           <input
             className={inputBase}
-            placeholder="Note (optional, e.g. 'grabbing water first')"
+            placeholder="Note (optional)"
             aria-label="Status note"
             value={note}
             onChange={(e) => setNote(e.target.value)}

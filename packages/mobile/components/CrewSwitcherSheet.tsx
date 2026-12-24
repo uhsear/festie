@@ -20,6 +20,7 @@ import Button from './Button';
 import CreateCrewForm from './CreateCrewForm';
 import SheetShell from './SheetShell';
 import LiveText from './LiveText';
+import { crewFormStyles } from './crew/formStyles';
 
 type Mode = 'list' | 'create' | 'join';
 
@@ -47,9 +48,9 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
 
-  // Every open starts fresh in the requested mode.
+  // Every open starts fresh in the requested mode. The reset also runs on close, or the next open would
+  // first mount the last form, whose field raises the keyboard.
   useEffect(() => {
-    if (!visible) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- every open resets the form
     setMode(initialMode);
     setCode('');
@@ -94,7 +95,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
 
   return (
     <SheetShell visible={visible} onClose={onClose} backdropLabel="Close" maxHeight="85%" keyboardAvoiding>
-      <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {mode === 'create' ? 'Create a crew' : mode === 'join' ? 'Join a crew' : 'Your crews'}
       </Text>
       {mode === 'list' ? (
@@ -103,7 +104,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
             {groups.map((g) => (
               <View key={g.festivalId ?? 'unknown'} style={styles.group}>
                 {g.heading ? (
-                  <Text style={styles.sectionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  <Text style={styles.sectionLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
                     {g.status === 'past' ? `${g.heading} · Past` : g.heading}
                   </Text>
                 ) : null}
@@ -145,7 +146,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
         </>
       ) : mode === 'create' ? (
         <>
-          <CreateCrewForm onCreated={onClose} />
+          <CreateCrewForm onCreated={onClose} autoFocus />
           <Button label="Back" variant="ghost" onPress={() => setMode('list')} />
         </>
       ) : (
@@ -161,7 +162,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
               setCode(v);
               setCodeError(null);
             }}
-            placeholder="K7XQ2M"
+            placeholder="e.g. K7XQ2M"
             placeholderTextColor={t.colors.text.placeholder}
             maxLength={64}
             autoCapitalize="characters"
@@ -247,10 +248,7 @@ const useStyles = makeStyles((t) => ({
     marginBottom: 0,
     minHeight: 48,
   },
-  fieldLabel: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
+  fieldLabel: crewFormStyles(t).fieldLabel,
   helper: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,

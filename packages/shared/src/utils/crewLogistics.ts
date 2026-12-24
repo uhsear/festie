@@ -144,11 +144,17 @@ export function rideFormFrom(offer: CrewRideOffer, timeZone?: string): RideForm 
 /**
  * The create or edit request for a ride form, or null when every field is empty (direction alone
  * does not count). `hasFrame`: the form shows the day and time picker, not the free-text "When".
+ * `editing`: the form shows a saved ride. A new ride needs more than its driver, which the forms prefill.
  * `savedDepartTime`: the departure time already on the ride being edited.
  */
 export function rideFormRequest(
   form: RideForm,
-  { hasFrame, timeZone, savedDepartTime }: { hasFrame: boolean; timeZone?: string; savedDepartTime?: string | null },
+  {
+    hasFrame,
+    timeZone,
+    editing = false,
+    savedDepartTime,
+  }: { hasFrame: boolean; timeZone?: string; editing?: boolean; savedDepartTime?: string | null },
 ): CreateCrewRideOfferRequest | null {
   const driver = form.driver.trim() || null;
   const departFrom = form.departFrom.trim() || null;
@@ -157,7 +163,7 @@ export function rideFormRequest(
   const typedSeats = form.seats.trim() ? Number(form.seats) : NaN;
   const seats = Number.isFinite(typedSeats) ? Math.max(0, Math.floor(typedSeats)) : null;
   const departTime = hasFrame && form.day && form.time ? rideDepartIso(form.day, form.time, timeZone) : null;
-  if (!driver && !departFrom && !departAt && !note && seats === null && !departTime) return null;
+  if (!(editing && driver) && !departFrom && !departAt && !note && seats === null && !departTime) return null;
   const clearsSavedTime = hasFrame && !form.day && !form.time && !!savedDepartTime;
   return {
     driver,

@@ -14,6 +14,7 @@ import {
   amenityGlyph,
   pickFestivalCamera,
   buildPursuit,
+  basemapPaint,
   pickMapStyle,
   hasOfflineBasemap,
   NEAREST_AMENITY_TYPES,
@@ -678,9 +679,10 @@ export default function CrewMap({
         if (cancelled || !containerRef.current || mapRef.current) return;
 
         const c = centerRef.current;
+        const style = pickMapStyle(cfg, theme);
         const map = new maplibregl.Map({
           container: containerRef.current,
-          style: pickMapStyle(cfg, theme) as unknown as import('maplibre-gl').StyleSpecification,
+          style: style as unknown as import('maplibre-gl').StyleSpecification,
           center: c ? [c.longitude, c.latitude] : [0, 0],
           zoom: c ? 14 : 1,
           attributionControl: { compact: true },
@@ -698,6 +700,12 @@ export default function CrewMap({
         } catch {
           // Older GL builds may lack these handlers — never fatal.
         }
+        // Before the first frame, so the map never flashes dark. The remote style may rename a layer: skip it then.
+        map.on('style.load', () => {
+          for (const [layer, property, value] of basemapPaint(style, theme)) {
+            if (map.getLayer(layer)) map.setPaintProperty(layer, property as 'line-color', value as string);
+          }
+        });
         // The remote basemap style references images it never ships ('wood-pattern'); a transparent pixel keeps the console clean.
         map.on('styleimagemissing', (e) => {
           if (!map.hasImage(e.id)) map.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });

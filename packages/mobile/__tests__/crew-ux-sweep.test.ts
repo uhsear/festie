@@ -6,7 +6,7 @@ describe('crew UX sweep guards', () => {
   it('meeting-point form blocks a picked day with no time and toasts save failures in formOnly mode', () => {
     const src = read('components/CrewMeetingPoints.tsx');
     expect(src).toContain('(dayIndex === null || !!time)');
-    expect(src).toContain('Pick a time (or choose No time)');
+    expect(src).toContain('crewFormCopy.meetingPoint.needsTime');
     expect(src).toMatch(/if \(formOnly\) \{\s*useUIStore\s*\.getState\(\)\s*\.showToast\(useCrewStore\.getState\(\)\.error/);
   });
   it('invite screen toasts the already-joined outcome and clears stale errors', () => {

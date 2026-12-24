@@ -110,6 +110,14 @@ describe('meeting point form', () => {
   });
 });
 
+describe('packing item form', () => {
+  it('focuses its field, but not when a failed add reopens it with its label', () => {
+    const src = read('components/CrewPacking.tsx');
+    expect(between(src, 'placeholder="Tent, cooler', '/>')).toContain('accessibilityLabel="Packing item label"');
+    expect(src).toMatch(/autoFocus=\{!label\}\s+placeholder="Tent, cooler/);
+  });
+});
+
 describe('list row actions', () => {
   const menu = /\{canRemove \? \(\s*<RowActions[\s\S]{0,300}?\{ key: 'edit', label: 'Edit' \}, \{ key: 'remove', label: 'Remove', destructive: true \}/;
 

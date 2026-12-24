@@ -31,4 +31,16 @@ describe('Spotify attribution on mobile', () => {
       expect(source).toContain('<SpotifyAttribution');
     }
   });
+
+  it('is a link pill on the sheets, beside the other links, and a plain credit among genre chips', () => {
+    expect(component).toContain('pill ? [pillStyles.pill, styles.pillOwnWidth] : styles.row');
+    expect(component).toContain('pill ? pillStyles.text : styles.label');
+    expect(read('app/set/[setId].tsx')).toContain('<SpotifyAttribution pill ');
+    expect(read('components/ArtistSheetHost.tsx')).toMatch(
+      /\{attribution \|\| links\.length > 0 \? \(\s*<View style=\{styles\.linkRow\}>\s*\{attribution \? <SpotifyAttribution pill /,
+    );
+    for (const file of ['components/picks/PicksBulkPanel.tsx', 'components/schedule/ScheduleControls.tsx']) {
+      expect(read(file)).toContain('<SpotifyAttribution href=');
+    }
+  });
 });

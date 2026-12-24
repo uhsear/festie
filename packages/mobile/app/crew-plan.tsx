@@ -4,7 +4,7 @@ import { Stack, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewHub, useCrewPickAdd, useFestival, useFestivalReadOnly } from '@festie/shared/hooks';
-import { artistDisplayName, crewPickCountLabel, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, slotHeading, whereaboutLine } from '@festie/shared/utils';
+import { artistDisplayName, crewPickCountLabel, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, slotHeading, spokenSetTimeRange, whereaboutLine } from '@festie/shared/utils';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { COPY, GUEST_PROMPT_COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
 import type { FestivalSet } from '@festie/shared/types';
@@ -32,9 +32,8 @@ import { ArtistNameRuns, artistOpenActions } from '../components/ArtistName';
 const openCrewTab = (tab: 'find' | 'members' | 'plan') =>
   router.push({ pathname: '/(tabs)/crew', params: { tab } });
 
-// Keeps "3:35 PM" on one line. The " – " still breaks, because at large text the whole range is wider than the row.
-const unbrokenTimes = (range: string) =>
-  range.split(' – ').map((time) => time.replaceAll(' ', '\u00A0')).join(' – ');
+// Keeps "3:35 PM" on one line. The line can still break after the dash, because at large text the whole range is wider than the row.
+const unbrokenTimes = (range: string) => range.replaceAll(' ', '\u00A0');
 
 export default function CrewPlanScreen() {
   const t = useTokens();
@@ -215,7 +214,7 @@ export default function CrewPlanScreen() {
                             style={styles.pickLink}
                             onPress={() => openSet(g.set)}
                             accessibilityRole="button"
-                            accessibilityLabel={`Open ${artist}, ${PRIORITY_LABEL[g.priority]}, ${formatSetTimeRange(g.set) || 'TBA'}${stage ? `, ${stage}` : ''}, ${names}`}
+                            accessibilityLabel={`Open ${artist}, ${PRIORITY_LABEL[g.priority]}, ${spokenSetTimeRange(g.set) || 'TBA'}${stage ? `, ${stage}` : ''}, ${names}`}
                             {...artistOpenActions(g.set)}
                           >
                             <View style={styles.priorityBadge}>

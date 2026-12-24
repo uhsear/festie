@@ -29,7 +29,7 @@ export default function InviteQRSheet({ visible, crewName, code, onClose }: Invi
     <SheetShell visible={visible} onClose={onClose} backdropLabel="Close QR code">
       {/* The sheet caps at 90% of the screen; the body scrolls at large text. */}
       <ScrollView bounces={false} style={styles.scroll} contentContainerStyle={styles.sheet}>
-      <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
         Scan to join {crewName}
       </Text>
       <View style={styles.card}>

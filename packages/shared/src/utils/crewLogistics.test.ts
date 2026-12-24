@@ -158,6 +158,14 @@ describe('ride form', () => {
     expect(rideFormRequest({ ...empty, seats: '0' }, frame)).toMatchObject({ seats: 0 });
   });
 
+  it('counts the driver alone on an edit, not on a new ride that prefills it', () => {
+    const driverOnly = { ...empty, driver: 'Sam' };
+    expect(rideFormRequest(driverOnly, frame)).toBeNull();
+    expect(rideFormRequest(driverOnly, { ...frame, editing: true })).toMatchObject({ driver: 'Sam' });
+    expect(rideFormRequest(driverOnly, { ...frame, editing: true, savedDepartTime: saved })).toHaveProperty('departTime', null);
+    expect(rideFormRequest(empty, { ...frame, editing: true })).toBeNull();
+  });
+
   it('accepts a day and time on their own', () => {
     expect(rideFormRequest({ ...empty, day: '2026-07-04', time: '14:00' }, frame)).toMatchObject({ departTime: saved });
   });
@@ -166,7 +174,8 @@ describe('ride form', () => {
     const form = { ...empty, driver: ' Sam ', note: '  ' };
     expect(rideFormRequest({ ...form, seats: ' 2.7 ' }, frame)).toMatchObject({ driver: 'Sam', note: null, seats: 2 });
     expect(rideFormRequest({ ...form, seats: '-1' }, frame)).toMatchObject({ seats: 0 });
-    expect(rideFormRequest({ ...form, seats: 'two' }, frame)).toMatchObject({ seats: null });
+    expect(rideFormRequest({ ...form, seats: 'two' }, frame)).toBeNull();
+    expect(rideFormRequest({ ...form, seats: 'two' }, { ...frame, editing: true })).toMatchObject({ seats: null });
   });
 
   it('sends only the time field the form shows', () => {

@@ -21,7 +21,7 @@ import AppPressable, { type AppPressableProps } from './AppPressable';
  *   - ghost     — borderless muted text
  *   - danger    — coralStrong fill + white text
  *   - utility   — bordered input-bg tonal button (e.g. "Use my location")
- *   - dangerOutline — coral ring + danger text, for an action that only opens a confirm
+ *   - dangerOutline — danger border + danger text, for an action that only opens a confirm
  *     dialog; the filled coral button stays for SOS and the confirm inside the dialog
  */
 type ButtonVariant = SharedButtonVariant | 'dangerOutline';
@@ -186,7 +186,7 @@ const useStyles = makeStyles((t) => ({
   },
   dangerOutline: {
     borderWidth: 1,
-    borderColor: t.colors.ring.coral,
+    borderColor: t.colors.text.danger,
   },
   utility: {
     borderWidth: 1,

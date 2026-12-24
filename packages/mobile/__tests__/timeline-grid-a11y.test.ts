@@ -17,7 +17,7 @@ describe('timeline and grid a11y', () => {
   it('grid cell label speaks the pick label and guards a missing end time', () => {
     expect(grid).toContain('PRIORITY_SYMBOLS[pick].label');
     expect(grid).not.toContain("', ' + pick");
-    expect(grid).toContain('set.endTime ? fmtShort(set.endTime) : undefined');
+    expect(grid).toContain('set.endTime ? formatTime(set.endTime) : undefined');
   });
 
   it('timeline label guards a missing end time', () => {

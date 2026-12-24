@@ -53,9 +53,8 @@ describe('CompareRow', () => {
 
   it('renders time range', () => {
     renderInTable(<CompareRow {...defaultProps} />);
-    // formatTime converts 14:00 to "2:00 PM" and 15:00 to "3:00 PM"
-    expect(screen.getByText(/2:00 PM/)).toBeInTheDocument();
-    expect(screen.getByText(/3:00 PM/)).toBeInTheDocument();
+    // 14:00 to 15:00, in the form every set row shows.
+    expect(screen.getByText(/^2–3 PM/)).toBeInTheDocument();
   });
 
   it('shows "N of M picked" with the crew overlap count, not an amber badge', () => {
@@ -73,7 +72,7 @@ describe('CompareRow', () => {
     const header = screen.getByRole('rowheader');
     expect(header).not.toHaveAttribute('aria-labelledby');
     expect(header).toHaveTextContent(/Daft Punk/);
-    expect(header).toHaveTextContent(/2:00 PM/);
+    expect(header).toHaveTextContent(/2–3 PM/);
   });
 
   it('keeps a lone pick neutral', () => {
@@ -149,5 +148,10 @@ describe('CompareRow', () => {
   it('shows the start alone for a set with no end time', () => {
     renderInTable(<CompareRow {...defaultProps} set={makeSet({ startTime: '21:00', endTime: '' })} />);
     expect(screen.getByRole('link', { name: /^9:00 PM, open/ })).toBeInTheDocument();
+  });
+
+  it('names the link with both times in full', () => {
+    renderInTable(<CompareRow {...defaultProps} />);
+    expect(screen.getByRole('link', { name: '2:00 PM to 3:00 PM, open Daft Punk set' })).toBeInTheDocument();
   });
 });

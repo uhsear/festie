@@ -252,10 +252,10 @@ describe('RidesTab', () => {
   it('explains why Post ride is disabled', async () => {
     setup([]);
     fireEvent.click(await screen.findByRole('button', { name: 'Post a ride' }));
-    // The driver name is prefilled with the poster's own.
-    fireEvent.change(screen.getByLabelText('Driver'), { target: { value: '' } });
+    // The poster's own name is prefilled and does not count.
+    expect(screen.getByLabelText('Driver')).toHaveValue('Me');
     const post = screen.getByRole('button', { name: 'Post ride' });
     expect(post).toBeDisabled();
-    expect(post).toHaveAccessibleDescription('Fill in at least one field to post this ride.');
+    expect(post).toHaveAccessibleDescription('Add seats, a place, a time or a note to post this ride.');
   });
 });

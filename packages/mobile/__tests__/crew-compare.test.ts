@@ -39,6 +39,24 @@ describe('crew compare source guards', () => {
     expect(Math.ceil(constant('WIDE_ROW_H') * scale)).toBeGreaterThanOrEqual(2 * (line('label') + line('caption')) * scale + 4 + 4 + 1);
   });
   it.each([
+    // the By time rows: the same lines without the picked line and its gap
+    ['narrow row', 'ROW_H', 1, line('label') + 2 * line('caption'), 4 + 12 + 1, 77],
+    ['narrow row', 'ROW_H', 1.4, line('label') + 2 * line('caption'), 4 + 12 + 1, 108],
+    ['wide row', 'WIDE_ROW_H', 1, 2 * line('label') + line('caption'), 2 + 4 + 1, 68],
+    ['wide row', 'WIDE_ROW_H', 1.4, 2 * line('label') + line('caption'), 2 + 4 + 1, 93],
+  ])('By time, the %s (%s) at font scale %f fits its lines and leaves no empty band', (_row, name, scale, lines, space, max) => {
+    const height = Math.ceil(constant(name) * scale) - Math.floor(constant('COUNT_LINE_H') * scale);
+    expect(height).toBeGreaterThanOrEqual(lines * scale + space);
+    expect(height).toBeLessThanOrEqual(max);
+  });
+  it('shows the picked count only in the Most picked order, and always speaks it', () => {
+    const src = read('app/crew-compare.tsx');
+    expect(src).toContain("const showCount = sort === 'mix';");
+    expect(src).toContain('- (showCount ? 0 : Math.floor(COUNT_LINE_H * textScale))');
+    expect(src).toMatch(/\{showCount \? \(\s*<Text[^>]*>\s*\{pickedBy\} of \{columns\.length\} picked/);
+    expect(src).toContain('${pickedBy} of ${columns.length} picked. ${memberPickSummary(columns, picks)}');
+  });
+  it.each([
     ['narrow row', 'ROW_H', 1, 95],
     ['narrow row', 'ROW_H', 1.4, 133],
     ['wide row', 'WIDE_ROW_H', 1.4, 118],
@@ -193,7 +211,7 @@ describe('crew compare design sweep round 2', () => {
     expect(src).toContain('<View style={styles.stickyBlock}>');
     expect(src).toContain("[name, timeRange, stageName].filter(Boolean).join(', ')");
     expect(src).toContain("'TBA'");
-    expect(src).toContain('<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysContent}>');
+    expect(src).toContain('<ScheduleDayChips hPad={t.spacing[4]} />');
   });
 });
 

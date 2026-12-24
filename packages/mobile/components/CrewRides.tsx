@@ -171,12 +171,14 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading }: C
 
   const request = rideFormRequest(
     fields,
-    { hasFrame, timeZone, savedDepartTime: offers.find((o) => o.id === editingId)?.depart_time },
+    { hasFrame, timeZone, editing: !!editingId, savedDepartTime: offers.find((o) => o.id === editingId)?.depart_time },
   );
   const canCreate = request !== null;
 
   const pickTime = () => {
     if (Platform.OS === 'ios') {
+      // The wheel opens on 12:00 and reports only moves, so what it shows must be the value.
+      if (!time) setTime('12:00');
       setShowIosTime((v) => !v);
       return;
     }
@@ -343,28 +345,35 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading }: C
                   </AppPressable>
                 ))}
               </View>
-              <Text style={styles.fieldLabel}>Time ({crewFormCopy.ride.festivalTime.toLowerCase()})</Text>
-              <AppPressable
-                style={styles.input}
-                onPress={pickTime}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel={time ? `${formatClockTime(time)}, change time` : 'Time, pick a time'}
-              >
-                <Text style={time ? styles.timeText : styles.timePlaceholder}>{time ? formatClockTime(time) : 'Time'}</Text>
-              </AppPressable>
-              {dayDate && !time ? <Text style={styles.fieldLabel}>Add a time to save the day, or tap the day again to clear it.</Text> : null}
-              {Platform.OS === 'ios' && showIosTime ? (
-                <DateTimePicker
-                  value={timeToDate(time || '12:00')}
-                  mode="time"
-                  display="spinner"
-                  onChange={(_evt, selected) => {
-                    if (selected) setTime(dateToTime(selected));
-                  }}
-                  themeVariant={pickerTheme}
-                  textColor={t.colors.text.primary}
-                />
+              {/* A time without a day cannot be saved, so the time waits for the day. */}
+              {dayDate ? (
+                <>
+                  <Text style={styles.fieldLabel}>Time ({crewFormCopy.ride.festivalTime.toLowerCase()})</Text>
+                  <AppPressable
+                    style={styles.input}
+                    onPress={pickTime}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={time ? `${formatClockTime(time)}, change time` : 'Time, pick a time'}
+                  >
+                    <Text style={time ? styles.timeText : styles.timePlaceholder}>{time ? formatClockTime(time) : 'Pick a time'}</Text>
+                    <Ionicons name="time-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
+                  </AppPressable>
+                  {!time ? <Text style={styles.fieldLabel}>Add a time to save the day, or tap the day again to clear it.</Text> : null}
+                  {Platform.OS === 'ios' && showIosTime ? (
+                    <DateTimePicker
+                      style={styles.picker}
+                      value={timeToDate(time || '12:00')}
+                      mode="time"
+                      display="spinner"
+                      onChange={(_evt, selected) => {
+                        if (selected) setTime(dateToTime(selected));
+                      }}
+                      themeVariant={pickerTheme}
+                      textColor={t.colors.text.primary}
+                    />
+                  ) : null}
+                </>
               ) : null}
             </>
           ) : (
@@ -487,15 +496,19 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading }: C
 const useStyles = makeStyles((t) => ({
   ...crewFormStyles(t),
   input: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: t.spacing[2],
     backgroundColor: t.colors.bg.input,
     borderWidth: 1,
     borderColor: t.colors.border.input,
     borderRadius: t.radii.default,
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
   },
+  // The iOS wheel sets its own width, so only alignment can centre it.
+  picker: { alignSelf: 'center' },
   inputFlush: { marginBottom: 0 },
   itemRow: {
     flexDirection: 'row',

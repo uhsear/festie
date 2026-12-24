@@ -1,6 +1,6 @@
 import React, { memo, useState, useEffect, useCallback, useRef, type ComponentProps } from 'react';
 import { FestivalSet, Priority } from '@festie/shared/types';
-import { setShareText, artistDisplayName, hasSetStarted, buildSetUrl, formatSetWhen, primarySpotifyArtist, spotifyAttributionFor, stageCoord, resolveFestivalTimeZone, getSetTimeBounds, MAP_COPY } from '@festie/shared/utils';
+import { setShareText, artistDisplayName, hasSetStarted, buildSetUrl, formatSetTimeRange, formatSetWhen, spokenSetTimeRange, primarySpotifyArtist, spotifyAttributionFor, stageCoord, resolveFestivalTimeZone, getSetTimeBounds, MAP_COPY } from '@festie/shared/utils';
 import { useDebouncedNote, useSpotifyPreview, usePickClear, useCanPick, useSetMove, useViewAs, useFestivalReadOnly } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY } from '@festie/shared/constants';
@@ -151,6 +151,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
   }, [currentFestival, joining, joinFestival, toast]);
   const clearPick = usePickClear(useUndoNotifier());
   const move = useSetMove(set);
+  const whenLine = formatSetWhen(set, festivalDays, null);
 
   const storedNote = currentProfile?.notes?.[set.id] || '';
   const [reportOpen, setReportOpen] = useState(false);
@@ -362,9 +363,10 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
             <span className="relative">{stageName}</span>
           </div>
           {statusChip && <LiveBadge status={statusChip.status} label={statusChip.label} />}
-          <div className="text-base text-text-secondary tabular-nums" data-testid="set-when">
-            {formatSetWhen(set, festivalDays, null)}
+          <div aria-hidden="true" className="text-base text-text-secondary tabular-nums" data-testid="set-when">
+            {whenLine}
           </div>
+          <span className="sr-only">{whenLine.replace(formatSetTimeRange(set), spokenSetTimeRange(set))}</span>
           </div>
           {move && (
             <div data-testid="set-moved" className="type-caption text-text-secondary">
@@ -381,7 +383,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
             stageColor={stageColor}
             setArtist={set.artist}
           />
-          {spotifyAttribution && <SpotifyAttribution href={spotifyAttribution.href} />}
+          {spotifyAttribution && <SpotifyAttribution pill href={spotifyAttribution.href} />}
           {/* The action for this moment comes first, then any clash on a pick. */}
           <div data-testid="set-actions" className="mt-3 mb-[var(--space-4)] flex flex-col gap-[var(--space-4)] empty:hidden">
             {/* Only for something of the user's own that is locked; otherwise the Ended chip says enough. */}

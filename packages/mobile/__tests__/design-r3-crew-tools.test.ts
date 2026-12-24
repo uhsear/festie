@@ -63,11 +63,25 @@ describe('section title and add button', () => {
     ['CrewExpenses', 'readOnly \\|\\| showForm', 'Add expense', 'crew/CrewMoneyTab'],
     ['CrewPolls', 'readOnly \\|\\| shownKind', 'Create poll', 'crew/CrewPlanTab'],
     ['CrewRides', 'readOnly \\|\\| showForm', 'Post a ride', 'crew/CrewPlanTab'],
+    ['CrewPacking', 'readOnly \\|\\| showForm', 'Add packing item', 'crew/CrewPlanTab'],
   ])('%s share one row, and the title stays without the button', (name, hidden, label, tab) => {
     const src = read(`components/${name}.tsx`);
     const row = src.slice(src.lastIndexOf('<View style={crewStyles.sectionHead}>'));
     expect(row).toMatch(new RegExp(`^<View style=\\{crewStyles\\.sectionHead\\}>\\s*\\{heading\\}\\s*\\{${hidden} \\? null : \\(\\s*<Button\\b[^/]*label="${label}"[^/]*size="sm"`));
     expect(read(`components/${tab}.tsx`)).toMatch(new RegExp(`<${name}\\b[^/]*heading=\\{\\s*<View style=\\{styles\\.sectionHeadTitle\\}>\\s*<SectionLabel`));
+  });
+
+  it('draws the Plan and status actions as the same small outline button', () => {
+    for (const [name, label] of [
+      ['CrewPolls', 'label="Create poll"'],
+      ['CrewPacking', 'label="Add packing item"'],
+      ['CrewRides', 'label="Post a ride"'],
+      ['CrewStatus', "label={mine ? 'Update mine' : 'Share status'}"],
+    ] as const) {
+      const button = read(`components/${name}.tsx`).match(/<Button\b[^/]*\/>/g)!.find((tag) => tag.includes(label));
+      expect(button, name).toContain('variant="secondary"');
+      expect(button, name).toContain('size="sm"');
+    }
   });
 
   it('puts Remind beside the sentence and keeps the name in the spoken label', () => {
@@ -87,7 +101,7 @@ describe('visible form labels', () => {
     ['components/CrewPolls.tsx', ['Question']],
   ])('%s labels its fields above the input', (file, labels) => {
     const src = read(file);
-    for (const label of labels) expect(src).toMatch(new RegExp(`<Text style=\\{styles\\.(fieldLabel|splitLabel|optionsLabel)\\}>${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</Text>`));
+    for (const label of labels) expect(src).toMatch(new RegExp(`<Text style=\\{styles\\.fieldLabel\\}>${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</Text>`));
   });
 
   it('calls the meeting point fields Name and Place, with no stage field', () => {

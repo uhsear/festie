@@ -46,6 +46,7 @@ import {
   buildPlanList,
   filterPickMap,
   filterPlanListItems,
+  planListWithoutPicks,
   isSetScheduled,
   resolveFestivalTimeZone,
   clashBadgeBySetId,
@@ -282,13 +283,20 @@ function PicksScreen() {
   );
   const reminderItems = useMemo(() => buildPlanList('reminders', planListInput), [planListInput]);
   const noteItems = useMemo(() => buildPlanList('notes', planListInput), [planListInput]);
+  const ownPlanList = planListWithoutPicks({
+    readOnly,
+    picks: stats.total,
+    notes: noteItems.length,
+    reminders: reminderItems.length,
+  });
+  const planListPinned = ownPlanList !== null;
   // A list that empties (last note removed) falls back to the plan instead of stranding the user.
   const activePlanList =
     planList === 'reminders' && reminderItems.length > 0
       ? 'reminders'
       : planList === 'notes' && noteItems.length > 0
         ? 'notes'
-        : null;
+        : ownPlanList;
 
   // Android Back closes transient inline modes before it leaves the tab, like the
   // Lineup tab. useFocusEffect matters because native tabs keep screens mounted.
@@ -305,8 +313,9 @@ function PicksScreen() {
           return true;
         }
         if (activePlanList) {
-          setPlanList(null);
-          return true;
+          // A pinned list has nothing behind it, so Back leaves the tab.
+          if (!planListPinned) setPlanList(null);
+          return !planListPinned;
         }
         if (myDayMode) {
           setMyDayMode(false);
@@ -315,7 +324,7 @@ function PicksScreen() {
         return false;
       });
       return () => subscription.remove();
-    }, [searchOpen, bulkOpen, activePlanList, myDayMode, setSearch]),
+    }, [searchOpen, bulkOpen, activePlanList, planListPinned, myDayMode, setSearch]),
   );
 
   const listRows = useMemo<Row[]>(() => {
@@ -506,9 +515,9 @@ function PicksScreen() {
   const togglePlanList = useCallback(
     (kind: PlanListKind) => {
       haptics.select();
-      setPlanList((cur) => (cur === kind ? null : kind));
+      setPlanList((cur) => (cur === kind && !planListPinned ? null : kind));
     },
-    [haptics],
+    [haptics, planListPinned],
   );
 
   const setOrderHaptic = useCallback(
@@ -599,6 +608,7 @@ function PicksScreen() {
   const renderItem = useCallback(
     ({ item }: { item: GridRow }) => {
       if (item.kind === 'group') {
+        const noun = activePlanList === 'notes' ? 'note' : activePlanList === 'reminders' ? 'reminder' : 'pick';
         return (
           <AppPressable
             style={styles.dayHeader}
@@ -606,7 +616,7 @@ function PicksScreen() {
             activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityState={{ expanded: !item.collapsed }}
-            accessibilityLabel={`${item.label}, ${item.count} pick${item.count === 1 ? '' : 's'}`}
+            accessibilityLabel={`${item.label}, ${item.count} ${noun}${item.count === 1 ? '' : 's'}`}
           >
             {item.priority ? <PriorityIcon priority={item.priority} size={t.iconSize.sm} color={priorityColor(t, item.priority)} filled /> : null}
             <Text style={styles.dayLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
@@ -669,7 +679,7 @@ function PicksScreen() {
       }
       return renderCard(item);
     },
-    [styles, separator, getStageName, router, t, toggleCollapse, renderCard, cols],
+    [styles, separator, getStageName, router, t, toggleCollapse, renderCard, cols, activePlanList],
   );
 
   const keyExtractor = useCallback((item: GridRow) => item.key, []);
@@ -750,6 +760,7 @@ function PicksScreen() {
         effectiveFilter={effectiveFilter}
         myDayMode={myDayMode}
         noteItems={noteItems}
+        planListPinned={planListPinned}
         reminderItems={reminderItems}
         setFocusFilter={setFocusFilter}
         stats={stats}
@@ -910,7 +921,7 @@ function PicksScreen() {
         action={
           wrapFestivalId
             ? {
-                label: `See the ${COPY.wrap.crewName}`,
+                label: COPY.wrap.openNeutral,
                 onPress: () => router.push({ pathname: '/wrap', params: { festival: wrapFestivalId, tab: 'crew' } }),
               }
             : browseAction
@@ -925,6 +936,7 @@ function PicksScreen() {
         secondaryAction={{
           label: "Scan a friend's QR",
           variant: 'ghost',
+          icon: 'qr-code-outline',
           onPress: () => router.push({ pathname: '/plan-share', params: { tab: 'scan' } }),
         }}
       />

@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
-import { View, Text, AccessibilityInfo } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, Text, AccessibilityInfo, type TextInputInstance } from 'react-native';
 import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore } from '@festie/shared/stores';
 import { formatTime, QUEUED_WRITE_MESSAGE } from '@festie/shared/utils';
 import { COPY, planBLine } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
-import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { parseHomeBaseTime } from '../lib/homeBaseTime';
+import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import Button from './Button';
 import TextField from './TextField';
+import CrewFormSheet from './crew/CrewFormSheet';
 import { crewFormStyles } from './crew/formStyles';
 
 interface CrewHomeBaseProps {
@@ -21,7 +22,7 @@ interface CrewHomeBaseProps {
 
 /**
  * Crew home base — the spot the crew rallies at. Mirrors web HomeBaseCard:
- * owners get an inline edit (location + optional time); non-owners see it
+ * owners edit it in a sheet (location, optional time and Plan B); non-owners see it
  * read-only; the card is hidden entirely when there is nothing to show and the
  * viewer can't edit. Reads current values from the active crew (server
  * normalizes them onto the crew object), writes via the shared updateHomeBase.
@@ -39,6 +40,8 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
   const [planB, setPlanB] = useState(storedPlanB);
   const [saving, setSaving] = useState(false);
   const [timeError, setTimeError] = useState<string | null>(null);
+  const timeRef = useRef<TextInputInstance>(null);
+  const planBRef = useRef<TextInputInstance>(null);
 
   // Keep the form in sync when the crew's stored values change underneath us.
   useEffect(() => {
@@ -93,59 +96,15 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
     }
   };
 
-  if (editing) {
-    return (
-      <View style={styles.editBox}>
-        <View style={styles.editHeader}>
-          <Ionicons name={CONCEPT_IONICON.homeBase} size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          <Text style={styles.editTitle}>{COPY.homeBase.set}</Text>
-          <AppPressable
-            onPress={() => setEditing(false)}
-            style={styles.iconButton}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Cancel editing Home Base"
-          >
-            <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-          </AppPressable>
-        </View>
-        <Text style={styles.hint}>{COPY.homeBase.hint}</Text>
-        <TextField
-          style={styles.fieldFlush}
-          placeholder="Where should the crew meet?"
-          value={loc}
-          onChangeText={setLoc}
-          maxLength={200}
-          accessibilityLabel="Home Base location"
-        />
-        <TextField
-          style={styles.fieldFlush}
-          placeholder="Time (optional, e.g. 6:00 PM)"
-          value={timeValue}
-          onChangeText={(v) => {
-            setTimeValue(v);
-            setTimeError(null);
-          }}
-          maxLength={100}
-          returnKeyType="done"
-          onSubmitEditing={handleSave}
-          accessibilityLabel="Home Base time"
-        />
-        <TextField
-          style={styles.fieldFlush}
-          placeholder={COPY.homeBase.planBPlaceholder}
-          value={planB}
-          onChangeText={setPlanB}
-          maxLength={140}
-          returnKeyType="done"
-          onSubmitEditing={handleSave}
-          accessibilityLabel={COPY.homeBase.planBLabel}
-        />
-        {timeError ? (
-          <Text style={styles.errorText} accessibilityRole="alert">
-            {timeError}
-          </Text>
-        ) : null}
+  const formSheet = (
+    <CrewFormSheet
+      visible={editing}
+      title={hasHomeBase ? COPY.homeBase.edit : COPY.homeBase.set}
+      onClose={() => {
+        // The error of a failed save shows in this sheet.
+        if (!saving) setEditing(false);
+      }}
+      footer={
         <Button
           label="Save"
           loading={saving}
@@ -154,15 +113,72 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
           onPress={handleSave}
           accessibilityLabel="Save Home Base"
         />
-        {hasHomeBase ? (
-          <Button variant="ghost" label="Remove Home Base" onPress={handleRemove} accessibilityLabel="Remove Home Base" />
-        ) : null}
-      </View>
-    );
-  }
+      }
+    >
+      <TextField
+        style={styles.fieldFlush}
+        placeholder="Where should the crew meet?"
+        value={loc}
+        onChangeText={setLoc}
+        maxLength={200}
+        returnKeyType="next"
+        blurOnSubmit={false}
+        onSubmitEditing={() => timeRef.current?.focus()}
+        accessibilityLabel="Home Base location"
+      />
+      <TextField
+        inputRef={timeRef}
+        style={styles.fieldFlush}
+        placeholder="Time (optional, e.g. 6:00 PM)"
+        value={timeValue}
+        onChangeText={(v) => {
+          setTimeValue(v);
+          setTimeError(null);
+        }}
+        maxLength={100}
+        returnKeyType="next"
+        blurOnSubmit={false}
+        onSubmitEditing={() => planBRef.current?.focus()}
+        error={timeError ?? undefined}
+        accessibilityLabel="Home Base time"
+      />
+      <TextField
+        inputRef={planBRef}
+        style={styles.fieldFlush}
+        placeholder={COPY.homeBase.planBPlaceholder}
+        value={planB}
+        onChangeText={setPlanB}
+        maxLength={140}
+        returnKeyType="done"
+        onSubmitEditing={handleSave}
+        accessibilityLabel={COPY.homeBase.planBLabel}
+      />
+      {hasHomeBase ? (
+        <Button variant="ghost" label="Remove Home Base" onPress={handleRemove} accessibilityLabel="Remove Home Base" />
+      ) : null}
+    </CrewFormSheet>
+  );
 
   if (!hasHomeBase) {
-    return <Button variant="ghost" icon="add" label={COPY.homeBase.set} onPress={() => setEditing(true)} />;
+    // The same row as 'Add a shared photo album', which stands under it.
+    return (
+      <>
+        <AppPressable
+          style={styles.addRow}
+          onPress={() => setEditing(true)}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={COPY.homeBase.set}
+        >
+          <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Ionicons name={CONCEPT_IONICON.homeBase} size={t.iconSize.md} color={t.colors.accent.aqua} />
+          </View>
+          <Text style={styles.editTitle}>{COPY.homeBase.set}</Text>
+          <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+        </AppPressable>
+        {formSheet}
+      </>
+    );
   }
 
   const body = (
@@ -196,20 +212,40 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
   }
 
   return (
-    <AppPressable
-      style={styles.card}
-      onPress={() => setEditing(true)}
-      activeOpacity={0.8}
-      accessibilityRole="button"
-      accessibilityLabel={`Home Base ${location}${timeDisplay ? ` at ${timeDisplay}` : ''}`}
-    >
-      {body}
-    </AppPressable>
+    <>
+      <AppPressable
+        style={styles.card}
+        onPress={() => setEditing(true)}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={`Home Base ${location}${timeDisplay ? ` at ${timeDisplay}` : ''}`}
+      >
+        {body}
+      </AppPressable>
+      {formSheet}
+    </>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   ...crewFormStyles(t),
+  addRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[3],
+    padding: t.spacing[3],
+    minHeight: 56,
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    backgroundColor: t.colors.bg.secondary,
+  },
+  rowIcon: { width: 28, alignItems: 'center' },
+  editTitle: {
+    ...typeStyle('label'),
+    color: t.colors.text.primary,
+    flex: 1,
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -238,30 +274,8 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.accent.aqua,
   },
-  errorText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.danger,
-  },
   hint: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
-  },
-  editBox: {
-    gap: t.spacing[2],
-    padding: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  editHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-  },
-  editTitle: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-    flex: 1,
   },
 }));

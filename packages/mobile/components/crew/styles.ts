@@ -276,14 +276,6 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[3],
     marginTop: t.spacing[1],
   },
-  // Padding, not margin: the Plan tab scrolls to this row's layout.y, which a top margin would move.
-  sectionLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-    paddingTop: t.spacing[3],
-    paddingBottom: t.spacing[1],
-  },
   // A section title with its add button on the right. The wrap drops the button to its own row at large text.
   sectionHead: {
     flexDirection: 'row',

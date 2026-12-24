@@ -26,7 +26,7 @@ interface ScheduleViewSwitcherProps {
   hasFilterPanel: boolean;
   hPad: number;
   revealControls: () => void;
-  /** The search row stands in for the heading, segments and icons. */
+  /** The search row stands in for the segments and icons. */
   searchOpen: boolean;
   searchQuery: string;
   setScheduleView: (view: ScheduleView | null) => void;
@@ -141,6 +141,7 @@ export default function ScheduleViewSwitcher({
         value={viewMode}
         onChange={(view) => (view === 'grid' ? router.push('/grid') : setScheduleView(view))}
         accessibilityLabel={COPY.grid.scheduleView}
+        showHeading={false} // Cards, Timeline and Grid name the switch themselves; a heading costs the lineup a row.
       />
     </View>
     )}

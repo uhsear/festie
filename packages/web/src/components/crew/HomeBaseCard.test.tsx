@@ -159,6 +159,17 @@ describe('HomeBaseCard', () => {
     expect(screen.getByRole('button', { name: 'Set Home Base' })).not.toHaveClass('border-dashed');
   });
 
+  it('heads the editor Set without a Home Base and Edit with one', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<HomeBaseCard crewId="c1" currentLocation={null} currentTime={null} isOwner />);
+    await user.click(screen.getByRole('button'));
+    expect(screen.getByRole('heading', { name: 'Set Home Base' })).toBeInTheDocument();
+    unmount();
+    render(<HomeBaseCard crewId="c1" currentLocation="Camp" currentTime={null} isOwner />);
+    await user.click(screen.getByRole('button'));
+    expect(screen.getByRole('heading', { name: 'Edit Home Base' })).toBeInTheDocument();
+  });
+
   it('returns focus to the empty button when the editor closes', async () => {
     const user = userEvent.setup();
     render(<HomeBaseCard crewId="c1" currentLocation={null} currentTime={null} isOwner />);
