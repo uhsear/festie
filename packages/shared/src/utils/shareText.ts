@@ -33,11 +33,13 @@ export function gridShareText(festivalName: string, pickCount: number, stageCoun
 
 /** One personal Festival Wrap card. Only an all-caps kicker is sentence-cased, so a mixed-case name survives. */
 export function wrapCardShareText(
-  card: { kicker: string; headline: string; sub?: string },
+  card: { kicker: string; headline: string; sub?: string; dominant?: { value: string; label: string } },
   festivalName: string,
 ): string {
+  // A headline that is the label of the big number needs the number in text: "3 sets rated Fire".
+  const headline = card.dominant?.label === card.headline ? `${card.dominant.value} ${card.headline}` : card.headline;
   const kicker = card.kicker === card.kicker.toUpperCase() ? card.kicker.charAt(0) + card.kicker.slice(1).toLowerCase() : card.kicker;
-  const lines = [`My ${festivalName} ${COPY.wrap.name}`, `${kicker}: ${card.headline}`, card.sub];
+  const lines = [`My ${festivalName} ${COPY.wrap.name}`, `${kicker}: ${headline}`, card.sub];
   return lines.filter(Boolean).join('\n');
 }
 

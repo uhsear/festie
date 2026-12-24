@@ -1,5 +1,6 @@
 import type { Festival, FestivalDay, FestivalSet, Priority } from '../types/domain';
 import type { LifetimeResponse, WrapCaughtSet, WrapCard, WrapFestival, WrapPlannedSet, WrapRatedSet, WrapResponse } from '../types/wrap';
+import { RATING_LABEL } from '../constants/config';
 import { ConflictDetected, detectConflicts } from './conflicts';
 import { formatFestivalDateRange, formatTime, pluralize, timeToMinutes } from './format';
 import { festivalStatus, isFestivalOver, resolveFestivalTimeZone } from './festivalTime';
@@ -122,16 +123,9 @@ function hoursLabel(hours: number): string {
   return `${hoursValue(hours)} ${hours === 1 ? 'hour' : 'hours'} of music`;
 }
 
-/** The facts of one festival in the lifetime history, in display order: "3 rated", "avg 4.5 of 5", "1 stage". */
+/** The facts of one festival in the lifetime history: "3 sets rated". The row opens the wrap, which holds the rest. */
 export function historyFacts(row: LifetimeResponse['byFestival'][number]): string[] {
-  const hours = (row.totalHours ?? 0).toFixed(1);
-  return [
-    `${row.totalRated} rated`,
-    ...(row.avgRating != null ? [`avg ${row.avgRating.toFixed(1)} of 5`] : []),
-    pluralize(row.stagesVisited, 'stage'),
-    pluralize(row.daysAttended, 'day'),
-    hours === '1.0' ? '1 hour' : `${hours} hours`,
-  ];
+  return [`${pluralize(row.totalRated, 'set')} rated`];
 }
 
 /** The "@name" that opens the byline, or null when the person hides it. */
@@ -205,12 +199,19 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
   }
 
   if (topSets.length > 0) {
+    const best = topSets[0]!.rating;
+    // Sets that share the top rating have no number 1: their order is only the running order.
+    const tied = topSets[1]?.rating === best ? `sets rated ${RATING_LABEL[best] ?? `${best}/5`}` : null;
     cards.push({
       kind: 'top',
       kicker: 'YOUR TOP SETS',
-      headline: artistOf(topSets[0]!),
-      dominant: { value: '#1', label: 'top set' },
-      sub: `#1 of ${pluralize(stats.totalRated, 'set', 'sets')} you rated`,
+      ...(tied
+        ? { headline: tied, dominant: { value: String(allRatings.filter((s) => s.rating === best).length), label: tied } }
+        : {
+            headline: artistOf(topSets[0]!),
+            dominant: { value: '#1', label: 'top set' },
+            sub: `#1 of ${pluralize(stats.totalRated, 'set', 'sets')} you rated`,
+          }),
       rows: topSets.slice(0, MAX_ROWS).map((s) => withStage(s, ratedRow(s, days))),
     });
   }

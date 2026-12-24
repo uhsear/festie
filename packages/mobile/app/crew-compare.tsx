@@ -154,13 +154,7 @@ export default function CrewCompareScreen() {
   };
 
   // Built before the early returns so the alone state keeps a way to reach another day.
-  const dayChips =
-    days.length > 1 ? (
-      <View style={styles.daysWrap}>
-        <Text style={styles.groupHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>Day</Text>
-        <ScheduleDayChips hPad={t.spacing[4]} />
-      </View>
-    ) : null;
+  const dayChips = <ScheduleDayChips hPad={t.spacing[4]} />;
   const refreshControl = (
     <RefreshControl
       refreshing={refreshing}
@@ -326,7 +320,7 @@ export default function CrewCompareScreen() {
                 >
                   {columns.map((col) => (
                     <View key={col.profileId} style={[styles.colHeader, { width: cellW }]}>
-                      <Avatar name={col.name} size="xs" />
+                      <Avatar name={col.name} size="xs" decorative />
                       <Text
                         style={[styles.colHeaderText, { maxWidth: cellW - 8 }]}
                         numberOfLines={1}
@@ -541,11 +535,6 @@ function Wrapper({ children }: { children: React.ReactNode }) {
 }
 
 const useStyles = makeStyles((t) => ({
-  groupHeading: {
-    ...typeStyle('caption', 600),
-    color: t.colors.text.secondary,
-    paddingHorizontal: t.spacing[4],
-  },
   screen: {
     flex: 1,
     backgroundColor: t.colors.bg.primary,
@@ -555,10 +544,6 @@ const useStyles = makeStyles((t) => ({
   },
   growFill: {
     flexGrow: 1,
-  },
-  // The chips bring their own space above and below.
-  daysWrap: {
-    paddingTop: t.spacing[2],
   },
   topWrap: {
     paddingHorizontal: t.spacing[4],

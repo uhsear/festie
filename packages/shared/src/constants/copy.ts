@@ -107,6 +107,7 @@ export const COPY = {
     zoomIn: 'Zoom in', zoomInHint: 'Show less of the day, larger',
     zoomOut: 'Zoom out', zoomOutHint: 'Show more of the day',
     zoomLevelOf: 'Zoom {step} of {total}',
+    zoomButtonsHint: 'Shows the zoom buttons',
     shareImageA11y: 'Share grid as image',
     lockScreenImageA11y: 'Lock screen image', lockScreenImageHint: 'Open your picks as a lock screen image',
     lockScreenImageBody: 'Make a wallpaper of the schedule, sized for your phone.',

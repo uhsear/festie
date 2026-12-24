@@ -94,7 +94,7 @@ function InterestPickRow({ entryId, name }: { entryId: string; name: string }) {
           >
             <PriorityIcon priority={option.value} size={t.iconSize.sm} color={active ? (outline ? accent : activeInk) : t.colors.text.muted} filled={active} />
             <Text
-              style={[pickStyles.priorityText, active && { color: activeInk }]}
+              style={[pickStyles.pickButtonText, active && { color: activeInk }]}
               maxFontSizeMultiplier={PICK_FONT_SCALE}
               numberOfLines={1}
               textBreakStrategy="simple"

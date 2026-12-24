@@ -43,5 +43,6 @@ export const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.default,
   },
-  text: { ...typeStyle('label', 600), color: t.colors.text.primary },
+  // Quieter than the pick buttons, which are the sheet's main action.
+  text: { ...typeStyle('label', 500), color: t.colors.text.secondary },
 }));

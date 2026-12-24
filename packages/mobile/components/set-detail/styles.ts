@@ -259,7 +259,7 @@ export const useStyles = makeStyles((t) => ({
     // WCAG 2.5.5 / 2.5.8 minimum touch target.
     minHeight: t.minTarget,
     // The label is centred, so side padding only matters on a small phone, where "Maybe" needs the room.
-    paddingHorizontal: t.spacing[1],
+    paddingHorizontal: 2,
     paddingVertical: t.spacing[3],
     borderRadius: t.radii.pill,
     backgroundColor: t.colors.overlay[3],
@@ -280,6 +280,13 @@ export const useStyles = makeStyles((t) => ({
     // selected on native (a post-spread fontWeight override is inert there).
     ...typeStyle('caption', 500),
     color: t.colors.text.muted,
+    textAlign: 'center',
+    flexShrink: 1,
+  },
+  // Must, Want and Maybe: the sheet's main action, so its text is the strongest in the row of controls.
+  pickButtonText: {
+    ...typeStyle('label', 600),
+    color: t.colors.text.primary,
     textAlign: 'center',
     flexShrink: 1,
   },

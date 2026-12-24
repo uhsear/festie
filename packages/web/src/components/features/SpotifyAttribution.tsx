@@ -30,7 +30,7 @@ export default function SpotifyAttribution({ href, className, pill = false }: Pr
       className={cn(
         'inline-flex items-center gap-2 min-h-11 font-semibold no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
         pill
-          ? 'rounded-full border border-border px-3 text-[length:var(--font-size-14)] text-text-primary'
+          ? 'rounded-full border border-border px-3 text-[length:var(--font-size-14)] text-text-secondary'
           : 'text-[length:var(--font-size-12)] uppercase tracking-[0.04em] text-text-secondary hover:text-text-primary',
         className,
       )}

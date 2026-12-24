@@ -74,7 +74,7 @@ import type { Festival, FestivalSet, Priority, Stage } from '@festie/shared/type
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE, type Tokens } from '../hooks/useTokens';
 import { safeStageColor } from '../lib/stageColor';
 import { fitStageColumns, MULTI_COLUMN_W } from '../lib/compareColumns';
-import { cellTitleLines, microLineHeight } from '../lib/gridCellText';
+import { cellLayout, cellTitleLines, microLineHeight } from '../lib/gridCellText';
 import PriorityIcon from '../components/PriorityIcon';
 import { useNow } from '../hooks/useNow';
 import { useFirstShow } from '../hooks/useNowIndicator';
@@ -102,7 +102,7 @@ import { useStyles as useScheduleStyles } from '../components/schedule/styles';
 
 // Vertical scale comes from the shared GRID_ZOOM_LEVELS (px per minute, three
 // steps). The screen opens at defaultZoomIndex(windowW), the middle level on a
-// phone. The toolbar's Zoom out / Zoom in buttons step through the levels and
+// phone. The Zoom out / Zoom in buttons of the options row step through the levels and
 // keep the time in the middle of the body on screen.
 // Sticky left time gutter. Matches the timeline gutter width so the two schedule
 // surfaces line up visually.
@@ -122,6 +122,10 @@ const MIN_CELL_H = 44;
 const NO_HOLD = { onLongPress: undefined, accessibilityHint: undefined };
 // One shared array, so a stage without sets keeps the same prop on every render.
 const NO_SETS: FestivalSet[] = [];
+
+/** "Zoom 2 of 3" for a zoom step. */
+const zoomLabel = (zoom: number) =>
+  COPY.grid.zoomLevelOf.replace('{step}', String(zoom + 1)).replace('{total}', String(GRID_ZOOM_LEVELS.length));
 
 /**
  * The two scroll offsets, and the label transforms they drive on the native thread. Made once per
@@ -400,9 +404,7 @@ export default function GridScreen() {
       if (next < 0 || next >= GRID_ZOOM_LEVELS.length || next === zoom) return;
       if (bounds) zoomCentreMinRef.current = bounds.lo + (scroll.getBodyY() + bodyH / 2) / pxPerMin;
       setZoom(next);
-      AccessibilityInfo.announceForAccessibility(
-        COPY.grid.zoomLevelOf.replace('{step}', String(next + 1)).replace('{total}', String(GRID_ZOOM_LEVELS.length)),
-      );
+      AccessibilityInfo.announceForAccessibility(zoomLabel(next));
     },
     [zoom, bounds, bodyH, pxPerMin, scroll],
   );
@@ -745,32 +747,41 @@ export default function GridScreen() {
         }}
       />
 
-      <View style={styles.toolbar}>
-        <View style={styles.toolbarStatus}>
-          {stages.length > 1 ? (
-            <AppPressable
-              onPress={() => setStagesOpen((open) => !open)}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: stageChipsShown }}
-              accessibilityLabel={COPY.scheduleLabels.filterByStageA11y(stageFilterLabel)}
-              style={[styles.stageToggle, stageChipsShown && scheduleStyles.toggleButtonActive]}
-            >
-              <Ionicons
-                name="options-outline"
-                size={t.iconSize.action}
-                color={stageChipsShown ? t.colors.accent.aqua : t.colors.text.secondary}
-                aria-hidden
-              />
-              <Text style={[styles.stageToggleText, stageFilterActive && styles.stageToggleActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {stageFilterLabel}
-              </Text>
-            </AppPressable>
-          ) : null}
-          <ClashChip count={clashCount} picked={picked} />
-          {/* Offline-honest freshness, like the schedule tab and the web grid. */}
-          <FreshnessChip surface="schedule" />
+      {/* Beside the days, not in the header: a second header button cuts the year off a long festival name. */}
+      <View style={styles.daysRow}>
+        <View style={styles.rowFill}>
+          <ScheduleDayChips hPad={t.spacing[4]} />
         </View>
-        <View style={styles.zoomButtons}>
+        <AppPressable
+          onPress={() => setStagesOpen((open) => !open)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: stageChipsShown }}
+          accessibilityLabel={stages.length > 1 ? COPY.scheduleLabels.filterByStageA11y(stageFilterLabel) : zoomLabel(zoom)}
+          accessibilityHint={stageChipsShown ? undefined : COPY.grid.zoomButtonsHint}
+          style={[styles.stageToggle, stageChipsShown && scheduleStyles.toggleButtonActive]}
+        >
+          <Ionicons
+            name="options-outline"
+            size={t.iconSize.action}
+            color={stageChipsShown ? t.colors.accent.aqua : t.colors.text.secondary}
+            aria-hidden
+          />
+        </AppPressable>
+      </View>
+      {stageChipsShown ? (
+        <View style={styles.optionsRow}>
+          <View style={styles.rowFill}>
+            {stages.length > 1 ? (
+              <FadeScrollRow contentContainerStyle={[scheduleStyles.filterContent, { paddingHorizontal: t.spacing[4] }]}>
+                <StageChips
+                  stages={stages}
+                  activeStages={activeStages}
+                  setActiveStages={setActiveStages}
+                  resolveStageColor={resolveStageColor}
+                />
+              </FadeScrollRow>
+            ) : null}
+          </View>
           <AppPressable
             onPress={() => changeZoom(zoom - 1)}
             disabled={zoom === 0}
@@ -794,19 +805,13 @@ export default function GridScreen() {
             <Ionicons name="add-outline" size={t.iconSize.md} color={t.colors.text.primary} />
           </AppPressable>
         </View>
-      </View>
-
-      <ScheduleDayChips hPad={t.spacing[4]} />
-      {stages.length > 1 && stageChipsShown ? (
-        <FadeScrollRow contentContainerStyle={[scheduleStyles.filterContent, { paddingHorizontal: t.spacing[4] }]}>
-          <StageChips
-            stages={stages}
-            activeStages={activeStages}
-            setActiveStages={setActiveStages}
-            resolveStageColor={resolveStageColor}
-          />
-        </FadeScrollRow>
       ) : null}
+      {/* No height of its own, so it takes a row only while a chip shows. "No clashes" waits for the open options. */}
+      <View style={styles.statusRow}>
+        <ClashChip count={clashCount} picked={stageChipsShown ? picked : 0} />
+        {/* Offline-honest freshness, like the schedule tab and the web grid. */}
+        <FreshnessChip surface="schedule" />
+      </View>
       {resultsRow}
       {/* The how-to line teaches a first-timer; once a set is picked it only pushes the grid down. */}
       {picked === 0 && canPick && !readOnly ? (
@@ -1063,6 +1068,8 @@ const GridColumn = memo(function GridColumn({
           borderWidth: 1,
         };
         const hatchInset = mark ? styles.cellClashed : null;
+        const { compact, showTime } = cellLayout(height, textScale);
+        const compactPad = compact ? styles.cellCompact : null;
 
         // The off-screen export poster is captured by react-native-view-shot;
         // it must be a flat View (a Pressable inside a captured tree is fine,
@@ -1075,7 +1082,7 @@ const GridColumn = memo(function GridColumn({
             <View style={styles.titleRow}>
               <Text
                 style={[styles.cellArtist, styles.cellTitle]}
-                numberOfLines={cellTitleLines(height, textScale, height >= 48)}
+                numberOfLines={cellTitleLines(height, textScale, showTime)}
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
               >
                 {dn}
@@ -1091,7 +1098,7 @@ const GridColumn = memo(function GridColumn({
                 </View>
               ) : null}
             </View>
-            {height >= 48 ? (
+            {showTime ? (
               <Text style={styles.cellTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {formatSetTimeRange(set)}
               </Text>
@@ -1110,7 +1117,7 @@ const GridColumn = memo(function GridColumn({
 
         if (forExport) {
           return (
-            <View key={set.id} style={[styles.cell, cellStyle, hatchInset]}>
+            <View key={set.id} style={[styles.cell, cellStyle, hatchInset, compactPad]}>
               {inner}
             </View>
           );
@@ -1122,7 +1129,7 @@ const GridColumn = memo(function GridColumn({
         return (
           <AppPressable
             key={set.id}
-            style={[styles.cell, cellStyle, hatchInset]}
+            style={[styles.cell, cellStyle, hatchInset, compactPad]}
             onPress={() => router.push(`/set/${set.id}`)}
             {...holdToPick(set.id, pick)}
             {...(readOnly ? NO_HOLD : null)}
@@ -1172,40 +1179,34 @@ const useStyles = makeStyles((t: Tokens) => ({
   body: {
     flex: 1,
   },
-  toolbar: {
+  daysRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  optionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[1],
-    gap: t.spacing[2],
+    paddingRight: t.spacing[1],
   },
-  // Wraps to a second line rather than pushing the zoom buttons off a narrow screen.
-  toolbarStatus: {
+  rowFill: {
     flex: 1,
+  },
+  statusRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     columnGap: t.spacing[2],
+    paddingHorizontal: t.spacing[4],
   },
-  // The tint reaches past the icon and text; the negative margin keeps the icon on the screen's left edge line.
+  // The bottom margin is the day row's own bottom padding, so the button lines up with the pills.
   stageToggle: {
-    minHeight: 44,
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
     alignItems: 'center',
-    gap: t.spacing[1],
-    paddingHorizontal: t.spacing[2],
-    marginLeft: -t.spacing[2],
+    justifyContent: 'center',
+    marginRight: t.spacing[1],
+    marginBottom: t.spacing[1],
     borderRadius: t.radii.default,
-  },
-  stageToggleText: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
-  },
-  stageToggleActive: {
-    color: t.colors.accent.aqua,
-  },
-  zoomButtons: {
-    flexDirection: 'row',
   },
   zoomButton: {
     width: 44,
@@ -1337,6 +1338,11 @@ const useStyles = makeStyles((t: Tokens) => ({
     paddingHorizontal: 7,
     overflow: 'hidden',
     gap: 2,
+  },
+  // lib/gridCellText.ts counts on these two numbers.
+  cellCompact: {
+    paddingVertical: 2,
+    gap: 0,
   },
   cellTint: {
     position: 'absolute',

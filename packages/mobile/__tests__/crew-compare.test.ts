@@ -112,6 +112,15 @@ describe('crew compare source guards', () => {
     expect(src).toContain('compareAloneCopy(');
     expect(src.slice(src.indexOf('if (alone)'))).toContain('{dayChips}');
   });
+  it('a column header speaks its name once: the avatar above the name is decorative', () => {
+    const src = read('app/crew-compare.tsx');
+    expect(src.match(/<Avatar\b[^>]*>/g)).toEqual(['<Avatar name={col.name} size="xs" decorative />']);
+  });
+  it('the day chips carry no heading, because each one names its day', () => {
+    const src = read('app/crew-compare.tsx');
+    expect(src).toContain('const dayChips = <ScheduleDayChips hPad={t.spacing[4]} />;');
+    expect(src).not.toContain('>Day</Text>');
+  });
   it('only your own pick cell is an accessible unit; the row label names every pick', () => {
     const src = read('app/crew-compare.tsx');
     expect(src).toContain('const spoken = !!p && col.isMe;');

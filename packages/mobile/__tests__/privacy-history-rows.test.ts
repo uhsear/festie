@@ -11,6 +11,14 @@ describe('festival history says each fact once', () => {
     expect(src).not.toMatch(/['"]flame(-outline)?['"]/);
   });
 
+  it('a top artist leads with its rating and has no rank, on screen or spoken', () => {
+    const row = src.slice(src.indexOf('{topArtists.map('), src.indexOf('{seenMostCard}\n    </Wrapper>'));
+    expect(row).toContain("detail={facts.join(', ')}");
+    expect(row.indexOf('RATING_IONICON[a.bestRating]')).toBeLessThan(row.indexOf('styles.artistName}'));
+    expect(row).not.toMatch(/i \+ 1|number \$\{/);
+    expect(src).not.toMatch(/medal|styles\.rank/);
+  });
+
   it('the timeline facts are one line, not chips', () => {
     expect(src).not.toContain('MetaChip');
   });
