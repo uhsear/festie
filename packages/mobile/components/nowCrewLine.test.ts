@@ -17,6 +17,11 @@ describe('Now & Next crew line', () => {
     expect(surface.match(/\$\{crewLine \? ` \$\{crewLine\}\.` : ''\} Open details/g)).toHaveLength(3);
   });
 
+  it('says Coming up over the next set, not Now', () => {
+    const next = surface.slice(surface.indexOf('const startsIn = fmtStartsIn(next.start'));
+    expect(next.slice(0, next.indexOf('body = ('))).toContain('heading = COPY.nowNext.comingUp;');
+  });
+
   it('lets the line wrap so it fits the smallest screen, and builds no names itself', () => {
     expect(surface).not.toMatch(/fm-crew-line[^\n]*numberOfLines/);
     expect(surface).not.toContain('Crew member');

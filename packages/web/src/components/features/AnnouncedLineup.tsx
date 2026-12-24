@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { useFestivalStore } from '@festie/shared/stores';
+import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { useInterestedRows } from '@festie/shared/hooks/useInterest';
 import type { Festival, FestivalSet, LineupEntry, Stage } from '@festie/shared/types';
 import {
+  GUEST_INTEREST_COPY,
   INTEREST_COPY,
   LINEUP_VIEW_KEY,
   interestStatusText,
@@ -77,6 +78,13 @@ function writeCopySeen() {
   }
 }
 
+// The toggle sits on its act's name line, at the right edge, so it never lands between two acts. The name and badges wrap
+// beside it. Below 17rem (large text on a phone) there is no room beside it, so it goes under them.
+const rowClass = (toggle: boolean) =>
+  cn('relative flex flex-wrap items-baseline gap-x-2 gap-y-1 py-1.5 break-inside-avoid', toggle && 'min-[17rem]:pr-[5.5rem]');
+const rowNameClass = 'inline-flex flex-wrap content-center items-baseline gap-x-1 min-h-11 text-text-primary';
+const rowToggleClass = 'min-[17rem]:absolute min-[17rem]:right-0 min-[17rem]:top-1.5';
+
 /** What a row needs to describe an act, read once by the component instead of once per row. */
 interface RowContext {
   cover: AnnouncedLineupModel['cover'];
@@ -101,8 +109,8 @@ function LineupRow({ entry, textClass, ctx }: { entry: LineupEntry; textClass: s
   const segments = lineupEntrySegments(entry, ctx.festival?.b2bSeparator, entryCover.state === 'announced');
 
   return (
-    <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-1 break-inside-avoid">
-      <span className="inline-flex flex-wrap items-baseline gap-x-1 min-h-11 text-text-primary">
+    <li className={rowClass(entryCover.state === 'announced')}>
+      <span className={rowNameClass}>
         {segments.map((seg, i) => (
           <React.Fragment key={`${seg.label}-${i}`}>
             {i > 0 && <span className={nameClass}>{ctx.festival?.b2bSeparator || 'b2b'}</span>}
@@ -127,7 +135,11 @@ function LineupRow({ entry, textClass, ctx }: { entry: LineupEntry; textClass: s
           {badge.text}
         </span>
       ))}
-      {entryCover.state === 'announced' && <InterestToggle entryId={entry.id} name={name} onMarked={ctx.onMarked} />}
+      {entryCover.state === 'announced' && (
+        <span className={rowToggleClass}>
+          <InterestToggle entryId={entry.id} name={name} onMarked={ctx.onMarked} />
+        </span>
+      )}
     </li>
   );
 }
@@ -143,13 +155,15 @@ function InterestedRowView({ row, ctx }: { row: InterestRow; ctx: RowContext }) 
     void bulkSavePicks(row.addSetIds, 'want-to-see').catch(() => {});
   };
   return (
-    <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-1 break-inside-avoid">
-      <ArtistNameButton
-        target={{ title: name, artists: row.entry.artists, entryId: row.status === 'cancelled' ? undefined : row.entry.id }}
-        className={cn('text-base font-medium', row.status === 'cancelled' && 'line-through text-text-muted')}
-      >
-        {name}
-      </ArtistNameButton>
+    <li className={rowClass(row.status !== 'cancelled')}>
+      <span className={rowNameClass}>
+        <ArtistNameButton
+          target={{ title: name, artists: row.entry.artists, entryId: row.status === 'cancelled' ? undefined : row.entry.id }}
+          className={cn('text-base font-medium', row.status === 'cancelled' && 'line-through text-text-muted')}
+        >
+          {name}
+        </ArtistNameButton>
+      </span>
       {badges.map((badge) => (
         <span key={badge.kind} className={pillClass}>
           {badge.text}
@@ -161,7 +175,11 @@ function InterestedRowView({ row, ctx }: { row: InterestRow; ctx: RowContext }) 
           Add to picks
         </button>
       )}
-      {row.status !== 'cancelled' && <InterestToggle entryId={row.entry.id} name={name} />}
+      {row.status !== 'cancelled' && (
+        <span className={rowToggleClass}>
+          <InterestToggle entryId={row.entry.id} name={name} />
+        </span>
+      )}
     </li>
   );
 }
@@ -205,6 +223,7 @@ export default function AnnouncedLineup({ model, className }: { model: Announced
   const [full, setFull] = useState(false);
   const [copySeen, setCopySeen] = useState(readCopySeen);
   const interestedRows = useInterestedRows();
+  const interestCopy = useAuthStore((s) => s.user) ? INTEREST_COPY : GUEST_INTEREST_COPY;
   const onMarked = () => {
     writeCopySeen();
     setCopySeen(true);
@@ -269,7 +288,7 @@ export default function AnnouncedLineup({ model, className }: { model: Announced
         {interestedRows.length > 0 && ` · ${interestedRows.length} marked`}
       </p>
       {model.noSets && <p className="text-sm text-text-secondary">Set times aren&apos;t out yet. Mark the acts you want to see.</p>}
-      {!copySeen && <p className="text-sm text-text-secondary">{INTEREST_COPY}</p>}
+      {!copySeen && <p className="text-sm text-text-secondary">{interestCopy}</p>}
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <div className="flex gap-1 p-1 rounded-full bg-bg-secondary" role="group" aria-label="Lineup view">
@@ -293,7 +312,7 @@ export default function AnnouncedLineup({ model, className }: { model: Announced
 
       {view === 'interested' ? (
         <div className="mt-3">
-          <p className="text-sm text-text-secondary mb-1">{INTEREST_COPY}</p>
+          <p className="text-sm text-text-secondary mb-1">{interestCopy}</p>
           {interestedRows.length === 0 ? (
             <p className="text-sm text-text-secondary">You have not marked any acts yet.</p>
           ) : (

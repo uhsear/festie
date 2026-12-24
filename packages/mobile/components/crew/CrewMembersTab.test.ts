@@ -4,6 +4,7 @@ import { read } from '../../__tests__/read-source';
 import CrewColumns from './CrewColumns';
 import CrewMembersTab from './CrewMembersTab';
 
+const h = vi.hoisted(() => ({ ended: false }));
 vi.mock('react', () => ({ useRef: (v: unknown) => ({ current: v }), useState: (v: unknown) => [v, () => {}] }));
 vi.mock('react-native', () => ({
   View: 'View',
@@ -15,6 +16,7 @@ vi.mock('react-native', () => ({
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 vi.mock('@festie/shared/stores', () => ({ useFestivalStore: {}, useModerationStore: () => ['u3'] }));
 vi.mock('@festie/shared/hooks', () => ({
+  useFestivalEnded: () => h.ended,
   useCrewDaysIndex: () => new Map([['u1', new Map([[0, 'going'], [1, 'maybe']])]]),
 }));
 vi.mock('../../hooks/useTokens', () => ({
@@ -147,6 +149,8 @@ describe('CrewMembersTab totem row', () => {
 
 describe('CrewMembersTab member row', () => {
   const rowParts = (userId: string, readOnly = false) => {
+    // An archived festival is always over.
+    h.ended = readOnly;
     const crew = { id: 'c1', name: 'Crew', owner: 'u1', festivalId: 'f1' };
     const member = { userId, username: 'asir' };
     const list = find(

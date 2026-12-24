@@ -414,9 +414,16 @@ function CardsViewInner() {
                       'md:grid md:items-start md:[grid-template-rows:subgrid]',
                       'md:[grid-row:span_var(--span-md)] lg:[grid-row:span_var(--span-lg)] xl:[grid-row:span_var(--span-xl)]',
                     ]
-                  : // A small group stays whole in one column; a big one (e.g. a lineup that is all "Stage and time TBA")
-                    // flows across the columns so it is not one long scroll. Cards themselves never split.
-                    cn('md:mb-4', group.sets.length <= KEEP_GROUP_WHOLE_MAX && 'md:break-inside-avoid'),
+                  : // A small group stays whole in one column; a big one flows across them, so it is not one long scroll.
+                    // A lone big group (a lineup that is all "Stage and time TBA") is a grid instead, so its cards line up.
+                    // Beside other groups a full-width grid would cut the columns and leave blanks. Cards never split.
+                    cn(
+                      'md:mb-4',
+                      group.sets.length <= KEEP_GROUP_WHOLE_MAX
+                        ? 'md:break-inside-avoid'
+                        : groups.length === 1 &&
+                            'md:grid md:items-start md:[column-span:all] md:[grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]',
+                    ),
               )}
               style={
                 stageColumns
@@ -428,7 +435,7 @@ function CardsViewInner() {
                   : undefined
               }
             >
-              <h2 id={`cards-group-${groupIndex}`} className="mt-[var(--space-2)] text-[length:var(--font-size-14)] font-semibold text-text-secondary md:break-after-avoid">
+              <h2 id={`cards-group-${groupIndex}`} className={cn('mt-[var(--space-2)] text-[length:var(--font-size-14)] font-semibold text-text-secondary md:break-after-avoid', !stageColumns && 'md:col-span-full')}>
                 {group.label}
               </h2>
               {group.sets.map((set) => {

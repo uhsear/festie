@@ -46,7 +46,7 @@ vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 vi.mock('expo-location', () => ({}));
 vi.mock('expo-router', () => ({ useRouter: () => ({}) }));
 vi.mock('@festie/shared/stores', () => ({ useCrewStore: h.store, useUIStore: h.store }));
-vi.mock('@festie/shared/hooks', () => ({ useFestivalReadOnly: () => false }));
+vi.mock('@festie/shared/hooks', () => ({ useFestivalEnded: () => false, useFestivalReadOnly: () => false }));
 vi.mock('@festie/shared/services', () => ({ fetchPastMeetingPoints: async () => [] }));
 vi.mock('../hooks/useTokens', () => ({
   MAX_FONT_SCALE: 1,

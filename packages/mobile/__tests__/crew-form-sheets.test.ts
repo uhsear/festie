@@ -90,6 +90,7 @@ vi.mock('@festie/shared/hooks', () => ({
   useCrewDaysIndex: () => null,
   useCurrentFestivalCrew: () => null,
   useFestivalArchivedById: () => false,
+  useFestivalEnded: () => !!h.state.ended,
   useFestivalReadOnly: () => false,
 }));
 // The real one needs a renderer. It keeps one value per key as well.
@@ -282,6 +283,27 @@ describe('CrewFormSheet', () => {
     expect(fade().visible).toBe(true);
     props.onScroll!({ nativeEvent: { contentOffset: { x: 0, y: 300 } } });
     expect(fade().visible).toBe(false);
+  });
+});
+
+describe('once the festival is over', () => {
+  it('drops the add buttons, and keeps the poll without its reminder', () => {
+    const poll = { id: 'p1', question: 'Which gate?', options: ['North', 'South'], votes: {}, created_by: 'u1' };
+    h.state.polls = [poll];
+    const props = { crewId: 'c1', currentUserId: 'u1', isOwner: true };
+    const offers = () => {
+      const polls = driver(() => CrewPolls(props));
+      const card = polls.find('poll', poll as never);
+      const seen = { poll: !!polls.find('label', 'Create poll'), remind: !!card?.onNudge, end: !!card?.onEnd };
+      // The two sections share the state slots, so the second starts clean.
+      h.slots.length = 0;
+      const point = !!driver(() => CrewMeetingPoints(props)).find('label', 'Add meeting point');
+      h.slots.length = 0;
+      return { ...seen, point };
+    };
+    expect(offers()).toEqual({ poll: true, remind: true, end: true, point: true });
+    h.state.ended = true;
+    expect(offers()).toEqual({ poll: false, remind: false, end: true, point: false });
   });
 });
 

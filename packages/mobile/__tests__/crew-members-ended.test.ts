@@ -52,6 +52,12 @@ describe('crew Members tab on an ended festival', () => {
   });
 });
 
+describe('Home Base once the festival is over', () => {
+  it('hides only the empty card, so a saved Home Base stays and can still be corrected', () => {
+    expect(read('components/CrewHomeBase.tsx')).toContain('if (!hasHomeBase && (!isOwner || ended)) return null;');
+  });
+});
+
 describe('crew with an expired invite', () => {
   it('draws no invite card on Find', () => {
     const screen = read('app/(tabs)/crew.tsx');

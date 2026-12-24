@@ -116,6 +116,7 @@ export default function NowHero({
   const next = upcoming[0];
   const name = (s: FestivalSet) => artistDisplayName(s, b2bSeparator);
 
+  let heading: string = lineupMode ? 'Now on the lineup' : 'Now';
   let body: ReactNode;
   if (live) {
     body = (
@@ -178,6 +179,7 @@ export default function NowHero({
   } else if (phase === 'none' || (phase === 'during' && lineupEmpty)) {
     body = <Quiet icon={<CalendarClock />} title="Set times aren't out yet" body="Now and next appear once the schedule is published." />;
   } else if (phase === 'before') {
+    heading = COPY.nowNext.comingUp;
     body = (
       <Quiet
         icon={<CalendarClock />}
@@ -221,6 +223,7 @@ export default function NowHero({
     const crewLine = getCrewLine?.(next.set.id);
     // Past 12 hours the countdown is already a weekday and clock, so a second clock would repeat it.
     const relative = startsInIsRelative(next.start, nowMs);
+    heading = COPY.nowNext.comingUp;
     body = (
       <div key={next.set.id} data-testid="fm-next-hero" className={cn(card, 'overflow-hidden pl-5 border-border')}>
         <StageRail color={getStageColor?.(next.set.stageId)} />
@@ -274,7 +277,7 @@ export default function NowHero({
           ) : (
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-text-muted mr-1" aria-hidden="true" />
           )}
-          {phase === 'before' ? COPY.nowNext.comingUp : lineupMode ? 'Now on the lineup' : 'Now'}
+          {heading}
         </h2>
       )}
       {body}

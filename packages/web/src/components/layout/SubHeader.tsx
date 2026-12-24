@@ -6,6 +6,7 @@ import {
   festivalPhase,
   festivalStatus,
   hasAnyPickOrMark,
+  lineupHasNoDays,
   toggleGenreFilter,
   toggleHiddenDay,
   toggleStageFilter,
@@ -145,7 +146,9 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const todayIndex = logicalDayIndexAt(days, nowMs, timeZone);
   const timeLabel = festivalTimeLabel(timeZone, nowMs);
 
-  const showDayTabs = !festivalOnly && currentFestival && days.length > 0;
+  // The store writes the festival, its lineup and its sets in one update, so the tabs do not flicker while a festival loads.
+  const daysDoNothing = onSchedulePath && lineupHasNoDays(currentFestival, days, sets ?? []);
+  const showDayTabs = !festivalOnly && currentFestival && days.length > 0 && !daysDoNothing;
   const showStageFilter = !dayOnly && !festivalOnly && currentFestival && stages.length > 0;
   const showSearch = !dayOnly && !festivalOnly;
   // Only the Lineup views filter by picks: /picks lists only picks, and /compare, /wrap and /crew-plan ignore the filter.
@@ -172,7 +175,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const showGroupBy = pathname === '/' || pathname === '/cards';
   // From md up the stage chips stay in view; only genres and Days I'm going fold behind Filters, so the schedule keeps the screen.
   // On two days it could only hide one of the two day tabs, and it reads as a second day switcher.
-  const showDaysGoing = onSchedulePath && days.length > 2 &&festivalPhase(currentFestival, days, new Date(nowMs)) !== 'post';
+  const showDaysGoing = onSchedulePath && days.length > 2 && !daysDoNothing && festivalPhase(currentFestival, days, new Date(nowMs)) !== 'post';
   const hasWideFold = showGenreFilter || showDaysGoing;
   const filterCount = Number(activeStages.length > 0) + Number(activeGenres.length > 0) + Number(onlyMine && canFilterMine) +Number(searchQuery !== '');
   const currentStatus = currentFestival ? festivalStatus(currentFestival, days) : null;

@@ -28,7 +28,8 @@ export interface PollItemProps {
   picks: Record<string, unknown>;
   onVote: (pollId: string, optionIndex: number) => void;
   onClose: (pollId: string) => void;
-  onNudge: (pollId: string) => void;
+  /** Omitted once the festival is over, which hides the remind action. */
+  onNudge?: (pollId: string) => void;
   /** Omitted when the crew's festival is not the current one. */
   onAddToPicks?: (setId: string) => void;
 }
@@ -125,7 +126,7 @@ export default function PollItem({
           {poll.nudged_at ? (
             <span className="text-xs text-text-muted">Reminder sent</span>
           ) : (
-            nonVoters.length > 0 && (
+            onNudge && nonVoters.length > 0 && (
               <button
                 onClick={() => onNudge(poll.id)}
                 className="min-h-11 flex items-center gap-2 text-xs text-text-secondary hover:text-text-primary"

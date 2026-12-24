@@ -129,7 +129,7 @@ vi.mock('./DetailSpotifySection', () => ({
 const mockUseSpotifyPreview = vi.fn((): { status: string; preview: unknown } => ({ status: 'none', preview: null }));
 vi.mock('../../hooks/useSetStatus', () => ({
   useNow: () => 0,
-  useSetStatus: () => null,
+  useSetStatus: () => statusMock.value,
 }));
 vi.mock('./ClashPrompt', () => ({
   default: ({ onClear }: { onClear: (id: string, label: string) => void }) => (
@@ -138,6 +138,7 @@ vi.mock('./ClashPrompt', () => ({
 }));
 const mockClearPick = vi.fn();
 const readOnlyMock = vi.hoisted(() => ({ value: false }));
+const statusMock = vi.hoisted(() => ({ value: null as null | { status: string; label: string } }));
 const moveMock = vi.hoisted(() => ({ value: null as null | { chip: string; line: string; a11y: string } }));
 vi.mock('@festie/shared/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@festie/shared/hooks')>()),
@@ -917,6 +918,17 @@ describe('DetailPanel', () => {
     readOnlyMock.value = true;
     render(<DetailPanel {...defaultProps} />);
     expect(screen.queryByText('Clash Clear')).not.toBeInTheDocument();
+  });
+
+  it('shows no clash to settle on a set that has ended, and keeps the pick buttons', () => {
+    statusMock.value = { status: 'past', label: 'Ended' };
+    try {
+      render(<DetailPanel {...defaultProps} />);
+      expect(screen.queryByText('Clash Clear')).not.toBeInTheDocument();
+      expect(screen.getByText('Pick Must')).toBeInTheDocument();
+    } finally {
+      statusMock.value = null;
+    }
   });
 
   it('says nothing about read-only when an archived set holds no pick and no note', () => {

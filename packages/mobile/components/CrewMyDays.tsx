@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { View, Text, useWindowDimensions } from 'react-native';
 import { retryCrewDays, useCrewStore, useUIStore } from '@festie/shared/stores';
-import { useCrewDaysIndex } from '@festie/shared/hooks';
+import { useCrewDaysIndex, useFestivalEnded } from '@festie/shared/hooks';
 import { myDaysPayload, formatDayChip, dayShortLabel } from '@festie/shared/utils';
 import type { CrewDayAnswer, FestivalDay } from '@festie/shared/types';
 import { makeStyles, typeStyle, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -30,6 +30,7 @@ interface CrewMyDaysProps {
 export default function CrewMyDays({ crewId, myUserId, days, columnWidth }: CrewMyDaysProps) {
   const styles = useStyles();
   const index = useCrewDaysIndex();
+  const ended = useFestivalEnded();
   const setMyDays = useCrewStore((s) => s.setMyDays);
   const daysLoaded = useCrewStore((s) => s.crewDaysLoaded);
   const largeText = useLargeText();
@@ -60,7 +61,7 @@ export default function CrewMyDays({ crewId, myUserId, days, columnWidth }: Crew
     [days, daysLoaded],
   );
 
-  if (days.length === 0) return null;
+  if (ended || days.length === 0) return null;
 
   return (
     <View style={styles.card}>

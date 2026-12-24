@@ -77,10 +77,20 @@
     border-color: var(--color-border-light);
   }
 }
-/* Without a clip margin, content-visibility cuts the glow to four coloured corners (see routes/cards.tsx). */
+/* Without a clip margin, content-visibility cuts an outer glow to four coloured corners (see routes/cards.tsx).
+   A picked card draws its glow inside the edge instead, where nothing cuts it. */
 @supports not (overflow-clip-margin: 24px) {
   .card-grid .set-card {
     box-shadow: none;
+  }
+  .card-grid .set-card.priority-must {
+    box-shadow: inset var(--shadow-glow-coral);
+  }
+  .card-grid .set-card.priority-want {
+    box-shadow: inset var(--shadow-glow-aqua);
+  }
+  .card-grid .set-card.priority-maybe {
+    box-shadow: inset var(--shadow-glow-amber);
   }
 }
 .card-grid .set-card-click-target:focus-visible {

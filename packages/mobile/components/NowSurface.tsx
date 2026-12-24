@@ -131,7 +131,7 @@ export function NowHero({
   const live = current.length > 0;
   const next = upcoming[0];
   const name = (set: FestivalSet) => artistDisplayName(set, b2bSeparator);
-  const heading = phase === 'before' ? COPY.nowNext.comingUp : lineupMode ? 'Now on the lineup' : 'Now';
+  let heading: string = lineupMode ? 'Now on the lineup' : 'Now';
   const stageRail = (stageId: string) => {
     const color = getStageColor?.(stageId);
     return color ? <View pointerEvents="none" style={[s.rail, { backgroundColor: color }]} /> : null;
@@ -197,6 +197,7 @@ export function NowHero({
       <Quiet icon="calendar-outline" title="Set times aren't out yet" body="Now and next appear once the schedule is published." />
     );
   } else if (phase === 'before') {
+    heading = COPY.nowNext.comingUp;
     body = <Quiet icon="calendar-outline" {...festivalStartCopy(startsAt, startsAtTimed, nowMs, timeZone)} />;
   } else if (phase === 'after') {
     body = (
@@ -227,6 +228,7 @@ export function NowHero({
     const startsIn = fmtStartsIn(next.start, nowMs, timeZone);
     // Past 12 hours the countdown is already a weekday and clock, so a second clock would repeat it.
     const relative = startsInIsRelative(next.start, nowMs);
+    heading = COPY.nowNext.comingUp;
     const crewLine = getCrewLine?.(next.set.id);
     const walkA11y = walk ? `, ${walk.minutes} minute walk${walk.late ? ', leave now' : ''}` : '';
     body = (

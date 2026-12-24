@@ -1,6 +1,7 @@
-import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
+import { useCrewStore } from '@festie/shared/stores';
 import type { InboxItem } from '@festie/shared/stores/inboxStore';
 import { pushTargetFestivalId, resolvePushTarget, type PushTarget } from '@festie/shared/utils/pushTarget';
+import { openPushFestival } from './openPushFestival';
 
 interface PushTargetPath {
   to: string;
@@ -50,17 +51,6 @@ type Navigate = (opts: { to: string; search?: Record<string, string> }) => unkno
 export function inboxItemHasTarget(item: InboxItem): boolean {
   // An SOS row still switches to its crew when tapped, so it counts as a target.
   return resolvePushTarget(item.data) !== null || (item.type === 'crew_sos' && !!item.data.crewId);
-}
-
-/** Selects the festival a push is about, unless it is already open. The server decides who may load it. */
-export function openPushFestival(festivalId: string): void {
-  const store = useFestivalStore.getState();
-  // The id moves before the data loads, so the festival is open only when both match.
-  if (store.currentFestivalId === festivalId && store.currentFestival?.id === festivalId) return;
-  (async () => {
-    if (!store.festivals?.length) await store.loadFestivals();
-    await useFestivalStore.getState().selectFestival(festivalId);
-  })().catch((e: unknown) => console.warn('Could not open the festival from the notification', e));
 }
 
 /** Opens the place the push for this inbox row would open. */

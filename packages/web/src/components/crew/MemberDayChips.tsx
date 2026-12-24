@@ -20,7 +20,8 @@ export default function MemberDayChips({
   const { chips } = memberDayChips(index, userId, days);
   if (chips.length === 0) return null;
   return (
-    <ul aria-label={name} className="mt-0.5 flex flex-wrap gap-1">
+    // Zero width that fills its box: many chips wrap here and never widen the name box, which would drop the row's buttons a line.
+    <ul aria-label={name} className="mt-0.5 flex w-0 min-w-full flex-wrap gap-1">
       {chips.map((c) => (
         <li
           key={c.dayIndex}

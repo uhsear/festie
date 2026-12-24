@@ -11,7 +11,8 @@ describe('T49 mobile map entry', () => {
   });
   it('offers no map edit without crew layers or on a past festival', () => {
     const src = read('app/(tabs)/map.tsx');
-    expect(src).toContain('const canAddPoint = crewLayers && !readOnly;');
+    expect(src).toContain('const ended = useFestivalEnded(mapCrew);');
+    expect(src).toContain('const canAddPoint = crewLayers && !ended;');
     expect(src).toContain('onMapPress={canAddPoint ? handleMapPress : undefined}');
   });
   it('gives the compass no meeting points on a past festival', () => {

@@ -4,7 +4,7 @@ import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useInboxStore } from '@festie/shared/stores/inboxStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { pathFestivalId } from '@festie/shared/utils/pushTarget';
-import { openPushFestival } from '../lib/pushTargetPath';
+import { openPushFestival } from '../lib/openPushFestival';
 
 /** Loads the inbox on mount, when the tab becomes visible again and when the service worker reports a push. */
 export function useInboxRefresh(): void {

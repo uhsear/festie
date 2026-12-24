@@ -33,6 +33,8 @@ interface CrewTabContentProps {
   focusSosUserId?: string;
   /** Archived festival: Members hides manage actions and every crew tool turns read-only. */
   readOnly?: boolean;
+  /** The crew's festival is over (or archived): offers to plan it hide, everything already there stays editable. */
+  ended?: boolean;
   /** Invite and setup rows, rendered inside the Members panel between the list and Membership. */
   membersTail?: React.ReactNode;
   /** Crew-wide rows (faces, invite, Home Base) that open the Find tab, so the tab bar stays under the header. */
@@ -74,6 +76,7 @@ export default function CrewTabContent({
   maxMembers,
   focusSosUserId,
   readOnly,
+  ended,
   membersTail,
   findLead,
 }: CrewTabContentProps) {
@@ -102,6 +105,7 @@ export default function CrewTabContent({
           onDeleteCrew={onDeleteCrew}
           maxMembers={maxMembers}
           readOnly={readOnly}
+          ended={ended}
           tail={membersTail}
         />
       )}
@@ -112,6 +116,7 @@ export default function CrewTabContent({
           focusSosUserId={focusSosUserId}
           isOwner={isOwner}
           readOnly={readOnly}
+          ended={ended}
           lead={findLead}
           tail={
             <section data-flip aria-labelledby="crew-activity-heading" className="space-y-3 pt-4">
@@ -136,7 +141,7 @@ export default function CrewTabContent({
               <h3 id="crew-polls-heading" className={sectionHeading}>
                 Polls
               </h3>
-              <PollsTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} readOnly={readOnly} />
+              <PollsTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} readOnly={readOnly} ended={ended} />
             </section>
           </div>
           <div className="space-y-4">

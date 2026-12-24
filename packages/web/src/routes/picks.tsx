@@ -5,10 +5,11 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useFestivalStore, useAuthStore, selectMyPicks } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
-import { useActiveCrew, useFestivalReadOnly, usePicksPlan } from '@festie/shared/hooks';
+import { useActiveCrew, useFestivalEnded, useFestivalReadOnly, usePicksPlan } from '@festie/shared/hooks';
+import { useInterestedRows } from '@festie/shared/hooks/useInterest';
 import type { Priority } from '@festie/shared/types';
 import { COPY } from '@festie/shared/constants';
-import { festivalLoadState, buildClashMarks, buildMyDayByDay, buildPlanList, filterPickMap, filterPlanListItems, isSetScheduled, planListWithoutPicks, resolveFestivalTimeZone } from '@festie/shared/utils';
+import { festivalLoadState, buildClashMarks, buildMyDayByDay, buildPlanList, filterPickMap, filterPlanListItems, isSetScheduled, markedWithoutSet, planListWithoutPicks, resolveFestivalTimeZone } from '@festie/shared/utils';
 import type { MyDay, PicksFilter, PicksGroupMode, PicksOrder, PicksRow } from '@festie/shared/utils';
 import PriorityIcon from '../components/ui/PriorityIcon';
 import { ClashMark } from '../components/ui/ClashHatch';
@@ -96,7 +97,7 @@ interface PicksViewTabsProps {
 function PicksViewTabs({ tabs, view, onChange }: PicksViewTabsProps) {
   const { shown, answer } = useAnswerFirst(view);
   return (
-    <RovingGroup itemRole="tab" role="tablist" aria-label="Picks views" className="flex min-w-0 flex-1 flex-wrap gap-2">
+    <RovingGroup itemRole="tab" role="tablist" aria-label="Picks views" className="flex min-w-0 flex-1 flex-wrap gap-2 max-[23.4rem]:contents">
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -110,6 +111,9 @@ function PicksViewTabs({ tabs, view, onChange }: PicksViewTabsProps) {
             shown === tab.id
               ? 'bg-accent-aqua/20 border-accent-aqua text-text-primary'
               : 'bg-bg-card border-border text-text-secondary hover:bg-bg-card-hover',
+            // Below 375px the chips share the toolbar's lines: the buttons end the first, Reminders and Notes take the second.
+            tab.id === 'myday' && 'max-[23.4rem]:mr-auto',
+            (tab.id === 'reminders' || tab.id === 'notes') && 'max-[23.4rem]:order-1',
           )}
           onClick={() => answer(tab.id, () => onChange(tab.id))}
         >
@@ -171,6 +175,8 @@ function PicksViewInner() {
   const days = useFestivalStore((state) => state.days);
   const stages = useFestivalStore((state) => state.stages);
   const readOnly = useFestivalReadOnly();
+  const ended = useFestivalEnded();
+  const hasOpenMarks = markedWithoutSet(useInterestedRows()).length > 0;
   const emptyTitle = readOnly ? 'You had no picks here' : 'No picks yet';
   const setDetailSet = useUIStore((state) => state.setDetailSet);
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
@@ -212,11 +218,17 @@ function PicksViewInner() {
   } = usePicksPlan({ deferSearch: true });
 
   // The clash chip on the schedule links here with #clashes. Show the clash cards, scroll to them, then drop the hash.
+  // A festival that is over has no clash cards, so there the link filters the plan to the clashing sets instead.
   // While the skeleton shows there is nothing to scroll to, so the hash waits for the data.
   const ready = !!currentFestival && !(user && !currentProfile && isLoading);
   useEffect(() => {
     if (!ready || hash.replace(/^#/, '') !== 'clashes') return;
     setView('plan');
+    if (ended) {
+      // Cleared first, so the toggle always turns the filter on.
+      clearFilters();
+      toggleFilter('clashes');
+    }
     const id = window.requestAnimationFrame(() => {
       const el = document.getElementById('clashes');
       el?.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
@@ -224,7 +236,7 @@ function PicksViewInner() {
       void navigate({ to: '/picks', hash: undefined, replace: true });
     });
     return () => window.cancelAnimationFrame(id);
-  }, [hash, ready, reducedMotion, navigate]);
+  }, [hash, ready, ended, clearFilters, toggleFilter, reducedMotion, navigate]);
 
   // True when the profile has any pick at all, which gates the calendar export
   // independently of the active filters.
@@ -239,8 +251,10 @@ function PicksViewInner() {
   );
   const reminderItems = useMemo(() => buildPlanList('reminders', planInput), [planInput]);
   const noteItems = useMemo(() => buildPlanList('notes', planInput), [planInput]);
+  // Every set has started, so an empty Reminders tab could only ask for something no set offers.
+  const showReminders = !ended || reminderItems.length > 0;
   const view: PicksViewMode =
-    chosenView ??
+    (chosenView === 'reminders' && !showReminders ? 'plan' : chosenView) ??
     planListWithoutPicks({ readOnly, picks: stats.total, notes: noteItems.length, reminders: reminderItems.length }) ??
     'plan';
 
@@ -368,7 +382,9 @@ function PicksViewInner() {
     { id: 'plan', label: COPY.myDay.allPicks },
     { id: 'myday', label: COPY.myDay.name },
     // A zero count adds width and says nothing, so it is left off.
-    { id: 'reminders', label: reminderItems.length > 0 ? `${COPY.planLists.reminders} · ${reminderItems.length}` : COPY.planLists.reminders },
+    ...(showReminders
+      ? [{ id: 'reminders' as const, label: reminderItems.length > 0 ? `${COPY.planLists.reminders} · ${reminderItems.length}` : COPY.planLists.reminders }]
+      : []),
     { id: 'notes', label: noteItems.length > 0 ? `${COPY.planLists.notes} · ${noteItems.length}` : COPY.planLists.notes },
   ];
   const viewTabRow =
@@ -379,7 +395,7 @@ function PicksViewInner() {
   // The key stays on this row, a direct child of the page, so arrowing between tabs keeps focus across branches.
   const filterCount = Number(effectiveFilter !== 'all') + Number(search.trim() !== '');
   const viewToolbar = viewTabRow && (
-        <div key="picks-view-toolbar" className="flex items-start gap-2 mb-3">
+        <div key="picks-view-toolbar" className="flex items-start gap-2 mb-3 max-[23.4rem]:flex-wrap">
           {viewTabRow}
           {(view === 'plan' || view === 'myday') && stats.total > 0 && (
             <button
@@ -445,7 +461,8 @@ function PicksViewInner() {
 
   const trimmedSearch = listSearch.trim();
   const clashOnlyEmpty = effectiveFilter === 'clashes' && !trimmedSearch;
-  const showClashes = !(trimmedSearch && rows.length === 0);
+  // Once the festival is over there is nothing to decide, and a Keep would drop picks from the user's history.
+  const showClashes = !ended && !(trimmedSearch && rows.length === 0);
   const clashPane = showClashes && conflictGroups.length > 0;
 
   const filterChips = (
@@ -551,13 +568,22 @@ function PicksViewInner() {
             separator={currentFestival.b2bSeparator}
           />
           <MarkedNoSet />
-          <EmptyState
-            // Guests have cards above this one, so a picture would push the button off a phone screen.
-            illustration={user ? 'picks' : undefined}
-            title={emptyTitle}
-            description={readOnly ? undefined : 'Browse the lineup and tap the sets you want to see.'}
-            cta={{ label: 'Browse the lineup', onClick: () => navigate({ to: '/cards' }) }}
-          />
+          {hasOpenMarks ? (
+            // "No picks yet" under a marked act reads as if the mark was lost.
+            <div className="flex justify-center py-4">
+              <Button variant="primary" size="md" onClick={() => navigate({ to: '/cards' })}>
+                Browse the lineup
+              </Button>
+            </div>
+          ) : (
+            <EmptyState
+              // Guests have cards above this one, so a picture would push the button off a phone screen.
+              illustration={user ? 'picks' : undefined}
+              title={emptyTitle}
+              description={readOnly ? undefined : 'Browse the lineup and tap the sets you want to see.'}
+              cta={{ label: 'Browse the lineup', onClick: () => navigate({ to: '/cards' }) }}
+            />
+          )}
           </div>
           {/* Loads after the page paints, so it sits below the content it would otherwise push down. */}
           <div className="mt-3 empty:hidden">

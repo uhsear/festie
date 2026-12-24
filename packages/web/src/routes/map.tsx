@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@festie/shared';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
-import { useFestivalCrew, useFestivalReadOnly } from '@festie/shared/hooks';
+import { useFestivalCrew, useFestivalEnded } from '@festie/shared/hooks';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { Map as MapIcon } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
@@ -46,8 +46,9 @@ function MapViewInner() {
   const { crew: mapCrew, otherFestivalName, status: crewStatus } = useFestivalCrew();
   const crewId = user && mapCrew ? mapCrew.id : '';
   const hasCrew = crewId !== '';
-  const readOnly = useFestivalReadOnly();
-  const canAddPoint = hasCrew && !readOnly;
+  // A new meeting point is a plan, and the Crew page takes none once the festival is over.
+  const ended = useFestivalEnded(mapCrew);
+  const canAddPoint = hasCrew && !ended;
   // Until the crew answers, the rows that depend on it hold their place so the map does not move when they arrive.
   const crewPending = !!user && crewStatus === 'loading';
 
@@ -160,7 +161,7 @@ function MapViewInner() {
           Add a meeting point
         </Link>
       )}
-      {crewPending && !readOnly && <div aria-hidden="true" className="min-h-11 shrink-0" />}
+      {crewPending && !ended && <div aria-hidden="true" className="min-h-11 shrink-0" />}
       {hasCrew && pointsFailed && points.length > 0 && (
         <p className="text-sm text-text-muted">{COPY.meetingPoint.showingSaved}</p>
       )}

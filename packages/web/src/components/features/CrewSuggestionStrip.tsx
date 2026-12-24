@@ -85,8 +85,9 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
           }));
 
           return (
-            <li key={set.id} className="flex items-center gap-3 rounded-xl border border-border bg-bg-card px-3 py-2">
-              <div className="min-w-0 flex-1">
+            <li key={set.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-bg-card px-3 py-2">
+              {/* With less than 10rem left beside them (large text on a phone), both buttons drop below the text. */}
+              <div className="min-w-[min(100%,10rem)] flex-1">
                 <div className="break-words text-sm font-bold text-text-primary">
                   <ArtistName set={set} separator={b2bSeparator} />
                 </div>
@@ -101,31 +102,33 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
                 </div>
               </div>
 
-              <button
-                type="button"
-                className={cn(
-                  'min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-bold',
-                  'bg-accent-aqua text-[var(--text-on-light-accent)]',
-                  'transition-[scale,box-shadow] duration-(--duration-med) press-scale',
-                  'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
-                )}
-                aria-label={addLabel(dn, nudge.count, nudge.breakdown)}
-                onClick={() => void addPick(set, nudge.topPriority)}
-              >
-                Add
-              </button>
-              <button
-                type="button"
-                className={cn(
-                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full',
-                  'text-text-muted hover:text-text-secondary',
-                  'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
-                )}
-                aria-label={`Dismiss suggestion: ${dn}`}
-                onClick={() => dismiss(set.id)}
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
+              <div className="ml-auto flex shrink-0 items-center gap-3">
+                <button
+                  type="button"
+                  className={cn(
+                    'min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-bold',
+                    'bg-accent-aqua text-[var(--text-on-light-accent)]',
+                    'transition-[scale,box-shadow] duration-(--duration-med) press-scale',
+                    'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
+                  )}
+                  aria-label={addLabel(dn, nudge.count, nudge.breakdown)}
+                  onClick={() => void addPick(set, nudge.topPriority)}
+                >
+                  Add
+                </button>
+                <button
+                  type="button"
+                  className={cn(
+                    'flex h-11 w-11 shrink-0 items-center justify-center rounded-full',
+                    'text-text-muted hover:text-text-secondary',
+                    'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
+                  )}
+                  aria-label={`Dismiss suggestion: ${dn}`}
+                  onClick={() => dismiss(set.id)}
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </li>
           );
         })}

@@ -93,6 +93,17 @@ describe('MembersTab', () => {
     expect(within(screen.getByRole('list', { name: 'Charlie' })).getByRole('listitem')).toHaveTextContent(text);
   });
 
+  it('asks for no days once the festival is over, and reads the answers in the past tense', () => {
+    useFestivalStore.setState({ currentFestival: { id: 'f1' } as never, days: [{ id: 'd0', festivalId: 'f1', date: '2026-11-06', label: 'Friday' }] as never });
+    useCrewStore.setState({
+      activeCrew: { id: 'c1', festivalId: 'f1' } as never,
+      crewDays: [{ userId: 'u3', dayIndex: 0, answer: 'going' }],
+    } as never);
+    render(<MembersTab {...makeProps({ ended: true })} />);
+    expect(screen.queryByRole('heading', { name: 'Which days are you going?' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Charlie' })).getByRole('listitem')).toHaveTextContent('Fri, went');
+  });
+
   it('shows owner badge for member matching ownerId even without role', () => {
     const members = [
       { userId: 'u1', name: 'Alice', username: 'alice' }, // no role set
