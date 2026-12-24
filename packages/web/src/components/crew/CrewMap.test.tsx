@@ -165,8 +165,17 @@ const POINT_WITH_COORDS = {
 };
 const POINT_NO_COORDS = { id: 'mp2', label: 'Food court', location: 'Center', active: true };
 
+const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+/** Makes the device locale `locale`. Every test here starts metric, whatever machine runs it. */
+function deviceLocale(locale: string) {
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
+    return { ...real.call(this), locale };
+  });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  deviceLocale('en-GB');
   mapInstances.length = 0;
   markerElements.length = 0;
   hasOfflineBasemap.mockReturnValue(false);
@@ -833,6 +842,58 @@ describe('CrewMap place card and Nearest', () => {
     expect(flyTo).toHaveBeenCalledTimes(2);
     for (const [view] of flyTo.mock.calls) expect(view).toMatchObject({ center: [-87.62, 41.88], zoom: 15 });
     expect(screen.queryByRole('button', { name: 'Show festival' })).toBeNull();
+  });
+
+  it('gives a US device feet and miles, and never an accuracy of 0', async () => {
+    deviceLocale('en-US');
+    await renderReadyMap();
+    fireEvent.click(screen.getByRole('button', { name: 'Show my location' }));
+    const fix = (accuracy: number) =>
+      act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 28.5, longitude: -81.4, accuracy } }));
+    const dot = () => markerElements.find((el) => el.classList.contains('festie-self-marker'))!.getAttribute('aria-label');
+    fix(20);
+    expect(dot()).toBe('You are here, accurate to about 70 ft');
+    expect(screen.getByRole('status')).toHaveTextContent(/ mi from/);
+    fix(1);
+    expect(dot()).toBe('You are here, accurate to about 20 ft');
+  });
+
+  describe('the far-away notice', () => {
+    const farAway = async () => {
+      const view = await renderReadyMap();
+      fireEvent.click(screen.getByRole('button', { name: 'Show my location' }));
+      act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 20 } }));
+      expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
+      return view;
+    };
+
+    it('ends when the user moves the map, not when the map moves itself', async () => {
+      await farAway();
+      const move = mapInstances[0]!.on.mock.calls.find((c) => c[0] === 'movestart')![1] as (e: object) => void;
+      act(() => move({}));
+      expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
+      act(() => move({ originalEvent: new Event('pointermove') }));
+      expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    });
+
+    it('ends on a mouse wheel, whose zoom starts without the event that caused it', async () => {
+      await farAway();
+      const handler = (type: string) => mapInstances[0]!.on.mock.calls.find((c) => c[0] === type)?.[1] as ((e: object) => void) | undefined;
+      act(() => {
+        handler('wheel')?.({ originalEvent: new Event('wheel') });
+        handler('movestart')?.({});
+      });
+      expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    });
+
+    it('does not come back when a place card closes', async () => {
+      extractStagePins.mockReturnValue([STAGE_PIN]);
+      await farAway();
+      fireEvent.click(markerElements.filter((el) => el.classList.contains('festie-stage-marker')).at(-1)!);
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    });
   });
 
   it('gives no far-away notice for a fix at the venue', async () => {

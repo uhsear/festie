@@ -423,7 +423,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
                 />
                 <View style={styles.statusRowBody}>
                   <View style={styles.statusRowTitle}>
-                    <Text style={styles.statusRowName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                    <Text style={styles.statusRowName} numberOfLines={1}>
                       {isMe ? 'You' : s.name || s.username || 'Crewmate'}
                     </Text>
                     <Text style={styles.statusRowState} numberOfLines={1}>

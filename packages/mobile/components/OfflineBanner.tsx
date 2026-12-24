@@ -95,7 +95,7 @@ function confirmDismiss(title: string, message: string, confirmLabel: string, on
  *     icon only) "Offline, N changes waiting". It carries no action, so it has no dismiss.
  *  3. SYNCING — online with pendingSync > 0: "Syncing {n}…" in the slim neutral row. A drain that
  *     lasts 2 s turns into the filled bar with Sync now.
- *  4. SOCKET DOWN — online and signed in to a festival, but the live-updates socket has been
+ *  4. SOCKET DOWN — online with a profile in the open festival, but the live-updates socket has been
  *     down for 5 s: the same slim neutral row, "Live updates paused, reconnecting…". Lowest priority.
  *
  * Mounted once at the app root, in flow above the navigator, so a bar pushes every screen down.
@@ -133,14 +133,15 @@ export default function OfflineBanner({ onActiveChange, onFilledChange }: Offlin
   const [flushing, setFlushing] = useState(false);
   const connected = useUIStore((s) => s.connected);
   const hasUser = useAuthStore((s) => !!s.userToken);
-  const hasFestival = useFestivalDataStore((s) => !!s.currentFestivalId);
+  // The server refuses the socket of a user without a profile in the festival, so there is nothing to reconnect.
+  const inFestival = useFestivalDataStore((s) => !!s.currentFestivalId && !!s.currentProfile);
   // The socket is dropped on purpose while backgrounded, so only a foreground drop counts.
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => setForeground(next === 'active'));
     return () => sub.remove();
   }, []);
-  const socketDown = useSocketDownCue(hasUser && hasFestival && foreground && !offlineMode && !connected);
+  const socketDown = useSocketDownCue(hasUser && inFestival && foreground && !offlineMode && !connected);
 
   const failedCount = failedSync.length;
   // Close the review sheet once the last failure is dismissed or retried away (render-time reset, no effect).

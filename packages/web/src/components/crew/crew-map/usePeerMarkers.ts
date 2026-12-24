@@ -25,6 +25,7 @@ import {
   type MapRefObject,
   type MapStatus,
 } from './mapDom';
+import { accuracyDistance } from './useSelfMarker';
 
 interface PeerEntry {
   marker: GlMarker;
@@ -155,7 +156,7 @@ export function usePeerMarkers(
       }
       el.replaceChildren(...children);
       const acc =
-        typeof peer.accuracy === 'number' && peer.accuracy > 0 ? subEl(`±${Math.round(peer.accuracy)} m`) : null;
+        typeof peer.accuracy === 'number' && peer.accuracy > 0 ? subEl(`±${accuracyDistance(peer.accuracy)}`) : null;
       // Phase 4C popup chips: heading arrow, battery ("8% — regroup"), and the
       // remaining share window ("sharing ends in Nm"). Each omitted when absent.
       const headingLabel = arrowGlyph ? subEl(`Heading ${arrowGlyph}`) : null;

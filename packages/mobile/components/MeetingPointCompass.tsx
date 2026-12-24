@@ -22,7 +22,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, Linking, Platform, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import { buildPursuit, relativeArrowAngle, formatDistance, COMPASS_COPY, MAP_COPY, NAVIGATE_GLYPH_OFFSET_DEG } from '@festie/shared/utils';
+import { buildPursuit, relativeArrowAngle, COMPASS_COPY, MAP_COPY, NAVIGATE_GLYPH_OFFSET_DEG } from '@festie/shared/utils';
 import type { Coord } from '@festie/shared/utils';
 import { useFestivalModeStore } from '@festie/shared/stores';
 import { FIND_FRIEND_COPY, LIVE_SHARE_COPY } from '@festie/shared/constants';
@@ -193,7 +193,8 @@ export default function MeetingPointCompass({ target, note, subNote, planted = f
   }, [hasTarget, reduceMotion, lowPowerMode, retry]);
 
   // ── Derived bearing / distance / arrow rotation ──────────────────────────
-  const p = buildPursuit(origin, targetCoord);
+  // Memoized because every heading reading renders this, and the distance label reads the device locale.
+  const p = useMemo(() => buildPursuit(origin, targetCoord), [origin, targetCoord]);
   const distanceM = p.distanceM;
   const arrowAngle = heading == null ? NaN : relativeArrowAngle(p.bearingDeg, heading);
   const hasFix = Number.isFinite(arrowAngle);
@@ -339,9 +340,9 @@ export default function MeetingPointCompass({ target, note, subNote, planted = f
             style={styles.distance}
             maxFontSizeMultiplier={typeScaleCap('display-lg')}
             accessibilityRole="text"
-            accessibilityLabel={FIND_FRIEND_COPY.distanceA11y(formatDistance(distanceM), target.label)}
+            accessibilityLabel={FIND_FRIEND_COPY.distanceA11y(p.distanceLabel, target.label)}
           >
-            <DisplayWords text={formatDistance(distanceM)} fontSize={styles.distance.fontSize} />
+            <DisplayWords text={p.distanceLabel} fontSize={styles.distance.fontSize} />
           </Text>
         ) : (
           <View style={styles.waiting} accessible accessibilityRole="progressbar" accessibilityLiveRegion="polite">
@@ -396,9 +397,9 @@ export default function MeetingPointCompass({ target, note, subNote, planted = f
         style={styles.distance}
         maxFontSizeMultiplier={typeScaleCap('display-lg')}
         accessibilityRole="text"
-        accessibilityLabel={FIND_FRIEND_COPY.distanceA11y(formatDistance(distanceM), target.label)}
+        accessibilityLabel={FIND_FRIEND_COPY.distanceA11y(p.distanceLabel, target.label)}
       >
-        <DisplayWords text={formatDistance(distanceM)} fontSize={styles.distance.fontSize} />
+        <DisplayWords text={p.distanceLabel} fontSize={styles.distance.fontSize} />
       </Text>
       {p.etaLabel !== '—' ? <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{FIND_FRIEND_COPY.walkEta(p.etaLabel)}</Text> : null}
       {calibrate ? (

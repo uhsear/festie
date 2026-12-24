@@ -8,7 +8,7 @@ import { COPY, FIND_FRIEND_COPY } from '@festie/shared/constants';
 import { compassTargets, extractSiteplan, festivalLoadState, hasOfflineBasemap, mapCrewHintCopy } from '@festie/shared/utils';
 import { useFestivalEnded, useFestivalReadOnly, useMapCrew } from '@festie/shared/hooks';
 import type { CrewMeetingPoint } from '@festie/shared/types';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useNow } from '../../hooks/useNow';
 import { useTabBarInset } from '../../hooks/useListBottomInset';
 import { SCHEDULE_HREF, meetingPointPrefillHref } from '../../lib/dayOfRoutes';
@@ -43,6 +43,7 @@ const SWEEP_INTERVAL_MS = 15_000;
 function MapScreen() {
   const t = useTokens();
   const styles = useStyles();
+  const largeText = useLargeText();
   const tabBarInset = useTabBarInset();
   const { focusStage } = useLocalSearchParams<{ focusStage?: string }>();
 
@@ -176,7 +177,7 @@ function MapScreen() {
         </View>
       ) : null}
       {!crewLayers ? (
-        <View style={styles.crewHintBlock}>
+        <View style={[styles.crewHintBlock, largeText && styles.crewHintStacked]}>
           <Text style={styles.crewHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {mapCrewHintCopy(!!user, otherFestivalName)}
           </Text>
@@ -218,15 +219,23 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingBottom: t.spacing[2],
   },
+  // One row, so the map starts higher.
   crewHintBlock: {
-    alignItems: 'flex-start',
-    gap: t.spacing[2],
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[3],
     paddingHorizontal: t.spacing[4],
     paddingBottom: t.spacing[2],
+  },
+  crewHintStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: t.spacing[2],
   },
   crewHint: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
+    flexShrink: 1,
   },
   compassButton: {
     width: 44,

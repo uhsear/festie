@@ -27,8 +27,8 @@ interface UseRealtimeStoreSyncOptions {
   socket: Socket | null;
   /**
    * Emit `join:festival` on connect (and now, if already connected), and again
-   * when a crew opens after the join failed or the server ended the socket. Web leaves
-   * this off because useSocket owns the festival room there; mobile builds its
+   * when a crew opens or the user gets a profile after the join failed or the server
+   * ended the socket. Web leaves this off because useSocket owns the festival room there; mobile builds its
    * own socket and sets it.
    */
   joinFestival?: boolean;
@@ -238,27 +238,34 @@ export function useRealtimeStoreSync({
     };
 
     // The server refuses join:festival without a festival profile and drops the socket after 5 s;
-    // socket.io does not reconnect after a server disconnect. Creating or joining a crew makes the
-    // profile, so a newly opened crew tries again.
+    // socket.io does not reconnect after a server disconnect. A first pick, or creating or joining a
+    // crew, makes the profile, so a new profile or a newly opened crew tries again. The profile is
+    // compared by id: an offline join shows a placeholder first, which the server does not know yet.
     let joinFailed = false;
+    const openCrewId = () => useCrewStore.getState().activeCrew?.id;
+    const ownProfileId = () => useFestivalDataStore.getState().currentProfile?.id;
     const emitJoinFestival = () => {
       const festivalId = useFestivalDataStore.getState().currentFestivalId;
       if (!joinFestival || !festivalId) return;
-      const crewAtJoin = useCrewStore.getState().activeCrew?.id;
+      const crewAtJoin = openCrewId();
+      const profileAtJoin = ownProfileId();
       joinFailed = false;
       socket.emit('join:festival', festivalId, { _v: 1, presenceDelta: true }, (res?: { ok?: boolean }) => {
         joinFailed = !res?.ok;
-        // The crew opened while this join was in flight.
-        retryJoinForCrew(crewAtJoin);
+        // The crew opened or the profile appeared while this join was in flight.
+        retryJoin(openCrewId(), crewAtJoin);
+        retryJoin(ownProfileId(), profileAtJoin);
       });
     };
-    const retryJoinForCrew = (previousCrewId: string | undefined) => {
-      const crewId = useCrewStore.getState().activeCrew?.id;
-      if (!joinFailed || !crewId || crewId === previousCrewId) return;
+    const retryJoin = (id: string | undefined, previousId: string | undefined) => {
+      if (!joinFailed || !id || id === previousId) return;
       if (socket.connected) emitJoinFestival();
       else if (!socket.active) socket.connect();
     };
-    const unsubscribeCrew = useCrewStore.subscribe((_state, prev) => retryJoinForCrew(prev.activeCrew?.id));
+    const unsubscribeCrew = useCrewStore.subscribe((state, prev) => retryJoin(state.activeCrew?.id, prev.activeCrew?.id));
+    const unsubscribeProfile = useFestivalDataStore.subscribe((state, prev) =>
+      retryJoin(state.currentProfile?.id, prev.currentProfile?.id),
+    );
 
     // Events sent while the socket was down are lost (the server keeps no
     // buffer), so a reconnect re-reads picks and crews. The full festival reload
@@ -326,6 +333,7 @@ export function useRealtimeStoreSync({
 
     return () => {
       unsubscribeCrew();
+      unsubscribeProfile();
       socket.off('profile:updated', handleProfileUpdated);
       socket.off('profile:identity', handleProfileIdentity);
       socket.off('profile:deleted', handleProfileDeleted);

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   haversineDistance,
   bearing,
@@ -15,6 +15,18 @@ import {
   type Coord,
   type GeoPoint,
 } from './geo';
+
+const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+/** Makes the device locale `locale` until the mocks are restored. */
+function deviceLocale(locale: string) {
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
+    return { ...real.call(this), locale };
+  });
+}
+
+// Metric unless a test says otherwise, whatever machine runs this.
+beforeEach(() => deviceLocale('en-GB'));
+afterEach(() => vi.restoreAllMocks());
 
 // Two reference points ~1.11 km apart (0.01° of latitude at the equator-ish).
 const A: Coord = { latitude: 40.0, longitude: -74.0 };
@@ -121,6 +133,19 @@ describe('geo.formatDistance', () => {
   it('reads km to one decimal at or above 1 km', () => {
     expect(formatDistance(1400)).toBe('1.4 km');
     expect(formatDistance(1000)).toBe('1.0 km');
+  });
+
+  it('reads feet below 1000 ft, then miles, on a US device', () => {
+    deviceLocale('en-US');
+    expect(formatDistance(0)).toBe('0 ft');
+    expect(formatDistance(123)).toBe('400 ft');
+    expect(formatDistance(303)).toBe('990 ft');
+    expect(formatDistance(304)).toBe('0.2 mi');
+    expect(formatDistance(1609.344)).toBe('1.0 mi');
+    expect(formatDistance(96_100)).toBe('59.7 mi');
+    expect(formatDistance(NaN)).toBe('—');
+    expect(formatDistance(123, 'es-419')).toBe('120 m');
+    expect(buildPursuit(A, B).distanceLabel).toBe('0.7 mi');
   });
 
   it('returns an em-dash for NaN / negative (missing coords)', () => {

@@ -147,14 +147,24 @@ export function relativeArrowAngle(bearingDeg: number, deviceHeadingDeg: number)
   return (((bearingDeg - heading) % 360) + 360) % 360;
 }
 
+// Regex, not Intl.Locale: Hermes support is not certain.
+const MILES_RE = /-(US|PR|GU|VI|AS|MP)\b/i;
+const FEET_PER_METER = 3.28084;
+const METERS_PER_MILE = 1609.344;
+
 /**
  * Human-readable distance label from metres. Sub-1 km reads in metres rounded
  * to the nearest 10 (e.g. "120 m"); ≥1 km reads in kilometres to one decimal
- * (e.g. "1.4 km"). Returns "—" for NaN/invalid so the compass never prints a
- * bogus "0 m" when coords are missing.
+ * (e.g. "1.4 km"). A US device locale reads in feet below 1000 ft ("390 ft"),
+ * then in miles ("0.9 mi"). Returns "—" for NaN/invalid so the compass never
+ * prints a bogus "0 m" when coords are missing.
  */
-export function formatDistance(meters: number): string {
+export function formatDistance(meters: number, locale?: string): string {
   if (!Number.isFinite(meters) || meters < 0) return '—';
+  if (MILES_RE.test(locale ?? Intl.DateTimeFormat().resolvedOptions().locale)) {
+    const feet = Math.round((meters * FEET_PER_METER) / 10) * 10;
+    return feet < 1000 ? `${feet} ft` : `${(meters / METERS_PER_MILE).toFixed(1)} mi`;
+  }
   if (meters < 1000) {
     const rounded = Math.max(0, Math.round(meters / 10) * 10);
     if (rounded < 1000) return `${rounded} m`;
@@ -261,7 +271,7 @@ export interface Pursuit {
   bearingDeg: number;
   /** Straight-line distance in metres, or NaN if no fix. */
   distanceM: number;
-  /** Human distance label, e.g. "210 m" / "1.3 km", or "—". */
+  /** Human distance label, e.g. "210 m" / "1.3 km" ("690 ft" / "0.8 mi" on a US device), or "—". */
   distanceLabel: string;
   /** 8-point compass heading, or null if no bearing. */
   compass: Compass8 | null;
