@@ -50,6 +50,7 @@ vi.mock('../hooks/useNow', () => ({ useNow: () => 0 }));
 vi.mock('../components/AppPressable', () => ({ default: 'AppPressable' }));
 vi.mock('../components/Button', () => ({ default: 'Button' }));
 vi.mock('../components/SectionLabel', () => ({ default: 'SectionLabel' }));
+vi.mock('../components/crew/CrewFormSheet', () => ({ default: 'CrewFormSheet' }));
 vi.mock('../components/TextField', () => ({ default: 'TextField' }));
 vi.mock('../components/crew/formStyles', () => ({ crewFormStyles: () => ({}) }));
 
