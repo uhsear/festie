@@ -132,8 +132,6 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
 
   return (
     <div className="space-y-2">
-      <CheckInCard crewId={crewId} />
-
       {/* ── Active SOS banners (crew-wide, prominent) ──────────────────────────
           One banner per active SOS. With 2+ live, a "{N} active" header labels
           the stack (parity with mobile); a single SOS looks identical to before. */}
@@ -147,6 +145,7 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
         return (
           <div
             key={`${entry.userId}|${entry.raisedAt}`}
+            id={`sos-card-${entry.userId}`}
             data-testid="sos-banner"
             className="rounded-xl border-2 border-accent-coral bg-accent-coral/15 p-3 space-y-2 animate-[card-in_var(--duration-med)_var(--ease-out)_both] motion-reduce:!animate-none"
           >
@@ -187,6 +186,8 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
           </div>
         );
       })}
+
+      <CheckInCard crewId={crewId} />
 
       {/* ── Share toggle ──────────────────────────────────────── */}
       <div className="flex flex-col gap-2 rounded-xl border border-border bg-bg-card p-3">

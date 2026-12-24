@@ -22,7 +22,7 @@ import {
   statusEtaMinutes,
   statusNoteLine,
 } from '@festie/shared/utils';
-import { CREW_STATUS_HONESTY } from '@festie/shared/constants';
+import { CREW_STATUS_HONESTY, LOST_NO_LOCATION } from '@festie/shared/constants';
 import { useToast } from '../../lib/toastContext';
 import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import Button from '../ui/Button';
@@ -219,6 +219,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
         currentUserId,
       );
       toast(writeOutcomeMessage(outcome, 'Status shared'), outcome === 'queued' ? 'info' : 'success');
+      if (key === 'lost' && !pos) toast(LOST_NO_LOCATION, 'warning');
       setShowPresets(false);
     } catch (err) {
       toastError(err, "Couldn't share status. Try again.");
@@ -449,7 +450,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
                           className="text-[length:var(--font-size-12)] text-text-secondary hover:text-accent-aqua min-h-11 inline-flex items-center gap-1"
                         >
                           <MapPin className="w-4 h-4" aria-hidden="true" />
-                          last seen {formatStaleness(s.location_captured_at)}
+                          Last seen {formatStaleness(s.location_captured_at).replace(/^as of /, '')}
                         </a>
                       )}
                       {/* Honest staleness — the cardinal rule. */}

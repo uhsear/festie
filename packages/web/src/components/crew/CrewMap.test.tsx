@@ -953,6 +953,42 @@ describe('CrewMap way bar when the festival changes', () => {
   });
 });
 
+describe('CrewMap arrival from an SOS banner', () => {
+  beforeEach(stubGeolocation);
+  const sosAt = (lat: number) => [
+    { crewId: 'c1', userId: 'u1', username: 'Dana', raisedAt: 'x', position: { lat, lng: -87.62, capturedAt: 'x' } },
+  ];
+  const wayBar = () => screen.queryByRole('button', { name: 'Stop showing the way' });
+
+  it('shows the way and flies to the raiser again on a second arrival, but not on a position tick', async () => {
+    const props = { meetingPoints: [], festival: FESTIVAL, focusSosUserId: 'u1' };
+    const view = await renderReadyMap({ ...props, sosArrival: 1, activeSosList: sosAt(41.88) });
+    const { flyTo } = mapInstances[0]!;
+    fireEvent.click(wayBar()!);
+    expect(wayBar()).toBeNull();
+    flyTo.mockClear();
+
+    view.rerender(<CrewMap {...props} sosArrival={1} activeSosList={sosAt(41.89)} />);
+    expect(flyTo).not.toHaveBeenCalled();
+    expect(wayBar()).toBeNull();
+
+    view.rerender(<CrewMap {...props} sosArrival={2} activeSosList={sosAt(41.89)} />);
+    expect(wayBar()).toBeInTheDocument();
+    expect(flyTo).toHaveBeenCalledTimes(1);
+    expect(flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [-87.62, 41.89] }));
+  });
+
+  it('closes an open place card, which would hide the way bar', async () => {
+    const props = { meetingPoints: [], festival: FESTIVAL, focusSosUserId: 'u1', activeSosList: sosAt(41.88) };
+    const view = await renderReadyMap({ ...props, sosArrival: 1 });
+    fireEvent.click(markerElements.find((m) => m.classList.contains('festie-map-marker'))!);
+    expect(await screen.findByRole('button', { name: 'Show the way' })).toBeInTheDocument();
+    view.rerender(<CrewMap {...props} sosArrival={2} />);
+    expect(screen.queryByRole('button', { name: 'Show the way' })).toBeNull();
+    expect(wayBar()).toBeInTheDocument();
+  });
+});
+
 describe('CrewMap focus when a control removes itself', () => {
   beforeEach(stubGeolocation);
   afterEach(() => markerElements.forEach((el) => el.remove()));
@@ -1324,6 +1360,8 @@ describe('usePeerMarkers near-stage label', () => {
         togglePopup = vi.fn();
         constructor(opts: { element: HTMLElement }) {
           super(opts);
+          // MapLibre positions a marker through this class, which it adds in the constructor.
+          opts.element.classList.add('maplibregl-marker');
           made.push(this);
         }
       }
@@ -1346,6 +1384,15 @@ describe('usePeerMarkers near-stage label', () => {
       expect(setDOMContent).toHaveBeenCalledTimes(2);
       rerender({ peers: [{ ...ana, lat: 41.9 }, ben], key: 'b' });
       expect(setDOMContent).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps the MapLibre class that places the pin, on the first draw and once stale', () => {
+      const { made, ana, ben, rerender } = setup();
+      for (const { element } of made) expect(element).toHaveClass('festie-peer-marker', 'maplibregl-marker');
+      vi.setSystemTime(start.getTime() + 60 * 60_000);
+      rerender({ peers: [{ ...ana, serverAt: new Date().toISOString() }, ben], key: 'b' });
+      expect(made[0]!.element).not.toHaveClass('festie-peer-marker--stale');
+      expect(made[1]!.element).toHaveClass('festie-peer-marker', 'festie-peer-marker--stale', 'maplibregl-marker');
     });
 
     it('still relabels a peer that did not move once its fix goes stale', () => {

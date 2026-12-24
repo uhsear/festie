@@ -112,6 +112,8 @@ export function usePeerMarkers(
       let entry = entriesRef.current.get(peer.userId);
       if (!entry) {
         const el = document.createElement('div');
+        // Set before the Marker is made: it adds its own classes, and those place the pin.
+        el.className = 'festie-peer-marker';
         const popup = new gl.Popup({ offset: 16, closeButton: false });
         const marker = new gl.Marker({ element: el }).setLngLat([peer.lng, peer.lat]).setPopup(popup).addTo(map);
         const created: PeerEntry = { marker, el, popup, target, signature: '' };
@@ -127,7 +129,7 @@ export function usePeerMarkers(
       entry.marker.setLngLat([peer.lng, peer.lat]);
       const el = entry.el;
       // Stale (Snap Map-style): desaturated, no pulse, "last seen N ago" chip.
-      el.className = stale ? 'festie-peer-marker festie-peer-marker--stale' : 'festie-peer-marker';
+      el.classList.toggle('festie-peer-marker--stale', stale);
       el.setAttribute('aria-label', `${name} — ${stale ? `last seen ${rel}` : `live location, ${rel}`}${nearCopy ? `, ${nearCopy}` : ''}`);
       // Pulsing ring (CSS ::before) + initials, then a chip for stale peers. All
       // text via textContent keeps it injection-safe.
