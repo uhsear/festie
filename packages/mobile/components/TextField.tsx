@@ -38,7 +38,7 @@ const useStyles = makeStyles((t) => ({
   leading: { paddingLeft: t.spacing[4], justifyContent: 'center' as const },
   rowInputLeading: { paddingLeft: t.spacing[1] },
   multiline: { minHeight: 96, textAlignVertical: 'top' as const },
-  disabled: { borderColor: t.colors.border.default },
+  disabled: { borderColor: t.colors.border.light },
   disabledText: { color: t.colors.text.disabled },
   invalid: { borderColor: t.colors.text.danger },
   // iOS has no input ripple, so mark the focused field with an accent border and aqua ring.
@@ -103,7 +103,7 @@ export default function TextField({
   // Invalid last: the field is usually focused right after its error is set, and red must win.
   const inRow = !!(reveal || leading || trailing);
   const disabled = editable === false;
-  const stateStyle = [focused && styles.focused, isInvalid && styles.invalid];
+  const stateStyle = disabled ? [styles.disabled, isInvalid && styles.invalid] : [focused && styles.focused, isInvalid && styles.invalid];
 
   const input = (
     <TextInput
@@ -116,7 +116,7 @@ export default function TextField({
       keyboardType={keyboardType}
       returnKeyType={returnKeyType ?? (numberPad ? 'done' : undefined)}
       multiline={multiline}
-      style={inRow ? [styles.rowInput, !!leading && styles.rowInputLeading, disabled && styles.disabledText] : [styles.input, multiline && styles.multiline, disabled && [styles.disabled, styles.disabledText], ...stateStyle, style]}
+      style={inRow ? [styles.rowInput, !!leading && styles.rowInputLeading, disabled && styles.disabledText] : [styles.input, multiline && styles.multiline, disabled && styles.disabledText, ...stateStyle, style]}
       secureTextEntry={reveal ? !showPw : secure}
       onFocus={(e) => {
         setFocused(true);
@@ -138,7 +138,7 @@ export default function TextField({
         </Text>
       ) : null}
       {inRow ? (
-        <View style={[styles.row, disabled && styles.disabled, ...stateStyle, rowStyle]}>
+        <View style={[styles.row, ...stateStyle, rowStyle]}>
           {leading ? <View style={styles.leading}>{leading}</View> : null}
           {input}
           {trailing}
