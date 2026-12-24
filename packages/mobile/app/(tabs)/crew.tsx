@@ -740,9 +740,9 @@ function CrewScreen() {
   return (
     // KAV is dropped: behavior='padding' is a no-op on Android and
     // behavior='height' doesn't scroll the focused field into view when it's
-    // deep in the list (totem editor / force-add / expense inputs).
-    // automaticallyAdjustKeyboardInsets on each scroll body handles iOS only; on Android the
-    // Members, no-crew and the Find, Plan and Money bodies add useKeyboardInset as bottom space and scroll the field into view.
+    // deep in the list (totem editor / force-add / photo album inputs).
+    // automaticallyAdjustKeyboardInsets on the Members, no-crew, Find and Plan bodies handles iOS only; on Android
+    // they add useKeyboardInset as bottom space and scroll the field into view. Money has fields only in its sheet.
     <View style={styles.screen} testID="crew-screen">
       <ScreenHeader
         title={crew.name}

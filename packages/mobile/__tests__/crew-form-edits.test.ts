@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import CrewMeetingPoints from '../components/CrewMeetingPoints';
@@ -56,7 +56,6 @@ vi.mock('../hooks/useTokens', () => ({
   useTokens: () => h.token,
 }));
 vi.mock('../hooks/useHaptics', () => ({ useHaptics: () => ({ tap: () => {} }) }));
-vi.mock('../hooks/useFormShown', () => ({ useFormShown: () => () => {} }));
 vi.mock('../hooks/useUndoableRemove', () => ({ useUndoableRemove: () => ({ hiddenIds: new Set() }) }));
 vi.mock('../hooks/useNow', () => ({ useNow: () => Date.parse('2026-06-01T00:00:00Z') }));
 vi.mock('../components/AppSwitch', () => ({ default: 'AppSwitch' }));
@@ -67,14 +66,16 @@ vi.mock('../components/CrewSectionPlaceholder', () => ({ default: 'CrewSectionPl
 vi.mock('../components/CrewSyncMarker', () => ({ default: 'CrewSyncMarker' }));
 vi.mock('../components/TextField', () => ({ default: 'TextField' }));
 vi.mock('../components/RowActions', () => ({ default: 'RowActions' }));
+vi.mock('../components/crew/CrewFormSheet', () => ({ default: 'CrewFormSheet' }));
 
-type Props = Record<string, unknown> & { children?: ReactNode };
+type Props = Record<string, unknown>;
 
-function elements(node: ReactNode): Props[] {
+/** The props of every element in a tree, also of those handed over in a prop such as `footer`. */
+function elements(node: unknown): Props[] {
   if (Array.isArray(node)) return node.flatMap(elements);
-  if (!node || typeof node !== 'object') return [];
+  if (!node || typeof node !== 'object' || !('props' in node)) return [];
   const { props } = node as ReactElement<Props>;
-  return [props, ...elements(props.children)];
+  return [props, ...Object.values(props).flatMap(elements)];
 }
 const screen = () => {
   h.at = 0;
@@ -85,6 +86,7 @@ const call = (props: Props | undefined, handler: string, ...args: unknown[]) =>
   (props?.[handler] as (...a: unknown[]) => unknown)(...args);
 const type = (testID: string, text: string) => call(find('testID', testID), 'onChangeText', text);
 const press = (label: string) => call(find('accessibilityLabel', label), 'onPress');
+const sheetOpen = () => screen().find((p) => 'footer' in p)!.visible;
 const edit = (name: string) => call(find('name', name), 'onSelect', 'edit');
 
 const point = (id: string, label: string): CrewMeetingPoint => ({
@@ -149,9 +151,10 @@ describe('meeting point edit', () => {
 
   it('closes an untouched edit without a request, because the server refuses an empty one', async () => {
     edit('Gate');
+    expect(sheetOpen()).toBe(true);
     await press('Save meeting point');
     expect(updateMeetingPoint).not.toHaveBeenCalled();
-    expect(find('testID', 'mp-label-input')).toBeUndefined();
+    expect(sheetOpen()).toBe(false);
   });
 });
 
@@ -167,6 +170,7 @@ describe('failed meeting point add', () => {
     fail(new Error('boom'));
     await new Promise((r) => setTimeout(r, 0));
 
+    expect(sheetOpen()).toBe(true);
     expect(find('testID', 'mp-label-input')?.value).toBe('Ferris wheel');
     expect(find('accessibilityLabel', 'Save meeting point')).toBeUndefined();
     createMeetingPoint.mockResolvedValueOnce(point('c', 'Ferris wheel'));

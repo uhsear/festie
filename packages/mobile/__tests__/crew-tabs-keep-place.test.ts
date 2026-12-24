@@ -29,8 +29,8 @@ describe('crew tab place', () => {
     expect(src).toContain('{...keptScroll.handlers}');
   });
 
-  it.each(['Plan', 'Find', 'Money'])('a form that opens on %s wins over the kept place', (name) => {
-    const src = read(`components/crew/Crew${name}Tab.tsx`);
+  it('the packing form that opens on Plan wins over the kept place', () => {
+    const src = read('components/crew/CrewPlanTab.tsx');
     const release = src.indexOf('keptScroll.release();');
     expect(release).toBeGreaterThan(-1);
     expect(release).toBeLessThan(src.indexOf('animated: !reduceMotion'));

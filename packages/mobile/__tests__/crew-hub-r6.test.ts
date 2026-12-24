@@ -5,13 +5,20 @@ const screen = read('app/(tabs)/crew.tsx');
 const members = read('components/crew/CrewMembersTab.tsx');
 
 describe('crew hub design sweep round 6', () => {
-  it('lifts Find, Plan and Money fields above the Android keyboard (R6-56)', () => {
+  it('lifts Find and Plan fields above the Android keyboard (R6-56)', () => {
     expect(read('hooks/useKeyboardScrollInset.ts')).toContain('useKeyboardInset');
-    for (const name of ['Find', 'Plan', 'Money']) {
+    for (const name of ['Find', 'Plan']) {
       const tab = read(`components/crew/Crew${name}Tab.tsx`);
       expect(tab).toContain('useKeyboardScrollInset(');
       expect(tab).toContain('height: keyboardInset');
     }
+  });
+
+  it('has Money fields only in the expense sheet, which rises above the keyboard itself', () => {
+    const src = read('components/CrewExpenses.tsx');
+    const sheet = src.slice(src.indexOf('<CrewFormSheet'), src.indexOf('</CrewFormSheet>'));
+    expect(sheet).toContain('<TextField');
+    expect(src.replace(sheet, '')).not.toContain('<TextField');
   });
 
   it('hides owner and leave actions on an archived festival (R6-57)', () => {

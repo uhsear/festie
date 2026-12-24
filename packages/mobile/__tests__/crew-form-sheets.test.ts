@@ -1,8 +1,11 @@
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Crew, CrewRideOffer, User } from '@festie/shared/types';
+import type { Crew, CrewExpense, CrewMeetingPoint, CrewMember, CrewRideOffer, User } from '@festie/shared/types';
+import CrewExpenses from '../components/CrewExpenses';
+import CrewMeetingPoints from '../components/CrewMeetingPoints';
 import CrewPolls from '../components/CrewPolls';
 import CrewRides from '../components/CrewRides';
+import CrewFindTab from '../components/crew/CrewFindTab';
 import CrewFormSheet from '../components/crew/CrewFormSheet';
 import CrewPlanTab from '../components/crew/CrewPlanTab';
 
@@ -14,6 +17,7 @@ const h = vi.hoisted(() => {
     token,
     slots: [] as unknown[],
     at: 0,
+    kept: new Map<string, unknown>(),
     store: Object.assign((selector: (s: Record<string, unknown>) => unknown) => selector(state), { getState: () => state }),
   };
 });
@@ -39,32 +43,53 @@ vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: () => {} },
   Alert: {},
   Keyboard: {},
+  Linking: {},
   Platform: { OS: 'ios' },
+  Pressable: 'Pressable',
   ScrollView: 'ScrollView',
   Text: 'Text',
   TextInput: {},
   View: 'View',
+  useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1 }),
 }));
 vi.mock('react-native-reanimated', () => ({ default: { View: 'Animated.View' }, FadeIn: { duration: () => undefined } }));
 vi.mock('@react-native-community/datetimepicker', () => ({ default: 'DateTimePicker', DateTimePickerAndroid: {} }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
+vi.mock('expo-location', () => ({}));
 vi.mock('expo-router', () => ({ useRouter: () => ({}) }));
 vi.mock('@festie/shared/stores', () => ({
   useCrewStore: h.store,
   useFestivalStore: h.store,
   useFestivalDataStore: h.store,
+  useFestivalModeStore: h.store,
+  useLiveLocationStore: h.store,
   useUIStore: h.store,
 }));
 vi.mock('@festie/shared/hooks', () => ({
+  useCrewDaysIndex: () => null,
   useCurrentFestivalCrew: () => null,
   useFestivalArchivedById: () => false,
   useFestivalReadOnly: () => false,
 }));
-vi.mock('@festie/shared/services', () => ({ mapErrorToUserMessage: () => '' }));
+// The real one needs a renderer. It keeps one value per key as well.
+vi.mock('@festie/shared/hooks/useKeptState', () => ({
+  useKeptState: (key: string, initial: () => unknown) => {
+    if (!h.kept.has(key)) h.kept.set(key, initial());
+    return [
+      h.kept.get(key),
+      (next: unknown) => {
+        h.kept.set(key, typeof next === 'function' ? (next as (v: unknown) => unknown)(h.kept.get(key)) : next);
+      },
+    ];
+  },
+}));
+vi.mock('@festie/shared/services', () => ({ fetchPastMeetingPoints: async () => [], mapErrorToUserMessage: () => '' }));
+vi.mock('../hooks/useNow', () => ({ useNow: () => Date.parse('2026-06-01T00:00:00Z') }));
 vi.mock('../hooks/useTokens', () => ({
   MAX_FONT_SCALE: 1,
   makeStyles: () => () => h.token,
   typeStyle: () => ({}),
+  useLargeText: () => false,
   useTokens: () => h.token,
 }));
 vi.mock('../hooks/useHaptics', () => ({ useHaptics: () => ({ select: () => {}, success: () => {} }) }));
@@ -75,18 +100,28 @@ vi.mock('../hooks/useUndoableRemove', () => ({ useUndoableRemove: () => ({ hidde
 vi.mock('../lib/accountFormat', () => ({ formatClockTime: (time: string) => time }));
 vi.mock('../components/AppPressable', () => ({ default: 'AppPressable' }));
 vi.mock('../components/AppSwitch', () => ({ default: 'AppSwitch' }));
+vi.mock('../components/BeaconModal', () => ({ BeaconRow: 'BeaconRow' }));
 vi.mock('../components/Button', () => ({ default: 'Button' }));
 vi.mock('../components/CountBadge', () => ({ default: 'CountBadge' }));
+vi.mock('../components/CrewActivity', () => ({ default: 'CrewActivity' }));
+vi.mock('../components/CrewCheckIn', () => ({ default: 'CrewCheckIn' }));
+vi.mock('../components/CrewHomeBase', () => ({ default: 'CrewHomeBase' }));
+vi.mock('../components/CrewLiveLocation', () => ({ default: 'CrewLiveLocation' }));
 vi.mock('../components/CrewPacking', () => ({ default: 'CrewPacking' }));
+vi.mock('../components/CrewPhotoLink', () => ({ default: 'CrewPhotoLink' }));
 vi.mock('../components/CrewPollCard', () => ({ default: 'CrewPollCard' }));
 vi.mock('../components/CrewSectionPlaceholder', () => ({ default: 'CrewSectionPlaceholder' }));
+vi.mock('../components/CrewSos', () => ({ default: 'CrewSos' }));
+vi.mock('../components/CrewStatus', () => ({ default: 'CrewStatus' }));
 vi.mock('../components/CrewSyncMarker', () => ({ default: 'CrewSyncMarker' }));
 vi.mock('../components/LiveText', () => ({ default: 'LiveText' }));
+vi.mock('../components/LowPowerControls', () => ({ LowPowerIndicator: 'LowPowerIndicator' }));
 vi.mock('../components/RowActions', () => ({ default: 'RowActions' }));
 vi.mock('../components/SectionLabel', () => ({ default: 'SectionLabel' }));
 vi.mock('../components/SheetShell', () => ({ default: 'SheetShell' }));
 vi.mock('../components/TextField', () => ({ default: 'TextField' }));
 vi.mock('../components/crew/CrewColumns', () => ({ default: 'CrewColumns' }));
+vi.mock('../components/crew/CrewFacesRow', () => ({ default: 'CrewFacesRow' }));
 vi.mock('../components/crew/CrewSection', () => ({ default: 'CrewSection' }));
 vi.mock('../components/crew/CrewTopPicksCard', () => ({ default: 'CrewTopPicksCard' }));
 
@@ -126,10 +161,17 @@ function driver(render: () => ReactNode) {
 beforeEach(() => {
   h.slots.length = 0;
   h.at = 0;
+  h.kept.clear();
   for (const key of Object.keys(h.state)) delete h.state[key];
   Object.assign(h.state, {
     crewMembers: [],
     sectionStatus: { polls: 'loaded', packing: 'loaded', rides: 'loaded' },
+    expenses: [],
+    unsentPayments: [],
+    expenseBalances: [],
+    settlements: [],
+    remindedOn: {},
+    expenseCurrency: 'USD',
     polls: [],
     packingItems: [],
     rideOffers: [],
@@ -271,6 +313,223 @@ describe('ride form', () => {
     expect(form.sheet().visible).toBe(false);
     form.press('Post a ride');
     expect(form.value('Note')).toBe('');
+  });
+});
+
+/** The labels of the buttons in the pinned footer and among the scrolling fields. */
+const buttons = (sheet: Props) => {
+  const labels = (node: unknown) => elements(node).flatMap(({ type, props }) => (type === 'Button' ? [props.label] : []));
+  return { footer: labels(sheet.footer), fields: labels(sheet.children) };
+};
+
+describe('expense form', () => {
+  const people = (...ids: string[]) => ids.map((userId) => ({ userId, name: userId }) as CrewMember);
+  const money = (members = people('u1', 'u2')) =>
+    driver(() => CrewExpenses({ crewId: 'c1', members, currentUserId: 'u1' }));
+  const taxi = {
+    id: 'e1',
+    description: 'Taxi',
+    amount: 30,
+    category: 'other',
+    paid_by: 'u1',
+    created_by: 'u1',
+    split_with: ['u1', 'u2'],
+    created_at: '2026-06-01T00:00:00Z',
+  } as unknown as CrewExpense;
+  const add = (form: ReturnType<typeof money>, description: string, amount: string) => {
+    form.press('Add expense');
+    form.type('Expense description', description);
+    form.type('Expense amount', amount);
+  };
+  const typed = (form: ReturnType<typeof money>) => [
+    form.sheet().visible,
+    form.sheet().title,
+    form.value('Expense description'),
+    form.value('Expense amount'),
+  ];
+
+  beforeEach(() => {
+    h.state.expenses = [taxi];
+    h.state.showToast = () => {};
+  });
+
+  it('pins the main button below the fields, for a new expense and an edit', () => {
+    const form = money();
+    form.press('Add expense');
+    expect(buttons(form.sheet())).toEqual({ footer: ['Add'], fields: [] });
+    form.close();
+    form.edit('Taxi');
+    expect(buttons(form.sheet())).toEqual({ footer: ['Save changes'], fields: [] });
+  });
+
+  it('keeps a closed new expense apart from an edit in between, also after the tab unmounts', () => {
+    const form = money();
+    add(form, 'Dinner', '12');
+    form.press('Category Food');
+    form.close();
+    expect(form.sheet().visible).toBe(false);
+    form.edit('Taxi');
+    expect(typed(form)).toEqual([true, 'Edit expense', 'Taxi', '30']);
+    form.close();
+    h.slots.length = 0;
+    form.press('Add expense');
+    expect(typed(form)).toEqual([true, 'New expense', 'Dinner', '12']);
+    expect(form.find('accessibilityLabel', 'Category Food')?.accessibilityState).toEqual({ selected: true });
+  });
+
+  it('starts empty after a save', async () => {
+    h.state.addExpense = () => Promise.resolve('saved');
+    const form = money();
+    add(form, 'Dinner', '12');
+    form.press('Add expense');
+    await settled();
+    form.press('Add expense');
+    expect(typed(form)).toEqual([true, 'New expense', '', '']);
+  });
+
+  it('reopens with a failed expense, and still has the draft that was closed meanwhile', async () => {
+    let fail!: (e: Error) => void;
+    h.state.addExpense = () => new Promise((_, reject) => { fail = reject; });
+    const form = money();
+    add(form, 'Dinner', '12');
+    form.press('Add expense');
+    add(form, 'Tickets', '80');
+    form.close();
+    fail(new Error('boom'));
+    await settled();
+    expect(typed(form)).toEqual([true, 'New expense', 'Dinner', '12']);
+    form.close();
+    form.press('Add expense');
+    expect(typed(form)).toEqual([true, 'New expense', 'Dinner', '12']);
+    h.state.addExpense = () => Promise.resolve('saved');
+    form.press('Add expense');
+    form.press('Add expense');
+    expect(typed(form)).toEqual([true, 'New expense', 'Tickets', '80']);
+  });
+
+  it('cannot close during a save, and stays open with its values when the save fails', async () => {
+    let fail!: (e: Error) => void;
+    h.state.updateExpense = () => new Promise((_, reject) => { fail = reject; });
+    const form = money();
+    form.edit('Taxi');
+    form.type('Expense amount', '35');
+    form.press('Save changes to expense');
+    form.close();
+    expect(form.sheet().visible).toBe(true);
+    fail(new Error('boom'));
+    await settled();
+    expect(typed(form)).toEqual([true, 'Edit expense', 'Taxi', '35']);
+  });
+
+  it('splits a draft among the crew again when someone in it left', () => {
+    const before = money(people('u1', 'u2', 'u3'));
+    add(before, 'Dinner', '12');
+    before.close();
+    const addExpense = vi.fn(() => Promise.resolve('saved'));
+    h.state.addExpense = addExpense;
+    const after = money();
+    after.press('Add expense');
+    after.press('Add expense');
+    expect(addExpense).toHaveBeenCalledWith('c1', expect.objectContaining({ description: 'Dinner', splitWith: ['u1', 'u2'] }));
+  });
+});
+
+describe('meeting point form', () => {
+  const props = { crewId: 'c1', currentUserId: 'u1', isOwner: true };
+  const points = () => driver(() => CrewMeetingPoints(props));
+  const gate = { id: 'm1', label: 'Gate', location: 'North side', type: 'general', created_by: 'u1' } as CrewMeetingPoint;
+  const add = (form: ReturnType<typeof points>) => {
+    form.press('Add meeting point');
+    form.type('Meeting point name', 'Ferris wheel');
+    form.type('Meeting point place', 'East side');
+  };
+  const typed = (form: ReturnType<typeof points>) => [
+    form.sheet().visible,
+    form.sheet().title,
+    form.value('Meeting point name'),
+    form.value('Meeting point place'),
+  ];
+  const filled = [true, 'New meeting point', 'Ferris wheel', 'East side'];
+
+  beforeEach(() => {
+    h.state.meetingPoints = [gate];
+    h.state.sectionStatus = { meetingPoints: 'loaded' };
+  });
+
+  it('pins the main button below the fields, for a new point and an edit', () => {
+    const form = points();
+    form.press('Add meeting point');
+    expect(buttons(form.sheet())).toEqual({ footer: ['Add'], fields: ['Use my location'] });
+    form.close();
+    form.edit('Gate');
+    expect(buttons(form.sheet())).toEqual({ footer: ['Save'], fields: ['Use my location'] });
+  });
+
+  it('keeps a closed new point apart from an edit in between', () => {
+    const form = points();
+    add(form);
+    form.close();
+    expect(form.sheet().visible).toBe(false);
+    form.edit('Gate');
+    expect(typed(form)).toEqual([true, 'Edit meeting point', 'Gate', 'North side']);
+    form.close();
+    form.press('Add meeting point');
+    expect(typed(form)).toEqual(filled);
+  });
+
+  it('opens again with the typed point after a failed save, and empty after a saved one', async () => {
+    h.state.createMeetingPoint = () => Promise.reject(new Error('boom'));
+    const form = points();
+    add(form);
+    form.press('Add meeting point');
+    expect(form.sheet().visible).toBe(false);
+    await settled();
+    expect(typed(form)).toEqual(filled);
+    h.state.createMeetingPoint = () => Promise.resolve(gate);
+    form.press('Add meeting point');
+    await settled();
+    form.press('Add meeting point');
+    expect(typed(form)).toEqual([true, 'New meeting point', '', '']);
+  });
+
+  it('cannot close during a save', () => {
+    h.state.updateMeetingPoint = () => new Promise(() => {});
+    const form = points();
+    form.edit('Gate');
+    form.type('Meeting point name', 'West gate');
+    form.press('Save meeting point');
+    form.close();
+    expect(typed(form)).toEqual([true, 'Edit meeting point', 'West gate', 'North side']);
+  });
+
+  it('drops a closed new point when another crew takes the place of the open one', () => {
+    let crewId = 'c1';
+    let mounted: string | null = null;
+    const form = driver(() => {
+      const tab = { crew: { id: crewId, members: [] }, user: { id: 'u1' } };
+      const section = elements(CrewFindTab(tab as unknown as Parameters<typeof CrewFindTab>[0])).find(
+        ({ type }) => type === CrewMeetingPoints,
+      )!;
+      // As React does: another key mounts a new section, which starts with its own state.
+      if (section.key !== mounted) h.slots.length = 0;
+      mounted = section.key;
+      return CrewMeetingPoints(section.props as unknown as Parameters<typeof CrewMeetingPoints>[0]);
+    });
+    add(form);
+    form.close();
+    form.press('Add meeting point');
+    expect(typed(form)).toEqual(filled);
+    form.close();
+    crewId = 'c2';
+    form.press('Add meeting point');
+    expect(typed(form)).toEqual([true, 'New meeting point', '', '']);
+  });
+
+  it('stays inline on its own page, which is a sheet already', () => {
+    h.at = 0;
+    const page = elements(CrewMeetingPoints({ ...props, formOnly: true }));
+    expect(page.some(({ type }) => type === CrewFormSheet)).toBe(false);
+    expect(buttons({ children: page }).fields).toContain('Add');
   });
 });
 
