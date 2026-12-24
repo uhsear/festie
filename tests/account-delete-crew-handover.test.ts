@@ -17,7 +17,7 @@ import { ensureTestSchema, TEST_DATABASE_URL, skip } from './_test-schema';
 const noop = () => {};
 const pass = (_req: any, _res: any, next: any) => next();
 
-function buildApp(stores: any) {
+function buildApp(stores: any, emitter?: any) {
   const deps: any = {
     express,
     config: { NODE_ENV: 'test' },
@@ -44,9 +44,10 @@ function buildApp(stores: any) {
     getRequestIp: () => '127.0.0.1',
     clearUserSessionCookie: noop,
     invalidateUserCache: noop,
+    emitter,
     stores: {
       organizations: { lastOwnerOrganizationNames: async () => [] },
-      crews: { handOverOwnedCrews: async () => [] },
+      crews: { listByUser: async () => [], handOverOwnedCrews: async () => [] },
       refreshTokens: { revokeAll: async () => {} },
       deviceTokens: { deleteByUser: async () => {} },
       profiles: { deleteByUserId: async () => [] },
@@ -130,6 +131,73 @@ describe('DELETE /account — crew handover (no database)', () => {
 
     assert.equal(res.status, 500);
     assert.equal(update.mock.calls.length, 0);
+  });
+
+  test('tells each crew once, after the delete succeeded, even when a deadlock forced a retry', async () => {
+    const calls: any[] = [];
+    const errors = [Object.assign(new Error('deadlock detected'), { code: '40P01' })];
+    const app = buildApp(
+      {
+        crews: {
+          listByUser: async () => {
+            calls.push('list');
+            return [{ id: 'c1' }, { id: 'c2' }];
+          },
+          handOverOwnedCrews: async () => [],
+        },
+        users: { update: async () => void calls.push('soft-delete') },
+        profiles: {
+          deleteByUserId: async () => {
+            const error = errors.shift();
+            if (error) throw error;
+            return [];
+          },
+        },
+      },
+      { toCrew: (...args: any[]) => void calls.push(args) },
+    );
+
+    await request(app).delete('/').send({ password: 'pw' }).expect(200);
+
+    const left = (crewId: string) => [crewId, 'crew:member-left', { crewId, userId: 'owner-a', username: 'owner-a' }];
+    assert.deepEqual(calls, ['list', 'soft-delete', 'soft-delete', left('c1'), left('c2')]);
+  });
+
+  test('a failed deletion tells no crew', async () => {
+    const toCrew = mock.fn();
+    const app = buildApp(
+      {
+        crews: { listByUser: async () => [{ id: 'c1' }], handOverOwnedCrews: async () => [] },
+        users: {
+          update: async () => {
+            throw new Error('db down');
+          },
+        },
+      },
+      { toCrew },
+    );
+
+    await request(app).delete('/').send({ password: 'pw' }).expect(500);
+    assert.equal(toCrew.mock.calls.length, 0);
+  });
+
+  test('a failed crew read or a failed announcement does not fail the deletion', async () => {
+    const update = mock.fn(async () => {});
+    const unreadable = async () => {
+      throw new Error('db down');
+    };
+    const toCrew = mock.fn(() => {
+      throw new Error('adapter down');
+    });
+    const crews = { listByUser: async () => [{ id: 'c1' }, { id: 'c2' }], handOverOwnedCrews: async () => [] };
+
+    const readFails = buildApp({ crews: { ...crews, listByUser: unreadable }, users: { update } }, { toCrew });
+    await request(readFails).delete('/').send({ password: 'pw' }).expect(200);
+    assert.equal(toCrew.mock.calls.length, 0);
+
+    await request(buildApp({ crews, users: { update } }, { toCrew })).delete('/').send({ password: 'pw' }).expect(200);
+    assert.equal(toCrew.mock.calls.length, 2, 'each crew is still tried');
+    assert.equal(update.mock.calls.length, 2);
   });
 
   test('the schema accepts an optional crewHandover of at most 50 entries', () => {

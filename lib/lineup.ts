@@ -198,8 +198,7 @@ export function createInterestConversion({ pool, stores, emitter, log, config }:
     try {
       const profiles: any[] = [];
       for (let i = 0; i < profileIds.length; i += ANNOUNCE_CHUNK) {
-        const chunk = await Promise.all(profileIds.slice(i, i + ANNOUNCE_CHUNK).map((id) => stores.profiles.getById(id)));
-        profiles.push(...chunk.filter(Boolean));
+        profiles.push(...(await stores.profiles.getByIds(profileIds.slice(i, i + ANNOUNCE_CHUNK))));
       }
       const users = await stores.users.getByIds([...new Set(profiles.map((p: any) => p.userId).filter(Boolean))]);
       for (const profile of profiles) {

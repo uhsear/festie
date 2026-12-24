@@ -16,6 +16,15 @@ import {
 const log = { info() {}, warn() {}, debug() {}, error() {} };
 const config = { PUBLIC_ORIGIN: 'https://festie.test', RESEND_API_KEY: '', SESSION_SECRET: 'test-secret' };
 
+/** A sendToOfflineUsers double: calls `onUser` once per recipient, with what that person is sent. */
+const batchedSend =
+  (onUser: (args: any) => void) =>
+  async ({ userIds, festivalId, ...push }: any) => {
+    assert.equal(push.data.festivalId, festivalId);
+    for (const userId of userIds) onUser({ userId, ...push });
+    return { sent: userIds.length };
+  };
+
 // =====================================================================
 // payload.ts — the three M3 types are allowed
 // =====================================================================
@@ -115,10 +124,9 @@ describe('createReengagementTriggers.sendCrewReformed', () => {
     const stores = {
       users: { getByIds: async () => new Map() },
       notificationLog: {
-        existsForEvent: async () => false,
         // Batch dedup: returns the SET of already-notified ids (default: none).
         existsForEvents: existsForEvents || (async () => new Set<string>()),
-        insert: async (row: any) => logInserts.push(row),
+        insert: async (row: any) => void logInserts.push(row),
       },
     };
     const triggers = createReengagementTriggers({ stores, config, log, notificationService });
@@ -198,15 +206,11 @@ describe('createReengagementTriggers.sendLineupDrop', () => {
     const sends: any[] = [];
     const notificationService = {
       isConfigured: true,
-      send: async (args: any) => {
-        sends.push(args);
-        return { sent: 1 };
-      },
+      sendToOfflineUsers: batchedSend((args) => sends.push(args)),
     };
     const stores = {
       users: { getByIds: async () => new Map() },
       notificationLog: {
-        existsForEvent: async () => false,
         existsForEvents: async () => new Set<string>(),
         insert: async () => {},
       },
@@ -248,6 +252,24 @@ describe('createReengagementTriggers.sendLineupDrop', () => {
     assert.equal(sends.length, 0);
     await triggers.sendLineupDrop('fest-2027');
     assert.deepEqual(sends.map((s) => s.userId).sort(), ['f1', 'p1', 'p2']);
+  });
+
+  it('sends 200 users a call, and a chunk that fails does not stop the later ones', async () => {
+    const followers = Array.from({ length: 450 }, (_, i) => `f${i}`);
+    const calls: any[] = [];
+    const notificationService = {
+      sendToOfflineUsers: async (args: any) => {
+        calls.push(args);
+        if (calls.length === 1) throw new Error('db down');
+        return { sent: args.userIds.length };
+      },
+    };
+    const stores = { users: { getByIds: async () => new Map() }, notificationLog: { existsForEvents: async () => new Set<string>() } };
+    const triggers = createReengagementTriggers({ stores, config, log, notificationService, pool: mockPool('North Coast', { followers }) });
+    await assert.rejects(triggers.sendLineupDrop('fest-2027'), /1 push sends failed.*db down/);
+    assert.deepEqual(calls.map((c) => c.userIds.length), [200, 200, 50]);
+    assert.deepEqual(calls.flatMap((c) => c.userIds), followers);
+    assert.ok(calls.every((c) => c.festivalId === 'fest-2027' && c.threadId === 'lineup_drop-fest-2027'));
   });
 
   it('keeps the past-edition query a separate statement from the follower query', async () => {
@@ -292,7 +314,7 @@ describe('createReengagementTriggers.sendLineupDrop', () => {
       const stores = {
         users: { getByIds: async () => users },
         notificationPrefs: { get: async () => prefs },
-        notificationLog: { existsForEvents: async () => new Set<string>(), insert: async () => {} },
+        notificationLog: { existsForEvents: async () => new Set<string>(), insert: async () => {}, countEmailsSince: async () => 0 },
       };
       // A fresh festival name per run: sendEmail's 5-minute dedupe is module state, and real sends now record into it.
       const pool = mockPool(`North Coast ${++runs}`, { followers, prior });
@@ -385,10 +407,7 @@ describe('createReengagementTriggers.sendWrapReady', () => {
     const sends: any[] = [];
     const notificationService = {
       isConfigured: true,
-      send: async (args: any) => {
-        sends.push(args);
-        return { sent: 1 };
-      },
+      sendToOfflineUsers: batchedSend((args) => sends.push(args)),
     };
     const stores = {
       festivals: {
@@ -405,7 +424,6 @@ describe('createReengagementTriggers.sendWrapReady', () => {
       },
       users: { getByIds: async () => new Map() },
       notificationLog: {
-        existsForEvent: async () => false,
         existsForEvents: async (uids: string[], _type: string, key: string) => {
           existsCalls.push({ uids, key });
           if (existsThrows) throw new Error('dedup read down');
@@ -855,12 +873,11 @@ describe('createReengagementTriggers.sendTimeRelease', () => {
     };
     const notificationService = {
       isConfigured: true,
-      send: async (args: any) => {
+      sendToOfflineUsers: batchedSend((args) => {
         sends.push(args);
         state.events.push('push');
         seen.add(`${args.userId}|${args.type}|${args.data.eventKey}`);
-        return { sent: 1 };
-      },
+      }),
     };
     const stores = {
       festivals: { getById: async () => festival },
@@ -1087,11 +1104,10 @@ describe('createReengagementTriggers days_out', () => {
     };
     const notificationService = {
       isConfigured: true,
-      send: async (args: any) => {
+      sendToOfflineUsers: batchedSend((args) => {
         sends.push(args);
         seen.add(`${args.userId}|${args.type}|${args.data.eventKey}`);
-        return { sent: 1 };
-      },
+      }),
     };
     const stores = {
       festivals: { getById: async () => festival },
@@ -1326,6 +1342,7 @@ describe('re-engagement email recipient', () => {
         festivals: { getById: async () => festival(date) },
         profiles: { userIdsByFestival: async () => ['u1'] },
         users: { getByIds: async () => new Map([['u1', user]]) },
+        notificationLog: { existsForEvents: async () => new Set<string>(), countEmailsSince: async () => 0 },
       };
       const redis = { exists: async () => 0, set: async (key: string) => void redisKeys.push(key) };
       const cfg = { ...config, RESEND_API_KEY: 're_test', EMAIL_POSTAL_ADDRESS: '1 Main St, Town' };
@@ -1357,8 +1374,11 @@ describe('an admin alert that hits an error rejects, so the queue retries it', (
   };
   let runs = 0;
 
-  /** Two followers, u1 and u2. `failing.read` fails the reads it matches; `failing.sendTo` fails that user's push. */
-  function build() {
+  // 199 people with no device and no address, so u1 and u2 land in different 200-user push chunks.
+  const TWO_CHUNKS = ['u1', ...Array.from({ length: 199 }, (_, i) => `x${i}`), 'u2'];
+
+  /** `failing.read` fails the reads it matches; `failing.sendTo` fails the push chunk that holds that user but not u1. */
+  function build(users = ['u1', 'u2']) {
     const failing = { read: null as RegExp | null, sendTo: '' };
     const state = { pushes: [] as string[], emails: [] as string[], releaseStampedFor: null as number | null };
     const rows: any[] = [];
@@ -1375,7 +1395,6 @@ describe('an admin alert that hits an error rejects, so the queue retries it', (
       days: [{ dayIndex: 0, label: 'Fri', date: '2027-02-05', sets: [{ id: 's1', artist: 'Solo', artists: [{ name: 'Solo' }] }] }],
       lineup: [],
     };
-    const users = ['u1', 'u2'];
     const pool = {
       query: async (sql: string, params: any[]) => {
         if (sql.includes('AS "hasTimes"')) return { rows: read('lineup festival', [{ name, hasTimes: false }]) };
@@ -1392,18 +1411,18 @@ describe('an admin alert that hits an error rejects, so the queue retries it', (
       festivals: { getById: async () => read('getById', festival) },
       users: {
         getByIds: async (ids: string[]) =>
-          read('users', new Map(ids.map((id) => [id, { id, email: `${id}@example.com`, emailVerifiedAt: '2026-01-01T00:00:00.000Z', username: id }] as const))),
+          read('users', new Map(ids.map((id) => [id, { id, email: id.startsWith('u') ? `${id}@example.com` : null, emailVerifiedAt: '2026-01-01T00:00:00.000Z', username: id }] as const))),
       },
       notificationPrefs: {
-        get: async (userId: string) => {
-          if (userId === failing.sendTo) throw new Error('timeout exceeded when trying to connect');
-          return null;
+        getMany: async (ids: string[]) => {
+          // The email step reads u1 and u2 together, so this fails the push read only.
+          if (ids.includes(failing.sendTo) && !ids.includes('u1')) throw new Error('timeout exceeded when trying to connect');
+          return new Map();
         },
-        getMany: async () => new Map(),
       },
       deviceTokens: {
-        listByUser: async (userId: string) => [{ token: userId + 'a'.repeat(40), platform: 'android' }],
-        listByUsers: async () => [],
+        listByUsers: async (ids: string[]) =>
+          ids.filter((id) => id.startsWith('u')).map((userId) => ({ userId, token: userId + 'a'.repeat(40), platform: 'android' })),
         unregister: async () => {},
       },
       notificationCounts: { getByUser: async () => [], increment: async () => {} },
@@ -1411,14 +1430,14 @@ describe('an admin alert that hits an error rejects, so the queue retries it', (
         insert: async (row: any) => void rows.push(row),
         existsForEvents: async (ids: string[], type: string, eventKey: string) =>
           new Set(ids.filter((id) => rows.some((r) => r.userId === id && r.type === type && JSON.parse(r.dataJson).eventKey === eventKey))),
+        countEmailsSince: async () => 0,
       },
     };
     const messaging = {
-      send: async (message: any) => {
-        state.pushes.push(message.token.slice(0, 2));
-        return 'msg-id';
+      sendEach: async (batch: any[]) => {
+        state.pushes.push(...batch.map((message) => message.token.slice(0, 2)));
+        return { responses: batch.map(() => ({ success: true })) };
       },
-      sendEach: async () => ({ responses: [] }),
     };
     const cfg = { ...config, RESEND_API_KEY: 're_test', EMAIL_POSTAL_ADDRESS: '1 Main St, Town' };
     const notificationService = createSendService({ stores, config: cfg, log, messaging, retryQueue: { enqueue() {} } });
@@ -1487,7 +1506,7 @@ describe('an admin alert that hits an error rejects, so the queue retries it', (
     });
 
     it(`${alert}: a partly sent alert emails everyone, rejects, and its retry repeats nothing`, async () => {
-      const { failing, state, send } = build();
+      const { failing, state, send } = build(TWO_CHUNKS);
       failing.sendTo = 'u2';
       await assert.rejects(() => send(alert), /1 push sends failed.*timeout exceeded/);
       assert.deepEqual(state.pushes, ['u1']);
@@ -1498,7 +1517,7 @@ describe('an admin alert that hits an error rejects, so the queue retries it', (
       await send(alert);
       assert.deepEqual(state.pushes, ['u1', 'u2'], 'each person gets one push');
       assert.deepEqual(state.emails, ['u1@example.com', 'u2@example.com'], 'each person gets one email');
-      assert.equal(state.releaseStampedFor, alert === 'set_times_out' ? 2 : null);
+      assert.equal(state.releaseStampedFor, alert === 'set_times_out' ? TWO_CHUNKS.length : null);
     });
   }
 });

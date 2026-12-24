@@ -10,6 +10,29 @@ const HELD = `EXISTS (
 // A token whose session only ran out still gets alerts, SOS included, but another account may claim it.
 const LIVE = `(session_token IN ('expired', 'expired-unlinked') OR ${HELD})`;
 
+// Preference key -> column. Only these constants enter the SQL text; the values stay parameters.
+const SWITCH_COLUMNS = {
+  crewUpdates: 'crew_updates',
+  setReminders: 'set_reminders',
+  scheduleChanges: 'schedule_changes',
+  lineupDrops: 'lineup_drops',
+  crewReformed: 'crew_reformed',
+  wrapReady: 'wrap_ready',
+  crewMeetingPoints: 'crew_meeting_points',
+  crewPolls: 'crew_polls',
+  crewMoney: 'crew_money',
+  crewRides: 'crew_rides',
+  crewNudges: 'crew_nudges',
+};
+const PREF_COLUMNS = Object.entries({
+  ...SWITCH_COLUMNS,
+  dndStart: 'dnd_start',
+  dndEnd: 'dnd_end',
+  dndTimeZone: 'dnd_time_zone',
+  mustSeeReminderMinutes: 'must_see_reminder_minutes',
+});
+const PREFS_SELECT = `SELECT user_id AS "userId", ${PREF_COLUMNS.map(([key, column]) => `${column} AS "${key}"`).join(', ')} FROM notification_preferences`;
+
 export default function createNotificationsStore(pool: Pool, _utils: any) {
   const deviceTokens = {
     /** False when a session of another user holds the token; nothing is written then. */
@@ -96,11 +119,6 @@ export default function createNotificationsStore(pool: Pool, _utils: any) {
       await pool.query('DELETE FROM device_tokens WHERE user_id = $1', [userId]);
     },
 
-    async deleteStale(daysOld: any = 270) {
-      const days = Math.max(1, Math.min(3650, Number.parseInt(daysOld, 10) || 270));
-      await pool.query(`DELETE FROM device_tokens WHERE last_used_at < NOW() - make_interval(days => $1)`, [days]);
-    },
-
     async deleteExpired() {
       const result = await pool.query(
         `DELETE FROM device_tokens WHERE expires_at < NOW() OR last_used_at < NOW() - INTERVAL '60 days' OR (session_token IS NOT NULL AND NOT ${LIVE})`,
@@ -109,46 +127,11 @@ export default function createNotificationsStore(pool: Pool, _utils: any) {
     },
   };
 
-  const PREFS_SELECT =
-    'SELECT user_id AS "userId", crew_updates AS "crewUpdates", set_reminders AS "setReminders", schedule_changes AS "scheduleChanges", lineup_drops AS "lineupDrops", crew_reformed AS "crewReformed", wrap_ready AS "wrapReady", dnd_start AS "dndStart", dnd_end AS "dndEnd", dnd_time_zone AS "dndTimeZone", crew_meeting_points AS "crewMeetingPoints", crew_polls AS "crewPolls", crew_money AS "crewMoney", crew_rides AS "crewRides", crew_nudges AS "crewNudges", must_see_reminder_minutes AS "mustSeeReminderMinutes" FROM notification_preferences';
-
   // Shared by get and getMany so the single and batched reads cannot drift.
-  function prefsFromRow(userId: string, row: any) {
-    if (!row) {
-      // No saved prefs → everything opted-in (mirrors DEFAULT 1 columns).
-      return {
-        userId,
-        crewUpdates: 1,
-        setReminders: 1,
-        scheduleChanges: 1,
-        lineupDrops: 1,
-        crewReformed: 1,
-        wrapReady: 1,
-        crewMeetingPoints: 1,
-        crewPolls: 1,
-        crewMoney: 1,
-        crewRides: 1,
-        crewNudges: 1,
-        mustSeeReminderMinutes: null,
-        dndStart: null,
-        dndEnd: null,
-        dndTimeZone: null,
-      };
-    }
-    // A row written before migration 048 (or 069, 100) has NULL for the newer columns;
-    // treat NULL as opted-in (1), matching DEFAULT 1.
-    return {
-      ...row,
-      lineupDrops: row.lineupDrops == null ? 1 : row.lineupDrops,
-      crewReformed: row.crewReformed == null ? 1 : row.crewReformed,
-      wrapReady: row.wrapReady == null ? 1 : row.wrapReady,
-      crewMeetingPoints: row.crewMeetingPoints == null ? 1 : row.crewMeetingPoints,
-      crewPolls: row.crewPolls == null ? 1 : row.crewPolls,
-      crewMoney: row.crewMoney == null ? 1 : row.crewMoney,
-      crewRides: row.crewRides == null ? 1 : row.crewRides,
-      crewNudges: row.crewNudges == null ? 1 : row.crewNudges,
-      mustSeeReminderMinutes: row.mustSeeReminderMinutes ?? null,
-    };
+  // No saved row, or a NULL switch, reads as opted in (the column DEFAULT 1).
+  function prefsFromRow(userId: string, row: any): any {
+    const read = ([key]: [string, string]) => [key, row?.[key] ?? (key in SWITCH_COLUMNS ? 1 : null)];
+    return { userId, ...Object.fromEntries(PREF_COLUMNS.map(read)) };
   }
 
   const notificationPrefs = {
@@ -165,65 +148,20 @@ export default function createNotificationsStore(pool: Pool, _utils: any) {
       return new Map(userIds.map((userId) => [userId, prefsFromRow(userId, rowsByUser.get(userId))]));
     },
 
-    async upsert({
-      userId,
-      crewUpdates,
-      setReminders,
-      scheduleChanges,
-      lineupDrops,
-      crewReformed,
-      wrapReady,
-      dndStart,
-      dndEnd,
-      dndTimeZone,
-      crewMeetingPoints,
-      crewPolls,
-      crewMoney,
-      crewRides,
-      crewNudges,
-      mustSeeReminderMinutes,
-    }: any) {
+    /**
+     * Writes only the keys given, so overlapping saves of different keys both survive. An omitted key keeps
+     * its saved value, or takes the column default on a first save; null clears a time, zone or lead.
+     */
+    async upsert({ userId, ...prefs }: any) {
+      const given = PREF_COLUMNS.filter(([key]) => prefs[key] !== undefined);
+      const columns = given.map(([, column]) => column);
       await pool.query(
         `
-        INSERT INTO notification_preferences (user_id, crew_updates, set_reminders, schedule_changes, lineup_drops, crew_reformed, wrap_ready, dnd_start, dnd_end, dnd_time_zone,
-          crew_meeting_points, crew_polls, crew_money, crew_rides, crew_nudges, must_see_reminder_minutes)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-        ON CONFLICT(user_id) DO UPDATE SET
-          crew_updates = EXCLUDED.crew_updates,
-          set_reminders = EXCLUDED.set_reminders,
-          schedule_changes = EXCLUDED.schedule_changes,
-          lineup_drops = EXCLUDED.lineup_drops,
-          crew_reformed = EXCLUDED.crew_reformed,
-          wrap_ready = EXCLUDED.wrap_ready,
-          dnd_start = EXCLUDED.dnd_start,
-          dnd_end = EXCLUDED.dnd_end,
-          dnd_time_zone = EXCLUDED.dnd_time_zone,
-          crew_meeting_points = EXCLUDED.crew_meeting_points,
-          crew_polls = EXCLUDED.crew_polls,
-          crew_money = EXCLUDED.crew_money,
-          crew_rides = EXCLUDED.crew_rides,
-          crew_nudges = EXCLUDED.crew_nudges,
-          must_see_reminder_minutes = EXCLUDED.must_see_reminder_minutes
+        INSERT INTO notification_preferences (${['user_id', ...columns].join(', ')})
+        VALUES ($1${columns.map((_, i) => `, $${i + 2}`).join('')})
+        ON CONFLICT(user_id) DO UPDATE SET ${columns.map((column) => `${column} = EXCLUDED.${column}`).join(', ')}
       `,
-        [
-          userId,
-          crewUpdates ? 1 : 0,
-          setReminders ? 1 : 0,
-          scheduleChanges ? 1 : 0,
-          lineupDrops ? 1 : 0,
-          crewReformed ? 1 : 0,
-          wrapReady ? 1 : 0,
-          dndStart || null,
-          dndEnd || null,
-          dndTimeZone || null,
-          // An omitted crew key stays opted in, matching the column default.
-          (crewMeetingPoints ?? true) ? 1 : 0,
-          (crewPolls ?? true) ? 1 : 0,
-          (crewMoney ?? true) ? 1 : 0,
-          (crewRides ?? true) ? 1 : 0,
-          (crewNudges ?? true) ? 1 : 0,
-          mustSeeReminderMinutes ?? null,
-        ],
+        [userId, ...given.map(([key]) => (key in SWITCH_COLUMNS ? (prefs[key] ? 1 : 0) : prefs[key] || null))],
       );
     },
   };
@@ -379,33 +317,12 @@ export default function createNotificationsStore(pool: Pool, _utils: any) {
       return new Map(result.rows.map((r: any) => [r.userId, r.n]));
     },
 
-    async updateStatus(id: string, status: string) {
-      await pool.query('UPDATE notification_log SET status = $1, delivered_at = NOW() WHERE id = $2', [status, id]);
-    },
-
     /**
-     * M3 dedup guard: has this user already been logged a notification of `type`
-     * carrying `data_json.eventKey === eventKey`? Enforces once-per-event-per-user
-     * for the re-engagement triggers (lineup_drop / crew_reformed / wrap_ready)
-     * without a separate table. Returns true when a prior row exists (skip).
-     */
-    async existsForEvent(userId: string, type: string, eventKey: string) {
-      const result = await pool.query(
-        `SELECT 1 FROM notification_log
-         WHERE user_id = $1 AND type = $2 AND data_json->>'eventKey' = $3
-         LIMIT 1`,
-        [userId, type, eventKey],
-      );
-      return result.rows.length > 0;
-    },
-
-    /**
-     * Batched form of existsForEvent: given many user ids, return the SET of
-     * those already logged a notification of `type` carrying
-     * `data_json.eventKey === eventKey`. Lets the re-engagement fan-out do ONE
-     * dedup query per event instead of one per recipient (N+1). Callers should
-     * NOT swallow a throw here — a failed read must propagate so the worker
-     * retries rather than fail-open and re-blast everyone.
+     * M3 dedup guard: which of these users were already logged a notification of `type` carrying
+     * `data_json.eventKey === eventKey`? Enforces once-per-event-per-user for the re-engagement triggers
+     * (lineup_drop / crew_reformed / wrap_ready) without a separate table, in ONE query per event instead
+     * of one per recipient (N+1). Callers should NOT swallow a throw here — a failed read must propagate
+     * so the worker retries rather than fail-open and re-blast everyone.
      */
     async existsForEvents(userIds: string[], type: string, eventKey: string): Promise<Set<string>> {
       if (!userIds || userIds.length === 0) return new Set();

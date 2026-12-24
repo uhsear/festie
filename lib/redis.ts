@@ -60,9 +60,8 @@ function isTransientRedisError(err: any): boolean {
 /**
  * Create a Redis client (or null if disabled).
  * SECURITY: every Redis-backed subsystem must still fail OPEN when this client
- * cannot reach the server — see createRedisRateLimiter, redisRateCheck and
- * createRedisCircuitBreaker. The options below are chosen so those catch blocks
- * are reachable in bounded time rather than being bypassed by a hung promise.
+ * cannot reach the server — see createRedisRateLimiter and redisRateCheck.
+ * The options below are chosen so those catch blocks are reachable in bounded time rather than being bypassed by a hung promise.
  */
 function createRedisClient(opts: any = {}): Redis | null {
   const enabled = opts.enabled !== undefined ? opts.enabled : cfg().REDIS_ENABLED;
@@ -384,73 +383,6 @@ function createCacheInvalidationBus(redis: Redis | null, { log, onInvalidateUser
   };
 }
 
-// ─── Circuit Breaker ─────────────────────────────────────────────────────────
-
-/**
- * Wraps a Redis client with a circuit breaker that fails open after consecutive errors.
- * When the circuit is open, all operations silently return null/defaults instead of
- * hitting Redis, preventing cascade failures when Redis is down.
- */
-function createRedisCircuitBreaker(redis: Redis | null, { maxFailures = 3, resetTimeMs = 30000, log }: any = {}) {
-  if (!redis) return null;
-
-  let failures = 0;
-  let circuitOpen = false;
-  let lastFailure = 0;
-
-  function recordSuccess() {
-    if (failures > 0) {
-      failures = 0;
-      if (circuitOpen) {
-        circuitOpen = false;
-        log?.info('redis circuit breaker closed — connection restored');
-      }
-    }
-  }
-
-  function recordFailure(_err: any) {
-    failures++;
-    lastFailure = Date.now();
-    if (!circuitOpen && failures >= maxFailures) {
-      circuitOpen = true;
-      log?.warn('redis circuit breaker OPEN — failing open after consecutive errors', { failures, resetTimeMs });
-    }
-  }
-
-  function isOpen() {
-    if (!circuitOpen) return false;
-    // Auto-reset after resetTimeMs to allow a probe
-    if (Date.now() - lastFailure >= resetTimeMs) {
-      circuitOpen = false;
-      failures = 0;
-      log?.info('redis circuit breaker half-open — allowing probe');
-      return false;
-    }
-    return true;
-  }
-
-  /**
-   * Execute a Redis operation with circuit breaker protection.
-   */
-  async function exec(fn: () => Promise<any>, fallback: any = null) {
-    if (isOpen()) return fallback;
-    try {
-      const result = await fn();
-      recordSuccess();
-      return result;
-    } catch (err) {
-      recordFailure(err);
-      return fallback;
-    }
-  }
-
-  return {
-    exec,
-    isOpen,
-    getState: () => ({ failures, circuitOpen, lastFailure }),
-  };
-}
-
 // ─── Generic Rate Check (Redis-backed, per-call max) ─────────────────────────
 
 /**
@@ -503,7 +435,6 @@ export {
   createRedisPresenceStore,
   createCacheInvalidationBus,
   pubsubName,
-  createRedisCircuitBreaker,
   redisRateCheck,
   // Exported for tests — pure connection-tuning helpers, no Redis required.
   redisRetryDelay,

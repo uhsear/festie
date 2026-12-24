@@ -15,7 +15,7 @@
 //
 // Why this is safe to retry: the executor (createReengagementTriggers) is
 // idempotent. Every send is deduped per-user-per-event via
-// notification_log.existsForEvent, so re-running a job (BullMQ retry, or a job
+// notification_log.existsForEvents, so re-running a job (BullMQ retry, or a job
 // that survived a crash and re-runs on next boot) never double-sends. Per-type
 // opt-out and DND are enforced inside notificationService.send / the email path,
 // unchanged.

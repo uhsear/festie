@@ -89,7 +89,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `parsePageParams` | `lib/pagination.ts:56` | Reads limit/pageSize and cursor/after from a query, clamps limit to defaultSize and maxSize. | `routes/notifications.ts:190` |
+| `parsePageParams` | `lib/pagination.ts:56` | Reads limit/pageSize and cursor/after from a query, clamps limit to defaultSize and maxSize. | `routes/notifications.ts:164` |
 | `paginateArray (encodeCursor, decodeCursor) / buildPaginatedResponse` | `lib/pagination.ts:74` | In-memory cursor pagination over an array for small, already-loaded lists. buildPaginatedResponse at :112 builds the paginated response. | `routes/profiles.ts:87` |
 | `DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PUBLIC_PAGE_SIZE` | `lib/pagination.ts:9` | Named page-size constants: default 50, admin cap 200, public cap 100. | `lib/schemas/query.ts:26` |
 | `paginationQuery, adminAuditQuery` | `lib/schemas/query.ts:23` | Zod query schemas for cursor and limit, including the NUL-byte cursor check that prevents a 500. | `routes/activity.ts:12` |

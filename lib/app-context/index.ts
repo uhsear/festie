@@ -40,28 +40,20 @@ import {
   normalizeReminderPayload as _normalizeReminderPayload,
   sanitizeFestivalPayload as _sanitizeFestivalPayload,
 } from '../schemas';
-import { ALLOWED_PICK_PRIORITIES, ALLOWED_REMINDER_MINUTES, ALLOWED_AVATAR_MIME_TYPES } from '../constants';
 import {
   encodeContentDispositionFilename,
   sanitizeString,
-  normalizeRecordKey,
   sanitizeIdentifier,
-  parseCookies,
-  validateTime,
-  validateColor,
   validateUsername,
   checkPasswordPolicy,
-  validateFestival,
   validateFestivalIssues,
   publishChecklist,
   createOpaqueId,
   createVersionToken,
   buildAvatarUrl,
   serializePublicUser,
-  escapeHtml,
   serializeOwnProfile,
   serializeProfileForViewer,
-  buildExportHtml,
   serializeExportCrewProfile,
   createAuditLog,
 } from '../helpers';
@@ -69,7 +61,6 @@ import { createLogger } from '../logger';
 import {
   hashSessionToken,
   DUMMY_PASSWORD_HASH,
-  timingSafeEqualString,
   hashPassword,
   verifyPassword,
   setLogger as setCryptoLogger,
@@ -77,7 +68,7 @@ import {
 
 import { buildCspPolicies, buildContentSecurityPolicy, collectInlineHashes } from './csp';
 import { createAvatarHelpers } from './avatar';
-import { createRequestHelpers, MUTATING_METHODS } from './request-helpers';
+import { createRequestHelpers } from './request-helpers';
 import { createCookieHelpers } from './cookies';
 import { createCacheHelpers } from './cache';
 import { createSessionHelpers } from './session';
@@ -516,41 +507,28 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     // Helpers (re-exports for route modules)
     sanitizeString,
     sanitizeIdentifier,
-    normalizeRecordKey,
     createOpaqueId,
     createVersionToken,
     hashPassword,
     verifyPassword,
-    timingSafeEqualString,
-    parseCookies,
-    validateTime,
-    validateColor,
     validateUsername,
     checkPasswordPolicy,
-    validateFestival,
     validateFestivalIssues,
     publishChecklist,
     serializeOwnProfile,
     serializeProfileForViewer,
     serializePublicUser,
     buildAvatarUrl,
-    buildExportHtml,
     serializeExportCrewProfile,
-    escapeHtml,
     encodeContentDispositionFilename,
     createAuditLog,
     schemas,
     validate,
     validateQuery,
     validateParams,
-    pagination: await import('../pagination.js'),
 
     // Constants (re-exports)
-    MUTATING_METHODS,
-    ALLOWED_PICK_PRIORITIES,
-    ALLOWED_AVATAR_MIME_TYPES,
     DUMMY_PASSWORD_HASH,
-    ALLOWED_REMINDER_MINUTES,
   };
 }
 

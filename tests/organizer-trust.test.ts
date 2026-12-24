@@ -391,7 +391,7 @@ describe('Integration: moved-set alert runs, the lineup-drop audience and held u
     createReengagementTriggers({
       stores: {
         users: { getByIds: async () => new Map() },
-        notificationLog: { existsForEvent: async () => false, existsForEvents: async () => new Set<string>() },
+        notificationLog: { existsForEvents: async () => new Set<string>() },
       },
       config: { PUBLIC_ORIGIN: 'https://festie.test', RESEND_API_KEY: '' },
       log,

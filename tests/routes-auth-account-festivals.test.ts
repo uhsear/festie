@@ -47,7 +47,6 @@ function makeMockDeps(overrides: any = {}) {
     log: { info() {}, warn() {}, error() {}, debug() {} },
     sanitizeString: (s: any) => s?.trim() || '',
     validateUsername: () => true,
-    validatePasswordStrength: () => true,
     // The auth routes gate registration / password changes on checkPasswordPolicy
     // (destructured from deps); default it to "always acceptable" here and let
     // individual tests override it to exercise the rejection path.

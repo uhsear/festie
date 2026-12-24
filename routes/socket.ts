@@ -7,32 +7,7 @@
  * leave:crew, reconnect:restore, disconnect, location:share, location:update,
  * location:stop, location:sync.
  *
- * AUDIT FINDING (2026-04-14, DEFERRED FIX AGENT 1):
- *   lib/rate-limiting.js exports per-event socket limiters:
- *     PICK_SET_LIMIT, NOTE_ADD_LIMIT, STATUS_UPDATE_LIMIT, PRESENCE_UPDATE_LIMIT
- *   These are NOT wired here because `pick:set`, `note:add`, `status:update`,
- *   and `presence:update` are NOT inbound Socket.IO events in this codebase —
- *   they are server-side broadcast names emitted outward after HTTP route
- *   mutations (picks, notes, statuses) succeed. Clients send those mutations
- *   over HTTP where the existing `rateLimit(max, scope)` middleware already
- *   guards them.
- *
- *   If a future refactor moves these mutations to inbound Socket.IO events,
- *   wire the limiters like so inside the corresponding socket.on handler:
- *
- *     import { PICK_SET_LIMIT } from '../lib/rate-limiting.js';
- *     const userId = socket.data.userId;
- *     if (userId) {
- *       const check = PICK_SET_LIMIT.consume(userId);
- *       if (!check.allowed) {
- *         socket.emit('error', { message: 'Pick rate limit exceeded', resetAt: check.resetAt });
- *         return;
- *       }
- *     }
- *
- *   Existing join/leave/reconnect flows continue to use `consumeSocketRateLimit`
- *   from the rateLimiters factory (keyed by SOCKET_JOIN_RATE_LIMIT /
- *   SOCKET_LEAVE_RATE_LIMIT) as before — no behavioral change.
+ * Join, leave and reconnect are limited by `consumeSocketRateLimit`.
  */
 
 import crypto from 'crypto';

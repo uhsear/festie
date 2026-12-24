@@ -337,6 +337,18 @@ describe('Integration: interest marks', { concurrency: 1 }, () => {
     assert.ok(server);
   });
 
+  test('getByIds returns the same rows as getById, with their picks, and leaves out a deleted profile', async () => {
+    const { entry, user, pool } = await setup();
+    const alice = await user('alice');
+    const bob = await user('bob');
+    await alice.put({ picks: { 'set-a': 'want-to-see' }, interestAdd: [entry('Zeta')] }).expect(200);
+    const store = createProfilesStore(pool as any, { mapProfileRow: (row: any) => row });
+    await store.profiles.deleteByUserId(bob.account.user.id);
+    const found = await store.profiles.getByIds([alice.profile.id, bob.profile.id, 'nobody']);
+    assert.deepEqual(found, [await store.profiles.getById(alice.profile.id)]);
+    assert.deepEqual((found[0] as any).picksJson, { 'set-a': 'want-to-see' });
+  });
+
   test('interestedProfilesByEntry lists the users whose mark is still open, never a converted one', async () => {
     const { entry, user, importRows, pool } = await setup();
     const alice = await user('alice');
