@@ -1,6 +1,7 @@
-import { View, ScrollView, type FlatList, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import { Animated, View, ScrollView, type FlatList, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import type { Festival, FestivalSet, Priority, Stage } from '@festie/shared/types';
-import type { TimeBounds } from '../../hooks/useNowIndicator';
+import { useHaptics } from '../../hooks/useHaptics';
+import { useFirstShow, type TimeBounds } from '../../hooks/useNowIndicator';
 import { useScrollEdge } from '../../hooks/useScrollEdge';
 import TimelineView, { TimelineNowButton, TimelineStageStrip, useTimelineColumns, useTimelineScroll } from '../TimelineView';
 import AnnouncedLineup from '../AnnouncedLineup';
@@ -89,7 +90,18 @@ export default function ScheduleTimelineView({
   const controlsRef = useRef<ViewInstance>(null);
   const columns = useTimelineColumns(visibleStages.length);
   const { searchOpen, filtersOpen, mineActive, stageFilterActive, genreFilterActive } = controls.props;
-  const { nowIndicator, scrollToNow, setStripH, onRowsHeight, onScroll, onScrollBeginDrag } = useTimelineScroll({
+  const {
+    nowIndicator,
+    nowInView,
+    hidden,
+    showLate,
+    scrollToNow,
+    setStripH,
+    onRowsHeight,
+    onScroll,
+    onScrollBeginDrag,
+    onTouchStart,
+  } = useTimelineScroll({
     timeBounds: hasTimeline ? timeBounds : null,
     dayDate: days[selectedDay]?.date,
     timeZone: resolveFestivalTimeZone(currentFestival),
@@ -102,6 +114,8 @@ export default function ScheduleTimelineView({
     // An active filter forces the panel open, also one saved from an earlier launch.
     filtersOpenedByHand: filtersOpen && !mineActive && !stageFilterActive && !genreFilterActive,
   });
+  const bodyOpacity = useFirstShow(hidden, showLate);
+  const haptics = useHaptics();
   // The lineup can hold hundreds of acts; a swipe to the next stage must not render them again.
   const lineup = useMemo(() => <AnnouncedLineup model={announced} hPad={hPad} />, [announced, hPad]);
   const { scrolled, onScroll: onEdgeScroll, onContentSizeChange } = useScrollEdge();
@@ -120,6 +134,7 @@ export default function ScheduleTimelineView({
         onMomentumScrollEnd={onEdgeScroll}
         onContentSizeChange={onContentSizeChange}
         onScrollBeginDrag={onScrollBeginDrag}
+        onTouchStart={onTouchStart}
         // The stage strip sticks. The empty view after the timeline pushes it away again, so it
         // never names one stage above the TBA list or the lineup.
         stickyHeaderIndices={hasTimeline ? [1, 3] : undefined}
@@ -136,6 +151,8 @@ export default function ScheduleTimelineView({
         {hasTimeline ? (
           <TimelineStageStrip
             columns={columns}
+            opacity={bodyOpacity}
+            onDotTap={haptics.select}
             visibleStages={visibleStages}
             timedSets={timedSets}
             timeBounds={timeBounds}
@@ -148,7 +165,7 @@ export default function ScheduleTimelineView({
           />
         ) : null}
         {hasTimeline ? (
-          <View style={styles.timelineBody}>
+          <Animated.View style={[styles.timelineBody, { opacity: bodyOpacity }]}>
             <TimelineView
               columns={columns}
               visibleStages={visibleStages}
@@ -164,7 +181,7 @@ export default function ScheduleTimelineView({
               carouselRef={carouselRef}
               onRowsHeight={onRowsHeight}
             />
-          </View>
+          </Animated.View>
         ) : null}
         {hasTimeline ? <View /> : null}
         {hasTimeline ? null : scheduleColdLoading ? (
@@ -180,7 +197,11 @@ export default function ScheduleTimelineView({
         {lineup}
       </ScrollView>
       {hasTimeline && nowIndicator !== null ? (
-        <TimelineNowButton onPress={scrollToNow} bottomInset={scheduleViewportBottomInset} />
+        <TimelineNowButton
+          shown={!nowInView && !hidden}
+          onPress={() => scrollToNow()}
+          bottomInset={scheduleViewportBottomInset}
+        />
       ) : null}
     </>
   );

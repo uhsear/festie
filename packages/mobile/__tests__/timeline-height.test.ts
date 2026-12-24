@@ -25,7 +25,7 @@ describe('mobile timeline height (FND-025)', () => {
     expect(timeline()).not.toMatch(/minHeight: Math\.round\(windowHeight/);
     expect(timeline()).toContain('<View style={{ height: totalHeight }}>');
     expect(timeline()).not.toContain('carouselList');
-    expect(page()).toContain('<View style={styles.timelineBody}>');
+    expect(page()).toContain('<Animated.View style={[styles.timelineBody, { opacity: bodyOpacity }]}>');
     expect(page()).not.toMatch(/\{ height: /);
   });
   it('pads the end of the page, so the last set clears the tab bar', () => {
@@ -44,7 +44,7 @@ describe('mobile timeline height (FND-025)', () => {
     // Child 0 is the controls, 1 the strip, 2 the timeline, 3 the empty view that pushes the strip away.
     expect(page()).toContain('stickyHeaderIndices={hasTimeline ? [1, 3] : undefined}');
     expect(page()).toMatch(
-      /\{controls\}<\/View>\s*\{hasTimeline \? \(\s*<TimelineStageStrip\b[^]*?\) : null\}\s*\{hasTimeline \? \(\s*<View style=\{styles\.timelineBody\}>[^]*?\) : null\}\s*\{hasTimeline \? <View \/> : null\}/,
+      /\{controls\}<\/View>\s*\{hasTimeline \? \(\s*<TimelineStageStrip\b[^]*?\) : null\}\s*\{hasTimeline \? \(\s*<Animated\.View style=\{\[styles\.timelineBody, \{ opacity: bodyOpacity \}\]\}>[^]*?\) : null\}\s*\{hasTimeline \? <View \/> : null\}/,
     );
   });
   it('docks the TBA list below the timeline in the page scroll', () => {

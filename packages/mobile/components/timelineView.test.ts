@@ -1,8 +1,225 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { afterAll, beforeEach, vi } from 'vitest';
 
-// Source-level guards: mobile tests run in plain node with no RN render harness.
+// Mobile tests run in plain node with no RN renderer, so the scroll hook runs as a plain function with small
+// state, refs and effects. Here every render runs every effect again, after its cleanup.
+const h = vi.hoisted(() => ({
+  states: [] as unknown[],
+  refs: [] as { current: unknown }[],
+  cleanups: [] as (() => void)[],
+  queue: [] as (() => void | (() => void))[],
+  s: 0,
+  r: 0,
+  now: 50 as number | null,
+  scrollToNow: vi.fn(),
+}));
+vi.mock('react', async (original) => ({
+  ...(await original<object>()),
+  useCallback: (fn: unknown) => fn,
+  useRef: (initial: unknown) => (h.refs[h.r++] ??= { current: initial }),
+  useState: (initial: unknown) => {
+    const i = h.s++;
+    if (!(i in h.states)) h.states[i] = initial;
+    return [h.states[i], (next: unknown) => void (h.states[i] = next)];
+  },
+  useEffect: (run: () => void) => h.queue.push(run),
+}));
+vi.mock('react-native', () => ({ Animated: {}, View: 'View', Text: 'Text' }));
+vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
+vi.mock('@festie/shared/stores', () => ({}));
+vi.mock('@festie/shared/hooks', () => ({}));
+vi.mock('../hooks/useTokens', () => ({ MAX_FONT_SCALE: 1.4, makeStyles: () => () => ({}) }));
+vi.mock('../hooks/useNow', () => ({}));
+vi.mock('../hooks/useNowIndicator', () => ({
+  useNowIndicator: () => ({ nowIndicator: h.now, scrollToNow: h.scrollToNow }),
+}));
+vi.mock('../hooks/useReduceMotion', () => ({}));
+vi.mock('../hooks/useQuickPick', () => ({}));
+vi.mock('../lib/conceptIcons', () => ({}));
+vi.mock('../lib/prioritySymbol', () => ({}));
+vi.mock('../lib/tabRole', () => ({}));
+vi.mock('./AppPressable', () => ({ default: 'AppPressable' }));
+vi.mock('./ClashHatch', () => ({ default: 'ClashHatch' }));
+vi.mock('./ClashChip', () => ({ default: 'ClashChip' }));
+
+const {
+  carouselPlace,
+  hidesUntilPlaced,
+  nowLineInView,
+  restingStage,
+  stageRestOffsets,
+  useTimelineScroll: timelineScroll,
+} = await import('./TimelineView');
+
+// Source-level guards.
 const read = (f: string) => readFileSync(join(__dirname, f), 'utf8');
+
+const BOUNDS = { minMin: 840, maxMin: 1440, totalSlots: 40 };
+const CONTROLS_H = 100;
+let frames: Map<number, () => void>;
+const nextFrame = () => {
+  const due = [...frames.values()];
+  frames.clear();
+  due.forEach((run) => run());
+};
+
+function render(options: { autoScroll?: boolean; filtersOpenedByHand?: boolean } = {}) {
+  Object.assign(h, { s: 0, r: 0, queue: [] });
+  const out = timelineScroll({
+    timeBounds: BOUNDS,
+    dayDate: 'fri',
+    scrollRef: { current: { scrollTo: () => {} } } as never,
+    controlsRef: { current: { offsetHeight: CONTROLS_H } } as never,
+    controlsH: CONTROLS_H,
+    viewportH: 344,
+    autoScroll: true,
+    filtersOpenedByHand: false,
+    ...options,
+  });
+  h.cleanups.forEach((run) => run());
+  h.cleanups = h.queue.map((run) => run()).filter((stop) => typeof stop === 'function');
+  return out;
+}
+
+beforeEach(() => {
+  Object.assign(h, { states: [], refs: [], cleanups: [], now: 50 });
+  h.scrollToNow.mockClear();
+  frames = new Map();
+  let id = 0;
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
+    frames.set(++id, run);
+    return id;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (gone: number) => frames.delete(gone));
+});
+afterAll(() => vi.unstubAllGlobals());
+
+describe('the first jump to NOW is not seen', () => {
+  it.each([
+    ['on the live day', 50, true, null, true],
+    ['on another day', null, true, null, false],
+    ['while search is open', 50, false, null, false],
+    ['after a touch', 50, true, 'touched', false],
+    ['after the time limit', 50, true, 'late', false],
+    ['after the jump', 50, true, 'placed', false],
+  ] as const)('%s', (_name, now, autoScroll, reveal, hidden) => {
+    expect(hidesUntilPlaced(now, autoScroll, reveal)).toBe(hidden);
+  });
+
+  it('jumps without an animation, and shows the page a frame later', () => {
+    expect(render().hidden).toBe(true);
+    render().onRowsHeight(0);
+    render();
+    nextFrame();
+    expect(h.scrollToNow.mock.calls).toEqual([[false]]);
+    expect(h.states).not.toContain('placed');
+    nextFrame();
+    expect(render().hidden).toBe(false);
+  });
+
+  it('shows the page, without a jump, when NOW is on the screen already', () => {
+    h.now = 0;
+    render().onRowsHeight(0);
+    render().onScroll({ nativeEvent: { contentOffset: { y: CONTROLS_H } } } as never);
+    render();
+    nextFrame();
+    nextFrame();
+    expect(render().hidden).toBe(false);
+    expect(h.scrollToNow).not.toHaveBeenCalled();
+  });
+
+  it('animates a jump that comes after the time limit, because the page is on show by then', () => {
+    render().showLate();
+    render().onRowsHeight(0);
+    expect(render().hidden).toBe(false);
+    nextFrame();
+    expect(h.scrollToNow.mock.calls).toEqual([[true]]);
+  });
+
+  it('never jumps after a touch on the hidden page', () => {
+    render().onTouchStart();
+    render().onRowsHeight(0);
+    expect(render().hidden).toBe(false);
+    nextFrame();
+    expect(h.scrollToNow).not.toHaveBeenCalled();
+  });
+
+  it('stays on show once it was, also when NOW reaches the day or search closes', () => {
+    render({ autoScroll: false });
+    expect(render().hidden).toBe(false);
+  });
+
+  it('does not wait on filters that the person opened', () => {
+    expect(render({ filtersOpenedByHand: true }).hidden).toBe(false);
+  });
+});
+
+describe('the Now button', () => {
+  it.each([
+    ['above the visible part', 99, false],
+    ['on its first point', 100, true],
+    ['on its last point', 400, true],
+    ['below it', 401, false],
+  ])('knows the NOW line %s', (_name, nowY, inView) => {
+    expect(nowLineInView(nowY, 100, 300)).toBe(inView);
+  });
+
+  it('follows the page scroll', () => {
+    render().onRowsHeight(0);
+    const at = (y: number) => {
+      render().onScroll({ nativeEvent: { contentOffset: { y } } } as never);
+      return render().nowInView;
+    };
+    // NOW is halfway down 40 rows of 22 pt, and the strip takes 44 of the 344 pt.
+    expect(at(0)).toBe(false);
+    expect(at(CONTROLS_H + 440)).toBe(true);
+    expect(at(CONTROLS_H + 441)).toBe(false);
+  });
+});
+
+describe('the phone carousel', () => {
+  // 411 dp: 360 pt columns, 8 pt apart, with 12 pt at both ends.
+  const offsets = stageRestOffsets(3, 368, 24 + 3 * 368 - 8 - 411);
+
+  it('rests the last stage where the content ends', () => {
+    expect(offsets).toEqual([0, 368, 709]);
+    // One stage is narrower than the screen.
+    expect(stageRestOffsets(1, 368, -27)).toEqual([0]);
+  });
+
+  it('names a stage only at rest, so a swipe changes the page once', () => {
+    const passed = [0, 12, 184, 300, 360, 367.6].map((x) => restingStage(offsets, x));
+    expect(passed).toEqual([0, -1, -1, -1, -1, 1]);
+    expect(restingStage(offsets, 709.3)).toBe(2);
+  });
+
+  it.each([
+    ['a wide window that turns narrow starts at the first stage', { wasWide: true, wide: false, page: 2, lastPage: 2 }, 0, 0],
+    ['a narrow window that turns wide keeps its page', { wasWide: false, wide: true, page: 1, lastPage: 1 }, 1, 368],
+    ['a filter that shrinks the list goes to the last page left', { wasWide: false, wide: false, page: 5, lastPage: 2 }, 2, 709],
+    ['a narrow window keeps its stage', { wasWide: false, wide: false, page: 1, lastPage: 2 }, 1, 368],
+    ['a wide window that stays wide keeps its page', { wasWide: true, wide: true, page: 1, lastPage: 3 }, 1, 368],
+    ['a wide filter that shrinks the list goes to the last page left', { wasWide: true, wide: true, page: 3, lastPage: 2 }, 2, 736],
+  ])('%s', (_name, change, page, offset) => {
+    expect(carouselPlace({ ...change, pageStride: 368, restOffsets: offsets })).toEqual({ page, offset });
+  });
+
+  it('moves the page, the stage names and the list together to that place', () => {
+    const src = read('TimelineView.tsx');
+    expect(src).toMatch(
+      /\}\);\s*wasWideRef\.current = wide;\s*setActivePage\(page\);\s*scrollX\.setValue\(offset\);\s*carouselRef\.current\?\.scrollToOffset\(\{ offset, animated: false \}\);/,
+    );
+  });
+
+  it('leaves the page to the scroll after a dot tap, except where no scroll is seen', () => {
+    const src = read('TimelineView.tsx');
+    expect(src).toContain('if (wide || reduceMotion) setActivePage(');
+    expect(src).toContain('snapToOffsets={wide ? undefined : restOffsets}');
+    expect(src).toContain('const StageColumn = memo(function StageColumn(');
+    expect(src).toContain('sets={setsByStage.get(item.id) ?? NO_SETS}');
+  });
+});
 
 describe('mobile TimelineView', () => {
   const src = read('TimelineView.tsx');

@@ -43,6 +43,11 @@ export function resetAccountStores(): void {
     ownerId: undefined,
   });
   useFollowStore.setState({ festivalIds: [], loaded: false });
+  // Picks and crew were saved for the old account. The other downloaded sections are public.
+  const unsaved = { status: 'idle' as const, syncedAt: null };
+  useOfflineReadinessStore.setState(({ byFestival }) => ({
+    byFestival: Object.fromEntries(Object.entries(byFestival).map(([id, r]) => [id, { ...r, picks: unsaved, crew: unsaved }])),
+  }));
   useModerationStore.setState({ blockedUserIds: [], blockedUsers: [], loaded: false });
   // The ratings cache is keyed by festival, not user, so user A's crowd/crew ratings
   // must not paint under user B.

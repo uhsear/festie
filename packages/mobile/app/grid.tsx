@@ -76,6 +76,7 @@ import { fitStageColumns, MULTI_COLUMN_W } from '../lib/compareColumns';
 import { cellTitleLines, microLineHeight } from '../lib/gridCellText';
 import { priorityIconName } from '../lib/prioritySymbol';
 import { useNow } from '../hooks/useNow';
+import { useFirstShow } from '../hooks/useNowIndicator';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useAnnouncedLineup } from '@festie/shared/hooks/useAnnouncedLineup';
 import { useQuickPick } from '../hooks/useQuickPick';
@@ -89,6 +90,7 @@ import ClashHatch from '../components/ClashHatch';
 import ClashChip from '../components/ClashChip';
 import FreshnessChip from '../components/FreshnessChip';
 import TBASection from '../components/TBASection';
+import { NowButtonFade, nowLineInView, useReveal } from '../components/TimelineView';
 import AnnouncedLineup from '../components/AnnouncedLineup';
 import OtherDayMatches from '../components/OtherDayMatches';
 import ScheduleDayChips from '../components/ScheduleDayChips';
@@ -124,11 +126,13 @@ const NO_SETS: FestivalSet[] = [];
  * The two scroll offsets, and the label transforms they drive on the native thread. Made once per
  * screen: a new transform node on each render makes Animated detach and attach the labels mid-swipe.
  * bodyY is the last vertical offset JavaScript heard; an Animated.Value has no way to read one.
+ * watchBodyY runs its callback on every new one, and returns the way to stop.
  */
 function createGridScroll() {
   const x = new Animated.Value(0);
   const y = new Animated.Value(0);
   let bodyY = 0;
+  let heard = () => {};
   return {
     x,
     y,
@@ -137,11 +141,19 @@ function createGridScroll() {
     getBodyY: () => bodyY,
     setBodyY: (next: number) => {
       bodyY = next;
+      heard();
+    },
+    watchBodyY: (onChange: () => void) => {
+      heard = onChange;
+      return () => {
+        heard = () => {};
+      };
     },
     onBodyScroll: Animated.event([{ nativeEvent: { contentOffset: { y } } }], {
       useNativeDriver: true,
       listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
         bodyY = e.nativeEvent.contentOffset.y;
+        heard();
       },
     }),
   };
@@ -359,6 +371,14 @@ export default function GridScreen() {
     scroll.y.setValue(0);
     scroll.setBodyY(0);
   }, [gridShown, scroll]);
+  // The first jump to NOW is not seen. A touch before it cancels it.
+  const { hidden: bodyHidden, setReveal } = useReveal(nowPx, true);
+  const bodyOpacity = useFirstShow(bodyHidden, useCallback(() => setReveal('late'), [setReveal]));
+  const onBodyTouch = () => {
+    if (!bodyHidden) return;
+    didAutoScroll.current = true;
+    setReveal('touched');
+  };
   // A new day starts uncentred, so today re-centres on NOW when the user comes back to it.
   useEffect(() => {
     didAutoScroll.current = false;
@@ -370,7 +390,9 @@ export default function GridScreen() {
     // Set now: the size change of a shorter day can arrive before the scroll event, and it reads this offset.
     scroll.setBodyY(target);
     bodyScrollRef.current?.scrollTo({ y: target, animated: false });
-  }, [nowPx, bodyH, scroll]);
+    // A frame after the jump, so the fade never shows the old offset.
+    requestAnimationFrame(() => setReveal('placed'));
+  }, [nowPx, bodyH, scroll, setReveal]);
 
   const changeZoom = useCallback(
     (next: number) => {
@@ -394,6 +416,19 @@ export default function GridScreen() {
     scroll.setBodyY(y);
     bodyScrollRef.current?.scrollTo({ y, animated: false });
   }, [pxPerMin, bounds, bodyH, scroll]);
+
+  // The Now button shows only while the NOW line is outside the visible part.
+  const [nowInView, setNowInView] = useState(true);
+  useEffect(() => {
+    if (nowPx == null || bodyH === 0) return;
+    const check = () => setNowInView(nowLineInView(nowPx, scroll.getBodyY(), bodyH));
+    const id = requestAnimationFrame(check);
+    const stop = scroll.watchBodyY(check);
+    return () => {
+      cancelAnimationFrame(id);
+      stop();
+    };
+  }, [nowPx, bodyH, scroll]);
 
   // ── PNG export (replicates wrap.tsx's off-screen captureRef pipeline) ──
   const [sharing, setSharing] = useState(false);
@@ -801,11 +836,11 @@ export default function GridScreen() {
         <EndFade visible={firstCol + (wide ? fit.visible : Math.ceil((windowW - gutterW) / colW)) < visibleStages.length} chevron />
       </View>
       <View style={styles.bodyRow}>
-        <View
+        <Animated.View
           // Decorative: each set tile names its own times.
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={[styles.gutterStrip, { width: gutterW }]}
+          style={[styles.gutterStrip, { width: gutterW, opacity: bodyOpacity }]}
         >
           <Animated.View
             style={[styles.gutter, { width: gutterW, height: totalH + bodyPadBottom, transform: [{ translateY: scroll.up }] }]}
@@ -825,10 +860,12 @@ export default function GridScreen() {
               </Text>
             ) : null}
           </Animated.View>
-        </View>
+        </Animated.View>
         <Animated.ScrollView
           ref={bodyScrollRef}
           style={styles.body}
+          // Never transparent itself: iOS gives no touch to a view with opacity 0.
+          onTouchStart={onBodyTouch}
           showsVerticalScrollIndicator
           scrollEventThrottle={16}
           onScroll={scroll.onBodyScroll}
@@ -838,6 +875,7 @@ export default function GridScreen() {
         >
           <Animated.ScrollView
             ref={colsScrollRef}
+            style={{ opacity: bodyOpacity }}
             horizontal
             showsHorizontalScrollIndicator
             snapToInterval={colW}
@@ -866,16 +904,18 @@ export default function GridScreen() {
           </Animated.ScrollView>
         </Animated.ScrollView>
         {nowPx != null ? (
-          <AppPressable
-            style={[styles.fab, { backgroundColor: t.colors.accent.aqua, bottom: t.spacing[5] + bodyPadBottom }]}
-            onPress={() => bodyScrollRef.current?.scrollTo({ y: Math.max(0, nowPx - bodyH / 2), animated: !reduceMotion })}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel={COPY.jumpToNow.a11y}
-          >
-            <Ionicons name={CONCEPT_IONICON.jumpToNow} size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
-            <Text style={styles.fabText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COPY.jumpToNow.label}</Text>
-          </AppPressable>
+          <NowButtonFade shown={!nowInView}>
+            <AppPressable
+              style={[styles.fab, { backgroundColor: t.colors.accent.aqua, bottom: t.spacing[5] + bodyPadBottom }]}
+              onPress={() => bodyScrollRef.current?.scrollTo({ y: Math.max(0, nowPx - bodyH / 2), animated: !reduceMotion })}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={COPY.jumpToNow.a11y}
+            >
+              <Ionicons name={CONCEPT_IONICON.jumpToNow} size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
+              <Text style={styles.fabText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COPY.jumpToNow.label}</Text>
+            </AppPressable>
+          </NowButtonFade>
         ) : null}
       </View>
       {untimedSets.length > 0 || lineupHasRows ? (
