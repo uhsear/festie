@@ -169,6 +169,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `formatTime` | `packages/shared/src/utils/format.ts` | Turns an HH:MM string into a 12-hour label for the UI. | `packages/web/src/components/account/NotificationSection.tsx` |
+| `formatSetTimeRange / spokenSetTimeRange` | `packages/shared/src/utils/scheduleFormat.ts` | The one start to end text of a set, on every row, tile and sheet ("1–2:25 PM"), and the same times for a spoken label ("1:00 PM to 2:25 PM"). | `packages/mobile/components/SetCardMobile.tsx` |
 | `formatClock12 (backend)` | `lib/time-zone.ts` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts` |
 | `scheduleFormat helpers` | `packages/shared/src/utils/scheduleFormat.ts` | Formats countdowns, durations and start-time order for schedule views and images. | `packages/shared/src/utils/myDay.ts` |
 | `meetAtFromWallInput / meetAtToWallInput / meetingTimeDisplay` | `packages/shared/src/utils/meetingTime.ts` | Converts between festival wall time inputs and stored ISO meet-at times. | `packages/web/src/components/crew/MeetingPointsTab.tsx` |

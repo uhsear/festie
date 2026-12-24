@@ -4,6 +4,7 @@ import { useFestival } from '@festie/shared/hooks';
 import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import {
   artistDisplayName,
+  formatSetTimeRange,
   formatTime,
   fmtDurationMinutes,
   fmtZonedClock,
@@ -52,8 +53,7 @@ export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading,
             onClick={() => onOpenSet(set)}
           />
           <span className="text-xs text-text-muted font-semibold tabular-nums min-w-[100px]">
-            {formatTime(set.startTime)}
-            {set.endTime ? ` – ${formatTime(set.endTime)}` : ''}
+            {formatSetTimeRange(set)}
           </span>
           <span className="flex-1 basis-40 text-sm font-bold min-w-[10rem] break-words">
             <ArtistName set={set} separator={b2bSeparator} />

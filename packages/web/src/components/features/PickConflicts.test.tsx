@@ -43,7 +43,7 @@ vi.mock('@festie/shared/hooks', () => ({
 
 vi.mock('@festie/shared/utils', () => ({
   artistDisplayName: vi.fn((set: { artist?: string }) => set.artist || 'Unknown'),
-  formatTime: vi.fn((t: string) => t),
+  formatSetTimeRange: (set: { startTime?: string; endTime?: string }) => `${set.startTime}–${set.endTime}`,
   fmtDurationMinutes: (m: number) => `${m} min`,
   resolveStageColor: (c: string | null | undefined, fallback: string) => c || fallback,
 }));

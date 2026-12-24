@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { View, Text, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet, Priority, Stage, Festival } from '@festie/shared/types';
-import { artistDisplayName, groupUntimedByStage, setTimeRangeLabel } from '@festie/shared/utils';
+import { artistDisplayName, groupUntimedByStage, setTimeRangeLabel, spokenSetTimeRange } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { useOtherPicks } from '@festie/shared/hooks';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -77,7 +77,7 @@ function TBACard({
         onPress={() => onOpenDetail(set)}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel={`${name}${stageName ? ' at ' + stageName : ''}, ${timeRange ?? COPY.tba.time}`}
+        accessibilityLabel={`${name}${stageName ? ' at ' + stageName : ''}, ${timeRange ? spokenSetTimeRange(set) : COPY.tba.time}`}
         {...artistOpenActions(set, b2bSeparator)}
       >
         <ArtistName set={set} separator={b2bSeparator} textStyle={styles.cardArtist} numberOfLines={2} />

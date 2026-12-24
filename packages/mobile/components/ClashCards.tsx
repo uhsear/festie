@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { useClashResolver, useFestival, useFestivalReadOnly, type ClashResolution } from '@festie/shared/hooks';
-import { artistDisplayName, fmtDurationMinutes, formatTime } from '@festie/shared/utils';
+import { artistDisplayName, fmtDurationMinutes, formatSetTimeRange, formatTime, spokenSetTimeRange } from '@festie/shared/utils';
 import type { ConflictGroup } from '@festie/shared/utils';
 import { durationEffects, spring } from '@festie/shared/tokens';
 import { COPY, PRIORITY_SYMBOLS, clashChip, clashCount } from '@festie/shared/constants';
@@ -302,10 +302,9 @@ function ClashCard({
         {group.picks.map((pick) => {
           const recommended = pick.set.id === group.recommendedKeepId;
           const name = artistDisplayName(pick.set, separator);
-          const start = pick.set.startTime ? formatTime(pick.set.startTime) : 'TBA';
-          const timeRange = pick.set.endTime ? `${start} – ${formatTime(pick.set.endTime)}` : start;
           const stage = getStageName(pick.set.stageId) || pick.set.stageName || '';
-          const caption = [recommended ? COPY.clash.suggested : '', timeRange, stage].filter(Boolean).join(' · ');
+          const caption = (time: string) =>
+            [recommended ? COPY.clash.suggested : '', time || 'TBA', stage].filter(Boolean).join(' · ');
           return (
             // Keep sits beside the details pressable: nested inside it, VoiceOver could not reach Keep.
             <ActRow
@@ -318,7 +317,7 @@ function ClashCard({
                 activeOpacity={0.8}
                 onPress={() => router.push(`/set/${pick.set.id}`)}
                 accessibilityRole="button"
-                accessibilityLabel={`Open details for ${name}, ${PRIORITY_SYMBOLS[pick.priority].short}, ${caption}`}
+                accessibilityLabel={`Open details for ${name}, ${PRIORITY_SYMBOLS[pick.priority].short}, ${caption(spokenSetTimeRange(pick.set))}`}
                 {...artistOpenActions(pick.set, separator)}
               >
                 <PriorityIcon priority={pick.priority} size={t.iconSize.xs} color={priorityColor(t, pick.priority)} filled />
@@ -331,7 +330,7 @@ function ClashCard({
                     <ArtistNameRuns set={pick.set} separator={separator} />
                   </Text>
                   <Text style={styles.clashActWhen} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                    {caption}
+                    {caption(formatSetTimeRange(pick.set))}
                   </Text>
                 </View>
               </AppPressable>

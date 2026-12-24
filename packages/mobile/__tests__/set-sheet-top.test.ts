@@ -37,7 +37,8 @@ describe('set sheet top', () => {
     expect(styles).toMatch(/scrolledLine: \{\s*position: 'absolute',/);
     // Only the name may shorten, and a screen reader still gets the date.
     expect(flat).toContain('<Text style={[styles.time, styles.scrolledArtist]} numberOfLines={1}');
-    expect(sheet).toContain('nameScrolledOff ? `${artistName}, ${whenLine}` : whenLine');
+    expect(sheet).toContain('nameScrolledOff ? `${artistName}, ${spokenWhen}` : spokenWhen');
+    expect(sheet).toContain('const spokenWhen = whenLine.replace(timeRange, (set && spokenSetTimeRange(set)) || timeRange);');
   });
 
   it('puts the Spotify logo directly after the artist row', () => {

@@ -74,7 +74,7 @@ const set = {
   createdAt: '',
   updatedAt: '',
 } as never;
-const RANGE = '2:00 PM – 3:00 PM';
+const RANGE = '2–3 PM';
 
 describe('set rows show start - end', () => {
   it('SetCard', () => {
@@ -85,6 +85,7 @@ describe('set rows show start - end', () => {
   it('PicksPlanRow', () => {
     render(React.createElement(PicksPlanRow, { set, hasClash: false }));
     expect(screen.getByText(RANGE)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Odesza, 2:00 PM to 3:00 PM/ })).toBeInTheDocument();
   });
 
   it('crew plan up-next row', () => {

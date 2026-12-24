@@ -134,10 +134,10 @@ describe('TBASection', () => {
   it('shows the real time of a timed set on an unknown stage and does not claim times are missing', () => {
     const timed = { ...mk('a', 'gone'), startTime: '21:00', endTime: '22:30' } as FestivalSet;
     renderTba([timed]);
-    expect(screen.getByText('9pm to 10:30pm')).toBeTruthy();
+    expect(screen.getByText('9–10:30 PM')).toBeTruthy();
     expect(screen.getByText('Stage not set yet')).toBeTruthy();
     expect(screen.queryByText('Times not announced yet')).toBeNull();
-    expect(screen.getByRole('button', { name: /9pm to 10:30pm/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /9:00 PM to 10:30 PM/ })).toBeTruthy();
   });
 
   it('lists the crew who picked a set with their photo or initials', () => {

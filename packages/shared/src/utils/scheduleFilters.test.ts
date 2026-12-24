@@ -345,7 +345,7 @@ describe('splitDaySets', () => {
 
 describe('setTimeRangeLabel', () => {
   it('formats a set with both times and returns null otherwise', () => {
-    expect(setTimeRangeLabel({ startTime: '21:00', endTime: '22:30' })).toBe('9pm to 10:30pm');
+    expect(setTimeRangeLabel({ startTime: '21:00', endTime: '22:30' })).toBe('9–10:30 PM');
     expect(setTimeRangeLabel({ startTime: '21:00', endTime: '' })).toBeNull();
     expect(setTimeRangeLabel({ startTime: '', endTime: '' })).toBeNull();
   });

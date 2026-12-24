@@ -6,7 +6,7 @@ import { useFestival, useFestivalReadOnly, useClashResolver } from '@festie/shar
 import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { Priority } from '@festie/shared/types';
 import { ClashMark } from '../ui/ClashHatch';
-import { artistDisplayName, formatTime, fmtDurationMinutes } from '@festie/shared/utils';
+import { artistDisplayName, formatSetTimeRange, fmtDurationMinutes } from '@festie/shared/utils';
 import type { ConflictGroup, ConflictPick } from '@festie/shared/utils';
 import StageBadge from '../ui/StageBadge';
 import PriorityIcon from '../ui/PriorityIcon';
@@ -135,9 +135,7 @@ export default function PickConflicts({ groups }: { groups: ConflictGroup[] }) {
                 const stageName = getStageName(pick.set.stageId) || pick.set.stageName || '';
                 const stageColor = getStageColor(pick.set.stageId);
                 const chip = PRIORITY_CHIP[pick.priority];
-                const startLabel = pick.set.startTime ? formatTime(pick.set.startTime) : 'TBA';
-                const endLabel = pick.set.endTime ? formatTime(pick.set.endTime) : '';
-                const timeRange = endLabel ? `${startLabel} – ${endLabel}` : startLabel;
+                const timeRange = formatSetTimeRange(pick.set) || 'TBA';
 
                 return (
                   <li

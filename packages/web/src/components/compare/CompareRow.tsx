@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { Link } from '@tanstack/react-router';
-import { artistDisplayName, formatTime } from '@festie/shared/utils';
+import { artistDisplayName, formatSetTimeRange } from '@festie/shared/utils';
 import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -42,10 +42,7 @@ export default memo(function CompareRow({
   onAdd,
 }: CompareRowProps) {
   const theme = useUIStore((s) => s.theme);
-  const start = formatTime(set.startTime);
-  const end = formatTime(set.endTime);
-  // A set with no start is TBA; one with no end shows its start alone.
-  const timeRange = start ? (end ? `${start}–${end}` : start) : 'TBA';
+  const timeRange = formatSetTimeRange(set) || 'TBA';
   const pickedCount = columns.filter((c) => picks[c.id]).length;
   const artist = artistDisplayName(set, b2bSeparator);
   return (

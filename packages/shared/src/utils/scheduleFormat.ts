@@ -1,5 +1,5 @@
 import type { FestivalDay, FestivalSet } from '../types/domain';
-import { artistDisplayName, formatTime } from './format';
+import { artistDisplayName, formatTime, formatTimeCompact, formatTimeParts, timeToMinutes } from './format';
 import { logicalDayIndexAt } from './dayOf';
 import { createDateInLocalFrame, festivalStartMinutes, getSetTimeBounds } from './setStatus';
 import type { SetStatusResult } from './setStatus';
@@ -125,14 +125,26 @@ function dayHeading(day: Pick<FestivalDay, 'date' | 'label'>): string {
   return chip.date ? `${chip.label}, ${chip.date}` : chip.label;
 }
 
-/** '3:00 PM – 3:55 PM', or the start alone, or '' with no start. Every set row shows this. */
-export function formatSetTimeRange(set: Pick<FestivalSet, 'startTime' | 'endTime'>): string {
-  const start = formatTime(set.startTime);
-  const end = formatTime(set.endTime);
-  return start && end ? `${start} – ${end}` : start;
+/**
+ * '3–3:55 PM', '11 AM–12:30 PM' or '21:00–22:30', the start alone, or '' with no start. Every set row, tile and
+ * sheet shows this. It is short enough for a grid tile; for a spoken label use spokenSetTimeRange.
+ */
+export function formatSetTimeRange(set: Pick<FestivalSet, 'startTime' | 'endTime'>, locale?: string): string {
+  const start = formatTimeCompact(set.startTime, locale);
+  if (!start || !set.endTime) return start;
+  const { period } = formatTimeParts(set.endTime, locale);
+  // An end at an earlier clock time is the next day, so "8 AM–2 AM" keeps both markers.
+  const shared = period && start.endsWith(` ${period}`) && timeToMinutes(set.endTime) > timeToMinutes(set.startTime);
+  return `${shared ? start.slice(0, -period.length - 1) : start}–${formatTimeCompact(set.endTime, locale)}`;
 }
 
-/** 'Saturday, Nov 7 · 3:00 PM – 3:55 PM · In 2h' */
+/** formatSetTimeRange for a screen reader: '3:00 PM to 3:55 PM', the start alone, or ''. */
+export function spokenSetTimeRange(set: Pick<FestivalSet, 'startTime' | 'endTime'>): string {
+  const start = formatTime(set.startTime);
+  return start && set.endTime ? `${start} to ${formatTime(set.endTime)}` : start;
+}
+
+/** 'Saturday, Nov 7 · 3–3:55 PM · In 2h' */
 export function formatSetWhen(set: FestivalSet, days: FestivalDay[], status: SetStatusResult | null): string {
   const parts: string[] = [];
   const day = typeof set.dayIndex === 'number' ? days[set.dayIndex] : undefined;
