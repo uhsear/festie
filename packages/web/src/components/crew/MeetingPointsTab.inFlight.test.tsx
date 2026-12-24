@@ -141,6 +141,8 @@ describe('MeetingPointsTab edit saved offline', () => {
     renderWithQueryClient(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit meeting point Old' }));
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'New' } });
+    // Opening the form focuses its first field in a real frame; let it run before the mock takes over.
+    await waitFor(() => expect(screen.getByLabelText('Label')).toHaveFocus());
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => {
       run(0);
       return 0;
