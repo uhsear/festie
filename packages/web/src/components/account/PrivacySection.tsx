@@ -126,13 +126,7 @@ export default function PrivacySection() {
       <dl className="space-y-2">
         {rows.map((row) => (
           <div key={row.key} className="flex flex-col gap-0.5 sm:grid sm:grid-cols-[minmax(0,12rem)_1fr] sm:gap-3">
-            <dt className="text-sm font-medium text-text-primary flex items-start gap-2">
-              <span
-                aria-hidden="true"
-                className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${row.active ? 'bg-accent-aqua' : 'bg-transparent'}`}
-              />
-              {row.label}
-            </dt>
+            <dt className="text-sm font-medium text-text-primary">{row.label}</dt>
             <dd className="text-sm text-text-secondary">{row.value}</dd>
           </div>
         ))}

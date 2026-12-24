@@ -136,9 +136,9 @@ export interface MapPlace {
   /** The pin id (stage id, meeting-point id, amenity pin id). */
   id: string;
   kind: MapPlaceKind;
-  /** pin.label */
+  /** pin.label, or a group's stage names */
   name: string;
-  /** 'Stage' | 'Meeting point' | humanizeAmenityType(type), or a group's stage names */
+  /** 'Stage' | 'Meeting point' | humanizeAmenityType(type), or that a group has no locations yet */
   kindLabel: string;
   coord: Coord;
   amenityType?: AmenityType;
@@ -147,13 +147,13 @@ export interface MapPlace {
 }
 
 export function placeFromPin(pin: MapPin): MapPlace {
-  const kindLabel =
-    pin.memberNames?.join(', ') ??
-    (pin.kind === 'stage' ? 'Stage' : pin.kind === 'meeting-point' ? 'Meeting point' : humanizeAmenityType(pin.amenityType ?? ''));
+  const kindLabel = pin.memberNames
+    ? 'Exact locations not announced yet'
+    : pin.kind === 'stage' ? 'Stage' : pin.kind === 'meeting-point' ? 'Meeting point' : humanizeAmenityType(pin.amenityType ?? '');
   return {
     id: pin.id,
     kind: pin.kind,
-    name: pin.label,
+    name: pin.memberNames?.join(', ') ?? pin.label,
     kindLabel,
     coord: { latitude: pin.latitude, longitude: pin.longitude },
     ...(pin.amenityType ? { amenityType: pin.amenityType } : {}),

@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import { useInboxStore, isInboxItemUnread, INBOX_SAVED_NOTICE, type InboxItem } from '@festie/shared/stores/inboxStore';
-import { INBOX_COPY, inboxRowLabel } from '@festie/shared/constants/inboxCopy';
+import { INBOX_COPY, inboxFestivalName, inboxRowLabel } from '@festie/shared/constants/inboxCopy';
 import { NOTIFICATION_SETTINGS_LABEL, timeAgo } from '@festie/shared/utils';
 import { inboxItemHasTarget, openInboxItem } from '../lib/pushTargetPath';
 import ArtistName from '../components/features/ArtistName';
@@ -113,7 +113,7 @@ export default function InboxView() {
                     <span className="block text-sm text-text-secondary [overflow-wrap:anywhere]">{item.body}</span>
                     {/* One meta line, the same shape on every row. */}
                     <span className="block text-xs text-text-secondary [overflow-wrap:anywhere]">
-                      {[ago, item.festivalName].filter(Boolean).join(' · ')}
+                      {[ago, inboxFestivalName(item)].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                   {tappable && <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />}

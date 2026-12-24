@@ -75,6 +75,15 @@ describe('InboxView', () => {
     expect(screen.getByRole('button', { name: /^Third\. Bloom\. [^.]*\. EDC Orlando\.$/ })).toBeTruthy();
   });
 
+  it('leaves the festival out of the meta line and the label when the title names it', () => {
+    setState({
+      items: [{ id: 'w', type: 'wrap_ready', title: 'EDC Orlando: your wrap is ready', body: 'See it.', festivalName: 'EDC Orlando', createdAt: '2026-11-01T10:00:00.000Z', data: { festivalId: 'f1' } }],
+    });
+    render(<InboxView />);
+    expect(screen.getAllByText(/EDC Orlando/)).toHaveLength(1);
+    expect(screen.getByLabelText(/^EDC Orlando: your wrap is ready\. See it\. [^.]*\.$/)).toBeTruthy();
+  });
+
   it('renders a row with no target as plain text, with no button and no chevron', () => {
     setState({
       items: [{ id: 'n', type: 'announcement', title: 'Notice', body: 'Heads up.', createdAt: '2026-11-01T10:00:00.000Z', data: {} }],

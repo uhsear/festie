@@ -144,7 +144,7 @@ function StepRow({
  * Mobile offline-download card (mirror of web's OfflineReadinessCard).
  *
  * One header row (status text, chevron) that stays compact until opened, with
- * the action button on its own row below it; the chevron reveals the description and the per-step list
+ * the action button on its own row below it; a tap on the row reveals the description and the per-step list
  * (schedule / picks / crew / weather / art, plus "Offline map" for festivals
  * with an archive). State comes from `useOfflineDownload`, which also drives
  * the status chips. Once the festival is over or archived, the card is gone:
@@ -207,21 +207,22 @@ export default function OfflineReadinessCard({ festivalId, style }: Props) {
 
   return (
     <View style={[styles.card, style]}>
-      <View style={styles.header}>
+      <AppPressable
+        style={styles.header}
+        onPress={() => setExpanded((v) => !v)}
+        accessibilityRole="button"
+        accessibilityLabel={offlineCardTitle(summary) + sizeNote}
+        accessibilityHint="Show offline download details"
+        accessibilityState={{ expanded }}
+      >
         <View style={styles.statusIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{icon}</View>
         <Text style={styles.statusText} numberOfLines={2}>
           {offlineCardTitle(summary) + sizeNote + '\u00A0'}
         </Text>
-        <AppPressable
-          onPress={() => setExpanded((v) => !v)}
-          accessibilityRole="button"
-          accessibilityLabel="Show offline download details"
-          accessibilityState={{ expanded }}
-          style={styles.chevron}
-        >
+        <View style={styles.chevron} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.muted} />
-        </AppPressable>
-      </View>
+        </View>
+      </AppPressable>
       <Button
         label={offlineActionLabel(summary, offlineMode)}
         size="sm"

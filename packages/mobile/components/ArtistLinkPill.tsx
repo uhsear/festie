@@ -29,7 +29,8 @@ export default function ArtistLinkPill({ label, onPress, accessibilityLabel }: A
   );
 }
 
-const useStyles = makeStyles((t) => ({
+/** Also the look of the Spotify link beside these pills. */
+export const useStyles = makeStyles((t) => ({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

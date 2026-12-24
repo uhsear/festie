@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { INBOX_COPY, inboxBadgeLabel, inboxRowLabel } from './inboxCopy';
+import { INBOX_COPY, inboxBadgeLabel, inboxFestivalName, inboxRowLabel } from './inboxCopy';
 
 describe('inboxCopy', () => {
   it('inboxBadgeLabel caps at 9+', () => {
@@ -21,6 +21,14 @@ describe('inboxCopy', () => {
     expect(inboxRowLabel({ title: 'Shuttle update', body: 'Runs late', festivalName: 'EDC Orlando' }, '1h ago', true)).toBe(
       'Shuttle update. Runs late. 1h ago. EDC Orlando. Unread.',
     );
+  });
+
+  it('names the festival once: not again when the title holds the whole name', () => {
+    const wrap = { title: 'EDC Orlando 2026: your wrap is ready', body: 'See it', festivalName: 'EDC Orlando 2026' };
+    expect(inboxFestivalName(wrap)).toBeNull();
+    expect(inboxRowLabel(wrap, '45d ago', false)).toBe('EDC Orlando 2026: your wrap is ready. See it. 45d ago.');
+    expect(inboxFestivalName({ ...wrap, title: 'EDC Orlando 20…' })).toBe('EDC Orlando 2026');
+    expect(inboxFestivalName({ title: 'Hi' })).toBeNull();
   });
 
   it('does not explain our sending limits', () => {
