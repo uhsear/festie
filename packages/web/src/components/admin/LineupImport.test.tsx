@@ -113,7 +113,7 @@ describe('LineupImport', () => {
     await pasteSampleAndCheck();
     const heading = await screen.findByRole('heading', { name: 'Step 3 of 4: preview' });
     expect(heading).toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Approve' }).parentElement).toHaveClass('sticky');
+    expect(screen.getByRole('button', { name: 'Import' }).parentElement).toHaveClass('sticky');
   });
 
   it('keeps the preview and asks for a re-check when the commit comes back uncommitted', async () => {
@@ -121,10 +121,10 @@ describe('LineupImport', () => {
     api.preview.mockResolvedValue(p);
     api.commit.mockResolvedValue({ committed: false, plan: plan([planRow({ status: 'changed' })], { changed: 1 }) });
     await pasteSampleAndCheck();
-    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Import' }));
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect(useToast().toast).toHaveBeenCalledWith('The lineup changed since your preview. Check the rows again.', 'error');
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument();
     expect(screen.queryByText(/Import done/)).toBeNull();
   });
 
@@ -149,7 +149,7 @@ describe('LineupImport', () => {
     expect(id).toBe('f1');
     expect(body.rows).toHaveLength(3);
     expect(body.rows[1]).toMatchObject({ row: 3, artist: 'Kai b2b Mira', stage: 'Forest', day: 'Friday', startTime: '23:30' });
-    expect(await screen.findByRole('button', { name: 'Approve' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Import' })).toBeEnabled();
   });
 
   it('leaves Update off for a file with no set_id column and offers a banner button for changed rows', async () => {
@@ -172,7 +172,7 @@ describe('LineupImport', () => {
     });
     await userEvent.click(screen.getByRole('button', { name: 'Next: match columns' }));
     await userEvent.click(screen.getByRole('button', { name: 'Check rows' }));
-    await screen.findByRole('button', { name: 'Approve' });
+    await screen.findByRole('button', { name: 'Import' });
     expect(api.preview.mock.calls[0]![1].updateExisting).toBe(true);
     expect(screen.getByLabelText('Update sets that match')).toBeChecked();
     expect(screen.queryByText(/Turn on Update to apply/)).toBeNull();
@@ -190,7 +190,7 @@ describe('LineupImport', () => {
     expect(screen.getByLabelText('Update sets that match')).not.toBeChecked();
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     await userEvent.click(screen.getByRole('button', { name: 'Check rows' }));
-    await screen.findByRole('button', { name: 'Approve' });
+    await screen.findByRole('button', { name: 'Import' });
     expect(api.preview.mock.calls.at(-1)![1].updateExisting).toBe(false);
     expect(screen.getByLabelText('Update sets that match')).not.toBeChecked();
   });
@@ -201,13 +201,13 @@ describe('LineupImport', () => {
     expect(await screen.findByText('Skipped 1')).toBeInTheDocument();
   });
 
-  it('disables Approve when the plan has an error row', async () => {
+  it('disables Import when the plan has an error row', async () => {
     api.preview.mockResolvedValue(
       plan([planRow({ status: 'error', errors: [{ field: 'day', message: 'Unknown day "Fryday".' }] })], { error: 1 }),
     );
     await pasteSampleAndCheck();
     expect(await screen.findByText('Unknown day "Fryday".')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled();
     expect(screen.getByText('Fix or remove the 1 row with errors to continue.')).toBeInTheDocument();
   });
 
@@ -233,7 +233,7 @@ describe('LineupImport', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
     const body = api.preview.mock.calls[1]![1];
     expect(body.rows.find((r: { row: number }) => r.row === 2).day).toBe('Saturday');
-    expect(await screen.findByRole('button', { name: 'Approve' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Import' })).toBeEnabled();
   });
 
   it('shows counts and warnings after a committed import', async () => {
@@ -256,8 +256,8 @@ describe('LineupImport', () => {
       },
     });
     await pasteSampleAndCheck();
-    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
-    expect(await screen.findByText(/Approve import\?/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Import' }));
+    expect(await screen.findByText(/Import lineup\?/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect(await screen.findByText(/Import done. Added 3 sets/)).toBeInTheDocument();
     expect(screen.getByText(/Skipped 2 rows that name another day/)).toBeInTheDocument();
@@ -283,15 +283,57 @@ describe('LineupImport', () => {
     });
     api.undo.mockResolvedValue({ removed: 3, restored: 0, removedStages: 0, removedDays: 0, kept: [] });
     await pasteSampleAndCheck({ onSaved });
-    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Import' }));
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect(onSaved).not.toHaveBeenCalled();
-    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Import' }));
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect(onSaved).toHaveBeenCalledTimes(1);
     await userEvent.click(await screen.findByRole('button', { name: /^Undo import from / }));
     await userEvent.click((await screen.findAllByRole('button', { name: 'Undo import' })).at(-1)!);
     expect(onSaved).toHaveBeenCalledTimes(2);
+  });
+
+  describe('undo while the wizard is open', () => {
+    const undoFromHistory = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: /^Undo import from / }));
+      await userEvent.click((await screen.findAllByRole('button', { name: 'Undo import' })).at(-1)!);
+      expect(api.undo).toHaveBeenCalledTimes(1);
+    };
+    beforeEach(() => {
+      const p = plan([planRow()], { new: 3 });
+      api.preview.mockResolvedValue(p);
+      api.history.mockResolvedValue({
+        festivalName: 'Fest',
+        imports: [
+          { id: 'imp-9', createdAt: '2026-11-01T10:00:00Z', createdBy: 'asir', counts: { created: 3, updated: 0, newStages: 0, newDays: 0 }, undoneAt: null, canUndo: true },
+        ],
+      });
+      api.commit.mockResolvedValue({
+        committed: true,
+        plan: p,
+        result: { importId: 'imp-9', created: 3, updated: 0, unchanged: 0, skipped: 0, newStages: 0, newDays: 0, spotifyMatched: 0, rows: [], warnings: [] },
+      });
+      api.undo.mockResolvedValue({ removed: 3, restored: 0, removedStages: 0, removedDays: 0, kept: [] });
+    });
+
+    it('returns to step 1 when the import on the result panel is undone', async () => {
+      await pasteSampleAndCheck();
+      await userEvent.click(await screen.findByRole('button', { name: 'Import' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+      expect(await screen.findByText(/Import done\./)).toBeInTheDocument();
+      await undoFromHistory();
+      expect(await screen.findByRole('heading', { name: /^Step 1 of 4/ })).toBeInTheDocument();
+      expect(screen.queryByText(/Import done\./)).toBeNull();
+    });
+
+    it('keeps the preview of a new file when an older import is undone', async () => {
+      await pasteSampleAndCheck();
+      await screen.findByRole('heading', { name: 'Step 3 of 4: preview' });
+      await undoFromHistory();
+      expect(screen.getByRole('heading', { name: 'Step 3 of 4: preview' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
+    });
   });
 
   it('undoes the newest import from history', async () => {
@@ -325,13 +367,13 @@ describe('LineupImport', () => {
     expect(await screen.findByText('Poster name kept: Port Zero presents: INFEKT')).toBeInTheDocument();
     expect(screen.getByText(/1 announced act matches no set on the days this import fills/)).toBeInTheDocument();
     expect(screen.getByText('Subtronics (live) (Friday)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
   });
 
   it('shows no unmatched-acts block when the server sends none', async () => {
     api.preview.mockResolvedValue(plan([planRow()], { new: 1 }));
     await pasteSampleAndCheck();
-    await screen.findByRole('button', { name: 'Approve' });
+    await screen.findByRole('button', { name: 'Import' });
     expect(screen.queryByText(/match no set/)).toBeNull();
   });
 
@@ -371,7 +413,7 @@ describe('LineupImport P6', () => {
     expect(body.rows).toEqual([{ row: 1, artist: 'Alok' }, { row: 3, artist: 'Kai b2b Mira' }]);
     expect(body.updateExisting).toBe(false);
     expect(await screen.findByText('Announced')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('button', { name: 'Check as a list of names' })).toBeInTheDocument();
   });
@@ -431,7 +473,7 @@ describe('LineupImport P6', () => {
     expect(api.preview.mock.calls[1]![1].moveDays).toBe(true);
   });
 
-  it('groups the rows and blocks Approve until a Needs choice row has an artist', async () => {
+  it('groups the rows and blocks Import until a Needs choice row has an artist', async () => {
     const choiceRow = planRow({
       row: 3,
       status: 'error',
@@ -450,12 +492,12 @@ describe('LineupImport P6', () => {
     await pasteSampleAndCheck();
     expect(await screen.findByText('New artists (1)')).toBeInTheDocument();
     expect(screen.getByText('Needs choice (1)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled();
 
     await userEvent.selectOptions(screen.getByLabelText('Row 3 artist Nina Kraviz'), 'ar-ru');
     const body = api.preview.mock.calls[1]![1];
     expect(body.rows.find((r: { row: number }) => r.row === 3).artistId).toBe('ar-ru');
-    expect(await screen.findByRole('button', { name: 'Approve' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Import' })).toBeEnabled();
   });
 
   it('offers "Use" and "Create new" for a Did you mean suggestion', async () => {
@@ -481,7 +523,7 @@ describe('LineupImport P6', () => {
       },
     });
     await pasteSampleAndCheck();
-    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Import' }));
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect(await screen.findByText('Row 5, DJ Alpha: Skipped: the file says Saturday, the stored day is Friday.')).toBeInTheDocument();
     expect(screen.getByText(/Announced lineup: 2 added, 0 updated/)).toBeInTheDocument();

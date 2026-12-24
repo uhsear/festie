@@ -155,6 +155,19 @@ describe('ManageFestivalList', () => {
     expect(onNew).toHaveBeenCalled();
   });
 
+  it.each([
+    ['an owner', { role: 'owner' }, 'Edit'],
+    ['an editor', { role: 'editor' }, 'Edit'],
+    ['a viewer', { role: 'viewer' }, 'View'],
+    ['an owner of a paused organization', { role: 'owner', status: 'suspended' }, 'View'],
+  ] as const)('gives %s a visible button that opens the festival', async (_who, over, label) => {
+    const { onOpen } = renderList([festival({})], [org(over)]);
+    const button = screen.getByRole('button', { name: `${label} Draft Fest` });
+    expect(button).toHaveTextContent(label);
+    await userEvent.click(button);
+    expect(onOpen).toHaveBeenCalledWith('f1');
+  });
+
   it('groups festivals by organization for a member of two', () => {
     renderList(
       [festival({ id: 'a', name: 'Alpha Fest' }), festival({ id: 'b', name: 'Beta Fest', organizationId: 'org-b' })],

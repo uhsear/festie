@@ -100,6 +100,26 @@ describe('JoinCrewSheet', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it.each([
+    ['invalid', null],
+    ['expired', null],
+    ['locked', null],
+    ['ready', preview({ memberCount: 30, spotsLeft: 0 })],
+  ])('goes back to the code prompt from a typed code that cannot be used (%s)', (status, shown) => {
+    h.preview = { status, preview: shown };
+    const onTryAnother = vi.fn();
+    render(<JoinCrewSheet code="ABC123" onClose={() => {}} onTryAnother={onTryAnother} />);
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Type an invite code' }));
+    expect(onTryAnother).toHaveBeenCalledOnce();
+  });
+
+  it('keeps Join, with no way back to the prompt, for a typed code that works', () => {
+    render(<JoinCrewSheet code="ABC123" onClose={() => {}} onTryAnother={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Join crew' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Type an invite code' })).toBeNull();
+  });
+
   it.each(['invalid', 'expired', 'locked'])('drops the consent line when the invite is %s', (status) => {
     h.preview = { status, preview: null };
     render(<JoinCrewSheet code="K7XQ2M" onClose={() => {}} />);

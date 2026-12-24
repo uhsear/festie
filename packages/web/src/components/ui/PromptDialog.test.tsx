@@ -163,6 +163,24 @@ describe('PromptDialog', () => {
     });
   });
 
+  it('focuses returnFocusTo on close when the control that opened it is gone', async () => {
+    const opener = document.body.appendChild(document.createElement('button'));
+    const fallback = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    const props = { ...defaultProps, returnFocusTo: () => fallback };
+    const { rerender } = render(<PromptDialog {...props} />);
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus());
+    opener.remove();
+    rerender(<PromptDialog {...props} open={false} />);
+    await waitFor(() => {
+      document.querySelectorAll('[data-state="closed"]').forEach((el) => {
+        fireEvent(el, Object.assign(new Event('animationend', { bubbles: true }), { animationName: getComputedStyle(el).animationName }));
+      });
+      expect(fallback).toHaveFocus();
+    });
+    fallback.remove();
+  });
+
   describe('Paste button', () => {
     const parse = (t: string) => (t.startsWith('code:') ? t.slice(5) : null);
     // fireEvent, not userEvent: userEvent.setup() swaps in its own navigator.clipboard stub.

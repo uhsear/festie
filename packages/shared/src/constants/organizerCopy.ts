@@ -1,5 +1,5 @@
-// The words of the organizer screens on mobile (the /manage mirror). Web reads only the
-// unnamed-set and removed-set names.
+// The words of the organizer screens on mobile (the /manage mirror). Web reads only the QR code
+// and poster words, the unnamed-set and removed-set names, and the Edit and View buttons.
 export const ORGANIZER_COPY = {
   title: 'Manage your festivals',
   loading: 'Loading your organizations…',
@@ -20,6 +20,7 @@ export const ORGANIZER_COPY = {
   retry: 'Try again',
   newFestival: 'New festival',
   edit: 'Edit',
+  view: 'View',
   announcements: 'Announcements',
   sharePublicLink: 'Share public link',
   team: 'Team',
@@ -33,6 +34,7 @@ export const ORGANIZER_COPY = {
   searchFestivals: 'Search festivals',
   searchNoMatch: (query: string) => `No festival matches "${query}".`,
   editA11y: (name: string) => `Edit ${name}`,
+  viewA11y: (name: string) => `View ${name}`,
   announcementsA11y: (name: string) => `Announcements for ${name}`,
   shareA11y: (name: string) => `Share public link to ${name}`,
   shareText: (name: string) => `${name} on Festie`,

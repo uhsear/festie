@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, Linking, type ScrollViewInstance } from 'react-native';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuthStore } from '@festie/shared/stores';
 import { mapErrorToUserMessage, withReauth } from '@festie/shared/services';
 import {
   addManageMember,
@@ -48,6 +49,8 @@ type Pending = { title: string; message: string; done: string; run: () => Promis
 export default function ManageTeamScreen() {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const user = useAuthStore((s) => s.user);
   const { orgId } = useLocalSearchParams<{ orgId?: string }>();
   const { ask, reauthDialog } = useReauthPrompt();
 
@@ -123,6 +126,8 @@ export default function ManageTeamScreen() {
   const suspended = detail.status === 'suspended';
   const canManage = isOwner && detail.status === 'active';
   const owners = detail.members.filter((m) => m.role === 'owner' && m.active).flatMap((m) => (m.name ? [m.name] : []));
+  // The name comes from the store: this screen loads the team once, so its row can predate a name saved in Account.
+  const needsName = !!user && !user.name && detail.members.some((m) => m.userId === user.id);
   const orgId0 = detail.id;
 
   const addMember = async () => {
@@ -182,13 +187,33 @@ export default function ManageTeamScreen() {
           {TEAM_ROLE_TEXT[r]}
         </Text>
       ))}
+      {needsName ? (
+        <>
+          <Text style={styles.body}>{COPY.noDisplayName}</Text>
+          <Button
+            label={COPY.addDisplayName}
+            variant="secondary"
+            size="sm"
+            style={styles.start}
+            onPress={() => router.push({ pathname: '/settings/[section]', params: { section: 'account' } })}
+          />
+        </>
+      ) : null}
       {detail.members.map((m) => {
-        const label = m.name ?? m.email ?? COPY.teammate;
+        const name = m.userId === user?.id ? user.name || m.name : m.name;
+        const label = name ?? m.email ?? COPY.teammate;
         const editable = canChangeTeamMember(canManage, m.role);
         return (
           <View key={m.userId} style={styles.card}>
-            <Text style={styles.cardTitle}>{label}</Text>
-            {m.name && m.email ? <Text style={styles.meta}>{m.email}</Text> : null}
+            <View style={styles.nameLine}>
+              <Text style={[styles.cardTitle, styles.shrink]}>{label}</Text>
+              {m.userId === user?.id ? (
+                <View style={styles.youBadge}>
+                  <Text style={styles.youBadgeText}>{COPY.you}</Text>
+                </View>
+              ) : null}
+            </View>
+            {name && m.email ? <Text style={styles.meta}>{m.email}</Text> : null}
             <Text style={styles.meta}>
               {TEAM_ROLE_LABEL[m.role]}. {COPY.addedBy(m.addedBy, m.active)}
             </Text>
@@ -310,6 +335,10 @@ const useStyles = makeStyles((t) => ({
   label: { ...typeStyle('label', 600), color: t.colors.text.primary },
   card: { borderWidth: 1, borderColor: t.colors.border.default, borderRadius: 12, padding: t.spacing[4], gap: t.spacing[2] },
   cardTitle: { ...typeStyle('body', 600), color: t.colors.text.primary },
+  nameLine: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[2] },
+  shrink: { flexShrink: 1 },
+  youBadge: { paddingHorizontal: t.spacing[2], paddingVertical: 2, borderRadius: t.radii.pill, borderWidth: 1, borderColor: t.colors.accent.aqua },
+  youBadgeText: { ...typeStyle('caption', 700), color: t.colors.accent.aqua },
   meta: { ...typeStyle('caption'), color: t.colors.text.muted },
   body: { ...typeStyle('body'), color: t.colors.text.primary },
   warning: { ...typeStyle('body'), color: t.colors.text.primary },

@@ -99,6 +99,8 @@ describe('invite-pages: renderInviteJoinPage', () => {
     const word = `word-spacing: ${wordSpacing.display}em`;
     assert.ok(/h1 \{[^}]*letter-spacing: 0em/.test(html), 'the h1 is not tracked at -0.02em');
     assert.ok(/\.iv-when \{[^}]*letter-spacing: 0em; word-spacing: 0\.1em/.test(html));
+    // "Happening" at 200% text is wider than the card on a 360 px phone.
+    assert.match(html, /\.iv-when \{[^}]*overflow-wrap: anywhere/);
     assert.ok(/h1 \{[^}]*font-weight: 700[^}]*word-spacing/.test(html), 'the shared h1 rule carries the word spacing');
     assert.ok(html.includes(word));
   });
@@ -109,6 +111,12 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(html.includes('<h1>EDC Orlando</h1>'));
     assert.ok(html.includes('<p class="iv-when">Fri in 9 days</p>'));
     assert.ok(html.includes('<p>Crew: Test Crew</p>'), 'the crew name stays on the page');
+  });
+
+  it('lets the faces and the crew line wrap, so 200% text does not push the page sideways', () => {
+    const html = renderInviteJoinPage({ ...defaultArgs, memberInitials: ['D', 'A', 'B', 'C', 'E'], now: NOW });
+    assert.match(html, /\.iv-crew \{[^}]*flex-wrap: wrap/);
+    assert.match(html, /\.iv-faces \{[^}]*flex-wrap: wrap; max-width: 100%/);
   });
 
   it('shows no faces row content without initials', () => {

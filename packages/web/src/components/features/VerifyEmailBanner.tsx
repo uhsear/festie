@@ -35,7 +35,7 @@ export default function VerifyEmailBanner() {
         <MailWarning className="h-5 w-5 shrink-0 text-accent-amber max-sm:hidden" aria-hidden="true" />
       )}
       <p
-        className={`min-w-[8rem] flex-1 [overflow-wrap:anywhere] max-sm:text-xs max-sm:leading-[18px] ${error ? 'text-text-danger' : 'text-text-secondary'}`}
+        className={`min-w-[8rem] flex-1 [overflow-wrap:anywhere] max-sm:text-xs max-sm:leading-normal ${error ? 'text-text-danger' : 'text-text-secondary'}`}
         role={error ? 'alert' : 'status'}
       >
         {error || (sent ? COPY.verifyBannerSent(user.email) : COPY.verifyBannerBody(user.email))}

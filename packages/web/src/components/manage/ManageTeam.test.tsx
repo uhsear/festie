@@ -1,13 +1,18 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useAuthStore } from '@festie/shared/stores/authStore';
 import type { ManageOrganization, ManageOrganizationDetail } from '@festie/shared/services/organizer';
+import type { User } from '@festie/shared/types';
 import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import ManageTeam from './ManageTeam';
 
 const toast = vi.fn();
 const toastError = vi.fn();
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, hash, children }: { to: string; hash: string; children: React.ReactNode }) => <a href={`${to}#${hash}`}>{children}</a>,
+}));
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError }) }));
 vi.mock('../../hooks/useReauthPrompt', () => ({ useReauthPrompt: () => ({ askPassword: vi.fn(), reauthDialog: null }) }));
 
@@ -51,6 +56,7 @@ const render = (org: ManageOrganization = organization) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useAuthStore.setState({ user: null });
   mockGet.mockResolvedValue(detail());
 });
 
@@ -103,6 +109,48 @@ describe('ManageTeam', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add member' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/manage/organizations/org-a/members', { email: 'new@venue.example', role: 'editor' }));
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('Added.'), 'success');
+    const field = screen.getByPlaceholderText('name@venue.example');
+    expect(field).toHaveValue('');
+    expect(field).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByText('Enter an email address like name@example.com.')).not.toBeInTheDocument();
+  });
+
+  it('marks only the own row and asks a member without a display name to add one', async () => {
+    const member = { active: true, addedBy: 'Festie support', createdAt: '2026-11-01T00:00:00.000Z' };
+    mockGet.mockResolvedValue(
+      detail({
+        role: 'viewer',
+        pending: [],
+        members: [
+          { ...member, userId: 'u1', name: null, role: 'owner' },
+          { ...member, userId: 'u2', name: null, role: 'viewer' },
+        ],
+      }),
+    );
+    useAuthStore.setState({ user: { id: 'u2', username: 'sam' } as User });
+    render({ ...organization, role: 'viewer' });
+    const [other, own] = (await screen.findAllByText('A teammate')).map((el) => el.closest('li')!);
+    expect(within(own!).getByText('You')).toBeInTheDocument();
+    expect(within(other!).queryByText('You')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add it in Account' })).toHaveAttribute('href', '/account#profile');
+
+    // A name saved in Account hides the line and names the own row at once, before the team reloads.
+    act(() => {
+      useAuthStore.setState({ user: { id: 'u2', username: 'sam', name: 'Sam' } as User });
+    });
+    expect(screen.queryByRole('link', { name: 'Add it in Account' })).not.toBeInTheDocument();
+    expect(within(own!).getByText('You')).toBeInTheDocument();
+    expect(within(own!).getByText('Sam')).toBeInTheDocument();
+    expect(within(other!).getByText('A teammate')).toBeInTheDocument();
+  });
+
+  it('does not ask a Festie admin outside the team for a display name', async () => {
+    mockGet.mockResolvedValue(detail({ role: 'admin' }));
+    useAuthStore.setState({ user: { id: 'staff', username: 'staff' } as User });
+    render();
+    expect(await screen.findByText('Sam')).toBeInTheDocument();
+    expect(screen.queryByText('You')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Add it in Account' })).not.toBeInTheDocument();
   });
 
   it('says so when the invitation email could not be sent', async () => {

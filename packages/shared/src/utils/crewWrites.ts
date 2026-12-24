@@ -125,8 +125,12 @@ export function mergeMeetingPointEdit(point: CrewMeetingPoint, edit: UpdateCrewM
 
 /** Confirm copy for deleting a crew. Matches the ON DELETE CASCADE set in migrations. */
 export function deleteCrewConfirmMessage(crewName: string, memberCount: number): string {
-  const who = memberCount === 1 ? 'you' : `all ${memberCount} members`;
-  return `Delete "${crewName}" for ${who}? Its meeting points, polls, packing list, rides, expenses and activity are deleted too. This can't be undone.`;
+  // A sole owner also gets here from Leave crew, so the sentence says why leaving deletes it.
+  const ask =
+    memberCount === 1
+      ? `Delete "${crewName}"? You're the only member, so leaving deletes the crew.`
+      : `Delete "${crewName}" for all ${memberCount} members?`;
+  return `${ask} Its meeting points, polls, packing list, rides, expenses and activity are deleted too. This can't be undone.`;
 }
 
 /** Confirm copy for leaving a crew. */
