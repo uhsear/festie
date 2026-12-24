@@ -200,6 +200,13 @@ describe('Picks deltas (BL-1.1 server half)', { concurrency: 1 }, () => {
     assert.deepEqual((await tablePicks()).table, { 'set-b': 'maybe' });
   });
 
+  test('the refusal of an unknown set names it, so the client can resend the other picks', async () => {
+    const { write, tablePicks } = await setup('delta-unknown-ids');
+    const res = await write('put', { pickDeltas: { 'set-a': 'must', 'gone-1': 'must', 'gone-2': 'maybe', 'gone-3': null } }).expect(400);
+    assert.deepEqual(res.body.error.unknownSetIds, ['gone-1', 'gone-2']);
+    assert.deepEqual((await tablePicks()).table, {});
+  });
+
   test('removing a pick for a set that is not in the lineup is a harmless no-op', async () => {
     const { write, tablePicks } = await setup('delta-unknown-removal');
     await write('put', { picks: { 'set-a': 'must' } }).expect(200);

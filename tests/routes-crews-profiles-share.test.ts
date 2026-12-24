@@ -1782,8 +1782,8 @@ describe('routes/profiles.js', () => {
       assert.equal(res.status, 400);
     });
 
-    test('accepts a crew: note key for a known set (FND-003)', async () => {
-      const update = mock.fn(async () => ({ id: 'p1', userId: 'user-1', festivalId: 'f1' }));
+    test('drops crew: note keys and saves the other notes (FND-003)', async () => {
+      const update = mock.fn(async (_id: string, _patch: { notes: unknown }) => ({ id: 'p1', userId: 'user-1', festivalId: 'f1' }));
       const { app } = await buildProfileApp({
         normalizeNotePayload: mock.fn((n: unknown) => ({ value: n })),
         stores: {
@@ -1799,8 +1799,10 @@ describe('routes/profiles.js', () => {
         .put('/profiles/p1')
         .send({ notes: { 'crew:set-a': 'meet at front', 'set-b': 'private' } });
       assert.equal(res.status, 200);
-      const bad = await request(app).put('/profiles/p1').send({ notes: { 'crew:nope': 'x' } });
-      assert.equal(bad.status, 400);
+      assert.deepEqual(update.mock.calls[0]!.arguments[1].notes, { 'set-b': 'private' });
+      const crewOnly = await request(app).put('/profiles/p1').send({ notes: { 'crew:nope': 'x' } });
+      assert.equal(crewOnly.status, 200);
+      assert.deepEqual(update.mock.calls[1]!.arguments[1].notes, {});
     });
 
     test('drops reminders that reference an unknown set', async () => {

@@ -3,7 +3,7 @@ import { useUIStore } from '../stores/uiStore';
 import { canQueueOnEdgeError } from './errors';
 import { ApiClientError } from './apiError';
 import { FESTIVAL_ARCHIVED_CODE, noticeFestivalArchived } from './festivalArchive';
-import { legacyPickBody, withoutNewerPicks } from './pickDeltas';
+import { knownPickBody, legacyPickBody, withoutNewerPicks } from './pickDeltas';
 import { enqueueMutation, drainQueue, rewriteQueued, leftAfterSent, forgetReplacedFailure, forgetSentPicks, madeAtOf } from './offlineQueue';
 import { getOfflineQueue } from './offlineQueueRegistry';
 import { describeMutation } from '../utils/mutationLabel';
@@ -37,6 +37,8 @@ interface ApiOptions {
    */
   onOptimisticCreate?: (result: unknown) => void;
   _bypassOfflineQueue?: boolean;
+  /** Set on the resend of a pick write without the sets the server refused (see knownPickBody). */
+  _knownSetsOnly?: boolean;
   /** Receives the raw 2xx Response before the body is read (e.g. for its `Date` header). */
   onResponse?: (response: Response) => void;
   /** Return the whole `{ data, meta }` body instead of unwrapping `data`. */
@@ -446,13 +448,22 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
       // A server that predates the deltas rejects the write. Resend it once as a whole-map write: the
       // body's legacyPicks or the local map, plus this write's deltas. The retry needs a new Idempotency-Key: the server cached the 400 under the old
       // one. The key is derived, not random, so a replay that falls back again dedups on the server.
-      const legacyBody = method === 'PUT' || method === 'PATCH' ? legacyPickBody(path, options.body, error) : null;
-      if (legacyBody && sameSession()) {
+      // A pick write that names a removed set is refused whole, so it goes out once more without that set.
+      const isUpdate = method === 'PUT' || method === 'PATCH';
+      const legacyBody = isUpdate ? legacyPickBody(path, options.body, error) : null;
+      const knownBody = isUpdate && !options._knownSetsOnly ? knownPickBody(options.body, error) : null;
+      const resendBody = legacyBody ?? knownBody;
+      if (resendBody && sameSession()) {
         const sent = options.headers || {};
         const keyName = Object.keys(sent).find((k) => k.toLowerCase() === 'idempotency-key');
-        const retryHeaders = keyName ? { ...sent, [keyName]: `${sent[keyName]}:legacy` } : sent;
-        // legacyPickBody returns null for a whole-map body, so this resend cannot loop and may still queue.
-        return apiRequest<T>(path, { ...options, body: legacyBody, headers: retryHeaders }, _isRetry, startedAt);
+        const retryHeaders = keyName ? { ...sent, [keyName]: `${sent[keyName]}:${legacyBody ? 'legacy' : 'known'}` } : sent;
+        // legacyPickBody returns null for a whole-map body and _knownSetsOnly stops a second trim, so this cannot loop. It may still queue.
+        return apiRequest<T>(
+          path,
+          { ...options, body: resendBody, headers: retryHeaders, _knownSetsOnly: options._knownSetsOnly || !legacyBody },
+          _isRetry,
+          startedAt,
+        );
       }
       throw error;
     }

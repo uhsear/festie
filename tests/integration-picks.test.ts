@@ -162,6 +162,38 @@ describe('Integration — Picks', { concurrency: 1 }, () => {
       .expect(400);
   });
 
+  test('a whole note map keeps its live notes when it also holds a crew key or a removed set', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const alice = await registerUser(server, 'alice');
+    const aliceProfile = await joinFestivalProfile(server, alice.token);
+    const putNotes = (notes: Record<string, string>) =>
+      server.request
+        .put(`/api/v1/profiles/${aliceProfile.id}`)
+        .set('x-user-token', alice.token)
+        .set(TRUSTED_MUTATION_HEADER, '1')
+        .send({ notes });
+    const pool = new Pool({ connectionString: server.databaseUrl });
+    const stored = async () => {
+      const { rows } = await pool.query('SELECT set_id, text FROM festival_profile_notes WHERE profile_id = $1', [aliceProfile.id]);
+      return Object.fromEntries(rows.map((r: any) => [r.set_id, r.text]));
+    };
+    try {
+      const crew = await putNotes({ 'crew:set-a': 'meet at front', 'set-b': 'private' }).expect(200);
+      assert.deepEqual(crew.body.data.notes, { 'set-b': 'private' });
+      assert.deepEqual(await stored(), { 'set-b': 'private' });
+
+      await putNotes({ 'removed-set': 'old', 'set-a': 'new', 'set-b': 'edited' }).expect(200);
+      assert.deepEqual(await stored(), { 'set-a': 'new', 'set-b': 'edited' });
+
+      await putNotes({ 'crew:set-a': 'x', 'removed-set': 'old' }).expect(400);
+      assert.deepEqual(await stored(), { 'set-a': 'new', 'set-b': 'edited' }, 'a refused map changes nothing');
+    } finally {
+      await pool.end();
+    }
+  });
+
   test('persists reminders and reads them back on the owner profile', async () => {
     const server = await startServer();
     servers.push(server);
