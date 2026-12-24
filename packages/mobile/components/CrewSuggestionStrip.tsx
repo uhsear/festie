@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { View, Text } from 'react-native';
+import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewNudges, usePicks, useFestival } from '@festie/shared/hooks';
@@ -19,6 +19,11 @@ import Avatar from './Avatar';
 import Button from './Button';
 import ArtistName from './ArtistName';
 
+interface Props {
+  title?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
 /**
  * "Your crew is seeing these" — the mobile port of web's CrewSuggestionStrip.
  * Surfaces sets the active crew has consensus on that the user hasn't picked,
@@ -33,7 +38,7 @@ import ArtistName from './ArtistName';
  */
 const DISMISSED_KEY = 'festie.crewSuggestions.dismissed';
 
-export default function CrewSuggestionStrip({ title = 'Your crew is seeing these' }: { title?: string }) {
+export default function CrewSuggestionStrip({ title = 'Your crew is seeing these', style }: Props) {
   const nudges = useCrewNudges();
   const t = useTokens();
   const styles = useStyles();
@@ -110,7 +115,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
   if (!loaded || visible.length === 0) return null;
 
   return (
-    <Animated.View style={styles.card} entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)}>
+    <Animated.View style={[styles.card, style]} entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)}>
       <Text style={styles.headingText} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
         {title}
       </Text>
