@@ -20,12 +20,41 @@ describe('SheetShell', () => {
   });
   it('drags from the top band only and calls the newest onClose', () => {
     expect(src).toContain('<View style={styles.band} {...pan.panHandlers}>');
-    expect(src).toContain('const requestClose = useEffectEvent(onClose);');
-    expect(src).toContain('if (release.closes) requestClose();');
-    expect(src).toContain('onPanResponderTerminate: () => setRelease({ closes: false })');
-    expect(src).toContain('requestAnimationFrame(() => returnToTop())');
-    expect(src).toContain('offset.set(reduceMotion ? 0 : withTiming(0');
-    expect(src).toContain('Math.max(0, g.dy)');
+    expect(src.match(/panHandlers/g)).toHaveLength(1);
+    expect(src).toMatch(/const settle = useEffectEvent\([\s\S]*?if \(visible && !closes\) return enter\(\{ velocity \}\);\s*leave\(velocity\);\s*if \(visible\) onClose\(\);/);
+    expect(src).toContain('onPanResponderTerminate: () => setRelease({ closes: false, velocity: 0 })');
+    expect(src).toContain('y.set(sheetDragOffset(start + g.dy))');
+  });
+  it('stops a moving sheet where the finger catches it', () => {
+    // The first move comes in a later touch event, so a spring left running would put `start` out of date.
+    expect(src).toMatch(/onPanResponderGrant: \(\) => \{\s*start = y\.get\(\);[^}]*y\.set\(start\);\s*\}/);
+  });
+  it('keeps the speed of the release and returns when the parent refuses the close', () => {
+    // vy is points per millisecond; a spring takes points per second.
+    expect(src).toContain('setRelease({ closes: releaseClosesSheet(g.dy, g.vy), velocity: g.vy * 1000 })');
+    expect(src).toContain('withSpring(closed, { ...spring.touch, velocity, overshootClamping: true }, done)');
+    expect(src).toContain('requestAnimationFrame(() => returnIfRefused())');
+    expect(src).toContain('if (visible && leaving.current) enter();');
+  });
+  it('keeps the window up and filled until the sheet has left', () => {
+    expect(src).toContain('const open = visible || mounted;');
+    expect(src).toContain('if (visible && !mounted) setMounted(true);');
+    expect(src).toContain('<HeldContent held={!visible}>{children}</HeldContent>');
+    // A cancelled animation reports no end, and a window left up would block the whole app.
+    expect(src).toMatch(/setTimeout\(\(\) => exited\(\), durationSpatial\.med\)/);
+  });
+  it('moves the scrim with the sheet, and fades in place under Reduce Motion', () => {
+    expect(src).toContain('1 - y.get() / height.get()');
+    expect(src).toContain('y.set(reduceMotion ? 0 : withSpring(0');
+    expect(src).toContain('const fade = { duration: durationEffects.fast, reduceMotion: ReduceMotion.Never };');
+    expect(src).toContain('if (reduceMotion) shown.set(withTiming(0, fade, done));');
+  });
+  it('glides with the Android keyboard, and so does DialogShell under a scrim that never moves', () => {
+    const glide = 'layout={reduceMotion ? undefined : keyboardGlide}';
+    const dialog = readFileSync(join(__dirname, 'DialogShell.tsx'), 'utf8');
+    expect(src).toContain(glide);
+    expect(dialog).toContain(glide);
+    expect(dialog).toMatch(/<View style=\{styles\.scrim\}>\s*\{keyboardAvoiding \? <KeyboardAvoidingRoot/);
   });
   it('stays a centred, readable width on a tablet', () => {
     expect(src).toContain("style={{ maxHeight, width: '100%', maxWidth: 520, alignSelf: 'center' }}");

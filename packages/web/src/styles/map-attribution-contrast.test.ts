@@ -68,6 +68,20 @@ describe('map attribution contrast', () => {
     for (const cls of ['map', 'stage', 'amenity', 'peer', 'sos']) expect(rule).toContain(`.festie-${cls}-marker::after`);
   });
 
+  it('clears the focus ring a tap leaves on the credit button, and keeps it for the keyboard', () => {
+    expect(components).toMatch(/\.maplibregl-ctrl-attrib-button:focus:not\(:focus-visible\) \{\s*box-shadow: none;/);
+  });
+
+  it('draws amenities over stage names on the crew map, and under them in the editor, which draws every pin', () => {
+    const rank = (selector: string) =>
+      Number(new RegExp(`(?:^|\\n)${selector} \\{[^}]*z-index: (\\d+);`).exec(components)![1]);
+    const [amenity, meetingPoint] = [rank('\\.festie-amenity-marker'), rank('\\.festie-map-marker')];
+    expect(amenity).toBeGreaterThan(rank('\\.festie-stage-marker'));
+    expect(amenity).toBeLessThan(meetingPoint);
+    expect(rank('\\.festie-map-editor \\.festie-stage-marker')).toBeGreaterThan(amenity);
+    expect(crewMap).toMatch(/festie-map-canvas \$\{authoring \? 'festie-map-editor ' : ''\}/);
+  });
+
   it('sets no raw 10px font size on the map chips and tags', () => {
     expect(components).not.toMatch(/\.festie-(peer-chip|stage-tag|zone-label) \{[^}]*font-size: 10px/);
   });

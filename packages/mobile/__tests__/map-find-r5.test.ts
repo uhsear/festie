@@ -94,4 +94,22 @@ describe('R5 offline map, compass and nudge', () => {
     expect(map).toContain("useNudge(crewId, userId, name)");
     expect(map).toContain('accessibilityLabel={MAP_COPY.showMyLocation}');
   });
+
+  it('brings the place card in and out, and leaves the way bar and notices in their first frame', () => {
+    const slot = map.slice(map.indexOf('<View key={cardSeq} style={styles.topSlot}'), map.indexOf('styles.noticeRow'));
+    const card = slot.slice(slot.indexOf('<Animated.View'), slot.indexOf('<MapPlaceCard'));
+    expect(map.match(/<Animated\./g)).toHaveLength(1);
+    expect(card).toContain(
+      'entering={reduceMotion ? undefined : place.swap ? FadeIn.duration(motionDuration.fast) : FadeInUp.duration(motionDuration.med)}',
+    );
+    expect(card).toContain('exiting={reduceMotion ? undefined : FadeOut.duration(motionDuration.fast)}');
+    // One card replacing another only fades.
+    expect(map).toContain('setPlace((open) => ({ ...placeFromPin(pin), swap: open !== null }));');
+  });
+
+  it('ticks for a tapped marker only, not for a card the app opens', () => {
+    const tap = map.slice(map.indexOf("msg.type === 'place-select'"), map.indexOf("msg.type === 'camera-away'"));
+    expect(tap).toContain('haptics.select();');
+    expect(map.match(/haptics\./g)).toHaveLength(1);
+  });
 });

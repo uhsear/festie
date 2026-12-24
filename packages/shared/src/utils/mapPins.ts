@@ -18,7 +18,7 @@
  *
  * AMENITY PINS come from `festival.mapConfig.amenities` (a GeoJSON Point
  * FeatureCollection in [lng, lat] order). `extractAmenityPins` flips them to the
- * {latitude, longitude} pin shape and carries `amenityType` for glyph/color.
+ * {latitude, longitude} pin shape and carries `amenityType` for icon/color.
  *
  * All coordinates EXPOSED on MapPin are {latitude, longitude} (geo.ts order);
  * GeoJSON [lng, lat] input is converted at the boundary here.
@@ -32,7 +32,7 @@ import type { CrewMeetingPoint, Stage, Festival, FestivalMapConfig, AmenityType 
 /**
  * A single map marker. `kind` lets the renderer style meeting-points vs stages
  * vs amenities. For `kind: 'stage'`, `color` is the stage's brand color; for
- * `kind: 'amenity'`, `amenityType` selects the category glyph/color.
+ * `kind: 'amenity'`, `amenityType` selects the category icon/color.
  */
 export interface MapPin {
   id: string;
@@ -42,7 +42,7 @@ export interface MapPin {
   sublabel?: string;
   /** Stage brand color (only on `kind: 'stage'`). */
   color?: string;
-  /** Amenity category (only on `kind: 'amenity'`) — selects glyph/color. */
+  /** Amenity category (only on `kind: 'amenity'`) — selects icon/color. */
   amenityType?: AmenityType;
   latitude: number;
   longitude: number;
@@ -127,7 +127,7 @@ export function extractStagePins(festival?: (Festival & { stages?: Stage[] }) | 
 
 /**
  * Amenity pins (M6) from a festival map-config's GeoJSON amenities collection.
- * Each Point Feature ([lng, lat]) becomes a pin carrying `amenityType` (glyph/
+ * Each Point Feature ([lng, lat]) becomes a pin carrying `amenityType` (icon/
  * color) and `label`. Features with non-finite coords are dropped. Null/absent
  * config or amenities → [].
  */
@@ -155,11 +155,10 @@ export function extractAmenityPins(mapConfig: FestivalMapConfig | null | undefin
 }
 
 /**
- * Visual treatment for an amenity marker — a category glyph (emoji, no icon-font
- * dependency) and a fixed brand color. Shared by every map surface (web CrewMap,
- * web OfflineMap, and the native WebView bridge) so stage/amenity markers look
- * identical across web + mobile. Pure, total: an unknown/absent type falls back
- * to the neutral "info" treatment so the marker is never blank.
+ * Visual treatment for an amenity marker — a fixed brand color; amenityIcons.ts has
+ * the icon. Shared by every map surface (web CrewMap and the native WebView bridge)
+ * so amenity markers look identical across web + mobile. Pure, total: an
+ * unknown/absent type falls back to the neutral "info" treatment.
  *
  * Colors are literal hex (not CSS vars) because the native WebView document can't
  * read the web theme tokens; the values are picked to read on the dark basemap
@@ -168,22 +167,20 @@ export function extractAmenityPins(mapConfig: FestivalMapConfig | null | undefin
  * returns the same hue shaded by `shadeForDaylight`.
  */
 interface AmenityGlyph {
-  /** Single-grapheme emoji rendered inside the marker disc. */
-  glyph: string;
   /** Marker fill color (hex). */
   color: string;
 }
 
 const AMENITY_GLYPHS: Record<AmenityType, AmenityGlyph> = {
-  water: { glyph: '\u{1F4A7}', color: '#3aa0ff' }, // droplet — blue
-  medical: { glyph: '\u{271A}', color: '#ff5277' }, // heavy cross — red
-  toilet: { glyph: '\u{1F6BB}', color: '#9b8cff' }, // restroom — violet
-  food: { glyph: '\u{1F354}', color: '#ffa53a' }, // burger — amber
-  atm: { glyph: '\u{1F4B5}', color: '#3ad29f' }, // banknote — green
-  entrance: { glyph: '\u{1F6AA}', color: colors.accent.aqua }, // door — aqua (in)
-  exit: { glyph: '\u{1F6AA}', color: '#ff8c42' }, // door — orange (out)
-  info: { glyph: '\u{2139}', color: '#8aa4ff' }, // info — indigo
-  charging: { glyph: '\u{1F50C}', color: '#ffd23a' }, // plug — yellow
+  water: { color: '#3aa0ff' }, // blue
+  medical: { color: '#ff5277' }, // red
+  toilet: { color: '#9b8cff' }, // violet
+  food: { color: '#ffa53a' }, // amber
+  atm: { color: '#3ad29f' }, // green
+  entrance: { color: colors.accent.aqua }, // aqua (in)
+  exit: { color: '#ff8c42' }, // orange (out)
+  info: { color: '#8aa4ff' }, // indigo
+  charging: { color: '#ffd23a' }, // yellow
 };
 
 const AMENITY_FALLBACK: AmenityGlyph = AMENITY_GLYPHS.info;
@@ -213,7 +210,7 @@ export function shadeForDaylight(color: string): string {
 }
 
 /**
- * Glyph + color for an amenity category. Total: unknown/undefined → the neutral
+ * Color for an amenity category. Total: unknown/undefined → the neutral
  * "info" treatment, so a marker is always renderable even for a future type the
  * client doesn't know yet.
  */
@@ -225,7 +222,7 @@ export function amenityGlyph(
     amenityType && Object.prototype.hasOwnProperty.call(AMENITY_GLYPHS, amenityType)
       ? AMENITY_GLYPHS[amenityType as AmenityType]
       : AMENITY_FALLBACK;
-  return theme === 'daylight' ? { glyph: base.glyph, color: shadeForDaylight(base.color) } : base;
+  return theme === 'daylight' ? { color: shadeForDaylight(base.color) } : base;
 }
 
 /** Geographic centre of a set of pins, for an initial map camera. Null if none. */

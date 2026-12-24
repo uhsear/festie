@@ -45,9 +45,19 @@ describe('Schedule tab audit fixes', () => {
     expect(index()).toMatch(/earlierSets\.length > 0 && !earlierForced/);
     expect(index()).not.toMatch(/earlierSets\.length > 0 && !showEarlier/);
   });
-  it('remounts the timeline per day so the carousel and the strip start at the first stage', () => {
-    expect(index()).toMatch(/<TimelineView\s+key=\{selectedDay\}/);
-    expect(read('../components/TimelineView.tsx')).toMatch(/useLayoutEffect\(\(\) => \{\s*setActivePage\(0\);/);
+  it('keeps the carousel and the strip on the same stage when the day changes', () => {
+    const src = index();
+    const strip = src.slice(src.indexOf('<TimelineStageStrip'), src.indexOf('/>', src.indexOf('<TimelineStageStrip')));
+    const carousel = src.slice(src.indexOf('<TimelineView'), src.indexOf('/>', src.indexOf('<TimelineView')));
+    // One page for both, and no key: a remount per day would send both back to the first stage.
+    for (const part of [strip, carousel]) {
+      expect(part).toContain('activePage={activePage}');
+      expect(part).not.toContain('key=');
+    }
+    // Only a mount sets the first stage; the effect depends on nothing that changes with the day.
+    const timeline = read('../components/TimelineView.tsx');
+    expect(timeline).toMatch(/useLayoutEffect\(\(\) => \{\s*setActivePage\(0\);\s*\}, \[setActivePage\]\);/);
+    expect(timeline.match(/setActivePage\(0\)/g)).toHaveLength(1);
   });
   it('clamps the timeline active page when a stage filter shrinks the carousel', () => {
     expect(read('../components/TimelineView.tsx')).toMatch(

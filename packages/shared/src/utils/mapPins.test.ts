@@ -312,9 +312,7 @@ describe('amenityGlyph on the Daylight map', () => {
 
   it('keeps the stage colours and shades the daylight ones to 3:1 on #f2f0eb', () => {
     for (const t of ['water', 'medical', 'toilet', 'food', 'atm', 'entrance', 'exit', 'info', 'charging']) {
-      const dark = amenityGlyph(t);
       const day = amenityGlyph(t, 'daylight');
-      expect(day.glyph).toBe(dark.glyph);
       expect(ratio(day.color, '#f2f0eb')).toBeGreaterThanOrEqual(3);
     }
   });

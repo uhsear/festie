@@ -38,7 +38,7 @@
 
 import { colors, colorsDaylight, durationSpatial, spacing } from '@festie/shared/tokens';
 import type { ThemePreference } from '@festie/shared/stores';
-import { AMENITY_DISC_PX, DAYLIGHT_SHADE, OPENFREEMAP_HOST } from '@festie/shared/utils';
+import { AMENITY_DISC_PX, AMENITY_ICON_STROKE, DAYLIGHT_SHADE, OPENFREEMAP_HOST } from '@festie/shared/utils';
 import { inkOnFill } from './inkOnFill';
 import { safeJsonForScript } from './webviewBridge';
 import {
@@ -93,6 +93,7 @@ function documentBrand(theme: ThemePreference) {
     aquaInk: inkOnFill(c.accent.aqua, c.text.onAccent, c.text.onLightAccent),
     self: c.map.self,
     ink: c.text.onAccent,
+    discInk: c.text.onLightAccent,
     fallback: c.stage.fallback,
   };
 }
@@ -228,7 +229,8 @@ export function buildMapHtml(
       width: 26px; height: 26px; border-radius: 8px;
       background: var(--festie-aqua); color: ${brand.aquaInk}; border: 2px solid var(--festie-ink);
       display: flex; align-items: center; justify-content: center;
-      /* Rank, not add order, decides overlap: amenity 0, stage 1, chosen place 2, meeting point 3, peer 4, self 5, SOS 6. */
+      /* Rank, not add order, decides overlap: stage 0, amenity 1, chosen place 2, meeting point 3, peer 4, self 5, SOS 6.
+         The crew map draws only first aid, the chosen type and the open place, so a name must not hide one of them. */
       z-index: 3;
     }
     /* Live peer: round aqua avatar disc with the member's initials + a pulsing ring,
@@ -285,12 +287,14 @@ export function buildMapHtml(
       .festie-peer, .festie-sos { animation: none; }
     }
     /* Festival map data (Phase C). Stage = a signpost: name pill on a stem whose foot
-       is the exact point; amenity = a small disc carrying the category glyph. Color is
+       is the exact point; amenity = a small disc carrying the category icon. Color is
        set inline per-marker from the shared amenityGlyph/stage-color source on the RN side. */
     .festie-stage {
       display: flex; flex-direction: column; align-items: center;
-      z-index: 1;
+      z-index: 0;
     }
+    /* The organizer editor draws every amenity, and that many discs would bury the names. */
+    .festie-editor .festie-stage { z-index: 2; }
     .festie-marker-tag, .festie-stage-tag {
       white-space: nowrap; max-width: ${px(140)}; overflow: hidden; text-overflow: ellipsis;
       background: ${withAlpha(ui.bg, 0.82)}; color: ${ui.text};
@@ -304,12 +308,13 @@ export function buildMapHtml(
     .festie-stage-stem { width: 2px; height: 14px; }
     .festie-amenity {
       display: flex; align-items: center; justify-content: center;
-      width: 20px; height: 20px; border-radius: 50%;
+      width: 20px; height: 20px; border-radius: 50%; color: ${brand.discInk};
       border: 2px solid ${ui.ring}; box-shadow: 0 0 6px ${ui.shadow};
-      font-size: 12px; line-height: 1;
+      z-index: 1;
     }
-    /* First aid stays the largest disc, the only one with room for a glyph that grows with the text. */
+    /* First aid stays the largest disc, the only one with room for an icon that grows with the text (16px at scale 1). */
     .festie-medical { width: 24px; height: 24px; font-size: ${px(13)}; }
+    .festie-medical svg { width: 1.25em; height: 1.25em; }
     /* The chosen place: a ring, never a scale, because MapLibre positions the marker with transform. */
     .festie-amenity.festie-selected, .festie-marker.festie-selected, .festie-selected .festie-stage-tag {
       box-shadow: 0 0 0 2px var(--festie-ink), 0 0 0 5px var(--festie-aqua);
@@ -341,6 +346,10 @@ export function buildMapHtml(
     .maplibregl-ctrl-attrib.maplibregl-compact { background: ${ui.bg}; color: ${ui.text}; }
     .maplibregl-ctrl-attrib a { color: ${ui.text}; }
     ${theme === 'daylight' ? '' : '.maplibregl-ctrl-attrib-button { filter: invert(1); }'}
+    /* maplibre clears the focus ring that a tap leaves on its other buttons, but not on this one. */
+    .maplibregl-ctrl-attrib-button:focus:not(:focus-visible) { box-shadow: none; }
+    /* 44px target around the 24px button, out to the screen edge and clear of the open credit's link. */
+    .maplibregl-ctrl-attrib-button::after { content: ''; position: absolute; inset: -10px -4px -10px -16px; }
     /* Zone label (Phase 4A): small uppercase chip at the zone centroid, tinted
        with the zone color. The polygon fill itself is a GL layer beneath every
        marker. Non-interactive. */
@@ -398,14 +407,38 @@ export function buildMapHtml(
     // button column reaches up from the bottom edge and in from the right edge. All 0 in the organizer editor.
     var INSET = { bottom: 0, stackHeight: 0, stackWidth: 0 };
     // Two views clear the controls: a wide site sits above the button column, a tall one beside it. The one
-    // that draws the site larger wins. The top leaves room for the stage names.
+    // that draws the site larger wins. The top leaves room for the stage names. A name that still hangs over a
+    // side edge gets a second fit, moved in by what is cut off. A moving map cannot be measured.
     function fitTo(map, bounds, maxZoom, duration) {
-      var above = { top: 40, left: 16, right: 16, bottom: Math.max(INSET.bottom + 16, INSET.stackHeight + 12) };
-      var beside = { top: 40, left: 16, right: Math.max(16, INSET.stackWidth + 8), bottom: INSET.bottom + 16 };
-      var a = map.cameraForBounds(bounds, { padding: above, maxZoom: maxZoom });
-      var b = map.cameraForBounds(bounds, { padding: beside, maxZoom: maxZoom });
-      var padding = a && (!b || a.zoom >= b.zoom) ? above : beside;
-      map.fitBounds(bounds, { padding: padding, maxZoom: maxZoom, duration: duration });
+      var cut = { left: 0, right: 0 };
+      for (var pass = 0; pass < 2; pass++) {
+        var above = { top: 40, left: 16 + cut.left, right: 16 + cut.right, bottom: Math.max(INSET.bottom + 16, INSET.stackHeight + 12) };
+        var beside = { top: 40, left: 16 + cut.left, right: Math.max(16, INSET.stackWidth + 8) + cut.right, bottom: INSET.bottom + 16 };
+        var a = map.cameraForBounds(bounds, { padding: above, maxZoom: maxZoom });
+        var b = map.cameraForBounds(bounds, { padding: beside, maxZoom: maxZoom });
+        var useAbove = a && (!b || a.zoom >= b.zoom);
+        var padding = useAbove ? above : beside;
+        var view = useAbove ? a : b;
+        // A crew spread wider than the grounds must still fit, so it lowers the zoom limit (-2 is the least allowed).
+        if (view && view.zoom < map.getMinZoom()) map.setMinZoom(Math.max(-2, view.zoom));
+        map.fitBounds(bounds, { padding: padding, maxZoom: maxZoom, duration: duration });
+        if (duration) return;
+        cut = cutNames(map.getContainer().clientWidth);
+        if (!cut.left && !cut.right) return;
+      }
+    }
+    // How far to move in on each side so that no stage name is cut, with 8px to spare. A name whose middle is
+    // off screen belongs to a stage outside the bounds, which no padding should chase.
+    function cutNames(width) {
+      var cut = { left: 0, right: 0 };
+      document.querySelectorAll('.festie-stage-tag').forEach(function (tag) {
+        var box = tag.getBoundingClientRect();
+        var middle = (box.left + box.right) / 2;
+        if (middle < 0 || middle > width) return;
+        if (box.left < 0) cut.left = Math.max(cut.left, 8 - box.left);
+        if (box.right > width) cut.right = Math.max(cut.right, box.right - width + 8);
+      });
+      return cut;
     }
     // The festival's own view. RN offers the way back once the user has left it, so post only when that flips.
     var HOME = HAS_CENTER ? { center: [CENTER.longitude, CENTER.latitude], zoom: 15 } : null;
@@ -416,6 +449,27 @@ export function buildMapHtml(
       if (away === AWAY) return;
       AWAY = away;
       post({ type: 'camera-away', away: away });
+    }
+    // Past the edge of the saved basemap the map is only black, so the user's own drag off it goes back to the
+    // edge. Never maxBounds: that also stops a flight to an SOS or a friend outside the grounds.
+    // area: [west, south, east, north].
+    function keepDragOnBasemap(map, area) {
+      // Where the map last rested, because dragstart fires after the first movement.
+      var restedOn = true;
+      // The glide after a drag ends here too. Only a move by the user carries originalEvent.
+      map.on('moveend', function (e) {
+        // Done, or cut short by the next drag, which must not count as one that starts off the basemap.
+        if (e.pullBack) return;
+        var c = map.getCenter();
+        var lng = Math.min(Math.max(c.lng, area[0]), area[2]);
+        var lat = Math.min(Math.max(c.lat, area[1]), area[3]);
+        var off = lng !== c.lng || lat !== c.lat;
+        if (off && restedOn && e.originalEvent && !KEEP_ALL_DISCS) {
+          map.easeTo({ center: [lng, lat], duration: ${durationSpatial.fast} }, { pullBack: true });
+          return;
+        }
+        restedOn = !off;
+      });
     }
     // Place-marker taps open the RN place card only while neither placement nor
     // authoring is armed. PLACEMENT and AUTHORING live inside init(), so their
@@ -486,17 +540,17 @@ export function buildMapHtml(
     // in after load via __festieSetPins), so we track + remove the previous batch
     // to avoid stacking duplicates on re-push.
     var PIN_MARKERS = [];
-    function flagIcon() {
+    function iconSvg(d, size, fill, strokeWidth) {
       var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 24 24');
-      svg.setAttribute('width', '16');
-      svg.setAttribute('height', '16');
+      svg.setAttribute('width', size);
+      svg.setAttribute('height', size);
       svg.setAttribute('aria-hidden', 'true');
       var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d', 'M6 21V4h13l-4 4.5 4 4.5H6');
-      path.setAttribute('fill', 'currentColor');
+      path.setAttribute('d', d);
+      path.setAttribute('fill', fill);
       path.setAttribute('stroke', 'currentColor');
-      path.setAttribute('stroke-width', '2.5');
+      path.setAttribute('stroke-width', strokeWidth);
       path.setAttribute('stroke-linecap', 'round');
       path.setAttribute('stroke-linejoin', 'round');
       svg.appendChild(path);
@@ -509,7 +563,7 @@ export function buildMapHtml(
       pins.forEach(function (p) {
         var el = document.createElement('div');
         el.className = 'festie-marker';
-        el.appendChild(flagIcon());
+        el.appendChild(iconSvg('M6 21V4h13l-4 4.5 4 4.5H6', '16', 'currentColor', '2.5'));
         // A crew wrote this name: textContent only, never parsed as HTML.
         var tag = document.createElement('span');
         tag.className = 'festie-marker-tag';
@@ -640,8 +694,8 @@ export function buildMapHtml(
     }
 
     // Static festival map data: stage + amenity markers. Re-rendered wholesale on
-    // each push (small N), tracked so a re-push doesn't stack duplicates. Glyph +
-    // color arrive resolved from the RN side (shared amenityGlyph) — no category
+    // each push (small N), tracked so a re-push doesn't stack duplicates. Icon path +
+    // color arrive resolved from the RN side (shared amenityIconPath, amenityGlyph) — no category
     // logic here. All text via textContent — never parsed as HTML.
     var MAPDATA_MARKERS = [];
     // Daylight basemap: darken the stage stem, amenity and zone colours (same factor as the
@@ -694,7 +748,7 @@ export function buildMapHtml(
         } else {
           el.className = 'festie-amenity' + (p.amenityType === 'medical' ? ' festie-medical' : '');
           el.style.background = shade(p.color) || 'var(--festie-fallback)';
-          el.textContent = p.glyph || '';
+          el.appendChild(iconSvg(p.icon, '14', 'none', '${AMENITY_ICON_STROKE}'));
         }
         var aLabel = (p.kind === 'stage' ? 'Stage: ' : 'Amenity: ') + p.label;
         button.setAttribute('role', 'button');
@@ -831,6 +885,7 @@ export function buildMapHtml(
           zoom: HAS_CENTER ? 15 : 1,
           // The credit is added below at bottom-left, clear of the SOS control pinned bottom-right.
           attributionControl: false,
+          locale: { 'AttributionControl.ToggleAttribution': 'Map credits' },
           // North-locked: our pursue arrow + heading carets are north-referenced,
           // so disable map rotation/pitch — a rotated basemap would desync them.
           dragRotate: false,
@@ -850,6 +905,9 @@ export function buildMapHtml(
           // guidelines and OpenFreeMap allow it collapsed behind the (i) button, so start collapsed.
           var attrib = document.querySelector('.maplibregl-ctrl-attrib');
           if (attrib) attrib.classList.remove('maplibregl-compact-show');
+          // pmtiles puts the archive's own bounds on the source. The online map has no edge.
+          var basemap = USE_PMTILES && map.getSource('protomaps');
+          if (basemap && basemap.bounds) keepDragOnBasemap(map, basemap.bounds);
           post({ type: 'ready' });
         });
         map.on('error', function (e) {
@@ -928,7 +986,7 @@ export function buildMapHtml(
               center: [lng, lat],
               zoom: zoom || map.getZoom(),
               offset: [0, (clearTop + clearBottom - height) / 2],
-              duration: ${durationSpatial.slow}
+              duration: zoom ? ${durationSpatial.slow} : ${durationSpatial.med}
             });
           } catch (err) { post({ type: 'error', reason: 'flyto' }); }
         };
@@ -983,6 +1041,7 @@ export function buildMapHtml(
         // the meeting/peer/SOS layers above — does not touch them.
         window.__festieSetMapData = function (markers, keepAll) {
           try {
+            document.body.classList.toggle('festie-editor', !!keepAll);
             renderMapData(map, markers || [], keepAll);
           } catch (err) { post({ type: 'error', reason: 'mapdata-update' }); }
         };
@@ -1013,13 +1072,15 @@ export function buildMapHtml(
 
         // RN-driven framing to explicit festival map-config bounds
         // ([[west,south],[east,north]] in GeoJSON [lng,lat]). Numeric, range-
-        // checked on the RN side before injection.
-        window.__festieFitBounds = function (west, south, east, north) {
+        // checked on the RN side before injection. limitZoomOut: past one step out of this view the
+        // stage names pile up on a thumbnail of the site.
+        window.__festieFitBounds = function (west, south, east, north, limitZoomOut) {
           try {
             HOME = null; // the fit's own moveend must not measure against the old view
             fitTo(map, [[west, south], [east, north]], 17, 0);
             HOME = { center: map.getCenter(), zoom: map.getZoom() };
             checkAway(map);
+            map.setMinZoom(limitZoomOut ? HOME.zoom - 1 : null);
           } catch (err) { post({ type: 'error', reason: 'fitbounds' }); }
         };
       } catch (err) {

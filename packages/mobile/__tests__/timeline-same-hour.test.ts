@@ -1,6 +1,6 @@
 // A day change keeps the hour, also when the new day's controls are not as high as the old day's (the clash chip).
 // Mobile vitest has no RN renderer, so the hook runs as a plain function with small state, refs and effects.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Effect = { deps: unknown[]; run: () => void };
 const h = vi.hoisted(() => ({
@@ -72,10 +72,14 @@ function render(dayDate: string, minMin: number, controlsH: number) {
   return out;
 }
 let boundsOf: Record<string, { minMin: number; maxMin: number; totalSlots: number }> = {};
+let frames: (() => void)[] = [];
+const nextFrame = () => frames.splice(0).forEach((run) => run());
 
 beforeEach(() => {
   Object.assign(h, { states: [], refs: [], deps: [] });
   boundsOf = {};
+  frames = [];
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => frames.push(run));
   scrollTo.mockClear();
 });
 
@@ -102,4 +106,38 @@ describe('the hour a day change keeps', () => {
     render('sat', 15 * 60, after + 100);
     expect(scrollTo).toHaveBeenCalledTimes(calls);
   });
+
+  // The carousel stays mounted, so a new day with rows of the same place and size reports no layout.
+  describe('when the new rows report no layout', () => {
+    const y = 46 + ROWS_H + 6 * 60 * PX_PER_MIN;
+    beforeEach(() => {
+      controls.offsetHeight = 46;
+      render('fri', 14 * 60, 46).onRowsHeight(ROWS_H);
+      render('fri', 14 * 60, 46).onScroll({ nativeEvent: { contentOffset: { y } } } as never);
+    });
+
+    it('measures the new controls itself, then leaves a later layout alone', () => {
+      controls.offsetHeight = 14;
+      render('sat', 15 * 60, 46);
+      nextFrame();
+      nextFrame();
+      expect(scrollTo.mock.lastCall![0].y).toBeCloseTo(14 + ROWS_H + 5 * 60 * PX_PER_MIN);
+
+      const calls = scrollTo.mock.calls.length;
+      render('sat', 15 * 60, 14).onRowsHeight(ROWS_H + 30);
+      expect(scrollTo).toHaveBeenCalledTimes(calls);
+    });
+
+    it('never moves the page after a drag', () => {
+      render('sat', 15 * 60, 46);
+      const calls = scrollTo.mock.calls.length;
+      render('sat', 15 * 60, 46).onScrollBeginDrag();
+      nextFrame();
+      nextFrame();
+      render('sat', 15 * 60, 46).onRowsHeight(ROWS_H + 30);
+      expect(scrollTo).toHaveBeenCalledTimes(calls);
+    });
+  });
 });
+
+afterAll(() => vi.unstubAllGlobals());

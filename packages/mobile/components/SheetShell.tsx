@@ -1,31 +1,33 @@
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  Keyboard,
   Modal,
   PanResponder,
   Pressable,
   StyleSheet,
   View,
   type DimensionValue,
+  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import Animated, {
-  FadeIn,
-  FadeOut,
-  SlideInDown,
-  SlideOutDown,
+  Easing,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { durationEffects, durationSpatial } from '@festie/shared/tokens';
+import { durationEffects, durationSpatial, easing, spring } from '@festie/shared/tokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { makeStyles, useTokens } from '../hooks/useTokens';
-import { isSheetDrag, releaseClosesSheet, sheetBottomInset } from '../lib/sheetLayout';
+import { isSheetDrag, releaseClosesSheet, sheetBottomInset, sheetDragOffset } from '../lib/sheetLayout';
 import { ModalToastHost } from './Toaster';
-import KeyboardAvoidingRoot from './KeyboardAvoidingRoot';
+import KeyboardAvoidingRoot, { keyboardGlide } from './KeyboardAvoidingRoot';
 import AppPressable from './AppPressable';
 
 interface SheetShellProps {
@@ -38,44 +40,127 @@ interface SheetShellProps {
   children: ReactNode;
 }
 
-type SheetPanelProps = Pick<SheetShellProps, 'onClose' | 'backdropLabel' | 'style' | 'children'>;
+interface SheetContentProps extends Omit<SheetShellProps, 'maxHeight' | 'keyboardAvoiding'> {
+  maxHeight: DimensionValue;
+  keyboardAvoiding: boolean;
+  onExited: () => void;
+}
 
-/** The sheet's ground, top band and content. It mounts on each open, so the drag offset always starts at 0. */
-function SheetPanel({ onClose, backdropLabel, style, children }: SheetPanelProps) {
+/** Some callers empty the sheet as they close it, so the last content stays while the sheet slides out. */
+const HeldContent = memo(
+  function HeldContent({ children }: { held: boolean; children: ReactNode }) {
+    return <>{children}</>;
+  },
+  (_, next) => next.held,
+);
+
+/**
+ * The sheet's one motion value: `y` is 0 when open and the panel height when closed. The scrim reads
+ * it too, so the page behind brightens under the finger. Reduce Motion fades in place instead.
+ */
+function useSheetMotion({ visible, onClose, onExited, keyboardAvoiding }: Pick<SheetContentProps, 'visible' | 'onClose' | 'onExited' | 'keyboardAvoiding'>) {
+  const reduceMotion = useReduceMotion();
+  const y = useSharedValue(0);
+  const height = useSharedValue(1);
+  // The closed place is unknown until the first layout, so the sheet stays unseen until then.
+  const shown = useSharedValue(0);
+  const measured = useRef(0);
+  const leaving = useRef(false);
+
+  const fade = { duration: durationEffects.fast, reduceMotion: ReduceMotion.Never };
+  const enter = (config: { velocity?: number; overshootClamping?: boolean } = {}) => {
+    leaving.current = false;
+    shown.set(reduceMotion ? withTiming(1, fade) : 1);
+    y.set(reduceMotion ? 0 : withSpring(0, { ...spring.touch, ...config }));
+  };
+  /** `velocity` (pt/s) is set only when a finger let go; the X, the scrim and Back leave on a fixed time. */
+  const leave = (velocity?: number) => {
+    leaving.current = true;
+    const keyboard = keyboardAvoiding ? (Keyboard.metrics()?.height ?? 0) : 0;
+    if (keyboard) Keyboard.dismiss();
+    const closed = measured.current + keyboard;
+    const done = (finished?: boolean) => {
+      'worklet';
+      if (finished) scheduleOnRN(onExited);
+    };
+    if (reduceMotion) shown.set(withTiming(0, fade, done));
+    else if (velocity === undefined) {
+      y.set(withTiming(closed, { duration: durationEffects.med, easing: Easing.bezier(...easing.in.bezier) }, done));
+    } else y.set(withSpring(closed, { ...spring.touch, velocity, overshootClamping: true }, done));
+  };
+  const onLayout = (event: LayoutChangeEvent) => {
+    const first = measured.current === 0;
+    measured.current = event.nativeEvent.layout.height;
+    height.set(measured.current);
+    if (!first || !visible) return;
+    if (!reduceMotion) y.set(measured.current);
+    enter({ overshootClamping: true });
+  };
+
+  // The responder is created once so a re-render cannot drop a drag. It only records the release; the
+  // effect events below read the newest props and Reduce Motion.
+  const [release, setRelease] = useState<{ closes: boolean; velocity: number } | null>(null);
+  const [pan] = useState(() => {
+    let start = 0;
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => isSheetDrag(g.dx, g.dy),
+      onPanResponderGrant: () => {
+        start = y.get();
+        // A plain set stops the running spring, so the first move starts from where the finger caught it.
+        y.set(start);
+      },
+      onPanResponderMove: (_, g) => y.set(sheetDragOffset(start + g.dy)),
+      onPanResponderRelease: (_, g) => setRelease({ closes: releaseClosesSheet(g.dy, g.vy), velocity: g.vy * 1000 }),
+      onPanResponderTerminate: () => setRelease({ closes: false, velocity: 0 }),
+    });
+  });
+  const settle = useEffectEvent(({ closes, velocity }: { closes: boolean; velocity: number }) => {
+    if (visible && !closes) return enter({ velocity });
+    leave(velocity);
+    if (visible) onClose();
+  });
+  const returnIfRefused = useEffectEvent(() => {
+    if (visible && leaving.current) enter();
+  });
+  useLayoutEffect(() => {
+    if (!release) return;
+    settle(release);
+    const frame = requestAnimationFrame(() => returnIfRefused());
+    return () => cancelAnimationFrame(frame);
+  }, [release]);
+
+  const followVisible = useEffectEvent(() => {
+    if (!visible && !leaving.current) leave();
+    // Opened again during the exit. The first open waits for onLayout.
+    if (visible && leaving.current) enter();
+  });
+  const exited = useEffectEvent(onExited);
+  useEffect(() => {
+    followVisible();
+    if (visible) return;
+    // A cancelled animation never reports its end, and a Modal left up would swallow every touch, SOS included.
+    const guard = setTimeout(() => exited(), durationSpatial.med);
+    return () => clearTimeout(guard);
+  }, [visible]);
+
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: shown.get() * Math.min(1, Math.max(0, 1 - y.get() / height.get())) }));
+  const panelStyle = useAnimatedStyle(() => ({ opacity: shown.get(), transform: [{ translateY: y.get() }] }));
+  return { pan, onLayout, scrimStyle, panelStyle };
+}
+
+/** The scrim and the panel. It mounts on each open, so the motion always starts closed. */
+function SheetContent({ visible, onClose, onExited, backdropLabel, maxHeight, keyboardAvoiding, style, children }: SheetContentProps) {
   const t = useTokens();
   const styles = useStyles();
   const reduceMotion = useReduceMotion();
   // A native tab nests its own SafeAreaProvider, whose inset counts the tab bar that the Modal covers.
   const insets = { bottom: sheetBottomInset(useSafeAreaInsets().bottom, initialWindowMetrics?.insets.bottom) };
-  const offset = useSharedValue(0);
-  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: offset.value }] }));
+  const { pan, onLayout, scrimStyle, panelStyle } = useSheetMotion({ visible, onClose, onExited, keyboardAvoiding });
+  // A sheet on its way out takes no more taps, so a row cannot fire twice.
+  const pointerEvents = visible ? 'auto' : 'none';
 
-  // The responder is created once so a re-render cannot drop a drag. It only records the release; the
-  // effect events below read the newest onClose and Reduce Motion.
-  const [release, setRelease] = useState<{ closes: boolean } | null>(null);
-  const [pan] = useState(() =>
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => isSheetDrag(g.dx, g.dy),
-      onPanResponderMove: (_, g) => offset.set(Math.max(0, g.dy)),
-      onPanResponderRelease: (_, g) => setRelease({ closes: releaseClosesSheet(g.dy, g.vy) }),
-      onPanResponderTerminate: () => setRelease({ closes: false }),
-    }),
-  );
-  const requestClose = useEffectEvent(onClose);
-  const returnToTop = useEffectEvent(() =>
-    offset.set(reduceMotion ? 0 : withTiming(0, { duration: durationSpatial.med })),
-  );
-  useEffect(() => {
-    if (!release) return;
-    if (release.closes) requestClose();
-    // An accepted close unmounts the panel and cancels this, so the sheet returns only after a short
-    // pull or when the parent refused to close.
-    const frame = requestAnimationFrame(() => returnToTop());
-    return () => cancelAnimationFrame(frame);
-  }, [release]);
-
-  return (
-    <Animated.View style={[styles.sheet, { paddingBottom: t.spacing[5] + insets.bottom }, style, dragStyle]}>
+  const panel = (
+    <Animated.View style={[styles.sheet, { paddingBottom: t.spacing[5] + insets.bottom }, style, panelStyle]}>
       <View style={styles.band} {...pan.panHandlers}>
         <AppPressable
           style={styles.grabberHit}
@@ -97,18 +182,44 @@ function SheetPanel({ onClose, backdropLabel, style, children }: SheetPanelProps
           <Ionicons name="close" size={t.iconSize.md} color={t.colors.text.secondary} />
         </AppPressable>
       </View>
-      {children}
+      <HeldContent held={!visible}>{children}</HeldContent>
+      <View style={styles.apron} />
     </Animated.View>
+  );
+  const content = (
+    <>
+      <Animated.View style={[styles.backdrop, scrimStyle]} pointerEvents={pointerEvents}>
+        {/* The X is the one named Close control; a second same-named scrim button doubles the TalkBack stops. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} />
+      </Animated.View>
+      {/* The keyboard glide stays on this outer view and the drag on the inner one, so the two never fight. */}
+      <Animated.View
+        style={{ maxHeight, width: '100%', maxWidth: 520, alignSelf: 'center' }}
+        layout={reduceMotion ? undefined : keyboardGlide}
+        onLayout={onLayout}
+        pointerEvents={pointerEvents}
+        accessibilityViewIsModal
+        onAccessibilityEscape={onClose}
+      >
+        {panel}
+      </Animated.View>
+    </>
+  );
+  return keyboardAvoiding ? (
+    <KeyboardAvoidingRoot style={styles.root}>{content}</KeyboardAvoidingRoot>
+  ) : (
+    <View style={styles.root}>{content}</View>
   );
 }
 
 /**
- * Bottom sheet chrome shared by the crew sheets: a fading scrim, a sheet that
- * slides on the token durations, a top band with a grabber and an X, safe-area
- * padding. Everything is instant under Reduce Motion.
+ * Bottom sheet chrome shared by the crew sheets: a scrim, a sheet that springs
+ * open, a top band with a grabber and an X, safe-area padding. Under Reduce
+ * Motion the sheet fades in place.
  *
  * The band also drags the sheet closed. It uses the core PanResponder, because
- * react-native-gesture-handler may need a native build. The X is the only
+ * the shell mounts this file at start and an installed build without the
+ * react-native-gesture-handler module would crash there. The X is the only
  * control named `backdropLabel`; the grabber and the scrim are hidden from
  * screen readers (both still close on a sighted tap).
  */
@@ -121,60 +232,32 @@ export default function SheetShell({
   style,
   children,
 }: SheetShellProps) {
-  const styles = useStyles();
-  const reduceMotion = useReduceMotion();
-  // animationType "none" removes the Modal the moment `visible` flips, which would cut the
-  // exit animations. Keep it mounted for the exit, with the content already unmounted.
-  const [exiting, setExiting] = useState(false);
-  const wasVisible = useRef(visible);
-  useEffect(() => {
-    const closed = wasVisible.current && !visible;
-    wasVisible.current = visible;
-    if (!closed || reduceMotion) return;
-    setExiting(true);
-    const timer = setTimeout(() => setExiting(false), durationSpatial.med);
-    return () => clearTimeout(timer);
-  }, [visible, reduceMotion]);
-
-  const content = (
-    <>
-      <Animated.View
-        style={styles.backdrop}
-        entering={reduceMotion ? undefined : FadeIn.duration(durationEffects.med)}
-        exiting={reduceMotion ? undefined : FadeOut.duration(durationEffects.med)}
-      >
-        {/* The X is the one named Close control; a second same-named scrim button doubles the TalkBack stops. */}
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} />
-      </Animated.View>
-      {/* The slide stays on this outer view; the drag moves SheetPanel, so the two transforms never fight. */}
-      <Animated.View
-        style={{ maxHeight, width: '100%', maxWidth: 520, alignSelf: 'center' }}
-        entering={reduceMotion ? undefined : SlideInDown.duration(durationSpatial.med)}
-        exiting={reduceMotion ? undefined : SlideOutDown.duration(durationSpatial.med)}
-        accessibilityViewIsModal
-        onAccessibilityEscape={onClose}
-      >
-        <SheetPanel onClose={onClose} backdropLabel={backdropLabel} style={style}>
-          {children}
-        </SheetPanel>
-      </Animated.View>
-    </>
-  );
+  // animationType "none" removes the Modal the moment its `visible` flips, so it stays up until the
+  // sheet has left. This is derived in render: one render with the Modal down would cut the exit.
+  const [mounted, setMounted] = useState(visible);
+  if (visible && !mounted) setMounted(true);
+  const open = visible || mounted;
   return (
     <Modal
-      visible={visible || exiting}
+      visible={open}
       animationType="none"
       transparent
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={onClose}
     >
-      {visible ? (
-        keyboardAvoiding ? (
-          <KeyboardAvoidingRoot style={styles.root}>{content}</KeyboardAvoidingRoot>
-        ) : (
-          <View style={styles.root}>{content}</View>
-        )
+      {open ? (
+        <SheetContent
+          visible={visible}
+          onClose={onClose}
+          onExited={() => setMounted(false)}
+          backdropLabel={backdropLabel}
+          maxHeight={maxHeight}
+          keyboardAvoiding={keyboardAvoiding}
+          style={style}
+        >
+          {children}
+        </SheetContent>
       ) : null}
       {visible ? <ModalToastHost /> : null}
     </Modal>
@@ -197,6 +280,15 @@ const useStyles = makeStyles((t) => ({
     padding: t.spacing[5],
     borderTopLeftRadius: t.radii.default,
     borderTopRightRadius: t.radii.default,
+    backgroundColor: t.colors.bg.secondary,
+  },
+  // The sheet's ground below its own edge, so a spring or an upward pull never opens a gap there.
+  apron: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
+    height: '100%',
     backgroundColor: t.colors.bg.secondary,
   },
   band: {

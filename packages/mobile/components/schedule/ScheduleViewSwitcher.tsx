@@ -5,15 +5,16 @@ import { useRouter } from 'expo-router';
 import { SCHEDULE_VIEWS, type ScheduleView } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
-import SegmentedControl from '../SegmentedControl';
+import SegmentedControl, { type SegmentOption } from '../SegmentedControl';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import { useStyles } from './styles';
 
 // Cards and Timeline swap under the tab header. Grid is a pushed route with its own chrome: its
 // segment opens it and leaves the stored view alone, so Back returns to Cards or Timeline.
-const VIEW_OPTIONS: readonly { value: ScheduleView; label: string }[] = SCHEDULE_VIEWS.map((v) => ({
+const VIEW_OPTIONS: readonly SegmentOption<ScheduleView>[] = SCHEDULE_VIEWS.map((v) => ({
   value: v.key,
   label: v.label,
+  momentary: v.key === 'grid',
 }));
 
 interface ScheduleViewSwitcherProps {
