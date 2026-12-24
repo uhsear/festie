@@ -7,7 +7,7 @@ export const PROVIDER_COPY = {
   loadFailed: 'Social sign-in did not load. Check your connection.',
   tryAgain: 'Try again',
   finishTitle: 'Finish creating your account',
-  finishBody: 'Pick a username your crew will see. Your username is permanent. You can change your display name later.',
+  finishBody: 'Pick a username. It is permanent. Your crew sees your display name, which you can change later.',
   finishButton: 'Create account',
   signupExpired: 'Sign-up took too long. Start again.',
   emailInUse: 'An account already uses this email. Sign in with your password, then link this provider in More.',

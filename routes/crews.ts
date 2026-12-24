@@ -46,7 +46,7 @@ type SerializedCrew = Omit<Crew, 'members'> & {
 /**
  * The member shape this route emits. It is a superset of the shared
  * `CrewMember` (carries `avatarKey`/`avatarVersion`/`joinedAt` and uses
- * `username` as the display `name`) — kept explicit so the serializer is honest
+ * the display name, else the username, as `name`) — kept explicit so the serializer is honest
  * about what crosses the wire rather than pretending to be a bare CrewMember.
  */
 type SerializedCrewMember = Pick<CrewMember, 'userId' | 'username' | 'name' | 'role'> & {
@@ -171,7 +171,7 @@ export default function createCrewRoutes(deps: RouteDeps) {
     const serializedMembers: SerializedCrewMember[] = members.map((m: any) => ({
       userId: m.userId,
       username: m.username,
-      name: m.username,
+      name: m.name || m.username,
       avatarKey: m.avatarKey || null,
       avatarVersion: m.avatarVersion || null,
       role: m.role,

@@ -8,6 +8,7 @@ import type { RouteDeps } from '../lib/types';
 import type { Params } from '../lib/types/app-context';
 import type { crewJoinSchema } from '../lib/schemas/crew';
 import type { crewIdParams } from '../lib/schemas/params';
+import { crewNameOf } from '../lib/helpers/crew-name';
 
 export default function createCrewInviteRoutes(deps: RouteDeps) {
   const {
@@ -131,7 +132,7 @@ export default function createCrewInviteRoutes(deps: RouteDeps) {
         crewId: crew.id,
         actorId: req.user.userId,
         kind: 'member',
-        text: `${req.user.username} joined`,
+        text: `${crewNameOf(req.user)} joined`,
       });
 
       log.info('crew:joined', { crewId: crew.id, festivalId: crew.festivalId, userId: req.user.userId });

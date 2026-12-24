@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 
 import { toCents } from '../../helpers/export-utils.js';
 import { DELETED_USER_ID } from './users.js';
+import { crewNameSql } from '../../helpers/crew-name.js';
 
 /**
  * A single member's net position in a crew ledger, in integer cents.
@@ -321,7 +322,7 @@ export function createExpensesStore(pool: Pool) {
         `
   SELECT
     ${EXPENSE_COLUMN_NAMES.map((c) => `e.${c}`).join(', ')},
-    u.username as paid_by_name,
+    ${crewNameSql('u')} as paid_by_name,
     u.deleted_at IS NOT NULL AS payer_deleted,
     creator.id AS live_creator,
     editor.id AS live_editor
@@ -404,7 +405,7 @@ export function createExpensesStore(pool: Pool) {
           `
   SELECT
     cm.user_id,
-    u.username
+    ${crewNameSql('u')} AS username
   FROM
     crew_members cm
     JOIN users u ON u.id = cm.user_id

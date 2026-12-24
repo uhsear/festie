@@ -17,6 +17,7 @@ import { MAX_MEETING_POINTS_PER_CREW } from '../lib/constants';
 import { logCrewActivity } from '../lib/db/stores/activity';
 import { isCreatorOrOwner } from '../lib/helpers/creator-or-owner';
 import { meetingPointExpiry } from '../lib/meeting-point-expiry';
+import { crewNameOf } from '../lib/helpers/crew-name';
 
 export default function createCrewMeetingPointRoutes(deps: RouteDeps) {
   const {
@@ -216,7 +217,7 @@ export default function createCrewMeetingPointRoutes(deps: RouteDeps) {
           kind: 'meeting-point',
           key: 'mp:' + id,
           meetAt,
-          text: `${req.user.username} set a meeting point: ${label}`,
+          text: `${crewNameOf(req.user)} set a meeting point: ${label}`,
         });
         res.status(201);
         return sendSuccess(res, { meetingPoint: point });
@@ -314,8 +315,8 @@ export default function createCrewMeetingPointRoutes(deps: RouteDeps) {
             ...(coming.length ? { userIds: coming } : {}),
             meetAt: body.meetAt ?? null,
             text: body.meetAt
-              ? `${req.user.username} moved ${label} to`
-              : `${req.user.username} changed the meeting point ${label}`,
+              ? `${crewNameOf(req.user)} moved ${label} to`
+              : `${crewNameOf(req.user)} changed the meeting point ${label}`,
           });
         }
         return sendSuccess(res, { meetingPoint: updated });
@@ -366,7 +367,7 @@ export default function createCrewMeetingPointRoutes(deps: RouteDeps) {
             kind: 'meeting-point',
             key: 'mp-cancel:' + mpId,
             userIds: coming,
-            text: `${req.user.username} cancelled ${String(existing.label)}`,
+            text: `${crewNameOf(req.user)} cancelled ${String(existing.label)}`,
           });
         }
         return sendSuccess(res, { removed: true });

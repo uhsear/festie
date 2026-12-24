@@ -4,6 +4,7 @@ import {
   crewCapState,
   crewCopy,
   crewFestivalChoices,
+  crewMemberHandle,
   crewMemberLabel,
   remindedUserIdsToday,
   festivalLabel,
@@ -314,6 +315,14 @@ describe('crewMemberLabel', () => {
     expect(crewMemberLabel({ name: '', username: 'ari1' })).toBe('ari1');
     expect(crewMemberLabel({})).toBe('Member');
     expect(crewMemberLabel(null, 'This member')).toBe('This member');
+  });
+});
+
+describe('crewMemberHandle', () => {
+  it('shows the username only when the member goes by another name', () => {
+    expect(crewMemberHandle({ name: 'Ari K', username: 'ari1' })).toBe('@ari1');
+    expect(crewMemberHandle({ name: 'ari1', username: 'ari1' })).toBeNull();
+    expect(crewMemberHandle({ username: 'ari1' })).toBeNull();
   });
 });
 

@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { buildUpdate } from '../utils';
 import { sanitizeString } from '../../helpers/sanitize.js';
+import { crewNameSql } from '../../helpers/crew-name.js';
 
 /**
  * H3 (defense-in-depth, audit 2026-06-06): meeting-point label/location are user
@@ -23,11 +24,11 @@ function sanitizeMeetingPointText(value: any, maxLen: number) {
 const MP_COMING = `COALESCE((SELECT array_agg(c.user_id ORDER BY c.created_at) FROM crew_meeting_point_coming c JOIN users u ON u.id = c.user_id AND u.deleted_at IS NULL WHERE c.meeting_point_id = mp.id), '{}') AS coming`;
 
 /**
- * 096: username of the member who made the last time or place edit of
+ * 096: crew name of the member who made the last time or place edit of
  * meeting point `mp`. Null when the editor is soft-deleted or gone. A fixed
  * SQL fragment, no input.
  */
-const MP_EDITOR = '(SELECT e.username FROM users e WHERE e.id = mp.edited_by AND e.deleted_at IS NULL) AS editor_name';
+const MP_EDITOR = `(SELECT ${crewNameSql('e')} FROM users e WHERE e.id = mp.edited_by AND e.deleted_at IS NULL) AS editor_name`;
 
 export function createMeetingPointsStore(pool: Pool) {
   // Phase 1B: Meeting points store
@@ -112,7 +113,7 @@ export function createMeetingPointsStore(pool: Pool) {
           mp.edited_by,
           mp.edited_at,
           mp.edit_was,
-          u.username AS creator_name,
+          ${crewNameSql('u')} AS creator_name,
           ${MP_COMING},
           ${MP_EDITOR}
         FROM
@@ -240,7 +241,7 @@ export function createMeetingPointsStore(pool: Pool) {
           mp.active,
           mp.created_at,
           mp.updated_at,
-          u.username AS creator_name
+          ${crewNameSql('u')} AS creator_name
         FROM
           crew_meeting_points mp
           JOIN users u ON u.id = mp.created_by

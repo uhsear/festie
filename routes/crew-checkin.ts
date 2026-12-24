@@ -11,6 +11,7 @@ import type { checkinStartSchema, crewIdParams } from '../lib/schemas';
 import { clearCheckin, getCheckin, startCheckin } from '../lib/checkin.js';
 import { logCrewActivity } from '../lib/db/stores/activity.js';
 import { coarsePosition } from '../lib/sos-raise.js';
+import { crewNameOf } from '../lib/helpers/crew-name';
 
 /**
  * Crew check-in timers. A member starts a timer before walking somewhere alone;
@@ -57,7 +58,7 @@ export default function createCrewCheckinRoutes(deps: RouteDeps) {
         const body = req.validatedBody as z.infer<typeof checkinStartSchema>;
         const crewId = sanitizeIdentifier(params.crewId);
         const userId = req.user.userId;
-        const username = req.user.username || 'A crew member';
+        const username = crewNameOf(req.user, 'A crew member');
 
 
         const position = body.position ? coarsePosition(body.position) : undefined;

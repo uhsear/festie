@@ -9,7 +9,7 @@ import MemberSafetyMenu from './MemberSafetyMenu';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { Users, UserPlus, Crown, ChevronDown, Trash2, LogOut } from 'lucide-react';
-import { memberAvatarUrl, memberCountLabel, memberIsOwner, crewMemberLabel } from '@festie/shared/utils';
+import { memberAvatarUrl, memberCountLabel, memberIsOwner, crewMemberHandle, crewMemberLabel } from '@festie/shared/utils';
 import type { CrewMember, FestivalDay } from '@festie/shared/types';
 
 export interface MembersTabProps {
@@ -83,6 +83,7 @@ export default function MembersTab({
             const canManage = isOwner && !readOnly && !rowIsOwner && m.userId !== currentUserId;
             const canKick = canManage && !!onKick;
             const displayName = crewMemberLabel(m);
+            const handle = crewMemberHandle(m);
             const open = managingId === m.userId;
             return (
               <div key={m.userId}>
@@ -93,6 +94,7 @@ export default function MembersTab({
                       <span className="min-w-0 line-clamp-2 break-words">{displayName}</span>
                       {m.userId === currentUserId && <span className="shrink-0 font-normal text-text-secondary">(you)</span>}
                     </div>
+                    {handle && <p className="text-xs text-text-secondary truncate">{handle}</p>}
                     <MemberDayChips userId={m.userId} name={displayName} days={festivalDays} past={readOnly} />
                   </div>
                   {rowIsOwner && (

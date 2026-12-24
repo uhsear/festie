@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import type { Pool } from 'pg';
 import { notBlockedBy, notBlockerOf } from './moderation';
 import { decodeTimeIdCursor, encodeTimeIdCursor, takePage } from '../../pagination';
+import { crewNameSql } from '../../helpers/crew-name';
 
 /**
  * Write a feed row, then push it to the crew room. Never throws: a feed failure is logged and must not fail the request.
@@ -106,7 +107,7 @@ export function createActivityStore(pool: Pool) {
            ELSE ${notBlockedBy('a.user_id', viewer)} END`;
       }
       const { rows } = await pool.query(
-        `SELECT a.id, a.crew_id, a.user_id, a.type, a.detail, a.created_at, u.username
+        `SELECT a.id, a.crew_id, a.user_id, a.type, a.detail, a.created_at, ${crewNameSql('u')} AS username
          FROM crew_activity a
          JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
          WHERE a.crew_id = $1

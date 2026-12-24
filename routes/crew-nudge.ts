@@ -7,6 +7,7 @@ import type { z } from 'zod';
 
 import type { RouteDeps } from '../lib/types';
 import type { crewIdUserIdParams } from '../lib/schemas';
+import { crewNameOf } from '../lib/helpers/crew-name';
 
 const LIMIT_MS = 5 * 60_000;
 // Nudges skip quiet hours (owner decision 2026-11-02), so cap what one person can receive from the whole crew.
@@ -115,7 +116,7 @@ export default function createCrewNudgeRoutes(deps: RouteDeps) {
           userIds: [toId],
           type: 'crew_nudge',
           actorId: fromId,
-          text: `${req.user.username || 'A crewmate'} is looking for you.`,
+          text: `${crewNameOf(req.user)} is looking for you.`,
         });
         return sendSuccess(res, { nudged: true });
       } catch (err) {

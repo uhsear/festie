@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { notBlockedBy } from './moderation';
 import { withTransaction } from '../connection';
 import { buildUpdate } from '../utils';
+import { crewNameSql } from '../../helpers/crew-name';
 
 /**
  * 080: a ride's passengers, oldest seat first. The crew_members join drops
@@ -70,7 +71,7 @@ export function createCrewRidesStore(pool: Pool) {
           ro.depart_time,
           ro.created_at,
           ${ridePassengerIds('ro')},
-          u.username AS creator_name
+          ${crewNameSql('u')} AS creator_name
         FROM
           crew_ride_offers ro
           JOIN users u ON u.id = ro.created_by

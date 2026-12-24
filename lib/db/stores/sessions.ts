@@ -188,6 +188,7 @@ export default function createSessionsStore(pool: Pool, _utils: any) {
           token,
           user_id AS "userId",
           username,
+          (SELECT u.display_name FROM users u WHERE u.id = user_sessions.user_id) AS "displayName",
           created_at AS "createdAt",
           last_access AS "lastAccess",
           reauth_at AS "reauthAt"

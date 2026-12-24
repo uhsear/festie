@@ -62,6 +62,10 @@ export const crewMemberLabel = (
   fallback = 'Member',
 ): string => m?.name || m?.username || fallback;
 
+/** The `@username` line under a member's name. Two members can share a display name, so the list shows both; null when they are equal. */
+export const crewMemberHandle = (m: { name?: string | null; username?: string | null }): string | null =>
+  m.username && m.name && m.name !== m.username ? `@${m.username}` : null;
+
 type LabelledFestival = Pick<Festival, 'name' | 'startDate'> & { id?: string };
 
 const YEAR_IN_NAME = /\b(19|20)\d{2}\b/;

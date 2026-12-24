@@ -16,6 +16,7 @@ interface SocketData {
   connectionId?: string;
   userId?: string | null;
   username?: string | null;
+  crewName?: string | null;
   festivalId?: string | null;
   profileId?: string | null;
   userSessionToken?: string | null;
@@ -348,6 +349,7 @@ export function createPresenceManager({ state, redisPresence, redis, log, stores
   function clearSocketSession(socket: { data: SocketData }) {
     socket.data.userId = null;
     socket.data.username = null;
+    socket.data.crewName = null;
     socket.data.festivalId = null;
     socket.data.profileId = null;
     socket.data.userSessionToken = null;
