@@ -1,17 +1,3 @@
-/* Glassmorphism */
-.glass {
-  background-color: var(--color-glass);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
-  border: 1px solid var(--color-glass-border);
-}
-@media (hover: hover) {
-  .glass:hover {
-    background-color: color-mix(in oklch, var(--color-glass) 85%, white);
-    border-color: var(--glass-hover-border);
-  }
-}
-
 /* Layout utilities */
 .flex-center {
   display: flex;
@@ -382,6 +368,10 @@ button[aria-label='Back to app'] {
   block-size: 44px;
   transform: translate(-50%, -50%);
 }
+/* maplibre's sheet loads with the map, after this one, so an override needs more classes than the rule it replaces. */
+.festie-map-canvas.maplibregl-map {
+  font-family: var(--font-family-body);
+}
 .festie-map-canvas .maplibregl-popup-content {
   background: var(--color-bg-elevated);
   color: var(--color-text-primary);
@@ -393,9 +383,18 @@ button[aria-label='Back to app'] {
 .festie-map-canvas .festie-map-sub {
   color: var(--color-text-secondary);
 }
-.festie-map-canvas .maplibregl-popup-tip {
-  border-top-color: var(--color-bg-elevated);
+/* The tip is a border triangle: colour only the side next to the popup body. */
+.festie-map-canvas [class*='popup-anchor-top'] .maplibregl-popup-tip {
   border-bottom-color: var(--color-bg-elevated);
+}
+.festie-map-canvas [class*='popup-anchor-bottom'] .maplibregl-popup-tip {
+  border-top-color: var(--color-bg-elevated);
+}
+.festie-map-canvas [class*='popup-anchor-left'] .maplibregl-popup-tip {
+  border-right-color: var(--color-bg-elevated);
+}
+.festie-map-canvas [class*='popup-anchor-right'] .maplibregl-popup-tip {
+  border-left-color: var(--color-bg-elevated);
 }
 /* Opaque: a translucent fill let the bright tiles through and dropped the text under 4.5:1. */
 .festie-map-canvas .maplibregl-ctrl-attrib {
@@ -437,6 +436,29 @@ button[aria-label='Back to app'] {
 .festie-map-canvas .maplibregl-ctrl-group button {
   width: 44px;
   height: 44px;
+}
+.festie-map-canvas .maplibregl-ctrl-group {
+  background: var(--color-bg-elevated);
+}
+.festie-map-canvas .maplibregl-ctrl-group button + button {
+  border-top-color: var(--color-border);
+}
+.festie-map-canvas .maplibregl-ctrl-group button:not(:disabled):active {
+  background-color: var(--color-overlay-5);
+}
+@media (hover: hover) {
+  .festie-map-canvas .maplibregl-ctrl-group button:not(:disabled):hover {
+    background-color: var(--color-overlay-5);
+  }
+}
+/* With forced colours maplibre ships its own icon colours. */
+@media (forced-colors: none) {
+  :root:not([data-theme='daylight']) .festie-map-canvas .maplibregl-ctrl-group:not(:empty) {
+    box-shadow: 0 0 0 1px var(--color-border);
+  }
+  :root:not([data-theme='daylight']) .festie-map-canvas .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+    filter: invert(1);
+  }
 }
 /* maplibre's toggle is a black SVG; invert it on the dark themes. */
 :root:not([data-theme='daylight']) .festie-map-canvas .maplibregl-ctrl-attrib-button {

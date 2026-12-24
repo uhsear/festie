@@ -1,5 +1,7 @@
 // Source-level guards for the place card's two-button action row (no RN renderer in mobile vitest).
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { stageLineupDay } from '@festie/shared/utils';
 import { read } from './read-source';
 
 const card = read('components/MapPlaceCard.tsx');
@@ -30,7 +32,7 @@ describe('map place card layout', () => {
   });
 
   it('hides the actions, walk line and location line on an archived festival', () => {
-    expect(card).toContain('const readOnly = useFestivalReadOnly();');
+    expect(card).toContain('const readOnly = useFestivalReadOnly() || !!place.isGroup;');
     expect(card).toContain('{readOnly ? null : walkLine ? (');
     expect(card).toMatch(/\{readOnly \? null : \(\s*<View style=\{styles\.actions\}>/);
   });
@@ -58,6 +60,52 @@ describe('map place card layout', () => {
   it('leaves out a kind that repeats the name, on screen and when spoken', () => {
     expect(card).toContain('place.kindLabel.trim().toLowerCase() === place.name.trim().toLowerCase()');
     expect(card).toContain("[place.name, kind].filter(Boolean).join(', ')");
-    expect(card).toMatch(/\) : kind \? \(\s*<Text style=\{styles\.kind\}/);
+    expect(card).toMatch(/\) : kind \? \(\s*<Text style=\{\[styles\.kind, readOnly && styles\.clearsCloseOnly\]\}/);
+  });
+});
+
+describe('map place card on an ended festival', () => {
+  it('has no Share, and gives its room to the name', () => {
+    expect(head).toMatch(/\{readOnly \? null : \(\s*<AppPressable\s+borderless\s+onPress=\{share\}/);
+    expect(head).toContain('readOnly && styles.clearsCloseOnly,');
+    expect(card).toMatch(/clearsCloseOnly: \{\s*paddingRight: 44,/);
+  });
+
+  it('offers a stage row in place of the kind line, and still speaks the kind', () => {
+    expect(head).toMatch(/\) : lineupDay !== null \? \(\s*<AppPressable\s+onPress=\{\(\) => openStageSets\(lineupDay\)\}\s+style=\{styles\.setRow\}/);
+    expect(head).toContain('lineupDay !== null && styles.titleClearsButtons');
+  });
+
+  // No React renderer here, so this runs the card's own block with stub state.
+  const block = card.slice(card.indexOf('const lineupDay ='), card.indexOf('const walkLine ='));
+  const run = (over: Record<string, unknown> = {}) => {
+    const calls: unknown[][] = [];
+    const log = (name: string) => (...args: unknown[]) => void calls.push([name, ...args]);
+    const scope = {
+      place: { id: 'main', kind: 'stage' }, readOnly: true, stageCount: 2, selectedDay: 0,
+      sets: [{ stageId: 'main', dayIndex: 1 }], stageLineupDay, SCHEDULE_HREF: '/(tabs)',
+      useFestivalUIStore: {
+        getState: () => ({
+          clearScheduleFilters: log('clear'), setActiveStages: log('stages'), setSelectedDay: log('day'),
+        }),
+      },
+      onClose: log('close'), router: { navigate: log('go') },
+      ...over,
+    };
+    const js = ts.transpileModule(block, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+    const out = new Function(...Object.keys(scope), `${js}; return { lineupDay, openStageSets };`)(...Object.values(scope));
+    return { ...(out as { lineupDay: number | null; openStageSets: (day: number) => void }), calls };
+  };
+
+  it('opens Lineup on the stage, on a day it plays, after clearing every other filter', () => {
+    const { lineupDay, openStageSets, calls } = run();
+    expect(lineupDay).toBe(1);
+    openStageSets(1);
+    expect(calls).toEqual([['clear'], ['stages', ['main']], ['day', 1], ['close'], ['go', '/(tabs)']]);
+  });
+
+  it('has no row on a live festival or for an amenity', () => {
+    expect(run({ readOnly: false }).lineupDay).toBeNull();
+    expect(run({ place: { id: 'main', kind: 'amenity' } }).lineupDay).toBeNull();
   });
 });

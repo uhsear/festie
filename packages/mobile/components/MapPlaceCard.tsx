@@ -4,7 +4,7 @@ import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
-import { useFestivalDataStore } from '@festie/shared/stores';
+import { useFestivalDataStore, useFestivalUIStore } from '@festie/shared/stores';
 import {
   MAP_COPY,
   artistDisplayName,
@@ -13,6 +13,7 @@ import {
   placeShareText,
   placeWalkLine,
   resolveFestivalTimeZone,
+  stageLineupDay,
   type Coord,
   type GeoState,
   type MapPlace,
@@ -21,9 +22,10 @@ import { stageNowNext } from '@festie/shared/utils/stageNowNext';
 import { elevation } from '@festie/shared/tokens';
 import { useTokens, useLargeText, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useNow } from '../hooks/useNow';
+import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import Button from './Button';
 
-// Share and Close, 44 pt each, over the card's top right corner.
+// Share and Close, 44 pt each, over the card's top right corner. An ended festival has Close only.
 const HEAD_BUTTONS_WIDTH = 88;
 
 interface MapPlaceCardProps {
@@ -55,8 +57,11 @@ export default function MapPlaceCard({
   const styles = useStyles();
   const largeText = useLargeText();
   const router = useRouter();
-  const readOnly = useFestivalReadOnly();
+  // Stages with no spot yet have nowhere to lead to, so their card is as inert as on an ended festival.
+  const readOnly = useFestivalReadOnly() || !!place.isGroup;
   const sets = useFestivalDataStore((s) => s.sets);
+  const stageCount = useFestivalDataStore((s) => s.stages.length);
+  const selectedDay = useFestivalUIStore((s) => s.selectedDay);
   const days = useFestivalDataStore((s) => s.days);
   const b2bSeparator = useFestivalDataStore((s) => s.currentFestival?.b2bSeparator);
   const timeZone = useFestivalDataStore((s) => resolveFestivalTimeZone(s.currentFestival));
@@ -76,6 +81,17 @@ export default function MapPlaceCard({
       when: `, ${fmtStartsIn(start, nowMs, timeZone)}`,
     });
   }
+  // On an ended festival the lineup is the one thing left to do with a stage.
+  const lineupDay =
+    place.kind === 'stage' && readOnly ? stageLineupDay(place.id, stageCount, sets, selectedDay) : null;
+  const openStageSets = (day: number) => {
+    const { clearScheduleFilters, setActiveStages, setSelectedDay } = useFestivalUIStore.getState();
+    clearScheduleFilters(); // a saved search or My picks could leave the list empty
+    setActiveStages([place.id]);
+    setSelectedDay(day);
+    onClose();
+    router.navigate(SCHEDULE_HREF);
+  };
   const walkLine = placeWalkLine(selfCoord, place);
   // An amenity is often named after its own kind ("Restrooms"); say it once.
   const kind =
@@ -99,7 +115,12 @@ export default function MapPlaceCard({
       <View style={styles.head}>
         <Text
           // A short head would let the first row or the location prompt slide under the icons.
-          style={[styles.title, (setRows.length > 0 || !kind) && styles.titleClearsButtons]}
+          style={[
+            styles.title,
+            (setRows.length > 0 || !kind) && styles.titleClearsButtons,
+            lineupDay !== null && styles.titleClearsButtons,
+            readOnly && styles.clearsCloseOnly,
+          ]}
           numberOfLines={3}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           accessibilityRole="header"
@@ -130,8 +151,20 @@ export default function MapPlaceCard({
               <Ionicons name="chevron-forward" size={t.iconSize.xs} color={t.colors.text.muted} />
             </AppPressable>
           ))
+        ) : lineupDay !== null ? (
+          <AppPressable
+            onPress={() => openStageSets(lineupDay)}
+            style={styles.setRow}
+            accessibilityRole="button"
+            accessibilityLabel={MAP_COPY.stageSets}
+          >
+            <Text style={styles.setText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {MAP_COPY.stageSets}
+            </Text>
+            <Ionicons name="chevron-forward" size={t.iconSize.xs} color={t.colors.text.muted} />
+          </AppPressable>
         ) : kind ? (
-          <Text style={styles.kind} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          <Text style={[styles.kind, readOnly && styles.clearsCloseOnly]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {kind}
           </Text>
         ) : null}
@@ -151,15 +184,17 @@ export default function MapPlaceCard({
           </AppPressable>
         )}
         <View style={styles.headButtons}>
-          <AppPressable
-            borderless
-            onPress={share}
-            style={styles.iconButton}
-            accessibilityRole="button"
-            accessibilityLabel={MAP_COPY.share}
-          >
-            <Ionicons name="share-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
-          </AppPressable>
+          {readOnly ? null : (
+            <AppPressable
+              borderless
+              onPress={share}
+              style={styles.iconButton}
+              accessibilityRole="button"
+              accessibilityLabel={MAP_COPY.share}
+            >
+              <Ionicons name="share-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
+            </AppPressable>
+          )}
           <AppPressable
             borderless
             onPress={onClose}
@@ -225,6 +260,9 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
     paddingRight: HEAD_BUTTONS_WIDTH,
+  },
+  clearsCloseOnly: {
+    paddingRight: 44,
   },
   setRow: {
     minHeight: 44,

@@ -40,7 +40,7 @@ export function useMapFraming(
   status: MapStatus,
   data: FrameData,
   keys: FrameKeys,
-  cameraRef: MutableRefObject<ReturnType<typeof pickFestivalCamera>>,
+  cameraRef: MutableRefObject<ReturnType<typeof pickFestivalCamera> & { limitZoomOut: boolean }>,
   fittedRef: MutableRefObject<boolean>,
 ): void {
   const dataRef = useRef(data);
@@ -60,6 +60,8 @@ export function useMapFraming(
     if (cfgBounds) {
       const [[west, south], [east, north]] = cfgBounds;
       map.fitBounds(new gl.LngLatBounds([west, south], [east, north]), { padding: 56, maxZoom: 17, duration: 0 });
+      // As on the phone: past one step out of this view the stage names pile up on a thumbnail of the site.
+      if (cameraRef.current.limitZoomOut) map.setMinZoom(map.getZoom() - 1);
       fittedRef.current = true;
       return;
     }

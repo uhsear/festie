@@ -58,6 +58,27 @@ export function popupContent(nodes: (Node | null)[]): HTMLElement {
   return root;
 }
 
+/**
+ * Make a marker element a button. Without `onSelect` (authoring) it adds no listener, so a tap
+ * still reaches the map click. MapLibre opens a marker's popup from the click that reaches the map,
+ * so pass `popupMarker` to let the click through; the key path, which MapLibre does not wire, toggles it.
+ */
+export function asMarkerButton(el: HTMLElement, onSelect?: () => void, popupMarker?: GlMarker): void {
+  el.setAttribute('role', 'button');
+  el.setAttribute('tabindex', '0');
+  if (!onSelect) return;
+  el.addEventListener('click', (e) => {
+    if (!popupMarker) e.stopPropagation();
+    onSelect();
+  });
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    popupMarker?.togglePopup();
+    onSelect();
+  });
+}
+
 // "as of 5m ago" → "5m ago" so we can render the honest "Live · 5m ago" copy.
 export function relAge(serverAt: string): string {
   return formatStaleness(serverAt).replace(/^as of /, '');

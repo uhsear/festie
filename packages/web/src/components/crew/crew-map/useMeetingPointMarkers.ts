@@ -3,10 +3,10 @@
 
 import { useEffect, useRef, type MutableRefObject } from 'react';
 import type { MapPin as Pin } from '@festie/shared/utils';
-import type { GlMarker, GlRefObject, MapRefObject, MapStatus } from './mapDom';
+import { asMarkerButton, type GlMarker, type GlRefObject, type MapRefObject, type MapStatus } from './mapDom';
 
 /**
- * Meeting-point markers. Rebuilt when the pins' coords change (via `pinsKey`);
+ * Meeting-point markers. Rebuilt when any pin field changes (via `pinsKey`);
  * the live pin array is read through a ref so the effect's deps stay honest
  * (`[status, pinsKey]`) without an exhaustive-deps suppression. A tap or
  * Enter/Space calls `onSelectPlace`; without it (authoring) the marker adds no
@@ -40,22 +40,8 @@ export function useMeetingPointMarkers(
       // a11y: each marker is a div MapLibre positions over the canvas. Expose it
       // as a focusable button announcing the meeting point.
       el.setAttribute('aria-label', p.label + (p.sublabel ? ' - ' + p.sublabel : ''));
-      el.setAttribute('role', 'button');
-      el.setAttribute('tabindex', '0');
+      asMarkerButton(el, selectRef.current && (() => selectRef.current?.(p)));
       const marker = new gl.Marker({ element: el }).setLngLat([p.longitude, p.latitude]).addTo(map);
-      if (selectRef.current) {
-        el.addEventListener('click', (e) => {
-          e.stopPropagation();
-          selectRef.current?.(p);
-        });
-        // MapLibre only wires click; bridge Enter/Space for keyboard users.
-        el.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            selectRef.current?.(p);
-          }
-        });
-      }
       markersRef.current.push(marker);
     }
   }, [status, pinsKey, mapRef, glRef, markersRef]);

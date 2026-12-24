@@ -6,6 +6,7 @@ import type { SosEntry } from '@festie/shared/types';
 import type { PursueTarget } from '@festie/shared/utils';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import {
+  asMarkerButton,
   popupContent,
   subEl,
   titleEl,
@@ -16,12 +17,18 @@ import {
 } from './mapDom';
 import { cameraDuration } from './mapMotion';
 
+/** Coords are numeric (range-checked server-side), so the URL is structurally safe; the https check is belt-and-braces. */
+function setDirections(link: HTMLAnchorElement, lat: number, lng: number): void {
+  const url = `https://maps.google.com/?q=${lat},${lng}`;
+  if (/^https:/i.test(url)) link.setAttribute('href', url);
+}
+
 /**
  * SOS markers (emphasized; one per active SOS). Two effects, cohesive:
  *  1. build/reconcile keyed on the IDENTITY set (`sosIdsKey`) — add new, drop
  *     cleared, and frame each EXACTLY once on first appearance (fly + open);
  *  2. reposition keyed on the COORD set (`sosCoordsKey`) — slide existing
- *     markers to the latest coord without re-flying/re-opening.
+ *     markers and their directions link to the latest coord without re-flying/re-opening.
  *
  * The live `sosList` is read through a ref so both effects keep honest deps.
  */
@@ -38,6 +45,7 @@ export function useSosMarkers(
 ): void {
   const sosListRef = useRef(sosList);
   sosListRef.current = sosList;
+  const linksRef = useRef(new WeakMap<GlMarker, HTMLAnchorElement>());
 
   // ── Build / reconcile (identity set) ──
   useEffect(() => {
@@ -66,19 +74,10 @@ export function useSosMarkers(
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
       const el = document.createElement('div');
       el.className = 'festie-sos-marker';
-      // a11y: keyboard-focusable like the other four marker types (peer,
-      // meeting-point, stage, amenity) — this is the one marker for a crew
-      // member's live emergency, so it can't be the one a keyboard/switch user
-      // can't reach.
-      el.setAttribute('role', 'button');
-      el.setAttribute('tabindex', '0');
       el.setAttribute('aria-label', `SOS from ${s.username}`);
       el.textContent = '!';
-      // Coords are numeric (range-checked server-side), so this URL is structurally
-      // safe; build it via the URL API and assert the https scheme as belt-and-braces.
-      const dir = `https://maps.google.com/?q=${lat},${lng}`;
       const link = document.createElement('a');
-      if (/^https:/i.test(dir)) link.setAttribute('href', dir);
+      setDirections(link, lat, lng);
       link.className = 'festie-sos-link';
       link.setAttribute('target', '_blank');
       link.setAttribute('rel', 'noopener noreferrer');
@@ -101,16 +100,9 @@ export function useSosMarkers(
         label: `${s.username} — SOS`,
         coord: { latitude: lat, longitude: lng },
       };
-      el.addEventListener('click', () => selectPursue(sosTarget));
-      // Bridge Enter/Space → popup toggle + pursue (MapLibre only wires click).
-      el.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          marker.togglePopup();
-          selectPursue(sosTarget);
-        }
-      });
+      asMarkerButton(el, () => selectPursue(sosTarget), marker);
       markers.set(s.userId, marker);
+      linksRef.current.set(marker, link);
       // Open the popup + fly to it ONCE on first appearance so it's impossible to
       // miss. Subsequent coord ticks reposition via the effect below — they never
       // re-fly or re-open. With several at once the last-framed wins the camera.
@@ -131,7 +123,10 @@ export function useSosMarkers(
       const marker = markers.get(s.userId);
       if (!marker) continue;
       const { lat, lng } = s.position;
-      if (Number.isFinite(lat) && Number.isFinite(lng)) marker.setLngLat([lng, lat]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      marker.setLngLat([lng, lat]);
+      const link = linksRef.current.get(marker);
+      if (link) setDirections(link, lat, lng);
     }
   }, [status, sosCoordsKey, markersRef]);
 }

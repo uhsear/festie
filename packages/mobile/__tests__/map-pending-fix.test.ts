@@ -18,7 +18,7 @@ function between(from: string, to: string): string {
 
 const blocks = ts.transpileModule(
   between('const runNearest = useCallback(', 'const allPins = useMemo') +
-    between('const flyToSelf = useCallback(', "// Show the user's own position in the document"),
+    between('const showFestival = useCallback(', "// Show the user's own position in the document"),
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
 ).outputText;
 
@@ -142,6 +142,15 @@ describe('far-from-festival notice', () => {
     const coarse = mountMap();
     coarse.act((v) => v.recenterToMe());
     expect(coarse.deliverFix(away(6000)).farNoticeM).toBeNull();
+  });
+
+  it('frames the festival, never the empty map around a far user, and keeps the notice', () => {
+    const map = mountMap();
+    map.act((v) => v.recenterToMe());
+    map.deliverFix(away(20));
+    const view = map.act((v) => v.recenterToMe());
+    expect(map.flights).toEqual([[VENUE.longitude, VENUE.latitude], [VENUE.longitude, VENUE.latitude]]);
+    expect(view.farNoticeM).toBeGreaterThan(4400);
   });
 
   it('clears a shown notice when the next fix is coarse', () => {

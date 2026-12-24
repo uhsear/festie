@@ -71,11 +71,13 @@ describe('OfflineMap location, stale fix and fallback rows', () => {
     expect(start).toContain('sub.remove()');
   });
 
-  it('flies to a far fix, says how far, and offers Show festival', () => {
+  it('says how far a far fix is, and leaves Show festival to its own button', () => {
     expect(src).toContain('farNoticeDistanceM(fix, camera, fix.accuracyM)');
     expect(src).toContain('farNoticeDistanceM(selfCoord, camera, selfCoord.accuracyM)');
     expect(src).toContain('farFromFestivalCopy(farNoticeM ?? 0, festival?.name)');
-    expect(src).toContain('label={MAP_COPY.showFestival}');
+    // The far fix already shows the festival (map-pending-fix.test.ts), so the notice needs no button.
+    expect(src).not.toContain(' label={MAP_COPY.showFestival}');
+    expect(src).toContain('accessibilityLabel={MAP_COPY.showFestival}');
   });
 
   it('draws the blue dot above the stage and amenity markers', () => {

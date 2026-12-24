@@ -33,6 +33,10 @@ describe('t47 mobile inbox wiring', () => {
     expect(read('components/ScreenHeader.tsx')).toContain('<InboxBell');
   });
 
+  it('keeps the bell at the right edge, after any header action', () => {
+    expect(read('components/ScreenHeader.tsx')).toMatch(/\{right\}\s*(\{\/\*[^}]*\*\/\}\s*)?\{hideBell \? null : <InboxBell \/>\}\s*<\/View>/);
+  });
+
   it('only the festival picker hides the bell', () => {
     expect(read('components/ScreenHeader.tsx')).toContain('{hideBell ? null : <InboxBell />}');
     const root = join(__dirname, '..');

@@ -12,12 +12,14 @@ const h = vi.hoisted(() => ({
   pendingSync: 0,
   cachedAt: null as number | null,
   lowPowerMode: false,
+  width: 390,
+  largeText: false,
   hook: {} as Record<string, unknown>,
   download: vi.fn(),
 }));
 
 // No React renderer in this node harness: every hook is mocked, so each component is called as a plain function.
-vi.mock('react-native', () => ({ View: 'View' }));
+vi.mock('react-native', () => ({ View: 'View', Text: 'Text', useWindowDimensions: () => ({ width: h.width }) }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 vi.mock('@festie/shared/hooks', () => ({ useFestivalReadOnly: () => h.readOnly }));
 vi.mock('@festie/shared/stores', () => ({
@@ -28,6 +30,8 @@ vi.mock('@festie/shared/stores', () => ({
 }));
 vi.mock('../hooks/useTokens', () => ({
   makeStyles: () => () => ({}),
+  useLargeText: () => h.largeText,
+  MAX_FONT_SCALE: 1.4,
   useTokens: () => ({ iconSize: {}, colors: { text: { secondary: 'secondary', muted: 'muted' } } }),
 }));
 vi.mock('../hooks/useNow', () => ({ useNow: () => NOW }));
@@ -62,7 +66,7 @@ function row(): string[] | null {
 const button = () => MapDownloadButton({ festivalId: 'f1' }) as Node | null;
 
 beforeEach(() => {
-  Object.assign(h, { signedIn: true, readOnly: false, offlineMode: false, pendingSync: 0, cachedAt: NOW, lowPowerMode: false });
+  Object.assign(h, { signedIn: true, readOnly: false, offlineMode: false, pendingSync: 0, cachedAt: NOW, lowPowerMode: false, width: 390, largeText: false });
   offline('ready');
 });
 
@@ -125,6 +129,24 @@ describe('map header download icon', () => {
     expect(button()!.props).toMatchObject({ disabled: true, accessibilityLabel: 'Connect to download' });
   });
 
+  it('shows a word of its spoken label, and the icon alone on a narrow screen or at large text', () => {
+    const word = () => {
+      const text = (button()!.props.children as (Node | null)[]).find((c) => c?.type === 'Text');
+      return text ? String(text.props.children).trim() : null;
+    };
+    const spoken = () => String(button()!.props.accessibilityLabel).toLowerCase();
+    offline('idle');
+    expect(word()).toBe('Download');
+    expect(spoken()).toMatch(/^download/);
+    h.offlineMode = true;
+    expect(word()).toBe('Download');
+    expect(spoken()).toContain('download');
+    h.width = 320;
+    expect(word()).toBeNull();
+    Object.assign(h, { width: 390, largeText: true });
+    expect(word()).toBeNull();
+  });
+
   it('is absent for a guest, on a past festival, when saved, running or failed', () => {
     offline('idle');
     h.signedIn = false;
@@ -141,6 +163,34 @@ describe('map header download icon', () => {
     expect(button()).toBeNull();
     offline('ready', 'error');
     expect(button()).toBeNull();
+  });
+});
+
+describe('a festival with no offline map', () => {
+  const unmapped = (...args: Parameters<typeof offline>) => {
+    offline(...args);
+    h.hook.hasMap = false;
+  };
+
+  it('offers no download in the header and shows none in the row', () => {
+    unmapped('idle');
+    expect(button()).toBeNull();
+    h.offlineMode = true;
+    expect(button()).toBeNull();
+    h.offlineMode = false;
+    unmapped('ready', 'idle', true);
+    expect(row()).toBeNull();
+    unmapped('ready', 'error');
+    expect(row()).toBeNull();
+  });
+
+  it('still says when the crew data is offline or has queued changes', () => {
+    unmapped('ready', 'error');
+    h.offlineMode = true;
+    expect(row()).toEqual(['FreshnessChip', 'LowPowerIndicator']);
+    h.offlineMode = false;
+    h.pendingSync = 2;
+    expect(row()).toEqual(['FreshnessChip', 'LowPowerIndicator']);
   });
 });
 

@@ -238,12 +238,25 @@ describe('bottom-left corner and first view', () => {
     expect(src).toContain('window.__festieSetZoomButtons(${zoomButtons})');
   });
 
-  it('offers Show festival only away from the festival view, and not beside the far notice that has it', () => {
-    expect(src).toContain('{interactive && cameraAway && farNoticeM === null && (camera.bounds || camera.center) ? (');
+  it('offers Show festival only away from the festival view, also with the far notice open', () => {
+    expect(src).toContain('{interactive && cameraAway && (camera.bounds || camera.center) ? (');
     const button = between('testID="map-show-festival"', '</AppPressable>');
     expect(button).toContain('onPress={showFestival}');
     expect(button).toContain('accessibilityLabel={MAP_COPY.showFestival}');
     expect(src).toContain('setCameraAway(msg.away === true);');
+  });
+
+  it('names Show festival in words, level with the locate button or clear of the zoom buttons', () => {
+    const button = between('testID="map-show-festival"', '</AppPressable>');
+    expect(button).toContain("{MAP_COPY.showFestival + '\\u00A0'}");
+    expect(button).not.toContain('<Ionicons');
+    expect(button).toMatch(/bottom: zoomButtons\s+\? [^:]*24 \+ 88[^:]*\+ coveredBottom\s+: styles\.recenterFab\.bottom \+ fabInset,/);
+  });
+
+  it('marks the chosen chip with a tint and an aqua label, not the border alone', () => {
+    expect(src).toMatch(/chipOn: \{\s*borderColor: t\.colors\.accent\.aqua,\s*backgroundColor: t\.colors\.ring\.aqua,/);
+    expect(src).toContain('style={[styles.chipText, on ? styles.chipTextOn : null]}');
+    expect(src).toMatch(/chipTextOn: \{\s*color: t\.colors\.accent\.aqua,/);
   });
 });
 
