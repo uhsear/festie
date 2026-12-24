@@ -3,13 +3,13 @@ import { MonitorSmartphone } from 'lucide-react';
 import { useSignedInDevices, deviceTitle, deviceSubtitle, type SignedInDevice } from '@festie/shared/hooks';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
 import { Card } from '../ui/Card';
 import SectionTitle from './SectionTitle';
+import { useOfflineControl } from './useOfflineControl';
 
 export default function DevicesSection() {
   const { toast } = useToast();
@@ -18,7 +18,7 @@ export default function DevicesSection() {
   const [busy, setBusy] = useState(false);
   // The device being signed out; its button stays disabled so a double click sends one DELETE.
   const [signingOutId, setSigningOutId] = useState<string | null>(null);
-  const offlineMode = useUIStore((s) => s.offlineMode);
+  const offline = useOfflineControl();
 
   const handleSignOut = async (d: SignedInDevice) => {
     if (signingOutId) return;
@@ -78,8 +78,7 @@ export default function DevicesSection() {
                     size="sm"
                     className="min-h-[44px] shrink-0"
                     aria-label={`${ACCOUNT_COPY.signOutDevice} ${deviceTitle(d)}`}
-                    disabled={offlineMode || signingOutId !== null}
-                    aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
+                    {...offline(signingOutId !== null)}
                     isLoading={signingOutId === d.id}
                     onClick={() => void handleSignOut(d)}
                   >
@@ -95,8 +94,7 @@ export default function DevicesSection() {
               variant="ghost"
               fullWidth
               className="min-h-[44px] text-text-danger border-accent-coral/60 hover:border-accent-coral"
-              disabled={offlineMode || signingOutId !== null}
-              aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
+              {...offline(signingOutId !== null)}
               onClick={() => setConfirmOpen(true)}
             >
               {ACCOUNT_COPY.signOutOthers}

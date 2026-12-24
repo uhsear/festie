@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   useCrewStore,
   formatStaleness,
@@ -24,6 +24,7 @@ import {
 } from '@festie/shared/utils';
 import { CREW_STATUS_HONESTY } from '@festie/shared/constants';
 import { useToast } from '../../lib/toastContext';
+import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
@@ -98,10 +99,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
   const { getStageName } = useFestival();
 
   const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, []);
+  useVisibleInterval(() => setNowMs(Date.now()), 60_000);
 
   const [showPresets, setShowPresets] = useState(false);
   const [showForm, setShowForm] = useState(false);

@@ -280,6 +280,18 @@ export default function createProfilesStore(pool: Pool, utils: any) {
       return result.rows[0] || null;
     },
 
+    /** The full profile, as getById returns it. Callers that need only the id use readByUserAndFestival. */
+    async getByUserAndFestival(userId: string, festivalId: string) {
+      const { rows } = await pool.query(
+        `
+        SELECT ${PROFILE_SELECT}
+        FROM festival_profiles fp WHERE fp.user_id = $1 AND fp.festival_id = $2 AND fp.deleted_at IS NULL LIMIT 1
+      `,
+        [userId, festivalId],
+      );
+      return rows[0] ? mapProfileRow(rows[0]) : null;
+    },
+
     async create({ id, festivalId, userId, name, picks, notes, reminders, interests, createdAt }: any) {
       // Use transaction to ensure main record and normalized tables stay in sync
       return withTransaction(pool, async (client) => {

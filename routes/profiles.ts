@@ -69,13 +69,8 @@ export default function createProfilesRoutes(deps: RouteDeps) {
   // reach the viewer only as anonymous per-set counts in meta.pickCounts. The socket events
   // presence:update and profile:created follow the same crew-only rule.
   async function loadVisibleUserIds(userId: string, festivalId: string): Promise<Set<string>> {
-    const userCrews = await stores.crews.listByUserAndFestival(userId, festivalId);
-    const membersByCrew = await stores.crews.getMembersForCrews(userCrews.map((c: any) => c.id));
-    const visibleUserIds = new Set<string>([userId]);
-    for (const members of membersByCrew.values()) {
-      for (const m of members) visibleUserIds.add(m.userId);
-    }
-    return visibleUserIds;
+    const matesByUser = await stores.crews.listCrewmateIds([userId], festivalId);
+    return new Set<string>([userId, ...(matesByUser.get(userId) ?? [])]);
   }
 
   router.get('/:festivalId', userAuth, validateParams(schemas.festivalIdParams), validateQuery(schemas.paginationQuery), async (req: any, res: any) => {
@@ -111,7 +106,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         .map((profile: any) => (profile.id === ownProfile.id ? ownProfile : profile))
         .filter((p: any) => visibleUserIds.has(p.userId));
       const userIds = [...new Set(visibleProfiles.map((p: any) => p.userId).filter(Boolean))];
-      const usersById = await stores.users.getByIds(userIds);
+      const usersById = await stores.users.getAvatarsByIds(userIds);
       const profiles = visibleProfiles.map((profile: any) =>
         serializeProfileForViewer(profile, req.user.userId, usersById.get(profile.userId)),
       );

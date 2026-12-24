@@ -197,6 +197,16 @@ describe('SharePicksDialog', () => {
     expect(screen.getByTestId('qr-svg')).toHaveClass('w-full', 'h-auto');
   });
 
+  it('says a plan is too big for a QR code and keeps the link section', async () => {
+    const picks = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`set-${String(i).padStart(36, '0')}`, 'must']));
+    setState({ profile: { picks } });
+    render(<SharePicksDialog />);
+    open();
+    expect(screen.getByTestId('plan-qr-too-large')).toBeInTheDocument();
+    expect(screen.queryByTestId('qr-svg')).toBeNull();
+    expect(await screen.findByTestId('share-link-url')).toBeInTheDocument();
+  });
+
   it('reports the public page status', () => {
     setState({ publicSchedule: true });
     render(<SharePicksDialog />);

@@ -1,4 +1,4 @@
-import { ACCOUNT_FIRST_LOAD_COPY, AVATAR_COPY, AVATAR_SIZE_PX } from './accountFirstLoadCopy';
+import { ACCOUNT_FIRST_LOAD_COPY, AVATAR_COPY, AVATAR_SIZE_PX, NOTIFICATION_SAVE_COPY } from './accountFirstLoadCopy';
 
 /**
  * Account settings contract shared by web and mobile. Each app maps
@@ -48,7 +48,6 @@ export const ACCOUNT_COPY = {
   emailPasswordRequired: 'Enter your current password.',
   verifySendA11y: 'Send link to confirm your email',
   verifyResendA11y: 'Resend link to confirm your email',
-  verifyCooldownA11y: (seconds: number) => `Available again in ${seconds} seconds`,
   verifyCardTitle: 'Verify your email',
   verifyCardSent: 'Sent. Check your inbox and spam for the link.',
   verifyCardHint: 'Verify to secure your account and keep recovery options open.',
@@ -146,6 +145,7 @@ export const ACCOUNT_COPY = {
 } as const;
 
 export const NOTIFICATION_TOPIC_COPY = {
+  ...NOTIFICATION_SAVE_COPY,
   mustSeeTitle: 'All my Must See sets',
   mustSeeHint: 'Reminds you before every set you mark Must See.',
   pushPitch: 'Crew updates, schedule changes and new lineups, even when the app is closed.',
@@ -154,8 +154,6 @@ export const NOTIFICATION_TOPIC_COPY = {
   pushDisabled: 'Push notifications disabled.',
   pushBlocked: "Notifications are blocked. Allow them in your browser's site settings.",
   pushDismissed: 'You closed the prompt. Notifications are still off.',
-  updateFailed: "Couldn't update notification setting. Try again.",
-  updateFailedOffline: "You're offline. Connect to change this.",
   topicLabels: { crew: 'Crew updates', schedule: 'Schedule changes' },
   topicOffEverywhere: 'Off for every festival',
   quietSameTime: "Start and end can't be the same.",

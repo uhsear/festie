@@ -152,10 +152,10 @@ export default defineConfig({
         // A classic worker: push-sw.js loads with importScripts, which a module worker forbids.
         rollupFormat: 'iife',
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        // The share image is only fetched by link-preview crawlers; keep it out
-        // of the install-time precache.
-        globIgnores: ['og-image.png'],
-        // Admin-only chunks need the API, so they skip the install-time precache (see swPrecache.ts); the
+        // Only link-preview crawlers fetch the share image, and the browser's own app install step fetches the
+        // 512 px icons itself; keep them out of the install-time precache.
+        globIgnores: ['og-image.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'],
+        // Admin and organizer chunks need the API, so they skip the install-time precache (see swPrecache.ts); the
         // assets-cache rule caches each on first online use.
         manifestTransforms: [
           (entries) => {

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Mail } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
-import { useUIStore } from '@festie/shared/stores/uiStore';
 import { withReauth } from '@festie/shared/services/admin';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { useResendVerification, useVerificationSent } from '@festie/shared/hooks/useResendVerification';
@@ -12,12 +11,13 @@ import Button from '../ui/Button';
 import ChangeEmailModal from '../layout/ChangeEmailModal';
 import { Card } from '../ui/Card';
 import SectionTitle from './SectionTitle';
+import { useOfflineControl } from './useOfflineControl';
 
 export default function EmailSection() {
   const { toast } = useToast();
   const user = useAuthStore((s) => s.user);
   const changeEmail = useAuthStore((s) => s.changeEmail);
-  const offlineMode = useUIStore((s) => s.offlineMode);
+  const offline = useOfflineControl();
   const { busy: resending, resend } = useResendVerification(
     'Could not resend verification email. Try again.',
     (ok) => ok && toast(ACCOUNT_COPY.verifySent, 'success'),
@@ -56,11 +56,11 @@ export default function EmailSection() {
       {user.pendingEmail ? <p className="text-xs text-text-muted">{ACCOUNT_COPY.emailPending(user.pendingEmail)}</p> : null}
       <div className="flex flex-wrap gap-2">
         {user.email && !user.emailVerified ? (
-          <Button variant="secondary" size="sm" isLoading={resending} disabled={offlineMode || cooldown > 0} title={cooldown > 0 ? ACCOUNT_COPY.verifyCooldownA11y(cooldown) : undefined} aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined} onClick={resend} className="min-h-[44px]" aria-label={ACCOUNT_COPY.verifySendA11y}>
+          <Button variant="secondary" size="sm" isLoading={resending} {...offline(cooldown > 0)} title={cooldown > 0 ? ACCOUNT_COPY.verifyCooldownA11y(cooldown) : undefined} onClick={resend} className="min-h-[44px]" aria-label={ACCOUNT_COPY.verifySendA11y}>
             {ACCOUNT_COPY.verifySendLink}
           </Button>
         ) : null}
-        <Button variant="secondary" size="sm" disabled={offlineMode} aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined} onClick={() => setShowChange(true)} className="min-h-[44px]">
+        <Button variant="secondary" size="sm" {...offline()} onClick={() => setShowChange(true)} className="min-h-[44px]">
           {user.email ? ACCOUNT_COPY.emailChange : ACCOUNT_COPY.emailAdd}
         </Button>
       </div>

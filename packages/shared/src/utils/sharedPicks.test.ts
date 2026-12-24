@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { FestivalSet, Priority } from '../types/domain';
-import type { SharedPicksPayload } from '../services/sharing';
+import type { SharedPicksPayload } from '../services/sharedPicks';
 import {
   parseSharedPicksRef,
   compareSharedPicks,

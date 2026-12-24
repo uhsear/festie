@@ -8,6 +8,7 @@ export * from './meetingPoints';
 export * from './crewPolls';
 export * from './crewExpenses';
 export * from './sharing';
+export * from './sharedPicks';
 export * from './lineupImport';
 export * from './timeReleases';
 export * from './festivalAdmin';

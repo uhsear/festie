@@ -23,6 +23,7 @@ import Switch from '../ui/Switch';
 import { Card } from '../ui/Card';
 import { NewPasswordFields } from './PasswordSection';
 import SectionTitle from './SectionTitle';
+import { useOfflineControl } from './useOfflineControl';
 
 // Local, not in DISCORD_COPY: the web festie-shared chunk has no byte budget left.
 const SHARING_LOAD_FAILED = "Couldn't load this setting.";
@@ -33,6 +34,7 @@ export default function SignInMethodsSection() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const offlineMode = useUIStore((s) => s.offlineMode);
+  const offline = useOfflineControl();
   const { select, error: errorBuzz } = useHaptics();
   const { data, refetch, isError } = useIdentities();
   const { data: cfg } = useQuery({ queryKey: ['auth', 'providers'], queryFn: getProviders, staleTime: 5 * 60_000 });
@@ -140,8 +142,7 @@ export default function SignInMethodsSection() {
             <Button
               variant="secondary"
               size="sm"
-              disabled={offlineMode || busy}
-              aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
+              {...offline(busy)}
               onClick={() => setShowSetPassword((v) => !v)}
             >
               {PROVIDER_COPY.setPassword}
@@ -169,8 +170,7 @@ export default function SignInMethodsSection() {
                   variant="secondary"
                   size="sm"
                   aria-label={`${PROVIDER_COPY.unlink} ${label}`}
-                  disabled={offlineMode || busy || methodCount <= 1}
-                  aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
+                  {...offline(busy || methodCount <= 1)}
                   onClick={() => setConfirmUnlink(provider)}
                 >
                   {PROVIDER_COPY.unlink}
@@ -201,7 +201,7 @@ export default function SignInMethodsSection() {
               checked={sharing.query.data?.enabled === true}
               onChange={toggleSharing}
               labelledBy="discord-share-label"
-              describedBy="discord-share-help"
+              describedBy={offlineMode ? `discord-share-help ${ACCOUNT_COPY.offlineNoteId}` : 'discord-share-help'}
               disabled={offlineMode || busy || sharing.query.data === undefined}
             />
           )}
@@ -221,8 +221,7 @@ export default function SignInMethodsSection() {
             variant="primary"
             fullWidth
             isLoading={busy}
-            disabled={offlineMode || !newPassword || !confirmPassword || Boolean(errors.password || errors.confirmPassword)}
-            aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
+            {...offline(!newPassword || !confirmPassword || Boolean(errors.password || errors.confirmPassword))}
             className="min-h-[44px]"
           >
             {PROVIDER_COPY.setPassword}

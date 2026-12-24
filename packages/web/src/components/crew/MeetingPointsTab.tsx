@@ -28,6 +28,7 @@ import {
 import { useCurrentPosition } from '@festie/shared/hooks';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useToast } from '../../lib/toastContext';
+import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import MeetingPointCard from './MeetingPointCard';
 import MeetingPointForm from './MeetingPointForm';
 import PastMeetingPointCard from './PastMeetingPointCard';
@@ -171,10 +172,7 @@ export default function MeetingPointsTab({
   const labelInputRef = useRef<HTMLInputElement>(null);
   // Minute tick so a point moves to Past without a reload.
   const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, []);
+  useVisibleInterval(() => setNowMs(Date.now()), 60_000);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const { label, location, stageRef, type, meetAt, recursDaily, coords } = form;

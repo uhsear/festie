@@ -30,8 +30,7 @@ function makeStores(data: any = {}) {
     },
     profiles: {
       readAll: async () => [...profiles],
-      getById: async (id: string) => profiles.find((p: any) => p.id === id) || null,
-      readByUserAndFestival: async (userId: string, festivalId: string) =>
+      getByUserAndFestival: async (userId: string, festivalId: string) =>
         profiles.find((p: any) => p.userId === userId && p.festivalId === festivalId) || null,
     },
   };
@@ -62,7 +61,9 @@ describe('cache: data access helpers', () => {
   });
 
   it('getUserFestivalProfile returns profile for user+festival pair', async () => {
-    const cache = createCacheHelpers({ stores: makeStores(), redis: null, log: noopLog });
+    const stores = makeStores();
+    stores.profiles.readAll = async () => assert.fail('must not scan every profile');
+    const cache = createCacheHelpers({ stores, redis: null, log: noopLog });
     const profile = await cache.getUserFestivalProfile('u1', 'f1');
     assert.equal(profile.id, 'p1');
   });
@@ -445,13 +446,12 @@ describe('cache: cacheBus', () => {
   });
 });
 
-// ─── getUserFestivalProfile fallback path (no readByUserAndFestival) ────────
+// ─── getUserFestivalProfile fallback path (no getByUserAndFestival) ─────────
 
 describe('cache: getUserFestivalProfile fallback', () => {
-  it('falls back to scanning all profiles when store lacks readByUserAndFestival', async () => {
+  it('falls back to scanning all profiles when store lacks getByUserAndFestival', async () => {
     const stores = makeStores();
-    delete (stores.profiles as any).readByUserAndFestival;
-    delete (stores.profiles as any).getById;
+    delete (stores.profiles as any).getByUserAndFestival;
     const cache = createCacheHelpers({ stores, redis: null, log: noopLog });
     const profile = await cache.getUserFestivalProfile('u1', 'f1');
     assert.equal(profile.id, 'p1');
