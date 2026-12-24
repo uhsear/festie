@@ -79,6 +79,8 @@ export default function Header() {
         /* mobile: tighter padding + gap */
         'max-md:![padding:8px_12px] max-md:![padding-top:max(8px,env(safe-area-inset-top))]',
         'max-md:min-h-0 max-md:gap-4',
+        // Pixel spacing, so a large browser font does not grow the buttons over the logo and push the account button off screen.
+        'max-md:[--spacing:4px]',
         /* extra-small phones */
         'max-[480px]:![padding:6px_10px]',
         'max-[380px]:![padding:6px_10px] max-[380px]:!gap-[6px]',
@@ -224,7 +226,7 @@ export default function Header() {
               <CountBadge
                 tone="solid"
                 aria-hidden="true"
-                className="absolute top-0 right-0 ring-2 ring-[var(--color-bg-primary)]"
+                className="absolute top-0 right-0 ring-2 ring-[var(--color-bg-primary)] max-md:[--font-size-12:min(0.75rem,12px)]"
               >
                 {unreadLabel}
               </CountBadge>

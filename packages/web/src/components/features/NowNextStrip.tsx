@@ -81,7 +81,9 @@ export default function NowNextStrip() {
         data-testid="now-next-strip"
         className={cn(
           'fm-card-enter motion-reduce:animate-none relative flex w-full min-h-14 items-center gap-3 overflow-hidden rounded-xl border border-border-default bg-bg-card px-4 text-left',
-          isNow && 'pb-4 border-l-[3px] border-l-live-fill',
+          // Below 20rem (large text on a phone) the name takes a full second line, or the label and the time squeeze it out.
+          'max-[20rem]:flex-wrap max-[20rem]:gap-y-1 max-[20rem]:pt-2',
+          isNow ? 'pb-4 border-l-[3px] border-l-live-fill' : 'max-[20rem]:pb-2',
         )}
       >
         <RowOpenButton
@@ -98,7 +100,7 @@ export default function NowNextStrip() {
           {isNow && <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-live-fill" />}
           {isNow ? (nowOnAnotherDay ? 'NOW · TODAY' : 'NOW') : 'UP NEXT'}
         </span>
-        <span className="min-w-0 max-w-[720px]">
+        <span className="min-w-0 max-w-[720px] max-[20rem]:order-last max-[20rem]:basis-full">
           <span className="block text-lg font-bold text-text-primary line-clamp-2 break-words">
             <ArtistName set={focus.set} separator={currentFestival?.b2bSeparator} />
           </span>
@@ -114,7 +116,7 @@ export default function NowNextStrip() {
           )}
         </span>
         <span className="shrink-0 text-sm font-semibold text-text-secondary tabular-nums">{timing}</span>
-        <ChevronRight className="ml-auto h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
+        <ChevronRight className="ml-auto h-5 w-5 shrink-0 text-text-secondary max-[20rem]:hidden" aria-hidden="true" />
         {isNow && (
           // Inset by the card radius so the bar follows the rounded corners instead of being clipped to a hairline.
           <span aria-hidden="true" className="absolute inset-x-3 bottom-1.5 h-1 rounded-full bg-live-ring">
