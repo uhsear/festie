@@ -30,8 +30,8 @@ vi.mock('@festie/shared/services/admin', () => ({
   withReauth: (run: () => Promise<unknown>, ask: unknown) => mockWithReauth(run, ask),
 }));
 vi.mock('../layout/ChangeEmailModal', () => ({
-  default: ({ onSubmit, needsPassword }: { onSubmit: (e: string, p?: string) => Promise<void>; needsPassword: boolean }) => (
-    <button onClick={() => onSubmit('new@x.us', needsPassword ? 'pw' : undefined)}>submit-change</button>
+  default: ({ onSubmit, needsPassword, pendingEmail }: { onSubmit: (e: string, p?: string) => Promise<void>; needsPassword: boolean; pendingEmail?: string | null }) => (
+    <button data-pending={pendingEmail} onClick={() => onSubmit('new@x.us', needsPassword ? 'pw' : undefined)}>submit-change</button>
   ),
 }));
 
@@ -107,6 +107,13 @@ describe('EmailSection', () => {
     await waitFor(() => expect(mockChangeEmail).toHaveBeenCalledWith('new@x.us'));
     expect(mockWithReauth).toHaveBeenCalledWith(expect.any(Function), mockAsk);
     expect(mockToast).toHaveBeenCalledWith('Check it', 'success');
+  });
+
+  it('tells the change form about a pending address', async () => {
+    setAuth({ id: 'u1', email: 'a@x.us', emailVerified: true, pendingEmail: 'new@x.us' });
+    render(<EmailSection />);
+    await userEvent.click(screen.getByRole('button', { name: ACCOUNT_COPY.emailChange }));
+    expect(screen.getByText('submit-change')).toHaveAttribute('data-pending', 'new@x.us');
   });
 
   it('shows the pending address until it is confirmed', () => {
