@@ -27,7 +27,7 @@ import Dialog from '../ui/Dialog';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
-import { COMPACT_INPUT_CLASS } from './adminStyles';
+import { COMPACT_INPUT_CLASS, PANEL_CLASS } from './adminStyles';
 
 interface Props {
   festivalId: string;
@@ -135,7 +135,7 @@ export default function SetTimeReleasePanel({ festivalId, refreshKey = 0, onLoad
             return (
               <li
                 key={row.date}
-                className="bg-bg-card/60 border border-glass-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-3"
+                className={`${PANEL_CLASS} p-3 flex flex-wrap items-center justify-between gap-3`}
               >
                 <span className="min-w-0 text-sm text-text-primary">{timeReleaseRowText(row, nowMs)}</span>
                 {canPress && (

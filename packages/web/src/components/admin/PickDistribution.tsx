@@ -1,4 +1,5 @@
 import React from 'react';
+import { PANEL_CLASS } from './adminStyles';
 
 interface PickDistributionProps {
   must: number;
@@ -17,7 +18,7 @@ export default function PickDistribution({ must, want, maybe, total }: PickDistr
   return (
     <div>
       <h2 className="type-heading text-text-primary mb-4">Pick priority across all {total} picks</h2>
-      <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-6">
+      <div className={`${PANEL_CLASS} backdrop-blur-xl p-6`}>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
           <div>
             <div className="text-sm text-text-muted mb-2">Must See</div>

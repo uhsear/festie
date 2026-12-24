@@ -16,7 +16,7 @@ import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import UserPickerDialog from './UserPickerDialog';
 import { useAdminSearch } from './useAdminSearch';
-import { SEARCH_INPUT_CLASS } from './adminStyles';
+import { PANEL_CLASS, SEARCH_INPUT_CLASS } from './adminStyles';
 import { SearchX } from 'lucide-react';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -274,7 +274,7 @@ export default function AdminCrews() {
             const isLoadingMembers = !!membersLoading[crew.id];
             const membersDidFail = !!membersFailed[crew.id] && !members;
             return (
-              <div key={crew.id} className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4">
+              <div key={crew.id} className={`${PANEL_CLASS} backdrop-blur-xl p-4`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex-1 min-w-0">
                     <h3 className="text-base font-semibold text-text-primary break-words">{crew.name}</h3>

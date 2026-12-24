@@ -20,6 +20,7 @@ import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import { SearchX } from 'lucide-react';
 import { ADMIN_QUERY_OPTIONS, adminKeys } from './adminQueries';
+import { PANEL_CLASS } from './adminStyles';
 import { useAdminSearch } from './useAdminSearch';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -169,7 +170,7 @@ export default function AdminAudit() {
       </div>
 
       {/* Search */}
-      <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 space-y-3">
+      <div className={`${PANEL_CLASS} backdrop-blur-xl p-4 space-y-3`}>
         <label htmlFor="audit-search" className="type-label text-text-primary block">
           Search the audit log
         </label>
@@ -258,7 +259,7 @@ export default function AdminAudit() {
         />
       ) : (
         <div
-          className={`bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl overflow-hidden transition-opacity ${isPlaceholderData ? 'opacity-50' : ''}`}
+          className={`${PANEL_CLASS} backdrop-blur-xl overflow-hidden transition-opacity ${isPlaceholderData ? 'opacity-50' : ''}`}
         >
           <div className="divide-y divide-glass-border">
             {entries.map((entry) => {

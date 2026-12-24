@@ -18,7 +18,7 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import Select from '../ui/Select';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
-import { INPUT_CLASS } from '../admin/adminStyles';
+import { INPUT_CLASS, PANEL_CLASS } from '../admin/adminStyles';
 import { adminKeys, useManageOrganization } from '../admin/adminQueries';
 import ManageOrgProfile from './ManageOrgProfile';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
@@ -259,7 +259,7 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
         )}
 
         {canManage && (
-          <form onSubmit={addMember} noValidate aria-label={COPY.addForm} className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto_auto] md:items-end">
+          <form onSubmit={addMember} noValidate aria-label={COPY.addForm} className={`grid grid-cols-1 gap-3 ${PANEL_CLASS} p-4 md:grid-cols-[1fr_auto_auto] md:items-end`}>
             <label className="flex flex-col gap-1 text-xs text-text-muted">
               <span>
                 {COPY.emailLabel} <span aria-hidden="true">(required)</span>

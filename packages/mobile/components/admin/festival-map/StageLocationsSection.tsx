@@ -5,8 +5,8 @@ import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
 import { useTokens } from '../../../hooks/useTokens';
 import type { Dispatch, SetStateAction } from 'react';
+import type { ArmedTarget, MapStageRow } from '@festie/shared/utils';
 import { useStyles } from './styles';
-import type { ArmedTarget, StageEdit } from './types';
 
 interface StageLocationsSectionProps {
   applyStageText: (stageId: string) => void;
@@ -18,7 +18,7 @@ interface StageLocationsSectionProps {
   setShowLeaveConfirm: Dispatch<SetStateAction<boolean>>;
   setStageText: (stageId: string, text: string) => void;
   stageErrors: Record<string, string>;
-  stages: StageEdit[];
+  stages: MapStageRow[];
   stageText: Record<string, string>;
   touched: boolean;
 }

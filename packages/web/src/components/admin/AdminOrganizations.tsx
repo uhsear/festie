@@ -19,6 +19,7 @@ import LoadingState from '../ui/LoadingState';
 import { cn } from '../../lib/utils';
 import { INPUT_CLASS } from './adminStyles';
 import { adminKeys, useOrganizations, useReviewQueue } from './adminQueries';
+import { PANEL_CLASS } from './adminStyles';
 import { useAdminSearch, type AdminSearch } from './useAdminSearch';
 import AdminOrganizationDetail from './AdminOrganizationDetail';
 import AdminReviewQueue from './AdminReviewQueue';
@@ -151,7 +152,7 @@ export default function AdminOrganizations() {
 
       {section === 'organizations' && (
         <>
-          <form onSubmit={create} className="space-y-3 rounded-xl border border-glass-border bg-bg-card/60 p-4" aria-label="Create an organization">
+          <form onSubmit={create} className={`space-y-3 ${PANEL_CLASS} p-4`} aria-label="Create an organization">
             <h2 className="type-heading text-text-primary">Create an organization</h2>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <label className="flex flex-col gap-1 text-xs text-text-muted">
@@ -236,7 +237,7 @@ export default function AdminOrganizations() {
             ) : (
               <ul className="list-none space-y-3 p-0">
                 {visible.map((org) => (
-                  <li key={org.id} className="space-y-1 rounded-xl border border-glass-border bg-bg-card/60 p-4">
+                  <li key={org.id} className={`space-y-1 ${PANEL_CLASS} p-4`}>
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"

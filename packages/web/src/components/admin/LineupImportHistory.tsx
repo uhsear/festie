@@ -20,6 +20,7 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import { PANEL_CLASS } from './adminStyles';
 
 interface Props {
   festivalId: string;
@@ -166,7 +167,7 @@ export default function LineupImportHistory({ festivalId, festivalName, refreshK
             {imports.map((item) => (
               <li
                 key={item.id}
-                className="bg-bg-card/60 border border-glass-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-3"
+                className={`${PANEL_CLASS} p-3 flex flex-wrap items-center justify-between gap-3`}
               >
                 <div className="text-sm min-w-0 break-words">
                   <p className="text-text-primary">

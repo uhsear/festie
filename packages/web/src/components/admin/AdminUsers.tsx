@@ -33,7 +33,7 @@ import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import SelectionBar from './SelectionBar';
 import AdminUserDetail from './AdminUserDetail';
 import { useAdminSearch } from './useAdminSearch';
-import { SEARCH_INPUT_CLASS } from './adminStyles';
+import { PANEL_CLASS, SEARCH_INPUT_CLASS } from './adminStyles';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface ConfirmState {
@@ -284,7 +284,7 @@ function AdminUsersList() {
       ) : (
         <div
           aria-busy={loading}
-          className={`bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl overflow-hidden transition-opacity ${loading ? 'opacity-50' : ''}`}
+          className={`${PANEL_CLASS} backdrop-blur-xl overflow-hidden transition-opacity ${loading ? 'opacity-50' : ''}`}
         >
           {/* Table on lg+, stacked label/value cards below 1024px (§6 admin). */}
           <div className="overflow-x-auto">

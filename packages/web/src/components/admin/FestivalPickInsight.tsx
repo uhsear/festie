@@ -5,6 +5,7 @@ import { pickClashRows, picksCsvFileName, picksPerSetCsv } from '@festie/shared/
 import { saveBlob } from '../../lib/downloadExport';
 import LoadingState from '../ui/LoadingState';
 import { ADMIN_QUERY_OPTIONS, adminKeys } from './adminQueries';
+import { PANEL_CLASS } from './adminStyles';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const EXPORT_HINT_ID = 'pick-insight-export-hint';
@@ -50,7 +51,7 @@ export default function FestivalPickInsight({ festivalId }: { festivalId: string
               No clash was picked by {data.minPairPeople} or more people yet.
             </p>
           ) : (
-            <ul className="list-none bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 space-y-3">
+            <ul className={`list-none ${PANEL_CLASS} backdrop-blur-xl p-4 space-y-3`}>
               {rows.map((row) => (
                 <li key={row.key} aria-label={row.a11y}>
                   <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 mb-1">

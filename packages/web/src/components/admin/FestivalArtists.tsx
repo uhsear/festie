@@ -19,7 +19,7 @@ import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
-import { INPUT_CLASS } from './adminStyles';
+import { INPUT_CLASS, PANEL_CLASS } from './adminStyles';
 import ArtistMerge from './ArtistMerge';
 import SpotifyCandidates from './SpotifyCandidates';
 
@@ -285,7 +285,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
           const rowStatus = status[artist.id];
           const links = Object.entries(artist.links);
           return (
-            <li key={artist.id} className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-3 space-y-3">
+            <li key={artist.id} className={`${PANEL_CLASS} backdrop-blur-xl p-3 space-y-3`}>
               <button
                 type="button"
                 aria-expanded={open}

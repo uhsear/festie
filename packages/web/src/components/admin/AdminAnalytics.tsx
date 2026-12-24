@@ -14,6 +14,7 @@ import AdminGrowth from './AdminGrowth';
 import { ADMIN_QUERY_OPTIONS, adminKeys } from './adminQueries';
 import { useAdminSearch } from './useAdminSearch';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import { PANEL_CLASS } from './adminStyles';
 
 /**
  * Analytics dashboard: named questions, funnel and true totals.
@@ -97,7 +98,7 @@ function AnalyticsDashboard() {
       <div aria-busy={isPlaceholderData} className={`space-y-8 transition-opacity ${isPlaceholderData ? 'opacity-50' : ''}`}>
       <ul className="list-none p-0 grid grid-cols-1 md:grid-cols-2 gap-4">
         {analyticsQuestions(data).map((q) => (
-          <li key={q.id} className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4">
+          <li key={q.id} className={`${PANEL_CLASS} backdrop-blur-xl p-4`}>
             <div className="type-label text-text-muted mb-1">{q.question}</div>
             <div className="text-text-primary">{q.answer}</div>
           </li>
@@ -110,7 +111,7 @@ function AnalyticsDashboard() {
           Each step counts people. A step can be larger than the one before it, for example when someone joins a crew
           before picking.
         </p>
-        <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 space-y-4">
+        <div className={`${PANEL_CLASS} backdrop-blur-xl p-4 space-y-4`}>
           {funnelSteps(data).map((step) => (
             <div key={step.label}>
               <div className="flex justify-between text-sm text-text-primary mb-1">
@@ -155,7 +156,7 @@ function AnalyticsDashboard() {
             role="region"
             tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: keeps this overflow-x-auto table keyboard-scrollable; rule only exempts role=tabpanel
             aria-label="Recently active people table"
-            className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl overflow-x-auto focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className={`${PANEL_CLASS} backdrop-blur-xl overflow-x-auto focus:outline-none focus:ring-2 focus:ring-accent-aqua`}
           >
             <table className="w-full text-sm">
               <caption className="sr-only">Most recently active people</caption>
@@ -190,7 +191,7 @@ function AnalyticsDashboard() {
             role="region"
             tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: keeps this overflow-x-auto table keyboard-scrollable; rule only exempts role=tabpanel
             aria-label="Crews table"
-            className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl overflow-x-auto focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className={`${PANEL_CLASS} backdrop-blur-xl overflow-x-auto focus:outline-none focus:ring-2 focus:ring-accent-aqua`}
           >
             <table className="w-full text-sm">
               <caption className="sr-only">Largest crews</caption>

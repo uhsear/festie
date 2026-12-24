@@ -5,6 +5,7 @@ import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import { PANEL_CLASS } from '../admin/adminStyles';
 
 interface Props {
   festivalId: string;
@@ -31,7 +32,7 @@ export default function ManageInterest({ festivalId, days, stages }: Props) {
   const { available, minJoined, minCount, sets } = loaded ?? { available: false, minJoined: 0, minCount: 0, sets: {} };
   const rows = rankEngagementSets(sets, days, stages);
   return (
-    <section aria-label="Interest" className="space-y-3 rounded-xl border border-glass-border bg-bg-card/60 p-4">
+    <section aria-label="Interest" className={`space-y-3 ${PANEL_CLASS} p-4`}>
       <h3 className="type-heading text-text-primary">Interest</h3>
       {interest.isPending ? (
         <LoadingState label="Loading interest…" />

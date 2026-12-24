@@ -1,13 +1,12 @@
 import { View, Text } from 'react-native';
 import AppPressable from '../../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
-import { isHttpsUrl, SITEPLAN_CORNER_COUNT, type MapSiteplan } from '@festie/shared/utils';
+import { isHttpsUrl, SITEPLAN_CORNER_COUNT, type MapSiteplan, type Vertex } from '@festie/shared/utils';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
 import { useTokens } from '../../../hooks/useTokens';
 import CoordinateField from './CoordinateField';
 import { useStyles } from './styles';
-import type { Vertex } from './types';
 
 // Discrete opacity steps for the site-plan overlay. React Native has no
 // `<input type=range>` and Festie ships no slider native module, so the editor

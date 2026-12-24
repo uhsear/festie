@@ -4,11 +4,9 @@ import { api } from '@festie/shared/services/api';
 import { uploadSiteplanImage } from '@festie/shared/services';
 import {
   amenityCount,
-  buildAmenityFeature,
-  appendAmenity,
+  applyMapTap,
+  previewMapConfig,
   removeAmenity,
-  moveAmenity,
-  moveZone,
   setAmenityLabel as renameAmenity,
   setZoneLabel as renameZone,
   parseLatLng,
@@ -16,7 +14,6 @@ import {
   mapFormFrom,
   mapFormRequest,
   mapSaveBlocker,
-  stageCoordFromTap,
   humanizeAmenityType,
   buildZoneFeature,
   appendZone,
@@ -37,7 +34,7 @@ import {
   SITEPLAN_CORNER_LABELS,
   SITEPLAN_CORNER_COUNT,
 } from '@festie/shared/utils';
-import type { MapFestivalDetail as FestivalDetail, MapStageRow as StageEdit } from '@festie/shared/utils';
+import type { ArmedTarget, MapFestivalDetail as FestivalDetail, MapStageRow as StageEdit, Vertex } from '@festie/shared/utils';
 import type { AmenityType, Festival, FestivalMapConfig, Stage } from '@festie/shared/types';
 import { useToast } from '../../lib/toastContext';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
@@ -48,8 +45,7 @@ import MapAmenitiesPanel from './MapAmenitiesPanel';
 import MapBasemapPanel from './MapBasemapPanel';
 import MapSiteplanPanel from './MapSiteplanPanel';
 import MapZonesPanel from './MapZonesPanel';
-import { COMPACT_INPUT_CLASS } from './adminStyles';
-import type { ArmedTarget, Vertex } from './festivalMapEditorTypes';
+import { COMPACT_INPUT_CLASS, PANEL_CLASS } from './adminStyles';
 
 // CrewMap is heavy (MapLibre); lazy-load it exactly like the crew surface does so
 // it never lands in the admin bundle until the map editor opens.
@@ -182,27 +178,22 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
     setVenue(next);
   }, []);
 
-  // The config the PREVIEW renders: the committed config, plus the in-progress
-  // zone (once it has ≥3 vertices) appended as a draft so the organizer sees the
-  // polygon take shape as they tap. The draft is never saved — only committed
-  // zones live in `mapConfig`.
   const previewConfig = useMemo(() => {
-    let cfg = mapConfig;
-    if (isDrawingZone && draftVertices.length >= 3) {
-      const draft = buildZoneFeature(draftVertices, { color: zoneColor, label: zoneLabel || 'Drawing…' }, 'zone-draft');
-      if (draft) cfg = appendZone(cfg, draft);
-    }
-    // While placing corners, preview the site plan as soon as all 4 are tapped and
-    // the URL is a valid https image (the draft is never saved on its own).
-    if (isPlacingSiteplan && draftCorners.length === SITEPLAN_CORNER_COUNT && isHttpsUrl(siteplanUrl)) {
-      const sp = buildSiteplan(siteplanUrl, draftCorners, siteplanOpacity);
-      if (sp) cfg = setSiteplan(cfg, sp);
-    }
+    const cfg = previewMapConfig(mapConfig, {
+      isDrawingZone,
+      draftVertices,
+      zoneColor,
+      zoneLabel,
+      isPlacingSiteplan,
+      draftCorners,
+      siteplanUrl,
+      siteplanOpacity,
+    });
     // A typed /tiles/ path becomes an absolute URL only when the server saves it, so resolve it here to
     // let the preview use the file before Save.
     const typed = cfg?.offlineBasemap?.pmtilesUrl;
     if (cfg && typeof typed === 'string' && PMTILES_PATH_RE.test(typed)) {
-      cfg = setOfflineBasemap(cfg, `${window.location.origin}${typed}`, cfg.offlineBasemap?.attribution);
+      return setOfflineBasemap(cfg, `${window.location.origin}${typed}`, cfg.offlineBasemap?.attribution);
     }
     return cfg;
   }, [
@@ -233,46 +224,16 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
     [festivalId, name, venue, previewConfig, stages],
   );
 
-  // A click on the map applies to the armed target (one-shot: disarms after).
   const handleMapClick = useCallback(
-    (coord: { latitude: number; longitude: number }) => {
-      if (!armed) return;
-      // Zone drawing: each click appends a vertex and STAYS armed (multi-tap),
-      // unlike the one-shot stage/amenity placement below.
-      if (armed.kind === 'zone') {
-        setDraftVertices((prev) => [...prev, { latitude: coord.latitude, longitude: coord.longitude }]);
-        return;
-      }
-      // Site-plan: collect up to 4 corners (TL, TR, BR, BL). Stays armed (multi-
-      // tap); extra taps beyond 4 are ignored until the admin re-starts.
-      if (armed.kind === 'siteplan') {
-        setDraftCorners((prev) =>
-          prev.length >= SITEPLAN_CORNER_COUNT
-            ? prev
-            : [...prev, { latitude: coord.latitude, longitude: coord.longitude }],
-        );
-        return;
-      }
-      if (armed.kind === 'venue') {
-        const next = stageCoordFromTap(coord);
-        if (typeof next.latitude === 'number' && typeof next.longitude === 'number') {
-          applyVenue({ latitude: next.latitude, longitude: next.longitude });
-        }
-      } else if (armed.kind === 'move-amenity') {
-        editMapConfig((prev) => moveAmenity(prev, armed.id, coord));
-      } else if (armed.kind === 'move-zone') {
-        editMapConfig((prev) => moveZone(prev, armed.id, coord));
-      } else if (armed.kind === 'stage') {
-        const next = stageCoordFromTap(coord);
-        editStages((prev) =>
-          prev.map((s) => (s.id === armed.stageId ? { ...s, latitude: next.latitude, longitude: next.longitude } : s)),
-        );
-      } else {
-        const feature = buildAmenityFeature(coord, armed.amenityType, amenityLabel);
-        if (feature) editMapConfig((prev) => appendAmenity(prev, feature));
-        setAmenityLabel('');
-      }
-      setArmed(null);
+    (coord: Vertex) => {
+      const edit = applyMapTap(armed, coord, amenityLabel);
+      if (edit.draftVertices) setDraftVertices(edit.draftVertices);
+      if (edit.draftCorners) setDraftCorners(edit.draftCorners);
+      if (edit.venue) applyVenue(edit.venue);
+      if (edit.stages) editStages(edit.stages);
+      if (edit.mapConfig) editMapConfig(edit.mapConfig);
+      if (edit.amenityLabel !== undefined) setAmenityLabel(edit.amenityLabel);
+      if (edit.done) setArmed(null);
     },
     [armed, amenityLabel, applyVenue, editMapConfig, editStages],
   );
@@ -502,7 +463,7 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
       </div>
 
       {/* Venue: the festival point the map camera and weather use */}
-      <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 space-y-3">
+      <div className={`${PANEL_CLASS} backdrop-blur-xl p-4 space-y-3`}>
         <h3 className="type-label text-text-primary">Venue</h3>
         <p className="text-xs text-text-muted">
           {venue
@@ -541,7 +502,7 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
       </div>
 
       {/* Stage locations */}
-      <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4">
+      <div className={`${PANEL_CLASS} backdrop-blur-xl p-4`}>
         <h3 className="type-label text-text-primary mb-3">{scope === 'manage' ? 'Drop a pin where each stage is' : 'Stage locations'}</h3>
         {stages.length === 0 ? (
           <div className="flex flex-wrap items-center gap-3">

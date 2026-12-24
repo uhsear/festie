@@ -13,7 +13,7 @@ import {
 import { localShortDate } from '@festie/shared/utils/format';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
-import { INPUT_CLASS } from '../admin/adminStyles';
+import { INPUT_CLASS, PANEL_CLASS } from '../admin/adminStyles';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import FestivalLinkQRDialog from './FestivalLinkQRDialog';
@@ -89,7 +89,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
     // Only an owner deletes, and only a draft (plan-v3 5.5).
     const canDelete = org?.role === 'owner' && org.status !== 'suspended' && !festival.published;
     return (
-      <li key={festival.id} className="rounded-xl border border-glass-border bg-bg-card/60 p-4 space-y-2">
+      <li key={festival.id} className={`${PANEL_CLASS} p-4 space-y-2`}>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"

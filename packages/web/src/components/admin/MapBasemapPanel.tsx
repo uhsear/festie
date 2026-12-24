@@ -1,5 +1,5 @@
 import { isPmtilesInput } from '@festie/shared/utils';
-import { COMPACT_INPUT_CLASS } from './adminStyles';
+import { COMPACT_INPUT_CLASS, PANEL_CLASS } from './adminStyles';
 
 interface MapBasemapPanelProps {
   url: string;
@@ -10,7 +10,7 @@ interface MapBasemapPanelProps {
 export default function MapBasemapPanel({ url, attribution, onChange }: MapBasemapPanelProps) {
   const invalid = url.trim() !== '' && !isPmtilesInput(url.trim());
   return (
-    <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 space-y-3">
+    <div className={`${PANEL_CLASS} backdrop-blur-xl p-4 space-y-3`}>
       <h3 className="type-label text-text-primary">Offline map</h3>
       <p className="text-xs text-text-muted">
         Point the map at a PMTiles file so people can download it and use the map without a signal. Enter an https link,

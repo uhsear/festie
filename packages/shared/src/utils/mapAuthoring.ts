@@ -26,6 +26,8 @@
  */
 
 import type { AmenityType, FestivalMapConfig } from '../types/domain';
+import type { MapStageRow } from './adminFestivalTools';
+import { buildSiteplan, setSiteplan, SITEPLAN_CORNER_COUNT } from './mapSiteplan';
 import type { ZoneFeature } from './mapZones';
 import { isHexColor, ZONE_DEFAULT_COLOR } from './mapZones';
 
@@ -398,4 +400,93 @@ export function moveZone(
       features: features.map((f) => (f === target ? { ...f, geometry: { type: 'Polygon', coordinates: shifted } } : f)),
     },
   };
+}
+
+// ── Map taps and live preview ────────────────────────────────────────────────
+
+/** What the next map tap places. Null when no tool is armed. */
+export type ArmedTarget =
+  | { kind: 'stage'; stageId: string }
+  | { kind: 'amenity'; amenityType: AmenityType }
+  | { kind: 'zone' }
+  | { kind: 'siteplan' }
+  | { kind: 'venue' }
+  | { kind: 'move-amenity'; id: string }
+  | { kind: 'move-zone'; id: string }
+  | null;
+
+/** A tapped zone point or site-plan corner that is not applied yet. */
+export type Vertex = { latitude: number; longitude: number };
+
+/**
+ * What one map tap changes. An absent key leaves that state alone, so an editor can mark only real edits as unsaved.
+ * Lists and the config come as updaters, so quick taps between two renders all count.
+ */
+export interface MapTapEdit {
+  draftVertices?: (prev: Vertex[]) => Vertex[];
+  draftCorners?: (prev: Vertex[]) => Vertex[];
+  venue?: Vertex;
+  stages?: (prev: MapStageRow[]) => MapStageRow[];
+  mapConfig?: (prev: FestivalMapConfig | null) => FestivalMapConfig;
+  amenityLabel?: string;
+  /** The tool places once, so disarm it. Zone and site-plan drawing stay armed for the next tap. */
+  done: boolean;
+}
+
+/** Applies a map tap (or typed coordinates) to the armed tool. `amenityLabel` names a new amenity. */
+export function applyMapTap(armed: ArmedTarget, coord: Vertex, amenityLabel: string): MapTapEdit {
+  if (!armed) return { done: false };
+  const point: Vertex = { latitude: coord.latitude, longitude: coord.longitude };
+  switch (armed.kind) {
+    case 'zone':
+      return { draftVertices: (prev) => [...prev, point], done: false };
+    case 'siteplan':
+      return { draftCorners: (prev) => (prev.length >= SITEPLAN_CORNER_COUNT ? prev : [...prev, point]), done: false };
+    case 'venue':
+      return isValidLatLng(point) ? { venue: point, done: true } : { done: true };
+    case 'move-amenity':
+      return { mapConfig: (prev) => moveAmenity(prev, armed.id, point), done: true };
+    case 'move-zone':
+      return { mapConfig: (prev) => moveZone(prev, armed.id, point), done: true };
+    case 'stage': {
+      const pin = stageCoordFromTap(point);
+      return { stages: (prev) => prev.map((s) => (s.id === armed.stageId ? { ...s, ...pin } : s)), done: true };
+    }
+    case 'amenity': {
+      const feature = buildAmenityFeature(point, armed.amenityType, amenityLabel);
+      return {
+        ...(feature ? { mapConfig: (prev: FestivalMapConfig | null) => appendAmenity(prev, feature) } : {}),
+        amenityLabel: '',
+        done: true,
+      };
+    }
+  }
+}
+
+/**
+ * The config the editor's map shows: the edited config plus the zone or site plan in progress, as soon as it has
+ * enough points to draw. Never save it. Returns the same object when there is nothing to add.
+ */
+export function previewMapConfig(
+  mapConfig: FestivalMapConfig | null,
+  draft: {
+    isDrawingZone: boolean;
+    draftVertices: Vertex[];
+    zoneColor: string;
+    zoneLabel: string;
+    isPlacingSiteplan: boolean;
+    draftCorners: Vertex[];
+    siteplanUrl: string;
+    siteplanOpacity: number;
+  },
+): FestivalMapConfig | null {
+  if (draft.isDrawingZone) {
+    const zone = buildZoneFeature(draft.draftVertices, { color: draft.zoneColor, label: draft.zoneLabel || 'Drawing…' }, 'zone-draft');
+    return zone ? appendZone(mapConfig, zone) : mapConfig;
+  }
+  if (draft.isPlacingSiteplan) {
+    const siteplan = buildSiteplan(draft.siteplanUrl, draft.draftCorners, draft.siteplanOpacity);
+    return siteplan ? setSiteplan(mapConfig, siteplan) : mapConfig;
+  }
+  return mapConfig;
 }

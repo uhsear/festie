@@ -10,19 +10,16 @@ import { api, isApiClientError, mapErrorToUserMessage, uploadSiteplanImage } fro
 import type { FestivalScope } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import {
-  buildAmenityFeature,
-  appendAmenity,
+  applyMapTap,
+  previewMapConfig,
   removeAmenity,
-  moveAmenity,
   setAmenityLabel as renameAmenity,
-  moveZone,
   setZoneLabel as renameZone,
   parseLatLng,
   LAT_LNG_ERROR,
   mapFormFrom,
   mapFormRequest,
   mapSaveBlocker,
-  stageCoordFromTap,
   buildZoneFeature,
   appendZone,
   removeZone,
@@ -35,9 +32,8 @@ import {
   isHttpsUrl,
   clampOpacity,
   SITEPLAN_DEFAULT_OPACITY,
-  SITEPLAN_CORNER_COUNT,
 } from '@festie/shared/utils';
-import type { MapFestivalDetail as FestivalDetail } from '@festie/shared/utils';
+import type { ArmedTarget, MapFestivalDetail as FestivalDetail, MapStageRow as StageEdit, Vertex } from '@festie/shared/utils';
 import type { AmenityType, Festival, FestivalMapConfig, Stage } from '@festie/shared/types';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -52,7 +48,6 @@ import StageLocationsSection from '../../components/admin/festival-map/StageLoca
 import ZonesSection from '../../components/admin/festival-map/ZonesSection';
 import SitePlanSection from '../../components/admin/festival-map/SitePlanSection';
 import AmenitiesSection from '../../components/admin/festival-map/AmenitiesSection';
-import type { ArmedTarget, StageEdit, Vertex } from '../../components/admin/festival-map/types';
 import { useStyles } from '../../components/admin/festival-map/styles';
 
 /**
@@ -260,37 +255,34 @@ export default function FestivalMapEditorScreen() {
     else goBack();
   };
 
+  const previewConfig = useMemo(
+    () =>
+      previewMapConfig(mapConfig, {
+        isDrawingZone,
+        draftVertices,
+        zoneColor,
+        zoneLabel,
+        isPlacingSiteplan,
+        draftCorners,
+        siteplanUrl,
+        siteplanOpacity,
+      }),
+    [
+      isDrawingZone,
+      draftVertices,
+      zoneColor,
+      zoneLabel,
+      mapConfig,
+      isPlacingSiteplan,
+      draftCorners,
+      siteplanUrl,
+      siteplanOpacity,
+    ],
+  );
+
   // Fold the live stages into a Festival-shaped object so OfflineMap can plot the
   // stage + amenity pins as they're authored (live preview). The cast is safe:
   // OfflineMap only reads stages[], mapConfig and the geocoded venue off this object.
-  // The config the PREVIEW renders: committed config, plus the in-progress zone
-  // (once it has ≥3 vertices) appended as a draft so the organizer watches the
-  // polygon take shape. The draft is never saved — only committed zones persist.
-  const previewConfig = useMemo(() => {
-    let cfg = mapConfig;
-    if (isDrawingZone && draftVertices.length >= 3) {
-      const draft = buildZoneFeature(draftVertices, { color: zoneColor, label: zoneLabel || 'Drawing…' }, 'zone-draft');
-      if (draft) cfg = appendZone(cfg, draft);
-    }
-    // While placing corners, preview the site plan once all 4 are tapped and the
-    // URL is a valid https image (the draft is never saved on its own).
-    if (isPlacingSiteplan && draftCorners.length === SITEPLAN_CORNER_COUNT && isHttpsUrl(siteplanUrl)) {
-      const sp = buildSiteplan(siteplanUrl, draftCorners, siteplanOpacity);
-      if (sp) cfg = setSiteplan(cfg, sp);
-    }
-    return cfg;
-  }, [
-    isDrawingZone,
-    draftVertices,
-    zoneColor,
-    zoneLabel,
-    mapConfig,
-    isPlacingSiteplan,
-    draftCorners,
-    siteplanUrl,
-    siteplanOpacity,
-  ]);
-
   const mapFestival = useMemo(() => {
     return {
       id: editingId ?? 'draft',
@@ -325,44 +317,16 @@ export default function FestivalMapEditorScreen() {
 
   // ── Placement: a map tap landed ─────────────────────────────────────────────
   const handleMapPress = useCallback(
-    (coord: { latitude: number; longitude: number }) => {
-      if (!armed) return;
-      // Zone drawing: each tap appends a vertex and STAYS armed (multi-tap),
-      // unlike the one-shot stage/amenity placement below.
-      if (armed.kind === 'zone') {
-        setDraftVertices((prev) => [...prev, { latitude: coord.latitude, longitude: coord.longitude }]);
-        return;
-      }
-      // Site-plan: collect up to 4 corners (TL, TR, BR, BL). Stays armed (multi-
-      // tap); extra taps beyond 4 are ignored until the admin re-starts.
-      if (armed.kind === 'siteplan') {
-        setDraftCorners((prev) =>
-          prev.length >= SITEPLAN_CORNER_COUNT
-            ? prev
-            : [...prev, { latitude: coord.latitude, longitude: coord.longitude }],
-        );
-        return;
-      }
-      if (armed.kind === 'venue') {
-        const next = stageCoordFromTap(coord);
-        if (next.latitude !== null && next.longitude !== null)
-          setVenue({ latitude: next.latitude, longitude: next.longitude });
-      } else if (armed.kind === 'move-amenity') {
-        updateMapConfig((prev) => moveAmenity(prev, armed.id, coord));
-      } else if (armed.kind === 'move-zone') {
-        updateMapConfig((prev) => moveZone(prev, armed.id, coord));
-      } else if (armed.kind === 'stage') {
-        const next = stageCoordFromTap(coord);
-        updateStages((prev) =>
-          prev.map((s) => (s.id === armed.stageId ? { ...s, latitude: next.latitude, longitude: next.longitude } : s)),
-        );
-      } else {
-        const feature = buildAmenityFeature(coord, armed.amenityType, amenityLabel);
-        if (feature) updateMapConfig((prev) => appendAmenity(prev, feature));
-        setAmenityLabel('');
-      }
-      // One-shot: disarm after a placement (matches the WebView's one-shot tap).
-      setArmed(null);
+    (coord: Vertex) => {
+      const edit = applyMapTap(armed, coord, amenityLabel);
+      if (edit.draftVertices) setDraftVertices(edit.draftVertices);
+      if (edit.draftCorners) setDraftCorners(edit.draftCorners);
+      if (edit.venue) setVenue(edit.venue);
+      if (edit.stages) updateStages(edit.stages);
+      if (edit.mapConfig) updateMapConfig(edit.mapConfig);
+      if (edit.amenityLabel !== undefined) setAmenityLabel(edit.amenityLabel);
+      // Matches the WebView, which also disarms itself after a one-shot tap.
+      if (edit.done) setArmed(null);
     },
     [armed, amenityLabel, updateStages, updateMapConfig, setVenue],
   );

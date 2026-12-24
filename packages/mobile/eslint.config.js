@@ -3,7 +3,7 @@ const expoConfig = require('eslint-config-expo/flat');
 const { entries } = require('./design-ratchet.allowlist.json');
 
 // DP-12 drift ratchet. Files in design-ratchet.allowlist.json are exempt here and counted
-// by scripts/ci/design-ratchet.mjs, so their counts may fall but never rise.
+// by scripts/ci/design-ratchet.mjs, so their counts must equal the allowlist.
 // Route files such as app/set/[setId].tsx hold glob characters.
 const globEscape = (file) => file.replace(/[[\]{}()*?!]/g, '\\$&');
 const RATCHET_MESSAGE = "Use useTokens(), typeStyle() or an icon size token. Today's offenders sit in design-ratchet.allowlist.json and may not grow.";
@@ -62,7 +62,8 @@ module.exports = [
   {
     files: ['**/*.{ts,tsx}'],
     ignores: [
-      ...new Set(entries.map((e) => globEscape(e.file))),
+      // No selector here covers rgb(), so an rgb entry must not switch these rules off.
+      ...new Set(entries.filter((e) => e.rule !== 'rgb').map((e) => globEscape(e.file))),
       '**/*.test.{ts,tsx}',
       '__tests__/**',
       // Token source and fixed-artwork posters.
