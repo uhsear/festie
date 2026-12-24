@@ -1,4 +1,6 @@
 // Source-level guards for T10 packet B (large text on the schedule screens).
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { read } from './read-source';
 
 
@@ -17,6 +19,16 @@ describe('T10 schedule large-text guards', () => {
     expect(src).not.toContain('adjustsFontSizeToFit');
   });
 
+  it('no text shrinks to fit but the fixed expense filter labels: React Native ignores minimumFontScale, so a name has no floor', () => {
+    const shrinking = ['app', 'components'].flatMap((dir) =>
+      readdirSync(join(__dirname, '..', dir), { recursive: true, encoding: 'utf8' })
+        .filter((file) => file.endsWith('.tsx'))
+        .map((file) => `${dir}/${file.replaceAll('\\', '/')}`)
+        .filter((file) => read(file).includes('adjustsFontSizeToFit')),
+    );
+    expect(shrinking).toEqual(['components/CrewExpenses.tsx']);
+  });
+
   it('SegmentedControl sizes slots to content and keeps the 44 target, so Timeline is not cut', () => {
     const src = read('components/SegmentedControl.tsx');
     const slot = src.match(/segmentSlot: \{([^}]*)\}/)![1]!;
@@ -32,12 +44,12 @@ describe('T10 schedule large-text guards', () => {
 
   it('the stage strip drops its heading before the stage name wraps or gets less than its share', () => {
     const src = read('components/TimelineView.tsx');
-    // The name's measured one-line width decides; until it is known the heading stays out.
+    // The longest name's measured one-line width decides; until every width is known the heading stays out.
     expect(src).toContain('onTextLayout={onTextLayout}');
     expect(src).toMatch(/e\.nativeEvent\.lines\.reduce\(\(w, line\) => w \+ line\.width, 0\)/);
     expect(src).toMatch(/const roomBesideHeading =[^;]*DOTS_HEADING_W \* fontScale;/);
     expect(src).toMatch(
-      /const headingFits =\s*nameWidth\.name === stage\.name &&\s*roomBesideHeading >= Math\.max\(STAGE_NAME_W, STAGE_DOT_W \+ t\.spacing\[2\] \+ nameWidth\.w\);/,
+      /const headingFits = roomBesideHeading >= Math\.max\(STAGE_NAME_W, STAGE_DOT_W \+ t\.spacing\[2\] \+ longestName\);/,
     );
     expect(src).toMatch(/\{headingFits \? \(\s*<Text style=\{styles\.dotsHeading\}/);
     expect(src).toMatch(/ {2}stripStage: \{[^}]*minWidth: STAGE_NAME_W/);
@@ -53,7 +65,7 @@ describe('T10 schedule large-text guards', () => {
     expect(unseen).toContain('accessibilityElementsHidden');
     expect(unseen).toContain('importantForAccessibility="no-hide-descendants"');
     expect(unseen).toContain('pointerEvents="none"');
-    expect(strip).toContain('nameWidths.find((n) => n.name === stage.name)');
+    expect(strip).toContain('Math.max(...visibleStages.map((st) => nameWidths.find((n) => n.name === st.name)?.w ?? Infinity))');
   });
 
   it('the pick pills keep one line each, and the confirm-email buttons drop under a squeezed message', () => {

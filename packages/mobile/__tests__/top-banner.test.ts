@@ -31,8 +31,10 @@ describe('native stack headers', () => {
     const button = header.slice(header.indexOf('onPress={onTitlePress}'), header.indexOf('</AppPressable>\n        ) : ('));
     expect(button).toMatch(/\{wraps \? null : <TitleChevron \/>\}\s*<\/View>\s*\{subtitleText\}/);
     expect(button).toContain("accessibilityLabel={[titleAccessibilityLabel ?? title, subtitle].filter(Boolean).join('. ')}");
-    // A long name shrinks before it pushes the chevron under the bell.
+    // A long name is cut before it pushes the chevron under the bell.
     expect(header).toMatch(/titleButtonText: \{\s*flexShrink: 1,/);
+    // The no-break space keeps a short name from being cut where the title box is measured too narrow.
+    expect(header).toContain("text={onTitlePress && !wraps ? title + '\\u00A0' : title}");
     // The row inside gives the button its 44pt target.
     expect(header).toMatch(/titleRow: \{[^}]*minHeight: 44,/);
   });

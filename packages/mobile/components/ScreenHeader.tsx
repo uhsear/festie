@@ -22,7 +22,7 @@ interface ScreenHeaderProps {
   onTitlePress?: () => void;
   /** Spoken name of the title button; used only with `onTitlePress`. */
   titleAccessibilityLabel?: string;
-  /** Max title lines before shrinking; 1 unless a screen opts in to wrapping. */
+  /** Max title lines before the name is cut; 1 unless a screen opts in to wrapping. */
   titleLines?: number;
   /** Puts `right` and the bell on their own line, so the title gets the full width. */
   actionsBelow?: boolean;
@@ -74,15 +74,12 @@ export default function ScreenHeader({
     <Text
       style={styles.title}
       numberOfLines={titleLines}
-      adjustsFontSizeToFit
-      // Floor the shrink at 70% so very long names stay legible instead of
-      // collapsing to an unreadable size (pairs with adjustsFontSizeToFit).
-      minimumFontScale={0.7}
       maxFontSizeMultiplier={MAX_FONT_SCALE}
       // The title button owns the name when the title is pressable.
       accessibilityRole={onTitlePress ? undefined : 'header'}
     >
-      <DisplayWords text={title} fontSize={styles.title.fontSize} />
+      {/* The NBSP does the same work as in the subtitle below; the wrapped title has its own before the chevron. */}
+      <DisplayWords text={onTitlePress && !wraps ? title + '\u00A0' : title} fontSize={styles.title.fontSize} />
       {/* A wrapped text box is as wide as the row, so a chevron beside it would float away from the words. */}
       {onTitlePress && wraps ? <>{'\u00A0'}<TitleChevron /></> : null}
     </Text>
@@ -107,12 +104,10 @@ export default function ScreenHeader({
         </AppPressable>
       ) : null}
       <View style={styles.titleBlock}>
-        {/* Shrink-to-fit instead of truncating: the brand heading is a wide
-            24px Clash Display face, so medium/long festival & crew names
-            (e.g. "North Coast Festival 2026") used to clip to "…". Single-line
-            + adjustsFontSizeToFit is the reliable RN path (the title column is
-            width-bounded by titleBlock flex:1). Multi-line is opt-in via
-            titleLines; Android wraps at full size instead of shrinking.
+        {/* A long festival or crew name is cut with "…" at the normal size.
+            Shrink-to-fit is no option: React Native ignores minimumFontScale,
+            so a long name would shrink until nobody can read it. Multi-line is
+            opt-in via titleLines.
             maxFontSizeMultiplier caps Dynamic Type at 1.4× so the heading
             doesn't overflow the header row at AX sizes; body/notes text in
             the screen body is left uncapped to scale fully (F12). */}
@@ -172,9 +167,7 @@ const useStyles = makeStyles((t) => ({
   },
   title: {
     ...typeStyle('heading'),
-    // Drop the baked lineHeight so that when adjustsFontSizeToFit shrinks the
-    // glyphs they re-center vertically (a fixed lineHeight clips descenders of
-    // the smaller text on Android).
+    // The face's own line height, not the role's: a fixed one would move the words in the 44pt title line.
     lineHeight: undefined,
     color: t.colors.text.primary,
   },

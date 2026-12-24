@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeEach, vi } from 'vitest';
+import { COPY } from '@festie/shared/constants';
 
 // Mobile tests run in plain node with no RN renderer, so the scroll hook runs as a plain function with small
 // state, refs and effects. Here every render runs every effect again, after its cleanup.
@@ -28,7 +29,7 @@ vi.mock('react', async (original) => ({
   useMemo: (make: () => unknown) => make(),
 }));
 vi.mock('react-native', () => ({
-  Animated: { Value: class {} },
+  Animated: { Value: class {}, View: 'Animated.View' },
   View: 'View',
   Text: 'Text',
   useWindowDimensions: () => h.window,
@@ -39,18 +40,18 @@ vi.mock('@festie/shared/hooks', () => ({}));
 vi.mock('../hooks/useTokens', () => ({
   MAX_FONT_SCALE: 1.4,
   makeStyles: () => () => ({}),
-  useTokens: () => ({ spacing: { 2: 8, 3: 12 } }),
+  useTokens: () => ({ spacing: { 2: 8, 3: 12 }, colors: { text: { muted: '#999999' }, live: { fill: '#ff5e4d' } } }),
   useLargeText: () => h.window.fontScale >= 1.3,
 }));
 vi.mock('../hooks/useNow', () => ({}));
 vi.mock('../hooks/useNowIndicator', () => ({
   useNowIndicator: () => ({ nowIndicator: h.now, scrollToNow: h.scrollToNow }),
 }));
-vi.mock('../hooks/useReduceMotion', () => ({}));
+vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => false }));
 vi.mock('../hooks/useQuickPick', () => ({}));
 vi.mock('../lib/conceptIcons', () => ({}));
 vi.mock('./PriorityIcon', () => ({ default: 'PriorityIcon' }));
-vi.mock('../lib/tabRole', () => ({}));
+vi.mock('../lib/tabRole', () => ({ TAB_ROLE: 'tab' }));
 vi.mock('./AppPressable', () => ({ default: 'AppPressable' }));
 vi.mock('./ClashHatch', () => ({ default: 'ClashHatch' }));
 vi.mock('./ClashChip', () => ({ default: 'ClashChip' }));
@@ -61,6 +62,7 @@ const {
   nowLineInView,
   restingStage,
   stageRestOffsets,
+  TimelineStageStrip,
   useTimelineColumns: timelineColumns,
   useTimelineScroll: timelineScroll,
 } = await import('./TimelineView');
@@ -260,6 +262,40 @@ describe('the phone carousel', () => {
     expect(src).toContain('snapToOffsets={wide ? undefined : restOffsets}');
     expect(src).toContain('const StageColumn = memo(function StageColumn(');
     expect(src).toContain('sets={setsByStage.get(item.id) ?? NO_SETS}');
+  });
+});
+
+describe('the "Stages" heading beside the dots', () => {
+  const stage = (name: string) => ({ id: name, name });
+  const measured = [{ name: 'Main', w: 29 }, { name: 'Forbidden Garden Stage', w: 158 }, { name: 'Temple', w: 43 }];
+
+  /** Whether the heading shows while the carousel rests on each stage in turn. */
+  const headingPerPage = (names: string[], widths: { name: string; w: number }[], width: number) =>
+    names.map((_, activePage) => {
+      Object.assign(h, { s: 0, states: [widths], window: { width, fontScale: 1 } });
+      const strip = TimelineStageStrip({
+        columns: { wide: false, visible: 1 },
+        visibleStages: names.map(stage),
+        timedSets: [],
+        timeBounds: null,
+        nowIndicator: null,
+        activePage,
+        getStageColor: () => '#ff3366',
+      } as never);
+      const shows = (node: unknown): boolean =>
+        Array.isArray(node)
+          ? node.some(shows)
+          : node === COPY.grid.stagesLabel || shows((node as { props?: { children?: unknown } } | null)?.props?.children ?? []);
+      return shows(strip);
+    });
+
+  it.each([
+    ['stays out on every stage when one name needs its room', ['Main', 'Forbidden Garden Stage', 'Temple'], measured, 375, false],
+    ['stays on every stage when all names leave room', ['Main', 'Temple'], measured, 375, true],
+    ['does not count a name that the filter hides', ['Main', 'Temple', 'Main 2'], [...measured, { name: 'Main 2', w: 43 }], 375, true],
+    ['waits until every name is measured', ['Main', 'Temple'], [{ name: 'Main', w: 29 }], 375, false],
+  ])('%s', (_name, names, widths, width, shown) => {
+    expect(headingPerPage(names, widths, width)).toEqual(names.map(() => shown));
   });
 });
 
