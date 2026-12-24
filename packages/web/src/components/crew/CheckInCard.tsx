@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { checkinErrorMessage, toSosPosition } from '@festie/shared/services';
 import type { SosPosition } from '@festie/shared/services';
 import { useCheckIn } from '@festie/shared/hooks';
+import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { CHECKIN_COPY, CHECKIN_DURATIONS } from '@festie/shared/constants';
 import { fmtZonedClock, formatCountdown } from '@festie/shared/utils';
 import { useToast } from '../../lib/toastContext';
@@ -54,7 +55,11 @@ export default function CheckInCard({ crewId }: Props) {
     try {
       const position = await oneShotPosition();
       const timer = await start(minutes, position);
-      if (timer) toast(CHECKIN_COPY.started(fmtZonedClock(Date.parse(timer.dueAt))), 'success');
+      if (!timer) return;
+      toast(CHECKIN_COPY.started(fmtZonedClock(Date.parse(timer.dueAt))), 'success');
+      // A live share to this crew gives the SOS its position, so then nothing is missing.
+      const share = useLiveLocationStore.getState().shareIntent;
+      if (!position && (share?.crewId !== crewId || share.paused)) toast(CHECKIN_COPY.noLocation, 'warning');
     } catch (err) {
       toast(checkinErrorMessage(err, 'start'), 'error');
     } finally {

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHECKIN_COPY } from '@festie/shared/constants';
+import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import CrewCheckIn from '../components/CrewCheckIn';
 import { read } from './read-source';
 
@@ -90,6 +91,21 @@ describe('CrewCheckIn asks before it starts a timer', () => {
     expect(mocks.start).toHaveBeenCalledWith(30, undefined);
     expect(mocks.alert).toHaveBeenCalledTimes(1);
     expect(mocks.announce).toHaveBeenCalledWith(expect.stringMatching(/^Check-in timer set for /));
+  });
+
+  it('warns when no location was saved, unless this crew gets the live location', async () => {
+    tapThirtyMinutes();
+    pressInAlert('Start');
+    await flush();
+    expect(mocks.toast).toHaveBeenCalledWith(CHECKIN_COPY.noLocation, { kind: 'warning' });
+
+    mocks.toast.mockClear();
+    useLiveLocationStore.getState().beginShare('c1', new Date(Date.now() + 3_600_000).toISOString(), false);
+    pressInAlert('Start');
+    await flush();
+    useLiveLocationStore.getState().reset();
+    expect(mocks.start).toHaveBeenCalledTimes(2);
+    expect(mocks.toast).not.toHaveBeenCalled();
   });
 
   it('reads the location at the tap, and reads it again after 30 s', async () => {
