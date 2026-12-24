@@ -530,6 +530,12 @@ describe('DetailPanel', () => {
     expect(screen.getByTestId('set-when').textContent).toBe(formatSetWhen(defaultProps.set, [], null));
   });
 
+  it('reads the when line to a screen reader with both times in full', () => {
+    render(<DetailPanel {...defaultProps} />);
+    expect(screen.getByTestId('set-when')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('2:00 PM to 3:00 PM')).toHaveClass('sr-only');
+  });
+
   it('renders TBA when times are missing', () => {
     render(<DetailPanel {...defaultProps} set={makeSet({ startTime: '', endTime: '' })} />);
     expect(screen.getByTestId('set-when')).toHaveTextContent('Time TBA');

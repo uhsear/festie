@@ -147,6 +147,11 @@ describe('CompareRow', () => {
 
   it('shows the start alone for a set with no end time', () => {
     renderInTable(<CompareRow {...defaultProps} set={makeSet({ startTime: '21:00', endTime: '' })} />);
-    expect(screen.getByRole('link', { name: /^9 PM, open/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^9:00 PM, open/ })).toBeInTheDocument();
+  });
+
+  it('names the link with both times in full', () => {
+    renderInTable(<CompareRow {...defaultProps} />);
+    expect(screen.getByRole('link', { name: '2:00 PM to 3:00 PM, open Daft Punk set' })).toBeInTheDocument();
   });
 });

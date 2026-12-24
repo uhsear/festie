@@ -5,7 +5,7 @@ import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import {
   artistDisplayName,
   formatSetTimeRange,
-  formatTime,
+  spokenSetTimeRange,
   fmtDurationMinutes,
   fmtZonedClock,
 } from '@festie/shared/utils';
@@ -49,10 +49,11 @@ export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading,
         )}
         <div className="relative flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 w-full min-h-[44px] text-left bg-bg-card border border-border rounded-lg mb-2 hover:bg-bg-card-hover">
           <RowOpenButton
-            label={`${name}, ${formatTime(set.startTime)}${stageName ? `, ${stageName}` : ''}, ${PRIORITY_SYMBOLS[item.priority].short}`}
+            label={`${name}, ${spokenSetTimeRange(set)}${stageName ? `, ${stageName}` : ''}, ${PRIORITY_SYMBOLS[item.priority].short}`}
             onClick={() => onOpenSet(set)}
           />
-          <span className="text-xs text-text-muted font-semibold tabular-nums min-w-[100px]">
+          {/* The row button's label says both times in full. */}
+          <span aria-hidden="true" className="text-xs text-text-muted font-semibold tabular-nums min-w-[100px]">
             {formatSetTimeRange(set)}
           </span>
           <span className="flex-1 basis-40 text-sm font-bold min-w-[10rem] break-words">

@@ -44,6 +44,7 @@ vi.mock('@festie/shared/hooks', () => ({
 vi.mock('@festie/shared/utils', () => ({
   artistDisplayName: vi.fn((set: { artist?: string }) => set.artist || 'Unknown'),
   formatSetTimeRange: (set: { startTime?: string; endTime?: string }) => `${set.startTime}–${set.endTime}`,
+  spokenSetTimeRange: (set: { startTime?: string; endTime?: string }) => `${set.startTime} to ${set.endTime}`,
   fmtDurationMinutes: (m: number) => `${m} min`,
   resolveStageColor: (c: string | null | undefined, fallback: string) => c || fallback,
 }));
@@ -193,6 +194,12 @@ describe('PickConflicts', () => {
     expect(lines.filter((l) => l.contains(suggested))).toHaveLength(1);
     // The badge line is a row of its own, not nested in the title row beside the chevron.
     expect(screen.getAllByRole('button', { name: /Open details for/ })[0]!.parentElement!.contains(lines[0]!)).toBe(false);
+  });
+
+  it('reads both times of a row to a screen reader and hides the short form', () => {
+    render(<PickConflicts groups={[twoPickGroup()]} />);
+    expect(screen.getByText('14:30 to 15:30')).toHaveClass('sr-only');
+    expect(screen.getByText('14:30–15:30')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('gives every row title, then one time-and-stage line that truncates the stage, then the badge line', () => {

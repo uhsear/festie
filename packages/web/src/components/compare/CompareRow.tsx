@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { Link } from '@tanstack/react-router';
-import { artistDisplayName, formatSetTimeRange } from '@festie/shared/utils';
+import { artistDisplayName, formatSetTimeRange, spokenSetTimeRange } from '@festie/shared/utils';
 import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -42,7 +42,6 @@ export default memo(function CompareRow({
   onAdd,
 }: CompareRowProps) {
   const theme = useUIStore((s) => s.theme);
-  const timeRange = formatSetTimeRange(set) || 'TBA';
   const pickedCount = columns.filter((c) => picks[c.id]).length;
   const artist = artistDisplayName(set, b2bSeparator);
   return (
@@ -59,8 +58,8 @@ export default memo(function CompareRow({
             params={{ setId: set.id }}
             className="block min-h-11 lg:inline-flex lg:items-center text-xs text-text-secondary underline underline-offset-2 hover:text-text-primary"
           >
-            {timeRange}
-            <span className="sr-only">, open {artist} set</span>
+            <span aria-hidden="true">{formatSetTimeRange(set) || 'TBA'}</span>
+            <span className="sr-only">{spokenSetTimeRange(set) || 'TBA'}, open {artist} set</span>
           </Link>
           <div className="text-xs" style={{ color: stageTextColor(stageColor, theme) }}>
             {stageName}
