@@ -47,7 +47,7 @@ describe('android sweep', () => {
 
   it('crew invite actions carry visible labels and the day RSVP card sits on bg.primary', () => {
     const members = read('components/crew/CrewMembersTab.tsx');
-    for (const label of ['>Share<', '>QR code<', '>Get a new code<', 'label="Replace invite code"']) expect(members).toContain(label);
+    for (const label of ['label="Share link"', 'label="QR code"', "label={inviteExpired ? 'Get a new code' : 'Replace invite code'}"]) expect(members).toContain(label);
     expect(read('components/CrewMyDays.tsx')).toContain('backgroundColor: t.colors.bg.primary');
   });
 
