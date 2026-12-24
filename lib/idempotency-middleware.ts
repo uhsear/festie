@@ -36,6 +36,9 @@ const CREATE_REPLAY_MAX_CHARS = 8 * 1024;
  * versions send a fixed key per resource (`rate-<setId>`), and a day-long copy would swallow a real second write.
  */
 const RANDOM_KEY = /^([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-z]{8}-[0-9a-z]{1,8})$/i;
+/** Routes outside /auth whose reply is a reset, share or calendar link. Matches any case and a trailing slash, as Express does. */
+const TOKEN_REPLY_PATH =
+  /^\/api\/v1\/(admin\/users\/[^/]+\/reset-link|account\/share-link\/[^/]+|calendar-sync\/[^/]+)\/?$/i;
 
 /** The request and response members the idempotency middleware reads, so it runs on a bare double. */
 type IdempotencyRequest = Pick<Request, 'method' | 'headers'> & Partial<Pick<Request, 'ip' | 'baseUrl' | 'path'>>;
@@ -81,8 +84,10 @@ function createIdempotencyMiddleware({
   function middleware(req: IdempotencyRequest, looseRes: Partial<IdempotencyResponse>, next: NextFunction) {
     const res = looseRes as IdempotencyResponse;
     if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
-    // Auth responses carry session and refresh tokens; never store them for replay.
+    // Auth responses carry session and refresh tokens, and a few other replies carry a link that works
+    // without signing in; never store them for replay.
     if (`${req.baseUrl ?? ''}${req.path ?? ''}`.toLowerCase().startsWith('/api/v1/auth')) return next();
+    if (TOKEN_REPLY_PATH.test(`${req.baseUrl ?? ''}${req.path ?? ''}`)) return next();
     const key = req.headers['idempotency-key'];
     if (!key || typeof key !== 'string' || key.length > 128) return next();
     if (!resolveUserId) return handle(clientIp(req));
@@ -196,7 +201,7 @@ function createIdempotencyMiddleware({
           res.setHeader('X-Idempotency-Replayed', 'true');
           return res.status(value.status).json(value.body);
         }
-        return run();
+        return handle(principal);
       });
     }
   }

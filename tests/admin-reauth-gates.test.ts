@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { describe, mock, test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const pass = (_req: any, _res: any, next: any) => next();
 
@@ -17,10 +18,9 @@ function makeDeps(recent: { ok: boolean }) {
   const deps: any = {
     config: { PUBLIC_ORIGIN: 'http://localhost:3000', RESET_TOKEN_TTL: 3600000 },
     log: { info() {}, warn() {}, error() {}, debug() {} },
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) =>
-      res.status(status).json({ data: null, error: { message, code } }),
-    ErrorCodes: { INVALID_INPUT: 'INVALID_INPUT', NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     adminAuth: pass,
     validate: () => pass,
     validateQuery: () => pass,

@@ -11,6 +11,7 @@ import express from 'express';
 import request from 'supertest';
 import createFestivalsRoutes from '../routes/festivals.js';
 import { buildSchedulePushes } from '../lib/schedule-diff.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const pass = () => (req: any, _res: any, next: any) => {
   req.validatedBody = req.body;
@@ -68,10 +69,9 @@ function build() {
     publishChecklist: () => [],
     sanitizeFestivalPayload: (body: any, current: any) => ({ ...current, ...body }),
     getRequestIp: () => '127.0.0.1',
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) =>
-      res.status(status).json({ data: null, error: { message, code } }),
-    ErrorCodes: { NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR', INVALID_INPUT: 'INVALID_INPUT' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: pass,
     stores: {
       festivals: {

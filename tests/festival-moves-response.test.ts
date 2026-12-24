@@ -11,6 +11,7 @@ import express from 'express';
 import request from 'supertest';
 import createFestivalsRoutes from '../routes/festivals.js';
 import { festivalSetResponseSchema } from '../lib/responseSchemas.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const HOUR = 60 * 60 * 1000;
 const FRESH_FROM = { dayIndex: 0, stageId: 'sahara', start: '22:00', end: '23:00' };
@@ -87,10 +88,9 @@ function build(admin = false) {
     getFestivalById: async () => cached,
     getUserById: async () => null,
     publishChecklist: () => [],
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) =>
-      res.status(status).json({ data: null, error: { message, code } }),
-    ErrorCodes: { NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR', INVALID_INPUT: 'INVALID_INPUT' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: () => pass,
     stores: { festivals: { getEditor: async () => null } },
     schemas: {},

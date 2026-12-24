@@ -8,6 +8,7 @@ import { createStores } from '../lib/db/index.js';
 import { createReengagementTriggers } from '../lib/notifications/reengagement.js';
 import createFestivalsRoutes from '../routes/festivals.js';
 import { sanitizeFestivalPayload, schemas } from '../lib/schemas.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 
 // Festival series (migration 111): the schema rule, the payload rule, the store round trip and
@@ -63,9 +64,9 @@ describe('festival detail exposes seriesId to admins only', () => {
         days: [],
       }),
       publishChecklist: () => [],
-      sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-      sendError: (res: any, status: number, message: string) => res.status(status).json({ data: null, error: { message } }),
-      ErrorCodes: {},
+      sendSuccess,
+      sendError,
+      ErrorCodes,
       rateLimit: pass,
       stores: { festivals: { getEditor: async () => null } },
       schemas: {},

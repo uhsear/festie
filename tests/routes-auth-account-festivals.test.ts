@@ -1909,6 +1909,24 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
       assert.equal(deps.emitter.festivalCreated.mock.calls.length, 0);
     });
 
+    test('writes one audit row that carries the request id', async () => {
+      const insert = mock.fn(async (_entry: any) => {});
+      const deps = makeMockDeps({ stores: { auditLog: { insert }, festivals: { create: mock.fn(async (d) => d) } } });
+      const app = express();
+      app.use((req: any, _res: any, next: any) => {
+        req.id = 'req-42';
+        next();
+      });
+      app.use(createApp(createFestivalsRoutes(deps)));
+
+      const res = await request(app).post('/').send({ name: 'New Fest', location: 'NYC' });
+      await new Promise((resolve) => setImmediate(resolve));
+
+      assert.equal(res.status, 201);
+      assert.equal(insert.mock.calls.length, 1);
+      assert.equal(insert.mock.calls[0]!.arguments[0].requestId, 'req-42');
+    });
+
     test('returns 400 with structured issues when validation fails', async () => {
       const issues = [
         { code: 'name_required', message: 'Festival name is required', target: { kind: 'festival', field: 'name' } },

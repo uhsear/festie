@@ -630,9 +630,10 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         // Broadcast to the crew room EXCLUDING the sender and the members the sender blocked.
         // eslint-disable-next-line require-atomic-updates -- socket.data is per-connection, not a shared race target
         socket.data.blockedRooms ??= await blockedRoomsOf(userId);
-        // The disconnect cleanup may have run before the slot was refreshed above. Keep this after the last await.
-        if (socket.disconnected) {
-          void unregisterSharingSocket(redis, userId, socket.id);
+        // A disconnect, stop, leave or eviction may have run before the slot was refreshed above.
+        // A stamp for another crew means a new share owns the slot. Keep this after the last await.
+        if (socket.disconnected || socket.data.sharingCrewId !== crewId) {
+          if (socket.disconnected || !socket.data.sharingCrewId) void unregisterSharingSocket(redis, userId, socket.id);
           return;
         }
         socket.to('crew:' + crewId).except(socket.data.blockedRooms).emit('location:peer-update', payload);

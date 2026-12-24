@@ -6,6 +6,7 @@ import { describe, mock, test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { adminReportListQuery, adminReportResolveSchema, reportIdParams } from '../lib/schemas/moderation.js';
 import mountAdminReportRoutes from '../routes/admin-reports.js';
 
@@ -26,9 +27,9 @@ function build() {
   const deps: any = {
     log: { info() {}, warn() {}, error() {}, debug() {} },
     setNoStore: (res: any) => res.setHeader('Cache-Control', 'no-store'),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) => res.status(status).json({ data: null, error: { message, code } }),
-    ErrorCodes: { ALREADY_EXISTS: 'ALREADY_EXISTS', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     getRequestIp: () => '127.0.0.1',
     adminAuth: (req: any, res: any, next: any) => {
       if (req.get('x-who') !== 'admin') return res.status(403).json({ error: { code: 'FORBIDDEN' } });

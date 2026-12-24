@@ -4,6 +4,7 @@ import express from 'express';
 import request from 'supertest';
 import createAdminStatusRoutes from '../routes/admin-status.js';
 import { renderStatusPage } from '../lib/helpers/status-template.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { colors } from '../packages/shared/src/tokens/colors';
 
 test('GET /admin/status sends a nonce CSP that matches the inline style', async () => {
@@ -12,9 +13,9 @@ test('GET /admin/status sends a nonce CSP that matches the inline style', async 
     config: {},
     log: { info() {}, warn() {}, error() {}, debug() {} },
     setNoStore: (res: any) => res.setHeader('Cache-Control', 'no-store'),
-    sendSuccess() {},
-    sendError: (res: any, status: number) => res.status(status).end(),
-    ErrorCodes: {},
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     adminAuth: (_req: any, _res: any, next: any) => next(),
     io: { engine: { clientsCount: 0 } },
     state: { onlineUsers: new Set() },

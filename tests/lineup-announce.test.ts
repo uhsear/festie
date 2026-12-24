@@ -9,6 +9,7 @@ import { describe, test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
 import createLineupAnnounceRoute from '../routes/lineup-announce';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response';
 
 const DAYS_COUNT = {
   festivalName: 'Test Fest 2026',
@@ -43,10 +44,9 @@ function build({
     adminAuth: (_req: any, _res: any, next: any) => next(),
     rateLimit: () => (_req: any, _res: any, next: any) => next(),
     sanitizeIdentifier: (v: string) => v,
-    sendSuccess: (res: any, data: any) => res.json({ success: true, data }),
-    sendError: (res: any, status: number, message: string, code?: string) =>
-      res.status(status).json({ success: false, error: message, code }),
-    ErrorCodes: { INVALID_INPUT: 'INVALID_INPUT', DRAFT: 'DRAFT', NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     stores: { auditLog: { insert: async (row: any) => calls.audit.push(row) } },
     getFestivalById: async (id: string) => ({ id, name, publishedAt }),
     getRequestIp: () => '127.0.0.1',
@@ -104,7 +104,7 @@ describe('lineup-announce route', () => {
     const { app, calls } = build({ recipients: 0, followers: 0 });
     const res = await request(app).post('/api/v1/admin/festivals/f1/lineup-announcement');
     assert.equal(res.status, 400);
-    assert.equal(res.body.error, 'No one to notify. No one follows this festival or went to an earlier edition.');
+    assert.equal(res.body.error.message, 'No one to notify. No one follows this festival or went to an earlier edition.');
     assert.equal(calls.sendLineupDrop, 0);
   });
 
@@ -119,8 +119,8 @@ describe('lineup-announce route', () => {
     const { app, calls } = build({ publishedAt: null });
     const res = await request(app).post('/api/v1/admin/festivals/f1/lineup-announcement');
     assert.equal(res.status, 409);
-    assert.match(res.body.error, /Publish the festival/);
-    assert.equal(res.body.code, 'DRAFT');
+    assert.match(res.body.error.message, /Publish the festival/);
+    assert.equal(res.body.error.code, 'DRAFT');
     assert.equal(calls.sendLineupDrop, 0);
   });
 
@@ -177,7 +177,7 @@ describe('days-announcement route', () => {
       const { app, calls } = build({ days: { reason } });
       const res = await request(app).post(GET);
       assert.equal(res.status, status, reason);
-      assert.equal(res.body.error, message);
+      assert.equal(res.body.error.message, message);
       assert.equal(calls.sendDaysOut, 0);
       assert.equal(calls.audit.length, 0);
     }

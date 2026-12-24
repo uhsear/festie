@@ -4,6 +4,7 @@ import { afterEach, describe, test, mock } from 'node:test';
 import request from 'supertest';
 import express from 'express';
 import { serializeExportCrewProfile } from '../lib/helpers/export-utils.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 // Mocked-deps drive of routes/export.ts: the error mapping, the cooldown cap and the presence route.
 // MAX_CONCURRENT_EXPORTS -1 keeps the worker pool empty, so every export runs the inline path.
@@ -25,9 +26,9 @@ function makeDeps(overrides: any = {}, configOverrides: any = {}) {
     getUserById: async (id: string) => ({ id, username: id }),
     serializeOwnProfile: (profile: any, user: any) => ({ ...profile, username: user?.username }),
     serializeExportCrewProfile,
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) => res.status(status).json({ data: null, error: { message, status, code } }),
-    ErrorCodes: { INVALID_INPUT: 'INVALID_INPUT', NOT_FOUND: 'NOT_FOUND', FORBIDDEN: 'FORBIDDEN', RATE_LIMITED: 'RATE_LIMITED', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     sanitizeIdentifier: (s: any) => (s ? String(s).trim() : null),
     rateLimit: () => (_req: any, _res: any, next: any) => next(),
     schemas: { festivalIdParams: {} },

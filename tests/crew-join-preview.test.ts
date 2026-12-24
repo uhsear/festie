@@ -9,6 +9,7 @@ import { describe, test, mock } from 'node:test';
 import express from 'express';
 import request from 'supertest';
 import { crewInviteCodeParams } from '../lib/schemas.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const noop = () => {};
 const EXPIRY = '2026-12-01T00:00:00.000Z';
@@ -31,10 +32,9 @@ async function buildApp(
     log: { info: noop, warn: noop, error: noop, debug: noop },
     userAuth: (_req: any, res: any) => res.status(401).json({ error: 'auth should not run' }),
     adminAuth: (_req: any, res: any) => res.status(401).json({ error: 'auth should not run' }),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: any, message: any, code: any) =>
-      res.status(status).json({ data: null, error: { message, status, code } }),
-    ErrorCodes: { NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: (max: any, key: any) => {
       opts.rateCalls?.push({ max, key });
       return passThrough;

@@ -342,7 +342,7 @@ describe('presence: socket join source check', () => {
 });
 
 describe('presence: location:update when the socket drops', () => {
-  async function sendUpdate(dropDuring: 'rate limit' | 'last lookup' | null) {
+  async function sendUpdate(interruptDuring: 'rate limit' | 'last lookup' | null, interruption: 'drop' | 'stop' | 'switch' = 'drop') {
     const { default: setupSocketHandlers } = await import('../routes/socket');
     const slots = new Set<string>();
     const positions = new Set<string>();
@@ -355,9 +355,18 @@ describe('presence: location:update when the socket drops', () => {
       to: () => ({ emit: () => {}, except: () => ({ emit: broadcast }) }),
     });
     const reach = (step: 'rate limit' | 'last lookup') => {
-      if (step !== dropDuring) return;
-      socket.disconnected = true;
-      socketHandlers.disconnect('transport close');
+      if (step !== interruptDuring) return;
+      if (interruption === 'drop') {
+        socket.disconnected = true;
+        socketHandlers.disconnect('transport close');
+        return;
+      }
+      socketHandlers['location:stop']({ crewId: 'crew-1' });
+      if (interruption === 'switch') {
+        // What location:share leaves behind for the next crew.
+        socket.data.sharingCrewId = 'crew-2';
+        slots.add(socket.id);
+      }
     };
     const redis = {
       pipeline() {
@@ -405,7 +414,15 @@ describe('presence: location:update when the socket drops', () => {
     it(`a drop during the ${step} sends and stores nothing and leaves no sharing slot`, async () => {
       assert.deepEqual(await sendUpdate(step), { broadcasts: [], positions: [], slots: [] });
     });
+
+    it(`a stop during the ${step} sends and stores nothing and leaves no sharing slot`, async () => {
+      assert.deepEqual(await sendUpdate(step, 'stop'), { broadcasts: [], positions: [], slots: [] });
+    });
   }
+
+  it('a new share to another crew during the last lookup sends nothing to the old crew and keeps its sharing slot', async () => {
+    assert.deepEqual(await sendUpdate('last lookup', 'switch'), { broadcasts: [], positions: [], slots: ['sock-1'] });
+  });
 });
 
 describe('presence: clearSocketSession', () => {

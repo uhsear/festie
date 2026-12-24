@@ -7,20 +7,11 @@ import request from 'supertest';
 import createFestivalsRoutes from '../routes/festivals.js';
 import { schemas, validate, sanitizeFestivalPayload } from '../lib/schemas.js';
 import { validateFestivalIssues } from '../lib/helpers/validation.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const noop = () => {};
 const pass = (_req: any, _res: any, next: any) => next();
 const config = { MAX_STAGES: 20, MAX_DAYS: 10, MAX_SETS_PER_DAY: 200 };
-const ErrorCodes = {
-  INVALID_INPUT: 'INVALID_INPUT',
-  NOT_FOUND: 'NOT_FOUND',
-  INTERNAL_ERROR: 'INTERNAL_ERROR',
-  ALREADY_EXISTS: 'ALREADY_EXISTS',
-  REAUTH_REQUIRED: 'REAUTH_REQUIRED',
-  CONFIRM_REMOVALS: 'CONFIRM_REMOVALS',
-  FESTIVAL_CHANGED: 'FESTIVAL_CHANGED',
-};
-
 const existing = {
   id: 'f1',
   name: 'Fest',
@@ -36,9 +27,8 @@ function appFor(stores: any) {
     express,
     config,
     log: { info: noop, warn: noop, error: noop, debug: noop },
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) =>
-      res.status(status).json({ data: null, error: { message, status, code } }),
+    sendSuccess,
+    sendError,
     ErrorCodes,
     adminAuth: (req: any, _res: any, next: any) => {
       req.user = { userId: 'admin-1' };

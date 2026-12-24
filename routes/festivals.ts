@@ -185,6 +185,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
           targetId,
           detailsJson: Object.keys(details).length > 0 ? JSON.stringify(details) : null,
           ip: getRequestIp(req),
+          requestId: req.id,
         });
       } catch (e) {
         log.warn('audit log write failed', { error: (e as NodeJS.ErrnoException).message });
