@@ -45,6 +45,15 @@ describe('lineup import for organizers (scope manage)', () => {
     expect(screen).toContain('Paste your spreadsheet, or a list of names, one per line');
     expect(screen).not.toContain('matchArtists');
   });
+
+  it('leaves the result step when that import is undone, before it says so', () => {
+    expect(screen).toMatch(/if \(result\?\.importId === target\.id\) handleAgain\(\);\s*say\(\s*`Import undone\./);
+  });
+
+  it('calls the import step Import, because Approve means a Festie review', () => {
+    expect(screen).toContain('title="Import lineup?"');
+    expect(screen).not.toContain('Approve');
+  });
 });
 
 describe('undo release warning (#1094 follow-up)', () => {

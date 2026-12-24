@@ -28,7 +28,7 @@ interface Props {
   /** Change this value to reload history and the announcement count. */
   refreshKey?: number;
   /** An import was undone, so the festival changed on the server. */
-  onUndone?: () => void;
+  onUndone?: (importId: string) => void;
   /** The release panel data the sibling panel already loaded; only the undo warning reads it. */
   releases?: TimeReleasePanelData | null;
   /** `manage` is an organizer: no days panel, and the lineup announcement only when `canAnnounce`. */
@@ -93,7 +93,7 @@ export default function LineupImportHistory({ festivalId, festivalName, refreshK
       toast(`Import undone. Removed ${result.removed} sets and restored ${result.restored}.${entries}${stayed}${back}`, 'success');
       setLastUndo(result);
       setUndoTarget(null);
-      onUndone?.();
+      onUndone?.(undoTarget.id);
       await reload();
     } catch (err: unknown) {
       setUndoTarget(null);

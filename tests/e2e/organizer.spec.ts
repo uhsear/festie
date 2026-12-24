@@ -103,7 +103,7 @@ test('organizer journey: create, submit, decline, fix, approve and share', async
   await ownerPage.getByRole('button', { name: 'Import lineup', exact: true }).first().click();
   await ownerPage.getByLabel(/paste a list of names/).fill('Kai\nMira\nNoor');
   await ownerPage.getByRole('button', { name: 'Check as a list of names' }).click();
-  await ownerPage.getByRole('button', { name: 'Approve', exact: true }).click();
+  await ownerPage.getByRole('button', { name: 'Import', exact: true }).click();
   await ownerPage.getByRole('dialog').getByRole('button', { name: 'Import', exact: true }).click();
   await expect(ownerPage.getByText(/Announced lineup: 3 added/)).toBeVisible();
   // An organizer never sees the announcement controls.

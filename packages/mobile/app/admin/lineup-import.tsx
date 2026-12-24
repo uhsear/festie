@@ -323,7 +323,7 @@ export default function LineupImportScreen() {
       say(null);
       try {
         const checked = await lineupImportApi.preview(festivalId, request(rows, update, create, move), scope);
-        // First arrival at the preview opens on the rows that need work, so Approve is not buried under unchanged rows.
+        // First arrival at the preview opens on the rows that need work, so Import is not buried under unchanged rows.
         if (stepRef.current !== 'preview') {
           const open = groupPlanRows(checked).find((g) => (g.key === 'errors' || g.key === 'needsChoice') && g.rows.length > 0);
           setFilter(open ? open.key : 'all');
@@ -536,6 +536,8 @@ export default function LineupImportScreen() {
     try {
       const res = await lineupImportApi.undo(festivalId, target.id, scope);
       setUndoKept(res.kept);
+      // The result panel must not report an import that is gone. A new file in progress stays.
+      if (result?.importId === target.id) handleAgain();
       say(
         `Import undone. Removed ${res.removed} sets and restored ${res.restored}.` +
           (res.removedEntries || res.restoredEntries
@@ -551,7 +553,7 @@ export default function LineupImportScreen() {
     } finally {
       setWorking(false);
     }
-  }, [festivalId, scope, undoTarget, loadSide, noteForbidden, say]);
+  }, [festivalId, scope, undoTarget, result, handleAgain, loadSide, noteForbidden, say]);
 
   const handleAnnounce = useCallback(async () => {
     setAnnounceVisible(false);
@@ -909,7 +911,7 @@ export default function LineupImportScreen() {
     </View>
   );
 
-  // Pinned below the list so Approve stays reachable however many rows the preview holds.
+  // Pinned below the list so Import stays reachable however many rows the preview holds.
   const previewBar =
     step === 'preview' && plan ? (
       <View style={[styles.previewBar, { paddingBottom: Math.max(t.spacing[3], insets.bottom) }]}>
@@ -929,7 +931,7 @@ export default function LineupImportScreen() {
               style={styles.flexBtn}
             />
             <Button
-              label="Approve"
+              label="Import"
               icon="cloud-upload-outline"
               loading={working}
               loadingLabel="Working"
@@ -1185,7 +1187,7 @@ export default function LineupImportScreen() {
       {/* Confirm before the write. The import adds and updates; it never deletes. */}
       <ConfirmDialog
         visible={confirmVisible}
-        title="Approve import?"
+        title="Import lineup?"
         message={`${plan ? planSummary(plan.counts, updateExisting) : ''} You can undo this import from Import history.`}
         confirmLabel="Import"
         onConfirm={() => void handleImport()}
