@@ -323,13 +323,13 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
         Set details, schedule, and crew info for {artistDisplayName(set, b2bSeparator)}
       </RadixDialog.Description>
       <IconButton
-        className={overlayButtonClass + ' right-[68px]'}
+        className={overlayButtonClass + ' right-[calc(max(1rem,env(safe-area-inset-right))+52px)]'}
         label="Share this set"
         icon={<Share2 className="w-5 h-5" aria-hidden="true" />}
         onClick={handleShare}
       />
       <IconButton
-        className={overlayButtonClass + ' right-4'}
+        className={overlayButtonClass + ' right-[max(1rem,env(safe-area-inset-right))]'}
         label="Close detail panel"
         icon={<X className="w-5 h-5" aria-hidden="true" />}
         onClick={onClose}
@@ -337,7 +337,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
       />
       <div
         data-sheet-body
-        className={`page-fade-in min-h-0 flex flex-col gap-[var(--space-4)] ${isLg || snap === 1 ? 'overflow-y-auto' : 'overflow-hidden'} overscroll-contain p-7 pt-3 lg:pt-[72px] pb-[max(12px,env(safe-area-inset-bottom))]`}
+        className={`page-fade-in min-h-0 flex flex-col gap-[var(--space-4)] ${isLg || snap === 1 ? 'overflow-y-auto' : 'overflow-hidden'} overscroll-contain pl-[max(1.75rem,env(safe-area-inset-left))] lg:pl-7 pr-[max(1.75rem,env(safe-area-inset-right))] pt-3 lg:pt-[72px] pb-[max(12px,env(safe-area-inset-bottom))]`}
         // The peeking sheet runs past the viewport, so keyboard focus on a control below the fold must open it fully.
         // Pointer taps focus controls too, and must not re-expand a sheet the user just collapsed.
         onFocusCapture={(e) => {

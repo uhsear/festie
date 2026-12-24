@@ -132,7 +132,7 @@ export default function OfflineBanner() {
       <div
         className={cn(
           'shrink-0',
-          (active || showRecovered) && 'relative z-40 px-4 flex items-center justify-between gap-3',
+          (active || showRecovered) && 'relative z-40 pl-[max(1rem,env(safe-area-inset-left))] pr-4 flex items-center justify-between gap-3',
           (active || showRecovered) && (isSlimRow || showRecovered ? 'py-1' : 'py-2 backdrop-blur-xl'),
           tone,
         )}
