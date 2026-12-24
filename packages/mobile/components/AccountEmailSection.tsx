@@ -118,7 +118,7 @@ export default function AccountEmailSection({ hasPassword, divider, onFormShown 
           </Text>
         </View>
         {current ? null : <Text style={styles.action}>{ACCOUNT_COPY.emailAdd}</Text>}
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
 
       {!current && !open ? <Text style={styles.prompt}>{ACCOUNT_COPY.emailAddPrompt}</Text> : null}

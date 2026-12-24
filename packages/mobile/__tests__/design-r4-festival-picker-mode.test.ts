@@ -24,6 +24,11 @@ describe('design sweep r4: festival picker and festival mode', () => {
     expect(list).toContain('announceForAccessibility');
   });
 
+  it('titles the picker groups with the shared section label', () => {
+    expect(list).toContain('<SectionLabel style={styles.sectionHeading}>{item.label}</SectionLabel>');
+    expect(list).not.toContain('seriesHeading');
+  });
+
   it('offers an invite instead of a map for a crew of one', () => {
     expect(surface).toContain('Invite your crew');
   });

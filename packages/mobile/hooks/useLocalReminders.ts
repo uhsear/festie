@@ -102,6 +102,8 @@ export function useLocalReminders(): void {
       // previously scheduled and stop. (Don't touch FCM — that's server-gated.)
       if (!setRemindersPref) {
         await cancelAllFestieReminders(issued);
+        if (cancelled) return;
+        await reportLocalRemindersFestival(null);
         return;
       }
 

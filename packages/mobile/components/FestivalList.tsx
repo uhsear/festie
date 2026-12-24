@@ -19,6 +19,7 @@ import { Skeleton } from './Skeleton';
 import FollowButton from './FollowButton';
 import GuestLegalFooter from './GuestLegalFooter';
 import LiveText from './LiveText';
+import SectionLabel from './SectionLabel';
 
 interface FestivalCardProps {
   festival: Festival;
@@ -136,9 +137,10 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'flex-start' as const,
     gap: t.spacing[2],
   },
-  seriesHeading: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
+  // The list separator already spaces the rows, so the label's own margins would double it.
+  sectionHeading: {
+    marginTop: 0,
+    marginBottom: 0,
   },
   pastRow: {
     flexDirection: 'row' as const,
@@ -598,11 +600,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   const renderItem = useCallback(
     ({ item }: { item: ListRow }) => {
       if (item.kind === 'heading') {
-        return (
-          <Text style={styles.seriesHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {item.label}
-          </Text>
-        );
+        return <SectionLabel style={styles.sectionHeading}>{item.label}</SectionLabel>;
       }
       if (item.kind === 'search') return searchBox;
       if (item.kind === 'current') return <CurrentFestivalRow name={item.name} onPress={() => onSelected?.()} />;

@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, AccessibilityInfo, type ScrollViewInstance } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useAuthStore, useCrewStore, useLiveLocationStore } from '@festie/shared/stores';
 import { FIND_FRIEND_COPY, LIVE_LOCATION } from '@festie/shared/constants';
 import {
@@ -69,6 +70,7 @@ export default function CompassScreen() {
     peer?: string;
   }>();
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
+  const readOnly = useFestivalReadOnly();
   const activeCrew = useCrewStore((s) => s.activeCrew);
   const crewMembers = useCrewStore((s) => s.crewMembers);
   const peers = useLiveLocationStore((s) => s.peers);
@@ -79,8 +81,9 @@ export default function CompassScreen() {
   const [lastNames, setLastNames] = useState<Record<string, string>>({});
 
   const targets = useMemo(
-    () => compassTargets({ meetingPoints, peers, selfUserId: selfId, nowMs: now }),
-    [meetingPoints, peers, selfId, now],
+    // Like the Map tab button: an archived festival's points are not targets. ?mpId= below still resolves one.
+    () => compassTargets({ meetingPoints: readOnly ? [] : meetingPoints, peers, selfUserId: selfId, nowMs: now }),
+    [meetingPoints, readOnly, peers, selfId, now],
   );
 
   const peerParam = paramString(params.peer);
@@ -236,7 +239,8 @@ export default function CompassScreen() {
             icon="navigate-outline"
             title={FIND_FRIEND_COPY.emptyTitle}
             message={FIND_FRIEND_COPY.emptyBody}
-            action={{
+            // The server refuses a new meeting point on an archived festival.
+            action={readOnly ? undefined : {
               label: COMPASS_COPY.setMeetingPoint,
               onPress: () => router.push({ pathname: '/(tabs)/crew', params: { tab: 'find' } }),
             }}

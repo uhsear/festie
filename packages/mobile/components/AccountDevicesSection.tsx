@@ -115,7 +115,7 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
           <Text style={styles.rowHint}>{ACCOUNT_COPY.devicesHint}</Text>
         </View>
         <Ionicons
-          name={open ? 'chevron-up' : 'chevron-forward'}
+          name={open ? 'chevron-up' : 'chevron-down'}
           size={t.iconSize.action}
           color={t.colors.text.placeholder}
           accessibilityElementsHidden

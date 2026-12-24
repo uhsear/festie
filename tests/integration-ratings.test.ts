@@ -411,6 +411,41 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
     assert.equal(wrap.stats.totalHours, 2);
   });
 
+  test('wrap top sets order equal ratings by festival day time, untimed last', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const sets: [string, string | null, number][] = [
+      ['set-after', '00:30', 5],
+      ['set-untimed', null, 5],
+      ['set-evening', '22:00', 5],
+      ['set-four', '18:00', 4],
+    ];
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      for (const [id, start] of sets) {
+        await pool.query(
+          'INSERT INTO festival_sets (id, festival_id, day_index, artist, stage_id, start_time, sort_order) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+          [id, 'fest-1', 0, id, 'main', start, 9],
+        );
+      }
+    } finally {
+      await pool.end();
+    }
+
+    const user = await registerUser(server, 'wrap-order-' + Date.now());
+    await joinFestivalProfile(server, user.token);
+    for (const [id, , rating] of sets) {
+      await server.request.post(`/api/v1/ratings/${id}`).set('x-user-token', user.token).send({ rating }).expect(200);
+    }
+
+    const wrap = await getWrap(server, user.token);
+    assert.deepEqual(
+      wrap.topSets.map((s: any) => s.setId),
+      ['set-evening', 'set-after', 'set-untimed', 'set-four'],
+    );
+  });
+
   test('caught marks write and clear, and drive wrap hours and stages when present', async () => {
     const server = await startServer();
     servers.push(server);

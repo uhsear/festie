@@ -156,6 +156,21 @@ describe('useLocalReminders native calls', () => {
     expect(h.onPhone.size).toBe(2);
   });
 
+  it('turns the server push back on when set reminders are off', async () => {
+    await render({}, { setReminders: false });
+    expect(h.report).toHaveBeenLastCalledWith(null);
+  });
+
+  it('does not report off after set reminders are back on while the cancel was still running', async () => {
+    const pending: (() => void)[] = [];
+    h.cancel.mockImplementation(() => new Promise<void>((done) => pending.push(done)));
+    await render({}, { setReminders: false });
+    await render({}, { setReminders: true });
+    pending.forEach((finish) => finish());
+    await flush();
+    expect(h.report.mock.calls).toEqual([['f', null]]);
+  });
+
   it('asks for the notification settings only once someone is signed in', async () => {
     h.auth.user = null;
     h.loadPrefs.mockClear();
