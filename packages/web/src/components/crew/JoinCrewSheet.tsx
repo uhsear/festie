@@ -49,6 +49,8 @@ export default function JoinCrewSheet({ code, onClose, returnFocusTo }: JoinCrew
     setJoinError(null);
     try {
       const outcome = await joinByInvite(code);
+      // Before navigate: onClose rewrites the current address, and that would cancel a navigation already under way.
+      onClose();
       if (outcome.kind === 'joined') {
         toast(crewCopy.joined(outcome.crew.name), 'success');
         navigate({ to: '/crew', search: { tab: 'members' } });
@@ -58,7 +60,6 @@ export default function JoinCrewSheet({ code, onClose, returnFocusTo }: JoinCrew
       } else {
         toast("We'll join you when you're back online.", 'info');
       }
-      onClose();
     } catch {
       // Stay open so the invite survives a transient failure and Join can be retried.
       const message = useCrewStore.getState().error || "Couldn't join this crew. Try again.";
