@@ -8,9 +8,10 @@ import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { WrapPlannedSet, WrapResponse } from '@festie/shared/types';
 import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
 import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
-import { CheckCircle2, Music } from 'lucide-react';
+import { Music } from 'lucide-react';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
+import Picture from '../components/ui/Picture';
 import FestivalLoadError from '../components/features/FestivalLoadError';
 import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import RatingButtons from '../components/features/RatingButtons';
@@ -152,7 +153,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
       return (
         <EmptyState
           headingLevel={1}
-          icon={<Music className="w-9 h-9" aria-hidden="true" />}
+          illustration="notFound"
           title={WRAP_STATE_COPY.notFound.title}
           description={WRAP_STATE_COPY.notFound.description}
         />
@@ -209,7 +210,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     const allRated = ratedCount === queue.length;
     return (
       <div className="max-w-[480px] mx-auto w-full flex flex-col items-center gap-4 py-10 text-center">
-        <CheckCircle2 className="w-10 h-10 text-accent-aqua" aria-hidden="true" />
+        <Picture name="done" />
         <h1 ref={doneRef} tabIndex={-1} data-focus-sink className="text-xl font-bold text-text-primary">{ratedCount === 0 ? "That's everything for now" : allRated ? 'All rated' : `Nice work, ${ratedCount} rated`}</h1>
         <p className="text-sm text-text-secondary">
           {ratedCount > 0 ? `Thanks. Your ratings go into your ${COPY.wrap.name}.` : 'Rate any set from the full list whenever you like.'}

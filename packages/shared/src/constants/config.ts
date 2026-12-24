@@ -313,10 +313,12 @@ export const LIVE_SHARE_COPY = {
 } as const;
 
 export const LOW_POWER_COPY = {
-  name: 'Low-power mode',
-  hint: 'Saves battery: pauses live location and background refresh, and uses less GPS on the map. Reminders and your crew plan keep working.',
-  livePaused: 'Live location is off while low-power mode is on.',
-  turnOff: 'Turn off low-power mode',
+  name: 'Save battery',
+  hint: 'Pauses live location and background updates. Reminders still work.',
+  livePaused: 'Live location is off while Save battery is on.',
+  turnOff: 'Turn off Save battery',
+  chip: 'Saving battery',
+  chipSpoken: 'Save battery is on',
 } as const;
 
 /** The T10 crew-status sentence, shared by both apps. */

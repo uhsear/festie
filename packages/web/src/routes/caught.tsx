@@ -133,7 +133,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
       return (
         <EmptyState
           headingLevel={1}
-          icon={<Music className="w-9 h-9" aria-hidden="true" />}
+          illustration="notFound"
           title={WRAP_STATE_COPY.notFound.title}
           description={WRAP_STATE_COPY.notFound.description}
           cta={{ label: COPY.festivalLoad.noneCta, onClick: () => void navigate({ to: '/' }) }}

@@ -4,11 +4,14 @@
 // ── Brand marks for server pages ─────────────────────────────────────
 // The flag mark and the two names, drawn inline so no page makes an image request. The geometry comes
 // from the shared package, the colours from the `--ds-*` properties that lib/design-css.ts sets for
-// Stage and, under a light scheme, Daylight. Every page that calls these functions also needs
-// `brandCss`.
+// Stage and, under a light scheme, Daylight. Every page that draws the brand also needs `brandCss`,
+// and every page that draws a picture needs `pictureCss`.
 
 import { FESTIE_MARK_PATH, FESTIE_MARK_VIEWBOX, festieNameArt } from '../packages/shared/src/brand/festieMark';
 import { FESTIE_DISPLAY_NAME } from '../packages/shared/src/brand/festieDisplayName';
+import {
+  PICTURE_LOW_WINDOW, PICTURE_QUIET_OPACITY, PICTURE_VIEWBOX, PICTURES, pictureAccent, pictureSlot, pictureSlotSmall, type PictureName,
+} from '../packages/shared/src/illustrations';
 import { escapeHtml } from './helpers/sanitize.js';
 
 /** `name` is the one-line name, `display` the large one. The flag is in both, so never pair them with `mark`. */
@@ -47,3 +50,22 @@ export const brandCss = `.ds-lockup { display: inline-flex; align-items: center;
 .ds-lockup svg.ds-brand-name { width: 10.8rem; height: auto; aspect-ratio: 541.3 / 143; margin-inline: -0.4rem; }
 .ds-lockup svg.ds-brand-display { width: 14rem; height: auto; aspect-ratio: 532.7 / 195.5; margin-inline: -0.525rem; }
 .ds-lockup svg.ds-brand-mark { margin-left: -0.25rem; }`;
+
+/** One picture of the shared family, decorative. The amber one needs `--ds-warning` on the page. */
+export function pictureHtml(name: PictureName): string {
+  const { quiet, ink, flag } = PICTURES[name];
+  const flagFill = pictureAccent(name) === 'amber' ? 'var(--ds-warning)' : 'var(--ds-accent)';
+  return (
+    `<svg class="ds-picture" aria-hidden="true" viewBox="${PICTURE_VIEWBOX}">` +
+    (quiet ? `<path fill="var(--ds-text)" fill-opacity="${PICTURE_QUIET_OPACITY}" d="${quiet}"/>` : '') +
+    (ink ? `<path fill="var(--ds-text)" d="${ink}"/>` : '') +
+    `<path fill="${flagFill}" d="${flag}"/></svg>`
+  );
+}
+
+export const pictureCss = `.ds-picture { display: block; width: ${pictureSlot.width}px; height: ${pictureSlot.height}px; }
+@media (max-height: ${PICTURE_LOW_WINDOW}px) { .ds-picture { width: ${pictureSlotSmall.width}px; height: ${pictureSlotSmall.height}px; } }`;
+
+/** For a left-aligned page: the dead-link drawing has empty space at its left, so this puts its ink on the text edge. */
+export const pictureStartCss = `${pictureCss}
+.ds-picture { transform: translateX(-3.3%); }`;

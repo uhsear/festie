@@ -16,7 +16,7 @@ import {
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { ORGANIZER_COPY as COPY } from '@festie/shared/constants/organizerCopy';
 import { useAuthStore } from '@festie/shared/stores';
-import { describeDeleteImpact, filterFestivals, nativeSharePayload } from '@festie/shared/utils';
+import { describeDeleteImpact, filterFestivals, formatFestivalDateRange, nativeSharePayload } from '@festie/shared/utils';
 import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -168,6 +168,7 @@ export default function ManageScreen() {
   // A carried-over query keeps the field visible so it can always be edited or cleared.
   const searchable = mine.length > SEARCH_FROM || query.trim() !== '';
   const shown = filterFestivals(mine, query);
+  const qrFestival = qr ? mine.find((f) => organizerPublicLink(f.slug) === qr.link) : undefined;
 
   const confirmBanner = !me.emailConfirmed ? (
     <View style={styles.banner} accessibilityRole="alert">
@@ -340,7 +341,7 @@ export default function ManageScreen() {
         />
       ) : null}
       {body}
-      <FestivalLinkQRSheet visible={qr !== null} name={qr?.name ?? ''} link={qr?.link ?? ''} onClose={() => setQr(null)} />
+      <FestivalLinkQRSheet visible={qr !== null} name={qr?.name ?? ''} dates={formatFestivalDateRange(qrFestival?.startDate, qrFestival?.endDate)} link={qr?.link ?? ''} onClose={() => setQr(null)} />
       <ConfirmDialog
         visible={pendingDelete !== null}
         title={pendingDelete ? COPY.deleteTitle(pendingDelete.name) : ''}

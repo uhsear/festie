@@ -7,6 +7,7 @@ import { buildJoinUrl } from '@festie/shared/utils';
 import { colors } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import SheetShell from './SheetShell';
+import { qrQuietZone } from './manage/FestivalLinkPoster';
 
 interface InviteQRSheetProps {
   visible: boolean;
@@ -21,6 +22,9 @@ export default function InviteQRSheet({ visible, crewName, code, onClose }: Invi
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const qrSize = Math.min(300, width - 2 * t.spacing[5] - 2 * t.spacing[4]);
+  // Fills the aqua card: the quiet zone is part of the code's own box.
+  const size = qrSize + t.spacing[4];
+  const url = buildJoinUrl(code);
   return (
     <SheetShell visible={visible} onClose={onClose} backdropLabel="Close QR code">
       {/* The sheet caps at 90% of the screen; the body scrolls at large text. */}
@@ -28,17 +32,19 @@ export default function InviteQRSheet({ visible, crewName, code, onClose }: Invi
       <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         Scan to join {crewName}
       </Text>
-      <View style={styles.qrCard}>
-        {/* Dark on white so cameras lock fast in low festival light. */}
-        <QRCode value={buildJoinUrl(code)} size={qrSize} color={colors.bg.primary} backgroundColor="#FFFFFF" ecl="M" />
+      <View style={styles.card}>
+        <View style={styles.qrCard}>
+          {/* Dark on white so cameras lock fast in low festival light. */}
+          <QRCode value={url} size={size} quietZone={qrQuietZone(url, size)} color={colors.bg.primary} backgroundColor="#FFFFFF" ecl="M" />
+        </View>
+        <Text
+          style={styles.code}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          accessibilityLabel={`Invite code ${code}`}
+        >
+          {code}
+        </Text>
       </View>
-      <Text
-        style={styles.code}
-        maxFontSizeMultiplier={MAX_FONT_SCALE}
-        accessibilityLabel={`Invite code ${code}`}
-      >
-        {code}
-      </Text>
       </ScrollView>
     </SheetShell>
   );
@@ -57,14 +63,21 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
     alignSelf: 'stretch',
   },
-  qrCard: {
-    backgroundColor: '#FFFFFF',
-    padding: t.spacing[4],
+  // Stage aqua and dark ink in both themes: the Daylight aqua is a dark green.
+  card: {
+    alignItems: 'center',
+    gap: t.spacing[2],
+    padding: t.spacing[2],
     borderRadius: t.radii.default,
+    backgroundColor: colors.accent.aqua,
+  },
+  qrCard: {
+    borderRadius: t.radii.default,
+    overflow: 'hidden',
   },
   code: {
     ...typeStyle('heading'),
-    color: t.colors.text.primary,
+    color: colors.bg.primary,
     fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }),
     letterSpacing: 4,
   },

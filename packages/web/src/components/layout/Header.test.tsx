@@ -321,7 +321,7 @@ describe('Header', () => {
 
     it('renders the Daylight toggle, unpressed by default', () => {
       render(<Header />);
-      expect(screen.getByLabelText('Daylight mode')).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.getByLabelText('Light mode')).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('stage theme leaves data-theme unset and keeps the dark chrome colour', () => {
@@ -335,12 +335,12 @@ describe('Header', () => {
     it('tapping the toggle switches to daylight and back', async () => {
       const user = userEvent.setup();
       render(<HeaderWithThemeSync />);
-      await user.click(screen.getByLabelText('Daylight mode'));
+      await user.click(screen.getByLabelText('Light mode'));
       expect(document.documentElement.dataset.theme).toBe('daylight');
       expect(document.documentElement.style.colorScheme).toBe('light');
       expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#f4f4f7');
-      expect(screen.getByLabelText('Daylight mode')).toHaveAttribute('aria-pressed', 'true');
-      await user.click(screen.getByLabelText('Daylight mode'));
+      expect(screen.getByLabelText('Light mode')).toHaveAttribute('aria-pressed', 'true');
+      await user.click(screen.getByLabelText('Light mode'));
       expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
     });
   });

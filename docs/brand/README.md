@@ -107,6 +107,7 @@ The mark carries no exception to the product rule that the danger colour means d
 2. **Display name** on the sign-in screens, the invite pages and the 1200 by 630 `og-image.png`. At large
    text, the mobile sign-in screens show the one-line name, so the form keeps its room.
 3. **Mark alone** where no name is shown: an error state, a square slot, a loading screen and the app icons.
+   The offline page is the exception: it shows the offline picture and no mark.
 
 The server OG cards (`lib/helpers/share-og-image.ts`) and the share posters draw the name from
 `festieNameArt()`, so they need no font. The static `packages/web/public/og-image.png` is a 24-bit PNG on
@@ -138,6 +139,7 @@ and a name together.
 Empty and error screens draw one family of eight pictures: crew, picks, map, alerts, lineup, done, offline
 and not found. The path data is in `packages/shared/src/illustrations/pictures.ts`. Both apps draw it with
 their own `Picture` component, through `EmptyState`.
+The server pages draw it with `pictureHtml()` in `lib/brand-html.ts`: offline, done and not found.
 
 - A picture flag has one strip of cloth. The logo has two, so a picture never stands in for the logo.
 - The corners, the wave and the forward lean of 0.105 are the logo's.

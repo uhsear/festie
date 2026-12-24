@@ -138,7 +138,7 @@ function AppearancePage() {
   const styles = useStyles();
   const haptics = useHaptics();
   // Theme choice: persisted device preference. `theme` is what is painted;
-  // themeModeOf adds the "Match system" state on top of it.
+  // themeModeOf adds the "Same as device" state on top of it.
   const theme = useUIStore((s) => s.theme);
   const followSystemTheme = useUIStore((s) => s.followSystemTheme);
   const themeMode = themeModeOf({ theme, followSystemTheme });
@@ -146,7 +146,7 @@ function AppearancePage() {
   const hapticsEnabled = useUIStore((s) => s.hapticsEnabled);
   const setHapticsEnabled = useUIStore((s) => s.setHapticsEnabled);
   // Binaries built before userInterfaceStyle became 'automatic' force dark, so the OS scheme
-  // cannot be read there. Hide "Match system" on those until they are rebuilt.
+  // cannot be read there. Hide "Same as device" on those until they are rebuilt.
   const canMatchSystem = Constants.expoConfig?.userInterfaceStyle === 'automatic';
 
   return (
@@ -155,7 +155,7 @@ function AppearancePage() {
         <Text style={styles.groupHeading} accessibilityRole="header">{ACCOUNT_COPY.themeTitle}</Text>
         <View accessibilityRole="radiogroup">
         {THEME_MODE_OPTIONS.filter((o) => o.value !== 'system' || canMatchSystem).map((o, i) => {
-          // Without "Match system" the stored mode can still be 'system'; check the painted theme.
+          // Without "Same as device" the stored mode can still be 'system'; check the painted theme.
           const checked = (!canMatchSystem && themeMode === 'system' ? theme : themeMode) === o.value;
           return (
             <AppPressable
@@ -181,9 +181,7 @@ function AppearancePage() {
               </View>
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle}>{o.label}</Text>
-                <Text style={styles.rowHint}>
-                  {o.hint}
-                </Text>
+                {o.hint ? <Text style={styles.rowHint}>{o.hint}</Text> : null}
               </View>
             </AppPressable>
           );

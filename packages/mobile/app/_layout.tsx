@@ -435,7 +435,7 @@ function AuthGate() {
   // Persisted festival/profile data can render before the saved session has
   // been revalidated. Never publish those personal picks to a notification or
   // Live Activity until auth is known-good for this launch.
-  // The device-local "Festival status card" switch (Account > Notifications) can turn it off;
+  // The device-local status card switch (More > Notification settings) can turn it off;
   // off also ends the Live Activity and clears the widget snapshot via the hook's disabled path.
   const statusCardPref = useStatusCardPref();
   useOngoingNotification(sessionChecked && !!user && statusCardPref === true);

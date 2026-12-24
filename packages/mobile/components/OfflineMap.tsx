@@ -1942,7 +1942,7 @@ export default function OfflineMap({
                 meeting points and nothing to add gets the full empty state instead of a bare caption. */}
             {unmapped && !hasAny && !onSetMeetingPoint ? (
               <EmptyState
-                icon="map-outline"
+                illustration="map"
                 title="This festival isn't mapped yet."
                 message={MAP_COPY.organizersAddStages}
               />

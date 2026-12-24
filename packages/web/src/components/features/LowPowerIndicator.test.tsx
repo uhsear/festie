@@ -27,9 +27,9 @@ describe('LowPowerIndicator', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('renders the "Low power" pill when active', () => {
+  it('renders the "Saving battery" pill when active', () => {
     setLowPower(true);
     render(<LowPowerIndicator />);
-    expect(screen.getByTestId('low-power-indicator')).toHaveTextContent('Low power');
+    expect(screen.getByTestId('low-power-indicator')).toHaveTextContent('Saving battery');
   });
 });

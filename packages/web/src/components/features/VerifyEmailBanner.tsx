@@ -4,7 +4,7 @@ import { useActiveSos } from '@festie/shared/hooks';
 import { useResendVerification } from '@festie/shared/hooks/useResendVerification';
 import { useAnnouncementStore } from '@festie/shared/stores/announcementStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { ACCOUNT_COPY as COPY } from '@festie/shared/constants';
+import { ACCOUNT_FIRST_LOAD_COPY as COPY } from '@festie/shared/constants/accountFirstLoadCopy';
 import { pickBannerAnnouncement, shouldShowVerifyEmailBanner } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';

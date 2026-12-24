@@ -1,5 +1,6 @@
 import React from 'react';
 import { useFestivalModeStore } from '@festie/shared/stores/festivalModeStore';
+import { LOW_POWER_COPY } from '@festie/shared/constants';
 import { BatteryLow } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -8,7 +9,7 @@ interface Props {
 }
 
 /**
- * Small "Low power" pill shown while festival low-power mode is active, so the
+ * Small "Saving battery" pill shown while festival low-power mode is active, so the
  * reduced-affordance state is never silent. Reads the shared persisted flag.
  * Renders nothing when low-power mode is off.
  */
@@ -26,7 +27,8 @@ export default function LowPowerIndicator({ className }: Props) {
       )}
     >
       <BatteryLow className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-      Low power
+      <span aria-hidden="true">{LOW_POWER_COPY.chip}</span>
+      <span className="sr-only">{LOW_POWER_COPY.chipSpoken}</span>
     </span>
   );
 }

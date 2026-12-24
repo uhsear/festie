@@ -21,6 +21,16 @@ describe('empty and error states are wired to EmptyState with an illustration', 
     expect(text).toContain(illustration);
   });
 
+  it.each([
+    ['routes/cards.tsx', "illustration: 'lineup'"],
+    ['routes/grid.tsx', "illustration: 'lineup'"],
+    ['routes/rate.tsx', '<Picture name="done" />'],
+    ['routes/rate.tsx', 'illustration="notFound"'],
+    ['routes/caught.tsx', 'illustration="notFound"'],
+  ])('%s draws %s', (file, picture) => {
+    expect(read(file)).toContain(picture);
+  });
+
   it('the empty Picks page draws no example row', () => {
     expect(read('routes/picks.tsx')).not.toMatch(/ghost-?row/i);
   });
