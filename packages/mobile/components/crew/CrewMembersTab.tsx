@@ -8,7 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useCrewDaysIndex } from '@festie/shared/hooks';
+import { useCrewDaysIndex, useFestivalEnded } from '@festie/shared/hooks';
 import { useFestivalStore, useModerationStore } from '@festie/shared/stores';
 import { COPY, DEFAULT_CREW_MAX_MEMBERS, MODERATION_COPY } from '@festie/shared/constants';
 import {
@@ -148,6 +148,7 @@ export default function CrewMembersTab({
 }: CrewMembersTabProps) {
   // A crew of another festival stays editable: 'Take this crew to another festival' opens one while the old festival is still selected.
   const readOnly = festivalReadOnly && !!crewFestival;
+  const ended = useFestivalEnded(crew);
   const styles = useStyles();
   const t = useTokens();
   const largeText = useLargeText();
@@ -238,7 +239,7 @@ export default function CrewMembersTab({
       handle,
       role,
       blockedBadge,
-      memberDayChips(daysIndex, item.userId, memberDays, readOnly).a11y,
+      memberDayChips(daysIndex, item.userId, memberDays, ended).a11y,
     ].filter(Boolean).join(', ');
     return (
       <View key={item.userId} style={[styles.memberRow, largeText && styles.memberRowWrap, paneWidth ? { width: paneWidth } : null]}>

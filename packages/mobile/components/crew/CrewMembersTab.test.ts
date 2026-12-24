@@ -14,6 +14,7 @@ vi.mock('react-native', () => ({
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 vi.mock('@festie/shared/stores', () => ({ useFestivalStore: {}, useModerationStore: () => ['u3'] }));
 vi.mock('@festie/shared/hooks', () => ({
+  useFestivalEnded: () => false,
   useCrewDaysIndex: () => new Map([['u1', new Map([[0, 'going'], [1, 'maybe']])]]),
 }));
 vi.mock('../../hooks/useTokens', () => ({

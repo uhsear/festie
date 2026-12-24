@@ -637,6 +637,7 @@ describe('MeetingPointsTab', () => {
     await user.click(screen.getByRole('tab', { name: /Map/ }));
     await screen.findByRole('button', { name: 'fake map click' });
     expect(screen.queryByRole('button', { name: /Add meeting point here/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'fake set meeting point' })).not.toBeInTheDocument();
     unmount();
 
     setQuery({ data: [] });

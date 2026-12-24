@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({
   crew: null as unknown,
   otherFestival: null as string | null,
   crewStatus: 'ready' as string,
-  readOnly: false,
+  ended: false,
   useQuery: vi.fn(),
   useActiveCrew: vi.fn(),
   crewMapProps: vi.fn(),
@@ -44,7 +44,7 @@ vi.mock('@festie/shared/stores', () => {
 });
 
 vi.mock('@festie/shared/hooks', () => ({
-  useFestivalReadOnly: () => h.readOnly,
+  useFestivalEnded: () => h.ended,
   useFestivalCrew: () => {
     h.useActiveCrew();
     return { crew: h.crew, otherFestivalName: h.otherFestival, status: h.crewStatus };
@@ -95,7 +95,7 @@ beforeEach(() => {
   h.crew = null;
   h.otherFestival = null;
   h.crewStatus = 'ready';
-  h.readOnly = false;
+  h.ended = false;
   h.search = {};
   h.error = null;
   h.loading = false;
@@ -133,10 +133,10 @@ describe('MapView', () => {
     });
   });
 
-  it('offers no meeting-point edit on an archived festival', async () => {
+  it('offers no meeting-point edit once the festival is over', async () => {
     h.user = { id: 'u1' };
     h.crew = { id: 'c1' };
-    h.readOnly = true;
+    h.ended = true;
     render(<MapView />);
     expect((await lastCrewMapProps()).onSetMeetingPoint).toBeUndefined();
     expect(screen.queryByRole('link', { name: 'Add a meeting point' })).not.toBeInTheDocument();
