@@ -8,6 +8,11 @@ describe('r5 auth', () => {
   it('AuthField lists the invalid style after the focused one so red wins', () => {
     expect(norm('components/TextField.tsx')).toContain('[focused && styles.focused, isInvalid && styles.invalid]');
   });
+  it('a field that cannot be edited looks disabled, with and without a row', () => {
+    const src = norm('components/TextField.tsx');
+    expect(src).toContain('disabled && [styles.disabled, styles.disabledText], ...stateStyle');
+    expect(src).toContain('[styles.row, disabled && styles.disabled, ...stateStyle, rowStyle]');
+  });
   it('register announces field errors on iOS', () => {
     expect(norm('app/(auth)/register.tsx')).toMatch(/useAnnounceIos\(error \?\? errors\.username[^)]*errors\.tosAccepted, attempt\)/);
   });

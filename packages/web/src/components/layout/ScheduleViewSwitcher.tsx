@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { LayoutGrid, Columns3 } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared';
 import { COPY } from '@festie/shared/constants';
-import { SCHEDULE_VIEWS, isScheduleView } from '@festie/shared/utils';
+import { SCHEDULE_VIEWS, dayHasTimedSets, isScheduleView } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
 import { useAnswerFirst } from '../../hooks/useAnswerFirst';
 import { useGlide } from '../../hooks/useGlide';
@@ -45,7 +45,7 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
   useGlide(trackRef, shown);
   // The grid lays sets out by time, so while no set has a time (or there is no set yet) only Cards shows every act.
   // The Grid segment stays, disabled, like mobile; a deep link to /grid keeps it active.
-  const timesNotOut = !sets.some((set) => set.startTime && set.endTime);
+  const timesNotOut = !dayHasTimedSets(sets);
 
   // Remember the view the person chose. `/` is an alias nobody chose, so it is not recorded.
   useEffect(() => {
