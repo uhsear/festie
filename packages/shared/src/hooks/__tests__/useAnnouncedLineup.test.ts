@@ -33,6 +33,14 @@ beforeEach(() => {
   });
 });
 
+it('useUnscheduledCards searches by the query it is given, else by the store', () => {
+  const cards = (query?: string) => renderHook(() => useUnscheduledCards(model, { query })).result.current.length;
+  useFestivalStore.setState({ searchQuery: 'zzz' });
+  expect([cards(), cards(''), cards('alp')]).toEqual([0, 1, 1]);
+  useFestivalStore.setState({ searchQuery: '' });
+  expect([cards(), cards('zzz')]).toEqual([1, 0]);
+});
+
 it('useUnscheduledCards ignores a crew mate pick while View as is off, and hides the acts while it is on', () => {
   let renders = 0;
   const { result } = renderHook(() => {

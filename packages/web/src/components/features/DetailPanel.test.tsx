@@ -55,7 +55,7 @@ vi.mock('vaul', () => ({
         };
       }, []);
       return (
-        <div ref={ref} data-testid="drawer-content" aria-label={props['aria-label']} tabIndex={-1} data-focus-sink={props['data-focus-sink']}>
+        <div ref={ref} role="dialog" data-testid="drawer-content" aria-label={props['aria-label']} tabIndex={-1} data-focus-sink={props['data-focus-sink']}>
           {children}
         </div>
       );
@@ -420,6 +420,16 @@ describe('DetailPanel', () => {
     it('expands when focus moves into the body, so a keyboard user can reach the controls below the fold', () => {
       render(<DetailPanel {...defaultProps} />);
       act(() => screen.getByText('Clash Clear').focus());
+      expect(body().className).toContain('overflow-y-auto');
+    });
+
+    it('expands when focus reaches the toast buttons, which Toast.tsx puts below the fold', () => {
+      render(<DetailPanel {...defaultProps} />);
+      const keys = document.createElement('div');
+      keys.dataset.toastKeys = '';
+      const undo = keys.appendChild(document.createElement('button'));
+      screen.getByRole('dialog').append(keys);
+      act(() => undo.focus());
       expect(body().className).toContain('overflow-y-auto');
     });
 

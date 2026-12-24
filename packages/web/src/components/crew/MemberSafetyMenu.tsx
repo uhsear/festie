@@ -124,8 +124,8 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
         onClick={toggleMenu}
       />
       {menu.mounted && anchor && createPortal(
-        // Portal to <body>: member rows keep a transform from the stagger animation, so each row is its own
-        // stacking context and an in-row menu would paint under the next row.
+        // Portal to <body>: the tab panel keeps a transform from its entrance animation, so a fixed menu inside it
+        // would be placed from the panel's corner, not the window's.
         <div
           ref={panelRef}
           id={panelId}

@@ -24,6 +24,7 @@ import { getStageBadgeStyle } from '../ui/StageBadge';
 import { useAnswerFirst } from '../../hooks/useAnswerFirst';
 import { useGlide } from '../../hooks/useGlide';
 import { useHaptics } from '../../hooks/useHaptics';
+import { useRevealShift } from '../../hooks/useRevealShift';
 import { useNow } from '../../hooks/useSetStatus';
 import { useStageColor } from '../../hooks/useStageColor';
 import { Filter, X } from 'lucide-react';
@@ -99,6 +100,9 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const { select: selectHaptic } = useHaptics();
   // Below md and in short windows the search box and every filter fold behind one Filters button; otherwise md+ folds only genres and Days I'm going.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Set by the press, not read from the route: Grid and Lineup share this panel, and a class added on the switch would fade an open panel again.
+  const [filtersFade, setFiltersFade] = useState(false);
+  const shiftBelow = useRevealShift(filtersOpen);
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
   const { pathname } = useLocation();
@@ -263,8 +267,16 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               aria-controls="subheader-filters"
               aria-label={filterCount > 0 ? `Filters (${filterCount})` : 'Filters'}
               title="Filters"
-              onClick={() => {
+              onClick={(e) => {
                 selectHaptic();
+                const nav = e.currentTarget.closest('nav');
+                const fold = nav?.querySelector('#subheader-filters');
+                // Only where the fold is a box of its own, so not from md up. The grid fills the shell, so a slide there
+                // would bare a band at the bottom.
+                if (showGroupBy && fold && getComputedStyle(fold).display !== 'contents') {
+                  shiftBelow([nav?.nextElementSibling, document.querySelector('#main-content > *')]);
+                }
+                setFiltersFade(showGroupBy);
                 setFiltersOpen((v) => !v);
               }}
             >
@@ -435,6 +447,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
             showFold && filtersOpen && 'short:flex short:flex-wrap short:items-center short:gap-2 short:w-full short:min-w-0 short:order-5',
             // The Cards page scrolls with the open panel. The grid does not, so the panel scrolls and the grid keeps some height.
             showFold && filtersOpen && !showGroupBy && 'short:max-h-[40dvh] short:overflow-y-auto short:p-1',
+            filtersOpen && filtersFade && 'animate-[overlay-in_var(--duration-fast)_var(--ease-out)]',
           )}
         >
         {/* Artist search. Inside the filters wrapper: below md it folds behind Filters; from md up the wrapper is `contents`, so it shares the day-tab row. */}

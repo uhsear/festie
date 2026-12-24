@@ -867,6 +867,49 @@ describe('SubHeader phone path', () => {
     expect(screen.getByTestId('schedule-status-line')).toHaveClass('sm:max-md:min-w-4');
   });
 
+  it.each([
+    ['/cards', 'block', 1],
+    // From md up the wrapper has no box, and the grid fills the shell.
+    ['/cards', 'contents', 0],
+    ['/grid', 'block', 0],
+  ])('slides the page below Filters on %s with a %s fold: %i slide', (path, display, slides) => {
+    mockPathname = path;
+    onTestFinished(() => {
+      mockPathname = '/cards';
+    });
+    render(
+      <>
+        <SubHeader dayOnly={false} festivalOnly={false} />
+        <main id="main-content"><div data-testid="page" /></main>
+      </>,
+    );
+    document.getElementById('subheader-filters')!.style.display = display;
+    const list = screen.getByTestId('page');
+    let top = 100;
+    list.getBoundingClientRect = () => new DOMRect(0, (top += 100), 390, 800);
+    list.animate = vi.fn();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(list.animate).toHaveBeenCalledTimes(slides);
+  });
+
+  it.each([
+    ['/cards', '/grid', true],
+    ['/grid', '/cards', false],
+  ])('fades the Filters panel only on its press: opened on %s, then switched to %s', (from, to, fades) => {
+    mockPathname = from;
+    onTestFinished(() => {
+      mockPathname = '/cards';
+    });
+    const { rerender } = render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    const fade = () => document.getElementById('subheader-filters')!.className.includes('overlay-in');
+    expect(fade()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(fade()).toBe(fades);
+    mockPathname = to;
+    rerender(<SubHeader dayOnly={false} festivalOnly={false} />);
+    expect(fade()).toBe(fades);
+  });
+
   it('leaves the phone fold alone: the filters stay folded and the stage chips stay full width', () => {
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
     expect(document.getElementById('subheader-filters')).toHaveClass('max-md:hidden');

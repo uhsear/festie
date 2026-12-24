@@ -27,6 +27,7 @@ import {
 import { useToast } from '../../lib/toastContext';
 import { useRevealForm } from '../../hooks/useRevealForm';
 import { useHaptics } from '../../hooks/useHaptics';
+import { GlideOnChange } from '../../lib/flip';
 import { inlineFormCard } from '../../lib/styles';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
@@ -325,11 +326,10 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
 
   const canCreate = !!question.trim() && options.filter((o) => o.trim()).length >= 2;
 
-  const renderPoll = (p: (typeof openPolls)[number], idx: number) => (
-    <li key={rowKey(p)}>
+  const renderPoll = (p: (typeof openPolls)[number]) => (
+    <li key={rowKey(p)} data-flip>
       <PollItem
         poll={p}
-        index={idx}
         currentUserId={currentUserId}
         isOwner={isOwner}
         readOnly={readOnly}
@@ -470,6 +470,10 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
         </form>
       )}
 
+      {/* A decided poll gets its own id, so ending one counts as a change while Decided is open. */}
+      <GlideOnChange
+        ids={[...openPolls.map(rowKey), ...(showDecided ? decided.map((p) => `decided-${rowKey(p)}`) : [])]}
+      />
       {polls.length === 0 ? (
         readOnly ? null : <EmptyState
           compact
@@ -480,7 +484,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
         <ul className="space-y-3">
           {openPolls.map(renderPoll)}
           {decided.length > 0 && (
-            <li>
+            <li data-flip>
             <button
               type="button"
               id="polls-decided-toggle"

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Toast from './Toast';
 import Dialog from '../ui/Dialog';
@@ -53,6 +53,150 @@ describe('Toast', () => {
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(dialog).toContainElement(screen.getByRole('button', { name: /^Undo:/ })));
     expect(dialog).toContainElement(screen.getByRole('button', { name: /^Dismiss:/ }));
+  });
+
+  it('keeps the same card in body while a modal opens and closes over it, with one Undo for assistive tech', async () => {
+    setupMockToast([{ id: '1', message: 'Removed', type: 'info', onUndo: vi.fn() }]);
+    const page = (open: boolean) => (
+      <>
+        <Dialog open={open} onOpenChange={vi.fn()} title="Edit">
+          <p>Body</p>
+        </Dialog>
+        <Toast />
+      </>
+    );
+    const { rerender } = render(page(false));
+    const host = screen.getByRole('region', { name: 'Notifications' });
+    const card = host.firstElementChild;
+
+    rerender(page(true));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog).toContainElement(screen.getByRole('button', { name: 'Undo: Removed' })));
+    expect(host.parentElement).toBe(document.body);
+    expect(host.firstElementChild).toBe(card);
+
+    rerender(page(false));
+    await waitFor(() => expect(host).toContainElement(screen.getByRole('button', { name: 'Undo: Removed' })));
+    expect(host.firstElementChild).toBe(card);
+  });
+
+  it('hides a stack that appears under an open modal from assistive tech and from Tab', async () => {
+    setupMockToast([{ id: '1', message: 'Removed', type: 'info', onUndo: vi.fn() }]);
+    const page = (toast: boolean) => (
+      <>
+        <Dialog open onOpenChange={vi.fn()} title="Edit">
+          <p>Body</p>
+        </Dialog>
+        {toast && <Toast />}
+      </>
+    );
+    const { rerender } = render(page(false));
+    const dialog = await screen.findByRole('dialog');
+    rerender(page(true));
+    await waitFor(() => expect(dialog).toContainElement(screen.getByRole('button', { name: 'Undo: Removed' })));
+    const host = document.querySelector('[data-toast-host]')!;
+    expect(host).toHaveAttribute('aria-hidden', 'true');
+    for (const button of host.querySelectorAll('button')) expect(button).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('leaves the modal open when the toast above it is pressed, and closes it for any other outside press', async () => {
+    const onUndo = vi.fn();
+    const onOpenChange = vi.fn();
+    setupMockToast([{ id: '1', message: 'Removed', type: 'info', onUndo }]);
+    render(
+      <>
+        <Dialog open onOpenChange={onOpenChange} title="Edit">
+          <p>Body</p>
+        </Dialog>
+        <Toast />
+      </>,
+    );
+    await screen.findByRole('dialog');
+    // Radix listens for outside presses from a timer after it mounts.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(document.querySelector('[data-toast-host] [aria-label="Undo: Removed"]')!);
+    expect(onUndo).toHaveBeenCalledOnce();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await user.click(document.querySelector('.dialog-overlay')!);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('rises above the buttons of a centred dialog that it would cover, and comes back down', async () => {
+    setupMockToast([{ id: '1', message: 'Saved', type: 'success' }]);
+    const box = (top: number, height: number) => new DOMRect(16, top, 288, height);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(78);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.textContent === 'Send' && this.tagName === 'BUTTON') return box(window.innerHeight - 110, 44);
+      if (this.textContent === 'Cancel') return box(window.innerHeight - 58, 44);
+      return box(20, 44);
+    });
+    const page = (open: boolean) => (
+      <>
+        <Dialog open={open} onOpenChange={vi.fn()} title="Edit">
+          <button type="button">Send</button>
+          <button type="button">Cancel</button>
+        </Dialog>
+        <Toast />
+      </>
+    );
+    const { rerender } = render(page(false));
+    const host = screen.getByRole('region', { name: 'Notifications' });
+    host.style.bottom = '16px';
+    rerender(page(true));
+    // At rest the stack spans 94 to 16 px from the bottom edge, over both buttons; Send's top edge is at 110 px.
+    await waitFor(() => expect(host.style.translate).toBe('0px -102px'));
+    rerender(page(false));
+    await waitFor(() => expect(host.style.translate).toMatch(/^0px( 0px)?$/));
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    // 8 px above Send, the stack spans 22 px from the top edge down, over Close (20 to 64 px).
+    ['covers Close to keep Send clear', 140, true, /^0px -102px$/],
+    ['runs off the top of the screen to keep Send clear', 100, true, /^0px -102px$/],
+    ['stays at rest over Close when there is no action to clear', 60, false, /^0px( 0px)?$/],
+  ])('a stack too tall for a free place %s', async (_, room, action, translate) => {
+    setupMockToast([{ id: '1', message: 'No signal', type: 'error' }]);
+    const box = (top: number) => new DOMRect(16, top, 288, 44);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(window.innerHeight - room);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return box(this.textContent === 'Send' ? window.innerHeight - 110 : 20);
+    });
+    const page = (open: boolean) => (
+      <>
+        <Dialog open={open} onOpenChange={vi.fn()} title="Edit">
+          {action && <button type="button">Send</button>}
+        </Dialog>
+        <Toast />
+      </>
+    );
+    const { rerender } = render(page(false));
+    const host = screen.getByRole('region', { name: 'Notifications' });
+    host.style.bottom = '16px';
+    rerender(page(true));
+    await waitFor(() => expect(host).toHaveAttribute('aria-hidden', 'true'));
+    expect(host.style.translate).toMatch(translate);
+    vi.restoreAllMocks();
+  });
+
+  it('lets go of a toast that was held by focus in a modal that closed', async () => {
+    setupMockToast([{ id: 'p1', message: 'Saved', type: 'success' }]);
+    const page = (open: boolean) => (
+      <>
+        <Dialog open={open} onOpenChange={vi.fn()} title="Edit">
+          <p>Body</p>
+        </Dialog>
+        <Toast />
+      </>
+    );
+    const { rerender } = render(page(true));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog).toContainElement(screen.getByRole('button', { name: 'Dismiss: Saved' })));
+    act(() => screen.getByRole('button', { name: 'Dismiss: Saved' }).focus());
+    expect(mockUseToast().pauseToast).toHaveBeenCalledWith('p1', 'focus');
+    rerender(page(false));
+    await waitFor(() => expect(mockUseToast().resumeToast).toHaveBeenCalledWith('p1', 'focus'));
   });
 
   it('renders no toast items when there are no toasts', () => {
@@ -209,6 +353,106 @@ describe('Toast', () => {
     setupMockToast([{ id: '1', message: 'Failed', type: 'error' }]);
     render(<Toast />);
     expect(screen.getByText('Failed').closest('[class*="rounded-xl"]')?.className).toContain('text-[var(--color-text-danger)]');
+  });
+});
+
+describe('swipe', () => {
+  const at = (clientX: number) => ({ clientX, pointerId: 1, button: 0, buttons: 1 });
+  const hold = () => new Promise((resolve) => setTimeout(resolve, 130));
+
+  function renderCard(toast: { onUndo?: () => void; leaving?: boolean } = {}) {
+    setupMockToast([{ id: 's1', message: 'Removed', type: 'info', ...toast }]);
+    render(<Toast />);
+    const card = document.querySelector<HTMLElement>('[data-toast-host] > div')!;
+    card.setPointerCapture = vi.fn();
+    vi.spyOn(card, 'offsetWidth', 'get').mockReturnValue(358);
+    return card;
+  }
+
+  it('follows the finger 1:1 after 8 px, and captures it only then', () => {
+    const card = renderCard();
+    fireEvent.pointerDown(card, at(100));
+    fireEvent.pointerMove(card, at(107));
+    expect(card.setPointerCapture).not.toHaveBeenCalled();
+    expect(card.style.translate).toBe('');
+    fireEvent.pointerMove(card, at(108));
+    expect(card.setPointerCapture).toHaveBeenCalledWith(1);
+    expect(mockUseToast().pauseToast).toHaveBeenCalledWith('s1', 'swipe');
+    fireEvent.pointerMove(card, at(150));
+    expect(card.style.translate).toBe('42px');
+    expect(Number(card.style.opacity)).toBeCloseTo(1 - 42 / 358);
+  });
+
+  it.each([
+    ['right', 190],
+    ['left', 10],
+  ])('past 80 px it leaves to the %s as Dismiss does, without the drop of .toast-leave', async (side, end) => {
+    const onUndo = vi.fn();
+    const card = renderCard({ onUndo });
+    const undo = screen.getByRole('button', { name: 'Undo: Removed' });
+    fireEvent.pointerDown(undo, at(100));
+    fireEvent.pointerMove(undo, at(end));
+    await hold();
+    fireEvent.pointerUp(undo, at(end));
+    fireEvent.click(undo, { detail: 1 });
+    expect(mockUseToast().removeToast).toHaveBeenCalledExactlyOnceWith('s1');
+    expect(onUndo).not.toHaveBeenCalled();
+    expect(mockUseToast().pauseToast).not.toHaveBeenCalled();
+    expect(card).toHaveAttribute('data-sent-to', side);
+    expect(card).toHaveClass('pointer-events-none');
+    expect(card).not.toHaveClass('toast-leave');
+  });
+
+  it('leaves on a short flick', async () => {
+    const card = renderCard();
+    fireEvent.pointerDown(card, at(100));
+    fireEvent.pointerMove(card, at(110));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    fireEvent.pointerMove(card, at(160));
+    fireEvent.pointerUp(card, at(160));
+    expect(mockUseToast().removeToast).toHaveBeenCalledWith('s1');
+  });
+
+  it.each(['pointerUp', 'pointerCancel'] as const)('comes back after a short slow swipe that ends with %s', async (end) => {
+    const card = renderCard();
+    fireEvent.pointerDown(card, at(100));
+    fireEvent.pointerMove(card, at(160));
+    await hold();
+    fireEvent[end](card, at(160));
+    expect(mockUseToast().removeToast).not.toHaveBeenCalled();
+    expect(mockUseToast().resumeToast).toHaveBeenCalledWith('s1', 'swipe');
+    expect(card.style.translate).toBe('');
+    expect(card.style.opacity).toBe('');
+  });
+
+  it.each([
+    ['the mouse is let go outside the card', (card: HTMLElement) => fireEvent.pointerLeave(card, at(103))],
+    ['the release never reaches the card', () => {}],
+  ])('forgets a press when %s, so a hover drags nothing and Undo still works', (_, lose) => {
+    const onUndo = vi.fn();
+    const card = renderCard({ onUndo });
+    const undo = screen.getByRole('button', { name: 'Undo: Removed' });
+    fireEvent.pointerDown(card, at(100));
+    lose(card);
+    fireEvent.pointerMove(card, { ...at(200), buttons: 0 });
+    expect(card.style.translate).toBe('');
+    fireEvent.pointerDown(undo, at(200));
+    fireEvent.pointerUp(undo, { ...at(200), buttons: 0 });
+    fireEvent.click(undo, { detail: 1 });
+    expect(onUndo).toHaveBeenCalledOnce();
+  });
+
+  it('ends a press as soon as the mouse leaves the card, but not a swipe', () => {
+    const card = renderCard();
+    fireEvent.pointerDown(card, at(100));
+    fireEvent.pointerLeave(card, at(103));
+    fireEvent.pointerMove(card, at(150));
+    expect(card.style.translate).toBe('');
+    fireEvent.pointerDown(card, at(100));
+    fireEvent.pointerMove(card, at(150));
+    fireEvent.pointerLeave(card, at(150));
+    fireEvent.pointerMove(card, at(160));
+    expect(card.style.translate).toBe('52px');
   });
 });
 

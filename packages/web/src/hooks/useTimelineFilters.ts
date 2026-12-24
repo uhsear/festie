@@ -12,12 +12,12 @@ export interface TimeBounds {
   totalSlots: number;
 }
 
-export function useTimelineFilters() {
+export function useTimelineFilters(query?: string) {
   const currentFestival = useFestivalStore((state) => state.currentFestival);
   const stages = useFestivalStore((state) => state.stages);
   const selectedDay = useFestivalStore((state) => state.selectedDay);
   const activeStages = useFestivalStore((state) => state.activeStages);
-  const { getFilteredSets } = useFestival();
+  const { getFilteredSets } = useFestival(query);
 
   // Ensure all stages are active if none selected
   const effectiveActiveStages = useMemo(() => {

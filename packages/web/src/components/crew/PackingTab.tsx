@@ -12,6 +12,7 @@ import {
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useToast } from '../../lib/toastContext';
 import { useHaptics } from '../../hooks/useHaptics';
+import { GlideOnChange } from '../../lib/flip';
 import { inlineFormCard } from '../../lib/styles';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
@@ -187,6 +188,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
         </form>
       )}
 
+      {!loading && <GlideOnChange ids={visibleItems.map(rowKey)} />}
       {loading && visibleItems.length === 0 ? (
         <SkeletonGroup className="space-y-2">
           <Skeleton variant="card" />
@@ -244,7 +246,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
             const claimerId = claim.state === 'mine' ? currentUserId : claim.state === 'theirs' ? claim.userId : null;
             const packed = claim.state !== 'open' && claim.packed;
             return (
-              <li key={rowKey(item)} className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-card border border-border">
+              <li key={rowKey(item)} data-flip className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-card border border-border">
                 <div className="min-w-0 flex-1 space-y-1">
                   {readOnly ? (
                     <p className="flex items-center gap-1.5 text-sm text-text-primary">

@@ -54,6 +54,7 @@ import { isInFlight, rowKey, withoutFlag } from '@festie/shared/utils/inFlightRo
 import CrewStatus from './CrewStatus';
 import LiveLocationControls from './LiveLocationControls';
 import SegmentedTablist from '@/components/ui/SegmentedTablist';
+import { GlideOnChange } from '../../lib/flip';
 import { sectionHeading } from '../../lib/styles';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
@@ -358,6 +359,7 @@ export default function MeetingPointsTab({
     }
     return outcome;
   }, "Couldn't remove meeting point. Try again.");
+  const shown = current.filter((p) => !hiddenIds.has(p.id));
 
   function reset() {
     // Hand focus back to the row's Edit button: the form unmounts with it. A queued row has no Edit button.
@@ -691,6 +693,7 @@ export default function MeetingPointsTab({
             </p>
           )}
 
+          <GlideOnChange ids={shown.map(rowKey)} />
           {current.length === 0 && past.length === 0 ? (
             !showForm && (readOnly ? null : <EmptyState
               compact
@@ -702,9 +705,10 @@ export default function MeetingPointsTab({
             <>
             {current.length === 0 && <p className="text-sm text-text-muted">No meeting points right now.</p>}
             <ul className="space-y-2">
-              {current.filter((p) => !hiddenIds.has(p.id)).map((p) => (
+              {shown.map((p) => (
                 <li
                   key={rowKey(p)}
+                  data-flip
                   id={`meeting-point-${p.id}`}
                   tabIndex={-1}
                   className={highlightId === p.id ? 'rounded-xl ring-2 ring-accent-aqua outline-none' : 'outline-none'}
@@ -727,7 +731,7 @@ export default function MeetingPointsTab({
               ))}
             </ul>
             {past.length > 0 && (
-              <div className="space-y-2">
+              <div data-flip className="space-y-2">
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Past</h4>
                 <ul className="space-y-2">
                   {past.map((p) => (

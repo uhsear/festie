@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Drawer } from 'vaul';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
+import { keepOpenForToast } from '../../lib/toastPress';
 import { cn } from '../../lib/utils';
 import { mainRegion, useOpeningCount, useReturnFocus } from '../../hooks/useReturnFocus';
 
@@ -55,6 +56,7 @@ function SheetBody({
             sheet.focus();
           }}
           onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+          onPointerDownOutside={keepOpenForToast}
           className={cn(
             'fixed bottom-0 inset-x-0 z-[var(--z-modal)] rounded-t-2xl bg-bg-primary border-t border-border-light',
             // At lg every sheet is a centred 420px panel, not a full-width bar.

@@ -45,6 +45,7 @@ import {
 import { CREW_CURRENCIES, expenseCategoryFor } from '@festie/shared/constants';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '@/lib/utils';
+import { GlideOnChange } from '../../lib/flip';
 import { inlineFormCard } from '../../lib/styles';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
@@ -642,6 +643,8 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
 
       {/* Expense list (filtered by the planned-vs-actual view) */}
       <div id="expenses-list-panel">
+      {/* Keyed by the filter: a new view is another list, not rows that came and went. */}
+      <GlideOnChange key={view} ids={visibleExpenses.map(rowKey)} />
       {expenses.length === 0 ? (
         <EmptyState
           compact
@@ -660,13 +663,12 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
         />
       ) : (
         <ul className="space-y-2">
-          {visibleExpenses.map((e, i) => {
+          {visibleExpenses.map((e) => {
             const cat = expenseCategoryFor(e.category);
             const mayRemove = e.paid_by === currentUserId || e.created_by === currentUserId || isOwner;
             return (
               <ExpenseItem
                 key={rowKey(e)}
-                index={i}
                 id={e.id}
                 description={e.description}
                 amount={e.amount}
@@ -694,6 +696,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
       </div>
 
       {view !== 'planned' && payments.length > 0 && (
+        <div data-flip>
         <PaymentsList
           payments={payments}
           members={members}
@@ -704,6 +707,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
           onUndo={setUndoTarget}
           readOnly={readOnly}
         />
+        </div>
       )}
       </div>
 

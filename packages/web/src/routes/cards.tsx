@@ -29,6 +29,7 @@ import {
 import { useNow } from '../hooks/useSetStatus';
 import { useAnnouncedLineup, useUnscheduledCards } from '@festie/shared/hooks/useAnnouncedLineup';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
+import { useListQuery } from '../hooks/useListQuery';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useMountLimit } from '../hooks/useMountLimit';
 import SetCard from '../components/features/SetCard';
@@ -137,7 +138,7 @@ function CardsViewInner() {
   const refreshFailed = useFestivalStore((state) => state.refreshFailed);
   const selectFestival = useFestivalStore((state) => state.selectFestival);
   const setSelectedDay = useFestivalStore((state) => state.setSelectedDay);
-  const searchQuery = useFestivalStore((state) => state.searchQuery);
+  const searchQuery = useListQuery();
   const dismissedPhase = useFestivalStore((state) => state.dismissedPhase);
   const dismissPhaseBand = useFestivalStore((state) => state.dismissPhaseBand);
   const groupBy = useFestivalStore((state) => state.scheduleGroupBy) ?? 'time';
@@ -147,7 +148,7 @@ function CardsViewInner() {
   const setDetailAutoSpotify = useUIStore((state) => state.setDetailAutoSpotify);
   const { getMyPick, getOtherPicks } = usePicks();
   const canPick = useCanPick();
-  const { getStageColor: getStageColorRaw, getStageName, getDays, getCurrentDaySets, getFilteredSets } = useFestival();
+  const { getStageColor: getStageColorRaw, getStageName, getDays, getCurrentDaySets, getFilteredSets } = useFestival(searchQuery);
   // Map shared's platform-neutral fallback sentinel to the web stage-fallback CSS var.
   const getStageColor = useCallback(
     (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-stage-fallback)'),
@@ -186,7 +187,7 @@ function CardsViewInner() {
   const announced = useAnnouncedLineup(nowMs);
   // Acts with no set yet render as the same set card, with Stage TBA and Time TBA, in a last group.
   // The sub-header keeps its stage chips before any set exists, so a pressed one must filter.
-  const entryCards = useUnscheduledCards(announced, { filtersNeedSets: false });
+  const entryCards = useUnscheduledCards(announced, { filtersNeedSets: false, query: searchQuery });
   const entryBySetId = useMemo(() => new Map(entryCards.map((card) => [card.set.id, card.entry])), [entryCards]);
   const groups = useMemo(() => {
     const setGroups = groupScheduleSets(visibleSets, groupBy, stages, currentFestival?.b2bSeparator);

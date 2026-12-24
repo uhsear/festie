@@ -19,6 +19,7 @@ import {
 } from '@festie/shared/utils';
 import type { AnnouncedLineupModel, InterestRow, LineupView } from '@festie/shared/utils';
 import { lineupEntrySegments } from '@festie/shared/utils/artistSheet';
+import { useListQuery } from '../../hooks/useListQuery';
 import { useNow } from '../../hooks/useSetStatus';
 import { ArtistNameButton } from './ArtistName';
 import { InterestToggle, sheetButtonClass as buttonClass } from './ArtistSheetHost';
@@ -199,7 +200,7 @@ export default function AnnouncedLineup({ model, className }: { model: Announced
   const sets = useFestivalStore((s) => s.sets);
   const stages = useFestivalStore((s) => s.stages);
   const nowMs = useNow();
-  const searchQuery = useFestivalStore((s) => s.searchQuery);
+  const searchQuery = useListQuery();
   const [view, setView] = useState<LineupView>(readView);
   const [full, setFull] = useState(false);
   const [copySeen, setCopySeen] = useState(readCopySeen);

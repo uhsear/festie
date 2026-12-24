@@ -9,7 +9,6 @@ const transportCategory = { id: 'transport', icon: 'car' as const, label: 'Trans
 function makeProps(overrides: Partial<ExpenseItemProps> = {}): ExpenseItemProps {
   return {
     id: 'exp-1',
-    index: 0,
     description: 'Pizza for the crew',
     amount: 45.5,
     paidByName: 'Alice',

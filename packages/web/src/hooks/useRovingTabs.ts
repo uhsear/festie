@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useLayoutEffect, type RefObject } from 'react';
 
 /**
  * Adds WAI-ARIA roving-tabindex keyboard support to a `role="tablist"` container, or to a
@@ -17,7 +17,8 @@ import { useEffect, type RefObject } from 'react';
  * no per-tab wiring. Reads the `aria-selected` the consumer already sets.
  */
 export function useRovingTabs(containerRef: RefObject<HTMLElement | null>, vertical = false, itemRole: 'tab' | 'radio' = 'tab') {
-  useEffect(() => {
+  // Before paint: until it runs, every item is its own tab stop.
+  useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 

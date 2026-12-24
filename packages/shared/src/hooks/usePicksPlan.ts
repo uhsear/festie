@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useFestivalStore, selectMyPicks } from '../stores/festivalStore';
 import { getStorage } from '../platform/storage';
 import { buildFestivalPickConflicts, conflictSetIds, type ConflictGroup } from '../utils/pickConflicts';
@@ -24,8 +24,11 @@ export const picksOrderStorageKey = (festivalId: string) => `festie-picks-order-
  * and the derived stats, clashes and flattened rows.
  * Clashes span every festival day (no day selector on Picks) and carry no crew
  * context.
+ *
+ * `rows` and `filtersActive` follow `listSearch`. With `deferSearch` it is a deferred copy of `search`, so a typed
+ * letter paints before the list; without it the two are the same.
  */
-export function usePicksPlan(): {
+export function usePicksPlan({ deferSearch = false }: { deferSearch?: boolean } = {}): {
   groupMode: PicksGroupMode;
   setGroupMode: (m: PicksGroupMode) => void;
   order: PicksOrder;
@@ -34,6 +37,7 @@ export function usePicksPlan(): {
   effectiveFilter: PicksFilter;
   toggleFilter: (f: PicksFilter) => void;
   search: string;
+  listSearch: string;
   setSearch: (q: string) => void;
   collapsed: ReadonlySet<string>;
   toggleCollapsed: (groupId: string) => void;
@@ -53,6 +57,9 @@ export function usePicksPlan(): {
   const [groupMode, setGroupMode] = useState<PicksGroupMode>('day');
   const [filter, setFilter] = useState<PicksFilter>('all');
   const [search, setSearch] = useState('');
+  // A constant while off, so a caller that does not defer gets no second render.
+  const deferredSearch = useDeferredValue(deferSearch ? search : '');
+  const listSearch = deferSearch ? deferredSearch : search;
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const [order, setOrderState] = useState<PicksOrder>('openers');
   const festivalId = currentFestival?.id;
@@ -101,8 +108,8 @@ export function usePicksPlan(): {
 
   const rows = useMemo(
     () =>
-      buildPicksRows({ sets, picks, days, stages, groupMode, filter: effectiveFilter, search, collapsed, clashIds, compare }),
-    [sets, picks, days, stages, groupMode, effectiveFilter, search, collapsed, clashIds, compare],
+      buildPicksRows({ sets, picks, days, stages, groupMode, filter: effectiveFilter, search: listSearch, collapsed, clashIds, compare }),
+    [sets, picks, days, stages, groupMode, effectiveFilter, listSearch, collapsed, clashIds, compare],
   );
 
   const toggleFilter = useCallback((f: PicksFilter) => setFilter((cur) => (cur === f ? 'all' : f)), []);
@@ -120,7 +127,7 @@ export function usePicksPlan(): {
     setSearch('');
   }, []);
 
-  const filtersActive = effectiveFilter !== 'all' || search.trim() !== '';
+  const filtersActive = effectiveFilter !== 'all' || listSearch.trim() !== '';
 
   return {
     groupMode,
@@ -131,6 +138,7 @@ export function usePicksPlan(): {
     effectiveFilter,
     toggleFilter,
     search,
+    listSearch,
     setSearch,
     collapsed,
     toggleCollapsed,
