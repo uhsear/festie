@@ -112,7 +112,7 @@ trap alert_on_failure EXIT
 # detached gc, a gpg-agent), or they would hold the lock after we exit.
 git() { command git "$@" 9>&-; }
 
-export GIT_SSH_COMMAND="ssh -i $DEPLOY_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+export GIT_SSH_COMMAND="ssh -i $DEPLOY_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=4"
 
 if [ -z "${BACKUP_GPG_PASSPHRASE:-}" ]; then
   log "ERROR: BACKUP_GPG_PASSPHRASE not set in .env -- aborting (no off-site backup made)."
