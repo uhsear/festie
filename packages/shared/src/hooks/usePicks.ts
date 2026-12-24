@@ -2,8 +2,10 @@ import { useCallback, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useFestivalStore, useFestivalDataStore, selectMyPicks } from '../stores/festivalStore';
 import type { FestivalDataState, PickSyncEntry } from '../stores/festivalDataStore';
+import { useCrewStore } from '../stores/crewStore';
 import { useModerationStore } from '../stores/moderationStore';
-import { Priority, SavePickRequest, SaveNoteRequest, SaveReminderRequest } from '../types';
+import { Priority, Profile, SavePickRequest, SaveNoteRequest, SaveReminderRequest } from '../types';
+import { useCurrentFestivalCrew } from './useActiveCrew';
 import { useUnblockedProfiles } from './useCrew';
 
 export type { PickSyncEntry } from '../stores/festivalDataStore';
@@ -29,6 +31,24 @@ export function useCanPick(): boolean {
   return hasProfile || hasFestival;
 }
 
+/** Someone else's pick of a set, with what an avatar needs. */
+export interface OtherPick {
+  profileId: string;
+  priority: Priority;
+  name?: string;
+  avatarUrl?: string | null;
+}
+
+/** The server sends the photo on each profile; the slim offline copy has none. */
+const profilePhoto = (p: Profile) => (p as { avatarUrl?: string | null }).avatarUrl;
+
+/** User ids of the selected festival's open crew, or null without one. An empty crew stays an empty set. */
+function useCrewUserIds(): Set<string> | null {
+  const hasCrew = !!useCurrentFestivalCrew();
+  const crewMembers = useCrewStore((state) => state.crewMembers);
+  return useMemo(() => (hasCrew ? new Set(crewMembers.map((m) => m.userId)) : null), [hasCrew, crewMembers]);
+}
+
 interface UsePicksReturn {
   canPick: boolean;
   savePick: (festivalId: string, setId: string, priority: Priority | null) => Promise<void>;
@@ -38,8 +58,8 @@ interface UsePicksReturn {
   getMyPick: (setId: string) => Priority | null | undefined;
   getMyNote: (setId: string) => string | undefined;
   getMyReminder: (setId: string) => number | undefined;
-  /** Crew mates' picks of a set: the server sends other attendees' picks only to their crew mates. */
-  getOtherPicks: (setId: string) => Array<{ profileId: string; priority: Priority; name?: string }>;
+  /** Picks of a set by the open crew, or by the mates of all your crews when none is open (the server sends no one else's). */
+  getOtherPicks: (setId: string) => OtherPick[];
   /** How many other attendees picked a set, crew or not (anonymous; 0 when unknown). */
   getPickCount: (setId: string) => number;
 }
@@ -64,30 +84,37 @@ export function useMyReminder(setId: string): number | undefined {
  * Crew mates' picks of one set, as `usePicks().getOtherPicks(setId)` returns them. A card reads this
  * itself, and re-renders only when this set's own answer changes, not on every crew mate's pick.
  */
-export function useOtherPicks(setId: string): Array<{ profileId: string; priority: Priority; name?: string }> {
+export function useOtherPicks(setId: string): OtherPick[] {
   const currentProfileId = useFestivalStore((state) => state.currentProfile?.id);
   const blockedUserIds = useModerationStore((state) => state.blockedUserIds);
-  // Flat [profileId, priority, name, ...], which useShallow can compare.
+  const crewUserIds = useCrewUserIds();
+  // Flat [profileId, priority, name, avatarUrl, ...], which useShallow can compare.
   const selectPicks = useMemo(() => {
     // Every mounted card runs this on every store write, so it scans the roster only when the roster changed.
     let scanned: FestivalDataState['allProfiles'] | null = null;
-    let flat: Array<string | undefined> = [];
+    let flat: Array<string | null | undefined> = [];
     return ({ allProfiles }: FestivalDataState) => {
       if (!currentProfileId || allProfiles === scanned) return flat;
       scanned = allProfiles;
       flat = allProfiles.flatMap((p) => {
         const priority = p.picks?.[setId];
         if (!priority || p.id === currentProfileId || blockedUserIds.includes(p.userId)) return [];
-        return [p.id, priority, p.name];
+        if (crewUserIds && !crewUserIds.has(p.userId)) return [];
+        return [p.id, priority, p.name, profilePhoto(p)];
       });
       return flat;
     };
-  }, [currentProfileId, blockedUserIds, setId]);
+  }, [currentProfileId, blockedUserIds, crewUserIds, setId]);
   const flat = useFestivalStore(useShallow(selectPicks));
   return useMemo(() => {
-    const others: Array<{ profileId: string; priority: Priority; name?: string }> = [];
-    for (let i = 0; i < flat.length; i += 3) {
-      others.push({ profileId: flat[i]!, priority: flat[i + 1] as Priority, name: flat[i + 2] });
+    const others: OtherPick[] = [];
+    for (let i = 0; i < flat.length; i += 4) {
+      others.push({
+        profileId: flat[i]!,
+        priority: flat[i + 1] as Priority,
+        name: flat[i + 2] ?? undefined,
+        avatarUrl: flat[i + 3],
+      });
     }
     return others;
   }, [flat]);
@@ -209,18 +236,20 @@ export function usePicks(): UsePicksReturn {
   // own pick flips the object identity but not your id, so this memo stays
   // stable across self-edits and only recomputes when the roster changes.
   const currentProfileId = currentProfile?.id;
+  const crewUserIds = useCrewUserIds();
   const getOtherPicks = useCallback(
-    (setId: string): Array<{ profileId: string; priority: Priority; name?: string }> => {
+    (setId: string): OtherPick[] => {
       if (!currentProfileId) return [];
       return allProfiles
-        .filter((p) => p.id !== currentProfileId && (p.picks || {})[setId])
+        .filter((p) => p.id !== currentProfileId && (p.picks || {})[setId] && (!crewUserIds || crewUserIds.has(p.userId)))
         .map((p) => ({
           profileId: p.id,
           priority: (p.picks || {})[setId] as Priority,
           name: p.name,
+          avatarUrl: profilePhoto(p),
         }));
     },
-    [currentProfileId, allProfiles],
+    [currentProfileId, allProfiles, crewUserIds],
   );
 
   const getPickCount = useCallback((setId: string): number => pickCounts?.[setId] ?? 0, [pickCounts]);

@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
 import { FestivalSet, Priority, Stage, Festival } from '@festie/shared/types';
-import { artistDisplayName, getAvatarColor, getInitials, groupUntimedByStage, setTimeRangeLabel } from '@festie/shared/utils';
+import type { OtherPick } from '@festie/shared/hooks';
+import { artistDisplayName, groupUntimedByStage, setTimeRangeLabel } from '@festie/shared/utils';
 import { PRIORITY_SYMBOLS, COPY } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
-import { avatarInk } from '../../lib/avatarInk';
+import Avatar from '../ui/Avatar';
 import ArtistName from '../features/ArtistName';
 import TimelinePickButton from './TimelinePickButton';
 
@@ -11,7 +12,7 @@ export interface TBASectionProps {
   sets: FestivalSet[];
   stages: Stage[];
   getMyPick: (setId: string) => Priority | null | undefined;
-  getOtherPicks: (setId: string) => Array<{ profileId: string; priority: Priority; name?: string }>;
+  getOtherPicks: (setId: string) => OtherPick[];
   canPick: boolean;
   currentFestival: Festival | null;
   getStageColor: (stageId: string) => string;
@@ -166,21 +167,14 @@ export default function TBASection({
                 >
                   {others.slice(0, 3).map((o) => {
                     const name = o.name || 'Crew member';
-                    const ink = avatarInk(getAvatarColor(name));
                     return (
                       <div
                         key={o.profileId}
                         role="listitem"
                         aria-label={`${name} (${PRIORITY_SYMBOLS[o.priority].label})`}
-                        className={cn(
-                          'inline-flex items-center justify-center',
-                          'rounded-full font-bold',
-                          'shrink-0',
-                          'h-4 w-4 text-[length:var(--font-size-10)]',
-                        )}
-                        style={{ background: ink.background, color: ink.color }}
+                        className="inline-flex"
                       >
-                        {getInitials(name)}
+                        <Avatar name={name} image={o.avatarUrl ?? undefined} size="xs" decorative />
                       </div>
                     );
                   })}

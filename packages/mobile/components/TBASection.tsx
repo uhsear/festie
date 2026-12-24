@@ -131,7 +131,7 @@ function TBACard({
           accessibilityLabel={COPY.tba.crewPicked(others.length)}
         >
           {others.slice(0, 3).map((o) => (
-            <Avatar key={o.profileId} name={o.name} size="xs" borderColor={t.colors.bg.secondary} />
+            <Avatar key={o.profileId} name={o.name} image={o.avatarUrl} size="xs" borderColor={t.colors.bg.secondary} />
           ))}
           {others.length > 3 ? <Text style={styles.crewMore}>+{others.length - 3}</Text> : null}
         </View>

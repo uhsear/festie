@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { View, Text, Image } from 'react-native';
 import { AVATAR_SIZE_PX } from '@festie/shared/constants';
-import { avatarInk, getAvatarColor, getInitials, normalizeIdentityName } from '@festie/shared/utils';
+import {
+  FESTIE_ORIGIN,
+  absoluteAvatarUrl,
+  avatarInk,
+  getAvatarColor,
+  getInitials,
+  normalizeIdentityName,
+} from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { spotifySmallImage } from '../lib/spotifyImage';
 
@@ -11,7 +18,7 @@ const SIZE_PX = AVATAR_SIZE_PX;
 interface AvatarProps {
   /** Display name; drives the deterministic fallback color + initials. */
   name?: string;
-  /** Avatar image URL. When absent, renders the initials fallback. */
+  /** Avatar image URL, absolute or the site-relative path the server sends. When absent, renders the initials fallback. */
   image?: string | null;
   /** Diameter preset: xs=24, sm=32, md=40, lg=56. */
   size?: Exclude<keyof typeof SIZE_PX, 'xxs'>;
@@ -41,7 +48,7 @@ const loadedImages = new Set<string>();
  */
 export default function Avatar({
   name,
-  image,
+  image: imageUrl,
   size = 'sm',
   borderColor,
   decorative = false,
@@ -49,6 +56,7 @@ export default function Avatar({
   const t = useTokens();
   const styles = useStyles();
   const sz = SIZE_PX[size];
+  const image = absoluteAvatarUrl(imageUrl, FESTIE_ORIGIN);
 
   const normalizedName = normalizeIdentityName(name ?? undefined);
   const initials = getInitials(normalizedName);

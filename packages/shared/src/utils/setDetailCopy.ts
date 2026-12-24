@@ -16,23 +16,20 @@ export function setShareText(artistName: string, festivalName?: string | null, s
   return `Catch ${artistName}${fest}${time} 🎶`;
 }
 
-/** Heading of the "who's going" block. `going` counts named picks; `total` is the anonymous count; `over` is an archived festival. */
+/**
+ * Heading of the "who picked this" block. `going` counts named picks; `total` is the anonymous count; `over` is an archived festival.
+ * The counts include maybes, so no wording may claim that anyone is going.
+ */
 export function whoGoingTitle(opts: { inCrew?: boolean; going: number; total: number; over?: boolean }): string {
   const { inCrew, going, total, over } = opts;
-  // The rows under a crew heading include maybes, so it must not claim anyone is going.
-  if (inCrew && going > 0) return 'Your crew';
-  if (over) {
-    if (inCrew) return 'No one in your crew picked it';
-    if (going > 0) return `Who picked it (${going})`;
-    return total > 0 ? `${total} picked it` : 'Nobody else picked it';
-  }
-  if (inCrew) return 'No one in your crew going yet';
-  if (going > 0) return `Who's going (${going})`;
-  return total > 0 ? `${total} going` : 'Nobody else going yet';
+  if (inCrew) return going > 0 ? 'Your crew' : 'No one in your crew picked this';
+  if (going > 0) return `Who picked this (${going})`;
+  if (total > 0) return `${total} picked this`;
+  return over ? 'Nobody else picked this' : 'Nobody else picked this yet';
 }
 
 /**
- * Sentence under the "who's going" heading when there is no row to list, else null.
+ * Sentence under the "who picked this" heading when there is no row to list, else null.
  * A non-zero `total` with no rows means the picks are anonymous counts, so say how to see who.
  * Null once the festival is archived: nobody can pick the set any more.
  */
