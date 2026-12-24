@@ -76,7 +76,7 @@
  * inset-correct on notched iPhones by construction.
  */
 import { Platform } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { spacing } from '@festie/shared/tokens';
 
 interface UseListBottomInsetOptions {
@@ -105,12 +105,16 @@ export function useListBottomInset(options: UseListBottomInsetOptions = {}): num
   return includeSafeArea ? base + insets.bottom : base;
 }
 
+const IOS_TAB_BAR_HEIGHT = 49;
+
 /**
  * The space the tab bar takes at the bottom of a tab screen. On iOS the bar
- * floats over the screen and the inset inside a tab already includes it.
+ * floats over the screen and the inset inside a tab already includes it, except
+ * on a tab's first frame, which still gets the window's inset without the bar.
  * Android lays the screen out above the bar, so there it is 0.
  */
 export function useTabBarInset(): number {
   const insets = useSafeAreaInsets();
-  return Platform.OS === 'ios' ? insets.bottom : 0;
+  if (Platform.OS !== 'ios') return 0;
+  return Math.max(insets.bottom, (initialWindowMetrics?.insets.bottom ?? 0) + IOS_TAB_BAR_HEIGHT);
 }

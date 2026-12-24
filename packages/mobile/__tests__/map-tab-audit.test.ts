@@ -102,7 +102,11 @@ describe('OfflineMap audit source guards', () => {
       const value = new RegExp(`\\n    ${prop}: (.+),\\n`).exec(block.slice(0, block.indexOf('\n  },')))![1];
       return new Function('t', `return ${value};`)({ spacing });
     };
-    const sos = { top: spacing[5] + 64, centre: spacing[4] + 32 };
+    const sos = { top: spacing[2] + 64, centre: spacing[4] + 32 };
+    // The same gap as the docked row on Crew, so SOS does not move between the tabs.
+    const control = readFileSync(join(__dirname, '../components/SosControl.tsx'), 'utf8');
+    expect(control).toContain('const BOTTOM_GAP = spacing[2];');
+    expect(control).toMatch(/docked: \{[^}]*paddingBottom: t\.spacing\[2\],/);
     expect(style('recenterFab', 'bottom') - sos.top).toBe(12);
     expect(style('dropPinButton', 'bottom') - (style('recenterFab', 'bottom') + style('recenterFab', 'height'))).toBe(12);
     expect(style('recenterFab', 'right') + style('recenterFab', 'width') / 2).toBe(sos.centre);
