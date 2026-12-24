@@ -31,7 +31,7 @@ describe('crew sheet forms and titles', () => {
   });
 
   it('goes back to the list on close too, so the next open does not mount a focused form first', () => {
-    expect(sheet).toMatch(/useEffect\(\(\) => \{\s*(?:\/\/[^\n]*\s*)*setMode\(initialMode\);/);
+    expect(sheet).toMatch(/useEffect\(\(\) => \{\s*(?:\/\/[^\n]*\n\s*)*setMode\(initialMode\);/);
   });
 
   it('gives the missing name as the button hint only', () => {
