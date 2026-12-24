@@ -67,7 +67,7 @@ describe('SetTimesBanner', () => {
     festivalState.sets = [];
     festivalState.currentFestival = { id: 'f1', name: 'Alpha', lineup: [{ id: 'a1', status: 'announced', dayDate: null }] };
     render(<SetTimesBanner />);
-    expect(screen.getByRole('heading', { name: 'Days and set times are not out yet' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Daily lineup and set times are not out yet' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Follow' })).toBeInTheDocument();
   });
 
@@ -80,7 +80,7 @@ describe('SetTimesBanner', () => {
 
   it('sets with no times keep today\'s copy', () => {
     render(<SetTimesBanner />);
-    expect(screen.queryByText('Days and set times are not out yet')).toBeNull();
+    expect(screen.queryByText('Daily lineup and set times are not out yet')).toBeNull();
   });
 
   it('hides for a draft', () => {

@@ -387,7 +387,6 @@ describe('createStores', () => {
       'users',
       'festivals',
       'profiles',
-      'picks',
       'sessions',
       'deviceTokens',
       'notificationPrefs',
@@ -404,7 +403,6 @@ describe('createStores', () => {
       'calendarTokens',
       'refreshTokens',
       'loginFailures',
-      'metricsRollups',
       'counts',
     ];
 
@@ -438,12 +436,12 @@ describe('createStores', () => {
     const stores = createStores(pool);
 
     const objectStores = [
-      'users', 'festivals', 'profiles', 'picks',
+      'users', 'festivals', 'profiles',
       'sessions', 'crews', 'auditLog', 'roles', 'polls',
       'ratings', 'expenses', 'activity', 'calendarTokens',
       'deviceTokens', 'notificationPrefs', 'notificationLog',
       'notificationCounts', 'topicSubscriptions',
-      'refreshTokens', 'loginFailures', 'metricsRollups',
+      'refreshTokens', 'loginFailures',
     ];
 
     for (const key of objectStores) {

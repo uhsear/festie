@@ -3,6 +3,7 @@
 import type { AdminMountArgs } from '../lib/types/admin-ctx.js';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
+import { resetPasswordForRecovery } from '../lib/auth/password-recovery.js';
 import { mintEmailToken } from '../lib/crypto-auth.js';
 import { revokeAppleForUser } from '../lib/oauth/revoke-user.js';
 import { decodeCursor, encodeCursor, takePage } from '../lib/pagination.js';
@@ -20,7 +21,6 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
     config,
     log,
     checkPasswordPolicy,
-    hashPassword,
     getUserById,
     invalidateUserSessions,
     disconnectUserSockets,
@@ -330,19 +330,8 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
         const user = await getUserById(targetUserId);
         if (!user) return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
 
-        // Update password
-        await stores.users.update(targetUserId, { passwordHash: await hashPassword(newPassword) });
-        invalidateUserCache();
+        await resetPasswordForRecovery(user, newPassword, deps);
         const username = user.username;
-        if (stores.loginFailures) await stores.loginFailures.reset(targetUserId);
-        await invalidateUserSessions(targetUserId);
-        // Revoke long-lived refresh tokens so a held token chain cannot
-        // mint new sessions after the admin password reset (H2).
-        if (stores.refreshTokens) await stores.refreshTokens.revokeAll(targetUserId);
-        // Same as POST /auth/reset-password: a link requested before the recovery could take the account back.
-        await stores.emailTokens.invalidatePendingEmailChanges(targetUserId, user.email ?? null);
-        await stores.emailTokens.invalidateResetTokens(targetUserId);
-        await disconnectUserSockets(targetUserId, io);
         const auditLog = createAuditLog('admin_reset_password', 'admin', {
           targetUserId,
           targetUsername: username,

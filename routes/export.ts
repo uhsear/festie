@@ -20,7 +20,7 @@ export default function createExportRoutes(deps: RouteDeps) {
   const {
     express, log,
     userAuth, setNoStore,
-    getFestivalById, getProfiles, getUserById,
+    getFestivalById, getUserById,
     serializeOwnProfile, serializeExportCrewProfile,
     sendError, ErrorCodes,
     sanitizeIdentifier,
@@ -49,10 +49,7 @@ export default function createExportRoutes(deps: RouteDeps) {
   const EXPORT_WORKER_PATH = import.meta.url.endsWith('.ts')
     ? new URL('../lib/export-worker.ts', import.meta.url)
     : new URL('./export-worker.js', import.meta.url);
-  const EXPORT_TIMEOUT_MS = config.EXPORT_TIMEOUT_MS || 10_000;
-  const MAX_CONCURRENT_EXPORTS = config.MAX_CONCURRENT_EXPORTS || 4;
-  const MAX_CREW_IN_EXPORT = config.MAX_CREW_IN_EXPORT || 20;
-  const EXPORT_COOLDOWN_MS = config.EXPORT_COOLDOWN_MS || 5_000;
+  const { EXPORT_TIMEOUT_MS, MAX_CONCURRENT_EXPORTS, MAX_CREW_IN_EXPORT, EXPORT_COOLDOWN_MS } = config;
   const MAX_COOLDOWN_ENTRIES = config.MAX_EXPORT_COOLDOWN_ENTRIES;
   // shortcut: cooldowns and the worker pool are per process, so N instances allow N exports per window; move the cooldown to Redis if the app scales out.
   const exportCooldowns = new Map();
@@ -210,10 +207,10 @@ export default function createExportRoutes(deps: RouteDeps) {
     return { festival, profile };
   }
 
-  function checkExportCooldown(userId: any, cooldownKey?: any) {
-    const lastExport = exportCooldowns.get(cooldownKey || userId) || 0;
+  function checkExportCooldown(userId: any) {
+    const lastExport = exportCooldowns.get(userId) || 0;
     if (Date.now() - lastExport < EXPORT_COOLDOWN_MS) return true;
-    exportCooldowns.set(cooldownKey || userId, Date.now());
+    exportCooldowns.set(userId, Date.now());
     return false;
   }
 
@@ -261,9 +258,7 @@ export default function createExportRoutes(deps: RouteDeps) {
       for (const id of await deps.stores.moderation.blockedIds(req.user.userId)) crewUserIds.delete(id);
       const festivalProfiles = crewUserIds.size === 0
         ? []
-        : deps.stores.profiles.getByFestival
-          ? (await deps.stores.profiles.getByFestival(festivalId)).filter((p: any) => crewUserIds.has(p.userId))
-          : (await getProfiles()).filter((p: any) => p.festivalId === festivalId && crewUserIds.has(p.userId));
+        : await deps.stores.profiles.listPicksByFestival(festivalId, [...crewUserIds]);
       const crewProfiles = festivalProfiles
         .map((crewProfile: any) => serializeExportCrewProfile(crewProfile))
         .slice(0, MAX_CREW_IN_EXPORT);
@@ -294,7 +289,7 @@ export default function createExportRoutes(deps: RouteDeps) {
       return res.send(html);
     } catch (error: any) {
       const elapsedMs = Date.now() - startTime;
-      if (error.message === 'Too many concurrent exports' || error.message === 'Export queue full') {
+      if (error.message === 'Too many concurrent exports') {
         return sendError(res, 503, 'Server busy, try again shortly', ErrorCodes.RATE_LIMITED);
       }
       log.error('export failed', { error: error.message, festivalId: req.validatedParams?.festivalId, profileId: req.params.profileId, elapsedMs });

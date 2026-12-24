@@ -430,4 +430,17 @@ describe('AccountPage', () => {
       for (const id of lazyIds) expect(screen.getByTestId(id)).toBeInTheDocument();
     });
   });
+
+  it('keeps the title, identity card and section list in one column, with the offline note atop the settings', () => {
+    useUIStore.setState({ offlineMode: true });
+    render(<AccountPage />);
+    const left = screen.getByRole('navigation', { name: 'Account sections' }).parentElement!;
+    expect(left).toContainElement(screen.getByRole('heading', { level: 1 }));
+    expect(left).toContainElement(screen.getByTestId('identity-card'));
+    const settings = left.nextElementSibling!;
+    expect(settings.firstElementChild).toBe(screen.getByRole('status'));
+    expect(settings).toHaveClass('lg:[&_form]:max-w-[480px]');
+    // The rail can stick only while its column stretches to the height of the settings.
+    expect(left.parentElement).not.toHaveClass('lg:items-start');
+  });
 });

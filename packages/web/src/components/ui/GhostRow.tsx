@@ -1,9 +1,9 @@
-import { Bell, Music, User, type LucideIcon } from 'lucide-react';
+import { Bell, User, type LucideIcon } from 'lucide-react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { GHOST_ROWS, resolveGhostToken, type GhostRow as GhostRowModel, type GhostRowKind } from '@festie/shared/constants/ghostRows';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
 
-const GLYPH: Record<GhostRowModel['glyph'], LucideIcon> = { music: Music, person: User, bell: Bell };
+const GLYPH: Record<GhostRowModel['glyph'], LucideIcon> = { person: User, bell: Bell };
 
 /** A dashed, decorative example row for an empty state. The row model lives in `@festie/shared`. */
 export default function GhostRow({ kind }: { kind: GhostRowKind }) {

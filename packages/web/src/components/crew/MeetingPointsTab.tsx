@@ -73,6 +73,43 @@ interface Props {
   isOwner?: boolean;
   /** Archived festival: no add, edit, remove or RSVP controls. Directions and the map stay. */
   readOnly?: boolean;
+  /** Rows above the safety controls, in the left pane. */
+  lead?: React.ReactNode;
+  /** Rows under the meeting points, in the right pane. */
+  tail?: React.ReactNode;
+}
+
+/** The two panes of the Find tab. Every load state renders this one frame, so a form open in `lead` stays open when the list lands. */
+function FindPanes({
+  lead,
+  tail,
+  note,
+  controls,
+  status,
+  children,
+}: Pick<Props, 'lead' | 'tail'> & {
+  note?: React.ReactNode;
+  controls: React.ReactNode;
+  status?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="page-panes space-y-3 lg:space-y-0">
+      <div className="space-y-4">
+        {lead}
+        <div className="space-y-3">
+          {note}
+          {controls}
+          <div className="h-px bg-border" />
+          {status}
+        </div>
+      </div>
+      <div className="space-y-4">
+        <div className="space-y-3">{children}</div>
+        {tail}
+      </div>
+    </div>
+  );
 }
 
 export default function MeetingPointsTab({
@@ -81,6 +118,8 @@ export default function MeetingPointsTab({
   focusSosUserId,
   isOwner = false,
   readOnly = false,
+  lead,
+  tail,
 }: Props) {
   const { toast, toastError } = useToast();
   const qc = useQueryClient();
@@ -501,65 +540,58 @@ export default function MeetingPointsTab({
 
   const submitting = createPoint.isPending || updatePoint.isPending;
 
+  // Live Location + SOS sit in the frame every state shares: they do not depend on the list, so a slow
+  // or failed list never hides SOS. No build-time flag: the off-lever is server-side, LIVE_LOCATION_ENABLED
+  // and SOS_ENABLED in lib/config.ts (both default ON) disable it for every client, no rebuild.
+  const panes = {
+    lead,
+    tail,
+    controls: <LiveLocationControls crewId={crewId} currentUserId={currentUserId} />,
+  };
+
   if (isLoading) {
     return (
-      <div className="space-y-3">
-        {/* Same rule as the error branch: a slow list never hides SOS. */}
-        <LiveLocationControls crewId={crewId} currentUserId={currentUserId} />
-        <div className="h-px bg-border" />
+      <FindPanes {...panes}>
         <SkeletonGroup className="space-y-2">
           <Skeleton variant="card" />
           <Skeleton variant="card" />
         </SkeletonGroup>
-      </div>
+      </FindPanes>
     );
   }
   if (isPending && fetchStatus === 'paused') {
     return (
-      <div className="space-y-3">
-        <LiveLocationControls crewId={crewId} currentUserId={currentUserId} />
-        <div className="h-px bg-border" />
+      <FindPanes {...panes}>
         <EmptyState
           illustration="offline"
           title="You're offline"
           description="Meeting points load once you're back online."
           cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
         />
-      </div>
+      </FindPanes>
     );
   }
   if (isError && points.length === 0) {
     return (
-      <div className="space-y-3">
-        {/* The safety controls do not depend on the list, so a failed list never hides SOS. */}
-        <LiveLocationControls crewId={crewId} currentUserId={currentUserId} />
-        <div className="h-px bg-border" />
+      <FindPanes {...panes}>
         <EmptyState
           illustration="loadError"
           title="Couldn't load meeting points"
           description={loadErrorMessage(error, 'Something went wrong loading meeting points.')}
           cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
         />
-      </div>
+      </FindPanes>
     );
   }
 
   return (
-    <div className="space-y-3">
-      <StaleNote show={isError} onRetry={() => void refetch()} />
-      {/* Live Location + SOS (ephemeral, always visible so the share toggle / SOS /
-          active-SOS banner are reachable in both list & map views). First on the
-          tab: an emergency control belongs above the status card. No build-time
-          flag: the off-lever is server-side — LIVE_LOCATION_ENABLED / SOS_ENABLED
-          in lib/config.ts (both default ON) disable it for every client, no rebuild. */}
-      <LiveLocationControls crewId={crewId} currentUserId={currentUserId} />
-      <div className="h-px bg-border" />
-
-      {/* M5: last-synced "on my way / ETA to [point]" — honest staleness, never
-          live. ETA targets are the meeting points below; coord-bearing points
-          enable a geo-computed ETA. */}
-      <CrewStatus crewId={crewId} currentUserId={currentUserId} meetingPoints={current} />
-
+    <FindPanes
+      {...panes}
+      note={<StaleNote show={isError} onRetry={() => void refetch()} />}
+      // M5: last-synced "on my way / ETA to [point]" — honest staleness, never live. ETA targets are the
+      // meeting points; coord-bearing points enable a geo-computed ETA.
+      status={<CrewStatus crewId={crewId} currentUserId={currentUserId} meetingPoints={current} />}
+    >
       {/* List/Map toggle. Map lazy-loads MapLibre only when selected. */}
       <div className="flex flex-wrap items-center gap-2">
       <SegmentedTablist
@@ -729,6 +761,6 @@ export default function MeetingPointsTab({
         </>
       )}
       </div>
-    </div>
+    </FindPanes>
   );
 }

@@ -242,7 +242,7 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, showA
   // "<name>, <status>, <dates>, <location>" as a single button instead of fragments.
   // 'Set times' is the normal case and says nothing, as on web: only the exceptions get a row.
   const progressLabel = festival.scheduleProgress && festival.scheduleProgress !== 'times' && !isPast ? DISCOVER_COPY.scheduleProgress[festival.scheduleProgress] : null;
-  const a11yLabel = [festival.name, status && FESTIVAL_STATUS_LABEL[status], progressLabel, dateRange, festival.location].filter(Boolean).join(', ');
+  const a11yLabel = [festival.name, status && FESTIVAL_STATUS_LABEL[status], progressLabel, dateRange, festival.location && festivalVenue(festival.location)].filter(Boolean).join(', ');
 
   // An archived festival has nothing left to follow, even when it has no dates and so no status.
   const followable = !isFestivalArchived(festival) && (status === 'upcoming' || status === null);

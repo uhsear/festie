@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   AUDIT_ACTION_FILTERS,
+  bulkConfirmCopy,
   maskEmail,
   orgStatusLabel,
   summarizeBulkResults,
@@ -37,11 +38,19 @@ describe('summarizeBulkResults', () => {
   });
   it('adds the failed count', () => {
     expect(summarizeBulkResults('archive', [{ status: 'archived' }, { status: 'error' }])).toBe(
-      'Archived 1 of 2 festivals. 1 failed.',
+      'Deleted 1 of 2 festivals. 1 failed.',
     );
   });
   it('uses singular for one', () => {
     expect(summarizeBulkResults('force-logout', [{ status: 'logged_out' }])).toBe('Signed out 1 of 1 user.');
+  });
+});
+
+describe('bulkConfirmCopy', () => {
+  it('calls the bulk festival action a delete and states the 90-day limit', () => {
+    const copy = bulkConfirmCopy('archive', 2);
+    expect(copy).toMatchObject({ title: 'Delete 2 festivals?', confirmLabel: 'Delete' });
+    expect(copy.message).toContain('You can restore it from Deleted. After 90 days it is deleted permanently');
   });
 });
 

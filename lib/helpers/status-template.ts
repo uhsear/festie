@@ -98,7 +98,6 @@ export function renderStatusPage(data: any) {
     }
     .status-ok { color: var(--ds-ok); }
     .status-warning { color: var(--ds-warn); }
-    .status-critical { color: var(--ds-danger); }
     footer {
       text-align: center;
       padding-top: 20px;

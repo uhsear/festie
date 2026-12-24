@@ -3,8 +3,8 @@ import { colors, colorsDaylight } from '../tokens';
 import { GHOST_ROWS, resolveGhostToken, type GhostRowKind } from './ghostRows';
 
 describe('GHOST_ROWS', () => {
-  it('has a row for picks, crew and inbox', () => {
-    expect(Object.keys(GHOST_ROWS).sort()).toEqual(['crew', 'inbox', 'picks']);
+  it('has a row for crew and inbox', () => {
+    expect(Object.keys(GHOST_ROWS).sort()).toEqual(['crew', 'inbox']);
   });
 
   it('draws no pills, which would look like pick buttons that do nothing', () => {

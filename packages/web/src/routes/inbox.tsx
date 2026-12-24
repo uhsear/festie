@@ -82,6 +82,7 @@ export default function InboxView() {
         <EmptyState
           illustration="loadError"
           title={INBOX_COPY.error}
+          description={error === INBOX_COPY.error ? undefined : error}
           cta={{ label: INBOX_COPY.retry, onClick: () => void load() }}
         />
       )}

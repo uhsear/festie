@@ -818,9 +818,8 @@ function PicksScreen() {
       />
     ) : stats.total === 0 ? (
       <EmptyState
-        ghostRow="picks"
         title="No picks yet"
-        message="Tap the sets you want to see and they show up here."
+        message="Tap Pick on any act and it shows up here."
         action={browseAction}
         secondaryAction={{
           label: "Scan a friend's QR",

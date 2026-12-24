@@ -299,10 +299,32 @@ export default function createUsersStore(pool: Pool, utils: any) {
             [owned.id, userId],
           );
           if (heirs[0]) {
-            await client.query('UPDATE crews SET created_by = $1, updated_at = NOW() WHERE id = $2', [
-              heirs[0].user_id,
-              owned.id,
-            ]);
+            // An heir who already reformed the same source in this festival holds the crews_reform_idem_uidx
+            // key, so the inherited crew drops its link. Keep in step with retention_cleanup() (migration 135).
+            await client.query(
+              `
+  UPDATE crews
+  SET
+    created_by = $1,
+    reformed_from = CASE
+      WHEN EXISTS (
+        SELECT
+          1
+        FROM
+          crews mine
+        WHERE
+          mine.created_by = $1
+          AND mine.festival_id = crews.festival_id
+          AND mine.reformed_from = crews.reformed_from
+      ) THEN NULL
+      ELSE reformed_from
+    END,
+    updated_at = NOW()
+  WHERE
+    id = $2
+`,
+              [heirs[0].user_id, owned.id],
+            );
             await client.query("UPDATE crew_members SET role = 'owner' WHERE crew_id = $1 AND user_id = $2", [
               owned.id,
               heirs[0].user_id,

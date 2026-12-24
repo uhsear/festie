@@ -220,7 +220,15 @@ describe('pages: /join/:code', () => {
     const res = await get(inviteDeps({ throws: true }), 'ABC123');
     assert.equal(res._status, 500);
     assert.equal(res._headers['Cache-Control'], 'no-store');
-    assert.ok(res._sent.includes("This invite doesn't work"));
+  });
+
+  it('says a failed lookup is temporary and offers a retry, not that the invite is dead', async () => {
+    const res = await get(inviteDeps({ throws: true }), 'ABC123');
+    assert.ok(res._sent.includes("<title>We couldn't load this invite · Festie</title>"));
+    assert.ok(res._sent.includes("<h1>We couldn't load this invite</h1>"));
+    assert.ok(res._sent.includes('<p>Try again in a moment.</p>'));
+    assert.ok(res._sent.includes('<a href="" class="ds-cta">Try again</a>'));
+    assert.ok(!res._sent.includes("This invite doesn't work"));
   });
 
   it('applies the crew-invite-page rate limit', () => {

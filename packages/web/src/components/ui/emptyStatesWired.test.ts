@@ -12,7 +12,6 @@ describe('empty and error states are wired to EmptyState with an illustration', 
     ['routes/crew.tsx', 'illustration="offline"'],
     ['routes/crew.tsx', "illustration={offlineMode ? 'offline' : 'loadError'}"],
     ['routes/inbox.tsx', 'ghostRow="inbox"'],
-    ['routes/picks.tsx', 'ghostRow="picks"'],
     ['routes/crew.tsx', 'ghostRow="crew"'],
     ['routes/not-found.tsx', 'illustration="notFound"'],
     ['routes/plan-snapshot.tsx', 'illustration="emptyList"'],
@@ -20,6 +19,10 @@ describe('empty and error states are wired to EmptyState with an illustration', 
     const text = read(file);
     expect(text).toContain('<EmptyState');
     expect(text).toContain(illustration);
+  });
+
+  it('the empty Picks page draws no example row', () => {
+    expect(read('routes/picks.tsx')).not.toContain('ghostRow');
   });
 
   it('every error boundary renders through ErrorState', () => {

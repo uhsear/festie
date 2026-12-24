@@ -31,11 +31,11 @@ export function useScrollFade<T extends HTMLElement = HTMLDivElement>() {
     el.addEventListener('scroll', check, { passive: true });
     window.addEventListener('resize', check);
 
-    // Watch for child-list changes (e.g. stage chips added after fetch).
+    // Watch for changed children and labels (e.g. stage chips added after fetch, or a chip that starts to say "Downloading").
     let observer: MutationObserver | undefined;
     if (typeof MutationObserver !== 'undefined') {
       observer = new MutationObserver(check);
-      observer.observe(el, { childList: true, subtree: true });
+      observer.observe(el, { childList: true, characterData: true, subtree: true });
     }
     // A reflow of the row (wrap, folding panel) changes clientWidth without a window resize.
     let resizeObserver: ResizeObserver | undefined;

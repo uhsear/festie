@@ -168,6 +168,13 @@ describe('Header', () => {
       expect(screen.getByText(PAUSED)).toHaveClass('max-[480px]:sr-only');
     });
 
+    it('uses the short label from lg to 1365px too, where the tabs and SOS share the row', () => {
+      render(<Header />);
+      act(() => void vi.advanceTimersByTime(5500));
+      expect(screen.getByText('Live paused')).toHaveClass('lg:max-[1365px]:inline');
+      expect(screen.getByText(PAUSED)).toHaveClass('lg:max-[1365px]:sr-only');
+    });
+
     it('stays silent while offline, signed out, or outside a festival', () => {
       mockOffline = true;
       const { unmount } = render(<Header />);

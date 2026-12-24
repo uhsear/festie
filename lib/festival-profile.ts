@@ -39,7 +39,7 @@ export async function ensureFestivalProfile(
   reqUser: { userId: string; username: string },
   festivalId: string,
 ): Promise<EnsureFestivalProfileResult> {
-  const { config, log, getUserFestivalProfile, getUserById, getProfiles, createOpaqueId, emitter, stores } = deps;
+  const { config, log, getUserFestivalProfile, getUserById, createOpaqueId, emitter, stores } = deps;
 
   // A missing, deleted or draft festival reads as missing. Runs before the
   // existing-profile early return, so a profile left in a draft cannot be reused.
@@ -67,10 +67,8 @@ export async function ensureFestivalProfile(
     return { profile, user };
   }
 
-  // Check max profiles per festival — use countByFestival if available, else fallback
-  const festivalProfileCount = stores.profiles.countByFestival
-    ? await stores.profiles.countByFestival(festivalId)
-    : (await getProfiles()).filter((p: any) => p.festivalId === festivalId).length;
+  // Check max profiles per festival
+  const festivalProfileCount = await stores.profiles.countByFestival(festivalId);
   if (festivalProfileCount >= config.MAX_PROFILES_PER_FESTIVAL) {
     return { error: 'limit' };
   }
