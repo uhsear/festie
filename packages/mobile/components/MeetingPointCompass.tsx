@@ -29,6 +29,7 @@ import { FIND_FRIEND_COPY, LIVE_SHARE_COPY } from '@festie/shared/constants';
 import { headingFromReading, needsCalibration, smoothHeading, trackArrival, type Arrivals } from '../lib/compass';
 import { describeDirection } from '../lib/compassDirection';
 import Button from './Button';
+import FestieIcon from './FestieIcon';
 import { PlantedFlag } from './LivingFlag';
 import { useTokens, makeStyles, typeStyle, typeScaleCap, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useAnnounceIos } from '../hooks/useAnnounce';
@@ -248,7 +249,7 @@ export default function MeetingPointCompass({ target, note, subNote, planted = f
     return (
       <View style={styles.stateCard}>
         {/* hero exception: full-screen state glyph, not a token-scale icon */}
-        <Ionicons name="navigate-outline" size={t.iconSize.xl} color={t.colors.text.muted} />
+        <FestieIcon name="meet" size={t.iconSize.xl} color={t.colors.text.muted} />
         <Text style={styles.stateTitle} maxFontSizeMultiplier={typeScaleCap('title')}>{COMPASS_COPY.noCoordsTitle}</Text>
         <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {COMPASS_COPY.noCoordsBody(target.label)}

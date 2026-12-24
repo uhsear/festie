@@ -103,7 +103,7 @@ export default function SmsHandoff() {
   if (!meetingPoint && !planB) {
     return (
       <EmptyState
-        icon="location-outline"
+        icon="chatbubble-outline"
         title="No meeting point to text"
         message={readOnly ? 'This festival has ended.' : 'Set an active meeting point for your crew first, then you can text it to anyone.'}
         action={readOnly ? undefined : { label: 'Set a meeting point', onPress: () => router.push({ pathname: '/(tabs)/crew', params: { tab: 'find' } }) }}

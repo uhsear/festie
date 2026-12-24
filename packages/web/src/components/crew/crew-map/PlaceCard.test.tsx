@@ -181,6 +181,20 @@ describe('PlaceCard', () => {
     expect(share).toHaveBeenCalledWith({ text: placeShareText(stage) });
   });
 
+  it('copies the text instead when the share sheet cannot open', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const share = vi.fn().mockRejectedValue(new DOMException('x', 'NotAllowedError'));
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    renderCard();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    });
+    expect(writeText).toHaveBeenCalledWith(placeShareText(stage));
+    expect(screen.getByRole('status')).toHaveTextContent('Copied');
+  });
+
   it('calls onClose on Escape', () => {
     const props = renderCard();
     fireEvent.keyDown(document, { key: 'Escape' });

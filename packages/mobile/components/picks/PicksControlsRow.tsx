@@ -1,5 +1,6 @@
 import { View, Text } from 'react-native';
 import AppPressable from '../AppPressable';
+import FestieIcon from '../FestieIcon';
 import { Ionicons } from '@expo/vector-icons';
 import { type PicksGroupMode } from '@festie/shared/utils';
 import { useTokens, useLargeText, typeStyle, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -43,11 +44,11 @@ export default function PicksControlsRow({
           accessibilityState={{ selected: activeMode }}
           accessibilityLabel={mode === 'day' ? 'Group by day' : 'Group by priority'}
         >
-          <Ionicons
-            name={mode === 'day' ? 'calendar-clear-outline' : 'flag-outline'}
-            size={t.iconSize.xs}
-            color={activeMode ? t.colors.accent.aqua : t.colors.text.muted}
-          />
+          {mode === 'day' ? (
+            <Ionicons name="calendar-clear-outline" size={t.iconSize.xs} color={activeMode ? t.colors.accent.aqua : t.colors.text.muted} />
+          ) : (
+            <FestieIcon name="must" size={t.iconSize.xs} color={activeMode ? t.colors.accent.aqua : t.colors.text.muted} />
+          )}
           <Text
             style={[styles.segmentText, activeMode && styles.segmentTextActive]}
             maxFontSizeMultiplier={MAX_FONT_SCALE}

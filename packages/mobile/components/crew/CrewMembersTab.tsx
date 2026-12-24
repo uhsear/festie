@@ -25,6 +25,7 @@ import type { Crew, CrewMember, Festival, User } from '@festie/shared/types';
 import { useTokens, useLargeText, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import Button from '../Button';
 import AppPressable from '../AppPressable';
+import FestieIcon from '../FestieIcon';
 import TextField from '../TextField';
 import Avatar from '../Avatar';
 import EmptyState from '../EmptyState';
@@ -437,7 +438,7 @@ export default function CrewMembersTab({
                       accessibilityRole="button"
                       accessibilityLabel={crew.totem_emoji || crew.totem_name ? 'Edit crew totem' : crewCopy.addTotem}
                     >
-                      <Ionicons name="flag-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+                      <FestieIcon name="crew" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                       <Text style={styles.overlapToggleText}>
                         {crew.totem_emoji || crew.totem_name ? 'Edit crew totem' : crewCopy.addTotem}
                       </Text>

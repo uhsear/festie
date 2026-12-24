@@ -73,6 +73,12 @@
     border-color: var(--color-border-light);
   }
 }
+/* Without a clip margin, content-visibility cuts the glow to four coloured corners (see routes/cards.tsx). */
+@supports not (overflow-clip-margin: 24px) {
+  .card-grid .set-card {
+    box-shadow: none;
+  }
+}
 .card-grid .set-card-click-target:focus-visible {
   outline: 2px solid var(--color-accent-aqua);
   outline-offset: -3px;

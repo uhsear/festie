@@ -113,44 +113,38 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     [removeToast],
   );
 
-  const toast = useCallback(
-    (message: string, type: ToastType = 'info', duration?: number) => {
-      // A sentence about a failure needs longer than 3 s to read; matches the mobile store.
-      duration ??= type === 'error' || type === 'warning' ? 5000 : 3000;
+  const push = useCallback(
+    (fields: Pick<Toast, 'message' | 'type' | 'onUndo'> & { duration: number }, spokenText: string) => {
       const id = `${Date.now()}-${Math.random()}`;
-      const newToast: Toast = { id, message, type, duration, createdAt: Date.now() };
+      const newToast: Toast = { ...fields, id, createdAt: Date.now() };
 
       setToasts((prev) => {
         const { list, evicted } = capToasts(prev, newToast);
         evicted.forEach(clearTimer); // an evicted toast must not leave its timer behind
         return list;
       });
-      announce(message, type);
+      announce(spokenText, fields.type);
 
-      if (duration > 0) {
-        scheduleRemoval(id, duration);
+      if (fields.duration > 0) {
+        scheduleRemoval(id, fields.duration);
       }
     },
     [scheduleRemoval, announce, clearTimer],
   );
 
-  const toastUndo = useCallback(
-    (message: string, onUndo: () => void, duration = UNDO_WINDOW_MS) => {
-      const id = `${Date.now()}-${Math.random()}`;
-      const newToast: Toast = { id, message, type: 'info', duration, onUndo, createdAt: Date.now() };
-
-      setToasts((prev) => {
-        const { list, evicted } = capToasts(prev, newToast);
-        evicted.forEach(clearTimer);
-        return list;
-      });
-      announce(`${message.replace(/\.$/, '')}. ${UNDO_SHORTCUT_HINT}`, 'info');
-
-      if (duration > 0) {
-        scheduleRemoval(id, duration);
-      }
+  const toast = useCallback(
+    (message: string, type: ToastType = 'info', duration?: number) => {
+      // A sentence about a failure needs longer than 3 s to read; matches the mobile store.
+      duration ??= type === 'error' || type === 'warning' ? 5000 : 3000;
+      push({ message, type, duration }, message);
     },
-    [scheduleRemoval, announce, clearTimer],
+    [push],
+  );
+
+  const toastUndo = useCallback(
+    (message: string, onUndo: () => void, duration = UNDO_WINDOW_MS) =>
+      push({ message, type: 'info', duration, onUndo }, `${message.replace(/\.$/, '')}. ${UNDO_SHORTCUT_HINT}`),
+    [push],
   );
 
   const toastError = useCallback(

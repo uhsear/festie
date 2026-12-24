@@ -1,4 +1,4 @@
-import { Footprints, MapPin } from 'lucide-react';
+import { Footprints } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useFestival } from '@festie/shared/hooks';
 import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
@@ -14,6 +14,7 @@ import { useStageColor } from '../../hooks/useStageColor';
 import StageBadge from '../ui/StageBadge';
 import PriorityIcon, { PRIORITY_COLOR } from '../ui/PriorityIcon';
 import ArtistName, { RowOpenButton } from './ArtistName';
+import { CONCEPT_ICON } from '../../lib/conceptIcons';
 
 interface MyDayListProps {
   myDay: MyDay;
@@ -89,7 +90,7 @@ export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading,
         key={item.key}
         className="mb-2 flex items-center gap-x-3 rounded-lg border border-border px-4 py-3 text-sm"
       >
-        <MapPin className="w-4 h-4 shrink-0 text-accent-aqua" aria-hidden="true" />
+        <CONCEPT_ICON.meetUp className="w-4 h-4 shrink-0 text-accent-aqua" aria-hidden="true" />
         <span className="flex-1 min-w-0">
           <span className="font-semibold">{COPY.myDay.meet(item.label)}</span>
           {item.location && <span className="text-text-muted"> · {item.location}</span>}

@@ -23,13 +23,14 @@ import type { Priority } from '@festie/shared/types';
 import CrewFacesRow from '../components/crew/CrewFacesRow';
 import CrewTopPicksCard, { CARD_HEADER, CARD_ICON, CARD_TITLE, CrewMixList, openSetInPlace, PILL_LINK } from '../components/crew/CrewTopPicksCard';
 import FreshnessChip from '../components/features/FreshnessChip';
+import { CONCEPT_ICON } from '../lib/conceptIcons';
 import EmptyState from '../components/ui/EmptyState';
 import Button from '../components/ui/Button';
 import PriorityIcon from '../components/ui/PriorityIcon';
 import CrewPlanSkeleton from '../components/ui/skeletons/CrewPlanSkeleton';
 import { Card } from '../components/ui/Card';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import { Check, MapPin, Home, CalendarClock, ArrowLeft, Sparkles, Vote, Navigation } from 'lucide-react';
+import { Check, Home, CalendarClock, ArrowLeft, Sparkles, Vote, Navigation } from 'lucide-react';
 
 // The plan renders from the persisted cache first (useCrewHub reads the stores),
 // then refreshes statuses, meeting points and polls. It shows the user's crew of the
@@ -184,7 +185,7 @@ function CrewPlanContent() {
             {showMeetUp && (
               <section className="pb-4 last:pb-0" aria-labelledby="plan-meetup-heading">
                 <Card.Header className={CARD_HEADER}>
-                  <MapPin className={CARD_ICON} aria-hidden="true" />
+                  <CONCEPT_ICON.meetUp className={CARD_ICON} aria-hidden="true" />
                   <h2 id="plan-meetup-heading" className={CARD_TITLE}>Meet up</h2>
                 </Card.Header>
                 <Card.Body>

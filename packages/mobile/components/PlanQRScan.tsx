@@ -23,6 +23,7 @@ import type { FestivalSet, Priority } from '@festie/shared/types';
 import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import Button from './Button';
+import FestieIcon from './FestieIcon';
 import EmptyState from './EmptyState';
 import LoadingState from './LoadingState';
 import { ArtistNameRuns } from './ArtistName';
@@ -366,15 +367,14 @@ export default function PlanQRScan() {
         {meetingTarget && !meetingAdded ? (
           <Button
             label={`Add meeting point to ${meetingTarget.name}`}
-            icon="location-outline"
             variant="secondary"
             onPress={() => void onAddMeeting()}
           />
         ) : null}
-        {meetingAdded ? <SummaryRow icon="location" label="Meeting point added to your crew" /> : null}
+        {meetingAdded ? <SummaryRow label="Meeting point added to your crew" /> : null}
         <Button label="Not now" variant="ghost" onPress={reset} />
 
-        {snapshot.meetingPoint ? <SummaryRow icon="location" label={`Meet at ${snapshot.meetingPoint.label}`} /> : null}
+        {snapshot.meetingPoint ? <SummaryRow label={`Meet at ${snapshot.meetingPoint.label}`} /> : null}
         {planB ? <Text style={styles.honest}>{planBLine(planB)}</Text> : null}
 
         {n > 0 ? (
@@ -413,7 +413,7 @@ export default function PlanQRScan() {
         ) : (
           <Button label="Undo" icon="arrow-undo-outline" variant="secondary" onPress={() => void onUndo()} />
         )}
-        {meetingAdded ? <SummaryRow icon="location" label="Meeting point added to your crew" /> : null}
+        {meetingAdded ? <SummaryRow label="Meeting point added to your crew" /> : null}
         <Button label="View my picks" variant="secondary" onPress={() => router.navigate('/(tabs)/picks')} />
 
         <Text style={styles.honest}>
@@ -465,12 +465,13 @@ export default function PlanQRScan() {
   );
 }
 
-function SummaryRow({ icon, label, muted }: { icon: keyof typeof Ionicons.glyphMap; label: string; muted?: boolean }) {
+/** A line about a meeting point, under its flag. */
+function SummaryRow({ label, muted }: { label: string; muted?: boolean }) {
   const t = useTokens();
   const styles = useStyles();
   return (
     <View style={styles.summaryRow}>
-      <Ionicons name={icon} size={t.iconSize.sm} color={muted ? t.colors.text.muted : t.colors.accent.aqua} />
+      <FestieIcon name="meet" size={t.iconSize.sm} color={muted ? t.colors.text.muted : t.colors.accent.aqua} />
       <Text style={[styles.summaryText, muted && styles.summaryMuted]}>{label}</Text>
     </View>
   );

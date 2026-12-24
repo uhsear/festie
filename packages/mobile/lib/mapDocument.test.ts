@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { festieIconParts } from '@festie/shared/brand';
 import { colors, colorsDaylight, durationSpatial } from '@festie/shared/tokens';
 import { AMENITY_ICON_STROKE, amenityDiscsToKeep, amenityIconPath, shadeForDaylight, type MapPin } from '@festie/shared/utils';
 import { buildMapHtml } from './mapDocument';
@@ -596,6 +597,14 @@ describe('map document meeting point', () => {
     expect(rule).toContain(`background: var(--festie-aqua); color: ${ink};`);
     expect(rule).toContain('border-radius: 8px');
     expect(html).not.toContain('--festie-coral');
+  });
+
+  it('draws the shared meeting flag on the marker, not the old pennant', () => {
+    const html = VARIANTS[0]![1];
+    const parts = festieIconParts('meet', true);
+    expect(parts.length).toBeGreaterThan(0);
+    for (const { d } of parts) expect(html).toContain(d);
+    expect(html).not.toContain('M6 21V4h13l-4 4.5 4 4.5H6');
   });
 });
 

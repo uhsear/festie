@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { renderWithQueryClient } from '../test-utils';
 import { COPY } from '@festie/shared/constants';
 
@@ -12,6 +12,11 @@ const mocks = vi.hoisted(() => ({
   current: { id: 'cur', name: 'Current Fest' } as { id: string; name: string } | null,
   festivalError: null as string | null,
   archived: false as boolean | undefined,
+  festivals: [] as Array<{ id: string; slug?: string }>,
+  toBlob: vi.fn(async (_node: HTMLElement, _options: object) => new Blob(['png'])),
+  saveBlob: vi.fn(),
+  toast: vi.fn(),
+  toastError: vi.fn(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -34,7 +39,9 @@ vi.mock('@festie/shared/stores', () => {
       return mocks.festivalError;
     },
     isLoading: false,
-    festivals: [] as Array<{ id: string; slug?: string }>,
+    get festivals() {
+      return mocks.festivals;
+    },
     activeCrew: null,
     selectCrew: vi.fn(),
     wrapShowHandle: true,
@@ -63,12 +70,18 @@ vi.mock('../components/ui/skeletons/WrapSkeleton', () => ({ default: () => <div>
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
-vi.mock('../components/wrap/WrapCarousel', () => ({ default: () => <div>carousel</div> }));
+vi.mock('../components/wrap/WrapCarousel', () => ({
+  default: ({ onShare }: { onShare: (node: HTMLElement, index: number) => void }) => (
+    <button type="button" onClick={() => onShare(document.createElement('div'), 0)}>carousel</button>
+  ),
+}));
+vi.mock('html-to-image', () => ({ toBlob: mocks.toBlob }));
+vi.mock('../lib/downloadExport', () => ({ saveBlob: mocks.saveBlob }));
 vi.mock('../components/wrap/WrapHero', () => ({
   default: ({ value, label }: { value: number; label: string }) => <p data-testid="wrap-hero">{`${value} ${label}`}</p>,
 }));
 vi.mock('../hooks/useRovingTabs', () => ({ useRovingTabs: () => undefined }));
-vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
+vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: mocks.toast, toastError: mocks.toastError }) }));
 
 import WrapPage from './wrap';
 import '@/test-a11y';
@@ -86,6 +99,8 @@ const response = {
   crew: null,
 };
 
+const FULL_SIZE = { width: 1080, height: 1920, pixelRatio: 2 };
+
 describe('WrapPage', () => {
   beforeEach(() => {
     mocks.get.mockReset();
@@ -97,6 +112,11 @@ describe('WrapPage', () => {
     mocks.current = { id: 'cur', name: 'Current Fest' };
     mocks.festivalError = null;
     mocks.archived = false;
+    mocks.festivals = [];
+    mocks.toBlob.mockClear();
+    mocks.saveBlob.mockClear();
+    mocks.toast.mockClear();
+    mocks.toastError.mockClear();
   });
 
   it('shows the festival load error with no festival when the list failed to load', () => {
@@ -398,6 +418,54 @@ describe('WrapPage', () => {
     it('opens the crew album from a link', async () => {
       await openWith({}, { photoAlbumUrl: 'https://photos.example/a' });
       expect(screen.getByRole('link', { name: 'Open the photo album' }).getAttribute('href')).toBe('https://photos.example/a');
+    });
+
+    it('saves the crew poster at full size', async () => {
+      await openWith({ setsSeenTogether: seen });
+      fireEvent.click(screen.getByRole('button', { name: 'Share Crew Wrap' }));
+      await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('Saved to downloads', 'success'));
+      expect(mocks.toBlob.mock.calls[0]![1]).toMatchObject(FULL_SIZE);
+      expect(mocks.saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'festie-crew-wrap-c1.png');
+    });
+  });
+
+  describe('sharing a card', () => {
+    const shareCard = async () => {
+      mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
+      renderPage();
+      fireEvent.click(await screen.findByText('carousel'));
+    };
+    const setShare = (share: ReturnType<typeof vi.fn>) => Object.assign(navigator, { share, canShare: () => true });
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'share');
+      Reflect.deleteProperty(navigator, 'canShare');
+    });
+
+    it('saves it at full size when files cannot be shared', async () => {
+      await shareCard();
+      await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('Saved to downloads', 'success'));
+      expect(mocks.toBlob.mock.calls[0]![1]).toMatchObject(FULL_SIZE);
+      expect(mocks.saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'festie-wrap-past1-1.png');
+    });
+
+    it('sends the festival link with it and shows no toast', async () => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      setShare(share);
+      mocks.festivals = [{ id: 'past1', slug: 'past-fest' }];
+      await shareCard();
+      await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+      expect(share.mock.calls[0]![0].url).toContain('/f/past-fest?ref=share-wrap');
+      expect(mocks.toast).not.toHaveBeenCalled();
+    });
+
+    it('stays quiet when the share sheet is dismissed', async () => {
+      const share = vi.fn().mockRejectedValue(new DOMException('x', 'AbortError'));
+      setShare(share);
+      await shareCard();
+      await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+      await act(async () => {});
+      expect(mocks.toast).not.toHaveBeenCalled();
+      expect(mocks.toastError).not.toHaveBeenCalled();
     });
   });
 });

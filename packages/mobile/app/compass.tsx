@@ -40,6 +40,7 @@ import EmptyState from '../components/EmptyState';
 import AppPressable from '../components/AppPressable';
 import PeerNudge from '../components/PeerNudge';
 import MeetingPointCompass, { type MeetingPointTarget } from '../components/MeetingPointCompass';
+import FestieIcon from '../components/FestieIcon';
 
 /** Parse a route param that may be string | string[] | undefined into a finite number. */
 function paramNumber(v: string | string[] | undefined): number {
@@ -203,7 +204,7 @@ export default function CompassScreen() {
                         <Text style={styles.dotText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{getInitials(c.label)}</Text>
                       </View>
                     ) : (
-                      <Ionicons name="location-outline" size={iconSize.md} color={t.colors.text.secondary} />
+                      <FestieIcon name="meet" size={iconSize.md} color={t.colors.text.secondary} />
                     )}
                     <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                       {c.label}

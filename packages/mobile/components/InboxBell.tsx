@@ -36,7 +36,7 @@ export default function InboxBell() {
   );
 }
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles((t) => ({
   hit: {
     minWidth: 44,
     minHeight: 44,
@@ -45,7 +45,9 @@ const useStyles = makeStyles(() => ({
   },
   countBadge: {
     position: 'absolute',
-    top: -6,
-    right: -10,
+    top: -8,
+    // From the left, so "9+" grows away from the bell. Opaque, because the bell would show through the tint.
+    left: 12,
+    backgroundColor: t.colors.bg.primary,
   },
 }));

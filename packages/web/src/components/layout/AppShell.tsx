@@ -156,7 +156,9 @@ function SetSheet() {
 
 /** The artist sheet, apart from the shell for the same reason as SetSheet. */
 function ArtistSheet() {
-  const ArtistSheetHost = lazyArtistSheet.useLazyMount(useArtistSheetStore((s) => s.isOpen));
+  const isOpen = useArtistSheetStore((s) => s.isOpen);
+  // A failed load also closes, so the next tap on an artist tries again.
+  const ArtistSheetHost = lazyArtistSheet.useLazyMount(isOpen, () => useArtistSheetStore.getState().close());
   return ArtistSheetHost && <ArtistSheetHost />;
 }
 

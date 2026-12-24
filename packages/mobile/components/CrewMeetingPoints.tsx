@@ -38,6 +38,7 @@ import AppPressable from './AppPressable';
 import Button from './Button';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
+import FestieIcon from './FestieIcon';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
 import RowActions from './RowActions';
@@ -73,6 +74,12 @@ interface CrewMeetingPointsProps {
   onEmptyChange?: (empty: boolean) => void;
   /** Width of the column that holds the list; without it, the list spans the window. */
   columnWidth?: number | null;
+}
+
+/** The sign of a meeting point type. The meet-up flag is drawn, the rest are Ionicons. */
+function KindIcon({ icon, size, color }: { icon: (typeof MEETING_POINT_KINDS)[number]['icon']; size: number; color: string }) {
+  if (icon === 'meetUp') return <FestieIcon name="meet" size={size} color={color} />;
+  return <Ionicons name={CONCEPT_IONICON[icon]} size={size} color={color} />;
 }
 
 /** A meeting point is navigable by the compass only if it carries finite coords. */
@@ -604,8 +611,8 @@ export default function CrewMeetingPoints({
               accessibilityState={{ selected: active }}
               accessibilityLabel={`Meeting point type ${entry.label}`}
             >
-              <Ionicons
-                name={CONCEPT_IONICON[entry.icon]}
+              <KindIcon
+                icon={entry.icon}
                 size={t.iconSize.xs}
                 color={active ? t.colors.accent.aqua : t.colors.text.secondary}
               />

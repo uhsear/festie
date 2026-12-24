@@ -87,6 +87,7 @@ import { initialRecovery, loadTimeoutMs, reduceRecovery } from '../lib/mapLoadRe
 import type { RecoveryEvent } from '../lib/mapLoadRecovery';
 import { compassHref, peerCompassHref } from '../lib/dayOfRoutes';
 import AmenityIcon from './AmenityIcon';
+import FestieIcon from './FestieIcon';
 import Button from './Button';
 import EmptyState from './EmptyState';
 import EndFade, { useScrollMore } from './EndFade';
@@ -331,6 +332,12 @@ function PursueNudge({ crewId, userId, name }: { crewId: string; userId: string;
 
 function sosHasFix(s: SosEntry): boolean {
   return !!s.position && Number.isFinite(s.position.lat) && Number.isFinite(s.position.lng);
+}
+
+/** The add button's sign: the meeting flag, or a cross while the next tap places the point. */
+function DropPinIcon({ placing, size, color }: { placing: boolean; size: number; color: string }) {
+  if (placing) return <Ionicons name="close" size={size} color={color} />;
+  return <FestieIcon name="meet" size={size} color={color} />;
 }
 
 export default function OfflineMap({
@@ -1775,9 +1782,9 @@ export default function OfflineMap({
           const name = `Meeting point: ${pin.label}${pin.sublabel ? ', ' + pin.sublabel : ''}`;
           const body = (
             <>
-              {/* Aqua, not coral: a meeting-point pin is a neutral location cue;
+              {/* Aqua, not coral: a meeting point is a neutral location cue;
                   coral is danger/SOS-only per the one-accent rule. */}
-              <Ionicons name="location" size={iconSize.action} color={t.colors.accent.aqua} />
+              <FestieIcon name="meet" size={iconSize.action} color={t.colors.accent.aqua} solid />
               <View style={styles.rowBody}>
                 <Text style={styles.rowLabel}>{pin.label}</Text>
                 {pin.sublabel ? <Text style={styles.rowSub}>{pin.sublabel}</Text> : null}
@@ -1812,7 +1819,7 @@ export default function OfflineMap({
               accessibilityLabel={`Meeting point: ${p.label}${p.location ? ', ' + p.location : ''}`}
               accessibilityHint="No coordinates pinned"
             >
-              <Ionicons name="location-outline" size={iconSize.action} color={t.colors.text.muted} />
+              <FestieIcon name="meet" size={iconSize.action} color={t.colors.text.muted} />
               <View style={styles.rowBody}>
                 <Text style={styles.rowLabel}>{p.label}</Text>
                 {p.location ? <Text style={styles.rowSub}>{p.location}</Text> : null}
@@ -1934,7 +1941,7 @@ export default function OfflineMap({
               <View style={styles.emptyBlock}>
                 {/* One-off 32px: sits between iconSize.lg (24) and .xl (48) — neither
                     token fits this empty-state glyph without a visible size jump. */}
-                <Ionicons name="location-outline" size={t.iconSize.lg} color={t.colors.text.muted} />
+                <FestieIcon name="meet" size={t.iconSize.lg} color={t.colors.text.muted} />
                 <Text style={styles.emptyTitle}>No meeting points yet</Text>
                 <Text style={styles.emptyMsg}>
                   Add a meeting point with a location in the Crew tab and it'll show here.
@@ -2072,8 +2079,8 @@ export default function OfflineMap({
               accessibilityHint={placing ? undefined : PLACEMENT_HINT}
               accessibilityState={{ selected: placing }}
             >
-              <Ionicons
-                name={placing ? 'close' : 'location-outline'}
+              <DropPinIcon
+                placing={placing}
                 size={placing ? t.iconSize.sm : t.iconSize.md}
                 color={placing ? t.colors.text.onLightAccent : t.colors.accent.aqua}
               />
@@ -2082,7 +2089,7 @@ export default function OfflineMap({
                   Cancel
                 </Text>
               ) : (
-                // A bare pin beside the crosshair would read as a second "find me".
+                // A bare flag would not say that the button adds a meeting point.
                 <Ionicons name="add" size={t.iconSize.xs} color={t.colors.accent.aqua} style={styles.dropPinBadge} />
               )}
             </AppPressable>

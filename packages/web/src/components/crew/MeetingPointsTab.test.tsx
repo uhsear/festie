@@ -26,8 +26,7 @@ vi.mock('lucide-react', () => ({
   List: () => <span data-testid="list-icon" />,
   // 055: daily-recurrence toggle + badge.
   Repeat: () => <span data-testid="repeat-icon" />,
-  // Meeting-point kind icons, via CONCEPT_ICON (lib/conceptIcons.ts, which imports all eight).
-  Flag: () => <span data-testid="flag-icon" />,
+  // Meeting-point kind icons, via CONCEPT_ICON (lib/conceptIcons.ts, which imports seven; FestieIcon draws the meeting flag).
   AlertTriangle: () => <span data-testid="alert-triangle-icon" />,
   Home: () => <span data-testid="home-icon" />,
   Gift: () => <span data-testid="gift-icon" />,
@@ -515,6 +514,14 @@ describe('MeetingPointsTab', () => {
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
     await user.click(screen.getByRole('tab', { name: /Map/ }));
     expect(await screen.findByTestId('map-festival')).toHaveTextContent('none');
+  });
+
+  it('draws the meeting flag on the add button', async () => {
+    const user = userEvent.setup();
+    render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    await user.click(screen.getByRole('tab', { name: /Map/ }));
+    const button = screen.getByRole('button', { name: 'Add meeting point here' });
+    expect(button.querySelector('[data-icon="meet"]')).not.toBeNull();
   });
 
   it('adds a meeting point from a map click', async () => {

@@ -46,11 +46,12 @@ import { accountSectionStyles } from './account/styles';
  * never depend on push. The other types gate what reaches the inbox and the
  * user's other devices too, so they stay usable while push is off here.
  */
-const ROW_ICONS: Record<NotificationBoolKey, keyof typeof Ionicons.glyphMap> = {
+// 'meet' is the drawn meeting flag, not an Ionicons name.
+const ROW_ICONS: Record<NotificationBoolKey, keyof typeof Ionicons.glyphMap | 'meet'> = {
   setReminders: 'alarm-outline',
   scheduleChanges: 'calendar-outline',
   crewUpdates: 'people-outline',
-  crewMeetingPoints: 'location-outline',
+  crewMeetingPoints: 'meet',
   crewPolls: 'stats-chart-outline',
   crewMoney: 'wallet-outline',
   crewRides: 'car-outline',

@@ -46,6 +46,32 @@ describe('captureAndShareImage', () => {
     });
     await expect(captureAndShareImage(document.createElement('div'), OPTS)).resolves.toBe('cancelled');
   });
+
+  describe('the link', () => {
+    const shareWith = async (opts: Parameters<typeof captureAndShareImage>[1]) => {
+      const share = vi.fn(async (_data: ShareData) => undefined);
+      toBlob.mockResolvedValue(new Blob(['a']));
+      Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+      Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+      await expect(captureAndShareImage(document.createElement('div'), opts)).resolves.toBe('shared');
+      return share.mock.calls[0]![0];
+    };
+
+    it('passes text and url to the share sheet with the image', async () => {
+      const link = { text: 'EDC on Festie', url: 'https://festie.us/f/edc?ref=share-wrap' };
+      const arg = await shareWith({ ...OPTS, link });
+      expect(arg.title).toBe('X');
+      expect(arg.text).toBe(link.text);
+      expect(arg.url).toBe(link.url);
+      expect(arg.files).toHaveLength(1);
+    });
+
+    it('shares the image alone when no link is given', async () => {
+      const arg = await shareWith(OPTS);
+      expect(arg.url).toBeUndefined();
+      expect(arg.text).toBeUndefined();
+    });
+  });
 });
 
 describe('captureAndShareImages', () => {

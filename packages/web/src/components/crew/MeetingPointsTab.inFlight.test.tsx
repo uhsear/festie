@@ -134,6 +134,22 @@ describe('MeetingPointsTab edit saved offline', () => {
     // The Edit button is gone, so focus goes to its row.
     await waitFor(() => expect(document.getElementById('meeting-point-m1')).toHaveFocus());
   });
+
+  it('keeps focus on the row when the frame runs before the row has lost its Edit button', async () => {
+    serve(serverPoint('m1', 'Old'));
+    vi.spyOn(api, 'put').mockResolvedValue({ label: 'New', _optimistic: true } as never);
+    renderWithQueryClient(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit meeting point Old' }));
+    fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'New' } });
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => {
+      run(0);
+      return 0;
+    });
+    fireEvent.submit(screen.getByLabelText('Label').closest('form')!);
+
+    expect(await screen.findByText('Not sent yet')).toBeInTheDocument();
+    expect(document.getElementById('meeting-point-m1')).toHaveFocus();
+  });
 });
 
 describe('MeetingPointsTab with downloaded points and no earlier visit', () => {

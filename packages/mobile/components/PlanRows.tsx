@@ -6,6 +6,7 @@ import { artistDisplayName, formatTime, fmtDurationMinutes, reminderBeforeLabel 
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { priorityColor } from '../lib/priorityColor';
 import PriorityIcon from './PriorityIcon';
+import FestieIcon from './FestieIcon';
 import AppPressable from './AppPressable';
 import ArtistName, { artistOpenActions } from './ArtistName';
 
@@ -44,7 +45,7 @@ export function MeetRow({ label, location, timeLabel }: { label: string; locatio
   const title = COPY.myDay.meet(label);
   return (
     <View style={styles.meetRow} accessible accessibilityLabel={`${title}, ${location}, ${timeLabel}`}>
-      <Ionicons name="location-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+      <FestieIcon name="meet" size={t.iconSize.sm} color={t.colors.accent.aqua} />
       <View style={styles.rowMain}>
         <Text style={styles.rowTitle} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
           {title}

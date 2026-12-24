@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle, ChevronRight, Compass, Home, MapPin, Users } from 'lucide-react';
+import { AlertCircle, ChevronRight, Compass, Home, Users } from 'lucide-react';
 import { COPY, wrapUpBalanceLine } from '@festie/shared/constants';
 import {
   fmtMeetingWhen,
@@ -13,6 +13,7 @@ import Avatar from '../ui/Avatar';
 import Button from '../ui/Button';
 import ReformCrewButton from '../crew/ReformCrewButton';
 import { cn } from '@/lib/utils';
+import { CONCEPT_ICON } from '@/lib/conceptIcons';
 
 // The first screenful answers "where is my crew"; the full list is one tap away.
 const MAX_ROWS = 5;
@@ -136,7 +137,7 @@ interface MeetProps {
 
 /** The active meeting point, or Home Base, as one tappable row. */
 export function MeetNowCard({ meet, nowMs, timeZone, onOpenMeet }: MeetProps) {
-  const Icon = meet?.kind === 'home-base' ? Home : MapPin;
+  const Icon = meet?.kind === 'home-base' ? Home : CONCEPT_ICON.meetUp;
   let when: string | null = null;
   if (meet?.atMs) {
     when = fmtMeetingWhen(meet.atMs, nowMs, timeZone);

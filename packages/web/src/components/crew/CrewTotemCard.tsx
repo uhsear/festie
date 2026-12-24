@@ -4,7 +4,8 @@ import { crewCopy } from '@festie/shared/utils/crewManage';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
-import { Flag, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
+import FestieIcon from '../ui/FestieIcon';
 import { inputBase } from '../../lib/styles';
 
 // Server caps: totem_name ≤ 40, totem_emoji ≤ 16 (see CreateCrewRequest /
@@ -90,7 +91,7 @@ export default function CrewTotemCard({ crewId, totemName, totemEmoji, isOwner, 
       >
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
-            <Flag className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
+            <FestieIcon name="crew" className="w-4 h-4 text-accent-aqua" />
             Crew totem
           </h3>
           <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={() => setEditing(false)} />
@@ -156,7 +157,7 @@ export default function CrewTotemCard({ crewId, totemName, totemEmoji, isOwner, 
   const body = (
     <div className="flex items-center gap-3">
       <span className="text-2xl leading-none flex-shrink-0" aria-hidden="true">
-        {totemEmoji || <Flag className="w-6 h-6" />}
+        {totemEmoji || <FestieIcon name="crew" className="w-6 h-6" />}
       </span>
       <div className="min-w-0 flex-1">
         <p className="type-caption text-text-muted leading-none">

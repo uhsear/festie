@@ -41,6 +41,7 @@ import type { ThemePreference } from '@festie/shared/stores';
 import { AMENITY_DISC_PX, AMENITY_ICON_STROKE, DAYLIGHT_SHADE, MAP_COPY, OPENFREEMAP_HOST } from '@festie/shared/utils';
 import { inkOnFill } from './inkOnFill';
 import { safeJsonForScript } from './webviewBridge';
+import { festieIconParts } from '@festie/shared/brand/icons';
 import {
   MAPLIBRE_CSS_SRC,
   MAPLIBRE_JS_SRC,
@@ -48,6 +49,9 @@ import {
   MAPLIBRE_WORKER_SRC,
   PMTILES_JS_SRC,
 } from '../vendor/mapRuntime';
+
+// The meeting flag as one path: the map's iconSvg draws a single `d`.
+const MEET_FLAG_PATH = festieIconParts('meet', true).map((part) => part.d).join('');
 
 // The basemap style is CHOSEN by the shared `pickMapStyle` (Phase 3A) and
 // templated into buildMapHtml per-festival: a festival with an offline PMTiles
@@ -563,7 +567,7 @@ export function buildMapHtml(
       pins.forEach(function (p) {
         var el = document.createElement('div');
         el.className = 'festie-marker';
-        el.appendChild(iconSvg('M6 21V4h13l-4 4.5 4 4.5H6', '16', 'currentColor', '2.5'));
+        el.appendChild(iconSvg('${MEET_FLAG_PATH}', '16', 'currentColor', '1.75'));
         // A crew wrote this name: textContent only, never parsed as HTML.
         var tag = document.createElement('span');
         tag.className = 'festie-marker-tag';

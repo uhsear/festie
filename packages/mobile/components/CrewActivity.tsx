@@ -23,6 +23,7 @@ import { markActivityFeedMounted } from '../lib/activityFeedMounted';
 import { festivalForCrew } from '../lib/crewFestival';
 import Button from './Button';
 import AppPressable from './AppPressable';
+import FestieIcon from './FestieIcon';
 import LiveText from './LiveText';
 import { Skeleton } from './Skeleton';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
@@ -37,6 +38,7 @@ const COLLAPSED_LIMIT = 8;
 
 type IconName = keyof typeof Ionicons.glyphMap;
 // One icon per event type, so the feed scans without reading (join vs. spend vs. removal).
+// Meeting point events are not listed: they draw the meeting flag.
 const ACTIVITY_ICON: Record<string, IconName> = {
   'member-joined': 'person-add',
   'member-left': 'exit-outline',
@@ -44,7 +46,6 @@ const ACTIVITY_ICON: Record<string, IconName> = {
   'owner-changed': 'ribbon-outline',
   'battery-low': 'battery-dead-outline',
   'poll-closed': 'checkmark-done',
-  'meeting-point-updated': 'location',
   expense_settled: 'checkmark-done',
   'packing-created': 'bag-outline',
   'ride-created': 'car-outline',
@@ -55,8 +56,6 @@ const ACTIVITY_ICON: Record<string, IconName> = {
   'expense-deleted': 'trash-outline',
   'expense-settled': 'checkmark-done',
   'home-base-updated': 'home-outline',
-  'meeting-point-added': 'location',
-  'meeting-point-removed': 'location-outline',
   'crew-updated': 'pencil-outline',
   sos_raised: 'alert-circle',
   sos_cleared: 'shield-checkmark-outline',
@@ -207,13 +206,22 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
           return (
             <Animated.View key={it.id} entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)} style={[styles.row, idx === visible.length - 1 && styles.rowLast]}>
               <View style={styles.iconColumn} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Ionicons
-                  name={ACTIVITY_ICON[it.type] ?? 'ellipse-outline'}
-                  size={t.iconSize.sm}
-                  color={
-                    it.type === 'sos_raised' ? t.colors.accent.coral : it.type === 'battery-low' ? t.colors.accent.amber : t.colors.text.secondary
-                  }
-                />
+                {it.type.startsWith('meeting-point-') ? (
+                  <FestieIcon
+                    name="meet"
+                    size={t.iconSize.sm}
+                    color={it.type === 'meeting-point-removed' ? t.colors.text.muted : t.colors.text.secondary}
+                    solid={it.type !== 'meeting-point-removed'}
+                  />
+                ) : (
+                  <Ionicons
+                    name={ACTIVITY_ICON[it.type] ?? 'ellipse-outline'}
+                    size={t.iconSize.sm}
+                    color={
+                      it.type === 'sos_raised' ? t.colors.accent.coral : it.type === 'battery-low' ? t.colors.accent.amber : t.colors.text.secondary
+                    }
+                  />
+                )}
               </View>
               <View style={styles.info}>
                 {/* One stop for who, what and when; the Show on map button stays its own element. */}
