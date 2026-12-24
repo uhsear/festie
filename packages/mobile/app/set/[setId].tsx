@@ -46,6 +46,7 @@ import { ensureSetFestivalLoaded, mapErrorToUserMessage } from '@festie/shared/s
 import {
   formatSetTimeRange,
   formatSetWhen,
+  spokenSetTimeRange,
   reminderNoteSummary,
   primarySpotifyArtist,
   spotifyAttributionFor,
@@ -395,6 +396,7 @@ export default function SetDetailScreen() {
   // Live, soon, upcoming and ended all ride the badge beside the stage pill, so the line carries only the time.
   const whenLine = set ? formatSetWhen(set, days, null) : '';
   const timeRange = (set && formatSetTimeRange(set)) || COPY.tba.time;
+  const spokenWhen = whenLine.replace(timeRange, (set && spokenSetTimeRange(set)) || timeRange);
   // Shown with no-break spaces, so a narrow line wraps between the date and the time, never inside the time.
   const unbrokenRange = timeRange.replaceAll(' ', '\u00A0');
   const badgeStatus =
@@ -750,7 +752,7 @@ export default function SetDetailScreen() {
           </View>
         </View>
         {/* Its own line: beside the buttons a time would break in the middle. */}
-        <View accessible accessibilityLabel={nameScrolledOff ? `${artistName}, ${whenLine}` : whenLine}>
+        <View accessible accessibilityLabel={nameScrolledOff ? `${artistName}, ${spokenWhen}` : spokenWhen}>
           {/* Both lines stay laid out, one over the other, so the header keeps its height and the content never jumps. */}
           <Animated.Text style={[styles.time, dateLineStyle]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {whenLine.replace(timeRange, unbrokenRange)}
@@ -816,7 +818,7 @@ export default function SetDetailScreen() {
               {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
             </View>
           </View>
-          {spotifyAttribution ? <SpotifyAttribution href={spotifyAttribution.href} /> : null}
+          {spotifyAttribution ? <SpotifyAttribution pill href={spotifyAttribution.href} /> : null}
           {/* Only for something of the user's own that is locked; otherwise the Ended badge says enough. */}
           {readOnly && ((canPick && myPick) || personal.value) ? (
             <Text style={styles.statusText} accessibilityLiveRegion="polite">

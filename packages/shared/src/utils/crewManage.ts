@@ -30,7 +30,6 @@ export const crewCopy = {
     `${name} now owns ${crew}, but leaving failed. Tap Leave crew to try again.`,
   createFor: (label: string) => `For ${label}`,
   pickFestivalFirst: 'Pick a festival first. A crew belongs to one festival.',
-  createHelper: 'You can invite friends next.',
   inviteCardTitle: 'Invite your crew',
   inviteCardBody: (crew: string) => `${crew} is just you so far. Share the link and friends join in one tap.`,
   addTotem: 'Add a crew totem',

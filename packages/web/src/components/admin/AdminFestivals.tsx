@@ -41,6 +41,7 @@ import {
   countFestivalChanges,
   describeDeleteImpact,
   describeScheduleNotice,
+  festivalRequiredErrors,
   SELECTION_LIMIT_MESSAGE,
   sortFestivalsForPicker,
   summarizeBulkResults,
@@ -133,6 +134,8 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const [original, setOriginal] = useState<Partial<FormFestival> | null>(null);
   const [meta, setMeta] = useState<FestivalMeta>({});
   const [issues, setIssues] = useState<FestivalIssue[]>([]);
+  // Set by a save that misses a required field; the messages then follow the form.
+  const [showRequired, setShowRequired] = useState(false);
   const [saving, setSaving] = useState(false);
   // The save response is the only place the server reports a weak venue match; it is not stored.
   const [venueGuessedFor, setVenueGuessedFor] = useState<string | null>(null);
@@ -250,6 +253,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     setOriginal(null);
     setMeta({});
     setIssues([]);
+    setShowRequired(false);
     setBanner(null);
     setInitialExpandedDays(new Set());
     setEngagement(undefined);
@@ -292,6 +296,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     });
     setBanner(null);
     setIssues([]);
+    setShowRequired(false);
     setInitialExpandedDays(new Set(days.length === 1 && days[0] ? [days[0].id] : []));
     setEngagement(undefined);
     setEngagementError(false);
@@ -359,12 +364,17 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   // `alertConfirmed` is a verified organization's yes to the head count of the people the save would alert.
   // `confirmRemovals` is the yes to removing sets with picks; it never asks for the head count as well.
   const save = async ({ alertConfirmed = false, confirmRemovals = false } = {}) => {
-    if (!formData.name || !formData.location) {
-      toast('Name and location are required.', 'error');
-      return;
-    }
-    if (!formData.timeZone) {
-      toast("Choose the festival's time zone. Set times, countdowns and reminders use it.", 'error');
+    const missing = festivalRequiredErrors(formData);
+    const firstMissing = (['name', 'location', 'timeZone'] as const).find((field) => missing[field]);
+    if (firstMissing) {
+      setShowRequired(true);
+      // After the render, so the field already carries its message when a screen reader lands on it.
+      setTimeout(() => {
+        const input = document.getElementById(`festival-${firstMissing}`);
+        input?.focus();
+        // focus() alone can leave the field and its message under the sticky headers or the save bar.
+        input?.scrollIntoView?.({ block: 'center' });
+      }, 0);
       return;
     }
 
@@ -742,6 +752,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           initialExpandedDays={initialExpandedDays}
           changes={changes}
           issues={issues}
+          requiredErrors={showRequired ? festivalRequiredErrors(formData) : undefined}
           saving={saving}
           venueGuessed={!!festivalId && venueGuessedFor === festivalId}
           mode={organizer ? 'organizer' : 'admin'}
@@ -759,6 +770,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
             if (festivalId) clearEditBackup(window.localStorage, userId, festivalId);
             setFormData(original ?? {});
             setIssues([]);
+            setShowRequired(false);
             setFormMount((n) => n + 1);
           }}
           onCancel={() => leave({ tab: 'festivals', ...(q && { q }) })}

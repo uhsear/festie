@@ -85,7 +85,7 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
       toast(crewCopy.inviteRegenerated, 'success');
       setConfirmRegen(false);
     } catch (e) {
-      toastError(e, "Couldn't regenerate the invite code. Try again.");
+      toastError(e, "Couldn't replace the invite code. Try again.");
     } finally {
       setRegenBusy(false);
     }
@@ -113,13 +113,13 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
         Invite: <span className="text-text-primary font-mono">{inviteCode}</span>
       </span>
       {expiryText && <span className="text-xs text-text-muted whitespace-nowrap">{expiryText}</span>}
-      <div className="flex items-center gap-2 ml-auto flex-shrink-0">
+      <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
         {isOwner && (
           <Button
             variant="secondary"
             onClick={() => setConfirmRegen(true)}
             isLoading={regenBusy}
-            aria-label="Regenerate invite code"
+            aria-label="Replace invite code"
             className="!py-1 !px-2.5 min-w-11 text-xs"
           >
             <RefreshCw className="w-4 h-4" aria-hidden="true" />
@@ -188,9 +188,9 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
       <ConfirmDialog
         open={confirmRegen}
         onOpenChange={setConfirmRegen}
-        title="Regenerate invite code?"
+        title="Replace invite code?"
         description="The current code stops working. Anyone with the old link will need the new one."
-        confirmLabel="Regenerate"
+        confirmLabel="Replace"
         destructive
         busy={regenBusy}
         onConfirm={handleRegenerate}

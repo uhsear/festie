@@ -17,8 +17,15 @@ describe('t26 mobile status and Home Base source guards', () => {
   });
   it('CrewHomeBase offers a real button, not a dashed card, when nothing is set', () => {
     const src = read('components/CrewHomeBase.tsx');
-    // Ghost, so Add meeting point above it is the one button that leads.
-    expect(src).toContain('<Button variant="ghost" icon="add" label={COPY.homeBase.set}');
+    // The album row's look, so it does not read as switched off, and Add meeting point above it still leads.
+    expect(src).toMatch(
+      /if \(!hasHomeBase\) \{[^<]*(?:<>\s*)?<AppPressable\s+style=\{styles\.addRow\}[^<]*accessibilityRole="button"\s+accessibilityLabel=\{COPY\.homeBase\.set\}/,
+    );
+    const look = (file: string, style: string) => {
+      const body = read(file).match(new RegExp(` ${style}: \\{([^}]*)\\}`))![1]!;
+      return ['minHeight', 'borderColor', 'backgroundColor', 'gap'].map((key) => body.match(new RegExp(`${key}: ([^,]+),`))![1]);
+    };
+    expect(look('components/CrewHomeBase.tsx', 'addRow')).toEqual(look('components/CrewPhotoLink.tsx', 'card'));
     expect(src).not.toContain('dashed');
   });
   it('names the status button by its visible text, so Voice Control finds it', () => {

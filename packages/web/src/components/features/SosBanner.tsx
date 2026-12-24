@@ -73,7 +73,7 @@ export default function SosBanner() {
           onClick={() => navigate({ to: '/crew', search: { sos: entries[0]!.userId } })}
           aria-label={`${headline}, ${when}${seen ? `, ${seen}` : ''}. Open the map to find them`}
           className={cn(
-            'relative flex items-center gap-3 w-full px-4 py-2 text-left bg-accent-coral-strong',
+            'relative flex items-center gap-3 w-full pl-[max(1rem,env(safe-area-inset-left))] pr-4 py-2 text-left bg-accent-coral-strong',
             compact ? 'min-h-11 min-w-11 justify-center rounded-full overflow-hidden px-0 py-0' : 'min-h-12',
             'text-text-on-accent hover:bg-[var(--color-accent-coral-strong-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-text-on-accent',
           )}

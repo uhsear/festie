@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, act, waitFor } from '@testing-library/react';
+import { render, screen, act, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const h = vi.hoisted(() => ({
@@ -9,6 +9,8 @@ const h = vi.hoisted(() => ({
   useAutoArrive: vi.fn(),
   stage: { value: null as string | null },
   loadStatuses: vi.fn(),
+  toast: vi.fn(),
+  position: { value: undefined as { lat: number; lng: number } | undefined },
 }));
 
 vi.mock('@festie/shared', async (importOriginal) => ({
@@ -20,13 +22,13 @@ vi.mock('@festie/shared', async (importOriginal) => ({
       loadStatuses: h.loadStatuses,
       updateMyStatus: h.updateMyStatus,
     }),
-  formatStaleness: () => '1h ago',
+  formatStaleness: () => 'as of 1h ago',
   etaMinutes: () => null,
   writeOutcomeMessage: (_o: string, m: string) => m,
 }));
 
 vi.mock('@festie/shared/hooks', () => ({
-  useCurrentPosition: () => ({ locating: false, getCurrentPosition: vi.fn().mockResolvedValue(undefined) }),
+  useCurrentPosition: () => ({ locating: false, getCurrentPosition: async () => h.position.value }),
   useAutoArrive: h.useAutoArrive,
   useFestival: () => ({ getStageName: () => undefined }),
 }));
@@ -41,8 +43,9 @@ vi.mock('@festie/shared/utils', async () => {
   return { ...actual, presetStageName: () => h.stage.value };
 });
 
-vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: h.toast, toastError: vi.fn() }) }));
 
+import { LOST_NO_LOCATION } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import CrewStatus from './CrewStatus';
 
@@ -73,6 +76,8 @@ describe('CrewStatus', () => {
     h.stage.value = null;
     h.updateMyStatus.mockReset().mockResolvedValue('sent');
     h.useAutoArrive.mockClear();
+    h.toast.mockClear();
+    h.position.value = undefined;
     h.loadStatuses.mockReset().mockResolvedValue(undefined);
   });
 
@@ -179,12 +184,89 @@ describe('CrewStatus', () => {
     );
   });
 
+  describe('Lost', () => {
+    async function send(preset: RegExp) {
+      const user = userEvent.setup();
+      renderStatus();
+      await user.click(await screen.findByRole('button', { name: 'Share status' }));
+      await user.click(screen.getByRole('button', { name: preset }));
+      await waitFor(() => expect(h.toast).toHaveBeenCalled());
+    }
+
+    it.each(['sent', 'queued'])('warns that no location went with it when the status is %s', async (outcome) => {
+      h.updateMyStatus.mockResolvedValue(outcome);
+      await send(/^Lost/);
+      expect(h.toast).toHaveBeenCalledWith(LOST_NO_LOCATION, 'warning');
+    });
+
+    it('does not warn when the location was sent', async () => {
+      h.position.value = { lat: 41.88, lng: -87.62 };
+      await send(/^Lost/);
+      expect(h.toast).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not warn for a status that never sends a location', async () => {
+      await send(/^At camp/);
+      expect(h.toast).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('says once when a crewmate was last seen', async () => {
+    h.statuses = [
+      { ...row('sam', 'lost', 1), latitude: 41.88, longitude: -87.62, location_captured_at: new Date().toISOString() },
+    ];
+    renderStatus();
+    expect(await screen.findByRole('link', { name: 'Last seen 1h ago' })).toBeInTheDocument();
+  });
+
   it('opens the On my way form from its preset', async () => {
     const user = userEvent.setup();
     renderStatus();
     await user.click(await screen.findByRole('button', { name: 'Share status' }));
     await user.click(screen.getByRole('button', { name: 'On my way…' }));
     expect(screen.getByText('Heading to')).toBeInTheDocument();
+  });
+
+  it('moves focus to the first preset, and back to the trigger on Cancel', async () => {
+    const user = userEvent.setup();
+    renderStatus();
+    await user.click(await screen.findByRole('button', { name: 'Share status' }));
+    const presets = screen.getByRole('group', { name: 'Status presets' });
+    await waitFor(() => expect(within(presets).getAllByRole('button')[0]).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Share status' })).toHaveFocus();
+  });
+
+  it('returns focus to the trigger after a preset is sent', async () => {
+    const user = userEvent.setup();
+    renderStatus();
+    await user.click(await screen.findByRole('button', { name: 'Share status' }));
+    await user.click(screen.getByRole('button', { name: 'At camp' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Share status' })).toHaveFocus());
+  });
+
+  it('does not scroll the page back when a slow send closes the presets', async () => {
+    const user = userEvent.setup();
+    let finish: (outcome: string) => void = () => {};
+    h.updateMyStatus.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    renderStatus();
+    await user.click(await screen.findByRole('button', { name: 'Share status' }));
+    await user.click(screen.getByRole('button', { name: 'At camp' }));
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    await act(async () => finish('sent'));
+    expect(screen.getByRole('button', { name: 'Share status' })).toHaveFocus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+
+  it('moves focus into the On my way form, and back to the trigger on Cancel', async () => {
+    const user = userEvent.setup();
+    renderStatus();
+    await user.click(await screen.findByRole('button', { name: 'Share status' }));
+    await user.click(screen.getByRole('button', { name: 'On my way…' }));
+    await waitFor(() => expect(screen.getByLabelText('Target meeting point')).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Share status' })).toHaveFocus();
   });
 
   it('wires useAutoArrive with the crew id', () => {

@@ -10,6 +10,7 @@ import {
   slotHeading,
   formatTimeOrRaw,
   formatSetTimeRange,
+  spokenSetTimeRange,
   memberSummary,
   meetingTimeDisplay,
   noFestivalCrewCopy,
@@ -282,12 +283,12 @@ function CrewPlanContent() {
                       {slot.groups.map((g) => {
                         const stageName = stages?.find((st) => st.id === g.set.stageId)?.name;
                         return (
-                          <li key={g.set.id} className="flex items-center gap-2">
+                          <li key={g.set.id} className="flex flex-wrap items-center gap-x-2">
                             <Link
                               to="/set/$setId"
                               params={{ setId: g.set.id }}
                               onClick={openSetInPlace(setDetailSet, g.set)}
-                              className="flex flex-1 min-w-0 items-start gap-2 min-h-11 type-label hover:underline"
+                              className="flex flex-wrap flex-1 min-w-[min(100%,14rem)] items-start gap-2 min-h-11 type-label hover:underline"
                             >
                               <span
                                 className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded type-caption font-bold flex-shrink-0 ${PRIORITY_BADGE[g.priority]}`}
@@ -295,9 +296,13 @@ function CrewPlanContent() {
                                 <PriorityIcon priority={g.priority} className="w-4 h-4" filled />
                                 {PRIORITY_LABEL[g.priority]}
                               </span>
-                              <span className="min-w-0 break-words">
+                              <span className="flex-1 min-w-[min(100%,9rem)] break-words">
                                 <span className="text-text-primary font-medium">{artistDisplayName(g.set)}</span>
-                                <span className="text-text-secondary tabular-nums"> · {formatSetTimeRange(g.set) || 'TBA'}</span>
+                                <span className="text-text-secondary tabular-nums">
+                                  {' · '}
+                                  <span aria-hidden="true">{formatSetTimeRange(g.set) || 'TBA'}</span>
+                                  <span className="sr-only">{spokenSetTimeRange(g.set) || 'TBA'}</span>
+                                </span>
                                 {stageName && <span className="text-text-secondary"> · {stageName}</span>}
                                 <span className="text-text-secondary"> · {memberSummary(g.names)}</span>
                               </span>
@@ -308,7 +313,7 @@ function CrewPlanContent() {
                                 tabIndex={-1}
                                 data-pick-control={g.set.id}
                                 aria-label={`${artistDisplayName(g.set)} added to my picks`}
-                                className="inline-flex items-center gap-1 min-h-11 px-2 type-label text-text-secondary outline-none"
+                                className="ml-auto inline-flex items-center gap-1 min-h-11 px-2 type-label text-text-secondary outline-none"
                               >
                                 <Check className="w-4 h-4" aria-hidden="true" />
                                 Added
@@ -317,6 +322,7 @@ function CrewPlanContent() {
                               <Button
                                 variant="utility"
                                 size="sm"
+                                className="ml-auto"
                                 aria-label={`Add ${artistDisplayName(g.set)} to my picks`}
                                 data-pick-control={g.set.id}
                                 onClick={() => {

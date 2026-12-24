@@ -3,7 +3,7 @@ import { useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useFestival, usePicks, useSetContext } from '@festie/shared/hooks';
 import { COPY, PRIORITY_LABELS } from '@festie/shared/constants';
-import { artistDisplayName } from '@festie/shared/utils';
+import { artistDisplayName, spokenSetTimeRange } from '@festie/shared/utils';
 import type { SetContextEntry } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
 import PriorityIcon, { PRIORITY_COLOR } from '../ui/PriorityIcon';
@@ -43,7 +43,7 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
         className="rounded-lg focus-visible:outline-2 focus-visible:outline-accent-aqua"
       >
         <div className="relative flex min-h-[44px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-bg-input">
-          <RowOpenButton label={COPY.setContext.openA11y(artist, stage, e.time, lead)} onClick={() => setDetailSet(e.set)} />
+          <RowOpenButton label={COPY.setContext.openA11y(artist, stage, spokenSetTimeRange(e.set), lead)} onClick={() => setDetailSet(e.set)} />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-text-primary">
               {lead && <span className="font-normal text-text-muted">{lead}: </span>}

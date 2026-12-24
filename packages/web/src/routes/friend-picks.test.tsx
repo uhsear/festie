@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, onTestFinished, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithQueryClient } from '../test-utils';
 
@@ -7,8 +7,9 @@ const navigate = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   useSearch: () => search,
-  useLocation: () => ({ href: '/friend-picks?from=tok123' }),
+  useLocation: () => ({ href: `/friend-picks?from=tok123${hash.value && `#${hash.value}`}`, hash: hash.value }),
 }));
+const hash = { value: '' };
 
 const fetchSharedPicks = vi.fn();
 vi.mock('@festie/shared/services', async (orig) => ({
@@ -156,6 +157,18 @@ describe('FriendPicksView', () => {
     expect(navigate).toHaveBeenLastCalledWith({ to: '/login', search: { next: '/friend-picks?from=tok123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
     expect(navigate).toHaveBeenLastCalledWith({ to: '/register', search: { next: '/friend-picks?from=tok123' } });
+  });
+
+  it('tells a guest who came to add the picks to sign in to add them, and returns there', async () => {
+    authUser.value = null;
+    hash.value = 'add';
+    onTestFinished(() => {
+      hash.value = '';
+    });
+    renderView();
+    await screen.findByText('Sign in to add these picks.');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(navigate).toHaveBeenLastCalledWith({ to: '/login', search: { next: '/friend-picks?from=tok123#add' } });
   });
 
   it('still compares on an archived festival, with nothing to tick or add', async () => {

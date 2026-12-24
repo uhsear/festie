@@ -5,6 +5,7 @@ import Skeleton from '../ui/Skeleton';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 import { createLazyMount } from '../../lib/lazyMount';
+import { usePageBackCloses } from '../../hooks/usePageBackCloses';
 
 // The list dialog is its own chunk: a closed picker is only a pill, so the dialog, its rows and the follow prompt stay off first paint.
 const lazyPickerDialog = createLazyMount(() => import('./FestivalPickerDialog'));
@@ -22,6 +23,7 @@ export default function FestivalPicker() {
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   const PickerDialog = lazyPickerDialog.useLazyMount(open, () => setOpen(false));
+  usePageBackCloses(() => setOpen(false));
 
   const handleChoose = async (id: string) => {
     // The dialog closes at once, so the trigger carries the busy state until the new festival is in.

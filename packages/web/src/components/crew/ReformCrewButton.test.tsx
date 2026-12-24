@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 vi.mock('lucide-react', () => {
   const Icon = () => <span data-testid="icon" />;
-  return { Users: Icon, X: Icon, Loader: Icon };
+  return { Redo2: Icon, X: Icon, Loader: Icon };
 });
 
 vi.mock('@festie/shared/stores', () => {

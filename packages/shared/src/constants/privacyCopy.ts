@@ -4,8 +4,6 @@ export const PRIVACY_COPY = {
   title: 'Who can see what',
   publicPage: {
     label: 'Public schedule page',
-    on: 'On. Anyone with the link can see your picks.',
-    off: 'Off. Your crews still see your picks.',
     updateFailed: "Couldn't update your public schedule page. Try again.",
     showsFestival: (name: string) =>
       `Shows your picks for ${name}. To share another festival, use Share picks on that festival's Picks.`,
@@ -15,17 +13,13 @@ export const PRIVACY_COPY = {
   },
   resetLinks: {
     button: 'Reset my share links',
-    hint: "Stops every picks link and calendar subscription you've shared. Your public schedule page is not affected; turn it off above.",
+    hint: "Stops every picks link and calendar subscription you've shared. Anyone with a picks link can see that festival's picks. Your public schedule page is not affected; turn it off above.",
     confirmTitle: 'Reset all your share links?',
     confirmBody:
       "Every picks link and calendar subscription you've sent stops working right away. Anyone who has one will need a new link from you. Calendars you subscribed will stop updating; subscribe again from Picks › Add to calendar.",
     confirmButton: 'Reset links',
     done: 'Done. Your old links no longer work. Share picks makes a new one.',
     failed: "Couldn't reset your links. Check your connection and try again.",
-  },
-  picksLinks: {
-    label: 'Links you sent from Share picks',
-    value: "Anyone with one can see that festival's picks. Stop them with Reset my share links.",
   },
   paymentHandles: {
     label: 'Payment handles',
@@ -53,7 +47,7 @@ export const PRIVACY_COPY = {
   },
   profile: {
     label: 'Name and photo',
-    value: 'Your crews see them. Your public page shows them when it is on.',
+    value: 'Your crews see them and your picks. Your public page shows them when it is on.',
   },
   noFriendGraph: 'Festie has no friends list and never suggests people to you. Only your crews see your crew data.',
   shortOff: 'Off',

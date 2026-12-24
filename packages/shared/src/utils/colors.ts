@@ -50,8 +50,10 @@ export function getInitials(name: string): string {
   }
 
   // Split by code point so an emoji's surrogate pair is never cut in half.
+  // A later word that starts with an emoji or a sign gives no initial.
   const joined = name
     .split(' ')
+    .filter((w, i) => i === 0 || /^[\p{L}\p{N}]/u.test(w))
     .map((w) => Array.from(w)[0])
     .join('')
     .toUpperCase();

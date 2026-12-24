@@ -27,6 +27,10 @@
 #app {
   padding-right: var(--nav-rail-w, 0px);
 }
+/* On a phone held sideways the notch is wider than the page's 24px gutter, so only the rest is added. */
+.main-content {
+  padding-left: max(0px, calc(env(safe-area-inset-left, 0px) - 24px));
+}
 /* Phones: the map runs edge to edge. The shell's gutter comes off here, and the map box cancels the page's px-4. */
 @media (max-width: 639px) {
   #main-content:has(.map-page) {

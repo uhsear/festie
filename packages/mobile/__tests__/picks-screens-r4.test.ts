@@ -36,9 +36,28 @@ describe('design sweep r4 picks screens', () => {
     expect(read('app/(tabs)/picks.tsx')).toContain("router.push({ pathname: '/plan-share', params: { tab: 'scan' } })");
   });
 
-  it('sends an ended festival with no picks to the Crew Wrap, not to picking', () => {
+  it('sends an ended festival with no picks to the crew tab of the Festival Wrap, not to picking', () => {
     const src = read('app/(tabs)/picks.tsx');
+    // The screen it opens is titled Festival Wrap.
+    expect(src).toContain('label: COPY.wrap.openNeutral');
     expect(src).toContain("params: { festival: wrapFestivalId, tab: 'crew' }");
     expect(src).toContain('stats.total === 0 && readOnly');
+  });
+
+  it('opens the notes or reminders of an ended festival with no picks, and no tap turns them off', () => {
+    const src = read('app/(tabs)/picks.tsx');
+    expect(src).toMatch(/\? 'notes'\s+: ownPlanList;/);
+    expect(src).toContain('cur === kind && !planListPinned ? null : kind');
+    expect(read('components/picks/PicksSummaryRow.tsx')).toMatch(
+      /if \(planListPinned && activePlanList && \(noteItems\.length === 0 \|\| reminderItems\.length === 0\)\) \{\s+return \(\s+<Text[^>]*accessibilityRole="header"/,
+    );
+  });
+
+  it('counts one of a thing as one, and notes and reminders by their own name', () => {
+    expect(read('components/picks/StatChip.tsx')).toContain('const unit = count === 1 ? noun : `${noun}s`;');
+    expect(read('components/picks/PicksSummaryRow.tsx').match(/noun="set"/g)).toHaveLength(2);
+    const src = read('app/(tabs)/picks.tsx');
+    expect(src).toContain("activePlanList === 'notes' ? 'note' : activePlanList === 'reminders' ? 'reminder' : 'pick'");
+    expect(src).toContain("${item.count} ${noun}${item.count === 1 ? '' : 's'}");
   });
 });

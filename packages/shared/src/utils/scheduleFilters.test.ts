@@ -21,6 +21,7 @@ import {
   toggleGenreFilter,
   toggleHiddenDay,
   toggleStageFilter,
+  VIEW_AS_LABEL,
   viewAsButtonLabel,
   viewAsPicksLabel,
   viewAsTarget,
@@ -107,7 +108,9 @@ describe('viewAsTarget', () => {
     expect(viewAsTarget(profiles, 'p3', crew)).toBeNull();
   });
   it('labels', () => {
-    expect(viewAsButtonLabel('Ana')).toBe('View as Ana');
+    expect(viewAsButtonLabel('Ana')).toBe('See picks by Ana');
+    // WCAG 2.5.3: on the phone the button shows only VIEW_AS_LABEL, so its name must start with it.
+    expect(viewAsButtonLabel('Ana').startsWith(VIEW_AS_LABEL)).toBe(true);
     expect(viewAsPicksLabel('Ana')).toBe("Ana's picks");
   });
 });
@@ -345,7 +348,7 @@ describe('splitDaySets', () => {
 
 describe('setTimeRangeLabel', () => {
   it('formats a set with both times and returns null otherwise', () => {
-    expect(setTimeRangeLabel({ startTime: '21:00', endTime: '22:30' })).toBe('9pm to 10:30pm');
+    expect(setTimeRangeLabel({ startTime: '21:00', endTime: '22:30' })).toBe('9–10:30 PM');
     expect(setTimeRangeLabel({ startTime: '21:00', endTime: '' })).toBeNull();
     expect(setTimeRangeLabel({ startTime: '', endTime: '' })).toBeNull();
   });

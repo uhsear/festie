@@ -81,6 +81,19 @@ describe('AdminUserDetail', () => {
     expect(screen.getByText('No active session')).toBeInTheDocument();
   });
 
+  it('lets a long username break after an underscore without changing its text', async () => {
+    fetchDetail.mockResolvedValue({
+      user: { id: 'u3', username: 'sam_the_long', displayName: null, email: null, emailVerified: true, createdAt: '2026-01-01T00:00:00Z', lastActiveAt: null, roles: [], publicSchedule: false },
+      festivals: [],
+      crews: [],
+      activity: [],
+    });
+    render(<AdminUserDetail userId="u3" />);
+    const heading = await screen.findByRole('heading', { name: '@sam_the_long' });
+    expect(heading.querySelectorAll('wbr')).toHaveLength(2);
+    expect(heading.textContent).toBe('@sam_the_long');
+  });
+
   it('a 404 renders the no-longer-exists message', async () => {
     fetchDetail.mockRejectedValue(new ApiClientError('User not found', 404));
     render(<AdminUserDetail userId="gone" />);

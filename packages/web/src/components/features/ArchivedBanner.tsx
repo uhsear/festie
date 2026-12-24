@@ -19,7 +19,7 @@ export default function ArchivedBanner() {
       {readOnly && !onWrap && (
         <div
           data-testid="archived-banner"
-          className="mx-3 my-1 rounded-lg border border-border bg-bg-card text-sm text-text-primary"
+          className="ml-[max(0.75rem,env(safe-area-inset-left))] mr-3 my-1 rounded-lg border border-border bg-bg-card text-sm text-text-primary"
         >
           <button
             type="button"

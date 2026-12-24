@@ -58,6 +58,8 @@ test.describe('critical flows', () => {
       await joinerPage.goto(`${app.baseUrl}/?joinCrew=${crew.inviteCode}`);
       await joinerPage.getByRole('button', { name: 'Join crew', exact: true }).click();
       await expect(joinerPage).toHaveURL(/\/crew\?tab=members/);
+      // The address alone is not enough: the lineup once stayed on screen under the crew's address.
+      await expect(joinerPage.getByRole('tabpanel')).toContainText(joiner);
 
       await page.goto(`${app.baseUrl}/crew?tab=members`);
       await expect(page.getByRole('tabpanel')).toContainText(joiner);

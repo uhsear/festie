@@ -27,7 +27,7 @@ export default function VerifyEmailBanner() {
       role="region"
       aria-label={COPY.verifyBannerTitle}
       data-testid="verify-email-banner"
-      className="flex flex-wrap items-center gap-x-2 border-b border-border bg-bg-card px-4 py-2 text-sm max-sm:gap-x-1 max-sm:py-1 max-sm:pr-1"
+      className="flex flex-wrap items-center gap-x-2 border-b border-border bg-bg-card pl-[max(1rem,env(safe-area-inset-left))] pr-4 py-2 text-sm max-sm:gap-x-1 max-sm:py-1 max-sm:pr-1"
     >
       {error ? (
         <AlertCircle className="h-5 w-5 shrink-0 text-text-danger" aria-hidden="true" />

@@ -56,14 +56,15 @@ export default function ExpenseItem({
   isRemoving,
 }: ExpenseItemProps) {
   return (
-    <li data-flip className="p-3 rounded-xl bg-bg-card border border-glass-border flex items-start gap-3">
+    <li data-flip className="p-3 rounded-xl bg-bg-card border border-glass-border flex flex-wrap items-start gap-x-3">
       <span className="text-text-secondary leading-none mt-0.5">
         <ExpenseIcon icon={category.icon} />
       </span>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-baseline gap-2">
-          <div className="min-w-0 flex-1 font-semibold text-text-primary break-words">{description}</div>
-          <span className="shrink-0 font-semibold tabular-nums text-text-primary">{formatAmount(amount, currency)}</span>
+      {/* The rem minimums send the buttons, then the amount, to their own row before the description gets too narrow. */}
+      <div className="flex-1 min-w-[min(12rem,calc(100%-3rem))] [overflow-wrap:anywhere]">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <div className="min-w-[min(100%,6rem)] flex-1 font-semibold text-text-primary break-words">{description}</div>
+          <span className="ml-auto shrink-0 font-semibold tabular-nums text-text-primary">{formatAmount(amount, currency)}</span>
         </div>
         <div className="text-xs text-text-secondary">
           {planned && (
@@ -84,23 +85,27 @@ export default function ExpenseItem({
         )}
         <SyncMarker item={{ id, _optimistic: optimistic }} />
       </div>
-      {canEdit && (
-        <IconButton
-          id={`edit-expense-${id}`}
-          label={`Edit expense: ${description}`}
-          icon={<Pencil className="w-4 h-4" />}
-          onClick={() => onEdit?.(id)}
-        />
-      )}
-      {canRemove && (
-        <IconButton
-          id={`remove-expense-${id}`}
-          label={`Remove expense: ${description}`}
-          variant="danger"
-          icon={<Trash2 className="w-4 h-4" />}
-          onClick={() => onRemove(id)}
-          disabled={isRemoving}
-        />
+      {(canEdit || canRemove) && (
+        <div className="flex gap-1 ml-auto">
+          {canEdit && (
+            <IconButton
+              id={`edit-expense-${id}`}
+              label={`Edit expense: ${description}`}
+              icon={<Pencil className="w-4 h-4" />}
+              onClick={() => onEdit?.(id)}
+            />
+          )}
+          {canRemove && (
+            <IconButton
+              id={`remove-expense-${id}`}
+              label={`Remove expense: ${description}`}
+              variant="danger"
+              icon={<Trash2 className="w-4 h-4" />}
+              onClick={() => onRemove(id)}
+              disabled={isRemoving}
+            />
+          )}
+        </div>
       )}
     </li>
   );

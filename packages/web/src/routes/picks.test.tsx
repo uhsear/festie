@@ -793,6 +793,22 @@ describe('PicksView', () => {
     expect(screen.queryByTestId('empty-state')).toBeNull();
   });
 
+  it.each([
+    ['notes', { notes: { s1: 'Bring water' }, reminders: { s1: 15 } }],
+    ['reminders', { notes: {}, reminders: { s1: 15 } }],
+  ])('opens an archived festival with no picks on its %s, and All picks stays reachable', async (kind, lists) => {
+    setStoreState({
+      festival: { id: 'f1', name: 'Bonnaroo', timeZone: 'UTC', archivedAt: '2026-07-01T00:00:00.000Z' },
+      sets: [makeSet('s1', 'Daft Punk')],
+      profile: { id: 'p1', userId: 'u1', picks: {}, ...lists },
+    });
+    render(<PicksView />);
+    expect(screen.getByTestId('plan-notes-list')).toHaveTextContent(`${kind}:1`);
+    expect(screen.queryByText('You had no picks here')).toBeNull();
+    await openTab('All picks');
+    expect(screen.getByText('You had no picks here')).toBeInTheDocument();
+  });
+
   it('hides the tab row when there are no picks, notes or reminders', () => {
     render(<PicksView />);
     expect(screen.queryByRole('tablist')).toBeNull();

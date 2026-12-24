@@ -69,9 +69,9 @@ vi.mock('../components/features/NowNextStrip', () => ({
 }));
 vi.mock('../components/features/OtherDayMatches', () => ({ default: () => null }));
 vi.mock('../hooks/useOfflineDownload', () => ({ useOfflineDownload: () => ({ mapStatus: null }) }));
-vi.mock('../components/features/OfflineStatusChip', () => ({ default: () => <div data-testid="offline-chip" /> }));
+vi.mock('../components/features/OfflineStatusChip', () => ({ default: ({ className }: { className?: string }) => <div data-testid="offline-chip" className={className} /> }));
 vi.mock('../components/features/ScheduleEmptyState', () => ({ default: () => <div data-testid="empty-state" /> }));
-vi.mock('../components/features/SetTimesBanner', () => ({ default: () => null }));
+vi.mock('../components/features/SetTimesBanner', () => ({ default: () => <div data-testid="set-times-banner" /> }));
 vi.mock('../components/features/DiscoverRow', () => ({ default: () => null }));
 vi.mock('../components/features/FestivalReadyCard', () => ({ default: () => <div data-testid="ready-card" /> }));
 vi.mock('../components/ui/skeletons/CardsSkeleton', () => ({ default: () => <div data-testid="cards-skeleton" /> }));
@@ -248,6 +248,26 @@ describe('CardsView order and earlier row', () => {
     render(<CardsView />);
     expect(screen.queryByText(/Earlier today/)).not.toBeInTheDocument();
     expect(ids()).toEqual(['early', 'mid', 'now', 'late']);
+  });
+
+  it.each([
+    ['', false],
+    ['early', true],
+  ])('while the search is "%s", folds the rows above the list on a phone: %s', (query, folded) => {
+    festivalState.searchQuery = query;
+    authState.user = { id: 'u1' };
+    ready.visible = true;
+    render(<CardsView />);
+    ready.visible = false;
+    authState.user = null;
+    for (const el of [
+      screen.getByTestId('now-strip').parentElement!,
+      screen.getByTestId('ready-card').parentElement!,
+      screen.getByTestId('set-times-banner').parentElement!,
+      screen.getByTestId('offline-chip'),
+    ]) {
+      expect(el.classList.contains('max-md:hidden')).toBe(folded);
+    }
   });
 
   it('shows no earlier row before the festival starts', () => {

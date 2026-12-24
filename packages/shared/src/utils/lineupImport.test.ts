@@ -9,6 +9,7 @@ import {
   looksLikeHeader,
   autoMapColumns,
   mappingProblems,
+  missingFromFileNote,
   toImportRows,
   planSummary,
   columnLetter,
@@ -471,6 +472,13 @@ describe('lineupAudienceSummary', () => {
 describe('LINEUP_STATUS_LABEL', () => {
   it('words every row status', () => {
     expect(LINEUP_STATUS_LABEL).toEqual({ new: 'New', changed: 'Will change', unchanged: 'Unchanged', error: 'Error' });
+  });
+});
+
+describe('missingFromFileNote', () => {
+  it('uses the singular for one set', () => {
+    expect(missingFromFileNote(1)).toBe('1 set in this festival is not in your file. It stays as it is.');
+    expect(missingFromFileNote(2)).toBe('2 sets in this festival are not in your file. They stay as they are.');
   });
 });
 

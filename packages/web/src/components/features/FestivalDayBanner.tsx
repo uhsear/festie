@@ -52,7 +52,7 @@ export default function FestivalDayBanner() {
     <div role="status">
       {!hidden && (
         <div
-          className="flex items-center justify-between gap-2.5 bg-[linear-gradient(90deg,var(--color-aqua-a15),var(--color-aqua-a06))] border border-[var(--color-aqua-a3)] rounded-lg py-1 px-4 mx-3 my-1 text-sm text-text-primary animate-[fm-day-banner-slide_0.3s_ease-out]"
+          className="flex items-center justify-between gap-2.5 bg-[linear-gradient(90deg,var(--color-aqua-a15),var(--color-aqua-a06))] border border-[var(--color-aqua-a3)] rounded-lg py-1 px-4 ml-[max(0.75rem,env(safe-area-inset-left))] mr-3 my-1 text-sm text-text-primary animate-[fm-day-banner-slide_0.3s_ease-out]"
           data-testid="festival-day-banner"
         >
           <span className="flex-1">

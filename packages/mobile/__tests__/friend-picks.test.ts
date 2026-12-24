@@ -43,6 +43,10 @@ describe('friend picks parity (F16)', () => {
     expect(screen).toContain("setReturnTo(`/friend-picks?from=");
     expect(screen).toContain('festivalsPending');
   });
+  it('asks a guest from an add link to sign in to add, and keeps add=1 through sign-in', () => {
+    expect(screen).toContain("signInTo(add === '1' ? 'add these picks' : 'compare these picks with yours')");
+    expect(screen).toContain("${encodeURIComponent(from ?? '')}${add === '1' ? '&add=1' : ''}`);");
+  });
 });
 
 describe('friend picks design sweep round 2', () => {

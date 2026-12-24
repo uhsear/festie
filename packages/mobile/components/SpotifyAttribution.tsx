@@ -1,5 +1,6 @@
 import { Image, Linking, Text, View } from 'react-native';
 import AppPressable from './AppPressable';
+import { useStyles as usePillStyles } from './ArtistLinkPill';
 import {
   SPOTIFY_HOME_URL,
   SPOTIFY_LISTEN_LABEL,
@@ -18,19 +19,21 @@ const LOGO_HEIGHT = Math.round((LOGO_WIDTH * 225.25) / 823.46);
 /**
  * "Listen on Spotify" with the Spotify logo, linking to the artist's Spotify page. Shown wherever Spotify
  * photos or genres show (Spotify Developer Policy II.4; rules in @festie/shared spotifyAttribution). Never
- * sits on top of artwork. White logo on the stage theme, black on daylight.
+ * sits on top of artwork. White logo on the stage theme, black on daylight. `pill` draws it as an artist link,
+ * for the sheets where it is the way to listen; among genre chips it stays a plain credit.
  */
-export default function SpotifyAttribution({ href }: { href: string }) {
+export default function SpotifyAttribution({ href, pill = false }: { href: string; pill?: boolean }) {
   const styles = useStyles();
+  const pillStyles = usePillStyles();
   const daylight = useUIStore((s) => s.theme) === 'daylight';
   return (
     <AppPressable
-      style={styles.row}
+      style={pill ? [pillStyles.pill, styles.pillOwnWidth] : styles.row}
       onPress={() => Linking.openURL(isSafeExternalUrl(href) ? href : SPOTIFY_HOME_URL).catch(() => {})}
       accessibilityRole="link"
       accessibilityLabel={SPOTIFY_LISTEN_LABEL}
     >
-      <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Text style={pill ? pillStyles.text : styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {SPOTIFY_LISTEN_LABEL.replace(/ Spotify$/, '')}
       </Text>
       <View accessible={false}>
@@ -53,6 +56,10 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center' as const,
     gap: t.spacing[2],
     minHeight: 44,
+  },
+  pillOwnWidth: {
+    alignSelf: 'flex-start' as const,
+    gap: t.spacing[2],
   },
   label: {
     ..._label,

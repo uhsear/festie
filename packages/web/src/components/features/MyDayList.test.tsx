@@ -20,7 +20,8 @@ vi.mock('@festie/shared/hooks', () => ({
 
 vi.mock('@festie/shared/utils', () => ({
   artistDisplayName: (set: { artist?: string }) => set.artist ?? 'Unknown',
-  formatTime: (t: string) => t,
+  formatSetTimeRange: (set: { startTime?: string; endTime?: string }) => `${set.startTime}–${set.endTime}`,
+  spokenSetTimeRange: (set: { startTime?: string; endTime?: string }) => `${set.startTime} to ${set.endTime}`,
   fmtDurationMinutes: (m: number) => `${m} min`,
   fmtZonedClock: () => '7:00 PM',
   resolveStageColor: (c: string | null | undefined, fallback: string) => c || fallback,
@@ -108,6 +109,12 @@ describe('MyDayList', () => {
     const marks = screen.getAllByTestId('priority-icon');
     expect(marks.map((m) => m.dataset.filled)).toEqual(['true', 'true', 'true']);
     expect(marks.map((m) => m.parentElement?.style.color)).toEqual(['red', 'orange', 'teal']);
+  });
+
+  it('names a row with both times and hides the short form from screen readers', () => {
+    render(<MyDayList myDay={myDay} onOpenSet={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /^Fisher, 21:00 to 22:30, Main Stage/ })).toBeInTheDocument();
+    expect(screen.getByText('21:00–22:30')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('calls onOpenSet with the set when a row is clicked', () => {

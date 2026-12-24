@@ -12,6 +12,7 @@ import AppPressable from './AppPressable';
 import FestivalChoiceSheet from './FestivalChoiceSheet';
 import LiveText from './LiveText';
 import TextField from './TextField';
+import { crewFormStyles } from './crew/formStyles';
 
 interface CreateCrewFormProps {
   onCreated?: (crew: Crew) => void;
@@ -55,7 +56,7 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
   const trimmed = name.trim();
   const archived = isFestivalArchived(chosen);
   const canSubmit = canCreateCrew(chosen, cap, trimmed) && !busy;
-  // Cap, archive and festival reasons already show as text; only a missing name needs its own line.
+  // Cap, archive and festival reasons also show as text. A missing name is plain to see, so only the button's hint says it.
   const needsName = !!chosen && !archived && !cap.atCap && !trimmed;
   const disabledReason = archived
     ? ARCHIVE_COPY.readOnly
@@ -90,7 +91,7 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Text style={styles.fieldLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         Crew name
       </Text>
       <TextField
@@ -98,7 +99,7 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
         style={styles.input}
         value={name}
         onChangeText={setName}
-        placeholder="Sunset Squad"
+        placeholder="e.g. Sunset Squad"
         maxLength={60}
         editable={!busy}
         returnKeyType="done"
@@ -134,9 +135,6 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
           {cap.text}
         </LiveText>
       ) : null}
-      <Text style={styles.helper} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {crewCopy.createHelper}
-      </Text>
       {archived ? (
         <LiveText kind="status" style={styles.helper} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {ARCHIVE_COPY.readOnly}
@@ -146,11 +144,6 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
         <LiveText style={styles.warn} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {error}
         </LiveText>
-      ) : null}
-      {needsName ? (
-        <Text style={styles.helper} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {disabledReason}
-        </Text>
       ) : null}
       <Button
         label="Create crew"
@@ -178,10 +171,7 @@ const useStyles = makeStyles((t) => ({
   container: {
     gap: t.spacing[2],
   },
-  label: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-  },
+  fieldLabel: crewFormStyles(t).fieldLabel,
   input: { minHeight: 48 },
   festivalRow: {
     flexDirection: 'row',

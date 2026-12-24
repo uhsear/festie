@@ -135,7 +135,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
 
   const request = rideFormRequest(
     { driver, direction, day, time, seats, departFrom, departAt, note },
-    { hasFrame, timeZone, savedDepartTime: offers.find((o) => o.id === editingId)?.depart_time },
+    { hasFrame, timeZone, editing: !!editingId, savedDepartTime: offers.find((o) => o.id === editingId)?.depart_time },
   );
   const canSubmit = request !== null;
 

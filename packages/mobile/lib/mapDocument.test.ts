@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { festieIconParts } from '@festie/shared/brand';
 import { colors, colorsDaylight, durationSpatial } from '@festie/shared/tokens';
-import { AMENITY_ICON_STROKE, amenityDiscsToKeep, amenityIconPath, shadeForDaylight, type MapPin } from '@festie/shared/utils';
+import { AMENITY_ICON_STROKE, amenityDiscsToKeep, amenityIconPath, basemapPaint, pickMapStyle, shadeForDaylight, type MapPin } from '@festie/shared/utils';
 import { buildMapHtml } from './mapDocument';
 import {
   MAPLIBRE_CSS_SRC,
@@ -843,8 +843,10 @@ describe('map document place taps and camera padding', () => {
   });
 
   it('lifts the credit over the tab bar and shows zoom buttons only on request, in the theme colours', () => {
-    expect(html).toContain('.maplibregl-ctrl-bottom-left { left: 16px; bottom: calc(var(--festie-bottom-inset, 0px) + 20px); }');
+    // The right edge stops 8 px before the button column, so the open credit wraps instead of running under SOS.
+    expect(html).toContain('.maplibregl-ctrl-bottom-left { left: 16px; right: calc(var(--festie-stack-width, 0px) + 8px); bottom: calc(var(--festie-bottom-inset, 0px) + 8px); }');
     expect(html).toContain("setProperty('--festie-bottom-inset', bottom + 'px')");
+    expect(html).toContain("setProperty('--festie-stack-width', stackWidth + 'px')");
     expect(html).toContain('.maplibregl-ctrl-group { display: none; }');
     expect(html).toContain('.festie-zoom-buttons .maplibregl-ctrl-group { display: block; }');
     expect(html).toContain(`.maplibregl-ctrl-group:not(:empty) { background: ${colors.bg.elevated};`);
@@ -882,6 +884,26 @@ describe('map document place taps and camera padding', () => {
     const map = { getSource: () => null, getLayer: () => null, addSource: () => {}, addLayer: (l: { paint: unknown }) => layers.push(l) };
     new Function('map', `${code}; renderSiteplan(map, { url: 'u', coordinates: [], opacity: 0.9 });`)(map);
     expect(layers.map((l) => l.paint)).toEqual([{ 'raster-opacity': 0.9, 'raster-fade-duration': 0, ...dimming }]);
+  });
+
+  it('lightens the online dark basemap as its style loads, and skips a layer the style no longer has', () => {
+    const paint = (style: object | string, theme: 'stage' | 'daylight') => {
+      const doc = buildMapHtml(CENTER, style, null, null, theme);
+      const slice = (from: string, to: string) => doc.slice(doc.indexOf(from), doc.indexOf(to, doc.indexOf(from)));
+      const set: unknown[][] = [];
+      const map = {
+        on: (_event: string, run: () => void) => run(),
+        getLayer: (id: string) => (id === 'highway_path' ? undefined : { id }),
+        setPaintProperty: (...args: unknown[]) => set.push(args),
+      };
+      new Function('map', slice('var BASEMAP_PAINT = ', '\n') + slice("map.on('style.load'", "map.on('load'"))(map);
+      return set;
+    };
+    const online = pickMapStyle(null, 'stage');
+    expect(paint(online, 'stage')).toEqual(basemapPaint(online, 'stage').filter(([id]) => id !== 'highway_path'));
+    expect(paint(online, 'stage')).toContainEqual(['highway_minor', 'line-color', '#4a4a5e']);
+    expect(paint(pickMapStyle(null, 'daylight'), 'daylight')).toEqual([]);
+    expect(paint(RASTER_STYLE, 'stage')).toEqual([]);
   });
 
   it('stops the crew map at zoom 19 and lets an armed organizer target go to 22', () => {

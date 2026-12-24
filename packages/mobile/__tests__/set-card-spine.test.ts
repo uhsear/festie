@@ -68,4 +68,26 @@ describe('DP-35 set card spine (source-level guards)', () => {
     expect(at('<PickControl artistName')).toBeLessThan(at('styles.listenButton'));
     expect(at('styles.listenButton')).toBeLessThan(at('<CrewCluster'));
   });
+
+  it('puts Listen and the crew beside the name only on a card with no pick control', () => {
+    const [, rule] = /const oneRow = (.*);/.exec(card)!;
+    const oneRow = new Function('showPick', 'canListen', 'hasFriends', `return ${rule}`);
+    expect(oneRow(false, true, false)).toBe(true);
+    expect(oneRow(false, false, true)).toBe(true);
+    // Nothing to put beside the name, or the pick pill needs its own row to open.
+    expect(oneRow(false, false, false)).toBe(false);
+    expect(oneRow(true, true, true)).toBe(false);
+    for (const style of ['cardUnscheduled', 'bodyUnscheduled', 'footerUnscheduled']) {
+      expect(card).toMatch(new RegExp(`unscheduled \\|\\| oneRow\\)? (&&|\\?) styles\\.${style}`));
+    }
+  });
+
+  it('marks the crew avatars with the icon Timeline and Grid use, and drops it while the pick options need the width', () => {
+    const cluster = card.slice(at('function CrewCluster('));
+    expect(cluster).toMatch(/\{showIcon \? <Ionicons name="people"[^>]*\/> : null\}\s*\{visible\.map/);
+    expect(card).toContain('showIcon={!pickOpen}');
+    expect(card).toContain('onExpandedChange={setPickOpen}');
+    expect(card).toMatch(/const open = \(\) => \{\s*onExpandedChange\?\.\(true\);/);
+    expect(card).toMatch(/setExpanded\(false\);\s*onExpandedChange\?\.\(false\);/);
+  });
 });

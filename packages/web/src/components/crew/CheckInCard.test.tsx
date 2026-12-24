@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CHECKIN_COPY } from '@festie/shared/constants';
 import { ApiClientError } from '@festie/shared';
@@ -12,6 +12,7 @@ const done = vi.fn();
 let checkin: { dueAt: string; minutes: number } | null = null;
 vi.mock('@festie/shared/hooks', () => ({ useCheckIn: () => ({ checkin, busy: false, start, done }) }));
 
+import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import CheckInCard from './CheckInCard';
 
 describe('CheckInCard', () => {
@@ -62,6 +63,53 @@ describe('CheckInCard', () => {
     await waitFor(() => expect(toast).toHaveBeenCalledWith(CHECKIN_COPY.started(clock), 'success'));
     expect(start).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  describe('location warning', () => {
+    const share = (crewId: string, paused = false) => {
+      useLiveLocationStore.getState().beginShare(crewId, new Date(Date.now() + 3_600_000).toISOString(), false);
+      useLiveLocationStore.getState().setSharePaused(paused);
+    };
+    async function startTimer() {
+      render(<CheckInCard crewId="c1" />);
+      fireEvent.click(screen.getByRole('button', { name: '30 min' }));
+      fireEvent.click(await screen.findByRole('button', { name: CHECKIN_COPY.confirmStart }));
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.any(String), 'success'));
+    }
+    afterEach(() => useLiveLocationStore.getState().reset());
+
+    it('says that no location was saved', async () => {
+      await startTimer();
+      expect(toast).toHaveBeenCalledWith(CHECKIN_COPY.noLocation, 'warning');
+    });
+
+    it.each([
+      ['paused', 'c1', true],
+      ['with another crew', 'c2', false],
+    ])('still warns while live sharing is %s', async (_when, crewId, paused) => {
+      share(crewId, paused);
+      await startTimer();
+      expect(toast).toHaveBeenCalledWith(CHECKIN_COPY.noLocation, 'warning');
+    });
+
+    it('stays quiet while this crew gets the live location', async () => {
+      share('c1');
+      await startTimer();
+      expect(toast).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays quiet when the location was saved', async () => {
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: {
+          getCurrentPosition: (ok: PositionCallback) =>
+            ok({ coords: { latitude: 41.88, longitude: -87.62, accuracy: 5 }, timestamp: Date.now() } as GeolocationPosition),
+        },
+      });
+      await startTimer();
+      expect(start).toHaveBeenCalledWith(30, expect.objectContaining({ lat: 41.88 }));
+      expect(toast).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('starts without a location when the browser location prompt is never answered', async () => {

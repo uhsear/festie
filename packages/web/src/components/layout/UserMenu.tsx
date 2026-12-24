@@ -8,6 +8,7 @@ import Avatar from '../ui/Avatar';
 import { createLazyMount } from '../../lib/lazyMount';
 import { unregisterPushOnSignOut } from '../../hooks/usePushNotifications';
 import { useExit } from '../../hooks/useExit';
+import { usePageBackCloses } from '../../hooks/usePageBackCloses';
 
 const lazyContent = createLazyMount(() => import('./UserMenuContent'));
 // The sign-out confirmation is the only user of the dialog shell on first paint, so load it when the menu opens.
@@ -38,6 +39,10 @@ export default function UserMenu({ user }: UserMenuProps) {
   const unsent = useUIStore((state) => state.pendingSync + state.failedSync.length);
 
   const close = useCallback(() => setIsOpen(false), []);
+  usePageBackCloses(() => {
+    close();
+    setConfirmSignOut(false);
+  });
 
   const handleLogout = async () => {
     try {

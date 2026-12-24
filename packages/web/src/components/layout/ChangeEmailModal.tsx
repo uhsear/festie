@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import Dialog from '../ui/Dialog';
 import Button from '../ui/Button';
@@ -7,13 +8,15 @@ import Input from '../ui/Input';
 interface ChangeEmailModalProps {
   /** Address currently on file. Absent means the account has no email yet, which switches the copy from "change" to "add". */
   currentEmail?: string;
+  /** Address waiting for confirmation. While it is set, sending the current address cancels that change. */
+  pendingEmail?: string | null;
   /** false for a provider-only account: no password field, and onSubmit gets no password. */
   needsPassword?: boolean;
   onClose: () => void;
   onSubmit: (email: string, password?: string) => Promise<void>;
 }
 
-export default function ChangeEmailModal({ currentEmail, needsPassword = true, onClose, onSubmit }: ChangeEmailModalProps) {
+export default function ChangeEmailModal({ currentEmail, pendingEmail, needsPassword = true, onClose, onSubmit }: ChangeEmailModalProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -21,6 +24,10 @@ export default function ChangeEmailModal({ currentEmail, needsPassword = true, o
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (currentEmail && !pendingEmail && email.trim().toLowerCase() === currentEmail.toLowerCase()) {
+      setError(ACCOUNT_COPY.emailSame);
+      return;
+    }
     setError(null);
     setBusy(true);
     try {

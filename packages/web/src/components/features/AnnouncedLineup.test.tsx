@@ -366,7 +366,7 @@ describe('AnnouncedLineup interest marks', () => {
   it('attributes a Spotify photo or genres in the act sheet with the logo and a link to the artist page', async () => {
     const page = 'https://open.spotify.com/artist/abc123';
     setFestival([
-      entry('1', 'Spotify Act', { artists: [{ name: 'Spotify Act', photo: 'https://i.scdn.co/image/1', genres: ['House'], links: { spotify: page } }] }),
+      entry('1', 'Spotify Act', { artists: [{ name: 'Spotify Act', photo: 'https://i.scdn.co/image/1', genres: ['House'], links: { spotify: page, instagram: 'https://instagram.com/act' } }] }),
       entry('2', 'Plain Act', { artists: [{ name: 'Plain Act', genres: ['House'] }] }),
     ]);
     render(<AnnouncedLineup />);
@@ -375,6 +375,9 @@ describe('AnnouncedLineup interest marks', () => {
     const link = within(dialog).getByTestId('spotify-attribution');
     expect(link).toHaveAttribute('href', page);
     expect(link).toHaveAccessibleName('Listen on Spotify');
+    // A bordered link like the others, first on their row.
+    expect(link).toHaveClass('border', 'rounded-full');
+    expect(link.nextElementSibling).toBe(within(dialog).getByRole('link', { name: 'Spotify Act on Instagram' }));
   });
 
   it('a search result opens its artist sheet', async () => {

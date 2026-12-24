@@ -1,6 +1,6 @@
 import React, { memo, useState, useEffect, useCallback, useRef, type ComponentProps } from 'react';
 import { FestivalSet, Priority } from '@festie/shared/types';
-import { setShareText, artistDisplayName, hasSetStarted, buildSetUrl, formatSetWhen, primarySpotifyArtist, spotifyAttributionFor, stageCoord, resolveFestivalTimeZone, getSetTimeBounds, MAP_COPY } from '@festie/shared/utils';
+import { setShareText, artistDisplayName, hasSetStarted, buildSetUrl, formatSetTimeRange, formatSetWhen, spokenSetTimeRange, primarySpotifyArtist, spotifyAttributionFor, stageCoord, resolveFestivalTimeZone, getSetTimeBounds, MAP_COPY } from '@festie/shared/utils';
 import { useDebouncedNote, useSpotifyPreview, usePickClear, useCanPick, useSetMove, useViewAs, useFestivalReadOnly } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY } from '@festie/shared/constants';
@@ -151,6 +151,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
   }, [currentFestival, joining, joinFestival, toast]);
   const clearPick = usePickClear(useUndoNotifier());
   const move = useSetMove(set);
+  const whenLine = formatSetWhen(set, festivalDays, null);
 
   const storedNote = currentProfile?.notes?.[set.id] || '';
   const [reportOpen, setReportOpen] = useState(false);
@@ -323,13 +324,13 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
         Set details, schedule, and crew info for {artistDisplayName(set, b2bSeparator)}
       </RadixDialog.Description>
       <IconButton
-        className={overlayButtonClass + ' right-[68px]'}
+        className={overlayButtonClass + ' right-[calc(max(1rem,env(safe-area-inset-right))+52px)]'}
         label="Share this set"
         icon={<Share2 className="w-5 h-5" aria-hidden="true" />}
         onClick={handleShare}
       />
       <IconButton
-        className={overlayButtonClass + ' right-4'}
+        className={overlayButtonClass + ' right-[max(1rem,env(safe-area-inset-right))]'}
         label="Close detail panel"
         icon={<X className="w-5 h-5" aria-hidden="true" />}
         onClick={onClose}
@@ -337,7 +338,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
       />
       <div
         data-sheet-body
-        className={`page-fade-in min-h-0 flex flex-col gap-[var(--space-4)] ${isLg || snap === 1 ? 'overflow-y-auto' : 'overflow-hidden'} overscroll-contain p-7 pt-3 lg:pt-[72px] pb-[max(12px,env(safe-area-inset-bottom))]`}
+        className={`page-fade-in min-h-0 flex flex-col gap-[var(--space-4)] ${isLg || snap === 1 ? 'overflow-y-auto' : 'overflow-hidden'} overscroll-contain pl-[max(1.75rem,env(safe-area-inset-left))] lg:pl-7 pr-[max(1.75rem,env(safe-area-inset-right))] pt-3 lg:pt-[72px] pb-[max(12px,env(safe-area-inset-bottom))]`}
         // The peeking sheet runs past the viewport, so keyboard focus on a control below the fold must open it fully.
         // Pointer taps focus controls too, and must not re-expand a sheet the user just collapsed.
         onFocusCapture={(e) => {
@@ -362,9 +363,10 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
             <span className="relative">{stageName}</span>
           </div>
           {statusChip && <LiveBadge status={statusChip.status} label={statusChip.label} />}
-          <div className="text-base text-text-secondary tabular-nums" data-testid="set-when">
-            {formatSetWhen(set, festivalDays, null)}
+          <div aria-hidden="true" className="text-base text-text-secondary tabular-nums" data-testid="set-when">
+            {whenLine}
           </div>
+          <span className="sr-only">{whenLine.replace(formatSetTimeRange(set), spokenSetTimeRange(set))}</span>
           </div>
           {move && (
             <div data-testid="set-moved" className="type-caption text-text-secondary">
@@ -381,7 +383,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
             stageColor={stageColor}
             setArtist={set.artist}
           />
-          {spotifyAttribution && <SpotifyAttribution href={spotifyAttribution.href} />}
+          {spotifyAttribution && <SpotifyAttribution pill href={spotifyAttribution.href} />}
           {/* The action for this moment comes first, then any clash on a pick. */}
           <div data-testid="set-actions" className="mt-3 mb-[var(--space-4)] flex flex-col gap-[var(--space-4)] empty:hidden">
             {/* Only for something of the user's own that is locked; otherwise the Ended chip says enough. */}

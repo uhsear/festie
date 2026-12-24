@@ -490,7 +490,7 @@ export function publishChecklist(config: any, festival: any, extras: { ambiguous
     : {
         key: 'pins',
         status: 'warn',
-        label: `${plural(unpinned.length, 'stage')} ${unpinned.length === 1 ? 'has' : 'have'} no map pin: ${unpinned.map((s: any) => s?.name || s?.id).join(', ')}. Attendees won't see them on the map.`,
+        label: `${plural(unpinned.length, 'stage')} ${unpinned.length === 1 ? 'has' : 'have'} no map pin: ${unpinned.map((s: any) => s?.name || s?.id).join(', ')}. Attendees won't see ${unpinned.length === 1 ? 'it' : 'them'} on the map.`,
       };
 
   const untimed = sets.filter((s: any) => !validateTime(s?.startTime)).length;

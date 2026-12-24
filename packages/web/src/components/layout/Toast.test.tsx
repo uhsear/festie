@@ -3,7 +3,11 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import Toast from './Toast';
 import Dialog from '../ui/Dialog';
+import Sheet from '../ui/Sheet';
+import Onboarding from '../features/Onboarding';
 import { ApiClientError } from '@festie/shared/services/api';
+
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 
 // Test Toast in isolation by mocking useToast and useToasts
 vi.mock('../../lib/toastContext', async (importOriginal) => {
@@ -149,6 +153,76 @@ describe('Toast', () => {
     rerender(page(false));
     await waitFor(() => expect(host.style.translate).toMatch(/^0px( 0px)?$/));
     vi.restoreAllMocks();
+  });
+
+  it('rises above a bottom sheet, follows it when it grows, and stays at rest when the sheet leaves no room', async () => {
+    setupMockToast([{ id: '1', message: 'Account created', type: 'success' }]);
+    let sheetHeight = 200;
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.matches('[data-sheet]') ? sheetHeight : 78;
+    });
+    let resize = () => {};
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    try {
+      const page = (open: boolean) => (
+        <>
+          <Sheet open={open} onOpenChange={vi.fn()} title="Invite">
+            <button type="button">Join crew</button>
+          </Sheet>
+          <Toast />
+        </>
+      );
+      const { rerender } = render(page(false));
+      const host = screen.getByRole('region', { name: 'Notifications' });
+      host.style.bottom = '16px';
+      rerender(page(true));
+      // 8 px above the sheet's top edge, from 16 px above the bottom of the screen.
+      await waitFor(() => expect(host.style.translate).toBe('0px -192px'));
+      sheetHeight = 260;
+      act(() => resize());
+      expect(host.style.translate).toBe('0px -252px');
+      sheetHeight = window.innerHeight - 80;
+      act(() => resize());
+      expect(host.style.translate).toMatch(/^0px( 0px)?$/);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('clears the buttons of the first-run walkthrough, and Tab reaches the toast inside its card', async () => {
+    localStorage.clear();
+    setupMockToast([{ id: '1', message: 'Account created', type: 'success' }]);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(78);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(16, /^(Skip|Next)$/.test(this.textContent) ? window.innerHeight - 110 : 20, 288, 44);
+    });
+    const page = (walkthrough: boolean) => (
+      <>
+        {walkthrough && <Onboarding />}
+        <Toast />
+      </>
+    );
+    const { rerender } = render(page(false));
+    const host = screen.getByRole('region', { name: 'Notifications' });
+    host.style.bottom = '16px';
+    rerender(page(true));
+    await waitFor(() => expect(host.style.translate).toBe('0px -102px'));
+    vi.restoreAllMocks();
+
+    const user = userEvent.setup();
+    screen.getByRole('button', { name: 'Next' }).focus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Dismiss: Account created' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Dismiss onboarding' })).toHaveFocus();
   });
 
   it.each([

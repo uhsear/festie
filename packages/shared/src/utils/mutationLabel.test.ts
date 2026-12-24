@@ -20,6 +20,7 @@ describe('describeMutation', () => {
     expect(describeMutation('POST', '/crews/c1/polls', { question: 'Pizza?' })).toBe('Add poll: Pizza?');
     expect(describeMutation('POST', '/crews/c1/expenses', { description: 'Taxi' })).toBe('Add expense: Taxi');
     expect(describeMutation('DELETE', '/crews/c1/rides/r1')).toBe('Remove ride');
+    expect(describeMutation('POST', '/crews/c1/packing', { label: 'Tent' })).toBe('Add packing item: Tent');
     expect(describeMutation('PUT', '/crews/c1/packing/p1')).toBe('Update packing item');
     expect(describeMutation('PUT', '/crews/c1/status')).toBe('Update crew status');
     expect(describeMutation('PUT', '/crews/c1/days')).toBe('Update my days');

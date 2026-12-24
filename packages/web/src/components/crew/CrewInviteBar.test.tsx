@@ -55,10 +55,17 @@ describe('CrewInviteBar', () => {
 
   it('hides regenerate from a non-owner and shows it to the owner', () => {
     const { unmount } = renderBar();
-    expect(screen.queryByRole('button', { name: 'Regenerate invite code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Replace invite code' })).toBeNull();
     unmount();
     renderBar({ isOwner: true });
-    expect(screen.getByRole('button', { name: 'Regenerate invite code' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Replace invite code' })).toBeInTheDocument();
+  });
+
+  it('asks with the same words as the button before it replaces the code', () => {
+    renderBar({ isOwner: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Replace invite code' }));
+    expect(screen.getByText('Replace invite code?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Replace' })).toBeInTheDocument();
   });
 
   it('says the crew is full at the cap and keeps the code visible', () => {

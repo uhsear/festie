@@ -514,15 +514,15 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
 
       {/* Summary */}
       {expenses.length > 0 && (
-        <div className="crew-stats-grid grid grid-cols-2 gap-2">
-          <div className="p-3 rounded-xl bg-bg-card border border-border">
+        <div className="flex flex-wrap gap-2">
+          <div className="flex-1 min-w-[7rem] p-3 rounded-xl bg-bg-card border border-border">
             <h3 className="text-xs text-text-muted uppercase tracking-wide">Total spent</h3>
             {/* A live total snaps to its value; re-keying replays the 200 ms flash on every change. */}
             <div key={totalSpent} className="value-flash rounded text-lg font-bold text-text-primary tabular-nums">
               {formatAmount(totalSpent, currency)}
             </div>
           </div>
-          <div className="p-3 rounded-xl bg-bg-card border border-border">
+          <div className="flex-1 min-w-[7rem] p-3 rounded-xl bg-bg-card border border-border">
             <h3 className="text-xs text-text-muted uppercase tracking-wide">Your balance</h3>
             <div className={cn('text-lg font-bold tabular-nums', balanceColor(myBalance))}>
               {formatBalance(myBalance, currency)}
@@ -531,7 +531,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
             <p className="text-xs text-text-secondary">{balanceGloss(myBalance)}</p>
           </div>
           {totalPlanned > 0 && (
-            <div className="p-3 rounded-xl bg-bg-card border border-border col-span-2">
+            <div className="basis-full p-3 rounded-xl bg-bg-card border border-border">
               <h3 className="text-xs text-text-muted uppercase tracking-wide">Planned (budget)</h3>
               <div className="text-lg font-bold text-accent-aqua tabular-nums">{formatAmount(totalPlanned, currency)}</div>
             </div>
@@ -651,7 +651,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
         <EmptyState
           compact
           title="No expenses yet"
-          description={`Add the first one, for example: Gas, ${formatAmount(60, currency)}, split 4 ways.`}
+          description={crewFormCopy.expense.emptyHint}
         />
       ) : visibleExpenses.length === 0 ? (
         <EmptyState

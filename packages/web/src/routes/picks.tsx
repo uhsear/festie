@@ -9,7 +9,7 @@ import { useActiveCrew, useFestivalReadOnly, usePicksPlan } from '@festie/shared
 import { useInterestedRows } from '@festie/shared/hooks/useInterest';
 import type { Priority } from '@festie/shared/types';
 import { COPY } from '@festie/shared/constants';
-import { festivalLoadState, buildClashMarks, buildMyDayByDay, buildPlanList, filterPickMap, filterPlanListItems, isSetScheduled, markedWithoutSet, resolveFestivalTimeZone } from '@festie/shared/utils';
+import { festivalLoadState, buildClashMarks, buildMyDayByDay, buildPlanList, filterPickMap, filterPlanListItems, isSetScheduled, markedWithoutSet, planListWithoutPicks, resolveFestivalTimeZone } from '@festie/shared/utils';
 import type { MyDay, PicksFilter, PicksGroupMode, PicksOrder, PicksRow } from '@festie/shared/utils';
 import PriorityIcon from '../components/ui/PriorityIcon';
 import { ClashMark } from '../components/ui/ClashHatch';
@@ -184,7 +184,8 @@ function PicksViewInner() {
   // The shared hook selects the first crew once and does not retry a failed select.
   useActiveCrew();
   const keptId = useKeptPlace('/picks');
-  const [view, setView] = useState<PicksViewMode>('plan');
+  // Null until the person opens a tab.
+  const [chosenView, setView] = useState<PicksViewMode | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
   // The dialogs mount on the first open and stay mounted, so each keeps its state and its focus-return target.
   // If a chunk fails to load, close the panel; the next open tries again.
@@ -243,6 +244,10 @@ function PicksViewInner() {
   );
   const reminderItems = useMemo(() => buildPlanList('reminders', planInput), [planInput]);
   const noteItems = useMemo(() => buildPlanList('notes', planInput), [planInput]);
+  const view: PicksViewMode =
+    chosenView ??
+    planListWithoutPicks({ readOnly, picks: stats.total, notes: noteItems.length, reminders: reminderItems.length }) ??
+    'plan';
 
   // One MyDay per festival day, like mobile, then the picks on no known day once.
   const myDayGroups = useMemo(() => {

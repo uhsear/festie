@@ -38,7 +38,7 @@
 
 import { colors, colorsDaylight, durationSpatial, spacing } from '@festie/shared/tokens';
 import type { ThemePreference } from '@festie/shared/stores';
-import { AMENITY_DISC_PX, AMENITY_ICON_STROKE, DAYLIGHT_SHADE, MAP_COPY, OPENFREEMAP_HOST } from '@festie/shared/utils';
+import { AMENITY_DISC_PX, AMENITY_ICON_STROKE, DAYLIGHT_SHADE, MAP_COPY, OPENFREEMAP_HOST, basemapPaint } from '@festie/shared/utils';
 import { inkOnFill } from './inkOnFill';
 import { safeJsonForScript } from './webviewBridge';
 import { festieIconParts } from '@festie/shared/brand/icons';
@@ -343,8 +343,8 @@ export function buildMapHtml(
       height: calc(var(--festie-bottom-inset, 0px) + 32px);
       background: linear-gradient(transparent, ${withAlpha(ui.bg, 0.85)});
     }
-    /* The credit ends level with the bottom of SOS; the zoom buttons sit above it. */
-    .maplibregl-ctrl-bottom-left { left: ${spacing[4]}px; bottom: calc(var(--festie-bottom-inset, 0px) + ${spacing[5]}px); }
+    /* The credit ends level with the bottom of SOS and wraps before it; the zoom buttons sit above it. */
+    .maplibregl-ctrl-bottom-left { left: ${spacing[4]}px; right: calc(var(--festie-stack-width, 0px) + 8px); bottom: calc(var(--festie-bottom-inset, 0px) + ${spacing[2]}px); }
     .maplibregl-ctrl-bottom-left .maplibregl-ctrl { margin: ${spacing[3]}px 0 0; }
     /* Credit box and links: maplibre ships them for a white ground. */
     .maplibregl-ctrl-attrib.maplibregl-compact { background: ${ui.bg}; color: ${ui.text}; }
@@ -396,6 +396,7 @@ export function buildMapHtml(
     // The chosen basemap style (raster OSM by default; PMTiles vector when the
     // festival configured one) + whether the pmtiles protocol must be registered.
     var STYLE = ${styleJson};
+    var BASEMAP_PAINT = ${safeJsonForScript(basemapPaint(style, theme))};
     var USE_PMTILES = ${usePmtiles ? 'true' : 'false'};
     var SAVED_ARCHIVE_URL = ${safeJsonForScript(savedArchive ? savedArchive.url : null)};
     // Tracks whether meeting-point pins exist, so live peer/SOS auto-framing only
@@ -906,6 +907,10 @@ export function buildMapHtml(
         try { map.keyboard && map.keyboard.disableRotation && map.keyboard.disableRotation(); } catch (e) {}
         map.on('moveend', function () { checkAway(map); });
         map.on('zoomend', thinAmenities);
+        // Before the first frame, so the map never flashes dark. The remote style may rename a layer: skip it then.
+        map.on('style.load', function () {
+          BASEMAP_PAINT.forEach(function (p) { if (map.getLayer(p[0])) map.setPaintProperty(p[0], p[1], p[2]); });
+        });
         map.on('load', function () {
           // MapLibre opens the compact credit until the first drag, wrapping over the map. The OSMF
           // guidelines and OpenFreeMap allow it collapsed behind the (i) button, so start collapsed.
@@ -1001,6 +1006,7 @@ export function buildMapHtml(
         window.__festieSetInset = function (bottom, stackHeight, stackWidth) {
           INSET = { bottom: bottom, stackHeight: stackHeight, stackWidth: stackWidth };
           document.documentElement.style.setProperty('--festie-bottom-inset', bottom + 'px');
+          document.documentElement.style.setProperty('--festie-stack-width', stackWidth + 'px');
           document.body.classList.toggle('festie-fade', bottom > 0);
         };
         window.__festieSetZoomButtons = function (on) {

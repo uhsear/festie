@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View, Text, type TextInputInstance, Alert, Platform, Linking, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -43,6 +43,7 @@ import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
 import RowActions from './RowActions';
 import CrewFormSheet from './crew/CrewFormSheet';
+import { useStyles as useCrewStyles } from './crew/styles';
 import { crewFormStyles } from './crew/formStyles';
 
 // F4: capture the device's current GPS position via expo-location to fill
@@ -74,6 +75,10 @@ interface CrewMeetingPointsProps {
   onEmptyChange?: (empty: boolean) => void;
   /** Width of the column that holds the list; without it, the list spans the window. */
   columnWidth?: number | null;
+  /** The section title. It stands here so the add button can share its row. */
+  heading?: ReactNode;
+  /** The saved Home Base card, drawn between the title and the points. */
+  homeBase?: ReactNode;
 }
 
 /** The sign of a meeting point type. The meet-up flag is drawn, the rest are Ionicons. */
@@ -108,12 +113,15 @@ export default function CrewMeetingPoints({
   onDone,
   onEmptyChange,
   columnWidth,
+  heading,
+  homeBase,
 }: CrewMeetingPointsProps) {
   const t = useTokens();
   const pickerTheme = useUIStore((s) => s.theme) === 'daylight' ? 'light' : 'dark';
   const router = useRouter();
   const haptics = useHaptics();
   const styles = useStyles();
+  const crewStyles = useCrewStyles();
 
   // Anchor a recurring point's time-of-day in the festival's zone when known,
   // else the device-local frame (resolveFestivalTimeZone returns undefined).
@@ -347,6 +355,11 @@ export default function CrewMeetingPoints({
         },
       });
     } else {
+      // The wheel opens on 12:00 and reports only moves, so what it shows must be the value.
+      if (!time) {
+        setTime({ hours: 12, minutes: 0 });
+        setTimeTouched(true);
+      }
       setShowIosTimePicker((v) => !v);
     }
   };
@@ -364,6 +377,11 @@ export default function CrewMeetingPoints({
         },
       });
     } else {
+      // Same as the wheel: the calendar opens on today.
+      if (!freeDate) {
+        setFreeDate(new Date());
+        setTimeTouched(true);
+      }
       setShowIosDatePicker((v) => !v);
     }
   };
@@ -385,6 +403,11 @@ export default function CrewMeetingPoints({
   // A picked day with no time would save an untimed point, so wait for the time.
   // An edit that leaves the time alone may keep a time that has since passed.
   const pastTime = (!editingId || timeTouched) && meetAtIsPast(meetAt, recursDaily, nowMs);
+  const missing = !label.trim() || !location.trim()
+    ? crewFormCopy.meetingPoint.needsFields
+    : dateChosen && !time
+      ? crewFormCopy.meetingPoint.needsTime
+      : null;
   const canCreate = !!label.trim() && !!location.trim() && (dayIndex === null || !!time) && (freeDate === null || !!time) && !pastTime;
 
   // The keyboard path and the Add button share the canCreate gate.
@@ -679,7 +702,7 @@ export default function CrewMeetingPoints({
       </View>
 
       <View style={styles.meetAtBlock}>
-        <Text style={styles.toggleTitle}>Meet at (optional)</Text>
+        <Text style={styles.fieldLabel}>Meet at (optional)</Text>
         <View style={styles.typeGrid}>
           <AppPressable
             style={[styles.typeChip, !dateChosen && styles.typeChipActive]}
@@ -727,11 +750,13 @@ export default function CrewMeetingPoints({
             accessibilityRole="button"
             accessibilityLabel={`Meeting date, ${dateLabel ?? 'not set'}, change`}
           >
-            <Text style={styles.timeFieldText}>{dateLabel ?? 'Pick a date (or leave No time)'}</Text>
+            <Text style={dateLabel ? styles.timeFieldText : styles.timeFieldPlaceholder}>{dateLabel ?? 'Pick a date'}</Text>
+            <Ionicons name="calendar-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
           </AppPressable>
         ) : null}
         {!hasDays && Platform.OS === 'ios' && showIosDatePicker ? (
           <DateTimePicker
+            style={styles.picker}
             value={freeDate ?? new Date()}
             mode="date"
             display="inline"
@@ -753,7 +778,8 @@ export default function CrewMeetingPoints({
             accessibilityRole="button"
             accessibilityLabel={`Meeting time, ${timeLabel ?? 'not set'}, change`}
           >
-            <Text style={styles.timeFieldText}>{timeLabel ?? 'Pick a time (or choose No time)'}</Text>
+            <Text style={timeLabel ? styles.timeFieldText : styles.timeFieldPlaceholder}>{timeLabel ?? 'Pick a time'}</Text>
+            <Ionicons name="time-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
           </AppPressable>
         ) : null}
         {pastTime ? (
@@ -765,6 +791,7 @@ export default function CrewMeetingPoints({
         ) : null}
         {dateChosen && Platform.OS === 'ios' && showIosTimePicker ? (
           <DateTimePicker
+            style={styles.picker}
             value={timePickerValue()}
             mode="time"
             display="spinner"
@@ -811,33 +838,38 @@ export default function CrewMeetingPoints({
         disabled={!canCreate}
         onPress={handleCreate}
         accessibilityLabel={editingId ? 'Save meeting point' : 'Add meeting point'}
-        accessibilityHint={label.trim() && location.trim() ? undefined : crewFormCopy.meetingPoint.needsFields}
+        accessibilityHint={missing ?? undefined}
       />
-      {label.trim() && location.trim() ? null : (
-        <Text style={styles.toggleHint}>{crewFormCopy.meetingPoint.needsFields}</Text>
-      )}
+      {missing ? <Text style={styles.toggleHint}>{missing}</Text> : null}
     </>
   );
 
   return (
     <View style={styles.container}>
+      {formOnly ? null : (
+        <>
+          <View style={crewStyles.sectionHead}>
+            {heading}
+            {readOnly || showForm ? null : (
+              <Button
+                variant={inviteCardShown ? 'secondary' : 'primary'}
+                icon="add"
+                label="Add meeting point"
+                size="sm"
+                onPress={openCreate}
+                accessibilityLabel="Add meeting point"
+              />
+            )}
+          </View>
+          {homeBase}
+        </>
+      )}
       {readOnly ? (
         <Text style={styles.toggleHint}>{crewFormCopy.readOnly}</Text>
       ) : !formOnly ? (
-        <>
-          {showForm ? null : (
-            <Button
-              variant={inviteCardShown ? 'secondary' : 'primary'}
-              icon="add"
-              label="Add meeting point"
-              onPress={openCreate}
-              accessibilityLabel="Add meeting point"
-            />
-          )}
-          <CrewFormSheet visible={showForm} title={formTitle} onClose={closeForm} footer={formButton}>
-            {formFields}
-          </CrewFormSheet>
-        </>
+        <CrewFormSheet visible={showForm} title={formTitle} onClose={closeForm} footer={formButton}>
+          {formFields}
+        </CrewFormSheet>
       ) : showForm ? (
         <View style={styles.formBox}>
           <View style={styles.formHeader}>
@@ -938,9 +970,13 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: t.spacing[2],
   },
+  // The iOS wheel and calendar set their own width, so only alignment can centre them.
+  picker: { alignSelf: 'center' },
   captureRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -984,6 +1020,10 @@ const useStyles = makeStyles((t) => ({
   timeFieldText: {
     ...typeStyle('body'),
     color: t.colors.text.primary,
+  },
+  timeFieldPlaceholder: {
+    ...typeStyle('body'),
+    color: t.colors.text.placeholder,
   },
   rowActions: {
     flexDirection: 'row',

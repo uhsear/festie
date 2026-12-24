@@ -98,7 +98,7 @@ export default function CrewNoCrewView({
         <TextField
           inputRef={inviteInputRef}
           style={styles.input}
-          placeholder="K7XQ2M"
+          placeholder="e.g. K7XQ2M"
           value={inviteCode}
           onChangeText={setInviteCode}
           autoCapitalize="characters"

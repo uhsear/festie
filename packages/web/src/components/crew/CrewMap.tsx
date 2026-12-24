@@ -14,6 +14,7 @@ import {
   amenityGlyph,
   pickFestivalCamera,
   buildPursuit,
+  basemapPaint,
   pickMapStyle,
   hasOfflineBasemap,
   NEAREST_AMENITY_TYPES,
@@ -106,6 +107,8 @@ interface Props {
   meetingPoints: MappableMeetingPoint[];
   /** Pursue this SOS raiser (from an SOS banner). The live coordinate comes from the SOS list. */
   focusSosUserId?: string;
+  /** Changes on each arrival from an SOS banner, so a second tap for the same raiser aims the map again. */
+  sosArrival?: number;
   /** Live peer positions (ephemeral). Empty/omitted keeps the original behaviour. */
   peers?: PeerLocation[];
   /**
@@ -177,13 +180,14 @@ let pmtilesRegistration: Promise<void> | null = null;
 // festival gets the online OpenFreeMap style for the current theme.
 
 // Placeholder target: liveTarget swaps in the SOS's real coordinate from sosList.
-function sosPursueTarget(userId?: string): PursueTarget | null {
-  return userId ? { id: 'sos:' + userId, label: '', coord: { latitude: 0, longitude: 0 } } : null;
+function sosPursueTarget(userId: string): PursueTarget {
+  return { id: 'sos:' + userId, label: '', coord: { latitude: 0, longitude: 0 } };
 }
 
 export default function CrewMap({
   meetingPoints,
   focusSosUserId,
+  sosArrival,
   peers = [],
   activeSosList: sosList = NO_SOS,
   festival = null,
@@ -227,10 +231,7 @@ export default function CrewMap({
 
   // ── Pursue / filter / nearest state (Phase 2B) ─────────────────────────────
   // The current pursue target (a peer, the SOS, or a nearest-amenity pin) or null.
-  const [pursue, setPursue] = useState<PursueTarget | null>(() => sosPursueTarget(focusSosUserId));
-  useEffect(() => {
-    if (focusSosUserId) setPursue(sosPursueTarget(focusSosUserId));
-  }, [focusSosUserId]);
+  const [pursue, setPursue] = useState<PursueTarget | null>(null);
   // The one amenity type drawn besides first aid, picked in the chip row. Component-local only.
   const [chosenAmenity, setChosenAmenity] = useState<AmenityType | null>(null);
   // Place card + Nearest state. The card and the pursue bar share one slot.
@@ -450,6 +451,19 @@ export default function CrewMap({
     setAwaitingSelf(false);
   }, []);
 
+  // Each arrival from an SOS banner shows the way to the raiser and replaces any earlier pick.
+  // The ref holds the raiser until the camera has moved there (see the effect after the layers).
+  const flyToSosRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusSosUserId) return;
+    flyToSosRef.current = focusSosUserId;
+    openerRef.current = null; // no marker opened this bar
+    setPursue(sosPursueTarget(focusSosUserId));
+    setPlace(null);
+    setPendingNearest(null);
+    cancelSelfFly();
+  }, [focusSosUserId, sosArrival, cancelSelfFly]);
+
   // Tapping a marker opens its place card.
   const selectPlace = useCallback((pin: Pin) => {
     rememberOpener();
@@ -665,9 +679,10 @@ export default function CrewMap({
         if (cancelled || !containerRef.current || mapRef.current) return;
 
         const c = centerRef.current;
+        const style = pickMapStyle(cfg, theme);
         const map = new maplibregl.Map({
           container: containerRef.current,
-          style: pickMapStyle(cfg, theme) as unknown as import('maplibre-gl').StyleSpecification,
+          style: style as unknown as import('maplibre-gl').StyleSpecification,
           center: c ? [c.longitude, c.latitude] : [0, 0],
           zoom: c ? 14 : 1,
           attributionControl: { compact: true },
@@ -685,6 +700,12 @@ export default function CrewMap({
         } catch {
           // Older GL builds may lack these handlers — never fatal.
         }
+        // Before the first frame, so the map never flashes dark. The remote style may rename a layer: skip it then.
+        map.on('style.load', () => {
+          for (const [layer, property, value] of basemapPaint(style, theme)) {
+            if (map.getLayer(layer)) map.setPaintProperty(layer, property as 'line-color', value as string);
+          }
+        });
         // The remote basemap style references images it never ships ('wood-pattern'); a transparent pixel keeps the console clean.
         map.on('styleimagemissing', (e) => {
           if (!map.hasImage(e.id)) map.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
@@ -760,6 +781,15 @@ export default function CrewMap({
     cameraRef,
     fittedRef,
   );
+
+  // Once per arrival, after the first fit and the first-appearance framing, so this raiser wins the camera.
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const position = sosList.find((s) => s.userId === flyToSosRef.current)?.position;
+    if (!position) return;
+    flyToSosRef.current = null;
+    mapRef.current?.flyTo({ center: [position.lng, position.lat], zoom: 15, duration: cameraDuration() });
+  }, [status, sosList, focusSosUserId, sosArrival]);
 
   // Fly to a stage and open its card when the route asks. It runs after the first
   // fit so the fit does not undo it; the ref stops a re-run from re-focusing.

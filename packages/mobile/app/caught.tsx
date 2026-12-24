@@ -117,6 +117,7 @@ function CaughtBody() {
   const dayHeaderRefs = useRef(new Map<string, HostInstance>());
   const [data, setData] = useState<WrapResponse | null>(null);
   const [error, setError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string>(COPY.festivalLoad.errorBody);
   const [notFound, setNotFound] = useState(false);
   const [reload, setReload] = useState(0);
   const [retrying, setRetrying] = useState(false);
@@ -135,6 +136,7 @@ function CaughtBody() {
         .catch((e: unknown) => {
           if (cancelled) return;
           setNotFound(isApiClientError(e) && e.status === 404);
+          setErrorMessage(isApiClientError(e) ? mapErrorToUserMessage(e, COPY.festivalLoad.errorBody) : COPY.festivalLoad.errorBody);
           setError(true);
           setRetrying(false);
         });
@@ -316,7 +318,7 @@ function CaughtBody() {
         {header}
         <LoadErrorState
           title={CAUGHT_COPY.loadErrorTitle}
-          message={COPY.festivalLoad.errorBody}
+          message={errorMessage}
           action={{
             label: 'Try again',
             onPress: () => {
