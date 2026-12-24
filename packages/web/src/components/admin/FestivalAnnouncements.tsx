@@ -17,7 +17,7 @@ import {
 import type { AdminAnnouncement, AnnouncementScreen, AnnouncementSeverity } from '@festie/shared/types/announcement';
 
 import { useToast } from '../../lib/toastContext';
-import { INPUT_CLASS } from './adminStyles';
+import { INPUT_CLASS, PANEL_CLASS } from './adminStyles';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
@@ -143,7 +143,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
   };
 
   return (
-    <section aria-labelledby="announce-heading" className="bg-bg-card/60 border border-glass-border rounded-xl p-4 space-y-4">
+    <section aria-labelledby="announce-heading" className={`${PANEL_CLASS} p-4 space-y-4`}>
       <h3 id="announce-heading" className="type-heading text-text-primary">{COPY.heading}</h3>
       <p className="text-sm text-text-muted">{organizer ? COPY.organizer.intro(festivalName) : COPY.intro(festivalName)}</p>
       <p className="text-sm text-text-muted">
@@ -271,7 +271,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
             return (
               <li
                 key={a.id}
-                className="bg-bg-card/60 border border-glass-border rounded-xl p-3 flex items-center justify-between gap-3"
+                className={`${PANEL_CLASS} p-3 flex items-center justify-between gap-3`}
               >
                 <div className="text-sm min-w-0">
                   <p className="text-text-primary break-words">

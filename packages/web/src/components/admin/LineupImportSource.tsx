@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import Textarea from '../ui/Textarea';
 import { LINEUP_SAMPLE_CSV } from '@festie/shared/utils/lineupImport';
 import { downloadText, primaryButton, secondaryButton } from './lineupImportShared';
+import { PANEL_CLASS } from './adminStyles';
 
 const linkButton =
   'min-h-11 rounded text-sm text-accent-aqua underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
@@ -68,7 +69,7 @@ export default function LineupImportSource({
       </button>
       <span className="text-sm text-text-muted">Up to 500 rows and 200 KB.</span>
     </div>
-    <details className="bg-bg-card/60 border border-glass-border rounded-xl p-4 text-sm text-text-muted">
+    <details className={`${PANEL_CLASS} p-4 text-sm text-text-muted`}>
     <summary className="cursor-pointer text-text-primary -my-3 py-3">How the import treats your file</summary>
     <ul className="mt-2 space-y-1 list-disc list-inside">
       <li>Export, fill in stages and times in a sheet, then import. The preview shows every change before you save.</li>

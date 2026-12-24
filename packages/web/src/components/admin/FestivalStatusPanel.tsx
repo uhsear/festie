@@ -14,6 +14,7 @@ import type { ChecklistItem } from '@festie/shared/utils';
 import { useToast } from '../../lib/toastContext';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { cn } from '../../lib/utils';
+import { PANEL_CLASS } from './adminStyles';
 
 export interface FestivalMeta {
   publishedAt?: string | null;
@@ -177,7 +178,7 @@ export default function FestivalStatusPanel({
   return (
     <section
       aria-label="Festival status"
-      className="bg-bg-card/60 border border-glass-border rounded-xl p-4 space-y-3"
+      className={`${PANEL_CLASS} p-4 space-y-3`}
     >
       <div className="flex items-center gap-3">
         <span

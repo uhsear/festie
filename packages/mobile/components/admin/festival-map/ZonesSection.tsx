@@ -1,7 +1,7 @@
 import { View, Text } from 'react-native';
 import AppPressable from '../../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
-import { zoneCount, ZONE_PALETTE, type MapZone } from '@festie/shared/utils';
+import { zoneCount, ZONE_PALETTE, type ArmedTarget, type MapZone, type Vertex } from '@festie/shared/utils';
 import type { FestivalMapConfig } from '@festie/shared/types';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
@@ -10,7 +10,6 @@ import type { Dispatch, SetStateAction } from 'react';
 import CoordinateField from './CoordinateField';
 import NameInput from './NameInput';
 import { useStyles } from './styles';
-import type { ArmedTarget, Vertex } from './types';
 
 interface ZonesSectionProps {
   applyCoordinate: (coord: { latitude: number; longitude: number }) => void;

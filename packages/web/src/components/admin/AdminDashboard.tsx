@@ -15,6 +15,7 @@ import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import { cn } from '../../lib/utils';
 import { ADMIN_QUERY_OPTIONS, adminKeys, useOpenReportCount, usePendingArtistReviewCount, useReviewQueue } from './adminQueries';
+import { PANEL_CLASS } from './adminStyles';
 import { useAdminSearch } from './useAdminSearch';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -104,7 +105,7 @@ export default function AdminDashboard() {
               type="button"
               aria-describedby={`admin-stat-open-${card.key}`}
               onClick={() => setAdminSearch({ tab: card.target })}
-              className="text-left bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 min-h-11 hover:bg-bg-card/80 transition-colors"
+              className={`text-left ${PANEL_CLASS} backdrop-blur-xl p-4 min-h-11 hover:bg-bg-card/80 transition-colors`}
             >
               <div className={cn('mb-2 [&_svg]:w-6 [&_svg]:h-6 text-accent-aqua')} aria-hidden="true">
                 {STAT_ICONS[card.key]}
@@ -123,7 +124,7 @@ export default function AdminDashboard() {
       {/* Health */}
       <div>
         <h2 className="type-heading text-text-primary mb-4">Health</h2>
-        <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-6 space-y-4">
+        <div className={`${PANEL_CLASS} backdrop-blur-xl p-6 space-y-4`}>
           <div className="flex items-center gap-3">
             {HEALTH_ICONS[healthLine.tone]}
             <p className="text-text-primary">{healthLine.text}</p>
@@ -168,7 +169,7 @@ export default function AdminDashboard() {
         {recentActivity.length === 0 ? (
           <p className="text-text-muted text-sm">No recent activity</p>
         ) : (
-          <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl overflow-hidden">
+          <div className={`${PANEL_CLASS} backdrop-blur-xl overflow-hidden`}>
             <div className="divide-y divide-glass-border">
               {recentActivity.slice(0, 10).map((activity) => (
                 <div key={activity.id} className="px-6 py-4 hover:bg-bg-primary/20 transition-colors">

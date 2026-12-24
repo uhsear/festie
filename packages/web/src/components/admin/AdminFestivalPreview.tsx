@@ -6,6 +6,7 @@ import { resolveStageColor } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import LoadingState from '../ui/LoadingState';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import { PANEL_CLASS } from './adminStyles';
 
 type Preview = Awaited<ReturnType<typeof fetchFestivalPreview>>;
 
@@ -104,7 +105,7 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
 
       {day && day.sets.length === 0 && <p className="text-sm text-text-muted">No sets on this day.</p>}
       {day && day.sets.length > 0 && (
-        <ul className="divide-y divide-glass-border rounded-xl border border-glass-border bg-bg-card/60">
+        <ul className={`divide-y divide-glass-border ${PANEL_CLASS}`}>
           {day.sets.map((set) => (
             <li key={set.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm">
               <span
@@ -123,7 +124,7 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
       {preview.lineup.length > 0 && (
         <div>
           <h3 className="type-label text-text-primary mb-2">Announced acts ({preview.lineup.length})</h3>
-          <ul className="divide-y divide-glass-border rounded-xl border border-glass-border bg-bg-card/60">
+          <ul className={`divide-y divide-glass-border ${PANEL_CLASS}`}>
             {preview.lineup.map((entry) => (
               <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm">
                 <span className="min-w-0 basis-full break-words text-text-primary sm:flex-1 sm:basis-0">{entry.name}</span>

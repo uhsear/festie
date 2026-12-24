@@ -20,6 +20,7 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
 import { localShortDate, pluralize } from '@festie/shared/utils/format';
 import { adminKeys } from './adminQueries';
+import { PANEL_CLASS } from './adminStyles';
 import { useAdminSearch } from './useAdminSearch';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -134,7 +135,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
           ) : (
             <ul className="list-none space-y-3 p-0">
               {requests.map((r) => (
-                <li key={r.festivalId} className="space-y-2 rounded-xl border border-glass-border bg-bg-card/60 p-4">
+                <li key={r.festivalId} className={`space-y-2 ${PANEL_CLASS} p-4`}>
                   <p className="min-w-0 break-words text-base font-semibold text-text-primary">{r.name}</p>
                   <p className="text-xs text-text-muted">
                     {r.organizationName ?? 'No organization'}
@@ -196,7 +197,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
           ) : (
             <ul className="list-none space-y-3 p-0">
               {held.map((h) => (
-                <li key={h.festivalId} className="space-y-2 rounded-xl border border-glass-border bg-bg-card/60 p-4">
+                <li key={h.festivalId} className={`space-y-2 ${PANEL_CLASS} p-4`}>
                   <p className="min-w-0 break-words text-base font-semibold text-text-primary">{h.name}</p>
                   <p className="text-xs text-text-muted">
                     {h.organizationName ?? 'No organization'}. {pluralize(h.changes, 'held change')}, {people(h.people)} would be told.

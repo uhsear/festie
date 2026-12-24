@@ -1,9 +1,8 @@
 import { useRef, type ChangeEvent } from 'react';
-import { SITEPLAN_CORNER_COUNT, isHttpsUrl } from '@festie/shared/utils';
+import { SITEPLAN_CORNER_COUNT, isHttpsUrl, type Vertex } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import MapCoordinateField from './MapCoordinateField';
-import { COMPACT_INPUT_CLASS } from './adminStyles';
-import type { Vertex } from './festivalMapEditorTypes';
+import { COMPACT_INPUT_CLASS, PANEL_CLASS } from './adminStyles';
 
 interface MapSiteplanPanelProps {
   url: string;
@@ -45,7 +44,7 @@ export default function MapSiteplanPanel({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const urlInvalid = siteplanUrl.trim() !== '' && !isHttpsUrl(siteplanUrl);
   return (
-  <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 space-y-3">
+  <div className={`${PANEL_CLASS} backdrop-blur-xl p-4 space-y-3`}>
     <h3 className="type-label text-text-primary">Site plan overlay</h3>
     <p className="text-xs text-text-muted">
       Upload the organizer’s site-plan image (PNG, JPEG or WebP, up to 10 MB), or paste an https link. Then mark the

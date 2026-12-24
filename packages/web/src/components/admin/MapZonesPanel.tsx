@@ -1,10 +1,9 @@
-import { ZONE_PALETTE, type extractZones } from '@festie/shared/utils';
+import { ZONE_PALETTE, type ArmedTarget, type extractZones, type Vertex } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
 import MapCoordinateField from './MapCoordinateField';
 import MapNameInput from './MapNameInput';
-import { COMPACT_INPUT_CLASS } from './adminStyles';
-import type { ArmedTarget, Vertex } from './festivalMapEditorTypes';
+import { COMPACT_INPUT_CLASS, PANEL_CLASS } from './adminStyles';
 
 interface MapZonesPanelProps {
   zoneTotal: number;
@@ -46,7 +45,7 @@ export default function MapZonesPanel({
   onApplyCoordinate,
 }: MapZonesPanelProps) {
   return (
-  <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 space-y-3">
+  <div className={`${PANEL_CLASS} backdrop-blur-xl p-4 space-y-3`}>
     <h3 className="type-label text-text-primary">Zones</h3>
     <p className="text-xs text-text-muted">
       Pick a color, name the area, then tap or click the map, or type coordinates, to drop points. Finish with 3 or more. {zoneTotal}{' '}

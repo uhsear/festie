@@ -153,6 +153,32 @@ describe('FestivalMapEditor', () => {
     expect(moved!.properties.label).toBe('Water');
   });
 
+  it('places the venue, a stage and a named amenity with one click each, then lets go of the map', async () => {
+    await renderEditor();
+    const map = await screen.findByText('stub map');
+    fireEvent.change(screen.getByLabelText('Amenity label (optional)'), { target: { value: 'First aid' } });
+    for (const name of ['Set on map', 'Set Main location', 'Place Medical']) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(screen.getByRole('status')).not.toBeEmptyDOMElement();
+      fireEvent.click(map);
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+      // Nothing is armed, so this click places nothing.
+      fireEvent.click(map);
+    }
+    expect((screen.getByLabelText('Amenity label (optional)') as HTMLInputElement).value).toBe('');
+    fireEvent.click(screen.getByText('Save map'));
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    expect(savedPayload()).toMatchObject({ ...CLICK, stages: [CLICK] });
+    expect(savedPayload().mapConfig.amenities.features).toEqual([
+      water,
+      {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [CLICK.longitude, CLICK.latitude] },
+        properties: { id: expect.any(String), amenityType: 'medical', label: 'First aid' },
+      },
+    ]);
+  });
+
   it('says the zone can be finished once it has three points, and does not save around an unfinished zone', async () => {
     await renderEditor();
     fireEvent.change(screen.getByLabelText('Zone label'), { target: { value: 'Camping' } });

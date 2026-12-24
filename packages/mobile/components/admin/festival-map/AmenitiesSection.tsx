@@ -5,6 +5,7 @@ import {
   amenityCount,
   AMENITY_PALETTE,
   humanizeAmenityType,
+  type ArmedTarget,
 } from '@festie/shared/utils';
 import { useUIStore } from '@festie/shared/stores';
 import type { AmenityType, FestivalMapConfig } from '@festie/shared/types';
@@ -17,7 +18,6 @@ import type { Dispatch, SetStateAction } from 'react';
 import CoordinateField from './CoordinateField';
 import NameInput from './NameInput';
 import { useStyles } from './styles';
-import type { ArmedTarget } from './types';
 
 interface AmenitiesSectionProps {
   applyCoordinate: (coord: { latitude: number; longitude: number }) => void;

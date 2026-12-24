@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import Checkbox from '../ui/Checkbox';
 import { pluralize } from '@festie/shared/utils/format';
 import { rowButton } from './adminFestivalStyles';
+import { PANEL_CLASS } from './adminStyles';
 import type { OpenView } from './AdminFestivalSubTabs';
 
 interface FestivalListRowProps {
@@ -33,7 +34,7 @@ export default function FestivalListRow({
 }: FestivalListRowProps) {
   return (
   <div
-      className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between hover:bg-bg-card/80 transition-colors"
+      className={`${PANEL_CLASS} backdrop-blur-xl p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between hover:bg-bg-card/80 transition-colors`}
   >
     <div className="flex min-w-0 flex-1 items-start md:items-center">
       <Checkbox

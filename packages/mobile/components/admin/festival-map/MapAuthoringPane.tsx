@@ -5,14 +5,16 @@ import {
   humanizeAmenityType,
   SITEPLAN_CORNER_LABELS,
   SITEPLAN_CORNER_COUNT,
+  type ArmedTarget,
+  type MapStageRow,
   type MapZone,
+  type Vertex,
 } from '@festie/shared/utils';
 import type { AmenityType, Festival, Stage } from '@festie/shared/types';
 import OfflineMap from '../../OfflineMap';
 import type { AuthoringMode } from '../../../lib/webviewBridge';
 import { useTokens } from '../../../hooks/useTokens';
 import { useStyles } from './styles';
-import type { ArmedTarget, StageEdit, Vertex } from './types';
 import { zoneDrawHint } from './zoneDrawing';
 
 interface MapAuthoringPaneProps {
@@ -27,7 +29,7 @@ interface MapAuthoringPaneProps {
   handleMapPress: (coord: { latitude: number; longitude: number; }) => void;
   mapFestival: Festival & { stages?: Stage[]; };
   placedZones: MapZone[];
-  stages: StageEdit[];
+  stages: MapStageRow[];
 }
 
 export default function MapAuthoringPane({

@@ -34,6 +34,7 @@ import LineupImportMap from './LineupImportMap';
 import LineupImportResult from './LineupImportResult';
 import LineupImportSource from './LineupImportSource';
 import { downloadText, inputClass, primaryButton, secondaryButton, slug } from './lineupImportShared';
+import { PANEL_CLASS } from './adminStyles';
 
 interface LineupImportProps {
   festivalId: string;
@@ -448,7 +449,7 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
             <option key={s} value={s} />
           ))}
         </datalist>
-        <div className="bg-bg-card/60 border border-glass-border rounded-xl overflow-x-auto">
+        <div className={`${PANEL_CLASS} overflow-x-auto`}>
           <table className="block md:table w-full text-sm">
             <caption className="sr-only">Lineup import preview</caption>
             <thead className="hidden md:table-header-group">

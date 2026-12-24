@@ -20,7 +20,7 @@ import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
-import { INPUT_CLASS, smallButton } from './adminStyles';
+import { INPUT_CLASS, PANEL_CLASS, smallButton } from './adminStyles';
 import { adminKeys, useAdminFestivals, useOrganization } from './adminQueries';
 import { useAdminSearch } from './useAdminSearch';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
@@ -222,7 +222,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
         </div>
       </div>
 
-      <form onSubmit={rename} aria-label="Rename organization" className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto] md:items-end">
+      <form onSubmit={rename} aria-label="Rename organization" className={`grid grid-cols-1 gap-3 ${PANEL_CLASS} p-4 md:grid-cols-[1fr_auto] md:items-end`}>
         <label className="flex flex-col gap-1 text-xs text-text-muted">
           New name
           <input required minLength={2} maxLength={80} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={data.name} className={`${INPUT_CLASS} min-h-11`} />
@@ -325,7 +325,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
           </>
         )}
 
-        <form onSubmit={addMember} aria-label="Add a member" className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto_auto] md:items-end">
+        <form onSubmit={addMember} aria-label="Add a member" className={`grid grid-cols-1 gap-3 ${PANEL_CLASS} p-4 md:grid-cols-[1fr_auto_auto] md:items-end`}>
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             Member email
             <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} placeholder="name@venue.example" className={`${INPUT_CLASS} min-h-11`} />
@@ -392,7 +392,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
         {data.status !== 'active' ? (
           <p className="text-sm text-text-muted">Activate the organization to move a festival into it.</p>
         ) : (
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto] md:items-end">
+        <div className={`grid grid-cols-1 gap-3 ${PANEL_CLASS} p-4 md:grid-cols-[1fr_auto] md:items-end`}>
           <div className="flex flex-col gap-1">
             <label className="flex flex-col gap-1 text-xs text-text-muted">
               Move a festival here

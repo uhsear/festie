@@ -1,6 +1,7 @@
 // Design drift ratchet (DP-12). Counts today's design-token offenders per file and rule.
-// The check fails when a count rises, when a file gains an offender that has no allowlist
-// entry, or when an entry has no reason. Later items lower the counts, then delete entries.
+// The check fails when a count differs from its allowlist max (higher or lower), when a file
+// gains an offender that has no allowlist entry, or when an entry has no reason. A change that
+// removes offenders runs --write, so the freed room cannot be used again.
 // Hex and rgb entries are the exception: they end as a named exception list, not at zero.
 //
 //   node scripts/ci/design-ratchet.mjs <web|mobile|server|brand|all>           check
@@ -15,6 +16,9 @@ import { fileURLToPath } from 'node:url';
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const HEX = /(?<![&\w])#[0-9a-fA-F]{3,8}\b/g;
+
+// shortcut: comment stripping is regex-based and ignores `//` inside strings that follow whitespace; upgrade to a tokenizer if that ever miscounts.
+const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
 
 export const TARGETS = {
   web: {
@@ -60,14 +64,22 @@ export const TARGETS = {
   mobile: {
     dir: 'packages/mobile',
     allowlist: 'packages/mobile/design-ratchet.allowlist.json',
-    exts: ['.ts', '.tsx'],
+    exts: ['.ts', '.tsx', '.js', '.jsx'],
     skipDirs: ['node_modules', '__tests__', 'vendor', 'android', 'ios', 'maestro', 'scripts', 'assets', '.expo', 'dist'],
     skipFile: (name) => /\.test\.[tj]sx?$/.test(name),
-    // Token source and fixed-artwork posters may hold raw values.
+    // The token source may hold raw values. So may the fixed-artwork schedule poster (colours), and
+    // every poster's type, which sits on its own artboard.
     exempt: (file, rule) =>
-      ['hex', 'fontSize', 'fontFamily'].includes(rule) && (file === 'hooks/useTokens.ts' || /Poster\.tsx$/.test(file)),
+      (['hex', 'rgb'].includes(rule) && (file === 'hooks/useTokens.ts' || file === 'components/ScheduleImagePoster.tsx')) ||
+      (['fontSize', 'fontFamily'].includes(rule) && (file === 'hooks/useTokens.ts' || /Poster\.tsx$/.test(file))),
     rules: {
-      hex: { re: HEX, seed: 'Offender today. DP-29 tokenises it or names a reason to keep it.' },
+      // codeOnly: a colour quoted in a comment is not an offender.
+      hex: { re: HEX, codeOnly: true, seed: 'Offender today. DP-29 tokenises it or names a reason to keep it.' },
+      rgb: {
+        re: /\b(?:rgba?|hsla?)\(/g,
+        codeOnly: true,
+        seed: 'Offender today. Use a token from @festie/shared/tokens instead of rgb() or hsl().',
+      },
       fontSize: { re: /\bfontSize\s*:/g, seed: 'Offender today. DP-25 moves it to typeStyle(), then the entry is deleted.' },
       fontFamily: { re: /\bfontFamily\s*:/g, seed: 'Offender today. DP-25 moves it to typeStyle(), then the entry is deleted.' },
       'ionicons-size': {
@@ -106,9 +118,9 @@ export function scan(name, repo = REPO) {
     for (const abs of group) {
       const file = relative(pkg, abs).split('\\').join('/');
       const text = readFileSync(abs, 'utf8');
-      for (const [rule, { re }] of Object.entries(target.rules)) {
+      for (const [rule, { re, codeOnly }] of Object.entries(target.rules)) {
         if (target.exempt?.(file, rule)) continue;
-        const n = (text.match(re) ?? []).length;
+        const n = ((codeOnly ? stripComments(text) : text).match(re) ?? []).length;
         if (n > 0) counts.set(`${file}|${rule}`, n);
       }
     }
@@ -132,10 +144,17 @@ export function check(name, repo = REPO, allowlist = loadAllowlist(name, repo)) 
     if (!Number.isInteger(e.max) || e.max < 1) problems.push(`${key}: max must be a positive integer`);
     allowed.set(key, e.max);
   }
-  for (const [key, count] of scan(name, repo)) {
+  const counts = scan(name, repo);
+  for (const [key, count] of counts) {
     const max = allowed.get(key);
     if (max === undefined) problems.push(`${key}: ${count} new offender(s), not in the allowlist. Use a token instead.`);
     else if (count > max) problems.push(`${key}: ${count} offenders, allowlist max is ${max}. Use a token instead.`);
+  }
+  for (const [key, max] of allowed) {
+    const count = counts.get(key) ?? 0;
+    if (count < max) {
+      problems.push(`${key}: ${count} offenders, allowlist max is ${max}. Run \`node scripts/ci/design-ratchet.mjs ${name} --write\` to lower it.`);
+    }
   }
   return problems;
 }

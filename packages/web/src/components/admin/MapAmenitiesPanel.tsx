@@ -1,13 +1,12 @@
 import type { AmenityType, FestivalMapConfig } from '@festie/shared/types';
-import { AMENITY_PALETTE, amenityGlyph, humanizeAmenityType } from '@festie/shared/utils';
+import { AMENITY_PALETTE, amenityGlyph, humanizeAmenityType, type ArmedTarget } from '@festie/shared/utils';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { cn } from '../../lib/utils';
 import AmenityIcon from '../crew/crew-map/AmenityIcon';
 import Button from '../ui/Button';
 import MapCoordinateField from './MapCoordinateField';
 import MapNameInput from './MapNameInput';
-import { COMPACT_INPUT_CLASS } from './adminStyles';
-import type { ArmedTarget } from './festivalMapEditorTypes';
+import { COMPACT_INPUT_CLASS, PANEL_CLASS } from './adminStyles';
 
 interface MapAmenitiesPanelProps {
   amenityTotal: number;
@@ -36,7 +35,7 @@ export default function MapAmenitiesPanel({
 }: MapAmenitiesPanelProps) {
   const theme = useUIStore((s) => s.theme);
   return (
-  <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 space-y-3">
+  <div className={`${PANEL_CLASS} backdrop-blur-xl p-4 space-y-3`}>
     <h3 className="type-label text-text-primary">Amenities</h3>
     <p className="text-xs text-text-muted">
       Pick a type, optionally name it, then tap or click the map, or type coordinates, to drop it. {amenityTotal} placed.

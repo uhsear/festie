@@ -17,6 +17,7 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
 import Button from '../ui/Button';
 import { adminKeys, useArtistSuggestions } from './adminQueries';
+import { PANEL_CLASS } from './adminStyles';
 import { useAdminSearch } from './useAdminSearch';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -108,7 +109,7 @@ export default function AdminArtistSuggestions() {
             {list.map((s) => {
               const merged = !!s.artist.mergedInto;
               return (
-                <li key={s.id} className="space-y-2 rounded-xl border border-glass-border bg-bg-card/60 p-4">
+                <li key={s.id} className={`space-y-2 ${PANEL_CLASS} p-4`}>
                   <p className="min-w-0 break-words text-base font-semibold text-text-primary">{artistTitle(s.artist)}</p>
                   <p className="text-xs text-text-muted">
                     {s.organization?.name ?? 'An organization'}

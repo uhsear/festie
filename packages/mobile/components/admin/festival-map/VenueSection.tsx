@@ -3,8 +3,8 @@ import AppPressable from '../../AppPressable';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
 import type { Dispatch, SetStateAction } from 'react';
+import type { ArmedTarget } from '@festie/shared/utils';
 import { useStyles } from './styles';
-import type { ArmedTarget } from './types';
 
 interface VenueSectionProps {
   applyVenueText: () => void;

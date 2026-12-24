@@ -18,7 +18,11 @@ import {
   appendZone,
   setZoneLabel,
   moveZone,
+  applyMapTap,
+  previewMapConfig,
   type AmenityFeature,
+  type ArmedTarget,
+  type Vertex,
 } from './mapAuthoring';
 import type { FestivalMapConfig } from '../types/domain';
 
@@ -253,5 +257,114 @@ describe('setZoneLabel and moveZone', () => {
     expect(moveZone(cfg(), 'z1', { latitude: 91, longitude: 0 })).toEqual(cfg());
     expect(moveZone(cfg(), 'z1', { latitude: 90, longitude: 0 })).toEqual(cfg());
     expect(moveZone(cfg(), 'nope', { latitude: 1, longitude: 1 })).toEqual(cfg());
+  });
+});
+
+describe('applyMapTap', () => {
+  const at = { latitude: 28.5, longitude: -81.3 };
+  const outOfRange = { latitude: 91, longitude: 0 };
+  const other = { latitude: 1, longitude: 2 };
+  const stage = { id: 's1', name: 'Main', color: '#fff', ...other };
+  const config = (): FestivalMapConfig =>
+    appendZone(appendAmenity(null, feature()), buildZoneFeature([at, other, { latitude: 9, longitude: 9 }], {}, 'z1')!);
+
+  it('does nothing while no tool is armed', () => {
+    expect(applyMapTap(null, at, 'Bar')).toEqual({ done: false });
+  });
+
+  it('adds each zone tap to the points so far and keeps the tool armed', () => {
+    const { draftVertices, ...rest } = applyMapTap({ kind: 'zone' }, at, '');
+    expect(draftVertices!([])).toEqual([at]);
+    expect(draftVertices!([other])).toEqual([other, at]);
+    expect(rest).toEqual({ done: false });
+  });
+
+  it('takes four site-plan corners, ignores more, and keeps the tool armed', () => {
+    const { draftCorners, ...rest } = applyMapTap({ kind: 'siteplan' }, at, '');
+    expect(draftCorners!([other, other, other])).toEqual([other, other, other, at]);
+    const full = [other, other, other, other];
+    expect(draftCorners!(full)).toBe(full);
+    expect(rest).toEqual({ done: false });
+  });
+
+  it('sets the venue once, and keeps the old venue on a point out of range', () => {
+    expect(applyMapTap({ kind: 'venue' }, at, '')).toEqual({ venue: at, done: true });
+    expect(applyMapTap({ kind: 'venue' }, outOfRange, '')).toEqual({ done: true });
+  });
+
+  it('pins only the armed stage, and clears its pin on a point out of range', () => {
+    const second = { ...stage, id: 's2' };
+    const { stages, ...rest } = applyMapTap({ kind: 'stage', stageId: 's1' }, at, '');
+    expect(stages!([stage, second])).toEqual([{ ...stage, ...at }, second]);
+    expect(rest).toEqual({ done: true });
+    const bad = applyMapTap({ kind: 'stage', stageId: 's1' }, outOfRange, '');
+    expect(bad.stages!([stage])).toEqual([{ ...stage, latitude: null, longitude: null }]);
+  });
+
+  it('drops one amenity with the typed label and empties the label field', () => {
+    const { mapConfig, ...rest } = applyMapTap({ kind: 'amenity', amenityType: 'food' }, at, ' Tacos ');
+    const features = mapConfig!(config()).amenities!.features;
+    expect(features).toHaveLength(2);
+    expect(features[1]).toMatchObject({
+      geometry: { coordinates: [-81.3, 28.5] },
+      properties: { amenityType: 'food', label: 'Tacos' },
+    });
+    expect(rest).toEqual({ amenityLabel: '', done: true });
+    expect(applyMapTap({ kind: 'amenity', amenityType: 'food' }, outOfRange, 'Tacos')).toEqual({ amenityLabel: '', done: true });
+  });
+
+  it.each<[Exclude<ArmedTarget, null>, FestivalMapConfig]>([
+    [{ kind: 'move-amenity', id: 'a1' }, moveAmenity(config(), 'a1', at)],
+    [{ kind: 'move-zone', id: 'z1' }, moveZone(config(), 'z1', at)],
+  ])('moves the item of %o once', (armed, expected) => {
+    const { mapConfig, ...rest } = applyMapTap(armed, at, 'Bar');
+    expect(expected).not.toEqual(config());
+    expect(mapConfig!(config())).toEqual(expected);
+    expect(rest).toEqual({ done: true });
+  });
+});
+
+describe('previewMapConfig', () => {
+  const points: Vertex[] = [
+    { latitude: 2, longitude: 1 },
+    { latitude: 2, longitude: 3 },
+    { latitude: 0, longitude: 3 },
+    { latitude: 0, longitude: 1 },
+  ];
+  const saved: FestivalMapConfig = { version: 1, center: [1, 2] };
+  const draft = {
+    isDrawingZone: false,
+    draftVertices: points,
+    zoneColor: '#ff0000',
+    zoneLabel: '',
+    isPlacingSiteplan: false,
+    draftCorners: points,
+    siteplanUrl: 'https://example.com/plan.png',
+    siteplanOpacity: 0.4,
+  };
+
+  it('is the config itself while nothing is being drawn', () => {
+    expect(previewMapConfig(saved, draft)).toBe(saved);
+    expect(previewMapConfig(null, draft)).toBeNull();
+  });
+
+  it('shows the zone from its third point, without changing the config', () => {
+    const drawing = { ...draft, isDrawingZone: true };
+    expect(previewMapConfig(saved, { ...drawing, draftVertices: points.slice(0, 2) })).toBe(saved);
+    const shown = previewMapConfig(saved, { ...drawing, draftVertices: points.slice(0, 3) })!;
+    expect(shown.center).toEqual([1, 2]);
+    expect(shown.zones!.features.map((f) => f.properties)).toEqual([{ id: 'zone-draft', color: '#ff0000', label: 'Drawing…' }]);
+    expect(previewMapConfig(null, { ...drawing, zoneLabel: 'VIP' })!.zones!.features[0]!.properties).toMatchObject({ label: 'VIP' });
+    expect(saved).toEqual({ version: 1, center: [1, 2] });
+  });
+
+  it('shows the site plan once it has four corners and an https image', () => {
+    const placing = { ...draft, isPlacingSiteplan: true };
+    expect(previewMapConfig(saved, { ...placing, draftCorners: points.slice(0, 3) })).toBe(saved);
+    expect(previewMapConfig(saved, { ...placing, siteplanUrl: 'http://example.com/plan.png' })).toBe(saved);
+    expect(previewMapConfig(saved, placing)).toEqual({
+      ...saved,
+      siteplan: { imageUrl: draft.siteplanUrl, corners: [[1, 2], [3, 2], [3, 0], [1, 0]], opacity: 0.4 },
+    });
   });
 });

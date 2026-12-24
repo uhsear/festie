@@ -32,6 +32,7 @@ import AnnouncedNames from './AnnouncedNames';
 import SetTimeReleasePanel from './SetTimeReleasePanel';
 import DayEditor, { Day } from './DayEditor';
 import { Stage } from './SetEditor';
+import { PANEL_CLASS } from './adminStyles';
 
 export interface Festival {
   id?: string;
@@ -513,7 +514,7 @@ export default function FestivalEditForm({
   );
 
   return (
-    <div ref={rootRef} className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-6 space-y-6">
+    <div ref={rootRef} className={`${PANEL_CLASS} backdrop-blur-xl p-6 space-y-6`}>
       <fieldset
         disabled={readOnly}
         className="m-0 min-w-0 space-y-6 border-0 p-0 [&_:is(input,select,textarea,button):disabled]:cursor-not-allowed [&_:is(input,select,textarea,button):disabled]:opacity-60"

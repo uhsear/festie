@@ -6,11 +6,12 @@ import { summarizeGrowth, type GrowthTotal } from '@festie/shared/utils';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import { ADMIN_QUERY_OPTIONS, adminKeys } from './adminQueries';
+import { PANEL_CLASS } from './adminStyles';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 function TotalsList({ title, rows, empty }: { title: string; rows: GrowthTotal[]; empty: string }) {
   return (
-    <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4">
+    <div className={`${PANEL_CLASS} backdrop-blur-xl p-4`}>
       <h3 className="type-label text-text-muted mb-2">{title}</h3>
       {rows.length === 0 ? (
         <p className="text-sm text-text-muted">{empty}</p>
