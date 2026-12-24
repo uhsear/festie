@@ -1324,6 +1324,8 @@ describe('usePeerMarkers near-stage label', () => {
         togglePopup = vi.fn();
         constructor(opts: { element: HTMLElement }) {
           super(opts);
+          // MapLibre positions a marker through this class, which it adds in the constructor.
+          opts.element.classList.add('maplibregl-marker');
           made.push(this);
         }
       }
@@ -1346,6 +1348,15 @@ describe('usePeerMarkers near-stage label', () => {
       expect(setDOMContent).toHaveBeenCalledTimes(2);
       rerender({ peers: [{ ...ana, lat: 41.9 }, ben], key: 'b' });
       expect(setDOMContent).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps the MapLibre class that places the pin, on the first draw and once stale', () => {
+      const { made, ana, ben, rerender } = setup();
+      for (const { element } of made) expect(element).toHaveClass('festie-peer-marker', 'maplibregl-marker');
+      vi.setSystemTime(start.getTime() + 60 * 60_000);
+      rerender({ peers: [{ ...ana, serverAt: new Date().toISOString() }, ben], key: 'b' });
+      expect(made[0]!.element).not.toHaveClass('festie-peer-marker--stale');
+      expect(made[1]!.element).toHaveClass('festie-peer-marker', 'festie-peer-marker--stale', 'maplibregl-marker');
     });
 
     it('still relabels a peer that did not move once its fix goes stale', () => {
