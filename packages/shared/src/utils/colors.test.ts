@@ -94,6 +94,12 @@ describe('getInitials', () => {
     expect(getInitials('😀')).toBe('😀');
   });
 
+  it('skips a later word that starts with an emoji or a sign', () => {
+    expect(getInitials('Sam 🎈')).toBe('S');
+    expect(getInitials('Sam & Joe')).toBe('SJ');
+    expect(getInitials('Zoë 🎈 שלום Maximiliana')).toBe('Zש');
+  });
+
   it('caches results', () => {
     const first = getInitials('CacheInit');
     const second = getInitials('CacheInit');

@@ -2,7 +2,7 @@
  * The app shell loads its overlays (invite sheet, first-visit walkthrough, artist sheet) only when
  * something asks for them. Each check proves the overlay still appears for the person who needs it.
  */
-import { test, expect, registerViaApi, createCrewViaApi, signIn } from './fixtures.js';
+import { test, expect, registerViaApi, createCrewViaApi, signIn, DEFAULT_PASSWORD } from './fixtures.js';
 
 test.describe('lazy shell overlays', () => {
   test('a first visit shows the welcome walkthrough, and a returning visit loads none of it', async ({
@@ -25,6 +25,42 @@ test.describe('lazy shell overlays', () => {
       await page.waitForLoadState('networkidle');
       expect(requested.filter((p) => /\/Onboarding-/.test(p))).toEqual([]);
       await expect(page.getByRole('dialog', { name: 'Welcome to Festie' })).toHaveCount(0);
+    } finally {
+      await firstVisit.close();
+    }
+  });
+
+  test('after sign-up on a small phone the toast leaves the walkthrough buttons free, and its close button works', async ({
+    app,
+    browser,
+  }) => {
+    const firstVisit = await browser.newContext({
+      serviceWorkers: 'block',
+      viewport: { width: 375, height: 667 },
+      reducedMotion: 'reduce',
+    });
+    try {
+      const page = await firstVisit.newPage();
+      const username = `lzfirst_${Date.now()}`;
+      await page.goto(`${app.baseUrl}/register`);
+      await page.locator('#register-username').fill(username);
+      await page.locator('#register-email').fill(`${username}@example.com`);
+      await page.locator('#register-password').fill(DEFAULT_PASSWORD);
+      await page.locator('#register-dob').fill('1995-01-01');
+      await page.locator('#authTos').check();
+      await page.locator('form button[type="submit"]').click();
+
+      const dialog = page.getByRole('dialog', { name: 'Welcome to Festie' });
+      await expect(dialog).toBeVisible();
+      const toast = page.locator('[data-toast-host]');
+      await expect(toast).toContainText('Account created');
+      // The toast is still up when these end: a trial click fails while anything covers the button.
+      await dialog.getByRole('button', { name: 'Skip' }).click({ trial: true, timeout: 2000 });
+      await dialog.getByRole('button', { name: 'Next' }).click({ trial: true, timeout: 2000 });
+      await expect(toast).toContainText('Account created');
+
+      await dialog.getByRole('button', { name: 'Dismiss onboarding' }).click();
+      await expect(dialog).toHaveCount(0);
     } finally {
       await firstVisit.close();
     }

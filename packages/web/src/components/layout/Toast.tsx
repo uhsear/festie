@@ -6,9 +6,10 @@ import { glideStack, prefersReducedMotion } from '../../lib/flip';
 import { useToast, useToasts, type Toast as ToastItem } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 
-const OPEN_MODAL = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
+// data-toast-modal marks the card of a modal that is not from Radix: the element that holds its buttons and its focus.
+const OPEN_MODAL = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [data-toast-modal]';
 
-/** The newest open Radix modal, or null. Its focus trap refuses focus outside its content. */
+/** The newest open modal, or null. Its focus trap refuses focus outside its content. */
 function useOpenModal(active: boolean): HTMLElement | null {
   const [modal, setModal] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -27,18 +28,24 @@ function useOpenModal(active: boolean): HTMLElement | null {
 
 /**
  * How far the stack must rise so that it covers no button of a centred dialog: on a small phone it would sit on Send SOS.
- * 0 for a sheet. When no place is free, the later buttons win, because they are the actions: the stack may cover Close,
+ * When no place is free, the later buttons win, because they are the actions: the stack may cover Close,
  * and to clear the lowest action it may even run off the top of the screen, oldest toast first.
- * shortcut: measured when the dialog or the stack changes, add a ResizeObserver if dialogs start to grow under a toast.
+ * Over a bottom sheet it rises above the whole sheet, or stays at rest when the sheet leaves no room.
  */
 function liftOver(modal: HTMLElement | null, host: HTMLElement): number {
-  if (!modal?.matches('.dialog-content')) return 0;
-  const { left, right } = host.getBoundingClientRect();
   const rest = window.innerHeight - parseFloat(getComputedStyle(host).bottom);
+  // From lg up ui/Sheet is a centred panel, and the stack stays in its corner.
+  if (modal?.matches('[data-sheet="card"]') && !window.matchMedia('(min-width: 1024px)').matches) {
+    // Its height, not its rectangle, which moves while the sheet slides in or follows a finger.
+    const above = window.innerHeight - modal.offsetHeight - 8;
+    return above >= host.offsetHeight ? Math.max(0, rest - above) : 0;
+  }
+  if (!modal?.matches('.dialog-content, [data-toast-modal]')) return 0;
+  const { left, right } = host.getBoundingClientRect();
   // The buttons of a dialog that scrolls count where they are once it is scrolled to its end.
   const toScroll = modal.scrollHeight - modal.clientHeight - modal.scrollTop;
   let bottom = rest;
-  // Dialog.tsx puts Close first.
+  // Dialog.tsx and Onboarding.tsx put Close first.
   const [close, ...actions] = modal.querySelectorAll('button');
   for (const button of [...actions.reverse(), close]) {
     if (!button || button.closest('[data-toast-keys]')) continue;
@@ -263,8 +270,16 @@ export default function Toast() {
   useLayoutEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    host.style.translate = `0 ${-liftOver(modal, host)}px`;
+    const lift = () => {
+      host.style.translate = `0 ${-liftOver(modal, host)}px`;
+    };
+    lift();
     glideStack(host, places.current);
+    if (!modal) return;
+    // The invite sheet grows when its preview arrives, and each walkthrough step has its own height.
+    const observer = new ResizeObserver(lift);
+    observer.observe(modal);
+    return () => observer.disconnect();
   }, [modal, toasts]);
 
   // Portalled to body, beside the Radix portals, so a modal's aria-hidden on #root does not hide it.
@@ -291,7 +306,7 @@ export default function Toast() {
         createPortal(
           // No height, and the :has() rule drops the space-y margin that a new last child gives the one before it,
           // so the modal keeps its size.
-          <div role="group" aria-label="Notifications" data-toast-keys className="sticky bottom-0 z-20 h-0 [:where(:has(+&))]:mb-0">
+          <div role="group" aria-label="Notifications" data-toast-keys className="sticky bottom-0 z-20 h-0 w-full text-left [:where(:has(+&))]:mb-0">
             <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 not-focus-within:sr-only">
               {toasts.map((t) => (
                 <ToastCard key={t.id} toast={t} className="shadow-lg" />
