@@ -708,7 +708,7 @@ describe('status sheet', () => {
   const status = () => driver(() => CrewStatus({ crewId: 'c1', currentUserId: 'u1' }));
   const open = () => {
     const form = status();
-    form.pressText('Share status');
+    form.press('Share status');
     return form;
   };
   const shown = (form: ReturnType<typeof status>) => [form.sheet().visible, form.sheet().title];

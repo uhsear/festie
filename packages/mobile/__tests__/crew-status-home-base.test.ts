@@ -19,7 +19,7 @@ describe('t26 mobile status and Home Base source guards', () => {
     const src = read('components/CrewHomeBase.tsx');
     // The album row's look, so it does not read as switched off, and Add meeting point above it still leads.
     expect(src).toMatch(
-      /if \(!hasHomeBase\) \{[^<]*<AppPressable\s+style=\{styles\.addRow\}[^<]*accessibilityRole="button"\s+accessibilityLabel=\{COPY\.homeBase\.set\}/,
+      /if \(!hasHomeBase\) \{[^<]*(?:<>\s*)?<AppPressable\s+style=\{styles\.addRow\}[^<]*accessibilityRole="button"\s+accessibilityLabel=\{COPY\.homeBase\.set\}/,
     );
     const look = (file: string, style: string) => {
       const body = read(file).match(new RegExp(` ${style}: \\{([^}]*)\\}`))![1]!;

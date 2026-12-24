@@ -7,6 +7,7 @@ import { formatTime, QUEUED_WRITE_MESSAGE } from '@festie/shared/utils';
 import { COPY, planBLine } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { parseHomeBaseTime } from '../lib/homeBaseTime';
+import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import Button from './Button';
 import TextField from './TextField';
 import CrewFormSheet from './crew/CrewFormSheet';
@@ -240,6 +241,11 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.secondary,
   },
   rowIcon: { width: 28, alignItems: 'center' },
+  editTitle: {
+    ...typeStyle('label'),
+    color: t.colors.text.primary,
+    flex: 1,
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
