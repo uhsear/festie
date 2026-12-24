@@ -32,6 +32,7 @@ import {
   paymentsToConfirm,
   expenseTrailLine,
   expenseShareLine,
+  mergeExpenseEdit,
   actualExpenses as selectActualExpenses,
   plannedExpenses as selectPlannedExpenses,
   sumExpenseAmounts,
@@ -624,7 +625,13 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
             editTarget.paid_by === currentUserId || editTarget.created_by === currentUserId || isOwner
           }
           busy={editExpense.isPending}
-          onSubmit={(request) => editExpense.mutateAsync({ id: editTarget.id, request })}
+          onSubmit={(request) => {
+            const current = expenses.find((e) => e.id === editTarget.id);
+            return editExpense.mutateAsync({
+              id: editTarget.id,
+              request: mergeExpenseEdit(memberIds, editTarget, current, request),
+            });
+          }}
           onCancel={() => setEditTarget(null)}
         />
         </div>

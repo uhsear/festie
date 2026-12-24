@@ -15,6 +15,7 @@ import { useAuthStore } from './authStore';
 import { api } from '../services/api';
 import { drainQueue, enqueueMutation, readQueueRaw, retryFailed } from '../services/offlineQueue';
 import { OFFLINE_FAILED_KEY } from '../services/offlineQueueKeys';
+import { registerOfflineQueue, type PendingEntry } from '../services/offlineQueueRegistry';
 import { getStorage } from '../platform/storage';
 import * as ratings from '../services/ratings';
 
@@ -206,6 +207,18 @@ describe('resetAllStores', () => {
     useUIStore.setState({ verificationSent: { email: 'a@b.co', at: 1 } });
     resetAllStores();
     expect(useUIStore.getState().verificationSent).toBeNull();
+  });
+
+  it('drops every entry of the queue the web registered, and logs a failure', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const discard = vi.fn(async (_matches: (entry: PendingEntry) => boolean): Promise<string[]> => []).mockRejectedValueOnce(new Error('idb'));
+    const unregister = registerOfflineQueue({ queueMutation: vi.fn(), processQueue: vi.fn(), discard, rewrite: vi.fn() });
+    resetAllStores();
+    unregister();
+    expect(discard).toHaveBeenCalledTimes(1);
+    expect(discard.mock.calls[0]![0]({ clientId: 'x', createdAt: 1 })).toBe(true);
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+    warn.mockRestore();
   });
 
   it('clears the ratings cache', () => {

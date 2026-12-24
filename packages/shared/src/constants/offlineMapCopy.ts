@@ -2,6 +2,9 @@
 const mb = (bytes: number, round: (n: number) => number) => Math.max(1, round(bytes / 1_000_000));
 
 export const OFFLINE_MAP_COPY = {
+  sizeMb: (bytes: number) => mb(bytes, Math.round),
+  // The card header's note, with its leading space.
+  sizeNote: (bytes: number) => ` (map ${mb(bytes, Math.round)} MB)`,
   // Needed rounds up and free rounds down, so the message never claims "needs 100 MB, 100 MB free".
   // A null free size (the browser could not estimate it) leaves it out rather than claiming 0 MB.
   notEnoughSpace: (neededBytes: number, freeBytes: number | null) =>

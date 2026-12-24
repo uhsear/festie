@@ -28,6 +28,7 @@ import {
   checkSplit,
   memberSummary,
   expenseShareLine,
+  mergeExpenseEdit,
   settlementSentence,
   balanceSentence,
   paymentsToConfirm,
@@ -324,7 +325,12 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
     }
     setBusy(true);
     try {
-      const outcome = await updateExpense(crewId, editing.id, request);
+      const current = expenses.find((e) => e.id === editing.id);
+      const outcome = await updateExpense(
+        crewId,
+        editing.id,
+        mergeExpenseEdit(memberIds, editing, current, request),
+      );
       // Queued offline: the row shows "Not sent yet"; never celebrate it as sent.
       if (outcome === 'queued') AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
       else haptics.success();

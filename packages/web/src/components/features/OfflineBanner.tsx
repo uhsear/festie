@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CloudOff } from 'lucide-react';
+import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { SYNC_RECOVERED_COPY, syncNowCopy } from '@festie/shared/services';
 import type { DrainResult } from '@festie/shared/services';
-import { failedBarText, offlineBarText } from '@festie/shared/utils';
+import { failedBarText, offlineBarText, pluralize } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
 import { useOfflineQueueContext } from '../../hooks/useOfflineQueueBridge';
 import { useToast } from '../../lib/toastContext';
@@ -15,16 +16,18 @@ const lazyPendingSyncSheet = createLazyMount(() => import('./PendingSyncSheet'))
 const RECOVERED_MS = 3000;
 
 /**
- * Banner surfacing the offline-sync state. Three states, in priority order:
+ * Banner surfacing the offline-sync state. Four states, in priority order:
  *
  *  1. FAILED  — failedSync.length > 0: a coral (delivery.failed) bar "{n} change(s)
  *     couldn't sync" (plus "You're offline, N waiting" when offline) with a button that opens
  *     the PendingSyncSheet to retry or dismiss each one. Highest priority because dropped writes are the thing
  *     the user most needs to know about.
- *  2. OFFLINE — offlineMode: a slim, persistent status row (neutral ground, amber on the
+ *  2. SIGNED OUT with pendingSync > 0 (an expired session keeps its queue): the slim row of 3, asking for the
+ *     sign-in that sends the changes. No Sync now, since a drain sends nothing without a user.
+ *  3. OFFLINE — offlineMode: a slim, persistent status row (neutral ground, amber on the
  *     icon only) "Offline, N changes waiting. They send when you reconnect." (or the saved-schedule line with none). It carries
  *     no action, so it cannot be dismissed and the state stays visible while it is true.
- *  3. SYNCING — online with pendingSync > 0: aqua "Syncing {n} change(s)…" with
+ *  4. SYNCING — online with pendingSync > 0: aqua "Syncing {n} change(s)…" with
  *     a Sync-now escape hatch.
  *
  * The banner is kept for actions: FAILED (Review) and SYNCING (Sync now) are full bars.
@@ -35,6 +38,7 @@ export default function OfflineBanner() {
   const pendingSync = useUIStore((state) => state.pendingSync);
   const failedSync = useUIStore((state) => state.failedSync);
   const failedCount = failedSync.length;
+  const signedIn = useAuthStore((state) => !!state.user);
   const queue = useOfflineQueueContext();
   const { toast } = useToast();
 
@@ -56,17 +60,20 @@ export default function OfflineBanner() {
     } finally {
       setFlushing(false);
     }
+    // The session ended during the drain: the bar now asks for a sign-in, and the server is not the reason.
+    if (!useAuthStore.getState().user) return;
     if (failed || useUIStore.getState().pendingSync >= before) {
       toast(syncNowCopy(result), 'info', 5000);
     }
   };
 
-  // ── State resolution (FAILED > OFFLINE > SYNCING) ─────────────────
+  // ── State resolution (FAILED > SIGNED OUT > OFFLINE > SYNCING) ────
   const showFailed = failedCount > 0;
-  const showOffline = offlineMode;
-  const showSyncing = !offlineMode && pendingSync > 0;
+  const showSignIn = !signedIn && pendingSync > 0;
+  const showOffline = offlineMode && !showSignIn;
+  const showSyncing = !offlineMode && !showSignIn && pendingSync > 0;
 
-  const active = showFailed || showOffline || showSyncing;
+  const active = showFailed || showSignIn || showOffline || showSyncing;
   useEffect(() => {
     if (showFailed) lazyPendingSyncSheet.prefetch();
   }, [showFailed]);
@@ -75,22 +82,23 @@ export default function OfflineBanner() {
   const [recovered, setRecovered] = useState(false);
   const wasWaiting = useRef(false);
   const waiting = showOffline || showSyncing;
+  const unsent = showFailed || showSignIn;
   useEffect(() => {
-    const ended = wasWaiting.current && !waiting && !showFailed;
+    const ended = wasWaiting.current && !waiting && !unsent;
     wasWaiting.current = waiting;
     if (!ended) {
-      if (waiting || showFailed) setRecovered(false);
+      if (waiting || unsent) setRecovered(false);
       return undefined;
     }
     setRecovered(true);
     const timer = setTimeout(() => setRecovered(false), RECOVERED_MS);
     return () => clearTimeout(timer);
-  }, [waiting, showFailed]);
+  }, [waiting, unsent]);
 
   // The status region stays mounted while idle (empty), so a screen reader has it registered
   // before the first message lands and announces it. The failed sheet can open with no bar active.
-  // FAILED takes the bar; offline/syncing render only when there's no failure.
-  const isOfflineRow = showOffline && !showFailed;
+  // FAILED takes the bar; the others render only when there's no failure.
+  const isSlimRow = (showOffline || showSignIn) && !showFailed;
   const showRecovered = recovered && !active;
   let tone = '';
   let message = '';
@@ -105,6 +113,10 @@ export default function OfflineBanner() {
     // Offline too: keep that state and the waiting count, or Retry looks like it should work.
     message = failedBarText(failedCount, offlineMode, pendingSync);
     spoken = `${failedCount} change${failedCount === 1 ? '' : 's'} couldn't sync. Review them.`;
+  } else if (showSignIn) {
+    tone = 'bg-bg-secondary border-b border-border text-text-secondary';
+    message = `${offlineMode ? 'Offline, ' : ''}${pluralize(pendingSync, 'change')} waiting. Sign in to send ${pendingSync === 1 ? 'it' : 'them'}.`;
+    spoken = `${offlineMode ? 'No connection. ' : ''}Sign in to send your changes.`;
   } else if (showOffline) {
     tone = 'bg-bg-secondary border-b border-border text-text-secondary';
     message = offlineBarText(pendingSync);
@@ -121,7 +133,7 @@ export default function OfflineBanner() {
         className={cn(
           'shrink-0',
           (active || showRecovered) && 'relative z-40 px-4 flex items-center justify-between gap-3',
-          (active || showRecovered) && (isOfflineRow || showRecovered ? 'py-1' : 'py-2 backdrop-blur-xl'),
+          (active || showRecovered) && (isSlimRow || showRecovered ? 'py-1' : 'py-2 backdrop-blur-xl'),
           tone,
         )}
         role="status"
@@ -129,7 +141,7 @@ export default function OfflineBanner() {
       >
         {(active || showRecovered) && (<>
         <div className="flex items-center gap-3 min-w-0">
-          {showRecovered ? null : isOfflineRow ? (
+          {showRecovered ? null : isSlimRow ? (
             <CloudOff className="w-4 h-4 text-accent-amber flex-shrink-0" aria-hidden="true" />
           ) : showFailed ? (
             <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />

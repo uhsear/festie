@@ -380,6 +380,28 @@ describe('ExpensesTab', () => {
     );
   });
 
+  it('keeps the amount another member saved while the edit form was open', async () => {
+    mockApi([expense({ amount: '60.00' })]);
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ id: 'e1' } as never);
+    const client = createTestQueryClient();
+    renderWithQueryClient(<ExpensesTab crewId="crew-1" members={members} currentUserId="me" />, client);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit expense: Groceries' }));
+    act(() => {
+      client.setQueryData(['expenses', 'crew-1'], [expense({ amount: '90.00' })]);
+    });
+    await userEvent.type(screen.getByLabelText('Description'), ' and ice');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith('/crews/crew-1/expenses/e1', {
+        description: 'Groceries and ice',
+        amount: 90,
+        splitWith: ['me', 'sam'],
+        category: 'food',
+        planned: false,
+      }),
+    );
+  });
+
   it('filters the ledger between actual and planned and tracks aria-selected', async () => {
     mockApi([expense({}), expense({ id: 'e2', description: 'Tent budget', planned: true, amount: 100 })]);
     setup();

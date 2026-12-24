@@ -11,6 +11,7 @@ import { useModerationStore } from './moderationStore';
 import { useNotificationPrefsStore, DEFAULT_NOTIFICATION_PREFS } from './notificationPrefsStore';
 import { clearRatingsCache } from '../services/ratings';
 import { clearPersistedFailed, clearQueue } from '../services/offlineQueue';
+import { getOfflineQueue } from '../services/offlineQueueRegistry';
 
 /**
  * Drops what belongs to the account that used this device before. Keeps the open festival and the guest marks:
@@ -49,12 +50,16 @@ export function resetAccountStores(): void {
   void clearPersistedFailed();
   // Drop any pending offline writes so user A's unsynced mutations can't replay
   // under user B's session on a shared device (the RN queue; web clears its own
-  // IndexedDB queue on auth change in main.tsx).
+  // IndexedDB queue in main.tsx when another account signs in).
   void clearQueue();
 }
 
 export function resetAllStores(): void {
   resetAccountStores();
+  // A sign-out drops the web's IndexedDB queue too. main.tsx cannot: a sign-out and an expired session look alike there.
+  getOfflineQueue()
+    ?.discard(() => true)
+    .catch((err: unknown) => console.warn('Offline queue: dropping it on sign-out failed', err));
   clearGuestUnpicked();
   useFestivalDataStore.setState({
     festivals: [],

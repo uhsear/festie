@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, AlertCircle, ChevronDown, Download, RefreshCw } from 'lucide-react';
 import type { SectionReadiness } from '@festie/shared/stores/offlineReadinessStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { offlineActionLabel, offlineCardTitle, timeAgo } from '@festie/shared/utils';
 import { useOfflineDownload } from '../../hooks/useOfflineDownload';
@@ -24,13 +25,11 @@ function StepRow({
   label,
   section,
   tick,
-  detail,
   onRetry,
 }: {
   label: string;
   section: SectionReadiness;
   tick: number;
-  detail?: string;
   onRetry?: () => void;
 }) {
   // tick forces re-render so "saved N ago" advances from the device clock.
@@ -102,7 +101,6 @@ function StepRow({
           </span>
         )}
       </span>
-      {detail && <p className="basis-full pl-8 pt-1 text-xs text-text-danger">{detail}</p>}
     </li>
   );
 }
@@ -165,9 +163,9 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
   if (summary.hidden) return null;
 
   const handleDownload = () => void download();
-  const mapMb = mapBytes != null ? ` The map is ${Math.max(1, Math.round(mapBytes / 1_000_000))} MB.` : '';
+  const mapMb = mapBytes != null ? ` The map is ${OFFLINE_MAP_COPY.sizeMb(mapBytes)} MB.` : '';
   // The size is visible in the header, before the details open, so people can decide before they download.
-  const sizeNote = hasMap && !mapReady && mapBytes != null ? ` (map ${Math.max(1, Math.round(mapBytes / 1_000_000))} MB)` : '';
+  const sizeNote = hasMap && !mapReady && mapBytes != null ? OFFLINE_MAP_COPY.sizeNote(mapBytes) : '';
   const mapPercent = mapProgress != null ? ` Downloading the map: ${Math.round(mapProgress * 100)}%.` : '';
   const description = hasMap
     ? `Saves the schedule, your picks, crew plan, weather, artist art and the festival map so they work with no signal.${mapMb}${mapPercent}`
@@ -241,13 +239,12 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
             />
           )}
           <ul className="mt-3 divide-y divide-[var(--color-overlay-4)]" aria-label="Offline readiness checklist">
-            {steps.map(({ key, label, section, detail }) => (
+            {steps.map(({ key, label, section }) => (
               <StepRow
                 key={key}
                 label={label}
                 section={section}
                 tick={tick}
-                detail={detail}
                 onRetry={section.status === 'error' && !offlineMode ? handleDownload : undefined}
               />
             ))}

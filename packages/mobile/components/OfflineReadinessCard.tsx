@@ -192,7 +192,7 @@ export default function OfflineReadinessCard({ festivalId, style }: Props) {
   if (summary.hidden) return signedOut ? deleteMapButton : null;
 
   // The size is visible in the header, before the details open, so people can decide before they download.
-  const sizeNote = hasMap && !mapReady && mapBytes != null ? ` (map ${Math.max(1, Math.round(mapBytes / 1_000_000))} MB)` : '';
+  const sizeNote = hasMap && !mapReady && mapBytes != null ? OFFLINE_MAP_COPY.sizeNote(mapBytes) : '';
 
   const icon =
     summary.overall === 'ready' ? (
@@ -244,7 +244,7 @@ export default function OfflineReadinessCard({ festivalId, style }: Props) {
             {`Everything below works with no signal once it is saved.${hasMap ? '' : ' The map needs signal at this festival.'}`}
           </Text>
           <View style={styles.stepList} accessibilityRole="list">
-            {steps.map(({ key, label, section, detail }, i) => (
+            {steps.map(({ key, label, section }, i) => (
               <View key={key} style={i < steps.length - 1 ? styles.stepBorder : undefined}>
                 <StepRow
                   label={label}
@@ -252,7 +252,6 @@ export default function OfflineReadinessCard({ festivalId, style }: Props) {
                   tick={tick}
                   onRetry={section.status === 'error' && !offlineMode ? download : undefined}
                 />
-                {detail ? <Text style={styles.detail}>{detail}</Text> : null}
               </View>
             ))}
           </View>
@@ -305,11 +304,6 @@ const useCardStyles = makeStyles((t) => ({
   },
   stepList: {
     marginTop: t.spacing[3],
-  },
-  detail: {
-    ...typeStyle('caption'),
-    color: t.colors.text.danger,
-    paddingBottom: t.spacing[2],
   },
   notice: {
     ...typeStyle('caption'),

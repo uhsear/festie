@@ -38,6 +38,12 @@ vi.mock('@festie/shared/stores/uiStore', () => {
   return { useUIStore };
 });
 
+// The drain sends only for a signed-in user. One state for every fresh copy of the module.
+const auth = vi.hoisted(() => ({ user: null as { id: string } | null }));
+vi.mock('@festie/shared/stores/authStore', () => ({
+  useAuthStore: { getState: () => auth, setState: (patch: Partial<typeof auth>) => void Object.assign(auth, patch), subscribe: () => () => {} },
+}));
+
 const toastSpy = vi.hoisted(() => vi.fn());
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: toastSpy }) }));
 
@@ -82,6 +88,7 @@ beforeEach(() => {
   localStorage.removeItem(FAILED_KEY);
   ui.failedSync = [];
   ui.offlineMode = false;
+  auth.user = { id: 'A' };
   makeIDBUnavailable();
   vi.clearAllMocks();
   toastSpy.mockClear();
@@ -742,13 +749,36 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
       expect(stored()).toEqual([expect.objectContaining({ idempotencyKey: 'k-b' })]);
     });
 
-    it('keeps the write whose own 401 ended the session, so its owner can retry after signing back in', async () => {
-      const { apiFn } = await drainWhile(async (wipe) => {
+    it('keeps the write whose own 401 ended the session, and the rest, until its owner signs back in', async () => {
+      let owned!: ReturnType<typeof useOfflineQueue>;
+      const { apiFn, stored } = await drainWhile(async (_wipe, queue) => {
+        owned = queue;
         await signIn(null);
-        await wipe();
       }, 401);
+      await act(async () => void (await owned.processQueue(apiFn)));
       expect(apiFn).toHaveBeenCalledTimes(1);
-      expect(ui.failedSync.map((f) => f.clientId)).toEqual(['rate-s1']);
+      expect(ui.failedSync).toEqual([]);
+      expect(stored().map((m) => m.clientId)).toEqual(['rate-s1', 'rate-s2']);
+
+      await signIn({ id: 'A' });
+      await act(async () => void (await owned.processQueue(apiFn)));
+      expect(apiFn.mock.calls.map((c) => c[0])).toEqual(['/ratings/s1', '/ratings/s1', '/ratings/s2']);
+      expect(stored()).toEqual([]);
+    });
+
+    it.each([undefined, 401, 409])('drops the queue on a sign-out during a drain and sends nothing more (answer %s)', async (answer) => {
+      const { apiFn, onSent, stored } = await drainWhile(async (_wipe, queue) => {
+        const { registerOfflineQueue } = await import('@festie/shared/services');
+        const { resetAllStores } = await import('@festie/shared/stores/resetStores');
+        const unregister = registerOfflineQueue({ queueMutation: vi.fn(), processQueue: vi.fn(), discard: queue.discard, rewrite: queue.rewrite });
+        await signIn(null);
+        resetAllStores();
+        unregister();
+      }, answer);
+      expect(apiFn).toHaveBeenCalledTimes(1);
+      expect(onSent).not.toHaveBeenCalled();
+      expect(ui.failedSync).toEqual([]);
+      await vi.waitFor(() => expect(stored()).toEqual([]));
     });
 
     // What authStore.logout() does once the server answered: end the session, then reset every store.
@@ -770,7 +800,7 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     it('keeps nothing of a refused write when the sign-out lands before it is listed', async () => {
       const { queue, clearOfflineQueue: wipe } = await mountQueue(backend);
       const { resetAllStores } = await import('@festie/shared/stores/resetStores');
-      await signIn(null);
+      await signIn({ id: 'A' });
       const refused = new Error('Conflict');
       // The drain reads the status after its first session check, so this is the gap before it lists the write.
       Object.defineProperty(refused, 'status', {
@@ -1146,6 +1176,40 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
       { url: '/crews/abc/expenses/e2', method: 'PUT' },
     ]);
   });
+});
+
+it('a drain waits for a wipe that is still running, so it sends nothing of the account before', async () => {
+  const rows = installFakeIDB();
+  rows.set(1, { id: 1, clientId: 'a-1', type: 'api', url: '/a', method: 'POST', createdAt: Date.now(), status: 'pending' });
+  const open = window.indexedDB.open;
+  let openForWipe!: () => void;
+  Object.assign(window.indexedDB, {
+    open: () => {
+      window.indexedDB.open = open;
+      const req: { result?: unknown; onsuccess?: () => void } = {};
+      openForWipe = () => {
+        const opened = open('festie-offline-queue') as unknown as typeof req;
+        opened.onsuccess = () => {
+          req.result = opened.result;
+          req.onsuccess?.();
+        };
+      };
+      return req;
+    },
+  });
+  vi.resetModules();
+  const mod = await import('./useOfflineQueue');
+  void mod.clearOfflineQueue();
+  const { result } = renderHook(() => mod.useOfflineQueue());
+  const apiFn = vi.fn().mockResolvedValue({});
+  await act(async () => {
+    const drain = result.current.processQueue(apiFn);
+    await new Promise((r) => setTimeout(r, 20));
+    openForWipe();
+    await drain;
+  });
+  expect(apiFn).not.toHaveBeenCalled();
+  expect(rows.size).toBe(0);
 });
 
 describe('useOfflineQueue — cross-tab drain lock', () => {

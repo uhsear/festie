@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useAuthStore } from '../stores/authStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useUIStore } from '../stores/uiStore';
 import { SAVED_CHIP_MS, saveStatus, type SaveStatusKind } from '../utils/saveStatus';
@@ -11,7 +12,9 @@ export function useSaveStatus(): { kind: SaveStatusKind; label: string } | null 
   );
   const lastSavedAt = useFestivalDataStore((s) => s.lastSavedAt);
   const offline = useUIStore((s) => s.offlineMode);
-  const pendingSync = useUIStore((s) => s.pendingSync);
+  const signedIn = useAuthStore((s) => !!s.user);
+  // An expired session keeps its queue, but nothing sends until its owner signs in. The offline banner says so.
+  const pendingSync = useUIStore((s) => (signedIn ? s.pendingSync : 0));
   const failedSync = useUIStore((s) => s.failedSync.length);
 
   // Re-evaluate once "Saved" is due to expire so the chip clears without another store change.

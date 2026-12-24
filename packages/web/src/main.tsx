@@ -76,29 +76,32 @@ function readOfflineOwner(): string | null {
 }
 
 let prevUserId: string | undefined;
+/** The last account in this page load. It outlives the session, for when localStorage cannot say who the owner is. */
+let lastUserId: string | undefined;
 useAuthStore.subscribe((state) => {
   const newId = state.user?.id;
-  const owner = readOfflineOwner();
+  const savedOwner = readOfflineOwner();
+  const owner = savedOwner ?? lastUserId;
   const userChanged = !!prevUserId && newId !== prevUserId;
-  const otherOwner = !!newId && !!owner && owner !== newId;
-  if (userChanged || otherOwner) {
-    if (userChanged) queryClient.clear();
+  const otherOwner = !!owner && newId !== owner;
+  if (userChanged) queryClient.clear();
+  // A session that ends (newId undefined) keeps its queue and failed list: the same owner can send and retry them
+  // after signing back in, and a different owner is caught by otherOwner at that sign-in. A sign-out drops both in
+  // resetAllStores.
+  if (newId && (userChanged || otherOwner)) {
     clearOfflineQueue().catch(() => {});
-    // A session that ends (newId undefined) keeps its failed list: the same owner can retry after
-    // signing back in, and a different owner is caught by otherOwner at that sign-in.
-    if (newId) {
-      clearPersistedFailed().catch(() => {});
-      useUIStore.getState().clearFailedSync();
-    }
+    clearPersistedFailed().catch(() => {});
+    useUIStore.getState().clearFailedSync();
   }
-  if (newId && newId !== owner) {
+  if (newId && newId !== savedOwner) {
     try {
       localStorage.setItem(OWNER_KEY, newId);
     } catch {
-      /* storage unavailable: the in-session check above still applies */
+      /* storage unavailable: lastUserId still tells the accounts of this page load apart */
     }
   }
   prevUserId = newId;
+  lastUserId = newId ?? lastUserId;
 });
 
 // All tabs share one session cookie. After another tab changes the account, this tab would still show the

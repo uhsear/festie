@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
 import type { User } from '@festie/shared';
 
 const m = vi.hoisted(() => ({
@@ -150,13 +151,31 @@ describe('main.tsx wiring', { timeout: 30000 }, () => {
     expect(useUIStore.getState().failedSync).toEqual([]);
   });
 
-  it('keeps the failed list and owner when the session ends, so the same user can retry', async () => {
+  it('wipes for another account after an expired session when localStorage cannot say who the owner is', async () => {
+    const { useAuthStore } = await loadMain();
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    try {
+      useAuthStore.setState({ user: user('u1') });
+      useAuthStore.setState({ user: null });
+      useAuthStore.setState({ user: user('u1') });
+      expect(m.clearOfflineQueue).not.toHaveBeenCalled();
+      useAuthStore.setState({ user: null });
+      useAuthStore.setState({ user: user('u2') });
+      expect(m.clearOfflineQueue).toHaveBeenCalledTimes(1);
+    } finally {
+      getItem.mockRestore();
+    }
+  });
+
+  it('keeps the queue, failed list and owner when the session ends, so the same user can send and retry', async () => {
     const { useAuthStore } = await loadMain();
     const { useUIStore } = await import('@festie/shared/stores/uiStore');
     useAuthStore.setState({ user: user('u1') });
     useUIStore.setState({ failedSync: [{ clientId: 'c1' }] as never });
     useAuthStore.setState({ user: null });
-    expect(m.clearOfflineQueue).toHaveBeenCalledTimes(1);
+    expect(m.clearOfflineQueue).not.toHaveBeenCalled();
     expect(m.clearPersistedFailed).not.toHaveBeenCalled();
     expect(useUIStore.getState().failedSync).toEqual([{ clientId: 'c1' }]);
     expect(localStorage.getItem('festie-offline-owner')).toBe('u1');
@@ -275,5 +294,86 @@ describe('main.tsx wiring', { timeout: 30000 }, () => {
     expect(dc.queues).toBe(false);
     expect(dc.httpHeaders.request.deny).toContain('referer');
     expect(dc.urlQueryParams.deny).toContain('token');
+  });
+
+  // Last in the file: these cases use the real queue and services, and a mock removed here stays removed.
+  describe('three queued writes when the session expires', () => {
+    let cookie: string | null;
+    let sent: string[];
+    const stored = () => JSON.parse(localStorage.getItem('festie-offline-queue') ?? '[]') as unknown[];
+
+    beforeEach(() => {
+      vi.doUnmock('./hooks/useOfflineQueue');
+      vi.doUnmock('@festie/shared/services');
+      cookie = null;
+      sent = [];
+      vi.stubGlobal('fetch', async (url: string, init: { method: string; body?: string }) => {
+        const answer = (status: number, data: unknown) => new Response(JSON.stringify({ data, error: null }), { status });
+        if (url.endsWith('/auth/login')) cookie = JSON.parse(init.body!).username;
+        if (!cookie) return answer(401, null);
+        if (init.method !== 'GET' && !url.includes('/auth/')) sent.push(`${cookie} ${JSON.parse(init.body!).name}`);
+        return answer(200, { id: `real-${sent.length}`, user: { id: cookie, username: cookie } });
+      });
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    /** A page load: main.tsx plus the bridge that AppShell mounts. */
+    async function openApp() {
+      vi.resetModules();
+      document.body.innerHTML = '<div id="root"></div>';
+      await import('./main');
+      const { useAuthStore } = await import('@festie/shared');
+      const { api } = await import('@festie/shared/services');
+      const { useUIStore } = await import('@festie/shared/stores/uiStore');
+      const { useOfflineQueueBridge } = await import('./hooks/useOfflineQueueBridge');
+      const { ToastProvider } = await import('./lib/toastContext');
+      const { queryClientWrapper } = await import('./test-utils');
+      const Query = queryClientWrapper();
+      const { unmount } = renderHook(() => useOfflineQueueBridge(), {
+        wrapper: ({ children }) => <Query><ToastProvider>{children}</ToastProvider></Query>,
+      });
+      const login = (id: string) => act(() => useAuthStore.getState().login({ username: id, password: 'p' }));
+      return { useAuthStore, useUIStore, api, unmount, login };
+    }
+
+    it.each([
+      ['in the open tab', 'u1', ['u1 a', 'u1 b', 'u1 c']],
+      ['in the open tab', 'u2', []],
+      ['while the tab is closed', 'u1', ['u1 a', 'u1 b', 'u1 c']],
+      ['while the tab is closed', 'u2', []],
+    ])('%s, then %s signs in', async (when, next, expected) => {
+      const inOpenTab = when === 'in the open tab';
+      const first = await openApp();
+      await first.login('u1');
+      first.useUIStore.getState().setOfflineMode(true);
+      for (const name of ['a', 'b', 'c']) await act(() => first.api.post('/crews/c1/packing', { name }));
+      expect(stored()).toHaveLength(3);
+
+      cookie = null;
+      if (!inOpenTab) first.unmount();
+      const app = inOpenTab ? first : await openApp();
+      if (inOpenTab) {
+        app.useUIStore.getState().setOfflineMode(false);
+        window.dispatchEvent(new Event('online'));
+      } else {
+        await act(() => app.useAuthStore.getState().checkSession());
+        // Marked offline, so the answer to the sign-in itself starts a drain, before the new user is set.
+        app.useUIStore.getState().setOfflineMode(true);
+      }
+      await vi.waitFor(() => expect(app.useAuthStore.getState().user).toBeNull());
+      await act(() => new Promise((r) => setTimeout(r, 20)));
+      expect(stored()).toHaveLength(3);
+      expect(sent).toEqual([]);
+      expect(app.useUIStore.getState().failedSync).toEqual([]);
+
+      await app.login(next);
+      await vi.waitFor(() => expect(stored()).toEqual([]));
+      await act(() => new Promise((r) => setTimeout(r, 20)));
+      expect(sent).toEqual(expected);
+      expect(app.useUIStore.getState().failedSync).toEqual([]);
+      app.unmount();
+    });
   });
 });

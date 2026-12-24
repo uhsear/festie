@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useSaveStatus } from './useSaveStatus';
+import { useAuthStore } from '../stores/authStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { SAVED_CHIP_MS } from '../utils/saveStatus';
 import { useUIStore } from '../stores/uiStore';
@@ -11,6 +12,7 @@ vi.mock('../services/api', () => ({
 
 describe('useSaveStatus', () => {
   beforeEach(() => {
+    useAuthStore.setState({ user: null });
     useUIStore.setState({ offlineMode: false, pendingSync: 0, failedSync: [] });
     useFestivalDataStore.setState({ pickSync: {}, savesInFlight: 0, lastSavedAt: null });
   });
@@ -46,8 +48,19 @@ describe('useSaveStatus', () => {
   });
 
   it('reads offline and pending sync from the UI store', () => {
+    useAuthStore.setState({ user: { id: 'u1' } } as never);
     useUIStore.setState({ offlineMode: true, pendingSync: 1 });
     const { result } = renderHook(() => useSaveStatus());
     expect(result.current).toEqual({ kind: 'offline', label: 'Offline, will sync' });
+  });
+
+  it.each([false, true])('claims no sync for changes that wait for a sign-in (offline: %s)', (offlineMode) => {
+    useAuthStore.setState({ user: { id: 'u1' } } as never);
+    useUIStore.setState({ offlineMode, pendingSync: 3 });
+    const { result } = renderHook(() => useSaveStatus());
+    expect(result.current?.kind).toBe(offlineMode ? 'offline' : 'syncing');
+
+    act(() => void useAuthStore.setState({ user: null }));
+    expect(result.current).toBeNull();
   });
 });
