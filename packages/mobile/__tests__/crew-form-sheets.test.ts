@@ -1,20 +1,24 @@
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Crew, CrewExpense, CrewMeetingPoint, CrewMember, CrewRideOffer, User } from '@festie/shared/types';
+import type { Crew, CrewExpense, CrewMeetingPoint, CrewMember, CrewRideOffer, FestivalDay, User } from '@festie/shared/types';
 import CrewExpenses from '../components/CrewExpenses';
 import CrewMeetingPoints from '../components/CrewMeetingPoints';
 import CrewPolls from '../components/CrewPolls';
 import CrewRides from '../components/CrewRides';
+import EndFade from '../components/EndFade';
 import CrewFindTab from '../components/crew/CrewFindTab';
 import CrewFormSheet from '../components/crew/CrewFormSheet';
 import CrewPlanTab from '../components/crew/CrewPlanTab';
 
 const h = vi.hoisted(() => {
   const state: Record<string, unknown> = {};
-  const token: object = new Proxy({}, { get: () => token });
+  // As a number, any token reads as 40.
+  const token: object = new Proxy({}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 40 : token) });
   return {
     state,
     token,
+    effects: [] as (() => unknown)[],
+    keyboard: { visible: false, field: null as unknown, on: {} as Record<string, () => void> },
     slots: [] as unknown[],
     at: 0,
     kept: new Map<string, unknown>(),
@@ -25,7 +29,9 @@ const h = vi.hoisted(() => {
 // No React renderer in this node harness: state lives in slots, and each call of a component is one render.
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
-  useEffect: () => {},
+  // Effects do not run by themselves. A test that needs them runs the ones of its last render.
+  useEffect: (run: () => unknown) => void h.effects.push(run),
+  useEffectEvent: (handler: unknown) => handler,
   useMemo: (make: () => unknown) => make(),
   useRef: (initial: unknown) => (h.slots[h.at++] ??= { current: initial }),
   useState: (initial: unknown) => {
@@ -42,16 +48,24 @@ vi.mock('react', async (original) => ({
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: () => {} },
   Alert: {},
-  Keyboard: {},
+  Keyboard: {
+    addListener: (event: string, listener: () => void) => {
+      h.keyboard.on[event] = listener;
+      return { remove: () => {} };
+    },
+    isVisible: () => h.keyboard.visible,
+  },
   Linking: {},
   Platform: { OS: 'ios' },
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
+  StyleSheet: { create: (styles: unknown) => styles },
   Text: 'Text',
-  TextInput: {},
+  TextInput: { State: { currentlyFocusedInput: () => h.keyboard.field } },
   View: 'View',
   useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1 }),
 }));
+vi.mock('react-native-svg', () => ({ default: 'Svg', Defs: 'Defs', LinearGradient: 'LinearGradient', Rect: 'Rect', Stop: 'Stop' }));
 vi.mock('react-native-reanimated', () => ({ default: { View: 'Animated.View' }, FadeIn: { duration: () => undefined } }));
 vi.mock('@react-native-community/datetimepicker', () => ({ default: 'DateTimePicker', DateTimePickerAndroid: {} }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
@@ -161,6 +175,7 @@ function driver(render: () => ReactNode) {
 beforeEach(() => {
   h.slots.length = 0;
   h.at = 0;
+  Object.assign(h.keyboard, { visible: false, field: null, on: {} });
   h.kept.clear();
   for (const key of Object.keys(h.state)) delete h.state[key];
   Object.assign(h.state, {
@@ -200,6 +215,7 @@ describe('CrewFormSheet', () => {
     expect(tree().find(({ type }) => type === 'SheetShell')!.props.keyboardAvoiding).toBe(true);
     const body = tree().find(({ type }) => type === 'ScrollView')!.props;
     expect(body.keyboardShouldPersistTaps).toBe('handled');
+    expect(body.keyboardDismissMode).toBe('on-drag');
     // SheetShell already lifts the sheet: a second inset would count the keyboard twice.
     expect(body).not.toHaveProperty('automaticallyAdjustKeyboardInsets');
   });
@@ -212,6 +228,49 @@ describe('CrewFormSheet', () => {
     expect(inBody().some(({ type }) => type === 'LiveText')).toBe(false);
     h.state.loadError = h.state.error;
     expect(errors()).toEqual([]);
+  });
+
+  const body = () => tree().find(({ type }) => type === 'ScrollView')!.props;
+  const layout = (height: number) => ({ nativeEvent: { layout: { width: 390, height } } });
+
+  it('scrolls the focused field into view when the keyboard opens, the body shrinks or the focus moves', () => {
+    const scrollTo = vi.fn();
+    const field = (y: number) => ({ measureLayout: (_: unknown, done: (x: number, y: number) => void) => done(0, y) });
+    h.effects.length = 0;
+    const props = body() as Record<'onLayout' | 'onFocus', (event?: unknown) => void> & { ref: { current: unknown } };
+    props.ref.current = { getInnerViewRef: () => ({}), scrollTo };
+    h.effects.forEach((run) => run());
+
+    h.keyboard.field = field(300);
+    props.onLayout(layout(500));
+    props.onFocus();
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    h.keyboard.visible = true;
+    h.keyboard.on.keyboardDidShow!();
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 260, animated: true });
+    props.onLayout(layout(200));
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    h.keyboard.field = field(400);
+    props.onFocus();
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 360, animated: true });
+
+    // A drag closes the keyboard: the growing body must not pull the form back.
+    h.keyboard.on.keyboardWillHide!();
+    props.onLayout(layout(500));
+    expect(scrollTo).toHaveBeenCalledTimes(3);
+  });
+
+  it('fades the fields into the sheet while more of them lie below', () => {
+    const fade = () => tree().find(({ type }) => type === EndFade)!.props;
+    const props = body() as Record<string, (...args: unknown[]) => void>;
+    props.onContentSizeChange!(390, 500);
+    props.onLayout!(layout(500));
+    expect([fade().side, fade().visible, fade().color === h.token]).toEqual(['bottom', false, true]);
+    props.onLayout!(layout(200));
+    expect(fade().visible).toBe(true);
+    props.onScroll!({ nativeEvent: { contentOffset: { x: 0, y: 300 } } });
+    expect(fade().visible).toBe(false);
   });
 });
 
@@ -313,6 +372,34 @@ describe('ride form', () => {
     expect(form.sheet().visible).toBe(false);
     form.press('Post a ride');
     expect(form.value('Note')).toBe('');
+  });
+
+  it('does not post a ride that holds only the prefilled driver, and still saves a new driver name', () => {
+    h.state.crewMembers = [{ userId: 'u1', name: 'Ana' }];
+    h.state.rideOffers = [{ ...offer, note: null }];
+    const form = rides();
+    form.press('Post a ride');
+    expect(form.value('Driver')).toBe('Ana');
+    expect(form.find('label', 'Post ride')?.disabled).toBe(true);
+    form.type('Open seats', '3');
+    expect(form.find('label', 'Post ride')?.disabled).toBe(false);
+    form.close();
+    form.edit('Sam');
+    form.type('Driver', 'Samira');
+    expect(form.find('label', 'Save ride')?.disabled).toBe(false);
+  });
+
+  it('asks for a time only after a day, and takes the 12:00 that the wheel opens on', () => {
+    h.state.currentFestival = { id: 'f1', timeZone: 'America/New_York' };
+    h.state.activeCrew = { id: 'c1', festivalId: 'f1', members: [] };
+    h.state.days = [{ id: 'd1', date: '2026-07-03', label: 'Friday' }];
+    const form = rides();
+    form.press('Post a ride');
+    expect(form.find('accessibilityLabel', 'Time, pick a time')).toBeUndefined();
+    form.press('Day Friday');
+    form.press('Time, pick a time');
+    expect(form.find('accessibilityLabel', '12:00, change time')).toBeDefined();
+    expect(form.find('label', 'Post ride')?.disabled).toBe(false);
   });
 });
 
@@ -490,6 +577,31 @@ describe('meeting point form', () => {
     await settled();
     form.press('Add meeting point');
     expect(typed(form)).toEqual([true, 'New meeting point', '', '']);
+  });
+
+  const timed = (days: FestivalDay[]) => driver(() => CrewMeetingPoints({ ...props, days }));
+  const says = (form: ReturnType<typeof points>, text: string) =>
+    elements(form.sheet().footer).some(({ props: { children } }) => children === text);
+
+  it('says that a chosen day needs a time, and takes the 12:00 that the wheel opens on', () => {
+    const form = timed([{ id: 'd1', date: '2026-07-03', label: 'Friday' } as FestivalDay]);
+    add(form);
+    form.press('Meet on Friday');
+    expect(form.find('label', 'Add')?.disabled).toBe(true);
+    expect(says(form, 'Pick a time, or choose No time.')).toBe(true);
+    form.press('Meeting time, not set, change');
+    const noon = new Date(2026, 6, 3, 12).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    expect(form.find('accessibilityLabel', `Meeting time, ${noon}, change`)).toBeDefined();
+    expect(form.find('label', 'Add')?.disabled).toBe(false);
+    expect(says(form, 'Pick a time, or choose No time.')).toBe(false);
+  });
+
+  it('takes the date that the calendar opens on when the festival has no days', () => {
+    const form = timed([]);
+    add(form);
+    form.press('Meeting date, not set, change');
+    const today = new Date().toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    expect(form.find('accessibilityLabel', `Meeting date, ${today}, change`)).toBeDefined();
   });
 
   it('cannot close during a save', () => {

@@ -408,7 +408,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
             label="Question"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="What should we decide?"
+            placeholder="e.g. Which stage first?"
             maxLength={500}
             required
           />

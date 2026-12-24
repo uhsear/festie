@@ -102,7 +102,7 @@ export default function CreateCrewDialog({ open, onOpenChange }: CreateCrewDialo
             type="text"
             value={name}
             maxLength={60}
-            placeholder="Sunset Squad"
+            placeholder="e.g. Sunset Squad"
             // readOnly, not disabled: a disabled field drops keyboard focus to the page.
             readOnly={busy}
             onChange={(e) => setName(e.target.value)}

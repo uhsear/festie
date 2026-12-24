@@ -974,7 +974,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
             </>
           }
         >
-          <Text style={styles.splitLabel}>Description</Text>
+          <Text style={styles.fieldLabel}>Description</Text>
           <TextField
             style={styles.fieldFlush}
             placeholder="e.g. Dinner at the food truck"
@@ -986,7 +986,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
             onSubmitEditing={() => amountRef.current?.focus()}
             accessibilityLabel="Expense description"
           />
-          <Text style={styles.splitLabel}>Amount ({currency})</Text>
+          <Text style={styles.fieldLabel}>Amount ({currency})</Text>
           <TextField
             inputRef={amountRef}
             style={styles.fieldFlush}
@@ -1002,7 +1002,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
               {amountError}
             </Text>
           ) : null}
-          <Text style={styles.splitLabel} accessibilityRole="header">Category</Text>
+          <Text style={styles.fieldLabel} accessibilityRole="header">Category</Text>
           <View style={styles.chipGrid}>
             {EXPENSE_CATEGORIES.map((c) => {
               const active = category === c.id;
@@ -1513,10 +1513,6 @@ const useStyles = makeStyles((t) => ({
   },
   chipTextActive: {
     color: t.colors.accent.aqua,
-  },
-  splitLabel: {
-    ...typeStyle('caption'),
-    color: t.colors.text.primary,
   },
   splitHint: {
     ...typeStyle('caption'),

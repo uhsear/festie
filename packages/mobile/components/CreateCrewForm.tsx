@@ -12,6 +12,7 @@ import AppPressable from './AppPressable';
 import FestivalChoiceSheet from './FestivalChoiceSheet';
 import LiveText from './LiveText';
 import TextField from './TextField';
+import { crewFormStyles } from './crew/formStyles';
 
 interface CreateCrewFormProps {
   onCreated?: (crew: Crew) => void;
@@ -90,7 +91,7 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Text style={styles.fieldLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         Crew name
       </Text>
       <TextField
@@ -98,7 +99,7 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
         style={styles.input}
         value={name}
         onChangeText={setName}
-        placeholder="Sunset Squad"
+        placeholder="e.g. Sunset Squad"
         maxLength={60}
         editable={!busy}
         returnKeyType="done"
@@ -178,10 +179,7 @@ const useStyles = makeStyles((t) => ({
   container: {
     gap: t.spacing[2],
   },
-  label: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-  },
+  fieldLabel: crewFormStyles(t).fieldLabel,
   input: { minHeight: 48 },
   festivalRow: {
     flexDirection: 'row',

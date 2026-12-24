@@ -20,6 +20,7 @@ export const crewFormCopy = {
     pinned: 'Pinned on the map',
     removePin: 'Remove pin',
     needsFields: 'Add a name and a place to save this meeting point.',
+    needsTime: 'Pick a time, or choose No time.',
   },
   packing: {
     needsFields: 'Type an item name to add it.',
@@ -32,6 +33,6 @@ export const crewFormCopy = {
     whenPlaceholder: 'e.g. Fri 2pm',
     notePlaceholder: 'e.g. Back seat fits two',
     festivalTime: 'Festival time',
-    needsOneField: 'Fill in at least one field to post this ride.',
+    needsOneField: 'Add seats, a place, a time or a note to post this ride.',
   },
 } as const;

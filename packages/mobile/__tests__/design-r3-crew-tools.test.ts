@@ -87,7 +87,7 @@ describe('visible form labels', () => {
     ['components/CrewPolls.tsx', ['Question']],
   ])('%s labels its fields above the input', (file, labels) => {
     const src = read(file);
-    for (const label of labels) expect(src).toMatch(new RegExp(`<Text style=\\{styles\\.(fieldLabel|splitLabel|optionsLabel)\\}>${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</Text>`));
+    for (const label of labels) expect(src).toMatch(new RegExp(`<Text style=\\{styles\\.fieldLabel\\}>${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</Text>`));
   });
 
   it('calls the meeting point fields Name and Place, with no stage field', () => {

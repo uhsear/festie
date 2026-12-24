@@ -20,6 +20,7 @@ import Button from './Button';
 import CreateCrewForm from './CreateCrewForm';
 import SheetShell from './SheetShell';
 import LiveText from './LiveText';
+import { crewFormStyles } from './crew/formStyles';
 
 type Mode = 'list' | 'create' | 'join';
 
@@ -161,7 +162,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
               setCode(v);
               setCodeError(null);
             }}
-            placeholder="K7XQ2M"
+            placeholder="e.g. K7XQ2M"
             placeholderTextColor={t.colors.text.placeholder}
             maxLength={64}
             autoCapitalize="characters"
@@ -247,10 +248,7 @@ const useStyles = makeStyles((t) => ({
     marginBottom: 0,
     minHeight: 48,
   },
-  fieldLabel: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
+  fieldLabel: crewFormStyles(t).fieldLabel,
   helper: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
