@@ -35,7 +35,7 @@ export const COPY = {
       cta: 'Add sets I caught',
     },
     emptyEnded: {
-      title: 'No Wrap for you here',
+      title: 'No sets in your Wrap',
       description: "You didn't pick or mark any sets at this festival.",
       cta: 'See the Crew Wrap',
     },

@@ -232,6 +232,18 @@ export interface PlanListItem {
   priority: Priority | null;
 }
 
+/** The list Picks opens by itself: on an archived festival with no picks, the notes or reminders are all there is to see. */
+export function planListWithoutPicks(o: {
+  readOnly: boolean;
+  picks: number;
+  notes: number;
+  reminders: number;
+}): PlanListKind | null {
+  if (!o.readOnly || o.picks > 0) return null;
+  if (o.notes > 0) return 'notes';
+  return o.reminders > 0 ? 'reminders' : null;
+}
+
 /**
  * Every set with a reminder, or every set with a note, picked or not, in
  * schedule order. Unscheduled sets go last. Iterates `sets`, so `crew:<setId>`
