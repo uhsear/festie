@@ -15,21 +15,21 @@ describe('setDetailCopy', () => {
 
   it('says "Your crew" without claiming the listed members are going', () => {
     expect(whoGoingTitle({ inCrew: true, going: 2, total: 5 })).toBe('Your crew');
-    expect(whoGoingTitle({ inCrew: true, going: 0, total: 5 })).toBe('No one in your crew going yet');
+    expect(whoGoingTitle({ inCrew: true, going: 0, total: 5 })).toBe('No one in your crew picked this');
   });
 
-  it('uses sentence case without a crew', () => {
-    expect(whoGoingTitle({ going: 3, total: 3 })).toBe("Who's going (3)");
-    expect(whoGoingTitle({ going: 0, total: 4 })).toBe('4 going');
-    expect(whoGoingTitle({ going: 0, total: 0 })).toBe('Nobody else going yet');
+  it('says picked, which is also true for a maybe, without a crew', () => {
+    expect(whoGoingTitle({ going: 3, total: 3 })).toBe('Who picked this (3)');
+    expect(whoGoingTitle({ going: 0, total: 4 })).toBe('4 picked this');
+    expect(whoGoingTitle({ going: 0, total: 0 })).toBe('Nobody else picked this yet');
   });
 
   it('speaks of the past once the festival is archived', () => {
     expect(whoGoingTitle({ inCrew: true, going: 2, total: 5, over: true })).toBe('Your crew');
-    expect(whoGoingTitle({ inCrew: true, going: 0, total: 5, over: true })).toBe('No one in your crew picked it');
-    expect(whoGoingTitle({ going: 3, total: 3, over: true })).toBe('Who picked it (3)');
-    expect(whoGoingTitle({ going: 0, total: 4, over: true })).toBe('4 picked it');
-    expect(whoGoingTitle({ going: 0, total: 0, over: true })).toBe('Nobody else picked it');
+    expect(whoGoingTitle({ inCrew: true, going: 0, total: 5, over: true })).toBe('No one in your crew picked this');
+    expect(whoGoingTitle({ going: 3, total: 3, over: true })).toBe('Who picked this (3)');
+    expect(whoGoingTitle({ going: 0, total: 4, over: true })).toBe('4 picked this');
+    expect(whoGoingTitle({ going: 0, total: 0, over: true })).toBe('Nobody else picked this');
     expect(whoGoingEmptyLine({ going: 0, total: 0, over: true })).toBeNull();
   });
 });

@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { usePicks, usePickSync, useCanPick, useMyPick, useMyNote, useMyReminder, useOtherPicks, usePickActions } from '../usePicks';
 import { useFestivalStore } from '../../stores/festivalStore';
 import { useAuthStore } from '../../stores/authStore';
+import { useCrewStore } from '../../stores/crewStore';
 import { useModerationStore } from '../../stores/moderationStore';
 import type { Priority } from '../../types';
 
@@ -304,6 +305,60 @@ describe('usePicks hook', () => {
       expect(result.current.map((o) => o.profileId)).toEqual(['p3']);
       act(() => useModerationStore.setState({ blockedUserIds: [] }));
       expect(result.current.map((o) => o.profileId)).toEqual(['p2', 'p3']);
+    });
+
+    describe('with a crew open', () => {
+      const openCrew = (userIds: string[], festivalId = 'f1') =>
+        useCrewStore.setState({
+          activeCrew: { id: 'c1', name: 'Crew A', festivalId } as never,
+          crewMembers: userIds.map((userId) => ({ userId })) as never,
+        });
+      const ids = () => {
+        const row = renderOthers().result.current.map((o) => o.profileId);
+        const all = renderHook(() => usePicks()).result.current.getOtherPicks('a').map((o) => o.profileId);
+        expect(all).toEqual(row);
+        return row;
+      };
+      afterEach(() => useCrewStore.setState({ activeCrew: null, crewMembers: [] }));
+
+      it('leaves out a member of only another crew', () => {
+        openCrew(['u-me', 'u-p2']);
+        expect(ids()).toEqual(['p2']);
+      });
+
+      it('does not fall back to everyone when the crew is empty', () => {
+        openCrew([]);
+        expect(ids()).toEqual([]);
+      });
+
+      it('lists everyone when the open crew belongs to another festival', () => {
+        openCrew(['u-me', 'u-p2'], 'f2');
+        expect(ids()).toEqual(['p2', 'p3']);
+      });
+
+      it('hides a blocked crew member', () => {
+        openCrew(['u-me', 'u-p2', 'u-p3']);
+        useModerationStore.setState({ blockedUserIds: ['u-p2'] });
+        expect(ids()).toEqual(['p3']);
+      });
+
+      it('does not re-render for the pick of someone outside the crew', () => {
+        openCrew(['u-me', 'u-p2']);
+        const { renders } = renderOthers();
+        patch('p4', { a: 'must' });
+        expect(renders()).toBe(1);
+      });
+    });
+
+    it('carries the profile photo, also when it arrives after the cached roster', () => {
+      const { result } = renderOthers();
+      expect(result.current[0]?.avatarUrl).toBeUndefined();
+      const bob = { ...mate('p2', 'Bo|b', { a: 'must' }), avatarUrl: '/uploads/avatars/bob.webp?v=1' };
+      act(() => useFestivalStore.setState({ allProfiles: [me, bob] }));
+      expect(result.current).toEqual([
+        { profileId: 'p2', priority: 'must', name: 'Bo|b', avatarUrl: '/uploads/avatars/bob.webp?v=1' },
+      ]);
+      expect(renderHook(() => usePicks()).result.current.getOtherPicks('a')).toEqual(result.current);
     });
 
     it('is empty without a profile, and does not re-render for the roster', () => {

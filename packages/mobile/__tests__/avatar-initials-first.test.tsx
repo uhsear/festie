@@ -28,4 +28,9 @@ describe('Avatar photo loading', () => {
     images.at(-1)?.onLoad?.();
     expect(render()).toBe('[photo]');
   });
+
+  it('loads the site-relative photo path the server sends from the Festie origin', () => {
+    renderToStaticMarkup(<Avatar name="Ada Lovelace" image="/uploads/avatars/u1.webp?v=3" />);
+    expect(images.at(-1)?.source.uri).toBe('https://festie.us/uploads/avatars/u1.webp?v=3');
+  });
 });

@@ -20,19 +20,19 @@ describe('useDetailPanelData whoTitle', () => {
     useFestivalStore.setState({ pickCounts: { 'set-1': 5 } });
     const { result } = renderHook(() => useDetailPanelData(set));
     expect(result.current.others).toEqual([]);
-    expect(result.current.whoTitle).toBe('5 going');
+    expect(result.current.whoTitle).toBe('5 picked this');
   });
 
   it('names crew mates who picked the set', () => {
     const mate: Profile = { ...stranger, id: 'p-m', name: 'Mo', picks: { 'set-1': 'must' } };
     useFestivalStore.setState({ allProfiles: [me, mate], pickCounts: { 'set-1': 5 } });
     const { result } = renderHook(() => useDetailPanelData(set));
-    expect(result.current.whoTitle).toBe("Who's going (1)");
+    expect(result.current.whoTitle).toBe('Who picked this (1)');
   });
 
   it('says nobody when the count is zero or missing', () => {
     const { result } = renderHook(() => useDetailPanelData(set));
-    expect(result.current.whoTitle).toBe('Nobody else going yet');
+    expect(result.current.whoTitle).toBe('Nobody else picked this yet');
   });
 
   it('names the crew of the selected festival', () => {
@@ -53,7 +53,7 @@ describe('useDetailPanelData whoTitle', () => {
       crewMembers: [],
     });
     const { result } = renderHook(() => useDetailPanelData(set));
-    expect(result.current.whoTitle).toBe('5 going');
+    expect(result.current.whoTitle).toBe('5 picked this');
   });
 });
 

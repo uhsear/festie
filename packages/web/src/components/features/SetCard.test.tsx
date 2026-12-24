@@ -608,6 +608,14 @@ describe('SetCard', () => {
       expect(screen.getByText('B')).toBeInTheDocument();
     });
 
+    it('shows a photo that arrives after the first render', () => {
+      const ana = { profileId: 'p1', name: 'Ana', priority: 'must' as const };
+      const { container, rerender } = render(<SetCard {...defaultProps} friendProfiles={[ana]} />);
+      expect(container.querySelector('img[alt="Ana"]')).toBeNull();
+      rerender(<SetCard {...defaultProps} friendProfiles={[{ ...ana, avatarUrl: 'https://cdn/ana.png' }]} />);
+      expect(container.querySelector('img[alt="Ana"]')).toHaveAttribute('src', 'https://cdn/ana.png');
+    });
+
     it('falls back to the count when crew profiles have no identity data', () => {
       render(
         <SetCard

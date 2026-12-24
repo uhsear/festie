@@ -84,8 +84,8 @@ function SetCard({
   }, [pickFailed, retrying]);
   const currentFestival = useFestivalStore((state) => state.currentFestival);
   // Read-only joins for the crew-overlap cluster: profiles supply the
-  // profileId -> userId link, crew members supply the avatar image. Both are
-  // already persisted (Foundations F1), so the cluster renders offline.
+  // profileId -> userId link, crew members supply the name when a profile has
+  // none. Both are already persisted (Foundations F1), so the cluster renders offline.
   // Only a card that shows friends reads them, so a crew mate's pick re-renders just those cards.
   const hasFriends = friendProfiles.length > 0;
   const allProfiles = useFestivalStore((state) => (hasFriends ? state.allProfiles : NO_PROFILES));
@@ -148,9 +148,8 @@ function SetCard({
   const clashFade = !clashAtMount && 'transition-opacity duration-(--duration-fast) starting:opacity-0';
 
   // Enrich + group the crew-overlap cluster:
-  //  1. join each friend (profileId -> profile.userId -> crewMember.avatar) to
-  //     pull a real avatar image, falling back to the name/initials already on
-  //     the friend profile when the member isn't in the persisted crew roster;
+  //  1. join a friend with no profile name (profileId -> profile.userId ->
+  //     crewMember) to the name in the crew roster;
   //  2. sort must > want > maybe so the cluster reads priority-first.
   // Pure reads of already-persisted state, so this stays correct offline.
   const groupedFriends = useMemo(() => {
@@ -166,9 +165,6 @@ function SetCard({
         const member = userId ? memberByUserId.get(userId) : undefined;
         return {
           ...f,
-          // Prefer a synced crew avatar; fall back to whatever the caller
-          // supplied (which may be undefined → Avatar renders initials).
-          avatarUrl: f.avatarUrl ?? null,
           name: f.name ?? member?.name,
         };
       })
@@ -532,7 +528,8 @@ function setCardPropsAreEqual(prev: Readonly<SetCardProps>, next: Readonly<SetCa
   for (let i = 0; i < prevFriends.length; i++) {
     const pf = prevFriends[i]!;
     const nf = nextFriends[i]!;
-    if (pf.profileId !== nf.profileId || pf.priority !== nf.priority) return false;
+    // The cached roster has no photos, so avatarUrl can arrive after the first render.
+    if (pf.profileId !== nf.profileId || pf.priority !== nf.priority || pf.avatarUrl !== nf.avatarUrl) return false;
   }
 
   if (prev.clashLabel !== next.clashLabel || prev.clashMore !== next.clashMore) return false;

@@ -636,7 +636,10 @@ function areEqual(prev: SetCardMobileProps, next: SetCardMobileProps): boolean {
   const b = next.friendProfiles ?? [];
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i += 1) {
-    if (a[i]!.profileId !== b[i]!.profileId || a[i]!.priority !== b[i]!.priority) return false;
+    const p = a[i]!;
+    const n = b[i]!;
+    // The cached roster has no photos, so avatarUrl can arrive after the first render.
+    if (p.profileId !== n.profileId || p.priority !== n.priority || p.avatarUrl !== n.avatarUrl) return false;
   }
   return true;
 }
@@ -671,7 +674,6 @@ function CrewCluster({ friendProfiles }: CrewClusterProps) {
     return friendProfiles
       .map((f, i) => ({
         ...f,
-        avatarUrl: f.avatarUrl ?? null,
         name: f.name ?? crewMembers.find((m) => m.userId === userIds[i])?.name,
       }))
       .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);

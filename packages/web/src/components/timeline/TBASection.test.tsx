@@ -140,6 +140,33 @@ describe('TBASection', () => {
     expect(screen.getByRole('button', { name: /9pm to 10:30pm/ })).toBeTruthy();
   });
 
+  it('lists the crew who picked a set with their photo or initials', () => {
+    const { container } = render(
+      <TBASection
+        sets={[mk('a', 's1')]}
+        stages={stages}
+        getMyPick={() => null}
+        getOtherPicks={() => [
+          { profileId: 'p1', priority: 'must', name: 'Ana Cruz', avatarUrl: '/uploads/avatars/ana.webp?v=1' },
+          { profileId: 'p2', priority: 'maybe' },
+        ]}
+        canPick={false}
+        currentFestival={null}
+        getStageColor={() => '#ff3366'}
+        onSavePick={vi.fn()}
+        onOpenDetail={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('list', { name: '2 crew members picked this' })).toBeTruthy();
+    const [ana, nameless] = screen.getAllByRole('listitem');
+    expect(ana).toHaveAccessibleName('Ana Cruz (Must See)');
+    expect(ana!.querySelector('img')).toHaveAttribute('src', '/uploads/avatars/ana.webp?v=1');
+    expect(nameless).toHaveAccessibleName('Crew member (Maybe)');
+    expect(nameless).toHaveTextContent('CM');
+    // The list item already names the person, so the picture must not repeat it.
+    expect(container.querySelector('[role="listitem"] [role="img"]')).toBeNull();
+  });
+
   it('keeps the times-not-announced heading when a set has no time', () => {
     renderTba([mk('a', 's1')]);
     expect(screen.getByText('Times not announced yet')).toBeTruthy();
