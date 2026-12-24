@@ -53,6 +53,9 @@ import {
 // The meeting flag as one path: the map's iconSvg draws a single `d`.
 const MEET_FLAG_PATH = festieIconParts('meet', true).map((part) => part.d).join('');
 
+// How far a stage's name stands above its point when nothing covers it.
+const STAGE_STEM_PX = 14;
+
 // The basemap style is CHOSEN by the shared `pickMapStyle` (Phase 3A) and
 // templated into buildMapHtml per-festival: a festival with an offline PMTiles
 // basemap gets a vector style; every other festival gets the themed online
@@ -309,7 +312,7 @@ export function buildMapHtml(
       position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%);
       border: 1px solid var(--festie-aqua);
     }
-    .festie-stage-stem { width: 2px; height: 14px; }
+    .festie-stage-stem { width: 2px; height: ${STAGE_STEM_PX}px; }
     .festie-amenity {
       display: flex; align-items: center; justify-content: center;
       width: 20px; height: 20px; border-radius: 50%; color: ${brand.discInk};
@@ -352,6 +355,8 @@ export function buildMapHtml(
     ${theme === 'daylight' ? '' : '.maplibregl-ctrl-attrib-button { filter: invert(1); }'}
     /* maplibre clears the focus ring that a tap leaves on its other buttons, but not on this one. */
     .maplibregl-ctrl-attrib-button:focus:not(:focus-visible) { box-shadow: none; }
+    /* maplibre pins the button to the top, so it would jump up when the credit opens on two lines. */
+    .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib-button { top: auto; bottom: 0; }
     /* 44px target around the 24px button, out to the screen edge and clear of the open credit's link. */
     .maplibregl-ctrl-attrib-button::after { content: ''; position: absolute; inset: -10px -4px -10px -16px; }
     /* Zone label (Phase 4A): small uppercase chip at the zone centroid, tinted
@@ -726,6 +731,37 @@ export function buildMapHtml(
             DISC_MAP.project(other.getLngLat()).dist(DISC_MAP.project(disc.getLngLat())) < ${AMENITY_DISC_PX};
         });
         disc.getElement().style.display = keep[i] ? '' : 'none';
+      });
+      liftNames();
+    }
+    // Discs rank above stage names, so a covered name gets a longer stem that raises it clear of the discs and
+    // of the names below it. The foot stays on the point. A pan moves everything together, so it needs no new run.
+    function liftNames() {
+      // An overlap this small hides no letters.
+      var TOUCH = 6;
+      // Higher than this, a name no longer reads as part of its stage, so it stays down.
+      var MAX_LIFT = 64;
+      var isStage = function (m) { return m.festiePlace.indexOf('stage:') === 0; };
+      var names = MAPDATA_MARKERS.filter(isStage).map(function (m) {
+        var parts = m.getElement().children;
+        parts[1].style.height = '';
+        return { tag: parts[0], stem: parts[1] };
+      });
+      var taken = MAPDATA_MARKERS.filter(function (m) { return !isStage(m) && m.getElement().style.display !== 'none'; })
+        .map(function (m) { return m.getElement().getBoundingClientRect(); });
+      names.forEach(function (n) { n.box = n.tag.getBoundingClientRect(); });
+      names.sort(function (a, b) { return b.box.bottom - a.box.bottom; }).forEach(function (n) {
+        var box = n.box;
+        var lift = 0;
+        var hits = function (t) {
+          return Math.min(box.right, t.right) - Math.max(box.left, t.left) > TOUCH &&
+            Math.min(box.bottom - lift, t.bottom) - Math.max(box.top - lift, t.top) > TOUCH;
+        };
+        for (var hit = taken.find(hits); hit; hit = taken.find(hits)) lift = box.bottom - hit.top + 2;
+        // Not off the top of the map either.
+        if (lift > MAX_LIFT || (box.top >= 0 && box.top < lift)) lift = 0;
+        if (lift) n.stem.style.height = ${STAGE_STEM_PX} + lift + 'px';
+        taken.push({ left: box.left, right: box.right, top: box.top - lift, bottom: box.bottom - lift });
       });
     }
     function renderMapData(map, markers, keepAll) {
