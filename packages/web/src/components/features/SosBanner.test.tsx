@@ -66,6 +66,24 @@ describe('SosBanner', () => {
     expect(screen.getByRole('button')).toHaveAccessibleName(/Seen by A and B/);
   });
 
+  it('offers the raiser their own SOS to clear, not the way to themselves', () => {
+    entries = [{ crewId: 'c1', userId: 'me', username: 'Me', raisedAt: '2026-06-12T21:00:00Z' }];
+    render(<SosBanner />);
+    expect(screen.getByRole('button')).toHaveAccessibleName(/Open your SOS to clear it$/);
+    expect(screen.getByText('Open')).toBeInTheDocument();
+    expect(screen.queryByText('Find')).toBeNull();
+  });
+
+  it('promises the map only for an SOS that has a position', () => {
+    const dani = { crewId: 'c1', userId: 'dani', username: 'Dani', raisedAt: '2026-06-12T21:00:00Z' };
+    entries = [dani];
+    const { rerender } = render(<SosBanner />);
+    expect(screen.getByRole('button')).toHaveAccessibleName(/Open crew to find them$/);
+    entries = [{ ...dani, position: { lat: 1, lng: 2, capturedAt: '2026-06-12T21:00:00Z' } }];
+    rerender(<SosBanner />);
+    expect(screen.getByRole('button')).toHaveAccessibleName(/Open the map to find them$/);
+  });
+
   it("shows no seen text on someone else's SOS", () => {
     entries = [{ crewId: 'c1', userId: 'dani', username: 'Dani', raisedAt: '2026-06-12T21:00:00Z' }];
     render(<SosBanner />);

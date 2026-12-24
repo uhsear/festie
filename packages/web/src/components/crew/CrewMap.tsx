@@ -46,6 +46,7 @@ import {
 import { Link } from '@tanstack/react-router';
 import { FIND_FRIEND_COPY, OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, AmenityType } from '@festie/shared/types';
 import EmptyState from '../ui/EmptyState';
@@ -420,6 +421,7 @@ export default function CrewMap({
     ? `${siteplan.imageUrl}:${siteplan.corners.map((c) => c.join(',')).join('|')}:${siteplan.opacity}`
     : '';
 
+  const selfId = useAuthStore((s) => s.user?.id);
   // Resolve the pursue target's LIVE coord: a peer/SOS target tracks the latest
   // position from props (so the arrow follows them), while a nearest-amenity
   // target is static (uses its captured coord). Returns null if the target
@@ -812,7 +814,9 @@ export default function CrewMap({
     const position = sosList.find((s) => s.userId === flyToSosRef.current)?.position;
     if (!position) return;
     flyToSosRef.current = null;
-    mapRef.current?.flyTo({ center: [position.lng, position.lat], zoom: 15, duration: cameraDuration() });
+    // Above the centre: on the 288px map the way bar with the message covers the lower half. Without `essential`,
+    // MapLibre drops the offset under reduced motion; the duration is already 0 there.
+    mapRef.current?.flyTo({ center: [position.lng, position.lat], zoom: 15, offset: [0, -68], essential: true, duration: cameraDuration() });
   }, [status, sosList, focusSosUserId, sosArrival]);
 
   // Fly to a stage and open its card when the route asks. It runs after the first
@@ -891,6 +895,7 @@ export default function CrewMap({
   // Pursue is SOS-flavored (coral) only for the SOS target; peers + amenities
   // use the aqua selection accent.
   const pursueIsSos = !!liveTarget && liveTarget.id.startsWith('sos:');
+  const pursuedSos = pursueIsSos ? sosList.find((s) => `sos:${s.userId}` === liveTarget.id) : undefined;
   const showPlaceCard = interactive && !!place && status === 'ready';
   const nudgePeer =
     liveTarget && liveTarget.id.startsWith('peer:') ? peers.find((p) => `peer:${p.userId}` === liveTarget.id) : undefined;
@@ -943,7 +948,8 @@ export default function CrewMap({
           fill
             ? 'min-h-[320px] flex-1 -mx-4 border-y border-border sm:mx-0 sm:rounded-xl sm:border'
             : 'rounded-xl border border-border'
-        }`}
+          // The SOS bar says all that the SOS popups say, and would lie on top of them.
+        }${showPursueOverlay && pursuedSos ? ' [&_.maplibregl-popup]:hidden' : ''}`}
       >
         {/* Markers sit inside the canvas, so Tab crosses every one before the controls below it. */}
         {interactive && status === 'ready' && (
@@ -1144,6 +1150,23 @@ export default function CrewMap({
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
+            {pursuedSos && (pursuedSos.message || pursuedSos.userId !== selfId) && (
+              <div className="flex basis-full items-center gap-3">
+                {/* A long message scrolls here, so the bar never grows over the marker. */}
+                <p className="max-h-12 min-w-0 flex-1 overflow-y-auto break-words text-xs text-text-primary">{pursuedSos.message}</p>
+                {pursuedSos.userId !== selfId && (
+                  <a
+                    href={`https://maps.google.com/?q=${liveTarget.coord.latitude},${liveTarget.coord.longitude}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Get directions (opens in a new tab)"
+                    className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-accent-aqua"
+                  >
+                    Get directions
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         )}
         {showPeerGone && (

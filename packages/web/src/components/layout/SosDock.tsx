@@ -1,9 +1,18 @@
 import { useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuthStore, useCrewStore } from '@festie/shared/stores';
-import { useActiveSos } from '@festie/shared/hooks';
+import { useActiveCrew, useActiveSos } from '@festie/shared/hooks';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import SosRaiseButton from '../crew/SosRaiseButton';
+
+/**
+ * With no crew for the selected festival, only Picks and Crew open another one, so SOS came and went by the pages
+ * visited. Mounted only while a crew is missing: a saved crew costs no extra request.
+ */
+function OpenDefaultCrew() {
+  useActiveCrew();
+  return null;
+}
 
 /**
  * The one persistent SOS control, mounted once in the app shell. It is the last item of the tab row:
@@ -17,6 +26,7 @@ import SosRaiseButton from '../crew/SosRaiseButton';
 export default function SosDock() {
   const userId = useAuthStore((s) => s.user?.id);
   const crewId = useCrewStore((s) => s.activeCrew?.id);
+  const needsCrew = useCrewStore((s) => !s.activeCrew && s.crews.length > 0);
   const entries = useActiveSos();
   const visible = !!userId && !!crewId && !entries.some((e) => e.userId === userId);
   const wide = useMediaQuery('(min-width: 64rem)');
@@ -27,7 +37,7 @@ export default function SosDock() {
     // An empty host left in the slot would defeat its empty:hidden and leave a blank.
     return () => host.remove();
   }, [wide, host, visible]);
-  if (!visible || !crewId) return null;
+  if (!visible || !crewId) return needsCrew ? <OpenDefaultCrew /> : null;
 
   return createPortal(
     <section aria-label="SOS" className="flex">

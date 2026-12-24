@@ -382,6 +382,14 @@ export const SOS_CONTROL = {
   locationAddedToast: 'Location added to your SOS',
 } as const;
 
+/** Words for an active SOS, on web and mobile. */
+export const ACTIVE_SOS_COPY = {
+  ownAction: 'Open',
+  ownHint: 'Open your SOS to clear it',
+  // "yet": the position often follows a few seconds after the raise.
+  noLocation: 'No location yet. Call or message them.',
+} as const;
+
 /** T52 find-your-friends copy: the compass "Point to" row, "Looking for you", near-stage and the battery line. */
 export const FIND_FRIEND_COPY = {
   pointTo: 'Point to',

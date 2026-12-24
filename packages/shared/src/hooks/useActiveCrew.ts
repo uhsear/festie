@@ -110,7 +110,8 @@ export function useActiveCrew(): {
       return;
     }
     // A pending select of another crew clears activeCrew; do not override it with the first crew.
-    if (!user || !openCrewId || crewLoading || autoSelectedId.current === openCrewId) return;
+    // The store value too: another mount of this hook can start the same select in this pass.
+    if (!user || !openCrewId || crewLoading || useCrewStore.getState().crewLoading || autoSelectedId.current === openCrewId) return;
     autoSelectedId.current = openCrewId;
     fetchCrew(openCrewId);
   }, [user, crew, openCrewId, crewLoading, fetchCrew]);

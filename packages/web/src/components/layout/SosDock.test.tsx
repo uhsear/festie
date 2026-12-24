@@ -5,12 +5,14 @@ import type { SosEntry } from '@festie/shared/types';
 
 let user: { id: string } | null = { id: 'me' };
 let crew: { id: string } | null = { id: 'c1' };
+let crews: { id: string }[] = [];
 let entries: SosEntry[] = [];
+const useActiveCrew = vi.fn();
 vi.mock('@festie/shared/stores', () => ({
   useAuthStore: (selector: (s: { user: typeof user }) => unknown) => selector({ user }),
-  useCrewStore: (selector: (s: { activeCrew: typeof crew }) => unknown) => selector({ activeCrew: crew }),
+  useCrewStore: (selector: (s: { activeCrew: typeof crew; crews: typeof crews }) => unknown) => selector({ activeCrew: crew, crews }),
 }));
-vi.mock('@festie/shared/hooks', () => ({ useActiveSos: () => entries }));
+vi.mock('@festie/shared/hooks', () => ({ useActiveSos: () => entries, useActiveCrew: () => useActiveCrew() }));
 // The uncontrolled field stands in for the typed message: it keeps its text only if the button is never remounted.
 vi.mock('../crew/SosRaiseButton', () => ({
   default: ({ crewId, alerting }: { crewId: string; alerting?: boolean }) => (
@@ -49,6 +51,8 @@ describe('SosDock', () => {
   beforeEach(() => {
     user = { id: 'me' };
     crew = { id: 'c1' };
+    crews = [];
+    useActiveCrew.mockClear();
     entries = [];
     wide = false;
     listeners = [];
@@ -111,6 +115,19 @@ describe('SosDock', () => {
     expect(screen.queryByTestId('sos-raise')).not.toBeInTheDocument();
     // An empty host left behind would defeat the slot's empty:hidden and keep a blank in the bar.
     expect(screen.getByTestId('bar')).toBeEmptyDOMElement();
+  });
+
+  it('opens a crew when the user has one but none is open, so SOS does not wait for a visit to Picks', () => {
+    crew = null;
+    crews = [{ id: 'other-festival' }];
+    const { rerender } = render(<Shell />);
+    expect(useActiveCrew).toHaveBeenCalled();
+    crew = { id: 'other-festival' };
+    useActiveCrew.mockClear();
+    rerender(<Shell />);
+    expect(screen.getByTestId('sos-raise')).toHaveTextContent('other-festival');
+    // An open crew, also a saved one, costs no extra request.
+    expect(useActiveCrew).not.toHaveBeenCalled();
   });
 
   it('hides for a guest and for a user with no open crew', () => {

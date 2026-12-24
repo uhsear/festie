@@ -657,6 +657,14 @@ describe('MeetingPointsTab', () => {
       expect(screen.getByTestId('map-sos-arrival')).not.toHaveTextContent(first!);
     });
 
+    it('scrolls to your own SOS card with its "I\'m safe" button, and does not aim the map at you', () => {
+      setSos([{ ...sos, userId: 'u1', position }]);
+      render(tab('u1'));
+      expect(scrolledTo()).toEqual([screen.getByTestId('sos-banner')]);
+      expect(mockNavigate).toHaveBeenCalledWith(clearedUrl);
+      expect(screen.getByRole('tab', { name: /List/ })).toHaveAttribute('aria-selected', 'true');
+    });
+
     it('waits for the SOS to load before it scrolls or clears the URL', () => {
       render(tab('u2'));
       expect(scrolledTo()).toHaveLength(0);

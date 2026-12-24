@@ -36,7 +36,7 @@ import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useNow } from '../hooks/useNow';
 import { sosSeenLabel, sosWhen } from '@festie/shared/utils';
-import { FIND_FRIEND_COPY } from '@festie/shared/constants';
+import { ACTIVE_SOS_COPY, FIND_FRIEND_COPY } from '@festie/shared/constants';
 import AppPressable from './AppPressable';
 import MeetingPointCompass, { type MeetingPointTarget } from './MeetingPointCompass';
 
@@ -175,8 +175,9 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
               ? 'Your crew has been alerted.'
               : target
                 ? 'Tap “Get directions” to walk toward their last location.'
-                : 'No location was attached — reach them by phone or radio.'}
+                : ACTIVE_SOS_COPY.noLocation}
         </Text>
+        {sos.message && !isMine && !target ? <Text style={styles.bannerBody}>{ACTIVE_SOS_COPY.noLocation}</Text> : null}
         <Text style={styles.bannerSeen}>{sosSeenLabel(sos)}</Text>
         <View style={styles.bannerActions}>
           {target ? (

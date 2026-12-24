@@ -1095,6 +1095,22 @@ describe('CrewMap arrival from an SOS banner', () => {
     expect(flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [-87.62, 41.89] }));
   });
 
+  it('says in the bar what the popup under it says, and hides the popups while the bar shows', async () => {
+    const [dana] = sosAt(41.88);
+    const activeSosList = [{ ...dana!, message: 'Twisted ankle by the lake gate' }];
+    const props = { meetingPoints: [], festival: FESTIVAL, focusSosUserId: 'u1', activeSosList };
+    await renderReadyMap({ ...props, sosArrival: 1 });
+    const frame = screen.getByRole('region', { name: /map/i }).parentElement!;
+    // Above the bar, also under reduced motion, where MapLibre ignores the offset of a move that is not essential.
+    expect(mapInstances[0]!.flyTo).toHaveBeenLastCalledWith(expect.objectContaining({ offset: [0, -68], essential: true }));
+    expect(screen.getByText('Twisted ankle by the lake gate')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Get directions/ })).toHaveAttribute('href', 'https://maps.google.com/?q=41.88,-87.62');
+    expect(frame).toHaveClass('[&_.maplibregl-popup]:hidden');
+    fireEvent.click(wayBar()!);
+    expect(screen.queryByText('Twisted ankle by the lake gate')).toBeNull();
+    expect(frame).not.toHaveClass('[&_.maplibregl-popup]:hidden');
+  });
+
   it('closes an open place card, which would hide the way bar', async () => {
     const props = { meetingPoints: [], festival: FESTIVAL, focusSosUserId: 'u1', activeSosList: sosAt(41.88) };
     const view = await renderReadyMap({ ...props, sosArrival: 1 });

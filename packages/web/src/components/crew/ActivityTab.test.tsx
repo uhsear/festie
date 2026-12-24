@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent, within } from '@testing-library/react';
 import { renderWithQueryClient } from '../../test-utils';
 
 const { apiGet } = vi.hoisted(() => ({ apiGet: vi.fn() }));
@@ -12,6 +12,8 @@ vi.mock('@festie/shared', async () => {
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 
 import ActivityTab from './ActivityTab';
+import { useAuthStore } from '@festie/shared';
+import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 
 function renderTab() {
   return renderWithQueryClient(<ActivityTab crewId="c1" />);
@@ -101,6 +103,23 @@ describe('ActivityTab', () => {
     renderTab();
     expect(await screen.findByText(/\$12\.00 to Sam/)).toBeInTheDocument();
     expect(screen.getAllByText('sam', { selector: 'span.font-semibold' })).toHaveLength(1);
+  });
+
+  it("offers Show on map only for a crewmate's SOS that has a position", async () => {
+    const position = { lat: 41.88, lng: -87.62, capturedAt: 'x' };
+    const sos = (userId: string, placed: boolean) => ({ crewId: 'c1', userId, username: userId, raisedAt: 'x', ...(placed ? { position } : {}) });
+    const by = (id: string) => ({ ...row(id, 'sos_raised'), user_id: id, username: id });
+    useAuthStore.setState({ user: { id: 'me' } as never });
+    useLiveLocationStore.setState({ sosByUser: { placed: sos('placed', true), lost: sos('lost', false), me: sos('me', true) } });
+    try {
+      apiGet.mockResolvedValue({ items: [by('placed'), by('lost'), by('me')], nextCursor: null });
+      renderTab();
+      const rows = await screen.findAllByRole('listitem');
+      expect(rows.map((r) => within(r).queryAllByRole('button', { name: 'Show on map' }).length)).toEqual([1, 0, 0]);
+    } finally {
+      useAuthStore.setState({ user: null });
+      useLiveLocationStore.getState().reset();
+    }
   });
 
   it('Show older requests ?cursor= and appends the next page', async () => {
