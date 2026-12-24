@@ -8,7 +8,6 @@ import GuestFooter from './components/layout/GuestFooter';
 import RouteErrorBoundary from './components/layout/RouteErrorBoundary';
 import { pageStayed, watchLeaving } from './lib/pageLeaving';
 import { authReady, isAuthenticated, isAdmin, redirectIfSignedIn } from './routes/auth-guard';
-import NotFoundPage from './routes/not-found';
 import { parseAdminSearch } from './components/admin/useAdminSearch';
 import SkeletonBlock, { SkeletonGroup } from './components/ui/Skeleton';
 import CardsSkeleton from './components/ui/skeletons/CardsSkeleton';
@@ -101,6 +100,7 @@ const loadSet = () => import('./routes/set');
 const loadFriendPicks = () => import('./routes/friend-picks');
 const loadPlanSnapshot = () => import('./routes/plan-snapshot');
 const loadMap = () => import('./routes/map');
+const loadNotFound = () => import('./routes/not-found');
 
 // Generic minimal fallback for auth/admin routes — these chunks are tiny and
 // a layout-matched skeleton isn't worth the bytes. Main-tab routes below get
@@ -185,6 +185,7 @@ const FriendPicksView = withSkeleton(lazyRouteComponent(loadFriendPicks), Single
 const SetDeepLinkView = withSkeleton(lazyRouteComponent(loadSet), CardsSkeleton);
 const PlanSnapshotView = withSkeleton(lazyRouteComponent(loadPlanSnapshot), SingleColumnFallback);
 const MapView = withSkeleton(lazyRouteComponent(loadMap), MapFallback);
+const NotFoundPage = withSkeleton(lazyRouteComponent(loadNotFound), MinimalFallback);
 const AdminPanel = withSkeleton(lazyRouteComponent(loadAdmin), MinimalFallback);
 const ManagePage = withSkeleton(lazyRouteComponent(loadManage), MinimalFallback);
 const LoginPage = withSkeleton(lazyRouteComponent(loadLogin), MinimalFallback, { guestFooter: true });

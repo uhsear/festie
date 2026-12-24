@@ -7,9 +7,9 @@ import {
   inviteErrorStatus,
   inviteStatusMessage,
   inviteIsDead,
-  isValidInviteCode,
   type InviteStatus,
 } from './invite';
+import { isValidInviteCode } from './inviteCode';
 import type { InvitePreview } from '../types/api';
 
 const preview: InvitePreview = {

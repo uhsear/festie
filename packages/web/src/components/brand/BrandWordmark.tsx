@@ -1,7 +1,6 @@
-import { festieNameArt, type FestieNameDrawing } from '@festie/shared/brand';
+import { FESTIE_WORDMARK, festieNameArt, type FestieNameDrawing } from '@festie/shared/brand';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { AUTH_COPY } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
 
 interface BrandWordmarkProps {
@@ -23,7 +22,7 @@ export default function BrandWordmark({ drawing, height = 28, as: Tag = 'span', 
   const art = festieNameArt(theme === 'daylight' ? colorsDaylight : colors, drawing);
   return (
     <Tag data-testid="brand-wordmark" className={cn('inline-flex leading-none', className)}>
-      <span className="sr-only">{AUTH_COPY.wordmark}</span>
+      <span className="sr-only">{FESTIE_WORDMARK}</span>
       <svg width={height * art.aspect} height={height} viewBox={art.viewBox} aria-hidden="true" focusable="false">
         {art.parts.map((part) => (
           <path key={part.d} fill={part.fill} d={part.d} />
