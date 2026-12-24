@@ -7,7 +7,7 @@ import SosRaiseButton from '../crew/SosRaiseButton';
 
 /**
  * The one persistent SOS control, mounted once in the app shell. It is the last item of the tab row:
- * right of More in the bottom bar below lg, at the end of the header from lg. It is in the layout flow
+ * after More in the tab bar (or rail) below lg, at the end of the header from lg. It is in the layout flow
  * there, so it covers no row and the page reserves no room for it. It hides while your own SOS is live
  * (the banner carries the way out) and for guests or users with no open crew.
  *

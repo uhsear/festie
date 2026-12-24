@@ -79,7 +79,11 @@ for (const viewport of [
       expect(dock.y + dock.height).toBeLessThanOrEqual(viewport.height);
       const area = await boxOf(page.locator('.main-content'));
       const bar = await page.locator('[data-bottom-nav]').boundingBox();
-      expect(Math.round(area.y + area.height)).toBe(Math.round(bar?.y ?? viewport.height));
+      // Held sideways, the tab bar is a rail on the right: the area ends at the rail and at the window's lower edge.
+      const rail = !!bar && bar.height > bar.width;
+      expect(rail).toBe(viewport.name === 'sideways phone');
+      expect(Math.round(area.x + area.width)).toBe(Math.round(rail ? bar.x : viewport.width));
+      expect(Math.round(area.y + area.height)).toBe(Math.round(rail ? viewport.height : (bar?.y ?? viewport.height)));
     });
 
     test('the map place card and way bar keep out of the dock', async ({ app, page }) => {

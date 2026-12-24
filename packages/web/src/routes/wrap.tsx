@@ -327,7 +327,7 @@ function WrapPageInner() {
     <div>
       {/* Poster first (DP-43); the You/Crew switch and the extras sit under the share button. */}
       {showPoster ? (
-        <div className="-mx-6 mt-2 mb-6">
+        <div className="-mx-4 sm:-mx-6 mt-2 mb-6">
           <WrapCarousel
             cards={cards}
             festivalName={festivalName}

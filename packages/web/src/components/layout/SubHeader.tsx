@@ -91,7 +91,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const { getStageColor: getStageColorRaw } = useFestival();
   const getStageColor = useStageColor(getStageColorRaw);
   const { select: selectHaptic } = useHaptics();
-  // Below md the search box and every filter fold behind one Filters button; md+ folds only genres and Days I'm going.
+  // Below md and in short windows the search box and every filter fold behind one Filters button; otherwise md+ folds only genres and Days I'm going.
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
@@ -169,7 +169,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
     // While pending, hold the bar's height so <main> does not move when the title arrives.
     if (!currentFestival && !festivalPending) return null;
     return (
-      <section aria-label="Festival title and clock" aria-hidden={festivalPending ? true : undefined} className="px-6 py-2 [@media(max-height:480px)_and_(orientation:landscape)]:py-1 border-b border-border bg-[var(--color-bg-chrome)] shrink-0 min-w-0">
+      <section aria-label="Festival title and clock" aria-hidden={festivalPending ? true : undefined} className="px-4 sm:px-6 py-2 short:py-1 border-b border-border bg-[var(--color-bg-chrome)] shrink-0 min-w-0">
         {/* Same column as the page below (festival-mode PAGE), so the title and the content share one left edge. */}
         <div className="flex w-full min-w-0 max-w-[560px] lg:max-w-5xl mx-auto items-center justify-between gap-3">
           {currentFestival ? (
@@ -201,12 +201,15 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
           // Below sm a 16px gutter and 8px gaps, so the picker and the status pill share row 1 at 320px.
           'flex items-center px-4 sm:px-6 py-2 gap-2',
           'sm:gap-x-3 md:py-3',
-          // Short landscape phones: tighten the rows so the schedule keeps the height.
-          '[@media(max-height:480px)_and_(orientation:landscape)]:py-1 [@media(max-height:480px)_and_(orientation:landscape)]:gap-y-1',
           'bg-[var(--color-bg-chrome)] backdrop-saturate-150 backdrop-blur-sm',
           'border-b border-border flex-wrap shrink-0',
           // md up the rows are planned (see the breaks below), with a wider column gap.
           'md:[column-gap:var(--space-4)] md:[row-gap:var(--space-2)]',
+          // Short windows (a phone held sideways) read in DOM order, whatever their width: picker, status pill, view, Filters,
+          // days and the status line, with every filter folded, so the schedule keeps the height.
+          'short:py-1 short:[column-gap:var(--space-2)] short:[row-gap:var(--space-1)]',
+          // The open panel can reach the grid's floating buttons (z-30) there, so it lies over them.
+          filtersOpen && 'short:relative short:z-31',
           '[backdrop-filter:saturate(150%)_blur(12px)]',
           '[box-shadow:0_1px_0_var(--color-overlay-1)]',
         )}
@@ -233,7 +236,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
           </span>
         )}
 
-        {onSchedulePath && <ScheduleViewSwitcher className="ml-0 max-sm:order-3" />}
+        {onSchedulePath && <ScheduleViewSwitcher className="ml-0 max-sm:order-3 short:order-none" />}
 
         {/* No box of its own: the day rail and the Filters button join the nav's flex lines, so `order` can place each one. */}
         <div className="contents">
@@ -245,6 +248,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                 // Row 2 from md up, beside Search, so row 1 keeps its width for the day chips; with the view switch below md.
                 'relative max-sm:order-2 md:order-2 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold min-h-[44px]',
                 !hasWideFold && 'md:hidden',
+                'short:order-none short:inline-flex',
                 'cursor-pointer border-2 border-border text-text-secondary',
                 'transition-[scale] duration-(--duration-med) ease-(--ease-out) press-scale',
                 'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
@@ -259,7 +263,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               }}
             >
               <Filter className="w-4 h-4" aria-hidden="true" />
-              <span className="max-sm:hidden md:hidden" aria-hidden="true">Filters</span>
+              <span className="max-sm:hidden md:hidden short:hidden" aria-hidden="true">Filters</span>
               {filterCount > 0 && (
                 <CountBadge tone="solid" aria-hidden="true">
                   {filterCount}
@@ -272,7 +276,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
         {/* Day tabs */}
         {showDaySkeleton && (
           <div
-            className="day-tabs flex gap-[var(--space-3)] overflow-x-auto scrollbar-hide min-w-0 max-md:order-1 max-sm:w-full sm:flex-[1_1_auto]"
+            className="day-tabs flex gap-[var(--space-3)] overflow-x-auto scrollbar-hide min-w-0 max-md:order-1 max-sm:w-full sm:flex-[1_1_auto] short:order-none short:w-auto"
             aria-hidden="true"
           >
             {Array.from({ length: 3 }).map((_, i) => (
@@ -291,6 +295,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               // From sm up the rail asks for the width of its whole chip set, so it wraps to a row of its own before a chip is cut,
               // and scrolls (with a fade) only when the set is wider than the nav itself.
               'sm:flex-[1_1_auto]',
+              'short:order-none short:w-auto',
             )}
           >
             <ScrollRow
@@ -389,7 +394,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
           <ScheduleStatusLine
             showFreshness={onSchedulePath && !setTimesPending(sets)}
             compact={!onSchedulePath}
-            className={cn(onSchedulePath ? 'max-md:order-4' : 'sm:max-md:min-w-4', 'md:order-3 md:max-lg:order-5')}
+            className={cn(onSchedulePath ? 'max-md:order-4' : 'sm:max-md:min-w-4', 'md:order-3 md:max-lg:order-5 short:order-none')}
           />
         )}
 
@@ -400,22 +405,29 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
             <div
               aria-hidden="true"
               data-testid="subheader-row-break"
-              className="hidden md:order-1 md:block md:h-0 md:basis-full"
+              className="hidden md:order-1 md:block md:h-0 md:basis-full short:hidden"
             />
 
             {/* Below lg the stage chips and the status line take a third row of their own, so a long stage list never runs into the status. */}
             <div
               aria-hidden="true"
               data-testid="subheader-row-break-2"
-              className="hidden md:max-lg:order-3 md:max-lg:block md:max-lg:h-0 md:max-lg:basis-full"
+              className="hidden md:max-lg:order-3 md:max-lg:block md:max-lg:h-0 md:max-lg:basis-full short:hidden"
             />
           </>
         )}
 
-        {/* md:contents keeps desktop layout identical; below md the wrapper folds. */}
+        {/* md:contents keeps desktop layout identical; below md and in short windows the wrapper folds. */}
         <div
           id="subheader-filters"
-          className={cn('md:contents max-md:w-full max-md:min-w-0 max-md:order-5 empty:hidden', showFold && !filtersOpen && 'max-md:hidden')}
+          className={cn(
+            'md:contents max-md:w-full max-md:min-w-0 max-md:order-5 empty:hidden',
+            showFold && !filtersOpen && 'max-md:hidden short:hidden',
+            // A box of its own there, because as `contents` its filters would join the first row.
+            showFold && filtersOpen && 'short:flex short:flex-wrap short:items-center short:gap-2 short:w-full short:min-w-0 short:order-5',
+            // The Cards page scrolls with the open panel. The grid does not, so the panel scrolls and the grid keeps some height.
+            showFold && filtersOpen && !showGroupBy && 'short:max-h-[40dvh] short:overflow-y-auto short:p-1',
+          )}
         >
         {/* Artist search. Inside the filters wrapper: below md it folds behind Filters; from md up the wrapper is `contents`, so it shares the day-tab row. */}
         {showSearch && (

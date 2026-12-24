@@ -90,12 +90,13 @@ function useMountLimit(total: number, resetKey: string, all: boolean): number {
 
 export default function CardsView() {
   return (
-    <>
+    // `cards-page` makes the sub-header scroll with the page (pages.css), also when the list is empty and no .card-grid renders.
+    <div className="cards-page contents">
       <h1 className="sr-only">Schedule</h1>
       <RenderErrorBoundary name="cards">
         <CardsViewInner />
       </RenderErrorBoundary>
-    </>
+    </div>
   );
 }
 
@@ -317,7 +318,7 @@ function CardsViewInner() {
           // Layout: one column on a phone. From md up, stage groups are side-by-side columns (one column of
           // cards per stage), and time or A-Z groups flow down balanced columns, so a group of one to three
           // cards no longer leaves most of a 1440px page blank. Top/side padding is intentionally NOT set
-          // here: the shell `#main-content` (`px-6 py-4`) owns the single inset for every route.
+          // here: the shell `#main-content` (`px-4 sm:px-6 py-4`) owns the single inset for every route.
           className={cn(
             'card-grid w-full mx-auto max-w-[1440px] md:[--cards-gap:var(--space-4)]',
             stageColumns
