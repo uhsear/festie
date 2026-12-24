@@ -30,17 +30,16 @@ describe('setDetailCopy', () => {
     expect(whoGoingTitle({ going: 3, total: 3, over: true })).toBe('Who picked it (3)');
     expect(whoGoingTitle({ going: 0, total: 4, over: true })).toBe('4 picked it');
     expect(whoGoingTitle({ going: 0, total: 0, over: true })).toBe('Nobody else picked it');
-    expect(whoGoingEmptyLine({ going: 0, notes: 0, total: 0, over: true })).toBeNull();
+    expect(whoGoingEmptyLine({ going: 0, total: 0, over: true })).toBeNull();
   });
 });
 
 describe('whoGoingEmptyLine', () => {
-  it('stays null while rows or notes exist', () => {
-    expect(whoGoingEmptyLine({ going: 1, notes: 0, total: 0 })).toBeNull();
-    expect(whoGoingEmptyLine({ going: 0, notes: 1, total: 0 })).toBeNull();
+  it('stays null while rows exist', () => {
+    expect(whoGoingEmptyLine({ going: 1, total: 0 })).toBeNull();
   });
   it('explains an anonymous count and invites friends when nobody is going', () => {
-    expect(whoGoingEmptyLine({ going: 0, notes: 0, total: 12 })).toBe('Join a crew to see who.');
-    expect(whoGoingEmptyLine({ going: 0, notes: 0, total: 0 })).toMatch(/show up here/);
+    expect(whoGoingEmptyLine({ going: 0, total: 12 })).toBe('Join a crew to see who.');
+    expect(whoGoingEmptyLine({ going: 0, total: 0 })).toMatch(/show up here/);
   });
 });

@@ -5,6 +5,7 @@ import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
+import { dangerOutline } from '../ui/dangerOutline';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
 import { Card } from '../ui/Card';
@@ -93,7 +94,7 @@ export default function DevicesSection() {
             <Button
               variant="ghost"
               fullWidth
-              className="min-h-[44px] text-text-danger border-accent-coral/60 hover:border-accent-coral"
+              className={`min-h-[44px] ${dangerOutline}`}
               {...offline(signingOutId !== null)}
               onClick={() => setConfirmOpen(true)}
             >

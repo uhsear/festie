@@ -4,10 +4,10 @@ import { read } from './read-source';
 const sheet = read('app/set/[setId].tsx');
 
 describe('set sheet design sweep round 4', () => {
-  it('disables the clash Keep buttons and both note inputs when the festival is archived', () => {
+  it('disables the clash Keep buttons and the note input when the festival is archived', () => {
     expect(read('components/ClashPrompt.tsx')).toContain('disabled={readOnly}');
     expect(sheet).toContain('readOnly={readOnly}');
-    expect(sheet.match(/editable=\{!readOnly\}/g)).toHaveLength(2);
+    expect(sheet.match(/editable=\{!readOnly\}/g)).toHaveLength(1);
     expect(sheet).toContain('SET_SHEET_COPY.readOnlyNote');
     expect(sheet).toContain('onRetry={readOnly ? undefined');
   });

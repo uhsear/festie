@@ -8,13 +8,13 @@ import {
   CREW_STATUS_PRESETS,
   arrivedMessage,
   crewStatusLabel,
-  etaMinutes,
   formatStaleness,
   isStatusFresh,
   presetStageName,
   resolveFestivalTimeZone,
   selectNowNext,
   splitMeetingPoints,
+  statusEtaMinutes,
   statusNoteLine,
 } from '@festie/shared/utils';
 import type { CrewMemberStatus, CrewStatusKey } from '@festie/shared/types';
@@ -57,7 +57,7 @@ const statusIcon = (status: string | null): keyof typeof Ionicons.glyphMap =>
  *
  * Offline path: updateMyStatus queues the PUT with a deterministic clientId so
  * repeated toggles collapse, optimistically upserts my row, and reconciles on
- * reconnect. ETA is computed (etaMinutes from @festie/shared) from the device's
+ * reconnect. ETA is computed (statusEtaMinutes from @festie/shared) from the device's
  * captured position to the target meeting point's saved coord when both exist;
  * otherwise the member types a manual estimate. Mirrors the web CrewStatus.
  */
@@ -121,20 +121,9 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
 
   const target = useMemo(() => meetingPoints.find((m) => m.id === targetId) ?? null, [meetingPoints, targetId]);
 
-  // Geo-computed ETA: device position → target coord. null when either is
-  // missing (no coord target, or no captured position) — then the manual
-  // estimate is used.
-  const computedEta = useMemo(() => {
-    if (!coords || !target || typeof target.latitude !== 'number' || typeof target.longitude !== 'number') {
-      return null;
-    }
-    return etaMinutes(
-      { latitude: coords.lat, longitude: coords.lng },
-      { latitude: target.latitude, longitude: target.longitude },
-    );
-  }, [coords, target]);
-
-  const effectiveEta = computedEta ?? (manualEta.trim() ? Number(manualEta.trim()) : null);
+  // The walk estimate hides the manual field; the preview shows the number the crew will get.
+  const computedEta = statusEtaMinutes(coords, target, '');
+  const effectiveEta = statusEtaMinutes(coords, target, manualEta);
 
   const reset = () => {
     setTargetId('');
@@ -214,13 +203,12 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
     if (busy) return;
     setBusy(true);
     try {
-      const eta = effectiveEta != null && Number.isFinite(effectiveEta) ? Math.round(effectiveEta) : null;
       await updateMyStatus(
         crewId,
         {
           status: 'on-my-way',
           targetMeetingPointId: targetId || null,
-          etaMinutes: eta != null && eta >= 0 ? Math.min(eta, 1440) : null,
+          etaMinutes: effectiveEta,
           note: note.trim() || null,
           // 055: persist the captured device fix as an OFFLINE presence breadcrumb
           // (NOT live GPS). Omit when no fix was captured so the server COALESCEs —
@@ -413,7 +401,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
           <Button
             label={
               target
-                ? `On my way to ${target.label}${effectiveEta != null ? ` · ETA ~${Math.round(effectiveEta)} min` : ''}`
+                ? `On my way to ${target.label}${effectiveEta != null ? ` · ETA ~${effectiveEta} min` : ''}`
                 : 'Share status'
             }
             loading={busy}

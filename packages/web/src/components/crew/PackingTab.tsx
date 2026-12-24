@@ -323,7 +323,12 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
                           disabled={busy}
                           className="min-h-11"
                         >
-                          <Check className="w-4 h-4" aria-hidden="true" /> Packed
+                          {claim.packed ? (
+                            <Check className="w-4 h-4" aria-hidden="true" />
+                          ) : (
+                            <span className="w-4 h-4 rounded border border-current" aria-hidden="true" />
+                          )}{' '}
+                          Packed
                         </Button>
                         <Button
                           variant="ghost"

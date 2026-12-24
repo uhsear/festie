@@ -66,23 +66,16 @@ describe('useSetCrew', () => {
     expect(result.current.others).toHaveLength(2);
   });
 
-  it('lists crew notes of other profiles, without the own note', () => {
-    const { result } = renderHook(() => useSetCrew(set));
-    expect(result.current.crewNotes).toEqual([{ profileId: 'mo', name: 'mo', note: 'note mo' }]);
-  });
-
   it('names a profile without a name', () => {
     useFestivalStore.setState({ allProfiles: [me, { ...mo, name: undefined }] });
     const { result } = renderHook(() => useSetCrew(set));
     expect(result.current.others[0]?.name).toBe('Crew member');
-    expect(result.current.crewNotes[0]?.name).toBe('Crew member');
   });
 
-  it('hides the picks and notes of a blocked member', () => {
+  it('hides the picks of a blocked member', () => {
     useModerationStore.setState({ blockedUserIds: ['u-mo'] });
     const { result } = renderHook(() => useSetCrew(set));
     expect(result.current.others.map((o) => o.profileId)).toEqual(['ana']);
-    expect(result.current.crewNotes).toEqual([]);
   });
 
   it('lists nobody without an own profile, even with a crew open', () => {
@@ -92,9 +85,8 @@ describe('useSetCrew', () => {
     expect(result.current.others).toEqual([]);
   });
 
-  it('returns empty lists for a null set', () => {
+  it('returns an empty list for a null set', () => {
     const { result } = renderHook(() => useSetCrew(null));
     expect(result.current.others).toEqual([]);
-    expect(result.current.crewNotes).toEqual([]);
   });
 });

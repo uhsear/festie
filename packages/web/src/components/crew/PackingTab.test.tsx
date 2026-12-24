@@ -150,6 +150,12 @@ describe('PackingTab', () => {
     expect(container.querySelector('.line-through')).toBeNull();
   });
 
+  it.each([false, true])('draws the Packed tick only when packed is %s', async (packed) => {
+    setup([item({ claimed: true, brought_by: 'me', packed })]);
+    const toggle = await screen.findByRole('button', { name: /^Packed/ });
+    expect(toggle.querySelector('svg') !== null).toBe(packed);
+  });
+
   it('the rename button says when the item is packed', async () => {
     setup([item({ claimed: true, brought_by: 'me', packed: true })]);
     expect(await screen.findByRole('button', { name: 'Rename Tent (packed)' })).toBeTruthy();

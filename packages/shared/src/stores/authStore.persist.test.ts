@@ -24,6 +24,7 @@ const memory = (): StorageAdapter & { data: Map<string, string> } => {
 };
 
 const user = { id: 'user-1', username: 'alice', email: 'alice@test.com' };
+const signedIn = { ...user, createdAt: '2026-01-01', updatedAt: '2026-01-01' };
 const blob = (state: unknown) => JSON.stringify({ state, version: 0 });
 
 let regular = memory();
@@ -76,12 +77,64 @@ describe('authStore persisted state', () => {
       await hydrate({ user: null, isAdmin: false, ownerId: 7 });
       expect(useAuthStore.getState().ownerId).toBeNull();
     });
+
+    describe('once this tab saved that nobody is signed in', () => {
+      const saved = () => regular.data.get('festie-auth');
+      const otherTab = blob({ user: { ...user, id: 'user-2' }, isAdmin: false, ownerId: 'user-2' });
+
+      beforeEach(async () => {
+        await useAuthStore.setState({ user: signedIn });
+        await useAuthStore.setState({ user: null });
+        expect(JSON.parse(saved()!).state.user).toBeNull();
+        regular.data.set('festie-auth', otherTab);
+      });
+
+      it('keeps the sign-in of another tab until this tab has a change to save', async () => {
+        useAuthStore.getState().setError('x');
+        await useAuthStore.setState({ isLoading: true });
+        expect(saved()).toBe(otherTab);
+        await useAuthStore.setState({ user: signedIn });
+        expect(JSON.parse(saved()!).state.user.id).toBe('user-1');
+      });
+
+      it('saves a sign-in that is undone in the same tick', () => {
+        useAuthStore.setState({ user: signedIn });
+        useAuthStore.setState({ user: null });
+        expect(JSON.parse(saved()!).state.user).toBeNull();
+      });
+
+      it('saves the same state again after a clearStorage, a rehydrate and a failed write', async () => {
+        useAuthStore.persist.clearStorage();
+        await useAuthStore.setState({ error: null });
+        expect(JSON.parse(saved()!).state.user).toBeNull();
+
+        regular.data.set('festie-auth', otherTab);
+        await useAuthStore.persist.rehydrate();
+        await useAuthStore.setState({ user: null, ownerId: 'user-1' });
+        expect(JSON.parse(saved()!).state.user).toBeNull();
+
+        vi.spyOn(regular, 'setItem').mockImplementationOnce(() => {
+          throw new Error('QuotaExceededError');
+        });
+        await expect(Promise.resolve(useAuthStore.setState({ isAdmin: true }))).rejects.toThrow('QuotaExceededError');
+        await useAuthStore.setState({ error: null });
+        expect(JSON.parse(saved()!).state.isAdmin).toBe(true);
+      });
+    });
   });
 
   describe('bearer mode (secure store configured)', () => {
     beforeEach(() => {
       secure = memory();
       configureSecureStorage(secure);
+    });
+
+    it('saves a new token when nothing else changed', async () => {
+      await useAuthStore.setState({ user: signedIn, userToken: 'old' });
+      const before = regular.data.get('festie-auth');
+      await useAuthStore.setState({ userToken: 'new' });
+      expect(regular.data.get('festie-auth')).toBe(before);
+      expect(secure.data.get('festie-secure-userToken')).toBe('new');
     });
 
     it('hydrates a valid blob and merges secure tokens', async () => {

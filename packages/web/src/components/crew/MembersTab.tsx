@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Avatar from '../ui/Avatar';
 import Button from '../ui/Button';
+import { dangerOutline } from '../ui/dangerOutline';
 import EmptyState from '../ui/EmptyState';
 import MyDaysCard from './MyDaysCard';
 import MemberDayChips from './MemberDayChips';
@@ -165,7 +166,7 @@ export default function MembersTab({
           <h3 id="crew-membership-heading" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
             Membership
           </h3>
-          <Button variant="secondary" onClick={onLeaveCrew} className="min-h-11 text-sm text-[var(--color-text-danger)]">
+          <Button variant="secondary" onClick={onLeaveCrew} className={`min-h-11 text-sm ${dangerOutline}`}>
             <LogOut className="w-4 h-4" aria-hidden="true" /> Leave crew…
           </Button>
         </section>
@@ -175,7 +176,7 @@ export default function MembersTab({
           <h3 id="crew-danger-heading" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
             Danger zone
           </h3>
-          <Button variant="secondary" onClick={onDeleteCrew} className="min-h-11 text-sm text-[var(--color-text-danger)]">
+          <Button variant="secondary" onClick={onDeleteCrew} className={`min-h-11 text-sm ${dangerOutline}`}>
             <Trash2 className="w-4 h-4" aria-hidden="true" /> Delete crew…
           </Button>
           <p className="text-xs text-text-muted">Deletes the crew for everyone.</p>

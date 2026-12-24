@@ -7,15 +7,13 @@ const noteStatus = readFileSync(join(__dirname, '..', 'components/set-detail/Not
 const styles = readFileSync(join(__dirname, '..', 'components/set-detail/styles.ts'), 'utf8');
 
 describe('R4 set sheet note inputs', () => {
-  it('locks and caps both note inputs like web', () => {
-    expect(src.match(/editable=\{!readOnly\}/g)).toHaveLength(2);
-    expect(src.match(/maxLength=\{NOTE_MAX_LENGTH\}/g)).toHaveLength(2);
+  it('locks and caps the note input like web', () => {
+    expect(src.match(/editable=\{!readOnly\}/g)).toHaveLength(1);
+    expect(src.match(/maxLength=\{NOTE_MAX_LENGTH\}/g)).toHaveLength(1);
   });
   it('announces save state on iOS and names the note in Retry', () => {
     expect(noteStatus).toContain('announceForAccessibility');
-    expect(noteStatus).toContain('${RETRY_LABEL} saving ${noteLabel} note');
-    expect(src).toContain('noteLabel="crew"');
-    expect(src).toContain('noteLabel="personal"');
+    expect(noteStatus).toContain('${RETRY_LABEL} saving personal note');
   });
 });
 

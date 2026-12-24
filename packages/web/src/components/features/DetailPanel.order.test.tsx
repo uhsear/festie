@@ -43,7 +43,6 @@ vi.mock('./useDetailPanelData', () => ({
     allGenres: [],
     conflicts: [],
     others: [],
-    crewNotes: [],
     whoTitle: "Who's going",
     whoTotal: 0,
   }),
@@ -56,7 +55,6 @@ vi.mock('./ClashPrompt', () => ({ default: () => null }));
 vi.mock('./ReportSetDialog', () => ({ default: () => null }));
 vi.mock('./DetailSpotifySection', () => stub('listen'));
 vi.mock('./DetailCrewSection', () => stub('who'));
-vi.mock('./DetailNotesSection', () => stub('crew-note'));
 vi.mock('./DetailReminderNotePanel', () => stub('note-panel'));
 vi.mock('./AlsoPlaysSection', () => stub('also-plays'));
 vi.mock('./SetContextSection', () => stub('context'));
@@ -82,7 +80,6 @@ describe('DetailPanel section order', () => {
       'Show stage on map',
       'listen',
       'who',
-      'crew-note',
       'note-panel',
       'also-plays',
       'context',

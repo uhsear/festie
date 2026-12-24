@@ -10,11 +10,9 @@ import { useStyles } from './styles';
 export default function NoteStatus({
   status,
   onRetry,
-  noteLabel,
 }: {
   status: NoteSaveStatus;
   onRetry?: () => void;
-  noteLabel: 'personal' | 'crew';
 }) {
   const styles = useStyles();
   // accessibilityLiveRegion is Android-only; VoiceOver needs an explicit announcement.
@@ -34,7 +32,7 @@ export default function NoteStatus({
             style={styles.statusAction}
             onPress={onRetry}
             accessibilityRole="button"
-            accessibilityLabel={`${RETRY_LABEL} saving ${noteLabel} note`}
+            accessibilityLabel={`${RETRY_LABEL} saving personal note`}
           >
             <Text style={styles.statusActionText}>{RETRY_LABEL}</Text>
           </AppPressable>

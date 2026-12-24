@@ -7,6 +7,7 @@ import {
   isStatusFresh,
   NO_STATUS_LINE,
   presetStageName,
+  statusEtaMinutes,
   statusNoteLine,
 } from './crewStatus';
 
@@ -100,5 +101,24 @@ describe('arrivalTarget', () => {
 describe('NO_STATUS_LINE', () => {
   it('is one line without a member count', () => {
     expect(NO_STATUS_LINE).toBe('No one has shared a status yet');
+  });
+});
+
+describe('statusEtaMinutes', () => {
+  const here = { lat: 28.5, lng: -81.4 };
+  const near = { latitude: 28.501, longitude: -81.4 };
+
+  it('prefers the walk from the captured position over the typed estimate', () => {
+    expect(statusEtaMinutes(here, near, '45')).toBe(2);
+    expect(statusEtaMinutes(null, near, '45')).toBe(45);
+    expect(statusEtaMinutes(here, { latitude: null, longitude: null }, '45')).toBe(45);
+    expect(statusEtaMinutes(here, null, '45')).toBe(45);
+  });
+
+  it('rounds, caps at a day, and drops what the server would refuse', () => {
+    expect(statusEtaMinutes(null, null, ' 7.6 ')).toBe(8);
+    expect(statusEtaMinutes(null, null, '0')).toBe(0);
+    expect(statusEtaMinutes(null, null, '5000')).toBe(1440);
+    for (const bad of ['', '  ', '-3', 'soon', '1e999']) expect(statusEtaMinutes(null, null, bad)).toBeNull();
   });
 });

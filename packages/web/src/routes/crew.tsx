@@ -41,7 +41,6 @@ import {
   DEFAULT_CREW_TAB,
   balanceCents,
   hasUnsettledBalance as isUnsettled,
-  openPollCount as countOpenPolls,
   openPollIds,
   crewCopy,
   crewMemberLabel,
@@ -133,26 +132,26 @@ function CrewViewInner() {
   // (no extra backend calls beyond what the crew detail view already makes).
   // Declared before the early return below to keep hook order stable.
   const activeCrewId = activeCrew?.id;
-  const { data: openPollCount = 0 } = useQuery({
+  // Each subscription selects only what the page reads, so a crewmate's vote does not re-render it.
+  const { data: pollIds } = useQuery({
     ...pollsQueryOptions(activeCrewId),
-    select: countOpenPolls,
+    select: openPollIds,
   });
   const { data: hasUnsettledBalance = false } = useQuery({
     ...balancesQueryOptions(activeCrewId),
     select: (balances) => isUnsettled(balances.find((b) => b.userId === userId)?.balance),
   });
-  // Raw lists (same cache entries, no extra request) feed the Crew tab badge's "seen" marks.
-  const { data: rawPolls } = useQuery(pollsQueryOptions(activeCrewId));
-  const { data: rawBalances } = useQuery(balancesQueryOptions(activeCrewId));
+  // My balance in cents feeds the Crew tab badge's "seen" mark.
+  const { data: myCents } = useQuery({
+    ...balancesQueryOptions(activeCrewId),
+    select: (balances) => balanceCents(balances.find((b) => b.userId === userId)?.balance),
+  });
   const markCrewBadgeSeen = useUIStore((state) => state.markCrewBadgeSeen);
   useEffect(() => {
     if (!activeCrewId) return;
-    if (tab === 'plan' && rawPolls) markCrewBadgeSeen(activeCrewId, { pollIds: openPollIds(rawPolls) });
-    if (tab === 'money' && rawBalances) {
-      const mine = rawBalances.find((b) => b.userId === userId)?.balance;
-      markCrewBadgeSeen(activeCrewId, { balanceCents: balanceCents(mine) });
-    }
-  }, [activeCrewId, tab, rawPolls, rawBalances, userId, markCrewBadgeSeen]);
+    if (tab === 'plan' && pollIds !== undefined) markCrewBadgeSeen(activeCrewId, { pollIds });
+    if (tab === 'money' && myCents !== undefined) markCrewBadgeSeen(activeCrewId, { balanceCents: myCents });
+  }, [activeCrewId, tab, pollIds, myCents, markCrewBadgeSeen]);
 
   // /crew?start=create|join (from the intro) opens that prompt once, then drops the param.
   useEffect(() => {
@@ -397,7 +396,7 @@ function CrewViewInner() {
               <CrewTabBar
                 activeTab={tab}
                 onTabChange={handleTabChange}
-                badges={{ plan: openPollCount, money: hasUnsettledBalance }}
+                badges={{ plan: pollIds?.length ?? 0, money: hasUnsettledBalance }}
               />
             </div>
             <div className="flex items-center justify-between gap-2 flex-wrap">

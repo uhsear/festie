@@ -14,6 +14,7 @@ import { DISCORD_SHARING_KEY, SHARING_STATUS_KEY } from '../../hooks/useDiscordS
 import { useSharingStatus } from '../../hooks/useSharingStatus';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
+import { dangerOutline } from '../ui/dangerOutline';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { Card } from '../ui/Card';
 import SectionTitle from './SectionTitle';
@@ -153,7 +154,7 @@ export default function PrivacySection() {
         disabled={!canStop || offlineMode || stopping}
         aria-describedby={stopDescribedBy}
         onClick={() => setConfirmOpen(true)}
-        className="min-h-[44px] text-text-danger"
+        className={`min-h-[44px] ${dangerOutline}`}
       >
         {PRIVACY_COPY.stopButton}
       </Button>

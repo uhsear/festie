@@ -458,7 +458,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
       {/* The primary action leads the tab. The currency is a caption beside it, never a field-looking box. */}
       {readOnly ? (
         <p className="text-sm text-text-secondary">{crewFormCopy.readOnly}</p>
-      ) : editTarget ? null : !showForm ? (
+      ) : editTarget && !showForm ? null : !showForm ? (
         <div className="flex flex-wrap items-center gap-3">
           <Button
             id="add-expense-new"
@@ -474,7 +474,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
           {!ownerPicksCurrency && <p className="shrink-0 text-xs text-text-muted">Amounts in {currency}</p>}
         </div>
       ) : (
-        <div ref={addFormRef}>
+        <div ref={addFormRef} hidden={editTarget !== null}>
           <ExpenseForm
             key={crewId}
             members={members}
@@ -615,7 +615,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
         />
       )}
 
-      {/* Edit form. The add form and button lead the tab. */}
+      {/* Edit form. The add form stays mounted but hidden, so its typed text survives the edit. */}
       {editTarget && !readOnly && (
         <div ref={editFormRef}>
         <ExpenseForm

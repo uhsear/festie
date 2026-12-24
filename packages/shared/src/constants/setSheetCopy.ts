@@ -1,6 +1,6 @@
 import { RETRY_LABEL } from './retryCopy';
 
-/** Set detail sheet copy shared by web and mobile: deep-link failures, archived note, reminder chips, crew notes. */
+/** Set detail sheet copy shared by web and mobile: deep-link failures, archived note, reminder chips. */
 export const SET_SHEET_COPY = {
   /** One muted line at the top of the actions block when the festival is archived. */
   readOnlyNote: 'This festival has ended. Picks and notes are read-only.',
@@ -14,8 +14,6 @@ export const SET_SHEET_COPY = {
     busy: 'Joining…',
     failure: "Couldn't join this festival. Try again.",
   },
-  /** Section heading for other members' notes; the editable block is "Crew note". */
-  crewNotes: 'Crew notes',
   setLink: {
     offline: {
       title: "You're offline",

@@ -97,7 +97,6 @@ vi.mock('./useDetailPanelData', () => ({
     allGenres: [],
     conflicts: [],
     others: [],
-    crewNotes: [],
     whoTitle: "Who's going",
     whoTotal: 0,
     savePick: mockSavePick,
@@ -181,11 +180,6 @@ vi.mock('./DetailCrewSection', () => ({
   ),
 }));
 vi.mock('./DetailNotesSection', () => ({
-  default: ({ onPersonalChange }: { onPersonalChange: (v: string) => void }) => (
-    <div data-testid="notes-section">
-      <textarea aria-label="personal note" onChange={(e) => onPersonalChange(e.target.value)} />
-    </div>
-  ),
   NoteStatusLine: () => null,
   READ_ONLY_FIELD: '',
 }));
@@ -243,7 +237,6 @@ function defaultDetailData() {
     allGenres: [] as string[],
     conflicts: [] as ReturnType<typeof useDetailPanelData>['conflicts'],
     others: [] as ReturnType<typeof useDetailPanelData>['others'],
-    crewNotes: [] as ReturnType<typeof useDetailPanelData>['crewNotes'],
     whoTitle: "Who's going",
     whoTotal: 0,
     savePick: mockSavePick,
@@ -659,11 +652,6 @@ describe('DetailPanel', () => {
     expect(screen.getByTestId('crew-section')).toBeInTheDocument();
   });
 
-  it('renders notes section when user has a profile', () => {
-    render(<DetailPanel {...defaultProps} />);
-    expect(screen.getByTestId('notes-section')).toBeInTheDocument();
-  });
-
   it('calls savePick when a priority is selected', async () => {
     const user = userEvent.setup();
     render(<DetailPanel {...defaultProps} />);
@@ -841,15 +829,13 @@ describe('DetailPanel', () => {
     expect(screen.queryByRole('heading', { name: 'Rate this set' })).not.toBeInTheDocument();
   });
 
-  it('shows no clash to settle and no empty crew note on an archived festival', () => {
+  it('shows no clash to settle on an archived festival', () => {
     const { unmount } = render(<DetailPanel {...defaultProps} />);
     expect(screen.getByText('Clash Clear')).toBeInTheDocument();
-    expect(screen.getByTestId('notes-section')).toBeInTheDocument();
     unmount();
     readOnlyMock.value = true;
     render(<DetailPanel {...defaultProps} />);
     expect(screen.queryByText('Clash Clear')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('notes-section')).not.toBeInTheDocument();
   });
 
   it('says nothing about read-only when an archived set holds no pick and no note', () => {
