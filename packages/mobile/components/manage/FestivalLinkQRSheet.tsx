@@ -64,7 +64,7 @@ export default function FestivalLinkQRSheet({ visible, name, dates, link, onClos
   return (
     <SheetShell visible={visible} onClose={onClose} backdropLabel={COPY.qrBackdrop}>
       <ScrollView bounces={false} style={styles.scroll} contentContainerStyle={styles.sheet}>
-        <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {COPY.qrTitle(name)}
         </Text>
         <View style={styles.qrCard}>

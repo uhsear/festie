@@ -104,7 +104,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
             {groups.map((g) => (
               <View key={g.festivalId ?? 'unknown'} style={styles.group}>
                 {g.heading ? (
-                  <Text style={styles.sectionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  <Text style={styles.sectionLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
                     {g.status === 'past' ? `${g.heading} · Past` : g.heading}
                   </Text>
                 ) : null}

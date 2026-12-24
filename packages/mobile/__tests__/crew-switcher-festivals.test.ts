@@ -21,8 +21,12 @@ describe('crew switcher festival headings', () => {
 describe('crew sheet forms and titles', () => {
   const sheet = read('components/CrewSwitcherSheet.tsx');
 
-  it.each(['CrewSwitcherSheet', 'HandOverSheet', 'InviteQRSheet'])('%s reads its title as a heading', (name) => {
+  it.each(['CrewSwitcherSheet', 'HandOverSheet', 'InviteQRSheet', 'manage/FestivalLinkQRSheet'])('%s reads its title as a heading', (name) => {
     expect(read(`components/${name}.tsx`)).toMatch(/<Text style=\{styles\.title\} accessibilityRole="header"/);
+  });
+
+  it('reads each festival group as a heading', () => {
+    expect(sheet).toMatch(/<Text style=\{styles\.sectionLabel\} accessibilityRole="header"/);
   });
 
   it('focuses the crew name here, but on the crew page only when asked to', () => {
