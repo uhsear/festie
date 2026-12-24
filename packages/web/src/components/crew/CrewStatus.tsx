@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   useCrewStore,
   formatStaleness,
-  etaMinutes,
   writeOutcomeMessage,
   type CrewMemberStatus,
   type CrewMeetingPoint,
@@ -20,6 +19,7 @@ import {
   presetStageName,
   resolveFestivalTimeZone,
   selectNowNext,
+  statusEtaMinutes,
   statusNoteLine,
 } from '@festie/shared/utils';
 import { CREW_STATUS_HONESTY } from '@festie/shared/constants';
@@ -120,20 +120,9 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
   // fall back to the manual estimate).
   const target = useMemo(() => meetingPoints.find((m) => m.id === targetId) ?? null, [meetingPoints, targetId]);
 
-  // Geo-computed ETA: device position → target coord. null when either is
-  // missing (no coord target, or no captured position) — then the manual
-  // estimate is used.
-  const computedEta = useMemo(() => {
-    if (!coords || !target || typeof target.latitude !== 'number' || typeof target.longitude !== 'number') {
-      return null;
-    }
-    return etaMinutes(
-      { latitude: coords.lat, longitude: coords.lng },
-      { latitude: target.latitude, longitude: target.longitude },
-    );
-  }, [coords, target]);
-
-  const effectiveEta = computedEta ?? (manualEta.trim() ? Number(manualEta.trim()) : null);
+  // The walk estimate hides the manual field; the preview shows the number the crew will get.
+  const computedEta = statusEtaMinutes(coords, target, '');
+  const effectiveEta = statusEtaMinutes(coords, target, manualEta);
 
   const stageName = useMemo(
     () =>
@@ -183,13 +172,12 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
     if (busy) return;
     setBusy(true);
     try {
-      const eta = effectiveEta != null && Number.isFinite(effectiveEta) ? Math.round(effectiveEta) : null;
       const outcome = await updateMyStatus(
         crewId,
         {
           status: 'on-my-way',
           targetMeetingPointId: targetId || null,
-          etaMinutes: eta != null && eta >= 0 ? Math.min(eta, 1440) : null,
+          etaMinutes: effectiveEta,
           note: note.trim() || null,
           // Persist the captured device coord as a last-synced breadcrumb (never
           // live). Omit position entirely when nothing was captured so the
@@ -382,7 +370,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
 
           <Button type="submit" variant="primary" isLoading={busy} className="w-full min-h-11">
             {target
-              ? `On my way to ${target.label}${effectiveEta != null ? ` · ETA ~${Math.round(effectiveEta)} min` : ''}`
+              ? `On my way to ${target.label}${effectiveEta != null ? ` · ETA ~${effectiveEta} min` : ''}`
               : 'Share status'}
           </Button>
         </form>

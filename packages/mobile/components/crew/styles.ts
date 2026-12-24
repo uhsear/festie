@@ -316,19 +316,6 @@ export const useStyles = makeStyles((t) => ({
     marginTop: 0,
     marginBottom: 0,
   },
-  countBadge: {
-    minWidth: 18,
-    paddingHorizontal: t.spacing[1],
-    paddingVertical: 1,
-    borderRadius: t.radii.pill,
-    backgroundColor: t.colors.aquaAlpha[15],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  countBadgeText: {
-    ...typeStyle('caption', 700),
-    color: t.colors.accent.aqua,
-  },
   // "All packed" affordance — a calm aqua confirmation pill (not coral; this is
   // a positive done-state, not an alarm) shown when nothing is left to claim.
   donePill: {

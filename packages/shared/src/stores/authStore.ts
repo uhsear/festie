@@ -193,8 +193,13 @@ function sanitizePersisted(state: Record<string, unknown>): Partial<PersistedAut
   };
 }
 
+// persist writes on every set(), also for isLoading and error. On the web, a tab with nothing new to save would then
+// overwrite the sign-in another tab saved. So this is the last blob this tab wrote, not what the storage holds now.
+let lastSaved: string | null = null;
+
 const defaultStorage: PersistStorage<PersistedAuthState> = {
   getItem: async (name) => {
+    lastSaved = null;
     const raw = await Promise.resolve(getStorage().getItem(name));
     let parsed: { state?: Record<string, unknown> } | null = null;
     if (raw) {
@@ -237,7 +242,14 @@ const defaultStorage: PersistStorage<PersistedAuthState> = {
       tokens[field] = state[field];
       delete state[field]; // never write credentials to the regular blob
     }
-    await Promise.resolve(getStorage().setItem(name, JSON.stringify({ ...value, state })));
+    const raw = JSON.stringify({ ...value, state });
+    // Native never skips: the blob holds no token, so a new token alone would not reach the secure store.
+    if (!mayPersistCredentials() && raw === lastSaved) return;
+    lastSaved = null;
+    const written = getStorage().setItem(name, raw);
+    // Set before the await, so a set() in the same tick compares with this write. A failed localStorage write threw above.
+    lastSaved = raw;
+    await written;
     for (const field of SECURE_FIELDS) {
       const v = tokens[field];
       // Web/cookie mode: do NOT persist the credential anywhere -- always remove.
@@ -249,6 +261,7 @@ const defaultStorage: PersistStorage<PersistedAuthState> = {
     }
   },
   removeItem: async (name) => {
+    lastSaved = null;
     await Promise.resolve(getStorage().removeItem(name));
     for (const field of SECURE_FIELDS) {
       await safeSecure(() => getSecureStorage().removeItem(SECURE_PREFIX + field), undefined);

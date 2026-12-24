@@ -22,7 +22,6 @@ import AlsoPlaysSection from './AlsoPlaysSection';
 import SetContextSection from './SetContextSection';
 import { isSchedulePath } from '../layout/ScheduleViewSwitcher';
 import AlsoPickedSection from './AlsoPickedSection';
-import DetailNotesSection from './DetailNotesSection';
 import { useDetailPanelData } from './useDetailPanelData';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useSetStatus } from '../../hooks/useSetStatus';
@@ -101,7 +100,6 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
     allGenres,
     conflicts,
     others,
-    crewNotes,
     whoTitle,
     whoTotal,
     savePick,
@@ -132,14 +130,6 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
     profileId: currentProfile?.id,
     noteKey: set.id,
     initialValue: currentProfile?.notes?.[set.id] || '',
-    onSaved: successHaptic,
-    onError: warningHaptic,
-  });
-  const crew = useDebouncedNote({
-    festivalId: currentFestival?.id,
-    profileId: currentProfile?.id,
-    noteKey: 'crew:' + set.id,
-    initialValue: currentProfile?.notes?.['crew:' + set.id] || '',
     onSaved: successHaptic,
     onError: warningHaptic,
   });
@@ -407,20 +397,10 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
         <DetailCrewSection
           title={whoTitle}
           others={others}
-          crewNotes={crewNotes}
           total={whoTotal}
           canViewAs={viewAs.canView}
           onViewAs={handleViewAs}
         />
-
-        {currentProfile && (!readOnly || crew.value) && (
-          <DetailNotesSection
-            crewNote={crew.value}
-            onCrewChange={crew.setValue}
-            crewStatus={crew.status}
-            onRetryCrew={crew.retry}
-          />
-        )}
 
         {user && currentProfile ? (
           <DetailReminderNotePanel

@@ -19,7 +19,7 @@ export function useDetailPanelData(set: FestivalSet) {
   const festivalDays = useFestivalStore((s) => s.days);
   const currentProfile = useFestivalStore((s) => s.currentProfile);
   const sets = useFestivalStore((s) => s.sets);
-  const { activeCrew, others, crewNotes } = useSetCrew(set);
+  const { activeCrew, others } = useSetCrew(set);
 
   const { getMyPick, savePick, getPickCount, saveReminder } = usePicks();
   const { getStageColor: getStageColorRaw, getStageName } = useFestival();
@@ -73,7 +73,6 @@ export function useDetailPanelData(set: FestivalSet) {
     allGenres,
     conflicts,
     others,
-    crewNotes,
     whoTitle,
     whoTotal,
     savePick,

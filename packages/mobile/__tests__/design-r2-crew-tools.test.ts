@@ -19,7 +19,7 @@ describe('Plan tab', () => {
   });
 
   it('makes the count badges accessible so iOS reads their labels', () => {
-    expect(src).not.toMatch(/<View\s+style=\{styles\.countBadge\}\s+accessibilityLabel/);
+    expect(src).not.toMatch(/<CountBadge\s+accessibilityLabel/);
     expect(src.match(/accessible/g)!.length).toBeGreaterThanOrEqual(4);
   });
 

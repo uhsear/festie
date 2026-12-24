@@ -208,7 +208,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 |---|---|---|---|
 | `detectConflicts / clashBadgeBySetId` | `packages/shared/src/utils/conflicts.ts` | Finds overlapping picked sets on the same day, with must-vs-must flag and per-set badges. | `packages/web/src/routes/cards.tsx` |
 | `clashingSets` | `packages/shared/src/utils/conflicts.ts` | The picked sets that overlap one set. The caller chooses the picks: `selectMyPicks` includes a guest's. | `packages/mobile/app/set/[setId].tsx` |
-| `useSetCrew` | `packages/shared/src/hooks/useSetCrew.ts` | Who else picked a set and the crew notes on it, limited to the open crew and without blocked members. | `packages/web/src/components/features/useDetailPanelData.ts` |
+| `useSetCrew` | `packages/shared/src/hooks/useSetCrew.ts` | Who else picked a set, limited to the open crew and without blocked members. | `packages/web/src/components/features/useDetailPanelData.ts` |
 | `ensureSetFestivalLoaded` | `packages/shared/src/services/setFestival.ts` | Finds the festival of a linked set and selects it unless it is fully loaded. The caller passes the select. | `packages/web/src/routes/set.tsx` |
 | `buildPickConflicts / buildCrewSplits` | `packages/shared/src/utils/pickConflicts.ts` | Groups overlapping picks and finds tight changes; crew version lists who splits up. | `packages/web/src/components/features/PickConflicts.tsx` |
 | `buildPollSlots / defaultPickedSets / togglePickedSet / buildSchedulePoll` | `packages/shared/src/utils/polls.ts` | Schedule poll rules: clash slots, the default and capped picks, and the options, set refs and close time to send. `MAX_POLL_OPTIONS` and `SCHEDULE_POLL_REMINDER_LEAD` live beside them. | `packages/web/src/components/crew/SchedulePollComposer.tsx` |

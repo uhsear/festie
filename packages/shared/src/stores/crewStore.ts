@@ -23,6 +23,7 @@ import {
 } from '../utils/inFlightRows';
 import { crewCopy, utcDay } from '../utils/crewManage';
 import { defaultCrewId } from '../utils/crewPlan';
+import { queuedMeetingPointEdit } from '../utils/meetingPointEdit';
 import { useAuthStore } from './authStore';
 import { useFestivalDataStore } from './festivalDataStore';
 import { useLiveLocationStore } from './liveLocationStore';
@@ -1100,28 +1101,18 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // PARTIAL-MERGE CONTRACT: the merge is intentionally explicit (per-key)
       // rather than `{ ...m, ...request }` — that would (a) write camelCase
       // request keys (meetAt/stageReference) alongside the snake_case stored
-      // ones, and (b) blow away fields the request didn't touch. The cost of
-      // being correct here is that the optimistic entity keeps the OLD values of
-      // any SERVER-computed fields it can't know (e.g. `updated_at`) until the
-      // next loadMeetingPoints brings the server row. Only the RETURNED copy is
-      // `_optimistic`, so the caller can say "queued": the stored row stays
-      // unflagged, because mobile hides Edit and Remove on a pending row.
+      // ones, and (b) blow away fields the request didn't touch. Of the
+      // SERVER-computed fields only `expires_at` follows the edit, because the
+      // lists hide an expired point; the others (e.g. `updated_at`) keep their OLD
+      // values until the next loadMeetingPoints brings the server row. Only the
+      // RETURNED copy is `_optimistic`, so the caller can say "queued": the stored
+      // row stays unflagged, because mobile hides Edit and Remove on a pending row.
       if (res && (res as { _optimistic?: boolean })._optimistic) {
         let merged: CrewMeetingPoint | null = null;
         set((state) => ({
           meetingPoints: state.meetingPoints.map((m) => {
             if (m.id !== mpId) return m;
-            merged = {
-              ...m,
-              ...(request.label !== undefined ? { label: request.label } : {}),
-              ...(request.location !== undefined ? { location: request.location } : {}),
-              ...(request.type !== undefined ? { type: request.type } : {}),
-              ...(request.meetAt !== undefined ? { meet_at: request.meetAt } : {}),
-              ...(request.stageReference !== undefined ? { stage_reference: request.stageReference } : {}),
-              ...(request.latitude !== undefined ? { latitude: request.latitude } : {}),
-              ...(request.longitude !== undefined ? { longitude: request.longitude } : {}),
-              ...(request.recursDaily !== undefined ? { recurs_daily: request.recursDaily } : {}),
-            };
+            merged = queuedMeetingPointEdit(m, request);
             return merged;
           }),
         }));

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { CreateCrewExpenseRequest, CrewExpense } from '@festie/shared/types';
 import { EXPENSE_CATEGORIES } from '@festie/shared/constants';
@@ -65,6 +65,8 @@ export default function ExpenseForm({
   onSubmit,
   onCancel,
 }: Props) {
+  // The add form stays mounted under an edit form, so ids must be unique per instance.
+  const formId = useId();
   const seed = initial ?? draft;
   const [description, setDescription] = useState(seed?.description ?? '');
   const [amount, setAmount] = useState(seed ? String(seed.amount) : '');
@@ -160,15 +162,15 @@ export default function ExpenseForm({
         required
       />
       <div>
-        <label htmlFor="expense-paid-by" className="block text-sm font-medium text-text-primary mb-2">
+        <label htmlFor={`${formId}-paid-by`} className="block text-sm font-medium text-text-primary mb-2">
           Paid by
         </label>
         <Select
-          id="expense-paid-by"
+          id={`${formId}-paid-by`}
           value={paidBy ?? ''}
           onChange={(e) => setPaidBy(e.target.value || null)}
           disabled={payerLocked}
-          aria-describedby={payerLocked ? 'expense-paid-by-hint' : undefined}
+          aria-describedby={payerLocked ? `${formId}-paid-by-hint` : undefined}
           className="min-h-11"
         >
           {formerPayer && <option value="">{formerPayer}</option>}
@@ -182,19 +184,19 @@ export default function ExpenseForm({
             ))}
         </Select>
         {payerLocked && (
-          <p id="expense-paid-by-hint" className="mt-1 text-xs text-text-muted">
+          <p id={`${formId}-paid-by-hint`} className="mt-1 text-xs text-text-muted">
             Only the payer, the person who added this, or the crew owner can change who paid.
           </p>
         )}
       </div>
       <div>
-        <span id="expense-category-label" className="block text-sm font-medium text-text-primary mb-2">
+        <span id={`${formId}-category-label`} className="block text-sm font-medium text-text-primary mb-2">
           Category
         </span>
         <div
           className="crew-category-grid grid grid-cols-3 gap-2"
           role="group"
-          aria-labelledby="expense-category-label"
+          aria-labelledby={`${formId}-category-label`}
         >
           {EXPENSE_CATEGORIES.map((c) => (
             <button
@@ -216,13 +218,13 @@ export default function ExpenseForm({
         </div>
       </div>
       <div>
-        <span id="expense-split-label" className="block text-sm font-medium text-text-primary mb-2">
+        <span id={`${formId}-split-label`} className="block text-sm font-medium text-text-primary mb-2">
           Split between
         </span>
         <div
           className="flex flex-wrap gap-2 max-h-32 overflow-y-auto"
           role="group"
-          aria-labelledby="expense-split-label"
+          aria-labelledby={`${formId}-split-label`}
         >
           {splitPeople.map((m) => {
             const active = splitWith.includes(m.userId);
@@ -245,7 +247,7 @@ export default function ExpenseForm({
           })}
         </div>
         {splitWith.length === 0 && (
-          <div id="expense-split-empty" role="alert" className="text-xs text-[var(--color-text-danger)] mt-1">
+          <div id={`${formId}-split-empty`} role="alert" className="text-xs text-[var(--color-text-danger)] mt-1">
             {crewFormCopy.expense.splitEmpty}
           </div>
         )}
@@ -330,13 +332,13 @@ export default function ExpenseForm({
         className="w-full min-h-11"
         disabled={!canSubmit}
         aria-describedby={
-          splitWith.length === 0 ? 'expense-split-empty' : !canSubmit ? 'expense-submit-hint' : undefined
+          splitWith.length === 0 ? `${formId}-split-empty` : !canSubmit ? `${formId}-submit-hint` : undefined
         }
       >
         {editing ? 'Save changes' : 'Add expense'}
       </Button>
       {!canSubmit && splitWith.length > 0 && (
-        <p id="expense-submit-hint" className="text-xs text-text-muted">
+        <p id={`${formId}-submit-hint`} className="text-xs text-text-muted">
           {crewFormCopy.expense.needsFields}
         </p>
       )}

@@ -16,7 +16,8 @@ import { getStorage } from '../platform/storage';
 import { expenseShareLine } from '../utils/expenseSplit';
 import { isPending, QUEUED_WRITE_MESSAGE, writeOutcomeMessage } from '../utils/crewWrites';
 import { isPaymentWaiting, spendingExpenses } from '../utils/money';
-import type { UpdateCrewMeetingPointRequest, UpdateCrewRideOfferRequest } from '../types';
+import { splitMeetingPoints } from '../utils/meetingPoints';
+import type { CrewMeetingPoint, UpdateCrewMeetingPointRequest, UpdateCrewRideOfferRequest } from '../types';
 
 const QUEUE_KEY = 'festie-offline-queue';
 
@@ -156,6 +157,37 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
       expect(result).toBeDefined();
       expect(result.label).toBe('New gate');
       expect(result.location).toBe('North');
+    });
+
+    it.each<[string, UpdateCrewMeetingPointRequest, string | null]>([
+      ['a new time', { meetAt: '2026-06-03T17:00:00.000Z' }, '2026-06-03T17:30:00.000Z'],
+      ['a daily repeat', { recursDaily: true }, null],
+      ['no time', { meetAt: null }, null],
+      ['a new name', { label: 'Gate B' }, '2026-06-03T13:30:00.000Z'],
+    ])('updateMeetingPoint offline with %s expires the point when the server would', async (_n, edit, expiresAt) => {
+      useUIStore.setState({ offlineMode: true });
+      const point: CrewMeetingPoint = {
+        id: 'mp-1',
+        crew_id: 'crew-1',
+        created_by: 'u1',
+        label: 'Gate',
+        location: 'North',
+        type: 'during',
+        meet_at: '2026-06-03T13:00:00.000Z',
+        stage_reference: null,
+        recurs_daily: false,
+        expires_at: '2026-06-03T13:30:00.000Z',
+        active: true,
+        created_at: '2026-06-03T00:00:00Z',
+      };
+      useCrewStore.setState({ meetingPoints: [point] });
+
+      await useCrewStore.getState().updateMeetingPoint('crew-1', 'mp-1', edit);
+
+      const { meetingPoints } = useCrewStore.getState();
+      expect(meetingPoints[0]!.expires_at).toBe(expiresAt);
+      const { current } = splitMeetingPoints(meetingPoints, [], Date.parse('2026-06-03T13:31:00.000Z'));
+      expect(current).toHaveLength('label' in edit ? 0 : 1);
     });
 
     it('addExpense optimistic row names the signed-in user as payer (QA-038)', async () => {

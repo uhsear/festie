@@ -353,14 +353,13 @@ export default function SetDetailScreen() {
   const conflicts = useMemo(() => (set && !readOnly ? clashingSets(sets, myPicks, set.id) : []), [sets, myPicks, set, readOnly]);
 
   // Crew / who's going.
-  const { activeCrew, others, crewNotes } = useSetCrew(set ?? null);
+  const { activeCrew, others } = useSetCrew(set ?? null);
 
   // Non-crew picks arrive only as an anonymous count, so the fallback shows the number without names.
   const othersTotal = set ? getPickCount(set.id) : 0;
   const whoTitle = whoGoingTitle({ inCrew: !!activeCrew, going: others.length, total: othersTotal, over: readOnly });
   const whoEmptyLine = whoGoingEmptyLine({
     going: others.length,
-    notes: crewNotes.length,
     total: activeCrew ? 0 : othersTotal,
     over: readOnly,
   });
@@ -371,13 +370,6 @@ export default function SetDetailScreen() {
     profileId: currentProfile?.id,
     noteKey: set?.id ?? '',
     initialValue: currentProfile?.notes?.[set?.id ?? ''] || '',
-    onError: () => haptics.warning(),
-  });
-  const crew = useDebouncedNote({
-    festivalId: currentFestival?.id,
-    profileId: currentProfile?.id,
-    noteKey: 'crew:' + (set?.id ?? ''),
-    initialValue: currentProfile?.notes?.['crew:' + (set?.id ?? '')] || '',
     onError: () => haptics.warning(),
   });
 
@@ -654,7 +646,7 @@ export default function SetDetailScreen() {
         accessibilityLabel="Your note"
         accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
       />
-      <NoteStatus status={personal.status} onRetry={readOnly ? undefined : personal.retry} noteLabel="personal" />
+      <NoteStatus status={personal.status} onRetry={readOnly ? undefined : personal.retry} />
     </>
   );
 
@@ -1024,39 +1016,7 @@ export default function SetDetailScreen() {
             />
           ) : null}
           {whoEmptyLine ? <Text style={styles.statusText}>{whoEmptyLine}</Text> : null}
-          {crewNotes.length > 0 ? (
-            <Text style={styles.sectionLabel} accessibilityRole="header">
-              {SET_SHEET_COPY.crewNotes}
-            </Text>
-          ) : null}
-          {crewNotes.map((n) => (
-            <View key={n.profileId} style={styles.crewNoteRow}>
-              <Text style={styles.crewNoteName}>{n.name}</Text>
-              <Text style={styles.crewNoteText}>{n.note}</Text>
-            </View>
-          ))}
         </View>
-
-        {/* Crew note */}
-        {currentProfile && (!readOnly || crew.value) ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel} accessibilityRole="header">
-              Crew note (your crew sees this)
-            </Text>
-            <TextField
-              style={[styles.noteInput, readOnly && styles.noteInputLocked, { marginBottom: 0 }]}
-              editable={!readOnly}
-              maxLength={NOTE_MAX_LENGTH}
-              value={crew.value}
-              onChangeText={crew.setValue}
-              placeholder="Share a note with your crew…"
-              multiline
-              accessibilityLabel="Crew note"
-              accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
-            />
-            <NoteStatus status={crew.status} onRetry={readOnly ? undefined : crew.retry} noteLabel="crew" />
-          </View>
-        ) : null}
 
         {/* Reminder and note / guest sign-in prompt */}
         {user && currentProfile ? (

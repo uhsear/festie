@@ -36,9 +36,8 @@ describe('set sheet (source-level guards)', () => {
     expect(sheet).toContain('<Text style={styles.crewName}>{o.name}</Text>');
   });
 
-  it('offers no empty crew note and no clash to settle on an archived festival', () => {
+  it('offers no clash to settle on an archived festival', () => {
     expect(sheet).toContain('set && !readOnly ? clashingSets(');
-    expect(sheet).toContain('{currentProfile && (!readOnly || crew.value) ? (');
   });
 
   it('keeps the View as button outside the accessible info group', () => {
@@ -91,7 +90,6 @@ describe('set sheet order and same-time cap (DP-36)', () => {
       'styles.stageActions',
       'styles.spotifySection',
       '{whoTitle}',
-      'Crew note (your crew sees this)',
       'styles.panelButton',
       '<AlsoPlaysSection',
       '<SetContextSection',

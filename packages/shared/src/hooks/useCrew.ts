@@ -11,7 +11,7 @@ interface UseCrewReturn {
 
 /**
  * The festival's profiles minus the members the signed-in user blocked. Every crew pick and note surface reads
- * profiles through this (the grid, the crew plan, compare, crew nudges, crew notes), so a block hides a member's
+ * profiles through this (the grid, the crew plan, compare, crew nudges), so a block hides a member's
  * picks everywhere at once (owner decision 6).
  */
 export function useUnblockedProfiles(): Profile[] {

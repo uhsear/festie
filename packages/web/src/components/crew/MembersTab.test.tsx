@@ -203,6 +203,10 @@ describe('MembersTab', () => {
     );
     expect(screen.getByRole('heading', { name: 'Danger zone' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Delete crew/ })).toBeInTheDocument();
+    for (const name of [/Leave crew/, /Delete crew/]) {
+      expect(screen.getByRole('button', { name })).toHaveClass('border-accent-coral/60', 'hover:text-text-danger');
+      expect(screen.getByRole('button', { name })).not.toHaveClass('hover:text-text-primary');
+    }
     expect(screen.getByRole('button', { name: /Leave crew/ })).toBeInTheDocument();
     rerender(<MembersTab {...makeProps({ onLeaveCrew: vi.fn(), onDeleteCrew: vi.fn() })} />);
     expect(screen.queryByRole('button', { name: /Delete crew/ })).not.toBeInTheDocument();
