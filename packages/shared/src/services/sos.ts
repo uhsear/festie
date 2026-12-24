@@ -46,7 +46,12 @@ export function sosErrorMessage(err: unknown, action: 'send' | 'clear'): string 
         ? 'No signal — your SOS was NOT sent. Use your phone or radio to reach your crew directly.'
         : 'No signal — the SOS is still showing. Try again when you have signal.';
     }
-    if (send && err.status === 429) return 'You just sent an SOS. Wait a moment before sending another.';
+    if (send && err.status === 429) {
+      // The general request limit also counts tries that failed, so it says nothing about an SOS that went out.
+      return err.message.startsWith('Too many')
+        ? 'Too many tries. This SOS was NOT sent. Call or message your crew directly.'
+        : 'You just sent an SOS. Wait a moment before sending another.';
+    }
     if (err.status === 503) {
       return send ? 'SOS is turned off right now. Call or message your crew directly.' : 'SOS is turned off right now.';
     }
@@ -54,7 +59,7 @@ export function sosErrorMessage(err: unknown, action: 'send' | 'clear'): string 
       return send ? "You're not in this crew any more, so your SOS was not sent." : "You're not in this crew any more.";
     }
   }
-  // Never "try again now": a retry inside the server's gap between raises gets a 429, which reads as if the SOS was sent.
+  // The crew comes first: a server that just failed can fail again.
   if (send) return 'Your SOS was NOT sent. Call or message your crew directly, then try again.';
   return mapErrorToUserMessage(err, 'Could not clear the SOS. Try again.');
 }

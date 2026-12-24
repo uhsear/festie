@@ -61,6 +61,11 @@ describe('sosErrorMessage', () => {
     expect(sosErrorMessage(err(429), 'send')).toBe('You just sent an SOS. Wait a moment before sending another.');
   });
 
+  it('429 from the general request limit does not claim that an SOS was sent', () => {
+    const limited = Object.assign(err(429), { message: 'Too many requests' });
+    expect(sosErrorMessage(limited, 'send')).toBe('Too many tries. This SOS was NOT sent. Call or message your crew directly.');
+  });
+
   it('503', () => {
     expect(sosErrorMessage(err(503), 'send')).toBe('SOS is turned off right now. Call or message your crew directly.');
     expect(sosErrorMessage(err(503), 'clear')).toBe('SOS is turned off right now.');
