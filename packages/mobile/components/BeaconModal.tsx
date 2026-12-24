@@ -162,7 +162,7 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   rowIcon: { width: 28, alignItems: 'center' },
   rowBody: { flex: 1, gap: t.spacing[1] },

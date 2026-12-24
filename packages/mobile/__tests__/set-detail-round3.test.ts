@@ -225,7 +225,7 @@ describe('mobile set detail sheet, design sweep round 3', () => {
   it('keeps an active must pick as a coral outline, not a fill', () => {
     const pop = readFileSync(join(__dirname, '..', 'hooks/usePickPop.ts'), 'utf8');
     expect(pop).toContain("const outline = value === 'must';");
-    expect(pop).toMatch(/backgroundColor: interpolateColor\([^\n]*outline \? t\.colors\.overlay\[3\] : accent\]/);
+    expect(pop).toMatch(/backgroundColor: interpolateColor\([^\n]*\[t\.colors\.bg\.card, outline \? t\.colors\.bg\.card : accent\]/);
     expect(screen).toContain('active ? (isMust ? accent : t.colors.text.onLightAccent)');
   });
 

@@ -84,6 +84,14 @@ function find(node: unknown, type: string): Record<string, unknown> | undefined 
   return undefined;
 }
 
+/** The props of the shared Button with this testID. */
+function button(node: unknown, testID: string): Record<string, unknown> | undefined {
+  if (!node || typeof node !== 'object') return undefined;
+  const { type, props } = node as { type?: unknown; props?: Record<string, unknown> };
+  if (type === 'Button' && props?.testID === testID) return props;
+  return Object.values(node).map((child) => button(child, testID)).find(Boolean);
+}
+
 describe('CrewMembersTab invite code', () => {
   const tree = (inviteExpired: boolean, isOwner: boolean) => {
     const crew = { id: 'c1', name: 'Crew', owner: 'u1', inviteCode: 'ABC123' };
@@ -109,8 +117,22 @@ describe('CrewMembersTab invite code', () => {
   it('replaces a valid code from the invite card with a quiet button, not from Manage', () => {
     const columns = find(tree(false, true), 'FlatList')!.ListFooterComponent as { props: { children: unknown } };
     const { left, right } = find(columns, CrewColumns as unknown as string) as { left: unknown; right: unknown };
-    expect(find(left, 'Button')).toMatchObject({ variant: 'ghost', label: 'Replace invite code' });
+    expect(button(left, 'crew-action-regenerate-invite')).toMatchObject({ variant: 'ghost', label: 'Replace invite code' });
     expect(testIds(right)).not.toContain('crew-action-regenerate-invite');
+  });
+
+  it('shares with the words and icons of the Find card, spoken as shown', () => {
+    const card = read('components/crew/CrewInviteCard.tsx');
+    for (const [id, icon, label] of [
+      ['crew-action-share-invite', 'share-outline', 'Share link'],
+      ['crew-action-show-invite-qr', 'qr-code-outline', 'QR code'],
+    ] as const) {
+      const props = button(tree(false, false), id);
+      expect(props).toMatchObject({ icon, label, variant: 'secondary' });
+      expect(props).not.toHaveProperty('accessibilityLabel');
+      expect(card).toMatch(new RegExp(`icon="${icon}"\\s+label="${label}"`));
+    }
+    expect(button(tree(true, true), 'crew-action-regenerate-invite')).toMatchObject({ variant: 'secondary', label: 'Get a new code' });
   });
 
   it('offers no share or QR code on an expired invite, and one new-code button to the owner', () => {

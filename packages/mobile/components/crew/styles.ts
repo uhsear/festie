@@ -167,21 +167,9 @@ export const useStyles = makeStyles((t) => ({
   inviteActionsWrap: {
     flexWrap: 'wrap',
   },
-  // Labelled, like the Find pane's invite buttons, so the icons are not a guessing game.
-  inviteActionButton: {
+  // Keeps the button as wide as its label, so a wrapping row can wrap.
+  growButton: {
     flexGrow: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: t.spacing[1],
-    minHeight: 44,
-    paddingHorizontal: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-  },
-  inviteActionEqual: {
-    flexBasis: 0,
   },
   lockedLine: {
     flexDirection: 'row',
@@ -189,10 +177,6 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     // Its own row inside the wrapping invite bar.
     width: '100%',
-  },
-  inviteActionLabel: {
-    ...typeStyle('label'),
-    color: t.colors.accent.aqua,
   },
   inviteLabel: {
     ...typeStyle('caption'),
@@ -237,7 +221,7 @@ export const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   overlapToggleText: {
     ...typeStyle('label'),
@@ -265,6 +249,10 @@ export const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     gap: t.spacing[2],
   },
+  // At large text. A button in it must drop flexButton: in a column its zero basis collapses the button.
+  buttonsStacked: {
+    flexDirection: 'column',
+  },
   // The top space of tabScroll, so the first row stands where it does on the other tabs.
   memberList: {
     paddingHorizontal: t.spacing[4],
@@ -291,9 +279,15 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   // The row above owns the spacing, so the label and its badge share one centre line.
+  // The padding makes it as tall as the 44 pt button beside it (16 + 28): VoiceOver reads the higher frame first.
   sectionLabelFlush: {
     marginTop: 0,
     marginBottom: 0,
+    paddingVertical: 14,
+  },
+  // Takes that padding back where the label stands without a button.
+  sectionLabelAlone: {
+    marginVertical: -14,
   },
   // "All packed" affordance — a calm aqua confirmation pill (not coral; this is
   // a positive done-state, not an alarm) shown when nothing is left to claim.
@@ -370,7 +364,7 @@ export const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.text.danger,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   dangerButtonText: {
     ...typeStyle('label'),

@@ -100,7 +100,7 @@ describe('arrivalTarget', () => {
 
 describe('NO_STATUS_LINE', () => {
   it('is one line without a member count', () => {
-    expect(NO_STATUS_LINE).toBe('No one has shared a status yet');
+    expect(NO_STATUS_LINE).toBe('No one has shared a status yet.');
   });
 });
 

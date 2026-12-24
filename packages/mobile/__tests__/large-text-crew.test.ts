@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fontSize, lineHeight } from '@festie/shared/tokens';
 import { read } from './read-source';
 
 
@@ -33,5 +34,44 @@ describe('T10 crew large-text guards', () => {
     expect(src).toContain('crew-action-share-invite');
     expect(src).toContain('crew-action-regenerate-invite');
     expect(src).toContain('useLargeText()');
+  });
+
+  it.each([
+    ['CrewInviteCard', 1],
+    ['CrewMembersTab', 3],
+  ])('%s stacks each button pair at large text and caps its labels', (name, pairs) => {
+    const src = read(`components/crew/${name}.tsx`);
+    // In a column flex: 1 has a zero basis and collapses the button.
+    const row = /<View style=\{\[styles\.forceAddRow, largeText && styles\.buttonsStacked\]\}>([\s\S]*?)<\/View>/g;
+    const rows = [...src.matchAll(row)].map(([, buttons]) => buttons!);
+    expect(rows).toHaveLength(pairs);
+    for (const buttons of rows) {
+      expect(buttons.match(/style=\{!largeText && styles\.flexButton\}/g)).toHaveLength(2);
+      expect(buttons.match(/maxFontSizeMultiplier=\{MAX_FONT_SCALE\}/g)).toHaveLength(2);
+    }
+    expect(src).not.toContain('style={styles.forceAddRow}');
+  });
+
+  it('lets wrapping card titles grow with the text under them', () => {
+    const card = read('components/crew/CrewInviteCard.tsx');
+    expect(card).toContain('<Text style={styles.inviteCardTitle}>');
+    expect(card).toContain('<Text style={styles.inviteCardBody}>');
+    expect(read('components/CrewMyDays.tsx')).toContain('<Text style={styles.title} accessibilityRole="header">');
+  });
+
+  it('gives the two lines of a crew switcher row room above and below', () => {
+    expect(read('components/CrewSwitcherSheet.tsx')).toMatch(/^ {2}row: \{[^}]*paddingVertical: t\.spacing\[2\]/m);
+  });
+
+  // VoiceOver reads the higher frame first, so the heading must not start below the 44 pt button beside it.
+  it('makes a section heading as tall as its button, and no taller where it stands alone', () => {
+    const styles = read('components/crew/styles.ts');
+    const padding = Number(styles.match(/sectionLabelFlush: \{[^}]*paddingVertical: (\d+)/)?.[1]);
+    expect(Math.round(fontSize[12] * lineHeight.snug) + padding * 2).toBeGreaterThanOrEqual(44);
+    expect(styles).toMatch(new RegExp(`sectionLabelAlone: \\{\\s*marginVertical: -${padding},`));
+    const status = read('components/CrewStatus.tsx');
+    expect(status).toContain('<SectionLabel style={crewStyles.sectionLabelFlush}>');
+    expect(status).toContain('readOnly && crewStyles.sectionLabelAlone');
+    expect(read('components/CrewPolls.tsx')).toContain('ended ? <View style={crewStyles.sectionLabelAlone}>{heading}</View>');
   });
 });

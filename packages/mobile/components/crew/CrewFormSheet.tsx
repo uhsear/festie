@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 import { Keyboard, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useCrewStore } from '@festie/shared/stores';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { makeStyles, typeScaleCap, typeStyle, useTokens } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import EndFade, { useScrollMore } from '../EndFade';
 import LiveText from '../LiveText';
@@ -57,7 +57,7 @@ export default function CrewFormSheet({ visible, title, onClose, footer, childre
 
   return (
     <SheetShell visible={visible} onClose={onClose} backdropLabel="Close" keyboardAvoiding>
-      <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={typeScaleCap('title')}>
         {title}
       </Text>
       {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
