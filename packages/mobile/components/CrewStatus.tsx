@@ -26,6 +26,7 @@ import AppPressable from './AppPressable';
 import Button from './Button';
 import SectionLabel from './SectionLabel';
 import TextField from './TextField';
+import { crewFormStyles } from './crew/formStyles';
 
 interface CrewStatusProps {
   crewId: string;
@@ -507,9 +508,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
 }
 
 const useStyles = makeStyles((t) => ({
-  container: {
-    gap: t.spacing[3],
-  },
+  ...crewFormStyles(t),
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -536,23 +535,6 @@ const useStyles = makeStyles((t) => ({
   banner: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
-  },
-  formBox: {
-    gap: t.spacing[2],
-    padding: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  formHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  formTitle: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-    flex: 1,
   },
   statusGrid: {
     flexDirection: 'row',
@@ -582,10 +564,6 @@ const useStyles = makeStyles((t) => ({
   },
   statusChipTextActive: {
     color: t.colors.accent.aqua,
-  },
-  fieldLabel: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
   },
   typeGrid: {
     flexDirection: 'row',
@@ -640,15 +618,6 @@ const useStyles = makeStyles((t) => ({
   },
   buttonDisabled: {
     opacity: 0.6,
-  },
-  iconButton: {
-    padding: t.spacing[1],
-    // WCAG 2.5.5 / Apple HIG >=44pt touch target for these small (16-18px)
-    // icon-only controls — padding alone can't reach it.
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   list: {
     gap: t.spacing[2],

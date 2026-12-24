@@ -33,10 +33,8 @@ const domTests = [
   'src/lib/setRowTimes.test.ts',
   'src/lib/shareImage.test.ts',
   'src/lib/sharePoster.test.ts',
-  'src/lib/theme.firstVisit.test.ts',
   'src/lib/theme.test.ts',
   'src/lib/web-vitals.test.ts',
-  'src/router.test.ts',
 ];
 
 // The suite runs in vmThreads: each file gets a fresh vm context inside a shared worker, which skips

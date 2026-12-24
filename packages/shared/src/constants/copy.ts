@@ -24,7 +24,7 @@ export const COPY = {
     openNeutral: 'See the Festival Wrap',
     openCrew: 'See your Crew Wrap',
     hint: 'Your stats & top sets after the festival',
-    ready: 'Festival Wrap ready', readyHint: 'Your Festival Wrap is ready to view', icon: 'wrap',
+    ready: 'Festival Wrap ready', icon: 'wrap',
     pending: {
       title: 'Your Festival Wrap unlocks after the festival',
       description: "We'll put together your highlights the day after the festival ends.",
@@ -124,7 +124,7 @@ export const COPY = {
     noDaysBody: 'The schedule has not been posted yet. Check back soon.',
     shareGridDialogTitle: 'Share your Festie grid',
     regionLabel: 'Schedule grid',
-    legendLabel: 'Timeline legend', legendSummary: 'Legend',
+    legendSummary: 'Legend',
     legendMust: 'Must See (your pick)', legendWant: 'Want to See (your pick)', legendMaybe: 'Maybe (your pick)',
     legendCrew: 'Crew pick: a friend in your crew picked this set',
     legendClashMinutes: 'Minutes your picks overlap, beside the title',
@@ -145,6 +145,7 @@ export const COPY = {
   schedule: {
     searchShow: 'Search the lineup', searchHide: 'Cancel search',
     filtersShow: 'Show filters', filtersHide: 'Hide filters',
+    filtersLocked: 'Filters on. Clear them to close the panel',
     searchPlaceholder: 'Search artists or stages',
     myPicks: 'My picks',
     allStages: 'All stages', daysGoing: "Only show the days I'm going",
@@ -197,7 +198,7 @@ export const COPY = {
   },
   /** The wrap-up card before the balance is known; "all settled up" is only true once it loaded. */
   wrapUp: { checking: 'Checking your balance', failed: "Couldn't load your balance. Check Money on the Crew tab." },
-  status: { playing: 'Playing', playingA11y: 'Playing now', liveLocation: 'Live' },
+  status: { playing: 'Playing', liveLocation: 'Live' },
   session: { signedOut: 'You were signed out on this device. Sign in again to continue.' },
   /** The unknown-route screen on web (page and route boundary) and mobile. */
   notFound: {
@@ -314,7 +315,6 @@ export const ARCHIVE_COPY = {
   pickerBack: 'Back to festivals',
   searchPast: 'Search past festivals',
   pickerEmpty: 'No past festivals yet.',
-  pickerError: "Couldn't load past festivals. Try again.",
   pickerLoading: 'Loading past festivals',
 } as const;
 
@@ -325,7 +325,6 @@ export const DISCOVER_COPY = {
     groupA11y: 'Filter by genre',
     clear: 'All genres',
     emptyTitle: (dayLabel: string): string => `Nothing in these genres on ${dayLabel}`,
-    emptyMessage: 'Your genre filter hides every set on this day.',
   },
   row: {
     heading: 'More like your picks',

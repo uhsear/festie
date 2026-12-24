@@ -85,6 +85,8 @@ export interface UIState {
   introReplay: boolean;
   /** Verify-email banner dismissed. Not persisted: it comes back on the next launch while the email stays unverified. */
   verifyBannerDismissed: boolean;
+  /** The last verification link sent: the address and the time (ms epoch). Not persisted; account-scoped. */
+  verificationSent: { email: string; at: number } | null;
 }
 
 interface UIActions {
@@ -137,6 +139,7 @@ const uiStore: StateCreator<UIStore> = (set, get) => ({
   crewBadgeSeen: {},
   introReplay: false,
   verifyBannerDismissed: false,
+  verificationSent: null,
 
   setDetailSet: (detailSet: FestivalSet | null) => {
     set({ detailSet });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { read } from './read-source';
 
@@ -26,14 +26,8 @@ describe('design sweep r6 mobile controls', () => {
     expect(src).toContain('loadingLabel ?? label');
     expect(src).toContain("dangerOutline: (s) => s.labelDangerOutline");
   });
-  it('TouchableOpacity is linted, and the legacy list only names files that still import it', () => {
+  it('TouchableOpacity is linted', () => {
     expect(read('eslint.config.js')).toContain("importNames: ['TouchableOpacity']");
-    const { files } = JSON.parse(read('touchable-legacy.allowlist.json')) as { files: string[] };
-    const root = join(__dirname, '..');
-    for (const f of files) {
-      expect(existsSync(join(root, f)), f).toBe(true);
-      expect(readFileSync(join(root, f), 'utf8'), f).toContain('TouchableOpacity');
-    }
     expect(read('app/wrap.tsx')).not.toContain('TouchableOpacity');
   });
 });

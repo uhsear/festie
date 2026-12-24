@@ -107,6 +107,13 @@ function ProviderReauthDialog({
   const social = usable.filter((p) => p !== 'discord');
   const [discordBusy, setDiscordBusy] = useState(false);
   const [discordError, setDiscordError] = useState<string | null>(null);
+  // Each opening starts without the last error, even one that arrived after Cancel. Reset during render:
+  // an effect here would run after LiveText had already announced the old error.
+  const [prevLinked, setPrevLinked] = useState(linked);
+  if (linked !== prevLinked) {
+    setPrevLinked(linked);
+    if (linked) setDiscordError(null);
+  }
 
   const confirmWithDiscord = async () => {
     setDiscordBusy(true);

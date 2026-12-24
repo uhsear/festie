@@ -173,12 +173,12 @@ export function buildContentSecurityPolicy(config: any, inlineHashes: any, optio
     "frame-ancestors 'none'",
     "form-action 'self'",
     "object-src 'none'",
-    // art.festie.us is the documented app art host; *.scdn.co and *.spotifycdn.com
-    // are Spotify's image CDNs.  All three are CacheFirst'd by the SW art-cache rule
+    // *.scdn.co and *.spotifycdn.com are Spotify's image CDNs.  Both are
+    // CacheFirst'd by the SW art-cache rule
     // (packages/shared/src/pwa/runtimeCaching.ts).  Without these hosts here the
     // browser blocks the cached images from rendering (CSP violation), defeating the
     // offline art cache entirely.  Kept tight — no other hosts added.
-    "img-src 'self' data: blob: https://art.festie.us https://*.scdn.co https://*.spotifycdn.com https://tiles.openfreemap.org",
+    "img-src 'self' data: blob: https://*.scdn.co https://*.spotifycdn.com https://tiles.openfreemap.org",
     "font-src 'self'",
     `style-src ${styleSrc}`,
     `script-src ${scriptSrc}`,

@@ -11,7 +11,6 @@ import type { FestivalSet } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
-import { MIN_TARGET } from './set-detail/styles';
 
 /** Other upcoming slots of the same act. Renders nothing when there are none. */
 export default function AlsoPlaysSection({ set, nowMs }: { set: FestivalSet; nowMs: number }) {
@@ -122,7 +121,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   rowButton: {
-    minHeight: MIN_TARGET,
+    minHeight: t.minTarget,
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
@@ -133,7 +132,7 @@ const useStyles = makeStyles((t) => ({
   when: { ...typeStyle('body', 500, { tabular: true }), color: t.colors.text.primary },
   stage: { ...typeStyle('caption'), color: t.colors.text.muted },
   chip: {
-    minHeight: MIN_TARGET,
+    minHeight: t.minTarget,
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[2],
     alignItems: 'center',

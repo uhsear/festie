@@ -22,6 +22,7 @@ import { notifyDiscordSharingChanged, requestDiscordConsent } from '../lib/disco
 import { makeStyles, typeStyle } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useDiscordAvailable } from '../hooks/useDiscordAvailable';
+import { accountSectionStyles } from './account/styles';
 
 const ROW_PROVIDERS: ProviderName[] = ['google', 'apple', 'discord'];
 
@@ -244,14 +245,8 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    overflow: 'hidden',
-    paddingBottom: t.spacing[3],
-  },
+  ...accountSectionStyles(t),
+  card: { ...accountSectionStyles(t).card, backgroundColor: t.colors.bg.secondary, paddingBottom: t.spacing[3] },
   failedText: {
     flex: 1,
   },
@@ -261,19 +256,9 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingTop: t.spacing[3],
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[1],
-    minHeight: 56,
-  },
+  row: { ...accountSectionStyles(t).row, paddingVertical: t.spacing[1] },
   // ProviderButtons draws the row itself, so its error can use the full width below.
   linkRow: { paddingHorizontal: t.spacing[4] },
-  rowBody: { flex: 1, gap: t.spacing[1] },
-  rowTitle: { ...typeStyle('body'), color: t.colors.text.primary },
-  rowHint: { ...typeStyle('caption'), color: t.colors.text.secondary },
   ok: { ...typeStyle('caption'), color: t.colors.status.verified, paddingHorizontal: t.spacing[4] },
   error: { ...typeStyle('caption'), color: t.colors.text.danger, paddingHorizontal: t.spacing[4] },
 }));

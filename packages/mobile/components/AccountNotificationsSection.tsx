@@ -7,6 +7,7 @@ import { useAnnounceIos } from '../hooks/useAnnounce';
 import { useMobilePush } from '../hooks/useMobilePush';
 import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { accountSectionStyles } from './account/styles';
 import AppPressable from './AppPressable';
 import Button from './Button';
 
@@ -147,22 +148,8 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
-    backgroundColor: t.colors.bg.card,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    overflow: 'hidden',
-    paddingBottom: 0,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    minHeight: 56,
-  },
+  ...accountSectionStyles(t),
+  card: { ...accountSectionStyles(t).card, paddingBottom: 0 },
   rowStacked: {
     flexDirection: 'column',
     alignItems: 'flex-end',
@@ -180,14 +167,6 @@ const useStyles = makeStyles((t) => ({
   rowIconCentred: {
     alignSelf: 'center',
   },
-  rowBody: {
-    flex: 1,
-    gap: t.spacing[1],
-  },
-  rowTitle: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
   hintRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -199,11 +178,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.accent.green,
     marginRight: t.spacing[2],
   },
-  rowHint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-    flexShrink: 1,
-  },
+  rowHint: { ...accountSectionStyles(t).rowHint, flexShrink: 1 },
   alwaysOn: {
     ...typeStyle('label'),
     color: t.colors.text.secondary,

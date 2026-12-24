@@ -43,8 +43,8 @@ const useStyles = makeStyles((t) => ({
   dobPlaceholder: { ...typeStyle('body'), color: t.colors.text.placeholder },
   tosRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: t.spacing[2], marginTop: t.spacing[1] },
   tosCheckbox: {
-    minWidth: Platform.OS === 'android' ? 48 : 44,
-    minHeight: Platform.OS === 'android' ? 48 : 44,
+    minWidth: t.minTarget,
+    minHeight: t.minTarget,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },

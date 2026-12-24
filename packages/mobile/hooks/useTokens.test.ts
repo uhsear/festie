@@ -80,6 +80,8 @@ describe('typeStyle — Clash Display on native', () => {
       expect(style.letterSpacing).toBeGreaterThanOrEqual(0);
     }
     expect(typeStyle('heading', 500).fontFamily).toBe('ClashDisplay-Medium');
+    // No Regular cut is bundled, so a lighter weight must not name one.
+    expect(typeStyle('heading', 400).fontFamily).toBe('ClashDisplay-Medium');
   });
 });
 

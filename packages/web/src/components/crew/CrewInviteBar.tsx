@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react';
-import { Check, Copy, Lock, QrCode, RefreshCw, Share2 } from 'lucide-react';
+import { Check, Key, Lock, QrCode, RefreshCw, Share2 } from 'lucide-react';
 import { useCrewStore } from '@festie/shared/stores';
 import { COPY } from '@festie/shared/constants';
 import { buildJoinUrl, crewCopy, formatInviteExpiry, inviteShareMessage } from '@festie/shared/utils';
@@ -106,7 +106,7 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
   return (
     <div className="py-1.5 px-2 rounded-lg bg-bg-card border border-border space-y-1.5">
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-      <Copy className="w-4 h-4 text-text-muted flex-shrink-0" aria-hidden="true" />
+      <Key className="w-4 h-4 text-text-muted flex-shrink-0" aria-hidden="true" />
       <span className="text-xs text-text-secondary shrink-0">
         Invite: <span className="text-text-primary font-mono">{inviteCode}</span>
       </span>

@@ -1,7 +1,6 @@
 // Flat ESLint config for the Expo app. Uses the Expo preset (RN + TS rules).
 const expoConfig = require('eslint-config-expo/flat');
 const { entries } = require('./design-ratchet.allowlist.json');
-const legacyTouchable = require('./touchable-legacy.allowlist.json');
 
 // DP-12 drift ratchet. Files in design-ratchet.allowlist.json are exempt here and counted
 // by scripts/ci/design-ratchet.mjs, so their counts may fall but never rise.
@@ -19,6 +18,16 @@ const RATCHET_RESTRICTED = [
     message: `Numeric Ionicons size. ${RATCHET_MESSAGE}`,
   },
 ];
+const SWITCH = {
+  name: 'react-native',
+  importNames: ['Switch'],
+  message: 'Use components/AppSwitch: it sets the theme track and the iOS off colour.',
+};
+const TOUCHABLE = {
+  name: 'react-native',
+  importNames: ['TouchableOpacity'],
+  message: 'Use components/AppPressable: it gives Android a bounded ripple. It takes the same activeOpacity prop.',
+};
 
 module.exports = [
   ...expoConfig,
@@ -63,28 +72,16 @@ module.exports = [
     rules: { 'no-restricted-syntax': ['error', ...RATCHET_RESTRICTED] },
   },
   // AppSwitch is the one file that may wrap the raw React Native Switch. TouchableOpacity gives no Android
-  // ripple, so new code uses components/AppPressable; files in touchable-legacy.allowlist.json still import it
-  // and may only leave the list, never join it.
-  ...(() => {
-    const SWITCH = {
-      name: 'react-native',
-      importNames: ['Switch'],
-      message: 'Use components/AppSwitch: it sets the theme track and the iOS off colour.',
-    };
-    const TOUCHABLE = {
-      name: 'react-native',
-      importNames: ['TouchableOpacity'],
-      message: 'Use components/AppPressable: it gives Android a bounded ripple. It takes the same activeOpacity prop.',
-    };
-    const legacy = legacyTouchable.files.map(globEscape);
-    const rule = (...paths) => ({ 'no-restricted-imports': ['error', { paths }] });
-    return [
-      { files: ['**/*.{ts,tsx}'], ignores: ['components/AppSwitch.tsx', ...legacy], rules: rule(SWITCH, TOUCHABLE) },
-      { files: ['components/AppSwitch.tsx'], ignores: legacy, rules: rule(TOUCHABLE) },
-      // An empty list is an invalid `files` array, and means every file is migrated.
-      ...(legacy.length ? [{ files: legacy, ignores: ['components/AppSwitch.tsx'], rules: rule(SWITCH) }] : []),
-    ];
-  })(),
+  // ripple, so new code uses components/AppPressable.
+  {
+    files: ['**/*.{ts,tsx}'],
+    ignores: ['components/AppSwitch.tsx'],
+    rules: { 'no-restricted-imports': ['error', { paths: [SWITCH, TOUCHABLE] }] },
+  },
+  {
+    files: ['components/AppSwitch.tsx'],
+    rules: { 'no-restricted-imports': ['error', { paths: [TOUCHABLE] }] },
+  },
   {
     // `vendor/*` is generated, verbatim third-party source (see
     // scripts/vendor-map-runtime.mjs) — linting it would only ever report on code

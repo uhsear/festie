@@ -12,6 +12,7 @@ import TextField from './TextField';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useFormShown } from '../hooks/useFormShown';
 import { useHaptics } from '../hooks/useHaptics';
+import { accountSectionStyles } from './account/styles';
 
 /**
  * Display-name editor for the Account screen.
@@ -199,41 +200,10 @@ export default function AccountDisplayNameSection({ divider, onFormShown }: Acco
 }
 
 const useStyles = makeStyles((t) => ({
+  ...accountSectionStyles(t),
   divider: {
     borderTopWidth: 1,
     borderTopColor: t.colors.border.default,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    minHeight: 56,
-  },
-  rowIcon: {
-    width: 24,
-    alignItems: 'center',
-  },
-  rowBody: {
-    flex: 1,
-    gap: t.spacing[1],
-  },
-  rowTitle: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  rowHint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
-  form: {
-    paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[4],
-    gap: t.spacing[3],
-    borderTopWidth: 1,
-    borderTopColor: t.colors.border.default,
-    paddingTop: t.spacing[3],
   },
   // The form's own gap spaces the field, so drop TextField's bottom margin.
   fieldRow: {
@@ -268,17 +238,5 @@ const useStyles = makeStyles((t) => ({
   error: {
     ...typeStyle('caption'),
     color: t.colors.text.danger,
-  },
-  savedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: -t.spacing[1],
-  },
-  savedIcon: {
-    marginRight: 4,
-  },
-  savedText: {
-    ...typeStyle('caption'),
-    color: t.colors.status.verified,
   },
 }));

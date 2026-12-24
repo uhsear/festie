@@ -3,7 +3,7 @@ import { Check, Loader2, CloudOff, AlertTriangle } from 'lucide-react';
 import { useSaveStatus } from '@festie/shared/hooks';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
-import { formatLastSynced, offlineReadyLabel, signalAgeNumeral, signalStateFor } from '@festie/shared/utils';
+import { formatLastSynced, signalAgeNumeral, signalStateFor } from '@festie/shared/utils';
 import type { SaveStatusKind } from '@festie/shared/utils';
 import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import { cn } from '../../lib/utils';
@@ -18,8 +18,8 @@ const ICON: Record<SaveStatusKind, React.ComponentType<{ className?: string; 'ar
 };
 
 /**
- * One status line for the Lineup and Picks header: schedule freshness ("Updated 4m ago",
- * plus "Offline-ready" when offline) and the save state (Saving, Saved, Syncing, Offline, Not saved).
+ * One status line for the Lineup and Picks header: schedule freshness ("Updated 4m ago")
+ * and the save state (Saving, Saved, Syncing, Offline, Not saved).
  * It keeps a fixed height. Where it shares a flex line, its width must hold too, or "Saved" wraps a
  * neighbour and the page moves: `compact` shows quiet states as an icon whose width the caller can reserve.
  * The dot carries the signal state by shape (glow while live, none once stale or offline); a stale or
@@ -44,7 +44,6 @@ export default function ScheduleStatusLine({
   useVisibleInterval(() => setTick((n) => n + 1), 30_000, showFreshness && cachedAt != null);
 
   const updated = showFreshness ? formatLastSynced(cachedAt) : null;
-  const offlineReady = offlineMode && offlineReadyLabel(cachedAt) === 'offline-ready';
   const signal = cachedAt == null ? null : signalStateFor(cachedAt, offlineMode);
   // Stale and offline lose the glow and lead with the age as a numeral.
   const showAge = cachedAt != null && (signal === 'stale' || signal === 'offline');
@@ -76,7 +75,6 @@ export default function ScheduleStatusLine({
           ) : (
             updated
           )}
-          {offlineReady ? ' · Offline-ready' : ''}
         </span>
       )}
       {/* Live region on the save state only; "Updated N ago" changes every minute and must not be announced. */}

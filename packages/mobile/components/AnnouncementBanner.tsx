@@ -188,7 +188,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
   },
   kicker: {
-    ...typeStyle('label', 600),
+    ...typeStyle('caption', 600),
     color: t.colors.accent.aqua,
   },
   title: {
@@ -196,7 +196,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
   },
   text: {
-    ...typeStyle('body'),
+    ...typeStyle('label', 400),
     color: t.colors.text.secondary,
   },
   measure: {

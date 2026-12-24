@@ -9,6 +9,7 @@ import { mapErrorToUserMessage } from '@festie/shared/services';
 import { useUIStore } from '@festie/shared/stores';
 import Button from './Button';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { accountSectionStyles } from './account/styles';
 import { useHaptics } from '../hooks/useHaptics';
 
 /** Other devices shown before "Show all". */
@@ -175,37 +176,8 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    minHeight: 56,
-  },
-  rowIcon: {
-    width: 24,
-    alignItems: 'center',
-  },
-  rowBody: {
-    flex: 1,
-    gap: t.spacing[1],
-  },
-  rowTitle: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  rowHint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
+  ...accountSectionStyles(t),
+  card: { ...accountSectionStyles(t).card, backgroundColor: t.colors.bg.secondary },
   body: {
     paddingHorizontal: t.spacing[4],
     paddingBottom: t.spacing[4],

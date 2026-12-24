@@ -35,6 +35,7 @@ import EmptyState from './EmptyState';
 import CrewSyncMarker from './CrewSyncMarker';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import { useStyles as useCrewStyles } from './crew/styles';
+import { crewFormStyles } from './crew/formStyles';
 import { festivalForCrew } from '../lib/crewFestival';
 import { formatClockTime } from '../lib/accountFormat';
 
@@ -491,26 +492,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading, onF
 }
 
 const useStyles = makeStyles((t) => ({
-  container: {
-    gap: t.spacing[3],
-  },
-  formBox: {
-    gap: t.spacing[2],
-    padding: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  formHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  formTitle: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-    flex: 1,
-  },
+  ...crewFormStyles(t),
   input: {
     backgroundColor: t.colors.bg.input,
     borderWidth: 1,
@@ -522,15 +504,6 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
   },
   inputFlush: { marginBottom: 0 },
-  iconButton: {
-    padding: t.spacing[1],
-    // WCAG 2.5.5 / Apple HIG >=44pt touch target for these small (16-18px)
-    // icon-only controls — padding alone can't reach it.
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   itemRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -566,10 +539,6 @@ const useStyles = makeStyles((t) => ({
   itemNote: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
-  },
-  fieldLabel: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
   },
   chipRow: {
     flexDirection: 'row',

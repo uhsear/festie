@@ -1,10 +1,9 @@
-import { useState } from 'react';
 import { AlertCircle, MailWarning, X } from 'lucide-react';
 import { useAuthStore } from '@festie/shared';
 import { useActiveSos } from '@festie/shared/hooks';
+import { useResendVerification } from '@festie/shared/hooks/useResendVerification';
 import { useAnnouncementStore } from '@festie/shared/stores/announcementStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { ACCOUNT_COPY as COPY } from '@festie/shared/constants';
 import { pickBannerAnnouncement, shouldShowVerifyEmailBanner } from '@festie/shared/utils';
 import Button from '../ui/Button';
@@ -13,30 +12,14 @@ import IconButton from '../ui/IconButton';
 /** Persistent, dismissible nudge for a signed-in user whose email is not confirmed yet. Blocks nothing. */
 export default function VerifyEmailBanner() {
   const user = useAuthStore((s) => s.user);
-  const resendVerification = useAuthStore((s) => s.resendVerification);
   const dismissed = useUIStore((s) => s.verifyBannerDismissed);
   const dismiss = useUIStore((s) => s.dismissVerifyBanner);
   // A non-urgent nudge waits while an SOS or an announcement holds the top of the page (mobile does the same).
   const sosActive = useActiveSos().length > 0;
   const announcementShowing = useAnnouncementStore((s) => !!pickBannerAnnouncement(s.items, s.dismissed));
-  const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState('');
+  const { busy, sent, error, resend } = useResendVerification();
 
   if (sosActive || announcementShowing || !shouldShowVerifyEmailBanner(user, dismissed) || !user?.email) return null;
-
-  const resend = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      await resendVerification();
-      setSent(true);
-    } catch (err) {
-      setError(mapErrorToUserMessage(err, COPY.emailSendFailed));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <div
@@ -57,7 +40,7 @@ export default function VerifyEmailBanner() {
         {error || (sent ? COPY.verifyBannerSent(user.email) : COPY.verifyBannerBody(user.email))}
       </p>
       <div className="ml-auto flex items-center gap-x-2 max-sm:gap-x-1">
-        <Button type="button" variant="ghost" size="sm" isLoading={busy} loadingLabel="Sending…" onClick={resend}>
+        <Button type="button" variant="ghost" size="sm" isLoading={busy} loadingLabel={COPY.verifySending} onClick={resend}>
           {error ? 'Try again' : sent ? COPY.verifyResendLink : COPY.verifySendLink}
         </Button>
         <IconButton label={COPY.verifyBannerDismiss} icon={<X className="h-5 w-5" aria-hidden="true" />} onClick={dismiss} />

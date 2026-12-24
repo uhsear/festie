@@ -89,7 +89,7 @@ export function tokensForTheme(theme: ThemePreference): Tokens {
  * The brand fonts ship as weight-specific families (e.g. `ClashDisplay-Bold`)
  * rather than a single family + a numeric `fontWeight`, so we map each role's
  * weight onto the nearest available cut:
- *   - display roles  -> Clash Display (400 / 500 / 600 / 700; every display role is 700)
+ *   - display roles  -> Clash Display (500 / 600 / 700; every display role is 700)
  *   - body roles     -> Space Grotesk (400 / 500 / 600 / 700)
  *
  * Space Grotesk has two sets of names. iOS uses the PostScript names inside the font files,
@@ -105,8 +105,7 @@ function nativeFontFamily(family: string, weight: number): string | undefined {
   if (family.includes('Clash Display')) {
     if (weight >= 700) return 'ClashDisplay-Bold';
     if (weight >= 600) return 'ClashDisplay-Semibold';
-    if (weight >= 500) return 'ClashDisplay-Medium';
-    return 'ClashDisplay-Regular';
+    return 'ClashDisplay-Medium';
   }
   if (family.includes('Space Grotesk')) {
     const ios = Platform.OS === 'ios';

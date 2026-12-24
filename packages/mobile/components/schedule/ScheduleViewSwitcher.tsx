@@ -171,13 +171,20 @@ export default function ScheduleViewSwitcher({
     <AppPressable
       style={[styles.toggleButton, timesNotOut && styles.toggleButtonLevel, filtersOpen && styles.toggleButtonActive]}
       onPress={() => {
+        // An active filter holds the panel open, so there is nothing to toggle: only bring it into view.
+        if (filtersActive) {
+          revealControls();
+          return;
+        }
         if (!filtersOpen) revealControls();
         setShowFilters((v) => !v);
       }}
       activeOpacity={0.7}
       accessibilityRole="button"
       accessibilityState={{ expanded: filtersOpen }}
-      accessibilityLabel={filtersOpen ? COPY.schedule.filtersHide : COPY.schedule.filtersShow}
+      accessibilityLabel={
+        filtersActive ? COPY.schedule.filtersLocked : filtersOpen ? COPY.schedule.filtersHide : COPY.schedule.filtersShow
+      }
     >
       <Ionicons
         name="options-outline"

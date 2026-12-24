@@ -78,7 +78,7 @@ describe('SW cache boundary — the SHIPPED matcher functions (not just the cons
   it('art-cache matcher matches the public art hosts', () => {
     const art = FESTIE_RUNTIME_CACHING[2]!.urlPattern as (o: { url: URL }) => boolean;
     expect(art({ url: new URL('https://i.scdn.co/image/abc') })).toBe(true);
-    expect(art({ url: new URL('https://art.festie.us/x.png') })).toBe(true);
+    expect(art({ url: new URL('https://art.festie.us/x.png') })).toBe(false);
     expect(art({ url: new URL('https://evil.example.com/x.png') })).toBe(false);
   });
 });

@@ -18,6 +18,7 @@ import { useHaptics } from '../../hooks/useHaptics';
 import { useIdentities } from '../../hooks/useIdentities';
 import { APP_VERSION_TEXT } from '../../lib/appVersion';
 import DeferUntilFocused from '../../components/DeferUntilFocused';
+import { accountSectionStyles } from '../../components/account/styles';
 
 /** The sections that get a row here. Sign out and Delete account stay on this screen. */
 const ROW_ICON: Partial<Record<AccountSectionId, keyof typeof Ionicons.glyphMap>> = {
@@ -214,6 +215,7 @@ function AccountScreen() {
 }
 
 const useStyles = makeStyles((t) => ({
+  ...accountSectionStyles(t),
   container: {
     flex: 1,
     backgroundColor: t.colors.bg.primary,
@@ -239,18 +241,6 @@ const useStyles = makeStyles((t) => ({
   // Extra space marks a new group, so Sign out does not read as one of the pages above.
   signOutCard: {
     marginTop: t.spacing[4],
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    minHeight: 56,
-  },
-  rowIcon: {
-    width: 24,
-    alignItems: 'center',
   },
   rowBody: {
     flex: 1,

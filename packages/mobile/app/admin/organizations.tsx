@@ -358,7 +358,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   sheetBody: { gap: t.spacing[3], paddingHorizontal: t.spacing[4] },
-  kindLabel: { ...typeStyle('label', 600), color: t.colors.text.secondary },
+  kindLabel: { ...typeStyle('label', 600), color: t.colors.text.primary },
   headerBlock: { gap: t.spacing[2] },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] },
   row: {

@@ -1,8 +1,4 @@
-import { Platform } from 'react-native';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
-
-/** Touch target floor: 44pt on iOS, 48dp on Android (mobile DESIGN.md Targets). */
-export const MIN_TARGET = Platform.OS === 'android' ? 48 : 44;
 
 /** Three pick pills share one row: above this scale "Maybe" broke in two on a small phone. */
 export const PICK_FONT_SCALE = 1.2;
@@ -56,8 +52,8 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   headerButton: {
-    width: MIN_TARGET,
-    height: MIN_TARGET,
+    width: t.minTarget,
+    height: t.minTarget,
     borderRadius: t.radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -198,7 +194,7 @@ export const useStyles = makeStyles((t) => ({
     color: t.colors.text.muted,
   },
   panelButton: {
-    minHeight: MIN_TARGET,
+    minHeight: t.minTarget,
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
@@ -242,7 +238,7 @@ export const useStyles = makeStyles((t) => ({
   },
   reminderChip: {
     minWidth: 56,
-    minHeight: MIN_TARGET,
+    minHeight: t.minTarget,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -261,7 +257,7 @@ export const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     gap: t.spacing[1],
     // WCAG 2.5.5 / 2.5.8 minimum touch target.
-    minHeight: MIN_TARGET,
+    minHeight: t.minTarget,
     // The label is centred, so side padding only matters on a small phone, where "Maybe" needs the room.
     paddingHorizontal: t.spacing[1],
     paddingVertical: t.spacing[3],
@@ -318,7 +314,7 @@ export const useStyles = makeStyles((t) => ({
     flexBasis: '100%',
   },
   viewAsButton: {
-    minHeight: MIN_TARGET,
+    minHeight: t.minTarget,
     paddingHorizontal: t.spacing[2],
     justifyContent: 'center',
   },
@@ -371,8 +367,8 @@ export const useStyles = makeStyles((t) => ({
     flexShrink: 1,
   },
   statusAction: {
-    minHeight: MIN_TARGET,
-    minWidth: MIN_TARGET,
+    minHeight: t.minTarget,
+    minWidth: t.minTarget,
     justifyContent: 'center',
     paddingHorizontal: t.spacing[2],
   },

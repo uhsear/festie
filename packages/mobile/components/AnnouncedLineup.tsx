@@ -167,6 +167,11 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
           Set times aren’t out yet. Mark the acts you want to see.
         </Text>
       ) : null}
+      {view === 'interested' || interestedRows.length === 0 ? (
+        <Text style={styles.summary} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {INTEREST_COPY}
+        </Text>
+      ) : null}
 
       <View style={styles.controls}>
         <View style={styles.viewSwitch}>
@@ -190,9 +195,6 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
 
       {view === 'interested' ? (
         <View style={styles.groups}>
-          <Text style={styles.summary} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {INTEREST_COPY}
-          </Text>
           {interestedRows.length === 0 ? (
             <Text style={styles.empty} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               You have not marked any acts yet.

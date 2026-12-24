@@ -10,6 +10,7 @@ import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { parseHomeBaseTime } from '../lib/homeBaseTime';
 import Button from './Button';
 import TextField from './TextField';
+import { crewFormStyles } from './crew/formStyles';
 
 interface CrewHomeBaseProps {
   crewId: string;
@@ -208,6 +209,7 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
 }
 
 const useStyles = makeStyles((t) => ({
+  ...crewFormStyles(t),
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -262,14 +264,4 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
     flex: 1,
   },
-  iconButton: {
-    padding: t.spacing[1],
-    // WCAG 2.5.5 / Apple HIG >=44pt touch target for these small (16-18px)
-    // icon-only controls — padding alone can't reach it.
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fieldFlush: { marginBottom: 0 },
 }));

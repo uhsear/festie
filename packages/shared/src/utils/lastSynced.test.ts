@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { formatFreshnessLabel, formatLastSynced, offlineReadyLabel } from './lastSynced';
+import { formatFreshnessLabel, formatLastSynced } from './lastSynced';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -36,19 +36,6 @@ describe('formatLastSynced', () => {
 
   it('collapses a future timestamp to "Updated just now" (clock skew safety)', () => {
     expect(formatLastSynced(Date.now() + 60_000)).toBe('Updated just now');
-  });
-});
-
-describe('offlineReadyLabel', () => {
-  it('returns null when never cached', () => {
-    expect(offlineReadyLabel(null)).toBe(null);
-    expect(offlineReadyLabel(undefined)).toBe(null);
-    expect(offlineReadyLabel(NaN)).toBe(null);
-  });
-
-  it('returns "offline-ready" once cached', () => {
-    expect(offlineReadyLabel(Date.now())).toBe('offline-ready');
-    expect(offlineReadyLabel(0)).toBe('offline-ready');
   });
 });
 

@@ -10,6 +10,7 @@ import { buildPublicScheduleUrl, nativeSharePayload } from '@festie/shared/utils
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
+import { accountSectionStyles } from './account/styles';
 
 const RESET_LABEL = PRIVACY_COPY.resetLinks.button;
 
@@ -199,22 +200,9 @@ export default function AccountPublicScheduleSection({ refreshSignal = 0 }: { re
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    minHeight: 52,
-  },
-  rowIcon: { width: 24, alignItems: 'center' },
+  ...accountSectionStyles(t),
+  card: { ...accountSectionStyles(t).card, backgroundColor: t.colors.bg.secondary },
+  row: { ...accountSectionStyles(t).row, minHeight: 52 },
   // Level with the title, not centred on title plus hint.
   switchIcon: {
     width: 24,
@@ -223,9 +211,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowBody: { flex: 1, gap: 2 },
-  rowTitle: { ...typeStyle('body'), color: t.colors.text.primary },
-  rowHint: { ...typeStyle('caption'), color: t.colors.text.secondary },
+  rowBody: { ...accountSectionStyles(t).rowBody, gap: 2 },
   link: {
     ...typeStyle('caption'),
     color: t.colors.accent.aqua,

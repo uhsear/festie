@@ -12,6 +12,7 @@ import { resetGuestSections } from './offlineReadinessStore';
 import { claimNotificationPrefs } from './notificationPrefsStore';
 import { claimInbox } from './inboxStore';
 import { useFestivalDataStore } from './festivalDataStore';
+import { useUIStore } from './uiStore';
 import {
   User,
   LoginRequest,
@@ -548,10 +549,12 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
   },
 
   resendVerification: async () => {
+    const email = get().user?.email;
     set({ isLoading: true, error: null });
     try {
       await api.post('/auth/resend-verification', {});
       set({ isLoading: false });
+      if (email) useUIStore.setState({ verificationSent: { email, at: Date.now() } });
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to resend verification email');
       set({ error: message, isLoading: false });

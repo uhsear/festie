@@ -128,6 +128,11 @@ describe('announced lineup wiring (source guards)', () => {
     expect(host).not.toContain('<InterestToggle entryId={shown.entryId}');
   });
 
+  it('says that marks become picks the crew sees, in every view until the first mark, and only once', () => {
+    expect(component).toMatch(/\{view === 'interested' \|\| interestedRows\.length === 0 \? \(\s*<Text[^>]*>\s*\{INTEREST_COPY\}/);
+    expect(component.match(/\{INTEREST_COPY\}/g)).toHaveLength(1);
+  });
+
   it('a scheduled row opens its set and a cancelled one is struck through', () => {
     expect(component).toContain('router.push(`/set/${first.id}`)');
     expect(component).toContain("textDecorationLine: 'line-through'");

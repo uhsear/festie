@@ -37,6 +37,7 @@ import { useAnnounceIos } from '../hooks/useAnnounce';
 import { useHaptics } from '../hooks/useHaptics';
 import { useStatusCardPref, setStatusCardEnabled } from '../hooks/useStatusCardPref';
 import SectionLabel from './SectionLabel';
+import { accountSectionStyles } from './account/styles';
 
 /**
  * Per-category notification preferences plus quiet hours, wired to
@@ -442,35 +443,11 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
-    backgroundColor: t.colors.bg.card,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    overflow: 'hidden',
-    paddingBottom: t.spacing[2],
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    minHeight: 52,
-  },
-  rowBody: {
-    flex: 1,
-    gap: 2,
-  },
-  rowTitle: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-    flex: 1,
-  },
-  rowHint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
+  ...accountSectionStyles(t),
+  card: { ...accountSectionStyles(t).card, paddingBottom: t.spacing[2] },
+  row: { ...accountSectionStyles(t).row, minHeight: 52 },
+  rowBody: { ...accountSectionStyles(t).rowBody, gap: 2 },
+  rowTitle: { ...accountSectionStyles(t).rowTitle, flex: 1 },
   mutedHint: {
     ...typeStyle('caption'),
     color: t.colors.text.danger,

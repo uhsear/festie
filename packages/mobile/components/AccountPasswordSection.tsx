@@ -14,6 +14,7 @@ import { useReauthPrompt } from './admin';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useFormShown } from '../hooks/useFormShown';
 import { useHaptics } from '../hooks/useHaptics';
+import { accountSectionStyles } from './account/styles';
 
 /**
  * Password-change form for the Account screen.
@@ -392,41 +393,10 @@ function ChangePasswordForm({ divider, onFormShown }: RowProps) {
 }
 
 const useStyles = makeStyles((t) => ({
+  ...accountSectionStyles(t),
   divider: {
     borderTopWidth: 1,
     borderTopColor: t.colors.border.default,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    minHeight: 56,
-  },
-  rowIcon: {
-    width: 24,
-    alignItems: 'center',
-  },
-  rowBody: {
-    flex: 1,
-    gap: t.spacing[1],
-  },
-  rowTitle: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  rowHint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
-  form: {
-    paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[4],
-    gap: t.spacing[3],
-    borderTopWidth: 1,
-    borderTopColor: t.colors.border.default,
-    paddingTop: t.spacing[3],
   },
   // The form's own gap spaces the fields, so drop TextField's bottom margin.
   field: {
@@ -467,17 +437,5 @@ const useStyles = makeStyles((t) => ({
   error: {
     ...typeStyle('caption'),
     color: t.colors.text.danger,
-  },
-  savedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: -t.spacing[1],
-  },
-  savedIcon: {
-    marginRight: 4,
-  },
-  savedText: {
-    ...typeStyle('caption'),
-    color: t.colors.status.verified,
   },
 }));

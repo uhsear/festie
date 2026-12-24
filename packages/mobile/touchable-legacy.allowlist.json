@@ -1,4 +1,0 @@
-{
-  "comment": "Files that still import TouchableOpacity. Migrate each to components/AppPressable and delete its line; never add one.",
-  "files": []
-}

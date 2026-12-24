@@ -7,6 +7,7 @@ import { useCrewStore } from '@festie/shared/stores';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import Button from './Button';
 import TextField from './TextField';
+import { crewFormStyles } from './crew/formStyles';
 
 interface CrewPhotoLinkProps {
   crewId: string;
@@ -214,6 +215,7 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, readOnly = false 
 }
 
 const useStyles = makeStyles((t) => ({
+  ...crewFormStyles(t),
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -273,16 +275,6 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
   },
-  iconButton: {
-    padding: t.spacing[1],
-    // WCAG 2.5.5 / Apple HIG >=44pt touch target for these small (14-18px)
-    // icon-only controls — padding alone can't reach it.
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fieldFlush: { marginBottom: 0 },
   buttonRow: {
     flexDirection: 'row',
     alignItems: 'center',

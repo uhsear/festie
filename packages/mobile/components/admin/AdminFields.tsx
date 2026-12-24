@@ -569,7 +569,7 @@ const useStyles = makeStyles((t) => ({
   },
   label: {
     ...typeStyle('label', 600),
-    color: t.colors.text.secondary,
+    color: t.colors.text.primary,
   },
   input: {
     ...typeStyle('body'),

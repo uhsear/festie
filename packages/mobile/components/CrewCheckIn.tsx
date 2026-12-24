@@ -14,7 +14,6 @@ import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTo
 import { useHaptics } from '../hooks/useHaptics';
 import { useNow } from '../hooks/useNow';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { inkOnFill } from '../lib/inkOnFill';
 
 const clockOf = (epochMs: number) =>
   new Date(epochMs).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -123,10 +122,7 @@ export default function CrewCheckIn({ crewId, solo }: { crewId: string; solo: bo
               accessibilityState={{ disabled: busy, busy }}
             >
               {busy ? (
-                <ActivityIndicator
-                  size="small"
-                  color={inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent)}
-                />
+                <ActivityIndicator size="small" color={t.colors.text.onLightAccent} />
               ) : null}
               <Text style={styles.okText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{CHECKIN_COPY.ok}</Text>
             </AppPressable>
@@ -214,5 +210,5 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     backgroundColor: t.colors.accent.aqua,
   },
-  okText: { ...typeStyle('label', 700), color: inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent) },
+  okText: { ...typeStyle('label', 700), color: t.colors.text.onLightAccent },
 }));
