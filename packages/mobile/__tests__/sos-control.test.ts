@@ -72,6 +72,10 @@ describe('the one SOS control (DP-38)', () => {
     expect(control).toContain('!alerting || reduceMotion');
   });
 
+  it('hides the empty ring, whose round cap would draw a dot', () => {
+    expect(control).toContain('strokeOpacity: hold.value > 0 ? 1 : 0');
+  });
+
   it('is mounted by the map, crew and Now & Next screens and by no other raise button', () => {
     for (const file of ['app/(tabs)/map.tsx', 'app/(tabs)/crew.tsx', 'app/festival-mode.tsx']) {
       expect(read(file), file).toContain('<SosControl');
