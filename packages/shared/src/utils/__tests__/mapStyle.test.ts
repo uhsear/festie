@@ -58,6 +58,12 @@ describe('roads on the dark basemap', () => {
     }
   });
 
+  it('draws the one-way arrows at full strength on the lighter roads', () => {
+    const paint = basemapPaint(pickMapStyle(null, 'stage'), 'stage');
+    expect(paint).toContainEqual(['road_oneway', 'icon-opacity', 1]);
+    expect(paint).toContainEqual(['road_oneway_opposite', 'icon-opacity', 1]);
+  });
+
   it('leaves Daylight and a PMTiles basemap to their own colours', () => {
     const saved = pmtilesVectorStyle('https://festie.us/b.pmtiles');
     expect(basemapPaint(pickMapStyle(null, 'daylight'), 'daylight')).toEqual([]);

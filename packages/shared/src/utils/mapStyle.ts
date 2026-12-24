@@ -73,6 +73,9 @@ const STAGE_BASEMAP_PAINT: readonly BasemapPaint[] = [
   ['highway_motorway_casing', 'line-color', STAGE_MAP.casing],
   ['highway_motorway_inner', 'line-color', STAGE_MAP.majorRoad],
   ['highway_motorway_subtle', 'line-color', STAGE_MAP.majorRoad],
+  // Served at half strength, the one-way arrows fade into the lighter roads.
+  ['road_oneway', 'icon-opacity', 1],
+  ['road_oneway_opposite', 'icon-opacity', 1],
   ['highway_name_other', 'text-color', STAGE_MAP.roadName],
   ['highway_name_motorway', 'text-color', STAGE_MAP.roadName],
   // The served style gives motorway names no halo, and they sit on the road that is now light.
