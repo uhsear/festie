@@ -52,6 +52,17 @@ describe('Onboarding sequencing', () => {
     expect(screen.getByText('Friday')).toBeInTheDocument();
   });
 
+  it('reserves the hidden picture slot on the crew and reminder slides', async () => {
+    const user = userEvent.setup();
+    render(<Onboarding />);
+    const slot = () => document.querySelector('.empty-state-illustration');
+    expect(slot()).not.toBeInTheDocument();
+    for (let i = 0; i < 2; i++) {
+      await user.click(screen.getByRole('button', { name: 'Next' }));
+      expect(slot()).toHaveAttribute('aria-hidden', 'true');
+    }
+  });
+
   it('is skipped, and not re-shown, when the visit arrived through an invite', () => {
     sessionStorage.setItem('fk.pendingJoinCrew', 'ABC123');
     const { rerender } = render(<Onboarding />);

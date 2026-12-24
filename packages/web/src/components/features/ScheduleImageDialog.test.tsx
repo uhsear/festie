@@ -145,7 +145,9 @@ describe('ScheduleImageDialog', () => {
     setup([set('s1', 0, '20:00')], { s1: 'must' });
     fireEvent.click(screen.getByRole('button', { name: 'Print' }));
     expect(screen.queryByRole('button', { name: 'Save image' })).toBeNull();
-    expect(document.querySelector('.festie-print-poster')).not.toBeNull();
+    const poster = document.querySelector('.festie-print-poster > div');
+    expect(poster).toHaveStyle({ backgroundColor: '#ffffff' });
+    expect(poster).toHaveTextContent('Artist s1');
     const buttons = screen.getAllByRole('button', { name: 'Print' });
     fireEvent.click(buttons[buttons.length - 1]!);
     expect(print).toHaveBeenCalledOnce();

@@ -161,7 +161,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     return (
       <EmptyState
         headingLevel={1}
-        icon={<Music className="w-9 h-9" aria-hidden="true" />}
+        illustration="loadError"
         title="Couldn't load your sets"
         description={loadErrorMessage(error, 'Something went wrong loading your sets.')}
         cta={{ label: 'Try again', onClick: () => refetch() }}

@@ -906,7 +906,7 @@ function PicksScreen() {
       />
     ) : stats.total === 0 && readOnly ? (
       <EmptyState
-        illustration="emptyList"
+        illustration="picks"
         title="You had no picks here"
         action={
           wrapFestivalId
@@ -919,6 +919,7 @@ function PicksScreen() {
       />
     ) : stats.total === 0 ? (
       <EmptyState
+        illustration="picks"
         title="No picks yet"
         message="Tap Pick on any act and it shows up here."
         action={browseAction}

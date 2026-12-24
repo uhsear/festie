@@ -123,15 +123,29 @@ export const headSnippet = [
 ].join('\n');
 
 /**
- * Email clients drop CSS variables and rgba, so email takes solid hex from the Stage palette.
- * Mail stays dark in every client: the 4.5:1 pairs below are tested.
+ * Email clients drop CSS variables and rgba, so email takes solid hex. `emailColors` (Daylight) goes inline,
+ * so a client that drops the style block shows a light mail; `emailColorsDark` (Stage) is its dark-scheme
+ * override. The button is Stage aqua with dark ink in both. The 4.5:1 pairs are tested.
  */
 export const emailColors = {
+  ground: colorsDaylight.bg.primary,
+  card: colorsDaylight.bg.card,
+  text: colorsDaylight.text.primary,
+  textSecondary: colorsDaylight.text.secondary,
+  textMuted: colorsDaylight.text.muted,
+  link: colorsDaylight.accent.aqua,
+  accent: colors.accent.aqua,
+  accentInk: colors.text.onLightAccent,
+  danger: colorsDaylight.text.danger,
+} as const;
+
+export const emailColorsDark = {
   ground: colors.bg.primary,
   card: colors.bg.secondary,
   text: colors.text.primary,
   textSecondary: colors.text.secondary,
   textMuted: colors.text.muted,
+  link: colors.accent.aqua,
   accent: colors.accent.aqua,
   accentInk: colors.text.onLightAccent,
   danger: colors.text.danger,

@@ -154,7 +154,7 @@ export default function InboxScreen() {
             </View>
           ) : undefined
         }
-        ListEmptyComponent={loaded && !error ? <EmptyState ghostRow="inbox" title={INBOX_COPY.emptyTitle} message={INBOX_COPY.emptyBody} action={settingsAction} /> : undefined}
+        ListEmptyComponent={loaded && !error ? <EmptyState illustration="alerts" title={INBOX_COPY.emptyTitle} message={INBOX_COPY.emptyBody} action={settingsAction} /> : undefined}
       />
     );
 

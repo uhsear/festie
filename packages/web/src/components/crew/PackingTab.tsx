@@ -193,6 +193,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
       ) : loadError && visibleItems.length === 0 ? (
         <EmptyState
           illustration={offlineMode ? 'offline' : 'loadError'}
+          compact
           title={offlineMode ? "You're offline" : "Couldn't load packing list"}
           description={offlineMode ? 'Packing list loads once you\'re back online.' : loadError}
           cta={{
@@ -203,7 +204,6 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
       ) : visibleItems.length === 0 ? (
         <>
           <EmptyState
-            illustration="emptyList"
             compact
             title="Nothing on the list yet"
             description="Add what your crew needs to bring, like a tent, a cooler or sunscreen."

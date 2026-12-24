@@ -88,6 +88,7 @@ mobile-loop-capture.js
 !docs/brand/social/*.png
 # and the hosted email header band (lib/email.ts links it)
 !public/icons/email-header.png
+!public/icons/email-header-2.png
 
 # Session logs and loop captures
 docs/session-logs/

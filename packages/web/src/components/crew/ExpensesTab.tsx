@@ -406,6 +406,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
       <div>
         <EmptyState
           illustration="offline"
+          compact
           title="You're offline"
           description="Expenses load once you're back online."
           cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
@@ -424,6 +425,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
       <div>
         <EmptyState
           illustration="loadError"
+          compact
           title="Couldn't load expenses"
           description={loadErrorMessage(error, 'Something went wrong loading expenses.')}
           cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
@@ -436,6 +438,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
     return (
       <EmptyState
         illustration="loadError"
+        compact
         title="Couldn't load the crew currency"
         description="Amounts stay hidden until we know which currency this crew uses."
         cta={{ label: RETRY_LABEL, onClick: () => refetchPlan() }}
@@ -641,7 +644,6 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
       <div id="expenses-list-panel">
       {expenses.length === 0 ? (
         <EmptyState
-          illustration="emptyList"
           compact
           title="No expenses yet"
           description={`Add the first one, for example: Gas, ${formatAmount(60, currency)}, split 4 ways.`}

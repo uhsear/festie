@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { describe, it, mock } from 'node:test';
 import { NOTIFICATION_TYPE_ROWS } from '../packages/shared/src/utils/notificationSettings.js';
-import { emailColors } from '../lib/design-css.js';
+import { emailColors, emailColorsDark } from '../lib/design-css.js';
 import { MARKETING_EMAIL_TYPES, unsubscribeSecret, unsubscribeToken, verifyUnsubscribeToken, sendEmail, sendPasswordResetEmail, sendVerificationEmail, sendWrapReadyEmail, sendLineupDropEmail, sendCrewReformEmail, sendEmailChangeConfirmEmail, sendEmailChangeNoticeEmail, sendEmailChangedEmail, sendSetTimesOutEmail, sendDaysOutEmail, sendPublishDecisionEmail, verifyEmailUrl } from '../lib/email.js';
 
 // ---------------------------------------------------------------------------
@@ -708,8 +708,8 @@ describe('email: readable footer and fallback text', () => {
       _client,
     });
     const { html } = sent()[0];
-    assert.ok(html.includes(`color:${emailColors.textMuted};font-size:12px`), 'footer');
-    assert.ok(html.includes(`color:${emailColors.textMuted};font-size:13px`), 'link fallback line');
+    assert.ok(html.includes(`color:${emailColors.textMuted};font-size:13px;line-height:1.5;margin:0">`), 'footer');
+    assert.ok(html.includes(`color:${emailColors.textMuted};font-size:13px;line-height:1.5;margin:24px 0 0">`), 'link fallback line');
     assert.ok(!html.includes('rgba(255,255,255,0.3)'));
     assert.ok(!html.includes('rgba(255,255,255,0.4)'));
   });
@@ -862,9 +862,9 @@ describe('email: brand shell', () => {
     assert.equal(messages.length, 6);
     for (const { html } of messages) {
       assert.ok(html.includes(`bgcolor="${emailColors.ground}"`), 'bgcolor attribute for clients that drop CSS');
-      assert.ok(html.includes('<meta name="color-scheme" content="dark">'));
-      assert.ok(html.includes('<meta name="supported-color-schemes" content="dark">'));
-      assert.ok(/<img src="https:\/\/festie\.us\/icons\/email-header\.png" width="400" height="59" alt="Festie"/.test(html));
+      assert.ok(html.includes('<meta name="color-scheme" content="light dark">'));
+      assert.ok(html.includes('<meta name="supported-color-schemes" content="light dark">'));
+      assert.ok(/<img class="ft" src="https:\/\/festie\.us\/icons\/email-header-2\.png" width="400" height="88" alt="Festie"/.test(html));
       if (html.includes('<a href')) assert.ok(html.includes('border-radius:999px'), 'pill button');
       assert.ok(!/0a0a0f|e4e4e7|d4d4d8|a1a1aa|rgba\(/i.test(html), 'no legacy hex or rgba');
       assert.ok(!html.includes('text-align:center'), 'left-aligned');
@@ -876,11 +876,42 @@ describe('email: brand shell', () => {
     for (const label of ['Reset password', 'Verify email', 'Confirm new email', "This wasn't me"]) assert.ok(html.includes(`>${label}</a>`), label);
   });
 
-  it('ships the hosted header at 1200 px wide and under 40 KB', async () => {
+  it('is light inline and turns dark only through the dark-scheme block, which reaches every coloured piece', async () => {
+    const messages = await sendAll();
+    for (const { html } of messages) {
+      const dark = /@media \(prefers-color-scheme:dark\)\{(.*)\}<\/style>/.exec(html)![1]!;
+      const c = emailColorsDark;
+      for (const rule of [
+        `.fg{background:${c.ground}!important}`, `.fc{background:${c.card}!important}`, `.ft,.fb strong{color:${c.text}!important}`,
+        `.fb,.fb p{color:${c.textSecondary}!important}`, `.fm,.fm a,.fb .fm{color:${c.textMuted}!important}`,
+        `.fb .fl{color:${c.link}!important}`, `.fr{border-top-color:${c.ground}!important}`,
+      ]) assert.ok(dark.includes(rule), rule);
+      assert.ok(html.includes(`<body class="fg" bgcolor="${emailColors.ground}"`));
+      assert.ok(html.includes(`<table role="presentation" class="fc" width="100%" cellpadding="0" cellspacing="0" bgcolor="${emailColors.card}"`));
+      assert.ok(html.includes(`<h1 class="ft" style="margin:0;color:${emailColors.text};font-size:28px`), 'heading');
+      assert.ok(html.includes(`<td class="fb" style="`), 'body text');
+      assert.ok(html.includes(`<td class="fr" style="`), 'divider');
+      assert.ok(html.includes(`<p class="fm" style="color:${emailColors.textMuted};font-size:13px;line-height:1.5;margin:0">`), 'footer');
+      // With the style block dropped, no dark-scheme text or surface colour is left in the mail.
+      const inline = html.replace(/<style>.*<\/style>/, '');
+      for (const value of [c.card, c.text, c.textSecondary, c.textMuted]) assert.ok(!inline.includes(value), value);
+    }
+    const reset = messages[0].html;
+    assert.ok(reset.includes(`<p class="fm" style="color:${emailColors.textMuted};font-size:13px;line-height:1.5;margin:24px 0 0">`), 'fallback line');
+    assert.ok(reset.includes(`<p class="fl" style="color:${emailColors.link};`), 'fallback link');
+    assert.ok(reset.includes(`color:${emailColors.accentInk};text-decoration:none;font-size:17px;font-weight:700;padding:15px 34px`), 'button');
+  });
+
+  it('ships the hosted header at 1200x264, aqua with a clear foot, under 10 KB, and keeps the one sent mails load', async () => {
     const { default: sharp } = await import('sharp');
-    const meta = await sharp(fileURLToPath(new URL('../public/icons/email-header.png', import.meta.url))).metadata();
-    assert.equal(meta.width, 1200);
-    assert.ok(statSync(fileURLToPath(new URL('../public/icons/email-header.png', import.meta.url))).size < 40 * 1024);
+    const file = fileURLToPath(new URL('../public/icons/email-header-2.png', import.meta.url));
+    const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    assert.deepEqual([info.width, info.height], [1200, 264]);
+    const alpha = (x: number, y: number) => data[(y * info.width + x) * 4 + 3];
+    assert.equal(alpha(0, 0), 255, 'the cloth');
+    assert.equal(alpha(0, info.height - 1), 0, 'clear below the wave');
+    assert.ok(statSync(file).size < 10 * 1024);
+    assert.ok(statSync(fileURLToPath(new URL('../public/icons/email-header.png', import.meta.url))).size > 0);
   });
 });
 
@@ -980,7 +1011,7 @@ describe('email: space above the button', () => {
       assert.ok(afterButton?.includes(`bgcolor="${emailColors.accent}"`), 'the button sits inside the spacing cell');
       const styles = [...body!.split('class="fb"')[1]!.matchAll(/<p style="([^"]*)"/g)].map((m) => m[1]);
       assert.ok(styles.length >= 2);
-      assert.deepEqual([...new Set(styles)], [`color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px`]);
+      assert.deepEqual([...new Set(styles)], [`color:${emailColors.textSecondary};font-size:16px;line-height:1.6;margin:0 0 16px`]);
     }
   });
 });

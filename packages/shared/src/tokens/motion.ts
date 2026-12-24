@@ -94,14 +94,6 @@ export const durationSpatial = {
 } as const;
 
 /**
- * One-shot celebration motion: the Wrap confetti. It plays once and is longer
- * than the UI scale on purpose. Reduce Motion skips it.
- */
-export const durationCelebration = {
-  confetti: 1200,
-} as const;
-
-/**
  * Spring preset for anything A FINGER TOUCHES or that CAN BE INTERRUPTED —
  * press states, drag release, sheet snap, any gesture-driven transform. A
  * curve + duration cannot be interrupted gracefully: re-targeting mid-flight

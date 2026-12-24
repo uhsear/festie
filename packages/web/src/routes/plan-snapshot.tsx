@@ -369,7 +369,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
     return (
       <div data-testid="plan-snapshot-error">
         <EmptyState
-          illustration="emptyList"
+          illustration="notFound"
           headingLevel={1}
           title="This code can't be read"
           description="Ask your friend to show the QR again."

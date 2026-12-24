@@ -40,6 +40,16 @@ describe('GuestTeaser', () => {
     expect(container.querySelector('[aria-hidden="true"]')).toBeInTheDocument();
   });
 
+  it('reserves the hidden picture slot for crew only', () => {
+    const slot = () => document.querySelector('.empty-state-illustration');
+    const { rerender } = render(<GuestTeaser mode="crew" />);
+    expect(slot()).toHaveAttribute('aria-hidden', 'true');
+    for (const mode of ['picks', 'wrap'] as const) {
+      rerender(<GuestTeaser mode={mode} />);
+      expect(slot()).not.toBeInTheDocument();
+    }
+  });
+
   it('applies custom className', () => {
     const { container } = render(<GuestTeaser mode="picks" className="mt-10" />);
     expect(container.querySelector('section')?.className).toContain('mt-10');

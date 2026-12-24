@@ -296,6 +296,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
       <div>
         <EmptyState
           illustration="offline"
+          compact
           title="You're offline"
           description="Polls load once you're back online."
           cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
@@ -314,6 +315,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
       <div>
         <EmptyState
           illustration="loadError"
+          compact
           title="Couldn't load polls"
           description={loadErrorMessage(error, 'Something went wrong loading polls.')}
           cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
@@ -470,7 +472,6 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
 
       {polls.length === 0 ? (
         readOnly ? null : <EmptyState
-          illustration="emptyList"
           compact
           title="No polls yet"
           description="Ask the crew something."

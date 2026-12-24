@@ -151,7 +151,7 @@ function CompareViewInner() {
     return (
       <div className="max-w-2xl mx-auto">
         <EmptyState
-          icon={<Users className="w-12 h-12" aria-hidden="true" />}
+          illustration="loadError"
           headingLevel={1}
           title="Couldn't load your crew"
           description={crewError ?? 'Check your connection, then try again.'}
@@ -165,7 +165,7 @@ function CompareViewInner() {
     return (
       <div className="max-w-2xl mx-auto">
         <EmptyState
-          icon={<Users className="w-12 h-12" aria-hidden="true" />}
+          illustration="offline"
           headingLevel={1}
           title="Joining when you're back online"
           description="Your join is saved on this device. The crew opens once you reconnect."
@@ -179,7 +179,7 @@ function CompareViewInner() {
     return (
       <div className="max-w-2xl mx-auto">
         <EmptyState
-          icon={<Users className="w-12 h-12" aria-hidden="true" />}
+          illustration="crew"
           headingLevel={1}
           title={forFestival?.title ?? 'No crew yet'}
           description={forFestival?.description ?? 'Make a crew or join one with a code to plan together.'}
@@ -219,7 +219,7 @@ function CompareViewInner() {
     return (
       <div className="max-w-2xl mx-auto">
         <EmptyState
-          icon={<Users className="w-12 h-12" aria-hidden="true" />}
+          illustration="loadError"
           headingLevel={1}
           title="Couldn't load crew picks"
           description={error}

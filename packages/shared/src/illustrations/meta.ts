@@ -1,25 +1,26 @@
-// Metadata only: no svgs import, so the web first-paint chunk can use it without the art. See index.ts.
+// Metadata only: no picture data import, so the web first-paint chunk can use it without the art. See index.ts.
 
-/**
- * Empty and error art. `emptyList` is an Open Peeps figure (CC0); the rest are trails
- * drawn from the Festie mark's geometry.
- */
-export type IllustrationName =
-  | 'emptyList'
-  | 'offline'
-  | 'loadError'
-  | 'notFound';
+/** The one family of pictures for empty and error screens. docs/brand/README.md holds the drawing rules. */
+export type PictureName = 'crew' | 'picks' | 'map' | 'alerts' | 'lineup' | 'done' | 'offline' | 'notFound';
 
-/**
- * The accent token each art uses for its one coloured part: amber for held or offline, aqua only where
- * the user can act, null for single-ink art. Read the colour from `tokens.accent[...]`.
- */
-export const illustrationAccent: Record<IllustrationName, 'amber' | 'aqua' | null> = {
-  emptyList: null,
-  offline: 'amber',
-  loadError: 'aqua',
-  notFound: 'aqua',
-};
+/** The state an empty screen shows. `loadError` is a state of its own because the screen-reader alert depends on it. */
+export type IllustrationName = PictureName | 'loadError';
 
-/** The one illustration slot, in px. Web and mobile both draw into it. */
-export const illustrationSlot = { width: 160, height: 112 } as const;
+/** A failed load draws the offline picture: its copy says "Check your connection". */
+export const pictureFor = (state: IllustrationName): PictureName => (state === 'loadError' ? 'offline' : state);
+
+/** The accent token of the flag. Read the colour from `tokens.accent[...]`. */
+export const pictureAccent = (picture: PictureName): 'amber' | 'aqua' => (picture === 'offline' ? 'amber' : 'aqua');
+
+export const PICTURE_VIEWBOX = '0 0 160 112';
+
+/** Opacity of the quiet parts, over `text.primary`. */
+export const PICTURE_QUIET_OPACITY = 0.3;
+
+/** The picture slot in px. Web repeats both sizes in theme.css, because a media rule picks one there. */
+export const pictureSlot = { width: 160, height: 112 } as const;
+
+/** The slot for large text, or for a window lower than `PICTURE_LOW_WINDOW`. */
+export const pictureSlotSmall = { width: 96, height: 67 } as const;
+
+export const PICTURE_LOW_WINDOW = 700;

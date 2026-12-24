@@ -12,8 +12,6 @@ export const POSTER = {
     /** Row dividers and stat tiles: neutral, so the festival hue lives only in the band. */
     rule: colors.border.light,
     tile: colors.bg.secondary,
-    // Posters are dark artwork in both themes, so they read the Stage priority colours.
-    priority: { must: colors.priority.must, want: colors.priority.want, maybe: colors.priority.maybe },
   },
   /** Clash Display 700 on both platforms: web ships no 900 cut. */
   weight: 700,

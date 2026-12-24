@@ -149,7 +149,7 @@ function WrapPageInner() {
       <div className="max-w-lg mx-auto">
         <Card padding="lg">
           <EmptyState
-            icon={<Sparkles className="w-12 h-12" aria-hidden="true" />}
+            illustration="loadError"
             title={`Couldn't load your ${COPY.wrap.name}`}
             description={loadErrorMessage(error, `Something went wrong loading your ${COPY.wrap.name}.`)}
             cta={{ label: 'Try again', onClick: () => refetch() }}
@@ -439,7 +439,7 @@ function CrewWrapTab({
       <div className="max-w-lg mx-auto pt-4">
         <Card padding="lg">
           <EmptyState
-            icon={<Users className="w-12 h-12" aria-hidden="true" />}
+            illustration="loadError"
             title={`Couldn't load your ${COPY.wrap.crewName}`}
             description={loadErrorMessage(error, `Something went wrong loading the ${COPY.wrap.crewName}.`)}
             cta={{ label: 'Try again', onClick: () => refetch() }}
@@ -516,7 +516,7 @@ function CrewWrapTab({
         <Card padding="lg" data-testid="crew-wrap-empty">
           {wrap.memberCount < 2 ? (
             <EmptyState
-              icon={<Users className="w-12 h-12" aria-hidden="true" />}
+              illustration="crew"
               title="Invite a crewmate to see your Crew Wrap"
               description="The Crew Wrap compares your crew: sets you loved together, shared taste and what you spent."
               cta={{ label: 'Invite a crewmate', onClick: () => void navigate({ to: '/crew', search: { tab: 'members' } }) }}

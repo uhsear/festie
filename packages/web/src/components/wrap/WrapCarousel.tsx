@@ -7,7 +7,6 @@ import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
 import PosterPreview, { POSTER_CAPTION } from './PosterPreview';
 import WrapCardPoster from './WrapCardPoster';
-import ConfettiBurst from './ConfettiBurst';
 
 interface Props {
   cards: WrapCard[];
@@ -47,7 +46,6 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
   const reduceMotion = useReducedMotion();
   const listRef = useRef<HTMLDivElement>(null);
   const [rawIndex, setIndex] = useState(0);
-  const [reachedEnd, setReachedEnd] = useState(false);
   const [layout, setLayout] = useState({ desktop: false, width: 270 });
   // A refetch can shrink the list under the saved index; clamp so the title and share read a real card.
   const index = Math.min(rawIndex, cards.length - 1);
@@ -74,7 +72,6 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
       const left = slide ? slide.offsetLeft + slide.offsetWidth / 2 - el.clientWidth / 2 : 0;
       el.scrollTo({ left, behavior: reduceMotion ? 'auto' : 'smooth' });
       setIndex(next);
-      if (next === cards.length - 1) setReachedEnd(true);
     },
     [cards.length, reduceMotion],
   );
@@ -94,7 +91,6 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
       }
     });
     setIndex(best);
-    if (best === cards.length - 1) setReachedEnd(true);
   };
 
   const share = () => {
@@ -104,6 +100,7 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
 
   return (
     <section className="flex flex-col gap-3" aria-roledescription="carousel" aria-label="Your Festival Wrap cards">
+      {/* `relative` makes this the slides' offsetParent, so their offsetLeft and scrollLeft share an origin. */}
       <div className="relative">
         <div
           ref={listRef}
@@ -147,8 +144,6 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
             </div>
           ))}
         </div>
-        {/* Stays mounted once reached: the burst fades out by itself and never replays on a return to the last card. */}
-        {reachedEnd && <ConfettiBurst />}
       </div>
 
       <p className="text-center text-xs text-text-muted">{POSTER_CAPTION}</p>

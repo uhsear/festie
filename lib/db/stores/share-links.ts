@@ -82,9 +82,18 @@ export function createShareLinksStore(pool: Pool) {
       linksResetAt: string | null;
     } | null> {
       const { rows } = await pool.query(
-        `SELECT public_schedule, share_picks_discord, share_picks_discord_at, share_picks_discord_copy_version,
-                share_links_reset_at
-         FROM users WHERE id = $1`,
+        `
+  SELECT
+    public_schedule,
+    share_picks_discord,
+    share_picks_discord_at,
+    share_picks_discord_copy_version,
+    share_links_reset_at
+  FROM
+    users
+  WHERE
+    id = $1
+`,
         [userId],
       );
       const row = rows[0];

@@ -102,7 +102,7 @@ The mark carries no exception to the product rule that the danger colour means d
 ## Where each form goes
 
 1. **Name** in the web header, on server pages, on the share images and posters (`PosterLockup`) and in the
-   email header. The header's cap height is 14 to 16 px.
+   email header. The web header's cap height is 14 to 16 px.
    Below 390 px the Now & Next button drops its label, so the signed-in header keeps the whole name.
 2. **Display name** on the sign-in screens, the invite pages and the 1200 by 630 `og-image.png`. At large
    text, the mobile sign-in screens show the one-line name, so the form keeps its room.
@@ -110,7 +110,12 @@ The mark carries no exception to the product rule that the danger colour means d
 
 The server OG cards (`lib/helpers/share-og-image.ts`) and the share posters draw the name from
 `festieNameArt()`, so they need no font. The static `packages/web/public/og-image.png` is a 24-bit PNG on
-`#0a0a0a`. The email header is `public/icons/email-header.png`, a 1200 px band on `#0a0a0a`.
+`#0a0a0a`.
+
+The email header is `public/icons/email-header-2.png`, 1200 by 264: `accent.aqua` with the mark's wave as its
+lower edge, clear below it, and the whole name in one `#0a0a0a` ink. This one-ink name on aqua works on a
+light and on a dark email card. Mails that were already sent load their picture by its address. Keep
+`email-header.png`, and give a new picture a new file name.
 
 ## Cropped flag
 
@@ -126,7 +131,27 @@ and a name together.
 - Do not set the word in another face, or in mixed case. Do not change the gaps between the letters.
 - Do not add effects such as a shadow, glow, outline or gradient.
 - Do not crop the mark or place it inside a tile. The app icons and the cropped flag above are the only exceptions.
-- Do not stretch, straighten or redraw the flag.
+- Do not stretch, straighten or redraw the flag. The pictures below hold the only other flags.
+
+## Pictures
+
+Empty and error screens draw one family of eight pictures: crew, picks, map, alerts, lineup, done, offline
+and not found. The path data is in `packages/shared/src/illustrations/pictures.ts`. Both apps draw it with
+their own `Picture` component, through `EmptyState`.
+
+- A picture flag has one strip of cloth. The logo has two, so a picture never stands in for the logo.
+- The corners, the wave and the forward lean of 0.105 are the logo's.
+- Parts sit about 4 units apart on the 160 by 112 ground, or a flag stands on a quiet part.
+- The data is plain paths in absolute M, L, C and Z commands.
+- A whole screen draws one picture. A section inside a screen shows words and a button only.
+- The slot is 160 by 112 px. It is 96 by 67 px in a low window, and at large text on the phone.
+- An error boundary shows the mark, not a picture.
+
+| Part | Token |
+|------|-------|
+| Flag | `accent.aqua`. The offline picture uses `accent.amber`. |
+| Ink | `text.primary` |
+| Quiet | `text.primary` at 0.3 opacity |
 
 ## Decisions on record
 

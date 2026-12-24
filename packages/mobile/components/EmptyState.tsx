@@ -3,19 +3,9 @@ import { AccessibilityInfo, Platform, View, Text, ScrollView } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from './Button';
-import GhostRow from './GhostRow';
-import type { GhostRowKind } from '@festie/shared/constants/ghostRows';
-import { SvgXml } from 'react-native-svg';
-import { illustrationAccent, illustrationSvg, illustrationSlot, type IllustrationName } from '@festie/shared/illustrations';
+import Picture from './Picture';
+import { pictureFor, pictureSlotSmall, type IllustrationName } from '@festie/shared/illustrations';
 import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
-
-// Drawn at the 48px icon size instead of the illustration at large text.
-const FALLBACK_ICON: Record<IllustrationName, keyof typeof Ionicons.glyphMap> = {
-  emptyList: 'file-tray-outline',
-  offline: 'cloud-offline-outline',
-  loadError: 'alert-circle-outline',
-  notFound: 'compass-outline',
-};
 
 export interface EmptyStateProps {
   /** Ionicons name for the centered glyph. Optional when `illustration` is given. */
@@ -28,10 +18,15 @@ export interface EmptyStateProps {
   action?: { label: string; onPress: () => void };
   /** Optional second action, rendered under the primary one; `ghost` draws it as plain text. */
   secondaryAction?: { label: string; onPress: () => void; variant?: 'secondary' | 'ghost' };
-  /** Shared illustration drawn instead of the icon. */
-  illustration?: IllustrationName;
-  /** A product-derived ghost row drawn instead of the illustration. */
-  ghostRow?: GhostRowKind;
+  /**
+   * The state, drawn as its picture instead of the icon. `loadError` and `offline` also announce the title, with or
+   * without the picture. `emptyList` draws nothing: the crew sections that pass it share their screen with others.
+   */
+  illustration?: IllustrationName | 'emptyList';
+  /** For a section that shares a screen with others: words and buttons, with no picture. A caller's own icon stays. */
+  compact?: boolean;
+  /** The small picture on every window, for a screen where a form follows the words. */
+  smallPicture?: boolean;
   /**
    * Set when the EmptyState fills a screen that has NO native header / nav bar
    * of its own (so the top safe-area inset — notch / Dynamic Island on iOS — is
@@ -54,13 +49,12 @@ export interface EmptyStateProps {
  * Centered empty/placeholder state: a large icon, a title, optional message,
  * and an optional action button. Use when a list or screen has no content.
  */
-export default function EmptyState({ icon, title, message, action, secondaryAction, illustration, ghostRow, headerless = false, align = 'center' }: EmptyStateProps) {
+export default function EmptyState({ icon, title, message, action, secondaryAction, illustration, compact = false, smallPicture = false, headerless = false, align = 'center' }: EmptyStateProps) {
   const styles = useStyles();
   const t = useTokens();
   const insets = useSafeAreaInsets();
   const largeText = useLargeText();
-  const glyph = icon ?? (illustration && largeText ? FALLBACK_ICON[illustration] : undefined);
-  const accentRole = illustration ? illustrationAccent[illustration] : null;
+  const picture = illustration && illustration !== 'emptyList' && !compact ? pictureFor(illustration) : null;
   // Web sets role=alert on loadError; mobile announces it so a screen-reader user hears the spinner give way to the error.
   const announces = illustration === 'loadError' || illustration === 'offline';
   useEffect(() => {
@@ -76,16 +70,12 @@ export default function EmptyState({ icon, title, message, action, secondaryActi
     : { style: [top ? styles.top : styles.fill, styles.container, insetStyle] };
   return (
     <Content {...contentProps}>
-      {/* R21: Icon 48px in secondary text colour (same token as web), or the shared illustration. */}
-      {ghostRow ? (
-        <GhostRow kind={ghostRow} />
-      ) : illustration && !largeText ? (
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <SvgXml xml={illustrationSvg(illustration, t.colors.text.secondary, accentRole ? t.colors.accent[accentRole] : undefined)} width={illustrationSlot.width} height={illustrationSlot.height} />
-        </View>
-      ) : glyph ? (
+      {/* R21: Icon 48px in secondary text colour (same token as web), or the picture of the state. */}
+      {picture ? (
+        <Picture name={picture} size={smallPicture ? pictureSlotSmall : undefined} />
+      ) : icon ? (
         <Ionicons
-          name={glyph}
+          name={icon}
           size={t.iconSize.xl}
           style={styles.icon}
           accessibilityElementsHidden

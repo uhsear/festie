@@ -31,8 +31,6 @@ import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const withText = process.argv.includes('--text');
 
-type Palette = typeof colors | typeof colorsDaylight;
-
 // ── Path placement ───────────────────────────────────────────────────
 const num = (v: number) => String(Number(v.toFixed(3)));
 
@@ -49,7 +47,7 @@ const svg = (w: number, h: number, body: string, opts: { title?: string; ground?
   `${opts.title ? `<title>${opts.title}</title>` : ''}${opts.ground ? `<rect width="${w}" height="${h}" fill="${opts.ground}"/>` : ''}${body}</svg>\n`;
 
 /** The name's paths, scaled by `s` and moved. */
-const nameArt = (c: Palette, display: boolean, s: number, tx: number, ty: number) =>
+const nameArt = (c: Parameters<typeof festieNameArt>[0], display: boolean, s: number, tx: number, ty: number) =>
   festieNameArt(c, display ? FESTIE_DISPLAY_NAME : undefined).parts.map((part) => pathEl(part.fill, place(part.d, s, tx, ty))).join('');
 
 // ── Flag placement ───────────────────────────────────────────────────
@@ -67,6 +65,22 @@ function flag(art: typeof MAIN, fill: string, canvas: number, share: number, nud
   return pathEl(fill, place(art.d, s, centre - art.cx * s, centre - art.cy * s));
 }
 
+/**
+ * The email header's cloth: 1200 px wide, its lower edge the wave of the mark's upper strip (the three curves
+ * after the strip leaves the pole), with the crest at y 196 and the trough at y 244.
+ */
+function headerCloth(): string {
+  const commands = FESTIE_MARK_PATH.match(/[MLC][^MLCZ]+/g)!.map((c) => c.slice(1).trim().split(' ').map(Number));
+  const start = commands[4]!.slice(-2);
+  const wave = [...start, ...commands.slice(5, 8).flat()];
+  const xs = wave.filter((_, i) => i % 2 === 0);
+  const ys = wave.filter((_, i) => i % 2 === 1);
+  const sx = 1200 / (xs.at(-1)! - xs[0]!);
+  const sy = (244 - 196) / (Math.max(...ys) - Math.min(...ys));
+  const p = xs.map((x, i) => `${num((x - xs[0]!) * sx)} ${num(196 + (ys[i]! - Math.min(...ys)) * sy)}`);
+  return `M${p[0]}C${p.slice(1, 4).join(' ')}C${p.slice(4, 7).join(' ')}C${p.slice(7, 10).join(' ')}L1200 0L0 0Z`;
+}
+
 // ── Output ───────────────────────────────────────────────────────────
 function write(rel: string, data: string | Buffer) {
   const file = path.join(ROOT, rel);
@@ -82,7 +96,7 @@ async function png(markup: string, alpha = true): Promise<Buffer> {
 }
 
 /**
- * For the web icons and the email header: the palette encoding of `full`, unless it changes a pixel (a palette
+ * For the web icons: the palette encoding of `full`, unless it changes a pixel (a palette
  * holds 256 colours). The Play icon keeps `full`, because its listing needs 32-bit colour.
  */
 async function paletted(full: Buffer): Promise<Buffer> {
@@ -165,8 +179,12 @@ async function writeIcons() {
   write('packages/web/public/icons/icon-maskable-512.png', await paletted(await png(svg(512, 512, flag(MAIN, GROUND, 512, 0.56), { ground: AQUA }))));
   write('packages/web/public/favicon.ico', ico(await Promise.all([16, 32, 48].map(async (size) => ({ size, data: await small(size) })))));
 
-  // Email header, a 2x band: the name on the band's middle line, its pole on the 32 px text margin of the email.
-  write('public/icons/email-header.png', await paletted(await png(svg(1200, 176, nameArt(colors, false, 0.7, 66, 38), { ground: GROUND }))));
+  // Email header: aqua cloth with the name in one dark ink, clear below the wave, so it sits on a light and a dark
+  // card. email-header.png stays in the folder untouched: mails already delivered load it.
+  const ink = { text: { primary: GROUND }, brand: { nameFlag: GROUND } };
+  // Always the palette encoding: its soft edges need more than 256 colours, which halving the download is worth.
+  const header = svg(1200, 264, pathEl(AQUA, headerCloth()) + nameArt(ink, false, 1.02, 56, 26));
+  write('public/icons/email-header-2.png', await sharp(Buffer.from(header)).png({ palette: true, compressionLevel: 9, effort: 10, quality: 100 }).toBuffer());
 }
 
 // ── Graphics that hold sentences ─────────────────────────────────────

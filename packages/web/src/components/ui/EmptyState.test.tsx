@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PICTURES, PICTURE_LOW_WINDOW, pictureSlot, pictureSlotSmall } from '@festie/shared/illustrations';
 import EmptyState from './EmptyState';
 import '@/test-a11y';
 
@@ -21,16 +24,25 @@ describe('EmptyState', () => {
     expect(screen.getByText('Add a location to see it here.')).toHaveClass('text-pretty');
   });
 
-  it('compact drops the illustration and the 200px floor but keeps the icon', () => {
-    const { container } = render(<EmptyState title="No meeting points yet" illustration="emptyList" compact />);
-    expect(container.querySelector('.empty-state-illustration')).not.toBeInTheDocument();
-    expect(container.querySelector('svg')).toBeInTheDocument();
+  it('compact shows the words, the button and the alert, with no drawing and no 200px floor', () => {
+    const { container } = render(
+      <EmptyState title="Couldn't load polls" description="Try again." illustration="loadError" compact cta={{ label: 'Retry', onClick: vi.fn() }} />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load polls");
+    expect(screen.getByText('Try again.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(container.querySelector('.empty-state-illustration, svg, img')).toBeNull();
     expect(container.firstElementChild).toHaveClass('min-h-0');
     expect(container.firstElementChild).not.toHaveClass('min-h-[200px]');
   });
 
+  it("compact keeps a caller's own icon", () => {
+    render(<EmptyState title="No activity yet" compact icon={<span data-testid="empty-icon" />} />);
+    expect(screen.getByTestId('empty-icon')).toBeInTheDocument();
+  });
+
   it('keeps the illustration and the 200px floor by default', () => {
-    const { container } = render(<EmptyState title="No picks yet" illustration="emptyList" />);
+    const { container } = render(<EmptyState title="No picks yet" illustration="picks" />);
     expect(container.querySelector('.empty-state-illustration')).toBeInTheDocument();
     expect(container.firstElementChild).toHaveClass('min-h-[200px]');
   });
@@ -123,37 +135,33 @@ describe('EmptyState', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
-  it('reserves the shared 160 by 112 slot, draws the art once its chunk loads and keeps an icon fallback', async () => {
-    const { container } = render(
-      <EmptyState title="Empty" illustration="emptyList" icon={<span data-testid="empty-icon" />} />,
-    );
+  it('hides the slot from screen readers and leaves its size to the stylesheet, which holds the two shared slots', () => {
+    const { container } = render(<EmptyState title="Empty" illustration="picks" />);
     const slot = container.querySelector('.empty-state-illustration');
-    expect(slot).toHaveStyle({ width: '160px', height: '112px' });
     expect(slot).toHaveAttribute('aria-hidden', 'true');
-    const img = await waitFor(() => {
-      const el = container.querySelector('img');
-      expect(el).not.toBeNull();
-      return el as HTMLImageElement;
-    });
-    expect(img).toHaveAttribute('alt', '');
-    expect(img.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
-    expect(container.querySelector('.empty-state-fallback-icon')).toContainElement(screen.getByTestId('empty-icon'));
-  });
-
-  it('falls back to a default icon when an illustration has no icon prop', () => {
-    const { container } = render(<EmptyState title="Empty" illustration="emptyList" />);
-    expect(container.querySelector('.empty-state-fallback-icon svg')).not.toBeNull();
+    // An inline size would beat the media rule.
+    expect(slot).not.toHaveAttribute('style');
+    const css = readFileSync(join(__dirname, '../../styles/theme.css'), 'utf8');
+    const size = (s: { width: number; height: number }) => String.raw`\.empty-state-illustration \{\s*width: ${s.width}px;\s*height: ${s.height}px;\s*\}`;
+    expect(css).toMatch(new RegExp(`^${size(pictureSlot)}`, 'm'));
+    expect(css).toMatch(new RegExp(String.raw`@media \(max-height: ${PICTURE_LOW_WINDOW}px\) \{\s*${size(pictureSlotSmall)}`));
   });
 
   it.each([
-    ['offline', '#ffb020'],
-    ['loadError', '#00e8d0'],
-  ] as const)('draws the %s accent from the tokens', async (illustration, accent) => {
+    ['picks', 'picks', 'fill-accent-aqua'],
+    ['notFound', 'notFound', 'fill-accent-aqua'],
+    ['offline', 'offline', 'fill-accent-amber'],
+    ['loadError', 'offline', 'fill-accent-amber'],
+  ] as const)('draws %s as the %s picture in the theme colours once its chunk loads', async (illustration, picture, flagFill) => {
     const { container } = render(<EmptyState title="Empty" illustration={illustration} />);
-    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
-    const src = decodeURIComponent(container.querySelector('img')?.getAttribute('src') ?? '');
-    expect(src).toContain(accent);
-    expect(src).not.toContain('currentAccent');
+    await waitFor(() => expect(container.querySelector('svg')).not.toBeNull());
+    const { quiet, ink, flag } = PICTURES[picture];
+    const drawn = [...container.querySelectorAll('path')].map((p) => [p.getAttribute('d'), p.getAttribute('class'), p.getAttribute('fill-opacity')]);
+    expect(drawn).toEqual([
+      ...(quiet ? [[quiet, 'fill-text-primary', '0.3']] : []),
+      ...(ink ? [[ink, 'fill-text-primary', null]] : []),
+      [flag, flagFill, null],
+    ]);
   });
 });
 
@@ -167,29 +175,17 @@ describe('EmptyState illustration chunk unavailable', () => {
     const { container, unmount } = render(<Fresh title="Offline" description="Try later." illustration="offline" />);
     expect(screen.getByText('Offline')).toBeInTheDocument();
     expect(screen.getByText('Try later.')).toBeInTheDocument();
-    expect(container.querySelector('.empty-state-illustration')).toHaveStyle({ width: '160px', height: '112px' });
     await new Promise((r) => setTimeout(r, 20));
-    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.empty-state-illustration')).toBeEmptyDOMElement();
     unmount();
     vi.doUnmock('@festie/shared/illustrations');
     vi.resetModules();
   });
 });
 
-describe('EmptyState ghost row', () => {
-  it.each([
-    ['crew', ['Your friend', 'Picks and plans in one place']],
-    ['inbox', ['Notifications']],
-  ] as const)('draws the %s ghost row with product labels and no illustration', (kind, labels) => {
-    const { container } = render(<EmptyState title="Empty" ghostRow={kind} illustration="emptyList" />);
-    const row = screen.getByTestId('ghost-row');
-    for (const label of labels) expect(row).toHaveTextContent(label);
-    for (const pill of ['Must', 'Want', 'Maybe', 'Member']) expect(row).not.toHaveTextContent(pill);
-    expect(container.querySelector('.empty-state-illustration')).not.toBeInTheDocument();
-  });
-
+describe('EmptyState with a picture', () => {
   it('has no structural a11y violations', async () => {
-    const { container } = render(<EmptyState title="No picks yet" description="Browse." ghostRow="crew" />);
+    const { container } = render(<EmptyState title="No picks yet" description="Browse." illustration="picks" />);
     await expect(container).toBeAccessible();
   });
 });

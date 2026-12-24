@@ -4,7 +4,6 @@ import type { WrapCard } from '@festie/shared/types';
 
 vi.mock('motion/react', () => ({
   useReducedMotion: () => true,
-  motion: { span: (p: Record<string, unknown>) => <span data-testid="confetti-piece" {...{ className: p.className as string }} /> },
 }));
 
 import WrapCarousel, { DESKTOP_POSTER_WIDTH, SIDE_SCALE, desktopPosterWidth, sideOverlap } from './WrapCarousel';

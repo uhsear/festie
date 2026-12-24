@@ -29,7 +29,7 @@ import PriorityIcon from '../components/ui/PriorityIcon';
 import CrewPlanSkeleton from '../components/ui/skeletons/CrewPlanSkeleton';
 import { Card } from '../components/ui/Card';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import { Check, MapPin, Home, CalendarClock, Users, ArrowLeft, Sparkles, Vote, Navigation } from 'lucide-react';
+import { Check, MapPin, Home, CalendarClock, ArrowLeft, Sparkles, Vote, Navigation } from 'lucide-react';
 
 // The plan renders from the persisted cache first (useCrewHub reads the stores),
 // then refreshes statuses, meeting points and polls. It shows the user's crew of the
@@ -74,7 +74,7 @@ function CrewPlanInner() {
     return (
       <Gate>
         <EmptyState
-          icon={<Users className="w-12 h-12" aria-hidden="true" />}
+          illustration="loadError"
           title="Couldn't load your crew"
           description={crewError ?? 'Check your connection, then try again.'}
           cta={{ label: 'Try again', onClick: retryCrew }}
@@ -87,7 +87,7 @@ function CrewPlanInner() {
     return (
       <Gate>
         <EmptyState
-          icon={<Users className="w-12 h-12" aria-hidden="true" />}
+          illustration="offline"
           title="Joining when you're back online"
           description="Your join is saved on this device. The crew opens once you reconnect."
         />
@@ -100,7 +100,7 @@ function CrewPlanInner() {
     return (
       <Gate>
         <EmptyState
-          icon={<Users className="w-12 h-12" aria-hidden="true" />}
+          illustration="crew"
           title={forFestival?.title ?? 'No crew yet'}
           description={forFestival?.description ?? 'Make a crew or join one with a code to plan together.'}
           cta={{ label: 'Create or join a crew', onClick: () => navigate({ to: '/crew' }) }}

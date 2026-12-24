@@ -492,7 +492,7 @@ describe('MeetingPointsTab', () => {
     expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
   });
 
-  it('labels the list and draws its empty state in the compact icon style, like Activity below', () => {
+  it('labels the list and draws its empty state as words, with no picture', () => {
     const { container } = render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
     expect(screen.getByRole('heading', { name: 'Meeting points' })).toHaveClass('uppercase');
     expect(screen.getByText('No meeting points yet')).toBeInTheDocument();

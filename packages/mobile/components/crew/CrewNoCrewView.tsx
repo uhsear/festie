@@ -67,7 +67,8 @@ export default function CrewNoCrewView({
       automaticallyAdjustKeyboardInsets
     >
       <EmptyState
-        ghostRow="crew"
+        illustration="crew"
+        smallPicture
         title="No crew yet"
         message="Plan with your friends. Make a crew, or join one with a code."
       />
