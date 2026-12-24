@@ -67,11 +67,16 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
   const enrichAuditEntries = async (rows: any[]) => {
     const actorIds = [...new Set<string>(rows.map((r: any) => r.actorId).filter(Boolean))];
     const users: Map<string, any> = await stores.users.getByIds(actorIds);
-    // A row about an organization carries its id only; the admin reads the name.
-    const organizationIds = [
-      ...new Set<string>(rows.filter((r: any) => r.targetType === 'organization' && r.targetId && !r.details?.name).map((r: any) => r.targetId)),
+    // A row about an organization or a festival can carry its id only; the admin reads the name.
+    const namelessIds = (types: string[]) => [
+      ...new Set<string>(rows.filter((r: any) => types.includes(r.targetType) && r.targetId && !r.details?.name).map((r: any) => r.targetId)),
     ];
+    const organizationIds = namelessIds(['organization']);
     const organizationNames = organizationIds.length > 0 ? await stores.organizations.namesByIds(organizationIds) : new Map<string, string>();
+    // The generic middleware names the type after the route: 'festivals' for a save, 'import-lineup' for an import.
+    const festivalTypes = ['festival', 'festivals', 'import-lineup'];
+    const festivalIds = namelessIds(festivalTypes);
+    const festivalNames = festivalIds.length > 0 ? await stores.festivals.namesByIds(festivalIds) : new Map<string, string>();
     return rows.map((row: any) => ({
       ...row,
       actorUsername: users.get(row.actorId)?.username || row.actorId,
@@ -82,6 +87,7 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
           : row.details?.targetUsername ||
             row.details?.name ||
             (row.targetType === 'organization' && organizationNames.get(row.targetId)) ||
+            (festivalTypes.includes(row.targetType) && festivalNames.get(row.targetId)) ||
             `${row.targetType} ${row.targetId ?? ''}`.trim(),
     }));
   };
