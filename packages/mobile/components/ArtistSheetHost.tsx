@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { Ionicons } from '@expo/vector-icons';
 import { useSegments } from 'expo-router';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { useFestivalDataStore } from '@festie/shared/stores';
@@ -16,6 +15,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { priorityColor } from '../lib/priorityColor';
 import { PRIORITY_BUTTONS } from '../lib/prioritySymbol';
+import PriorityIcon from './PriorityIcon';
 import AppPressable from './AppPressable';
 import ArtistLinkPill from './ArtistLinkPill';
 import Avatar from './Avatar';
@@ -92,7 +92,7 @@ function InterestPickRow({ entryId, name }: { entryId: string; name: string }) {
             accessibilityState={{ selected: active }}
             accessibilityLabel={`${option.label}, ${name}`}
           >
-            <Ionicons name={option.icon} size={t.iconSize.sm} color={active ? (outline ? accent : activeInk) : t.colors.text.muted} />
+            <PriorityIcon priority={option.value} size={t.iconSize.sm} color={active ? (outline ? accent : activeInk) : t.colors.text.muted} filled={active} />
             <Text
               style={[pickStyles.priorityText, active && { color: activeInk }]}
               maxFontSizeMultiplier={PICK_FONT_SCALE}

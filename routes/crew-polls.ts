@@ -217,11 +217,19 @@ export default function createCrewPollRoutes(deps: RouteDeps) {
         if (!(await stores.polls.markNudged(pollId)))
           return sendError(res, 409, 'A reminder was already sent for this poll.', ErrorCodes.CONFLICT);
 
+        // Only the push skips the author's blockers. The answer and the count stay the same,
+        // so the sender cannot tell who blocked them.
+        const blockers = await stores.moderation.blockerIds(poll.created_by).catch((err: Error) => {
+          log.warn('poll reminder block lookup failed', { crewId, pollId, error: err.message });
+          return [] as string[];
+        });
+        const hidden = new Set(blockers);
+
         // The reminder is already marked sent, so the push runs after the response, as the nudge route does.
         void Promise.resolve(
           crewNotify?.toUsers({
             crewId,
-            userIds,
+            userIds: userIds.filter((id: string) => !hidden.has(id)),
             actorId: userId,
             text: `${req.user.username} is waiting for your vote: ${truncate(poll.question, 80)}`,
           }),

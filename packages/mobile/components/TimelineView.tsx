@@ -51,7 +51,7 @@ import { useNow } from '../hooks/useNow';
 import { useFade, useNowIndicator, type TimeBounds } from '../hooks/useNowIndicator';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useQuickPick } from '../hooks/useQuickPick';
-import { priorityIconName } from '../lib/prioritySymbol';
+import PriorityIcon from './PriorityIcon';
 import { TAB_ROLE } from '../lib/tabRole';
 import { offsetAtSameHour, type DayGrid } from '../lib/timelineDayOffset';
 import AppPressable from './AppPressable';
@@ -557,7 +557,7 @@ const StageColumn = memo(function StageColumn({
                       </Text>
                     ) : null}
                     {myPick && pickColor ? (
-                      <Ionicons name={priorityIconName(myPick)} size={t.iconSize.xs} color={pickColor} />
+                      <PriorityIcon priority={myPick} size={t.iconSize.xs} color={pickColor} filled />
                     ) : null}
                   </View>
                 ) : null}

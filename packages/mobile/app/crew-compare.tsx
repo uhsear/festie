@@ -24,7 +24,7 @@ import { safeStageColor } from '../lib/stageColor';
 import { ensureStageTextContrast } from '../lib/stageTextContrast';
 import { useHaptics } from '../hooks/useHaptics';
 import { compareMinCellW, fitCompareColumns, isWideCompare, nextRowHeights, TWO_PANE_W } from '../lib/compareColumns';
-import { priorityIconName } from '../lib/prioritySymbol';
+import PriorityIcon from '../components/PriorityIcon';
 import AppPressable from '../components/AppPressable';
 import Avatar from '../components/Avatar';
 import EmptyState from '../components/EmptyState';
@@ -540,10 +540,11 @@ export default function CrewCompareScreen() {
                                 },
                               ]}
                             >
-                              <Ionicons
-                                name={priorityIconName(p)}
+                              <PriorityIcon
+                                priority={p}
                                 size={t.iconSize.xs}
                                 color={p === 'must' ? t.colors.priority.must : t.colors.text.onLightAccent}
+                                filled
                               />
                               <Text
                                 style={[styles.pillText, p === 'must' && { color: t.colors.text.primary }]}

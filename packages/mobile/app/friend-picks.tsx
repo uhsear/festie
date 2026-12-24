@@ -24,7 +24,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { setReturnTo } from '../lib/returnTo';
 import { safeStageColor } from '../lib/stageColor';
 import { ensureStageTextContrast } from '../lib/stageTextContrast';
-import { priorityIconName } from '../lib/prioritySymbol';
+import PriorityIcon from '../components/PriorityIcon';
 import AppPressable from '../components/AppPressable';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
@@ -363,7 +363,7 @@ export default function FriendPicksScreen() {
           <View style={styles.meta}>
             {marks.map((m) => (
               <View key={m.label} style={styles.markItem}>
-                <Ionicons name={priorityIconName(m.priority)} size={t.iconSize.compact} color={t.colors.text.secondary} />
+                <PriorityIcon priority={m.priority} size={t.iconSize.compact} color={t.colors.text.secondary} filled />
                 <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {`${m.label}: ${PRIORITY_SYMBOLS[m.priority].label}`}
                 </Text>

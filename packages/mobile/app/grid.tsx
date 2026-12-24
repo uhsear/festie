@@ -74,7 +74,7 @@ import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE, type To
 import { safeStageColor } from '../lib/stageColor';
 import { fitStageColumns, MULTI_COLUMN_W } from '../lib/compareColumns';
 import { cellTitleLines, microLineHeight } from '../lib/gridCellText';
-import { priorityIconName } from '../lib/prioritySymbol';
+import PriorityIcon from '../components/PriorityIcon';
 import { useNow } from '../hooks/useNow';
 import { useFirstShow } from '../hooks/useNowIndicator';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -1088,7 +1088,7 @@ const GridColumn = memo(function GridColumn({
                       {clashMinutes(mark.overlapMin)}
                     </Text>
                   ) : null}
-                  {pick ? <Ionicons name={priorityIconName(pick)} size={t.iconSize.xs} color={cellColor} aria-hidden /> : null}
+                  {pick ? <PriorityIcon priority={pick} size={t.iconSize.xs} color={cellColor} filled /> : null}
                 </View>
               ) : null}
             </View>

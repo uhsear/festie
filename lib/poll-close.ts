@@ -93,7 +93,7 @@ export function createPollCloser({ stores, emitter, crewNotify, createOpaqueId, 
     }
 
     try {
-      crewNotify?.queue({ crewId, actorId, kind: 'poll', text });
+      crewNotify?.queue({ crewId, actorId, authorId: poll.created_by, kind: 'poll', text });
     } catch (err: any) {
       log.warn('poll close push failed', { error: err.message, pollId: poll.id });
     }

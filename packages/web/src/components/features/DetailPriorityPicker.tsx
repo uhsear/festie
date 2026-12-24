@@ -1,11 +1,10 @@
 import { useId } from 'react';
-import type { LucideIcon } from 'lucide-react';
 import { useFestivalReadOnly, usePickSync } from '@festie/shared/hooks';
 import { Priority } from '@festie/shared/types';
 import { PRIORITY_SYMBOLS, SET_SHEET_COPY } from '@festie/shared/constants';
 import { popPick } from '../../lib/flip';
 import { cn } from '../../lib/utils';
-import { priorityLucide } from '../ui/PriorityIcon';
+import PriorityIcon from '../ui/PriorityIcon';
 import { PendingClock } from './SetPickControl';
 
 interface Props {
@@ -15,13 +14,13 @@ interface Props {
   onPriorityClick: (priority: Priority | null) => Promise<void>;
 }
 
-// Icons and labels come from the shared PRIORITY_SYMBOLS set, so the same
+// Labels come from the shared PRIORITY_SYMBOLS set, so the same
 // concept renders identically across cards, grid, picks and this panel.
 // Tapping the active option clears the pick; "Remove pick" repeats that as text.
-const priorityOptions: Array<{ value: Priority; Icon: LucideIcon; label: string; short: string }> = [
-  { value: 'must', Icon: priorityLucide('must'), label: PRIORITY_SYMBOLS.must.label, short: PRIORITY_SYMBOLS.must.short },
-  { value: 'want-to-see', Icon: priorityLucide('want-to-see'), label: PRIORITY_SYMBOLS['want-to-see'].label, short: PRIORITY_SYMBOLS['want-to-see'].short },
-  { value: 'maybe', Icon: priorityLucide('maybe'), label: PRIORITY_SYMBOLS.maybe.label, short: PRIORITY_SYMBOLS.maybe.short },
+const priorityOptions: Array<{ value: Priority; label: string; short: string }> = [
+  { value: 'must', label: PRIORITY_SYMBOLS.must.label, short: PRIORITY_SYMBOLS.must.short },
+  { value: 'want-to-see', label: PRIORITY_SYMBOLS['want-to-see'].label, short: PRIORITY_SYMBOLS['want-to-see'].short },
+  { value: 'maybe', label: PRIORITY_SYMBOLS.maybe.label, short: PRIORITY_SYMBOLS.maybe.short },
 ];
 
 // Selected state mirrors SetPickControl so the same concept reads identically in both places.
@@ -50,7 +49,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
     return (
       <div data-testid="pick-controls" className="flex items-center gap-2 text-text-primary">
         <span className="sr-only">Your pick:</span>
-        <chosen.Icon className={cn('w-5 h-5', chosen.value === 'must' && 'text-priority-must')} fill="currentColor" aria-hidden="true" />
+        <PriorityIcon priority={chosen.value} className={cn('w-5 h-5', chosen.value === 'must' && 'text-priority-must')} filled />
         <span>{chosen.label}</span>
       </div>
     );
@@ -61,7 +60,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
       Your pick
     </span>
     <div role="group" aria-labelledby={titleId} className="flex gap-4">
-      {priorityOptions.map(({ value: p, Icon, label, short }) => {
+      {priorityOptions.map(({ value: p, label, short }) => {
         const active = myPick === p;
         const isThisBusy = priorityBusy === p;
         // The active chip stays enabled-looking (aria-disabled) so its fill survives a busy save.
@@ -85,10 +84,10 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
             }}
           >
             {/* Fill the glyph when active, as SetCard's active priority buttons do. */}
-            <Icon
+            <PriorityIcon
+              priority={p}
               className={cn('w-5 h-5 mx-auto', active && p === 'must' && 'text-priority-must')}
-              fill={active ? 'currentColor' : 'none'}
-              aria-hidden="true"
+              filled={active}
             />
             <div className="text-[length:var(--font-size-12)] font-bold mt-1 uppercase tracking-[0.5px]">{short}</div>
             {active && pending && <PendingClock state={pending} className="top-1.5 right-1.5" />}

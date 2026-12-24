@@ -981,6 +981,20 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(stored().at(-1)!.body).toEqual(bulk.body);
   });
 
+  it('keeps a queued status position, with its time, when the next status has none', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const mine = { clientId: 'status-me', type: 'api' as const, url: '/crews/c1/status', method: 'PUT' };
+    const lostAt = '2026-12-05T20:00:00.000Z';
+    const next = { status: 'at-stage', note: 'Main', capturedAt: '2026-12-05T21:00:00.000Z' };
+    await act(async () => {
+      await queue().queueMutation({ ...mine, body: { status: 'lost', position: { lat: 1, lng: 2 }, capturedAt: lostAt } });
+      await queue().queueMutation({ ...mine, body: next, idempotencyKey: 'key-2' });
+    });
+    expect(stored()).toEqual([
+      expect.objectContaining({ body: { ...next, position: { lat: 1, lng: 2, capturedAt: lostAt } }, idempotencyKey: 'key-2:position' }),
+    ]);
+  });
+
   it('keeps a queued rating note when the stars change, and drops it with a delete', async () => {
     const { queue, stored } = await mountQueue(backend);
     const rate = { clientId: 'rate-s1', type: 'api' as const, url: '/ratings/s1' };

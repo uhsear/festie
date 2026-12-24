@@ -48,7 +48,10 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
  * leads with a product visual (a miniature of the picks/schedule surface); the
  * remaining slides show one picture of the empty-state family.
  */
-/** The picture on the crew and reminder slides, larger than an empty state's because it has the hero region to itself. */
+/** Each slide's picture. The plan slide draws it only in a low window; elsewhere it shows the card. */
+const SLIDE_PICTURES = { plan: 'picks', crew: 'crew', reminders: 'alerts' } as const;
+
+/** A slide picture, larger than an empty state's because it has the hero region to itself. */
 const SLIDE_PICTURE = { width: 240, height: 168 } as const;
 
 /**
@@ -85,6 +88,7 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
   };
 
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const lowWindow = screenHeight < PICTURE_LOW_WINDOW;
   const previousWidth = useRef(screenWidth);
 
   // Cold install: the list may not be cached yet.
@@ -212,6 +216,8 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
 
   const renderSlide = (slideKey: 'plan' | 'crew' | 'reminders') => {
     const slide = ONBOARDING_SLIDES_SHARED.find((s) => s.key === slideKey)!;
+    // On a short phone the card pushes the slide's words below the fold, so the picks picture stands in for it.
+    const showCard = slideKey === 'plan' && !lowWindow;
     return (
       <>
         {/* Upper region. The product card (slide 1) anchors high — it has
@@ -219,13 +225,13 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
             center in the region instead: a small visual pinned to the top
             of a mostly-empty screen reads as unfinished. */}
         {!largeText && (
-          <View style={[styles.hero, slideKey !== 'plan' && styles.heroCentered]}>
-            {slideKey === 'plan' ? (
+          <View style={[styles.hero, !showCard && styles.heroCentered]}>
+            {showCard ? (
               <IntroLineup />
             ) : (
               <Picture
-                name={slideKey === 'crew' ? 'crew' : 'alerts'}
-                size={screenHeight < PICTURE_LOW_WINDOW ? pictureSlot : SLIDE_PICTURE}
+                name={SLIDE_PICTURES[slideKey]}
+                size={lowWindow ? pictureSlot : SLIDE_PICTURE}
               />
             )}
           </View>

@@ -65,6 +65,7 @@ import { setReturnTo } from '../../lib/returnTo';
 import { chunkCells, useColumns } from '../../lib/columns';
 import { returnedPick } from '../../lib/settle';
 import { CONCEPT_IONICON } from '../../lib/conceptIcons';
+import PriorityIcon from '../../components/PriorityIcon';
 import ScreenHeader from '../../components/ScreenHeader';
 import StaleRow from '../../components/StaleRow';
 import EmptyState from '../../components/EmptyState';
@@ -106,8 +107,6 @@ type Row =
 type SetRow = Extract<Row, { kind: 'set' }>;
 /** A list row as drawn: on a wide screen, neighbouring sets share one. */
 type GridRow = Row | { kind: 'cells'; key: string; items: SetRow[] };
-
-const colorOf = (t: Parameters<typeof priorityColor>[0], p?: Priority) => (p ? priorityColor(t, p) : undefined);
 
 const SCROLL_TOP_THRESHOLD = 520;
 
@@ -609,7 +608,7 @@ function PicksScreen() {
             accessibilityState={{ expanded: !item.collapsed }}
             accessibilityLabel={`${item.label}, ${item.count} pick${item.count === 1 ? '' : 's'}`}
           >
-            {item.priority ? <View style={[styles.dot, { backgroundColor: colorOf(t, item.priority) }]} /> : null}
+            {item.priority ? <PriorityIcon priority={item.priority} size={t.iconSize.sm} color={priorityColor(t, item.priority)} filled /> : null}
             <Text style={styles.dayLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
               {item.label}
             </Text>
@@ -625,7 +624,7 @@ function PicksScreen() {
       if (item.kind === 'subgroup') {
         return (
           <View style={styles.sectionHeader} accessibilityRole="header">
-            {item.priority ? <View style={[styles.dot, { backgroundColor: colorOf(t, item.priority) }]} /> : null}
+            {item.priority ? <PriorityIcon priority={item.priority} size={t.iconSize.sm} color={priorityColor(t, item.priority)} filled /> : null}
             <Text style={styles.sectionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {item.label}
             </Text>

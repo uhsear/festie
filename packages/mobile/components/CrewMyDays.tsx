@@ -1,6 +1,6 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { View, Text, useWindowDimensions } from 'react-native';
-import { useCrewStore, useUIStore } from '@festie/shared/stores';
+import { retryCrewDays, useCrewStore, useUIStore } from '@festie/shared/stores';
 import { useCrewDaysIndex } from '@festie/shared/hooks';
 import { myDaysPayload, formatDayChip, dayShortLabel } from '@festie/shared/utils';
 import type { CrewDayAnswer, FestivalDay } from '@festie/shared/types';
@@ -31,11 +31,14 @@ export default function CrewMyDays({ crewId, myUserId, days, columnWidth }: Crew
   const styles = useStyles();
   const index = useCrewDaysIndex();
   const setMyDays = useCrewStore((s) => s.setMyDays);
+  const daysLoaded = useCrewStore((s) => s.crewDaysLoaded);
   const largeText = useLargeText();
   const windowWidth = useWindowDimensions().width;
   const width = columnWidth ?? windowWidth;
   // Beside the day, 'Not going' is cut on a narrow screen or at large text.
   const stacked = largeText || width < 375;
+
+  useEffect(() => (daysLoaded ? undefined : retryCrewDays(crewId)), [daysLoaded, crewId]);
 
   const choose = useCallback(
     (dayIndex: number, current: CrewDayAnswer | undefined, picked: Choice) => {
@@ -50,8 +53,11 @@ export default function CrewMyDays({ crewId, myUserId, days, columnWidth }: Crew
 
   // Every day shows the same three words, so the spoken label names the day.
   const dayOptions = useMemo(
-    () => days.map((day) => OPTIONS.map((option) => ({ ...option, a11yLabel: `${option.label}, ${formatDayChip(day).label}` }))),
-    [days],
+    () =>
+      days.map((day) =>
+        OPTIONS.map((option) => ({ ...option, a11yLabel: `${option.label}, ${formatDayChip(day).label}`, disabled: !daysLoaded })),
+      ),
+    [days, daysLoaded],
   );
 
   if (days.length === 0) return null;

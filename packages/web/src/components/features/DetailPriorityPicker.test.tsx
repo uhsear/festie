@@ -163,6 +163,14 @@ describe('DetailPriorityPicker', () => {
     }
   });
 
+  it('fills only the mark of the chosen option', () => {
+    render(<DetailPriorityPicker {...defaultProps} myPick="want-to-see" />);
+    const fill = (label: string) => screen.getByLabelText(label).querySelector('svg')?.getAttribute('fill');
+    expect(fill('Want to See')).toBe('currentColor');
+    expect(fill('Must See')).toBe('none');
+    expect(fill('Maybe')).toBe('none');
+  });
+
   it('shows the short label visibly and keeps the long label for screen readers', () => {
     render(<DetailPriorityPicker {...defaultProps} />);
     const must = screen.getByLabelText('Must See');

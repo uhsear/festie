@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { PRIORITY_LABELS, INTRO_LINEUP_COPY } from '@festie/shared/constants';
 import {
   INTRO_INITIAL_PICKS,
@@ -11,6 +12,7 @@ import {
 import type { IntroPicks } from '@festie/shared/utils';
 import AppPressable from './AppPressable';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import PriorityIcon from './PriorityIcon';
 
 /** A scripted miniature Friday card. Pressing a set cycles its priority; overlapping picks draw one clash line. */
 export default function IntroLineup() {
@@ -43,7 +45,11 @@ export default function IntroLineup() {
             accessibilityLabel={`${set.artist}, ${set.time}, ${label}`}
             style={styles.row}
           >
-            <View style={[styles.dot, { backgroundColor: pick ? priorityColor[pick] : t.colors.text.muted }]} />
+            {pick ? (
+              <PriorityIcon priority={pick} size={t.iconSize.compact} color={priorityColor[pick]} filled />
+            ) : (
+              <Ionicons name="add" size={t.iconSize.compact} color={t.colors.text.muted} />
+            )}
             <Text style={styles.artist}>{set.artist}</Text>
             <Text style={styles.time}>{set.time}</Text>
             <Text style={[styles.label, { color: pick ? priorityColor[pick] : t.colors.text.muted }]}>{label}</Text>
@@ -89,7 +95,6 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     backgroundColor: t.colors.bg.card,
   },
-  dot: { width: 10, height: 10, borderRadius: 5 },
   artist: { ...typeStyle('label'), flex: 1, color: t.colors.text.primary },
   time: { ...typeStyle('caption'), color: t.colors.text.muted },
   label: { ...typeStyle('caption'), width: 80 },

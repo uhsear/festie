@@ -1,4 +1,5 @@
-import { useCrewStore } from '@festie/shared/stores/crewStore';
+import { useEffect } from 'react';
+import { retryCrewDays, useCrewStore } from '@festie/shared/stores/crewStore';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useCrewDaysIndex } from '@festie/shared/hooks';
 import { formatDayChip, myDaysPayload } from '@festie/shared/utils';
@@ -19,6 +20,10 @@ export default function MyDaysCard({ currentUserId }: { currentUserId: string })
   const festival = useFestivalStore((s) => s.currentFestival);
   const days = useFestivalStore((s) => s.days);
   const index = useCrewDaysIndex();
+  const daysLoaded = useCrewStore((s) => s.crewDaysLoaded);
+  const crewId = crew?.id;
+
+  useEffect(() => (daysLoaded || !crewId ? undefined : retryCrewDays(crewId)), [daysLoaded, crewId]);
 
   if (!crew || !festival || festival.id !== crew.festivalId || days.length === 0) return null;
 
@@ -54,9 +59,10 @@ export default function MyDaysCard({ currentUserId }: { currentUserId: string })
                   key={o.answer}
                   type="button"
                   aria-pressed={current === o.answer}
+                  disabled={!daysLoaded}
                   onClick={() => choose(dayIndex, o.answer)}
                   className={cn(
-                    'min-h-11 px-3 rounded-full border text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
+                    'min-h-11 px-3 rounded-full border text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua disabled:opacity-40 disabled:cursor-not-allowed',
                     current === o.answer
                       ? 'border-accent-aqua bg-accent-aqua/15 text-text-primary'
                       : 'border-border-light text-text-secondary',

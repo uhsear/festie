@@ -1,7 +1,9 @@
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 import type { PersistedClient, PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
-import type { QueryClient } from '@tanstack/react-query';
+import { replaceEqualDeep, type QueryClient } from '@tanstack/react-query';
 import { fetchMeetingPoints, useAuthStore, type CrewMeetingPoint } from '@festie/shared';
+import { useCrewStore } from '@festie/shared/stores/crewStore';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import {
   beginInFlight,
   endInFlight,
@@ -46,6 +48,7 @@ const MAX_AGE = 1000 * 60 * 60 * 24; // 24h
  *   ['polls', crewId]            — PollsTab + crew.tsx open-poll badge
  *   ['expenses', crewId]         — ExpensesTab
  *   ['expense-balances', crewId] — ExpensesTab + crew.tsx unsettled badge
+ *   ['settlement-plan', crewId]  — ExpensesTab
  *   ['crew-activity', crewId]    — ActivityTab
  * Anything else (auth, lineup, ratings, …) is intentionally NOT persisted.
  */
@@ -58,9 +61,60 @@ const PERSISTED_KEY_ROOTS = new Set<string>([
   'crew-activity',
 ]);
 
+/**
+ * "Download for offline" and the Now page load meeting points into the crew store only. Without this copy,
+ * an older saved list that nobody is reading would hide them offline.
+ */
+function refreshSavedMeetingPoints(qc: QueryClient, crewId: string, points: CrewMeetingPoint[]): void {
+  const queryKey = ['meeting-points', crewId];
+  const query = qc.getQueryCache().find<CrewMeetingPoint[]>({ queryKey });
+  const saved = query?.state.data;
+  // A list on screen refetches by itself.
+  if (!saved || query.getObserversCount() > 0) return;
+  // The server does not know a queued row yet; after the drain the next load replaces it.
+  if (useUIStore.getState().pendingSync > 0 && saved.some((p) => p._optimistic)) return;
+  if (replaceEqualDeep(saved, points) === saved) return;
+  // Always stale, so Meet still asks the server when there is signal.
+  qc.setQueryData(queryKey, points, { updatedAt: 0 });
+}
+
+/**
+ * How long saved crew lists live. They outlast their last reader by MAX_AGE: a query the cache
+ * collects also leaves storage. They go at once when the user is no longer in the crew.
+ * Meeting points that the crew store loads replace an older saved list.
+ * Call it before the snapshot is restored. Returns the unsubscribe.
+ */
+export function manageSavedCrewData(qc: QueryClient): () => void {
+  for (const root of PERSISTED_KEY_ROOTS) qc.setQueryDefaults([root], { gcTime: MAX_AGE });
+  return useCrewStore.subscribe((state, prev) => {
+    // Only loadMeetingPoints changes the rows and their status together. An edit (an ended poll, "I'll be there")
+    // changes the rows alone, and the store may hold fewer of them than the saved list.
+    const loaded =
+      state.meetingPoints !== prev.meetingPoints &&
+      state.sectionStatus !== prev.sectionStatus &&
+      state.sectionStatus.meetingPoints === 'loaded';
+    if (loaded && state.activeCrew) refreshSavedMeetingPoints(qc, state.activeCrew.id, state.meetingPoints);
+    if (state.crews === prev.crews && state.activeCrew === prev.activeCrew) return;
+    const held = new Set([...state.crews, state.activeCrew].map((c) => c?.id));
+    for (const crew of [...prev.crews, prev.activeCrew]) {
+      if (!crew || held.has(crew.id)) continue;
+      for (const root of PERSISTED_KEY_ROOTS) qc.removeQueries({ queryKey: [root, crew.id] });
+    }
+  });
+}
+
+/** The points "Download for offline" put in the crew store. An empty list there can also mean "never loaded". */
+function downloadedMeetingPoints(crewId: string): CrewMeetingPoint[] | undefined {
+  const points = useCrewStore.getState().meetingPoints.filter((p) => p.crew_id === crewId);
+  return points.length > 0 ? points : undefined;
+}
+
 export const meetingPointsQuery = (crewId: string) => ({
   queryKey: ['meeting-points', crewId] as const,
   queryFn: (): Promise<CrewMeetingPoint[]> => fetchMeetingPoints(crewId),
+  initialData: () => downloadedMeetingPoints(crewId),
+  // Always stale, so the server list replaces it as soon as there is signal.
+  initialDataUpdatedAt: 0,
 });
 
 /** What an expense write changes beyond the list: the settle-up plan and the balances. */

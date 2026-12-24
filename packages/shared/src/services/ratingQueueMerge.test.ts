@@ -77,3 +77,60 @@ describe('new stars after a cleared rating that never reached the server', () =>
     expect(leftToQueue([newer], stars, 2)).toBeNull();
   });
 });
+
+describe('a queued status position', () => {
+  const url = '/crews/c1/status';
+  const lostAt = '2026-12-05T20:00:00.000Z';
+  const pin = { lat: 1, lng: 2 };
+  const lost = { clientId: 'status-me', method: 'PUT', url, label: 'Lost', idempotencyKey: 'key-lost', maybeSent: true, createdAt: 1, body: { status: 'lost', note: null, position: pin, capturedAt: lostAt } };
+  const atStage = { clientId: 'status-me', method: 'PUT', url, idempotencyKey: 'key-stage', createdAt: 2, body: { status: 'at-stage', note: 'Main', capturedAt: '2026-12-05T21:00:00.000Z' } };
+  // The time of the fix, not of the new status: an old position must not look fresh.
+  const merged = { ...atStage.body, position: { ...pin, capturedAt: lostAt } };
+
+  afterEach(() => useUIStore.setState({ failedSync: [] }));
+
+  it('goes into a newer status without one, with the time it was captured and a new key', () => {
+    expect(keepQueuedNote(atStage, lost)).toEqual({ ...atStage, body: merged, idempotencyKey: 'key-stage:position' });
+    expect(atStage.body).not.toHaveProperty('position');
+  });
+
+  it('keeps its first time through a third status', () => {
+    const third = { ...atStage, body: { status: 'break', position: null, capturedAt: '2026-12-05T22:00:00.000Z' } };
+    expect(keepQueuedNote(third, keepQueuedNote(atStage, lost)).body).toEqual({ ...third.body, position: { ...pin, capturedAt: lostAt } });
+  });
+
+  it('stays with a queued Clear, which still clears the status, ETA, note and target', () => {
+    const clear = { status: null, targetMeetingPointId: null, etaMinutes: null, note: null, capturedAt: '2026-12-05T21:00:00.000Z' };
+    expect(keepQueuedNote({ ...atStage, body: clear }, lost).body).toEqual({ ...clear, position: merged.position });
+  });
+
+  it.each([
+    ['nothing is queued', atStage, undefined],
+    ['the new status has its own position', { ...atStage, body: { ...atStage.body, position: { lat: 3, lng: 4 } } }, lost],
+    ['the queued status has no position', atStage, { ...lost, body: { status: 'lost', capturedAt: lostAt } }],
+    ['the time of the queued position is unknown', atStage, { ...lost, body: { status: 'lost', position: pin } }],
+    ['the statuses are for different crews', { ...atStage, url: '/crews/c2/status' }, lost],
+    ['the URL is not a crew status', { ...atStage, url: '/crews/c1/days' }, { ...lost, url: '/crews/c1/days' }],
+  ])('leaves the new write unchanged when %s', (_n, next, old) => {
+    expect(keepQueuedNote(next, old)).toBe(next);
+  });
+
+  const resent = { body: merged, maybeSent: false };
+
+  it('is still sent after a newer status went out, with the newer status', () => {
+    const left = leftAfterSent(atStage, lost);
+    expect(left).toMatchObject(resent);
+    expect(left!.idempotencyKey).not.toBe('key-lost');
+    expect(leftAfterSent({ ...atStage, body: { ...atStage.body, position: { lat: 3, lng: 4 } } }, lost)).toBeNull();
+  });
+
+  it('joins the newer queued status when its own request times out', () => {
+    expect(leftToQueue([atStage], lost, 1)).toMatchObject({ ...resent, madeAt: 2 });
+  });
+
+  it('stays in the failed list with the newer status', async () => {
+    useUIStore.setState({ failedSync: [{ ...lost, error: 'x', at: 1 }] });
+    await forgetReplacedFailure({ ...atStage, wholeValue: true });
+    expect(useUIStore.getState().failedSync).toEqual([expect.objectContaining(resent)]);
+  });
+});

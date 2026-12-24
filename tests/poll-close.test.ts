@@ -98,6 +98,7 @@ describe('createPollCloser — announce', () => {
     assert.deepEqual((crewNotify.queue.mock.calls as any[])[0].arguments[0], {
       crewId: 'crew-1',
       actorId: null,
+      authorId: 'creator',
       kind: 'poll',
       text: '"Dinner?" — Decided: Pizza',
     });

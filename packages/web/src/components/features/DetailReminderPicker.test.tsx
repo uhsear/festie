@@ -80,7 +80,7 @@ describe('DetailReminderPicker', () => {
       prefs: { ...useNotificationPrefsStore.getState().prefs, setReminders: false },
     } as never);
     renderWith(15);
-    expect(screen.getByRole('status')).toHaveTextContent('Set reminders are turned off in More.');
+    expect(screen.getByRole('status')).toHaveTextContent('Reminders are off in More.');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Turn on in More' }));
     expect(navigate).toHaveBeenCalledWith({ to: '/account', hash: 'notifications' });
   });

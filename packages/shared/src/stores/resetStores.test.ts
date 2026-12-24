@@ -126,6 +126,7 @@ describe('resetAllStores', () => {
   it('clears every per-crew field so the next account does not inherit it', () => {
     useCrewStore.setState({
       crewDays: [{ userId: 'u2', dayIndex: 0, answer: 'no' }],
+      crewDaysLoaded: true,
       expenseCurrency: 'EUR',
       activityNextCursor: 'cursor-1',
       sectionStatus: { polls: 'loaded', meetingPoints: 'loaded', packing: 'loaded', rides: 'loaded', expenses: 'loaded' },
@@ -136,6 +137,7 @@ describe('resetAllStores', () => {
     expect(useCrewStore.getState()).toMatchObject({
       unsentPayments: [],
       crewDays: [],
+      crewDaysLoaded: false,
       expenseCurrency: 'USD',
       activityNextCursor: null,
       sectionStatus: { polls: 'idle', meetingPoints: 'idle', packing: 'idle', rides: 'idle', expenses: 'idle' },

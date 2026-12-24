@@ -129,7 +129,7 @@ export function createSosRaiser({ stores, redis, emitter, notificationService, l
     const data: Record<string, any> = {
       crewId,
       userId: raiserId,
-      deepLink: appLink(config, '/crew?sos=' + encodeURIComponent(raiserId)),
+      deepLink: appLink(config, `/crew?sos=${encodeURIComponent(raiserId)}&crew=${encodeURIComponent(crewId)}`),
     };
     if (position) {
       data.lat = String(position.lat);

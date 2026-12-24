@@ -17,6 +17,17 @@ describe('mobile intro lineup', () => {
     expect(intro).toContain('<IntroLineup />');
   });
 
+  it('gives way to a picture in a low window, so the words stay in view', () => {
+    expect(intro).toContain('const lowWindow = screenHeight < PICTURE_LOW_WINDOW;');
+    expect(intro).toContain("const showCard = slideKey === 'plan' && !lowWindow;");
+    expect(intro).toMatch(/\{showCard \? \(\s*<IntroLineup \/>/);
+  });
+
+  it('marks a pick with the same symbol as the rest of the app', () => {
+    expect(lineup).toContain('<PriorityIcon priority={pick}');
+    expect(lineup).not.toContain('styles.dot');
+  });
+
   it('holds no slide copy literals', () => {
     for (const slide of ONBOARDING_SLIDES_SHARED) {
       expect(intro).not.toContain(slide.title);

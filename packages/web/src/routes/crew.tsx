@@ -88,7 +88,7 @@ function CrewViewInner() {
   const navigate = useNavigate();
   // /crew?tab=<key> keeps the tab across reloads and shared links.
   // /crew?sos=<userId> (SOS banner) opens Find with the map aimed at that raiser.
-  const { sos: focusSosUserId, tab: tabParam, start } = useSearch({ from: '/crew' });
+  const { sos: focusSosUserId, crew: alertCrewId, tab: tabParam, start } = useSearch({ from: '/crew' });
   const tab: CrewTabKey = focusSosUserId ? 'find' : (tabParam ?? DEFAULT_CREW_TAB);
   const handleTabChange = (next: CrewTabKey) => {
     navigate({ to: '/crew', search: { tab: next }, replace: true });
@@ -174,6 +174,15 @@ function CrewViewInner() {
     if (joinOpen) lazyJoinCrew.prefetch();
     if (pickerNear) lazyUserPicker.prefetch();
   }, [joinOpen, pickerNear]);
+
+  // /crew?crew=<id> (SOS and check-in browser alerts) opens that crew once, then drops the param so a later pick stays.
+  // Below useActiveCrew on purpose: the latest select wins, so this one replaces the crew that hook opens by itself.
+  useEffect(() => {
+    if (!userId || !alertCrewId) return;
+    if (useCrewStore.getState().activeCrew?.id !== alertCrewId)
+      selectCrew(alertCrewId).catch((e: unknown) => toastError(e, crewCopy.selectFailed));
+    navigate({ from: '/crew', to: '/crew', search: (prev) => ({ ...prev, crew: undefined }), replace: true });
+  }, [userId, alertCrewId, selectCrew, toastError, navigate]);
 
   // Same cache entry as the Money tab: net balances and currency, fetched only while an exit dialog is open.
   const exitingUserId = kickTarget?.userId ?? userId;

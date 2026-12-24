@@ -40,7 +40,7 @@ vi.mock('../hooks/useNowIndicator', () => ({ useNowIndicator: () => ({ nowIndica
 vi.mock('../hooks/useReduceMotion', () => ({}));
 vi.mock('../hooks/useQuickPick', () => ({}));
 vi.mock('../lib/conceptIcons', () => ({}));
-vi.mock('../lib/prioritySymbol', () => ({}));
+vi.mock('../components/PriorityIcon', () => ({ default: 'PriorityIcon' }));
 vi.mock('../lib/tabRole', () => ({}));
 vi.mock('../components/AppPressable', () => ({ default: 'AppPressable' }));
 vi.mock('../components/ClashHatch', () => ({ default: 'ClashHatch' }));

@@ -1,4 +1,5 @@
 import React from 'react';
+import { FESTIE_ICON_VIEWBOX, festieIconParts } from '@festie/shared/brand/icons';
 import { cn } from '../../lib/utils';
 
 interface ClashHatchProps {
@@ -7,8 +8,9 @@ interface ClashHatchProps {
 }
 
 /**
- * The one clash shape: a diagonal-striped bar in the clash colour (2 px stripe, 3 px clear). Callers size and
- * place it; pair it with the minutes numeral. Decorative, so the clash text carries the meaning.
+ * A diagonal-striped bar in the clash colour (2 px stripe, 3 px clear), for places where its size shows the
+ * overlap. Callers size and place it; pair it with the minutes numeral. Decorative, so the clash text carries
+ * the meaning.
  */
 export default function ClashHatch({ className, style }: ClashHatchProps) {
   return (
@@ -21,5 +23,26 @@ export default function ClashHatch({ className, style }: ClashHatchProps) {
       style={style}
       aria-hidden="true"
     />
+  );
+}
+
+/** The clash mark for chips, headings and lines: the same stripes as three whole bars. Decorative. */
+export function ClashMark() {
+  return (
+    <svg
+      data-clash-hatch
+      className="w-4 h-4 shrink-0 pointer-events-none"
+      width="24"
+      height="24"
+      viewBox={FESTIE_ICON_VIEWBOX}
+      fill="none"
+      stroke="var(--color-clash)"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      {festieIconParts('clash').map((part) => (
+        <path key={part.d} {...part} />
+      ))}
+    </svg>
   );
 }

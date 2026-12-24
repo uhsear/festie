@@ -68,6 +68,9 @@ function makePollDeps(overrides: any = {}) {
     activity: {
       log: mock.fn(async () => {}),
     },
+    moderation: {
+      blockerIds: mock.fn(async (_userId: string): Promise<string[]> => []),
+    },
   };
 
   // Deep-merge stores
@@ -76,6 +79,7 @@ function makePollDeps(overrides: any = {}) {
     stores.crews = { ...storesBase.crews, ...overrides.stores.crews };
     stores.polls = { ...storesBase.polls, ...overrides.stores.polls };
     stores.activity = { ...storesBase.activity, ...overrides.stores.activity };
+    stores.moderation = { ...storesBase.moderation, ...overrides.stores.moderation };
   }
 
   const deps = {
@@ -1166,9 +1170,11 @@ describe('routes/crew-polls.js — POST /:crewId/polls/:pollId/nudge', () => {
   async function nudge(opts: any = {}) {
     const crewNotify = { queue: mock.fn(() => {}), toUsers: mock.fn(async () => {}) };
     const markNudged = mock.fn(async () => opts.marked ?? true);
+    const blockerIds = mock.fn(opts.blockerIds ?? (async () => []));
     const { app } = await buildPollApp({
       crewNotify,
       stores: {
+        moderation: { blockerIds },
         crews: { getMember: mock.fn(async () => (opts.member === undefined ? { userId: 'user-1', role: 'member' } : opts.member)) },
         polls: {
           getById: mock.fn(async () => (opts.poll === undefined ? { ...DEFAULT_POLL } : opts.poll)),
@@ -1178,7 +1184,7 @@ describe('routes/crew-polls.js — POST /:crewId/polls/:pollId/nudge', () => {
       },
     });
     const res = await request(app).post('/crew-1/polls/poll-1/nudge');
-    return { res, crewNotify, markNudged };
+    return { res, crewNotify, markNudged, blockerIds };
   }
 
   test('answers before the push finishes, and logs a push that fails', async () => {
@@ -1254,6 +1260,37 @@ describe('routes/crew-polls.js — POST /:crewId/polls/:pollId/nudge', () => {
       assert.equal(crewNotify.toUsers.mock.calls.length, 0);
     });
   }
+
+  test('skips the members who blocked the poll author, also when the owner reminds', async () => {
+    const { res, crewNotify, blockerIds } = await nudge({
+      member: { userId: 'user-1', role: 'owner' },
+      poll: { ...DEFAULT_POLL, created_by: 'author' },
+      blockerIds: async () => ['user-2'],
+    });
+    // The count matches the one without a block, so the sender cannot tell who blocked them.
+    assert.equal(res.body.data.nudged, 2);
+    assert.deepEqual((blockerIds.mock.calls as any[])[0].arguments, ['author']);
+    assert.deepEqual((crewNotify.toUsers.mock.calls as any[])[0].arguments[0].userIds, ['user-3']);
+  });
+
+  test('answers as usual when every non-voter blocked the poll author', async () => {
+    const { res, crewNotify, markNudged } = await nudge({ blockerIds: async () => ['user-2', 'user-3'] });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.nudged, 2);
+    assert.equal(markNudged.mock.calls.length, 1);
+    assert.deepEqual((crewNotify.toUsers.mock.calls as any[])[0].arguments[0].userIds, []);
+  });
+
+  test('a failed block lookup reminds every non-voter', async () => {
+    const { res, crewNotify } = await nudge({
+      blockerIds: async () => {
+        throw new Error('db down');
+      },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.nudged, 2);
+    assert.deepEqual((crewNotify.toUsers.mock.calls as any[])[0].arguments[0].userIds, ['user-2', 'user-3']);
+  });
 
   test('owner can remind on a poll someone else created', async () => {
     const { res } = await nudge({ member: { userId: 'user-1', role: 'owner' }, poll: { ...DEFAULT_POLL, created_by: 'other-user' } });

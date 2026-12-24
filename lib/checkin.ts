@@ -146,7 +146,10 @@ export function createCheckinScheduler({
       type: 'crew_sos',
       title: 'Check in with your crew',
       body: "Your check-in ends in 5 min. Open Festie and choose I'm OK, or your crew gets an SOS.",
-      data: { crewId: stored.crewId, deepLink: appLink(config, '/crew?tab=find') },
+      data: {
+        crewId: stored.crewId,
+        deepLink: appLink(config, '/crew?tab=find&crew=' + encodeURIComponent(stored.crewId)),
+      },
       threadId: `checkin-${stored.crewId}`,
     });
   }

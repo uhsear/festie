@@ -147,7 +147,7 @@ export default function DetailReminderPicker({
             : "This browser can't show reminders. Use the Festie app or another browser.")}
         {problem === 'pref-off' && (
           <>
-            Set reminders are turned off in More.{' '}
+            Reminders are off in More.{' '}
             <button type="button" className={problemLinkClass} onClick={() => void navigate({ to: '/account', hash: 'notifications' })}>
               Turn on in More
             </button>

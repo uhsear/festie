@@ -366,7 +366,8 @@ Import the shared file by relative path when its own imports are type-only or re
 | `shared colour maths` | `packages/shared/src/utils/contrast.ts` | parseHex, toHex, relativeLuminance, srgbToLinear, linearToSrgb and ensureWhiteContrast. The home for WCAG colour maths; contrastRatio still has copies in packages/mobile/lib/inkOnFill.ts and packages/shared/src/utils/lockscreenModel.ts. | `packages/mobile/lib/inkOnFill.ts` |
 | `@festie/shared/tokens` | `packages/shared/src/tokens/index.ts` | colors, colorsDaylight, spacing, radii, typography, motion and buttons tokens, shared by web and mobile. | `packages/mobile/hooks/useTokens.ts` |
 | `CONCEPT_IONICON` | `packages/mobile/lib/conceptIcons.ts` | Ionicons for each shared ConceptIconKey. The web twin uses Lucide. | `packages/mobile/components/CrewMeetingPoints.tsx` |
-| `EXPENSE_IONICON / RATING_IONICON / priorityIconName` | `packages/mobile/lib/expenseIcon.ts, ratingIcon.ts, prioritySymbol.ts` | Mobile Ionicons mapping for expense categories, ratings and priorities. | `packages/mobile/components/CrewExpenses.tsx` |
+| `EXPENSE_IONICON / RATING_IONICON` | `packages/mobile/lib/expenseIcon.ts, ratingIcon.ts` | Mobile Ionicons mapping for expense categories and ratings. | `packages/mobile/components/CrewExpenses.tsx` |
+| `PriorityIcon (mobile) / priorityMarkName` | `packages/mobile/components/PriorityIcon.tsx, packages/mobile/lib/prioritySymbol.ts` | The priority mark (star, heart, disc), the same drawing as web. Solid is a pick, outline can be picked. | `packages/mobile/components/SetCardMobile.tsx` |
 
 ## Add a mobile button, form control or sheet
 

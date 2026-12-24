@@ -9,6 +9,7 @@
  *   toUsers() instant, to named users (removed member, deleted crew, poll reminder,
  *             "Looking for you" with type `crew_nudge`).
  * A push caused by a member skips recipients who blocked that member (send() checks actorId).
+ * A queued item also skips recipients who blocked its authorId.
  * Title is the crew name. queue() and toUsers() send type `crew_update` unless
  * toUsers() is given a type. Quiet hours and the opt-out are enforced again by
  * notificationService.send.
@@ -27,6 +28,8 @@ type Kind = 'member' | 'poll' | 'meeting-point';
 interface QueueItem {
   crewId: string;
   actorId: string | null;
+  /** Who wrote the text, when that may differ from actorId. Used for the block check only: the author still gets the item. */
+  authorId?: string;
   kind: 'member' | 'poll';
   text: string;
 }
@@ -121,6 +124,7 @@ export function createCrewNotifier({ stores, notificationService, log, config, w
         const prefs = prefsByMember.get(m.userId);
         for (const item of entry.items) {
           if (item.actorId === m.userId || (item.actorId && blocked?.has(item.actorId))) continue;
+          if (item.authorId && blocked?.has(item.authorId)) continue;
           if (prefsAllow(prefs, item.kind)) texts.push(item.text);
         }
         if (texts.length) textsByUser.set(m.userId, texts);

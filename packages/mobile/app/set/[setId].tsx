@@ -84,7 +84,8 @@ import { safeStageColor } from '../../lib/stageColor';
 import { spotifySmallImage } from '../../lib/spotifyImage';
 import { priorityColor } from '../../lib/priorityColor';
 import { COPY, PRIORITY_SYMBOLS, GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY, SPOTIFY_LINK_COPY, ARCHIVE_COPY, genreChipLabel } from '@festie/shared/constants';
-import { PRIORITY_BUTTONS, priorityIconName } from '../../lib/prioritySymbol';
+import { PRIORITY_BUTTONS } from '../../lib/prioritySymbol';
+import PriorityIcon from '../../components/PriorityIcon';
 import { useListBottomInset } from '../../hooks/useListBottomInset';
 import { ensureStageTextContrast } from '../../lib/stageTextContrast';
 import { useHaptics } from '../../hooks/useHaptics';
@@ -523,7 +524,7 @@ export default function SetDetailScreen() {
         : deliveryProblem === 'denied'
           ? "Notifications are off for Festie, so this reminder can't reach you."
           : deliveryProblem === 'pref-off'
-            ? 'Set reminders are turned off in More.'
+            ? 'Reminders are off in More.'
             : null;
   useAnnounceIos(deliveryMessage);
   useAnnounceIos(reminderFailed ? SET_SHEET_COPY.status.reminderNotSaved : null);
@@ -775,7 +776,7 @@ export default function SetDetailScreen() {
                     if (readOnly) {
                       return active ? (
                         <View key={option.value} style={styles.statusRow} accessible accessibilityLabel={option.label}>
-                          <Ionicons name={option.icon} size={t.iconSize.sm} color={accent} />
+                          <PriorityIcon priority={option.value} size={t.iconSize.sm} color={accent} filled />
                           <Text style={styles.pickLabel}>{option.label}</Text>
                         </View>
                       ) : null;
@@ -797,11 +798,16 @@ export default function SetDetailScreen() {
                             : option.label
                         }
                       >
-                        <Ionicons
-                          name={active && pickSync?.state === 'queued' ? 'time-outline' : option.icon}
-                          size={t.iconSize.sm}
-                          color={active ? (isMust ? accent : t.colors.text.onLightAccent) : t.colors.text.muted}
-                        />
+                        {active && pickSync?.state === 'queued' ? (
+                          <Ionicons name="time-outline" size={t.iconSize.sm} color={isMust ? accent : t.colors.text.onLightAccent} />
+                        ) : (
+                          <PriorityIcon
+                            priority={option.value}
+                            size={t.iconSize.sm}
+                            color={active ? (isMust ? accent : t.colors.text.onLightAccent) : t.colors.text.muted}
+                            filled={active}
+                          />
+                        )}
                         <Text
                           style={[styles.priorityText, active && { color: activeInk }]}
                           maxFontSizeMultiplier={PICK_FONT_SCALE}
@@ -975,7 +981,7 @@ export default function SetDetailScreen() {
             // F27: the priority tier must not be color-only. The dot keeps the
             // color; a label + matching icon carry the same signal for
             // color-blind users, and the row exposes it to screen readers.
-            const meta = { label: PRIORITY_SYMBOLS[o.priority].label, icon: priorityIconName(o.priority) };
+            const meta = { label: PRIORITY_SYMBOLS[o.priority].label };
             return (
               <View key={o.profileId} style={styles.crewRow}>
                 <View
@@ -985,7 +991,7 @@ export default function SetDetailScreen() {
                 >
                   <Avatar name={o.name} image={o.avatarUrl} size="xs" decorative />
                   <Text style={styles.crewName}>{o.name}</Text>
-                  <Ionicons name={meta.icon} size={t.iconSize.xs} color={priorityColor(t, o.priority)} />
+                  <PriorityIcon priority={o.priority} size={t.iconSize.xs} color={priorityColor(t, o.priority)} filled />
                   <Text style={[styles.crewPriority, { color: priorityColor(t, o.priority) }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{meta.label}</Text>
                 </View>
                 {activeCrew && viewAs.canView(o.profileId) ? (

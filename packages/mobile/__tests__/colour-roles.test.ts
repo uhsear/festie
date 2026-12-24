@@ -14,6 +14,12 @@ describe('colour roles (DP-29)', () => {
     }
   });
 
+  it('a priority heading on Picks draws the pick mark, not a dot', () => {
+    const src = read('app/(tabs)/picks.tsx');
+    expect(src.match(/<PriorityIcon priority=\{item\.priority\} [^>]*filled/g)).toHaveLength(2);
+    expect(src).not.toContain('styles.dot');
+  });
+
   it('a failed save is red, while offline, queued and retrying stay amber', () => {
     expect(read('components/SetCardMobile.tsx')).toMatch(/failedText: \{[^}]*colors\.text\.danger/);
     expect(read('components/SetCardMobile.tsx')).toMatch(/retryText: \{[^}]*colors\.text\.danger/);
@@ -37,7 +43,7 @@ describe('colour roles (DP-29)', () => {
   it('the set sheet shows a neighbour pick with the shared priority colour, glyph and full label', () => {
     const src = read('components/SetContextSection.tsx');
     expect(src).toContain('priorityColor(t, pick)');
-    expect(src).toContain('priorityIconName(pick)');
+    expect(src).toContain('<PriorityIcon priority={pick}');
     expect(src).toContain('PRIORITY_LABELS[pick]');
     expect(src).not.toContain('accent.aqua');
   });

@@ -91,4 +91,24 @@ describe('crew digest with a blocked actor', () => {
     const recipients = send.mock.calls.map((c) => c.arguments[0].userId).sort();
     assert.deepEqual(recipients, ['other']);
   });
+
+  it("a timed poll close skips the members who blocked its author, not the author", async () => {
+    const send = mock.fn(async (_msg: any) => ({ sent: 1 }));
+    const notifier = createCrewNotifier({
+      stores: {
+        crews: {
+          getById: async () => ({ name: 'Crew' }),
+          getMembers: async () => [{ userId: 'blocker' }, { userId: 'other' }, { userId: 'pest' }],
+        },
+        moderation: { blockedIds: async (id: string) => (id === 'blocker' ? ['pest'] : []) },
+      },
+      notificationService: { send },
+      log: { warn() {} },
+      windowMs: 60_000,
+    });
+    notifier.queue({ crewId: 'c1', actorId: null, authorId: 'pest', kind: 'poll', text: '"where?" — Ended with no votes' });
+    await notifier.flushAll();
+    const recipients = send.mock.calls.map((c) => c.arguments[0].userId).sort();
+    assert.deepEqual(recipients, ['other', 'pest']);
+  });
 });

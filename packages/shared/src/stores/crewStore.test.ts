@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { emptyCrewData, useCrewStore, parseActivityPage } from './crewStore';
+import { emptyCrewData, retryCrewDays, useCrewStore, parseActivityPage } from './crewStore';
 import { useAuthStore } from './authStore';
 import { api } from '../services/api';
 import type { Crew, CrewMember, CrewMemberStatus, CrewPoll, PollSetRef } from '../types/domain';
@@ -466,6 +466,7 @@ describe('crewStore', () => {
         crewMembers: mockMembers,
         crewOverlap: { s1: { setId: 's1', memberCount: 2, members: [] } },
         crewDays: [{ userId: 'user-2', dayIndex: 0, answer: 'no' }],
+        crewDaysLoaded: true,
         polls: [{ id: 'p1' } as CrewPoll],
         expenses: [{ id: 'e1' } as never],
         expenseCurrency: 'EUR',
@@ -481,6 +482,7 @@ describe('crewStore', () => {
         activeCrew: null,
         crewMembers: [],
         crewDays: [],
+        crewDaysLoaded: false,
         polls: [],
         expenses: [],
         expenseCurrency: 'USD',
@@ -498,6 +500,7 @@ describe('crewStore', () => {
         activeCrew: null,
         crewMembers: [],
         crewDays: [],
+        crewDaysLoaded: false,
         polls: [],
         expenses: [],
         expenseCurrency: 'USD',
@@ -1352,6 +1355,126 @@ describe('crewStore', () => {
       expect(useCrewStore.getState().crewDays).toEqual([]);
     });
 
+    describe('crewDaysLoaded and reads that cross a write', () => {
+      const day = (userId: string, dayIndex: number, answer: 'going' | 'maybe' | 'no') => ({ userId, dayIndex, answer });
+      const store = () => useCrewStore.getState();
+
+      beforeEach(() => {
+        useAuthStore.setState({ user: { id: 'user-1' } as never });
+        useCrewStore.setState({ ...emptyCrewData(), activeCrew: mockCrew });
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+        vi.mocked(api.get).mockReset();
+        vi.mocked(api.put).mockReset();
+        useAuthStore.setState({ user: null });
+      });
+
+      it('is set by a read that lands or by a 404, not by a failed read or one member update', async () => {
+        vi.mocked(api.get).mockRejectedValueOnce(Object.assign(new Error('Slow down'), { status: 429 }));
+        await expect(store().loadCrewDays('crew-1')).rejects.toThrow('Slow down');
+        store().applyCrewDays({ crewId: 'crew-1', userId: 'user-2', days: [day('user-2', 0, 'no')] });
+        expect(store().crewDaysLoaded).toBe(false);
+
+        vi.mocked(api.get).mockResolvedValueOnce({ days: [] });
+        await store().loadCrewDays('crew-1');
+        expect(store().crewDaysLoaded).toBe(true);
+
+        useCrewStore.setState({ crewDaysLoaded: false });
+        vi.mocked(api.get).mockRejectedValueOnce(Object.assign(new Error('Not found'), { status: 404 }));
+        await store().loadCrewDays('crew-1');
+        expect(store().crewDaysLoaded).toBe(true);
+      });
+
+      it('a failed refresh keeps the days usable', async () => {
+        useCrewStore.setState({ crewDays: [day('user-1', 0, 'going')], crewDaysLoaded: true });
+        vi.mocked(api.get).mockRejectedValueOnce(new Error('offline'));
+        await expect(store().loadCrewDays('crew-1')).rejects.toThrow('offline');
+        expect(store()).toMatchObject({ crewDays: [day('user-1', 0, 'going')], crewDaysLoaded: true });
+      });
+
+      it.each(['settles before', 'is still open when'])('a write that %s an older read lands keeps my new answers', async (when) => {
+        const mine = [day('user-1', 0, 'going'), day('user-1', 1, 'no')];
+        useCrewStore.setState({ crewDays: [mine[0]!], crewDaysLoaded: true });
+        let landRead!: (v: unknown) => void;
+        let landWrite!: (v: unknown) => void;
+        vi.mocked(api.get).mockReturnValueOnce(new Promise((resolve) => (landRead = resolve)));
+        vi.mocked(api.put).mockReturnValueOnce(new Promise((resolve) => (landWrite = resolve)));
+        const reading = store().loadCrewDays('crew-1');
+        const writing = store().setMyDays('crew-1', 'user-1', { days: mine });
+        if (when === 'settles before') {
+          landWrite({ days: mine });
+          await writing;
+        }
+        landRead({ days: [mine[0], day('user-2', 0, 'maybe')] });
+        await reading;
+        expect(store().crewDays).toEqual([day('user-2', 0, 'maybe'), ...mine]);
+        landWrite({ days: mine });
+        await writing;
+
+        // The next read is newer than the write, so the server's copy counts again.
+        vi.mocked(api.get).mockResolvedValueOnce({ days: [mine[1]] });
+        await store().loadCrewDays('crew-1');
+        expect(store().crewDays).toEqual([mine[1]]);
+      });
+
+      it('a write for the crew that was open does not hold back the first read of the next crew', async () => {
+        let landWrite!: (v: unknown) => void;
+        vi.mocked(api.put).mockReturnValueOnce(new Promise((resolve) => (landWrite = resolve)));
+        const writing = store().setMyDays('crew-1', 'user-1', { days: [] });
+        useCrewStore.setState({ ...emptyCrewData(), activeCrew: { ...mockCrew, id: 'crew-2' } });
+        vi.mocked(api.get).mockResolvedValueOnce({ days: [day('user-1', 2, 'maybe')] });
+        await store().loadCrewDays('crew-2');
+        landWrite({ days: [] });
+        await writing;
+        expect(store()).toMatchObject({ crewDays: [day('user-1', 2, 'maybe')], crewDaysLoaded: true });
+      });
+
+      it('retryCrewDays reads again until a read lands, and waits as long as the server asks', async () => {
+        vi.useFakeTimers();
+        vi.mocked(api.get)
+          .mockRejectedValueOnce(Object.assign(new Error('Slow down'), { status: 429, retryAfter: 60 }))
+          .mockRejectedValueOnce(new Error('offline'))
+          .mockResolvedValue({ days: [day('user-1', 0, 'going')] });
+        retryCrewDays('crew-1');
+        expect(api.get).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(api.get).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(59_000);
+        expect(api.get).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(api.get).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(store()).toMatchObject({ crewDays: [day('user-1', 0, 'going')], crewDaysLoaded: true });
+        await vi.advanceTimersByTimeAsync(120_000);
+        expect(api.get).toHaveBeenCalledTimes(3);
+      });
+
+      it('retryCrewDays gives up on an answer that waiting cannot change', async () => {
+        vi.useFakeTimers();
+        vi.mocked(api.get).mockRejectedValue(Object.assign(new Error('Not a member'), { status: 403 }));
+        retryCrewDays('crew-1');
+        await vi.advanceTimersByTimeAsync(120_000);
+        expect(api.get).toHaveBeenCalledTimes(1);
+      });
+
+      it('retryCrewDays stops when the caller cancels, also during a read', async () => {
+        vi.useFakeTimers();
+        retryCrewDays('crew-1')();
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(api.get).not.toHaveBeenCalled();
+
+        let failRead!: (e: Error) => void;
+        vi.mocked(api.get).mockReturnValueOnce(new Promise((_resolve, reject) => (failRead = reject)));
+        const cancel = retryCrewDays('crew-1');
+        await vi.advanceTimersByTimeAsync(2_000);
+        cancel();
+        failRead(new Error('offline'));
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(api.get).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('applyCrewDays replaces that user rows and ignores another crew', () => {
       useCrewStore.setState({
         activeCrew: mockCrew,
@@ -1430,6 +1553,22 @@ describe('crewStore', () => {
       vi.mocked(api.get).mockRejectedValueOnce(new Error('offline'));
       await expect(useCrewStore.getState().loadPolls('crew-1')).rejects.toThrow();
       expect(useCrewStore.getState().sectionStatus.polls).toBe('loaded');
+    });
+
+    it('lands meeting point rows and their loaded status in one update, on a reload too', async () => {
+      const load = async (id: string) => {
+        vi.mocked(api.get).mockResolvedValueOnce({ meetingPoints: [{ id }] });
+        await useCrewStore.getState().loadMeetingPoints('crew-1');
+      };
+      await load('mp1');
+      const rowUpdates: boolean[] = [];
+      const stop = useCrewStore.subscribe((state, prev) => {
+        if (state.meetingPoints !== prev.meetingPoints) rowUpdates.push(state.sectionStatus !== prev.sectionStatus);
+      });
+      await load('mp2');
+      stop();
+      expect(rowUpdates).toEqual([true]);
+      expect(useCrewStore.getState().sectionStatus.meetingPoints).toBe('loaded');
     });
 
     it('resets when a different crew is selected', async () => {

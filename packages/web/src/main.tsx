@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { RouterProvider } from '@tanstack/react-router';
-import { buildPersistOptions } from './lib/queryPersist';
+import { buildPersistOptions, manageSavedCrewData } from './lib/queryPersist';
 import { LazyMotion } from 'motion/react';
 import { router } from './router';
 import { startSentry } from './lib/sentry';
@@ -41,6 +41,7 @@ const queryClient = new QueryClient({
     mutations: { networkMode: 'always' },
   },
 });
+manageSavedCrewData(queryClient);
 
 import { useAuthStore, isTransientAuthError } from '@festie/shared';
 import { setOnUnauthorized, noticeSignedOut, clearPersistedFailed } from '@festie/shared/services';

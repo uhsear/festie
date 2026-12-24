@@ -199,6 +199,31 @@ describe('crewStore persistence', () => {
     });
   });
 
+  describe('crewDaysLoaded', () => {
+    const days = [{ userId: 'user-1', dayIndex: 0, answer: 'going' as const }];
+    const rehydrate = async (version: number, state: object) => {
+      localStorage.setItem(PERSIST_KEY, JSON.stringify({ version, state }));
+      await useCrewStore.persist.rehydrate();
+    };
+
+    it('is saved with the days, so an offline cold start can still edit them', async () => {
+      useCrewStore.setState({ activeCrew: mockCrew, crewDays: days, crewDaysLoaded: true, _cachedCrewId: 'crew-1' });
+      const saved = readPersistedState();
+      useCrewStore.setState({ crewDays: [], crewDaysLoaded: false });
+      await rehydrate(4, saved);
+      expect(useCrewStore.getState()).toMatchObject({ crewDays: days, crewDaysLoaded: true });
+    });
+
+    it.each([
+      ['the open crew', 'crew-1', true],
+      ['another crew', 'crew-2', false],
+    ])('a copy saved before the flag existed counts as loaded when it belongs to %s: %s', async (_whose, cachedId, loaded) => {
+      useCrewStore.setState({ crewDaysLoaded: !loaded });
+      await rehydrate(3, { activeCrew: mockCrew, crewDays: days, _cachedCrewId: cachedId });
+      expect(useCrewStore.getState().crewDaysLoaded).toBe(loaded);
+    });
+  });
+
   describe('staleness guard (_cachedCrewId) in selectCrew', () => {
     it('drops cached sub-data when opening a DIFFERENT crew than the cached one', async () => {
       // Simulate a rehydrated cache for crew-1's data.

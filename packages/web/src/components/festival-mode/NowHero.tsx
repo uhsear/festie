@@ -16,7 +16,7 @@ import {
 import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import Button from '../ui/Button';
-import PriorityIcon from '../ui/PriorityIcon';
+import PriorityIcon, { PRIORITY_COLOR } from '../ui/PriorityIcon';
 import { cn } from '@/lib/utils';
 import ArtistName, { RowOpenButton } from '../features/ArtistName';
 
@@ -145,7 +145,9 @@ export default function NowHero({
                   <span data-testid="fm-until" className={cn('whitespace-nowrap', priority && 'mr-2')}>until {fmtZonedClock(end, timeZone)}</span>
                   {priority && (
                     <span className="inline-flex items-center gap-1 align-middle text-text-primary">
-                      <PriorityIcon priority={priority} className="w-3.5 h-3.5" />
+                      <span className="inline-flex" style={{ color: PRIORITY_COLOR[priority] }}>
+                        <PriorityIcon priority={priority} className="w-3.5 h-3.5" filled />
+                      </span>
                       {PRIORITY_SYMBOLS[priority].short}
                     </span>
                   )}
