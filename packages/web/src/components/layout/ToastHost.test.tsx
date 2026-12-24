@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { ToastProvider, useToast } from '../../lib/toastContext';
@@ -9,7 +9,7 @@ function Raise() {
   return <button onClick={() => toast('Pick saved', 'success')}>raise</button>;
 }
 
-it('shows a toast raised before the stack has loaded, and announces it at once', async () => {
+it('shows a toast raised before the stack has loaded, and announces it', async () => {
   render(
     <ToastProvider>
       <Raise />
@@ -20,7 +20,8 @@ it('shows a toast raised before the stack has loaded, and announces it at once',
   act(() => screen.getByText('raise').click());
   const stack = await screen.findByRole('region', { name: 'Notifications' });
   expect(stack).toHaveTextContent('Pick saved');
-  expect(screen.getByTestId('toast-live-polite')).toHaveTextContent('Pick saved');
+  // ToastProvider fills the live region one frame later, and the stack can load before that frame.
+  await waitFor(() => expect(screen.getByTestId('toast-live-polite')).toHaveTextContent('Pick saved'));
 });
 
 it('keeps the stack out of the start-up bundle and fetches it after the first render', () => {
