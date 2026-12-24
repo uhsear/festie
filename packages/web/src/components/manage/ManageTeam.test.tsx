@@ -103,6 +103,10 @@ describe('ManageTeam', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add member' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/manage/organizations/org-a/members', { email: 'new@venue.example', role: 'editor' }));
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('Added.'), 'success');
+    const field = screen.getByPlaceholderText('name@venue.example');
+    expect(field).toHaveValue('');
+    expect(field).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByText('Enter an email address like name@example.com.')).not.toBeInTheDocument();
   });
 
   it('says so when the invitation email could not be sent', async () => {

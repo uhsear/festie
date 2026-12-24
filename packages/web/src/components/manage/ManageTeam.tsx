@@ -107,7 +107,10 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
     await act(
       async () => {
         const added = await reauth(() => addManageMember(organization.id, { email: address, role }));
-        if (added !== null) setEmail('');
+        if (added !== null) {
+          setEmail('');
+          setTried(false);
+        }
         return added;
       },
       (added) =>
