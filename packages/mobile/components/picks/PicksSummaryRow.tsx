@@ -18,6 +18,8 @@ interface PicksSummaryRowProps {
   effectiveFilter: PicksFilter;
   myDayMode: boolean;
   noteItems: PlanListItem[];
+  /** A plan list always shows, because there are no picks to go back to. */
+  planListPinned: boolean;
   reminderItems: PlanListItem[];
   setFocusFilter: (next: PicksFilter) => void;
   stats: PicksStats;
@@ -30,6 +32,7 @@ export default function PicksSummaryRow({
   effectiveFilter,
   myDayMode,
   noteItems,
+  planListPinned,
   reminderItems,
   setFocusFilter,
   stats,
@@ -39,6 +42,14 @@ export default function PicksSummaryRow({
   const styles = useStyles();
   const t = useTokens();
   const myDayActive = myDayMode && !activePlanList;
+  // One list has nothing to switch to, so its name is a heading, not a chip.
+  if (planListPinned && activePlanList && (noteItems.length === 0 || reminderItems.length === 0)) {
+    return (
+      <Text style={styles.sectionLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {COPY.planLists[activePlanList]}
+      </Text>
+    );
+  }
   return (
 <View style={styles.summaryRow}>
   {stats.total > 0 ? (
@@ -109,7 +120,7 @@ export default function PicksSummaryRow({
       label={COPY.planLists.reminders}
       count={reminderItems.length}
       icon="notifications-outline"
-      unit="sets"
+      noun="set"
       active={activePlanList === 'reminders'}
       onPress={() => togglePlanList('reminders')}
     />
@@ -119,7 +130,7 @@ export default function PicksSummaryRow({
       label={COPY.planLists.notes}
       count={noteItems.length}
       icon="document-text-outline"
-      unit="sets"
+      noun="set"
       active={activePlanList === 'notes'}
       onPress={() => togglePlanList('notes')}
     />

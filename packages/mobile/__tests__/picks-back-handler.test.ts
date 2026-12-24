@@ -11,4 +11,10 @@ describe('picks hardware Back', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(src).toContain('useFocusEffect(');
   });
+
+  it('leaves the tab when the plan list opened by itself, because nothing is behind it', () => {
+    expect(read('app/(tabs)/picks.tsx')).toMatch(
+      /if \(!planListPinned\) setPlanList\(null\);\s+return !planListPinned;/,
+    );
+  });
 });
