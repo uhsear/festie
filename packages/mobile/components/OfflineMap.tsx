@@ -2118,8 +2118,8 @@ export default function OfflineMap({
             </AppPressable>
           ) : null}
 
-          {/* The way back to the whole site: level with the locate button, or above the credit (24 high) and
-              the zoom buttons (88) when they show. */}
+          {/* The way back to the whole site: level with the locate button, or above the open credit (two lines,
+              20 + 24 high) and the zoom buttons (88) when they show. */}
           {interactive && cameraAway && (camera.bounds || camera.center) ? (
             <AppPressable
               testID="map-show-festival"
@@ -2128,7 +2128,7 @@ export default function OfflineMap({
                 styles.showFestivalPill,
                 {
                   bottom: zoomButtons
-                    ? t.spacing[2] + 24 + 88 + 2 * t.spacing[3] + coveredBottom
+                    ? t.spacing[2] + 20 + 24 + 88 + 2 * t.spacing[3] + coveredBottom
                     : styles.recenterFab.bottom + fabInset,
                 },
               ]}
