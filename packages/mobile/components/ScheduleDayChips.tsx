@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, Platform, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { useFestivalDataStore, useFestivalStore } from '@festie/shared/stores';
 import { useFestival } from '@festie/shared/hooks';
-import { formatDayChip, logicalDayIndexAt, resolveFestivalTimeZone, visibleDayIndexes } from '@festie/shared/utils';
+import { formatDayChip, lineupHasNoDays, logicalDayIndexAt, resolveFestivalTimeZone, visibleDayIndexes } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE, type Tokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useInstantChoice } from '../hooks/useInstantChoice';
@@ -14,7 +14,7 @@ import EndFade, { useScrollMore } from './EndFade';
 import { dayChipWidth } from '../lib/dayChipWidth';
 
 /**
- * Day selector row. Hidden days drop out; a trailing "+N hidden" chip restores them.
+ * Day selector row. Hidden days drop out; a trailing "+N hidden" chip restores them. No row while no act has a day.
  * Every chip takes one width: the widest chip's, or an even share of the row when that is wider.
  * A row that does not fit scrolls, with a fade and chevron on each side that has hidden days.
  * The aqua thumb leaves on the tap, one frame before the lists start to build the new day.
@@ -27,6 +27,7 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
   const haptics = useHaptics();
   const { getDays } = useFestival();
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
+  const noDays = useFestivalDataStore((s) => lineupHasNoDays(s.currentFestival, s.days, s.sets));
   const selectedDay = useFestivalStore((s) => s.selectedDay);
   const setSelectedDay = useFestivalStore((s) => s.setSelectedDay);
   const { shown, choose } = useInstantChoice(selectedDay, setSelectedDay);
@@ -79,7 +80,7 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
   const chipLeft = (place: number) => hPad + place * ((chipWidth?.width ?? 0) + gap);
   const shownPlace = visible.findIndex((dayPos) => days[dayPos]?.index === shown);
 
-  if (days.length <= 1) return null;
+  if (days.length <= 1 || noDays) return null;
 
   return (
     <View style={styles.daysWrap}>

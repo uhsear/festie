@@ -2,7 +2,8 @@ import { GUEST_LEGAL_COPY } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
 
 const linkClass = cn(
-  'inline-flex min-h-11 items-center px-2 text-xs text-text-muted underline underline-offset-2',
+  // px-1.5, not px-2: the five links and their dots then fit one line at 320px.
+  'inline-flex min-h-11 items-center px-1.5 text-xs text-text-muted underline underline-offset-2',
   'hover:text-text-primary rounded-sm',
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
 );

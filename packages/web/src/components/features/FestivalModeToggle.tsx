@@ -37,8 +37,9 @@ export default function FestivalModeToggle() {
       <div className="flex items-center gap-1.5">
         <NowNextIcon className="w-5 h-5" aria-hidden="true" />
         {/* Icon only below 390px so the signed-in header keeps the whole wordmark, and from lg to xl so the tabs, SOS
-            and the live-updates cue fit in one row; aria-label keeps the name. */}
-        <span className="text-sm font-semibold max-[389px]:hidden lg:max-xl:hidden">{COPY.nowNext.name}</span>
+            and the live-updates cue fit in one row; aria-label keeps the name. The rem width is 389px at the default
+            font size: it also hides the label when large text makes it too wide. */}
+        <span className="text-sm font-semibold max-[389px]:hidden max-[24.3125rem]:hidden lg:max-xl:hidden">{COPY.nowNext.name}</span>
       </div>
     </Link>
   );

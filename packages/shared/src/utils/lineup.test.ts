@@ -3,6 +3,7 @@ import type { Festival, FestivalDay, FestivalSet, LineupEntry, Stage } from '../
 import { coverLineup } from './lineupCover';
 import {
   buildAnnouncedLineupModel,
+  lineupHasNoDays,
   lineupIsOver,
   groupLineupAlphabetically,
   groupLineupByTier,
@@ -387,6 +388,17 @@ describe('unscheduledCardEntries and lineupEntryCardSet', () => {
     expect(card.artists).toEqual([{ name: 'Fri Act' }]);
     expect(formatSetTimeRange(card)).toBe('');
     expect(lineupEntryCardSet(lineup[1]!, m.cover.tba, 'f').dayIndex).toBeUndefined();
+  });
+
+  it('says a day choice does nothing only when acts are announced and neither an act nor a set has a day', () => {
+    const undated = festival([entry('a', ['A']), entry('b', ['B'])]);
+    expect(lineupHasNoDays(undated, DAYS, [])).toBe(true);
+    expect(lineupHasNoDays(festival([entry('a', ['A'], { dayDate: '1999-01-01' })]), DAYS, [])).toBe(true);
+    expect(lineupHasNoDays(festival([entry('a', ['A']), entry('b', ['B'], { dayDate: DAYS[0]!.date })]), DAYS, [])).toBe(false);
+    expect(lineupHasNoDays(undated, DAYS, [set('s', 'C', 0)])).toBe(false);
+    // Nothing announced: the day tabs stay, as before.
+    expect(lineupHasNoDays(festival([]), DAYS, [])).toBe(false);
+    expect(lineupHasNoDays(null, DAYS, [])).toBe(false);
   });
 
   it('builds the same model from a known over flag as from the clock', () => {

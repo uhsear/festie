@@ -302,6 +302,19 @@ describe('PicksView', () => {
     expect(screen.queryByText(/Day 1/)).toBeNull();
   });
 
+  it('lists a marked act without "No picks yet" under it, and keeps the way to the lineup', () => {
+    const entry = { id: 'lu-1', artists: [{ name: 'Marked Act' }], displayName: null, tier: null, dayDate: null, status: 'announced', announcedAt: '2026-01-01', linkedSetIds: [] };
+    setStoreState({
+      festival: { id: 'f1', name: 'Bonnaroo', timeZone: 'UTC', lineup: [entry] },
+      profile: { ...picksOf({}), interests: { 'lu-1': { state: 'open' } } },
+    });
+    render(<PicksView />);
+    expect(screen.getByText('Marked Act')).toBeInTheDocument();
+    expect(screen.queryByText('No picks yet')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Browse the lineup' }));
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/cards' });
+  });
+
   it.each([
     ['joined with no picks', picksOf({})],
     ['never joined', null],

@@ -153,9 +153,9 @@ describe('Lineup controls', () => {
     expect(chips).toContain('accessibilityState={{ selected: on }}');
   });
 
-  it('offers My picks only with picks, and the days row last, from three days up and not after the festival', () => {
+  it('offers My picks only with picks, and the days row last, from three days up, not after the festival and not while no act has a day', () => {
     expect(controls).toContain('const showMyPicks = !!currentProfile && canFilterMine;');
-    expect(controls).toContain("const showDaysGoing = days.length > 2 && phase !== 'post';");
+    expect(controls).toContain("const showDaysGoing = days.length > 2 && phase !== 'post' && !noDays;");
     expect(controls.indexOf('{showDaysGoing ? (')).toBeGreaterThan(controls.indexOf('{showGroupBy ? ('));
   });
 

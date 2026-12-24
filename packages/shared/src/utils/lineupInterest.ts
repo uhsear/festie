@@ -28,7 +28,9 @@ export interface InterestRow {
   addSetIds: string[];
 }
 
-export const INTEREST_COPY = 'Marked acts become want-to-see picks when sets are out. Your crew sees your picks.';
+/** A guest has no crew, and the marks stay on the device. */
+export const GUEST_INTEREST_COPY = 'Marked acts become want-to-see picks when sets are out.';
+export const INTEREST_COPY = `${GUEST_INTEREST_COPY} Your crew sees your picks.`;
 
 /** The line under a marked act in the Interested view, or null when the row needs none. */
 export function interestStatusText(row: Pick<InterestRow, 'status' | 'pickedWhen'>): string | null {
