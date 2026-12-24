@@ -176,7 +176,9 @@ function FriendPicksInner() {
   });
   const payload = query.data;
 
-  const mine = payload && currentFestivalId === payload.festivalId ? myPicks : undefined;
+  // During a festival switch the store still holds the other festival's profile, so its picks do not count here.
+  const otherProfile = !!currentProfile && currentProfile.festivalId !== payload?.festivalId;
+  const mine = payload && currentFestivalId === payload.festivalId && !otherProfile ? myPicks : undefined;
   const comparison = useMemo(() => (payload ? compareSharedPicks(payload, mine) : null), [payload, mine]);
 
   const [userTicks, setUserTicks] = useState<Set<string> | null>(null);

@@ -43,6 +43,7 @@ export default function FriendPicksScreen() {
   const { from, add } = useLocalSearchParams<{ from?: string; add?: string }>();
   const listRef = useRef<FlatList<Item>>(null);
   const scrolledToAdd = useRef(false);
+  const addSettle = useRef<ReturnType<typeof setTimeout>>(undefined);
   const ref = parseSharedPicksRef(from);
 
   const user = useAuthStore((s) => s.user);
@@ -86,7 +87,9 @@ export default function FriendPicksScreen() {
   }, [ref, reload]);
 
   const sameFestival = !!payload && currentFestivalId === payload.festivalId;
-  const mine = sameFestival ? myPicks ?? undefined : undefined;
+  // During a festival switch the store still holds the other festival's profile, so its picks do not count here.
+  const otherProfile = !!currentProfile && currentProfile.festivalId !== payload?.festivalId;
+  const mine = sameFestival && !otherProfile ? myPicks ?? undefined : undefined;
   const comparison = useMemo(() => (payload ? compareSharedPicks(payload, mine) : null), [payload, mine]);
 
   const items = useMemo<Item[]>(
@@ -150,13 +153,27 @@ export default function FriendPicksScreen() {
 
   // `add=1` (the web hash link) jumps to the Add section and gives it screen-reader focus, once.
   // The section renders only once the profile is in, which can be after the picks.
-  useEffect(() => {
+  // The list lays out rows in batches, so follow its end until the size is quiet or the user drags.
+  // FlatList.scrollToEnd aims at the rows measured so far and stops short; the scroll view knows the real end.
+  const jumpToAdd = useCallback(() => {
     if (add !== '1' || !canAdd || scrolledToAdd.current) return;
-    scrolledToAdd.current = true;
-    listRef.current?.scrollToEnd({ animated: false });
-    const heading = findNodeHandle(addHeadingRef.current);
-    if (heading) AccessibilityInfo.setAccessibilityFocus(heading);
+    listRef.current?.getScrollResponder()?.scrollToEnd({ animated: false });
+    clearTimeout(addSettle.current);
+    addSettle.current = setTimeout(() => {
+      scrolledToAdd.current = true;
+      const heading = findNodeHandle(addHeadingRef.current);
+      if (heading) AccessibilityInfo.setAccessibilityFocus(heading);
+    }, 500);
   }, [add, canAdd]);
+  useEffect(() => {
+    jumpToAdd();
+    return () => clearTimeout(addSettle.current);
+  }, [jumpToAdd]);
+  const stopJump = () => {
+    if (!canAdd) return;
+    scrolledToAdd.current = true;
+    clearTimeout(addSettle.current);
+  };
 
   // Sign-in sends the user back to this shared link instead of the home tab.
   const goAuth = (route: '/(auth)/login' | '/(auth)/register') => {
@@ -402,6 +419,9 @@ export default function FriendPicksScreen() {
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         extraData={ticked}
+        onLayout={jumpToAdd}
+        onContentSizeChange={jumpToAdd}
+        onScrollBeginDrag={stopJump}
       />
       {addBar}
     </View>

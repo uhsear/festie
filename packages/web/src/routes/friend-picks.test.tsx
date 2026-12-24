@@ -79,7 +79,7 @@ beforeEach(() => {
     festivals: [{ id: 'f1' }],
     isLoading: false,
     error: null,
-    currentProfile: { picks: { s2: 'must' } },
+    currentProfile: { festivalId: 'f1', picks: { s2: 'must' } },
     guestPicks: {},
     bulkSavePicks,
     restorePicks,
@@ -184,11 +184,33 @@ describe('FriendPicksView', () => {
     const { rerender } = renderView();
     await screen.findByText('Two');
     expect(scrollIntoView).not.toHaveBeenCalled();
-    Object.assign(storeState, { currentProfile: { picks: { s2: 'must' } } });
+    Object.assign(storeState, { currentProfile: { festivalId: 'f1', picks: { s2: 'must' } } });
     rerender(<FriendPicksView />);
     expect(await screen.findByRole('heading', { name: 'Add their picks to my picks' })).toHaveFocus();
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(scrollIntoView.mock.contexts[0]).toHaveAttribute('id', 'add');
+  });
+
+  it("does not open the add section on the other festival's profile while a switch loads", async () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    window.location.hash = '#add';
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+      window.location.hash = '';
+    });
+    // The store sets the new festival id at once and keeps the old profile until the load ends.
+    Object.assign(storeState, { currentProfile: { festivalId: 'f0', picks: { s2: 'must' } } });
+    const { container, rerender } = renderView();
+    await screen.findByText('Two');
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(container.querySelector('#add')).toBeNull();
+    expect(screen.queryByText(/in common/)).toBeNull();
+    Object.assign(storeState, { currentProfile: null });
+    rerender(<FriendPicksView />);
+    expect(await screen.findByRole('button', { name: 'Open EDC' })).toBeTruthy();
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
   it('still compares on an archived festival, with nothing to tick or add', async () => {
@@ -253,7 +275,7 @@ describe('FriendPicksView', () => {
 
   it('says so when the friend has no picks in the lineup', async () => {
     fetchSharedPicks.mockResolvedValue({ ...payload, picks: {} });
-    storeState.currentProfile = { picks: {} };
+    storeState.currentProfile = { festivalId: 'f1', picks: {} };
     renderView();
     expect(await screen.findByText('alice has no picks for EDC yet.')).toBeTruthy();
   });

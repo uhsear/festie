@@ -7,11 +7,20 @@ const screen = readFileSync(join(__dirname, '..', 'app', 'friend-picks.tsx'), 'u
 describe('T38 mobile friend picks', () => {
   it('add=1 scrolls to the add section and focuses its heading', () => {
     expect(screen).toContain("add !== '1'");
-    expect(screen).toContain('listRef.current?.scrollToEnd');
+    expect(screen).toContain('listRef.current?.getScrollResponder()?.scrollToEnd({ animated: false })');
   });
   it('waits for the add section before it uses up its one scroll, because the profile can arrive after the picks', () => {
     expect(screen).toContain("if (add !== '1' || !canAdd || scrolledToAdd.current) return;");
     expect(screen).toContain('}, [add, canAdd]);');
+  });
+  it('follows the end while the list still lays out rows, until the user drags', () => {
+    expect(screen).toContain('onLayout={jumpToAdd}');
+    expect(screen).toContain('onContentSizeChange={jumpToAdd}');
+    expect(screen).toContain('onScrollBeginDrag={stopJump}');
+  });
+  it("ignores the other festival's profile while a switch loads", () => {
+    expect(screen).toContain('currentProfile.festivalId !== payload?.festivalId');
+    expect(screen).toContain('const mine = sameFestival && !otherProfile ?');
   });
 
   it('uses the shared compare and add helpers', () => {
