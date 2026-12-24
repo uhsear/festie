@@ -19,6 +19,7 @@ import { useAnswerFirst } from '../../hooks/useAnswerFirst';
 import { useLineupHref } from '../../hooks/useLineupHref';
 import { useCrewAttention } from '../../hooks/useCrewAttention';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
+import { pressTab } from '../../hooks/useScrollReset';
 import { postInstallEvent } from '../../lib/installAnalytics';
 
 // The button only shows at 768px and wider; count it as shown there.
@@ -162,7 +163,10 @@ export default function Header() {
                 <Link
                   key={tab.key}
                   to={href}
-                  onClick={(e) => answerLink(e, tab.key, () => navigate({ to: href }))}
+                  onClick={(e) => {
+                    pressTab(e, href);
+                    answerLink(e, tab.key, () => navigate({ to: href }));
+                  }}
                   aria-current={current === tab.key ? 'page' : undefined}
                   aria-label={badged ? crewTabName(tab.label, crewBadge.label) : undefined}
                   className={cn(

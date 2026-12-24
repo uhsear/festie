@@ -28,6 +28,7 @@ import { useSetStatus } from '../../hooks/useSetStatus';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { whenIdle } from '../../hooks/useMountLimit';
 import { mainRegion, useReturnFocus } from '../../hooks/useReturnFocus';
+import { useBackCloses } from '../../hooks/useBackCloses';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useToast } from '../../lib/toastContext';
 import { keepOpenForToast } from '../../lib/toastPress';
@@ -549,6 +550,7 @@ export default function DetailPanel({ set, onClose, onCatch, autoOpenSpotify = f
     onDismiss: onClose,
     onCatch,
   });
+  useBackCloses(open);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   // There is no Dialog.Trigger here. Return focus to the opener, then the set's grid cell, then the main region.
   const returnFocus = useReturnFocus(

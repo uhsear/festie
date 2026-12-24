@@ -1,7 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { useAuthStore } from '@festie/shared';
+import { useUIStore } from '@festie/shared/stores/uiStore';
+import type { FestivalSet } from '@festie/shared/types';
 import { Suspense } from 'react';
+import { leavePage } from './hooks/useScrollReset';
 import { watchLeaving } from './lib/pageLeaving';
 import { holdChunkErrorWhileLeaving, lazyRouteComponent, prefetchMainRoutes, router } from './router';
 
@@ -16,6 +19,8 @@ vi.mock('./lib/pageLeaving', async (importOriginal) => {
     }),
   };
 });
+
+vi.mock('./hooks/useScrollReset', () => ({ leavePage: vi.fn() }));
 
 // The register chunk stays "downloading" until a test opens the gate.
 const gate = vi.hoisted(() => {
@@ -162,7 +167,8 @@ describe('browser push landing', () => {
     });
     await vi.waitFor(() => expect(shellAt).toHaveBeenCalled());
     expect(shellAt.mock.calls[0]![0]).toBe(`${landed}?festival=f2`);
-    window.history.replaceState({}, '', '/');
+    // The router counts its steps in this state, and Back needs the count.
+    window.history.replaceState({ __TSR_index: 0 }, '', '/');
   });
 });
 
@@ -173,6 +179,54 @@ describe('route-change focus', () => {
     await router.navigate({ to: '/login' });
     await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('h1')));
     vi.unstubAllGlobals();
+  });
+});
+
+describe('return to a page', () => {
+  it('counts Back as a return and a link as a new visit', async () => {
+    // What the mounted router does for each change of its history.
+    const stop = router.history.subscribe(router.load);
+    await router.navigate({ to: '/forgot-password' });
+    await router.navigate({ to: '/reset-password' });
+    expect(leavePage).toHaveBeenLastCalledWith('/forgot-password', expect.objectContaining({ pathname: '/reset-password' }), false);
+    router.history.back();
+    await vi.waitFor(() =>
+      expect(leavePage).toHaveBeenLastCalledWith('/reset-password', expect.objectContaining({ pathname: '/forgot-password' }), true),
+    );
+    await router.navigate({ to: '/login' });
+    expect(leavePage).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ pathname: '/login' }), false);
+    stop();
+  });
+
+  it('counts a link as a new visit after a page refused a Back', async () => {
+    const stop = router.history.subscribe(router.load);
+    await router.navigate({ to: '/forgot-password' });
+    await router.navigate({ to: '/reset-password' });
+    const unblock = router.history.block({ blockerFn: () => true, enableBeforeUnload: false });
+    const pops = vi.fn();
+    window.addEventListener('popstate', pops);
+    router.history.back();
+    // The Back, and the step forward that takes it back.
+    await vi.waitFor(() => expect(pops).toHaveBeenCalledTimes(2));
+    window.removeEventListener('popstate', pops);
+    expect(window.location.pathname).toBe('/reset-password');
+    unblock();
+    await router.navigate({ to: '/login' });
+    expect(leavePage).toHaveBeenLastCalledWith('/reset-password', expect.objectContaining({ pathname: '/login' }), false);
+    stop();
+  });
+
+  it('closes the open set panel on a Back that changes the page, and not on a redirect, which opens it for /set/:id', async () => {
+    const stop = router.history.subscribe(router.load);
+    const detailSet = { id: 's1' } as FestivalSet;
+    await router.navigate({ to: '/forgot-password' });
+    useUIStore.setState({ detailSet, detailAutoSpotify: true });
+    await router.navigate({ to: '/reset-password', replace: true });
+    await router.navigate({ to: '/login' });
+    expect(useUIStore.getState().detailSet).toBe(detailSet);
+    router.history.back();
+    await vi.waitFor(() => expect(useUIStore.getState()).toMatchObject({ detailSet: null, detailAutoSpotify: false }));
+    stop();
   });
 });
 

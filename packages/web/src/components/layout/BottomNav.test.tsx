@@ -245,6 +245,21 @@ describe('BottomNav', () => {
     expect(fills()).toEqual(['none', 'none', 'none', 'currentColor', 'none']);
   });
 
+  it('scrolls the page to its top when its own tab is pressed again', () => {
+    window.history.replaceState(null, '', '/cards');
+    document.body.insertAdjacentHTML('beforeend', '<div data-page><main id="main-content"></main></div>');
+    const scroller = document.querySelector('[data-page]')!;
+    scroller.scrollTop = 700;
+    scroller.scrollTo = vi.fn() as never;
+    render(<BottomNav />);
+    fireEvent.click(screen.getByLabelText('Picks'));
+    expect(scroller.scrollTo).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('Lineup'));
+    expect(scroller.scrollTo).toHaveBeenCalledOnce();
+    scroller.remove();
+    window.history.replaceState(null, '', '/');
+  });
+
   it('shows the tab names in normal case, like the phone', () => {
     render(<BottomNav />);
     expect(screen.getByLabelText('Lineup')).toHaveClass('normal-case', 'tracking-normal');

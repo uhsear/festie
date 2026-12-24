@@ -2,10 +2,12 @@ import { safeReturnPath } from '@festie/shared/utils';
 import { RootRoute, Route, Router, lazyRouteComponent as tanstackLazyRouteComponent, redirect } from '@tanstack/react-router';
 import { Suspense, type ComponentType, type ReactElement } from 'react';
 import { useAuthStore } from '@festie/shared';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { Loader } from 'lucide-react';
 import AppShell from './components/layout/AppShell';
 import GuestFooter from './components/layout/GuestFooter';
 import RouteErrorBoundary from './components/layout/RouteErrorBoundary';
+import { leavePage } from './hooks/useScrollReset';
 import { pageStayed, watchLeaving } from './lib/pageLeaving';
 import { authReady, isAuthenticated, isAdmin, redirectIfSignedIn } from './routes/auth-guard';
 import { parseAdminSearch } from './components/admin/useAdminSearch';
@@ -602,6 +604,17 @@ const routeTree = rootRoute.addChildren([
   manageRoute,
 ]);
 
+// True while the browser's Back or Forward starts a navigation. The listener must stand above the router: the router adds its
+// own when it is made, and the window calls the two in that order. It is not router.history.subscribe, because a router
+// whose history has a subscriber does not load by itself before it is mounted.
+let throughHistory = false;
+window.addEventListener('popstate', () => {
+  // When a page with unsaved changes refuses a Back, the history steps forward again to the page that is still open. The
+  // router ignores that step, so counting it would make the next link look like a Back.
+  const { pathname, search, hash } = window.location;
+  throughHistory = router.history.location.href !== pathname + search + hash;
+});
+
 // Router instance
 export const router = new Router({
   routeTree,
@@ -624,8 +637,16 @@ export const router = new Router({
 // navigations, where nextPath differs from the seeded path, move focus.
 let lastPath = router.state.location.pathname;
 let focusedBefore: Element | null = null;
-router.subscribe('onBeforeNavigate', () => {
+router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation, pathChanged }) => {
   focusedBefore = document.activeElement;
+  leavePage(pathChanged ? fromLocation?.pathname : undefined, toLocation, throughHistory);
+  if (throughHistory) {
+    // This Back changed the page, so an open set panel must not stay on top of it. useBackCloses has the Back that does not.
+    const { setDetailSet, setDetailAutoSpotify } = useUIStore.getState();
+    setDetailSet(null);
+    setDetailAutoSpotify(false);
+  }
+  throughHistory = false;
 });
 router.subscribe('onResolved', () => {
   const nextPath = router.state.location.pathname;

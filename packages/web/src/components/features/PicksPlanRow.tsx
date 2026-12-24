@@ -81,7 +81,7 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
     (move ? `, ${move.a11y}` : '');
 
   return (
-    <div data-testid="picks-plan-row" className="@container flex items-center gap-2 pl-4 pr-2 py-2 w-full bg-bg-card border border-border rounded-lg mb-2 [content-visibility:auto] [contain-intrinsic-size:auto_88px]">
+    <div data-testid="picks-plan-row" data-place={set.id} className="@container flex items-center gap-2 pl-4 pr-2 py-2 w-full bg-bg-card border border-border rounded-lg mb-2 [content-visibility:auto] [contain-intrinsic-size:auto_88px]">
       {/* Narrow row: the name gets the full line, time and stage sit under it. 34rem inside the row and up: time | name | stage in one line. */}
       <div className="relative flex flex-1 flex-col gap-y-1 min-w-0 py-1 text-left rounded-xl @min-[34rem]:flex-row @min-[34rem]:items-center @min-[34rem]:gap-x-3">
         <RowOpenButton label={label} onClick={() => setDetailSet(set)} />

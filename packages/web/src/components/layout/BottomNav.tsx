@@ -9,6 +9,7 @@ import { SECTION_HREF, activeSection } from './sections';
 import { useAnswerFirst } from '../../hooks/useAnswerFirst';
 import { useLineupHref } from '../../hooks/useLineupHref';
 import { useCrewAttention } from '../../hooks/useCrewAttention';
+import { pressTab } from '../../hooks/useScrollReset';
 import CountBadge from '../ui/CountBadge';
 import FestieIcon from '../ui/FestieIcon';
 import { crewTabName } from './crewTabName';
@@ -127,7 +128,10 @@ export default function BottomNav() {
                 'max-[359px]:justify-center max-[359px]:px-0 max-[359px]:py-1.5',
                 lit && 'text-accent-aqua',
               )}
-              onClick={(e) => answerLink(e, section.key, () => navigate(target))}
+              onClick={(e) => {
+                pressTab(e, target.to);
+                answerLink(e, section.key, () => navigate(target));
+              }}
               onPointerEnter={() => prefetchers[href]?.().catch(() => {})}
               onPointerDown={() => prefetchers[href]?.().catch(() => {})}
             >

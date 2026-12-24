@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import IconButton from './IconButton';
 import { keepOpenForToast } from '../../lib/toastPress';
 import { cn } from '../../lib/utils';
+import { useBackCloses } from '../../hooks/useBackCloses';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { mainRegion, useOpeningCount, useReturnFocus } from '../../hooks/useReturnFocus';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
@@ -42,6 +43,7 @@ function SheetBody({
 }: SheetProps & { onCatch: () => void }) {
   const returnFocus = useReturnFocus(returnFocusTo ?? mainRegion);
   const isLg = useMediaQuery('(min-width: 1024px)');
+  useBackCloses(open);
   const { contentRef, overlayRef, forceMount } = useSheetDrag({
     open,
     enabled: !isLg,

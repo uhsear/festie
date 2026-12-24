@@ -32,6 +32,7 @@ import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useListQuery } from '../hooks/useListQuery';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useMountLimit } from '../hooks/useMountLimit';
+import { useKeptPlace } from '../hooks/useScrollReset';
 import SetCard from '../components/features/SetCard';
 import NowNextStrip from '../components/features/NowNextStrip';
 import PhaseHomeActions from '../components/features/PhaseHomeActions';
@@ -115,12 +116,16 @@ interface CardSlicesProps {
   resetKey: string;
   /** Mount every card at once. */
   all: boolean;
+  /** Cards that the first list mounts on top of the first slice, so a return finds its row. */
+  above: number;
   children: (mountLimit: number) => React.ReactNode;
 }
 
 /** Holds the mount limit, so an idle slice renders the cards again and not the page around them. */
-function CardSlices({ total, resetKey, all, children }: CardSlicesProps) {
-  return children(useMountLimit(total, resetKey, all));
+function CardSlices({ total, resetKey, all, above, children }: CardSlicesProps) {
+  const [first] = useState({ key: resetKey, above });
+  const extra = first.key === resetKey ? first.above : 0;
+  return children(extra + useMountLimit(total - extra, resetKey, all));
 }
 
 function CardsViewInner() {
@@ -215,6 +220,8 @@ function CardsViewInner() {
     );
     return { mountRank: rank, mountTotal: total };
   }, [groups, renderIndex, stageColumns, wideColumns]);
+  const keptId = useKeptPlace('/cards');
+  const keptRank = (keptId && mountRank.get(keptId)) || 0;
 
   // Matches on the other days, so a search never dead-ends on the selected day.
   const otherDayGroups = useMemo(
@@ -298,6 +305,8 @@ function CardsViewInner() {
         // Time and A-Z groups sit in balanced CSS columns from md up, so they cannot mount in slices: the columns
         // re-flow on every appended slice, and cards already on screen would jump between them.
         all={wideColumns && !stageColumns}
+        // Stage columns stand in rows of columns, so a card that mounts late above the kept row would push it down.
+        above={keptRank && wideColumns ? mountTotal : keptRank}
       >
       {(mountLimit) => filteredSets.length === 0 && entryCards.length === 0 && lineupLoading && sets.length === 0 ? (
         <CardsSkeleton />
@@ -440,6 +449,7 @@ function CardsViewInner() {
                 return (
                   <div
                     key={set.id}
+                    data-place={set.id}
                     // No windowing lib is a dependency, so the interim quick win:
                     // content-visibility:auto lets the browser skip layout/paint for
                     // off-screen cards, with contain-intrinsic-size reserving an

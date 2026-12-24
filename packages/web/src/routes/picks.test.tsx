@@ -108,6 +108,7 @@ vi.mock('../lib/toastContext', () => ({
 }));
 
 import PicksView from './picks';
+import { leavePage } from '../hooks/useScrollReset';
 import { useFestivalStore, useAuthStore, useCrewStore } from '@festie/shared/stores';
 import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { buildPicksIcsExport, describeIcsExport } from '@festie/shared/utils';
@@ -932,6 +933,23 @@ describe('PicksView', () => {
       window.location.hash = '';
       rerender(<PicksView />);
       expect(mounted()).toBe(COUNT);
+    });
+
+    it('mounts the rows up to the kept one at once on a return', async () => {
+      longPlan();
+      const old = document.createElement('div');
+      old.innerHTML = '<div style="overflow-y: auto"><div data-place="s12"></div></div>';
+      Object.defineProperty(old.firstElementChild, 'scrollHeight', { value: 9000 });
+      old.firstElementChild!.scrollTop = 500;
+      document.body.append(old);
+      leavePage('/picks', { pathname: '/crew', hash: '' }, false);
+      old.remove();
+      leavePage('/crew', { pathname: '/picks', hash: '' }, true);
+      render(<PicksView />);
+      leavePage(undefined, { pathname: '/crew', hash: '' }, false);
+      expect(screen.getByText('Artist 12')).toBeInTheDocument();
+      expect(mounted()).toBeLessThan(COUNT);
+      await waitFor(() => expect(mounted()).toBe(COUNT));
     });
 
     it('mounts every match at once for a search', () => {
