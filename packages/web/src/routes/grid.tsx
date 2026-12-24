@@ -389,9 +389,9 @@ function GridViewInner() {
               z-30: sticky traps the toolbar's fixed zoom and share cluster in this box, so the box itself must paint above the tiles and gutter. */}
           <div className="bg-bg-sticky [scroll-snap-align:start_none] sticky left-0 z-30">
             <StaleNote show={refreshFailed} onRetry={() => selectFestival(currentFestival.id)} />
-            <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center justify-between gap-2 flex-wrap px-3">
               <TimelineLegend />
-              <div className="flex items-center gap-1.5 flex-wrap pr-3 py-0.5">
+              <div className="flex items-center gap-1.5 flex-wrap py-0.5">
                 <GridToolbar
                   clashCount={clashCount}
                   pickedCount={picked}
