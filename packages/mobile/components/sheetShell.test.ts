@@ -56,6 +56,9 @@ describe('SheetShell', () => {
     expect(dialog).toContain(glide);
     expect(dialog).toMatch(/<View style=\{styles\.scrim\}>\s*\{keyboardAvoiding \? <KeyboardAvoidingRoot/);
   });
+  it('paints the ground below the sheet behind the content, so it cannot cover the last button', () => {
+    expect(src).toMatch(/panelStyle\]\}>\s*(\{\/\*[^\n]*\*\/\}\s*)?<View style=\{styles\.apron\} \/>\s*<View style=\{styles\.band\}/);
+  });
   it('stays a centred, readable width on a tablet', () => {
     expect(src).toContain("style={{ maxHeight, width: '100%', maxWidth: 520, alignSelf: 'center' }}");
   });

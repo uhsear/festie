@@ -161,6 +161,8 @@ function SheetContent({ visible, onClose, onExited, backdropLabel, maxHeight, ke
 
   const panel = (
     <Animated.View style={[styles.sheet, { paddingBottom: t.spacing[5] + insets.bottom }, style, panelStyle]}>
+      {/* First, so it paints behind: when the sheet grows it can keep its old place and would cover the last button. */}
+      <View style={styles.apron} />
       <View style={styles.band} {...pan.panHandlers}>
         <AppPressable
           style={styles.grabberHit}
@@ -183,7 +185,6 @@ function SheetContent({ visible, onClose, onExited, backdropLabel, maxHeight, ke
         </AppPressable>
       </View>
       <HeldContent held={!visible}>{children}</HeldContent>
-      <View style={styles.apron} />
     </Animated.View>
   );
   const content = (
