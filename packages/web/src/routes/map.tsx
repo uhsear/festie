@@ -8,7 +8,8 @@ import { useFestivalCrew, useFestivalEnded } from '@festie/shared/hooks';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { Map as MapIcon } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
-import { festivalLoadState, mapCrewHintCopy, meetingPointPrefillSearch, MAP_COPY, type MapPlace } from '@festie/shared/utils';
+import { festivalLoadState, mapCrewHintCopy, meetingPointPrefillSearch, MAP_COPY, splitMeetingPoints, type MapPlace } from '@festie/shared/utils';
+import { useNow } from '../hooks/useSetStatus';
 import EmptyState from '../components/ui/EmptyState';
 import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import FestivalLoadError from '../components/features/FestivalLoadError';
@@ -81,6 +82,9 @@ function MapViewInner() {
     },
     enabled: hasCrew,
   });
+  // A saved or long-open list can hold a point that is over; Crew > Find lists it under Past, so the map drops it.
+  const now = useNow();
+  const currentPoints = useMemo(() => splitMeetingPoints(points, [], now).current, [points, now]);
 
   // Setting a point reuses the Meet tab form: hand it the place and let it open prefilled.
   const setMeetingPointAt = (place: MapPlace) =>
@@ -141,7 +145,7 @@ function MapViewInner() {
         }
       >
         <CrewMap
-          meetingPoints={hasCrew ? points : NO_POINTS}
+          meetingPoints={hasCrew ? currentPoints : NO_POINTS}
           peers={peers}
           activeSosList={hasCrew ? sosList : []}
           festival={mapFestival}

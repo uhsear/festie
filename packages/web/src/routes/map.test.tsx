@@ -245,6 +245,18 @@ describe('MapView', () => {
     expect(h.setActiveCrew).toHaveBeenCalledWith('c1');
   });
 
+  it('leaves a point that is over off the map, as Crew does', async () => {
+    h.user = { id: 'u1' };
+    h.crew = { id: 'c1' };
+    h.queryData = [
+      { id: 'over', label: 'Ferris wheel', expires_at: new Date(Date.now() - 60_000).toISOString() },
+      { id: 'later', label: 'Gate', expires_at: new Date(Date.now() + 3_600_000).toISOString() },
+    ];
+    render(<MapView />);
+    await screen.findByTestId('crew-map');
+    expect(h.crewMapProps.mock.calls.at(-1)![0].meetingPoints).toEqual([expect.objectContaining({ id: 'later' })]);
+  });
+
   it('passes focusStage to the map and clears the param when handled', async () => {
     h.search = { focusStage: 's1' };
     render(<MapView />);

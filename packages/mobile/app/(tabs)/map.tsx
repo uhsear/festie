@@ -5,7 +5,7 @@ import { router, useIsFocused, useLocalSearchParams, type Href } from 'expo-rout
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useLiveLocationStore, useFestivalDataStore } from '@festie/shared/stores';
 import { COPY, FIND_FRIEND_COPY } from '@festie/shared/constants';
-import { compassTargets, extractSiteplan, festivalLoadState, hasOfflineBasemap, mapCrewHintCopy } from '@festie/shared/utils';
+import { compassTargets, extractSiteplan, festivalLoadState, hasOfflineBasemap, mapCrewHintCopy, splitMeetingPoints } from '@festie/shared/utils';
 import { useFestivalEnded, useFestivalReadOnly, useMapCrew } from '@festie/shared/hooks';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -103,6 +103,8 @@ function MapScreen() {
   const ended = useFestivalEnded(mapCrew);
   const canAddPoint = crewLayers && !ended;
   const now = useNow();
+  // The saved list can hold a point that is over; Crew > Find lists it under Past, so the map drops it.
+  const currentPoints = useMemo(() => splitMeetingPoints(meetingPoints ?? [], [], now).current, [meetingPoints, now]);
   // On a past festival a meeting point is history, so only a live friend gives the compass a target.
   const hasCompassTarget =
     crewLayers &&
@@ -191,7 +193,7 @@ function MapScreen() {
         </View>
       ) : null}
       <OfflineMap
-        meetingPoints={crewLayers ? meetingPoints : []}
+        meetingPoints={crewLayers ? currentPoints : []}
         peers={crewLayers ? peers : []}
         activeSosList={crewLayers ? crewSosList : []}
         onMapPress={canAddPoint ? handleMapPress : undefined}
