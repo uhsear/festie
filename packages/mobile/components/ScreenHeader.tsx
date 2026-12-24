@@ -22,7 +22,7 @@ interface ScreenHeaderProps {
   onTitlePress?: () => void;
   /** Spoken name of the title button; used only with `onTitlePress`. */
   titleAccessibilityLabel?: string;
-  /** Max title lines before the name is cut; 1 unless a screen opts in to wrapping. */
+  /** Max lines of a title button before the name is cut; 1 unless a screen opts in. A fixed title may always take 2. */
   titleLines?: number;
   /** Puts `right` and the bell on their own line, so the title gets the full width. */
   actionsBelow?: boolean;
@@ -73,7 +73,8 @@ export default function ScreenHeader({
   const titleText = (
     <Text
       style={styles.title}
-      numberOfLines={titleLines}
+      // A fixed page title is never cut: it takes a second line when large text needs one.
+      numberOfLines={onTitlePress ? titleLines : 2}
       maxFontSizeMultiplier={MAX_FONT_SCALE}
       // The title button owns the name when the title is pressable.
       accessibilityRole={onTitlePress ? undefined : 'header'}

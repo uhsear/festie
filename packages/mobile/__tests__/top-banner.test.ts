@@ -51,6 +51,8 @@ describe('native stack headers', () => {
     const header = read('components/ScreenHeader.tsx');
     const title = header.slice(header.indexOf('const titleText = ('), header.indexOf('const subtitleText'));
     expect(header).toContain('const wraps = titleLines > 1;');
+    // A fixed page title such as "Choose a festival" wraps at large text and is never cut.
+    expect(title).toContain('numberOfLines={onTitlePress ? titleLines : 2}');
     expect(title).toMatch(/<DisplayWords [^>]*\/>[\s\S]*\{onTitlePress && wraps \? <>\{'\\u00A0'\}<TitleChevron \/><\/> : null\}\s*<\/Text>/);
   });
 });
