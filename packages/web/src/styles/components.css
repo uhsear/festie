@@ -178,10 +178,20 @@ a:focus-visible,
   }
 }
 /* The set card's pick control is compact at rest: it shows the chosen state, and the full trio
-   appears on hover or focus. The buttons stay in the DOM, so a keyboard reaches each one in a Tab step. */
+   appears on hover or focus. The resting buttons are clipped, not display:none, so a keyboard and a screen reader
+   that reads without moving focus both reach each one. */
 @media (hover: hover) and (pointer: fine) {
   .set-card:not(:hover):not(:focus-within) .card-priority > .card-priority-btn[aria-pressed='false'] {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
   }
   .set-card:not(:hover):not(:focus-within) .card-priority[data-has-pick='false'] > .card-pick-hint {
     display: inline-flex;
