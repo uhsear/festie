@@ -237,6 +237,9 @@ describe('walkToStage', () => {
   it('returns null without an origin', () => {
     expect(walkToStage(null, stage, now, now)).toBeNull();
   });
+  it('returns null when the stage is beyond walking range', () => {
+    expect(walkToStage({ latitude: 1, longitude: 0 }, stage, now, now)).toBeNull();
+  });
 });
 
 describe('isFixRecent', () => {

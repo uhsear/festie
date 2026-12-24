@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter, useScrollToTop } from 'expo-router';
 import { unregisterPushOnSignOut } from '../../hooks/useMobilePush';
+import { endShareBeforeSignOut } from '../../lib/backgroundShare';
 import { ACCOUNT_COPY, ACCOUNT_SECTIONS, COPY } from '@festie/shared/constants';
 import type { AccountSectionId } from '@festie/shared/constants';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
@@ -104,7 +105,9 @@ function AccountScreen() {
   const handleLogout = async () => {
     setLoggingOut(true);
     try {
-      await unregisterPushOnSignOut();
+      await endShareBeforeSignOut();
+      // The stop request can find the session already ran out; push cleanup would then drop a token the server still holds.
+      if (useAuthStore.getState().userToken) await unregisterPushOnSignOut();
       await logout();
       router.replace('/(auth)/login');
     } catch {

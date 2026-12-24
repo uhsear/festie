@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { after, afterEach, describe, test } from 'node:test';
-import { assert, DEFAULT_PASSWORD, Pool, TEST_DATABASE_URL, startServer, registerUser, loginUser } from './_integration-helpers';
+import { assert, DEFAULT_PASSWORD, Pool, TEST_DATABASE_URL, startServer, registerUser, loginUser, joinFestivalProfile, connectSocket, waitForEvent } from './_integration-helpers';
 import createNotificationsStore from '../lib/db/stores/notifications';
 import createSessionsStore from '../lib/db/stores/sessions';
 import type { TestServer } from './_boot-server';
@@ -159,6 +159,78 @@ describe('Push tokens follow their session (DB)', { concurrency: 1 }, () => {
       assert.deepEqual(await reachable(phone.user.id), []);
     });
   }
+
+  test('a reminder added on another device turns the server push back on for the phones that lack it, and makes an open one reload', async (t) => {
+    const server = await boot();
+    const phone = await registerUser(server, 'alice');
+    const laptop = await loginUser(server, 'alice');
+    const profile = await joinFestivalProfile(server, phone.token);
+    const save = (session: string, body: object) =>
+      server.request.put(`/api/v1/profiles/${profile.id}`).set('x-user-token', session).send(body).expect(200);
+    const UNLINKED = 'unlinked-token-'.padEnd(40, 'u');
+    const ELSEWHERE = 'elsewhere-token-'.padEnd(40, 'e');
+    const report = async () => {
+      for (const [token, festival] of [[PHONE, 'fest-1'], [UNLINKED, 'fest-1'], [ELSEWHERE, 'fest-2']] as const) {
+        await pool.query(
+          'UPDATE device_tokens SET local_reminders_festival_id = $2, local_reminders_covers_until = 5 WHERE token = $1',
+          [token, festival],
+        );
+      }
+    };
+    const coverage = async () => {
+      const { rows } = await pool.query(
+        'SELECT token, local_reminders_festival_id AS festival, local_reminders_covers_until AS until FROM device_tokens',
+      );
+      assert.ok(rows.every((r) => (r.festival === null) === (r.until === null)), 'the cutoff goes with the festival');
+      const of = (token: string) => rows.find((r) => r.token === token).festival;
+      assert.equal(of(UNLINKED), 'fest-1', 'an app that never links may never report again');
+      assert.equal(of(ELSEWHERE), 'fest-2', 'another festival is not touched');
+      return of(PHONE);
+    };
+    await enablePush(server, phone.token, PHONE).expect(200);
+    await enablePush(server, phone.token, UNLINKED, { linkSession: undefined }).expect(200);
+    await enablePush(server, phone.token, ELSEWHERE).expect(200);
+    // A browser schedules no reminders, so it is never a reason to reload.
+    await deviceTokens.register({ id: 'web-row', userId: phone.user.id, token: 'web', platform: 'web', sessionToken: 'browser-session' });
+
+    const open = connectSocket(server.baseUrl);
+    t.after(() => open.disconnect());
+    await waitForEvent(open, 'connect');
+    await new Promise((resolve) => open.emit('join:festival', 'fest-1', { userToken: phone.token }, resolve));
+    /** Saves, and returns whether the author's echo asks the open phone for a reload. */
+    const saveAsksReload = async (session: string, body: object) => {
+      const echo = waitForEvent(open, 'profile:updated') as Promise<{ interestsChanged: boolean }>;
+      await save(session, body);
+      return (await echo).interestsChanged;
+    };
+
+    const steps: [string, string, object, string | null][] = [
+      ["the phone's own reminder", phone.token, { reminderDeltas: { 'set-a': 15 } }, 'fest-1'],
+      ['a new reminder', laptop.token, { reminderDeltas: { 'set-b': 15 } }, null],
+      ['the same reminder again', laptop.token, { reminderDeltas: { 'set-b': 15 } }, 'fest-1'],
+      ['a changed lead in a full map', laptop.token, { reminders: { 'set-a': 15, 'set-b': 30 } }, null],
+      ['a removed reminder', laptop.token, { reminderDeltas: { 'set-b': null } }, 'fest-1'],
+      ['a note', laptop.token, { noteDeltas: { 'set-a': 'front left' } }, 'fest-1'],
+      ['a Must pick without a Must reminder time', laptop.token, { pickDeltas: { 'set-c': 'must' } }, 'fest-1'],
+    ];
+    const check = async ([name, session, body, expected]: (typeof steps)[number]) => {
+      await report();
+      const asksReload = await saveAsksReload(session, body);
+      assert.equal(await coverage(), expected, name);
+      assert.equal(asksReload, expected === null, `${name}: reload`);
+    };
+    for (const step of steps) await check(step);
+
+    await pool.query('INSERT INTO notification_preferences (user_id, must_see_reminder_minutes) VALUES ($1, 15)', [phone.user.id]);
+    await check(['a Must pick', laptop.token, { pickDeltas: { 'set-d': 'must' } }, null]);
+    await check(['a Must pick in a full map', laptop.token, { picks: { 'set-a': 'must', 'set-c': 'must', 'set-d': 'must' } }, null]);
+    await check(['a weaker pick', laptop.token, { pickDeltas: { 'set-b': 'maybe' } }, 'fest-1']);
+    await check(["the phone's own Must pick", phone.token, { pickDeltas: { 'set-b': 'must' } }, 'fest-1']);
+
+    // The phone's report for the first of two reminders can arrive after the second was saved.
+    await check(['a first reminder', laptop.token, { reminderDeltas: { 'set-c': 15 } }, null]);
+    assert.equal(await saveAsksReload(laptop.token, { reminderDeltas: { 'set-c': 30 } }), true, 'a phone that has not reported again yet');
+  });
 
   test('after a run-out, the next sign-in on the phone links it again, so signing out stops its alerts', async () => {
     const server = await boot();

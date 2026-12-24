@@ -503,6 +503,7 @@ async function trackedPut(
  * them. The drain's socket event (profile:updated) re-syncs when it lands. A PUT still awaiting
  * its ack (savesInFlight) is the same case: this fetch may predate it. So is a write acknowledged
  * since the fetch started, when lastSavedAt is no longer `savedAtBefore`, its value just before the fetch.
+ * `updatedAt` stays local too: it names the version of these maps, and the phone's reminder report relies on it.
  */
 function keepUnsyncedEdits(
   server: Profile | null,
@@ -513,7 +514,8 @@ function keepUnsyncedEdits(
     useUIStore.getState().pendingSync > 0 || prev.savesInFlight > 0 || prev.lastSavedAt !== savedAtBefore;
   const local = prev.currentProfile;
   if (!mayPredateWrite || !server || local?.id !== server.id) return server;
-  return { ...server, picks: local.picks, notes: local.notes, reminders: local.reminders, interests: local.interests };
+  const { picks, notes, reminders, interests, updatedAt } = local;
+  return { ...server, picks, notes, reminders, interests, updatedAt };
 }
 
 /**

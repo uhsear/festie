@@ -24,7 +24,11 @@ describe('top banner stack', () => {
 describe('failed-sync bar', () => {
   const bar = read('components/OfflineBanner.tsx');
   it('is announced and at least 44pt tall', () => {
-    const failed = bar.slice(bar.indexOf('if (showFailed) {'), bar.indexOf('if (showOffline) {'));
+    const start = bar.indexOf('if (showFailed) {');
+    const end = bar.indexOf('if (showOffline ||', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const failed = bar.slice(start, end);
     expect(failed).toContain('accessibilityLiveRegion="polite"');
     expect(failed).toContain('minHeight: insets.top + 44');
     expect(failed).not.toContain('headerPadsBelow');
