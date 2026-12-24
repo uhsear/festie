@@ -52,6 +52,17 @@ describe('web and mobile posters share one structure', () => {
     for (const app of ['web/src/routes/wrap.tsx', 'mobile/app/wrap.tsx']) expect(read(app)).toContain('handle={handle}');
   });
 
+  it('the mobile frame puts the dates under a handle that leaves no room for them', () => {
+    const mobile = read(PAIRS[0][2]);
+    expect(mobile).toMatch(/bylineRow: \{[^}]*flexWrap: 'wrap'/);
+    expect(mobile).toContain('if (e.nativeEvent.layout.y > 0) setStackedByline(byline);');
+    expect(mobile).toContain("ownLine: { width: '100%' }");
+    expect(mobile).toContain('style={[s.byline, stacked && s.ownLine]}');
+    expect(mobile).toContain("byline.slice(handle?.length ?? 0).replace(stacked ? /^ · / : '', '')");
+    // The second byline line needs room, so the name takes the small size (the height is checked in poster.test.ts).
+    expect(mobile).toContain('posterLine(stacked || festivalName.length > L.festivalChars ? F.longFestival : F.festival)');
+  });
+
   it('memory cards both give the act and stage two lines', () => {
     expect(read(PAIRS[2][1])).toMatch(/clampLines\(2\) \}\}>\{card\.quote\.by\}/);
     expect(read(PAIRS[2][2])).toMatch(/numberOfLines=\{2\}>\{card\.quote\.by\}/);

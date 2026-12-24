@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { clothPath } from '@festie/shared/brand';
@@ -14,7 +14,7 @@ interface Props {
   /** The big value and its label. A card with no value shows the label alone. */
   title: { value?: string; label: string };
   byline?: string | null;
-  /** The "@name" that opens `byline`. Only this part is cut when the line is too long, so the dates stay whole. */
+  /** The "@name" that opens `byline`. The dates stay whole: they move under it when both do not fit, and only a handle wider than the line is cut. */
   handle?: string | null;
   children: ReactNode;
 }
@@ -32,6 +32,9 @@ const CLOTH_PATH = clothPath(cloth);
 export default function PosterFrame({ festivalName, kicker, title, byline, handle, children }: Props) {
   const { colour } = posterBand(festivalName);
   const ink = inkOn(colour);
+  // The byline whose dates wrapped under the handle: they drop their " · " and keep that line.
+  const [stackedByline, setStackedByline] = useState<string | null>(null);
+  const stacked = !!handle && stackedByline === byline;
   return (
     <View style={s.poster}>
       {/* Only as tall as the cloth: Android draws an Svg into one bitmap and fails on a full-size one. */}
@@ -45,7 +48,7 @@ export default function PosterFrame({ festivalName, kicker, title, byline, handl
         <View style={s.names}>
           <Text
             allowFontScaling={false}
-            style={[s.festival, posterLine(festivalName.length > L.festivalChars ? F.longFestival : F.festival)]}
+            style={[s.festival, posterLine(stacked || festivalName.length > L.festivalChars ? F.longFestival : F.festival)]}
             numberOfLines={2}
           >
             {festivalName}
@@ -53,7 +56,14 @@ export default function PosterFrame({ festivalName, kicker, title, byline, handl
           {byline ? (
             <View style={s.bylineRow}>
               {handle ? <Text allowFontScaling={false} style={[s.byline, s.handle]} numberOfLines={1}>{handle}</Text> : null}
-              <Text allowFontScaling={false} style={s.byline} numberOfLines={1}>{byline.slice(handle?.length ?? 0)}</Text>
+              <Text
+                allowFontScaling={false}
+                style={[s.byline, stacked && s.ownLine]}
+                numberOfLines={1}
+                onLayout={(e) => { if (e.nativeEvent.layout.y > 0) setStackedByline(byline); }}
+              >
+                {byline.slice(handle?.length ?? 0).replace(stacked ? /^ · / : '', '')}
+              </Text>
             </View>
           ) : null}
         </View>
@@ -73,8 +83,9 @@ const s = StyleSheet.create({
   footer: { position: 'absolute', left: L.left, bottom: L.footerBottom, width: L.bodyWidth, flexDirection: 'row', alignItems: 'flex-end', gap: L.footerGap },
   names: { flex: 1 },
   festival: { ...posterFont(POSTER.weight, true), color: C.text },
-  bylineRow: { flexDirection: 'row', marginTop: 8 },
+  bylineRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 },
   byline: { ...posterFont(400), fontSize: F.detail, lineHeight: POSTER.detailLine, color: C.secondary },
   handle: { flexShrink: 1 },
+  ownLine: { width: '100%' },
   mark: { marginBottom: L.markInset, marginRight: L.markInset },
 });

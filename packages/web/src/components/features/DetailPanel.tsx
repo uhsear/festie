@@ -1,4 +1,4 @@
-import React, { memo, useState, useEffect, useCallback, useRef } from 'react';
+import React, { memo, useState, useEffect, useCallback, useRef, type ComponentProps } from 'react';
 import { FestivalSet, Priority } from '@festie/shared/types';
 import { setShareText, artistDisplayName, hasSetStarted, buildSetUrl, formatSetWhen, primarySpotifyArtist, spotifyAttributionFor, stageCoord, resolveFestivalTimeZone, MAP_COPY } from '@festie/shared/utils';
 import { useDebouncedNote, useSpotifyPreview, usePickClear, useCanPick, useSetMove, useViewAs, useFestivalReadOnly } from '@festie/shared/hooks';
@@ -68,6 +68,28 @@ const DRAG_CLOSE_TOP = 0.75;
 const overlayButtonClass =
   'transition-[background-color,color,border-color,scale] duration-(--duration-med) ease-(--ease-standard) absolute top-4 rounded-full bg-bg-card border border-border-light text-text-secondary hover:bg-accent-aqua hover:text-[var(--text-on-light-accent)] hover:border-accent-aqua focus-visible:border-accent-aqua z-10';
 
+type PersonalNotePanelProps = Omit<ComponentProps<typeof DetailReminderNotePanel>, 'personalNote' | 'onPersonalChange' | 'personalStatus' | 'onRetryPersonal'> & {
+  festivalId: string | undefined;
+  profileId: string;
+  setId: string;
+  storedNote: string;
+};
+
+/** Holds the note draft here, so typing redraws this block and not the whole panel. */
+function PersonalNotePanel({ festivalId, profileId, setId, storedNote, ...props }: PersonalNotePanelProps) {
+  const { success, warning } = useHaptics();
+  const note = useDebouncedNote({ festivalId, profileId, noteKey: setId, initialValue: storedNote, onSaved: success, onError: warning });
+  return (
+    <DetailReminderNotePanel
+      {...props}
+      personalNote={note.value}
+      onPersonalChange={note.setValue}
+      personalStatus={note.status}
+      onRetryPersonal={note.retry}
+    />
+  );
+}
+
 /**
  * Everything inside the panel. Keyed by set id, so each set starts with its own notes, player and scroll position.
  * Memoised so a close renders only the shell and the slide starts at once.
@@ -108,7 +130,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
     getMyPick,
   } = useDetailPanelData(set);
 
-  const { select: selectHaptic, success: successHaptic, warning: warningHaptic } = useHaptics();
+  const { select: selectHaptic } = useHaptics();
   const { toast } = useToast();
   const joinFestival = useFestivalDataStore((s) => s.joinFestival);
   const [joining, setJoining] = useState(false);
@@ -126,14 +148,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
   const clearPick = usePickClear(useUndoNotifier());
   const move = useSetMove(set);
 
-  const personal = useDebouncedNote({
-    festivalId: currentFestival?.id,
-    profileId: currentProfile?.id,
-    noteKey: set.id,
-    initialValue: currentProfile?.notes?.[set.id] || '',
-    onSaved: successHaptic,
-    onError: warningHaptic,
-  });
+  const storedNote = currentProfile?.notes?.[set.id] || '';
   const [reportOpen, setReportOpen] = useState(false);
   const [spotifyVisible, setSpotifyVisible] = useState(false);
   const [priorityBusy, setPriorityBusy] = useState<Priority | null | 'clear'>(null);
@@ -348,7 +363,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
           {/* The action for this moment comes first, then any clash on a pick. */}
           <div data-testid="set-actions" className="mt-3 mb-[var(--space-4)] flex flex-col gap-[var(--space-4)] empty:hidden">
             {/* Only for something of the user's own that is locked; otherwise the Ended chip says enough. */}
-            {readOnly && ((canPick && myPick) || personal.value) && (
+            {readOnly && ((canPick && myPick) || storedNote) && (
               <p role="status" className="m-0 text-[length:var(--font-size-14)] text-text-muted">
                 {SET_SHEET_COPY.readOnlyNote}
               </p>
@@ -415,16 +430,16 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
         />
 
         {user && currentProfile ? (
-          <DetailReminderNotePanel
+          <PersonalNotePanel
+            festivalId={currentFestival?.id}
+            profileId={currentProfile.id}
+            setId={set.id}
+            storedNote={storedNote}
             myReminder={myReminder}
             reminderIsDefault={reminderIsDefault}
             reminderBusy={reminderBusy}
             onReminderClick={handleReminderClick}
             canRemind={canRemind}
-            personalNote={personal.value}
-            onPersonalChange={personal.setValue}
-            personalStatus={personal.status}
-            onRetryPersonal={personal.retry}
             onExpand={() => setSnap(1)}
           />
         ) : readOnly ? null : user ? (

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Filter, Music, SearchX, Star } from 'lucide-react';
+import { Music, SearchX, SlidersHorizontal } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useViewAs } from '@festie/shared/hooks';
 import {
@@ -11,6 +11,7 @@ import {
   searchHiddenByFilters,
 } from '@festie/shared/utils';
 import { useListQuery } from '../../hooks/useListQuery';
+import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import EmptyState from '../ui/EmptyState';
 
 interface ScheduleEmptyStateProps {
@@ -79,9 +80,9 @@ export default function ScheduleEmptyState({ dayLabel, otherDayMatches, dayFallb
     <EmptyState
       icon={
         reason === 'picks' || reason === 'viewAs' ? (
-          <Star className="w-12 h-12" aria-hidden="true" />
+          <CONCEPT_ICON.picks className="w-12 h-12" aria-hidden="true" />
         ) : (
-          <Filter className="w-12 h-12" aria-hidden="true" />
+          <SlidersHorizontal className="w-12 h-12" aria-hidden="true" />
         )
       }
       title={copy.title}

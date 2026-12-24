@@ -224,20 +224,25 @@ export function createModerationStore(pool: Pool) {
       const { rows } = await pool.query(
         `
   SELECT
-    id,
-    reported_username,
-    crew_name,
-    reason,
-    details,
-    status,
-    created_at
+    r.id,
+    r.reported_username,
+    r.crew_name,
+    f.name AS festival_name,
+    r.set_label,
+    r.reason,
+    r.details,
+    r.status,
+    r.created_at
   FROM
-    user_reports
+    user_reports r
+    LEFT JOIN festivals f ON f.id = r.festival_id
+    AND f.deleted_at IS NULL
+    AND f.published_at IS NOT NULL
   WHERE
-    reporter_id = $1
+    r.reporter_id = $1
   ORDER BY
-    created_at DESC,
-    id DESC
+    r.created_at DESC,
+    r.id DESC
 `,
         [reporterId],
       );
@@ -245,6 +250,9 @@ export function createModerationStore(pool: Pool) {
         id: r.id as string,
         reportedUsername: r.reported_username as string,
         crewName: r.crew_name as string,
+        // Only a set report has a festival and a set label.
+        festivalName: r.festival_name as string | null,
+        setLabel: r.set_label as string,
         reason: r.reason as ReportReason,
         details: r.details as string,
         status: r.status as ReportStatus,

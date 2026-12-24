@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { MapPin, Sparkles, Star, Users, Wallet, X, type LucideIcon } from 'lucide-react';
+import { MapPin, Sparkles, Users, Wallet, X, type LucideIcon } from 'lucide-react';
 import type { HomeAction, HomeActionKey } from '@festie/shared/utils';
+import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import { cn } from '../../lib/utils';
 import ScrollRow from '../ui/ScrollRow';
 
@@ -44,7 +45,7 @@ export default function PhaseHomeActions({ actions, onDismiss, trailing }: Phase
                   data-testid={`phase-action-${a.key}`}
                   className="inline-flex items-center gap-1.5 min-h-[44px] px-1 text-xs font-medium text-text-secondary"
                 >
-                  <Star className="w-4 h-4" aria-hidden="true" />
+                  <CONCEPT_ICON.picks className="w-4 h-4" aria-hidden="true" />
                   {a.label}
                 </span>
               );

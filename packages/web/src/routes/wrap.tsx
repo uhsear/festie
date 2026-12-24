@@ -24,6 +24,7 @@ import {
   sortRatingsForWrap,
   WRAP_TAB_LABELS,
   wrapByline,
+  wrapHandle,
 } from '@festie/shared/utils';
 import GuestTeaser from '../components/features/GuestTeaser';
 import EmptyState from '../components/ui/EmptyState';
@@ -195,7 +196,7 @@ function WrapPageInner() {
   const festivalName = data.festival.name;
 
   const byline = wrapByline(data.festival, user.username ?? null, showHandle);
-  const handle = showHandle && user.username ? `@${user.username}` : null;
+  const handle = wrapHandle(user.username, showHandle);
 
   // The tab bar holds one position in the tree for both views, so a switch never remounts it and focus stays on the tab.
   // It sits outside the panel that its tabs control.

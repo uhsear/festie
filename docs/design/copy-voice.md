@@ -25,7 +25,14 @@ Everything else uses sentence case.
 | Timeline scroll button | Jump to now | Now (alone) | Clock / time-outline | `COPY.jumpToNow` |
 | Your picked sets | Tab "Picks"; title, chip, home action "My picks" | My Picks, plan, favourites | ListChecks / list | `COPY.picks` |
 | Priority | Buttons: Must / Want / Maybe. Headings and screen readers: Must See / Want to See / Maybe | MUST SEE on a button, diamond | Star / heart / circle | `PRIORITY_SYMBOLS` |
-| The star | Must See only | Picks, Wrap, owner, rating | Star / star | `PRIORITY_SYMBOLS` |
+| The star | Must See only | Picks, Wrap, owner, rating | The priority symbol in both apps, never a Lucide or Ionicons star | `PRIORITY_SYMBOLS` |
+| Filter a list | unchanged | | SlidersHorizontal / options-outline | n/a |
+| Note on a set | unchanged | | StickyNote / document-text-outline | n/a |
+| Edit | unchanged | | Pencil / pencil-outline | n/a |
+| Compare schedules | unchanged | | Columns3 / grid-outline (a known pair: neither set has one clear sign for both; web also draws Columns3 for Timeline) | n/a |
+| Crew status: on my way | unchanged | | Footprints / footsteps-outline | `crewStatusLabel` |
+| Crew status: delayed | unchanged | | Hourglass / hourglass-outline | `crewStatusLabel` |
+| Crew status: at camp | unchanged | | Tent / bonfire-outline (a known pair: Ionicons has no tent) | `crewStatusLabel` |
 | Crew's combined schedule | Crew plan | Plan (alone) | unchanged | n/a |
 | Share your picks as a link | Share picks | Share plan | unchanged | `COPY.picks.share` |
 | Offline QR or text handoff | Web: Share by QR. Mobile: Share offline (the screen itself is titled Share) | Share plan, Share plan (QR) | QrCode / qr-code-outline | `COPY.picks` |

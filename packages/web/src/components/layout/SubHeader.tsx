@@ -27,7 +27,7 @@ import { useHaptics } from '../../hooks/useHaptics';
 import { useRevealShift } from '../../hooks/useRevealShift';
 import { useNow } from '../../hooks/useSetStatus';
 import { useStageColor } from '../../hooks/useStageColor';
-import { Filter, X } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, genreChipLabel } from '@festie/shared/constants';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import { cn } from '../../lib/utils';
@@ -280,7 +280,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                 setFiltersOpen((v) => !v);
               }}
             >
-              <Filter className="w-4 h-4" aria-hidden="true" />
+              <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
               <span className="max-sm:hidden md:hidden short:hidden" aria-hidden="true">Filters</span>
               {filterCount > 0 && (
                 <CountBadge tone="solid" aria-hidden="true">

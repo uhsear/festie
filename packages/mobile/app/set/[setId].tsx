@@ -1039,7 +1039,7 @@ export default function SetDetailScreen() {
               >
                 {/* An ended or untimed set offers only a note, and a bell would promise a reminder. */}
                 <Ionicons
-                  name={canRemind ? 'notifications-outline' : 'create-outline'}
+                  name={canRemind ? 'notifications-outline' : 'document-text-outline'}
                   size={t.iconSize.sm}
                   color={t.colors.accent.aqua}
                 />

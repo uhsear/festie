@@ -162,6 +162,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `mergeWithQueued` | `packages/shared/src/services/ratingQueueMerge.ts` | Merges a new write with the queued one it replaces: a rating without a note carries the queued note ('' after a queued DELETE), and an act marked again after a queued un-mark carries the want-to-see priority. The merged write gets its own idempotency key. Both offline queues call it where they replace an entry. | `packages/web/src/hooks/useOfflineQueue.ts` |
 | `parseRetryAfterMs, isEdgeUnavailable` | `packages/shared/src/services/errors.ts` | Shared retry vocabulary. MAX_RETRIES is exported from errors.ts and re-exported by offlineQueue.ts. MAX_QUEUE_AGE_MS is exported from offlineQueue.ts. | `packages/shared/src/hooks/useCrewSections.ts` |
 | `useOffline` | `packages/shared/src/hooks/useOffline.ts` | Seeds and tracks uiStore.offlineMode from window online/offline events (web); mobile uses NetInfo in OfflineBanner. | `packages/web/src/components/layout/AppShell.tsx` |
+| `dropWaitingPositions` | `packages/shared/src/services/offlineQueue.ts` | Takes the position out of every crew status that waits in the queue or the failed list, and keeps the status. For "stop all sharing". | `packages/shared/src/services/sharing.ts` |
 
 ## Format a set time
 
@@ -222,6 +223,10 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `useQuickPick / quickPick` | `packages/mobile/hooks/useQuickPick.ts` | Hold-to-pick gesture and screen-reader actions (QUICK_PICK_ACTIONS, priorityForAction). | `packages/mobile/app/grid.tsx` |
 | `usePickPop / useShownPick / useRepeatPress / PickPressable` | `packages/mobile/hooks/usePickPop.ts` | Fill, pop and press feedback of one Must, Want or Maybe button (call `play` in the press handler), the newest press until the store has it, and the 400 ms same-option guard. | `packages/mobile/app/set/[setId].tsx` |
 | `shared picks and clash hooks` | `packages/shared/src/hooks/usePicks.ts` | Picks state with offline queue. Business logic lives in shared. | `packages/mobile/app/(tabs)/picks.tsx` |
+| `usePickActions` | `packages/shared/src/hooks/usePicks.ts` | Stable pick, note and reminder actions. Never re-renders on data writes, so a row uses it instead of `usePicks`. | `packages/web/src/components/features/SetCard.tsx` |
+| `useMyPick` | `packages/shared/src/hooks/usePicks.ts` | One set's pick for the signed-in person or guest. Re-renders only when that value changes. | `packages/mobile/components/schedule/CardRows.tsx` |
+| `useOtherPicks` | `packages/shared/src/hooks/usePicks.ts` | Crew mates' picks of one set. Re-renders only when this set's answer changes. | `packages/mobile/components/schedule/CardRows.tsx` |
+| `wrapHandle` | `packages/shared/src/utils/wrap.ts` | The "@name" that opens a Wrap byline, or null when the person hides it. Web and mobile use it. | `packages/mobile/app/wrap.tsx` |
 
 ## Split money
 
@@ -251,6 +256,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `addMember with maxMembers (server)` | `lib/db/stores/crews.ts` | Atomic insert that returns full or locked under a row lock. | `routes/crew-invites.ts` |
 | `parseInviteCode / inviteShareMessage` | `packages/shared/src/utils/invite.ts` | Extracts a code from a raw code or invite link; builds the share message. | `packages/web/src/routes/crew.tsx` |
 | `generateUniqueInviteCode / inviteExpiryFor` | `lib/invite-code.ts` | Server-side random code (32-char alphabet) and expiry = max(now+7d, last day+2d). | `routes/crews.ts` |
+| `retryCrewDays` | `packages/shared/src/stores/crewStore.ts` | Reads a crew's days again until a read lands, for a card that takes no answer before that. Returns the cancel. | `packages/web/src/components/crew/MyDaysCard.tsx` |
 
 ## Schedule a reminder or export a calendar
 
@@ -291,7 +297,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `profileFormFrom / profileErrors / profilePatch` | `packages/shared/src/services/organizer.ts` | Fills the organization profile form, names what is wrong with each field, and builds the save (a locked name stays out). | `packages/web/src/components/manage/ManageOrgProfile.tsx` |
 | `rankEngagementSets` | `packages/shared/src/services/organizer.ts` | The Interest rows in order, each with the artist and its day, stage and start time. | `packages/mobile/app/manage/interest.tsx` |
 | `artistDraftChanges / rebaseArtistDraft / isWebAddress` | `packages/shared/src/services/adminArtists.ts, packages/shared/src/services/organizer.ts` | What an artist edit sends, the draft to keep after a 409 ARTIST_CHANGED, and the artist link check. | `packages/web/src/components/manage/ManageArtists.tsx` |
-| `useFormShown` | `packages/mobile/hooks/useFormShown.ts` | onLayout handler that reports a form's y offset once per open so the parent ScrollView can scroll to it. | `packages/mobile/components/CrewRides.tsx` |
+| `useFormShown` | `packages/mobile/hooks/useFormShown.ts` | onLayout handler that reports a form's y offset once per open so the parent ScrollView can scroll to it. | `packages/mobile/components/CrewPacking.tsx` |
 | `useMediaQuery` | `packages/web/src/hooks/useMediaQuery.ts` | useSyncExternalStore over matchMedia with a window guard; use for min-width and prefers-reduced-motion. | `packages/web/src/components/features/DetailPanel.tsx` |
 | `adminKeys / ADMIN_QUERY_OPTIONS / useAdminSearch` | `packages/web/src/components/admin/adminQueries.ts, packages/web/src/components/admin/useAdminSearch.ts` | Query-key factory, shared react-query options and URL-backed search state. | `packages/web/src/components/admin/AdminDashboard.tsx` |
 | `AdminFestivals mode='organizer' / FestivalScope` | `packages/web/src/components/admin/AdminFestivals.tsx, packages/shared/src/services/festivalAdmin.ts` | The /manage festival editor. It reuses the admin editor over the organizer API (scope `manage`) and leaves out the admin-only panels. | `packages/web/src/routes/manage.tsx` |
@@ -308,6 +314,8 @@ Import the shared file by relative path when its own imports are type-only or re
 | `Select` | `packages/web/src/components/ui/Select.tsx` | Native select with the shared field look (border-input, 44px, outline focus). | `packages/web/src/components/admin/AdminAnalytics.tsx` |
 | `Textarea` | `packages/web/src/components/ui/Textarea.tsx` | Multi-line field with the shared field look. | `packages/web/src/components/admin/LineupImportSource.tsx` |
 | `Switch` | `packages/web/src/components/ui/Switch.tsx` | Accessible on/off toggle with 44px target. | `packages/web/src/components/crew/LiveLocationControls.tsx` |
+| `useOfflineControl` | `packages/web/src/components/account/useOfflineControl.ts` | Props for an account control that is off while offline: disabled, and described by the page's offline note. | `packages/web/src/components/account/DangerZone.tsx` |
+| `validatePasswordChange` | `packages/shared/src/utils/authValidation.ts` | UX-only check for a password change: `validateNewPassword`, plus the current password is required and must differ. Mobile uses it too. | `packages/web/src/components/account/PasswordSection.tsx` |
 
 ## Add a web button, dialog or sheet
 
@@ -338,6 +346,11 @@ Import the shared file by relative path when its own imports are type-only or re
 | `createLazyMount` | `packages/web/src/lib/lazyMount.ts` | Loads an overlay's chunk the first time it is wanted, then keeps it mounted so its exit animation and focus return still run. Use it in place of React.lazy, which holds a cached chunk back about 300 ms. `prefetch` warms the chunk on pointerdown. | `packages/web/src/components/layout/AppShell.tsx` |
 | `downloadExport` | `packages/web/src/lib/downloadExport.ts` | Saves the account export JSON. | `packages/web/src/components/account/DataExportSection.tsx` |
 | `ScrollRow / useScrollFade` | `packages/web/src/components/ui/ScrollRow.tsx` | Horizontal chip row that scrolls when it overflows. It shows an edge fade and a chevron on each side with hidden chips, and scrolls the pressed chip into view. | `packages/web/src/components/layout/SubHeader.tsx` |
+| `GlideOnChange` | `packages/web/src/lib/flip.ts` | Render it beside a loaded list with the ids on screen: every `[data-flip]` element glides to its new place when a few rows come or go. | `packages/web/src/components/crew/PackingTab.tsx` |
+| `glideStack` | `packages/web/src/lib/flip.ts` | Glides the items of a stack that hangs from its bottom edge after a neighbour came or went. | `packages/web/src/components/layout/Toast.tsx` |
+| `isPlanQrTooLong` | `packages/shared/src/utils/planSnapshot.ts` | True when a plan link does not fit in a QR code. Check it before you draw one, on web and mobile. | `packages/web/src/components/features/SharePicksDialog.tsx` |
+| `useRevealShift` | `packages/web/src/hooks/useRevealShift.ts` | Slides the content below a fold to its new place when the fold opens or closes. It reverses mid-way and respects reduced motion. Do not pass content that holds a fixed element. | `packages/web/src/routes/picks.tsx` |
+| `useListQuery` | `packages/web/src/hooks/useListQuery.ts` | Deferred schedule search text for everything that follows the list. Only the input and the Filters badge read the store directly. | `packages/web/src/routes/cards.tsx` |
 
 ## Add a mobile screen
 
@@ -354,6 +367,8 @@ Import the shared file by relative path when its own imports are type-only or re
 | `SectionLabel` | `packages/mobile/components/SectionLabel.tsx` | The one uppercase, caps-tracked group title. The tone prop is secondary or muted. | `packages/mobile/app/(tabs)/account.tsx` |
 | `SetCardMobile / LiveBadge` | `packages/mobile/components/SetCardMobile.tsx` | Set row card with priority, status badge and quick-pick gesture. | `packages/mobile/app/(tabs)/picks.tsx` |
 | `returnTo / pendingInvite / pushRoutes` | `packages/mobile/lib/returnTo.ts` | In-memory return path through sign-in, built on the shared safeReturnPath. Push tap routing is in pushRoutes.ts, pending invite state in pendingInvite.ts. | `packages/mobile/app/(auth)/complete-signup.tsx` |
+| `CrewStatusBody` | `packages/mobile/components/crew/CrewStatusBody.tsx` | What a screen shows while the crew loads, failed to load or waits to be joined. No header or wrapper. | `packages/mobile/app/crew-plan.tsx` |
+| `renewAgingSession` | `packages/shared/src/stores/authStore.ts` | Renews a phone session past half its life. The app calls it when it comes to the front; it looks at most once a day. | `packages/mobile/app/_layout.tsx` |
 
 ## Style mobile text, colour and icons
 
@@ -368,6 +383,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `CONCEPT_IONICON` | `packages/mobile/lib/conceptIcons.ts` | Ionicons for each shared ConceptIconKey. The web twin uses Lucide. | `packages/mobile/components/CrewMeetingPoints.tsx` |
 | `EXPENSE_IONICON / RATING_IONICON` | `packages/mobile/lib/expenseIcon.ts, ratingIcon.ts` | Mobile Ionicons mapping for expense categories and ratings. | `packages/mobile/components/CrewExpenses.tsx` |
 | `PriorityIcon (mobile) / priorityMarkName` | `packages/mobile/components/PriorityIcon.tsx, packages/mobile/lib/prioritySymbol.ts` | The priority mark (star, heart, disc), the same drawing as web. Solid is a pick, outline can be picked. | `packages/mobile/components/SetCardMobile.tsx` |
+| `iconSize` and icon fill | `packages/mobile/hooks/useTokens.ts` | Outline by default. Solid only for selected, your own pick, a finished or alarm state, or at 14 px and smaller. Header actions are `iconSize.md`; only the back arrow is `lg`. | `packages/mobile/components/InboxBell.tsx` |
 
 ## Add a mobile button, form control or sheet
 
@@ -386,6 +402,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `FilterChip` | `packages/mobile/components/admin/FilterChip.tsx` | Admin filter or choice pill with a tinted selected look. The caller passes the accessibility role and state. | `packages/mobile/app/admin/organizations.tsx` |
 | `ConfirmDialog` | `packages/mobile/components/admin/ConfirmDialog.tsx` | Centred confirm or cancel dialog on core Modal, with a sibling backdrop for a11y. | `packages/mobile/app/admin/users.tsx` |
 | `useReauthPrompt / ReauthDialog` | `packages/mobile/components/admin/ReauthDialog.tsx` | Re-authentication prompt. useReauthPrompt() returns ask() and a reauthDialog node to render once. | `packages/mobile/components/AccountDangerSection.tsx` |
+| `CrewFormSheet` | `packages/mobile/components/crew/CrewFormSheet.tsx` | Sheet for a crew create or edit form: title, store error, scrolling fields, and a main button pinned above the keyboard. | `packages/mobile/components/CrewExpenses.tsx` |
 
 ## Read location or compute distance
 

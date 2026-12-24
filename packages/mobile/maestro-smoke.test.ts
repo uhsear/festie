@@ -3,10 +3,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const flows = {
-  ios: readFileSync(join(__dirname, '.maestro', 'ios-smoke.yaml'), 'utf8'),
-  android: readFileSync(join(__dirname, '.maestro', 'android-smoke.yaml'), 'utf8'),
-};
+const read = (name: string): string => readFileSync(join(__dirname, '.maestro', name), 'utf8');
+const flows = [
+  { name: 'ios', src: read('ios-smoke.yaml'), shotDir: 'screenshots/' },
+  { name: 'android', src: read('android-smoke.yaml'), shotDir: '' },
+];
+const routes = read('smoke-routes.yaml');
 
 // The wait that follows `openLink: festie://<route>`, up to the next openLink.
 function section(src: string, route: string): string {
@@ -16,28 +18,38 @@ function section(src: string, route: string): string {
   return src.slice(start, next === -1 ? undefined : next);
 }
 
-describe.each(Object.entries(flows))('%s smoke', (_name, src) => {
+describe.each(flows)('$name smoke', ({ src, shotDir }) => {
+  it('runs the shared route tour with its own screenshot prefix', () => {
+    expect(src).toMatch(new RegExp(`- runFlow:\\s+file: smoke-routes\\.yaml\\s+env:\\s+SHOT_DIR: "${shotDir}"`));
+  });
+
   it('does not accept the non-admin empty state as a loaded admin home', () => {
     const admin = section(src, 'admin');
     expect(admin).not.toMatch(/text: "[^"]*Admins only[^"]*"/);
     expect(admin).toContain('- assertNotVisible: "Admins only"');
   });
 
-  it('does not wait on the Compass header title, which shows before any body state', () => {
-    expect(section(src, 'compass')).not.toMatch(/text: "(?:[^"|]*\|)*Compass(?:\|[^"]*)?"/);
-  });
-
-  it('waits for content on cards, timeline and map', () => {
+  it('waits for content on cards and timeline', () => {
     // Cards no longer print "Must See" text, so both flows wait on the set card testID.
     expect(src).toContain('id: "set-card-.*"');
     expect(src).not.toContain('^Must See');
-    expect(section(src, 'map')).toMatch(/notVisible: "Loading map…"/);
+  });
+});
+
+describe('shared smoke routes', () => {
+  it('does not wait on the Compass header title, which shows before any body state', () => {
+    expect(section(routes, 'compass')).not.toMatch(/text: "(?:[^"|]*\|)*Compass(?:\|[^"]*)?"/);
+  });
+
+  it('waits for content on the map', () => {
+    expect(routes).not.toContain('^Must See');
+    expect(section(routes, 'map')).toMatch(/notVisible: "Loading map…"/);
   });
 
   it('requires the authed crew to load on crew-plan and crew-compare', () => {
-    const plan = section(src, 'crew-plan');
+    const plan = section(routes, 'crew-plan');
     expect(plan).toContain('visible: "Meet up"');
     expect(plan).not.toMatch(/No crew yet|Joining when/);
-    expect(section(src, 'crew-compare')).not.toMatch(/No crew yet|Joining when/);
+    expect(section(routes, 'crew-compare')).not.toMatch(/No crew yet|Joining when/);
   });
 });

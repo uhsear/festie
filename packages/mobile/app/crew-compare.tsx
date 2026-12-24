@@ -240,7 +240,7 @@ export default function CrewCompareScreen() {
         <ScrollView contentContainerStyle={styles.growFill} refreshControl={refreshControl}>
           {dayChips}
           <EmptyState
-            icon="git-compare-outline"
+            icon="grid-outline"
             title={copy.title}
             message={copy.description}
             action={

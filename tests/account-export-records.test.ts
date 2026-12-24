@@ -640,6 +640,56 @@ describe('account export 1.2 records (database)', { concurrency: 1, skip }, () =
     assert.ok(!/apple_refresh_token_enc|appleRefreshTokenEnc|"subject"/.test(text), 'no provider credential');
   });
 
+  test('exports the account record and the festival of each report, and nothing new about the reported member', async () => {
+    const h = helpers!;
+    const server = await h.startServer({ AUTH_RATE_LIMIT_MAX: 1000, PUBLIC_ORIGIN: 'http://localhost:3000' });
+    servers.push(server);
+    const tag = Date.now().toString(36);
+    const me = await h.registerFlatUser(server, `exp-acc-${tag}`);
+    const reported = await h.registerFlatUser(server, `exp-rep-${tag}`);
+    const terms = { at: '2026-05-01T10:00:00.000Z', verified: '2026-05-02T10:00:00.000Z' };
+
+    const pool = new h.Pool({ connectionString: h.TEST_DATABASE_URL });
+    try {
+      await pool.query(
+        "UPDATE users SET tos_accepted_at = $2, tos_version = 7, email_verified_at = $3 WHERE id = $1",
+        [me.id, terms.at, terms.verified],
+      );
+      await pool.query("UPDATE users SET display_name = 'Reported Display' WHERE id = $1", [reported.id]);
+      await pool.query(
+        `INSERT INTO user_reports (id, reporter_id, reported_user_id, reporter_username, reported_username, crew_name, reason, status, resolution_note, resolved_by, resolved_at, festival_id, set_label) VALUES
+           ('rep-member', $1, $2, 'me', $3, 'Tent 9', 'spam', 'actioned', 'moderator note', $2, NOW(), NULL, ''),
+           ('rep-set', $1, NULL, 'me', '', '', 'wrong_time', 'open', NULL, NULL, NULL, 'fest-1', 'Test Fest - Alpha')`,
+        [me.id, reported.id, reported.username],
+      );
+    } finally {
+      await pool.end();
+    }
+    // The upload also drops the cached user row, so the export reads the values set above.
+    await h.uploadAvatar(server, me.token);
+
+    const exportFor = async (token: string) =>
+      (await server.request.get('/api/v1/account/export').set('x-user-token', token).expect(200)).body.data;
+    const data = await exportFor(me.token);
+    assert.equal(data.user.tosAcceptedAt, terms.at);
+    assert.equal(data.user.tosVersion, 7);
+    assert.equal(data.user.emailVerifiedAt, terms.verified);
+    assert.match(data.user.avatarUrl, /^http:\/\/localhost:3000\/uploads\/avatars\/[^/]+\.webp\?v=.+/);
+
+    const reports = Object.fromEntries(data.reportsSent.map((r: any) => [r.id, r]));
+    assert.deepEqual([reports['rep-set'].festivalName, reports['rep-set'].setLabel], ['Test Fest', 'Test Fest - Alpha']);
+    assert.deepEqual([reports['rep-member'].festivalName, reports['rep-member'].setLabel], [null, '']);
+    const text = JSON.stringify(data);
+    for (const hidden of [reported.id, 'Reported Display', 'moderator note']) {
+      assert.ok(!text.includes(hidden), `${hidden} is not exported`);
+    }
+
+    const theirs = await exportFor(reported.token);
+    assert.deepEqual(theirs.reportsSent, []);
+    assert.equal(theirs.user.emailVerifiedAt, null);
+    assert.equal('avatarUrl' in theirs.user, false);
+  });
+
   test('names only current members in the activity lines, like the crew feed', async () => {
     const { collectAuthoredRecords } = await import('../lib/account-export-records');
     const pool = new helpers!.Pool({ connectionString: helpers!.TEST_DATABASE_URL });

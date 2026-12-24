@@ -1,5 +1,5 @@
 import { memo, useCallback } from 'react';
-import { Bell, FileText, ArrowRightLeft } from 'lucide-react';
+import { Bell, StickyNote, ArrowRightLeft } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useFestivalReadOnly, useMyPick, useMyNote, useMyReminder, usePickActions, usePickClear, useSetMove } from '@festie/shared/hooks';
@@ -94,7 +94,7 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
             <div aria-hidden="true" className="mt-0.5 flex items-center gap-2 text-xs text-text-muted">
               {hasNote && (
                 <span className="inline-flex items-center">
-                  <FileText className="w-4 h-4" aria-hidden="true" />
+                  <StickyNote className="w-4 h-4" aria-hidden="true" />
                   <span className="sr-only">Has note</span>
                 </span>
               )}

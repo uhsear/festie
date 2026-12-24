@@ -86,7 +86,7 @@ export default function PicksHeader({
         >
           <Ionicons
             name="options-outline"
-            size={t.iconSize.sm}
+            size={t.iconSize.md}
             color={optionsTinted ? t.colors.accent.aqua : t.colors.text.secondary}
           />
         </AppPressable>

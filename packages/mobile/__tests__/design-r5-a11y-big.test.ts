@@ -38,7 +38,7 @@ describe('micro type role', () => {
     'components/RatingButtons.tsx': ['optionLabel'],
     'components/TimelineView.tsx': ['hintText', 'countdownText', 'countdownEta', 'countdownName', 'timeLabel', 'clashText', 'clashMinutes'],
     'components/SetCardMobile.tsx': ['reminderText', 'conflictText', 'priorityLabel'],
-    'app/wrap.tsx': ['previewCaption', 'topMeta', 'allStage', 'seenCount', 'memberEmpty'],
+    'app/wrap.tsx': ['previewCaption', 'allStage', 'seenCount', 'memberEmpty'],
     'app/grid.tsx': ['cellTime', 'hourLabel', 'hintText', 'clashMinutes'],
     'components/TBASection.tsx': ['pickText'],
   };

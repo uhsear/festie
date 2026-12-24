@@ -60,6 +60,12 @@ describe('POSTER layout', () => {
     expect(layout.bodyTop + quote + by).toBeLessThan(footerTop);
   });
 
+  it('keeps a stacked byline clear of the fullest body with the small festival size', () => {
+    const stackedTop = height - layout.footerBottom - (2 * Math.round(font.longFestival * line) + 8 + 2 * detailLine);
+    expect(layout.bodyTop + detailLine + layout.subGap + layout.maxRows * layout.rowHeight).toBeLessThan(stackedTop);
+    expect(layout.bodyTop + 34 + 9 * Math.round(font.quote * 1.3) + 20 + 2 * detailLine).toBeLessThan(stackedTop);
+  });
+
   it('draws no glow tokens: the flag replaces them', () => {
     expect(POSTER).not.toHaveProperty('glowAlpha');
     expect(POSTER.colors).not.toHaveProperty('glowBottom');

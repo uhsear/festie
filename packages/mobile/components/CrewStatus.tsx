@@ -34,9 +34,9 @@ interface CrewStatusProps {
 }
 
 const STATUS_ICON: Record<CrewStatusKey, keyof typeof Ionicons.glyphMap> = {
-  'on-my-way': 'walk-outline',
+  'on-my-way': 'footsteps-outline',
   here: 'checkmark-circle-outline',
-  delayed: 'time-outline',
+  delayed: 'hourglass-outline',
   'at-camp': 'bonfire-outline',
   'at-stage': 'musical-notes-outline',
   break: 'cafe-outline',

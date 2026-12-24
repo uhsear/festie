@@ -315,7 +315,7 @@ About 50 React hooks in `packages/shared/src/hooks/` bridge Zustand stores and s
 
 ## Database
 
-PostgreSQL 16 with connection pooling (pg, min 2 / max 20). 114 SQL files in `migrations/`, numbered from `004_postgresql_baseline.sql` through `132_discord_sharing_consent_record.sql` with gaps. The app applies them at boot and they follow an additive, idempotent convention.
+PostgreSQL 16 with connection pooling (pg, min 2 / max 20). 118 SQL files in `migrations/`, numbered from `004_postgresql_baseline.sql` through `136_purge_names_in_crew_activity.sql` with gaps. The app applies them at boot and they follow an additive, idempotent convention.
 
 Key tables: `users`, `user_sessions`, `festivals`, `festival_stages`, `festival_days`, `festival_sets`, `festival_profiles`, `crews`, `crew_members`, `crew_activity`, `crew_polls`, `crew_expenses`, `device_tokens`, `audit_log`, `user_roles`, `organizations`, `organization_members`, `organization_pending_members`, `artists`, `artist_suggestions`, `artist_match_reviews`, `refresh_tokens`, `login_failure_ips`, `user_blocks`, `user_reports`.
 
