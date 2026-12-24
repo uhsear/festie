@@ -333,21 +333,27 @@ describe('the extras of a set block', () => {
     expect(lines(true)).toEqual(clashed);
   });
 
-  // A 30 and a 45 minute set is 40 and 62 pt tall.
+  // A 30, 35, 40 and 45 minute set is 40, 47, 54 and 62 pt tall.
   it.each([
-    [1, 40, true],
-    [1.15, 40, true],
-    [1.3, 40, false],
-    [2, 40, false],
-    [1.3, 62, true],
-    [2, 62, true],
-    [1, 28, false],
-  ])('at text scale %f, a block of %i pt shows its time: %s', (scale, height, shows) => {
-    expect(blockShowsTime(height, scale)).toBe(shows);
+    ['ios', 1, 40, true],
+    ['ios', 1.15, 40, true],
+    ['ios', 1.3, 40, false],
+    ['ios', 2, 40, false],
+    ['ios', 2, 47, true],
+    ['ios', 2, 62, true],
+    ['ios', 1, 28, false],
+    ['android', 1, 40, true],
+    ['android', 1.3, 40, false],
+    // Android caps the letters at 1.4, not the line height.
+    ['android', 2, 47, false],
+    ['android', 2, 54, false],
+    ['android', 2, 62, true],
+  ])('%s at text scale %f, a block of %i pt shows its time: %s', (os, scale, height, shows) => {
+    expect(blockShowsTime(height, scale, os)).toBe(shows);
   });
 
   it('decides what the block draws', () => {
-    expect(read('TimelineView.tsx')).toContain('const showTime = blockShowsTime(height, fontScale);');
+    expect(read('TimelineView.tsx')).toContain('const showTime = blockShowsTime(height, fontScale, Platform.OS);');
     const src = read('TimelineView.tsx');
     expect(src).toContain('blockExtras(height, !!mark, fontScale, Platform.OS)');
     expect(src).toContain('numberOfLines={blockTitleLines(height, showTime, extras.clashLine, fontScale, Platform.OS)}');
