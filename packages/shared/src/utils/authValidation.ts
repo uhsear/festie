@@ -1,3 +1,4 @@
+import { ACCOUNT_COPY } from '../constants/accountSettings';
 import { AUTH_COPY } from '../constants/authCopy';
 import { passwordPolicyError } from './passwordPolicy';
 
@@ -26,6 +27,19 @@ export function validateNewPassword(
   const policyError = passwordPolicyError(password, ctx);
   if (policyError) errors.password = policyError;
   else if (password !== confirm) errors.confirmPassword = 'Passwords do not match';
+  return errors;
+}
+
+/** UX-only change-password check: validateNewPassword, plus the current password is required and must differ. */
+export function validatePasswordChange(
+  current: string,
+  next: string,
+  confirm: string,
+  ctx?: { username?: string | null; email?: string | null },
+): { currentPassword?: string; password?: string; confirmPassword?: string } {
+  const errors: { currentPassword?: string; password?: string; confirmPassword?: string } = validateNewPassword(next, confirm, ctx);
+  if (!current) errors.currentPassword = ACCOUNT_COPY.currentPasswordRequired;
+  if (!errors.password && next === current) errors.password = ACCOUNT_COPY.newPasswordSame;
   return errors;
 }
 

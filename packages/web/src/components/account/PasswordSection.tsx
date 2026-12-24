@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuthStore, PASSWORD_CHANGED_MESSAGE } from '@festie/shared/stores/authStore';
-import { PASSWORD_RULES, passwordPolicyError } from '@festie/shared/utils';
+import { PASSWORD_RULES, passwordPolicyError, validatePasswordChange } from '@festie/shared/utils';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { isPasswordIncorrect, mapErrorToUserMessage } from '@festie/shared/services/api';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -19,10 +19,12 @@ interface NewPasswordFieldsProps {
   onNewPasswordChange: (value: string) => void;
   confirmPassword: string;
   onConfirmPasswordChange: (value: string) => void;
+  /** The form's own error for the new password. It shows once the user leaves the field. */
+  newPasswordError?: string;
 }
 
 /** New password, strength meter, rules and confirm field, shared by Change password and Set a password. */
-export function NewPasswordFields({ newPassword, onNewPasswordChange, confirmPassword, onConfirmPasswordChange }: NewPasswordFieldsProps) {
+export function NewPasswordFields({ newPassword, onNewPasswordChange, confirmPassword, onConfirmPasswordChange, newPasswordError }: NewPasswordFieldsProps) {
   const user = useAuthStore((s) => s.user);
   // An unfinished value is not an error while the user types; it becomes one once they leave the field.
   const [newLeft, setNewLeft] = useState(false);
@@ -49,7 +51,7 @@ export function NewPasswordFields({ newPassword, onNewPasswordChange, confirmPas
         onFocus={() => setNewLeft(false)}
         onBlur={() => setNewLeft(true)}
         autoComplete="new-password"
-        error={policyError ?? undefined}
+        error={policyError ?? (newLeft && newPassword.length >= 8 ? newPasswordError : undefined)}
         aria-describedby={tooShort ? 'pw-rules pw-hint' : 'pw-rules'}
       />
       <PasswordStrengthMeter password={newPassword} username={user?.username} email={user?.email} />
@@ -91,11 +93,13 @@ export default function PasswordSection() {
   const [savingPassword, setSavingPassword] = useState(false);
   const [currentError, setCurrentError] = useState<string | null>(null);
 
+  const errors = validatePasswordChange(currentPassword, newPassword, confirmPassword, { username: user?.username, email: user?.email });
+  const hasErrors = Object.keys(errors).length > 0;
+
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentPassword || !newPassword || !confirmPassword) return;
-    // The submit button is disabled for short or mismatched passwords, and the fields show those errors inline.
-    if (newPassword.length < 8 || newPassword !== confirmPassword) return;
+    // The submit button is disabled while there are errors, and the fields show them inline.
+    if (hasErrors) return;
 
     setSavingPassword(true);
     try {
@@ -137,19 +141,14 @@ export default function PasswordSection() {
           onNewPasswordChange={setNewPassword}
           confirmPassword={confirmPassword}
           onConfirmPasswordChange={setConfirmPassword}
+          newPasswordError={errors.password}
         />
         <Button
           type="submit"
           variant="primary"
           fullWidth
           isLoading={savingPassword}
-          {...offline(
-            !currentPassword ||
-              !newPassword ||
-              !confirmPassword ||
-              passwordPolicyError(newPassword, { username: user?.username, email: user?.email }) !== null ||
-              newPassword !== confirmPassword,
-          )}
+          {...offline(hasErrors)}
           className="min-h-[44px]"
         >
           {ACCOUNT_COPY.updatePassword}

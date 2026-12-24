@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { mapErrorToUserMessage, setPassword, withReauth } from '@festie/shared/services';
 import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { PASSWORD_CHANGED_MESSAGE, useAuthStore, useUIStore } from '@festie/shared/stores';
-import { PASSWORD_RULES, passwordPolicyError, validateNewPassword } from '@festie/shared/utils';
+import { PASSWORD_RULES, passwordPolicyError, validateNewPassword, validatePasswordChange } from '@festie/shared/utils';
 import Button from './Button';
 import TextField from './TextField';
 import PasswordStrengthMeter from './PasswordStrengthMeter';
@@ -254,18 +254,11 @@ function ChangePasswordForm({ divider, onFormShown }: RowProps) {
   const policyError =
     next.length >= 8 ? passwordPolicyError(next, { username: user?.username, email: user?.email }) : null;
 
-  const validate = (): string | null => {
-    if (!current) return ACCOUNT_COPY.currentPasswordRequired;
-    if (next.length < 8) return ACCOUNT_COPY.newPasswordTooShort;
-    if (policyError) return policyError;
-    if (next !== confirm) return ACCOUNT_COPY.passwordsMismatch;
-    if (next === current) return ACCOUNT_COPY.newPasswordSame;
-    return null;
-  };
-
   const submit = async () => {
     setSaved(false);
-    const validationError = validate();
+    const problems = validatePasswordChange(current, next, confirm, { username: user?.username, email: user?.email });
+    // Only the same-password error can come with a mismatch, and the mismatch is the one to fix first.
+    const validationError = problems.currentPassword ?? problems.confirmPassword ?? problems.password;
     if (validationError) {
       setError(validationError);
       haptics.warning();

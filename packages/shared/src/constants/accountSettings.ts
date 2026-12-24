@@ -84,7 +84,6 @@ export const ACCOUNT_COPY = {
   hidePasswords: 'Hide passwords',
   passwordMoreChars: (n: number) => `${n} more character${n === 1 ? '' : 's'} needed`,
   currentPasswordRequired: 'Enter your current password.',
-  newPasswordTooShort: 'New password must be at least 8 characters.',
   newPasswordSame: 'New password must differ from the current one.',
   displayNameRequired: 'Enter a display name.',
   displayNameUnchanged: 'That is already your display name.',

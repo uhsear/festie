@@ -778,6 +778,15 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
       // A festival that is not the crew's gives no awards, even where a member loved its sets.
       assert.deepEqual(await getWrapAwards('fest-2'), []);
       assert.deepEqual(await getWrapAwards(otherFest), []);
+
+      // Nor does it give any of their ratings there, in the wrap or in the crew list.
+      const get = async (path: string) =>
+        (await server.request.get(`/api/v1/ratings${path}`).set('x-user-token', alice.token).expect(200)).body.data;
+      const { wrap } = await get(`/crew-wrap/${crew.id}/${otherFest}`);
+      assert.deepEqual(wrap.perMember.flatMap((m: any) => m.topSets), []);
+      assert.deepEqual(wrap.overlapMatrix, []);
+      assert.deepEqual(wrap.setsSeenTogether, []);
+      assert.deepEqual((await get(`/crew/${crew.id}/festival/${otherFest}`)).ratings, []);
     } finally {
       await pool.end();
     }

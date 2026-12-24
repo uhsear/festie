@@ -284,6 +284,21 @@ describe('PasswordSection', () => {
     expect(screen.getByText('Password must not contain your username')).toBeInTheDocument();
   });
 
+  it('refuses a new password that equals the current one, and says so once the field is left', async () => {
+    const user = userEvent.setup();
+    render(<PasswordSection />);
+    await user.type(screen.getByLabelText('Current password'), 'samepass-42');
+    await user.type(screen.getByLabelText(/New password/), 'samepass-42');
+    // A longer password that starts with the current one passes through this state while typing.
+    expect(screen.queryByText(ACCOUNT_COPY.newPasswordSame)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Confirm new password'), 'samepass-42');
+    expect(screen.getByRole('alert')).toHaveTextContent(ACCOUNT_COPY.newPasswordSame);
+    expect(screen.getByLabelText(/^New password/)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Update password').closest('button')).toBeDisabled();
+    await user.type(screen.getByLabelText('Confirm new password'), '{Enter}');
+    expect(mockChangePassword).not.toHaveBeenCalled();
+  });
+
   it('shows a wrong current password inline under Current password, not as a toast', async () => {
     const user = userEvent.setup();
     mockChangePassword.mockRejectedValue(
