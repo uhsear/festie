@@ -66,6 +66,26 @@ describe('owner-run members: adding', { skip }, () => {
     assert.deepEqual(await emailsOf(server), [person.email, unknown.body.data.email]);
   });
 
+  test('an owner cannot invite a current member again, and nothing is stored or counted', async () => {
+    const { server, users } = await boot();
+    const owner = o.as(server, users.ownerA.token);
+    for (const [who, role] of [['viewerA', 'editor'], ['unconfirmed', 'viewer']] as const) {
+      const res = await owner.post(`${ORG}/members`, { email: users[who].email.toUpperCase(), role });
+      assert.equal(res.status, 409, who);
+      assert.equal(res.body.error.message, 'That person is already a member.');
+    }
+    assert.equal((await o.sql(server, "SELECT 1 FROM organization_pending_members WHERE organization_id = 'org-a'")).rowCount, 0);
+    assert.deepEqual(await emailsOf(server), []);
+    const kept = await o.sql(server, "SELECT role FROM organization_members WHERE organization_id = 'org-a' AND user_id = $1", [users.viewerA.id]);
+    assert.equal(kept.rows[0].role, 'viewer');
+
+    // A member of another organization gets the answer any address gets, and so does the address of a deleted account.
+    for (const who of ['ownerB', 'ghostA'] as const) {
+      const res = await owner.post(`${ORG}/members`, { email: users[who].email, role: 'editor' });
+      assert.deepEqual([res.status, res.body.data.kind], [201, 'pending'], who);
+    }
+  });
+
   test('an address with no account waits, and is claimed only after that email is confirmed', async () => {
     const { server, users } = await boot();
     const stamp = Date.now();
