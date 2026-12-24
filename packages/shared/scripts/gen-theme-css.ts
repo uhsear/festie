@@ -2,8 +2,7 @@
  * gen-theme-css — writes the generated Tailwind `@theme` block to
  * packages/web/src/styles/theme.generated.css from the @festie/shared TS tokens.
  *
- * Run: pnpm --filter @festie/shared gen:theme
- * (wired as `tsx scripts/gen-theme-css.ts`)
+ * Run from the repo root: npm run gen:theme
  *
  * The output file is committed and `@import`ed by theme.css, so a normal
  * `vite build` needs no codegen step. Re-run this only after editing the

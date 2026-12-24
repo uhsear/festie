@@ -17,7 +17,7 @@ import { elevation } from './elevation';
 // generateThemeCss() and @import-ed by theme.css. These tests pin that:
 //   1. the generator emits each token's literal value, and
 //   2. the COMMITTED generated file equals the generator output — so editing a
-//      token without re-running `pnpm --filter @festie/shared gen:theme` fails CI.
+//      token without re-running `npm run gen:theme` fails CI.
 // ─────────────────────────────────────────────────────────────────────────────
 
 function declMap(): Map<string, string> {

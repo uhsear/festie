@@ -326,8 +326,9 @@ Import the shared file by relative path when its own imports are type-only or re
 | `Dialog` | `packages/web/src/components/ui/Dialog.tsx` | Centred modal shell: Radix focus trap, overlay, title/description, close, focus return. | `packages/web/src/components/crew/HandOverDialog.tsx` |
 | `ConfirmDialog` | `packages/web/src/components/ui/ConfirmDialog.tsx` | Styled confirm (replaces window.confirm) built on Dialog. | `packages/web/src/components/crew/CrewInviteBar.tsx` |
 | `PromptDialog` | `packages/web/src/components/ui/PromptDialog.tsx` | Single text-input prompt dialog built on Dialog. | `packages/web/src/components/admin/AdminUsers.tsx` |
-| `Sheet` | `packages/web/src/components/ui/Sheet.tsx` | vaul bottom sheet with drag-dismiss, modal or non-modal, icon, focus return. | `packages/web/src/components/features/PendingSyncSheet.tsx` |
+| `Sheet` | `packages/web/src/components/ui/Sheet.tsx` | Radix Dialog bottom sheet with drag (useSheetDrag), modal or non-modal, icon, focus return. | `packages/web/src/components/features/PendingSyncSheet.tsx` |
 | `useReturnFocus / useKeyboardTrap` | `packages/web/src/hooks/useReturnFocus.ts, packages/web/src/hooks/useKeyboardTrap.ts` | Restore focus after a Radix dialog; trap focus and Escape for a custom overlay. | `packages/web/src/components/features/Onboarding.tsx` |
+| `useSheetDrag` | `packages/web/src/hooks/useSheetDrag.ts` | Catch, drag and throw for a Radix bottom sheet. | `packages/web/src/components/ui/Sheet.tsx` |
 
 ## Show a toast or undo
 

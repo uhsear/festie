@@ -3,7 +3,7 @@
  * typography, rounded, spacing) of packages/web/DESIGN.md and
  * packages/mobile/DESIGN.md from the @festie/shared TS tokens.
  *
- * Run: pnpm --filter @festie/shared gen:design
+ * Run from the repo root: npm run gen:design
  *
  * DESIGN.md is gitignored, so a checkout without it skips that file.
  */

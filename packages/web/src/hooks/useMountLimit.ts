@@ -9,9 +9,9 @@ const IDLE_SLICE = 16;
 // delays the first card by 20 to 55 ms, so bigger lists keep the slice.
 const SMALL_LIST = 24;
 
-function whenIdle(run: () => void): () => void {
+export function whenIdle(run: () => void, timeout = 20): () => void {
   if (typeof window.requestIdleCallback === 'function') {
-    const id = window.requestIdleCallback(run, { timeout: 20 });
+    const id = window.requestIdleCallback(run, { timeout });
     return () => window.cancelIdleCallback(id);
   }
   const id = window.setTimeout(run, 4);

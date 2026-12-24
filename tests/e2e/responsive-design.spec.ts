@@ -243,7 +243,7 @@ test.describe('responsive design', () => {
     await expect(drawer).toHaveCount(0);
   });
 
-  // At lg the detail opens as a right-hand side panel; vaul's ::after overscroll strip must stay hidden.
+  // At lg the detail opens as a right-hand side panel; the strip under a phone sheet must stay hidden.
   test('desktop detail panel is a full-height right side panel with no strip', async ({ app, page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoSchedule(page, app);
@@ -255,7 +255,7 @@ test.describe('responsive design', () => {
     await expect(drawer).toBeVisible();
     expect(await drawer.evaluate((el) => getComputedStyle(el, '::after').display)).toBe('none');
 
-    // Visible fires on the first frame, while vaul can still hold the panel at its off-screen start.
+    // Visible fires on the first frame, while the panel is still off screen.
     await expect
       .poll(async () => {
         const b = await drawer.boundingBox();

@@ -28,8 +28,6 @@
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "typecheck:fast": "tsgo --noEmit",
-    "gen:theme": "tsx scripts/gen-theme-css.ts",
-    "gen:design": "tsx scripts/gen-design-md.ts",
     "lint": "eslint --max-warnings 5 src/ --ext .ts,.tsx"
   },
   "dependencies": {

@@ -18,15 +18,18 @@ describe('Dialog and sheet focus return', () => {
     ).toEqual([]);
   });
 
-  it('every vaul sheet restores focus with onCloseAutoFocus or useReturnFocus', () => {
-    const offenders = Object.entries(sources)
+  it('every draggable sheet restores focus with onCloseAutoFocus or useReturnFocus', () => {
+    const sheets = Object.entries(sources)
       .filter(([path]) => !/\.(test|stories)\.tsx$/.test(path))
-      .filter(([, src]) => src.includes("from 'vaul'") && /\.Content\b/.test(src))
+      .filter(([, src]) => src.includes('useSheetDrag(') && /\.Content\b/.test(src));
+    // Without this the check would pass with nothing to check.
+    expect(sheets.map(([path]) => path).sort()).toEqual(['/src/components/features/DetailPanel.tsx', '/src/components/ui/Sheet.tsx']);
+    const offenders = sheets
       .filter(([, src]) => !src.includes('onCloseAutoFocus') && !src.includes('useReturnFocus'))
       .map(([path]) => path);
     expect(
       offenders,
-      `${offenders.join(', ')}: Use ui/Sheet, or set onCloseAutoFocus on Drawer.Content`,
+      `${offenders.join(', ')}: Use ui/Sheet, or set onCloseAutoFocus on the Content`,
     ).toEqual([]);
   });
 });

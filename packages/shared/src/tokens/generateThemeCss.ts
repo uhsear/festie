@@ -5,7 +5,7 @@
  * z-index/breakpoints) are the SINGLE source of truth. This pure function emits
  * the `@theme { ... }` CSS that packages/web's theme.css used to hand-maintain,
  * so the two can no longer drift. The Node wrapper in
- * `packages/shared/scripts/gen-theme-css.mjs` writes the result to the committed
+ * `packages/shared/scripts/gen-theme-css.ts` writes the result to the committed
  * `packages/web/src/styles/theme.generated.css`, which theme.css `@import`s.
  *
  * SCOPE: this emits ONLY the tokens that have a TS source. CSS-only tokens
@@ -332,7 +332,7 @@ export function generateThemeCss(): string {
 
   return `/* AUTO-GENERATED — DO NOT EDIT BY HAND.
  * Source of truth: packages/shared/src/tokens/*.ts
- * Regenerate: pnpm --filter @festie/shared gen:theme
+ * Regenerate: npm run gen:theme
  * Generator:  packages/shared/src/tokens/generateThemeCss.ts
  *
  * These are the design tokens shared with React Native (colors/type/spacing/

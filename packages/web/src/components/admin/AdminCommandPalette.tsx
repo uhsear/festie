@@ -127,12 +127,12 @@ export default function AdminCommandPalette() {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-[var(--z-overlay)] bg-[var(--color-scrim)] backdrop-blur-sm" />
+        <RadixDialog.Overlay className="fixed inset-0 z-[var(--z-overlay)] bg-[var(--color-scrim)]" />
         <RadixDialog.Content
           aria-describedby={undefined}
           {...returnFocus}
           onPointerDownOutside={keepOpenForToast}
-          className="fixed left-1/2 top-[15vh] z-[var(--z-modal)] w-[92vw] max-w-lg -translate-x-1/2 rounded-2xl bg-bg-card border border-border-light shadow-2xl p-4 space-y-3"
+          className="fixed left-1/2 top-[15vh] z-[var(--z-modal)] w-[92vw] max-w-lg -translate-x-1/2 rounded-2xl bg-bg-secondary [:root[data-theme=daylight]_&]:bg-bg-card border border-border-light shadow-2xl p-4 space-y-3"
         >
           <RadixDialog.Title className="sr-only">Find</RadixDialog.Title>
           <input

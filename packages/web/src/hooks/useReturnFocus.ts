@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from 'react';
+import { useCallback, useRef, useState, type RefObject } from 'react';
 
 // A sheet opened from a URL has no opener to refocus, so land on the page's main region.
 export function mainRegion() {
@@ -10,11 +10,14 @@ export function mainRegion() {
 /**
  * Counts how often a dialog has opened. Use it as the dialog's key when the dialog stays mounted for its exit
  * animation: Radix moves focus only on mount, so a reopen during the exit must be a new mount. 0 means never open.
+ * A finger that catches a leaving sheet is the exception, because a new mount would drop the drag. Call the second
+ * value in the same update that sets `open` back to true, and that reopen does not count.
  */
 export function useOpeningCount(open: boolean) {
   const [seen, setSeen] = useState({ open, count: open ? 1 : 0 });
   if (open !== seen.open) setSeen({ open, count: open ? seen.count + 1 : seen.count });
-  return seen.count;
+  const keepMount = useCallback(() => setSeen((s) => ({ ...s, open: true })), []);
+  return [seen.count, keepMount] as const;
 }
 
 /**

@@ -1,14 +1,18 @@
 import { useState } from 'react';
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Sheet from './Sheet';
 
-// jsdom has no pointer capture; vaul calls it on pointerdown inside the sheet.
-beforeAll(() => {
-  HTMLElement.prototype.setPointerCapture = vi.fn();
-  HTMLElement.prototype.releasePointerCapture = vi.fn();
-});
+/** The glides played on `el`, each as its first and last place in px below the full height. */
+function glidesOf(animate: { mock: { calls: unknown[][]; contexts: unknown[] } }, el: Element) {
+  return animate.mock.calls
+    .filter((_, i) => animate.mock.contexts[i] === el)
+    .map(([frames]) => (frames as { translate: string[] }).translate.map((at) => parseFloat(at.split(' ')[1]!)))
+    .map((path) => [path[0]!, path.at(-1)!] as const);
+}
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('Sheet', () => {
   it('renders the title and children', () => {
@@ -27,7 +31,7 @@ describe('Sheet', () => {
         <p>Body</p>
       </Sheet>,
     );
-    const overlay = document.querySelector('[data-vaul-overlay]');
+    const overlay = document.querySelector('[data-sheet-overlay]');
     expect(overlay?.className).toContain('bg-[var(--color-scrim)]');
   });
 
@@ -97,16 +101,7 @@ describe('Sheet', () => {
     await user.click(screen.getByRole('button', { name: 'Open' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     await user.keyboard('{Escape}');
-    // jsdom 31 applies vaul's exit animations but never fires animationend, so Radix keeps them mounted.
-    await waitFor(() => {
-      document.querySelectorAll('[data-state="closed"]').forEach((el) => {
-        const end = Object.assign(new Event('animationend', { bubbles: true }), {
-          animationName: getComputedStyle(el).animationName,
-        });
-        act(() => void el.dispatchEvent(end));
-      });
-      expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
-    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus());
   });
 
   it('falls back to the main region when the opener is gone', async () => {
@@ -136,26 +131,11 @@ describe('Sheet', () => {
     await user.click(screen.getByRole('button', { name: 'Open' }));
     await user.click(screen.getByRole('button', { name: 'Drop opener' }));
     await user.keyboard('{Escape}');
-    await waitFor(() => {
-      document.querySelectorAll('[data-state="closed"]').forEach((el) => {
-        const end = Object.assign(new Event('animationend', { bubbles: true }), {
-          animationName: getComputedStyle(el).animationName,
-        });
-        act(() => void el.dispatchEvent(end));
-      });
-      expect(main).toHaveFocus();
-    });
+    await waitFor(() => expect(main).toHaveFocus());
     main.remove();
   });
 
   describe('mounted on first open', () => {
-    // jsdom 31 applies vaul's exit animations but never fires animationend, so Radix keeps them mounted.
-    const finishExit = () =>
-      document.querySelectorAll('[data-state="closed"]').forEach((el) => {
-        const end = Object.assign(new Event('animationend', { bubbles: true }), { animationName: getComputedStyle(el).animationName });
-        act(() => void el.dispatchEvent(end));
-      });
-
     function Harness({ startOpen = false }: { startOpen?: boolean }) {
       const [open, setOpen] = useState(startOpen);
       return (
@@ -173,29 +153,36 @@ describe('Sheet', () => {
     it('renders nothing while it has never been open', () => {
       render(<Harness />);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(document.querySelector('[data-vaul-overlay]')).toBeNull();
-      expect(document.querySelector('[data-vaul-drawer]')).toBeNull();
+      expect(document.querySelector('[data-sheet-overlay]')).toBeNull();
+      expect(document.querySelector('[data-sheet]')).toBeNull();
     });
 
+    /** Rises from under the window to its full height. */
+    const expectRise = (glides: ReturnType<typeof glidesOf>) => {
+      expect(glides).toHaveLength(1);
+      const [from, to] = glides[0]!;
+      expect(from).toBeGreaterThan(window.innerHeight * 0.8);
+      expect(to).toBe(0);
+    };
+
     it('opens from closed with the enter animation, and again after a close', async () => {
+      const animate = vi.spyOn(Element.prototype, 'animate');
       const user = userEvent.setup();
       render(<Harness />);
       await user.click(screen.getByRole('button', { name: 'Open' }));
-      expect(getComputedStyle(screen.getByRole('dialog')).animationName).not.toBe('none');
+      expectRise(glidesOf(animate, screen.getByRole('dialog')));
       await user.keyboard('{Escape}');
-      await waitFor(() => {
-        finishExit();
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      });
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       await user.click(screen.getByRole('button', { name: 'Open' }));
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expectRise(glidesOf(animate, screen.getByRole('dialog')));
       expect(screen.getByText('Body')).toBeInTheDocument();
     });
 
     it('plays the enter animation when it mounts already open, as from a deep link', () => {
+      const animate = vi.spyOn(Element.prototype, 'animate');
       render(<Harness startOpen />);
       expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open');
-      expect(getComputedStyle(screen.getByRole('dialog')).animationName).not.toBe('none');
+      expectRise(glidesOf(animate, screen.getByRole('dialog')));
     });
 
     it('takes focus again when it is reopened during the exit', async () => {
@@ -217,16 +204,14 @@ describe('Sheet', () => {
       await user.click(screen.getByRole('button', { name: 'Open' }));
       await user.keyboard('{Escape}');
       act(() => other.focus());
-      await waitFor(() => {
-        finishExit();
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      });
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       await act(() => new Promise((done) => setTimeout(done, 5)));
       expect(other).toHaveFocus();
       other.remove();
     });
 
     it('stays mounted through the exit, so the exit animation runs before focus returns', async () => {
+      const animate = vi.spyOn(Element.prototype, 'animate');
       const user = userEvent.setup();
       render(<Harness />);
       await user.click(screen.getByRole('button', { name: 'Open' }));
@@ -234,11 +219,11 @@ describe('Sheet', () => {
       // Closed but still in the tree: the exit animation is playing.
       const leaving = screen.getByRole('dialog');
       expect(leaving).toHaveAttribute('data-state', 'closed');
-      expect(getComputedStyle(leaving).animationName).not.toBe('none');
-      await waitFor(() => {
-        finishExit();
-        expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
-      });
+      const [from, to] = glidesOf(animate, leaving).at(-1)!;
+      expect(from).toBeLessThan(window.innerHeight * 0.3);
+      expect(to).toBe(window.innerHeight);
+      expect(screen.getByRole('button', { name: 'Open', hidden: true })).not.toHaveFocus();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus());
     });
   });
 });

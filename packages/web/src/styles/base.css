@@ -277,7 +277,7 @@ button {
 }
 
 /*
- * Opening a Radix Dialog or vaul sheet writes two inherited properties on <body> in one frame:
+ * Opening a Radix Dialog or a sheet writes two inherited properties on <body> in one frame:
  * --removed-body-scroll-bar-size (react-remove-scroll) and pointer-events (DismissableLayer). Each
  * write restyles the whole document, 449 to 635 elements on the crew page. Both overrides are needed
  * together: either one alone leaves the full recalc.

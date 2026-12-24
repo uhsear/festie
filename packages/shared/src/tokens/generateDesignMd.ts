@@ -7,7 +7,7 @@
  * through untouched. DESIGN.md is gitignored, so generateDesignMd.test.ts only
  * checks the on-disk files when they exist.
  *
- * Run: pnpm --filter @festie/shared gen:design
+ * Run from the repo root: npm run gen:design
  *
  * Pure: no Node dependencies.
  */

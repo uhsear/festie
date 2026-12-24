@@ -7,7 +7,7 @@ import { GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY } from '@festie/shar
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { Drawer } from 'vaul';
+import * as RadixDialog from '@radix-ui/react-dialog';
 import { useNavigate, useLocation } from '@tanstack/react-router';
 import RatingButtons from './RatingButtons';
 import DetailArtistHeader from './DetailArtistHeader';
@@ -26,7 +26,9 @@ import { useDetailPanelData } from './useDetailPanelData';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useSetStatus } from '../../hooks/useSetStatus';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { whenIdle } from '../../hooks/useMountLimit';
 import { mainRegion, useReturnFocus } from '../../hooks/useReturnFocus';
+import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useToast } from '../../lib/toastContext';
 import { keepOpenForToast } from '../../lib/toastPress';
 import { useUndoNotifier } from '../../hooks/useUndoNotifier';
@@ -44,6 +46,8 @@ interface DetailPanelProps {
   autoOpenSpotify?: boolean;
   /** Turn it false to close: the panel stays mounted while it slides away. */
   open?: boolean;
+  /** A finger caught the panel as it left: set `open` again, and keep the panel mounted. */
+  onCatch?: () => void;
   /** Holds the control that opened the sheet, for a parent that remounts the panel while it is open. */
   openerRef?: React.RefObject<HTMLElement | null>;
 }
@@ -53,20 +57,19 @@ interface DetailPanelBodyProps {
   onClose: () => void;
   autoOpenSpotify: boolean;
   isLg: boolean;
-  snap: number | string | null;
+  snap: number;
   setSnap: (snap: number) => void;
   closeBtnRef: React.RefObject<HTMLButtonElement | null>;
 }
 
 const PEEK = 0.5;
-// One array for good: vaul moves the sheet back to its snap point whenever it gets a new one, even in the middle of a drag.
+const LATE_BODY_TIMEOUT_MS = 300;
 const SNAP_POINTS = [PEEK, 1];
-// Let go of a slow drag with the sheet's top below this share of the window, and the sheet closes.
-const DRAG_CLOSE_TOP = 0.75;
 
-// Share and Close float over the sheet corner; IconButton owns the 44px target, label and focus ring.
+// Share and Close float over the sheet corner. On phones they end where the scroll area starts (52 px, with the handle's
+// margin), so scrolled text never runs under them. IconButton owns the 44px target, label and focus ring.
 const overlayButtonClass =
-  'transition-[background-color,color,border-color,scale] duration-(--duration-med) ease-(--ease-standard) absolute top-4 rounded-full bg-bg-card border border-border-light text-text-secondary hover:bg-accent-aqua hover:text-[var(--text-on-light-accent)] hover:border-accent-aqua focus-visible:border-accent-aqua z-10';
+  'transition-[background-color,color,border-color,scale] duration-(--duration-med) ease-(--ease-standard) absolute top-2 lg:top-4 rounded-full bg-bg-card border border-border-light text-text-secondary hover:bg-accent-aqua hover:text-[var(--text-on-light-accent)] hover:border-accent-aqua focus-visible:border-accent-aqua z-10';
 
 type PersonalNotePanelProps = Omit<ComponentProps<typeof DetailReminderNotePanel>, 'personalNote' | 'onPersonalChange' | 'personalStatus' | 'onRetryPersonal'> & {
   festivalId: string | undefined;
@@ -159,6 +162,23 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
   const spotifyArtist = primarySpotifyArtist(set);
   const spotifyAttribution = spotifyAttributionFor(set.artists);
   const canRemind = !!set.startTime && !(currentFestival && hasSetStarted(set, currentFestival, festivalDays));
+
+  // Mostly below the peek fold and last in the column, so mounting it late moves nothing and a slow phone starts the
+  // slide sooner. Once built, it stays: it holds drafts.
+  const [bodyReady, setBodyReady] = useState(false);
+  if (!bodyReady && (isLg || snap === 1 || autoOpenSpotify)) setBodyReady(true);
+  useEffect(() => {
+    if (bodyReady) return;
+    let cancel = () => {};
+    // A frame first: without requestIdleCallback the timer would run before the sheet has painted.
+    const frame = requestAnimationFrame(() => {
+      cancel = whenIdle(() => setBodyReady(true), LATE_BODY_TIMEOUT_MS);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      cancel();
+    };
+  }, [bodyReady]);
 
   // Open the player once the preview is ready, when the card's Listen button asked for it.
   useEffect(() => {
@@ -292,15 +312,15 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
       <button
         type="button"
         aria-label={snap === 1 ? 'Collapse set details' : 'Expand set details'}
-        className="mx-auto mt-0.5 flex min-h-11 w-24 flex-shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2 lg:hidden"
+        className="mx-auto mt-0.5 mb-1.5 flex min-h-11 w-24 flex-shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2 lg:hidden"
         onClick={() => setSnap(snap === 1 ? PEEK : 1)}
       >
         <span aria-hidden="true" className="h-1.5 w-12 rounded-full bg-border-light" />
       </button>
-      <Drawer.Title className="sr-only">{artistDisplayName(set, b2bSeparator)}</Drawer.Title>
-      <Drawer.Description className="sr-only">
+      <RadixDialog.Title className="sr-only">{artistDisplayName(set, b2bSeparator)}</RadixDialog.Title>
+      <RadixDialog.Description className="sr-only">
         Set details, schedule, and crew info for {artistDisplayName(set, b2bSeparator)}
-      </Drawer.Description>
+      </RadixDialog.Description>
       <IconButton
         className={overlayButtonClass + ' right-[68px]'}
         label="Share this set"
@@ -315,6 +335,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
         ref={closeBtnRef}
       />
       <div
+        data-sheet-body
         className={`page-fade-in min-h-0 flex flex-col gap-[var(--space-4)] ${isLg || snap === 1 ? 'overflow-y-auto' : 'overflow-hidden'} overscroll-contain p-7 pt-3 lg:pt-[72px] pb-[max(12px,env(safe-area-inset-bottom))]`}
         // The peeking sheet runs past the viewport, so keyboard focus on a control below the fold must open it fully.
         // Pointer taps focus controls too, and must not re-expand a sheet the user just collapsed.
@@ -404,6 +425,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
           )}
         </div>
 
+        {bodyReady && (<>
         {/* With no player and the link already under the logo, the section would be empty. */}
         {spotifyArtist && !(spotifyStatus === 'none' && spotifyAttribution?.href === spotifyArtist.url) && (
           <>
@@ -494,6 +516,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
             {MODERATION_COPY.reportSetAction}
           </Button>
         )}
+        </>)}
       </div>
       {currentFestival && (
         <ReportSetDialog
@@ -512,26 +535,26 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
  * The set panel: a bottom sheet on a phone, a side panel from lg up. This shell stays mounted while the panel is open
  * and while it leaves, so a switch to another set changes only the body. Key it per opening, not per set.
  */
-export default function DetailPanel({ set, onClose, autoOpenSpotify = false, open = true, openerRef }: DetailPanelProps) {
+export default function DetailPanel({ set, onClose, onCatch, autoOpenSpotify = false, open = true, openerRef }: DetailPanelProps) {
   const isLg = useMediaQuery('(min-width: 1024px)');
   // A landscape phone's half-height sheet hides the pick buttons, so open it full height.
   const isShort = useMediaQuery('(max-height: 500px)');
-  const [snap, setSnap] = useState<number | string | null>(autoOpenSpotify || isShort ? 1 : PEEK);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const [snap, setSnap] = useState(autoOpenSpotify || isShort ? 1 : PEEK);
+  const { contentRef, overlayRef, forceMount } = useSheetDrag({
+    open,
+    enabled: !isLg,
+    snapPoints: SNAP_POINTS,
+    snap,
+    onSnap: setSnap,
+    onDismiss: onClose,
+    onCatch,
+  });
   const closeBtnRef = useRef<HTMLButtonElement>(null);
-  // Vaul has no Trigger here. Return focus to the opener, then the set's grid cell, then the main region.
+  // There is no Dialog.Trigger here. Return focus to the opener, then the set's grid cell, then the main region.
   const returnFocus = useReturnFocus(
     () => document.querySelector<HTMLElement>(`[data-set-id="${CSS.escape(set.id)}"] [data-open]`) ?? mainRegion(),
     openerRef,
   );
-
-  // vaul puts the sheet back on its snap point when the finger lets go, so the exit must be told where the sheet really is.
-  const close = useCallback(() => {
-    const sheet = contentRef.current;
-    if (sheet?.dataset.state === 'closed') return;
-    sheet?.style.setProperty('--exit-from', getComputedStyle(sheet).transform);
-    onClose();
-  }, [onClose]);
 
   // A switch removes the row that was tapped. Radix moves focus only when the panel opens, so move it here.
   const focusedSetId = useRef(set.id);
@@ -542,30 +565,22 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false, ope
   }, [set.id]);
 
   return (
-    <Drawer.Root
+    <RadixDialog.Root
       open={open}
-      onOpenChange={(o: boolean) => {
-        if (!o) close();
+      onOpenChange={(o) => {
+        if (!o) onClose();
       }}
-      // vaul closes on speed alone and springs a slow drag back, even from the bottom edge.
-      onRelease={() => {
-        const sheet = contentRef.current;
-        if (sheet && sheet.getBoundingClientRect().top > window.innerHeight * DRAG_CLOSE_TOP) close();
-      }}
-      dismissible
-      {...(isLg
-        ? { direction: 'right' as const }
-        : { direction: 'bottom' as const, snapPoints: SNAP_POINTS, fadeFromIndex: 0, activeSnapPoint: snap, setActiveSnapPoint: setSnap })}
     >
-      <Drawer.Portal>
+      <RadixDialog.Portal forceMount={forceMount}>
         {/* R4: scrim is the shared 60% black token (was bg-black/50) */}
-        <Drawer.Overlay className="set-panel-scrim fixed inset-0 z-[var(--z-overlay)] bg-[var(--color-scrim)]" />
+        <RadixDialog.Overlay ref={overlayRef} data-sheet-overlay className="fixed inset-0 z-[var(--z-overlay)] bg-[var(--color-scrim)]" />
         {/* R4: opaque glass-edged surface: dark fill, blur(20px),
             1px light border and an inset top highlight.
             Radii: 24px top-corners on mobile sheet, 16px left-only on the lg side panel.
             detail-glass utility owns all four glass properties; rounded-* owns radii. */}
-        <Drawer.Content
+        <RadixDialog.Content
           ref={contentRef}
+          data-sheet="side"
           aria-label="Set detail panel"
           data-focus-sink
           onPointerDownOutside={keepOpenForToast}
@@ -592,15 +607,15 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false, ope
           <DetailPanelBody
             key={set.id}
             set={set}
-            onClose={close}
+            onClose={onClose}
             autoOpenSpotify={autoOpenSpotify}
             isLg={isLg}
             snap={snap}
             setSnap={setSnap}
             closeBtnRef={closeBtnRef}
           />
-        </Drawer.Content>
-      </Drawer.Portal>
-    </Drawer.Root>
+        </RadixDialog.Content>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
   );
 }
