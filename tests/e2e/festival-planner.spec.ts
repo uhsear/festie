@@ -17,7 +17,7 @@ import type { Page } from '@playwright/test';
  *   - .day-tab-underline ......................... SubHeader (day tabs)
  *   - [data-testid="set-card"][data-artist=…] .... SetCard
  *   - .card-priority-btn (aria-label "Must See" …) SetCard footer priority buttons
- *   - [aria-label="Set detail panel"] ............ DetailPanel (vaul Drawer.Content)
+ *   - [aria-label="Set detail panel"] ............ DetailPanel (its Dialog.Content)
  *   - "Sign in" / "Create account" buttons ....... login.tsx / register.tsx
  *   - [data-testid="profile-badge"] .............. UserMenu trigger
  *   - "Schedule"/"Cards"/"Grid" tabs ............. Header desktop nav + ScheduleViewSwitcher

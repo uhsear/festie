@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { describe, it, expect, vi, beforeAll } from 'vitest';
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import IOSInstallDrawer from './IOSInstallDrawer';
 
@@ -28,12 +28,6 @@ describe('IOSInstallDrawer', () => {
 });
 
 describe('IOSInstallDrawer open and close', () => {
-  // jsdom has no pointer capture; vaul calls it on pointerdown inside the sheet.
-  beforeAll(() => {
-    HTMLElement.prototype.setPointerCapture = vi.fn();
-    HTMLElement.prototype.releasePointerCapture = vi.fn();
-  });
-
   function Harness({ onClose }: { onClose: (reason: string) => void }) {
     const [open, setOpen] = useState(false);
     return (
@@ -55,17 +49,15 @@ describe('IOSInstallDrawer open and close', () => {
     await user.click(screen.getByRole('button', { name: 'Show steps' }));
     expect(screen.getByRole('dialog', { name: 'Add Festie to Home Screen' })).toHaveAttribute('data-state', 'open');
     // Non-modal: no scrim, so taps on the page behind still land.
-    expect(document.querySelector('[data-vaul-overlay]')).toBeNull();
+    expect(document.querySelector('[data-sheet-overlay]')).toBeNull();
+    // A tap or a focus on the page behind does not close it, and the page stays readable to a screen reader.
+    await user.click(screen.getByRole('button', { name: 'Show steps' }));
+    expect(onClose).not.toHaveBeenCalled();
 
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledWith('scrim');
     expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'closed');
-    await waitFor(() => {
-      document.querySelectorAll('[data-state="closed"]').forEach((el) => {
-        const end = Object.assign(new Event('animationend', { bubbles: true }), { animationName: getComputedStyle(el).animationName });
-        act(() => void el.dispatchEvent(end));
-      });
-      expect(screen.getByRole('button', { name: 'Show steps' })).toHaveFocus();
-    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show steps' })).toHaveFocus());
   });
 });

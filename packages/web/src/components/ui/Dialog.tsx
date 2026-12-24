@@ -30,7 +30,7 @@ interface DialogProps {
  * aria-modal and portal; useReturnFocus restores focus. ConfirmDialog, PromptDialog and the
  * account modals all render through it so they open, close and trap alike.
  * The surface is opaque and the overlay shares the content's z-index, so a dialog opened from
- * another dialog (Follow from the picker) paints above it by DOM order and dims and blurs it.
+ * another dialog (Follow from the picker) paints above it by DOM order and dims it.
  */
 export default function Dialog({
   open,
@@ -50,7 +50,7 @@ export default function Dialog({
   return (
     <RadixDialog.Root open={open} onOpenChange={(o) => { if (o || !closeDisabled) onOpenChange(o); }}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-[var(--z-modal)] bg-[var(--color-scrim)] backdrop-blur-sm dialog-overlay" />
+        <RadixDialog.Overlay className="fixed inset-0 z-[var(--z-modal)] bg-[var(--color-scrim)] dialog-overlay" />
         <RadixDialog.Content
           ref={contentRef}
           {...returnFocus}

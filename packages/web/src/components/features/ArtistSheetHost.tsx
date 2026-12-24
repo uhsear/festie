@@ -101,11 +101,12 @@ function ArtistDetails({ artist }: { artist: Artist }) {
 export default function ArtistSheetHost() {
   const target = useArtistSheetStore((s) => s.target);
   const isOpen = useArtistSheetStore((s) => s.isOpen);
+  const open = useArtistSheetStore((s) => s.open);
   const close = useArtistSheetStore((s) => s.close);
   const sets = useFestivalStore((s) => s.sets);
   const shown = useMemo(() => (target ? enrichArtistTarget(target, sets ?? []) : null), [target, sets]);
   return (
-    <Sheet open={isOpen} onOpenChange={(next) => !next && close()} title={shown?.title ?? ''}>
+    <Sheet open={isOpen} onOpenChange={(next) => (next && target ? open(target) : close())} title={shown?.title ?? ''}>
       {shown && (
         <div className="flex flex-col gap-4">
           {shown.artists.map((artist, i) => (

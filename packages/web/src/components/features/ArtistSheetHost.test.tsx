@@ -1,21 +1,8 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import ArtistSheetHost from './ArtistSheetHost';
-
-// jsdom has no pointer capture; vaul calls it on pointerdown inside the sheet.
-beforeAll(() => {
-  HTMLElement.prototype.setPointerCapture = vi.fn();
-  HTMLElement.prototype.releasePointerCapture = vi.fn();
-});
-
-// jsdom 31 applies vaul's exit animations but never fires animationend, so Radix keeps them mounted.
-const finishExit = () =>
-  document.querySelectorAll('[data-state="closed"]').forEach((el) => {
-    const end = Object.assign(new Event('animationend', { bubbles: true }), { animationName: getComputedStyle(el).animationName });
-    act(() => void el.dispatchEvent(end));
-  });
 
 describe('ArtistSheetHost', () => {
   it('renders nothing until an artist is opened', () => {
@@ -46,10 +33,7 @@ describe('ArtistSheetHost', () => {
     expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'closed');
     expect(screen.getByRole('heading', { name: 'Ada Lovelace' })).toBeInTheDocument();
     expect(screen.getByText('Ambient')).toBeInTheDocument();
-    await waitFor(() => {
-      finishExit();
-      expect(screen.getByRole('button', { name: 'Ada' })).toHaveFocus();
-    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Ada' })).toHaveFocus());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

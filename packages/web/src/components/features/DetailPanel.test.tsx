@@ -7,66 +7,51 @@ import type { FestivalSet, Priority } from '@festie/shared/types';
 
 // Radix defers onCloseAutoFocus with setTimeout(0), so on a set switch it runs after the next panel has opened.
 const radixClose = vi.hoisted(() => ({ deferred: false }));
-const vaulRoot = vi.hoisted(() => ({ onRelease: undefined as (() => void) | undefined }));
-// Mock vaul Drawer
-vi.mock('vaul', () => ({
-  Drawer: {
-    Root: ({
-      children,
-      open,
-      onOpenChange: _onOpenChange,
-      onRelease,
-    }: {
-      children: React.ReactNode;
-      open: boolean;
-      onOpenChange: (o: boolean) => void;
-      onRelease?: () => void;
-    }) => {
-      vaulRoot.onRelease = onRelease;
-      return open ? <div data-testid="drawer-root">{children}</div> : null;
-    },
-    Portal: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-    Overlay: ({ className }: { className?: string }) => <div data-testid="drawer-overlay" className={className} />,
-    // Radix runs onOpenAutoFocus on mount and onCloseAutoFocus on unmount; mirror that.
-    Content: ({
-      children,
-      ref,
-      onOpenAutoFocus,
-      onCloseAutoFocus,
-      ...props
-    }: {
-      children: React.ReactNode;
-      ref?: React.Ref<HTMLDivElement>;
-      'aria-label'?: string;
-      'data-focus-sink'?: boolean;
-      onOpenAutoFocus?: (e: Event) => void;
-      onCloseAutoFocus?: (e: Event) => void;
-    }) => {
-      const open = React.useRef(onOpenAutoFocus);
-      const close = React.useRef(onCloseAutoFocus);
-      open.current = onOpenAutoFocus;
-      close.current = onCloseAutoFocus;
-      React.useLayoutEffect(() => {
-        open.current?.(new Event('focusScope.autoFocusOnMount', { cancelable: true }));
-        return () => {
-          const runClose = () => close.current?.(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
-          if (radixClose.deferred) setTimeout(runClose);
-          else runClose();
-        };
-      }, []);
-      return (
-        <div ref={ref} role="dialog" data-testid="drawer-content" aria-label={props['aria-label']} tabIndex={-1} data-focus-sink={props['data-focus-sink']}>
-          {children}
-        </div>
-      );
-    },
-    Title: ({ children, className }: { children: React.ReactNode; className?: string }) => (
-      <h2 className={className}>{children}</h2>
-    ),
-    Description: ({ children, className }: { children: React.ReactNode; className?: string }) => (
-      <p className={className}>{children}</p>
-    ),
+// Mock the Radix dialog; the sheet drag itself is real.
+vi.mock('@radix-ui/react-dialog', () => ({
+  Root: ({ children, open }: { children: React.ReactNode; open: boolean }) =>
+    open ? <div data-testid="drawer-root">{children}</div> : null,
+  Portal: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  Overlay: ({ className }: { className?: string }) => <div data-testid="drawer-overlay" className={className} />,
+  // Radix runs onOpenAutoFocus on mount and onCloseAutoFocus on unmount; mirror that.
+  Content: ({
+    children,
+    ref,
+    onOpenAutoFocus,
+    onCloseAutoFocus,
+    ...props
+  }: {
+    children: React.ReactNode;
+    ref?: React.Ref<HTMLDivElement>;
+    'aria-label'?: string;
+    'data-focus-sink'?: boolean;
+    onOpenAutoFocus?: (e: Event) => void;
+    onCloseAutoFocus?: (e: Event) => void;
+  }) => {
+    const open = React.useRef(onOpenAutoFocus);
+    const close = React.useRef(onCloseAutoFocus);
+    open.current = onOpenAutoFocus;
+    close.current = onCloseAutoFocus;
+    React.useLayoutEffect(() => {
+      open.current?.(new Event('focusScope.autoFocusOnMount', { cancelable: true }));
+      return () => {
+        const runClose = () => close.current?.(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
+        if (radixClose.deferred) setTimeout(runClose);
+        else runClose();
+      };
+    }, []);
+    return (
+      <div ref={ref} role="dialog" data-testid="drawer-content" aria-label={props['aria-label']} tabIndex={-1} data-focus-sink={props['data-focus-sink']}>
+        {children}
+      </div>
+    );
   },
+  Title: ({ children, className }: { children: React.ReactNode; className?: string }) => (
+    <h2 className={className}>{children}</h2>
+  ),
+  Description: ({ children, className }: { children: React.ReactNode; className?: string }) => (
+    <p className={className}>{children}</p>
+  ),
 }));
 
 // Mock useToast
@@ -117,9 +102,10 @@ vi.mock('@festie/shared/stores/festivalStore', () => ({
   ),
 }));
 
+const mockSelect = vi.hoisted(() => vi.fn());
 vi.mock('../../hooks/useHaptics', () => ({
   useHaptics: vi.fn(() => ({
-    select: vi.fn(),
+    select: mockSelect,
     success: vi.fn(),
     warning: vi.fn(),
   })),
@@ -242,6 +228,13 @@ function defaultDetailData() {
     savePick: mockSavePick,
     saveReminder: mockSaveReminder,
   };
+}
+
+/** The sections below the peek fold mount after the first frame. */
+async function renderFull(ui: React.ReactElement) {
+  const view = render(ui);
+  await screen.findByTestId('crew-section');
+  return view;
 }
 
 describe('DetailPanel', () => {
@@ -442,6 +435,37 @@ describe('DetailPanel', () => {
     });
   });
 
+  describe('sections below the peek fold', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('mounts them after the first commit, so the sheet can start to slide', async () => {
+      render(<DetailPanel {...defaultProps} />);
+      expect(screen.getByTestId('artist-header')).toBeInTheDocument();
+      expect(screen.getByTestId('priority-picker')).toBeInTheDocument();
+      expect(screen.queryByTestId('crew-section')).not.toBeInTheDocument();
+      expect(await screen.findByTestId('crew-section')).toBeInTheDocument();
+    });
+
+    it.each([
+      ['on the side panel', '(min-width: 1024px)', {}],
+      ['in a full-height sheet', '(max-height: 500px)', {}],
+      ['when the card asked for the player', '', { autoOpenSpotify: true }],
+    ])('mounts everything at once %s', (_where, media, props) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === media, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+      render(<DetailPanel {...defaultProps} {...props} />);
+      expect(screen.getByTestId('crew-section')).toBeInTheDocument();
+    });
+
+    it('mounts everything at once when the sheet is expanded, and keeps it after a collapse', async () => {
+      const user = userEvent.setup();
+      render(<DetailPanel {...defaultProps} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Expand set details' }));
+      expect(screen.getByTestId('crew-section')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Collapse set details' }));
+      expect(screen.getByTestId('crew-section')).toBeInTheDocument();
+    });
+  });
+
   describe('leaving and switching sets', () => {
     const sheet = () => screen.getByTestId('drawer-content');
 
@@ -459,24 +483,30 @@ describe('DetailPanel', () => {
       expect(screen.getByRole('button', { name: 'Close detail panel' })).toHaveFocus();
     });
 
-    it('tells the exit animation where the sheet is, so it does not jump back first', async () => {
-      const onClose = vi.fn();
-      render(<DetailPanel {...defaultProps} onClose={onClose} />);
-      sheet().style.transform = 'translate3d(0px, 616px, 0px)';
-      await userEvent.click(screen.getByRole('button', { name: 'Close detail panel' }));
-      expect(sheet().style.getPropertyValue('--exit-from')).toContain('616');
-      expect(onClose).toHaveBeenCalledOnce();
-    });
-
     it.each([
-      [0.7, 0],
-      [0.8, 1],
-    ])('a slow drag let go with the top at %s of the window closes it %i times', (share, times) => {
+      [0.7, 0, 0, 'Expand set details'],
+      [0.8, 1, 0, 'Expand set details'],
+      [0.1, 0, 1, 'Collapse set details'],
+    ])('a slow drag let go with the top at %s of the window closes it %i times, from where it was let go, and buzzes %i times', async (share, times, buzzes, handle) => {
       const onClose = vi.fn();
       render(<DetailPanel {...defaultProps} onClose={onClose} />);
-      vi.spyOn(sheet(), 'getBoundingClientRect').mockReturnValue({ top: window.innerHeight * share } as DOMRect);
-      act(() => vaulRoot.onRelease?.());
+      HTMLElement.prototype.setPointerCapture = vi.fn();
+      const finger = (clientY: number) => ({ pointerId: 1, button: 0, buttons: 1, clientX: 60, clientY });
+      const top = window.innerHeight * share;
+      // The first 8 px turn the press into a drag, and the sheet follows from there. It starts at half height.
+      fireEvent.pointerDown(sheet(), finger(400));
+      fireEvent.pointerMove(sheet(), finger(410));
+      fireEvent.pointerMove(sheet(), finger(410 + top - window.innerHeight / 2));
+      expect(parseFloat(sheet().style.translate.split(' ')[1]!)).toBeCloseTo(top);
+      // A finger that rests before it lets go throws nothing.
+      await new Promise((done) => setTimeout(done, 100));
+      const glide = vi.spyOn(sheet(), 'animate');
+      fireEvent.pointerUp(sheet(), { ...finger(410 + top - window.innerHeight / 2), buttons: 0 });
       expect(onClose).toHaveBeenCalledTimes(times);
+      const first = (glide.mock.calls[0]![0] as { translate: string[] }).translate[0]!;
+      expect(Math.abs(parseFloat(first.split(' ')[1]!) - top)).toBeLessThan(12);
+      expect(mockSelect).toHaveBeenCalledTimes(buzzes);
+      expect(screen.getByRole('button', { name: handle })).toBeInTheDocument();
     });
   });
 
@@ -528,15 +558,15 @@ describe('DetailPanel', () => {
 
   it('opens the report dialog for the set from Report a problem with this set', async () => {
     const user = userEvent.setup();
-    render(<DetailPanel {...defaultProps} />);
+    await renderFull(<DetailPanel {...defaultProps} />);
     expect(screen.queryByTestId('report-set-dialog')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Report a problem with this set' }));
     expect(screen.getByTestId('report-set-dialog')).toHaveTextContent(`fest-1:${defaultProps.set.id}`);
   });
 
-  it('hides Report a problem with this set from a guest', () => {
+  it('hides Report a problem with this set from a guest', async () => {
     useAuthStore.setState({ user: null } as never);
-    render(<DetailPanel {...defaultProps} />);
+    await renderFull(<DetailPanel {...defaultProps} />);
     expect(screen.queryByRole('button', { name: 'Report a problem with this set' })).not.toBeInTheDocument();
   });
 
@@ -545,22 +575,22 @@ describe('DetailPanel', () => {
     expect(screen.getByTestId('priority-picker')).toBeInTheDocument();
   });
 
-  it('renders the priority picker and no Join Festival button when signed in with no profile', () => {
+  it('renders the priority picker and no Join Festival button when signed in with no profile', async () => {
     vi.mocked(useDetailPanelData).mockReturnValue({
       ...defaultDetailData(),
       currentProfile: null,
     });
-    render(<DetailPanel {...defaultProps} />);
+    await renderFull(<DetailPanel {...defaultProps} />);
     expect(screen.getByTestId('priority-picker')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Join Festival/ })).not.toBeInTheDocument();
   });
 
-  it('shows a join line instead of the note input when signed in with no profile', () => {
+  it('shows a join line instead of the note input when signed in with no profile', async () => {
     vi.mocked(useDetailPanelData).mockReturnValue({
       ...defaultDetailData(),
       currentProfile: null,
     });
-    render(<DetailPanel {...defaultProps} />);
+    await renderFull(<DetailPanel {...defaultProps} />);
     expect(screen.getByText(GUEST_PROMPT_COPY.joinForNotes)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /note/i })).not.toBeInTheDocument();
   });
@@ -573,7 +603,7 @@ describe('DetailPanel', () => {
       const joinFestival = vi.fn(async () => {});
       useFestivalDataStore.setState({ joinFestival } as never);
       noProfile();
-      render(<DetailPanel {...defaultProps} />);
+      await renderFull(<DetailPanel {...defaultProps} />);
       await userEvent.click(screen.getByRole('button', { name: 'Join this festival' }));
       expect(joinFestival).toHaveBeenCalledWith('fest-1');
     });
@@ -583,7 +613,7 @@ describe('DetailPanel', () => {
       const joinFestival = vi.fn(() => new Promise<void>((res) => { finish = res; }));
       useFestivalDataStore.setState({ joinFestival } as never);
       noProfile();
-      render(<DetailPanel {...defaultProps} />);
+      await renderFull(<DetailPanel {...defaultProps} />);
       await userEvent.click(screen.getByRole('button', { name: 'Join this festival' }));
       const busy = screen.getByRole('button', { name: 'Joining…' });
       expect(busy).toHaveAttribute('aria-busy', 'true');
@@ -596,23 +626,23 @@ describe('DetailPanel', () => {
     it('toasts the mapped error when the join fails', async () => {
       useFestivalDataStore.setState({ joinFestival: vi.fn(async () => { throw new Error('boom'); }) } as never);
       noProfile();
-      render(<DetailPanel {...defaultProps} />);
+      await renderFull(<DetailPanel {...defaultProps} />);
       await userEvent.click(screen.getByRole('button', { name: 'Join this festival' }));
       expect(mockToast).toHaveBeenCalledWith("Couldn't join this festival. Try again.", 'error');
     });
 
-    it('hides the button on an archived festival', () => {
+    it('hides the button on an archived festival', async () => {
       readOnlyMock.value = true;
       noProfile();
-      render(<DetailPanel {...defaultProps} />);
+      await renderFull(<DetailPanel {...defaultProps} />);
       expect(screen.queryByText(GUEST_PROMPT_COPY.joinForNotes)).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Join this festival' })).not.toBeInTheDocument();
     });
 
-    it('keeps the sign-up path and no join button when signed out', () => {
+    it('keeps the sign-up path and no join button when signed out', async () => {
       useAuthStore.setState({ user: null } as never);
       noProfile();
-      render(<DetailPanel {...defaultProps} />);
+      await renderFull(<DetailPanel {...defaultProps} />);
       expect(screen.queryByRole('button', { name: 'Join this festival' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
     });
@@ -624,7 +654,7 @@ describe('DetailPanel', () => {
       ...defaultDetailData(),
       currentProfile: null,
     });
-    render(<DetailPanel {...defaultProps} />);
+    await renderFull(<DetailPanel {...defaultProps} />);
     expect(screen.getByText(GUEST_PROMPT_COPY.setSheet)).toBeInTheDocument();
     expect(screen.getByTestId('priority-picker')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
@@ -633,11 +663,11 @@ describe('DetailPanel', () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/login', search: { next: '/set/set-1' } });
   });
 
-  it('shows a guest no sign-in prompt on an archived festival', () => {
+  it('shows a guest no sign-in prompt on an archived festival', async () => {
     readOnlyMock.value = true;
     useAuthStore.setState({ user: null } as never);
     vi.mocked(useDetailPanelData).mockReturnValue({ ...defaultDetailData(), currentProfile: null });
-    render(<DetailPanel {...defaultProps} />);
+    await renderFull(<DetailPanel {...defaultProps} />);
     expect(screen.queryByText(GUEST_PROMPT_COPY.setSheet)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument();
   });
@@ -657,8 +687,8 @@ describe('DetailPanel', () => {
     expect(mockSavePick).not.toHaveBeenCalled();
   });
 
-  it('renders the crew section', () => {
-    render(<DetailPanel {...defaultProps} />);
+  it('renders the crew section', async () => {
+    await renderFull(<DetailPanel {...defaultProps} />);
     expect(screen.getByTestId('crew-section')).toBeInTheDocument();
   });
 
@@ -680,12 +710,12 @@ describe('DetailPanel', () => {
 
   it('renders accessible title and description for screen readers', () => {
     render(<DetailPanel {...defaultProps} />);
-    // Drawer.Title with sr-only renders the artist name
+    // Dialog.Title with sr-only renders the artist name
     expect(screen.getByText('Daft Punk', { selector: 'h2' })).toBeInTheDocument();
   });
 
   it('keeps the reminder picker behind the Reminder & note button', async () => {
-    render(<DetailPanel {...defaultProps} />);
+    await renderFull(<DetailPanel {...defaultProps} />);
     expect(screen.queryByText('Remind me before it starts')).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: /Remind me/ }));
     expect(screen.getByText('Remind me before it starts')).toBeInTheDocument();
@@ -700,9 +730,9 @@ describe('DetailPanel', () => {
     expect(mockToast).toHaveBeenCalledWith('Link copied', 'success');
   });
 
-  it.each(['loading', 'ready', 'offline', 'none'])('renders the Listen section for %s', (status) => {
+  it.each(['loading', 'ready', 'offline', 'none'])('renders the Listen section for %s', async (status) => {
     mockUseSpotifyPreview.mockReturnValue({ status, preview: null });
-    render(
+    await renderFull(
       <DetailPanel
         {...defaultProps}
         set={makeSet({
@@ -714,9 +744,9 @@ describe('DetailPanel', () => {
     expect(screen.getByTestId('spotify-section')).toHaveTextContent(status);
   });
 
-  it('attributes Spotify photos and genres with the Spotify logo and a link back to the artist page', () => {
+  it('attributes Spotify photos and genres with the Spotify logo and a link back to the artist page', async () => {
     const page = 'https://open.spotify.com/artist/abc123';
-    render(
+    await renderFull(
       <DetailPanel
         {...defaultProps}
         set={makeSet({
@@ -736,10 +766,10 @@ describe('DetailPanel', () => {
     expect(screen.queryByTestId('spotify-section')).not.toBeInTheDocument();
   });
 
-  it('tells the Listen section which page the Spotify logo already links to', () => {
+  it('tells the Listen section which page the Spotify logo already links to', async () => {
     const page = 'https://open.spotify.com/artist/abc123';
     mockUseSpotifyPreview.mockReturnValue({ status: 'ready', preview: null });
-    render(
+    await renderFull(
       <DetailPanel
         {...defaultProps}
         set={makeSet({
@@ -761,26 +791,26 @@ describe('DetailPanel', () => {
     expect(screen.queryByTestId('spotify-attribution')).not.toBeInTheDocument();
   });
 
-  it('hides the Listen section without a Spotify artist link', () => {
-    render(<DetailPanel {...defaultProps} />);
+  it('hides the Listen section without a Spotify artist link', async () => {
+    await renderFull(<DetailPanel {...defaultProps} />);
     expect(screen.queryByTestId('spotify-section')).not.toBeInTheDocument();
   });
 
   it('hides the reminder picker when the set has no start time', async () => {
-    render(<DetailPanel {...defaultProps} set={makeSet({ startTime: '', endTime: '' })} />);
+    await renderFull(<DetailPanel {...defaultProps} set={makeSet({ startTime: '', endTime: '' })} />);
     await userEvent.setup().click(screen.getByRole('button', { name: /note/i }));
     expect(screen.queryByText('Remind me before it starts')).not.toBeInTheDocument();
   });
 
   it('hides the reminder picker once the set has started', async () => {
     vi.mocked(hasSetStarted).mockReturnValue(true);
-    render(<DetailPanel {...defaultProps} />);
+    await renderFull(<DetailPanel {...defaultProps} />);
     await userEvent.setup().click(screen.getByRole('button', { name: /note/i }));
     expect(screen.queryByText('Remind me before it starts')).not.toBeInTheDocument();
   });
 
-  it('flushes a pending note save when the sheet unmounts within 500 ms', () => {
-    const { unmount } = render(<DetailPanel {...defaultProps} />);
+  it('flushes a pending note save when the sheet unmounts within 500 ms', async () => {
+    const { unmount } = await renderFull(<DetailPanel {...defaultProps} />);
     fireEvent.click(screen.getByRole('button', { name: /Remind me/ }));
     fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'meet at the rail' } });
     expect(mockSaveNote).not.toHaveBeenCalled();
@@ -789,8 +819,8 @@ describe('DetailPanel', () => {
     expect(mockSaveNote).toHaveBeenCalledWith({ festivalId: 'fest-1', setId: 'set-1', note: 'meet at the rail' });
   });
 
-  it('redraws nothing outside the note while it is typed in, and keeps the draft while closed', () => {
-    render(<DetailPanel {...defaultProps} />);
+  it('redraws nothing outside the note while it is typed in, and keeps the draft while closed', async () => {
+    await renderFull(<DetailPanel {...defaultProps} />);
     const expander = screen.getByRole('button', { name: /Remind me/ });
     fireEvent.click(expander);
     const note = screen.getByLabelText('Your note');
@@ -807,7 +837,7 @@ describe('DetailPanel', () => {
 
   it('calls saveReminder when a reminder option is selected', async () => {
     const user = userEvent.setup();
-    render(<DetailPanel {...defaultProps} />);
+    await renderFull(<DetailPanel {...defaultProps} />);
     await user.click(screen.getByRole('button', { name: /Remind me/ }));
     await user.click(screen.getByRole('button', { name: 'Remind me 15 minutes before' }));
     expect(mockSaveReminder).toHaveBeenCalledWith('fest-1', 'set-1', 15);
@@ -821,7 +851,7 @@ describe('DetailPanel', () => {
         currentFestival: { id: 'fest-1', name: 'Test Fest', timeZone: 'UTC' } as ReturnType<typeof useDetailPanelData>['currentFestival'],
         festivalDays: [{ date: '2026-08-15' }] as ReturnType<typeof useDetailPanelData>['festivalDays'],
       });
-      render(<DetailPanel {...defaultProps} set={makeSet({ dayIndex: 0, startTime: '20:00' })} />);
+      await renderFull(<DetailPanel {...defaultProps} set={makeSet({ dayIndex: 0, startTime: '20:00' })} />);
       fireEvent.click(screen.getByRole('button', { name: /Remind me/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Remind me 30 minutes before' }));
       expect(mockSaveReminder).not.toHaveBeenCalled();
@@ -838,7 +868,7 @@ describe('DetailPanel', () => {
       ...defaultDetailData(),
       myReminder: 30,
     });
-    render(<DetailPanel {...defaultProps} />);
+    await renderFull(<DetailPanel {...defaultProps} />);
     await user.click(screen.getByRole('button', { name: /Reminder 30 min/ }));
     await user.click(screen.getByRole('button', { name: 'Remind me 30 minutes before' }));
     expect(mockSaveReminder).toHaveBeenCalledWith('fest-1', 'set-1', null);
@@ -907,7 +937,7 @@ describe('DetailPanel', () => {
   it('shows an error toast and resets busy when saveReminder rejects', async () => {
     const user = userEvent.setup();
     mockSaveReminder.mockRejectedValueOnce(new Error('network'));
-    render(<DetailPanel {...defaultProps} />);
+    await renderFull(<DetailPanel {...defaultProps} />);
     await user.click(screen.getByRole('button', { name: /Remind me/ }));
     const btn = screen.getByRole('button', { name: 'Remind me 5 minutes before' });
     await user.click(btn);
@@ -918,8 +948,8 @@ describe('DetailPanel', () => {
     expect(screen.getByRole('button', { name: 'Remind me 5 minutes before' })).not.toBeDisabled();
   });
 
-  it('puts the pick control right under the time line, ahead of Also plays and the stage context', () => {
-    render(<DetailPanel {...defaultProps} />);
+  it('puts the pick control right under the time line, ahead of Also plays and the stage context', async () => {
+    await renderFull(<DetailPanel {...defaultProps} />);
     const when = screen.getByTestId('set-when');
     const picker = screen.getByTestId('priority-picker');
     const also = screen.getByTestId('also-plays');
@@ -943,7 +973,7 @@ describe('DetailPanel', () => {
   it('View as starts the filter, closes the sheet and stays put on a schedule path', async () => {
     const onClose = vi.fn();
     const user = userEvent.setup();
-    render(<DetailPanel {...defaultProps} onClose={onClose} />);
+    await renderFull(<DetailPanel {...defaultProps} onClose={onClose} />);
     await user.click(screen.getByRole('button', { name: 'View as Ana' }));
     expect(mockViewAs.start).toHaveBeenCalledWith('p2');
     expect(onClose).toHaveBeenCalled();
@@ -953,7 +983,7 @@ describe('DetailPanel', () => {
   it('View as navigates to the schedule from a non-schedule path', async () => {
     mockPathname.value = '/picks';
     const user = userEvent.setup();
-    render(<DetailPanel {...defaultProps} />);
+    await renderFull(<DetailPanel {...defaultProps} />);
     await user.click(screen.getByRole('button', { name: 'View as Ana' }));
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/' });
   });

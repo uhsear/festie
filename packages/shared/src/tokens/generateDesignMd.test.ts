@@ -45,7 +45,7 @@ describe('applyDesignFrontmatter', () => {
 // DESIGN.md is gitignored (internal design doc), so the on-disk check runs only where the file exists.
 describe.each(['web', 'mobile'] as DesignPlatform[])('committed %s DESIGN.md frontmatter matches the tokens', (platform) => {
   const path = resolve(__dirname, `../../../${platform}/DESIGN.md`);
-  it.skipIf(!existsSync(path))('is in sync (run `pnpm --filter @festie/shared gen:design` to fix)', () => {
+  it.skipIf(!existsSync(path))('is in sync (run `npm run gen:design` to fix)', () => {
     const onDisk = readFileSync(path, 'utf8');
     expect(onDisk).toBe(applyDesignFrontmatter(onDisk, platform));
   });

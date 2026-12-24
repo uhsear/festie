@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react';
-import { Drawer } from 'vaul';
+import * as RadixDialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
 import { keepOpenForToast } from '../../lib/toastPress';
 import { cn } from '../../lib/utils';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { mainRegion, useOpeningCount, useReturnFocus } from '../../hooks/useReturnFocus';
+import { useSheetDrag } from '../../hooks/useSheetDrag';
 
 interface SheetProps {
   open: boolean;
+  /** Called with true when a finger catches the sheet on its way out. A parent that cannot reopen it may ignore that. */
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
@@ -27,6 +30,7 @@ interface SheetProps {
 function SheetBody({
   open,
   onOpenChange,
+  onCatch,
   title,
   description,
   children,
@@ -35,13 +39,28 @@ function SheetBody({
   onCloseClick,
   className,
   returnFocusTo,
-}: SheetProps) {
+}: SheetProps & { onCatch: () => void }) {
   const returnFocus = useReturnFocus(returnFocusTo ?? mainRegion);
+  const isLg = useMediaQuery('(min-width: 1024px)');
+  const { contentRef, overlayRef, forceMount } = useSheetDrag({
+    open,
+    enabled: !isLg,
+    onDismiss: () => onOpenChange(false),
+    onCatch,
+  });
   return (
-    <Drawer.Root open={open} onOpenChange={onOpenChange} dismissible modal={modal}>
-      <Drawer.Portal>
-        {modal && <Drawer.Overlay className="fixed inset-0 z-[var(--z-overlay)] bg-[var(--color-scrim)] backdrop-blur-sm" />}
-        <Drawer.Content
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange} modal={modal}>
+      <RadixDialog.Portal forceMount={forceMount}>
+        {modal && (
+          <RadixDialog.Overlay
+            ref={overlayRef}
+            data-sheet-overlay
+            className="fixed inset-0 z-[var(--z-overlay)] bg-[var(--color-scrim)]"
+          />
+        )}
+        <RadixDialog.Content
+          ref={contentRef}
+          data-sheet="card"
           {...(description ? {} : { 'aria-describedby': undefined })}
           // Radix leaves focus outside when the sheet opens from a URL, and with no
           // Dialog.Trigger it has nowhere to return focus. Do both here.
@@ -57,25 +76,27 @@ function SheetBody({
           }}
           onCloseAutoFocus={returnFocus.onCloseAutoFocus}
           onPointerDownOutside={keepOpenForToast}
+          // A non-modal sheet stays open while the page behind it is in use.
+          onInteractOutside={modal ? undefined : (e) => e.preventDefault()}
           className={cn(
             'fixed bottom-0 inset-x-0 z-[var(--z-modal)] rounded-t-2xl bg-bg-primary border-t border-border-light',
             // At lg every sheet is a centred 420px panel, not a full-width bar.
             'lg:bottom-auto lg:inset-x-auto lg:top-1/2 lg:left-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2 lg:w-[min(420px,calc(100vw-2rem))] lg:rounded-2xl lg:border lg:border-border-light',
-            'shadow-2xl p-5 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-4 max-h-[90dvh] overflow-y-auto flex flex-col outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua',
+            'shadow-2xl max-h-[90dvh] flex flex-col outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua',
             className,
           )}
         >
-          {/* Drag handle: visual affordance, vaul does the physics. Hidden on desktop. */}
-          <div aria-hidden="true" className="mx-auto -mt-2 mb-2 h-1.5 w-12 rounded-full bg-text-muted/30 flex-shrink-0 lg:hidden" />
+          {/* Drag handle: visual affordance, the whole sheet drags. Hidden on desktop. */}
+          <div aria-hidden="true" className="mx-auto mt-3 mb-2 h-1.5 w-12 rounded-full bg-text-muted/30 flex-shrink-0 lg:hidden" />
 
-          {/* Sticky so Close stays in view when the body scrolls. */}
-          <div className="sticky top-0 z-10 -mx-5 flex items-start justify-between gap-3 bg-inherit px-5 pb-2">
+          {/* Outside the scroll area, so Close stays in view and the header always drags the sheet. */}
+          <div className="flex flex-shrink-0 items-start justify-between gap-3 px-5 pb-2 lg:pt-5">
             <div className="flex items-center gap-3 min-w-0">
               {icon}
               <div className="min-w-0">
-                <Drawer.Title className="break-words text-base font-bold text-text-primary">{title}</Drawer.Title>
+                <RadixDialog.Title className="break-words text-base font-bold text-text-primary">{title}</RadixDialog.Title>
                 {description && (
-                  <Drawer.Description className="break-words text-xs text-text-secondary mt-0.5">{description}</Drawer.Description>
+                  <RadixDialog.Description className="break-words text-xs text-text-secondary mt-0.5">{description}</RadixDialog.Description>
                 )}
               </div>
             </div>
@@ -86,21 +107,35 @@ function SheetBody({
               className="flex-shrink-0"
             />
           </div>
-          {children}
-        </Drawer.Content>
-      </Drawer.Portal>
-    </Drawer.Root>
+          <div
+            data-sheet-body
+            className="flex min-h-0 flex-col space-y-4 overflow-y-auto overscroll-contain px-5 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))]"
+          >
+            {children}
+          </div>
+        </RadixDialog.Content>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
   );
 }
 
 /**
- * The one bottom-sheet shell, built on vaul: drag handle, drag-to-dismiss,
+ * The one bottom-sheet shell, built on Radix Dialog and useSheetDrag: drag handle, drag-to-dismiss,
  * Escape, focus trap (when modal) and focus return. PendingSyncSheet and
- * IOSInstallDrawer render through it. DetailPanel keeps its own drawer.
- * Nothing renders until `open` has been true once: a closed vaul root costs a ~200 ms scroll
- * listener setup at first commit. It then stays mounted, so the exit animation and focus return run.
+ * IOSInstallDrawer render through it. DetailPanel keeps its own shell on the same hook.
+ * Nothing renders until `open` has been true once. It then stays mounted, so the exit animation and focus return run.
  */
 export default function Sheet(props: SheetProps) {
-  const opening = useOpeningCount(props.open);
-  return opening ? <SheetBody key={opening} {...props} /> : null;
+  const [opening, keepMount] = useOpeningCount(props.open);
+  if (!opening) return null;
+  return (
+    <SheetBody
+      key={opening}
+      {...props}
+      onCatch={() => {
+        keepMount();
+        props.onOpenChange(true);
+      }}
+    />
+  );
 }

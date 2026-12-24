@@ -44,7 +44,7 @@ import { createLazyMount } from '../../lib/lazyMount';
 
 const authRoutes = ['/login', '/register', '/signup/finish', '/forgot-password', '/reset-password', '/verify-email', '/login/discord', '/discord/signin', '/discord/link'];
 
-// Each overlay mounts only once something asks for it, so its chunk (vaul, the focus helpers, the sheet body) stays off
+// Each overlay mounts only once something asks for it, so its chunk (the sheet drag, the focus helpers, the sheet body) stays off
 // first paint. They then stay mounted so their exit animation and focus return still run.
 const lazyDetailPanel = createLazyMount(() => import('../features/DetailPanel'));
 const lazyIosInstall = createLazyMount(() => import('../features/IOSInstallDrawer'));
@@ -107,7 +107,7 @@ function SetSheet() {
   const [lastDetailSet, setLastDetailSet] = useState(detailSet);
   if (detailSet && detailSet !== lastDetailSet) setLastDetailSet(detailSet);
   const shownSet = detailSet ?? lastDetailSet;
-  const detailOpening = useOpeningCount(detailSet !== null);
+  const [detailOpening, keepDetailMount] = useOpeningCount(detailSet !== null);
   // The sheet records and clears it. A reopen during the exit skips the clearing, so each opening starts without one.
   const detailOpenerRef = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -149,6 +149,10 @@ function SetSheet() {
       set={liveSet ?? shownSet}
       autoOpenSpotify={detailAutoSpotify}
       onClose={closeDetailPanel}
+      onCatch={() => {
+        keepDetailMount();
+        setDetailSet(shownSet);
+      }}
       openerRef={detailOpenerRef}
     />
   );

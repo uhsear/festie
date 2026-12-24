@@ -64,6 +64,13 @@ Object.defineProperty(navigator, 'vibrate', {
   value: vi.fn(() => true),
 });
 
+// Stub Element.animate — jsdom doesn't implement it. A sheet unmounts when its exit glide finishes, so the stub finishes too.
+Element.prototype.animate = (_frames, options) => {
+  const animation = { onfinish: null as (() => void) | null, cancel: () => clearTimeout(timer) };
+  const timer = setTimeout(() => animation.onfinish?.(), typeof options === 'object' ? Number(options.duration) : options);
+  return animation as unknown as Animation;
+};
+
 // Stub Element.scrollTo — jsdom doesn't implement it. GridView/TimelineView
 // auto-scroll to "now" on mount, which only fires when the wall clock falls
 // within the mock festival's hours, so without this the grid test fails

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -104,12 +104,6 @@ function setFestival(lineup: unknown[], sets: unknown[] = [], extra: Record<stri
 }
 
 const names = (container: HTMLElement) => [...container.querySelectorAll('li')].map((li) => li.firstElementChild?.textContent);
-
-// jsdom has no pointer capture; vaul calls it on pointerdown inside the sheet.
-beforeAll(() => {
-  HTMLElement.prototype.setPointerCapture = vi.fn();
-  HTMLElement.prototype.releasePointerCapture = vi.fn();
-});
 
 describe('AnnouncedLineup', () => {
   beforeEach(() => {
@@ -405,7 +399,7 @@ describe('AnnouncedLineup interest marks', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Want to See: Open Act' }));
     expect(interest.setPriority).toHaveBeenCalledWith('1', 'want-to-see');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-    // vaul keeps the panel mounted through its exit animation, which jsdom never finishes.
+    // The panel stays mounted while it leaves.
     await waitFor(() => expect(dialog).toHaveAttribute('data-state', 'closed'));
   });
 });

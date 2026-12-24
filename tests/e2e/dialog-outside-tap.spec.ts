@@ -1,6 +1,6 @@
 /**
  * base.css sets `pointer-events: auto !important` on a scroll-locked body, so opening a Radix Dialog
- * or a vaul sheet no longer restyles the whole document. That is safe only while the full-viewport
+ * or a sheet no longer restyles the whole document. That is safe only while the full-viewport
  * overlay still takes every outside tap. These checks hold the modal contract in each engine: an
  * outside tap closes the modal without reaching the BottomNav under it, Escape closes it, focus
  * returns to the opener, and the background stays aria-hidden.
@@ -103,7 +103,7 @@ test.describe('modal outside tap with the body pointer-events override', () => {
     expect(page.url()).toBe(url);
   });
 
-  test('vaul sheet: outside tap and Escape close it, focus returns, background is hidden', async ({ app, page }) => {
+  test('Sheet: outside tap and Escape close it, focus returns, background is hidden', async ({ app, page }) => {
     await page.goto(`${app.baseUrl}/`);
     const card = page.locator('[data-testid="set-card"][data-artist="Alpha"]');
     await expect(card).toBeVisible();
@@ -117,7 +117,7 @@ test.describe('modal outside tap with the body pointer-events override', () => {
     await expect(panel).toBeVisible();
     await expectModalScrollLockRules(page);
     await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
-    expect(await hitAt(page, strip, '[data-vaul-overlay]')).toBe('overlay');
+    expect(await hitAt(page, strip, '[data-sheet-overlay]')).toBe('overlay');
     await tapOutside(page, strip, panel);
     expect(page.url()).toBe(url);
     await expect(opener).toBeFocused();

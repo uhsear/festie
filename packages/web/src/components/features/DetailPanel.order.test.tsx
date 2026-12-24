@@ -5,15 +5,13 @@ import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import { useAuthStore } from '@festie/shared/stores';
 
 const passthrough = vi.hoisted(() => ({ children }: { children?: unknown }) => children as never);
-vi.mock('vaul', () => ({
-  Drawer: {
-    Root: passthrough,
-    Portal: passthrough,
-    Overlay: () => null,
-    Content: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-    Title: passthrough,
-    Description: passthrough,
-  },
+vi.mock('@radix-ui/react-dialog', () => ({
+  Root: passthrough,
+  Portal: passthrough,
+  Overlay: () => null,
+  Content: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  Title: passthrough,
+  Description: passthrough,
 }));
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
 vi.mock('../../hooks/useUndoNotifier', () => ({ useUndoNotifier: () => ({}) }));
@@ -64,13 +62,14 @@ vi.mock('./DetailArtistLinks', () => stub('links'));
 import DetailPanel from './DetailPanel';
 
 describe('DetailPanel section order', () => {
-  it('runs from the stage map through who is going to the report button', () => {
+  it('runs from the stage map through who is going to the report button', async () => {
     useAuthStore.setState({ user: { id: 'u1', username: 'asir' } } as never);
     const set = makeFestivalSet({
       artist: 'Daft Punk',
       artists: [{ name: 'Daft Punk', links: { spotify: 'https://open.spotify.com/artist/abc123' } }],
     });
     const { container } = render(<DetailPanel set={set} onClose={vi.fn()} />);
+    await screen.findAllByTestId('part');
     const wanted = [
       screen.getByRole('button', { name: 'Show stage on map' }),
       ...screen.getAllByTestId('part'),

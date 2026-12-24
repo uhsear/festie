@@ -129,7 +129,7 @@ describe('JoinCrewSheet', () => {
     try {
       renderSheet();
       expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(document.querySelector('[data-vaul-drawer]')).toBeNull();
+      expect(document.querySelector('[data-sheet]')).toBeNull();
       expect(screen.getByRole('button', { name: 'Join crew' })).toBeEnabled();
     } finally {
       vi.unstubAllGlobals();

@@ -92,6 +92,7 @@ const detailPanel = vi.hoisted(() => ({
   fail: false,
   loads: 0,
   openerRef: undefined as { current: HTMLElement | null } | undefined,
+  onCatch: undefined as (() => void) | undefined,
   seen: [] as { mount: string; open: boolean; set: string }[],
 }));
 vi.mock('../features/DetailPanel', () => {
@@ -99,8 +100,9 @@ vi.mock('../features/DetailPanel', () => {
   if (detailPanel.fail) throw new Error('chunk failed');
   return {
     // Closed, the real panel renders nothing once its exit animation ends. `mount` changes when the panel remounts.
-    default: function DetailPanelMock({ set, open, openerRef }: { set: { id: string; startTime?: string }; open: boolean; openerRef?: { current: HTMLElement | null } }) {
+    default: function DetailPanelMock({ set, open, onCatch, openerRef }: { set: { id: string; startTime?: string }; open: boolean; onCatch?: () => void; openerRef?: { current: HTMLElement | null } }) {
       detailPanel.openerRef = openerRef;
+      detailPanel.onCatch = onCatch;
       const mount = useId();
       detailPanel.seen.push({ mount, open, set: set.id });
       return open ? <div data-testid="detail-panel" data-set={set.id}>{set.startTime}</div> : null;
@@ -293,7 +295,16 @@ describe('AppShell', () => {
       expect(last()).toEqual({ mount: first, open: true, set: 's2' });
     });
 
-    // Radix moves focus only when the panel mounts, and vaul resets the snap point 500 ms after a close.
+    it('keeps the panel when a finger catches it during the exit, so the drag goes on', async () => {
+      const { first, show } = await start();
+      const opener = (detailPanel.openerRef!.current = document.createElement('button'));
+      show(null);
+      act(() => detailPanel.onCatch!());
+      expect(last()).toEqual({ mount: first, open: true, set: 's1' });
+      expect(detailPanel.openerRef!.current).toBe(opener);
+    });
+
+    // Radix moves focus only when the panel mounts.
     it.each(['s1', 's2'])('opens %s during the exit as a new panel with no opener left from the old one', async (id) => {
       const { first, show } = await start();
       detailPanel.openerRef!.current = document.createElement('button');

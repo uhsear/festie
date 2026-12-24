@@ -1,22 +1,35 @@
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Every vaul drawer becomes a centred dialog at lg (DetailPanel, IOSInstallDrawer). vaul's ::after
-// overscroll strip then hangs below the dialog as a blank tail (desktop report, 2026-10-29).
+// Every sheet becomes a centred card or a side panel at lg (ui/Sheet, DetailPanel). The ::after strip that hides the
+// gap under a sheet pulled past its top then hangs below it as a blank tail (desktop report, 2026-10-29).
 // vitest runs from packages/web; jsdom gives import.meta.url a non-file scheme.
-const themeCss = readFileSync(resolve(process.cwd(), 'src/styles/theme.css'), 'utf8');
-const vaulJs = readFileSync(createRequire(resolve(process.cwd(), 'package.json')).resolve('vaul'), 'utf8');
+const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
+const themeCss = read('src/styles/theme.css');
+const sheets = ['src/components/ui/Sheet.tsx', 'src/components/features/DetailPanel.tsx'].map(read);
 
-describe('vaul drawer strip on desktop', () => {
-  it('theme.css hides the strip for every drawer at lg', () => {
-    expect(themeCss).toMatch(/@media \(width >= 64rem\) \{\s*\[data-vaul-drawer\]::after \{\s*display: none;/);
+describe('sheet strip', () => {
+  it('theme.css hides the strip for every sheet at lg', () => {
+    expect(themeCss).toMatch(/@media \(width >= 64rem\) \{\s*\[data-sheet\]::after \{\s*display: none;/);
   });
 
-  it('vaul still draws the strip on the selector that rule targets', () => {
-    // If a vaul upgrade renames the attribute or stops using ::after, re-check desktop dialogs.
-    expect(vaulJs).toContain('[data-vaul-drawer]:not([data-vaul-custom-container=true])::after{');
-    expect(vaulJs).not.toMatch(/\[data-vaul-drawer\][^{]*::after\{[^}]*display:/);
+  it('draws the strip below the sheet in its own colour, and no later rule shows it again', () => {
+    const rules = [...themeCss.matchAll(/\[data-sheet\]::after \{([^}]*)\}/g)].map((rule) => rule[1]!);
+    expect(rules).toHaveLength(2);
+    expect(rules[0]).toMatch(/content: '';/);
+    expect(rules[0]).toMatch(/top: 100%;/);
+    expect(rules[0]).toMatch(/background: inherit;/);
+    expect(rules[1]).toMatch(/^\s*display: none;\s*$/);
   });
+
+  it.each(sheets.map((source) => [source.match(/data-sheet="(\w+)"/)?.[1], source]))(
+    'the %s sheet scrolls in its body, not in the panel, or the strip becomes a blank tail to scroll to',
+    (kind, source) => {
+      expect(kind).toBeDefined();
+      const panel = source!.slice(source!.indexOf('<RadixDialog.Content'), source!.indexOf('</RadixDialog.Content>'));
+      expect(panel.split('data-sheet-body')[0]).not.toContain('overflow-');
+      expect(source).toMatch(/data-sheet-body\s+className=[^>]*overflow-y-auto/);
+    },
+  );
 });

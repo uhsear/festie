@@ -7,37 +7,43 @@ const components = join(__dirname, '..');
 const srcRoot = join(__dirname, '..', '..');
 const read = (rel: string) => readFileSync(join(components, rel), 'utf8');
 
-// Files that own a Drawer.Root. IOSInstallDrawer reaches vaul through ui/Sheet, whose header holds the Close button.
+// Files that own a draggable sheet. IOSInstallDrawer reaches useSheetDrag through ui/Sheet, whose header holds the Close button.
 const CHECKED_DRAWERS = ['features/DetailPanel.tsx', 'ui/Sheet.tsx'];
 
-function tsxFiles(dir: string): string[] {
+function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = join(dir, name);
-    if (statSync(full).isDirectory()) return tsxFiles(full);
-    return full.endsWith('.tsx') ? [full] : [];
+    if (statSync(full).isDirectory()) return sourceFiles(full);
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [full] : [];
   });
 }
 
 describe('drag gestures keep a button alternative', () => {
-  it('set detail sheet has a Close button', () => {
+  it('set detail sheet has a Close button and an Expand and Collapse button', () => {
     const src = read('features/DetailPanel.tsx');
-    expect(src).toContain('Drawer.Root');
+    expect(src).toContain('useSheetDrag(');
     expect(src).toContain('label="Close detail panel"');
+    expect(src).toContain("'Collapse set details' : 'Expand set details'");
   });
 
   it('shared Sheet has a Close button, and the install drawer uses it', () => {
     const sheet = read('ui/Sheet.tsx');
-    expect(sheet).toContain('Drawer.Root');
+    expect(sheet).toContain('useSheetDrag(');
     expect(sheet).toContain('label="Close"');
     const install = read('features/IOSInstallDrawer.tsx');
     expect(install).toContain("import Sheet from '../ui/Sheet'");
     expect(install).toContain('onCloseClick');
   });
 
-  it('every file with a Drawer.Root is checked above', () => {
-    const found = tsxFiles(srcRoot)
-      .filter((f) => !f.endsWith('.test.tsx') && readFileSync(f, 'utf8').includes('Drawer.Root'))
+  it('every file that makes a sheet draggable is checked above', () => {
+    const found = sourceFiles(srcRoot)
+      .filter((f) => !f.endsWith('useSheetDrag.ts') && readFileSync(f, 'utf8').includes('useSheetDrag('))
       .map((f) => relative(components, f).split(sep).join('/'));
     expect(found.sort()).toEqual([...CHECKED_DRAWERS].sort());
+  });
+
+  it('no other drawer library brings its own drag', () => {
+    const drawers = sourceFiles(srcRoot).filter((f) => /from 'vaul'|Drawer\.Root/.test(readFileSync(f, 'utf8')));
+    expect(drawers).toEqual([]);
   });
 });

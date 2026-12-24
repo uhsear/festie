@@ -148,7 +148,7 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
       aria-label={ONBOARDING_COPY.dialogLabel}
     >
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-[var(--color-scrim)] backdrop-blur-sm" onClick={dismiss} aria-hidden="true" />
+      <div className="absolute inset-0 bg-[var(--color-scrim)]" onClick={dismiss} aria-hidden="true" />
 
       {/* Card */}
       <div

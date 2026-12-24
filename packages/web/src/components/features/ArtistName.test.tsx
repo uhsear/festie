@@ -7,10 +7,7 @@ import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import ArtistName, { ArtistNameButton, RowOpenButton } from './ArtistName';
 import ArtistSheetHost from './ArtistSheetHost';
 
-// jsdom has no pointer capture; vaul calls it on pointerdown inside the sheet.
 beforeEach(() => {
-  Element.prototype.setPointerCapture ??= () => {};
-  Element.prototype.releasePointerCapture ??= () => {};
   useArtistSheetStore.setState({ target: null, isOpen: false });
   useFestivalStore.setState({ sets: [] });
 });

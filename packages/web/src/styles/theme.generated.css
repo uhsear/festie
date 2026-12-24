@@ -1,6 +1,6 @@
 /* AUTO-GENERATED — DO NOT EDIT BY HAND.
  * Source of truth: packages/shared/src/tokens/*.ts
- * Regenerate: pnpm --filter @festie/shared gen:theme
+ * Regenerate: npm run gen:theme
  * Generator:  packages/shared/src/tokens/generateThemeCss.ts
  *
  * These are the design tokens shared with React Native (colors/type/spacing/

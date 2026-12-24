@@ -1,12 +1,12 @@
 /**
- * How the vaul sheets move and leave. The rules in animations.css beat vaul's injected style by one attribute and lean
- * on its internal data attributes, so a vaul upgrade can switch them off. Only a real browser shows that.
+ * How the sheets move, are caught and leave (hooks/useSheetDrag.ts below lg, animations.css from lg up).
+ * Only a real browser runs the glides.
  */
 import type { Page } from '@playwright/test';
 
 import { test, expect } from './fixtures.js';
 
-const SHEET = '[data-vaul-drawer]';
+const SHEET = '[data-sheet]';
 const WINDOW = { width: 390, height: 844 };
 const EXIT_MS = 200;
 
@@ -18,7 +18,7 @@ async function openSet(page: Page, baseUrl: string, artist: string) {
   await opener.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator(SHEET)).toBeVisible();
-  // vaul ignores a drag in the first 500 ms after it opens.
+  // The sheet comes to rest.
   await page.waitForTimeout(800);
 }
 
@@ -43,16 +43,17 @@ const expectNeverUp = (tops: number[]) => expect(tops).toEqual([...tops].sort((a
 function holdExit(page: Page) {
   return page.evaluateHandle((selector) => {
     const exits: { ms: number; endTop: number }[] = [];
-    document.addEventListener('animationstart', (event) => {
-      const el = event.target as HTMLElement;
-      if (el.dataset.state !== 'closed' || !el.matches(`${selector}, [data-vaul-overlay]`)) return;
-      const exit = el.getAnimations().find((a) => a instanceof CSSAnimation && a.animationName === event.animationName)!;
-      const ms = Number(exit.effect!.getTiming().duration);
+    const { animate } = Element.prototype;
+    Element.prototype.animate = function (this: HTMLElement, ...args) {
+      const exit = animate.apply(this, args);
+      if (this.dataset.state !== 'closed' || !this.matches(`${selector}, [data-sheet-overlay]`)) return exit;
+      const ms = Math.round(Number(exit.effect!.getTiming().duration));
       exit.pause();
       exit.currentTime = ms;
-      if (el.matches(selector)) exits.push({ ms, endTop: Math.round(el.getBoundingClientRect().top) });
+      if (this.matches(selector)) exits.push({ ms, endTop: Math.round(this.getBoundingClientRect().top) });
       exit.currentTime = 60;
-    });
+      return exit;
+    };
     return exits;
   }, SHEET);
 }
@@ -102,21 +103,29 @@ test.describe('set panel on a phone', () => {
 
   test('a flick closes the panel and its top edge never moves up', async ({ app, page }) => {
     await openSet(page, app.baseUrl, 'Alpha');
+    const half = await topOf(page);
     const tops = await recordTops(page);
-    // vaul makes the scrim clear in one step at the end of a flick, so read the first frame of its fade.
-    const scrim = await page.evaluateHandle(() => {
-      const opacities: string[] = [];
-      document.addEventListener('animationstart', (event) => {
-        const el = event.target as HTMLElement;
-        if (!el.matches('[data-vaul-overlay][data-state="closed"]')) return;
-        for (const fade of el.getAnimations()) if (fade instanceof CSSAnimation) fade.currentTime = 0;
-        opacities.push(getComputedStyle(el).opacity);
-      });
-      return opacities;
-    });
+    // In every frame the scrim is as clear as the sheet is low, so it never steps, also when the finger lets go.
+    const scrim = await page.evaluateHandle(
+      ([selector, bottom, lit]) => {
+        const off: number[] = [];
+        const read = () => {
+          const sheet = document.querySelector(selector);
+          const overlay = document.querySelector('[data-sheet-overlay]');
+          if (sheet && overlay) {
+            const due = (bottom - sheet.getBoundingClientRect().top) / (bottom - lit);
+            off.push(Math.abs(Number(getComputedStyle(overlay).opacity) - Math.min(1, Math.max(0, due))));
+          }
+          requestAnimationFrame(read);
+        };
+        read();
+        return off;
+      },
+      [SHEET, WINDOW.height, half] as const,
+    );
     await dragDown(page, 160, 4);
     await expect(page.locator(SHEET)).toHaveCount(0);
-    expect(await scrim.jsonValue()).toEqual(['1']);
+    expect(Math.max(...(await scrim.jsonValue()))).toBeLessThan(0.02);
 
     const seen = await tops.jsonValue();
     expectNeverUp(seen);
@@ -131,7 +140,6 @@ test.describe('set panel on a phone', () => {
     await expect.poll(() => topOf(page)).toBe(half);
     await expect(page.locator(`${SHEET}[data-state="open"]`)).toHaveCount(1);
 
-    // Let go this low, vaul's own exit first moves back towards half height.
     await page.waitForTimeout(600);
     const tops = await recordTops(page);
     await dragDown(page, 340, 80);
@@ -153,6 +161,52 @@ test.describe('set panel on a phone', () => {
     await page.waitForTimeout(800);
     expect([...new Set(await tops.jsonValue())]).toEqual([full]);
   });
+
+  test('caught while it opens, the panel stops under the finger and follows it', async ({ app, page }) => {
+    await page.goto(`${app.baseUrl}/`);
+    await page.getByRole('button', { name: /^Alpha — / }).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction((selector) => (document.querySelector(selector)?.getBoundingClientRect().top ?? 999) < 760, SHEET);
+    await page.mouse.move(60, 800);
+    await page.mouse.down();
+    const caught = await topOf(page);
+    await page.waitForTimeout(150);
+    expect(await topOf(page)).toBe(caught);
+
+    // The press becomes a drag at the first move, and the sheet goes 1:1 from there.
+    await page.mouse.move(60, 780);
+    await page.mouse.move(60, 680);
+    expect(await topOf(page)).toBe(caught - 100);
+    await page.waitForTimeout(100);
+    await page.mouse.up();
+    await expect.poll(() => topOf(page)).toBeLessThan(500);
+    await expect(page.locator(`${SHEET}[data-state="open"]`)).toHaveCount(1);
+  });
+
+  test('caught while it leaves, the same panel turns round', async ({ app, page }) => {
+    await openSet(page, app.baseUrl, 'Alpha');
+    const half = await topOf(page);
+    await page.locator(SHEET).evaluate((el) => el.setAttribute('data-same', ''));
+    const exits = await holdExit(page);
+    await page.getByRole('button', { name: 'Close detail panel' }).click();
+    await expect.poll(async () => (await exits.jsonValue()).length).toBe(1);
+    const leaving = await topOf(page);
+    expect(leaving).toBeGreaterThan(half + 20);
+
+    // Between the cards and the tab bar: a mouse that pulls a tab drags its link instead.
+    await page.mouse.move(60, leaving + 20);
+    await page.mouse.down();
+    await page.mouse.move(60, leaving + 10);
+    expect(await topOf(page)).toBe(leaving);
+    // Nearer to half height than to the bottom edge.
+    await page.mouse.move(60, half + 100, { steps: 4 });
+    expect(await topOf(page)).toBe(half + 90);
+    await page.waitForTimeout(100);
+    await page.mouse.up();
+    await expect(page.locator(`${SHEET}[data-same][data-state="open"]`)).toHaveCount(1);
+    await expect.poll(() => topOf(page)).toBe(half);
+    await expect(page.locator('[data-scroll-locked]')).toHaveCount(1);
+  });
 });
 
 test.describe('shared sheet on a laptop', () => {
@@ -169,7 +223,7 @@ test.describe('shared sheet on a laptop', () => {
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(page.locator(SHEET)).toHaveCount(0);
 
-    // The scale from 0.97 and late content move the edge a little; vaul's slide moves it by the sheet's height.
+    // The scale from 0.97 and late content move the edge a little; a phone's slide moves it by the sheet's height.
     const seen = await tops.jsonValue();
     expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(40);
   });
