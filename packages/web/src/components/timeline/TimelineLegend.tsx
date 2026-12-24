@@ -12,7 +12,7 @@ export default function TimelineLegend() {
     <details
       className={cn(
         'text-[length:var(--font-size-12)] text-[var(--color-text-secondary)]',
-        'mx-3 mt-0.5 mb-1',
+        'mt-0.5 mb-1',
         'timeline-legend group',
       )}
     >
