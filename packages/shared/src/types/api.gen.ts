@@ -2514,7 +2514,7 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/crews/join/{code}": {
+    "/api/v1/crews/join": {
         parameters: {
             query?: never;
             header?: never;
@@ -2528,15 +2528,28 @@ export type paths = {
             parameters: {
                 query?: never;
                 header?: never;
-                path: {
-                    code: string;
-                };
+                path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        inviteCode: string;
+                    };
+                };
+            };
             responses: {
-                /** @description Joined crew */
+                /** @description Joined crew (alreadyMember is true on a repeat) */
                 200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Crew"];
+                    };
+                };
+                /** @description Invalid code, crew full, or too many crews for this festival */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2544,6 +2557,20 @@ export type paths = {
                 };
                 /** @description CREW_LOCKED: the crew is not taking new members */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown invite code */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invite expired */
+                410: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3186,7 +3213,7 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/notifications/preferences": {
+    "/api/v1/notifications/prefs": {
         parameters: {
             query?: never;
             header?: never;
@@ -3214,7 +3241,7 @@ export type paths = {
                 };
             };
         };
-        /** Update notification preferences */
+        /** Update notification preferences; fields left out keep their value */
         put: {
             parameters: {
                 query?: never;
@@ -3222,7 +3249,27 @@ export type paths = {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        crewMeetingPoints?: boolean;
+                        crewMoney?: boolean;
+                        crewNudges?: boolean;
+                        crewPolls?: boolean;
+                        crewReformed?: boolean;
+                        crewRides?: boolean;
+                        crewUpdates?: boolean;
+                        dndEnd?: string | null;
+                        dndStart?: string | null;
+                        dndTimeZone?: string | null;
+                        lineupDrops?: boolean;
+                        mustSeeReminderMinutes?: (5 | 10 | 15 | 30 | 60) | null;
+                        scheduleChanges?: boolean;
+                        setReminders?: boolean;
+                        wrapReady?: boolean;
+                    };
+                };
+            };
             responses: {
                 /** @description Updated */
                 200: {
@@ -3233,16 +3280,70 @@ export type paths = {
                         "application/json": components["schemas"]["NotificationPrefs"];
                     };
                 };
+                /** @description Invalid or empty update */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Same as PUT */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        crewMeetingPoints?: boolean;
+                        crewMoney?: boolean;
+                        crewNudges?: boolean;
+                        crewPolls?: boolean;
+                        crewReformed?: boolean;
+                        crewRides?: boolean;
+                        crewUpdates?: boolean;
+                        dndEnd?: string | null;
+                        dndStart?: string | null;
+                        dndTimeZone?: string | null;
+                        lineupDrops?: boolean;
+                        mustSeeReminderMinutes?: (5 | 10 | 15 | 30 | 60) | null;
+                        scheduleChanges?: boolean;
+                        setReminders?: boolean;
+                        wrapReady?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationPrefs"];
+                    };
+                };
+                /** @description Invalid or empty update */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         trace?: never;
     };
-    "/api/v1/notifications/tokens": {
+    "/api/v1/notifications/token": {
         parameters: {
             query?: never;
             header?: never;
@@ -3251,7 +3352,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Register FCM push token */
+        /** Register a device push token */
         post: {
             parameters: {
                 query?: never;
@@ -3259,10 +3360,119 @@ export type paths = {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        deviceName?: string | null;
+                        linkSession?: boolean;
+                        localRemindersCoversUntil?: number | null;
+                        localRemindersFestivalId?: string | null;
+                        /**
+                         * @default web
+                         * @enum {string}
+                         */
+                        platform?: "web" | "ios" | "android";
+                        token: string;
+                    };
+                };
+            };
             responses: {
                 /** @description Token registered */
                 200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid push token */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Unregister a device push token */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        token: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Token unregistered */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Token required */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Join a festival (returns the existing profile on a repeat) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        festivalId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description My profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Profile"];
+                    };
+                };
+                /** @description Invalid festival ID, or too many profiles */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Festival not found */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3314,7 +3524,7 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/profiles/{festivalId}/join": {
+    "/api/v1/profiles/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3322,53 +3532,48 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        put?: never;
-        /** Join festival */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Profile created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Profile"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/profiles/{festivalId}/picks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Update picks (with ETag concurrency) */
+        /** Update my profile; fields left out keep their value. Send If-Match with the last ETag to detect conflicts */
         put: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    id: string;
+                };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        interestAdd?: string[];
+                        interestPriority?: {
+                            [key: string]: "must" | "want-to-see" | "maybe";
+                        };
+                        interestRemove?: string[];
+                        noteDeltas?: {
+                            [key: string]: string | null;
+                        };
+                        notes?: {
+                            [key: string]: string;
+                        };
+                        pickDeltas?: {
+                            [key: string]: "must" | "want-to-see" | "maybe" | null;
+                        };
+                        pickRemove?: string[];
+                        picks?: {
+                            [key: string]: "must" | "want-to-see" | "maybe";
+                        };
+                        reminderDeltas?: {
+                            [key: string]: (5 | 10 | 15 | 30 | 60) | null;
+                        };
+                        reminders?: {
+                            [key: string]: 5 | 10 | 15 | 30 | 60;
+                        };
+                    };
+                };
+            };
             responses: {
-                /** @description Picks updated */
+                /** @description Profile updated */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -3377,7 +3582,28 @@ export type paths = {
                         "application/json": components["schemas"]["Profile"];
                     };
                 };
-                /** @description Version mismatch */
+                /** @description Invalid update, or a pick or note for an unknown set */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not your profile */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Profile not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description VERSION_MISMATCH: the profile changed since the If-Match version */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3390,7 +3616,86 @@ export type paths = {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Same as PUT */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        interestAdd?: string[];
+                        interestPriority?: {
+                            [key: string]: "must" | "want-to-see" | "maybe";
+                        };
+                        interestRemove?: string[];
+                        noteDeltas?: {
+                            [key: string]: string | null;
+                        };
+                        notes?: {
+                            [key: string]: string;
+                        };
+                        pickDeltas?: {
+                            [key: string]: "must" | "want-to-see" | "maybe" | null;
+                        };
+                        pickRemove?: string[];
+                        picks?: {
+                            [key: string]: "must" | "want-to-see" | "maybe";
+                        };
+                        reminderDeltas?: {
+                            [key: string]: (5 | 10 | 15 | 30 | 60) | null;
+                        };
+                        reminders?: {
+                            [key: string]: 5 | 10 | 15 | 30 | 60;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Profile updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Profile"];
+                    };
+                };
+                /** @description Invalid update, or a pick or note for an unknown set */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not your profile */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Profile not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description VERSION_MISMATCH: the profile changed since the If-Match version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         trace?: never;
     };
     "/health/live": {
