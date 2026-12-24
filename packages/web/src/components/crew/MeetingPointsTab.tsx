@@ -34,13 +34,13 @@ import MeetingPointCard from './MeetingPointCard';
 import MeetingPointForm from './MeetingPointForm';
 import PastMeetingPointCard from './PastMeetingPointCard';
 import { useUndoableRemove } from './useUndoableRemove';
+import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import StaleNote from './StaleNote';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
 import { loadErrorMessage } from './loadErrorMessage';
 import {
-  MapPin,
   Plus,
   Map as MapIcon,
   List,
@@ -138,6 +138,8 @@ function FindPanes({
     </div>
   );
 }
+
+const MeetUpIcon = CONCEPT_ICON.meetUp;
 
 export default function MeetingPointsTab({
   crewId,
@@ -344,7 +346,7 @@ export default function MeetingPointsTab({
         qc.invalidateQueries({ queryKey: ['meeting-points', crewId] });
       }
       toast(writeOutcomeMessage(outcome, 'Meeting point updated'), outcome === 'queued' ? 'info' : 'success');
-      reset();
+      reset(outcome === 'queued');
     },
     onError: (e) => toastError(e, "Couldn't update meeting point. Try again."),
   });
@@ -361,12 +363,13 @@ export default function MeetingPointsTab({
   }, "Couldn't remove meeting point. Try again.");
   const shown = current.filter((p) => !hiddenIds.has(p.id));
 
-  function reset() {
-    // Hand focus back to the row's Edit button: the form unmounts with it. A queued row has no Edit button.
+  function reset(queued = false) {
+    // Hand focus back to the row's Edit button: the form unmounts with it. A queued row loses its Edit button,
+    // maybe only after this frame, so that one gets the focus on the row itself.
     const returnId = editingId ? `edit-meeting-point-${editingId}` : 'add-meeting-point';
     const rowId = `meeting-point-${editingId}`;
     if (editingId || showForm) {
-      requestAnimationFrame(() => (document.getElementById(returnId) ?? document.getElementById(rowId))?.focus());
+      requestAnimationFrame(() => ((!queued && document.getElementById(returnId)) || document.getElementById(rowId))?.focus());
     }
     setForm(EMPTY_FORM);
     setEditingId(null);
@@ -628,7 +631,7 @@ export default function MeetingPointsTab({
           }
           onCoordsChange={(next) => patchForm({ coords: next })}
           onSubmit={submit}
-          onReset={reset}
+          onReset={() => reset()}
           onCapture={captureLocation}
         />
       )}
@@ -646,7 +649,7 @@ export default function MeetingPointsTab({
             'Cancel'
           ) : (
             <>
-              <MapPin className="w-4 h-4" aria-hidden="true" /> Add meeting point here
+              <MeetUpIcon className="w-4 h-4" aria-hidden="true" /> Add meeting point here
             </>
           )}
         </Button>

@@ -8,6 +8,8 @@ interface ShareImageOptions {
   title: string;
   backgroundColor?: string;
   pixelRatio?: number;
+  /** Rides along in the share sheet, so the recipient gets a tappable page and not only the image. */
+  link?: { text: string; url: string };
 }
 
 /**
@@ -32,7 +34,7 @@ export async function captureAndShareImage(
   const file = new File([blob], opts.filename, { type: 'image/png' });
   try {
     if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: opts.title });
+      await navigator.share({ files: [file], title: opts.title, ...opts.link });
       return 'shared';
     }
     saveBlob(blob, opts.filename);
@@ -43,7 +45,7 @@ export async function captureAndShareImage(
   }
 }
 
-interface ShareImagesOptions extends Omit<ShareImageOptions, 'filename'> {
+interface ShareImagesOptions extends Omit<ShareImageOptions, 'filename' | 'link'> {
   filenames: string[];
 }
 

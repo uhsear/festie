@@ -7,6 +7,7 @@ import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Switch from '../ui/Switch';
 import { useHaptics } from '../../hooks/useHaptics';
+import { shareOrCopy } from '../../lib/share';
 import { useToast } from '../../lib/toastContext';
 
 // Lazy: keeps qrcode.react out of the crew route chunk until someone opens the QR.
@@ -41,33 +42,35 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
     };
   }, []);
 
+  const showCopied = useCallback(() => {
+    setCopiedCode(true);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedCode(false), 2000);
+  }, []);
+
+  // Clipboard blocked or missing. prompt() is suppressed in many webviews, so show the link in a toast.
+  const showCopyFailed = useCallback(
+    (url: string) => toast(`Couldn't copy the link. Share it by hand: ${url}`, 'error', 10000),
+    [toast],
+  );
+
   const handleCopy = useCallback(async () => {
     const url = buildJoinUrl(inviteCode, window.location.origin);
     try {
       await navigator.clipboard.writeText(url);
     } catch {
-      // Clipboard blocked or missing. prompt() is suppressed in many webviews, so show the link in a toast.
-      toast(`Couldn't copy the link. Share it by hand: ${url}`, 'error', 10000);
+      showCopyFailed(url);
       return;
     }
-    setCopiedCode(true);
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = setTimeout(() => setCopiedCode(false), 2000);
-  }, [inviteCode, toast]);
+    showCopied();
+  }, [inviteCode, showCopied, showCopyFailed]);
 
   const handleShare = useCallback(async () => {
     const url = buildJoinUrl(inviteCode, window.location.origin);
-    const nav = navigator as Navigator & { share?: (data: ShareData) => Promise<void> };
-    if (typeof nav.share === 'function') {
-      try {
-        await nav.share({ text: inviteShareMessage(crewName), url });
-        return;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-      }
-    }
-    handleCopy();
-  }, [inviteCode, crewName, handleCopy]);
+    const result = await shareOrCopy({ text: inviteShareMessage(crewName), url }, url);
+    if (result === 'copied') showCopied();
+    if (result === 'failed') showCopyFailed(url);
+  }, [inviteCode, crewName, showCopied, showCopyFailed]);
 
   const expiry = formatInviteExpiry(expiresAt);
   const expiryText = expiry === 'Expired' && !isOwner ? 'Expired. Ask the crew owner for a new link.' : expiry;

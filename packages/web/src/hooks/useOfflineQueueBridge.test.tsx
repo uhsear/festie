@@ -8,7 +8,7 @@ import { rowKey, settledHere } from '@festie/shared/utils/inFlightRows';
 import { createTestQueryClient, queryClientWrapper } from '../test-utils';
 
 type OnSent = (sent: { url: string; method: string; created?: { clientId: string; id: string } }) => void;
-const processQueue = vi.fn<(adapter: unknown, socket: unknown, onSent?: OnSent) => Promise<void>>();
+const processQueue = vi.fn<(adapter: unknown, onSent?: OnSent) => Promise<void>>();
 
 vi.mock('./useOfflineQueue', () => ({
   useOfflineQueue: () => ({ queueMutation: vi.fn(), processQueue }),
@@ -54,7 +54,7 @@ describe('useOfflineQueueBridge post-send invalidation', () => {
     const spy = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
     const { result } = renderHook(() => useOfflineQueueBridge(), { wrapper: queryClientWrapper(queryClient) });
 
-    processQueue.mockImplementationOnce(async (_adapter, _socket, onSent) => {
+    processQueue.mockImplementationOnce(async (_adapter, onSent) => {
       onSent!({ url: '/crews/c1/expenses', method: 'POST' });
       onSent!({ url: '/profiles/p1/picks', method: 'PUT' });
       expect(spy).not.toHaveBeenCalled();
@@ -72,7 +72,7 @@ describe('useOfflineQueueBridge post-send invalidation', () => {
     const spy = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
     const { result } = renderHook(() => useOfflineQueueBridge(), { wrapper: queryClientWrapper(queryClient) });
 
-    processQueue.mockImplementationOnce(async (_adapter, _socket, onSent) => {
+    processQueue.mockImplementationOnce(async (_adapter, onSent) => {
       onSent!({ url: '/crews/c1/polls/p1/vote', method: 'POST' });
       throw new Error('drain failed');
     });
@@ -84,7 +84,7 @@ describe('useOfflineQueueBridge post-send invalidation', () => {
 
   it('marks a replayed create as settled here, so its socket echo does not reload the lists again', async () => {
     const { result } = renderHook(() => useOfflineQueueBridge(), { wrapper: queryClientWrapper() });
-    processQueue.mockImplementationOnce(async (_adapter, _socket, onSent) => {
+    processQueue.mockImplementationOnce(async (_adapter, onSent) => {
       onSent!({ url: '/crews/c1/expenses', method: 'POST', created: { clientId: 'tmp-e1', id: 'bridge-e1' } });
       onSent!({ url: '/crews/c1/expenses/e2', method: 'PUT' });
     });
@@ -117,7 +117,7 @@ describe('useOfflineQueueBridge post-send invalidation', () => {
     await vi.waitFor(() => expect(fetchCount).toEqual({ expenses: 1, balances: 1, plan: 1 }));
 
     const { result } = renderHook(() => useOfflineQueueBridge(), { wrapper: queryClientWrapper(queryClient) });
-    processQueue.mockImplementationOnce(async (_adapter, _socket, onSent) => {
+    processQueue.mockImplementationOnce(async (_adapter, onSent) => {
       for (let i = 0; i < 5; i++) {
         onSent!({ url: '/crews/c1/expenses', method: 'POST' });
         await Promise.resolve();

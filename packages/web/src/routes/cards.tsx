@@ -446,9 +446,8 @@ function CardsViewInner() {
                     // approximate box so the scrollbar stays stable (144 px: a guest card is 143 px, a
                     // signed-in card with a picks row 168 px; 240 made WebKit jump on first paint). Cuts render cost
                     // on long single-day lineups without virtualization machinery.
-                    className={cn(
-                      '[content-visibility:auto] [contain-intrinsic-size:auto_144px] md:break-inside-avoid',
-                    )}
+                    // It also clips the card at its box; the clip margin leaves room for the 24 px pick glow and the hover lift.
+                    className="[content-visibility:auto] [overflow-clip-margin:24px] [contain-intrinsic-size:auto_144px] md:break-inside-avoid"
                     // Softened stagger entrance on the motion tokens
                     // (duration.med + easing.out). Skipped entirely when the user
                     // prefers reduced motion. Only the first screenful animates: staggerDelay stops

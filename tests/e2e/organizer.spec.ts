@@ -23,6 +23,15 @@ test.use({ actionTimeout: 15_000 });
 
 // The same gate as accessibility.spec.ts: serious and critical axe violations fail the run.
 async function expectAxeClean(page: Page, where: string) {
+  // A dialog that is fading out has half-blended text. Scan the settled page, as accessibility.spec.ts does.
+  await page.waitForFunction(
+    () =>
+      document
+        .getAnimations()
+        .every((a) => a.playState === 'finished' || a.effect?.getComputedTiming().iterations === Infinity),
+    undefined,
+    { timeout: 10_000 },
+  );
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   const gating = results.violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')

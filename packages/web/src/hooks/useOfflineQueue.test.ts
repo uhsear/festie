@@ -223,6 +223,20 @@ describe('useOfflineQueue — localStorage fallback', () => {
     expect(ui.setPendingSync).not.toHaveBeenCalledWith(2);
   });
 
+  it('does not re-render its host when the number of queued writes changes', async () => {
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders += 1;
+      return useOfflineQueue();
+    });
+    const before = renders;
+    await act(async () => {
+      await result.current.queueMutation({ clientId: 'count-1', type: 'api', url: '/crews/abc/polls', method: 'POST', body: {} });
+    });
+    expect(ui.setPendingSync).toHaveBeenLastCalledWith(1);
+    expect(renders).toBe(before);
+  });
+
   it('removes a successfully replayed entry from localStorage (no re-send)', async () => {
     const { result } = renderHook(() => useOfflineQueue());
 
@@ -274,7 +288,7 @@ describe('useOfflineQueue — localStorage fallback', () => {
     });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await act(async () => {
-      await result.current.processQueue(vi.fn().mockResolvedValue({ ok: true }), undefined, onSent);
+      await result.current.processQueue(vi.fn().mockResolvedValue({ ok: true }), onSent);
     });
     warn.mockRestore();
     expect(onSent).toHaveBeenCalledWith({ url: '/crews/abc/polls', method: 'POST' });
@@ -663,6 +677,46 @@ describe('useOfflineQueue — IndexedDB path', () => {
     expect(apiFn).toHaveBeenNthCalledWith(2, '/crews/abc/polls/real-1/vote', expect.objectContaining({ idempotencyKey: 'vote-1' }));
     expect([...rows.values()]).toEqual([expect.objectContaining({ clientId: 'vote-1', url: '/crews/abc/polls/real-1/vote' })]);
   });
+
+  it('still sends the other writes when an expired row cannot be deleted', async () => {
+    const rows = installFakeIDB();
+    vi.resetModules();
+    const { useOfflineQueue: useQueue } = await import('./useOfflineQueue');
+    const { result } = renderHook(() => useQueue());
+    await act(async () => {
+      await result.current.queueMutation({ clientId: 'fresh-1', type: 'api', url: '/fresh', method: 'PUT', body: {} });
+    });
+    rows.set(99, { id: 99, clientId: 'old-1', type: 'api', url: '/old', method: 'PUT', status: 'pending', retries: 0, createdAt: 1 });
+    rows.delete = () => {
+      throw new DOMException('disk error', 'UnknownError');
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const apiFn = vi.fn().mockResolvedValue({});
+    await act(async () => {
+      await result.current.processQueue(apiFn);
+    });
+    warn.mockRestore();
+    expect(apiFn.mock.calls.map((c) => c[0])).toEqual(['/fresh']);
+    expect(ui.failedSync.map((f) => f.clientId)).toEqual(['old-1']);
+  });
+
+  it('holds a fresh child when this drain is what lists its 7-day-old create as failed', async () => {
+    const rows = installFakeIDB();
+    vi.resetModules();
+    const { useOfflineQueue: useQueue } = await import('./useOfflineQueue');
+    const { result } = renderHook(() => useQueue());
+    await act(async () => {
+      await result.current.queueMutation({ clientId: 'vote-1', type: 'api', url: '/crews/abc/polls/tmp-poll-1/vote', method: 'POST', body: {} });
+    });
+    rows.set(99, { id: 99, clientId: 'tmp-poll-1', type: 'api', url: '/crews/abc/polls', method: 'POST', status: 'pending', retries: 0, createdAt: 1 });
+    const apiFn = vi.fn().mockResolvedValue({});
+    await act(async () => {
+      await result.current.processQueue(apiFn);
+    });
+    expect(apiFn).not.toHaveBeenCalled();
+    expect(ui.failedSync.map((f) => f.clientId)).toEqual(['tmp-poll-1']);
+    expect([...rows.values()]).toEqual([expect.objectContaining({ clientId: 'vote-1' })]);
+  });
 });
 
 type Stored = Record<string, unknown>;
@@ -723,7 +777,7 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
       await act(async () => {
         await queue().queueMutation(rate('s1'));
         await queue().queueMutation(rate('s2'));
-        const drain = queue().processQueue(apiFn, undefined, onSent);
+        const drain = queue().processQueue(apiFn, onSent);
         await sent();
         await end(wipe, queue());
         if (failure) settle().reject(Object.assign(new Error('Authentication required'), { status: failure }));
@@ -859,6 +913,36 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
       ['bulk-p1-1', { pickDeltas: { s2: 'must' } }],
       ['pick-p1-s1', { pickDeltas: { s1: null } }],
     ]);
+  });
+
+  it('a write that expires while the page is open is listed once, leaves the queue, and stays dismissed', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const { dismissFailed, EXPIRED_REASON } = await import('@festie/shared/services');
+    const madeAt = Date.now();
+    const apiFn = vi.fn();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await act(async () => void (await queue().queueMutation(status('old'))));
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(madeAt + 8 * 24 * 3600 * 1000);
+    try {
+      await act(async () => void (await queue().queueMutation({ ...status('new'), clientId: 'fresh', url: '/ratings/s1' })));
+      await act(async () => void (await queue().processQueue(apiFn.mockRejectedValue(networkError()))));
+      expect(ui.failedSync).toEqual([
+        expect.objectContaining({ clientId: 'status-me', idempotencyKey: 'key-old', label: 'Update crew status', method: 'PUT', url: '/crews/c1/status', error: EXPIRED_REASON }),
+      ]);
+      expect(ui.failedSync[0]!.madeAt).toBeLessThan(madeAt + 60_000);
+      expect(stored().map((m) => m.clientId)).toEqual(['fresh']);
+      expect(ui.setPendingSync).toHaveBeenLastCalledWith(1);
+
+      await act(async () => {
+        await dismissFailed('status-me');
+        await queue().processQueue(apiFn);
+      });
+      expect(ui.failedSync).toEqual([]);
+    } finally {
+      clock.mockRestore();
+      warn.mockRestore();
+    }
+    expect(apiFn.mock.calls.map((c) => c[0])).toEqual(['/ratings/s1', '/ratings/s1']);
   });
 
   it('rewrite changes or drops only pending entries, returns the dropped ids and publishes the new count', async () => {
@@ -1232,7 +1316,7 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     const onSent = vi.fn();
     await act(async () => {
       await queue().queueMutation({ clientId: 'del-1', type: 'api', url: '/crews/abc/polls/p1', method: 'DELETE', maybeSent });
-      await queue().processQueue(vi.fn().mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 })), undefined, onSent);
+      await queue().processQueue(vi.fn().mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 })), onSent);
     });
     expect(stored()).toEqual([]);
     expect(ui.failedSync.map((f) => f.clientId)).toEqual(maybeSent ? [] : ['del-1']);
@@ -1247,7 +1331,7 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
       await queue().queueMutation({ clientId: 'tmp-e1', type: 'api', url: '/crews/abc/expenses', method: 'POST', body: {} });
       await queue().queueMutation({ clientId: 'vote-1', type: 'api', url: '/crews/abc/polls/p1/vote', method: 'POST', body: {} });
       await queue().queueMutation({ clientId: 'edit-1', type: 'api', url: '/crews/abc/expenses/e2', method: 'PUT', body: {} });
-      await queue().processQueue(apiFn, undefined, onSent);
+      await queue().processQueue(apiFn, onSent);
     });
     expect(onSent.mock.calls.map((c) => c[0])).toEqual([
       { url: '/crews/abc/expenses', method: 'POST', created: { clientId: 'tmp-e1', id: 'e1' } },
@@ -1417,6 +1501,8 @@ describe('useOfflineQueue — cross-tab drain lock', () => {
       error.mockRestore();
     }
     expect(ui.failedSync).toEqual([expect.objectContaining({ clientId: 'e1', idempotencyKey: 'key-sent', maybeSent: true })]);
+    // A new edit was made now, not at the Infinity that stands for "newest" while queueing.
+    expect(ui.failedSync[0]!.madeAt).toBeLessThanOrEqual(Date.now());
   });
 
   it('swaps a parent clientId inside a queued child body too, not only its URL', async () => {

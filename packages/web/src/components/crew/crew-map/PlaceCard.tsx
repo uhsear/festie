@@ -17,6 +17,7 @@ import {
   type GeoState,
   type MapPlace,
 } from '@festie/shared/utils';
+import { shareOrCopy } from '../../../lib/share';
 import Button, { buttonClasses } from '../../ui/Button';
 
 interface Props {
@@ -89,21 +90,8 @@ export default function PlaceCard({
 
   const share = async () => {
     const text = placeShareText(place);
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ text });
-      } catch {
-        // The user cancelled the share sheet: nothing to do.
-      }
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyState('copied');
-    } catch (err) {
-      console.warn('Could not copy the place link', err);
-      setCopyState('failed');
-    }
+    const result = await shareOrCopy({ text }, text);
+    if (result === 'copied' || result === 'failed') setCopyState(result);
   };
 
   const walkLine = placeWalkLine(selfCoord, place);

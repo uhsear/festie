@@ -821,6 +821,19 @@ describe('offlineQueue', () => {
       expect(readPersisted()).toEqual([]);
     });
 
+    it('are held when this drain is what lists the 7-day-old create as failed', async () => {
+      seed([
+        makeMutation({ clientId: 'tmp-poll-1', method: 'POST', url: '/crews/c1/polls', createdAt: Date.now() - 8 * 24 * 60 * 60 * 1000 }),
+        makeMutation({ clientId: 'vote-1', url: '/crews/c1/polls/tmp-poll-1/vote' }),
+      ]);
+
+      await drainQueue();
+
+      expect(api.put).not.toHaveBeenCalled();
+      expect(readPersisted().map((q) => q.clientId)).toEqual(['vote-1']);
+      expect(useUIStore.getState().failedSync.map((f) => f.clientId)).toEqual(['tmp-poll-1']);
+    });
+
     it('are held on a cold start, before the failed list is hydrated', async () => {
       getStorage().setItem(FAILED_KEY, JSON.stringify([failedParent]));
       seed([kid()]);

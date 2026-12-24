@@ -66,6 +66,8 @@ describe('inbox offline and bell badge', () => {
   });
   it('draws the bell count with the shared aqua-tint CountBadge', () => {
     expect(src('components/InboxBell.tsx')).toContain('<CountBadge');
+    // Solid and set from the left: "9+" must not lie on the bell, nor the bell show through it.
+    expect(src('components/InboxBell.tsx')).toMatch(/left: 12,\s*backgroundColor: t\.colors\.bg\.primary/);
     expect(src('components/CountBadge.tsx')).toContain('backgroundColor: t.colors.aquaAlpha[20]');
     expect(src('components/CrewTabBar.tsx')).toContain('<CountBadge>');
   });

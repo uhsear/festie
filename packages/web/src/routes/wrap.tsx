@@ -37,7 +37,8 @@ import Switch from '../components/ui/Switch';
 import CrewWrapPoster from '../components/features/CrewWrapPoster';
 import { useToast } from '../lib/toastContext';
 import { useRouteFestivalId } from '../hooks/useRouteFestivalId';
-import { sharePoster, wrapShareLink } from '../lib/sharePoster';
+import { captureAndShareImage } from '../lib/shareImage';
+import { wrapShareLink } from '../lib/sharePoster';
 import WrapHero from '../components/wrap/WrapHero';
 import PosterPreview from '../components/wrap/PosterPreview';
 import WrapCarousel from '../components/wrap/WrapCarousel';
@@ -52,6 +53,9 @@ const WrapIcon = CONCEPT_ICON.wrap;
 
 /** Rows of "Everything you rated" shown before the Show all control. */
 const RATED_PREVIEW_ROWS = 10;
+
+/** Poster size in CSS pixels, captured at double density. */
+const POSTER_IMAGE = { width: 1080, height: 1920, pixelRatio: 2 };
 
 const CTA_LINK =
   'inline-flex min-h-11 items-center rounded-full border border-border px-5 text-sm font-semibold text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
@@ -106,17 +110,15 @@ function WrapPageInner() {
       if (!data) return;
       setSharing(true);
       try {
-        await sharePoster(
-          node,
-          `festie-wrap-${data.festival.id}-${index + 1}.png`,
-          `My ${COPY.wrap.name}`,
-          toast,
-          wrapShareLink(slug, data.festival.name),
-        );
+        const result = await captureAndShareImage(node, {
+          ...POSTER_IMAGE,
+          filename: `festie-wrap-${data.festival.id}-${index + 1}.png`,
+          title: `My ${COPY.wrap.name}`,
+          link: wrapShareLink(slug, data.festival.name),
+        });
+        if (result === 'downloaded') toast('Saved to downloads', 'success');
       } catch (e: unknown) {
-        // AbortError = user cancelled share sheet; suppress.
-        const isAbort = e instanceof DOMException && e.name === 'AbortError';
-        if (!isAbort) toastError(e, `Couldn't share your ${COPY.wrap.name}. Try again.`);
+        toastError(e, `Couldn't share your ${COPY.wrap.name}. Try again.`);
       } finally {
         setSharing(false);
       }
@@ -361,7 +363,7 @@ function RatingTag({ rating, compact = false }: { rating: number; compact?: bool
 }
 
 // Crew wrap tab — fetches GET /ratings/crew-wrap/:crewId/:festivalId and renders
-// the shared recap, sharing the poster through the same sharePoster pipeline as the personal wrap.
+// the shared recap, sharing the poster through the same captureAndShareImage pipeline as the personal wrap.
 function CrewWrapTab({
   crewId,
   crewName,
@@ -400,16 +402,15 @@ function CrewWrapTab({
     if (!posterRef.current) return;
     setSharing(true);
     try {
-      await sharePoster(
-        posterRef.current,
-        `festie-crew-wrap-${crewId}.png`,
-        `Our ${COPY.wrap.crewName}`,
-        toast,
-        wrapShareLink(slug, festivalName),
-      );
+      const result = await captureAndShareImage(posterRef.current, {
+        ...POSTER_IMAGE,
+        filename: `festie-crew-wrap-${crewId}.png`,
+        title: `Our ${COPY.wrap.crewName}`,
+        link: wrapShareLink(slug, festivalName),
+      });
+      if (result === 'downloaded') toast('Saved to downloads', 'success');
     } catch (e: unknown) {
-      const isAbort = e instanceof DOMException && e.name === 'AbortError';
-      if (!isAbort) toastError(e, `Couldn't share the ${COPY.wrap.crewName}. Try again.`);
+      toastError(e, `Couldn't share the ${COPY.wrap.crewName}. Try again.`);
     } finally {
       setSharing(false);
     }

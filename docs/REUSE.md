@@ -352,6 +352,9 @@ Import the shared file by relative path when its own imports are type-only or re
 | `isPlanQrTooLong` | `packages/shared/src/utils/planSnapshot.ts` | True when a plan link does not fit in a QR code. Check it before you draw one, on web and mobile. | `packages/web/src/components/features/SharePicksDialog.tsx` |
 | `useRevealShift` | `packages/web/src/hooks/useRevealShift.ts` | Slides the content below a fold to its new place when the fold opens or closes. It reverses mid-way and respects reduced motion. Do not pass content that holds a fixed element. | `packages/web/src/routes/picks.tsx` |
 | `useListQuery` | `packages/web/src/hooks/useListQuery.ts` | Deferred schedule search text for everything that follows the list. Only the input and the Filters badge read the store directly. | `packages/web/src/routes/cards.tsx` |
+| `shareOrCopy` | `packages/web/src/lib/share.ts` | Opens the share sheet, or copies the text when there is none or it fails. Returns shared, cancelled, copied or failed. | `packages/web/src/components/crew/CrewInviteBar.tsx` |
+| `ReportDialog` | `packages/web/src/components/features/ReportDialog.tsx` | The shared report form: reasons, details, error state, and a submit that keeps the form when it fails. | `packages/web/src/components/features/ReportSetDialog.tsx` |
+| `createLazyMount` | `packages/web/src/lib/lazyMount.ts` | Loads a sheet or panel when it is first wanted, keeps it mounted after that, and tries a failed load again. | `packages/web/src/components/layout/ToastHost.tsx` |
 
 ## Add a mobile screen
 
@@ -381,7 +384,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `ensureStageTextContrast` | `packages/mobile/lib/stageTextContrast.ts` | Shifts a server-supplied stage colour to at least 4.6:1 on the sheet background, for use as text. | `packages/mobile/app/set/[setId].tsx` |
 | `shared colour maths` | `packages/shared/src/utils/contrast.ts` | parseHex, toHex, relativeLuminance, srgbToLinear, linearToSrgb and ensureWhiteContrast. The home for WCAG colour maths; contrastRatio still has copies in packages/mobile/lib/inkOnFill.ts and packages/shared/src/utils/lockscreenModel.ts. | `packages/mobile/lib/inkOnFill.ts` |
 | `@festie/shared/tokens` | `packages/shared/src/tokens/index.ts` | colors, colorsDaylight, spacing, radii, typography, motion and buttons tokens, shared by web and mobile. | `packages/mobile/hooks/useTokens.ts` |
-| `CONCEPT_IONICON` | `packages/mobile/lib/conceptIcons.ts` | Ionicons for each shared ConceptIconKey. The web twin uses Lucide. | `packages/mobile/components/CrewMeetingPoints.tsx` |
+| `CONCEPT_IONICON` | `packages/mobile/lib/conceptIcons.ts` | Ionicons for each shared ConceptIconKey except meetUp, which is drawn as `<FestieIcon name="meet">`. The web twin `CONCEPT_ICON` uses Lucide, with FestieIcon for meetUp. | `packages/mobile/components/CrewMeetingPoints.tsx` |
 | `EXPENSE_IONICON / RATING_IONICON` | `packages/mobile/lib/expenseIcon.ts, ratingIcon.ts` | Mobile Ionicons mapping for expense categories and ratings. | `packages/mobile/components/CrewExpenses.tsx` |
 | `PriorityIcon (mobile) / priorityMarkName` | `packages/mobile/components/PriorityIcon.tsx, packages/mobile/lib/prioritySymbol.ts` | The priority mark (star, heart, disc), the same drawing as web. Solid is a pick, outline can be picked. | `packages/mobile/components/SetCardMobile.tsx` |
 | `iconSize` and icon fill | `packages/mobile/hooks/useTokens.ts` | Outline by default. Solid only for selected, your own pick, a finished or alarm state, or at 14 px and smaller. Header actions are `iconSize.md`; only the back arrow is `lg`. | `packages/mobile/components/InboxBell.tsx` |

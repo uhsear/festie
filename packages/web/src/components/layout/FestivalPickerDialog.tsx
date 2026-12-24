@@ -17,6 +17,7 @@ import FollowButton from '../features/FollowButton';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Skeleton from '../ui/Skeleton';
+import { shareOrCopy } from '../../lib/share';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
@@ -107,24 +108,11 @@ export default function FestivalPickerDialog({ open, onOpenChange, onChoose }: F
     onChoose(id);
   };
 
-  // Same pattern as DetailPanel's set share: native sheet first, clipboard as the fallback.
   const handleShare = async (f: Festival & { slug: string }) => {
     const url = buildFestivalPageUrl(f.slug, window.location.origin, 'share-festival');
-    const nav = navigator as Navigator & { share?: (data: ShareData) => Promise<void> };
-    if (typeof nav.share === 'function') {
-      try {
-        await nav.share({ title: f.name, text: FESTIVAL_SHARE_COPY.text(f.name), url });
-        return;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast(FESTIVAL_SHARE_COPY.copied, 'success');
-    } catch {
-      toast(FESTIVAL_SHARE_COPY.failed, 'error');
-    }
+    const result = await shareOrCopy({ title: f.name, text: FESTIVAL_SHARE_COPY.text(f.name), url }, url);
+    if (result === 'copied') toast(FESTIVAL_SHARE_COPY.copied, 'success');
+    if (result === 'failed') toast(FESTIVAL_SHARE_COPY.failed, 'error');
   };
 
   const renderRow = (f: Festival, followable: boolean) => {

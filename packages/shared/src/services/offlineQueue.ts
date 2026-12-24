@@ -175,15 +175,15 @@ export function isOffline(): boolean {
   }
 }
 
-/** Add a failed item to uiStore.failedSync AND persist it durably. */
-function recordFailed(m: QueuedMutation, error: string): void {
+/** Add a queued write to uiStore.failedSync AND persist it durably. Both queues build the failed record here. */
+export function recordFailed(m: PendingEntry & Pick<QueuedMutation, 'idempotencyKey' | 'maybeSent' | 'label'>, error: string): void {
   const item: FailedSyncRecord = {
     clientId: m.clientId,
     idempotencyKey: m.idempotencyKey,
     maybeSent: m.maybeSent,
-    label: m.label ?? `${m.method} ${m.url}`,
-    method: m.method,
-    url: m.url,
+    label: m.label ?? describeMutation(m.method, m.url, m.body),
+    method: m.method ?? 'POST',
+    url: m.url ?? '',
     body: m.body,
     madeAt: madeAtOf(m),
     error,
@@ -787,6 +787,8 @@ export async function drainQueue(): Promise<DrainResult> {
     // drain. Read before the snapshot, so a Try again in between cannot send a child ahead of its create.
     const unsent = await failedCreateIds();
     const snapshot = (await withQueueLock(() => readQueue())).sort((a, b) => a.createdAt - b.createdAt);
+    // Again: that read lists a create older than 7 days as failed.
+    for (const id of await failedCreateIds()) unsent.add(id);
     const archivedDrops: ArchivedDrop[] = [];
     // Dropped archived creates (clientId -> festival): their children can never sync, so drop them too.
     const archivedParents = new Map<string, string | undefined>();

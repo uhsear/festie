@@ -25,6 +25,7 @@ import { makeStyles, typeScaleCap, typeStyle, useLargeText, useTokens, iconSize 
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { priorityColor } from '../lib/priorityColor';
 import PriorityIcon from './PriorityIcon';
+import FestieIcon from './FestieIcon';
 import AppPressable from './AppPressable';
 import Avatar from './Avatar';
 import Button from './Button';
@@ -447,11 +448,11 @@ export function MeetNow({
             : 'No meeting point yet. Add one'
         }
       >
-        <Ionicons
-          name={meet?.kind === 'home-base' ? 'home-outline' : 'location-outline'}
-          size={iconSize.md}
-          color={t.colors.accent.aqua}
-        />
+        {meet?.kind === 'home-base' ? (
+          <Ionicons name="home-outline" size={iconSize.md} color={t.colors.accent.aqua} />
+        ) : (
+          <FestieIcon name="meet" size={iconSize.md} color={t.colors.accent.aqua} />
+        )}
         <View style={s.flex}>
           {meet ? (
             <>

@@ -27,7 +27,6 @@ vi.mock('../ui/IconButton', () => ({
   ),
 }));
 vi.mock('lucide-react', () => ({
-  Flag: () => <span data-testid="flag-icon" />,
   Plus: () => <span data-testid="plus-icon" />,
   X: () => <span data-testid="x-icon" />,
 }));

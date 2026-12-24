@@ -630,6 +630,28 @@ describe('AppShell', () => {
     expect(screen.queryByTestId('sos-dock')).not.toBeInTheDocument();
     expect(screen.queryByTestId('live-location')).not.toBeInTheDocument();
   });
+
+  it('opens the artist sheet on the next tap after its chunk failed to load', async () => {
+    // Earlier tests cached the chunk, so this one loads its own copy of the shell and of the sheet's store.
+    vi.resetModules();
+    let fail = true;
+    vi.doMock('../features/ArtistSheetHost', () => {
+      if (fail) throw new Error('chunk failed');
+      return { default: () => <div data-testid="artist-sheet" /> };
+    });
+    const { default: FreshShell } = await import('./AppShell');
+    const { useArtistSheetStore: store } = await import('@festie/shared/stores/artistSheetStore');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<FreshShell />);
+    act(() => store.getState().open({ name: 'HAYLA' } as never));
+    await waitFor(() => expect(logged).toHaveBeenCalledWith('A lazy component failed to load:', expect.anything()));
+    expect(screen.queryByTestId('artist-sheet')).not.toBeInTheDocument();
+
+    fail = false;
+    act(() => store.getState().open({ name: 'HAYLA' } as never));
+    expect(await screen.findByTestId('artist-sheet')).toBeInTheDocument();
+    logged.mockRestore();
+  });
 });
 
 describe('RouteFallback', () => {

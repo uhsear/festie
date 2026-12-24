@@ -9,6 +9,7 @@ import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useToke
 import { useHaptics } from '../hooks/useHaptics';
 import { accountSectionStyles } from './account/styles';
 import AppPressable from './AppPressable';
+import FestieIcon from './FestieIcon';
 import Button from './Button';
 
 /**
@@ -21,7 +22,8 @@ export function RowIcon({
   color,
   centred,
 }: {
-  name: keyof typeof Ionicons.glyphMap;
+  /** An Ionicons name, or 'meet' for the drawn meeting flag. */
+  name: keyof typeof Ionicons.glyphMap | 'meet';
   color: string;
   centred?: boolean;
 }) {
@@ -36,7 +38,11 @@ export function RowIcon({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Ionicons name={name} size={t.iconSize.md} color={color} />
+      {name === 'meet' ? (
+        <FestieIcon name="meet" size={t.iconSize.md} color={color} />
+      ) : (
+        <Ionicons name={name} size={t.iconSize.md} color={color} />
+      )}
     </View>
   );
 }

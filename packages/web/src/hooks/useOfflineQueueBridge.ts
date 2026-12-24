@@ -68,7 +68,7 @@ export function useOfflineQueueBridge(): OfflineQueueBridge {
           for (const queryKey of queryKeysForSentUrl(url)) sentKeys.set(JSON.stringify(queryKey), queryKey);
         };
         try {
-          return await processQueue(adapter, undefined, onSent);
+          return await processQueue(adapter, onSent);
         } finally {
           for (const queryKey of sentKeys.values()) void queryClient.invalidateQueries({ queryKey });
         }

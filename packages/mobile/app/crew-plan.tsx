@@ -16,6 +16,7 @@ import { useListBottomInset } from '../hooks/useListBottomInset';
 import { useNow } from '../hooks/useNow';
 import { useHaptics } from '../hooks/useHaptics';
 import FreshnessChip from '../components/FreshnessChip';
+import FestieIcon from '../components/FestieIcon';
 import EmptyState from '../components/EmptyState';
 import LoadingState from '../components/LoadingState';
 import AppPressable from '../components/AppPressable';
@@ -132,7 +133,7 @@ export default function CrewPlanScreen() {
                   feature. Coral is reserved for danger/SOS only (one-accent rule);
                   the live map's equivalent meeting-point pin is neutral, so a coral
                   icon here was an inconsistent accent misuse. */}
-              <Ionicons name="location" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
+              <FestieIcon name="meet" size={iconSize.action} color={t.colors.accent.aqua} solid />
               <Text style={styles.cardTitle} accessibilityRole="header">Meet up</Text>
             </View>
             {hub.meetingPoint ? (

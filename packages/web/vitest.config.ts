@@ -31,6 +31,7 @@ const domTests = [
   'src/lib/pageLeaving.test.ts',
   'src/lib/providerScripts.test.ts',
   'src/lib/setRowTimes.test.ts',
+  'src/lib/share.test.ts',
   'src/lib/shareImage.test.ts',
   'src/lib/sharePoster.test.ts',
   'src/lib/theme.test.ts',
