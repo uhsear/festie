@@ -56,6 +56,11 @@ describe('roads on the dark basemap', () => {
     for (const id of ['highway_name_other', 'highway_name_motorway']) {
       expect(contrast(value(id, 'text-color'), '#0c0c0c'), id).toBeGreaterThan(4.5);
     }
+    // Place names lie on the lighter roads, so the halo behind them must be solid.
+    for (const id of ['place_other', 'place_suburb', 'place_village', 'place_town', 'place_city', 'place_city_large']) {
+      expect(contrast(value(id, 'text-color'), value(id, 'text-halo-color')), id).toBeGreaterThan(4.5);
+      expect(value(id, 'text-halo-blur'), id).toBe('0');
+    }
   });
 
   it('draws the one-way arrows at full strength on the lighter roads', () => {

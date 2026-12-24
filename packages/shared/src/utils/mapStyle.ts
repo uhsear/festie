@@ -52,11 +52,14 @@ const STAGE_MAP = {
   minorRoad: '#4a4a5e',
   majorRoad: '#5a5a70',
   roadName: '#8a8aa0',
+  placeName: '#a8a8bc',
   nameHalo: '#0c0c0c',
 } as const;
 
 /** [layer id, paint property, value] */
 type BasemapPaint = readonly [layer: string, property: string, value: string | number];
+
+const PLACE_NAME_LAYERS = ['place_other', 'place_suburb', 'place_village', 'place_town', 'place_city', 'place_city_large'];
 
 const STAGE_BASEMAP_PAINT: readonly BasemapPaint[] = [
   ['water', 'fill-color', STAGE_MAP.water],
@@ -81,6 +84,12 @@ const STAGE_BASEMAP_PAINT: readonly BasemapPaint[] = [
   // The served style gives motorway names no halo, and they sit on the road that is now light.
   ['highway_name_motorway', 'text-halo-color', STAGE_MAP.nameHalo],
   ['highway_name_motorway', 'text-halo-width', 1],
+  // Town names sit on the main roads, so they need a lighter text and a solid halo there.
+  ...PLACE_NAME_LAYERS.flatMap((id): BasemapPaint[] => [
+    [id, 'text-color', STAGE_MAP.placeName],
+    [id, 'text-halo-color', STAGE_MAP.nameHalo],
+    [id, 'text-halo-blur', 0],
+  ]),
 ];
 
 /**
