@@ -1,12 +1,14 @@
 import type React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ScheduleViewSwitcher from './ScheduleViewSwitcher';
 
 const mockLocation = { pathname: '/grid' };
+const mockNavigate = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   useLocation: () => mockLocation,
+  useNavigate: () => mockNavigate,
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
     <a href={to} {...rest}>
       {children}
@@ -87,6 +89,17 @@ describe('ScheduleViewSwitcher', () => {
   it('lists Cards, Grid in order', () => {
     render(<ScheduleViewSwitcher />);
     expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Cards', 'Grid']);
+  });
+
+  it('lights the pressed view at once, then opens it', async () => {
+    mockLocation.pathname = '/cards';
+    render(<ScheduleViewSwitcher />);
+    const grid = screen.getByRole('link', { name: 'Grid' });
+    fireEvent.click(grid);
+    expect(grid).toHaveClass('bg-accent-aqua', 'transition-[scale]', 'motion-reduce:!transition-none');
+    expect(grid).not.toHaveAttribute('aria-current');
+    expect(mockNavigate).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/grid' }));
   });
 
   it('treats / as the cards view', () => {

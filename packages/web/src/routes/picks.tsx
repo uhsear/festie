@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useReducedMotion } from 'motion/react';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
@@ -9,7 +9,7 @@ import { useActiveCrew, usePicksPlan } from '@festie/shared/hooks';
 import type { Priority } from '@festie/shared/types';
 import { COPY } from '@festie/shared/constants';
 import { festivalLoadState, buildClashMarks, buildMyDayByDay, buildPlanList, filterPickMap, filterPlanListItems, isSetScheduled, resolveFestivalTimeZone } from '@festie/shared/utils';
-import type { MyDay, PicksFilter, PicksGroupMode, PicksOrder } from '@festie/shared/utils';
+import type { MyDay, PicksFilter, PicksGroupMode, PicksOrder, PicksRow } from '@festie/shared/utils';
 import PriorityIcon from '../components/ui/PriorityIcon';
 import ClashHatch from '../components/ui/ClashHatch';
 import FestivalLoadError from '../components/features/FestivalLoadError';
@@ -46,6 +46,8 @@ import Button from '../components/ui/Button';
 import { createLazyMount } from '../lib/lazyMount';
 import { useToast } from '../lib/toastContext';
 import { cn } from '@/lib/utils';
+import { useAnswerFirst } from '../hooks/useAnswerFirst';
+import { useMountLimit } from '../hooks/useMountLimit';
 
 type PicksViewMode = 'plan' | 'myday' | 'reminders' | 'notes';
 
@@ -81,6 +83,70 @@ const SEGMENT_CLASS =
 
 // Views that hold a list use the wide window; an empty state or an error keeps the narrow column.
 const LIST_WIDTH = 'max-w-[600px] lg:max-w-6xl mx-auto w-full';
+
+interface PicksViewTabsProps {
+  tabs: Array<{ id: PicksViewMode; label: string }>;
+  view: PicksViewMode;
+  onChange: (view: PicksViewMode) => void;
+}
+
+/** Its own component, so lighting the pressed tab does not re-render the page. */
+function PicksViewTabs({ tabs, view, onChange }: PicksViewTabsProps) {
+  const { shown, answer } = useAnswerFirst(view);
+  return (
+    <RovingGroup itemRole="tab" role="tablist" aria-label="Picks views" className="flex min-w-0 flex-1 flex-wrap gap-2">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          id={`picks-tab-${tab.id}`}
+          type="button"
+          role="tab"
+          aria-selected={view === tab.id}
+          aria-controls="picks-view-panel"
+          className={cn(
+            'min-h-[44px] px-4 rounded-full border text-sm font-medium whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
+            shown === tab.id
+              ? 'bg-accent-aqua/20 border-accent-aqua text-text-primary'
+              : 'bg-bg-card border-border text-text-secondary hover:bg-bg-card-hover',
+          )}
+          onClick={() => answer(tab.id, () => onChange(tab.id))}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </RovingGroup>
+  );
+}
+
+interface PlanRowsProps {
+  rows: PicksRow[];
+  /** Changes when the list is a different one (filter, grouping, order), so its rows mount in slices again. */
+  resetKey: string;
+  /** Mount every row at once, for a search. */
+  all: boolean;
+  renderRow: (row: PicksRow) => ReactNode;
+  /** What follows the last row. It waits for the first full list. */
+  children: ReactNode;
+}
+
+/** The first rows at once, the rest in idle slices. Its own component, so a slice does not re-render the page. */
+function PlanRows({ rows, resetKey, all, renderRow, children }: PlanRowsProps) {
+  // The list whose rows have all been mounted. Opening a group or dropping the #clashes hash must not unmount them.
+  const [whole, setWhole] = useState<string>();
+  const limit = useMountLimit(rows.length, resetKey, all || whole === resetKey);
+  if (limit >= rows.length && whole !== resetKey) setWhole(resetKey);
+  let end = limit;
+  // A heading waits for its first row.
+  while (end > 0 && end < rows.length && rows[end - 1]?.kind !== 'set') end -= 1;
+  return (
+    <>
+      {rows.slice(0, end).map(renderRow)}
+      {/* Holds what follows the plan below the window until the last row is in, so nothing in view is pushed down. */}
+      {end < rows.length && <div aria-hidden="true" data-testid="plan-rows-space" className="h-dvh lg:col-span-full" />}
+      {whole !== undefined && children}
+    </>
+  );
+}
 
 function PicksViewInner() {
   const navigate = useNavigate();
@@ -281,27 +347,7 @@ function PicksViewInner() {
   ];
   const viewTabRow =
     hasAnyPicks || reminderItems.length > 0 || noteItems.length > 0 ? (
-      <RovingGroup itemRole="tab" role="tablist" aria-label="Picks views" className="flex min-w-0 flex-1 flex-wrap gap-2">
-        {viewTabs.map((tab) => (
-          <button
-            key={tab.id}
-            id={`picks-tab-${tab.id}`}
-            type="button"
-            role="tab"
-            aria-selected={view === tab.id}
-            aria-controls="picks-view-panel"
-            className={cn(
-              'min-h-[44px] px-4 rounded-full border text-sm font-medium whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
-              view === tab.id
-                ? 'bg-accent-aqua/20 border-accent-aqua text-text-primary'
-                : 'bg-bg-card border-border text-text-secondary hover:bg-bg-card-hover',
-            )}
-            onClick={() => setView(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </RovingGroup>
+      <PicksViewTabs tabs={viewTabs} view={view} onChange={setView} />
     ) : null;
 
   // The key stays on this row, a direct child of the page, so arrowing between tabs keeps focus across branches.
@@ -601,7 +647,11 @@ function PicksViewInner() {
           />
         )}
 
-        {rows.map((row) => {
+        <PlanRows
+          rows={rows}
+          resetKey={`${effectiveFilter}|${groupMode}|${order}`}
+          all={trimmedSearch !== ''}
+          renderRow={(row) => {
           if (row.kind === 'set') {
             return <PicksPlanRow key={row.key} set={row.set} hasClash={clashIds.has(row.set.id)} clashMin={clashMarks.get(row.set.id)?.overlapMin} />;
           }
@@ -643,7 +693,8 @@ function PicksViewInner() {
             </button>
             </h2>
           );
-        })}
+          }}
+        >
         <div className="lg:col-span-full">
         <PickBulkActions />
         <ListenList
@@ -653,6 +704,7 @@ function PicksViewInner() {
           separator={currentFestival.b2bSeparator}
         />
         </div>
+        </PlanRows>
         </div>
         </div>
           </>

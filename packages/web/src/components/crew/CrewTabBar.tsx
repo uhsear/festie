@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Users, MapPin, CalendarClock, Banknote } from 'lucide-react';
 import { CREW_TABS, crewCopy, type CrewTabKey } from '@festie/shared/utils';
+import { useAnswerFirst } from '@/hooks/useAnswerFirst';
 import { useRovingTabs } from '@/hooks/useRovingTabs';
 import { cn } from '@/lib/utils';
 import CountBadge from '@/components/ui/CountBadge';
@@ -26,6 +27,7 @@ interface CrewTabBarProps {
 export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBarProps) {
   const tablistRef = useRef<HTMLDivElement>(null);
   useRovingTabs(tablistRef);
+  const { shown, answer } = useAnswerFirst(activeTab);
   return (
     <div ref={tablistRef} className="grid grid-cols-4 max-[17rem]:grid-cols-2 gap-1 min-w-0 w-full" role="tablist" aria-label="Crew tabs">
       {CREW_TABS.map((t) => (
@@ -35,11 +37,11 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
           aria-selected={activeTab === t.key}
           id={`crew-tab-${t.key}`}
           aria-controls="crew-tab-panel"
-          onClick={() => onTabChange(t.key)}
+          onClick={() => answer(t.key, () => onTabChange(t.key))}
           className={cn(
             'min-w-0 justify-center px-1.5 py-1.5 min-h-11 rounded-md flex items-center gap-1 text-xs font-medium whitespace-nowrap',
-            'transition-[scale,background-color,border-color,color] duration-(--duration-med) ease-out press-scale',
-            activeTab === t.key
+            'transition-[scale] duration-(--duration-med) motion-reduce:!transition-none ease-out press-scale',
+            shown === t.key
               ? 'bg-accent-aqua/15 text-accent-aqua border border-accent-aqua/30'
               : 'bg-bg-card text-text-secondary border border-border hover:border-border-light',
           )}

@@ -5,6 +5,7 @@ import { MODERATION_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { blockUser, unblockUser } from '@festie/shared/services/moderation';
 import { useModerationStore } from '@festie/shared/stores/moderationStore';
+import { useExit } from '../../hooks/useExit';
 import { useToast } from '../../lib/toastContext';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import IconButton from '../ui/IconButton';
@@ -24,6 +25,7 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
   const { toast, toastError } = useToast();
   const blocked = useModerationStore((s) => s.blockedUserIds.includes(userId));
   const [menuOpen, setMenuOpen] = useState(false);
+  const menu = useExit(menuOpen);
   const [reporting, setReporting] = useState(false);
   const [confirmingBlock, setConfirmingBlock] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -47,19 +49,24 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
       const target = e.target as Node;
       if (!wrapRef.current?.contains(target) && !panelRef.current?.contains(target)) close();
     };
+    // The panel is fixed where the trigger was, so once that moves it goes at once, with no exit.
+    const dismiss = () => {
+      close();
+      setAnchor(null);
+    };
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onDown);
-    window.addEventListener('resize', close);
+    window.addEventListener('resize', dismiss);
     // Close only when the trigger moved: a scroll that leaves it in place (screen reader, inner scroll) keeps the menu.
     const startTop = wrapRef.current?.getBoundingClientRect().top;
     const onScroll = () => {
-      if (wrapRef.current?.getBoundingClientRect().top !== startTop) close();
+      if (wrapRef.current?.getBoundingClientRect().top !== startTop) dismiss();
     };
     window.addEventListener('scroll', onScroll, true);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onDown);
-      window.removeEventListener('resize', close);
+      window.removeEventListener('resize', dismiss);
       window.removeEventListener('scroll', onScroll, true);
     };
   }, [menuOpen]);
@@ -116,7 +123,7 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
         aria-controls={menuOpen ? panelId : undefined}
         onClick={toggleMenu}
       />
-      {menuOpen && anchor && createPortal(
+      {menu.mounted && anchor && createPortal(
         // Portal to <body>: member rows keep a transform from the stagger animation, so each row is its own
         // stacking context and an in-row menu would paint under the next row.
         <div
@@ -127,7 +134,10 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
           aria-label={label}
           onKeyDown={onMenuKeyDown}
           style={{ top: anchor.top, right: anchor.right }}
-          className="fixed z-(--z-dropdown) min-w-36 rounded-md border border-border-light bg-bg-secondary shadow-2xl py-1"
+          data-state={menu.state}
+          inert={!menuOpen}
+          aria-hidden={!menuOpen || undefined}
+          className="menu-pop origin-top-right fixed z-(--z-dropdown) min-w-36 rounded-md border border-border-light bg-bg-secondary shadow-2xl py-1"
         >
           <button
             type="button"
@@ -135,6 +145,8 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
             className={itemClass}
             onClick={() => {
               setMenuOpen(false);
+              // The leaving item is still mounted: move focus first, so the dialog hands it back to the trigger.
+              focusTrigger();
               setReporting(true);
             }}
           >
@@ -146,6 +158,7 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
             className={itemClass}
             onClick={() => {
               setMenuOpen(false);
+              focusTrigger();
               if (blocked) void setBlocked(false);
               else setConfirmingBlock(true);
             }}

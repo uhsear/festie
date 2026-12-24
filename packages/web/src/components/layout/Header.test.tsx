@@ -85,6 +85,17 @@ describe('Header', () => {
     }));
   }
 
+  it('lights the pressed tab at once, then opens its page', async () => {
+    mockAuthStore.mockReturnValue({ id: 'u1', username: 'alice' });
+    render(<Header />);
+    const picks = screen.getByRole('link', { name: 'Picks' });
+    act(() => picks.click());
+    expect(picks).toHaveClass('text-accent-aqua');
+    expect(picks).not.toHaveAttribute('aria-current');
+    expect(mockNavigate).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/picks' }));
+  });
+
   it('shows the inbox bell only when signed in', () => {
     render(<Header />);
     expect(screen.queryByRole('link', { name: /^Notifications/ })).not.toBeInTheDocument();

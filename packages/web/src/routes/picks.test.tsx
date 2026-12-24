@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import type { FestivalSet } from '@festie/shared/types';
 import type { MyDay } from '@festie/shared/utils';
@@ -155,6 +155,12 @@ function setStoreState(opts: StateOpts = {}) {
 }
 
 const openFilters = () => fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+// A pressed view tab lights up first and its view follows one frame later.
+const tabShown = (name: string | RegExp) => waitFor(() => expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true'));
+const openTab = async (name: string | RegExp) => {
+  fireEvent.click(screen.getByRole('tab', { name }));
+  await tabShown(name);
+};
 
 describe('PicksView', () => {
   beforeEach(() => {
@@ -464,11 +470,11 @@ describe('PicksView', () => {
     expect(screen.queryByText('Daft Punk')).toBeNull();
   });
 
-  it('switches to My day and renders MyDayList', () => {
+  it('switches to My day and renders MyDayList', async () => {
     setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: picksOf({ s1: 'must' }) });
     render(<PicksView />);
     expect(screen.queryByTestId('my-day-list')).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'My day' }));
+    await openTab('My day');
     expect(screen.getByTestId('my-day-list')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'My day' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -501,11 +507,11 @@ describe('PicksView', () => {
     }
   });
 
-  it('gives My day one pane per day, and keeps a single day at the reading width', () => {
+  it('gives My day one pane per day, and keeps a single day at the reading width', async () => {
     const sets = [makeSet('s1', 'Daft Punk'), makeSet('s2', 'Odesza', { dayIndex: 1 })];
     setStoreState({ sets, profile: picksOf({ s1: 'must', s2: 'maybe' }) });
     render(<PicksView />);
-    fireEvent.click(screen.getByRole('tab', { name: 'My day' }));
+    await openTab('My day');
     const panes = screen.getAllByTestId('my-day-group')[0]!.parentElement!;
     expect(panes.children).toHaveLength(2);
     expect(panes).toHaveClass('page-panes');
@@ -515,7 +521,7 @@ describe('PicksView', () => {
     expect(single).toHaveClass('max-w-[600px]');
   });
 
-  it('moves between the view tabs and the group radios with the arrow keys, one tab stop each', () => {
+  it('moves between the view tabs and the group radios with the arrow keys, one tab stop each', async () => {
     setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: picksOf({ s1: 'must' }) });
     render(<PicksView />);
     openFilters();
@@ -524,9 +530,10 @@ describe('PicksView', () => {
     expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'picks-view-panel');
     allPicks.focus();
     fireEvent.keyDown(allPicks, { key: 'ArrowRight' });
+    await tabShown('My day');
     expect(screen.getByRole('tab', { name: 'My day' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'picks-tab-myday');
-    fireEvent.click(screen.getByRole('tab', { name: 'All picks' }));
+    await openTab('All picks');
 
     const group = screen.getByRole('radiogroup', { name: 'Group picks by' });
     const radios = within(group).getAllByRole('radio');
@@ -546,7 +553,7 @@ describe('PicksView', () => {
     expect(row).not.toContain('mask-image');
   });
 
-  it('offers no Filters button when only notes exist, and keeps the guest banner on Notes', () => {
+  it('offers no Filters button when only notes exist, and keeps the guest banner on Notes', async () => {
     setStoreState({
       user: null,
       sets: [makeSet('s1', 'Daft Punk')],
@@ -554,7 +561,7 @@ describe('PicksView', () => {
     });
     render(<PicksView />);
     expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: /^Notes/ }));
+    await openTab(/^Notes/);
     expect(screen.getByTestId('guest-picks-banner')).toBeInTheDocument();
   });
 
@@ -565,7 +572,7 @@ describe('PicksView', () => {
     expect(toggle).toBeDefined();
   });
 
-  it('keeps keyboard focus on the tab when arrowing from the plan views into Reminders and back', () => {
+  it('keeps keyboard focus on the tab when arrowing from the plan views into Reminders and back', async () => {
     setStoreState({
       sets: [makeSet('s1', 'Daft Punk')],
       profile: { id: 'p1', userId: 'u1', picks: { s1: 'must' }, notes: { s1: 'Bring water' } },
@@ -574,13 +581,17 @@ describe('PicksView', () => {
     const myDay = screen.getByRole('tab', { name: 'My day' });
     myDay.focus();
     fireEvent.keyDown(myDay, { key: 'ArrowRight' });
+    await tabShown(/^Reminders/);
     const reminders = screen.getByRole('tab', { name: /^Reminders/ });
     expect(reminders).toHaveAttribute('aria-selected', 'true');
     expect(document.activeElement).toBe(reminders);
     fireEvent.keyDown(reminders, { key: 'ArrowRight' });
+    await tabShown(/^Notes/);
     const notes = screen.getByRole('tab', { name: /^Notes/ });
     fireEvent.keyDown(notes, { key: 'ArrowLeft' });
+    await tabShown(/^Reminders/);
     fireEvent.keyDown(screen.getByRole('tab', { name: /^Reminders/ }), { key: 'ArrowLeft' });
+    await tabShown('My day');
     expect(screen.getByRole('tab', { name: 'My day' })).toHaveAttribute('aria-selected', 'true');
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'My day' }));
   });
@@ -593,7 +604,7 @@ describe('PicksView', () => {
     expect(field).toHaveAttribute('inputmode', 'search');
   });
 
-  it('My day lists each day with picks once and dayless picks in one group', () => {
+  it('My day lists each day with picks once and dayless picks in one group', async () => {
     setStoreState({
       sets: [
         makeSet('s1', 'Daft Punk'),
@@ -603,7 +614,7 @@ describe('PicksView', () => {
       profile: picksOf({ s1: 'must', s2: 'want-to-see', s3: 'maybe' }),
     });
     render(<PicksView />);
-    fireEvent.click(screen.getByRole('tab', { name: 'My day' }));
+    await openTab('My day');
     expect(screen.getAllByTestId('my-day-list')).toHaveLength(3);
     expect(screen.getByRole('heading', { name: 'Day 1' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Day 2' })).toBeInTheDocument();
@@ -619,30 +630,30 @@ describe('PicksView', () => {
         ],
         profile: picksOf({ s1: 'must', s2: 'want-to-see', s3: 'maybe' }),
       });
-    const openMyDay = () => {
+    const openMyDay = async () => {
       mixed();
       render(<PicksView />);
-      fireEvent.click(screen.getByRole('tab', { name: 'My day' }));
+      await openTab('My day');
       openFilters();
     };
 
-    it('shows the priority chips and the search box on My day', () => {
-      openMyDay();
+    it('shows the priority chips and the search box on My day', async () => {
+      await openMyDay();
       expect(screen.getByRole('group', { name: 'Filter picks' })).toBeInTheDocument();
       expect(screen.getByRole('textbox', { name: 'Filter my picks' })).toBeInTheDocument();
       expect(screen.getAllByTestId('my-day-list')).toHaveLength(2);
     });
 
-    it('keeps only the days that hold the chosen priority', () => {
-      openMyDay();
+    it('keeps only the days that hold the chosen priority', async () => {
+      await openMyDay();
       fireEvent.click(screen.getByRole('button', { name: /^Must/ }));
       expect(screen.getAllByTestId('my-day-list')).toHaveLength(1);
       expect(screen.getByRole('heading', { name: 'Day 1' })).toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: 'Day 2' })).toBeNull();
     });
 
-    it('filters by artist or stage name and explains an empty result', () => {
-      openMyDay();
+    it('filters by artist or stage name and explains an empty result', async () => {
+      await openMyDay();
       const box = screen.getByRole('textbox', { name: 'Filter my picks' });
       fireEvent.change(box, { target: { value: 'sahara' } });
       expect(screen.getAllByTestId('my-day-list')).toHaveLength(1);
@@ -653,7 +664,7 @@ describe('PicksView', () => {
       expect(screen.getAllByTestId('my-day-list')).toHaveLength(2);
     });
 
-    it('keeps the clash label when a filter or a search hides the other set', () => {
+    it('keeps the clash label when a filter or a search hides the other set', async () => {
       setStoreState({
         sets: [
           makeSet('s1', 'Alpha', { startTime: '20:00', endTime: '21:00' }),
@@ -662,7 +673,7 @@ describe('PicksView', () => {
         profile: picksOf({ s1: 'must', s2: 'maybe' }),
       });
       render(<PicksView />);
-      fireEvent.click(screen.getByRole('tab', { name: 'My day' }));
+      await openTab('My day');
       openFilters();
       const list = () => screen.getByTestId('my-day-list').textContent;
       fireEvent.click(screen.getByRole('button', { name: /^Must/ }));
@@ -672,64 +683,64 @@ describe('PicksView', () => {
       expect(list()).toBe('Bravo: Clashes with Alpha (30 min)');
     });
 
-    it('keeps the filters when the person switches to All picks and back', () => {
-      openMyDay();
+    it('keeps the filters when the person switches to All picks and back', async () => {
+      await openMyDay();
       fireEvent.click(screen.getByRole('button', { name: /^Must/ }));
-      fireEvent.click(screen.getByRole('tab', { name: 'All picks' }));
+      await openTab('All picks');
       expect(screen.getByRole('button', { name: /^Must/ })).toHaveAttribute('aria-pressed', 'true');
     });
   });
 
   describe('Notes and Reminders search', () => {
-    const withNotes = () => {
+    const withNotes = async () => {
       setStoreState({
         sets: [makeSet('s1', 'Daft Punk'), makeSet('s2', 'Justice', { dayIndex: 1 })],
         profile: { id: 'p1', userId: 'u1', picks: { s1: 'must' }, notes: { s1: 'Bring water', s2: 'Meet Sam' } },
       });
       render(<PicksView />);
-      fireEvent.click(screen.getByRole('tab', { name: /^Notes/ }));
+      await openTab(/^Notes/);
     };
 
-    it('searches the notes list by artist', () => {
-      withNotes();
+    it('searches the notes list by artist', async () => {
+      await withNotes();
       expect(screen.getByTestId('plan-notes-list')).toHaveTextContent('notes:2');
       fireEvent.change(screen.getByRole('textbox', { name: 'Search notes' }), { target: { value: 'justice' } });
       expect(screen.getByTestId('plan-notes-list')).toHaveTextContent('notes:1');
     });
 
-    it('explains a search that matches no note', () => {
-      withNotes();
+    it('explains a search that matches no note', async () => {
+      await withNotes();
       fireEvent.change(screen.getByRole('textbox', { name: 'Search notes' }), { target: { value: 'zzz' } });
       expect(screen.queryByTestId('plan-notes-list')).toBeNull();
       expect(screen.getByText('Nothing matches “zzz”.')).toBeInTheDocument();
     });
 
-    it('shows no search box when the list is empty', () => {
+    it('shows no search box when the list is empty', async () => {
       setStoreState({
         sets: [makeSet('s1', 'Daft Punk')],
         profile: { id: 'p1', userId: 'u1', picks: { s1: 'must' }, notes: {} },
       });
       render(<PicksView />);
-      fireEvent.click(screen.getByRole('tab', { name: /^Notes/ }));
+      await openTab(/^Notes/);
       expect(screen.queryByRole('textbox', { name: 'Search notes' })).toBeNull();
     });
   });
 
-  it('gives a guest with picks the My day tab', () => {
+  it('gives a guest with picks the My day tab', async () => {
     setStoreState({ user: null, profile: null, sets: [makeSet('s1', 'Daft Punk')] });
     useFestivalStore.setState({ guestPicks: { f1: { s1: 'must' } } } as never);
     render(<PicksView />);
-    fireEvent.click(screen.getByRole('tab', { name: 'My day' }));
+    await openTab('My day');
     expect(screen.getByTestId('my-day-list')).toBeInTheDocument();
   });
 
-  it('shows the tab row and the Notes list for a user with only a note', () => {
+  it('shows the tab row and the Notes list for a user with only a note', async () => {
     setStoreState({
       sets: [makeSet('s1', 'Daft Punk')],
       profile: { id: 'p1', userId: 'u1', picks: {}, notes: { s1: 'Bring water' } },
     });
     render(<PicksView />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Notes · 1' }));
+    await openTab('Notes · 1');
     expect(screen.getByTestId('plan-notes-list')).toHaveTextContent('notes:1');
     expect(screen.queryByTestId('empty-state')).toBeNull();
   });
@@ -837,14 +848,78 @@ describe('PicksView', () => {
     ['the plan', { s1: 'must' }, {}, null],
     ['the empty state', {}, {}, null],
     ['the notes list', { s1: 'must' }, { s1: 'Bring water' }, /^Notes/],
-  ] as const)('reloads the festival from the store on a pull over %s', (_name, picks, notes, tab) => {
+  ] as const)('reloads the festival from the store on a pull over %s', async (_name, picks, notes, tab) => {
     const selectFestival = vi.fn(() => Promise.resolve());
     setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: { ...picksOf(picks), notes } });
     useFestivalDataStore.setState({ selectFestival } as never);
     render(<PicksView />);
-    if (tab) fireEvent.click(screen.getByRole('tab', { name: tab }));
+    if (tab) await openTab(tab);
     fireEvent.touchEnd(screen.getByTestId('refreshable-view'));
     expect(selectFestival).toHaveBeenCalledExactlyOnceWith('f1');
+  });
+
+  describe('a long plan mounts in slices', () => {
+    const COUNT = 40;
+    const mounted = () => screen.queryAllByTestId('plan-row').length;
+    // Day 1 is a day heading, a priority heading and 9 picks, so the first 12 rows end with the Day 2 heading.
+    const DAY_1 = 9;
+    const longPlan = () => {
+      const sets = Array.from({ length: COUNT }, (_, i) => makeSet(`s${i}`, `Artist ${i}`, { dayIndex: i < DAY_1 ? 0 : 1, startTime: '', endTime: '' }));
+      setStoreState({ sets, profile: picksOf(Object.fromEntries(sets.map((s) => [s.id, 'must']))) });
+    };
+    afterEach(() => {
+      window.location.hash = '';
+    });
+
+    it('shows the first rows at once and the rest, then the panels, in idle slices', async () => {
+      longPlan();
+      render(<PicksView />);
+      expect(mounted()).toBeGreaterThan(0);
+      expect(mounted()).toBeLessThanOrEqual(12);
+      expect(screen.queryByTestId('bulk-actions')).toBeNull();
+      await waitFor(() => expect(mounted()).toBe(COUNT));
+      expect(screen.getByTestId('bulk-actions')).toBeInTheDocument();
+      expect(screen.queryByTestId('plan-rows-space')).toBeNull();
+    });
+
+    it('never leaves a heading without a row under it', () => {
+      longPlan();
+      render(<PicksView />);
+      expect(mounted()).toBe(DAY_1);
+      expect(screen.getAllByTestId('plan-row').at(-1)!.nextElementSibling).toBe(screen.getByTestId('plan-rows-space'));
+      expect(screen.queryByRole('button', { name: /^Day 2/ })).toBeNull();
+    });
+
+    it('mounts every row at once for a hash, and keeps them when the hash goes', () => {
+      longPlan();
+      window.location.hash = '#clashes';
+      const { rerender } = render(<PicksView />);
+      expect(mounted()).toBe(COUNT);
+      window.location.hash = '';
+      rerender(<PicksView />);
+      expect(mounted()).toBe(COUNT);
+    });
+
+    it('mounts every match at once for a search', () => {
+      longPlan();
+      render(<PicksView />);
+      openFilters();
+      fireEvent.change(screen.getByRole('textbox', { name: 'Filter my picks' }), { target: { value: 'artist' } });
+      expect(mounted()).toBe(COUNT);
+    });
+
+    it('keeps the rows and the panels mounted when a folded day opens', async () => {
+      longPlan();
+      render(<PicksView />);
+      await waitFor(() => expect(mounted()).toBe(COUNT));
+      const panels = screen.getByTestId('bulk-actions');
+      const day = () => screen.getByRole('button', { name: /^Day 2/ });
+      fireEvent.click(day());
+      expect(mounted()).toBe(DAY_1);
+      fireEvent.click(day());
+      expect(mounted()).toBe(COUNT);
+      expect(screen.getByTestId('bulk-actions')).toBe(panels);
+    });
   });
 
   it('shows no stale row when the refresh worked', () => {

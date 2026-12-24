@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useFestivalStore, useAuthStore, useCrewStore, selectMyPicks, selectMyInterests } from '@festie/shared/stores';
 import { COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -30,6 +30,7 @@ import { useNow } from '../hooks/useSetStatus';
 import { useAnnouncedLineup, useUnscheduledCards } from '@festie/shared/hooks/useAnnouncedLineup';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useMountLimit } from '../hooks/useMountLimit';
 import SetCard from '../components/features/SetCard';
 import NowNextStrip from '../components/features/NowNextStrip';
 import PhaseHomeActions from '../components/features/PhaseHomeActions';
@@ -51,42 +52,6 @@ import { stageColumnCounts, stageRowSpans } from '../lib/stageColumns';
 
 // Time and A-Z groups up to this many cards stay whole in one column; bigger groups flow across columns.
 const KEEP_GROUP_WHOLE_MAX = 6;
-
-// Cards mounted on the first commit, then added in idle slices until all are in. Each card is a heavy subtree, so a
-// big lineup would otherwise block the first paint. Every card is in the DOM within about a second.
-const FIRST_MOUNT = 12;
-const IDLE_SLICE = 16;
-// A list this small mounts in one commit. Slicing delays the full list by 70 to 130 ms at 20 to 24 cards (4x
-// throttled phone) and the first card paints at the same time either way. From about 32 cards the one big commit
-// delays the first card by 20 to 55 ms, so bigger lists keep the slice.
-const SMALL_LIST = 24;
-
-function whenIdle(run: () => void): () => void {
-  if (typeof window.requestIdleCallback === 'function') {
-    const id = window.requestIdleCallback(run, { timeout: 20 });
-    return () => window.cancelIdleCallback(id);
-  }
-  const id = window.setTimeout(run, 4);
-  return () => window.clearTimeout(id);
-}
-
-/**
- * How many cards (by mount rank) are mounted now. Starts at FIRST_MOUNT and grows by IDLE_SLICE per idle slice up to
- * `total`. A URL hash is a deep link to an element on the page, so it mounts every card at once. `resetKey` starts
- * the climb over when the list changes (day, grouping). `all` mounts every card at once: balanced CSS columns re-flow
- * on every appended slice, so cards already on screen would jump between columns. A list of SMALL_LIST cards or
- * fewer also mounts at once.
- */
-function useMountLimit(total: number, resetKey: string, all: boolean): number {
-  const [state, setState] = useState({ key: resetKey, limit: FIRST_MOUNT });
-  const deepLinked = typeof window !== 'undefined' && window.location.hash.length > 1;
-  const limit = deepLinked || all ? total : state.key === resetKey ? state.limit : FIRST_MOUNT;
-  useEffect(() => {
-    if (limit >= total) return;
-    return whenIdle(() => setState({ key: resetKey, limit: limit + IDLE_SLICE }));
-  }, [limit, total, resetKey]);
-  return limit;
-}
 
 export default function CardsView() {
   return (
@@ -200,8 +165,9 @@ function CardsViewInner() {
     );
     return { mountRank: rank, mountTotal: total };
   }, [groups, renderIndex, stageColumns, wideColumns]);
-  // Time and A-Z groups sit in balanced CSS columns from md up, so they cannot mount in slices.
-  const mountLimit = useMountLimit(mountTotal, `${selectedDay}|${groupBy}|${wideColumns}`, (wideColumns && !stageColumns) || mountTotal <= SMALL_LIST);
+  // Time and A-Z groups sit in balanced CSS columns from md up, so they cannot mount in slices: the columns re-flow on
+  // every appended slice, and cards already on screen would jump between them.
+  const mountLimit = useMountLimit(mountTotal, `${selectedDay}|${groupBy}|${wideColumns}`, wideColumns && !stageColumns);
 
   // Matches on the other days, so a search never dead-ends on the selected day.
   const otherDayGroups = useMemo(

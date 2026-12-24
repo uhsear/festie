@@ -35,18 +35,18 @@ export default function RefreshableView({
   onRefresh,
   className,
 }: RefreshableViewProps) {
-  const { pullProgress, isRefreshing, bind } = usePullToRefresh({
+  const { pullProgress, isRefreshing, bind, indicatorRef } = usePullToRefresh({
     threshold: 80,
     onRefresh,
   });
 
   return (
-    <div
-      {...bind}
-      className={cn('overflow-y-auto overscroll-none', className)}
-    >
-      <PullRefreshIndicator progress={pullProgress} isRefreshing={isRefreshing} />
-      {children}
-    </div>
+    <>
+      {/* Beside the view, not in it: the view slides down off the disc, and callers keep their own height rules. */}
+      <PullRefreshIndicator ref={indicatorRef} progress={pullProgress} isRefreshing={isRefreshing} />
+      <div {...bind} className={cn('relative overflow-y-auto overscroll-none', className)}>
+        {children}
+      </div>
+    </>
   );
 }

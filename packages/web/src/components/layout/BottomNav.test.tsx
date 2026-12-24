@@ -1,12 +1,14 @@
 import type React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import BottomNav from './BottomNav';
 
-const mockLocation = { pathname: '/cards' };
+const mockLocation = { pathname: '/cards', href: '/cards' };
+const mockNavigate = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   useLocation: () => mockLocation,
+  useNavigate: () => mockNavigate,
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
     <a href={to} {...rest}>
       {children}
@@ -59,6 +61,34 @@ describe('BottomNav', () => {
     for (const link of within(screen.getByRole('navigation', { name: 'Primary' })).getAllByRole('link')) {
       expect(link).toHaveClass('press-scale');
     }
+  });
+
+  it('lights the pressed tab at once and leaves aria-current on the route, which the Map padding rule reads', async () => {
+    mockUser = { id: 'u1', username: 'alice' };
+    render(<BottomNav />);
+    const map = screen.getByLabelText('Map');
+    fireEvent.click(map);
+    expect(map).toHaveClass('text-accent-aqua', 'transition-[scale]', 'motion-reduce:!transition-none');
+    expect(map).not.toHaveAttribute('aria-current');
+    expect(screen.getByLabelText('Lineup')).not.toHaveClass('text-accent-aqua');
+    expect(screen.getByLabelText('Lineup')).toHaveAttribute('aria-current', 'page');
+    expect(mockNavigate).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/map', search: undefined }));
+  });
+
+  it('opens only the last of two quick presses', async () => {
+    mockUser = { id: 'u1', username: 'alice' };
+    render(<BottomNav />);
+    fireEvent.click(screen.getByLabelText('Picks'));
+    fireEvent.click(screen.getByLabelText('Crew'));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    expect(mockNavigate).toHaveBeenCalledExactlyOnceWith({ to: '/crew', search: undefined });
+  });
+
+  it('sends a guest from the More slot to sign in, with the way back', async () => {
+    render(<BottomNav />);
+    fireEvent.click(screen.getByLabelText('Sign in'));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/login', search: { next: '/cards' } }));
   });
 
   it.each([

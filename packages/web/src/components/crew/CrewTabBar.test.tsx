@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import CrewTabBar from './CrewTabBar';
 
 describe('CrewTabBar', () => {
@@ -20,11 +20,20 @@ describe('CrewTabBar', () => {
     expect(screen.getByRole('tab', { name: 'Money, needs attention' })).toBeInTheDocument();
   });
 
-  it('calls onTabChange with money', () => {
+  it('calls onTabChange with money', async () => {
     const onTabChange = vi.fn();
     render(<CrewTabBar activeTab="find" onTabChange={onTabChange} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Money' }));
-    expect(onTabChange).toHaveBeenCalledWith('money');
+    await waitFor(() => expect(onTabChange).toHaveBeenCalledWith('money'));
+  });
+
+  it('lights the pressed tab at once, with no colour fade, and tells screen readers when the tab opens', () => {
+    render(<CrewTabBar activeTab="find" onTabChange={() => {}} />);
+    const money = screen.getByRole('tab', { name: 'Money' });
+    fireEvent.click(money);
+    expect(money).toHaveClass('text-accent-aqua', 'transition-[scale]', 'motion-reduce:!transition-none');
+    expect(money).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tab', { name: 'Find' })).not.toHaveClass('text-accent-aqua');
   });
 });
 

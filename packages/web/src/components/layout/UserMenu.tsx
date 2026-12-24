@@ -6,6 +6,7 @@ import { identityLabel } from '@festie/shared/utils';
 import Avatar from '../ui/Avatar';
 import { createLazyMount } from '../../lib/lazyMount';
 import { unregisterPushOnSignOut } from '../../hooks/usePushNotifications';
+import { useExit } from '../../hooks/useExit';
 import UserMenuPanel from './UserMenuPanel';
 import UserMenuProfileCard from './UserMenuProfileCard';
 import UserMenuAccountSection from './UserMenuAccountSection';
@@ -29,6 +30,7 @@ interface UserMenuProps {
 export default function UserMenu({ user }: UserMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const menu = useExit(isOpen);
   const navigate = useNavigate();
   const ConfirmDialog = lazyConfirmDialog.useLazyMount(confirmSignOut, () => setConfirmSignOut(false));
 
@@ -67,8 +69,8 @@ export default function UserMenu({ user }: UserMenuProps) {
       </button>
 
       {/* Dropdown panel */}
-      {isOpen && (
-        <UserMenuPanel ariaLabel="User menu" onClose={close}>
+      {menu.mounted && (
+        <UserMenuPanel open={isOpen} ariaLabel="User menu" onClose={close}>
           <UserMenuProfileCard user={user} />
           <UserMenuAccountSection
             user={user}

@@ -150,6 +150,15 @@
   animation: dialog-in var(--duration-med) var(--ease-out) both;
 }
 
+/* Anchored menus, kept mounted by useExit. Set the origin to the trigger's side. */
+.menu-pop[data-state='open'] {
+  animation: dialog-in var(--duration-fast) var(--ease-out) both;
+}
+.menu-pop[data-state='closed'] {
+  animation: dialog-out var(--duration-fast) var(--ease-in) both;
+  pointer-events: none;
+}
+
 /* Inline field error: fade in while dropping 4 px. */
 @keyframes field-error-in {
   from {
