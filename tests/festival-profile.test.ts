@@ -16,7 +16,6 @@ function makeDeps(opts: { published?: boolean; existing?: any; orphan?: any; cou
     log: { info: mock.fn(), warn: mock.fn(), error: mock.fn() },
     getUserFestivalProfile: mock.fn(async () => opts.existing ?? null),
     getUserById: mock.fn(async () => (opts.user === undefined ? USER : opts.user)),
-    getProfiles: mock.fn(async () => []),
     createOpaqueId: (prefix: string) => `${prefix}-new`,
     emitter: { profileCreated },
     stores: {

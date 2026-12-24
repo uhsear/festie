@@ -120,9 +120,6 @@ function makeDeps(overrides: any = {}) {
       { id: 'user-2', username: 'bob', email: 'bob@test.com', createdAt: '2026-01-02', emailVerifiedAt: null },
     ]),
     getFestivals: mock.fn(async () => [{ id: 'f1', name: 'Bonnaroo', stages: [], days: [] }]),
-    getProfiles: mock.fn(async () => [
-      { id: 'p1', userId: 'user-1', festivalId: 'f1', picks: { s1: 'must' }, notes: {} },
-    ]),
     getUserById: mock.fn(async (id: any) => {
       if (id === 'user-1') return { id: 'user-1', username: 'admin', avatarKey: null };
       if (id === 'user-2') return { id: 'user-2', username: 'bob', avatarKey: null };
@@ -713,7 +710,6 @@ describe('routes/admin-metrics.js', () => {
     assert.match(status.text, /4321/);
     assert.match(status.text, /8765/);
     assert.equal(deps.getFestivals.mock.callCount(), 0);
-    assert.equal(deps.getProfiles.mock.callCount(), 0);
   });
 
   test('GET /internal/metrics-json returns 403 for non-localhost', async () => {
@@ -1829,7 +1825,6 @@ describe('routes/admin.js', () => {
     assert.deepEqual(res.body.data.stats, { users: 7, festivals: 4, profiles: 5, picks: 3 });
     assert.equal(deps.getUsers.mock.calls.length, 0);
     assert.equal(deps.getFestivals.mock.calls.length, 0);
-    assert.equal(deps.getProfiles.mock.calls.length, 0);
   });
 
   test('GET /dashboard names only the people in the recent activity', async () => {

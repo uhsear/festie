@@ -164,6 +164,30 @@ describe('mergeGuestPicks', () => {
     vi.mocked(api.get).mockReset();
   });
 
+  it('keeps a pick and a mark that another tab made while the merge was being sent', async () => {
+    const e1 = { state: 'open' as const };
+    useFestivalDataStore.setState({
+      currentFestival: { id: 'f1', lineup: [{ id: 'e1', name: 'Act' }, { id: 'e2', name: 'Act 2' }] } as never,
+      guestPicks: { f1: { s1: 'must' } },
+      guestInterests: { f1: { e1 } },
+    });
+    vi.mocked(api.post).mockResolvedValue(profile());
+    vi.mocked(api.get).mockResolvedValue([]);
+    // The maps another tab saved are parsed copies, so equal marks are not the same object.
+    vi.mocked(api.put).mockImplementation(async (_path, body) => {
+      if ('pickDeltas' in (body as object)) useFestivalDataStore.setState({ guestPicks: { f1: { s1: 'must', s2: 'maybe' } } });
+      else useFestivalDataStore.setState({ guestInterests: { f1: { e1: { ...e1 }, e2: { state: 'open' } } } });
+      return {};
+    });
+    await store().mergeGuestPicks();
+    expect(store().guestPicks).toEqual({ f1: { s2: 'maybe' } });
+    expect(store().guestInterests).toEqual({ f1: { e2: { state: 'open' } } });
+    useFestivalDataStore.setState({ guestInterests: {} });
+    vi.mocked(api.post).mockReset();
+    vi.mocked(api.put).mockReset();
+    vi.mocked(api.get).mockReset();
+  });
+
   it('does not PUT when nothing is added, but still clears', async () => {
     vi.mocked(api.post).mockResolvedValueOnce(profile({ s1: 'maybe' }));
     vi.mocked(api.get).mockResolvedValueOnce([]);

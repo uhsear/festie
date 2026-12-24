@@ -62,19 +62,13 @@ export default function CrewPlanTab({
 }: CrewPlanTabProps) {
   const styles = useStyles();
   const t = useTokens();
-  // Plan index: each chip scrolls its section label to the top of the Plan pane.
   const reduceMotion = useReduceMotion();
   const planScrollRef = useRef<ScrollViewInstance>(null);
   const keyboardInset = useKeyboardScrollInset(planScrollRef);
   const keptScroll = useKeptScroll(sectionPlaces, 'plan', (y) => planScrollRef.current?.scrollTo({ y, animated: false }));
-  const pollsRef = useRef<ViewInstance>(null);
   const packingRef = useRef<ViewInstance>(null);
-  const ridesRef = useRef<ViewInstance>(null);
-  const planIndex = ([
-    { key: 'polls', testID: 'plan-index-polls', label: 'Polls', count: openPollCount, suffix: 'open' },
-    { key: 'packing', testID: 'plan-index-packing', label: 'Packing', count: packingLeft, suffix: 'unclaimed' },
-    { key: 'rides', testID: 'plan-index-rides', label: 'Rides', count: rideCount, suffix: 'on the board' },
-  ] as const).filter(({ count }) => count > 0);
+  // Exactly one, not "at most one": a list that has not loaded must not hide the crew rows.
+  const solo = useCrewStore((s) => (s.crewMembers.length ? s.crewMembers : crew.members)?.length === 1);
   const sectionStatus = useCrewStore((s) => s.sectionStatus);
   const pollRows = useCrewStore((s) => s.polls.length);
   const packingRows = useCrewStore((s) => s.packingItems.length);
@@ -82,11 +76,13 @@ export default function CrewPlanTab({
   // The props above count open work, so 0 does not mean an empty list. An unfinished or failed load is not empty either.
   const hideSection = (key: 'polls' | 'packing' | 'rides', rows: number) =>
     readOnly && sectionStatus[key] === 'loaded' && rows === 0;
+  const nothingPlanned =
+    solo && hideSection('polls', pollRows) && hideSection('packing', packingRows) && hideSection('rides', rideRows);
   // A section stands in a column, so its place in the scroll body is measured when it is needed.
   // y is relative to the section: a form can open far above the Edit button that was tapped.
-  const scrollToForm = (key: 'polls' | 'packing' | 'rides', y: number) => {
+  const scrollToPackingForm = (y: number) => {
     const body = planScrollRef.current?.getInnerViewRef();
-    const section = { polls: pollsRef, packing: packingRef, rides: ridesRef }[key].current;
+    const section = packingRef.current;
     if (!body || !section) return;
     keptScroll.release();
     section.measureLayout(body, (_x, top) =>
@@ -96,7 +92,7 @@ export default function CrewPlanTab({
   const router = useRouter();
   // The top picks card reads the crew of the selected festival and would open that crew over this one.
   const crewFits = useCurrentFestivalCrew() !== null;
-  const planRow = (
+  const planRow = solo ? null : (
     <AppPressable
       testID="crew-action-plan"
       style={styles.overlapToggle}
@@ -113,41 +109,25 @@ export default function CrewPlanTab({
   );
   const left = (
     <>
-      {planIndex.length >= 2 ? (
-        <View style={styles.planIndexRow}>
-          {planIndex.map(({ key, testID, label, count, suffix }) => (
-            <AppPressable
-              key={key}
-              testID={testID}
-              style={styles.planIndexChip}
-              onPress={() => scrollToForm(key, 0)}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel={`Jump to ${label}, ${count} ${suffix}`}
-            >
-              <Text style={styles.overlapToggleText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>{label}</Text>
-              <CountBadge>{count}</CountBadge>
-            </AppPressable>
-          ))}
-        </View>
-      ) : null}
-
+      {nothingPlanned ? <Text style={styles.emptyLine}>Nothing was planned here.</Text> : null}
       {readOnly && crewFits ? <CrewTopPicksCard fallback={planRow} /> : planRow}
 
       {/* Full side-by-side compare matrix (members × sets). */}
-      <AppPressable
-        testID="crew-action-compare-grid"
-        style={styles.overlapToggle}
-        onPress={() => router.push('/crew-compare')}
-        activeOpacity={0.8}
-        accessibilityRole="button"
-        accessibilityLabel="Compare schedules"
-        accessibilityHint="Opens every member side by side"
-      >
-        <Ionicons name="grid-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-        <Text style={styles.overlapToggleText}>Compare schedules</Text>
-        <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-      </AppPressable>
+      {solo ? null : (
+        <AppPressable
+          testID="crew-action-compare-grid"
+          style={styles.overlapToggle}
+          onPress={() => router.push('/crew-compare')}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel="Compare schedules"
+          accessibilityHint="Opens every member side by side"
+        >
+          <Ionicons name="grid-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+          <Text style={styles.overlapToggleText}>Compare schedules</Text>
+          <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+        </AppPressable>
+      )}
 
       {/* P2P plan handoff — discoverable from the Plan cluster so users
           find it before they need it. QR / SMS works with no signal. */}
@@ -171,24 +151,23 @@ export default function CrewPlanTab({
       )}
 
       {hideSection('polls', pollRows) ? null : (
-        <View ref={pollsRef}>
-          <CrewPolls
-            crewId={crew.id}
-            currentUserId={user.id}
-            isOwner={isOwner && !readOnly}
-            heading={
-              <View style={styles.sectionHeadTitle}>
-                <SectionLabel style={styles.sectionLabelFlush}>Polls</SectionLabel>
-                {openPollCount > 0 ? (
-                  <CountBadge accessible accessibilityLabel={`${openPollCount} open ${openPollCount === 1 ? 'poll' : 'polls'}`}>
-                    {openPollCount}
-                  </CountBadge>
-                ) : null}
-              </View>
-            }
-            onFormShown={(y) => scrollToForm('polls', y)}
-          />
-        </View>
+        // The key keeps a closed draft from turning up in the next crew.
+        <CrewPolls
+          key={crew.id}
+          crewId={crew.id}
+          currentUserId={user.id}
+          isOwner={isOwner && !readOnly}
+          heading={
+            <View style={styles.sectionHeadTitle}>
+              <SectionLabel style={styles.sectionLabelFlush}>Polls</SectionLabel>
+              {openPollCount > 0 ? (
+                <CountBadge accessible accessibilityLabel={`${openPollCount} open ${openPollCount === 1 ? 'poll' : 'polls'}`}>
+                  {openPollCount}
+                </CountBadge>
+              ) : null}
+            </View>
+          }
+        />
       )}
     </>
   );
@@ -212,29 +191,27 @@ export default function CrewPlanTab({
               </CountBadge>
             ) : null}
           </View>
-          <CrewPacking crewId={crew.id} currentUserId={user.id} isOwner={isOwner && !readOnly} onFormShown={(y) => scrollToForm('packing', y)} />
+          <CrewPacking crewId={crew.id} currentUserId={user.id} isOwner={isOwner && !readOnly} onFormShown={scrollToPackingForm} />
         </View>
       )}
 
       {hideSection('rides', rideRows) ? null : (
-        <View ref={ridesRef}>
-          <CrewRides
-            crewId={crew.id}
-            currentUserId={user.id}
-            isOwner={isOwner && !readOnly}
-            heading={
-              <View style={styles.sectionHeadTitle}>
-                <SectionLabel style={styles.sectionLabelFlush}>Rides</SectionLabel>
-                {rideCount > 0 ? (
-                  <CountBadge accessible accessibilityLabel={`${rideCount} ${rideCount === 1 ? 'ride' : 'rides'} on the board`}>
-                    {rideCount}
-                  </CountBadge>
-                ) : null}
-              </View>
-            }
-            onFormShown={(y) => scrollToForm('rides', y)}
-          />
-        </View>
+        <CrewRides
+          key={crew.id}
+          crewId={crew.id}
+          currentUserId={user.id}
+          isOwner={isOwner && !readOnly}
+          heading={
+            <View style={styles.sectionHeadTitle}>
+              <SectionLabel style={styles.sectionLabelFlush}>Rides</SectionLabel>
+              {rideCount > 0 ? (
+                <CountBadge accessible accessibilityLabel={`${rideCount} ${rideCount === 1 ? 'ride' : 'rides'} on the board`}>
+                  {rideCount}
+                </CountBadge>
+              ) : null}
+            </View>
+          }
+        />
       )}
     </>
   );

@@ -29,12 +29,32 @@ describe('web and mobile posters share one structure', () => {
     });
   }
 
-  it('frames both draw the festival band, the lockup and the layout y positions', () => {
+  it('frames both draw one flag in the festival colour, the lockup and the layout y positions', () => {
     for (const src of [read(PAIRS[0][1]), read(PAIRS[0][2])]) {
       expect(src).toContain('posterBand(festivalName)');
+      expect(src).toMatch(/const CLOTH_PATH = clothPath\((POSTER\.)?cloth\);/);
+      expect(src).toContain('fill={colour} d={CLOTH_PATH}');
+      expect(src).toContain('height={cloth.y + cloth.foot}');
       expect(src).toMatch(/<PosterLockup height=\{(layout|L)\.markSize\} \/>/);
-      for (const key of ['headerTop', 'headerHeight', 'bodyTop', 'footerHeight']) expect(src).toContain(key);
+      for (const key of ['kickerTop', 'bodyTop', 'bodyWidth', 'footerBottom', 'festivalChars']) expect(src).toContain(key);
     }
+    for (const src of [read(PAIRS[1][1]), read(PAIRS[1][2])]) {
+      for (const key of ['dominantTop', 'dominantHeight', 'labelTop', 'titleWidth']) expect(src).toContain(key);
+    }
+  });
+
+  it('frames both cut a long handle and keep the dates whole', () => {
+    const [web, mobile] = [read(PAIRS[0][1]), read(PAIRS[0][2])];
+    for (const src of [web, mobile]) expect(src).toContain('byline.slice(handle?.length ?? 0)');
+    expect(web).toContain('<span style={{ minWidth: 0, ...oneLine }}>{handle}</span>');
+    expect(mobile).toMatch(/style=\{\[s\.byline, s\.handle\]\} numberOfLines=\{1\}>\{handle\}/);
+    expect(mobile).toContain('handle: { flexShrink: 1 }');
+    for (const app of ['web/src/routes/wrap.tsx', 'mobile/app/wrap.tsx']) expect(read(app)).toContain('handle={handle}');
+  });
+
+  it('memory cards both give the act and stage two lines', () => {
+    expect(read(PAIRS[2][1])).toMatch(/clampLines\(2\) \}\}>\{card\.quote\.by\}/);
+    expect(read(PAIRS[2][2])).toMatch(/numberOfLines=\{2\}>\{card\.quote\.by\}/);
   });
 
   it('card posters cap rows at layout.maxRows and size the dominant object from POSTER.dominantSize', () => {
@@ -81,7 +101,10 @@ describe('web and mobile posters share one structure', () => {
     }
   });
 
-  it('both frames place the lockup in the header box, from the same headerTop and padding', () => {
-    for (const src of [read(PAIRS[0][1]), read(PAIRS[0][2])]) expect(src).toMatch(/top: (layout|L)\.headerTop, left: padding/);
+  it('both frames place the lockup in the footer box, from the same left edge and bottom', () => {
+    for (const src of [read(PAIRS[0][1]), read(PAIRS[0][2])]) {
+      expect(src).toMatch(/left: (layout|L)\.left, bottom: (layout|L)\.footerBottom/);
+      expect(src.indexOf('<PosterLockup')).toBeGreaterThan(src.indexOf('{children}'));
+    }
   });
 });

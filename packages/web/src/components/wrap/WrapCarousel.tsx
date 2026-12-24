@@ -12,6 +12,7 @@ interface Props {
   cards: WrapCard[];
   festivalName: string;
   byline: string | null;
+  handle?: string | null;
   sharing: boolean;
   /** Called with the current card's unscaled 1080x1920 node and its index. */
   onShare: (node: HTMLElement, index: number) => void;
@@ -42,7 +43,7 @@ export const desktopPosterWidth = (viewportHeight: number) =>
 const cardTitle = (card: WrapCard) => `${card.kicker.charAt(0)}${card.kicker.slice(1).toLowerCase()}`;
 
 /** Swipeable row of Wrap cards, each a scaled preview of its 1080x1920 poster. */
-export default function WrapCarousel({ cards, festivalName, byline, sharing, onShare }: Props) {
+export default function WrapCarousel({ cards, festivalName, byline, handle, sharing, onShare }: Props) {
   const reduceMotion = useReducedMotion();
   const listRef = useRef<HTMLDivElement>(null);
   const [rawIndex, setIndex] = useState(0);
@@ -139,7 +140,7 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
                 width={layout.width}
                 label={wrapCardShareText(card, festivalName).replace(/\n/g, '. ')}
               >
-                <WrapCardPoster card={card} festivalName={festivalName} byline={byline} />
+                <WrapCardPoster card={card} festivalName={festivalName} byline={byline} handle={handle} />
               </PosterPreview>
             </div>
           ))}

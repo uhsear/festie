@@ -67,7 +67,7 @@ describe('SetDeepLink', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(<SetDeepLink />);
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/', replace: true }));
-    expect(mockToast).toHaveBeenCalledWith('That set link is no longer available.', 'info');
+    expect(mockToast).toHaveBeenCalledWith('That set is no longer available.', 'info');
   });
 
   it('shows an offline message with retry, and does not redirect, on a network error', async () => {
@@ -142,7 +142,7 @@ describe('SetDeepLink', () => {
     render(<SetDeepLink />);
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/', replace: true }));
     expect(festivalState.selectFestival).not.toHaveBeenCalled();
-    expect(mockToast).toHaveBeenCalledWith('That set link is no longer available.', 'info');
+    expect(mockToast).toHaveBeenCalledWith('That set is no longer available.', 'info');
   });
 
   it('asks for the festival list through the shared load, not its own request', async () => {

@@ -25,15 +25,14 @@ import { isInFlight } from '@festie/shared/utils/inFlightRows';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { useFormShown } from '../hooks/useFormShown';
 import { useUndoableRemove } from '../hooks/useUndoableRemove';
 import AppPressable from './AppPressable';
 import TextField from './TextField';
 import RowActions from './RowActions';
 import Button from './Button';
-import EmptyState from './EmptyState';
 import CrewSyncMarker from './CrewSyncMarker';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
+import CrewFormSheet from './crew/CrewFormSheet';
 import { useStyles as useCrewStyles } from './crew/styles';
 import { crewFormStyles } from './crew/formStyles';
 import { festivalForCrew } from '../lib/crewFestival';
@@ -44,6 +43,18 @@ const DIRECTIONS: { value: Direction; label: string }[] = [
   { value: 'to_festival', label: 'To the festival' },
   { value: 'home', label: 'Heading home' },
 ];
+
+type RideForm = ReturnType<typeof rideFormFrom>;
+const EMPTY_RIDE: RideForm = {
+  driver: '',
+  direction: 'to_festival',
+  day: '',
+  time: '',
+  seats: '',
+  departFrom: '',
+  departAt: '',
+  note: '',
+};
 
 /** `HH:MM` as a Date on an arbitrary day, for the native picker's `value`. */
 function timeToDate(time: string): Date {
@@ -62,8 +73,6 @@ interface CrewRidesProps {
   isOwner: boolean;
   /** The section title. It stands here so the add button can share its row. */
   heading?: ReactNode;
-  /** Called with the form's y offset when it opens, so the parent can scroll to it. */
-  onFormShown?: (y: number) => void;
 }
 
 /**
@@ -74,7 +83,7 @@ interface CrewRidesProps {
  * where they're leaving from and when (festival time). Members take or leave a
  * seat; the poster or the owner edits the ride. The screen owns loading.
  */
-export default function CrewRides({ crewId, currentUserId, isOwner, heading, onFormShown }: CrewRidesProps) {
+export default function CrewRides({ crewId, currentUserId, isOwner, heading }: CrewRidesProps) {
   const t = useTokens();
   const pickerTheme = useUIStore((s) => s.theme) === 'daylight' ? 'light' : 'dark';
   const styles = useStyles();
@@ -112,7 +121,6 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading, onF
   const crewArchived = useFestivalArchivedById(activeCrew?.festivalId ?? currentFestival?.id);
   const readOnly = useFestivalReadOnly() && crewArchived !== false;
   const [showForm, setShowForm] = useState(false);
-  const onFormLayout = useFormShown(showForm, onFormShown);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [direction, setDirection] = useState<Direction>('to_festival');
   const [dayDate, setDayDate] = useState('');
@@ -131,30 +139,13 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading, onF
   const atRef = useRef<TextInputInstance>(null);
   const noteRef = useRef<TextInputInstance>(null);
 
-  const reset = () => {
-    setDriver('');
-    setSeats('');
-    setDepartFrom('');
-    setDepartAt('');
-    setNote('');
-    setDirection('to_festival');
-    setDayDate('');
-    setTime('');
-    setShowIosTime(false);
-    setEditingId(null);
-    setShowForm(false);
-  };
+  const fields: RideForm = { driver, direction, day: dayDate, time, seats, departFrom, departAt, note };
+  // A new ride closed without saving. The add button opens it again, and an edit in between leaves it alone.
+  const [draft, setDraft] = useState<RideForm | null>(null);
 
-  const openCreate = () => {
-    reset();
-    setDriver(myName);
-    setShowForm(true);
-  };
-
-  const openEdit = (offer: CrewRideOffer) => {
-    const form = rideFormFrom(offer, timeZone);
+  const openForm = (form: RideForm, id: string | null) => {
     setShowIosTime(false);
-    setEditingId(offer.id);
+    setEditingId(id);
     setDriver(form.driver);
     setDirection(form.direction);
     setDayDate(form.day);
@@ -166,8 +157,20 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading, onF
     setShowForm(true);
   };
 
+  const openCreate = () => {
+    openForm(draft ?? { ...EMPTY_RIDE, driver: myName }, null);
+    setDraft(null);
+  };
+
+  const closeForm = () => {
+    // A save that lands later would leave the posted ride behind as a draft.
+    if (createBusy) return;
+    if (!editingId) setDraft(fields);
+    setShowForm(false);
+  };
+
   const request = rideFormRequest(
-    { driver, direction, day: dayDate, time, seats, departFrom, departAt, note },
+    fields,
     { hasFrame, timeZone, savedDepartTime: offers.find((o) => o.id === editingId)?.depart_time },
   );
   const canCreate = request !== null;
@@ -196,7 +199,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading, onF
       // Queued offline: never celebrate it as sent.
       if (isPending(saved)) AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
       else haptics.success();
-      reset();
+      setShowForm(false);
     } catch {
       // Error surfaced via the crew store.
     } finally {
@@ -238,20 +241,25 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading, onF
       </View>
       {readOnly ? (
         <Text style={styles.fieldLabel}>{crewFormCopy.readOnly}</Text>
-      ) : showForm ? (
-        <View style={styles.formBox} onLayout={onFormLayout}>
-          <View style={styles.formHeader}>
-            <Text style={styles.formTitle}>{editingId ? 'Edit ride' : 'New ride'}</Text>
-            <AppPressable
-              onPress={reset}
-              style={styles.iconButton}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel ride form"
-            >
-              <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-            </AppPressable>
-          </View>
+      ) : (
+        <CrewFormSheet
+          visible={showForm}
+          title={editingId ? 'Edit ride' : 'New ride'}
+          onClose={closeForm}
+          footer={
+            <>
+              <Button
+                label={editingId ? 'Save ride' : 'Post ride'}
+                loading={createBusy}
+                loadingLabel={editingId ? 'Saving…' : 'Posting…'}
+                disabled={!canCreate}
+                onPress={handleSubmit}
+                accessibilityLabel={editingId ? 'Save ride' : 'Post ride'}
+              />
+              {!canCreate ? <Text style={styles.fieldLabel}>{crewFormCopy.ride.needsOneField}</Text> : null}
+            </>
+          }
+        >
           <Text style={styles.fieldLabel}>Driver</Text>
           <TextField
             style={styles.inputFlush}
@@ -390,17 +398,8 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading, onF
             onSubmitEditing={handleSubmit}
             accessibilityLabel="Note"
           />
-          <Button
-            label={editingId ? 'Save ride' : 'Post ride'}
-            loading={createBusy}
-            loadingLabel={editingId ? 'Saving…' : 'Posting…'}
-            disabled={!canCreate}
-            onPress={handleSubmit}
-            accessibilityLabel={editingId ? 'Save ride' : 'Post ride'}
-          />
-          {!canCreate ? <Text style={styles.fieldLabel}>{crewFormCopy.ride.needsOneField}</Text> : null}
-        </View>
-      ) : null}
+        </CrewFormSheet>
+      )}
 
       {visibleOffers.length === 0 && status !== 'loaded' ? (
         <CrewSectionPlaceholder
@@ -409,11 +408,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading, onF
           onRetry={() => void loadRides(crewId).catch(() => {})}
         />
       ) : visibleOffers.length === 0 ? (
-        <EmptyState
-          illustration="emptyList"
-          title="No rides yet"
-          message="Offer a ride so the crew can take a seat."
-        />
+        <Text style={styles.fieldLabel}>No rides yet.</Text>
       ) : (
         visibleOffers.map((offer) => {
           // A queued create has no server id yet, so it cannot be edited or removed.
@@ -477,7 +472,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading, onF
                 <RowActions
                   name={title}
                   actions={[{ key: 'edit', label: 'Edit' }, { key: 'remove', label: 'Remove', destructive: true }]}
-                  onSelect={(key) => (key === 'edit' ? openEdit(offer) : handleDelete(offer))}
+                  onSelect={(key) => (key === 'edit' ? openForm(rideFormFrom(offer, timeZone), offer.id) : handleDelete(offer))}
                   disabled={isInFlight(offer)}
                 />
               ) : null}

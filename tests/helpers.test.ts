@@ -182,6 +182,7 @@ describe('helpers/sanitize: redactInviteCodePath', () => {
     assert.equal(redactInviteCodePath('/api/v1/crews/join/ABC123'), '/api/v1/crews/join/:code');
     assert.equal(redactInviteCodePath('/join/ABC123'), '/join/:code');
     assert.equal(redactInviteCodePath('/join-preview/ABC123'), '/join-preview/:code');
+    assert.equal(redactInviteCodePath('/join/ABC123/og.png'), '/join/:code/og.png');
   });
 
   it('redacts regardless of letter case', () => {

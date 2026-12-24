@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { WrapCaughtSet, WrapFestival, WrapPlannedSet, WrapRatedSet, WrapResponse } from '../types/wrap';
-import { artistOf, buildWrapCards, historyFacts, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, wrapByline } from './wrap';
+import type { WrapCard, WrapCaughtSet, WrapFestival, WrapPlannedSet, WrapRatedSet, WrapResponse } from '../types/wrap';
+import { artistOf, buildWrapCards, historyFacts, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, wrapByline, wrapPosterKicker } from './wrap';
 
 const festival: WrapFestival = {
   id: 'f1',
@@ -124,6 +124,19 @@ describe('buildWrapCards', () => {
     const w = wrap({ planned: [planned({ setId: 'a', priority: 'must' }), planned({ setId: 'b', priority: 'must', stageId: 'st2' }), planned({ setId: 'c', priority: 'must', stageId: 'st3' })] });
     const rows = buildWrapCards(w, [{ id: 'st1', color: '#ff00aa' }, { id: 'st3', color: 'red; x' }]).find((c) => c.kind === 'plan')!.rows!;
     expect(rows.map((r) => r.stageColor)).toEqual(['#ff00aa', undefined, undefined]);
+  });
+
+  it('puts the stage colour on the summary rows too, rated or planned', () => {
+    const colours = [{ id: 'st1', color: '#ff00aa' }];
+    const summaryRow = (w: WrapResponse) => buildWrapCards(w, colours).find((c) => c.kind === 'summary')!.rows![0]!.stageColor;
+    expect(summaryRow(wrap({ topSets: [rated({ setId: 'a', rating: 5 })] }))).toBe('#ff00aa');
+    expect(summaryRow(wrap({ planned: [planned({ setId: 'a', priority: 'must' })] }))).toBe('#ff00aa');
+  });
+
+  it('names the picture in plain words and leaves the card kicker alone', () => {
+    expect(['top', 'crew', 'plan', 'clash', 'memory', 'summary'].map((k) => wrapPosterKicker(k as WrapCard['kind']))).toEqual([
+      'My top sets', 'My crew', 'My festival', 'My festival', 'My festival', 'My festival',
+    ]);
   });
 
   it('words the shared card like the page and keeps 0.0 hours off the poster', () => {

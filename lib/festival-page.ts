@@ -144,8 +144,8 @@ export const LEGAL_NAV_CSS = `    .fp-legal { margin-top: 0.5rem; display: flex;
 
 // Page-specific rules only: colours, fonts and the CTA come from lib/design-css.ts, the lockup from lib/brand-html.ts.
 // @media print: paper is white, so it drops the theme colours and prints the lineup open where the browser supports it.
-// The last @media (min-width: 900px): phones fold the lineup under "Full lineup"; wide screens show it open where the
-// browser supports this, and others keep the toggle.
+// The last @media (min-width: 900px): the lineup is open by default and phones can collapse it with "Full lineup"; wide
+// screens drop the toggle and keep it open where the browser supports this; other browsers keep the toggle.
 const PAGE_STYLE = `
     h1, h2, p, ul { margin: 0; }
     ul { padding: 0; }

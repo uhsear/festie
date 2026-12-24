@@ -162,7 +162,6 @@ export default function createAccountRoutes(deps: RouteDeps) {
         const updatedUser = await commitAvatar(req.user.userId, processed, deps);
 
         if (!updatedUser) return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
-        deps.invalidateUserCache();
         announceIdentity(updatedUser, io);
         setNoStore(res);
         return sendSuccess(res, { user: serializePublicUser(updatedUser) });

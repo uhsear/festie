@@ -86,7 +86,9 @@ export function renderInviteJoinPage({
       <p class="iv-small">Adds the festival dates and this invite to your calendar.</p>
 `
     : '';
-  const imageUrl = escapeHtml(`${origin}/og-image.png`);
+  // A full crew keeps the site picture: the invite picture says the crew saved a spot.
+  const imageUrl = escapeHtml(isFull ? `${origin}/og-image.png` : `${origin}/join/${code}/og.png`);
+  const imageAlt = isFull ? 'Festie' : `${crewName} saved you a spot${festivalName ? ` at ${festivalName}` : ''}`;
   const faces = memberInitials.length
     ? `<span class="iv-faces" aria-hidden="true">${memberInitials.map((initial) => `<span class="iv-face">${escapeHtml(initial)}</span>`).join('')}</span>`
     : '';
@@ -123,7 +125,7 @@ ${pageHead({
   <meta property="og:image" content="${imageUrl}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Festie">
+  <meta property="og:image:alt" content="${escapeHtml(imageAlt)}">
   <meta property="og:site_name" content="Festie">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="${imageUrl}">`,

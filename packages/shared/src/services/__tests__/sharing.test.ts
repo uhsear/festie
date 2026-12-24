@@ -1,11 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../api', () => ({ api: { post: vi.fn(), get: vi.fn() } }));
+vi.mock('../api', () => {
+  class ApiClientError extends Error {
+    constructor(
+      message: string,
+      public status: number,
+      public code?: string,
+    ) {
+      super(message);
+    }
+  }
+  return { api: { post: vi.fn(), get: vi.fn(), put: vi.fn() }, ApiClientError, getApiBase: () => '/api/v1', randomId: () => 'fresh-key' };
+});
 
 import { api } from '../api';
 import { useAuthStore } from '../../stores/authStore';
 import { useCrewStore } from '../../stores/crewStore';
 import { useLiveLocationStore } from '../../stores/liveLocationStore';
+import { useUIStore } from '../../stores/uiStore';
+import { getStorage } from '../../platform/storage';
+import { drainQueue } from '../offlineQueue';
+import { OFFLINE_FAILED_KEY, OFFLINE_QUEUE_KEY } from '../offlineQueueKeys';
+import { registerOfflineQueue } from '../offlineQueueRegistry';
 import {
   fetchShareLink,
   fetchCalendarLinks,
@@ -111,5 +127,89 @@ describe('stopAllSharing', () => {
     await expect(stopAllSharing()).rejects.toThrow('nope');
     expect(endShare).toHaveBeenCalledWith('user');
     expect(useCrewStore.getState().crewStatuses[0]!.latitude).toBe(28.5);
+  });
+
+  describe('with crew statuses that did not reach the server', () => {
+    const body = { status: 'lost', note: 'by the gate', capturedAt: '2026-12-05T20:00:00.000Z' };
+    const position = { lat: 1, lng: 2, capturedAt: '2026-12-05T19:00:00.000Z' };
+    const queuedAt = Date.now();
+    const lost = (crew: string) => ({
+      clientId: `PUT:/crews/${crew}/status:status-${crew}-u1`,
+      idempotencyKey: `key-${crew}`,
+      maybeSent: true,
+      url: `/crews/${crew}/status`,
+      method: 'PUT',
+      label: 'Update my crew status',
+      body: { ...body, position },
+      createdAt: queuedAt,
+    });
+    const failed = (crew: string) => ({ ...lost(crew), error: 'x', at: 1 });
+    // A changed body needs its own key: the server can hold an answer under the old one.
+    const stripped = { body, idempotencyKey: 'fresh-key', maybeSent: false };
+    const others = [
+      { ...lost('c3'), body },
+      { ...lost('c1'), clientId: 'POST:/crews/c1/meeting-points:x', url: '/crews/c1/meeting-points', method: 'POST', body: { label: 'Gate', position } },
+    ];
+    const read = (key: string) => JSON.parse((getStorage().getItem(key) as string | null) ?? '[]');
+    const save = (key: string, value: unknown) => getStorage().setItem(key, JSON.stringify(value));
+
+    beforeEach(() => {
+      vi.mocked(api.put).mockReset();
+      post.mockResolvedValue({ user: { id: 'u1' }, clearedStatusLocations: 0 });
+      save(OFFLINE_QUEUE_KEY, []);
+      save(OFFLINE_FAILED_KEY, []);
+      useUIStore.setState({ offlineMode: false, failedSync: [] });
+    });
+
+    it('takes the position out of every queued one before the POST, and keeps the status and other writes', async () => {
+      const queue = [lost('c1'), lost('c2'), ...others];
+      save(OFFLINE_QUEUE_KEY, queue);
+      let atPost: unknown;
+      post.mockImplementation(async () => {
+        atPost = read(OFFLINE_QUEUE_KEY);
+        throw new Error('no signal');
+      });
+      await expect(stopAllSharing()).rejects.toThrow('no signal');
+      expect(atPost).toEqual([{ ...queue[0], ...stripped }, { ...queue[1], ...stripped }, ...others]);
+    });
+
+    it('takes the position out of every failed one, in the list and in storage', async () => {
+      const rows = [failed('c1'), { ...others[1]!, error: 'x', at: 1 }];
+      useUIStore.setState({ failedSync: rows });
+      // The c2 row is in storage only: another tab saved it, or the list is not loaded yet.
+      save(OFFLINE_FAILED_KEY, [...rows, failed('c2')]);
+      await stopAllSharing();
+      expect(useUIStore.getState().failedSync).toEqual([{ ...rows[0], ...stripped }, rows[1]]);
+      expect(read(OFFLINE_FAILED_KEY)).toEqual([{ ...rows[0], ...stripped }, rows[1], { ...failed('c2'), ...stripped }]);
+    });
+
+    it('does not list the position as failed when the write on the wire is refused after the stop', async () => {
+      save(OFFLINE_QUEUE_KEY, [lost('c1')]);
+      let refuse!: (err: unknown) => void;
+      vi.mocked(api.put).mockReturnValue(new Promise((_resolve, reject) => { refuse = reject; }));
+      const drain = drainQueue();
+      await vi.waitFor(() => expect(api.put).toHaveBeenCalled());
+      await stopAllSharing();
+      refuse(Object.assign(new Error('nope'), { status: 409 }));
+      await drain;
+      expect(useUIStore.getState().failedSync).toEqual([]);
+      expect(read(OFFLINE_QUEUE_KEY)).toEqual([expect.objectContaining(stripped)]);
+    });
+
+    it('still cleans the failed list and sends the POST when the queue rewrite throws, and logs the error', async () => {
+      const broken = new Error('storage is broken');
+      const unregister = registerOfflineQueue({ queueMutation: vi.fn(), processQueue: vi.fn(), discard: vi.fn(), rewrite: vi.fn().mockRejectedValue(broken) });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      useUIStore.setState({ failedSync: [failed('c1')] });
+      try {
+        await stopAllSharing();
+        expect(post).toHaveBeenCalledWith('/account/stop-sharing', {});
+        expect(warn).toHaveBeenCalledWith(expect.any(String), broken);
+        expect(useUIStore.getState().failedSync).toEqual([expect.objectContaining(stripped)]);
+      } finally {
+        warn.mockRestore();
+        unregister();
+      }
+    });
   });
 });

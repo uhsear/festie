@@ -4,7 +4,7 @@ import { crewCopy } from '@festie/shared/utils/crewManage';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
-import { Flag, X } from 'lucide-react';
+import { Flag, Plus, X } from 'lucide-react';
 import { inputBase } from '../../lib/styles';
 
 // Server caps: totem_name ≤ 40, totem_emoji ≤ 16 (see CreateCrewRequest /
@@ -134,32 +134,39 @@ export default function CrewTotemCard({ crewId, totemName, totemEmoji, isOwner, 
     );
   }
 
+  if (!hasTotem) {
+    return (
+      <div>
+        <Button
+          ref={cardRef}
+          type="button"
+          variant="secondary"
+          onClick={() => setEditing(true)}
+          data-testid="crew-totem-card"
+          className="w-full"
+        >
+          <Plus className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
+          {crewCopy.addTotem}
+        </Button>
+        <p className="text-xs text-text-muted mt-1 px-2 text-center">{crewCopy.totemExplainer}</p>
+      </div>
+    );
+  }
+
   const body = (
     <div className="flex items-center gap-3">
-      {hasTotem ? (
-        <>
-          <span className="text-2xl leading-none flex-shrink-0" aria-hidden="true">
-            {totemEmoji || <Flag className="w-6 h-6" />}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="type-caption text-text-muted leading-none">
-              Find your crew
-            </p>
-            <p className="text-sm font-bold text-text-primary truncate mt-0.5">{totemName || 'Our totem'}</p>
-          </div>
-        </>
-      ) : (
-        <>
-          <Flag className="w-4 h-4 flex-shrink-0 text-text-muted" aria-hidden="true" />
-          <div className="min-w-0 flex-1">
-            <span className="text-xs text-text-secondary">{crewCopy.addTotem}</span>
-            <p className="text-xs text-text-muted mt-0.5">{crewCopy.totemExplainer}</p>
-          </div>
-        </>
-      )}
+      <span className="text-2xl leading-none flex-shrink-0" aria-hidden="true">
+        {totemEmoji || <Flag className="w-6 h-6" />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="type-caption text-text-muted leading-none">
+          Find your crew
+        </p>
+        <p className="text-sm font-bold text-text-primary truncate mt-0.5">{totemName || 'Our totem'}</p>
+      </div>
     </div>
   );
-  const frame = `w-full py-2 px-3 min-h-11 rounded-xl bg-bg-card border text-left ${hasTotem ? 'border-accent-aqua/40' : 'border-dashed border-border'}`;
+  const frame = 'w-full py-2 px-3 min-h-11 rounded-xl bg-bg-card border border-accent-aqua/40 text-left';
 
   // Static info is not a control: a disabled button would read as "dimmed, button".
   if (!isOwner) {
@@ -176,7 +183,7 @@ export default function CrewTotemCard({ crewId, totemName, totemEmoji, isOwner, 
       type="button"
       onClick={() => setEditing(true)}
       data-testid="crew-totem-card"
-      className={`${frame} transition-colors cursor-pointer ${hasTotem ? '' : 'hover:border-border-light'}`}
+      className={`${frame} transition-colors cursor-pointer`}
     >
       {body}
     </button>

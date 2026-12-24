@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import ScreenHeader from '../ScreenHeader';
-import LoadErrorState from '../LoadErrorState';
+import CrewStatusBody from './CrewStatusBody';
 
 import { useStyles } from './styles';
 
@@ -14,11 +14,7 @@ export default function CrewJoiningState({ tabBodyStyle }: CrewJoiningStateProps
   return (
   <View style={[styles.screen, tabBodyStyle]} testID="crew-screen">
     <ScreenHeader title="Crew" icon="people" />
-    <LoadErrorState
-      illustration="offline"
-      title="Joining when you're back online"
-      message="Your join is saved on this device. The crew opens once you reconnect."
-    />
+    <CrewStatusBody status="joining" />
   </View>
   );
 }

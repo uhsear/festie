@@ -78,6 +78,7 @@ export function resetAllStores(): void {
     lastSavedAt: null,
     guestPicks: {},
     guestInterests: {},
+    guestMapsFromOtherTab: false,
   });
   useFestivalUIStore.setState({
     selectedDay: 0,

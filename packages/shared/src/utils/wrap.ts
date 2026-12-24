@@ -166,6 +166,12 @@ function distinctCount(values: Array<string | number | null>): number {
   return new Set(values.filter((v) => v != null)).size;
 }
 
+/** The line above the big number on the share picture. `kicker` stays the card's name on screen and in the share text. */
+export function wrapPosterKicker(kind: WrapCard['kind']): string {
+  if (kind === 'top') return 'My top sets';
+  return kind === 'crew' ? 'My crew' : 'My festival';
+}
+
 const COLOR = /^#[0-9a-fA-F]{3,8}$/;
 
 /** `stageList` supplies the rail colour of each row; a row whose stage is unknown gets none and the poster draws the neutral rail. */
@@ -271,7 +277,10 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
       { label: 'Stages', value: String(stageCount) },
       { label: 'Days', value: String(dayCount) },
     ],
-    rows: topSets.length > 0 ? topSets.slice(0, 3).map((s) => ratedRow(s, days)) : mustSees.slice(0, 3).map((s) => plannedRow(s, days)),
+    rows:
+      topSets.length > 0
+        ? topSets.slice(0, 3).map((s) => withStage(s, ratedRow(s, days)))
+        : mustSees.slice(0, 3).map((s) => withStage(s, plannedRow(s, days))),
   });
   return cards;
 }

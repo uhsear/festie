@@ -1,6 +1,8 @@
 import { useCallback, useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useFestivalStore, useFestivalDataStore, selectMyPicks } from '../stores/festivalStore';
-import type { PickSyncEntry } from '../stores/festivalDataStore';
+import type { FestivalDataState, PickSyncEntry } from '../stores/festivalDataStore';
+import { useModerationStore } from '../stores/moderationStore';
 import { Priority, SavePickRequest, SaveNoteRequest, SaveReminderRequest } from '../types';
 import { useUnblockedProfiles } from './useCrew';
 
@@ -60,20 +62,36 @@ export function useMyReminder(setId: string): number | undefined {
 
 /**
  * Crew mates' picks of one set, as `usePicks().getOtherPicks(setId)` returns them. A card reads this
- * itself, so a list does not rebuild every row's `getOtherPicks` when the roster changes.
+ * itself, and re-renders only when this set's own answer changes, not on every crew mate's pick.
  */
 export function useOtherPicks(setId: string): Array<{ profileId: string; priority: Priority; name?: string }> {
   const currentProfileId = useFestivalStore((state) => state.currentProfile?.id);
-  const allProfiles = useUnblockedProfiles();
+  const blockedUserIds = useModerationStore((state) => state.blockedUserIds);
+  // Flat [profileId, priority, name, ...], which useShallow can compare.
+  const selectPicks = useMemo(() => {
+    // Every mounted card runs this on every store write, so it scans the roster only when the roster changed.
+    let scanned: FestivalDataState['allProfiles'] | null = null;
+    let flat: Array<string | undefined> = [];
+    return ({ allProfiles }: FestivalDataState) => {
+      if (!currentProfileId || allProfiles === scanned) return flat;
+      scanned = allProfiles;
+      flat = allProfiles.flatMap((p) => {
+        const priority = p.picks?.[setId];
+        if (!priority || p.id === currentProfileId || blockedUserIds.includes(p.userId)) return [];
+        return [p.id, priority, p.name];
+      });
+      return flat;
+    };
+  }, [currentProfileId, blockedUserIds, setId]);
+  const flat = useFestivalStore(useShallow(selectPicks));
   return useMemo(() => {
-    if (!currentProfileId) return NO_OTHER_PICKS;
-    return allProfiles
-      .filter((p) => p.id !== currentProfileId && (p.picks || {})[setId])
-      .map((p) => ({ profileId: p.id, priority: (p.picks || {})[setId] as Priority, name: p.name }));
-  }, [currentProfileId, allProfiles, setId]);
+    const others: Array<{ profileId: string; priority: Priority; name?: string }> = [];
+    for (let i = 0; i < flat.length; i += 3) {
+      others.push({ profileId: flat[i]!, priority: flat[i + 1] as Priority, name: flat[i + 2] });
+    }
+    return others;
+  }, [flat]);
 }
-
-const NO_OTHER_PICKS: Array<{ profileId: string; priority: Priority; name?: string }> = [];
 
 /** Stable action references only. Never re-renders on data writes. */
 export function usePickActions(): Pick<UsePicksReturn, 'canPick' | 'savePick' | 'removePick' | 'saveNote' | 'saveReminder'> {

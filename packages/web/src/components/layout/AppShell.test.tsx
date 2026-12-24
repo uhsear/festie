@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { useId } from 'react';
+import { useId, useSyncExternalStore } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act, waitFor, fireEvent } from '@testing-library/react';
 import { useFestivalModeStore } from '@festie/shared';
@@ -36,16 +36,29 @@ const mockSetDetailSet = vi.fn((set: { id: string } | null) => {
 });
 const mockSetDetailAutoSpotify = vi.fn();
 let mockOffline = false;
+const uiListeners = new Set<() => void>();
+const subscribeUi = (listener: () => void) => {
+  uiListeners.add(listener);
+  return () => uiListeners.delete(listener);
+};
+/** Changes the open set the way the real store does: only the components that read it render again. */
+const publishDetailSet = (set: typeof mockDetailSet) =>
+  act(async () => {
+    mockDetailSet = set;
+    uiListeners.forEach((listener) => listener());
+  });
 vi.mock('@festie/shared/stores/uiStore', () => ({
   useUIStore: Object.assign(
     (selector: (s: Record<string, unknown>) => unknown) =>
-      selector({
-        detailSet: mockDetailSet,
-        offlineMode: mockOffline,
-        setDetailSet: mockSetDetailSet,
-        detailAutoSpotify: false,
-        setDetailAutoSpotify: mockSetDetailAutoSpotify,
-      }),
+      useSyncExternalStore(subscribeUi, () =>
+        selector({
+          detailSet: mockDetailSet,
+          offlineMode: mockOffline,
+          setDetailSet: mockSetDetailSet,
+          detailAutoSpotify: false,
+          setDetailAutoSpotify: mockSetDetailAutoSpotify,
+        }),
+      ),
     { subscribe: vi.fn() },
   ),
 }));
@@ -56,7 +69,14 @@ vi.mock('@festie/shared/hooks', () => ({
   useFestival: () => ({ getStageName: () => undefined }),
 }));
 
-vi.mock('./Header', () => ({ default: () => <div data-testid="header">Header</div> }));
+// The header is not memoised, so it renders exactly when the shell does.
+const shell = vi.hoisted(() => ({ renders: 0 }));
+vi.mock('./Header', () => ({
+  default: function HeaderMock() {
+    shell.renders += 1;
+    return <div data-testid="header">Header</div>;
+  },
+}));
 vi.mock('./BottomNav', () => ({ default: () => <div data-testid="bottom-nav">BottomNav</div> }));
 vi.mock('./SubHeader', () => ({
   default: ({ dayOnly, festivalOnly }: { dayOnly: boolean; festivalOnly: boolean }) => (
@@ -576,6 +596,23 @@ describe('AppShell', () => {
     act(() => useArtistSheetStore.setState({ isOpen: false }));
     rerender(<AppShell />);
     expect(screen.getByTestId('artist-sheet')).toBeInTheDocument();
+  });
+
+  it('opens and closes both sheets without rendering the shell chrome again', async () => {
+    render(<AppShell />);
+    await act(async () => {});
+    shell.renders = 0;
+    await publishDetailSet({ id: 's1' });
+    expect(await screen.findByTestId('detail-panel')).toHaveAttribute('data-set', 's1');
+    await publishDetailSet(null);
+    expect(screen.queryByTestId('detail-panel')).not.toBeInTheDocument();
+    detailPanel.seen = [];
+    act(() => useArtistSheetStore.setState({ isOpen: true }));
+    expect(await screen.findByTestId('artist-sheet')).toBeInTheDocument();
+    act(() => useArtistSheetStore.setState({ isOpen: false }));
+    expect(shell.renders).toBe(0);
+    // The two sheets do not render each other either.
+    expect(detailPanel.seen).toEqual([]);
   });
 
   // The owner decided SOS sends at once, so a signed-in user has the banner, dock and live-share host on the first render.

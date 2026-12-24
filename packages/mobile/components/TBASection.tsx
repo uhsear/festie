@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet, Priority, Stage, Festival } from '@festie/shared/types';
 import { artistDisplayName, groupUntimedByStage, setTimeRangeLabel } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
+import { useOtherPicks } from '@festie/shared/hooks';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import Avatar from './Avatar';
 import AppPressable from './AppPressable';
@@ -15,15 +16,12 @@ import { safeStageColor } from '../lib/stageColor';
 import ArtistName, { artistOpenActions } from './ArtistName';
 
 
-type Crew = { profileId: string; priority: Priority; name?: string };
-
 export interface TBASectionProps {
   sets: FestivalSet[];
   stages: Stage[];
   canPick: boolean;
   currentFestival: Festival | null;
   getMyPick: (setId: string) => Priority | null | undefined;
-  getOtherPicks: (setId: string) => Crew[];
   getStageColor: (stageId: string) => string;
   onSavePick: (setId: string, priority: Priority | null) => void;
   onOpenDetail: (set: FestivalSet) => void;
@@ -39,7 +37,6 @@ interface TBACardProps {
   stageName?: string;
   stageColor?: string;
   myPick: Priority | null | undefined;
-  others: Crew[];
   showPicks: boolean;
   onSavePick: (setId: string, priority: Priority | null) => void;
   onOpenDetail: (set: FestivalSet) => void;
@@ -52,7 +49,6 @@ function TBACard({
   stageName,
   stageColor,
   myPick,
-  others,
   showPicks,
   onSavePick,
   onOpenDetail,
@@ -60,6 +56,7 @@ function TBACard({
 }: TBACardProps) {
   const t = useTokens();
   const styles = useStyles();
+  const others = useOtherPicks(set.id);
   const name = artistDisplayName(set, b2bSeparator);
   const timeRange = setTimeRangeLabel(set);
   const borderLeftColor = myPick ? priorityColor(t, myPick) : (stageColor ?? t.colors.border.default);
@@ -155,7 +152,6 @@ export default function TBASection({
   canPick,
   currentFestival,
   getMyPick,
-  getOtherPicks,
   getStageColor,
   onSavePick,
   onOpenDetail,
@@ -247,7 +243,6 @@ export default function TBASection({
                       stageName={stageName}
                       stageColor={stage ? safeStageColor(getStageColor(stage.id), t.colors.text.muted) : undefined}
                       myPick={getMyPick(s.id)}
-                      others={getOtherPicks(s.id)}
                       showPicks={canPick}
                       onSavePick={onSavePick}
                       onOpenDetail={onOpenDetail}

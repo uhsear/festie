@@ -10,10 +10,10 @@ describe('t55 mobile schedule', () => {
     expect(chip).not.toMatch(/interface ClashChipProps \{[^}]*onPress/);
   });
   it('index and grid wire View as and clear it with the other filters', () => {
-    for (const rel of ['app/(tabs)/index.tsx', 'app/grid.tsx']) {
-      const src = read(rel);
-      expect(src).toContain('useViewAs(');
-    }
+    // The Schedule tab reads only the target, and no roster hook, so a crew mate's pick does not redraw it.
+    expect(read('app/(tabs)/index.tsx')).toContain('useViewAsTarget(');
+    expect(read('app/(tabs)/index.tsx')).not.toMatch(/\b(usePicks|useViewAs|useCrew)\(/);
+    expect(read('app/grid.tsx')).toContain('useViewAs(');
     expect(read('app/(tabs)/index.tsx')).toMatch(/clearAllFilters = useCallback\(\(\) => \{\s*haptics\.select\(\);\s*clearScheduleFilters\(\);/);
     expect(read('app/grid.tsx')).toContain('onClearAll={() => clearScheduleFilters()}');
   });

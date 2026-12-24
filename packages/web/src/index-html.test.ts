@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { FESTIE_MARK_PATH } from '@festie/shared/brand';
+import { colors, colorsDaylight } from '@festie/shared/tokens';
 import { describe, expect, it } from 'vitest';
 
 describe('index.html boot shell', () => {
@@ -42,11 +44,37 @@ describe('index.html boot shell', () => {
     expect(html).toMatch(/<noscript>[\s\S]*\.boot-shell\s*\{\s*display: none;[\s\S]*needs JavaScript[\s\S]*<\/noscript>/);
   });
 
-  it('keeps the F visible in both schemes: scheme-matched icons and a Stage and a Daylight boot mark', () => {
+  it('hides the boot page for the wait that theme-init.js sets, and shows it at once without one', () => {
+    expect(html).toMatch(/\.boot-shell > \* \{\s*animation: boot-in 1ms var\(--boot-wait, -1s\) both;\s*\}/);
+    expect(html).toMatch(/@keyframes boot-in \{\s*from \{\s*opacity: 0;\s*\}\s*\}/);
+  });
+
+  it('steps through the 34 drawings of boot-guard.js: 10 on translate, then 24 on transform', () => {
+    // Both on `transform` would present no frame while script blocks the main thread.
+    const share = (drawings: number) => `-${((drawings / 34) * 100).toFixed(4)}%`;
+    expect(html).toMatch(
+      /\.boot-flag \.waving \{\s*animation:\s*flag-grow 0\.6s steps\(10\) both,\s*flag-wave 1\.43s 0\.6s steps\(24\) infinite;\s*\}/,
+    );
+    expect(/@keyframes flag-grow \{\s*to \{\s*([^}]*?)\s*\}/.exec(html)?.[1]).toBe(`translate: 0 ${share(10)};`);
+    expect(/@keyframes flag-wave \{\s*to \{\s*([^}]*?)\s*\}/.exec(html)?.[1]).toBe(`transform: translateY(${share(24)});`);
+  });
+
+  it('describes the logo that is in the share picture', () => {
+    const alts = [...html.matchAll(/:image:alt"\s+content="([^"]+)"/g)].map((m) => m[1]);
+    expect(alts).toHaveLength(2);
+    for (const alt of alts) {
+      expect(alt).toContain('waving flag');
+      expect(alt).not.toContain('crew paths');
+    }
+  });
+
+  it('keeps the F visible in both schemes: scheme-matched icons and an inline boot flag in each accent', () => {
     expect(html).toContain('href="/favicon.svg" media="(prefers-color-scheme: dark)"');
     expect(html).toContain('href="/favicon-daylight.svg" media="(prefers-color-scheme: light)"');
-    expect(html).toContain('class="boot-mark-stage" src="/mark.svg"');
-    expect(html).toContain('class="boot-mark-daylight" src="/mark-daylight.svg"');
+    expect(/<div class="boot-flag" aria-hidden="true">\s*<svg [^>]*>\s*<path d="([^"]+)"/.exec(html)?.[1]).toBe(FESTIE_MARK_PATH);
+    expect(/\n {6}\.boot-flag \{[^}]*fill: (#[0-9a-f]{6});/.exec(html)?.[1]).toBe(colors.accent.aqua.toLowerCase());
+    expect(/\[data-theme='daylight'\] \.boot-flag \{[^}]*fill: (#[0-9a-f]{6});/.exec(html)?.[1]).toBe(colorsDaylight.accent.aqua.toLowerCase());
+    expect(html).not.toMatch(/<img/);
     for (const name of ['mark.svg', 'mark-daylight.svg']) {
       const master = readFileSync(resolve(__dirname, '../../../docs/brand', name), 'utf8');
       expect(readFileSync(resolve(__dirname, '../public', name), 'utf8')).toBe(master);

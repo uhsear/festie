@@ -34,14 +34,13 @@ import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
-import { useFormShown } from '../hooks/useFormShown';
 import AppSwitch from './AppSwitch';
 import AppPressable from './AppPressable';
 import Button from './Button';
 import TextField from './TextField';
-import EmptyState from './EmptyState';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewPollCard from './CrewPollCard';
+import CrewFormSheet from './crew/CrewFormSheet';
 import { useStyles as useCrewStyles } from './crew/styles';
 import { crewFormStyles } from './crew/formStyles';
 import { festivalForCrew } from '../lib/crewFestival';
@@ -63,8 +62,6 @@ interface CrewPollsProps {
   isOwner: boolean;
   /** The section title. It stands here so the add button can share its row. */
   heading?: ReactNode;
-  /** Called with the form's y offset when it opens, so the parent can scroll to it. */
-  onFormShown?: (y: number) => void;
 }
 
 /**
@@ -72,7 +69,7 @@ interface CrewPollsProps {
  * a poll (2–4 options, matching the server schema), and end one (creator or
  * owner). Hits the shared crewStore actions; the screen owns loading.
  */
-export default function CrewPolls({ crewId, currentUserId, isOwner, heading, onFormShown }: CrewPollsProps) {
+export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: CrewPollsProps) {
   const t = useTokens();
   const styles = useStyles();
   const crewStyles = useCrewStyles();
@@ -112,8 +109,11 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading, onF
   // The festival on screen can be another one: only the end of the crew's own festival closes this crew's lists.
   const crewArchived = useFestivalArchivedById(activeCrew?.festivalId ?? currentFestival?.id);
   const readOnly = useFestivalReadOnly() && crewArchived !== false;
+  const [openKind, setKind] = useState<PollKind | null>(null);
+  // The kind of a draft closed without saving. The add button opens the form on it again.
+  const [draftKind, setDraftKind] = useState<PollKind | null>(null);
   /** The kind of poll the form is making; null while the form is closed. */
-  const [kind, setKind] = useState<PollKind | null>(null);
+  const kind = openKind && (draftKind ?? openKind);
   const [question, setQuestion] = useState('');
   // The last question and options we generated, so a change of slot or kind replaces them without
   // clobbering the user's own text.
@@ -129,7 +129,6 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading, onF
   const [votingPollIds, setVotingPollIds] = useState<Set<string>>(() => new Set());
 
   // ── Schedule-aware composer state ──────────────────────────────────────
-  const onFormLayout = useFormShown(kind !== null, onFormShown);
   const [slotKey, setSlotKey] = useState<string | null>(null);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
 
@@ -175,11 +174,16 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading, onF
     setOptions(['', '']);
     setAutoOptions([]);
     setKind(null);
+    setDraftKind(null);
     setSlotKey(null);
     setPicked({});
     setEndChoice('none');
     setMultiAnswer(false);
     setMeetHint(false);
+  };
+  const closeForm = () => {
+    setDraftKind(shownKind);
+    setKind(null);
   };
 
   // The store shows the poll before the POST answers, so the form closes at once and the answer settles in
@@ -191,6 +195,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading, onF
     setOptions(f.options);
     setAutoOptions(f.autoOptions);
     setKind(f.kind);
+    setDraftKind(null);
     setSlotKey(f.slotKey);
     setPicked(f.picked);
     setEndChoice(f.endChoice);
@@ -329,6 +334,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading, onF
     const typedQuestion = question === autoQuestion ? '' : question;
     const typed = options.filter((o) => !autoOptions.includes(o));
     setKind(next);
+    setDraftKind(null);
     setQuestion(typedQuestion);
     setAutoQuestion(null);
     setOptions(atLeastTwo(typed));
@@ -399,40 +405,50 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading, onF
 
   const canCreate = !!question.trim() && options.map((o) => o.trim()).filter(Boolean).length >= 2;
 
-  const formTop = (
-    <>
-      <View style={styles.formHeader}>
-        <Text style={styles.formTitle}>New poll</Text>
-        <AppPressable
-          onPress={reset}
-          style={styles.iconButton}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Cancel new poll"
-        >
-          <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-        </AppPressable>
-      </View>
-      <View style={styles.chipRow} accessibilityRole="radiogroup">
-        {POLL_KINDS.filter((k) => k.id !== 'set' || canPickSet).map((k) => {
-          const checked = shownKind === k.id;
-          return (
-            <AppPressable
-              key={k.id}
-              style={[styles.chip, checked && styles.chipOn]}
-              onPress={() => chooseKind(k.id)}
-              activeOpacity={0.8}
-              accessibilityRole="radio"
-              accessibilityState={{ checked }}
-              accessibilityLabel={k.label}
-            >
-              <Text style={[styles.chipText, checked && styles.chipTextOn]}>{k.label}</Text>
-            </AppPressable>
-          );
-        })}
-      </View>
-    </>
+  const kindChips = (
+    <View style={styles.chipRow} accessibilityRole="radiogroup">
+      {POLL_KINDS.filter((k) => k.id !== 'set' || canPickSet).map((k) => {
+        const checked = shownKind === k.id;
+        return (
+          <AppPressable
+            key={k.id}
+            style={[styles.chip, checked && styles.chipOn]}
+            onPress={() => chooseKind(k.id)}
+            activeOpacity={0.8}
+            accessibilityRole="radio"
+            accessibilityState={{ checked }}
+            accessibilityLabel={k.label}
+          >
+            <Text style={[styles.chipText, checked && styles.chipTextOn]}>{k.label}</Text>
+          </AppPressable>
+        );
+      })}
+    </View>
   );
+  const submit =
+    shownKind !== 'set'
+      ? { label: 'Create', spoken: 'Create poll', ready: canCreate, needs: crewFormCopy.poll.needsFields, run: handleCreate }
+      : slots.length > 0
+        ? {
+            label: 'Create schedule poll',
+            spoken: 'Create schedule poll',
+            ready: canCreateSchedule,
+            needs: crewFormCopy.poll.needsScheduleFields,
+            run: handleCreateSchedule,
+          }
+        : null;
+  const footer = submit ? (
+    <>
+      <Button
+        label={submit.label}
+        onPress={submit.run}
+        disabled={!submit.ready}
+        accessibilityLabel={submit.spoken}
+        accessibilityHint={submit.ready ? undefined : submit.needs}
+      />
+      {submit.ready ? null : <Text style={styles.helperText}>{submit.needs}</Text>}
+    </>
+  ) : null;
 
   // CrewPlanTab hides the label under the same rule.
   if (readOnly && status === 'loaded' && polls.length === 0) return null;
@@ -452,12 +468,10 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading, onF
           />
         )}
       </View>
-      {readOnly ? (
-        <Text style={styles.helperText}>{crewFormCopy.readOnly}</Text>
-      ) : shownKind === 'set' ? (
-        <View style={styles.formBox} onLayout={onFormLayout}>
-          {formTop}
-          {slots.length === 0 ? (
+      <CrewFormSheet visible={!readOnly && shownKind !== null} title="New poll" onClose={closeForm} footer={footer}>
+        {kindChips}
+        {shownKind === 'set' ? (
+          slots.length === 0 ? (
             <>
               <Text style={styles.empty}>{scheduleSlotsEmptyReason(!!crewFestival, storeSets.length)}</Text>
               {!crewFestival && activeCrew?.festivalId ? (
@@ -500,8 +514,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading, onF
             </>
           ) : (
             <>
-              {/* P3: change just the timeslot (clears slotKey) without discarding
-                  the whole form — the header X resets everything. */}
+              {/* P3: change just the timeslot (clears slotKey) without discarding the whole form. */}
               <AppPressable
                 onPress={() => {
                   setSlotKey(null);
@@ -567,92 +580,76 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading, onF
               })}
               {endChips(POLL_END_CHOICES)}
               {multiAnswerRow}
-              <Button
-                label="Create schedule poll"
-                onPress={handleCreateSchedule}
-                disabled={!canCreateSchedule}
-                accessibilityLabel="Create schedule poll"
-                accessibilityHint={canCreateSchedule ? undefined : crewFormCopy.poll.needsScheduleFields}
-              />
-              {canCreateSchedule ? null : (
-                <Text style={styles.helperText}>{crewFormCopy.poll.needsScheduleFields}</Text>
-              )}
               <Text style={styles.helperText}>
                 The winning set becomes a crew meeting point with a {SCHEDULE_POLL_REMINDER_LEAD}-minute reminder.
               </Text>
             </>
-          )}
-        </View>
-      ) : shownKind ? (
-        <View style={styles.formBox} onLayout={onFormLayout}>
-          {formTop}
-          <Text style={styles.optionsLabel}>Question</Text>
-          <TextField
-            style={styles.fieldFlush}
-            placeholder="e.g. What should we decide?"
-            value={question}
-            onChangeText={setQuestion}
-            maxLength={500}
-            returnKeyType="next"
-            blurOnSubmit={false}
-            onSubmitEditing={() => optionRefs.current[0]?.focus()}
-            accessibilityLabel="Poll question"
-          />
-          <Text style={styles.optionsLabel}>Options (2–{MAX_POLL_OPTIONS})</Text>
-          {options.map((o, i) => (
-            <View key={`opt-${i}`} style={styles.optionInputRow}>
-              <TextField
-                inputRef={(el) => {
-                  optionRefs.current[i] = el;
-                }}
-                style={[styles.fieldFlush, styles.optionInput]}
-                placeholder={`Option ${i + 1}`}
-                value={o}
-                onChangeText={(v) => updateOption(i, v)}
-                maxLength={200}
-                returnKeyType={i < options.length - 1 ? 'next' : 'done'}
-                blurOnSubmit={i >= options.length - 1}
-                onSubmitEditing={() => optionRefs.current[i + 1]?.focus()}
-                accessibilityLabel={`Poll option ${i + 1}`}
-              />
-              {options.length > 2 ? (
-                <AppPressable
-                  onPress={() => removeOption(i)}
-                  style={styles.iconButton}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove option ${i + 1}`}
-                >
-                  <Ionicons name="close-circle-outline" size={t.iconSize.md} color={t.colors.text.danger} />
-                </AppPressable>
-              ) : null}
-            </View>
-          ))}
-          {options.length < MAX_POLL_OPTIONS ? (
-            <AppPressable
-              onPress={addOption}
-              style={styles.addOptionRow}
-              activeOpacity={0.7}
-              hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel="Add poll option"
-            >
-              <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-              <Text style={styles.addOptionText}>Add option</Text>
-            </AppPressable>
-          ) : null}
-          {meetHint ? <Text style={styles.helperText}>Add a meeting point or Home Base to fill this in.</Text> : null}
-          {endChips(POLL_END_CHOICES.filter((c) => c.id !== 'setStart'))}
-          {multiAnswerRow}
-          <Button
-            label="Create"
-            onPress={handleCreate}
-            disabled={!canCreate}
-            accessibilityLabel="Create poll"
-            accessibilityHint={canCreate ? undefined : crewFormCopy.poll.needsFields}
-          />
-          {canCreate ? null : <Text style={styles.helperText}>{crewFormCopy.poll.needsFields}</Text>}
-        </View>
+          )
+        ) : (
+          <>
+            <Text style={styles.optionsLabel}>Question</Text>
+            <TextField
+              style={styles.fieldFlush}
+              placeholder="e.g. What should we decide?"
+              value={question}
+              onChangeText={setQuestion}
+              maxLength={500}
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => optionRefs.current[0]?.focus()}
+              accessibilityLabel="Poll question"
+            />
+            <Text style={styles.optionsLabel}>Options (2–{MAX_POLL_OPTIONS})</Text>
+            {options.map((o, i) => (
+              <View key={`opt-${i}`} style={styles.optionInputRow}>
+                <TextField
+                  inputRef={(el) => {
+                    optionRefs.current[i] = el;
+                  }}
+                  style={[styles.fieldFlush, styles.optionInput]}
+                  placeholder={`Option ${i + 1}`}
+                  value={o}
+                  onChangeText={(v) => updateOption(i, v)}
+                  maxLength={200}
+                  returnKeyType={i < options.length - 1 ? 'next' : 'done'}
+                  blurOnSubmit={i >= options.length - 1}
+                  onSubmitEditing={() => optionRefs.current[i + 1]?.focus()}
+                  accessibilityLabel={`Poll option ${i + 1}`}
+                />
+                {options.length > 2 ? (
+                  <AppPressable
+                    onPress={() => removeOption(i)}
+                    style={styles.iconButton}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove option ${i + 1}`}
+                  >
+                    <Ionicons name="close-circle-outline" size={t.iconSize.md} color={t.colors.text.danger} />
+                  </AppPressable>
+                ) : null}
+              </View>
+            ))}
+            {options.length < MAX_POLL_OPTIONS ? (
+              <AppPressable
+                onPress={addOption}
+                style={styles.addOptionRow}
+                activeOpacity={0.7}
+                hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Add poll option"
+              >
+                <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+                <Text style={styles.addOptionText}>Add option</Text>
+              </AppPressable>
+            ) : null}
+            {meetHint ? <Text style={styles.helperText}>Add a meeting point or Home Base to fill this in.</Text> : null}
+            {endChips(POLL_END_CHOICES.filter((c) => c.id !== 'setStart'))}
+            {multiAnswerRow}
+          </>
+        )}
+      </CrewFormSheet>
+      {readOnly ? (
+        <Text style={styles.helperText}>{crewFormCopy.readOnly}</Text>
       ) : pollState.text ? (
         <Text style={styles.capText} accessibilityRole="alert" accessibilityLiveRegion="polite">
           {pollState.text}
@@ -666,8 +663,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading, onF
           onRetry={() => void loadPolls(crewId).catch(() => {})}
         />
       ) : polls.length === 0 ? (
-        // The create button above already leads the tab, so the empty state needs no second button.
-        <EmptyState illustration="emptyList" title="No polls yet" message="Ask the crew something." />
+        <Text style={styles.fieldLabel}>No polls yet.</Text>
       ) : (
         <>
           {open.length === 0 ? <Text style={styles.helperText}>No open polls.</Text> : null}

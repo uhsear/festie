@@ -2,22 +2,26 @@
 // All Rights Reserved. See the LICENSE file.
 
 /**
- * Link-preview images (og:image) for the public share and festival pages: 1200x630
+ * Link-preview images (og:image) for the public share, festival, set and invite pages: 1200x630
  * SVGs that routes/share.ts and routes/pages.ts convert to PNG with sharp.
  *
- * The Festie name is drawn from the shared brand paths (packages/shared/src/brand). Festival names, dates
- * and artist names are live text in the fonts bundled under assets/og-fonts (Noto Sans, Noto Sans SC,
- * Noto Emoji), so Latin, CJK and emoji draw the same on every host. Lines are measured with sharp
- * and shrunk to fit the margins.
+ * Each card is one large flag that carries its title. The flag and the Festie name are drawn from the shared
+ * brand paths (packages/shared/src/brand). All other words are live text in the fonts bundled under
+ * assets/og-fonts (Space Grotesk, then Noto Sans, Noto Sans SC and Noto Emoji), so Latin, CJK and emoji draw
+ * the same on every host. A chat shows the card about 300 px wide, so no text is under 40 px. Lines are
+ * measured with sharp, then shrunk, wrapped or cut to fit.
  */
 
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { escapeHtml } from './sanitize.js';
-import { festieNameArt } from '../../packages/shared/src/brand/festieMark';
+import { clothPath } from '../../packages/shared/src/brand/cloth';
+import { FESTIE_MARK_PATH, festieNameArt } from '../../packages/shared/src/brand/festieMark';
+import { parseHex, toHex } from '../../packages/shared/src/utils/contrast';
 import { colors } from '../../packages/shared/src/tokens/colors';
 import { posterBand } from '../../packages/shared/src/utils/festivalTint';
+import { inkOn, stageMark } from '../../packages/shared/src/utils/lockscreenModel';
 import { festivalStartMinutes } from '../time-zone.js';
 import { shownSetName } from '../artist-key.js';
 
@@ -29,134 +33,226 @@ const fontsConf = ['../../assets/og-fonts/fonts.conf', '../assets/og-fonts/fonts
 if (fontsConf) process.env.FONTCONFIG_FILE = fontsConf;
 
 /** Latin first, then CJK, then emoji: the fallback order for every glyph. */
-const FONT_FAMILY = 'Noto Sans, Noto Sans SC, Noto Emoji';
+const FONT_FAMILY = 'Space Grotesk, Noto Sans, Noto Sans SC, Noto Emoji';
 
 const OG_WIDTH = 1200;
 const OG_HEIGHT = 630;
-const MARGIN = 64;
-/** Height of the festival-hue band on the festival card (POSTER.band.height). */
-const BAND_HEIGHT = 24;
 
 /** 24-hour `HH:MM`, the stored set time format. */
 export const CLOCK_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-interface ShareOgInput {
-  username: string;
-  festivalName: string;
-  location: string;
-  artists: string[];
-  total: number;
-  must: number;
-}
-
 /** "1 set", "2 sets". */
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-function truncate(value: string, max: number) {
-  const chars = [...String(value ?? '')];
-  return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
-}
-
-/** Room for text between the margins. */
-const USABLE_WIDTH = OG_WIDTH - 2 * MARGIN;
 
 /**
  * Code points whose widest ink was measured with the bundled fonts at every size the cards use:
  * Basic Latin to Latin Extended-A, the ellipsis, kana, CJK ideographs, hangul syllables, ZWJ, VS16,
- * and the emoji blocks below. None passes 1.33 em (a W at weight 700 is 1.16 em, a wide emoji 1.33).
- * Anything outside has glyphs that draw far wider (U+01C4 1.5 em, Myanmar, Tamil, cuneiform up to
+ * and the emoji blocks below. None passes 1.33 em (the widest Space Grotesk glyph, @, is 1.02 em, a wide emoji
+ * 1.33). Anything outside has glyphs that draw far wider (U+01C4 1.5 em, Myanmar, Tamil, cuneiform up to
  * 4.4 em, or a missing glyph drawn as a hex box), so such text is always measured on the full canvas.
  */
 const BOUNDED_INK_RE = /^(?:[\u0020-\u017F\u2026\u2600-\u26FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7A3\u{1F300}-\u{1F64F}\u{1F900}-\u{1F9FF}]|\u200D|\uFE0F)*$/u;
 /** Ink per code point for BOUNDED_INK_RE text stays under this, in em. */
 const MAX_INK_EM = 1.4;
+/** Every string is measured once, at this size, and scaled. */
+const MEASURE_SIZE = 50;
+/** Wider than any line on a card, so text that fills the canvas never counts as fitting. */
 const MEASURE_CANVAS_MAX = OG_WIDTH * 4;
 
 const MEASURE_CACHE_MAX = 500;
 const measureCache = new Map<string, number>();
 
-/** Ink width in px of `value` drawn alone at `size`, read from the trimmed render. */
-async function measureWidth(value: string, size: number, weight: number): Promise<number> {
+/** Ink width of `value` drawn alone, in em, read from the trimmed render. */
+async function emWidth(value: string, weight: number): Promise<number> {
   if (value.trim() === '') return 0;
-  const key = `${size}|${weight}|${value}`;
+  const key = `${weight}|${value}`;
   const hit = measureCache.get(key);
   if (hit !== undefined) return hit;
   // Text with bounded ink only needs room for itself: a wider canvas costs rasterising and trimming empty pixels.
   const canvasWidth = BOUNDED_INK_RE.test(value)
-    ? Math.min(MEASURE_CANVAS_MAX, Math.ceil([...value].length * size * MAX_INK_EM + 2 * size))
+    ? Math.min(MEASURE_CANVAS_MAX, Math.ceil([...value].length * MEASURE_SIZE * MAX_INK_EM + 2 * MEASURE_SIZE))
     : MEASURE_CANVAS_MAX;
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasWidth}" height="${size * 2}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasWidth}" height="${MEASURE_SIZE * 2}">` +
     `<rect width="100%" height="100%" fill="#fff"/>` +
-    `<text x="${size}" y="${size * 1.4}" font-family="${FONT_FAMILY}" font-size="${size}" font-weight="${weight}" fill="#000">${escapeHtml(value)}</text></svg>`;
-  const { info } = await sharp(Buffer.from(svg)).trim().toBuffer({ resolveWithObject: true });
-  if (measureCache.size >= MEASURE_CACHE_MAX) measureCache.delete(measureCache.keys().next().value!);
-  measureCache.set(key, info.width);
-  return info.width;
-}
-
-/** One text line. The font size drops from `size` only when the measured width passes `maxWidth`. */
-async function text(x: number, y: number, size: number, fill: string, value: string, weight = 400, anchor = 'start', maxWidth = USABLE_WIDTH) {
-  // Bounded-ink text that cannot overflow keeps its size, so the measuring render is skipped.
-  const mayOverflow = !BOUNDED_INK_RE.test(value) || [...value].length * size * MAX_INK_EM > maxWidth;
-  const width = mayOverflow ? await measureWidth(value, size, weight) : 0;
+    `<text x="${MEASURE_SIZE}" y="${MEASURE_SIZE * 1.4}" font-family="${FONT_FAMILY}" font-size="${MEASURE_SIZE}" font-weight="${weight}" fill="#000">${escapeHtml(value)}</text></svg>`;
+  const { info } = await sharp(Buffer.from(svg)).trim().raw().toBuffer({ resolveWithObject: true });
   // 1% headroom covers hinting differences between sizes.
-  const fitted = width > maxWidth ? Math.max(8, Math.floor((size * maxWidth * 0.99) / width)) : size;
-  return `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="${FONT_FAMILY}" font-size="${fitted}" font-weight="${weight}" fill="${fill}">${escapeHtml(value)}</text>`;
+  const width = (info.width * 1.01) / MEASURE_SIZE;
+  if (measureCache.size >= MEASURE_CACHE_MAX) measureCache.delete(measureCache.keys().next().value!);
+  measureCache.set(key, width);
+  return width;
 }
 
-/** The one-line Festie name from the shared path data, with capitals 40 px tall. */
-const brandName = (x: number, y: number) =>
-  `<g transform="translate(${x} ${y}) scale(0.4)">${festieNameArt(colors).parts.map((p) => `<path fill="${p.fill}" d="${p.d}"/>`).join('')}</g>`;
+/** True when `value` fits in `room` em. Short text with bounded ink needs no measuring render. */
+const fits = async (value: string, weight: number, room: number) =>
+  (BOUNDED_INK_RE.test(value) && [...value].length * MAX_INK_EM <= room) || (await emWidth(value, weight)) <= room;
 
-/** Flat stage ground. The brand has no glow, ray or gradient, so every card starts from this frame. */
-const frame = () => `<rect width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="${colors.bg.primary}"/>`;
+interface TextBox {
+  weight: 500 | 700;
+  /** Room for a line, in px. */
+  width: number;
+  /** Font sizes for text on one line. */
+  max: number;
+  min: number;
+  /** Font sizes to try, largest first, once the text does not fit on one line at `min`. */
+  steps?: readonly number[];
+  /** Room for a wrapped line, when it has less than `width`. */
+  wrapWidth?: number;
+  /** The most lines at a font size. */
+  maxLines?: (size: number) => number;
+}
 
-const svgDocument = (lines: string[]) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH}" height="${OG_HEIGHT}" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}">${frame()}${lines.join('')}</svg>`;
+interface FittedText {
+  size: number;
+  weight: number;
+  lines: string[];
+}
 
-/** Shorter festival names get larger type. */
-const headlineSize = (name: string) => ([...name].length <= 16 ? 84 : [...name].length <= 24 ? 68 : 54);
+/** More than any card can show, so a very long name costs a bounded number of measuring renders. */
+const MAX_CHARS = 240;
+
+/** Whole words on up to `maxLines` lines of `room` em, or null when they do not fit. */
+async function wrapWords(words: string[], weight: number, room: number, maxLines: number): Promise<string[] | null> {
+  const lines: string[] = [];
+  for (const word of words) {
+    const joined = `${lines.at(-1)} ${word}`;
+    if (lines.length > 0 && (await fits(joined, weight, room))) lines[lines.length - 1] = joined;
+    else if (lines.length < maxLines && (await fits(word, weight, room))) lines.push(word);
+    else return null;
+  }
+  return lines;
+}
+
+/** Fills `maxLines` lines of `room` em, breaking a word that is wider than a line, and ends in an ellipsis when text is left. */
+async function cutLines(value: string, weight: number, room: number, maxLines: number): Promise<string[]> {
+  const lines: string[] = [];
+  let rest = value;
+  while (!(await fits(rest, weight, room))) {
+    const chars = [...rest];
+    const end = lines.length === maxLines - 1 ? '…' : '';
+    const head = (count: number) => chars.slice(0, count).join('').trimEnd() + end;
+    let kept = 1;
+    for (let high = chars.length - 1; kept < high; ) {
+      const middle = Math.ceil((kept + high) / 2);
+      if (await fits(head(middle), weight, room)) kept = middle;
+      else high = middle - 1;
+    }
+    if (end) return [...lines, head(kept)];
+    const space = chars.lastIndexOf(' ', kept);
+    if (space > 0) kept = space;
+    lines.push(head(kept));
+    rest = chars.slice(kept).join('').trimStart();
+  }
+  return [...lines, rest];
+}
+
+/** The largest type that shows `value` in the box: one line, else wrapped words, else cut at the last step. */
+async function fitText(value: string, box: TextBox): Promise<FittedText> {
+  const { weight, width, max, min, steps = [min], wrapWidth = width, maxLines = () => 1 } = box;
+  // Control characters and lone surrogates are not valid XML, and one of them would fail the whole picture.
+  const chars = [...String(value ?? '').replace(/[\p{Cc}\p{Cs}\uFFFE\uFFFF]/gu, ' ')];
+  const clean = chars.slice(0, MAX_CHARS).join('').replace(/\s+/g, ' ').trim();
+  const em = await emWidth(clean, weight);
+  if (em * min <= width) return { size: Math.min(max, Math.floor(width / em)), weight, lines: [clean] };
+  const words = clean.split(' ');
+  for (const size of steps) {
+    // Wider than every line together: skip the measuring renders of the words.
+    if (em > (wrapWidth / size) * maxLines(size)) continue;
+    const lines = await wrapWords(words, weight, wrapWidth / size, maxLines(size));
+    if (lines) return { size, weight, lines };
+  }
+  const size = steps.at(-1)!;
+  return { size, weight, lines: await cutLines(clean, weight, wrapWidth / size, maxLines(size)) };
+}
+
+const px = (value: number) => Math.round(value * 10) / 10;
+const LINE_HEIGHT = 1.04;
+const lineStep = (text: FittedText) => text.size * LINE_HEIGHT;
+
+/** The lines of `text` with the last baseline at `y`. Every value is escaped; escapeHtml's entities are valid XML. */
+const textLines = (text: FittedText, x: number, y: number, fill: string) =>
+  text.lines
+    .filter(Boolean)
+    .map((line, i) => {
+      const baseline = px(y - (text.lines.length - 1 - i) * lineStep(text));
+      return `<text x="${x}" y="${baseline}" font-family="${FONT_FAMILY}" font-size="${text.size}" font-weight="${text.weight}" fill="${fill}">${escapeHtml(line)}</text>`;
+    })
+    .join('');
+
+/** The one-line Festie name from the shared path data, with capitals 42 px tall. */
+const brandName = (x: number, y: number, palette: Parameters<typeof festieNameArt>[0] = colors) =>
+  `<g transform="translate(${x} ${y}) scale(0.42)">${festieNameArt(palette).parts.map((p) => `<path fill="${p.fill}" d="${p.d}"/>`).join('')}</g>`;
+
+const svgDocument = (ground: string, body: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH}" height="${OG_HEIGHT}" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}"><rect width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="${ground}"/>${body}</svg>`;
+
+// ── The flag cards ───────────────────────────────────────────────────
+/** The one text column, right of the leaning pole at every height. */
+const TEXT_X = 164;
+const TEXT_WIDTH = 968;
+
+/** One flag that flies out of the picture, with its cloth `t` tall. */
+const flag = (fill: string, t: number) =>
+  `<path fill="${fill}" d="${clothPath({ x: 102, y: -20, pole: 62, foot: 700, drop: 62, w: 1180, t, a: 50 })}"/>`;
+
+/** The quiet line at the foot of a flag card, beside the Festie name. A long festival name takes two lines. */
+const fitNote = (value: string) => fitText(value, { weight: 500, width: 730, max: 44, min: 40, maxLines: () => 2 });
+
+const flagDocument = (body: string, note: FittedText) =>
+  svgDocument(colors.bg.primary, `${body}${textLines(note, TEXT_X, 570, colors.text.secondary)}${brandName(934, 524)}`);
+
+/** A title in ink on a large cloth of `fill`, with a large fact and a note below it. */
+async function titleCard(fill: string, title: string, fact: string, factFill: string, note: string): Promise<string> {
+  const name = await fitText(title, {
+    weight: 700, width: TEXT_WIDTH, max: 132, min: 100, steps: [116, 108, 100, 92, 84, 76, 70], maxLines: () => 2,
+  });
+  const factText = await fitText(fact, { weight: 700, width: TEXT_WIDTH, max: 64, min: 48 });
+  const noteText = await fitNote(note);
+  // The lines sit around the middle of the cloth, y 206, where 0.35 em centres the capitals.
+  const titleY = 206 + ((name.lines.length - 1) * lineStep(name)) / 2 + name.size * 0.35;
+  const factY = noteText.lines.length > 1 ? 466 : 492;
+  return flagDocument(
+    flag(fill, 330) + textLines(name, TEXT_X, titleY, inkOn(fill)) + textLines(factText, TEXT_X, factY, factFill),
+    noteText,
+  );
+}
+
+interface ShareOgInput {
+  username: string;
+  festivalName: string;
+  artists: string[];
+  total: number;
+  must: number;
+}
 
 /**
- * Returns the plan card SVG: the festival, then the picks as a stack with Must See largest.
- * Aqua only: the plan card never carries the festival hue. Every text value is escaped;
- * escapeHtml's entities are valid XML.
+ * Returns the plan card SVG: whose picks they are on an aqua flag, then the first three picks with Must See
+ * first. The plan card never carries the festival hue.
  */
 export async function buildShareOgSvg(input: ShareOgInput): Promise<string> {
-  const festivalName = truncate(input.festivalName, 32);
-  const userLine = `${truncate(input.username, 24)}'s picks`;
-  const lines = [
-    brandName(MARGIN, 52),
-    `<rect x="0" y="0" width="8" height="${OG_HEIGHT}" fill="${colors.accent.aqua}"/>`,
-    await text(MARGIN, 172, 54, colors.text.primary, festivalName, 700),
-    await text(MARGIN, 220, 30, colors.text.secondary, userLine, 400),
-  ];
-  // pickOgArtists lists Must See first, so the first `must` rows are the Must picks.
-  let y = 296;
-  for (const [i, artist] of input.artists.slice(0, 5).entries()) {
-    const isMust = i < input.must;
-    const size = isMust ? 46 : 32;
-    const dot = isMust ? colors.priority.must : colors.priority.want;
-    lines.push(`<circle cx="${MARGIN + 10}" cy="${y - size * 0.32}" r="${isMust ? 9 : 6}" fill="${dot}"/>`);
-    const row = truncate(artist, 28);
-    lines.push(await text(MARGIN + 36, y, size, isMust ? colors.text.primary : colors.text.secondary, row, isMust ? 700 : 500, 'start', USABLE_WIDTH - 36));
-    y += isMust ? 58 : 46;
+  const title = await fitText(`${input.username}'s picks`, { weight: 700, width: TEXT_WIDTH, max: 104, min: 40 });
+  let body = flag(colors.accent.aqua, 184) + textLines(title, TEXT_X, 164, inkOn(colors.accent.aqua));
+  const shown = input.artists.slice(0, 3);
+  for (const [i, artist] of shown.entries()) {
+    const y = 322 + i * 76;
+    // pickOgArtists lists Must See first, so the first `must` rows are the Must picks.
+    const dot = i < input.must ? colors.priority.must : colors.priority.want;
+    const row = await fitText(artist, { weight: 700, width: 920, max: 60, min: 52 });
+    body += `<circle cx="${TEXT_X + 14}" cy="${y - 20}" r="14" fill="${dot}"/>${textLines(row, TEXT_X + 48, y, colors.text.primary)}`;
   }
-  if (input.total === 0) lines.push(await text(MARGIN, 296, 40, colors.text.secondary, 'No picks yet', 500));
-  if (input.total > 0) {
-    lines.push(await text(MARGIN, 592, 26, colors.text.secondary, `${plural(input.total, 'set')}${input.must > 0 ? ` · ${input.must} Must See` : ''}`));
+  if (input.total === 0) {
+    const empty = await fitText('No picks yet', { weight: 700, width: TEXT_WIDTH, max: 60, min: 52 });
+    body += textLines(empty, TEXT_X, 322, colors.text.primary);
   }
-  // The location ends at the right margin, so it gets less room than the count line on the left.
-  if (input.location) lines.push(await text(OG_WIDTH - MARGIN, 592, 26, colors.text.secondary, truncate(input.location, 40), 400, 'end', 600));
-
-  return svgDocument(lines);
+  const more = input.total - shown.length;
+  const count = shown.length > 0 ? `+${more}` : plural(more, 'set');
+  return flagDocument(body, await fitNote(more > 0 ? `${count} at ${input.festivalName}` : input.festivalName));
 }
 
 interface FestivalOgInput {
   festivalName: string;
   dateRange: string | null;
-  location: string;
   setCount: number;
   stageCount: number;
   /** Announced acts with no sets yet. With zero sets the image counts these instead of "0 sets". */
@@ -166,22 +262,10 @@ interface FestivalOgInput {
 }
 
 /**
- * Preview SVG for the public festival page (/f/<slug>/og.png): the festival name, a large date
- * line and a count line. The one band along the top edge carries the festival hue (OD-4 C);
- * `posterBand` swaps in the neutral stage colour when the hue is near coral or aqua or too dark.
+ * Preview SVG for the public festival page (/f/<slug>/og.png): the festival name on a flag in the festival's own
+ * colour, then the dates and a count line. The flag is the one shape in the festival hue.
  */
 export async function buildFestivalOgSvg(input: FestivalOgInput): Promise<string> {
-  const festivalName = truncate(input.festivalName, 32);
-  const lines = [
-    `<rect x="0" y="0" width="${OG_WIDTH}" height="${BAND_HEIGHT}" fill="${posterBand(input.festivalName).colour}"/>`,
-    brandName(MARGIN, 76),
-    await text(MARGIN, 280, headlineSize(festivalName), colors.text.primary, festivalName, 700),
-  ];
-  // Aqua marks a live festival; an ended one reads in the secondary colour and says so below.
-  if (input.dateRange) {
-    const dateLine = truncate(input.dateRange, 30);
-    lines.push(await text(MARGIN, 366, 52, input.ended ? colors.text.secondary : colors.accent.aqua, dateLine, 700));
-  }
   const stages = plural(input.stageCount, 'stage');
   const stagesPart = input.stageCount > 0 ? ` · ${stages}` : '';
   const announced = input.setCount === 0 ? (input.announcedCount ?? 0) : 0;
@@ -192,9 +276,58 @@ export async function buildFestivalOgSvg(input: FestivalOgInput): Promise<string
         ? `${input.ended ? 'No lineup recorded' : 'Lineup to come'}${stagesPart}`
         : `${plural(input.setCount, 'set')}${stagesPart}`;
   const summary = input.ended ? `Ended · ${counts}` : counts;
-  lines.push(await text(MARGIN, 440, 38, colors.text.primary, summary, 500));
-  if (input.location) lines.push(await text(MARGIN, 592, 28, colors.text.secondary, truncate(input.location, 48)));
-  return svgDocument(lines);
+  // An ended festival's dates read in the secondary colour.
+  const dateFill = input.ended ? colors.text.secondary : colors.text.primary;
+  return titleCard(posterBand(input.festivalName).colour, input.festivalName, input.dateRange ?? '', dateFill, summary);
+}
+
+interface SetOgInput {
+  artist: string;
+  /** The stage's stored colour. Without a usable one the flag takes the festival's own colour. */
+  stageColor: string | null | undefined;
+  /** "Sat 9:35 PM · Circuit Grounds". */
+  when: string;
+  festivalName: string;
+}
+
+/** Preview SVG for one set (/set/<id>/og.png): the act on a flag in the stage's colour, then the time and the festival. */
+export async function buildSetOgSvg({ artist, stageColor, when, festivalName }: SetOgInput): Promise<string> {
+  const stage = parseHex(stageColor ?? '');
+  const fill = stage ? stageMark(toHex(...stage), 'dark') : posterBand(festivalName).colour;
+  return titleCard(fill, artist, when, colors.text.primary, festivalName);
+}
+
+interface InviteOgInput {
+  crewName: string;
+  /** Null for a crew with no festival or a draft one: the card then ends after the crew. */
+  festivalName: string | null;
+  dateRange: string | null;
+}
+
+/**
+ * Preview SVG for a crew invite (/join/<code>/og.png): the crew name and "saved you a spot" on aqua, beside one
+ * large flag that runs off the right edge. It shows only what the invite page shows.
+ */
+export async function buildInviteOgSvg({ crewName, festivalName, dateRange }: InviteOgInput): Promise<string> {
+  const ink = colors.bg.primary;
+  const x = 64;
+  const festival = await fitText(festivalName ?? '', { weight: 700, width: 560, max: 46, min: 46, steps: [46, 42], maxLines: () => 2 });
+  // Keeps "saved you a spot" clear of the festival name, which may take two lines.
+  const crewHeight = festival.lines.length > 1 ? 217 : 290;
+  const crew = await fitText(crewName, {
+    weight: 700, width: 660, max: 132, min: 104, wrapWidth: 630, steps: [104, 96, 88, 80, 72, 64, 56, 50],
+    maxLines: (size) => Math.min(size > 58 ? 3 : 4, Math.floor(crewHeight / (size * LINE_HEIGHT))),
+  });
+  const crewY = 128 + crew.size * 0.78 + (crew.lines.length - 1) * lineStep(crew);
+  const line = (value: string, size: number): FittedText => ({ size, weight: 500, lines: [value] });
+  return svgDocument(colors.accent.aqua, [
+    `<path fill="${ink}" transform="translate(600 -10) scale(1.62)" d="${FESTIE_MARK_PATH}"/>`,
+    brandName(52, 30, { text: { primary: ink }, brand: { nameFlag: ink } }),
+    textLines(crew, x, crewY, ink),
+    textLines(line('saved you a spot', 50), x, crewY + 78, ink),
+    textLines(festival, x, dateRange ? 526 : 582, ink),
+    textLines(line(dateRange ?? '', 46), x, 582, ink),
+  ].join(''));
 }
 
 const OG_RANK: Record<string, number> = { must: 0, 'want-to-see': 1 };

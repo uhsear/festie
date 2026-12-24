@@ -28,6 +28,7 @@ vi.mock('../ui/IconButton', () => ({
 }));
 vi.mock('lucide-react', () => ({
   Flag: () => <span data-testid="flag-icon" />,
+  Plus: () => <span data-testid="plus-icon" />,
   X: () => <span data-testid="x-icon" />,
 }));
 
@@ -99,5 +100,10 @@ describe('CrewTotemCard', () => {
     await user.type(screen.getByLabelText('Totem name'), 'Disco Ball{Enter}');
     expect(updateCrewSpy).toHaveBeenCalledTimes(1);
     expect(updateCrewSpy).toHaveBeenCalledWith('c1', { totemName: 'Disco Ball', totemEmoji: '' });
+  });
+
+  it('draws the empty card as a button, not a dashed frame', () => {
+    render(<CrewTotemCard crewId="c1" totemName={null} totemEmoji={null} isOwner />);
+    expect(screen.getByTestId('crew-totem-card')).not.toHaveClass('border-dashed');
   });
 });

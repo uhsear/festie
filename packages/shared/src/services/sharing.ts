@@ -1,4 +1,5 @@
 import { api } from './api';
+import { dropWaitingPositions } from './offlineQueue';
 import { buildPicksShareUrl, buildCalendarLinks } from '../utils/links';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import type { User } from '../types';
@@ -48,11 +49,13 @@ export function resetShareLinks(): Promise<{ linksResetAt: string }> {
 
 /**
  * Stop live location on this device, turn off the public page and clear my status
- * locations. Live location ends first: it is local and cannot fail, so a server
- * error never leaves GPS running. Errors from the POST propagate (callers show PRIVACY_COPY.error).
+ * locations. Live location and the positions that wait on this device go first: they are
+ * local, so a server error never leaves GPS running or a position waiting to be sent.
+ * Errors from the POST propagate (callers show PRIVACY_COPY.error).
  */
 export async function stopAllSharing(): Promise<{ clearedStatusLocations: number }> {
   useLiveLocationStore.getState().endShare('user');
+  await dropWaitingPositions();
   const res = await api.post<{ user: User; clearedStatusLocations: number }>('/account/stop-sharing', {});
   // Loaded lazily: a static import pulls the whole store graph into the services barrel.
   const [{ useAuthStore }, { useCrewStore }] = await Promise.all([

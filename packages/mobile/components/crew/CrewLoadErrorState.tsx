@@ -1,7 +1,6 @@
 import { View } from 'react-native';
-import { useUIStore } from '@festie/shared/stores';
 import ScreenHeader from '../ScreenHeader';
-import LoadErrorState from '../LoadErrorState';
+import CrewStatusBody from './CrewStatusBody';
 
 import { useStyles } from './styles';
 
@@ -16,18 +15,10 @@ export default function CrewLoadErrorState({
   retry,
 }: CrewLoadErrorStateProps) {
   const styles = useStyles();
-  const offlineMode = useUIStore((s) => s.offlineMode);
   return (
   <View style={styles.screen} testID="crew-screen">
     <ScreenHeader title="Crew" icon="people" />
-    <LoadErrorState
-      illustration={offlineMode ? 'offline' : 'loadError'}
-      title="Couldn't load your crew"
-      message={
-        offlineMode ? "You're offline. Check your connection and try again." : (error ?? 'Check your connection, then try again.')
-      }
-      action={{ label: 'Try again', onPress: retry }}
-    />
+    <CrewStatusBody status="error" error={error} retry={retry} />
   </View>
   );
 }

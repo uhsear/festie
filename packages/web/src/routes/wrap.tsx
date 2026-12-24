@@ -195,6 +195,7 @@ function WrapPageInner() {
   const festivalName = data.festival.name;
 
   const byline = wrapByline(data.festival, user.username ?? null, showHandle);
+  const handle = showHandle && user.username ? `@${user.username}` : null;
 
   // The tab bar holds one position in the tree for both views, so a switch never remounts it and focus stays on the tab.
   // It sits outside the panel that its tabs control.
@@ -332,6 +333,7 @@ function WrapPageInner() {
             cards={cards}
             festivalName={festivalName}
             byline={byline}
+            handle={handle}
             sharing={sharing}
             onShare={handleShare}
           />

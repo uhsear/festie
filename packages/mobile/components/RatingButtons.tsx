@@ -3,7 +3,7 @@ import { AccessibilityInfo, View, Text } from 'react-native';
 import AppPressable from './AppPressable';
 import TextField from './TextField';
 import { Ionicons } from '@expo/vector-icons';
-import { clearSetRating, fetchFestivalRatings, mapErrorToUserMessage, rateSet } from '@festie/shared/services';
+import { clearSetRating, fetchFestivalRatings, lastKnownRating, mapErrorToUserMessage, rateSet } from '@festie/shared/services';
 import { RATING_SCALE_DATA, ratingCaption } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
@@ -107,17 +107,15 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
         return;
       }
       try {
-        const ratings = await fetchFestivalRatings(festivalId);
-        const found = ratings.find((r) => r.setId === setId);
-        if (!cancelled) {
-          setCurrent(found?.rating ?? null);
-          setNote(found?.note ?? '');
-        }
+        await fetchFestivalRatings(festivalId);
       } catch {
-        /* No ratings available */
-      } finally {
-        if (!cancelled) setLoaded(true);
+        /* Offline: the last known rating stands in. */
       }
+      if (cancelled) return;
+      const known = lastKnownRating(setId);
+      setCurrent(known.rating);
+      setNote(known.note ?? '');
+      setLoaded(true);
     })();
     return () => {
       cancelled = true;
@@ -143,10 +141,10 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
       }
       try {
         if (removing) {
-          await clearSetRating(setId);
+          await clearSetRating(setId, festivalId);
           onCleared?.();
         } else {
-          await rateSet(setId, n);
+          await rateSet(setId, n, undefined, festivalId);
           onRated?.(n);
         }
       } catch (e) {
@@ -160,7 +158,7 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
         setBusy(false);
       }
     },
-    [busy, current, note, setId, haptics, onRated, onCleared],
+    [busy, current, note, setId, festivalId, haptics, onRated, onCleared],
   );
 
   const saveMemory = useCallback(async () => {
@@ -169,7 +167,7 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
     setMemoryBusy(true);
     setMemoryError(null);
     try {
-      await rateSet(setId, current, text);
+      await rateSet(setId, current, text, festivalId);
       setNote(text);
       setEditing(false);
       setMemorySaved(true);
@@ -179,7 +177,7 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
     } finally {
       setMemoryBusy(false);
     }
-  }, [current, memoryBusy, draft, setId]);
+  }, [current, memoryBusy, draft, setId, festivalId]);
 
   // The human-readable label for the current rating, used in the caption + the
   // group accessibility value so the chosen rating is spoken on focus.

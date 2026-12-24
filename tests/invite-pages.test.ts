@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { after, describe, it, mock } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import express from 'express';
+import sharp from 'sharp';
+import request from 'supertest';
 
 import { escapeHtml } from '../lib/helpers/sanitize';
 import {
@@ -12,6 +19,7 @@ import { pageThemeInlineTag } from '../lib/page-theme-script';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import { wordSpacing } from '../packages/shared/src/tokens/typography';
+import createPageRoutes from '../routes/pages';
 
 // ---------------------------------------------------------------------------
 // escapeHtml (from lib/helpers/sanitize)
@@ -177,11 +185,27 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(html.includes('href="/?joinCrew=ABC123&amp;ref=crew-invite"'));
     assert.ok(html.includes('og:url" content="https://festie.us/join/ABC123"'));
     assert.ok(html.includes('og:type" content="website"'));
-    assert.ok(html.includes('og:image" content="https://festie.us/og-image.png"'));
+    for (const tag of ['property="og:image"', 'name="twitter:image"']) {
+      assert.ok(html.includes(`<meta ${tag} content="https://festie.us/join/ABC123/og.png">`), tag);
+    }
+    assert.ok(html.includes('og:image:alt" content="Test Crew saved you a spot at EDC Orlando"'));
     assert.ok(html.includes('og:image:width" content="1200"'));
     assert.ok(html.includes('og:image:height" content="630"'));
     assert.ok(html.includes('twitter:card" content="summary_large_image"'));
     assert.ok(html.includes('theme-color" content="#0a0a0a"'));
+  });
+
+  it('keeps the site picture for a full crew, which has no spot to offer', () => {
+    const html = renderInviteJoinPage({ ...defaultArgs, spotsLeft: 0 });
+    for (const tag of ['property="og:image"', 'name="twitter:image"']) {
+      assert.ok(html.includes(`<meta ${tag} content="https://festie.us/og-image.png">`), tag);
+    }
+    assert.ok(!html.includes('og.png') && !html.includes('saved you a spot'));
+  });
+
+  it('leaves the festival out of the picture text when the crew has none', () => {
+    const html = renderInviteJoinPage({ ...defaultArgs, festivalName: null });
+    assert.ok(html.includes('og:image:alt" content="Test Crew saved you a spot"'));
   });
 
   it('escapes every interpolated value inside the renderer', () => {
@@ -309,6 +333,103 @@ describe('invite-pages: renderInviteIcs', () => {
     const ics = renderInviteIcs({ ...args, festivalName: null });
     assert.ok(ics.includes('SUMMARY:Crew invite: Festival'));
     assert.ok(ics.includes('X-WR-CALNAME:Festie'));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GET /join/:code/og.png
+// ---------------------------------------------------------------------------
+
+describe('invite-pages: GET /join/:code/og.png', () => {
+  const CREW = { id: 'c1', name: 'Night Owls', festivalId: 'fest-1', maxMembers: 3 };
+  const FESTIVAL = { id: 'fest-1', name: 'EDC Orlando', publishedAt: '2026-01-01T00:00:00.000Z', days: [{ date: '2026-11-06' }] };
+  const SITE_CARD = Buffer.from('the site card');
+  const tempDirs: string[] = [];
+  after(() => tempDirs.forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })));
+
+  function inviteApp(opts: { crew?: object | null; expired?: object; festival?: object; members?: number; throws?: boolean } = {}) {
+    // The site card lies beside the SPA shell.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'festie-invite-og-'));
+    tempDirs.push(dir);
+    fs.writeFileSync(path.join(dir, 'index.html'), '<title>shell</title>');
+    fs.writeFileSync(path.join(dir, 'og-image.png'), SITE_CARD);
+    const limits: [number, string][] = [];
+    const log = { info() {}, warn() {}, debug() {}, error: mock.fn() };
+    const getByInviteCode = mock.fn(async (_code: string) => {
+      if (opts.throws) throw new Error('db down');
+      return opts.crew === undefined ? CREW : opts.crew;
+    });
+    const app = express();
+    app.use(createPageRoutes({
+      express,
+      config: { PUBLIC_ORIGIN: 'https://festie.us', PUBLIC_DIR: dir, WEB_DIST: dir, AUTH_RATE_LIMIT_MAX: 10 },
+      rateLimit: (max: number, scope: string) => {
+        limits.push([max, scope]);
+        return (_req: unknown, _res: unknown, next: () => void) => next();
+      },
+      log,
+      stores: {
+        crews: {
+          getByInviteCode,
+          getExpiredByInviteCode: async () => opts.expired ?? null,
+          getMembers: async () => Array.from({ length: opts.members ?? 1 }, (_, i) => ({ userId: `u${i}`, role: 'member', username: `m${i}` })),
+        },
+      },
+      getFestivalById: async () => opts.festival ?? FESTIVAL,
+    } as any));
+    return { app, limits, log, getByInviteCode };
+  }
+  const get = (app: express.Express, code = 'abc123') => request(app).get(`/join/${code}/og.png`).buffer(true).parse((res, done) => {
+    const chunks: Buffer[] = [];
+    res.on('data', (chunk: Buffer) => chunks.push(chunk));
+    res.on('end', () => done(null, Buffer.concat(chunks)));
+  });
+
+  it('draws a 1200x630 PNG for a good code, with the page headers and its own rate limit', async () => {
+    const { app, limits, getByInviteCode } = inviteApp();
+    const res = await get(app, 'abc-123');
+    assert.equal(res.status, 200);
+    assert.equal(res.headers['content-type'], 'image/png');
+    assert.equal(res.headers['cache-control'], 'public, max-age=60');
+    assert.equal(res.headers['x-robots-tag'], 'noindex');
+    assert.equal(getByInviteCode.mock.calls[0]!.arguments[0], 'ABC123');
+    assert.deepEqual(limits.filter(([, scope]) => scope === 'crew-invite-og'), [[30, 'crew-invite-og']]);
+    const meta = await sharp(res.body).metadata();
+    assert.deepEqual([meta.format, meta.width, meta.height], ['png', 1200, 630]);
+  });
+
+  it('answers the same site card for a wrong, malformed, expired, locked and full invite', async () => {
+    const cases = {
+      wrong: inviteApp({ crew: null }),
+      expired: inviteApp({ crew: null, expired: { id: 'c1' } }),
+      locked: inviteApp({ crew: { ...CREW, inviteLocked: true } }),
+      full: inviteApp({ members: 3 }),
+    };
+    const answers = [await get(cases.wrong.app, '%3C%3E')];
+    for (const { app } of Object.values(cases)) answers.push(await get(app));
+    for (const res of answers) {
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body, SITE_CARD);
+      assert.equal(res.headers['content-type'], 'image/png');
+      assert.equal(res.headers['cache-control'], 'public, max-age=60');
+      assert.equal(res.headers['x-robots-tag'], 'noindex');
+    }
+  });
+
+  it('answers an empty 500 with no-store when loading fails, and logs no code', async () => {
+    const { app, log } = inviteApp({ throws: true });
+    const res = await get(app);
+    assert.equal(res.status, 500);
+    assert.equal(res.headers['cache-control'], 'no-store');
+    assert.equal(res.body.length, 0);
+    assert.ok(!JSON.stringify(log.error.mock.calls.map((c) => c.arguments)).includes('ABC123'));
+  });
+
+  it('renders a crew name with markup and control characters', async () => {
+    const { app } = inviteApp({ crew: { ...CREW, name: '</text><script>\u0001 & "Owls"' } });
+    const res = await get(app);
+    assert.equal(res.status, 200);
+    assert.equal((await sharp(res.body).metadata()).width, 1200);
   });
 });
 

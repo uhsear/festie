@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useResendVerification, useVerificationSent } from '@festie/shared/hooks';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
@@ -16,7 +17,10 @@ interface VerifyEmailBannerProps {
   onActiveChange?: (active: boolean) => void;
 }
 
-/** Persistent, dismissible nudge for a signed-in user whose email is not confirmed yet. Blocks nothing. */
+/**
+ * Persistent, dismissible nudge for a signed-in user whose email is not confirmed yet. Blocks nothing.
+ * It stands down on the More tab, whose card asks the same.
+ */
 export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmailBannerProps) {
   const t = useTokens();
   const s = useStyles();
@@ -27,7 +31,8 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
   const { busy, sent: sentHere, error, resend } = useResendVerification();
   const { sent, cooldown } = useVerificationSent();
 
-  const active = shouldShowVerifyEmailBanner(user, dismissed);
+  const onMore = usePathname() === '/account';
+  const active = shouldShowVerifyEmailBanner(user, dismissed) && !onMore;
   // A layout effect, so the header below takes or gives back the top inset in the same frame.
   useLayoutEffect(() => {
     onActiveChange?.(active);

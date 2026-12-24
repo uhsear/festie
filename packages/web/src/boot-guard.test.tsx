@@ -1,8 +1,27 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
+import { breeze, compileFlag, FESTIE_MARK_PATH, flagFrame } from '@festie/shared/brand';
 import { within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+
+describe('boot page wait (public/theme-init.js)', () => {
+  it.each([
+    { startedAt: 100, wait: '200ms' },
+    { startedAt: 400, wait: '' },
+  ])('sets "$wait" when the script runs at $startedAt ms', ({ startedAt, wait }) => {
+    const script = readFileSync(resolve(__dirname, '../public/theme-init.js'), 'utf8');
+    const { window } = new JSDOM(`<!doctype html><script>${script}</script>`, {
+      url: 'https://festie.test/',
+      runScripts: 'dangerously',
+      beforeParse: (w: Window) => {
+        w.performance.now = () => startedAt;
+      },
+    });
+    expect(window.document.documentElement.style.getPropertyValue('--boot-wait')).toBe(wait);
+    window.close();
+  });
+});
 
 describe('boot guard (public/boot-guard.js)', () => {
   const source = readFileSync(resolve(__dirname, '../public/boot-guard.js'), 'utf8');
@@ -12,8 +31,8 @@ describe('boot guard (public/boot-guard.js)', () => {
   const windows: Array<{ close: () => void }> = [];
 
   // Each case gets its own window, so a listener from an earlier case cannot satisfy a later one.
-  function boot() {
-    const dom = new JSDOM(`<!doctype html><body>${bootShell}</body>`, {
+  function boot(shell = bootShell, reducedMotion = false) {
+    const dom = new JSDOM(`<!doctype html><body>${shell}</body>`, {
       url: `${origin}/`,
       runScripts: 'dangerously',
       virtualConsole: new VirtualConsole(),
@@ -22,6 +41,8 @@ describe('boot guard (public/boot-guard.js)', () => {
     const timers: Array<() => void> = [];
     // The guard's 20 s timer is captured, not run, so the test controls when it fires.
     dom.window.setTimeout = ((fn: () => void) => timers.push(fn)) as unknown as typeof dom.window.setTimeout;
+    // jsdom has no matchMedia.
+    dom.window.matchMedia = (() => ({ matches: reducedMotion })) as unknown as typeof dom.window.matchMedia;
     const { document } = dom.window;
     const runScript = (code: string) => {
       const el = document.createElement('script');
@@ -103,5 +124,41 @@ describe('boot guard (public/boot-guard.js)', () => {
     timers[0]!();
     runScript("throw new Error('late');");
     expect(ui.queryByRole('alert')).toBeNull();
+  });
+
+  describe('the flag on the boot page', () => {
+    const still = `<svg viewBox="0 0 512 512" width="64" height="64"><path d="${FESTIE_MARK_PATH}"></path></svg>`;
+    const flagShell = bootShell.replace('<span>', `<div class="boot-flag" aria-hidden="true">${still}</div><span>`);
+
+    it('grows from the still mark in 10 drawings, then loops over 24 drawings of the shared breeze', () => {
+      const { document } = boot(flagShell);
+      const svg = document.querySelector('.boot-flag svg')!;
+      expect(svg).toHaveClass('waving');
+      expect(svg).toHaveAttribute('viewBox', '0 0 512 17408');
+      expect(svg).toHaveAttribute('height', '2176');
+      const drawings = svg.querySelector('path')!.getAttribute('d')!.split('Z').slice(0, -1);
+      expect(drawings).toHaveLength(34);
+      expect(`${drawings[0]}Z`).toBe(FESTIE_MARK_PATH);
+      const flag = compileFlag(FESTIE_MARK_PATH);
+      drawings.forEach((d, i) => {
+        // The grow takes 600 ms; one wave takes 2π / 0.0044 = 1428 ms.
+        const ms = i < 10 ? i * 60 : 600 + ((i - 10) / 24) * ((2 * Math.PI) / 0.0044);
+        // Each drawing sits 512 below the one before it.
+        const moved = d.replace(/([\d.]+) (-?[\d.]+)/g, (_, x, y) => `${x} ${Math.round((y - i * 512) * 10) / 10}`);
+        expect(`${moved}Z`).toBe(flagFrame(flag, ...breeze(ms)));
+      });
+    });
+
+    it('stays the still mark with reduced motion', () => {
+      const { document } = boot(flagShell, true);
+      expect(document.querySelector('.boot-flag')!.innerHTML).toBe(still);
+    });
+
+    it('goes away when the boot fails', () => {
+      const { document, ui, timers } = boot(flagShell);
+      timers[0]!();
+      expect(ui.getByRole('alert')).toBeInTheDocument();
+      expect(document.querySelector('.boot-flag')).toBeNull();
+    });
   });
 });

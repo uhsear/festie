@@ -12,6 +12,7 @@ import { buildFestivalPageDays, buildFestivalPageLineup, festivalTimeZoneLine, p
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image';
 import { PAGE_THEME_CSP_HASH, PAGE_THEME_SCRIPT, pageThemeInlineTag } from '../lib/page-theme-script';
 import { FESTIE_NAME_FLAG_PATH } from '../packages/shared/src/brand/festieMark';
+import { expectLayout, inkOf, partsOf, words } from './_og-card';
 
 // Public festival page /f/:slug and its preview image (T50). No DB: the routes are
 // built with mock deps, as in tests/pages.test.ts.
@@ -79,7 +80,7 @@ function buildDeps(opts: { festival?: any; publicId?: string | null; throws?: bo
   return {
     deps: {
       express: { Router: () => createMockRouter() },
-      config: { PUBLIC_ORIGIN: 'https://festie.us', PUBLIC_DIR: 'C:\\fake\\public' },
+      config: { PUBLIC_ORIGIN: 'https://festie.us', PUBLIC_DIR: '/fake/public' },
       rateLimit: () => (_req: any, _res: any, next: any) => next(),
       pool: { query: async () => ({ rows: [] }) },
       log,
@@ -534,7 +535,7 @@ describe('festival page: GET /f/:slug/og.png', () => {
   });
 
   it('buildFestivalOgSvg reads "42 acts announced" when there are no sets', async () => {
-    const base = { festivalName: 'Wasteland', dateRange: null, location: '', setCount: 0, stageCount: 0 };
+    const base = { festivalName: 'Wasteland', dateRange: null, setCount: 0, stageCount: 0 };
     assert.ok((await buildFestivalOgSvg({ ...base, announcedCount: 42 })).includes('>42 acts announced<'));
     assert.ok((await buildFestivalOgSvg({ ...base, announcedCount: 1 })).includes('>1 act announced<'));
     assert.ok((await buildFestivalOgSvg({ ...base, announcedCount: 42, stageCount: 2 })).includes('>42 acts announced · 2 stages<'));
@@ -545,21 +546,17 @@ describe('festival page: GET /f/:slug/og.png', () => {
   });
 
   it('buildFestivalOgSvg counts in the singular, drops an empty date line and escapes text', async () => {
-    const svg = await buildFestivalOgSvg({ festivalName: '<x>', dateRange: null, location: '', setCount: 1, stageCount: 1 });
+    const svg = await buildFestivalOgSvg({ festivalName: '<x>', dateRange: null, setCount: 1, stageCount: 1 });
     assert.ok(svg.includes('>1 set · 1 stage<'));
     assert.ok(svg.includes('&lt;x&gt;'));
+    assert.ok(!svg.includes('<x>'));
     assert.equal((svg.match(/<text /g) || []).length, 2);
-    const full = (await buildFestivalOgSvg({
-      festivalName: 'N'.repeat(40),
-      dateRange: 'Nov 6 – Nov 8, 2026',
-      location: 'Tinker Field',
-      setCount: 12,
-      stageCount: 3,
-    }));
-    assert.ok(full.includes(`>${'N'.repeat(32)}…<`));
-    assert.ok(full.includes('>Nov 6 – Nov 8, 2026<'));
-    assert.ok(full.includes('>12 sets · 3 stages<'));
-    assert.ok(full.includes('>Tinker Field<'));
+    const rest = { dateRange: 'Nov 6 – Nov 8, 2026', setCount: 12, stageCount: 3 };
+    const full = await buildFestivalOgSvg({ ...rest, festivalName: 'N'.repeat(40) });
+    // These are all the words on the card: the location is not one of them.
+    assert.deepEqual(words(full), ['N'.repeat(20), 'N'.repeat(20), 'Nov 6 – Nov 8, 2026', '12 sets · 3 stages']);
+    const cut = await buildFestivalOgSvg({ ...rest, festivalName: 'N'.repeat(300) });
+    assert.deepEqual(words(cut), ['N'.repeat(20), `${'N'.repeat(19)}…`, 'Nov 6 – Nov 8, 2026', '12 sets · 3 stages']);
   });
 });
 
@@ -691,28 +688,25 @@ describe('festival page: round 4 server-page fixes', () => {
   });
 
   it('renders a long Latin, a CJK and an emoji name to a 1200x630 PNG with the text inside the margins', async () => {
-    const names = ['W'.repeat(32), '音乐节'.repeat(10), '🎉🎶🎪🎧'.repeat(5)];
-    const rows: Buffer[] = [];
+    const names = ['W'.repeat(32), '音乐节'.repeat(10), '🎉🎶🎪🎧'.repeat(5), '你好我们'.repeat(8)];
+    const firstLines: string[] = [];
+    const inks: Buffer[] = [];
     for (const festivalName of names) {
-      const svg = await buildFestivalOgSvg({ festivalName, dateRange: festivalName, location: festivalName, setCount: 1, stageCount: 1 });
-      const png = await sharp(Buffer.from(svg)).png().toBuffer();
-      const meta = await sharp(png).metadata();
-      assert.deepEqual([meta.width, meta.height], [1200, 630]);
-      for (const [left, width] of [[1140, 60], [12, 48]] as const) {
-        const { channels } = await sharp(await sharp(png).extract({ left, top: 100, width, height: 460 }).toBuffer()).stats();
-        for (const c of channels) assert.equal(c.min, c.max, `ink in the margin strip at x=${left} for ${festivalName}`);
-      }
-      rows.push(await sharp(png).extract({ left: 64, top: 200, width: 1072, height: 90 }).raw().toBuffer());
+      const svg = await buildFestivalOgSvg({ festivalName, dateRange: festivalName, setCount: 1, stageCount: 1 });
+      // The flag runs off the right edge by design, so the check reads the pixels of each text line.
+      await expectLayout(svg, 2);
+      firstLines.push(words(svg)[0]!);
+      inks.push(await inkOf(partsOf(svg).texts[0]!));
     }
-    // Tofu boxes would make the CJK and emoji rows match the blank-glyph look of each other.
-    assert.notDeepEqual(rows[1], rows[2]);
-    const cjkB = await buildFestivalOgSvg({ festivalName: '你好我们'.repeat(8), dateRange: null, location: '', setCount: 1, stageCount: 1 });
-    const rowB = await sharp(await sharp(Buffer.from(cjkB)).png().toBuffer()).extract({ left: 64, top: 200, width: 1072, height: 90 }).raw().toBuffer();
-    assert.notDeepEqual(rows[1], rowB);
+    // Ink has no flag colour, so only the glyphs can differ. Tofu boxes would make two lines of equal length match.
+    const [, cjkA, emoji, cjkB] = inks;
+    assert.equal([...firstLines[1]!].length, [...firstLines[3]!].length);
+    assert.ok(!cjkA!.equals(cjkB!), 'two CJK names draw the same pixels');
+    assert.ok(!cjkA!.equals(emoji!), 'a CJK and an emoji name draw the same pixels');
   });
 
   it('draws the ended state on the OG card and never "Lineup to come" for it', async () => {
-    const base = { festivalName: 'Wasteland', dateRange: 'Jul 18 – Jul 20, 2026', location: '', setCount: 0, stageCount: 2 };
+    const base = { festivalName: 'Wasteland', dateRange: 'Jul 18 – Jul 20, 2026', setCount: 0, stageCount: 2 };
     const live = await buildFestivalOgSvg(base);
     const ended = await buildFestivalOgSvg({ ...base, ended: true });
     assert.ok(live.includes('>Lineup to come · 2 stages<'));
@@ -722,14 +716,13 @@ describe('festival page: round 4 server-page fixes', () => {
     assert.ok((await buildFestivalOgSvg({ ...base, setCount: 5, ended: true })).includes('>Ended · 5 sets · 2 stages<'));
   });
 
-  it('shrinks a wide name to the usable width and truncates a long date line', async () => {
-    const svg = await buildFestivalOgSvg({ festivalName: 'W'.repeat(32), dateRange: 'D'.repeat(60), location: '', setCount: 1, stageCount: 1 });
-    const size = Number(/font-size="(\d+)"[^>]*>W{32}</.exec(svg)![1]);
-    assert.ok(size < 54, `size ${size}`);
+  it('breaks a wide name over two lines at 70 px and truncates a long date line', async () => {
+    const svg = await buildFestivalOgSvg({ festivalName: 'W'.repeat(32), dateRange: 'D'.repeat(60), setCount: 1, stageCount: 1 });
+    assert.match(svg, /font-size="70"[^>]*>W{15}<\/text><text [^>]*font-size="70"[^>]*>W{14}…</);
     assert.ok(!svg.includes('textLength'));
-    assert.ok(svg.includes(`>${'D'.repeat(30)}…<`));
-    const short = await buildFestivalOgSvg({ festivalName: 'Wasteland', dateRange: null, location: '', setCount: 1, stageCount: 1 });
-    assert.match(short, /font-size="84"[^>]*>Wasteland</);
+    assert.match(svg, /font-size="48"[^>]*>D{29}…</);
+    const short = await buildFestivalOgSvg({ festivalName: 'Wasteland', dateRange: null, setCount: 1, stageCount: 1 });
+    assert.match(short, /font-size="132"[^>]*>Wasteland</);
   });
 });
 

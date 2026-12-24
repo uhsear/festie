@@ -5,10 +5,13 @@ import {
   crewWrapCaption,
   crewWrapView,
   lovedByLabel,
+  lovedShareLabel,
   lovedTogetherLabel,
   othersWithoutTopSetsLabel,
   overlapText,
+  posterTextSize,
 } from './crewWrapPoster';
+import { POSTER } from '../tokens/poster';
 import type { CrewWrapData } from '../types/crewWrap';
 
 const seen = (n: number) =>
@@ -43,7 +46,7 @@ describe('crewPosterContent', () => {
     const c = crewPosterContent(wrap(), { showMoney: false });
     const strings = JSON.stringify([c.spotlight, c.stats, c.seenTogether.map((s) => s.artist)]);
     expect(strings).not.toMatch(/[$€£]|\d\.\d/);
-    expect(c.spotlight).toEqual({ label: 'Crew top set', value: 'Artist 0', sub: '3 of you rated it highly' });
+    expect(c.spotlight).toEqual({ label: 'Crew top set', value: 'Artist 0', sub: '3 of 4' });
     expect(c.stats.map((s) => s.label)).toEqual([]);
     expect(c.seenTogether.map((s) => s.setId)).toEqual(['s1', 's2', 's3']);
   });
@@ -57,6 +60,7 @@ describe('crewPosterContent', () => {
   it('words the top-rated count once, in US spelling', () => {
     expect(lovedByLabel(3)).toBe('3 of you rated it highly');
     expect(lovedByLabel(1)).toBe('One of you rated it highly');
+    expect(lovedShareLabel(5, 6)).toBe('5 of 6');
     const c = crewPosterContent(wrap(), { showMoney: false });
     expect(JSON.stringify(c)).not.toMatch(/favourite/i);
   });
@@ -78,6 +82,28 @@ describe('crewPosterContent', () => {
     expect(othersWithoutTopSetsLabel(0)).toBeNull();
     expect(othersWithoutTopSetsLabel(1)).toBe('1 other has no set rated Good or Fire');
     expect(othersWithoutTopSetsLabel(9)).toBe('9 others have no set rated Good or Fire');
+  });
+});
+
+describe('Wrap poster fit', () => {
+  it('ends the fullest crew poster above the footer, with money off and on', () => {
+    const { layout, font, line, detailLine, height } = POSTER;
+    const row = Math.max(layout.crewRowMin, 2 * layout.crewRowPad + 2 * font.longCrewName * line);
+    const pair = layout.sectionGap + detailLine + font.pair * line;
+    const money = layout.sectionGap + font.stat * line + detailLine;
+    const rows = (showMoney: boolean) => crewPosterContent(wrap(), { showMoney }).seenTogether.length * row;
+    const start = layout.bodyTop + detailLine;
+    const footerTop = height - layout.footerBottom - layout.footerHeight;
+    expect(start + detailLine + row + rows(false) + pair).toBeLessThan(footerTop);
+    expect(start + rows(true) + pair + money).toBeLessThan(footerTop);
+  });
+
+  it('draws a short name large and a long one small', () => {
+    const { layout, font } = POSTER;
+    const size = (name: string) => posterTextSize(name, layout.nameWidth, font.name, font.longName);
+    expect(size('Kaskade')).toBe(font.name);
+    expect(size('Skull Machine (Black Tiger Sex Machine x Kai Wachi)')).toBe(font.longName);
+    expect(size('SKULL MACHINE X KAI WACHI')).toBe(font.longName);
   });
 });
 

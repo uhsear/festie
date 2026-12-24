@@ -24,7 +24,8 @@ describe('wrap and rate design sweep round 4 source guards', () => {
 
   it('copy: US spelling, Crew Wrap casing, one loved-it phrase', () => {
     expect(crewPoster).not.toMatch(/favourite/i);
-    expect(crewPoster).toContain('lovedByLabel(set.count)');
+    expect(crewPoster).toContain('lovedShareLabel(set.count, wrap.memberCount)');
+    expect(crewPoster).toContain('{LOVED_COLUMN_LABEL}');
     expect(wrap).toContain('${COPY.wrap.crewName} is still empty');
     expect(wrap).toContain('title: COPY.wrap.name');
   });

@@ -3,6 +3,7 @@ import { useFestivalDataStore } from './festivalDataStore';
 import { useAuthStore } from './authStore';
 import { useUIStore } from './uiStore';
 import { api } from '../services/api';
+import { clearQueue, enqueueMutation, readQueueRaw } from '../services/offlineQueue';
 import type { Festival, InterestMark, Profile, User } from '../types/domain';
 
 vi.mock('../services/api', () => {
@@ -113,6 +114,25 @@ describe('toggleInterest', () => {
     await expect(store().toggleInterest('lu-a')).rejects.toThrow('boom');
     expect(store().currentProfile?.interests).toEqual({ 'lu-b': { state: 'open' } });
     expect(store().error).toBeTruthy();
+  });
+});
+
+describe('un-marking and marking an act again offline', () => {
+  it('queues one write that clears the old priority on the server too', async () => {
+    useAuthStore.setState({ user });
+    useFestivalDataStore.setState({ currentProfile: profile({ 'lu-a': { state: 'open', priority: 'must' } }) });
+    vi.mocked(api.put).mockImplementation(async (url, body, options) => {
+      await enqueueMutation({ clientId: options!.clientId!, url, method: 'PUT', body });
+      return {} as never;
+    });
+    await store().toggleInterest('lu-a');
+    await store().toggleInterest('lu-a');
+    expect(store().currentProfile?.interests).toEqual({ 'lu-a': { state: 'open' } });
+    // The server ignores an add for a mark it still has, so a bare add would keep 'must'.
+    expect((await readQueueRaw()).map((m) => m.body)).toEqual([
+      { interestAdd: ['lu-a'], interestPriority: { 'lu-a': 'want-to-see' } },
+    ]);
+    await clearQueue();
   });
 });
 

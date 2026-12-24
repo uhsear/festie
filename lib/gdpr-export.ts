@@ -80,15 +80,21 @@ export async function collectGdprData(
     exportData.user.sharing = null;
   }
 
-  const userProfiles = await stores.profiles.getByUserId(userId);
+  // getByUserId has no picks, notes or reminders. getByIds has them, but in no fixed order.
+  const profileIds: string[] = (await stores.profiles.getByUserId(userId)).map((p: { id: string }) => p.id);
+  const fullProfiles = (await stores.profiles.getByIds(profileIds)) as (Record<string, unknown> & {
+    id: string;
+    festivalId: string;
+  })[];
+  const userProfiles = profileIds.flatMap((id) => fullProfiles.find((p) => p.id === id) ?? []);
   for (const profile of userProfiles) {
     exportData.profiles.push({
       id: profile.id,
       festivalId: profile.festivalId,
       name: profile.name,
-      picks: profile.picks || {},
-      notes: profile.notes || {},
-      reminders: profile.reminders || {},
+      picks: profile.picks,
+      notes: profile.notes,
+      reminders: profile.reminders,
       interests: profile.interests || {},
       createdAt: profile.createdAt,
       updatedAt: profile.updatedAt,

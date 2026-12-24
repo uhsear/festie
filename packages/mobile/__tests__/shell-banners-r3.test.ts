@@ -82,6 +82,14 @@ describe('verify banner error state and toast role', () => {
     expect(banner).toContain('disabled={busy || cooldown > 0}');
     expect(card).toContain('const disabled = submitting || cooldown > 0 || offlineMode;');
   });
+  it('stands down on the More tab, whose card asks the same, and tells the chrome', () => {
+    const src = read('components/VerifyEmailBanner.tsx');
+    expect(src).toContain("const onMore = usePathname() === '/account';");
+    expect(src).toContain('const active = shouldShowVerifyEmailBanner(user, dismissed) && !onMore;');
+    expect(src).toContain('onActiveChange?.(active);');
+    expect(src).toContain('if (!active || !user?.email) return null;');
+    expect(read('app/(tabs)/account.tsx')).toContain('<AccountEmailVerifySection />');
+  });
   it('takes the failure from the shared hook in both, so a send from one clears the error of the other', () => {
     for (const file of ['components/VerifyEmailBanner.tsx', 'components/AccountEmailVerifySection.tsx']) {
       expect(read(file)).toMatch(/error, resend \} = useResendVerification\(/);

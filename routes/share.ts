@@ -256,7 +256,6 @@ export default function createShareRoutes(deps: RouteDeps) {
     const svg = await buildShareOgSvg({
       username,
       festivalName: festival.name,
-      location: festival.location || '',
       artists: pickOgArtists(festival, picks, festival.b2bSeparator || 'b2b'),
       total: totalPicks,
       must: mustCount,

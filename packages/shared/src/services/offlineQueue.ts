@@ -7,7 +7,7 @@ import { getStorage } from '../platform/storage';
 import { OFFLINE_QUEUE_KEY, OFFLINE_FAILED_KEY, OFFLINE_QUEUE_CORRUPT_KEY } from './offlineQueueKeys';
 import { getOfflineQueue, type PendingEntry, type RewriteEntry } from './offlineQueueRegistry';
 import { withoutNewerPicks } from './pickDeltas';
-import { keepQueuedNote } from './ratingQueueMerge';
+import { CREW_STATUS_URL, mergeWithQueued } from './ratingQueueMerge';
 import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
 import { describeMutation } from '../utils/mutationLabel';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
@@ -200,7 +200,7 @@ export function surfaceFailedSync(item: FailedSyncRecord): void {
   let row = item;
   try {
     const { failedSync, addFailedSync } = useUIStore.getState();
-    row = keepQueuedNote(item, failedSync.find((f) => f.clientId === item.clientId));
+    row = mergeWithQueued(item, failedSync.find((f) => f.clientId === item.clientId));
     addFailedSync(row);
   } catch {
     /* store not ready */
@@ -430,7 +430,7 @@ export function enqueueMutation(
       createdAt: mutation.createdAt ?? createdAtBeforeChildren(queue, mutation.clientId) ?? Date.now(),
     };
     const idx = queue.findIndex((m) => m.clientId === entry.clientId);
-    if (idx >= 0) queue[idx] = keepQueuedNote(entry, queue[idx]);
+    if (idx >= 0) queue[idx] = mergeWithQueued(entry, queue[idx]);
     else queue.push(entry);
     await writeQueue(queue);
     return true;
@@ -481,9 +481,9 @@ function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean {
   return map !== undefined && queued.url === write.url && queued.clientId.startsWith(map);
 }
 
-/** What is left of a rating or a clear that newer stars replace: its unsent note ('' for a clear), with the new stars. Null when they carry a note or it has none. The same for an unsent status position. */
+/** What is left of a rating or a clear that newer stars replace: its unsent note ('' for a clear), with the new stars. An un-mark leaves the new mark, with its priority reset, in the same way, and an unsent status position stays with the newer status. Null when nothing is left. */
 function noteWithNewStars<T extends WriteTarget>(newer: WriteTarget, older: T): T | null {
-  const merged = keepQueuedNote(newer, older);
+  const merged = mergeWithQueued(newer, older);
   if (merged === newer) return null;
   const { method, url, body } = merged;
   // A fresh key, because the old one can replay the answer to the old stars.
@@ -492,8 +492,9 @@ function noteWithNewStars<T extends WriteTarget>(newer: WriteTarget, older: T): 
 
 /**
  * What a later drain must still send of a pending entry once `sent` went out, or null when nothing. An older
- * entry held by a 5xx or 429 would otherwise put its value back. A rating note that the newer stars do not
- * carry never reached the server, so that entry stays and takes the new stars. Direct writes and both queues use it.
+ * entry held by a 5xx or 429 would otherwise put its value back. A rating note or a status position that the
+ * newer write does not carry never reached the server, so that entry stays and takes the newer stars or status.
+ * Direct writes and both queues use it.
  */
 export function leftAfterSent<T extends PendingEntry>(sent: PendingEntry, queued: T): T | null {
   if (madeAtOf(queued) >= madeAtOf(sent)) return queued;
@@ -540,8 +541,9 @@ export function leftToQueue<T extends WriteTarget>(queue: readonly PendingEntry[
 /**
  * A newer write was queued or sent: forget the failed ones it replaces, or Try again would put the old
  * value back. A body under the default `METHOD:path` key can be partial (one home base field), so there
- * the newer body must set every field the failed one did (`wholeValue` false). A failed rating note that the
- * newer stars do not carry never reached the server, so that row stays and takes the new stars.
+ * the newer body must set every field the failed one did (`wholeValue` false). A failed rating note or status
+ * position that the newer write does not carry never reached the server, so that row stays and takes the newer
+ * stars or status.
  */
 export async function forgetReplacedFailure(write: WriteTarget & { method: string; wholeValue: boolean }): Promise<void> {
   if (MERGED_PICKS.test(write.clientId)) return;
@@ -573,6 +575,40 @@ export async function forgetSentPicks(sent: PendingEntry): Promise<void> {
   }));
 }
 
+/** A crew status write without its position; any other write comes back as it is. */
+function withoutPosition<T extends WriteTarget>(write: T): T {
+  if (!CREW_STATUS_URL.test(write.url ?? '') || !(write.body as { position?: unknown } | undefined)?.position) return write;
+  const { position: _position, ...body } = write.body as { position: unknown };
+  // A fresh key: the old one can replay a cached answer, and a drain that is sending the old version now must not
+  // take this one for it, or a refusal would list the old body, with its position, as failed.
+  return { ...write, body, idempotencyKey: freshIdempotencyKey(), maybeSent: false };
+}
+
+/**
+ * The person stopped all sharing: take the position out of every crew status that waits in the queue or the failed
+ * list, and keep the status. Never throws. A request that is already on the wire cannot be recalled.
+ */
+export async function dropWaitingPositions(): Promise<void> {
+  try {
+    await rewriteQueued(withoutPosition);
+  } catch (err) {
+    console.warn('offlineQueue: taking positions out of the queue failed', err);
+  }
+  // After the queue, because a rewrite can move an expired entry to the failed list. Not through surfaceFailedSync,
+  // which would put the position back from the row it replaces.
+  try {
+    useUIStore.setState({ failedSync: useUIStore.getState().failedSync.map((f) => withoutPosition(f)) });
+    await withQueueLock(async () => {
+      const raw = await Promise.resolve(getStorage().getItem(FAILED_KEY));
+      if (!raw) return;
+      const list: FailedSyncItem[] = JSON.parse(raw);
+      await Promise.resolve(getStorage().setItem(FAILED_KEY, JSON.stringify(list.map((f) => withoutPosition(f)))));
+    });
+  } catch (err) {
+    console.warn('offlineQueue: taking positions out of the failed list failed', err);
+  }
+}
+
 const DEFAULT_RATE_LIMIT_WAIT_MS = 30_000;
 
 type QueuedVersion = Pick<QueuedMutation, 'clientId' | 'idempotencyKey' | 'createdAt'>;
@@ -586,16 +622,18 @@ export function isSameVersion(a: QueuedVersion, b: QueuedVersion): boolean {
 }
 
 /**
- * Take the version that was sent off the queue. False when Try again must not offer it: a newer edit
- * replaced it or is queued behind it, or it was discarded.
+ * Take the version that was sent off the queue. Resolves with its stored row, which a direct write may have
+ * trimmed during the send, or with null when Try again must not offer it: a newer edit replaced it or is
+ * queued behind it, or it was discarded.
  */
-function removeSent(m: QueuedMutation): Promise<boolean> {
+function removeSent(m: QueuedMutation): Promise<QueuedMutation | null> {
   return withQueueLock(async () => {
     const queue = await readQueue();
+    const stored = queue.find((q) => isSameVersion(q, m));
+    if (!stored) return null;
     const kept = queue.filter((q) => !isSameVersion(q, m));
-    if (kept.length === queue.length) return false;
     await writeQueue(kept);
-    return !hasNewerWrite(kept, m, madeAtOf(m));
+    return hasNewerWrite(kept, stored, madeAtOf(stored)) ? null : stored;
   });
 }
 
@@ -854,14 +892,14 @@ export async function drainQueue(): Promise<DrainResult> {
           archivedParents.set(m.clientId, festivalId);
           archivedDrops.push({ clientId: m.clientId, festivalId });
         } else if (outcome === 'permanent') {
-          const wasCurrent = await removeSent(m);
+          const stored = await removeSent(m);
           if (cleared()) break;
           // A definite 4xx means no write was applied under this key, so Retry may mint a fresh one;
           // maybeSent then only stays set for ambiguous outcomes (edge or retry exhaustion).
           const status = (err as { status?: number } | null)?.status;
           const definite = typeof status === 'number' && status >= 400 && status < 500;
           // Try again on a version that is no longer queued would send the old value over the newer one.
-          if (wasCurrent) recordFailed(definite ? { ...m, maybeSent: false } : m, failedSyncReason(err));
+          if (stored) recordFailed(definite ? { ...stored, maybeSent: false } : stored, failedSyncReason(err));
           // Children keep the temp id: hold them so Retry of this parent can still remap them.
           unsent.add(m.clientId);
         } else {
@@ -898,9 +936,9 @@ export function syncNowCopy(result: DrainResult | null | undefined, now = Date.n
 }
 
 /**
- * A new Idempotency-Key for a user-initiated retry. The server caches every <500
- * response under the old key for 5 minutes, so reusing it would replay the earlier
- * 4xx verdict even after its cause is fixed. A bare UUID: the server ignores keys over
+ * A new Idempotency-Key for a user-initiated retry. Under the old key the server replays a 4xx other than 429
+ * for 5 minutes (even after its cause is fixed) and a small 2xx POST reply to a random key for up to 24 hours
+ * (Redis); it never caches 429 or 5xx. A bare UUID: the server ignores keys over
  * 128 characters, and crew-scoped POST clientIds are already ~100.
  */
 export function freshIdempotencyKey(): string {

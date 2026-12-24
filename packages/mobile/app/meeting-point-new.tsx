@@ -10,9 +10,8 @@ import { useActiveCrew } from '@festie/shared/hooks';
 import { isCrewOwner } from '@festie/shared/utils';
 import { COPY, signInTo } from '@festie/shared/constants';
 import CrewMeetingPoints from '../components/CrewMeetingPoints';
+import CrewStatusBody from '../components/crew/CrewStatusBody';
 import EmptyState from '../components/EmptyState';
-import LoadErrorState from '../components/LoadErrorState';
-import LoadingState from '../components/LoadingState';
 import { makeStyles, useTokens } from '../hooks/useTokens';
 
 function finiteOrNull(value: string | undefined): number | null {
@@ -74,24 +73,8 @@ export default function MeetingPointNewScreen() {
       />,
     );
   }
-  if (status === 'loading') return gate(<LoadingState label="Loading your crew…" />);
-  if (status === 'error') {
-    return gate(
-      <LoadErrorState
-        title="Couldn't load your crew"
-        message={crewError ?? 'Check your connection, then try again.'}
-        action={{ label: 'Try again', onPress: retryCrew }}
-      />,
-    );
-  }
-  if (status === 'joining') {
-    return gate(
-      <LoadErrorState
-        illustration="offline"
-        title="Joining when you're back online"
-        message="Your join is saved on this device. The crew opens once you reconnect."
-      />,
-    );
+  if (status === 'loading' || status === 'error' || status === 'joining') {
+    return gate(<CrewStatusBody status={status} error={crewError} retry={retryCrew} />);
   }
   if (status === 'none' || !activeCrew) {
     return gate(

@@ -13,7 +13,7 @@ vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: (select: (s: unknown) => unknown) => select(store.state),
   selectMyInterests: () => undefined,
 }));
-vi.mock('@festie/shared/hooks/useViewAs', () => ({ useViewAs: () => ({ target: null }) }));
+vi.mock('@festie/shared/hooks/useViewAs', () => ({ useViewAs: () => ({ target: null }), useViewAsTarget: () => null }));
 
 const { useUnscheduledCards: unscheduledCards } = await import('@festie/shared/hooks/useAnnouncedLineup');
 

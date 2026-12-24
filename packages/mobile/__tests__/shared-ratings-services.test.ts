@@ -8,10 +8,16 @@ describe('rating and wrap calls go through the shared services', () => {
     expect(buttons).toMatch(/import \{[^}]*\brateSet\b[^}]*\} from '@festie\/shared\/services'/);
     expect(buttons).toMatch(/import \{[^}]*\bclearSetRating\b[^}]*\} from '@festie\/shared\/services'/);
     expect(buttons).toMatch(/import \{[^}]*\bfetchFestivalRatings\b[^}]*\} from '@festie\/shared\/services'/);
-    expect(buttons).toContain('await rateSet(setId, n)');
-    expect(buttons).toContain('await clearSetRating(setId)');
-    expect(buttons).toContain('await rateSet(setId, current, text)');
+    expect(buttons).toContain('await rateSet(setId, n, undefined, festivalId)');
+    expect(buttons).toContain('await clearSetRating(setId, festivalId)');
+    expect(buttons).toContain('await rateSet(setId, current, text, festivalId)');
     expect(buttons).not.toMatch(/api\.(get|post|delete)\(/);
+  });
+
+  it('RatingButtons shows the last known rating after the read, also when that read fails', () => {
+    expect(buttons).toMatch(/await fetchFestivalRatings\(festivalId\);\s*\} catch \{[^}]*\}\s*if \(cancelled\) return;\s*const known = lastKnownRating\(setId\);/);
+    expect(buttons).toContain('setCurrent(known.rating)');
+    expect(buttons).toContain("setNote(known.note ?? '')");
   });
 
   it.each([

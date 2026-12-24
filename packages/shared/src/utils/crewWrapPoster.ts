@@ -4,27 +4,36 @@
  * the crew's top set.
  */
 import type { CrewWrapData, CrewWrapOverlapPair, CrewWrapSeenTogether } from '../types/crewWrap';
+import { wordWidthU } from './lockscreenModel';
 import { formatAmount } from './money';
 import { artistOf } from './wrap';
 
 interface CrewPosterContent {
   dominant: { value: string; label: string };
   /** Null when there is no result: the poster leaves the block out rather than print a prompt. */
-  spotlight: { label: string; value: string; sub?: string } | null;
+  spotlight: { label: string; value: string; sub: string } | null;
   stats: { label: string; value: string }[];
   /** Named rows: a set with no artist name reads "Unknown artist", never its id. */
   seenTogether: (Omit<CrewWrapSeenTogether, 'artist'> & { artist: string })[];
 }
 
-/**
- * The poster body below the 520 px dominant block is 846 px tall. Two superlatives, the stat tiles and
- * three rows of 80 px fit with about 55 px to spare; five rows ran 100 px into the footer.
- */
+/** With two-line names, the taste pair and the split total, three rows end just above the footer (tested). */
 const SEEN_TOGETHER_ROWS = 3;
 
-/** The top-rated count, worded once for the poster rows, the spotlight and the on-screen list. */
+/**
+ * Text size on both Wrap posters: `big` when the text fits `width` on one line, else `small`, which gets a second line.
+ * shortcut: a width table, not measured text; replace it with measuring if a name clips.
+ */
+export const posterTextSize = (text: string, width: number, big: number, small: number): number =>
+  wordWidthU(text, big) <= width ? big : small;
+
+/** The top-rated count of the on-screen list. */
 export const lovedByLabel = (count: number): string =>
   count === 1 ? 'One of you rated it highly' : `${count} of you rated it highly`;
+
+/** The same count on the poster, under the column title LOVED_COLUMN_LABEL. */
+export const lovedShareLabel = (count: number, memberCount: number): string => `${count} of ${memberCount}`;
+export const LOVED_COLUMN_LABEL = 'Rated Good or Fire';
 
 /** "Loved" is the data rule: rated 4 or higher by at least two members. */
 export const lovedTogetherLabel = (count: number): string => (count === 1 ? 'set loved together' : 'sets loved together');
@@ -96,7 +105,7 @@ export function crewPosterContent(wrap: CrewWrapData, { showMoney }: { showMoney
       ? {
           label: 'Crew top set',
           value: favorite.artist ?? 'A set you all loved',
-          sub: lovedByLabel(favorite.count),
+          sub: lovedShareLabel(favorite.count, wrap.memberCount),
         }
       : null,
     stats: [],

@@ -153,4 +153,17 @@ describe('HomeBaseCard', () => {
     await user.click(screen.getByRole('button', { name: 'Remove Home Base' }));
     expect(updateHomeBase.mock.calls).toEqual([['c1', { location: null, time: null, planB: null }]]);
   });
+
+  it('draws the empty card as a button, not a dashed frame', () => {
+    render(<HomeBaseCard crewId="c1" currentLocation={null} currentTime={null} isOwner />);
+    expect(screen.getByRole('button', { name: 'Set Home Base' })).not.toHaveClass('border-dashed');
+  });
+
+  it('returns focus to the empty button when the editor closes', async () => {
+    const user = userEvent.setup();
+    render(<HomeBaseCard crewId="c1" currentLocation={null} currentTime={null} isOwner />);
+    await user.click(screen.getByRole('button', { name: 'Set Home Base' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Set Home Base' })).toHaveFocus();
+  });
 });

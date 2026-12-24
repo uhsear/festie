@@ -13,7 +13,8 @@ describe('crew tab states', () => {
     expect(read('app/(tabs)/crew.tsx')).toContain("Joining when you're back online");
   });
   it('keeps the load error apart from mutation errors', () => {
-    const card = read('components/crew/CrewLoadErrorState.tsx');
+    const card = read('components/crew/CrewStatusBody.tsx');
+    expect(read('components/crew/CrewLoadErrorState.tsx')).toContain('<CrewStatusBody status="error" error={error}');
     expect(card).not.toContain('s.loadError');
     expect(card).toContain("error ?? 'Check your connection");
     expect(card).toContain("offlineMode ? 'offline' : 'loadError'");

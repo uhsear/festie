@@ -284,6 +284,193 @@ describe('main.tsx wiring', { timeout: 30000 }, () => {
     });
   });
 
+  describe('when another tab saves guest picks', () => {
+    const KEY = 'festie-festival';
+    type Maps = { guestPicks: Record<string, unknown>; guestInterests: Record<string, unknown> };
+
+    async function openTab() {
+      const from = vi.mocked(window.addEventListener).mock.calls.length;
+      const { useAuthStore } = await loadMain();
+      const { useFestivalDataStore: store, selectMyPicks, selectMyInterests } = await import(
+        '@festie/shared/stores/festivalDataStore'
+      );
+      const added = vi.mocked(window.addEventListener).mock.calls.slice(from) as [string, EventListener][];
+      const listeners = added.flatMap(([type, listener]) => (type === 'storage' ? [listener] : []));
+      const pick = (setId: string, priority: 'must' | null = 'must') =>
+        store.getState().savePick({ festivalId: 'f1', setId, priority } as never);
+      /** The browser tells this tab that another one saved. jsdom fires no storage event for its own window. */
+      const hear = () => {
+        for (const listener of listeners) listener(new StorageEvent('storage', { key: KEY }));
+      };
+      const shown = () => ({ picks: selectMyPicks(store.getState()), marks: selectMyInterests(store.getState()) });
+      return { useAuthStore, store, listeners, pick, hear, shown };
+    }
+
+    /** What the other tab does: save its maps, then the browser tells this tab. */
+    function otherTabSaves(maps: Partial<Maps>) {
+      const saved = JSON.parse(localStorage.getItem(KEY)!);
+      const newValue = JSON.stringify({ ...saved, state: { ...saved.state, ...maps } });
+      localStorage.setItem(KEY, newValue);
+      window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue }));
+    }
+
+    const savedPicks = () => JSON.parse(localStorage.getItem(KEY)!).state.guestPicks;
+
+    it('keeps its pick through a later pick in this tab', async () => {
+      const tab = await openTab();
+      await tab.pick('s1');
+      otherTabSaves({ guestPicks: { f1: { s1: 'must', s2: 'must' } } });
+      await tab.pick('s3');
+      expect(savedPicks()).toEqual({ f1: { s1: 'must', s2: 'must', s3: 'must' } });
+    });
+
+    it('does not bring back a set unpicked there', async () => {
+      const tab = await openTab();
+      await tab.pick('s1');
+      await tab.pick('s2');
+      otherTabSaves({ guestPicks: { f1: { s2: 'must' } } });
+      await tab.pick('s3');
+      expect(savedPicks()).toEqual({ f1: { s2: 'must', s3: 'must' } });
+    });
+
+    it('takes the marks, and the empty maps after a sign-in there', async () => {
+      const tab = await openTab();
+      await tab.pick('s1');
+      otherTabSaves({ guestInterests: { f1: { e1: { state: 'open' } } } });
+      expect(tab.store.getState().guestInterests).toEqual({ f1: { e1: { state: 'open' } } });
+      otherTabSaves({ guestPicks: {}, guestInterests: {} });
+      expect(tab.store.getState()).toMatchObject({ guestPicks: {}, guestInterests: {} });
+    });
+
+    it('writes nothing when the saved maps match its own', async () => {
+      const tab = await openTab();
+      await tab.pick('s1');
+      const picks = tab.store.getState().guestPicks;
+      const setItem = vi.spyOn(Storage.prototype, 'setItem');
+      window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: localStorage.getItem(KEY) }));
+      expect(setItem).not.toHaveBeenCalled();
+      expect(tab.store.getState().guestPicks).toBe(picks);
+      setItem.mockRestore();
+    });
+
+    it('keeps a guest pick through a save in a signed-in tab, whose account picks stay as they are', async () => {
+      const guest = await openTab();
+      const signedIn = await openTab();
+      signedIn.useAuthStore.setState({ user: user('u1') });
+      const profile = { id: 'p1', festivalId: 'f1', picks: { s9: 'maybe' }, notes: {} };
+      signedIn.store.setState({ currentFestivalId: 'f1', currentProfile: profile as never });
+      guest.hear();
+
+      await guest.pick('s1');
+      signedIn.hear();
+      expect(signedIn.store.getState().currentProfile).toBe(profile);
+      signedIn.store.setState({ currentProfile: { ...profile, notes: { s9: 'front row' } } as never });
+      guest.hear();
+
+      expect(savedPicks()).toEqual({ f1: { s1: 'must' } });
+      expect(guest.store.getState().guestPicks).toEqual({ f1: { s1: 'must' } });
+      expect(signedIn.store.getState().currentProfile!.picks).toEqual({ s9: 'maybe' });
+      expect(signedIn.shown()).toEqual({ picks: { s9: 'maybe' }, marks: null });
+    });
+
+    it('does not show them as the picks of an account that has no profile here', async () => {
+      const tab = await openTab();
+      tab.useAuthStore.setState({ user: user('u1') });
+      tab.store.setState({ currentFestivalId: 'f1' });
+      otherTabSaves({ guestPicks: { f1: { s1: 'must' } }, guestInterests: { f1: { e1: { state: 'open' } } } });
+      expect(tab.store.getState().guestPicks).toEqual({ f1: { s1: 'must' } });
+      expect(tab.shown()).toEqual({ picks: null, marks: null });
+      // The session ended: this is a guest tab now.
+      tab.useAuthStore.setState({ user: null });
+      expect(tab.shown()).toEqual({ picks: { s1: 'must' }, marks: { e1: { state: 'open' } } });
+    });
+
+    it('still shows a guest their picks while a sign-in in this tab merges them', async () => {
+      const tab = await openTab();
+      tab.store.setState({ currentFestivalId: 'f1' });
+      otherTabSaves({ guestPicks: { f1: { s1: 'must' } } });
+      tab.useAuthStore.setState({ user: user('u1') });
+      expect(tab.shown().picks).toEqual({ s1: 'must' });
+    });
+
+    it('merges them at the next session check, and a sign-out leaves no pick in guest storage', async () => {
+      const sent: unknown[] = [];
+      vi.stubGlobal('fetch', async (url: string, init: { method: string; body?: string }) => {
+        const answer = (data: unknown) => new Response(JSON.stringify({ data, error: null }), { status: 200 });
+        if (url.endsWith('/auth/me')) return answer({ user: { id: 'u1' } });
+        if (url.endsWith('/festivals/f1')) return answer({ days: [{ sets: [{ id: 's1' }, { id: 's9' }] }] });
+        if (init.method === 'PUT') sent.push([url.replace(/.*\/profiles/, '/profiles'), JSON.parse(init.body!).pickDeltas]);
+        return answer({ id: 'p1', userId: 'u1', festivalId: 'f1', picks: { s9: 'maybe' }, notes: {} });
+      });
+      try {
+        const guest = await openTab();
+        const signedIn = await openTab();
+        signedIn.useAuthStore.setState({ user: user('u1') });
+        await guest.pick('s1');
+        signedIn.hear();
+
+        await signedIn.useAuthStore.getState().checkSession();
+        await signedIn.store.getState().mergeGuestPicks();
+        expect(sent).toEqual([['/profiles/p1', { s1: 'must' }]]);
+        guest.hear();
+        expect(guest.store.getState().guestPicks).toEqual({});
+
+        signedIn.store.setState({ currentProfile: { id: 'p1', picks: { s1: 'must', s9: 'maybe' }, notes: {} } as never });
+        await signedIn.useAuthStore.getState().logout();
+        guest.hear();
+        signedIn.hear();
+        expect(savedPicks()).toEqual({});
+        expect(guest.store.getState().guestPicks).toEqual({});
+        expect(signedIn.store.getState()).toMatchObject({ guestPicks: {}, currentProfile: null });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('ignores removed state and logs unreadable state', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const tab = await openTab();
+      await tab.pick('s1');
+      for (const newValue of [null, '{not json']) {
+        if (newValue === null) localStorage.removeItem(KEY);
+        else localStorage.setItem(KEY, newValue);
+        window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue }));
+      }
+      expect(tab.store.getState().guestPicks).toEqual({ f1: { s1: 'must' } });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('another tab'), expect.any(SyntaxError));
+      warn.mockRestore();
+    });
+
+    it('two tabs stop writing, also when one saved twice before the other heard', async () => {
+      const first = await openTab();
+      const second = await openTab();
+      // jsdom fires no storage event for its own window, so hand each write to the other tab by hand.
+      let writer = second;
+      const events: { to: typeof first; newValue: string }[] = [];
+      const original = Storage.prototype.setItem;
+      const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+        original.call(this, key, value);
+        if (key === KEY) events.push({ to: writer === first ? second : first, newValue: value });
+      });
+      try {
+        await second.pick('s1');
+        await second.pick('s2');
+        for (let i = 0; i < 20 && events.length > 0; i++) {
+          const { to, newValue } = events.shift()!;
+          writer = to;
+          for (const listener of to.listeners) listener(new StorageEvent('storage', { key: KEY, newValue }));
+        }
+        expect(events).toEqual([]);
+        writer = first;
+        await first.pick('s3');
+        expect(savedPicks()).toEqual({ f1: { s1: 'must', s2: 'must', s3: 'must' } });
+      } finally {
+        setItem.mockRestore();
+      }
+    });
+  });
+
   it('keeps the v10 sendDefaultPii:false baseline under @sentry/react 11', async () => {
     vi.stubEnv('VITE_SENTRY_DSN', 'https://fake@sentry.io/1');
     try {

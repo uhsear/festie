@@ -94,6 +94,8 @@ describe('static page design', () => {
       const html = read(file);
       assert.match(html, /<meta property="og:site_name" content="Festie">/);
       assert.match(html, /<meta property="og:image:alt" content="[^"]{20,}">/);
+      assert.doesNotMatch(html, /crew paths/, 'the text describes the earlier logo');
+      assert.match(html, /og:image:alt" content="[^"]*Plan the festival with your crew\."/, 'the words on og-image.png');
     });
   }
 

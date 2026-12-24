@@ -229,6 +229,7 @@ vi.mock('lucide-react', () => ({
   Images: () => <span data-testid="images-icon" />,
   X: () => <span data-testid="x-icon" />,
   ExternalLink: () => <span data-testid="external-link-icon" />,
+  Plus: () => <span data-testid="plus-icon" />,
 }));
 
 import CrewView from './crew';

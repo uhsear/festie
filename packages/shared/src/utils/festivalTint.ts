@@ -19,9 +19,10 @@ function hslToHex(h: number, s: number, l: number): string {
   const hex = (v: number) => Math.round((v + m) * 255).toString(16).padStart(2, '0');
   return `#${hex(r)}${hex(g)}${hex(b)}`;
 }
+const activeColour = (hue: number) => hslToHex(hue, 85, 60);
 export function festivalTint(name: string | null | undefined) {
   const hue = fnv1a(String(name ?? '').trim().toLowerCase()) % 360;
-  return { hue, bg: hslToHex(hue, 45, 6), pale: hslToHex(hue, 40, 12), faint: hslToHex(hue, 35, 20), active: hslToHex(hue, 85, 60) };
+  return { hue, bg: hslToHex(hue, 45, 6), pale: hslToHex(hue, 40, 12), faint: hslToHex(hue, 35, 20), active: activeColour(hue) };
 }
 
 function hexHue(hex: string): number {
@@ -42,16 +43,20 @@ function lum(hex: string): number {
   return relativeLuminance(r, g, b);
 }
 
+/** A large grey flag looks dead, so a clashing hue moves on instead of losing its colour. */
+const HUE_TURN = 70;
+
 /**
- * Colour of the one band on a share poster or OG image (OD-4 C). It is the festival hue, except
- * that a hue within `POSTER.band.hueExclusion` degrees of coral or aqua, or a hue that fails
- * `POSTER.band.minContrast` on the poster ground, falls back to `stage.fallback`: the festival
- * hue must never read as danger or as the primary accent.
+ * Colour of the one festival shape on a poster or link picture: a band or a large flag. It is the festival
+ * hue, except that a hue within `POSTER.band.hueExclusion` degrees of coral or aqua, or a hue that fails
+ * `POSTER.band.minContrast` on the poster ground, turns by HUE_TURN degrees: the festival
+ * hue must never read as danger or as the primary accent. A test checks that no turned hue lands on a new clash.
  */
-export function posterBand(name: string | null | undefined): { hue: number; colour: string; fallback: boolean } {
+export function posterBand(name: string | null | undefined): { hue: number; colour: string } {
   const { hue, active } = festivalTint(name);
   const { hueExclusion, minContrast } = POSTER.band;
   const clash = [colors.accent.coral, colors.accent.aqua].some((c) => hueGap(hue, hexHue(c)) <= hueExclusion);
-  const fallback = clash || contrastOnGround(active) < minContrast;
-  return { hue, colour: fallback ? colors.stage.fallback : active, fallback };
+  if (!clash && contrastOnGround(active) >= minContrast) return { hue, colour: active };
+  const turned = (hue + HUE_TURN) % 360;
+  return { hue: turned, colour: activeColour(turned) };
 }

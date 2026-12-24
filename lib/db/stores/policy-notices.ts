@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 
-// Postgres advisory lock key ("FESTIE_P"), next to the backfill and migration keys. Two sends never overlap.
+// Postgres advisory lock key ("FESTIE_P"), next to the migration key. Two sends never overlap.
 const POLICY_NOTICE_LOCK_KEY = '5063544977519632208';
 
 // Not deleted, has a verified email, not yet sent this notice. Sent regardless of marketing and re-engagement opt-outs:

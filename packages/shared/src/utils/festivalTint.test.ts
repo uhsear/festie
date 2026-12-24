@@ -3,6 +3,7 @@ import { festivalTint, posterBand } from './festivalTint';
 import { POSTER } from '../tokens/poster';
 import { colors } from '../tokens/colors';
 import { parseHex, relativeLuminance } from './contrast';
+import { inkOn } from './lockscreenModel';
 
 function lum(hex: string): number {
   const [r, g, b] = parseHex(hex)!;
@@ -52,30 +53,33 @@ describe('posterBand', () => {
     return [...seen.values()];
   };
 
-  it('keeps the festival hue away from coral and aqua and keeps 3:1 on the ground, for every hue', () => {
+  it('stays away from coral and aqua, off grey, 3:1 on the ground and 4.4:1 under its ink, for every hue', () => {
     const names = byHue();
     expect(names.length).toBe(360);
-    let fallbacks = 0;
+    let turned = 0;
     for (const name of names) {
       const band = posterBand(name);
+      const tint = festivalTint(name);
       expect(ratio(band.colour, POSTER.colors.ground)).toBeGreaterThanOrEqual(POSTER.band.minContrast);
-      if (band.fallback) {
-        fallbacks++;
-        expect(band.colour).toBe(colors.stage.fallback);
+      expect(ratio(inkOn(band.colour), band.colour)).toBeGreaterThanOrEqual(4.4);
+      expect(Math.abs(((band.hue - 345 + 540) % 360) - 180)).toBeGreaterThan(POSTER.band.hueExclusion);
+      expect(Math.abs(((band.hue - 173.79 + 540) % 360) - 180)).toBeGreaterThan(POSTER.band.hueExclusion);
+      expect(band.colour).not.toBe(colors.stage.fallback);
+      if (band.hue === tint.hue) {
+        expect(band.colour).toBe(tint.active);
       } else {
-        expect(band.colour).toBe(festivalTint(name).active);
-        expect(Math.abs(((band.hue - 345 + 540) % 360) - 180)).toBeGreaterThan(POSTER.band.hueExclusion);
-        expect(Math.abs(((band.hue - 173.79 + 540) % 360) - 180)).toBeGreaterThan(POSTER.band.hueExclusion);
+        turned++;
+        expect(band.hue).toBe((tint.hue + 70) % 360);
+        expect(band.colour).toBe(festivalTint(names.find((n) => festivalTint(n).hue === band.hue)).active);
       }
     }
-    expect(fallbacks).toBeGreaterThan(40);
-    expect(fallbacks).toBeLessThan(360);
+    expect(turned).toBe(101);
   });
 
-  it('uses the fallback for a hue next to coral and the tint for a green one', () => {
+  it('turns a hue next to coral and keeps a green one', () => {
     const coralName = byHue().find((n) => festivalTint(n).hue === 345)!;
     const greenName = byHue().find((n) => festivalTint(n).hue === 135)!;
-    expect(posterBand(coralName).fallback).toBe(true);
-    expect(posterBand(greenName)).toMatchObject({ fallback: false, colour: '#42f06e' });
+    expect(posterBand(coralName)).toEqual({ hue: 55, colour: festivalTint(byHue().find((n) => festivalTint(n).hue === 55)).active });
+    expect(posterBand(greenName)).toEqual({ hue: 135, colour: '#42f06e' });
   });
 });

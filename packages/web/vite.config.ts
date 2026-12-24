@@ -144,7 +144,7 @@ export default defineConfig({
         ],
       },
       // injectManifest: src/sw.ts is the worker (workbox's install loop is sequential, so it installs a few entries at a time).
-      // It registers the @festie/shared/pwa runtimeCaching rules, which stay the single source for the cache boundary.
+      // It registers the @festie/shared/pwa/runtimeCaching rules, the single source for the cache boundary.
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
@@ -172,7 +172,7 @@ export default defineConfig({
         ],
         // offline.html lives in the repo-root public/ (server-served), not in this
         // build's dist, so precache it explicitly. The catch rule in
-        // @festie/shared/pwa serves it when a denylisted navigation fails offline.
+        // @festie/shared/pwa/runtimeCaching serves it when a denylisted navigation fails offline.
         additionalManifestEntries: [
           {
             url: '/offline.html',

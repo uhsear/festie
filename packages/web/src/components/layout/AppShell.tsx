@@ -96,15 +96,75 @@ const onboardingRoutes = ['/', '/cards'];
 // Routes whose content fills the shell (grid, timeline, map); a footer would shrink them.
 const FILL_SHELL_PATHS = ['/grid', '/timeline', '/map'];
 
+/** The set sheet. It reads the open set itself, so opening or closing it does not render the shell again. */
+function SetSheet() {
+  const detailSet = useUIStore((s) => s.detailSet);
+  const setDetailSet = useUIStore((s) => s.setDetailSet);
+  const detailAutoSpotify = useUIStore((s) => s.detailAutoSpotify);
+  const setDetailAutoSpotify = useUIStore((s) => s.setDetailAutoSpotify);
+
+  // The set sheet keeps its last set while it slides away.
+  const [lastDetailSet, setLastDetailSet] = useState(detailSet);
+  if (detailSet && detailSet !== lastDetailSet) setLastDetailSet(detailSet);
+  const shownSet = detailSet ?? lastDetailSet;
+  const detailOpening = useOpeningCount(detailSet !== null);
+  // The sheet records and clears it. A reopen during the exit skips the clearing, so each opening starts without one.
+  const detailOpenerRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    detailOpenerRef.current = null;
+  }, [detailOpening]);
+  const closeDetailPanel = useCallback(() => {
+    setDetailSet(null);
+    setDetailAutoSpotify(false);
+  }, [setDetailSet, setDetailAutoSpotify]);
+
+  // detailSet is the copy taken when the sheet opened; the lineup holds the set as the organizer has it now.
+  const detailId = detailSet?.id;
+  const liveSet = useFestivalDataStore((s) => (shownSet ? s.sets.find((x) => x.id === shownSet.id) : undefined));
+  // Read from currentFestival, which changes together with the sets: currentFestivalId changes before they load.
+  const lineupFestivalId = useFestivalDataStore((s) => (s.sets.length > 0 ? s.currentFestival?.id : undefined));
+  const { toast } = useToast();
+  // The open set as last seen in a lineup. Only a set that was there can be removed: one from an API reply may never be.
+  const seenInLineup = useRef<{ setId: string; festivalId: string } | null>(null);
+  useEffect(() => {
+    const seen = seenInLineup.current;
+    if (!detailId) {
+      seenInLineup.current = null;
+    } else if (liveSet) {
+      seenInLineup.current = lineupFestivalId ? { setId: detailId, festivalId: lineupFestivalId } : null;
+    } else if (seen && seen.setId === detailId && seen.festivalId === lineupFestivalId) {
+      seenInLineup.current = null;
+      closeDetailPanel();
+      toast(SET_SHEET_COPY.setLink.gone.message, 'info');
+    }
+  }, [detailId, liveSet, lineupFestivalId, closeDetailPanel, toast]);
+
+  // A failed load also closes, so the next tap on a set tries again.
+  const DetailPanel = lazyDetailPanel.useLazyMount(detailSet !== null, closeDetailPanel);
+  if (!shownSet || !DetailPanel) return null;
+  return (
+    <DetailPanel
+      key={detailOpening}
+      open={detailSet !== null}
+      set={liveSet ?? shownSet}
+      autoOpenSpotify={detailAutoSpotify}
+      onClose={closeDetailPanel}
+      openerRef={detailOpenerRef}
+    />
+  );
+}
+
+/** The artist sheet, apart from the shell for the same reason as SetSheet. */
+function ArtistSheet() {
+  const ArtistSheetHost = lazyArtistSheet.useLazyMount(useArtistSheetStore((s) => s.isOpen));
+  return ArtistSheetHost && <ArtistSheetHost />;
+}
+
 export default function AppShell() {
   const location = useLocation();
   // Runs on every route, including sign-in pages that render no Header, so a first visit follows the OS theme.
   useThemeSync();
   const isGuest = useAuthStore((s) => !s.user);
-  const detailSet = useUIStore((s) => s.detailSet);
-  const setDetailSet = useUIStore((s) => s.setDetailSet);
-  const detailAutoSpotify = useUIStore((s) => s.detailAutoSpotify);
-  const setDetailAutoSpotify = useUIStore((s) => s.setDetailAutoSpotify);
 
   const isAuthRoute = authRoutes.includes(location.pathname);
   const subHeaderMode = SUB_HEADER_MODE[location.pathname];
@@ -161,7 +221,6 @@ export default function AppShell() {
     return true;
   });
   const Onboarding = lazyOnboarding.useLazyMount(walkthroughPending && onboardingRoutes.includes(location.pathname));
-  const ArtistSheetHost = lazyArtistSheet.useLazyMount(useArtistSheetStore((s) => s.isOpen));
 
   // Signed-in users get the main-tab chunks once the page is idle, so switching tabs is instant. A guest's first
   // tap on a tab still preloads its chunk (BottomNav), so guests skip the roughly 200 KB of idle prefetch.
@@ -169,44 +228,6 @@ export default function AppShell() {
     return isGuest ? undefined : prefetchMainRoutes();
   }, [isGuest]);
 
-  // The set sheet keeps its last set while it slides away.
-  const [lastDetailSet, setLastDetailSet] = useState(detailSet);
-  if (detailSet && detailSet !== lastDetailSet) setLastDetailSet(detailSet);
-  const shownSet = detailSet ?? lastDetailSet;
-  const detailOpening = useOpeningCount(detailSet !== null);
-  // The sheet records and clears it. A reopen during the exit skips the clearing, so each opening starts without one.
-  const detailOpenerRef = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    detailOpenerRef.current = null;
-  }, [detailOpening]);
-  const closeDetailPanel = useCallback(() => {
-    setDetailSet(null);
-    setDetailAutoSpotify(false);
-  }, [setDetailSet, setDetailAutoSpotify]);
-
-  // detailSet is the copy taken when the sheet opened; the lineup holds the set as the organizer has it now.
-  const detailId = detailSet?.id;
-  const liveSet = useFestivalDataStore((s) => (shownSet ? s.sets.find((x) => x.id === shownSet.id) : undefined));
-  // Read from currentFestival, which changes together with the sets: currentFestivalId changes before they load.
-  const lineupFestivalId = useFestivalDataStore((s) => (s.sets.length > 0 ? s.currentFestival?.id : undefined));
-  const { toast } = useToast();
-  // The open set as last seen in a lineup. Only a set that was there can be removed: one from an API reply may never be.
-  const seenInLineup = useRef<{ setId: string; festivalId: string } | null>(null);
-  useEffect(() => {
-    const seen = seenInLineup.current;
-    if (!detailId) {
-      seenInLineup.current = null;
-    } else if (liveSet) {
-      seenInLineup.current = lineupFestivalId ? { setId: detailId, festivalId: lineupFestivalId } : null;
-    } else if (seen && seen.setId === detailId && seen.festivalId === lineupFestivalId) {
-      seenInLineup.current = null;
-      closeDetailPanel();
-      toast(SET_SHEET_COPY.setLink.gone.message, 'info');
-    }
-  }, [detailId, liveSet, lineupFestivalId, closeDetailPanel, toast]);
-
-  // A failed load also closes, so the next tap on a set tries again.
-  const DetailPanel = lazyDetailPanel.useLazyMount(detailSet !== null, closeDetailPanel);
   // Fetch the set sheet on idle so the first tap does not wait on the network.
   useEffect(() => {
     if ('requestIdleCallback' in window) {
@@ -338,18 +359,8 @@ export default function AppShell() {
 
         <BottomNav />
         {!isGuest && <SosDock />}
-        {ArtistSheetHost && <ArtistSheetHost />}
-
-        {shownSet && DetailPanel && (
-          <DetailPanel
-            key={detailOpening}
-            open={detailSet !== null}
-            set={liveSet ?? shownSet}
-            autoOpenSpotify={detailAutoSpotify}
-            onClose={closeDetailPanel}
-            openerRef={detailOpenerRef}
-          />
-        )}
+        <ArtistSheet />
+        <SetSheet />
       </div>
       </OfflineQueueContext.Provider>
     </SocketContext.Provider>

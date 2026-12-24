@@ -2,7 +2,6 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { useFestival } from '@festie/shared/hooks';
 import {
   festivalPhase,
   festivalStatus,
@@ -80,7 +79,10 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const setSearchQuery = useFestivalStore((s) => s.setSearchQuery);
   const hiddenDays = useFestivalStore((s) => s.hiddenDays);
   const setHiddenDays = useFestivalStore((s) => s.setHiddenDays);
-  const currentProfile = useFestivalStore((s) => s.currentProfile);
+  // Two facts, not the profile: every pick, note and reminder writes a new profile.
+  const hasProfile = useFestivalStore((s) => !!s.currentProfile);
+  // With no picks the filter would blank the lineup, so there is no chip.
+  const canFilterMine = useFestivalStore((s) => hasAnyPickOrMark(s.currentProfile?.picks, s.currentProfile?.interests));
   const user = useAuthStore((s) => s.user);
   const isLoading = useFestivalStore((s) => s.isLoading);
   const festivals = useFestivalStore((s) => s.festivals);
@@ -90,8 +92,10 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const setOnlyMine = useFestivalStore((s) => s.setOnlyMine);
   const groupBy = useFestivalStore((s) => s.scheduleGroupBy) ?? 'time';
   const setGroupBy = useFestivalStore((s) => s.setScheduleGroupBy);
-  const { getStageColor: getStageColorRaw } = useFestival();
-  const getStageColor = useStageColor(getStageColorRaw);
+  // Not useFestival(): it reads the profile while My picks is on. useStageColor maps '' to the muted colour.
+  const getStageColor = useStageColor(
+    useCallback((stageId: string) => stages.find((st) => st.id === stageId)?.color ?? '', [stages]),
+  );
   const { select: selectHaptic } = useHaptics();
   // Below md and in short windows the search box and every filter fold behind one Filters button; otherwise md+ folds only genres and Days I'm going.
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -137,13 +141,11 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const showDayTabs = !festivalOnly && currentFestival && days.length > 0;
   const showStageFilter = !dayOnly && !festivalOnly && currentFestival && stages.length > 0;
   const showSearch = !dayOnly && !festivalOnly;
-  // With no picks the filter would blank the lineup, so there is no chip.
-  const canFilterMine = hasAnyPickOrMark(currentProfile?.picks, currentProfile?.interests);
   // Only the Lineup views filter by picks: /picks lists only picks, and /compare, /wrap and /crew-plan ignore the filter.
   const showMyPicks = !festivalOnly && !!currentFestival && canFilterMine && onSchedulePath;
   // Profile still loading for a signed-in user: hold the My picks chip's place so it does not pop in.
   const showMyPicksSkeleton =
-    !festivalOnly && !!currentFestival && !!user && !currentProfile && isLoading && onSchedulePath;
+    !festivalOnly && !!currentFestival && !!user && !hasProfile && isLoading && onSchedulePath;
   // Until the festival list answers and one is picked. A finished load with no festival, or a failed one, is not pending.
   const festivalPending = !currentFestival && !loadError && (!festivalsLoaded || festivals.length > 0);
   // CLS: while the festival is pending, reserve the day-tab and
@@ -394,7 +396,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
 
         </div>
 
-        {(currentProfile || onSchedulePath) && (
+        {(hasProfile || onSchedulePath) && (
           // Off the schedule views the line only holds the save state, so below md it stays an icon. From sm to md it shares
           // a line with the day rail, so the icon's width is reserved there.
           <ScheduleStatusLine

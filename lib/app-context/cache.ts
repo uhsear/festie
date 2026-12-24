@@ -6,7 +6,7 @@
  * the data-access stores. The cache invalidation bus (Redis pub/sub) is
  * also wired here because its callbacks mutate the same counters.
  *
- * Data-access helpers (`getFestivals`, `getProfiles`, `getUsers`,
+ * Data-access helpers (`getFestivals`, `getUsers`,
  * `getUserFestivalProfile`) are included because they are the building
  * blocks of the cache population logic and the map lookups that consume it.
  *
@@ -17,7 +17,8 @@
  * lib/presence.ts onlineUsers, lib/spotify.ts token, routes/export.ts
  * cooldowns and worker pool, routes/account.ts export fallback,
  * routes/weather.ts, routes/spotify.ts and routes/pages.ts caches,
- * routes/health-core.ts client metrics, and the caches in this file.
+ * routes/health-core.ts client metrics, lib/avatar-storage.ts pending avatar
+ * keys, and the caches in this file.
  */
 
 import { createCacheInvalidationBus } from '../redis';
@@ -66,41 +67,16 @@ export function createCacheHelpers({ stores, redis, log }: { stores: any; redis:
     return (await stores.festivals.readAll()) || [];
   }
 
-  async function getProfiles() {
-    return (await stores.profiles.readAll()) || [];
-  }
-
   async function getUsers() {
     return (await stores.users.readAll()) || [];
   }
 
   async function getUserFestivalProfile(userId: any, festivalId: any) {
     if (!userId || !festivalId) return null;
-    if (stores.profiles.getByUserAndFestival) return stores.profiles.getByUserAndFestival(userId, festivalId);
-    const profiles = await getProfiles();
-    return profiles.find((profile: any) => profile.userId === userId && profile.festivalId === festivalId) || null;
+    return stores.profiles.getByUserAndFestival(userId, festivalId);
   }
 
   // ── User cache ─────────────────────────────────────────────────────
-  let _userMapCache: Map<any, any> | null = null;
-  let _userMapCacheVersion = 0;
-  let _userMapCacheAt = 0;
-
-  async function getUserMap() {
-    if (_userMapCache && (Date.now() - _userMapCacheAt > CACHE_TTL_MS)) {
-      _userDataVersion += 1;
-    }
-    if (_userMapCache && _userMapCacheVersion === _userDataVersion) return _userMapCache;
-    const users = await getUsers();
-    // eslint-disable-next-line require-atomic-updates -- module-level cache, not shared across requests
-    _userMapCache = new Map(users.map((user: any) => [user.id, user]));
-    // eslint-disable-next-line require-atomic-updates -- module-level cache, not shared across requests
-    _userMapCacheVersion = _userDataVersion;
-    // eslint-disable-next-line require-atomic-updates -- module-level cache, not shared across requests
-    _userMapCacheAt = Date.now();
-    return _userMapCache;
-  }
-
   // Per-id cache: a sign-in bumps the version on every worker, so a full
   // users.readAll() here would rescan the table after each sign-in.
   const _userById = new Map<any, any>();
@@ -208,14 +184,12 @@ export function createCacheHelpers({ stores, redis, log }: { stores: any; redis:
 
   return {
     cacheBus,
-    getUserMap,
     getUserById,
     invalidateUserCache,
     getFestivalMap,
     getFestivalById,
     invalidateFestivalCache,
     getFestivals,
-    getProfiles,
     getUsers,
     getUserFestivalProfile,
   };

@@ -113,6 +113,7 @@ vi.mock('../components/InviteQRSheet', () => mocks.none);
 vi.mock('../components/LowPowerControls', () => ({ LowPowerIndicator: () => null }));
 vi.mock('../components/RowActions', () => mocks.none);
 vi.mock('../components/ScreenHeader', () => mocks.none);
+vi.mock('../components/SheetShell', () => mocks.none);
 vi.mock('../components/SosControl', () => mocks.none);
 vi.mock('../components/StaleRow', () => mocks.none);
 vi.mock('../components/TextField', () => mocks.none);

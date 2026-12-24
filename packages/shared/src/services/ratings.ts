@@ -1,4 +1,7 @@
 import { api } from './api';
+import { readQueueRaw } from './offlineQueue';
+import { getOfflineQueue } from './offlineQueueRegistry';
+import { useUIStore } from '../stores/uiStore';
 import type { CrewWrapResponse } from '../types/crewWrap';
 import type { LifetimeResponse, WrapResponse } from '../types/wrap';
 
@@ -15,6 +18,7 @@ const cache = new Map<string, { at: number; promise: Promise<unknown> }>();
 
 export function clearRatingsCache(): void {
   cache.clear();
+  mine = noRatings();
 }
 
 async function fetchAllPages<T>(basePath: string): Promise<T[]> {
@@ -66,18 +70,106 @@ export function fetchCrewRatings(crewId: string, festivalId: string): Promise<Ma
 
 interface FestivalRating { setId: string; rating: number; note?: string | null }
 
-export async function fetchFestivalRatings(festivalId: string): Promise<FestivalRating[]> {
-  const res = await api.get<{ ratings: FestivalRating[] }>(`/ratings/festival/${encodeURIComponent(festivalId)}`);
-  return Array.isArray(res) ? res : res?.ratings || [];
+/** Your rating of one set; a null rating is a cleared or missing one. */
+interface MyRating { rating: number | null; note?: string | null; festivalId?: string }
+
+const CLEARED: MyRating = { rating: null, note: '' };
+
+/**
+ * Your ratings by set id, for the phone, which has no query cache. `saved` is what the server holds, `unsent` a write
+ * that was queued, `savedAt` the write count when a write reached `saved`. Sign-out swaps the object, so a call still on
+ * its way then writes to the old one.
+ */
+const noRatings = () => ({ saved: new Map<string, MyRating>(), unsent: new Map<string, MyRating>(), savedAt: new Map<string, number>() });
+let mine = noRatings();
+let writes = 0;
+
+function saveWrite({ saved, unsent, savedAt }: typeof mine, setId: string, write: MyRating): void {
+  saved.set(setId, { ...saved.get(setId), ...write });
+  unsent.delete(setId);
+  savedAt.set(setId, ++writes);
 }
 
-const ratingKey = (setId: string) => ({ clientId: `rate-${setId}` });
+const inFestival = (write: MyRating, festivalId?: string): MyRating => (festivalId ? { ...write, festivalId } : write);
+
+const RATE_ID = 'rate-';
+const ratingKey = (setId: string) => ({ clientId: `${RATE_ID}${setId}` });
+
+let watching = false;
+
+/** When the server refuses a queued write, or it expires, the saved rating counts again. Starts with the first queued one. */
+function watchRefusals(): void {
+  if (watching) return;
+  watching = true;
+  useUIStore.subscribe(({ failedSync }, prev) => {
+    if (failedSync === prev.failedSync) return;
+    for (const f of failedSync) {
+      if (f.clientId.startsWith(RATE_ID) && !prev.failedSync.includes(f)) mine.unsent.delete(f.clientId.slice(RATE_ID.length));
+    }
+  });
+}
+
+/** Read `unsent` from the phone queue, which outlives a restart. What has left the queue and was not refused is saved. */
+async function syncUnsent(memory: typeof mine): Promise<void> {
+  const { unsent } = memory;
+  const before = [...unsent];
+  const queue = await readQueueRaw().catch(() => null);
+  if (!queue) return;
+  const queued = new Map(
+    queue
+      .filter((q) => q.clientId.startsWith(RATE_ID))
+      .map((q) => [q.clientId.slice(RATE_ID.length), q.method === 'DELETE' ? CLEARED : (q.body as MyRating)]),
+  );
+  for (const [setId, write] of before) {
+    if (!queued.has(setId) && unsent.get(setId) === write) saveWrite(memory, setId, write);
+  }
+  if (queued.size > 0) watchRefusals();
+  // The queue does not store the festival.
+  for (const [setId, write] of queued) unsent.set(setId, inFestival(write, unsent.get(setId)?.festivalId));
+}
+
+export async function fetchFestivalRatings(festivalId: string): Promise<FestivalRating[]> {
+  const memory = mine;
+  if (!getOfflineQueue()) await syncUnsent(memory);
+  const { saved, savedAt } = memory;
+  const startedAt = writes;
+  const res = await api.get<{ ratings: FestivalRating[] }>(`/ratings/festival/${encodeURIComponent(festivalId)}`);
+  const ratings = Array.isArray(res) ? res : res?.ratings || [];
+  // A write that finished during the read is newer than its answer.
+  const isNewer = (setId: string) => (savedAt.get(setId) ?? 0) > startedAt;
+  for (const [setId, r] of saved) if (!isNewer(setId) && (r.festivalId ?? festivalId) === festivalId) saved.delete(setId);
+  for (const { setId, rating, note } of ratings) if (!isNewer(setId)) saved.set(setId, { rating, note, festivalId });
+  return ratings;
+}
+
+/** Your rating of a set as last read, saved or queued. Call it after fetchFestivalRatings, whether that worked or not. */
+export function lastKnownRating(setId: string): MyRating {
+  return { rating: null, ...mine.saved.get(setId), ...mine.unsent.get(setId) };
+}
+
+/** Remember a write once the api layer has sent or queued it. A refused one throws first. */
+async function remembered<T>(setId: string, write: MyRating, send: Promise<T>): Promise<T> {
+  const memory = mine;
+  const res = await send;
+  const next = { ...memory.unsent.get(setId), ...write };
+  if ((res as { _optimistic?: boolean } | undefined)?._optimistic) {
+    watchRefusals();
+    memory.unsent.set(setId, next);
+  } else {
+    saveWrite(memory, setId, next);
+  }
+  return res;
+}
 
 // The api layer queues these offline; the clientId collapses repeated toggles of one set into one replayed call.
-export const rateSet = (setId: string, rating: number, note?: string) =>
-  api.post(`/ratings/${encodeURIComponent(setId)}`, { rating, ...(note !== undefined ? { note } : {}) }, ratingKey(setId));
+// Pass the festival when you know it: without it, a read of another festival forgets the rating.
+export const rateSet = (setId: string, rating: number, note?: string, festivalId?: string) => {
+  const body = { rating, ...(note !== undefined ? { note } : {}) };
+  return remembered(setId, inFestival(body, festivalId), api.post(`/ratings/${encodeURIComponent(setId)}`, body, ratingKey(setId)));
+};
 
-export const clearSetRating = (setId: string) => api.delete(`/ratings/${encodeURIComponent(setId)}`, ratingKey(setId));
+export const clearSetRating = (setId: string, festivalId?: string) =>
+  remembered(setId, inFestival(CLEARED, festivalId), api.delete(`/ratings/${encodeURIComponent(setId)}`, ratingKey(setId)));
 
 /** The wrap payload; `crewId` adds the crew context (the crew tab and `crewAlso` counts). */
 export const fetchWrap = (festivalId: string, crewId?: string | null) =>
