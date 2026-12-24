@@ -59,6 +59,17 @@ describe('organizer team on mobile (R4-291)', () => {
     expect(team).toContain('accessibilityRole="alert" accessibilityLiveRegion="polite"');
   });
 
+  it('marks the own row and links a member without a display name to the account page', () => {
+    expect(team).toMatch(/\{m\.userId === user\?\.id \? \(\s*<View style=\{styles\.youBadge\}>\s*<Text style=\{styles\.youBadgeText\}>\{COPY\.you\}/);
+    expect(team).toContain('!user.name && detail.members.some((m) => m.userId === user.id)');
+    // The own row takes a name saved in Account from the store, because the team loads only once.
+    expect(team).toContain('const name = m.userId === user?.id ? user.name || m.name : m.name;');
+    expect(team).toContain('const label = name ?? m.email ?? COPY.teammate;');
+    expect(team).toContain('{name && m.email ?');
+    expect(team).toMatch(/\{needsName \? \([\s\S]*?label=\{COPY\.addDisplayName\}[\s\S]*?params: \{ section: 'account' \}/);
+    expect(read('app/settings/[section].tsx')).toContain('<AccountDisplayNameSection');
+  });
+
   it('takes its words and rules from shared manageTeamCopy, and web uses the same file', () => {
     expect(team).toContain("from '@festie/shared/constants/manageTeamCopy'");
     expect(web).toContain("from '@festie/shared/constants/manageTeamCopy'");

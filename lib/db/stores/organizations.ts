@@ -196,8 +196,8 @@ export function createOrganizationsStore(pool: Pool) {
 
     /**
      * Adds a member by email. For an admin, a confirmed, live account becomes a member at once. Any other address
-     * (no account, or an unconfirmed one) is stored as pending and claimed by GET /manage/me. An owner's add is always
-     * pending, so its answer is the same whether or not the address has an account.
+     * (no account, or an unconfirmed one) is stored as pending and claimed by GET /manage/me. An owner's add of a current
+     * member is refused; any other is pending, so its answer is the same whether or not the address has an account.
      * An owner (`byOwner`) never adds an owner and never replaces or consumes a pending owner invitation: only Festie does.
      */
     async addByEmail(
@@ -220,6 +220,14 @@ export function createOrganizationsStore(pool: Pool) {
             [organizationId, email],
           );
           if (ownerInvites) throw new OrganizationError(403, OWNER_CHANGE_REFUSAL, 'FORBIDDEN');
+          // claimPending keeps an existing role, so an invitation to a member would vanish without a trace. The owner's
+          // list already shows these addresses. A deleted account does not count: its owner may have signed up again.
+          const { rowCount: alreadyMember } = await client.query(
+            `SELECT 1 FROM organization_members m JOIN users u ON u.id = m.user_id
+              WHERE m.organization_id = $1 AND lower(u.email) = $2 AND u.deleted_at IS NULL`,
+            [organizationId, email],
+          );
+          if (alreadyMember) throw new OrganizationError(409, 'That person is already a member.', 'ALREADY_EXISTS');
         }
         if (dailyCap !== undefined) {
           const { rows: sent } = await client.query(
@@ -230,8 +238,8 @@ export function createOrganizationsStore(pool: Pool) {
             throw new OrganizationError(429, `You can add ${dailyCap} people a day. Try again tomorrow, or contact Festie.`, 'RATE_LIMITED');
           }
         }
-        // An owner's add never looks the address up: an account match would tell the owner who has a Festie account
-        // and hand back that account's id. The person claims the pending row at /manage/me instead.
+        // An owner's add never looks the address up outside the team: an account match would tell the owner who has a
+        // Festie account and hand back that account's id. The person claims the pending row at /manage/me instead.
         const { rows: found } = byOwner
           ? { rows: [] as Array<{ id: string }> }
           : await client.query(`SELECT u.id FROM users u WHERE lower(u.email) = $1 AND ${ACTIVE_USER}`, [email]);
