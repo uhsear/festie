@@ -20,7 +20,7 @@ const secure: StorageAdapter = { getItem: () => null, setItem: () => undefined, 
 const user = { id: 'user-1', username: 'alice', email: 'alice@test.com' } as never;
 
 function reset(state: Partial<ReturnType<typeof useAuthStore.getState>> = {}) {
-  useAuthStore.setState({ user: null, userToken: null, isAdmin: false, adminToken: null, sessionChecked: false, ...state });
+  useAuthStore.setState({ user: null, userToken: null, isAdmin: false, sessionChecked: false, ...state });
 }
 
 describe('checkSession without a bearer credential', () => {

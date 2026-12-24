@@ -57,6 +57,15 @@ export function setOnUnauthorized(handler: () => Promise<boolean>): void {
   _onUnauthorized = handler;
 }
 
+/** Renew the session through the platform's handler. Requests answered 401 meanwhile wait for this renewal. */
+export async function renewSession(): Promise<boolean> {
+  if (!_onUnauthorized) return false;
+  _refreshPromise ??= _onUnauthorized().finally(() => {
+    _refreshPromise = null;
+  });
+  return _refreshPromise;
+}
+
 export function getApiBase(): string {
   return _apiBase;
 }
@@ -402,12 +411,7 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
         if (_bearerToken && _bearerToken !== sentToken && sameSession()) return apiRequest<T>(path, options, true, startedAt);
       }
       if (response.status === 401 && _onUnauthorized && !_isRetry && sameSession() && !path.includes('/auth/')) {
-        if (!_refreshPromise) {
-          _refreshPromise = _onUnauthorized().finally(() => {
-            _refreshPromise = null;
-          });
-        }
-        const refreshed = await _refreshPromise;
+        const refreshed = await renewSession();
         if (refreshed && sameSession()) {
           return apiRequest<T>(path, options, true, startedAt);
         }
