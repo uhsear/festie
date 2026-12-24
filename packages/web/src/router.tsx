@@ -2,11 +2,13 @@ import { safeReturnPath } from '@festie/shared/utils';
 import { RootRoute, Route, Router, lazyRouteComponent as tanstackLazyRouteComponent, redirect } from '@tanstack/react-router';
 import { Suspense, type ComponentType, type ReactElement } from 'react';
 import { useAuthStore } from '@festie/shared';
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { Loader } from 'lucide-react';
 import AppShell from './components/layout/AppShell';
 import GuestFooter from './components/layout/GuestFooter';
 import RouteErrorBoundary from './components/layout/RouteErrorBoundary';
+import { closeForPageBack } from './hooks/usePageBackCloses';
 import { leavePage } from './hooks/useScrollReset';
 import { pageStayed, watchLeaving } from './lib/pageLeaving';
 import { authReady, isAuthenticated, isAdmin, redirectIfSignedIn } from './routes/auth-guard';
@@ -637,14 +639,19 @@ export const router = new Router({
 // navigations, where nextPath differs from the seeded path, move focus.
 let lastPath = router.state.location.pathname;
 let focusedBefore: Element | null = null;
-router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation, pathChanged }) => {
+router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation, pathChanged, hrefChanged }) => {
   focusedBefore = document.activeElement;
   leavePage(pathChanged ? fromLocation?.pathname : undefined, toLocation, throughHistory);
-  if (throughHistory) {
-    // This Back changed the page, so an open set panel must not stay on top of it. useBackCloses has the Back that does not.
+  // A Back that a page with unsaved changes refused also comes here, with the address unchanged.
+  if (throughHistory && hrefChanged) {
+    // This Back changed the page, so an open set panel, artist sheet, account menu or festival picker must not stay on
+    // top of it. useBackCloses has the Back that does not. Not every overlay closes: a staged crew invite or a typed SOS
+    // message would be lost.
     const { setDetailSet, setDetailAutoSpotify } = useUIStore.getState();
     setDetailSet(null);
     setDetailAutoSpotify(false);
+    useArtistSheetStore.getState().close();
+    closeForPageBack();
   }
   throughHistory = false;
 });
