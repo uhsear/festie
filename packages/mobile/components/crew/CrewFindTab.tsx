@@ -4,6 +4,7 @@ import {
   Text,
   ScrollView,
   type ScrollViewInstance,
+  type ViewInstance,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -26,6 +27,8 @@ import CrewCheckIn from '../CrewCheckIn';
 import { BeaconRow } from '../BeaconModal';
 import { LowPowerIndicator } from '../LowPowerControls';
 import type { ReactElement, ReactNode } from 'react';
+import { usePaneWidth } from '../../lib/columns';
+import CrewColumns from './CrewColumns';
 import CrewFacesRow from './CrewFacesRow';
 import { useStyles } from './styles';
 
@@ -66,35 +69,29 @@ export default function CrewFindTab({
   const solo = useCrewStore((s) => (s.crewMembers.length ? s.crewMembers : crew.members)?.length === 1);
   const [pointsEmpty, setPointsEmpty] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const meetingPointsY = useRef(0);
+  const meetingPointsRef = useRef<ViewInstance>(null);
+  const paneWidth = usePaneWidth();
   const keyboardInset = useKeyboardScrollInset(scrollRef);
-  return (
-    <ScrollView
-      ref={scrollRef}
-      style={tabBodyStyle}
-      contentContainerStyle={tabScrollStyle}
-      contentInsetAdjustmentBehavior="automatic"
-      refreshControl={crewRefreshControl}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
-    >
+  const above = (
+    <>
       {staleNote}
       {/* DC2: SOS must be reachable without any scroll — top of the pane,
           always visible the instant the Find tab opens. */}
       <CrewSos crewId={crew.id} currentUserId={user.id} />
       <CrewFacesRow />
       {inviteCard}
+    </>
+  );
+  const left = (
+    <>
       <CrewCheckIn crewId={crew.id} solo={solo} />
 
       {pointsEmpty && !crew.homeBaseLocation ? null : <SectionLabel>Meeting points</SectionLabel>}
       <CrewHomeBase crewId={crew.id} location={crew.homeBaseLocation} time={crew.homeBaseTime} isOwner={isOwner && !readOnly} />
       {/* display none, not unmounted: the list inside loads the points, and an empty wrapper would still take a gap. */}
       <View
+        ref={meetingPointsRef}
         style={pointsEmpty ? { display: 'none' } : undefined}
-        onLayout={(e) => {
-          meetingPointsY.current = e.nativeEvent.layout.y;
-        }}
       >
         {/* The edit form opens above the list, so scroll it into view after a far-down Edit tap. */}
         <CrewMeetingPoints
@@ -104,15 +101,21 @@ export default function CrewFindTab({
           festival={crewFestival}
           days={crewFestival ? festivalDays : undefined}
           onEmptyChange={setPointsEmpty}
-          onFormShown={(y) =>
-            scrollRef.current?.scrollTo({
-              y: Math.max(0, meetingPointsY.current + y - t.spacing[2]),
-              animated: !reduceMotion,
-            })
-          }
+          columnWidth={paneWidth}
+          onFormShown={(y) => {
+            // The section stands in a column, so its place in the scroll body is measured.
+            const body = scrollRef.current?.getInnerViewRef();
+            if (!body) return;
+            meetingPointsRef.current?.measureLayout(body, (_x, top) =>
+              scrollRef.current?.scrollTo({ y: Math.max(0, top + y - t.spacing[2]), animated: !reduceMotion }),
+            );
+          }}
         />
       </View>
-
+    </>
+  );
+  const right = (
+    <>
       <CrewStatus crewId={crew.id} currentUserId={user.id} />
 
       {/* A running share keeps this block on an archived festival: it holds Pause and Stop. */}
@@ -144,6 +147,21 @@ export default function CrewFindTab({
 
       <SectionLabel>Activity</SectionLabel>
       <CrewActivity crewId={crew.id} />
+    </>
+  );
+  return (
+    <ScrollView
+      ref={scrollRef}
+      style={tabBodyStyle}
+      contentContainerStyle={tabScrollStyle}
+      contentInsetAdjustmentBehavior="automatic"
+      refreshControl={crewRefreshControl}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
+    >
+      {above}
+      <CrewColumns left={left} right={right} />
       {keyboardInset > 0 ? <View style={{ height: keyboardInset }} /> : null}
     </ScrollView>
   );

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { read } from './read-source';
 
 import { useTabBarInset } from '../hooks/useListBottomInset';
+import { dayChipWidth } from '../lib/dayChipWidth';
 
 const platform = vi.hoisted(() => ({ OS: 'ios' }));
 vi.mock('react-native', () => ({ Platform: platform }));
@@ -32,12 +33,59 @@ describe('tab body inset', () => {
 describe('the day tabs stay in view while the lineup scrolls', () => {
   const lineup = read('app/(tabs)/index.tsx');
 
-  it('pins them between the view switcher and both scrolling bodies, in search too', () => {
-    // One copy, and no condition around it.
+  it('pins them beside or directly below the view switcher, above both scrolling bodies, in search too', () => {
+    // One copy, always drawn: in the switcher's row on a wide screen, in the row below it otherwise.
     expect(lineup.match(/<ScheduleDayChips\b/g)).toHaveLength(1);
-    expect(lineup).toMatch(/<ScheduleViewSwitcher\s[^>]*\/>\s*(?:\{\/\*[^]*?\*\/\}\s*)?<ScheduleDayChips hPad=\{hPad\} \/>/);
+    expect(lineup).toContain('const dayChips = <ScheduleDayChips hPad={daysInRow ? 0 : hPad} />;');
+    expect(lineup).toMatch(
+      /<ScheduleViewSwitcher\s[^>]*dayChips=\{daysInRow \? dayChips : null\}\s*\/>\s*\{\/\*[^]*?\*\/\}\s*\{daysInRow \? null : dayChips\}/,
+    );
     expect(lineup.indexOf('<ScheduleDayChips')).toBeLessThan(lineup.indexOf("{viewMode === 'cards' ? (\n        <ScheduleCardsView"));
     expect(read('components/schedule/ScheduleControls.tsx')).not.toContain('ScheduleDayChips');
+  });
+
+  it('shares the row only on a wide screen, at normal text, with set times out and days to choose', () => {
+    expect(lineup).toContain('const daysInRow = wide && !largeText && festivalHasTimedSets && days.length > 1;');
+    // The slot follows the view switch, and the search field and Cancel, so opening search never drops the days.
+    const switcher = read('components/schedule/ScheduleViewSwitcher.tsx');
+    expect(switcher.match(/\{daySlot\}/g)).toHaveLength(2);
+    expect(switcher).toMatch(/Cancel\s*<\/Text>\s*<\/AppPressable>\s*\{daySlot\}\s*<\/View>/);
+    expect(switcher).toMatch(/<\/View>\s*\)\}\s*\{daySlot\}\s*<AppPressable/);
+    expect(switcher).toContain('<View key="days" style={styles.daySlot}>');
+  });
+
+  describe('the split of the shared row', () => {
+    const styles = read('components/schedule/styles.ts');
+    const block = (name: string) => new RegExp(`\\n  ${name}: \\{([^}]*)\\}`).exec(styles)?.[1] ?? '';
+    const switchW = Number(/flexBasis: (\d+),/.exec(block('switcherWithDays'))?.[1] ?? 0);
+    const split = (windowW: number) => {
+      // The 16 dp screen edges, the search and filter buttons, three 4 dp gaps and the day slot's 4 dp margin.
+      const free = windowW - 2 * 16 - 2 * 44 - 3 * 4 - 4;
+      return { switchW, daysW: free - switchW };
+    };
+
+    it('gives the view switch a fixed width, because Yoga shares free space on top of a minWidth', () => {
+      expect(block('switcherWithDays')).toMatch(/flexGrow: 0,\s*flexShrink: 0,\s*flexBasis: 232,/);
+      expect(block('switcherWithDays')).not.toContain('minWidth');
+    });
+
+    it('leaves the view switch the width that keeps its labels whole at text scale 1.2, from 600 dp', () => {
+      // A 360 dp phone: the same edges and buttons, with two gaps.
+      const phone = 360 - 2 * 16 - 2 * 44 - 2 * 4;
+      expect(block('daySlot')).toContain('marginLeft: t.spacing[1],');
+      expect(split(600).switchW).toBeGreaterThanOrEqual(phone);
+      // Only beside the days: a phone under 360 dp has less than the minimum to give.
+      expect(read('components/schedule/ScheduleViewSwitcher.tsx')).toContain(
+        'style={[styles.switcherFlex, dayChips && styles.switcherWithDays]}',
+      );
+    });
+
+    it('shows all four days of a festival on a 673 dp unfolded phone', () => {
+      const { daysW } = split(673);
+      const gaps = 3 * 8;
+      // Content of 40.6 dp plus padding is a chip of about 65 dp.
+      expect(4 * dayChipWidth(40.6, (daysW - gaps) / 4, 12) + gaps).toBeLessThanOrEqual(daysW);
+    });
   });
 
   it('opens a newly chosen day at the top of Cards, and of a Timeline with nothing drawn', () => {

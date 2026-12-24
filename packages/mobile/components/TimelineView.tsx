@@ -19,6 +19,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
+  type ViewInstance,
   type TextProps,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -109,17 +110,6 @@ export interface TimelineViewProps {
   getMyPick: (setId: string) => Priority | null | undefined;
   getStageColor: (stageId: string) => string;
   onSetPress: (set: FestivalSet) => void;
-  /**
-   * Live mode inputs (optional so existing callers keep working): the festival
-   * day records + the full set list power the "up next" countdown, which is
-   * computed off the SHARED getSetTimeBounds. Omit them and the countdown
-   * simply doesn't render. `days` is the screen's lightweight day shape
-   * (`getDays()` → `{ index, date }`); getSetTimeBounds only reads `.date` by
-   * dayIndex, so the minimal `{ date }` structure is all that's required.
-   */
-  days?: { date: string }[];
-  allSets?: FestivalSet[];
-  picks?: Record<string, Priority> | null;
   nowIndicator: number | null;
   /** The centered stage. The page owns it, because the sticky strip shows it too. */
   activePage: number;
@@ -134,6 +124,8 @@ interface TimelineScrollOptions {
   dayDate?: string;
   timeZone?: string;
   scrollRef: RefObject<ScrollViewInstance | null>;
+  /** The view above the strip, whose height `controlsH` holds after its layout event. */
+  controlsRef: RefObject<ViewInstance | null>;
   controlsH: number;
   viewportH: number;
   /** False while there is no timeline, or while search is open. */
@@ -148,6 +140,7 @@ export function useTimelineScroll({
   dayDate,
   timeZone,
   scrollRef,
+  controlsRef,
   controlsH,
   viewportH,
   autoScroll,
@@ -191,11 +184,13 @@ export function useTimelineScroll({
     dayChangeRef.current = y > last.gridOffset ? { y, from: last } : null;
     if (dayChangeRef.current) showSameHour(y, last, drawn);
   }, [dayDate, timeBounds, gridOffset, showSameHour]);
-  // The new day's rows can be taller or shorter (the how-to line, the clash chip), so its layout sets the final offset.
+  // The new day's rows can be taller or shorter (the how-to line), so its layout sets the final offset.
   const onRowsHeight = (height: number) => {
     setRowsH(height);
     const change = dayChangeRef.current;
     dayChangeRef.current = null;
+    // Measured now: the clash chip can change this height with the day, and the prop still holds the old day's.
+    const controlsH = controlsRef.current?.offsetHeight ?? 0;
     if (change && timeBounds) showSameHour(change.y, change.from, { minMin: timeBounds.minMin, gridOffset: controlsH + height });
   };
 
@@ -680,6 +675,64 @@ export function TimelineNowButton({ onPress, bottomInset }: { onPress: () => voi
   );
 }
 
+interface TimelineStatusProps {
+  allSets: FestivalSet[];
+  days: { date: string }[];
+  picks: Record<string, Priority> | null;
+  b2bSeparator?: string;
+}
+
+/** The day's clash chip and the "up next" countdown: bare items for the schedule status line, which lays them out. */
+export function TimelineStatus({ allSets, days, picks, b2bSeparator }: TimelineStatusProps) {
+  const t = useTokens();
+  const styles = useStyles();
+  const festivalTimeZone = useFestivalDataStore((s) => resolveFestivalTimeZone(s.currentFestival));
+  const { count, picked } = useDayClashes();
+  // The shared clock drives the "up next" countdown, on the same tick as the NOW line.
+  // Offline-native: only cached sets + the local clock, never the network.
+  const nowMs = useNow();
+
+  // Next picked set across all days, via the SHARED selectNowNext (TZ-safe,
+  // post-midnight rollover), the same selector web's timeline uses.
+  const nextPick = useMemo(() => {
+    // Without picks selectNowNext would read the whole lineup, so bail first.
+    if (!picks) return null;
+    const next = selectNowNext({ sets: allSets, days, picks, nowMs, timeZone: festivalTimeZone, upcomingLimit: 1 })
+      .upcoming[0];
+    return next ? { set: next.set, startMs: next.start } : null;
+  }, [picks, allSets, days, nowMs, festivalTimeZone]);
+
+  const nextPickLabel = useMemo(() => {
+    if (!nextPick) return null;
+    const totalMin = Math.max(0, Math.round((nextPick.startMs - nowMs) / 60_000));
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    const eta = h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+    return { eta, name: artistDisplayName(nextPick.set, b2bSeparator) };
+  }, [nextPick, nowMs, b2bSeparator]);
+
+  return (
+    <>
+      <ClashChip compact count={count} picked={picked} />
+      {nextPickLabel ? (
+        <View
+          style={styles.countdownRow}
+          accessible
+          accessibilityRole="text"
+          accessibilityLabel={COPY.scheduleLabels.upNextA11y(nextPickLabel.eta, nextPickLabel.name)}
+        >
+          <Ionicons name="musical-notes" size={t.iconSize.xs} color={t.colors.text.secondary} />
+          <Text style={styles.countdownText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {COPY.grid.upNextIn} <Text style={styles.countdownEta}>{nextPickLabel.eta}</Text> ·{' '}
+            {/* The trailing no-break space absorbs Fabric's one-glyph under-measure of a Text after an icon sibling. */}
+            <Text style={styles.countdownName}>{nextPickLabel.name + '\u00A0'}</Text>
+          </Text>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * Touch-adapted timeline: a horizontally-paged carousel of stage columns, each
  * a 15-min slotted timeline (mirroring the web grid's information per stage) at
@@ -696,9 +749,6 @@ export default function TimelineView({
   getMyPick,
   getStageColor,
   onSetPress,
-  days,
-  allSets,
-  picks,
   nowIndicator,
   activePage,
   setActivePage,
@@ -707,9 +757,8 @@ export default function TimelineView({
 }: TimelineViewProps) {
   const t = useTokens();
   const styles = useStyles();
-  const festivalTimeZone = useFestivalDataStore((s) => resolveFestivalTimeZone(s.currentFestival));
   const readOnly = useFestivalReadOnly();
-  const { count, marks, picked } = useDayClashes();
+  const { marks, picked } = useDayClashes();
   const { getOtherPicks } = usePicks();
   const { holdToPick, setPick } = useQuickPick();
   const crewCountBySet = useMemo(() => {
@@ -717,30 +766,6 @@ export default function TimelineView({
     for (const s of timedSets) m.set(s.id, getOtherPicks(s.id).length);
     return m;
   }, [timedSets, getOtherPicks]);
-
-  // --- Live mode ----------------------------------------------------------
-  // The shared clock drives the "up next" countdown, on the same tick as the NOW line.
-  // Offline-native: only cached sets + the local clock, never the network.
-  const nowMs = useNow();
-
-  // Next picked set across all days, via the SHARED selectNowNext (TZ-safe,
-  // post-midnight rollover), the same selector web's timeline uses.
-  const nextPick = useMemo(() => {
-    // Without picks selectNowNext would read the whole lineup, so bail first.
-    if (!picks || !allSets || !days) return null;
-    const next = selectNowNext({ sets: allSets, days, picks, nowMs, timeZone: festivalTimeZone, upcomingLimit: 1 })
-      .upcoming[0];
-    return next ? { set: next.set, startMs: next.start } : null;
-  }, [picks, allSets, days, nowMs, festivalTimeZone]);
-
-  const nextPickLabel = useMemo(() => {
-    if (!nextPick) return null;
-    const totalMin = Math.max(0, Math.round((nextPick.startMs - nowMs) / 60_000));
-    const h = Math.floor(totalMin / 60);
-    const m = totalMin % 60;
-    const eta = h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
-    return { eta, name: artistDisplayName(nextPick.set, b2bSeparator) };
-  }, [nextPick, nowMs, b2bSeparator]);
 
   const pageStride = columnWidth + 8;
 
@@ -849,25 +874,6 @@ export default function TimelineView({
 
   return (
     <>
-      {/* The clash chip and the up-next line share one row; the up-next text wraps beside the chip. */}
-      <View style={styles.statusRow}>
-        <ClashChip count={count} picked={picked} />
-        {nextPickLabel ? (
-          <View
-            style={styles.countdownRow}
-            accessible
-            accessibilityRole="text"
-            accessibilityLabel={COPY.scheduleLabels.upNextA11y(nextPickLabel.eta, nextPickLabel.name)}
-          >
-            <Ionicons name="musical-notes" size={t.iconSize.xs} color={t.colors.text.secondary} />
-            <Text style={styles.countdownText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {COPY.grid.upNextIn} <Text style={styles.countdownEta}>{nextPickLabel.eta}</Text> ·{' '}
-              <Text style={styles.countdownName}>{nextPickLabel.name}</Text>
-            </Text>
-          </View>
-        ) : null}
-      </View>
-
       {/* The how-to line teaches a first-timer; once a set is picked on this day it is chrome
           that only pushes the timeline down. An archived festival takes no picks. */}
       {readOnly ? null : (
@@ -936,13 +942,11 @@ const useStyles = makeStyles((t) => ({
   countdownRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexShrink: 1,
     gap: t.spacing[1],
   },
   countdownText: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
-    flexShrink: 1,
   },
   // Re-spread at the heavier weight so the proper font cut loads (a bare
   // fontWeight over the weighted base family fake-bolds and clips on Android).
@@ -1164,14 +1168,6 @@ const useStyles = makeStyles((t) => ({
   crewCount: {
     ...typeStyle('micro'),
     color: t.colors.accent.aqua,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[2],
   },
   nowLine: {
     position: 'absolute',

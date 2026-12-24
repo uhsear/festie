@@ -12,7 +12,7 @@ import ScrollTopButton from '../ScrollTopButton';
 import SetTimesBanner from '../SetTimesBanner';
 import DiscoverRow from '../DiscoverRow';
 import { useEffect, type ReactElement, type RefObject } from 'react';
-import type { ListRow } from './listRow';
+import type { GridRow } from './listRow';
 import { useStyles } from './styles';
 
 interface ScheduleCardsViewProps {
@@ -23,14 +23,14 @@ interface ScheduleCardsViewProps {
   hPad: number;
   handleCardsScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   hideScrollTop: () => void;
-  keyExtractor: (item: ListRow) => string;
+  keyExtractor: (item: GridRow) => string;
   listBottomPad: number;
-  listRef: RefObject<FlatList<ListRow> | null>;
+  listRef: RefObject<FlatList<GridRow> | null>;
   otherDayMatches: ReactElement;
   phase: FestivalPhase | null;
   refreshControl: ReactElement;
-  renderRow: ListRenderItem<ListRow>;
-  rows: ListRow[];
+  renderRow: ListRenderItem<GridRow>;
+  rows: GridRow[];
   scheduleViewportBottomInset: number;
   scrollCardsToTop: () => void;
   searchQuery: string;

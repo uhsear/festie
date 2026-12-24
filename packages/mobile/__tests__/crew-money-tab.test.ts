@@ -48,10 +48,18 @@ describe('expense form: closed Paid by and Split between rows', () => {
 describe('expense list', () => {
   it('offers the filter only when something is planned, and falls back to the spent list', () => {
     expect(src).toContain("const shownView = hasPlanned ? view : 'actual';");
-    expect(src).toMatch(/\{hasPlanned \? \(\s*<View style=\{styles\.filterRow\}>/);
+    expect(src).toMatch(/const filterRow = hasPlanned \? \(\s*<View style=\{styles\.filterRow\}>/);
     expect(src).toContain('selectVisibleExpenses(expenses, shownView)');
     expect(src).toContain("shownView !== 'planned' && payments.length > 0");
     expect(src).toContain('Nothing spent yet.');
+  });
+
+  it('draws the filter under the totals in one column, and over the list beside them', () => {
+    const inFlow = src.indexOf('{paneWidth === null ? filterRow : null}');
+    expect(inFlow).toBeGreaterThan(src.indexOf('Planned (budget)</Text>'));
+    expect(inFlow).toBeLessThan(src.indexOf('>Payments to confirm</Text>'));
+    expect(between('const list = (', '{expenses.length === 0')).toContain('{paneWidth === null ? null : filterRow}');
+    expect(src.match(/\bfilterRow : null\}|: filterRow\}/g)).toHaveLength(2);
   });
 
   it('gives a row one menu instead of a pencil next to a bin', () => {

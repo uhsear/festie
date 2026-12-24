@@ -72,6 +72,8 @@ interface CrewMeetingPointsProps {
   onFormShown?: (y: number) => void;
   /** Called when the section starts or stops rendering nothing (archived festival with no points). */
   onEmptyChange?: (empty: boolean) => void;
+  /** Width of the column that holds the list; without it, the list spans the window. */
+  columnWidth?: number | null;
 }
 
 /** A meeting point is navigable by the compass only if it carries finite coords. */
@@ -100,6 +102,7 @@ export default function CrewMeetingPoints({
   onDone,
   onFormShown,
   onEmptyChange,
+  columnWidth,
 }: CrewMeetingPointsProps) {
   const t = useTokens();
   const pickerTheme = useUIStore((s) => s.theme) === 'daylight' ? 'light' : 'dark';
@@ -115,7 +118,8 @@ export default function CrewMeetingPoints({
   const status = useCrewStore((s) => s.sectionStatus.meetingPoints);
   const loadMeetingPoints = useCrewStore((s) => s.loadMeetingPoints);
   // Three 44pt buttons leave the label too little width on a narrow screen or at large text.
-  const { width } = useWindowDimensions();
+  const windowWidth = useWindowDimensions().width;
+  const width = columnWidth ?? windowWidth;
   const stackActions = useLargeText() || width < 400;
   const locationRef = useRef<TextInputInstance>(null);
   const createMeetingPoint = useCrewStore((s) => s.createMeetingPoint);

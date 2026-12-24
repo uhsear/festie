@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View, Text, type TextInputInstance, Pressable, Alert, Linking, AccessibilityInfo } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
@@ -68,6 +68,7 @@ import { EXPENSE_CATEGORIES, CREW_CURRENCIES, expenseCategoryFor } from '@festie
 import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { usePaneWidth } from '../lib/columns';
 import { EXPENSE_IONICON } from '../lib/expenseIcon';
 import AppPressable from './AppPressable';
 import Button from './Button';
@@ -77,12 +78,16 @@ import CrewSyncMarker from './CrewSyncMarker';
 import RowActions from './RowActions';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
+import CrewColumns from './crew/CrewColumns';
+import { useStyles as useCrewStyles } from './crew/styles';
 
 interface CrewExpensesProps {
   crewId: string;
   members: CrewMember[];
   currentUserId: string;
-  /** Called with the form's y inside this component when it opens, so the parent can scroll it into view. */
+  /** The section title. It stands here so the add button can share its row. */
+  heading?: ReactNode;
+  /** Called with the form's y in the summary column, which it leads, so the parent can scroll it into view. */
   onFormShown?: (y: number) => void;
 }
 
@@ -92,9 +97,11 @@ interface CrewExpensesProps {
  * crewStore actions (addExpense / removeExpense / settleExpense). The screen
  * owns the initial load.
  */
-export default function CrewExpenses({ crewId, members, currentUserId, onFormShown }: CrewExpensesProps) {
+export default function CrewExpenses({ crewId, members, currentUserId, heading, onFormShown }: CrewExpensesProps) {
   const t = useTokens();
   const styles = useStyles();
+  const crewStyles = useCrewStyles();
+  const paneWidth = usePaneWidth();
   const haptics = useHaptics();
   const reduceMotion = useReduceMotion();
 
@@ -443,13 +450,75 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     }
   };
 
+  // The primary action leads the tab, as on web.
+  const head = (
+    <View style={crewStyles.sectionHead}>
+      {heading}
+      {readOnly || showForm ? null : (
+        <Button
+          icon="add"
+          label="Add expense"
+          size="sm"
+          onPress={() => {
+            reset();
+            scrollOnLayout.current = true;
+            setShowForm(true);
+          }}
+          accessibilityLabel="Add expense"
+        />
+      )}
+    </View>
+  );
+
   if (readOnly && status === 'loaded' && expenses.length === 0) {
-    return <Text style={styles.empty}>No expenses were added.</Text>;
+    return (
+      <View style={styles.container}>
+        {head}
+        <Text style={styles.empty}>No expenses were added.</Text>
+      </View>
+    );
   }
 
-  return (
-    <View style={styles.container}>
-      {/* The primary action leads the tab, as on web. */}
+  const filterRow = hasPlanned ? (
+    <View style={styles.filterRow}>
+      {(['actual', 'planned', 'all'] as const).map((v) => {
+        const active = shownView === v;
+        return (
+          <AppPressable
+            key={v}
+            style={[styles.filterTab, active && styles.filterTabActive]}
+            onPress={() => {
+              if (!active) haptics.select();
+              setView(v);
+            }}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={`${EXPENSE_VIEW_LABELS[v]}, show ${EXPENSE_VIEW_LABELS[v].toLowerCase()} expenses`}
+          >
+            <Text
+              style={[styles.filterTabText, active && styles.filterTabTextActive]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
+              {EXPENSE_VIEW_LABELS[v]}
+            </Text>
+          </AppPressable>
+        );
+      })}
+    </View>
+  ) : null;
+
+  const hasSummary =
+    readOnly ||
+    showForm ||
+    expenses.length > 0 ||
+    settlements.length > 0 ||
+    nonZeroBalances.length > 0 ||
+    (isOwner && currency !== 'USD');
+  const summary = hasSummary ? (
+    <>
       {readOnly ? (
         <Text style={styles.splitHint}>{crewFormCopy.readOnly}</Text>
       ) : showForm ? (
@@ -733,18 +802,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             <Text style={styles.splitHint}>{crewFormCopy.expense.needsFields}</Text>
           ) : null}
         </View>
-      ) : (
-        <Button
-          icon="add"
-          label="Add expense"
-          onPress={() => {
-            reset();
-            scrollOnLayout.current = true;
-            setShowForm(true);
-          }}
-          accessibilityLabel="Add expense"
-        />
-      )}
+      ) : null}
 
       {isOwner && !readOnly && currency !== 'USD' ? (
         <View style={styles.ledger}>
@@ -838,36 +896,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
         </View>
       ) : null}
 
-      {hasPlanned ? (
-        <View style={styles.filterRow}>
-          {(['actual', 'planned', 'all'] as const).map((v) => {
-            const active = shownView === v;
-            return (
-              <AppPressable
-                key={v}
-                style={[styles.filterTab, active && styles.filterTabActive]}
-                onPress={() => {
-                  if (!active) haptics.select();
-                  setView(v);
-                }}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={`${EXPENSE_VIEW_LABELS[v]}, show ${EXPENSE_VIEW_LABELS[v].toLowerCase()} expenses`}
-              >
-                <Text
-                  style={[styles.filterTabText, active && styles.filterTabTextActive]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.85}
-                >
-                  {EXPENSE_VIEW_LABELS[v]}
-                </Text>
-              </AppPressable>
-            );
-          })}
-        </View>
-      ) : null}
+      {paneWidth === null ? filterRow : null}
 
       {/* Payments to confirm — the payee answers "Got it" / "Not received". */}
       {!readOnly && toConfirm.length > 0 ? (
@@ -990,13 +1019,13 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                 })}
                 {/* {name} owes you — read-only; the other person settles. */}
                 {myReceipts.map((s) => (
-                  <View key={`get-${s.fromUserId}`} style={styles.settleGroup}>
-                    <Text style={[styles.ledgerName, styles.tabularNums]}>
+                  <View key={`get-${s.fromUserId}`} style={styles.receiptRow}>
+                    <Text style={[styles.ledgerName, styles.receiptText, styles.tabularNums]}>
                       {settlementSentence(s, currentUserId, currency)}
                     </Text>
                     {readOnly ? null : (
                     <AppPressable
-                      style={[styles.settleButton, (reminding || remindedUserIds.has(s.fromUserId)) && { opacity: 0.5 }]}
+                      style={[styles.settleButton, styles.receiptButton, (reminding || remindedUserIds.has(s.fromUserId)) && { opacity: 0.5 }]}
                       onPress={() => handleRemind(s)}
                       disabled={reminding || remindedUserIds.has(s.fromUserId)}
                       activeOpacity={0.8}
@@ -1010,7 +1039,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                     >
                       <Ionicons name="notifications-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
                       <Text style={styles.settleButtonText}>
-                        {remindedUserIds.has(s.fromUserId) ? 'Reminded today' : `Remind ${s.fromName}`}{' '}
+                        {remindedUserIds.has(s.fromUserId) ? 'Reminded today' : 'Remind'}{' '}
                       </Text>
                     </AppPressable>
                     )}
@@ -1037,7 +1066,13 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           )}
         </View>
       ) : null}
+    </>
+  ) : null;
 
+  const list = (
+    <>
+      {/* Beside the summary, the filter stands over the rows it filters. */}
+      {paneWidth === null ? null : filterRow}
       {expenses.length === 0 && status !== 'loaded' ? (
         <CrewSectionPlaceholder
           status={status}
@@ -1168,6 +1203,13 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           ))}
         </View>
       ) : null}
+    </>
+  );
+
+  return (
+    <View style={styles.container}>
+      {head}
+      <CrewColumns left={summary} right={list} />
     </View>
   );
 }
@@ -1401,6 +1443,21 @@ const useStyles = makeStyles((t) => ({
   },
   settleGroup: {
     gap: t.spacing[2],
+  },
+  receiptRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: t.spacing[2],
+  },
+  // The small basis keeps 'Reminded today' beside the sentence on a 320 dp screen, so the row does not grow after the tap.
+  receiptText: {
+    flexGrow: 1,
+    flexBasis: 100,
+  },
+  receiptButton: {
+    alignSelf: 'center',
   },
   payLinkRow: {
     flexDirection: 'row',

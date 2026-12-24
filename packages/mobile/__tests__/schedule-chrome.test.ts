@@ -173,9 +173,35 @@ describe('Lineup controls', () => {
     expect(read('components/NowNextStrip.tsx')).toMatch(/strip: \{[^}]*marginBottom: t\.spacing\[2\],/);
   });
 
-  it('puts the clash chip and the up-next line on one Timeline row and hides the how-to line once a set is picked', () => {
+  it('puts the clash chip and the up-next line in the status line and hides the how-to line once a set is picked', () => {
     const src = read('components/TimelineView.tsx');
     expect(src).toMatch(/\{picked === 0 \? \(\s*<View style=\{styles\.hintRow\}>/);
-    expect(src).toMatch(/<View style=\{styles\.statusRow\}>\s*<ClashChip count=\{count\} picked=\{picked\} \/>\s*\{nextPickLabel \? \(/);
+    // Bare items: the chip and the countdown add no row of their own.
+    expect(src).toMatch(/<>\s*<ClashChip compact count=\{count\} picked=\{picked\} \/>\s*\{nextPickLabel \? \(/);
+    expect(src).toMatch(/<Text style=\{styles\.countdownText\} numberOfLines=\{1\}/);
+    expect(src).toContain('accessibilityLabel={COPY.scheduleLabels.upNextA11y(nextPickLabel.eta, nextPickLabel.name)}');
+    expect(src.match(/<ClashChip\b/g)).toHaveLength(1);
+    // After the offline state, before the shortcuts.
+    expect(controls).toMatch(/<ScheduleStatusLine [^>]*\/>\s*\{timelineStatus\}\s*\{showPhaseActions/);
+    // Only over a drawn Timeline: "No clashes" above an empty day would mislead.
+    expect(read('app/(tabs)/index.tsx')).toMatch(
+      /timelineStatus=\{\s*viewMode === 'timeline' && hasTimeline \? \(\s*<TimelineStatus /,
+    );
+  });
+
+  it('keeps the slim clash chip at a 44 pt touch target, and the Grid on the full one', () => {
+    const chip = read('components/ClashChip.tsx');
+    expect(chip).toMatch(/compact: \{\s*minHeight: 32,/);
+    expect(chip).toContain('const COMPACT_HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };');
+    expect(chip).toContain('hitSlop={compact ? COMPACT_HIT_SLOP : undefined}');
+    expect(read('app/grid.tsx')).not.toMatch(/<ClashChip[^>]*compact/);
+  });
+
+  it('gives the view switcher and the search row the same height rules, with no vertical padding', () => {
+    const styles = read('components/schedule/styles.ts');
+    for (const name of ['viewSwitcher', 'searchBar']) {
+      const block = new RegExp(`\\n  ${name}: \\{([^}]*)\\}`).exec(styles)![1]!;
+      expect(block, name).not.toMatch(/padding(Vertical|Top|Bottom)/);
+    }
   });
 });

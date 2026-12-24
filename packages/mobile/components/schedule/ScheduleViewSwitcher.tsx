@@ -6,7 +6,7 @@ import { SCHEDULE_VIEWS, type ScheduleView } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import SegmentedControl from '../SegmentedControl';
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import { useStyles } from './styles';
 
 // Cards and Timeline swap under the tab header. Grid is a pushed route with its own chrome: its
@@ -34,6 +34,10 @@ interface ScheduleViewSwitcherProps {
   setShowSearch: Dispatch<SetStateAction<boolean>>;
   showSearch: boolean;
   viewMode: "timeline" | "cards";
+  /** Caps the row, so its controls do not stretch across a wide screen. */
+  wide: boolean;
+  /** The day chips, when they share this row; null when they have their own row below. */
+  dayChips: ReactElement | null;
 }
 
 export default function ScheduleViewSwitcher({
@@ -51,6 +55,8 @@ export default function ScheduleViewSwitcher({
   setShowSearch,
   showSearch,
   viewMode,
+  wide,
+  dayChips,
 }: ScheduleViewSwitcherProps) {
   const styles = useStyles();
   const t = useTokens();
@@ -71,9 +77,16 @@ export default function ScheduleViewSwitcher({
     setShowSearch(true);
     setSearchQuery(query);
   };
+  const rowCap = wide && (dayChips ? styles.rowCapWithDays : styles.rowCap);
+  // The key keeps the chips mounted, with their measured widths and scroll, when search opens or closes.
+  const daySlot = dayChips ? (
+    <View key="days" style={styles.daySlot}>
+      {dayChips}
+    </View>
+  ) : null;
   if (searchOpen) {
     return (
-      <View style={[styles.searchBar, { paddingHorizontal: hPad }]}>
+      <View style={[styles.searchBar, { paddingHorizontal: hPad }, rowCap]}>
         <View style={styles.searchRow}>
           <Ionicons name="search" size={t.iconSize.sm} color={t.colors.text.placeholder} />
           {/* Raw TextInput on purpose: the searchRow owns the border, icon and clear button, so TextField's own row would double them. */}
@@ -111,16 +124,17 @@ export default function ScheduleViewSwitcher({
             Cancel
           </Text>
         </AppPressable>
+        {daySlot}
       </View>
     );
   }
   return (
-  <View style={[styles.viewSwitcher, timesNotOut && styles.viewSwitcherUntimed, { paddingHorizontal: hPad }]}>
+  <View style={[styles.viewSwitcher, timesNotOut && styles.viewSwitcherUntimed, { paddingHorizontal: hPad }, rowCap]}>
     {/* No now-indicator here: it crowded the row and truncated the
         Timeline/Cards labels on narrow phones. The real now/next surface is
         NowNextStrip above (shown only when a pick is actually live). */}
     {timesNotOut ? null : (
-    <View style={styles.switcherFlex}>
+    <View style={[styles.switcherFlex, dayChips && styles.switcherWithDays]}>
       <SegmentedControl
         options={VIEW_OPTIONS}
         value={viewMode}
@@ -129,6 +143,7 @@ export default function ScheduleViewSwitcher({
       />
     </View>
     )}
+    {daySlot}
     <AppPressable
       style={timesNotOut ? styles.searchRow : styles.toggleButton}
       onPress={toggleSearch}

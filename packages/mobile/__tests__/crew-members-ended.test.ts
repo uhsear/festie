@@ -23,6 +23,15 @@ describe('crew Members tab on an ended festival', () => {
     expect(footer.indexOf('>Invite and setup</SectionLabel>')).toBeLessThan(footer.indexOf('>Manage</SectionLabel>'));
   });
 
+  it('pairs the members, then Your days and the invite beside Manage, on a wide screen', () => {
+    expect(members).toMatch(/chunkCells\([\s\S]{0,120}paneWidth \? 2 : 1,/);
+    expect(members).toContain('paneWidth ? { width: paneWidth } : null');
+    expect(footer).toContain('days={festivalDays} columnWidth={paneWidth} />');
+    const right = footer.indexOf('right={');
+    expect(right).toBeGreaterThan(footer.indexOf('>Invite and setup</SectionLabel>'));
+    expect(right).toBeLessThan(footer.indexOf('>Manage</SectionLabel>'));
+  });
+
   it('puts the new-crew row first when read-only, else under Manage', () => {
     expect(header).toContain('{readOnly ? newCrewRow : null}');
     expect(header.indexOf('{staleNote}')).toBeLessThan(header.indexOf('{readOnly ? newCrewRow : null}'));

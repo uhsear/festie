@@ -58,6 +58,27 @@ describe('expense form', () => {
   });
 });
 
+describe('section title and add button', () => {
+  it.each([
+    ['CrewExpenses', 'readOnly \\|\\| showForm', 'Add expense', 'crew/CrewMoneyTab'],
+    ['CrewPolls', 'readOnly \\|\\| shownKind', 'Create poll', 'crew/CrewPlanTab'],
+    ['CrewRides', 'readOnly \\|\\| showForm', 'Post a ride', 'crew/CrewPlanTab'],
+  ])('%s share one row, and the title stays without the button', (name, hidden, label, tab) => {
+    const src = read(`components/${name}.tsx`);
+    const row = src.slice(src.lastIndexOf('<View style={crewStyles.sectionHead}>'));
+    expect(row).toMatch(new RegExp(`^<View style=\\{crewStyles\\.sectionHead\\}>\\s*\\{heading\\}\\s*\\{${hidden} \\? null : \\(\\s*<Button\\b[^/]*label="${label}"[^/]*size="sm"`));
+    expect(read(`components/${tab}.tsx`)).toMatch(new RegExp(`<${name}\\b[^/]*heading=\\{\\s*<View style=\\{styles\\.sectionHeadTitle\\}>\\s*<SectionLabel`));
+  });
+
+  it('puts Remind beside the sentence and keeps the name in the spoken label', () => {
+    const src = read('components/CrewExpenses.tsx');
+    expect(src).toMatch(/style=\{styles\.receiptRow\}/);
+    expect(src).toMatch(/receiptRow: \{\s*flexDirection: 'row',\s*flexWrap: 'wrap',/);
+    expect(src).toContain("? 'Reminded today' : 'Remind'}{' '}");
+    expect(src).toContain('`Remind ${s.fromName} to pay you`');
+  });
+});
+
 describe('visible form labels', () => {
   it.each([
     ['components/CrewExpenses.tsx', ['Description', 'Amount ({currency})']],

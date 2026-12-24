@@ -33,3 +33,18 @@ describe('uniform cards with no set times', () => {
     expect(src).not.toMatch(/LineupFlyer|flyer/);
   });
 });
+
+describe('Cards in columns on a wide screen', () => {
+  const tab = readFileSync(join(__dirname, '..', 'app', '(tabs)', 'index.tsx'), 'utf8');
+  it('joins cards after the rows are reused, and draws a card the same way alone or in a row', () => {
+    expect(tab.indexOf('chunkCells(rows, cols, ')).toBeGreaterThan(tab.indexOf('useStableValue(nextRows, reuseRows)'));
+    expect(tab).toContain('rows={gridRows}');
+    expect(tab.match(/<SetRow\b/g)).toHaveLength(1);
+    expect(tab.match(/<EntryRow\b/g)).toHaveLength(1);
+    expect(tab.match(/renderCard\((cell|item)\)/g)).toEqual(['renderCard(cell)', 'renderCard(item)']);
+  });
+  it('fills a short row with empty cells and leaves a shorter card at its own height', () => {
+    expect(tab).toContain('Array.from({ length: cols - item.items.length }');
+    expect(read('schedule/styles.ts')).toMatch(/cellRow: \{[^}]*alignItems: 'flex-start',/);
+  });
+});

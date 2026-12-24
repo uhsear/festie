@@ -19,10 +19,21 @@ describe('native stack headers', () => {
   it('ScreenHeader takes the inset once and no longer pads by the banner height', () => {
     const header = read('components/ScreenHeader.tsx');
     expect(header).toContain('const topInset = useHeaderTopInset();');
-    expect(header).toContain('paddingTop: topInset + t.spacing[4]');
+    expect(header).toContain('paddingTop: topInset + t.spacing[2]');
+    expect(header.match(/topInset \+/g)).toHaveLength(1);
     expect(header).not.toContain('useSafeAreaInsets');
     expect(header).not.toContain('useTopBannerHeight');
     expect(header).not.toContain('useAddPaddedHeader');
+  });
+
+  it('ScreenHeader draws the subtitle inside the title button, and the button says it', () => {
+    const header = read('components/ScreenHeader.tsx');
+    const button = header.slice(header.indexOf('onPress={onTitlePress}'), header.indexOf('</AppPressable>\n        ) : ('));
+    expect(button).toMatch(/name="chevron-down"[^>]*\/>\s*<\/View>\s*\{subtitleText\}/);
+    expect(button).toContain("accessibilityLabel={[titleAccessibilityLabel ?? title, subtitle].filter(Boolean).join('. ')}");
+    // A long name shrinks before it pushes the chevron under the bell.
+    expect(header).toMatch(/titleButtonText: \{\s*flexShrink: 1,/);
+    expect(header).toMatch(/titleButton: \{\s*justifyContent: 'center',\s*minHeight: 44,\s*\}/);
   });
 });
 
@@ -37,7 +48,7 @@ describe('root banner stack (R5-279)', () => {
 describe('Timeline segment while no set has a time (FU-P56)', () => {
   it('draws one search button in place of the segments, since there is no view to choose', () => {
     const switcher = read('components/schedule/ScheduleViewSwitcher.tsx');
-    expect(switcher).toMatch(/\{timesNotOut \? null : \(\s*<View style=\{styles\.switcherFlex\}>\s*<SegmentedControl/);
+    expect(switcher).toMatch(/\{timesNotOut \? null : \(\s*<View style=\{\[styles\.switcherFlex, dayChips && styles\.switcherWithDays\]\}>\s*<SegmentedControl/);
     expect(switcher.match(/<SegmentedControl/g)).toHaveLength(1);
     expect(switcher.match(/accessibilityLabel=\{COPY\.schedule\.searchShow\}\s*>/g)).toHaveLength(1);
     expect(read('app/(tabs)/index.tsx')).toContain('timesNotOut={!festivalHasTimedSets}');

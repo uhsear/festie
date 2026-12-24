@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { View, Text, type TextInputInstance, Alert, AccessibilityInfo, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
@@ -42,6 +42,7 @@ import TextField from './TextField';
 import EmptyState from './EmptyState';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewPollCard from './CrewPollCard';
+import { useStyles as useCrewStyles } from './crew/styles';
 import { festivalForCrew } from '../lib/crewFestival';
 
 const EMPTY_SETS: FestivalSet[] = [];
@@ -59,6 +60,8 @@ interface CrewPollsProps {
   crewId: string;
   currentUserId: string;
   isOwner: boolean;
+  /** The section title. It stands here so the add button can share its row. */
+  heading?: ReactNode;
   /** Called with the form's y offset when it opens, so the parent can scroll to it. */
   onFormShown?: (y: number) => void;
 }
@@ -68,9 +71,10 @@ interface CrewPollsProps {
  * a poll (2–4 options, matching the server schema), and end one (creator or
  * owner). Hits the shared crewStore actions; the screen owns loading.
  */
-export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown }: CrewPollsProps) {
+export default function CrewPolls({ crewId, currentUserId, isOwner, heading, onFormShown }: CrewPollsProps) {
   const t = useTokens();
   const styles = useStyles();
+  const crewStyles = useCrewStyles();
   const haptics = useHaptics();
 
   const polls = useCrewStore((s) => s.polls);
@@ -434,6 +438,19 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
 
   return (
     <View style={styles.container}>
+      <View style={crewStyles.sectionHead}>
+        {heading}
+        {readOnly || shownKind ? null : (
+          <Button
+            label="Create poll"
+            icon="add"
+            size="sm"
+            onPress={() => setKind('own')}
+            disabled={pollState.atCap}
+            accessibilityLabel="Create poll"
+          />
+        )}
+      </View>
       {readOnly ? (
         <Text style={styles.helperText}>{crewFormCopy.readOnly}</Text>
       ) : shownKind === 'set' ? (
@@ -635,22 +652,11 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
           />
           {canCreate ? null : <Text style={styles.helperText}>{crewFormCopy.poll.needsFields}</Text>}
         </View>
-      ) : (
-        <>
-          <Button
-            label="Create poll"
-            icon="add"
-            onPress={() => setKind('own')}
-            disabled={pollState.atCap}
-            accessibilityLabel="Create poll"
-          />
-          {pollState.text ? (
-            <Text style={styles.capText} accessibilityRole="alert" accessibilityLiveRegion="polite">
-              {pollState.text}
-            </Text>
-          ) : null}
-        </>
-      )}
+      ) : pollState.text ? (
+        <Text style={styles.capText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          {pollState.text}
+        </Text>
+      ) : null}
 
       {polls.length === 0 && status !== 'loaded' ? (
         <CrewSectionPlaceholder

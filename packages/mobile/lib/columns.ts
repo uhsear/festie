@@ -8,11 +8,18 @@ export function columnsThatFit(width: number, min: number, gap: number, scale: n
 }
 
 /** Column count for a list or card that spans the window inside the usual side padding. */
-export function useColumns(min: number): number {
+export function useColumns(min: number, gap: number = spacing[3]): number {
   const { width, fontScale } = useWindowDimensions();
   // Small system text must not split a phone layout, so the scale never drops under 1.
   const scale = Math.max(1, Math.min(fontScale, MAX_FONT_SCALE));
-  return columnsThatFit(width - 2 * spacing[4], min, spacing[3], scale);
+  return columnsThatFit(width - 2 * spacing[4], min, gap, scale);
+}
+
+/** Width of each of two crew tab columns with `spacing[4]` between them, or null when only one fits. */
+export function usePaneWidth(): number | null {
+  const split = useColumns(300, spacing[4]) >= 2;
+  const { width } = useWindowDimensions();
+  return split ? (width - 3 * spacing[4]) / 2 : null;
 }
 
 /**

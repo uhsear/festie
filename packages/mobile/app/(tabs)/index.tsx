@@ -69,9 +69,11 @@ import {
   type ScheduleFilterReason,
 } from '@festie/shared/utils';
 import type { FestivalSet, LineupEntry, Priority } from '@festie/shared/types';
-import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useTokens, useLargeText, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useListBottomInset, useTabBarInset } from '../../hooks/useListBottomInset';
 import { useScrollTopReveal } from '../../hooks/useScrollTopReveal';
+import { chunkCells, useColumns } from '../../lib/columns';
+import { MULTI_COLUMN_W } from '../../lib/compareColumns';
 import { safeStageColor } from '../../lib/stageColor';
 import type { TimeBounds } from '../../hooks/useNowIndicator';
 import { useHaptics } from '../../hooks/useHaptics';
@@ -91,7 +93,8 @@ import ScreenHeader from '../../components/ScreenHeader';
 import StaleRow from '../../components/StaleRow';
 import TBASection from '../../components/TBASection';
 import ScheduleDayChips from '../../components/ScheduleDayChips';
-import type { ListRow } from '../../components/schedule/listRow';
+import { TimelineStatus } from '../../components/TimelineView';
+import type { CardRow, GridRow, ListRow } from '../../components/schedule/listRow';
 import { useStyles } from '../../components/schedule/styles';
 import ScheduleSkeleton from '../../components/schedule/ScheduleSkeleton';
 import SchedulePickerView from '../../components/schedule/SchedulePickerView';
@@ -120,25 +123,16 @@ export default function TimelineScreen() {
   const [timelineViewportH, setTimelineViewportH] = useState(0);
   const [timelineControlsH, setTimelineControlsH] = useState(0);
 
-  // Responsive horizontal gutter. Phones keep the standard spacing[4] (16px)
-  // edge padding. On tablet-class widths a flat 16px gutter leaves the chrome
-  // (search bar, day/filter chips, view switcher) stranded against huge empty
-  // sidebars, so we widen the gutter and cap the content column — when the
-  // window is wider than maxContentWidth the extra space is split evenly,
-  // centering the content instead of stretching it edge-to-edge.
+  // One left edge for the title, the controls and the cards, at every width.
+  const hPad = t.spacing[4];
   // NativeTabs floats above screen content on iOS, so end the scroll viewport at
   // the top of the bar. Keep the normal 24pt list-end cushion
   // inside that viewport; padding alone still lets rows paint under the tab bar.
   // Android's Material tab bar already lays the body out above itself.
   const listBottomPad = useListBottomInset({ includeSafeArea: false });
   const scheduleViewportBottomInset = useTabBarInset();
-  const isTablet = width >= 700;
-  const maxContentWidth = 760;
-  const hPad = useMemo(() => {
-    if (!isTablet) return t.spacing[4];
-    const centered = (width - maxContentWidth) / 2;
-    return Math.max(t.spacing[8], centered);
-  }, [isTablet, width, t.spacing]);
+  const wide = width >= MULTI_COLUMN_W;
+  const largeText = useLargeText();
 
   const festivals = useFestivalDataStore((s) => s.festivals);
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
@@ -200,7 +194,7 @@ export default function TimelineScreen() {
   // my-picks filter) so a user can't lose track of a filter that's hiding rows.
   const [showSearch, setShowSearch] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const listRef = useRef<FlatList<ListRow>>(null);
+  const listRef = useRef<FlatList<GridRow>>(null);
   const timelineScrollRef = useRef<ScrollViewInstance>(null);
   // Cards view: a scroll-to-top affordance for long lineups.
   const { shown: showScrollTop, onScroll: handleCardsScroll, hide: hideScrollTop } = useScrollTopReveal();
@@ -474,6 +468,12 @@ export default function TimelineScreen() {
     ],
   );
   const rows = useStableValue(nextRows, reuseRows);
+  const cols = useColumns(300);
+  // After reuseRows, so an unchanged set keeps its row object and its card does not render again.
+  const gridRows = useMemo(
+    () => chunkCells(rows, cols, (row) => row.kind === 'set' || row.kind === 'entry'),
+    [rows, cols],
+  );
 
   // Timeline/Grid views consume the same day-filtered set list (filteredSets
   // already applies day + active-stage + search), split into timed vs. TBA and
@@ -563,7 +563,53 @@ export default function TimelineScreen() {
     [],
   );
 
-  const renderRow = useCallback<ListRenderItem<ListRow>>(
+  const renderCard = useCallback(
+    (item: CardRow) => {
+      if (item.kind === 'entry') {
+        const { entry, set } = item;
+        return (
+          <EntryRow
+            entry={entry}
+            set={set}
+            name={lineupEntryName(entry, currentFestival?.b2bSeparator)}
+            b2bSeparator={currentFestival?.b2bSeparator}
+            onEntryPick={handleEntryPick}
+            onOpenEntry={openEntry}
+          />
+        );
+      }
+      const set = item.set;
+      return (
+        <SetRow
+          set={set}
+          b2bSeparator={currentFestival?.b2bSeparator}
+          onListenSet={listenSet}
+          stageName={getStageName(set.stageId) || (stages.length === 0 ? '' : COPY.grid.stageUnknown)}
+          stageColor={safeStageColor(getStageColor(set.stageId), t.colors.text.muted)}
+          hasConflict={conflictIds.has(set.id)}
+          clashLabel={clashBadges.get(set.id)?.label}
+          onPickChange={handlePickChange}
+          onOpenSet={openSet}
+        />
+      );
+    },
+    [
+      stages,
+      getStageName,
+      getStageColor,
+      conflictIds,
+      clashBadges,
+      handlePickChange,
+      handleEntryPick,
+      openEntry,
+      openSet,
+      listenSet,
+      currentFestival?.b2bSeparator,
+      t.colors.text.muted,
+    ],
+  );
+
+  const renderRow = useCallback<ListRenderItem<GridRow>>(
     ({ item }) => {
       if (item.kind === 'groupHeader') {
         return (
@@ -596,56 +642,27 @@ export default function TimelineScreen() {
           </AppPressable>
         );
       }
-      if (item.kind === 'entry') {
-        const { entry, set } = item;
+      if (item.kind === 'cells') {
         return (
-          <EntryRow
-            entry={entry}
-            set={set}
-            name={lineupEntryName(entry, currentFestival?.b2bSeparator)}
-            b2bSeparator={currentFestival?.b2bSeparator}
-            onEntryPick={handleEntryPick}
-            onOpenEntry={openEntry}
-          />
+          <View style={styles.cellRow}>
+            {item.items.map((cell) => (
+              <View key={cell.key} style={styles.cell}>
+                {renderCard(cell)}
+              </View>
+            ))}
+            {/* Empty cells keep a lone last card at its column width. */}
+            {Array.from({ length: cols - item.items.length }, (_, i) => (
+              <View key={i} style={styles.cell} />
+            ))}
+          </View>
         );
       }
-      const set = item.set;
-      return (
-        <SetRow
-          set={set}
-          b2bSeparator={currentFestival?.b2bSeparator}
-          onListenSet={listenSet}
-          stageName={getStageName(set.stageId) || (stages.length === 0 ? '' : COPY.grid.stageUnknown)}
-          stageColor={safeStageColor(getStageColor(set.stageId), t.colors.text.muted)}
-          hasConflict={conflictIds.has(set.id)}
-          clashLabel={clashBadges.get(set.id)?.label}
-          onPickChange={handlePickChange}
-          onOpenSet={openSet}
-        />
-      );
+      return renderCard(item);
     },
-    [
-      styles,
-      stages,
-      getStageName,
-      getStageColor,
-      conflictIds,
-      clashBadges,
-      handlePickChange,
-      handleEntryPick,
-      openEntry,
-      openSet,
-      listenSet,
-      haptics,
-      earlierOpen,
-      currentFestival?.b2bSeparator,
-      t.colors.text.secondary,
-      t.iconSize.sm,
-      t.colors.text.muted,
-    ],
+    [styles, haptics, earlierOpen, t.colors.text.secondary, t.iconSize.sm, renderCard, cols],
   );
 
-  const keyExtractor = useCallback((item: ListRow) => item.key, []);
+  const keyExtractor = useCallback((item: GridRow) => item.key, []);
 
   // Stable separator so FlatList doesn't recreate it on every render.
   const cardsSeparator = useCallback(() => <View style={styles.separator} />, [styles.separator]);
@@ -903,6 +920,12 @@ export default function TimelineScreen() {
       stageFilterActive={stageFilterActive}
       stages={stages}
       timelessSets={timelessSets}
+      // A day with no timed set shows neither: "No clashes" above an empty day would mislead.
+      timelineStatus={
+        viewMode === 'timeline' && hasTimeline ? (
+          <TimelineStatus allSets={allSets} days={days} picks={myPicks} b2bSeparator={currentFestival.b2bSeparator} />
+        ) : null
+      }
       user={user}
       viewAs={viewAs}
       viewMode={viewMode}
@@ -915,8 +938,13 @@ export default function TimelineScreen() {
   // is empty until a set has a time.
   const headerActions = phase === 'pre' && !festivalHasTimedSets ? null : <ScheduleHeaderActions phase={phase} />;
 
+  // A wide screen has room for the days beside the view switcher. Before set times are out the search button
+  // fills that row, a one-day festival has no day chips, and large text needs both widths.
+  const daysInRow = wide && !largeText && festivalHasTimedSets && days.length > 1;
+  const dayChips = <ScheduleDayChips hPad={daysInRow ? 0 : hPad} />;
+
   return (
-    // ScreenHeader owns the top safe-area inset (insets.top + spacing[4]) — the
+    // ScreenHeader owns the top safe-area inset (insets.top + spacing[2]) — the
     // native Tabs nav header is hidden (see (tabs)/_layout.tsx), so this is the
     // single top of the screen, sitting above the consolidated control row.
     <View style={styles.container} testID="schedule-screen">
@@ -947,9 +975,11 @@ export default function TimelineScreen() {
         setShowSearch={setShowSearch}
         showSearch={showSearch}
         viewMode={viewMode}
+        wide={wide}
+        dayChips={daysInRow ? dayChips : null}
       />
       {/* Outside both scrolling bodies, so the day always shows and changes without a scroll back up. */}
-      <ScheduleDayChips hPad={hPad} />
+      {daysInRow ? null : dayChips}
 
       {/* Schedule body — view-mode specific. In both views the WHOLE page
           scrolls as one: Cards carries the `controls` in the FlatList's
@@ -971,7 +1001,7 @@ export default function TimelineScreen() {
           phase={phase}
           refreshControl={refreshControl}
           renderRow={renderRow}
-          rows={rows}
+          rows={gridRows}
           scheduleViewportBottomInset={scheduleViewportBottomInset}
           scrollCardsToTop={scrollCardsToTop}
           searchQuery={searchQuery}
@@ -980,7 +1010,6 @@ export default function TimelineScreen() {
         />
       ) : (
         <ScheduleTimelineView
-          allSets={allSets}
           announced={announced}
           controls={controls}
           currentFestival={currentFestival}
@@ -994,7 +1023,6 @@ export default function TimelineScreen() {
           height={height}
           lineupStandsIn={lineupStandsIn}
           listBottomPad={listBottomPad}
-          myPicks={myPicks}
           otherDayMatches={otherDayMatches}
           refreshControl={refreshControl}
           resolveStageColor={resolveStageColor}
