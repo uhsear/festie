@@ -876,7 +876,7 @@ export default function SetDetailScreen() {
                           />
                         )}
                         <Text
-                          style={[styles.priorityText, active && { color: activeInk }]}
+                          style={[styles.pickButtonText, active && { color: activeInk }]}
                           maxFontSizeMultiplier={PICK_FONT_SCALE}
                           numberOfLines={1}
                           textBreakStrategy="simple"

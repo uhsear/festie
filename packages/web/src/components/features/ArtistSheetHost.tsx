@@ -83,7 +83,7 @@ function ArtistDetails({ artist }: { artist: Artist }) {
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`${artist.name} on ${link.label}`}
-              className={cn(sheetButtonClass, 'inline-flex items-center border border-border text-text-primary')}
+              className={cn(sheetButtonClass, 'inline-flex items-center border border-border text-text-secondary')}
             >
               {link.label + ' ↗'}
             </a>

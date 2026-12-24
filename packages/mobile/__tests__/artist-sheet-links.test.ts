@@ -27,6 +27,16 @@ describe('artist sheet name and links', () => {
     expect(pill).not.toContain('numberOfLines');
   });
 
+  it('keeps the links quieter than the Must, Want and Maybe buttons above them', () => {
+    expect(read('components/set-detail/styles.ts')).toMatch(
+      / {2}pickButtonText: \{\s*\.\.\.typeStyle\('label', 600\),\s*color: t\.colors\.text\.primary,/,
+    );
+    for (const file of ['components/ArtistSheetHost.tsx', 'app/set/[setId].tsx']) {
+      expect(read(file), file).toMatch(/tyles\.pickButtonText, active && \{ color: activeInk \}\]\}\s*maxFontSizeMultiplier=\{PICK_FONT_SCALE\}/);
+    }
+    expect(read('components/ArtistLinkPill.tsx')).toMatch(/text: \{ \.\.\.typeStyle\('label', 500\), color: t\.colors\.text\.secondary \}/);
+  });
+
   it('says so when nothing is known about an artist', () => {
     const host = read('components/ArtistSheetHost.tsx');
     expect(host).toContain('if (!artist.photo && !artist.genres?.length && !attribution && links.length === 0) {');
