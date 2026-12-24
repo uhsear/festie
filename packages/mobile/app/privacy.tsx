@@ -17,6 +17,7 @@ import { FESTIE_ORIGIN } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { alertLinkFailed, openPage } from '../components/GuestLegalFooter';
+
 /**
  * Privacy Policy screen — a self-contained native mirror of the canonical
  * static document served on web at /privacy.html.

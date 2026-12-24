@@ -8,11 +8,12 @@ import AppPressable from './AppPressable';
 import AppSwitch from './AppSwitch';
 import LiveText from './LiveText';
 import { notifyDiscordSharingChanged, useDiscordSharingVersion } from '../lib/discordConsent';
-import { makeStyles, typeStyle } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText } from '../hooks/useTokens';
 
 /** "Share my picks in Discord" for an account that linked Discord. Off until the user turns it on. */
 export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) {
   const styles = useStyles();
+  const large = useLargeText();
   // null while the first read is in flight or failed: the switch stays disabled rather than showing a guess.
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
@@ -58,7 +59,7 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
   };
 
   return (
-    <View style={styles.block}>
+    <View style={[styles.block, large && styles.blockLarge]}>
       <View style={styles.row}>
         <Text style={styles.title}>{DISCORD_MOBILE_COPY.sharingTitle}</Text>
         <AppSwitch
@@ -110,6 +111,8 @@ const useStyles = makeStyles((t) => ({
     paddingRight: t.spacing[4],
     paddingBottom: t.spacing[3],
   },
+  // The logo is hidden at large text, so the names start at the card padding.
+  blockLarge: { paddingLeft: t.spacing[4] },
   row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[3], minHeight: 48 },
   title: { ...typeStyle('body'), color: t.colors.text.primary, flex: 1 },
   help: { ...typeStyle('caption'), color: t.colors.text.secondary },

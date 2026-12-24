@@ -26,7 +26,7 @@ import {
 import { discordLogin, discordSignInVisible } from '../lib/discordAuth';
 import { afterSignedIn } from '../lib/afterSignedIn';
 import { useDiscordAvailable } from '../hooks/useDiscordAvailable';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
 import { useAnnounceIos } from '../hooks/useAnnounce';
 
 // The sign-up token stays out of the URL: the screen gets only this key.
@@ -86,10 +86,15 @@ interface Props {
 
 type AppleModule = NonNullable<Awaited<ReturnType<typeof loadAppleAuthentication>>>;
 
-/** The provider's logo in the icon column of a settings row. The name beside it is what screen readers say. */
+/**
+ * The provider's logo in the icon column of a settings row. The name beside it is what screen readers say.
+ * Hidden at large text, like RowIcon, so the name keeps the width.
+ */
 export function ProviderIcon({ provider }: { provider: ProviderName }) {
   const t = useTokens();
   const styles = useStyles();
+  const large = useLargeText();
+  if (large) return null;
   return (
     <View style={styles.linkIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Ionicons name={`logo-${provider}`} size={t.iconSize.md} color={t.colors.text.secondary} />

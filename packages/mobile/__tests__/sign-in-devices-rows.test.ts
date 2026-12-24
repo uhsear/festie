@@ -40,6 +40,15 @@ describe('sign-in rows line up with the other settings rows', () => {
     // Icon column plus its gap: the sharing row starts where the provider names start.
     expect(read('components/DiscordSharingRow.tsx')).toContain('paddingLeft: t.spacing[4] + 24 + t.spacing[3]');
   });
+
+  it('large text drops the logo, and the sharing row moves back to the names', () => {
+    expect(read('components/ProviderButtons.tsx')).toMatch(
+      /export function ProviderIcon\([^]*?const large = useLargeText\(\);\s*if \(large\) return null;\s*return \(\s*<View style=\{styles\.linkIcon\}/,
+    );
+    const row = read('components/DiscordSharingRow.tsx');
+    expect(row).toContain('<View style={[styles.block, large && styles.blockLarge]}>');
+    expect(row).toContain('blockLarge: { paddingLeft: t.spacing[4] }');
+  });
 });
 
 describe('Discord sharing row', () => {

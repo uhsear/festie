@@ -172,7 +172,8 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
           <Ionicons name="trash-outline" size={t.iconSize.md} color={t.colors.text.danger} />
         </View>
         <View style={styles.rowBody}>
-          <Text style={[styles.rowTitle, styles.dangerText]}>{ACCOUNT_COPY.deleteTitle}</Text>        </View>
+          <Text style={[styles.rowTitle, styles.dangerText]}>{ACCOUNT_COPY.deleteTitle}</Text>
+        </View>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={t.iconSize.action} color={t.colors.text.danger} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
 

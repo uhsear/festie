@@ -25,7 +25,8 @@ interface ScreenHeaderProps {
   /** Max title lines before the name is cut; 1 unless a screen opts in to wrapping. */
   titleLines?: number;
   /** Puts `right` and the bell on their own line, so the title gets the full width. */
-  actionsBelow?: boolean;}
+  actionsBelow?: boolean;
+}
 
 /**
  * Standard screen header: a title with optional subtitle, and an optional
