@@ -80,6 +80,7 @@ vi.mock('../components/layout/RouteErrorBoundary', () => ({
 }));
 
 import CardsView, { resetLineupEntrance } from './cards';
+import { leavePage } from '../hooks/useScrollReset';
 
 beforeEach(() => resetLineupEntrance());
 
@@ -573,6 +574,46 @@ describe('CardsView progressive mount', () => {
     festivalState.hideAll = false;
     rerender(<CardsView />);
     expect(mounted()).toHaveLength(COUNT);
+  });
+
+  describe('on a return', () => {
+    // The lineup was left with `id` in view, and Back brings it again.
+    const comeBackTo = (id: string) => {
+      const old = document.createElement('div');
+      old.innerHTML = `<div style="overflow-y: auto"><div data-place="${id}"></div></div>`;
+      const scroller = old.firstElementChild!;
+      Object.defineProperty(scroller, 'scrollHeight', { value: 9000 });
+      scroller.scrollTop = 500;
+      document.body.append(old);
+      leavePage('/cards', { pathname: '/picks', hash: '' }, false);
+      old.remove();
+      leavePage('/picks', { pathname: '/cards', hash: '' }, true);
+    };
+    afterEach(() => {
+      delete festivalState.scheduleGroupBy;
+      leavePage(undefined, { pathname: '/picks', hash: '' }, false);
+    });
+
+    it('mounts the cards up to the kept one and one slice more at once, and the rest in idle slices', async () => {
+      comeBackTo('s30');
+      render(<CardsView />);
+      expect(mounted()).toEqual(expected().slice(0, 42));
+      await waitFor(() => expect(mounted()).toEqual(expected()));
+    });
+
+    it('starts another list with the usual slice', () => {
+      comeBackTo('s30');
+      const { rerender } = render(<CardsView />);
+      festivalState.scheduleGroupBy = 'az';
+      rerender(<CardsView />);
+      expect(mounted()).toHaveLength(12);
+    });
+
+    it('mounts the usual slice when the kept card is gone', () => {
+      comeBackTo('gone');
+      render(<CardsView />);
+      expect(mounted()).toHaveLength(12);
+    });
   });
 
   it('mounts every card at once for a URL hash, which is a deep link to an element on the page', () => {

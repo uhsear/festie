@@ -49,6 +49,7 @@ import { cn } from '@/lib/utils';
 import { useAnswerFirst } from '../hooks/useAnswerFirst';
 import { useMountLimit } from '../hooks/useMountLimit';
 import { useRevealShift } from '../hooks/useRevealShift';
+import { useKeptPlace } from '../hooks/useKeptPlace';
 
 type PicksViewMode = 'plan' | 'myday' | 'reminders' | 'notes';
 
@@ -125,16 +126,23 @@ interface PlanRowsProps {
   resetKey: string;
   /** Mount every row at once, for a search. */
   all: boolean;
+  /** The set of the row that a return puts back. The first list mounts it, and the rows before it, at once. */
+  keptId: string | undefined;
   renderRow: (row: PicksRow) => ReactNode;
   /** What follows the last row. It waits for the first full list. */
   children: ReactNode;
 }
 
 /** The first rows at once, the rest in idle slices. Its own component, so a slice does not re-render the page. */
-function PlanRows({ rows, resetKey, all, renderRow, children }: PlanRowsProps) {
+function PlanRows({ rows, resetKey, all, keptId, renderRow, children }: PlanRowsProps) {
   // The list whose rows have all been mounted. Opening a group or dropping the #clashes hash must not unmount them.
   const [whole, setWhole] = useState<string>();
-  const limit = useMountLimit(rows.length, resetKey, all || whole === resetKey);
+  const [first] = useState(() => ({
+    key: resetKey,
+    above: keptId ? Math.max(0, rows.findIndex((row) => row.kind === 'set' && row.set.id === keptId)) : 0,
+  }));
+  const extra = first.key === resetKey ? first.above : 0;
+  const limit = extra + useMountLimit(rows.length - extra, resetKey, all || whole === resetKey);
   if (limit >= rows.length && whole !== resetKey) setWhole(resetKey);
   let end = limit;
   // A heading waits for its first row.
@@ -170,6 +178,7 @@ function PicksViewInner() {
   // A direct load never opens a crew screen, so nothing selects a crew and the crew suggestion strip stays empty.
   // The shared hook selects the first crew once and does not retry a failed select.
   useActiveCrew();
+  const keptId = useKeptPlace('/picks');
   const [view, setView] = useState<PicksViewMode>('plan');
   const [actionsOpen, setActionsOpen] = useState(false);
   // The dialogs mount on the first open and stay mounted, so each keeps its state and its focus-return target.
@@ -668,6 +677,7 @@ function PicksViewInner() {
           rows={rows}
           resetKey={`${effectiveFilter}|${groupMode}|${order}`}
           all={trimmedSearch !== ''}
+          keptId={keptId}
           renderRow={(row) => {
           if (row.kind === 'set') {
             return <PicksPlanRow key={row.key} set={row.set} hasClash={clashIds.has(row.set.id)} clashMin={clashMarks.get(row.set.id)?.overlapMin} />;

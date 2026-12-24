@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { useScrollReset } from './useScrollReset';
+import type { MouseEvent } from 'react';
+import { useKeptPlace } from './useKeptPlace';
+import { leavePage, pressTab, useScrollReset } from './useScrollReset';
 
 describe('useScrollReset', () => {
   let rafCallbacks: FrameRequestCallback[];
@@ -165,5 +167,171 @@ describe('useScrollReset', () => {
     expect(child.scrollTop).toBe(0);
     // parent.scrollTop should remain 0 (never touched)
     expect(parent.scrollTop).toBe(0);
+  });
+});
+
+describe('a return to a long list', () => {
+  const TOP = 100;
+  let scroller: HTMLElement;
+  let resized: () => void;
+  let heights: Record<string, number>;
+
+  // `.main-content` scrolls around `#main-content`, as on the Lineup. Each row stands under the heights of those before it.
+  function showList(ids: string[], height = 150) {
+    document.body.innerHTML = `<div class="main-content" style="overflow-y: auto"><main id="main-content">${ids
+      .map((id) => `<div data-place="${id}"></div>`)
+      .join('')}</main></div>`;
+    scroller = document.querySelector<HTMLElement>('.main-content')!;
+    heights = Object.fromEntries(ids.map((id) => [id, height]));
+    Object.defineProperty(scroller, 'clientHeight', { value: 600 });
+    Object.defineProperty(scroller, 'scrollHeight', { get: () => Object.values(heights).reduce((sum, h) => sum + h, 0) });
+    scroller.getBoundingClientRect = () => new DOMRect(0, TOP, 390, 600);
+    for (const row of document.querySelectorAll<HTMLElement>('[data-place]')) {
+      const above = ids.slice(0, ids.indexOf(row.dataset.place!));
+      row.getBoundingClientRect = () =>
+        new DOMRect(0, TOP - scroller.scrollTop + above.reduce((sum, id) => sum + heights[id]!, 0), 390, heights[row.dataset.place!]);
+    }
+  }
+
+  const ids = Array.from({ length: 20 }, (_, i) => `s${i}`);
+  const topOf = (id: string) => document.querySelector(`[data-place="${id}"]`)!.getBoundingClientRect().top - TOP;
+  const press = (over: Partial<MouseEvent> = {}) => ({ button: 0, ...over }) as MouseEvent;
+  const open = (path = '/cards') => renderHook(() => useKeptPlace(path)).result.current;
+
+  /** Leaves the Lineup with `s4` cut by the top edge, 30 px of it hidden, and draws Picks. */
+  function goToPicks() {
+    window.history.replaceState(null, '', '/cards');
+    showList(ids);
+    scroller.scrollTop = 4 * 150 + 30;
+    leavePage('/cards', { pathname: '/picks', hash: '' }, false);
+    window.history.replaceState(null, '', '/picks');
+    document.body.innerHTML = '<div class="main-content"><main id="main-content"></main></div>';
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) {
+        resized = callback;
+      }
+      observe() {}
+      disconnect() {
+        resized = () => {};
+      }
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('puts the same row at the same height after Back, also when the rows above it have another height', () => {
+    goToPicks();
+    leavePage('/picks', { pathname: '/cards', hash: '' }, true);
+    showList(ids, 144);
+    expect(open()).toBe('s4');
+    expect(topOf('s4')).toBe(-30);
+  });
+
+  it('does the same after a press on the tab, and not after another link', () => {
+    goToPicks();
+    pressTab(press(), '/cards');
+    leavePage('/picks', { pathname: '/cards', hash: '' }, false);
+    showList(ids);
+    expect(open()).toBe('s4');
+    expect(topOf('s4')).toBe(-30);
+
+    goToPicks();
+    leavePage('/picks', { pathname: '/cards', hash: '' }, false);
+    showList(ids);
+    expect(open()).toBeUndefined();
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  it('does not take a press that opens a new browser tab for a return', () => {
+    goToPicks();
+    pressTab(press({ ctrlKey: true }), '/cards');
+    leavePage('/picks', { pathname: '/cards', hash: '' }, false);
+    expect(open()).toBeUndefined();
+  });
+
+  it('leaves a hash link to the page', () => {
+    goToPicks();
+    leavePage('/picks', { pathname: '/cards', hash: 'x' }, true);
+    expect(open()).toBeUndefined();
+  });
+
+  it('starts at the top when the list no longer has the row', () => {
+    goToPicks();
+    leavePage('/picks', { pathname: '/cards', hash: '' }, true);
+    showList(['other-1', 'other-2', 'other-3', 'other-4', 'other-5']);
+    scroller.scrollTop = 90;
+    open();
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  it('holds the row while the rows above it change height, until the user touches the page', () => {
+    goToPicks();
+    leavePage('/picks', { pathname: '/cards', hash: '' }, true);
+    showList(ids);
+    open();
+    heights.s1 = 190;
+    resized();
+    expect(topOf('s4')).toBe(-30);
+
+    window.dispatchEvent(new Event('pointerdown'));
+    heights.s1 = 150;
+    resized();
+    expect(topOf('s4')).toBe(-70);
+  });
+
+  it('lets go when the page was scrolled in another way', () => {
+    goToPicks();
+    leavePage('/picks', { pathname: '/cards', hash: '' }, true);
+    showList(ids);
+    open();
+    scroller.scrollTop = 1200;
+    resized();
+    expect(scroller.scrollTop).toBe(1200);
+  });
+
+  it('is not undone by the reset, at once or in its later frames', () => {
+    goToPicks();
+    const shell = renderHook(({ path }) => useScrollReset(path), { initialProps: { path: '/picks' } });
+    leavePage('/picks', { pathname: '/cards', hash: '' }, true);
+    showList(ids);
+    scroller.scrollTop = 500;
+    const frame = vi.spyOn(window, 'requestAnimationFrame');
+    shell.rerender({ path: '/cards' });
+    expect(scroller.scrollTop).toBe(500);
+    expect(frame).not.toHaveBeenCalled();
+    frame.mockRestore();
+  });
+
+  it.each([
+    [false, 'smooth'],
+    [true, 'auto'],
+  ])('scrolls the page of the pressed tab to its top when it is already open (reduced motion %s: %s)', (matches, behavior) => {
+    vi.stubGlobal('matchMedia', () => ({ matches }));
+    window.history.replaceState(null, '', '/cards');
+    showList(ids);
+    scroller.scrollTop = 700;
+    scroller.scrollTo = vi.fn() as never;
+    pressTab(press(), '/picks');
+    expect(scroller.scrollTo).not.toHaveBeenCalled();
+    pressTab(press(), '/cards');
+    expect(scroller.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior });
+  });
+
+  it('scrolls the box of the Grid to its top when the Grid is the open tab', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    window.history.replaceState(null, '', '/grid');
+    document.body.innerHTML =
+      '<main id="main-content"><div class="overflow-y-auto"><div class="overflow-auto" data-scroll-sentinel></div></div></main>';
+    const grid = document.querySelector<HTMLElement>('[data-scroll-sentinel]')!;
+    grid.scrollTop = 700;
+    grid.scrollTo = vi.fn() as never;
+    pressTab(press(), '/grid');
+    expect(grid.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'smooth' });
   });
 });

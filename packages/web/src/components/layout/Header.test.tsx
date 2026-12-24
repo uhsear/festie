@@ -96,6 +96,20 @@ describe('Header', () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/picks' }));
   });
 
+  it('scrolls the page to its top when its own tab is pressed again', () => {
+    window.history.replaceState(null, '', '/picks');
+    document.body.insertAdjacentHTML('beforeend', '<div data-page><main id="main-content"></main></div>');
+    const scroller = document.querySelector('[data-page]')!;
+    scroller.scrollTop = 700;
+    scroller.scrollTo = vi.fn() as never;
+    mockAuthStore.mockReturnValue({ id: 'u1', username: 'alice' });
+    render(<Header />);
+    act(() => screen.getByRole('link', { name: 'Picks' }).click());
+    expect(scroller.scrollTo).toHaveBeenCalledOnce();
+    scroller.remove();
+    window.history.replaceState(null, '', '/');
+  });
+
   it('shows the inbox bell only when signed in', () => {
     render(<Header />);
     expect(screen.queryByRole('link', { name: /^Inbox/ })).not.toBeInTheDocument();
