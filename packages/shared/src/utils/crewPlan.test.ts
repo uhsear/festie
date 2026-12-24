@@ -343,7 +343,7 @@ describe('crewForFestival', () => {
 
 describe('mapCrewHintCopy', () => {
   it('names the other festival, else asks to join or sign in', () => {
-    expect(mapCrewHintCopy(true, 'Wasteland')).toContain('Your crew is for Wasteland');
+    expect(mapCrewHintCopy(true, 'Wasteland')).toBe('Your crew is for Wasteland. Switch to it on the Lineup tab.');
     expect(mapCrewHintCopy(true, null)).toBe('Join a crew to see friends and meeting points here.');
     expect(mapCrewHintCopy(false, null)).toMatch(/^Sign in/);
   });
