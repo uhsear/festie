@@ -317,6 +317,17 @@ test.describe('responsive design', () => {
     });
   }
 
+  for (const width of [390, 768, 1024, 1280, 1920]) {
+    test(`the lock screen image button is fully inside the grid at ${width}px`, async ({ app, page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await gotoSchedule(page, app, '/grid');
+      const grid = await page.locator('.timeline-scroll').boundingBox();
+      const button = await page.getByRole('button', { name: 'Lock screen image' }).boundingBox();
+      expect(button!.x).toBeGreaterThanOrEqual(grid!.x);
+      expect(button!.x + button!.width).toBeLessThanOrEqual(grid!.x + grid!.width);
+    });
+  }
+
   test('guest My Picks empty-state CTA is fully inside the viewport at 390 by 844', async ({ app, page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });

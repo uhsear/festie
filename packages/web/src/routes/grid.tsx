@@ -390,7 +390,7 @@ function GridViewInner() {
           {/* Not sticky: it scrolls away so the stage header row owns the top edge (stage names stay visible).
               Its own snap point keeps the proximity snap on the hour rows from pinning it out of view at scrollTop 0.
               z-30: sticky traps the toolbar's fixed zoom and share cluster in this box, so the box itself must paint above the tiles and gutter. */}
-          <div className="bg-bg-sticky [scroll-snap-align:start_none] sticky left-0 z-30" style={{ width: vpW || undefined }}>
+          <div className="bg-bg-sticky [scroll-snap-align:start_none] sticky left-0 z-30">
             <StaleNote show={refreshFailed} onRetry={() => selectFestival(currentFestival.id)} />
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <TimelineLegend />
