@@ -111,27 +111,29 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
     ));
     return (
       <View key={entry.id} style={styles.row}>
-        {name}
-        {first ? (
-          <AppPressable
-            style={styles.rowLink}
-            onPress={() => router.push(`/set/${first.id}`)}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={`${label}, ${lineupSetWhen(first, model.days, stages)}`}
-          >
-            <Text style={styles.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {lineupSetWhen(first, model.days, stages)}
-            </Text>
-          </AppPressable>
-        ) : null}
-        {badges.map((badge) => (
-          <View key={badge.kind} style={[styles.pill, badge.kind === 'new' && styles.pillNew]}>
-            <Text style={[styles.pillText, badge.kind === 'new' && styles.pillTextNew]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {badge.text}
-            </Text>
-          </View>
-        ))}
+        <View style={styles.rowText}>
+          {name}
+          {first ? (
+            <AppPressable
+              style={styles.rowLink}
+              onPress={() => router.push(`/set/${first.id}`)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`${label}, ${lineupSetWhen(first, model.days, stages)}`}
+            >
+              <Text style={styles.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {lineupSetWhen(first, model.days, stages)}
+              </Text>
+            </AppPressable>
+          ) : null}
+          {badges.map((badge) => (
+            <View key={badge.kind} style={[styles.pill, badge.kind === 'new' && styles.pillNew]}>
+              <Text style={[styles.pillText, badge.kind === 'new' && styles.pillTextNew]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {badge.text}
+              </Text>
+            </View>
+          ))}
+        </View>
         {cover.state === 'announced' ? <InterestToggle entryId={entry.id} name={label} /> : null}
       </View>
     );
@@ -205,17 +207,19 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
               const status = interestStatusText(row);
               return (
                 <View key={row.entry.id} style={styles.row}>
-                  <ArtistNameButton
-                    target={{ title: label, artists: row.entry.artists, entryId: row.status === 'cancelled' ? undefined : row.entry.id }}
-                    textStyle={[styles.rest, row.status === 'cancelled' && styles.cancelled]}
-                  >
-                    {label}
-                  </ArtistNameButton>
-                  {status ? (
-                    <Text style={styles.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                      {status}
-                    </Text>
-                  ) : null}
+                  <View style={styles.rowText}>
+                    <ArtistNameButton
+                      target={{ title: label, artists: row.entry.artists, entryId: row.status === 'cancelled' ? undefined : row.entry.id }}
+                      textStyle={[styles.rest, row.status === 'cancelled' && styles.cancelled]}
+                    >
+                      {label}
+                    </ArtistNameButton>
+                    {status ? (
+                      <Text style={styles.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                        {status}
+                      </Text>
+                    ) : null}
+                  </View>
                   {row.status !== 'cancelled' ? <InterestToggle entryId={row.entry.id} name={label} /> : null}
                 </View>
               );
@@ -294,13 +298,17 @@ const useStyles = makeStyles((t) => ({
   empty: { ...typeStyle('label'), color: t.colors.text.secondary, marginTop: t.spacing[3] },
   groups: { marginTop: t.spacing[3], gap: t.spacing[1] },
   groupHeading: { ...typeStyle('label', 600), color: t.colors.text.secondary },
-  row: {
+  // The toggle keeps the right edge of its own act's row; only the name and badges wrap, so it never lands between two acts.
+  row: { flexDirection: 'row', alignItems: 'flex-start', columnGap: t.spacing[2], paddingVertical: t.spacing[2] },
+  rowText: {
+    flex: 1,
+    minHeight: 44,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
+    alignContent: 'center',
     columnGap: t.spacing[2],
     rowGap: t.spacing[1],
-    paddingVertical: t.spacing[1],
   },
   rowLink: { minHeight: 44, justifyContent: 'center' },
   tier1: { ...typeStyle('heading'), color: t.colors.text.primary },

@@ -133,6 +133,21 @@ describe('announced lineup wiring (source guards)', () => {
     expect(component.match(/\{INTEREST_COPY\}/g)).toHaveLength(1);
   });
 
+  it('keeps the toggle beside the wrapping name and badges, in both views', () => {
+    expect(component.match(/<\/View>\s*\{(cover\.state === 'announced'|row\.status !== 'cancelled') \? <InterestToggle/g)).toHaveLength(2);
+    expect(component.match(/style=\{styles\.rowText\}/g)).toHaveLength(2);
+    expect(component).toMatch(/ row: \{ flexDirection: 'row', alignItems: 'flex-start'/);
+  });
+
+  it('hides the day chips while no act has a day, and never says "No picks yet" under a marked act', () => {
+    const chips = read('components/ScheduleDayChips.tsx');
+    expect(chips).toContain('lineupHasNoDays(s.currentFestival, s.days, s.sets)');
+    expect(chips).toContain('if (days.length <= 1 || noDays) return null;');
+    const picks = read('app/(tabs)/picks.tsx');
+    expect(picks.indexOf('stats.total === 0 && hasOpenMarks ? (')).toBeGreaterThan(-1);
+    expect(picks.indexOf('stats.total === 0 && hasOpenMarks ? (')).toBeLessThan(picks.indexOf('title="No picks yet"'));
+  });
+
   it('a scheduled row opens its set and a cancelled one is struck through', () => {
     expect(component).toContain('router.push(`/set/${first.id}`)');
     expect(component).toContain("textDecorationLine: 'line-through'");

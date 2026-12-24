@@ -29,7 +29,7 @@ import {
   useUIStore,
   selectMyPicks,
 } from '@festie/shared/stores';
-import { usePickActions, useFestival, usePicksPlan, usePickClear, useBulkAddPicks, useFestivalReadOnly } from '@festie/shared/hooks';
+import { usePickActions, useFestival, usePicksPlan, usePickClear, useBulkAddPicks, useFestivalReadOnly, useInterestedRows } from '@festie/shared/hooks';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import {
   artistDisplayName,
@@ -47,6 +47,7 @@ import {
   filterPickMap,
   filterPlanListItems,
   isSetScheduled,
+  markedWithoutSet,
   resolveFestivalTimeZone,
   clashBadgeBySetId,
   fmtZonedClock,
@@ -698,6 +699,7 @@ function PicksScreen() {
   // Nothing to export / share with zero picks — hide the menu so it can't
   // produce an empty .ics or share an empty plan.
   const noPicks = stats.total === 0;
+  const hasOpenMarks = markedWithoutSet(useInterestedRows()).length > 0;
 
   // One share hub (link, QR, scan, text). The title bar hides it with no picks; the empty state offers the scanner.
   // The share link is a server page, so a guest is asked to sign in first.
@@ -892,6 +894,11 @@ function PicksScreen() {
   // The wrap is offered only for a crew at this festival.
   const wrapFestivalId = currentFestival && crewFestivalId === currentFestival.id ? currentFestival.id : null;
   const browseAction = { label: 'Browse the lineup', onPress: () => router.navigate('/(tabs)') };
+  const scanAction = {
+    label: "Scan a friend's QR",
+    variant: 'ghost' as const,
+    onPress: () => router.push({ pathname: '/plan-share', params: { tab: 'scan' } }),
+  };
 
   // Distinguish "you have no picks at all" from "your filter/search hid them" so
   // the empty state is honest and offers the right next action.
@@ -916,17 +923,19 @@ function PicksScreen() {
             : browseAction
         }
       />
+    ) : stats.total === 0 && hasOpenMarks ? (
+      // The header lists the marked acts, and "No picks yet" under them reads as if the mark was lost.
+      <View style={{ alignItems: 'center', gap: t.spacing[2] }}>
+        <Button label={browseAction.label} onPress={browseAction.onPress} />
+        <Button label={scanAction.label} variant={scanAction.variant} onPress={scanAction.onPress} />
+      </View>
     ) : stats.total === 0 ? (
       <EmptyState
         illustration="picks"
         title="No picks yet"
         message="Tap Pick on any act and it shows up here."
         action={browseAction}
-        secondaryAction={{
-          label: "Scan a friend's QR",
-          variant: 'ghost',
-          onPress: () => router.push({ pathname: '/plan-share', params: { tab: 'scan' } }),
-        }}
+        secondaryAction={scanAction}
       />
     ) : (
       <EmptyState

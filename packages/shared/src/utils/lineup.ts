@@ -332,6 +332,20 @@ export function lineupEntryCardSet(entry: LineupEntry, cover: LineupCover | unde
   };
 }
 
+/** True when acts are announced and none has a day, set or not: every day then lists the same acts, so a day choice does nothing. */
+export function lineupHasNoDays(
+  festival: Pick<Festival, 'lineup'> | null | undefined,
+  days: readonly FestivalDay[],
+  sets: readonly FestivalSet[],
+): boolean {
+  const lineup = festival?.lineup ?? NO_LINEUP;
+  return (
+    lineup.length > 0 &&
+    !sets.some((set) => typeof set.dayIndex === 'number') &&
+    !lineup.some((entry) => entryDayIndex(entry, [...days]) >= 0)
+  );
+}
+
 /** False on a names-only lineup, where a stage filter can only hide every act. */
 export function hasSetOnStage(sets: readonly FestivalSet[], stages: readonly Stage[]): boolean {
   return sets.some((set) => stages.some((stage) => stage.id === set.stageId));

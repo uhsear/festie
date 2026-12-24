@@ -319,6 +319,20 @@ describe('CardsView announced lineup', () => {
     for (const card of screen.getAllByTestId('set-card')) expect(card.parentElement!.className).toContain('md:break-inside-avoid');
   });
 
+  it('lays a big group on a full-width grid only when it is the only group, so mixed groups keep the column flow', async () => {
+    const sections = () => [...screen.getByRole('region', { name: 'Card view' }).querySelectorAll('section')];
+    setLineup(Array.from({ length: 7 }, (_, i) => entry(String(i), `Act ${i}`)));
+    const { unmount } = render(<CardsView />);
+    await waitFor(() => expect(cardIds()).toHaveLength(7));
+    expect(sections().map((s) => s.className.includes('md:[column-span:all]'))).toEqual([true]);
+    unmount();
+    festivalState.sets = [mkSet('timed', '18:00', '19:00')];
+    render(<CardsView />);
+    await waitFor(() => expect(cardIds()).toHaveLength(8));
+    expect(sections()).toHaveLength(2);
+    for (const section of sections()) expect(section.className).not.toContain('column-span:all');
+  });
+
   it('names a stage in the unscheduled group only when the festival has stages', () => {
     festivalState.stages = [{ id: 's1', name: 'Main' }];
     render(<CardsView />);
