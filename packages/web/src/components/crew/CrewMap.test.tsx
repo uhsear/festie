@@ -89,6 +89,7 @@ const { extractMeetingPointPins, extractStagePins, extractAmenityPins, hasOfflin
 );
 // Stands in for the box that pickFestivalCamera draws around the pins.
 const pinCamera = vi.hoisted(() => ({ bounds: null as [number, number][] | null }));
+const mapStyle = vi.hoisted(() => ({ value: { version: 8, sources: {}, layers: [] } as object | string }));
 // The pmtiles protocol is registered by a dynamic import inside the map-lifecycle
 // effect. Stub the module so the offline-basemap branch can be driven, and so a
 // failed chunk load — the normal offline-first failure — can be simulated.
@@ -115,7 +116,7 @@ vi.mock('@festie/shared/utils', async (importOriginal) => ({
   // Needed by the map-lifecycle effect itself: without these four the effect
   // threw on the first missing export and no GL map was ever constructed, so
   // the maplibre-gl mock below went unexercised.
-  pickMapStyle: () => ({ version: 8, sources: {}, layers: [] }),
+  pickMapStyle: () => mapStyle.value,
   hasOfflineBasemap,
   buildPursuit: () => null,
 }));
@@ -172,9 +173,25 @@ beforeEach(() => {
   extractStagePins.mockReturnValue([]);
   extractAmenityPins.mockReturnValue([]);
   pinCamera.bounds = null;
+  mapStyle.value = { version: 8, sources: {}, layers: [] };
 });
 
 describe('CrewMap', () => {
+  it('lightens the online dark basemap as its style loads, and skips a layer the style no longer has', async () => {
+    mapStyle.value = 'https://tiles.openfreemap.org/styles/dark';
+    extractMeetingPointPins.mockReturnValue([]);
+    render(<CrewMap meetingPoints={[]} authoring />);
+    await waitFor(() => expect(mapInstances).toHaveLength(1));
+    const setPaintProperty = vi.fn();
+    const map = Object.assign(mapInstances[0]!, {
+      getLayer: (id: string) => (id === 'highway_path' ? undefined : { id }),
+      setPaintProperty,
+    });
+    map.on.mock.calls.find((c) => c[0] === 'style.load')![1]();
+    expect(setPaintProperty).toHaveBeenCalledWith('highway_minor', 'line-color', '#4a4a5e');
+    expect(setPaintProperty.mock.calls.some(([id]) => id === 'highway_path')).toBe(false);
+  });
+
   it('renders the empty state when no points have coords', () => {
     // No coord-bearing points → util yields no pins.
     extractMeetingPointPins.mockReturnValue([]);
