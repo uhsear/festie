@@ -92,7 +92,8 @@ export default function MembersTab({
               <div key={m.userId}>
                 <div className="crew-member-row relative min-h-14 py-2 px-2.5 rounded-md bg-bg-card border border-glass-border flex flex-wrap items-center gap-2.5">
                   <Avatar name={displayName} image={memberAvatarUrl(m)} size="sm" decorative />
-                  <div className="flex-1 min-w-[5rem]">
+                  {/* Sized by the name, so a name that does not fit beside the buttons moves them down instead of breaking. */}
+                  <div className="flex-auto min-w-[5rem]">
                     <div className="flex items-baseline gap-1 font-semibold text-text-primary" title={displayName}>
                       <span className="min-w-0 line-clamp-2 break-words">{displayName}</span>
                       {m.userId === currentUserId && <span className="shrink-0 font-normal text-text-secondary">(you)</span>}

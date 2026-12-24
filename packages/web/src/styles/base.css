@@ -92,6 +92,18 @@ input[type='radio'] {
   color-scheme: inherit;
 }
 
+/* The reset above leaves the stepper arrows on number fields in Firefox and Safari. Arrow keys still step. */
+input[type='number'] {
+  -webkit-appearance: textfield;
+  appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+
 /* Force the native date/time picker chrome to render in dark mode so the
    DOB calendar and other date inputs don't flash a white/light background
    inside the dark card. The top-level html already sets color-scheme:dark,
