@@ -38,6 +38,8 @@ const useStyles = makeStyles((t) => ({
   leading: { paddingLeft: t.spacing[4], justifyContent: 'center' as const },
   rowInputLeading: { paddingLeft: t.spacing[1] },
   multiline: { minHeight: 96, textAlignVertical: 'top' as const },
+  disabled: { borderColor: t.colors.border.light },
+  disabledText: { color: t.colors.text.disabled },
   invalid: { borderColor: t.colors.text.danger },
   // iOS has no input ripple, so mark the focused field with an accent border and aqua ring.
   focused: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.ring.aqua },
@@ -86,6 +88,7 @@ export default function TextField({
   onBlur,
   accessibilityLabel,
   accessibilityHint,
+  editable,
   keyboardType,
   returnKeyType,
   ...rest
@@ -99,7 +102,8 @@ export default function TextField({
   const isInvalid = invalid || !!error;
   // Invalid last: the field is usually focused right after its error is set, and red must win.
   const inRow = !!(reveal || leading || trailing);
-  const stateStyle = [focused && styles.focused, isInvalid && styles.invalid];
+  const disabled = editable === false;
+  const stateStyle = disabled ? [styles.disabled, isInvalid && styles.invalid] : [focused && styles.focused, isInvalid && styles.invalid];
 
   const input = (
     <TextInput
@@ -108,10 +112,11 @@ export default function TextField({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint ?? error}
       {...rest}
+      editable={editable}
       keyboardType={keyboardType}
       returnKeyType={returnKeyType ?? (numberPad ? 'done' : undefined)}
       multiline={multiline}
-      style={inRow ? [styles.rowInput, !!leading && styles.rowInputLeading] : [styles.input, multiline && styles.multiline, ...stateStyle, style]}
+      style={inRow ? [styles.rowInput, !!leading && styles.rowInputLeading, disabled && styles.disabledText] : [styles.input, multiline && styles.multiline, disabled && styles.disabledText, ...stateStyle, style]}
       secureTextEntry={reveal ? !showPw : secure}
       onFocus={(e) => {
         setFocused(true);
