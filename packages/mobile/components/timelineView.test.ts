@@ -57,6 +57,7 @@ vi.mock('./ClashHatch', () => ({ default: 'ClashHatch' }));
 vi.mock('./ClashChip', () => ({ default: 'ClashChip' }));
 
 const {
+  blockExtras,
   carouselPlace,
   hidesUntilPlaced,
   nowLineInView,
@@ -294,6 +295,33 @@ describe('the stage dots', () => {
     ['on the widest phone', ['Main', 'Temple', 'Main 2'], 430],
   ])('never put the word "Stages" beside the stage name, %s', (_name, names, width) => {
     expect(headingPerPage(names, width)).toEqual(names.map(() => false));
+  });
+});
+
+describe('the extras of a set block', () => {
+  // A 45, 60, 75 and 90 minute set is 62, 84, 106 and 128 pt tall.
+  it.each([
+    ['android', 1, 62, true, false, true],
+    ['android', 1, 84, true, true, true],
+    ['android', 1.3, 84, true, true, false],
+    ['android', 2, 84, true, false, true],
+    ['android', 2, 84, false, false, true],
+    // Three 32 pt lines need 106 pt: 70 minutes is too short, 75 is not, and the count then needs a longer set.
+    ['android', 2, 98, true, false, true],
+    ['android', 2, 106, true, true, false],
+    ['android', 2, 128, true, true, true],
+    // iOS caps the line height too: three 22.4 pt lines fit in 84 pt at every larger text size.
+    ['ios', 3, 84, true, true, false],
+    ['ios', 3, 106, true, true, false],
+  ])('%s at text scale %f, %i pt tall, clash %s: clash line %s, crew count %s', (os, scale, height, clashes, clashLine, crewCount) => {
+    expect(blockExtras(height, clashes, scale, os)).toEqual({ clashLine, crewCount });
+  });
+
+  it('decides what the block draws', () => {
+    const src = read('TimelineView.tsx');
+    expect(src).toContain('blockExtras(height, !!mark, fontScale, Platform.OS)');
+    expect(src).toContain('{mark && extras.clashLine ? (');
+    expect(src).toContain('{crew > 0 && extras.crewCount ? (');
   });
 });
 

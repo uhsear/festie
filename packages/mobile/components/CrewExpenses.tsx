@@ -686,7 +686,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
         <View style={styles.ledger}>
           <View style={styles.ledgerHeader}>
             <Text style={styles.ledgerLabel} accessibilityRole="header">Settle up</Text>
-            <View style={styles.settleToggle}>
+            <View style={[styles.settleToggle, largeText && styles.settleToggleLarge]}>
               {(['fewest', 'everyone'] as const).map((v) => {
                 const active = settleView === v;
                 return (
@@ -1359,6 +1359,11 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.input,
+  },
+  // A row of its own, and options that stack where they do not fit side by side: a shrunk option breaks inside a word.
+  settleToggleLarge: {
+    flexBasis: '100%',
+    flexWrap: 'wrap',
   },
   // flexShrink lets a long option wrap onto two lines instead of running off the card.
   settleToggleTab: {
