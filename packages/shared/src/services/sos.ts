@@ -54,5 +54,7 @@ export function sosErrorMessage(err: unknown, action: 'send' | 'clear'): string 
       return send ? "You're not in this crew any more, so your SOS was not sent." : "You're not in this crew any more.";
     }
   }
-  return mapErrorToUserMessage(err, send ? 'Could not send your SOS. Try again.' : 'Could not clear the SOS. Try again.');
+  // Never "try again now": a retry inside the server's gap between raises gets a 429, which reads as if the SOS was sent.
+  if (send) return 'Your SOS was NOT sent. Call or message your crew directly, then try again.';
+  return mapErrorToUserMessage(err, 'Could not clear the SOS. Try again.');
 }

@@ -35,6 +35,7 @@ const DETAIL_FIELDS: Record<string, string> = {
   'meeting-points': 'label',
   polls: 'question',
   expenses: 'description',
+  packing: 'label',
 };
 
 export function describeMutation(method: string | undefined, url: string | undefined, body?: unknown): string {
