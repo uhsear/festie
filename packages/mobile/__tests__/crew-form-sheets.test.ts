@@ -176,9 +176,6 @@ function driver(render: () => ReactNode) {
     find,
     sheet,
     press: (label: string) => call(find('accessibilityLabel', label) ?? find('label', label), 'onPress'),
-    /** Presses a control that is named by its visible text alone. */
-    pressText: (text: string) =>
-      call(all().find(({ type, props }) => type === 'AppPressable' && elements(props.children).some((e) => e.props.children === text))?.props, 'onPress'),
     type: (label: string, text: string) => call(find('accessibilityLabel', label), 'onChangeText', text),
     edit: (name: string) => call(find('name', name), 'onSelect', 'edit'),
     close: () => call(sheet(), 'onClose'),
@@ -765,7 +762,7 @@ describe('status sheet', () => {
     await settled();
     form.close();
     expect(form.sheet().visible).toBe(false);
-    form.pressText('Share status');
+    form.press('Share status');
     form.press('At camp');
     expect(send).not.toHaveBeenCalled();
     locate({ coords: { latitude: 1, longitude: 2 } });
