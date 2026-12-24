@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useState } from 'react';
 import Button from '../ui/Button';
 import { useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useAuthStore } from '@festie/shared/stores/authStore';
 import { withReauth } from '@festie/shared/services/admin';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import {
@@ -42,6 +44,7 @@ type Pending = { title: string; description: string; label: string; done: string
 /** The team screen of /manage: profile, members, invitations and storage of one organization (plan-v3 5.7). */
 export default function ManageTeam({ organization, onDirtyChange }: Props) {
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
   const { toast, toastError } = useToast();
   const { askPassword, reauthDialog } = useReauthPrompt();
   const detail = useManageOrganization(organization.id);
@@ -98,6 +101,8 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
   const canManage = isOwner && data.status === 'active';
   const emailError = tried && !EMAIL_PATTERN.test(email.trim());
   const owners = data.members.filter((m) => m.role === 'owner' && m.active).flatMap((m) => (m.name ? [m.name] : []));
+  // The name comes from the store: the team query can still hold the row from before the person saved a name.
+  const needsName = !!user && !user.name && data.members.some((m) => m.userId === user.id);
 
   const addMember = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -159,6 +164,14 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
             <li key={r}>{ROLE_TEXT[r]}</li>
           ))}
         </ul>
+        {needsName && (
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-text-secondary">
+            <span>{COPY.noDisplayName}</span>
+            <Link to="/account" hash="profile" className="inline-flex min-h-11 items-center text-accent-aqua underline">
+              {COPY.addDisplayName}
+            </Link>
+          </p>
+        )}
         <ul className="list-none space-y-2 p-0">
           {data.members.map((m) => {
             const label = m.name ?? m.email ?? COPY.teammate;
@@ -166,7 +179,12 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
             return (
               <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-glass-border p-3">
                 <div className="min-w-0">
-                  <p className="break-all text-sm text-text-primary">{label}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="break-all text-sm text-text-primary">{label}</p>
+                    {m.userId === user?.id && (
+                      <span className="rounded-full bg-accent-aqua/20 px-2 py-0.5 text-xs text-accent-aqua">{COPY.you}</span>
+                    )}
+                  </div>
                   {m.name && m.email && <p className="break-all text-xs text-text-muted">{m.email}</p>}
                   <p className="text-xs text-text-muted">
                     <span className="rounded-full border border-glass-border px-2 py-0.5 text-text-secondary">
