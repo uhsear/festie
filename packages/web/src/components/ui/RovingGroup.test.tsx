@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import RovingGroup from './RovingGroup';
@@ -21,6 +21,18 @@ describe('RovingGroup', () => {
     render(<Radios />);
     const tabIndexes = screen.getAllByRole('radio').map((r) => r.tabIndex);
     expect(tabIndexes).toEqual([0, -1, -1]);
+  });
+
+  it('has its one tab stop before the first paint', () => {
+    let atCommit: number[] = [];
+    function Probe() {
+      useLayoutEffect(() => {
+        atCommit = screen.getAllByRole('radio').map((r) => r.tabIndex);
+      }, []);
+      return <Radios />;
+    }
+    render(<Probe />);
+    expect(atCommit).toEqual([0, -1, -1]);
   });
 
   it('moves the selection and the tab stop with the arrow keys', () => {
