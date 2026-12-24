@@ -782,6 +782,19 @@ export default function CrewMap({
     fittedRef,
   );
 
+  // The first fit runs once, so the editor follows a venue that changes after it: stage taps must land near the site.
+  const venueLat = festival?.latitude;
+  const venueLng = festival?.longitude;
+  const shownVenueRef = useRef(`${venueLat},${venueLng}`);
+  useEffect(() => {
+    const map = mapRef.current;
+    const key = `${venueLat},${venueLng}`;
+    if (!authoring || status !== 'ready' || !map || shownVenueRef.current === key) return;
+    shownVenueRef.current = key;
+    if (venueLat == null || venueLng == null) return;
+    map.flyTo({ center: [venueLng, venueLat], zoom: Math.max(map.getZoom(), 14), duration: cameraDuration() });
+  }, [authoring, status, venueLat, venueLng]);
+
   // Once per arrival, after the first fit and the first-appearance framing, so this raiser wins the camera.
   useEffect(() => {
     if (status !== 'ready') return;
