@@ -121,17 +121,38 @@ describe('mobile Grid screen', () => {
   it('names the stage filter button like the Lineup filter, so the chips take a row only while open or filtering', () => {
     expect(src).toContain('const stageChipsShown = stagesOpen || stageFilterActive;');
     expect(src).toContain('accessibilityState={{ expanded: stageChipsShown }}');
-    expect(src).toContain('{stages.length > 1 && stageChipsShown ? (');
-    // The bare word opens it; a count shows only while a filter narrows the columns.
+    expect(src).toMatch(/\{stageChipsShown \? \(\s*<View style=\{styles\.optionsRow\}>/);
+    // The bare word opens it; a count is spoken only while a filter narrows the columns.
     expect(src).toMatch(
       /const stageFilterLabel = stageFilterActive\s*\? COPY\.scheduleLabels\.stagesShown\(visibleStages\.length, stages\.length\)\s*: COPY\.grid\.stagesLabel;/,
     );
-    expect(src).toContain('accessibilityLabel={COPY.scheduleLabels.filterByStageA11y(stageFilterLabel)}');
-    const button = src.slice(src.indexOf('styles.stageToggle,'), src.indexOf('<ClashChip count={clashCount}'));
+    const button = src.slice(src.indexOf('<View style={styles.daysRow}>'), src.indexOf('<View style={styles.optionsRow}>'));
+    expect(button).toContain('<ScheduleDayChips');
+    // With one stage there is no filter, and the button names the zoom instead.
+    expect(button).toContain(
+      'accessibilityLabel={stages.length > 1 ? COPY.scheduleLabels.filterByStageA11y(stageFilterLabel) : zoomLabel(zoom)}',
+    );
     expect(button).toContain('stageChipsShown && scheduleStyles.toggleButtonActive');
     expect(button).toContain('name="options-outline"');
-    expect(button).toContain('{stageFilterLabel}');
+    expect(button).toContain('color={stageChipsShown ? t.colors.accent.aqua');
+    expect(src).toMatch(/ {2}stageToggle: \{\s*width: 44,\s*height: 44,/);
     expect(src).not.toMatch(/chevron-(up|down)/);
+  });
+  it('holds the stage chips and both zoom buttons in the one options row, and the zoom without a stage filter', () => {
+    const row = src.slice(src.indexOf('<View style={styles.optionsRow}>'), src.indexOf('<View style={styles.statusRow}>'));
+    expect(row).toMatch(/\{stages\.length > 1 \? \(\s*<FadeScrollRow[^]*<StageChips[^]*<\/FadeScrollRow>\s*\) : null\}/);
+    const zooms = row.slice(row.indexOf(') : null}'));
+    expect(zooms).toContain('onPress={() => changeZoom(zoom - 1)}');
+    expect(zooms).toContain('onPress={() => changeZoom(zoom + 1)}');
+    expect(src).toContain('accessibilityHint={stageChipsShown ? undefined : COPY.grid.zoomButtonsHint}');
+    expect(src).not.toContain('styles.toolbar');
+  });
+  it('gives the clash and freshness chips a row with no height of its own', () => {
+    const row = src.slice(src.indexOf('<View style={styles.statusRow}>'), src.indexOf('{resultsRow}\n      {/* The how-to'));
+    expect(row).toContain('<ClashChip count={clashCount} picked={stageChipsShown ? picked : 0} />');
+    expect(row).toContain('<FreshnessChip surface="schedule" />');
+    const style = / {2}statusRow: \{([^}]*)\}/.exec(src)![1]!;
+    expect(style).not.toMatch(/height|paddingVertical|paddingTop|paddingBottom/i);
   });
   it('offers the grid image and the lock screen image from the one header share button', () => {
     expect(src).toContain('onPress={openShareMenu}');

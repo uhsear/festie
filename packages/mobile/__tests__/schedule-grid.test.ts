@@ -100,7 +100,12 @@ describe('T17 mobile Grid (source-level guards)', () => {
 
   it('grid cell title takes as many lines as the cell height allows instead of a fixed two', () => {
     const src = read('app/grid.tsx');
-    expect(src).toContain('numberOfLines={cellTitleLines(height, textScale, height >= 48)}');
+    expect(src).toContain('numberOfLines={cellTitleLines(height, textScale, showTime)}');
+    expect(src).toContain('const { compact, showTime } = cellLayout(height, textScale);');
+    expect(src).toMatch(/\{showTime \? \(\s*<Text style=\{styles\.cellTime\}/);
+    // The poster and the screen draw the same tile.
+    expect(src.match(/hatchInset, compactPad\]/g)).toHaveLength(2);
+    expect(src).toMatch(/ {2}cellCompact: \{\s*paddingVertical: 2,\s*gap: 0,/);
     expect(src).toContain('const textScale = Math.min(fontScale, MAX_FONT_SCALE)');
   });
 
