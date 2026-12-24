@@ -35,9 +35,8 @@ const h = vi.hoisted(() => {
     backfill: vi.fn(),
     onAuthError: vi.fn(),
     getSocket: null as null | (() => unknown),
-    baseOnActivityLogged: vi.fn(),
-    baseOnPollCreated: vi.fn(),
-    feedMounted: false,
+    sink: {},
+    createStoreSink: vi.fn(),
   };
 });
 
@@ -64,7 +63,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ replace: h.replace }) }));
 vi.mock('../lib/apiOrigin', () => ({ API_ORIGIN: 'https://api.test' }));
-vi.mock('../lib/activityFeedMounted', () => ({ isActivityFeedMounted: () => h.feedMounted }));
+vi.mock('../lib/activityFeedMounted', () => ({ isActivityFeedMounted: () => false }));
 vi.mock('../lib/liveSocket', () => ({ setLiveSocket: h.setLiveSocket, useLiveSocket: () => 'live-socket' }));
 vi.mock('@festie/shared/services', () => ({
   createSocket: h.createSocket,
@@ -73,9 +72,7 @@ vi.mock('@festie/shared/services', () => ({
     return h.onAuthError;
   },
 }));
-vi.mock('@festie/shared', () => ({
-  createStoreSink: () => ({ onActivityLogged: h.baseOnActivityLogged, onPollCreated: h.baseOnPollCreated }),
-}));
+vi.mock('@festie/shared', () => ({ createStoreSink: h.createStoreSink }));
 vi.mock('@festie/shared/hooks', () => ({
   useCrewRealtime: h.useCrewRealtime,
   useRevocationRealtime: h.useRevocationRealtime,
@@ -93,6 +90,7 @@ vi.mock('@festie/shared/stores', () => {
 });
 
 const { useRealtimeSync } = await import('./useRealtimeSync');
+const { isActivityFeedMounted } = await import('../lib/activityFeedMounted');
 
 class FakeSocket {
   connected = false;
@@ -131,33 +129,16 @@ beforeEach(() => {
   socket = new FakeSocket();
   h.createSocket.mockImplementation(() => socket);
   h.useRealtimeStoreSync.mockReturnValue({ backfill: h.backfill });
+  h.createStoreSink.mockReturnValue(h.sink);
 });
 
 afterEach(() => vi.useRealTimers());
 
-describe('useRealtimeSync: crew:activity sink', () => {
-  const wrappedSink = () => {
+describe('useRealtimeSync: crew sink', () => {
+  it('gives the shared sink the open-feed check and passes it on unwrapped', () => {
     mount();
-    return h.useCrewRealtime.mock.calls[0]![0].sink as {
-      onActivityLogged: (crewId: string) => void;
-      onPollCreated: unknown;
-    };
-  };
-
-  it('does not reload the activity feed while it is closed', () => {
-    h.feedMounted = false;
-    wrappedSink().onActivityLogged('c1');
-    expect(h.baseOnActivityLogged).not.toHaveBeenCalled();
-  });
-
-  it('reloads the activity feed while it is open', () => {
-    h.feedMounted = true;
-    wrappedSink().onActivityLogged('c1');
-    expect(h.baseOnActivityLogged).toHaveBeenCalledWith('c1');
-  });
-
-  it('leaves every other sink method untouched', () => {
-    expect(wrappedSink().onPollCreated).toBe(h.baseOnPollCreated);
+    expect(h.createStoreSink.mock.calls[0]![2]).toBe(isActivityFeedMounted);
+    expect(h.useCrewRealtime.mock.calls[0]![0].sink).toBe(h.sink);
   });
 });
 

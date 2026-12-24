@@ -288,6 +288,40 @@ const useLastNotificationResponse = Platform.OS === 'web' ? () => null : Notific
 
 const IS_ANDROID = Platform.OS === 'android';
 
+// Renders nothing. The status card clock ticks every minute, and in AuthGate each tick redrew the whole shell.
+function DeviceNotifications() {
+  const user = useAuthStore((s) => s.user);
+  const sessionChecked = useAuthStore((s) => s.sessionChecked);
+
+  // Ensure Android notification channels exist BEFORE any notification is
+  // scheduled. useLocalReminders targets channelId 'updates' which must exist
+  // even if the user never visits the Account screen (where useMobilePush
+  // previously created them on first register). It stays in this component, above
+  // useLocalReminders: a child's effects run before its parent's.
+  useEffect(() => {
+    ensureAndroidChannels().catch(() => {});
+  }, []);
+
+  // M1: pre-computed on-device set reminders. Reconciles local notifications
+  // whenever picks/reminders change (fires even in airplane mode); FCM stays the
+  // at-home backstop. Mounted at the root so it tracks the active profile across
+  // every screen.
+  useLocalReminders();
+
+  // Keep Android's sticky festival status and iOS's Live Activity/widget alive
+  // across route changes. The hook cancels them when the profile/festival model
+  // becomes inactive, including logout and festival-window expiry.
+  // Persisted festival/profile data can render before the saved session has
+  // been revalidated. Never publish those personal picks to a notification or
+  // Live Activity until auth is known-good for this launch.
+  // The device-local status card switch (More > Notification settings) can turn it off;
+  // off also ends the Live Activity and clears the widget snapshot via the hook's disabled path.
+  const statusCardPref = useStatusCardPref();
+  useOngoingNotification(sessionChecked && !!user && statusCardPref === true);
+
+  return null;
+}
+
 function AuthGate() {
   const { colors } = useTokens();
   const theme = useUIStore((s) => s.theme);
@@ -296,7 +330,6 @@ function AuthGate() {
   const systemScheme = useColorScheme();
   const user = useAuthStore((s) => s.user);
   const isAdmin = useAuthStore((s) => s.isAdmin);
-  const sessionChecked = useAuthStore((s) => s.sessionChecked);
   const checkSession = useAuthStore((s) => s.checkSession);
   const segments = useSegments();
   const { scope } = useGlobalSearchParams<{ scope?: string }>();
@@ -370,14 +403,6 @@ function AuthGate() {
   const insets = useSafeAreaInsets();
   const navigatorInsets = useMemo(() => insetsUnderBars(insets, barShows), [insets, barShows]);
 
-  // Ensure Android notification channels exist BEFORE any notification is
-  // scheduled. useLocalReminders targets channelId 'updates' which must exist
-  // even if the user never visits the Account screen (where useMobilePush
-  // previously created them on first register).
-  useEffect(() => {
-    ensureAndroidChannels().catch(() => {});
-  }, []);
-
   // Navigate when the user taps a push notification. Without this listener,
   // tapping a notification opens the app but never deep-links to the relevant
   // screen. The data payload from FCM/APNs includes a `deepLink` or `setId`
@@ -424,23 +449,7 @@ function AuthGate() {
     return () => cancelAnimationFrame(raf);
   }, [lastNotificationResponse, navState?.key, router]);
 
-  // M1: pre-computed on-device set reminders. Reconciles local notifications
-  // whenever picks/reminders change (fires even in airplane mode); FCM stays the
-  // at-home backstop. Mounted at the root so it tracks the active profile across
-  // every screen.
-  useLocalReminders();
   usePushTokenRotation();
-
-  // Keep Android's sticky festival status and iOS's Live Activity/widget alive
-  // across route changes. The hook cancels them when the profile/festival model
-  // becomes inactive, including logout and festival-window expiry.
-  // Persisted festival/profile data can render before the saved session has
-  // been revalidated. Never publish those personal picks to a notification or
-  // Live Activity until auth is known-good for this launch.
-  // The device-local status card switch (More > Notification settings) can turn it off;
-  // off also ends the Live Activity and clears the widget snapshot via the hook's disabled path.
-  const statusCardPref = useStatusCardPref();
-  useOngoingNotification(sessionChecked && !!user && statusCardPref === true);
 
   useEffect(() => {
     AsyncStorage.getItem(INTRO_KEY)
@@ -583,6 +592,8 @@ function AuthGate() {
   return (
     <View style={styles.appShell}>
       <StatusBar style={statusBarStyle} />
+      {/* Not behind `loading`: an unmount cancels the status card and ends the Live Activity. */}
+      <DeviceNotifications />
       {!loading && <LiveSharePublisher />}
       {!loading && (
         // In flow above the navigator, so the bars push it down. Scrolls instead of clipping, so a

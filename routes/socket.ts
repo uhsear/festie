@@ -389,9 +389,8 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         }
 
         // Verify crew exists and user is a member
-        const crew = await stores.crews.getById(crewId);
+        const [crew, membership] = await Promise.all([stores.crews.getById(crewId), stores.crews.getMember(crewId, session.userId)]);
         if (!crew) return respond({ ok: false, error: 'Crew not found', code: 'CREW_NOT_FOUND' });
-        const membership = await stores.crews.getMember(crewId, session.userId);
         if (!membership) return respond({ ok: false, error: 'Not a member of this crew', code: 'NOT_A_MEMBER' });
 
         // Leave previous crew room if any

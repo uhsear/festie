@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 
 const festivalState: Record<string, unknown> = {};
 vi.mock('@festie/shared/stores', () => ({
@@ -39,7 +38,7 @@ const set = (id: string, dayIndex: number, startTime: string) => ({
   endTime: '23:00',
 });
 
-function setupState(sets: unknown[], picks: Record<string, string>) {
+function setup(sets: unknown[], picks: Record<string, string>, story = true) {
   Object.keys(festivalState).forEach((k) => delete festivalState[k]);
   Object.assign(festivalState, {
     currentFestival: { id: 'f1', name: 'Bonnaroo' },
@@ -52,21 +51,17 @@ function setupState(sets: unknown[], picks: Record<string, string>) {
     ],
     selectedDay: 0,
   });
-}
-
-function setup(sets: unknown[], picks: Record<string, string>, initialMode?: 'full', story = true) {
-  setupState(sets, picks);
-  render(<ScheduleImageDialog initialMode={initialMode} />);
-  fireEvent.click(screen.getByRole('button', { name: initialMode ? 'Lock screen image' : 'Save image' }));
+  render(<ScheduleImageDialog />);
+  fireEvent.click(screen.getByRole('button', { name: 'Save image' }));
   // The dialog opens on Lock screen; most cases here exercise the Story shape.
-  if (!initialMode && story) fireEvent.click(screen.getByRole('button', { name: 'Story' }));
+  if (story) fireEvent.click(screen.getByRole('button', { name: 'Story' }));
 }
 
 describe('ScheduleImageDialog', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('renders the spec copy and the shape and day controls', () => {
-    setup([set('s1', 0, '20:00')], { s1: 'must' }, undefined, false);
+    setup([set('s1', 0, '20:00')], { s1: 'must' }, false);
     expect(screen.getByRole('button', { name: 'Lock screen' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Pick a shape and a day.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Story' }));
@@ -173,26 +168,5 @@ describe('ScheduleImageDialog', () => {
   it('says how many picks have no set time and are not drawn', () => {
     setup([set('s1', 0, '20:00'), set('s2', 0, ''), set('s3', 1, '')], { s1: 'must', s2: 'must', s3: 'must' });
     expect(screen.getByText('2 picks have no set time yet and are not drawn.')).toBeInTheDocument();
-  });
-
-  // First of the schedule-entry cases: the chunk is not loaded yet, so the button must stand on its own.
-  it('shows the schedule entry button before its dialog loads, and returns focus to it on close', async () => {
-    const user = userEvent.setup();
-    setupState([set('s1', 0, '20:00')], {});
-    render(<ScheduleImageDialog initialMode="full" />);
-    const button = screen.getByRole('button', { name: 'Lock screen image' });
-    fireEvent.click(button);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    button.focus();
-    expect(await screen.findByRole('dialog', { name: 'Lock screen image' })).toBeInTheDocument();
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(button).toHaveFocus();
-  });
-
-  it('opens the lock-screen options on Full day from the schedule entry, even with no picks', async () => {
-    setup([set('s1', 0, '20:00')], {}, 'full');
-    expect(await screen.findByRole('button', { name: 'Full day' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByRole('group', { name: 'Shape' })).toBeNull();
   });
 });

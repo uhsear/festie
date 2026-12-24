@@ -121,7 +121,7 @@ function CrewScreen() {
   const crewLoading = useCrewStore((s) => s.crewLoading);
   const error = useCrewStore((s) => s.error);
   const loadError = useCrewStore((s) => s.loadError);
-  const loadCrews = useCrewStore((s) => s.loadCrews);
+  const refreshCrews = useCrewStore((s) => s.refreshCrews);
   const selectCrew = useCrewStore((s) => s.selectCrew);
   const updateCrew = useCrewStore((s) => s.updateCrew);
   const leaveCrew = useCrewStore((s) => s.leaveCrew);
@@ -335,15 +335,11 @@ function CrewScreen() {
   }, [sectionsFailed, reloadCrewSections]);
 
   // Pull-to-refresh: re-fetch the crew list and the active crew (members,
-  // polls, meeting points, expenses all reload off selectCrew + the effect).
+  // polls, meeting points, expenses all reload off refreshCrews + the effect).
   const handleRefresh = useCallback(() => {
-    const loads = [loadCrews().catch((err) => Sentry.captureException(err))];
-    if (activeCrew) {
-      loads.push(selectCrew(activeCrew.id).catch((err) => Sentry.captureException(err)));
-      reloadCrewSections();
-    }
-    return Promise.all(loads);
-  }, [loadCrews, activeCrew, selectCrew, reloadCrewSections]);
+    if (activeCrew) reloadCrewSections();
+    return refreshCrews().catch((err) => Sentry.captureException(err));
+  }, [refreshCrews, activeCrew, reloadCrewSections]);
 
   // Error states clear only on a new load, so a rate limit or a dropped connection
   // left "Couldn't load" / "Failed to load" on screen until a force-stop. Retry

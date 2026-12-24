@@ -33,7 +33,7 @@ const loadFestivals = vi.fn();
 const selectFestival = vi.fn();
 const applyProfilePatch = vi.fn();
 const loadCrews = vi.fn();
-const selectCrew = vi.fn();
+const refreshCrews = vi.fn();
 const applyStatusUpdate = vi.fn();
 const setConnected = vi.fn();
 const setOnlineUsers = vi.fn();
@@ -46,10 +46,10 @@ const flush = () => act(() => void vi.advanceTimersByTime(300));
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
-  for (const fn of [loadFestivals, loadProfiles, selectFestival, loadCrews, selectCrew]) fn.mockResolvedValue(undefined);
+  for (const fn of [loadFestivals, loadProfiles, selectFestival, loadCrews, refreshCrews]) fn.mockResolvedValue(undefined);
   applyProfilePatch.mockReturnValue(true);
   useFestivalDataStore.setState({ currentFestivalId: 'f1', allProfiles: [{ id: 'p1' }], loadFestivals, loadProfiles, selectFestival, applyProfilePatch } as never);
-  useCrewStore.setState({ activeCrew: { id: 'c1' }, loadCrews, selectCrew, applyStatusUpdate } as never);
+  useCrewStore.setState({ activeCrew: { id: 'c1' }, loadCrews, refreshCrews, applyStatusUpdate } as never);
   useUIStore.setState({ setConnected, setOnlineUsers } as never);
   socket = new FakeSocket();
 });
@@ -88,7 +88,7 @@ describe('useRealtimeStoreSync: connect and reconnect', () => {
     socket.fire('connect');
     flush();
     expect(loadProfiles).not.toHaveBeenCalled();
-    expect(loadCrews).not.toHaveBeenCalled();
+    expect(refreshCrews).not.toHaveBeenCalled();
   });
 
   it('reloads picks and crews, not the festival, after a short outage', () => {
@@ -99,7 +99,7 @@ describe('useRealtimeStoreSync: connect and reconnect', () => {
     socket.fire('connect');
     flush();
     expect(loadProfiles).toHaveBeenCalledWith('f1');
-    expect(loadCrews).toHaveBeenCalledTimes(1);
+    expect(refreshCrews).toHaveBeenCalledTimes(1);
     expect(selectFestival).not.toHaveBeenCalled();
   });
 
@@ -113,15 +113,14 @@ describe('useRealtimeStoreSync: connect and reconnect', () => {
     expect(selectFestival).toHaveBeenCalledWith('f1');
   });
 
-  it('one reconnect reads each data set once: profiles, crews, the open crew', () => {
+  it('one reconnect reads each data set once: profiles, and the crews with the open one', () => {
     mount();
     socket.fire('connect');
     socket.fire('disconnect');
     act(() => void vi.advanceTimersByTime(10_000));
     socket.fire('connect');
     flush();
-    expect([loadProfiles, loadCrews, selectCrew, selectFestival, loadFestivals].map((f) => f.mock.calls.length)).toEqual([1, 1, 1, 0, 0]);
-    expect(selectCrew).toHaveBeenCalledWith('c1');
+    expect([loadProfiles, refreshCrews, loadCrews, selectFestival, loadFestivals].map((f) => f.mock.calls.length)).toEqual([1, 1, 0, 0, 0]);
   });
 
   it('three flaps inside 300 ms still read each data set once', () => {
@@ -134,7 +133,7 @@ describe('useRealtimeStoreSync: connect and reconnect', () => {
       act(() => void vi.advanceTimersByTime(50));
     }
     flush();
-    expect([loadProfiles, loadCrews, selectCrew, selectFestival].map((f) => f.mock.calls.length)).toEqual([1, 1, 1, 0]);
+    expect([loadProfiles, refreshCrews, loadCrews, selectFestival].map((f) => f.mock.calls.length)).toEqual([1, 1, 0, 0]);
   });
 
   it('a flap that straddles the 300 ms window reads again, so no event is lost', () => {
@@ -147,7 +146,7 @@ describe('useRealtimeStoreSync: connect and reconnect', () => {
     socket.fire('connect');
     flush();
     expect(loadProfiles).toHaveBeenCalledTimes(2);
-    expect(loadCrews).toHaveBeenCalledTimes(2);
+    expect(refreshCrews).toHaveBeenCalledTimes(2);
   });
 
   it('reloads on the first connect when the socket was already connected', () => {
@@ -164,7 +163,7 @@ describe('useRealtimeStoreSync: hidden tab reconnect', () => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
   };
-  const counts = () => [loadProfiles, loadCrews, selectCrew, selectFestival].map((f) => f.mock.calls.length);
+  const counts = () => [loadProfiles, refreshCrews, loadCrews, selectFestival].map((f) => f.mock.calls.length);
   afterEach(() => vi.restoreAllMocks());
 
   it('a visible reconnect reads at once', () => {
@@ -174,7 +173,7 @@ describe('useRealtimeStoreSync: hidden tab reconnect', () => {
     act(() => void vi.advanceTimersByTime(10_000));
     socket.fire('connect');
     flush();
-    expect(counts()).toEqual([1, 1, 1, 0]);
+    expect(counts()).toEqual([1, 1, 0, 0]);
   });
 
   it('a hidden reconnect defers the read to the next return to visible', () => {
@@ -191,12 +190,12 @@ describe('useRealtimeStoreSync: hidden tab reconnect', () => {
 
     setVisibility('visible');
     flush();
-    expect(counts()).toEqual([1, 1, 1, 0]);
+    expect(counts()).toEqual([1, 1, 0, 0]);
 
     setVisibility('hidden');
     setVisibility('visible');
     flush();
-    expect(counts()).toEqual([1, 1, 1, 0]);
+    expect(counts()).toEqual([1, 1, 0, 0]);
   });
 
   it('a hidden reconnect after a long outage reloads the festival on resume', () => {
@@ -211,7 +210,7 @@ describe('useRealtimeStoreSync: hidden tab reconnect', () => {
     expect(selectFestival).not.toHaveBeenCalled();
     setVisibility('visible');
     flush();
-    expect(counts()).toEqual([1, 1, 1, 1]);
+    expect(counts()).toEqual([1, 1, 0, 1]);
   });
 
   it('a resume while the socket is down waits for the reconnect', () => {
@@ -229,7 +228,7 @@ describe('useRealtimeStoreSync: hidden tab reconnect', () => {
     socket.connected = true;
     socket.fire('connect');
     flush();
-    expect(counts()).toEqual([1, 1, 1, 0]);
+    expect(counts()).toEqual([1, 1, 0, 0]);
   });
 
   it('stops listening for visibility after unmount', () => {
@@ -295,8 +294,7 @@ describe('useRealtimeStoreSync: event handlers', () => {
     socket.fire('profile:identity', { festivalId: 'f1', profileId: 'p1', username: 'ann', name: 'Ann' });
     flush();
     expect(loadProfiles).toHaveBeenCalledWith('f1');
-    expect(loadCrews).toHaveBeenCalledTimes(1);
-    expect(selectCrew).toHaveBeenCalledWith('c1');
+    expect(refreshCrews).toHaveBeenCalledTimes(1);
   });
 
   it('re-reads profiles when a loaded profile is deleted, and not for one it never loaded', () => {
@@ -314,7 +312,7 @@ describe('useRealtimeStoreSync: event handlers', () => {
     for (const e of ['profile:identity', 'profile:deleted']) socket.fire(e, { festivalId: 'other', profileId: 'p1' });
     flush();
     expect(loadProfiles).not.toHaveBeenCalled();
-    expect(loadCrews).not.toHaveBeenCalled();
+    expect(refreshCrews).not.toHaveBeenCalled();
   });
 
   it('reloads the festival only when festival:updated names the current festival', () => {
@@ -328,26 +326,26 @@ describe('useRealtimeStoreSync: event handlers', () => {
     expect(selectFestival).toHaveBeenCalledWith('f1');
   });
 
-  it('reloads crews and re-selects the crew only when it is the active one', () => {
+  it('reloads the crew list, and refreshes the open crew only when the event names it', () => {
     mount();
     socket.fire('crew:updated', { crewId: 'other' });
     flush();
     expect(loadCrews).toHaveBeenCalledTimes(1);
-    expect(selectCrew).not.toHaveBeenCalled();
+    expect(refreshCrews).not.toHaveBeenCalled();
     socket.fire('crew:member-joined', { crewId: 'c1' });
     flush();
-    expect(selectCrew).toHaveBeenCalledWith('c1');
+    expect(refreshCrews).toHaveBeenCalledTimes(1);
+    expect(loadCrews).toHaveBeenCalledTimes(1);
   });
 
-  it('re-selects the active crew when a member leaves or the crew is renamed', () => {
+  it('refreshes the open crew when a member leaves or the crew is renamed', () => {
     mount();
     socket.fire('crew:member-left', { crewId: 'c1' });
     flush();
-    expect(selectCrew).toHaveBeenCalledTimes(1);
-    expect(selectCrew).toHaveBeenLastCalledWith('c1');
+    expect(refreshCrews).toHaveBeenCalledTimes(1);
     socket.fire('crew:updated', { crewId: 'c1' });
     flush();
-    expect(selectCrew).toHaveBeenCalledTimes(2);
+    expect(refreshCrews).toHaveBeenCalledTimes(2);
   });
 
   it('applies a crew status only for the open crew', () => {
@@ -458,7 +456,7 @@ describe('useRealtimeStoreSync: backfill and teardown', () => {
     flush();
     expect(selectFestival).toHaveBeenCalledWith('f1');
     expect(loadProfiles).toHaveBeenCalledWith('f1');
-    expect(loadCrews).toHaveBeenCalledTimes(1);
+    expect(refreshCrews).toHaveBeenCalledTimes(1);
   });
 
   it('removes every listener and cancels pending reloads on unmount', () => {

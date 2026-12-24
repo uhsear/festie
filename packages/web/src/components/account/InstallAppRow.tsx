@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 import { isIOSSafari, isStandalone } from '../../hooks/useIOSInstall';
-import IOSInstallDrawer from '../features/IOSInstallDrawer';
+import { createLazyMount } from '../../lib/lazyMount';
 import Button from '../ui/Button';
+
+const lazyIosInstall = createLazyMount(() => import('../features/IOSInstallDrawer'));
 
 /**
  * Install Festie row for Help and legal. Uses the prompt Header captured, the
@@ -13,6 +15,7 @@ export default function InstallAppRow() {
   const [installed, setInstalled] = useState(() => isStandalone());
   const [canPrompt, promptInstall] = useInstallPrompt();
   const [showSteps, setShowSteps] = useState(false);
+  const IOSInstallDrawer = lazyIosInstall.useLazyMount(showSteps, () => setShowSteps(false));
 
   if (installed) return null;
 
@@ -36,12 +39,19 @@ export default function InstallAppRow() {
         </Button>
       )}
       {ios && (
-        <Button variant="secondary" size="sm" className="min-h-[44px] shrink-0" onClick={() => setShowSteps(true)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="min-h-[44px] shrink-0"
+          onPointerDown={lazyIosInstall.prefetch}
+          onFocus={lazyIosInstall.prefetch}
+          onClick={() => setShowSteps(true)}
+        >
           {ACCOUNT_COPY.installHowTo}
         </Button>
       )}
       {/* Closing from here skips the 30-day dismissal the automatic sheet records. */}
-      {ios && <IOSInstallDrawer open={showSteps} onClose={() => setShowSteps(false)} />}
+      {ios && IOSInstallDrawer && <IOSInstallDrawer open={showSteps} onClose={() => setShowSteps(false)} />}
     </div>
   );
 }

@@ -190,6 +190,26 @@ describe('crewRealtimeSink: packing and rides reloads', () => {
   });
 });
 
+describe('crewRealtimeSink: onActivityLogged', () => {
+  const makeApi = (open: boolean) => {
+    const loadActivity = vi.fn().mockResolvedValue(undefined);
+    const storeApi = { getState: () => ({ activeCrew: { id: 'c1' }, loadActivity }) };
+    return { loadActivity, sink: createStoreSink(storeApi as never, undefined, () => open) };
+  };
+
+  it('does not reload the activity feed while it is closed', () => {
+    const { loadActivity, sink } = makeApi(false);
+    sink.onActivityLogged('c1');
+    expect(loadActivity).not.toHaveBeenCalled();
+  });
+
+  it('reloads the activity feed while it is open', () => {
+    const { loadActivity, sink } = makeApi(true);
+    sink.onActivityLogged('c1');
+    expect(loadActivity).toHaveBeenCalledWith('c1');
+  });
+});
+
 describe('crewRealtimeSink: onReconnectResync', () => {
   const LOADERS = [
     'loadMeetingPoints',
@@ -200,10 +220,10 @@ describe('crewRealtimeSink: onReconnectResync', () => {
     'loadActivity',
     'loadStatuses',
   ] as const;
-  const makeApi = (activeId: string | null) => {
+  const makeApi = (activeId: string | null, activityFeedOpen?: () => boolean) => {
     const loaders = Object.fromEntries([...LOADERS, 'loadCrewDays'].map((k) => [k, vi.fn().mockResolvedValue(undefined)]));
     const storeApi = { getState: () => ({ activeCrew: activeId ? { id: activeId } : null, ...loaders }) };
-    return { loaders, sink: createStoreSink(storeApi as never) };
+    return { loaders, sink: createStoreSink(storeApi as never, undefined, activityFeedOpen) };
   };
 
   afterEach(() => {
@@ -215,6 +235,19 @@ describe('crewRealtimeSink: onReconnectResync', () => {
     sink.onReconnectResync?.('c1');
     for (const k of LOADERS) expect(loaders[k]).toHaveBeenCalledWith('c1');
     expect(loaders.loadCrewDays).not.toHaveBeenCalled();
+  });
+
+  it('skips only the activity feed while it is closed', () => {
+    const { loaders, sink } = makeApi('c1', () => false);
+    sink.onReconnectResync?.('c1');
+    expect(loaders.loadActivity).not.toHaveBeenCalled();
+    for (const k of LOADERS.filter((l) => l !== 'loadActivity')) expect(loaders[k]).toHaveBeenCalledWith('c1');
+  });
+
+  it('reloads the activity feed while it is open', () => {
+    const { loaders, sink } = makeApi('c1', () => true);
+    sink.onReconnectResync?.('c1');
+    expect(loaders.loadActivity).toHaveBeenCalledWith('c1');
   });
 
   it('reloads nothing while offline writes are still queued', () => {

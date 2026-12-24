@@ -400,6 +400,184 @@ describe('festivalDataStore', () => {
       expect(state.isLoading).toBe(false);
     });
 
+    describe('reads the profiles beside the festival', () => {
+      const detail = { ...mockFestival, stages: [], days: [] };
+      const mate: Profile = { ...mockProfile, id: 'prof-2', userId: 'user-2', picks: {} };
+      const store = () => useFestivalDataStore.getState();
+      const profileReads = () => vi.mocked(api.getEnvelope).mock.calls.length;
+      let answerDetail: (v: unknown) => void;
+      let failDetail: (e: unknown) => void;
+      let serverProfiles: () => Promise<Profile[]>;
+
+      beforeEach(() => {
+        useAuthStore.setState({ user: { id: 'user-1' } as never });
+        serverProfiles = async () => [mockProfile, mate];
+        vi.mocked(api.get).mockImplementation(((path: string) =>
+          path.startsWith('/profiles/')
+            ? serverProfiles()
+            : new Promise((resolve, reject) => {
+                answerDetail = resolve;
+                failDetail = reject;
+              })) as never);
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+        vi.mocked(api.get).mockReset();
+        vi.mocked(api.post).mockReset();
+        useAuthStore.setState({ user: null });
+      });
+
+      it('sends both requests at once, the festival first, and reads each once', async () => {
+        const loading = store().selectFestival('fest-1');
+        expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toEqual(['/festivals/fest-1', '/profiles/fest-1']);
+        answerDetail(detail);
+        await loading;
+        expect(profileReads()).toBe(1);
+        expect(store()).toMatchObject({ currentProfile: { id: 'prof-1' }, allProfiles: [mockProfile, mate], isLoading: false });
+      });
+
+      it('keeps the profile of a user who joined while a slow festival read was out', async () => {
+        serverProfiles = async () => [mate];
+        const loading = store().selectFestival('fest-1');
+        await vi.waitFor(() => expect(profileReads()).toBe(1));
+        serverProfiles = async () => [mockProfile, mate];
+        vi.mocked(api.post).mockResolvedValueOnce({ id: 'prof-1' });
+        await store().joinFestival('fest-1');
+        answerDetail(detail);
+        await loading;
+        expect(store().currentProfile?.id).toBe('prof-1');
+        expect(store().allProfiles).toHaveLength(2);
+      });
+
+      it("keeps a crewmate's pick that arrived live while a slow festival read was out", async () => {
+        useFestivalDataStore.setState({ currentProfile: mockProfile, allProfiles: [mockProfile, mate], _cachedFestivalId: 'fest-1' });
+        const loading = store().selectFestival('fest-1');
+        serverProfiles = async () => [mockProfile, { ...mate, picks: { 'set-9': 'must' } }];
+        expect(store().applyProfilePatch({ profileId: 'prof-2', picks: { 'set-9': 'must' }, interestsChanged: false })).toBe(true);
+        answerDetail(detail);
+        await loading;
+        expect(store().allProfiles[1]!.picks).toEqual({ 'set-9': 'must' });
+      });
+
+      it('keeps an own pick saved after the early profiles read began', async () => {
+        useFestivalDataStore.setState({ currentProfile: mockProfile, allProfiles: [mockProfile, mate], _cachedFestivalId: 'fest-1' });
+        vi.mocked(api.put).mockResolvedValueOnce({});
+        const loading = store().selectFestival('fest-1');
+        await store().savePick({ festivalId: 'fest-1', setId: 'set-2', priority: 'want-to-see' });
+        answerDetail(detail);
+        await loading;
+        expect(store().currentProfile?.picks).toEqual({ 'set-1': 'must', 'set-2': 'want-to-see' });
+        expect(profileReads()).toBe(1);
+      });
+
+      it.each([
+        ['logged out', null],
+        ['changed', { id: 'user-2' }],
+      ])('drops the answer when the user %s while the festival read was out', async (_name, user) => {
+        const loading = store().selectFestival('fest-1');
+        useAuthStore.setState({ user: user as never });
+        answerDetail(detail);
+        await loading;
+        expect(store()).toMatchObject({ currentFestival: null, currentProfile: null, allProfiles: [], isLoading: false });
+        expect(profileReads()).toBe(1);
+      });
+
+      it('reads the profiles after the festival for a guest who signed in meanwhile', async () => {
+        useAuthStore.setState({ user: null });
+        const loading = store().selectFestival('fest-1');
+        expect(profileReads()).toBe(0);
+        useAuthStore.setState({ user: { id: 'user-1' } as never });
+        answerDetail(detail);
+        await loading;
+        expect(profileReads()).toBe(1);
+        expect(store().currentProfile?.id).toBe('prof-1');
+      });
+
+      it('reads the profiles again when the festival read needed a retry', async () => {
+        vi.useFakeTimers();
+        const down = Object.assign(new Error('down'), { isNetworkError: true });
+        serverProfiles = () => Promise.reject(down);
+        const loading = store().selectFestival('fest-1');
+        failDetail(down);
+        serverProfiles = async () => [mockProfile];
+        await vi.advanceTimersByTimeAsync(600);
+        answerDetail(detail);
+        await loading;
+        expect(store()).toMatchObject({ currentProfile: { id: 'prof-1' }, refreshFailed: false });
+      });
+
+      it('reports only the festival error when both reads fail', async () => {
+        serverProfiles = () => Promise.reject(new Error('profiles down'));
+        const loading = store().selectFestival('fest-1');
+        failDetail(Object.assign(new Error('Festival not found'), { status: 404 }));
+        await expect(loading).rejects.toThrow('Festival not found');
+        expect(store()).toMatchObject({ error: 'Festival not found', isLoading: false });
+      });
+
+      it('opens the festival without profiles for a user who has not joined it (403)', async () => {
+        serverProfiles = () => Promise.reject(Object.assign(new Error('not joined'), { status: 403 }));
+        const loading = store().selectFestival('fest-1');
+        answerDetail(detail);
+        await loading;
+        expect(store()).toMatchObject({ currentFestival: { id: 'fest-1' }, currentProfile: null, refreshFailed: false, error: null });
+      });
+
+      it.each([
+        ['has not joined (403)', () => Promise.reject(Object.assign(new Error('not joined'), { status: 403 })), null, []],
+        ['has joined', async () => [mockProfile, mate], mockProfile, [mockProfile, mate]],
+      ])('uses a loadProfiles that lands first, without a third read, when the user %s', async (_name, answer, own, all) => {
+        serverProfiles = answer;
+        const loading = store().selectFestival('fest-1');
+        await store().loadProfiles('fest-1');
+        answerDetail(detail);
+        await loading;
+        expect(profileReads()).toBe(2);
+        expect(store()).toMatchObject({ currentFestival: { id: 'fest-1' }, currentProfile: own, allProfiles: all, isLoading: false });
+      });
+
+      it('keeps an own pick saved after a loadProfiles that landed first', async () => {
+        vi.mocked(api.put).mockResolvedValueOnce({});
+        const loading = store().selectFestival('fest-1');
+        await store().loadProfiles('fest-1');
+        await store().savePick({ festivalId: 'fest-1', setId: 'set-2', priority: 'want-to-see' });
+        answerDetail(detail);
+        await loading;
+        expect(store().currentProfile?.picks).toEqual({ 'set-1': 'must', 'set-2': 'want-to-see' });
+        expect(profileReads()).toBe(2);
+      });
+
+      it('keeps the stand-in profile of an offline join made after a loadProfiles that landed first', async () => {
+        serverProfiles = async () => [];
+        const loading = store().selectFestival('fest-1');
+        await store().loadProfiles('fest-1');
+        store().setCurrentProfile({ ...mockProfile, id: 'join-fest-1' });
+        answerDetail(detail);
+        await loading;
+        expect(store().currentProfile?.id).toBe('join-fest-1');
+      });
+
+      it('reads the profiles again when the loadProfiles that landed began before the load', async () => {
+        const older = store().loadProfiles('fest-1');
+        const loading = store().selectFestival('fest-1');
+        await older;
+        answerDetail(detail);
+        await loading;
+        expect(profileReads()).toBe(3);
+      });
+
+      it('reads the profiles again when a live pick arrived while loadProfiles was out', async () => {
+        useFestivalDataStore.setState({ currentProfile: mockProfile, allProfiles: [mockProfile, mate], _cachedFestivalId: 'fest-1' });
+        const loading = store().selectFestival('fest-1');
+        const reload = store().loadProfiles('fest-1');
+        store().applyProfilePatch({ profileId: 'prof-2', picks: { 'set-9': 'must' }, interestsChanged: false });
+        await reload;
+        serverProfiles = async () => [mockProfile, { ...mate, picks: { 'set-9': 'must' } }];
+        answerDetail(detail);
+        await loading;
+        expect(store().allProfiles[1]!.picks).toEqual({ 'set-9': 'must' });
+      });
+    });
+
     it('sets error on failure', async () => {
       vi.mocked(api.get).mockRejectedValueOnce(new Error('404'));
       await expect(useFestivalDataStore.getState().selectFestival('bad')).rejects.toThrow();

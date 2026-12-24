@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ImageDown, Smartphone } from 'lucide-react';
+import { ImageDown } from 'lucide-react';
 import { selectMyPicks, useFestivalStore } from '@festie/shared/stores';
 import { fetchPrintableSchedule } from '@festie/shared/services';
 import { COPY } from '@festie/shared/constants';
@@ -10,12 +10,11 @@ import {
   defaultScheduleImageDay,
   scheduleImageFilename,
 } from '@festie/shared/utils';
-import type { LockscreenMode, ScheduleImageFormat } from '@festie/shared/utils';
+import type { ScheduleImageFormat } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 import LockscreenPanel, { GROUP_LABEL, optionClass } from './LockscreenPanel';
 import ScheduleImagePoster from './ScheduleImagePoster';
-import { createLazyMount } from '../../lib/lazyMount';
 import { captureAndShareImage } from '../../lib/shareImage';
 import { useToast } from '../../lib/toastContext';
 import Select from '../ui/Select';
@@ -36,41 +35,8 @@ body>*:not(.festie-print-poster){display:none!important}
 .festie-print-poster{display:block;width:210mm;height:297mm;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .festie-print-poster>div{transform:scale(0.64);transform-origin:top left}}`;
 
-const lazyLockscreen = createLazyMount(() => import('./LockscreenDialog'));
-
-/**
- * "Save image" chooser: story or lock-screen poster for one day, plus the printable HTML page.
- * With `initialMode` it is the schedule's "Lock screen image" entry: lock-screen options only.
- */
-export default function ScheduleImageDialog({ initialMode }: { initialMode?: LockscreenMode } = {}) {
-  return initialMode ? <LockscreenEntry initialMode={initialMode} /> : <SaveImageDialog />;
-}
-
-/** Apart from SaveImageDialog, so the schedule does not build an image model for a closed dialog. */
-function LockscreenEntry({ initialMode }: { initialMode: LockscreenMode }) {
-  const hasFestival = useFestivalStore((s) => Boolean(s.currentFestival));
-  const [open, setOpen] = useState(false);
-  const LockscreenDialog = lazyLockscreen.useLazyMount(open, () => setOpen(false));
-  if (!hasFestival) return null;
-  return (
-    <>
-      <Button
-        variant="secondary"
-        size="sm"
-        type="button"
-        onPointerDown={lazyLockscreen.prefetch}
-        onFocus={lazyLockscreen.prefetch}
-        onClick={() => setOpen(true)}
-      >
-        <Smartphone className="w-4 h-4" aria-hidden="true" />
-        {COPY.grid.lockScreenImageA11y}
-      </Button>
-      {LockscreenDialog && <LockscreenDialog open={open} onOpenChange={setOpen} initialMode={initialMode} />}
-    </>
-  );
-}
-
-function SaveImageDialog() {
+/** "Save image" chooser: story or lock-screen poster for one day, plus the printable HTML page. */
+export default function ScheduleImageDialog() {
   const [open, setOpen] = useState(false);
   const [format, setFormat] = useState<ScheduleImageFormat>('lockscreen');
   const [dayChoice, setDayChoice] = useState<number | null>(null);

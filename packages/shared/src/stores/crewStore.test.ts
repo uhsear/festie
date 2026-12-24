@@ -257,6 +257,99 @@ describe('crewStore', () => {
     });
   });
 
+  describe('refreshCrews', () => {
+    const other: Crew = { ...mockCrew, id: 'crew-2', name: 'Other' };
+    const listed: Crew = { ...mockCrew, name: 'Renamed', members: [mockMembers[0]!] };
+    const store = () => useCrewStore.getState();
+    const gets = () => vi.mocked(api.get).mock.calls.map(([path]) => path);
+    let answerList: (crews: Crew[]) => void;
+    let failList: (e: unknown) => void;
+    let readCrew: (path: string) => Promise<unknown>;
+
+    beforeEach(() => {
+      useCrewStore.setState({ crews: [mockCrew, other], activeCrew: mockCrew, crewMembers: mockMembers, _cachedAt: 1, _cachedCrewId: 'crew-1' });
+      readCrew = async (path) => ({ ...(path === '/crews/crew-2' ? other : mockCrew), members: mockMembers });
+      vi.mocked(api.get).mockImplementation(((path: string) => {
+        if (path.endsWith('/days')) return Promise.resolve({ days: [{ userId: 'user-1', dayIndex: 0, answer: 'going' }] });
+        if (path !== '/crews') return readCrew(path);
+        return new Promise((resolve, reject) => {
+          answerList = resolve;
+          failList = reject;
+        });
+      }) as never);
+    });
+    afterEach(() => {
+      vi.mocked(api.get).mockReset();
+      vi.restoreAllMocks();
+    });
+
+    it('updates the open crew, without a removed member, from the list alone', async () => {
+      const refreshing = store().refreshCrews();
+      answerList([listed, other]);
+      await refreshing;
+      expect(gets()).toEqual(['/crews', '/crews/crew-1/days']);
+      expect(store()).toMatchObject({ activeCrew: { name: 'Renamed' }, crewMembers: [{ userId: 'user-1' }], crewLoading: false, _cachedCrewId: 'crew-1' });
+      expect(store()._cachedAt).toBeGreaterThan(1);
+      await vi.waitFor(() => expect(store().crewDays).toHaveLength(1));
+    });
+
+    it('still updates the open crew when a live patch replaced its object meanwhile', async () => {
+      const refreshing = store().refreshCrews();
+      useCrewStore.setState({ activeCrew: { ...mockCrew, homeBaseLocation: 'Gate A' } });
+      answerList([listed, other]);
+      await refreshing;
+      expect(store().activeCrew?.name).toBe('Renamed');
+    });
+
+    it('leaves a crew the user switched to while the list was out alone', async () => {
+      const refreshing = store().refreshCrews();
+      await store().selectCrew('crew-2');
+      answerList([listed, other]);
+      await refreshing;
+      expect(store()).toMatchObject({ activeCrew: { id: 'crew-2' }, crewMembers: mockMembers, _cachedCrewId: 'crew-2' });
+      expect(gets()).not.toContain('/crews/crew-1/days');
+    });
+
+    it('leaves the crew to a select that is still in flight', async () => {
+      let answerCrew!: (crew: unknown) => void;
+      readCrew = () => new Promise((resolve) => (answerCrew = resolve));
+      const refreshing = store().refreshCrews();
+      const selecting = store().selectCrew('crew-1');
+      answerList([listed, other]);
+      await refreshing;
+      expect(store()).toMatchObject({ crewMembers: mockMembers, crewLoading: true });
+      answerCrew({ ...mockCrew, name: 'Newest', members: mockMembers });
+      await selecting;
+      expect(store()).toMatchObject({ activeCrew: { name: 'Newest' }, crewLoading: false });
+    });
+
+    it.each([404, 403])('forgets the open crew when the list lacks it and the server answers %i', async (status) => {
+      readCrew = () => Promise.reject(Object.assign(new Error('gone'), { status }));
+      const refreshing = store().refreshCrews();
+      answerList([other]);
+      await refreshing;
+      expect(gets()).toEqual(['/crews', '/crews/crew-1']);
+      expect(store()).toMatchObject({ activeCrew: null, crewMembers: [], _cachedCrewId: null, error: null });
+    });
+
+    it('reads the open crew by id when the list read fails', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      readCrew = async () => ({ ...mockCrew, name: 'By id', members: mockMembers });
+      const refreshing = store().refreshCrews();
+      failList(new Error('list down'));
+      await refreshing;
+      expect(store()).toMatchObject({ activeCrew: { name: 'By id' }, loadError: null });
+    });
+
+    it('reads only the list when no crew is open, and reports its failure', async () => {
+      useCrewStore.setState({ activeCrew: null });
+      const refreshing = store().refreshCrews();
+      failList(new Error('list down'));
+      await expect(refreshing).rejects.toThrow('list down');
+      expect(gets()).toEqual(['/crews']);
+    });
+  });
+
   describe('createCrew', () => {
     it('adds crew to list and sets as active', async () => {
       const crewWithMembers = {

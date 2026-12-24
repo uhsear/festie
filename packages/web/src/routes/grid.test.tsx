@@ -11,7 +11,7 @@ vi.mock('@festie/shared/stores', () => ({
   useAuthStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) => sel(storeState)),
 }));
 
-vi.mock('../components/features/ScheduleImageDialog', () => ({ default: () => null }));
+vi.mock('../components/features/LockscreenEntry', () => ({ default: () => null }));
 
 vi.mock('../hooks/useUndoNotifier', () => ({
   useUndoNotifier: () => ({ info: vi.fn(), error: vi.fn(), undo: vi.fn() }),

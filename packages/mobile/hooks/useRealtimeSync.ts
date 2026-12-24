@@ -59,13 +59,9 @@ export function useRealtimeSync(): void {
   // SosBanner) resets the peer, SOS and sharing state.
   const liveSocket = useLiveSocket();
   const getActiveCrewId = useCallback(() => useCrewStore.getState().activeCrew?.id ?? null, []);
-  // crew:activity reloads the feed only while it is open. The feed fetches when it opens, so
-  // events that arrive while it is closed show on the next open, not in the background.
-  const crewSink = useMemo(() => {
-    const sink = createStoreSink(useCrewStore, useLiveLocationStore);
-    const loadActivity = sink.onActivityLogged;
-    return { ...sink, onActivityLogged: (crewId: string) => { if (isActivityFeedMounted()) loadActivity(crewId); } };
-  }, []);
+  // crew:activity and the reconnect resync reload the feed only while it is open. The feed
+  // fetches when it opens, so events that arrive while it is closed show on the next open.
+  const crewSink = useMemo(() => createStoreSink(useCrewStore, useLiveLocationStore, isActivityFeedMounted), []);
   useCrewRealtime({ socket: liveSocket, getActiveCrewId, sink: crewSink, joinRoom: true });
 
   // ── Authorization revocation ────────────────────────────────────────────

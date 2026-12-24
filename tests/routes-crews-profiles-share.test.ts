@@ -486,7 +486,7 @@ describe('routes/crews.js', () => {
       const crewStore = {
         ...makeCrewDeps().stores.crews,
         getById: mock.fn(async () => ({ id: 'c1', name: 'Crew' })),
-        getMember: mock.fn(async () => null),
+        getMembers: mock.fn(async () => [{ userId: 'someone-else', role: 'owner' }]),
       };
       const { app } = await buildCrewApp({
         sanitizeIdentifier: (s: string) => s,
@@ -505,7 +505,6 @@ describe('routes/crews.js', () => {
       const crewStore = {
         ...makeCrewDeps().stores.crews,
         getById: mock.fn(async () => crew),
-        getMember: mock.fn(async () => ({ role: 'owner', userId: 'user-1' })),
         getMembers: mock.fn(async () => members),
       };
       const { app } = await buildCrewApp({
