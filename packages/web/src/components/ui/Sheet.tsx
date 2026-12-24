@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Drawer } from 'vaul';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
 import { cn } from '../../lib/utils';
-import { mainRegion, useReturnFocus } from '../../hooks/useReturnFocus';
+import { mainRegion, useOpeningCount, useReturnFocus } from '../../hooks/useReturnFocus';
 
 interface SheetProps {
   open: boolean;
@@ -99,7 +99,6 @@ function SheetBody({
  * listener setup at first commit. It then stays mounted, so the exit animation and focus return run.
  */
 export default function Sheet(props: SheetProps) {
-  const [mounted, setMounted] = useState(props.open);
-  if (props.open && !mounted) setMounted(true);
-  return mounted ? <SheetBody {...props} /> : null;
+  const opening = useOpeningCount(props.open);
+  return opening ? <SheetBody key={opening} {...props} /> : null;
 }

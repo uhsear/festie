@@ -7,6 +7,8 @@ vi.mock('@festie/shared/hooks', () => ({
   usePickSync: (id: string) => mockUsePickSync(id),
   useFestivalReadOnly: () => readOnly.value,
 }));
+const popPickMock = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/flip', () => ({ popPick: popPickMock }));
 
 import DetailPriorityPicker from './DetailPriorityPicker';
 
@@ -20,6 +22,7 @@ describe('DetailPriorityPicker', () => {
 
   beforeEach(() => {
     readOnly.value = false;
+    popPickMock.mockClear();
     mockUsePickSync.mockReturnValue({ sync: undefined, retry: vi.fn() });
   });
 
@@ -101,6 +104,17 @@ describe('DetailPriorityPicker', () => {
     render(<DetailPriorityPicker {...defaultProps} myPick="must" onPriorityClick={onPriorityClick} />);
     await user.click(screen.getByLabelText('Must See'));
     expect(onPriorityClick).toHaveBeenCalledWith(null);
+  });
+
+  it('pops the pressed option on a pick, and stays still when a pick is cleared', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<DetailPriorityPicker {...defaultProps} />);
+    const must = screen.getByLabelText('Must See');
+    await user.click(must);
+    expect(popPickMock.mock.calls).toEqual([[must]]);
+    rerender(<DetailPriorityPicker {...defaultProps} myPick="must" />);
+    await user.click(must);
+    expect(popPickMock).toHaveBeenCalledOnce();
   });
 
   it('groups the pick buttons under Your pick', () => {

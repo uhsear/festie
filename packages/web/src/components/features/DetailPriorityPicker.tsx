@@ -1,11 +1,12 @@
 import { useId } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Clock } from 'lucide-react';
 import { useFestivalReadOnly, usePickSync } from '@festie/shared/hooks';
 import { Priority } from '@festie/shared/types';
 import { PRIORITY_SYMBOLS, SET_SHEET_COPY } from '@festie/shared/constants';
+import { popPick } from '../../lib/flip';
 import { cn } from '../../lib/utils';
 import { priorityLucide } from '../ui/PriorityIcon';
+import { PendingClock } from './SetPickControl';
 
 interface Props {
   setId: string;
@@ -34,15 +35,15 @@ const activeStyles: Record<Priority, string> = {
 };
 
 const baseButtonClass =
-  'flex-1 py-3 min-h-[44px] rounded-DEFAULT text-center bg-bg-card border-2 border-border cursor-pointer transition-[background-color,border-color,scale,box-shadow,color] duration-(--duration-med) ease-(--ease-standard) text-text-primary touch-manipulation appearance-none overflow-hidden hover:border-text-muted hover:bg-bg-card-hover press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
+  'relative flex-1 py-3 min-h-[44px] rounded-DEFAULT text-center bg-bg-card border-2 border-border cursor-pointer transition-[background-color,border-color,scale,box-shadow,color] duration-(--duration-med) ease-(--ease-standard) text-text-primary touch-manipulation appearance-none overflow-hidden press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
 
 export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPriorityClick }: Props) {
   const { sync, retry } = usePickSync(setId);
   const titleId = useId();
   // An archived festival is read-only: a pick shows as a label, and the note at the top of the sheet says why.
   const readOnly = useFestivalReadOnly();
-  const pending = sync?.state === 'saving' || sync?.state === 'queued';
-  const pendingSuffix = sync?.state === 'queued' ? ' (saved on this device, will sync)' : ' (saving)';
+  const pending = sync?.state === 'saving' || sync?.state === 'queued' ? sync.state : null;
+  const pendingSuffix = pending === 'queued' ? ' (saved on this device, will sync)' : ' (saving)';
   if (readOnly) {
     const chosen = priorityOptions.find((o) => o.value === myPick);
     if (!chosen) return null;
@@ -68,7 +69,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
         return (
           <button
             key={label}
-            className={cn(baseButtonClass, active && activeStyles[p])}
+            className={cn(baseButtonClass, active ? activeStyles[p] : 'hover:border-text-muted hover:bg-bg-card-hover')}
             type="button"
             aria-pressed={active ? 'true' : 'false'}
             aria-label={label + (active && pending ? pendingSuffix : '')}
@@ -79,6 +80,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
               e.preventDefault();
               e.stopPropagation();
               if (locked) return;
+              if (!active) popPick(e.currentTarget);
               await onPriorityClick(active ? null : p);
             }}
           >
@@ -89,7 +91,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
               aria-hidden="true"
             />
             <div className="text-[length:var(--font-size-12)] font-bold mt-1 uppercase tracking-[0.5px]">{short}</div>
-            {active && pending && <Clock className="w-4 h-4 mx-auto mt-1" aria-hidden="true" />}
+            {active && pending && <PendingClock state={pending} className="top-1.5 right-1.5" />}
           </button>
         );
       })}
@@ -97,7 +99,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
     {myPick && (
       <button
         type="button"
-        className="mt-2 text-sm text-text-secondary underline min-h-11 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua"
+        className="mt-2 text-sm text-text-secondary underline min-h-11 cursor-pointer transition-opacity duration-(--duration-fast) starting:opacity-0 focus-visible:outline-2 focus-visible:outline-accent-aqua"
         disabled={priorityBusy !== null}
         onClick={() => void onPriorityClick(null)}
       >

@@ -143,6 +143,9 @@ function SetCard({
 
   const pri = myPick ? PRI_MAP[myPick] : null;
   const hasConflict = !!clashLabel;
+  // Only a clash that a pick just made fades in; one that was there from the start must not fade as the card scrolls into view.
+  const [clashAtMount] = useState(hasConflict);
+  const clashFade = !clashAtMount && 'transition-opacity duration-(--duration-fast) starting:opacity-0';
 
   // Enrich + group the crew-overlap cluster:
   //  1. join each friend (profileId -> profile.userId -> crewMember.avatar) to
@@ -372,6 +375,7 @@ function SetCard({
                 'inline-flex items-center gap-1 min-w-0 max-w-full',
                 'text-[length:var(--font-size-12)] font-bold py-0.5 px-1.5 rounded-sm leading-tight',
                 'bg-[var(--color-clash-tint)] text-text-primary',
+                clashFade,
               )}
               title={clashMore > 0 ? `${clashLabel} +${clashMore} more` : clashLabel}
             >
@@ -382,7 +386,10 @@ function SetCard({
           {hasConflict && clashMore > 0 && (
             <span
               data-testid="clash-more-chip"
-              className="inline-flex shrink-0 items-center text-[length:var(--font-size-12)] font-bold py-0.5 px-1.5 rounded-sm leading-tight bg-[var(--color-clash-tint)] text-text-primary"
+              className={cn(
+                'inline-flex shrink-0 items-center text-[length:var(--font-size-12)] font-bold py-0.5 px-1.5 rounded-sm leading-tight bg-[var(--color-clash-tint)] text-text-primary',
+                clashFade,
+              )}
             >
               +{clashMore} more
             </span>
@@ -423,7 +430,7 @@ function SetCard({
             artistName={artistName}
             myPick={myPick}
             syncState={pickSync?.state === 'saving' || pickSync?.state === 'queued' ? pickSync.state : null}
-            disabled={saving}
+            saving={saving}
             readOnly={readOnly}
             onSelect={handlePriorityChange}
           />

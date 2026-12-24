@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Priority } from '@festie/shared/types';
 import PriorityIcon from '../ui/PriorityIcon';
+import { popPick } from '../../lib/flip';
 import { cn } from '../../lib/utils';
 
 const ACTIVE_CLASS: Record<Priority, string> = {
@@ -18,19 +19,23 @@ interface TimelinePickButtonProps extends React.ComponentProps<'button'> {
 }
 
 /** Pick toggle of the grid tile and the TBA card. The caller sets the size through className and any text label as children. */
-export default function TimelinePickButton({ priority, active, className, children, ...props }: TimelinePickButtonProps) {
+export default function TimelinePickButton({ priority, active, className, children, onClick, ...props }: TimelinePickButtonProps) {
   return (
     <button
       {...props}
       type="button"
+      onClick={(e) => {
+        if (!active) popPick(e.currentTarget);
+        onClick?.(e);
+      }}
       aria-pressed={active}
       className={cn(
         'relative',
         'bg-[var(--color-overlay-2)] border border-[var(--color-border)]',
         'rounded-xs',
         'text-[var(--color-text-secondary)] cursor-pointer',
-        'transition-[color,border-color,background-color] duration-(--duration-slow) ease-(--ease-standard)',
-        'hover:text-[var(--color-text-primary)] hover:border-[var(--color-accent-aqua)] hover:bg-[var(--color-overlay-4)]',
+        'transition-[scale,color,border-color,background-color] duration-(--duration-fast) ease-(--ease-standard) press-scale',
+        !active && 'hover:text-[var(--color-text-primary)] hover:border-[var(--color-accent-aqua)] hover:bg-[var(--color-overlay-4)]',
         'focus-visible:outline-2 focus-visible:outline-[var(--color-accent-aqua)] focus-visible:outline-offset-1',
         className,
         // Last, so tailwind-merge lets the active colors win over the base.

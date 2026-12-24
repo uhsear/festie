@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { memo, useState, useEffect, useCallback, useRef } from 'react';
 import { FestivalSet, Priority } from '@festie/shared/types';
 import { setShareText, artistDisplayName, hasSetStarted, buildSetUrl, formatSetWhen, primarySpotifyArtist, spotifyAttributionFor, stageCoord, resolveFestivalTimeZone, MAP_COPY } from '@festie/shared/utils';
 import { useDebouncedNote, useSpotifyPreview, usePickClear, useCanPick, useSetMove, useViewAs, useFestivalReadOnly } from '@festie/shared/hooks';
@@ -42,19 +42,38 @@ interface DetailPanelProps {
   set: FestivalSet;
   onClose: () => void;
   autoOpenSpotify?: boolean;
-  /** Holds the control that opened the sheet, so it survives the remount when the user switches sets. */
+  /** Turn it false to close: the panel stays mounted while it slides away. */
+  open?: boolean;
+  /** Holds the control that opened the sheet, for a parent that remounts the panel while it is open. */
   openerRef?: React.RefObject<HTMLElement | null>;
 }
+
+interface DetailPanelBodyProps {
+  set: FestivalSet;
+  onClose: () => void;
+  autoOpenSpotify: boolean;
+  isLg: boolean;
+  snap: number | string | null;
+  setSnap: (snap: number) => void;
+  closeBtnRef: React.RefObject<HTMLButtonElement | null>;
+}
+
+const PEEK = 0.5;
+// One array for good: vaul moves the sheet back to its snap point whenever it gets a new one, even in the middle of a drag.
+const SNAP_POINTS = [PEEK, 1];
+// Let go of a slow drag with the sheet's top below this share of the window, and the sheet closes.
+const DRAG_CLOSE_TOP = 0.75;
 
 // Share and Close float over the sheet corner; IconButton owns the 44px target, label and focus ring.
 const overlayButtonClass =
   'transition-[background-color,color,border-color] duration-(--duration-med) ease-(--ease-standard) absolute top-4 rounded-full bg-bg-card border border-border-light text-text-secondary hover:bg-accent-aqua hover:text-[var(--text-on-light-accent)] hover:border-accent-aqua focus-visible:border-accent-aqua z-10';
 
-export default function DetailPanel({ set, onClose, autoOpenSpotify = false, openerRef }: DetailPanelProps) {
+/**
+ * Everything inside the panel. Keyed by set id, so each set starts with its own notes, player and scroll position.
+ * Memoised so a close renders only the shell and the slide starts at once.
+ */
+const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOpenSpotify, isLg, snap, setSnap, closeBtnRef }: DetailPanelBodyProps) {
   const theme = useUIStore((s) => s.theme);
-  const isLg = useMediaQuery('(min-width: 1024px)');
-  // A landscape phone's half-height sheet hides the pick buttons, so open it full height.
-  const isShort = useMediaQuery('(max-height: 500px)');
   const user = useAuthStore((s) => s.user);
   const canPick = useCanPick();
   // An archived festival is read-only: the controls stay visible but disabled, and one line in the sheet says why.
@@ -129,7 +148,6 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false, ope
   const [priorityBusy, setPriorityBusy] = useState<Priority | null | 'clear'>(null);
   const [reminderBusy, setReminderBusy] = useState<number | null | 'clear'>(null);
 
-  const [snap, setSnap] = useState<number | string | null>(autoOpenSpotify || isShort ? 1 : 0.5);
   const status = useSetStatus(set);
   const { status: spotifyStatus, preview: spotifyPreview } = useSpotifyPreview(set.id);
   const spotifyArtist = primarySpotifyArtist(set);
@@ -140,14 +158,6 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false, ope
   useEffect(() => {
     if (autoOpenSpotify && spotifyStatus === 'ready') setSpotifyVisible(true);
   }, [autoOpenSpotify, spotifyStatus]);
-
-  const panelRef = useRef<HTMLDivElement>(null);
-  const closeBtnRef = useRef<HTMLButtonElement>(null);
-  // Vaul has no Trigger here. Return focus to the opener, then the set's grid cell, then the main region.
-  const returnFocus = useReturnFocus(
-    () => document.querySelector<HTMLElement>(`[data-set-id="${CSS.escape(set.id)}"] [data-open]`) ?? mainRegion(),
-    openerRef,
-  );
 
   // Share the set's own page (festie.us/set/<id>). Where the browser has no share
   // sheet, copy the link instead.
@@ -261,23 +271,293 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false, ope
         : null;
 
   return (
+    <>
+      <button
+        type="button"
+        aria-label={snap === 1 ? 'Collapse set details' : 'Expand set details'}
+        className="mx-auto mt-0.5 flex min-h-11 w-24 flex-shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2 lg:hidden"
+        onClick={() => setSnap(snap === 1 ? PEEK : 1)}
+      >
+        <span aria-hidden="true" className="h-1.5 w-12 rounded-full bg-border-light" />
+      </button>
+      <Drawer.Title className="sr-only">{artistDisplayName(set, b2bSeparator)}</Drawer.Title>
+      <Drawer.Description className="sr-only">
+        Set details, schedule, and crew info for {artistDisplayName(set, b2bSeparator)}
+      </Drawer.Description>
+      <IconButton
+        className={overlayButtonClass + ' right-[68px]'}
+        label="Share this set"
+        icon={<Share2 className="w-5 h-5" aria-hidden="true" />}
+        onClick={handleShare}
+      />
+      <IconButton
+        className={overlayButtonClass + ' right-4'}
+        label="Close detail panel"
+        icon={<X className="w-5 h-5" aria-hidden="true" />}
+        onClick={onClose}
+        ref={closeBtnRef}
+      />
+      <div
+        className={`page-fade-in min-h-0 flex flex-col gap-[var(--space-4)] ${isLg || snap === 1 ? 'overflow-y-auto' : 'overflow-hidden'} overscroll-contain p-7 pt-3 lg:pt-[72px] pb-[max(12px,env(safe-area-inset-bottom))]`}
+        // The peeking sheet runs past the viewport, so keyboard focus on a control below the fold must open it fully.
+        // Pointer taps focus controls too, and must not re-expand a sheet the user just collapsed.
+        onFocusCapture={(e) => {
+          if ((e.target as Element).matches(':focus-visible')) setSnap(1);
+        }}
+      >
+        <div>
+          <div className="mb-3">
+          <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="relative inline-block self-start px-3 py-1 rounded-full type-micro !text-[length:var(--font-size-12)] overflow-hidden"
+            // Opaque ground under the tint: the panel is translucent glass, so the text is solved
+            // against bg-primary plus the tint, not against whatever shows through the panel.
+            style={{ color: inactiveChipTextColor(stageColor, theme), background: 'var(--color-bg-primary)' }}
+          >
+            {/* tint layer — safe with any CSS color format (hex, rgb, var()) */}
+            <span
+              className="absolute inset-0 rounded-full"
+              style={{ background: stageColor, opacity: CHIP_TINT_ALPHA }}
+              aria-hidden="true"
+            />
+            <span className="relative">{stageName}</span>
+          </div>
+          {statusChip && <LiveBadge status={statusChip.status} label={statusChip.label} />}
+          <div className="text-base text-text-secondary tabular-nums" data-testid="set-when">
+            {formatSetWhen(set, festivalDays, null)}
+          </div>
+          </div>
+          {move && (
+            <div data-testid="set-moved" className="type-caption text-text-secondary">
+              <span aria-hidden="true">{move.line}</span>
+              <span className="sr-only">{move.a11y}</span>
+            </div>
+          )}
+          </div>
+
+          <DetailArtistHeader
+            artistName={artistName}
+            subtitle={sub}
+            primaryArtist={primaryArtist}
+            stageColor={stageColor}
+            setArtist={set.artist}
+          />
+          {spotifyAttribution && <SpotifyAttribution href={spotifyAttribution.href} />}
+          {/* The action for this moment comes first, then any clash on a pick. */}
+          <div data-testid="set-actions" className="mt-3 mb-[var(--space-4)] flex flex-col gap-[var(--space-4)] empty:hidden">
+            {/* Only for something of the user's own that is locked; otherwise the Ended chip says enough. */}
+            {readOnly && ((canPick && myPick) || personal.value) && (
+              <p role="status" className="m-0 text-[length:var(--font-size-14)] text-text-muted">
+                {SET_SHEET_COPY.readOnlyNote}
+              </p>
+            )}
+            {ended && ratingBlock}
+            {canPick && (
+              <DetailPriorityPicker
+                setId={set.id}
+                myPick={myPick || null}
+                priorityBusy={priorityBusy}
+                onPriorityClick={handlePriorityClick}
+              />
+            )}
+            {currentProfile && !readOnly && (
+              <ClashPrompt
+                currentSet={set}
+                conflicts={conflicts}
+                b2bSeparator={b2bSeparator}
+                days={festivalDays}
+                timeZone={resolveFestivalTimeZone(currentFestival)}
+                stages={stages}
+                getPriority={getMyPick}
+                onClear={handleClashClear}
+              />
+            )}
+            {!ended && ratingBlock}
+          </div>
+          {coord && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="min-h-11 self-start mt-2"
+              icon={<MapPin className="w-4 h-4" aria-hidden="true" />}
+              onClick={showStage}
+            >
+              {MAP_COPY.showStageOnMap}
+            </Button>
+          )}
+        </div>
+
+        {/* With no player and the link already under the logo, the section would be empty. */}
+        {spotifyArtist && !(spotifyStatus === 'none' && spotifyAttribution?.href === spotifyArtist.url) && (
+          <>
+            <hr className="border-t border-border -mx-7" />
+            <DetailSpotifySection
+              status={spotifyStatus}
+              preview={spotifyPreview}
+              spotifyUrl={spotifyArtist.url}
+              logoHref={spotifyAttribution?.href}
+              visible={spotifyVisible}
+              onToggle={() => setSpotifyVisible((v) => !v)}
+              artistName={spotifyArtist.name}
+            />
+          </>
+        )}
+
+        <hr className="border-t border-border -mx-7" />
+        <DetailCrewSection
+          title={whoTitle}
+          others={others}
+          crewNotes={crewNotes}
+          total={whoTotal}
+          canViewAs={viewAs.canView}
+          onViewAs={handleViewAs}
+        />
+
+        {currentProfile && (!readOnly || crew.value) && (
+          <DetailNotesSection
+            crewNote={crew.value}
+            onCrewChange={crew.setValue}
+            crewStatus={crew.status}
+            onRetryCrew={crew.retry}
+          />
+        )}
+
+        {user && currentProfile ? (
+          <DetailReminderNotePanel
+            myReminder={myReminder}
+            reminderIsDefault={reminderIsDefault}
+            reminderBusy={reminderBusy}
+            onReminderClick={handleReminderClick}
+            canRemind={canRemind}
+            personalNote={personal.value}
+            onPersonalChange={personal.setValue}
+            personalStatus={personal.status}
+            onRetryPersonal={personal.retry}
+            onExpand={() => setSnap(1)}
+          />
+        ) : readOnly ? null : user ? (
+          <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">
+            <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal mb-3">
+              {GUEST_PROMPT_COPY.joinForNotes}
+            </p>
+            <Button
+              variant="primary"
+              type="button"
+              isLoading={joining}
+              loadingLabel={SET_SHEET_COPY.join.busy}
+              onClick={handleJoin}
+            >
+              {SET_SHEET_COPY.join.cta}
+            </Button>
+          </div>
+        ) : (
+          <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">
+            <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal mb-3">
+              {GUEST_PROMPT_COPY.setSheet}
+            </p>
+            <div className="flex gap-2">
+              <Button variant="primary" type="button" onClick={() => goToAuth('/register')}>
+                {GUEST_PROMPT_COPY.createAccount}
+              </Button>
+              <Button variant="secondary" type="button" onClick={() => goToAuth('/login')}>
+                {GUEST_PROMPT_COPY.signIn}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        <div className="empty:hidden">
+          <AlsoPlaysSection set={set} />
+          <SetContextSection set={set} />
+        </div>
+
+        <AlsoPickedSection set={set} />
+
+        <DetailArtistLinks artistLinks={artistLinks} isB2B={isB2B} genres={allGenres} hideLink={spotifyArtist} />
+
+        {user && currentFestival && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-h-11 self-start mt-2"
+            icon={<Flag className="w-4 h-4" aria-hidden="true" />}
+            onClick={() => setReportOpen(true)}
+          >
+            {MODERATION_COPY.reportSetAction}
+          </Button>
+        )}
+      </div>
+      {currentFestival && (
+        <ReportSetDialog
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          festivalId={currentFestival.id}
+          setId={set.id}
+          setName={artistName}
+        />
+      )}
+    </>
+  );
+});
+
+/**
+ * The set panel: a bottom sheet on a phone, a side panel from lg up. This shell stays mounted while the panel is open
+ * and while it leaves, so a switch to another set changes only the body. Key it per opening, not per set.
+ */
+export default function DetailPanel({ set, onClose, autoOpenSpotify = false, open = true, openerRef }: DetailPanelProps) {
+  const isLg = useMediaQuery('(min-width: 1024px)');
+  // A landscape phone's half-height sheet hides the pick buttons, so open it full height.
+  const isShort = useMediaQuery('(max-height: 500px)');
+  const [snap, setSnap] = useState<number | string | null>(autoOpenSpotify || isShort ? 1 : PEEK);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  // Vaul has no Trigger here. Return focus to the opener, then the set's grid cell, then the main region.
+  const returnFocus = useReturnFocus(
+    () => document.querySelector<HTMLElement>(`[data-set-id="${CSS.escape(set.id)}"] [data-open]`) ?? mainRegion(),
+    openerRef,
+  );
+
+  // vaul puts the sheet back on its snap point when the finger lets go, so the exit must be told where the sheet really is.
+  const close = useCallback(() => {
+    const sheet = contentRef.current;
+    if (sheet?.dataset.state === 'closed') return;
+    sheet?.style.setProperty('--exit-from', getComputedStyle(sheet).transform);
+    onClose();
+  }, [onClose]);
+
+  // A switch removes the row that was tapped. Radix moves focus only when the panel opens, so move it here.
+  const focusedSetId = useRef(set.id);
+  useEffect(() => {
+    if (focusedSetId.current === set.id) return;
+    focusedSetId.current = set.id;
+    closeBtnRef.current?.focus();
+  }, [set.id]);
+
+  return (
     <Drawer.Root
-      open
+      open={open}
       onOpenChange={(o: boolean) => {
-        if (!o) onClose();
+        if (!o) close();
       }}
-      direction={isLg ? 'right' : 'bottom'}
+      // vaul closes on speed alone and springs a slow drag back, even from the bottom edge.
+      onRelease={() => {
+        const sheet = contentRef.current;
+        if (sheet && sheet.getBoundingClientRect().top > window.innerHeight * DRAG_CLOSE_TOP) close();
+      }}
       dismissible
-      {...(isLg ? {} : { snapPoints: [0.5, 1], activeSnapPoint: snap, setActiveSnapPoint: setSnap })}
+      {...(isLg
+        ? { direction: 'right' as const }
+        : { direction: 'bottom' as const, snapPoints: SNAP_POINTS, fadeFromIndex: 0, activeSnapPoint: snap, setActiveSnapPoint: setSnap })}
     >
       <Drawer.Portal>
         {/* R4: scrim is the shared 60% black token (was bg-black/50) */}
-        <Drawer.Overlay className="fixed inset-0 z-[var(--z-overlay)] bg-[var(--color-scrim)]" />
+        <Drawer.Overlay className="set-panel-scrim fixed inset-0 z-[var(--z-overlay)] bg-[var(--color-scrim)]" />
         {/* R4: opaque glass-edged surface: dark fill, blur(20px),
             1px light border and an inset top highlight.
             Radii: 24px top-corners on mobile sheet, 16px left-only on the lg side panel.
             detail-glass utility owns all four glass properties; rounded-* owns radii. */}
         <Drawer.Content
+          ref={contentRef}
           aria-label="Set detail panel"
           data-focus-sink
           className="fixed bottom-0 inset-x-0 z-[var(--z-modal)] h-[96dvh] flex flex-col
@@ -295,236 +575,21 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false, ope
             target?.focus();
           }}
           onCloseAutoFocus={(e: Event) => {
-            // Runs after the unmount. A set still in the store means a switch: the new panel owns the focus and the opener.
+            // Runs after the unmount. A set still in the store means another opening: its panel owns the focus and the opener.
             if (useUIStore.getState().detailSet) e.preventDefault();
             else returnFocus.onCloseAutoFocus(e);
           }}
         >
-          <button
-            type="button"
-            aria-label={snap === 1 ? 'Collapse set details' : 'Expand set details'}
-            className="mx-auto mt-0.5 flex min-h-11 w-24 flex-shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2 lg:hidden"
-            onClick={() => setSnap(snap === 1 ? 0.5 : 1)}
-          >
-            <span aria-hidden="true" className="h-1.5 w-12 rounded-full bg-border-light" />
-          </button>
-          <Drawer.Title className="sr-only">{artistDisplayName(set, b2bSeparator)}</Drawer.Title>
-          <Drawer.Description className="sr-only">
-            Set details, schedule, and crew info for {artistDisplayName(set, b2bSeparator)}
-          </Drawer.Description>
-          <IconButton
-            className={overlayButtonClass + ' right-[68px]'}
-            label="Share this set"
-            icon={<Share2 className="w-5 h-5" aria-hidden="true" />}
-            onClick={handleShare}
+          <DetailPanelBody
+            key={set.id}
+            set={set}
+            onClose={close}
+            autoOpenSpotify={autoOpenSpotify}
+            isLg={isLg}
+            snap={snap}
+            setSnap={setSnap}
+            closeBtnRef={closeBtnRef}
           />
-          <IconButton
-            className={overlayButtonClass + ' right-4'}
-            label="Close detail panel"
-            icon={<X className="w-5 h-5" aria-hidden="true" />}
-            onClick={onClose}
-            ref={closeBtnRef}
-          />
-          <div
-            className={`min-h-0 flex flex-col gap-[var(--space-4)] ${isLg || snap === 1 ? 'overflow-y-auto' : 'overflow-hidden'} overscroll-contain p-7 pt-3 lg:pt-[72px] pb-[max(12px,env(safe-area-inset-bottom))]`}
-            ref={panelRef}
-            // The peeking sheet runs past the viewport, so keyboard focus on a control below the fold must open it fully.
-            // Pointer taps focus controls too, and must not re-expand a sheet the user just collapsed.
-            onFocusCapture={(e) => {
-              if ((e.target as Element).matches(':focus-visible')) setSnap(1);
-            }}
-          >
-            <div>
-              <div className="mb-3">
-              <div className="flex flex-wrap items-center gap-2">
-              <div
-                className="relative inline-block self-start px-3 py-1 rounded-full type-micro !text-[length:var(--font-size-12)] overflow-hidden"
-                // Opaque ground under the tint: the panel is translucent glass, so the text is solved
-                // against bg-primary plus the tint, not against whatever shows through the panel.
-                style={{ color: inactiveChipTextColor(stageColor, theme), background: 'var(--color-bg-primary)' }}
-              >
-                {/* tint layer — safe with any CSS color format (hex, rgb, var()) */}
-                <span
-                  className="absolute inset-0 rounded-full"
-                  style={{ background: stageColor, opacity: CHIP_TINT_ALPHA }}
-                  aria-hidden="true"
-                />
-                <span className="relative">{stageName}</span>
-              </div>
-              {statusChip && <LiveBadge status={statusChip.status} label={statusChip.label} />}
-              <div className="text-base text-text-secondary tabular-nums" data-testid="set-when">
-                {formatSetWhen(set, festivalDays, null)}
-              </div>
-              </div>
-              {move && (
-                <div data-testid="set-moved" className="type-caption text-text-secondary">
-                  <span aria-hidden="true">{move.line}</span>
-                  <span className="sr-only">{move.a11y}</span>
-                </div>
-              )}
-              </div>
-
-              <DetailArtistHeader
-                artistName={artistName}
-                subtitle={sub}
-                primaryArtist={primaryArtist}
-                stageColor={stageColor}
-                setArtist={set.artist}
-              />
-              {spotifyAttribution && <SpotifyAttribution href={spotifyAttribution.href} />}
-              {/* The action for this moment comes first, then any clash on a pick. */}
-              <div data-testid="set-actions" className="mt-3 mb-[var(--space-4)] flex flex-col gap-[var(--space-4)] empty:hidden">
-                {/* Only for something of the user's own that is locked; otherwise the Ended chip says enough. */}
-                {readOnly && ((canPick && myPick) || personal.value) && (
-                  <p role="status" className="m-0 text-[length:var(--font-size-14)] text-text-muted">
-                    {SET_SHEET_COPY.readOnlyNote}
-                  </p>
-                )}
-                {ended && ratingBlock}
-                {canPick && (
-                  <DetailPriorityPicker
-                    setId={set.id}
-                    myPick={myPick || null}
-                    priorityBusy={priorityBusy}
-                    onPriorityClick={handlePriorityClick}
-                  />
-                )}
-                {currentProfile && !readOnly && (
-                  <ClashPrompt
-                    currentSet={set}
-                    conflicts={conflicts}
-                    b2bSeparator={b2bSeparator}
-                    days={festivalDays}
-                    timeZone={resolveFestivalTimeZone(currentFestival)}
-                    stages={stages}
-                    getPriority={getMyPick}
-                    onClear={handleClashClear}
-                  />
-                )}
-                {!ended && ratingBlock}
-              </div>
-              {coord && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="min-h-11 self-start mt-2"
-                  icon={<MapPin className="w-4 h-4" aria-hidden="true" />}
-                  onClick={showStage}
-                >
-                  {MAP_COPY.showStageOnMap}
-                </Button>
-              )}
-            </div>
-
-            {/* With no player and the link already under the logo, the section would be empty. */}
-            {spotifyArtist && !(spotifyStatus === 'none' && spotifyAttribution?.href === spotifyArtist.url) && (
-              <>
-                <hr className="border-t border-border -mx-7" />
-                <DetailSpotifySection
-                  status={spotifyStatus}
-                  preview={spotifyPreview}
-                  spotifyUrl={spotifyArtist.url}
-                  logoHref={spotifyAttribution?.href}
-                  visible={spotifyVisible}
-                  onToggle={() => setSpotifyVisible((v) => !v)}
-                  artistName={spotifyArtist.name}
-                />
-              </>
-            )}
-
-            <hr className="border-t border-border -mx-7" />
-            <DetailCrewSection
-              title={whoTitle}
-              others={others}
-              crewNotes={crewNotes}
-              total={whoTotal}
-              canViewAs={viewAs.canView}
-              onViewAs={handleViewAs}
-            />
-
-            {currentProfile && (!readOnly || crew.value) && (
-              <DetailNotesSection
-                crewNote={crew.value}
-                onCrewChange={crew.setValue}
-                crewStatus={crew.status}
-                onRetryCrew={crew.retry}
-              />
-            )}
-
-            {user && currentProfile ? (
-              <DetailReminderNotePanel
-                myReminder={myReminder}
-                reminderIsDefault={reminderIsDefault}
-                reminderBusy={reminderBusy}
-                onReminderClick={handleReminderClick}
-                canRemind={canRemind}
-                personalNote={personal.value}
-                onPersonalChange={personal.setValue}
-                personalStatus={personal.status}
-                onRetryPersonal={personal.retry}
-                onExpand={() => setSnap(1)}
-              />
-            ) : readOnly ? null : user ? (
-              <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">
-                <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal mb-3">
-                  {GUEST_PROMPT_COPY.joinForNotes}
-                </p>
-                <Button
-                  variant="primary"
-                  type="button"
-                  isLoading={joining}
-                  loadingLabel={SET_SHEET_COPY.join.busy}
-                  onClick={handleJoin}
-                >
-                  {SET_SHEET_COPY.join.cta}
-                </Button>
-              </div>
-            ) : (
-              <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">
-                <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal mb-3">
-                  {GUEST_PROMPT_COPY.setSheet}
-                </p>
-                <div className="flex gap-2">
-                  <Button variant="primary" type="button" onClick={() => goToAuth('/register')}>
-                    {GUEST_PROMPT_COPY.createAccount}
-                  </Button>
-                  <Button variant="secondary" type="button" onClick={() => goToAuth('/login')}>
-                    {GUEST_PROMPT_COPY.signIn}
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            <div className="empty:hidden">
-              <AlsoPlaysSection set={set} />
-              <SetContextSection set={set} />
-            </div>
-
-            <AlsoPickedSection set={set} />
-
-            <DetailArtistLinks artistLinks={artistLinks} isB2B={isB2B} genres={allGenres} hideLink={spotifyArtist} />
-
-            {user && currentFestival && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="min-h-11 self-start mt-2"
-                icon={<Flag className="w-4 h-4" aria-hidden="true" />}
-                onClick={() => setReportOpen(true)}
-              >
-                {MODERATION_COPY.reportSetAction}
-              </Button>
-            )}
-          </div>
-          {currentFestival && (
-            <ReportSetDialog
-              open={reportOpen}
-              onOpenChange={setReportOpen}
-              festivalId={currentFestival.id}
-              setId={set.id}
-              setName={artistName}
-            />
-          )}
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>

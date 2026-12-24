@@ -91,6 +91,60 @@
   animation: overlay-out var(--duration-fast) var(--ease-in) both;
 }
 
+/* vaul sheets. vaul adds its own <style> last, so each rule here needs one attribute more than the vaul rule it beats.
+   A leaving sheet must not take the next tap; Radix writes pointer-events inline, so only !important wins. */
+[data-vaul-drawer][data-state='closed'],
+[data-vaul-overlay][data-vaul-snap-points][data-state='closed'] {
+  animation-duration: var(--duration-med);
+  /* Without it a busy page can paint the sheet back at its open place for one frame before Radix removes it. */
+  animation-fill-mode: forwards;
+  pointer-events: none !important;
+}
+
+/* The set panel's scrim below lg: vaul neither fades it in nor keeps it lit at the end of a flick. */
+@keyframes set-scrim-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (width < 64rem) {
+  .set-panel-scrim[data-vaul-overlay][data-state='open'] {
+    animation: overlay-in var(--duration-med) var(--ease-out);
+  }
+  .set-panel-scrim[data-vaul-overlay][data-state='closed'] {
+    animation-name: set-scrim-out;
+  }
+}
+
+/* --exit-from is where the finger let go (DetailPanel). Only a sheet with snap points has delayed-snap-points='true'. */
+@keyframes set-sheet-out {
+  from {
+    transform: var(--exit-from, translate3d(0, var(--snap-point-height), 0));
+  }
+  to {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+[data-vaul-drawer][data-vaul-delayed-snap-points='true'][data-vaul-snap-points='false'][data-vaul-drawer-direction='bottom'][data-state='closed'] {
+  animation-name: set-sheet-out;
+}
+
+/* From lg up a bottom sheet is a centred card (ui/Sheet), so it opens as a dialog. It can still be dragged: no fill on
+   the way in, or the drag would not show, and only a fade on the way out, so it leaves from where it was let go. */
+@media (width >= 64rem) {
+  [data-vaul-drawer][data-vaul-snap-points='false'][data-vaul-drawer-direction='bottom'][data-state='open'][role='dialog'] {
+    animation: dialog-in var(--duration-med) var(--ease-out);
+  }
+  [data-vaul-drawer][data-vaul-snap-points='false'][data-vaul-drawer-direction='bottom'][data-state='closed'][role='dialog'] {
+    animation: overlay-out var(--duration-fast) var(--ease-in) forwards;
+  }
+}
+
 /* Non-Radix panels that appear in place (forgot-password success). */
 .dialog-enter {
   animation: dialog-in var(--duration-med) var(--ease-out) both;

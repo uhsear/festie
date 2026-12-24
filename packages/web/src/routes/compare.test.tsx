@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   selectFestival: vi.fn(() => Promise.resolve()),
   compare: vi.fn(),
   strip: vi.fn(),
+  artistName: vi.fn(),
   navigate: vi.fn(() => Promise.resolve()),
   savePick: vi.fn((..._a: unknown[]) => Promise.resolve()),
   removePick: vi.fn((..._a: unknown[]) => Promise.resolve()),
@@ -72,6 +73,16 @@ vi.mock('../components/features/CrewSuggestionStrip', () => ({
     return null;
   },
 }));
+// Each grid row renders one artist name, so its calls count row renders.
+vi.mock('../components/features/ArtistName', async (importActual) => {
+  const { default: ArtistName } = await importActual<typeof import('../components/features/ArtistName')>();
+  return {
+    default: (p: React.ComponentProps<typeof ArtistName>) => {
+      mocks.artistName();
+      return <ArtistName {...p} />;
+    },
+  };
+});
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -173,6 +184,15 @@ describe('CompareView', () => {
     render(<CompareView />);
     expect(screen.getByText('Daft Punk')).toBeInTheDocument();
     expect(mocks.toast).toHaveBeenCalledWith('Offline', 'error');
+  });
+
+  it('leaves the rows alone when the screen redraws with the same picks', () => {
+    const { rerender } = render(<CompareView />);
+    expect(mocks.artistName).toHaveBeenCalled();
+    mocks.artistName.mockClear();
+    mocks.compare.mockReturnValue({ ...mocks.compare(), refreshing: true });
+    rerender(<CompareView />);
+    expect(mocks.artistName).not.toHaveBeenCalled();
   });
 
   it('opens the compare only once the crew of the selected festival is ready', () => {

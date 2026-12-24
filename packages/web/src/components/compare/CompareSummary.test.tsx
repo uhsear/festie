@@ -15,6 +15,7 @@ const columns = [
 const TZ = 'UTC';
 const at = (h: number, m = 0) => Date.UTC(2026, 5, 6, h, m);
 const set = (id: string, artist: string) => ({ id, artist }) as never;
+const openSummary = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('CompareSummary', () => {
   it('lists one key item per column, with "You" for the current user', () => {
@@ -37,7 +38,8 @@ describe('CompareSummary', () => {
         timeZone={TZ}
       />,
     );
-    expect(screen.getByText('Free together')).toBeInTheDocument();
+    openSummary('Free times');
+    expect(screen.getByRole('heading', { name: 'Everyone free' })).toBeInTheDocument();
     expect(screen.getByText('Nobody in the crew has a pick then.')).toBeInTheDocument();
     expect(screen.getByText(/6:00 PM – 7:00 PM · 1 h/)).toBeInTheDocument();
     expect(screen.getByText(/8:00 PM – 9:30 PM · 1 h 30 min/)).toBeInTheDocument();
@@ -45,11 +47,32 @@ describe('CompareSummary', () => {
     expect(screen.getByRole('link', { name: 'Add meeting point' })).toHaveClass('text-text-primary');
   });
 
-  it('hides the free-together strip when there are no slots', () => {
+  it('shows only the colour key when both lists are empty', () => {
     render(<CompareSummary columns={columns} freeTogether={[]} together={[]} timeZone={TZ} />);
-    expect(screen.queryByText('Free together')).not.toBeInTheDocument();
-    expect(screen.queryByText('Split')).not.toBeInTheDocument();
-    expect(screen.queryByText('Together')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+  });
+
+  it('keeps the lists closed behind one button, under the colour key', () => {
+    render(
+      <CompareSummary
+        columns={columns}
+        freeTogether={[{ startMs: at(18), endMs: at(19), minutes: 60 }]}
+        together={[{ set: set('c', 'Cal Set'), startMs: at(22), memberIds: ['p1', 'p2'] }]}
+        timeZone={TZ}
+      />,
+    );
+    const toggle = screen.getByRole('button', { name: 'Free times and sets together' });
+    expect(screen.getByRole('list', { name: 'Crew colour key' })).toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Everyone free')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sets together')).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('heading', { name: 'Everyone free' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sets together' })).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(screen.queryByText('Everyone free')).not.toBeInTheDocument();
   });
 
   it('shows the together sets', () => {
@@ -61,13 +84,15 @@ describe('CompareSummary', () => {
         timeZone={TZ}
       />,
     );
-    expect(screen.getByText('Together')).toBeInTheDocument();
+    openSummary('Sets together');
+    expect(screen.getByRole('heading', { level: 3, name: 'Sets together' })).toBeInTheDocument();
     expect(screen.getByText(/10:00 PM · You, Bob/)).toBeInTheDocument();
   });
 
   it('caps a long together list at 3 and expands on request', () => {
     const together = Array.from({ length: 5 }, (_, i) => ({ set: set(`s${i}`, `Act ${i}`), startMs: at(12 + i), memberIds: ['p1'] }));
     render(<CompareSummary columns={columns} freeTogether={[]} together={together} timeZone={TZ} />);
+    openSummary('Sets together');
     expect(screen.getAllByRole('button', { name: /^Open Act/ })).toHaveLength(3);
     const toggle = screen.getByRole('button', { name: 'Show all 5 sets' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -79,6 +104,7 @@ describe('CompareSummary', () => {
   it('shows no disclosure for a short list', () => {
     const together = [{ set: set('c', 'Cal Set'), startMs: at(22), memberIds: ['p1'] }];
     render(<CompareSummary columns={columns} freeTogether={[]} together={together} timeZone={TZ} />);
+    openSummary('Sets together');
     expect(screen.queryByRole('button', { name: /Show/ })).not.toBeInTheDocument();
   });
 });
