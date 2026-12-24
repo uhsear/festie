@@ -676,10 +676,15 @@ export default function TimelineScreen() {
 
   const handleSetPress = useCallback((set: FestivalSet) => router.push(`/set/${set.id}`), [router]);
 
+  // The search matches only untimed sets on this day: the TBA list is the result, not an empty state.
+  const untimedSearch = searchQuery.trim() !== '' && timedSets.length === 0 && timelessSets.length > 0;
+
   // Shared TBA section, reused as a footer across all three views.
   const tbaSection =
     timelessSets.length > 0 ? (
       <TBASection
+        // defaultExpanded is read at mount only, so such a search remounts the list to open it.
+        key={untimedSearch ? 'search' : 'day'}
         sets={timelessSets}
         stages={stages}
         canPick={canPick}
@@ -800,7 +805,7 @@ export default function TimelineScreen() {
     timelessSets.length > 0 &&
     dayTimesNotOut(currentFestival, festivalDays, allSets.filter((s) => s.dayIndex === selectedDay));
   const emptyScheduleState =
-    emptyReason === 'search' ? (
+    untimedSearch ? null : emptyReason === 'search' ? (
       searchEmptyState
     ) : emptyReason !== 'day' && !dayTimesPending ? (
       filterEmptyState(emptyReason)

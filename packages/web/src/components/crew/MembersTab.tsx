@@ -96,7 +96,7 @@ export default function MembersTab({
                       <span className="min-w-0 line-clamp-2 break-words">{displayName}</span>
                       {m.userId === currentUserId && <span className="shrink-0 font-normal text-text-secondary">(you)</span>}
                     </div>
-                    <MemberDayChips userId={m.userId} name={displayName} days={festivalDays} />
+                    <MemberDayChips userId={m.userId} name={displayName} days={festivalDays} past={readOnly} />
                   </div>
                   {rowIsOwner && (
                     <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs text-text-secondary">

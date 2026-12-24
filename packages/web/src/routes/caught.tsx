@@ -3,11 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { api, fetchWrap, isApiClientError, markCaught } from '@festie/shared/services';
 import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
+import { useFestivalArchivedById } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { FestivalDay, FestivalSet, Stage } from '@festie/shared/types';
 import type { WrapResponse } from '@festie/shared/types';
 import {
   applyCaughtMark,
+  archivedCountLine,
+  archivedMark,
   billedNameSegments,
   buildCaughtChecklist,
   CAUGHT_COPY,
@@ -16,11 +19,9 @@ import {
   checklistCountLine,
   findSetsToAdd,
   formatTime,
-  isWrapUnlocked,
   festivalLoadState,
   isWrapUpcoming,
   lineupFromDays,
-  resolveFestivalTimeZone,
 } from '@festie/shared/utils';
 import { Music } from 'lucide-react';
 import Button from '../components/ui/Button';
@@ -84,6 +85,8 @@ function CaughtSkeleton() {
 
 function CaughtList({ festivalId }: { festivalId: string }) {
   const qc = useQueryClient();
+  // The server refuses marks and ratings once the festival is archived, so the rows become plain text.
+  const archived = useFestivalArchivedById(festivalId);
   const userId = useAuthStore((s) => s.user?.id);
   const { toast, toastError } = useToast();
   const navigate = useNavigate();
@@ -150,7 +153,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
       />
     );
   }
-  if (isLoading || !data || !checklist) {
+  if (isLoading || !data || !checklist || archived === undefined) {
     return (
       <CaughtSkeleton />
     );
@@ -168,7 +171,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
     );
   }
 
-  const countLine = checklistCountLine(checklist.counts);
+  const countLine = archived ? archivedCountLine(checklist) : checklistCountLine(checklist.counts);
   const isEmpty = checklist.days.length === 0;
   // Only several days have something to put beside each other; one day alone would stretch.
   const multiDay = checklist.days.length > 1;
@@ -191,7 +194,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
         </div>
       )}
       {/* The hint and the shortcut describe rows, so they wait for a row. */}
-      {!isEmpty && <p className="text-xs text-text-secondary mt-1">{CAUGHT_COPY.rateHint}</p>}
+      {!isEmpty && !archived && <p className="text-xs text-text-secondary mt-1">{CAUGHT_COPY.rateHint}</p>}
       <span className="sr-only" aria-live="polite">
         {announcement}
       </span>
@@ -199,13 +202,13 @@ function CaughtList({ festivalId }: { festivalId: string }) {
       {isEmpty && (
         <EmptyState
           icon={<Music className="w-9 h-9" aria-hidden="true" />}
-          title="Nothing to check off yet"
-          description="Pick sets from the lineup, or add a set you caught."
+          title={archived ? 'Nothing marked' : 'Nothing to check off yet'}
+          description={archived ? "You didn't pick or mark any sets at this festival." : 'Pick sets from the lineup, or add a set you caught.'}
         />
       )}
 
       {/* Under the count line, as on mobile, so Add never hides below hundreds of rows. */}
-      <AddSet festivalId={festivalId} data={data} onAdd={apply} onlyAction={isEmpty} />
+      {!archived && <AddSet festivalId={festivalId} data={data} onAdd={apply} onlyAction={isEmpty} />}
 
       <div className={cn(multiDay && 'page-panes lg:mt-5')}>
         {checklist.days.map((day) => {
@@ -227,7 +230,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                         <div className="min-w-0 flex-[1_1_10rem]">
                           <div className="break-words [overflow-wrap:anywhere] font-semibold text-text-primary">
                             <BilledName name={row.artist} separator={b2bSeparator} />
-                            {row.added && (
+                            {row.added && !archived && (
                               <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-text-secondary">
                                 Added
                               </span>
@@ -235,8 +238,9 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                           </div>
                           {meta && <div className="text-xs text-text-secondary">{meta}</div>}
                         </div>
-                        {!row.started && <span className="text-xs text-text-secondary">Not played yet</span>}
-                        {row.started && row.added && (
+                        {archived && <span className="text-xs text-text-secondary">{archivedMark(row)}</span>}
+                        {!archived && !row.started && <span className="text-xs text-text-secondary">Not played yet</span>}
+                        {!archived && row.started && row.added && (
                           <Button
                             type="button"
                             variant="ghost"
@@ -251,7 +255,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                             Remove
                           </Button>
                         )}
-                        {row.started && !row.added && (
+                        {!archived && row.started && !row.added && (
                           <SeenToggle
                             name={name}
                             value={row.caught}
@@ -263,7 +267,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                           />
                         )}
                       </div>
-                      {row.started && (row.caught === true || row.added) && (
+                      {!archived && row.started && (row.caught === true || row.added) && (
                         <div className="mt-2">
                           <RatingButtons
                             setId={row.setId}
@@ -357,16 +361,13 @@ function AddSet({
 
   const { sets: results, truncated } = useMemo(() => {
     if (!source) return { sets: [], truncated: false };
-    const excludeIds = new Set([...data.planned, ...(data.caughtExtra ?? [])].map((s) => s.setId));
     return findSetsToAdd({
+      wrap: data,
       lineup: source.lineup,
       days: source.days,
-      excludeIds,
       query,
       stages: source.stages,
       nowMs: Date.now(),
-      timeZone: resolveFestivalTimeZone(data.festival),
-      festivalOver: isWrapUnlocked(data.festival),
     });
   }, [source, data, query]);
 

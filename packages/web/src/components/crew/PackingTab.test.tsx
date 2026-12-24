@@ -131,6 +131,17 @@ describe('PackingTab', () => {
     expect(updatePackingItem).toHaveBeenCalledWith('crew-1', 'p1', { claimed: true });
   });
 
+  it.each([
+    ['saved', () => Promise.resolve()],
+    ['refused', () => Promise.reject(serverError())],
+  ])('a %s claim leaves keyboard focus on the primary action', async (_name, answer) => {
+    updatePackingItem.mockImplementation(answer);
+    setup([item({})]);
+    const button = await screen.findByRole('button', { name: /^I'll bring it/ });
+    fireEvent.click(button);
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.getElementById('packing-primary-p1')));
+  });
+
   it('my claim shows packed and release actions, never struck through', async () => {
     const { container } = setup([item({ claimed: true, brought_by: 'me' })]);
     expect(await screen.findByText("You're bringing it")).toBeTruthy();

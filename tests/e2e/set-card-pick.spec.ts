@@ -24,6 +24,23 @@ test.describe('set card pick control, touch at 390 by 844', () => {
     await expect(card.getByRole('button', { name: /^Must See: Alpha.*Change priority/ })).toBeVisible();
     await expect(card.getByRole('button', { name: /^Maybe: Alpha/ })).toHaveCount(0);
   });
+
+  test('opens the set from the space beside Pick, and Pick itself does not', async ({ app, page }) => {
+    await openSchedule(page, app);
+    const card = page.locator('[data-testid="set-card"][data-artist="Alpha"]');
+    const pick = card.getByRole('button', { name: /^Pick Alpha/ });
+    const sheet = page.getByRole('button', { name: 'Close detail panel' });
+    await pick.tap();
+    await expect(card.getByRole('button', { name: /^Must See: Alpha/ })).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+
+    await page.reload();
+    await pick.scrollIntoViewIfNeeded();
+    const cardBox = (await card.boundingBox())!;
+    const pickBox = (await pick.boundingBox())!;
+    await page.touchscreen.tap(cardBox.x + cardBox.width - 24, pickBox.y + pickBox.height / 2);
+    await expect(sheet).toBeVisible();
+  });
 });
 
 test.describe('set card pick control, keyboard at 1440 by 900', () => {

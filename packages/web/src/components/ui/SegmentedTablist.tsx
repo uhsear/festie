@@ -1,4 +1,6 @@
 import { useRef, type ReactNode } from 'react';
+import { useGlide } from '@/hooks/useGlide';
+import { useHaptics } from '@/hooks/useHaptics';
 import { useRovingTabs } from '@/hooks/useRovingTabs';
 import { cn } from '@/lib/utils';
 
@@ -36,8 +38,11 @@ export default function SegmentedTablist<T extends string>({
 }: SegmentedTablistProps<T>) {
   const ref = useRef<HTMLDivElement>(null);
   useRovingTabs(ref);
+  useGlide(ref, value);
+  const { select } = useHaptics();
   return (
-    <div ref={ref} role="tablist" aria-label={label} className={cn('p-1 border border-border rounded-xl', className)}>
+    <div ref={ref} role="tablist" aria-label={label} className={cn('relative isolate p-1 border border-border rounded-xl', className)}>
+      <span className={cn('glide-thumb', ACTIVE[tone])} aria-hidden="true" />
       {options.map((o) => (
         <button
           key={o.value}
@@ -46,10 +51,16 @@ export default function SegmentedTablist<T extends string>({
           id={`${panelId}-tab-${o.value}`}
           aria-selected={value === o.value}
           aria-controls={panelId}
-          onClick={() => onChange(o.value)}
+          data-glide-on={value === o.value ? '' : undefined}
+          onClick={() => {
+            if (o.value !== value) select();
+            onChange(o.value);
+          }}
           className={cn(
             'min-h-11 rounded-lg text-xs font-medium',
             tabClassName,
+            // After tabClassName: a caller's own transition list must not drop `scale`.
+            'transition-[scale] duration-(--duration-med) motion-reduce:!transition-none ease-(--ease-out) press-scale',
             value === o.value ? ACTIVE[tone] : 'text-text-secondary hover:text-text-primary',
           )}
         >

@@ -25,7 +25,8 @@ interface ScheduleTimelineViewProps {
   controls: ReactElement<ComponentProps<typeof ScheduleControls>>;
   currentFestival: Festival;
   days: { index: number; date: string; label?: string; }[];
-  emptyScheduleState: ReactElement;
+  /** Null when a search matches only untimed sets: `tbaSection` shows them. */
+  emptyScheduleState: ReactElement | null;
   errorScheduleState: ReactElement;
   getMyPick: (setId: string) => Priority | null | undefined;
   hPad: number;
@@ -34,7 +35,7 @@ interface ScheduleTimelineViewProps {
   height: number;
   lineupStandsIn: boolean;
   listBottomPad: number;
-  /** Drawn under the timeline. Without a timeline, `emptyScheduleState` already holds it. */
+  /** Drawn under the timeline and the TBA list, unless `emptyScheduleState` shows and already holds it. */
   otherDayMatches: ReactElement;
   refreshControl: ReactElement;
   resolveStageColor: (stageId: string) => string;
@@ -192,7 +193,7 @@ export default function ScheduleTimelineView({
           emptyScheduleState
         )}
         {tbaSection}
-        {hasTimeline ? <View style={{ paddingHorizontal: hPad }}>{otherDayMatches}</View> : null}
+        {hasTimeline || !emptyScheduleState ? <View style={{ paddingHorizontal: hPad }}>{otherDayMatches}</View> : null}
         {/* The lineup follows the day's own content; a search lists the matching acts here too. */}
         {lineup}
       </ScrollView>

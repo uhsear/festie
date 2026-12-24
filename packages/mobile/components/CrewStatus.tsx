@@ -276,7 +276,6 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
             onPress={() => setShowPresets(true)}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="Share your status"
           >
             <Text style={styles.headerButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{mine ? 'Update mine' : 'Share status'}</Text>
           </AppPressable>

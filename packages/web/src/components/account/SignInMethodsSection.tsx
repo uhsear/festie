@@ -13,6 +13,7 @@ import type { ProviderCredentialBody, ProviderName } from '@festie/shared/types'
 import { useToast } from '../../lib/toastContext';
 import { useIdentities } from '../../hooks/useIdentities';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
+import { useHaptics } from '../../hooks/useHaptics';
 import { SHARING_STATUS_KEY, useDiscordSharing } from '../../hooks/useDiscordSharing';
 import { startDiscordLink } from '../../lib/discord';
 import ProviderButtons from '../auth/ProviderButtons';
@@ -32,6 +33,7 @@ export default function SignInMethodsSection() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const offlineMode = useUIStore((s) => s.offlineMode);
+  const { select, error: errorBuzz } = useHaptics();
   const { data, refetch, isError } = useIdentities();
   const { data: cfg } = useQuery({ queryKey: ['auth', 'providers'], queryFn: getProviders, staleTime: 5 * 60_000 });
   const identities = data?.identities ?? [];
@@ -99,9 +101,11 @@ export default function SignInMethodsSection() {
   };
 
   const toggleSharing = async (next: boolean) => {
+    select();
     try {
       await sharing.setEnabled(next);
     } catch (err) {
+      errorBuzz();
       toast(mapErrorToUserMessage(err, DISCORD_COPY.shareSaveFailed), 'error');
     }
   };
@@ -195,10 +199,10 @@ export default function SignInMethodsSection() {
           ) : (
             <Switch
               checked={sharing.query.data?.enabled === true}
-              onChange={(next) => void toggleSharing(next)}
+              onChange={toggleSharing}
               labelledBy="discord-share-label"
               describedBy="discord-share-help"
-              disabled={offlineMode || busy || sharing.saving || sharing.query.data === undefined}
+              disabled={offlineMode || busy || sharing.query.data === undefined}
             />
           )}
         </div>

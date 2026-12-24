@@ -292,6 +292,13 @@ describe('DetailPanel', () => {
       document.body.innerHTML = '';
     });
 
+    it('eases the press of the Share and Close buttons both ways', () => {
+      render(<DetailPanel {...defaultProps} />);
+      for (const name of ['Share this set', 'Close detail panel']) {
+        expect(screen.getByRole('button', { name }).className).toMatch(/transition-\[[^\]]*scale[^\]]*\]/);
+      }
+    });
+
     it('focuses the close button on open and returns focus to the opener on close', () => {
       const opener = document.createElement('button');
       document.body.appendChild(opener);

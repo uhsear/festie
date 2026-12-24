@@ -230,48 +230,41 @@ describe('findSetsToAdd', () => {
     mk('future', '22:00', '23:00', 1, { artist: 'Alpha Future' }),
     mk('duo', '11:00', '12:00', 0, { artist: 'Duo', artists: [{ name: 'Zed' }, { name: 'Quin' }] as never }),
   ];
-  const findFull = (query: string, exclude: string[] = [], extra: object = {}) =>
-    findSetsToAdd({
-      lineup,
-      days,
-      excludeIds: new Set(exclude),
-      query,
-      stages,
-      nowMs: NOW,
-      timeZone: TZ,
-      festivalOver: false,
-      ...extra,
-    });
-  const find = (query: string, exclude: string[] = [], extra: object = {}) => findFull(query, exclude, extra).sets;
+  const findFull = (query: string, extra: Partial<Parameters<typeof findSetsToAdd>[0]> = {}) =>
+    findSetsToAdd({ wrap: wr(), lineup, days, query, stages, nowMs: NOW, ...extra });
+  const find = (...args: Parameters<typeof findFull>) => findFull(...args).sets;
   it('caps results at ADD_SET_LIMIT', () => {
     const many = Array.from({ length: ADD_SET_LIMIT + 5 }, (_, i) => mk(`a${i}`, '12:00', '13:00'));
-    expect(find('a', [], { lineup: many })).toHaveLength(ADD_SET_LIMIT);
+    expect(find('a', { lineup: many })).toHaveLength(ADD_SET_LIMIT);
   });
   it('flags truncated only when a match was cut', () => {
     const mkMany = (n: number) => Array.from({ length: n }, (_, i) => mk(`a${i}`, '12:00', '13:00'));
-    expect(findFull('a', [], { lineup: mkMany(ADD_SET_LIMIT) }).truncated).toBe(false);
-    expect(findFull('a', [], { lineup: mkMany(ADD_SET_LIMIT + 1) }).truncated).toBe(true);
+    expect(findFull('a', { lineup: mkMany(ADD_SET_LIMIT) }).truncated).toBe(false);
+    expect(findFull('a', { lineup: mkMany(ADD_SET_LIMIT + 1) }).truncated).toBe(true);
   });
   it('returns [] for a blank query', () => {
     expect(find('   ')).toEqual([]);
   });
   it('excludes picks and added sets, and future sets', () => {
-    expect(find('alpha', ['alpha'])).toEqual([]);
-    expect(find('alpha').map((s) => s.id)).toEqual(['alpha']);
+    expect(find('alpha', { wrap: wr({ planned: [pl({ setId: 'alpha' })] }) })).toEqual([]);
+    expect(find('alpha', { wrap: wr({ caughtExtra: [ex({ setId: 'alpha' })] }) })).toEqual([]);
+    expect(find('alpha', { wrap: wr({ caughtExtra: undefined }) }).map((s) => s.id)).toEqual(['alpha']);
   });
   it('matches a B2B member and a stage name', () => {
     expect(find('quin').map((s) => s.id)).toEqual(['duo']);
     expect(find('main').map((s) => s.id)).toEqual(['duo', 'alpha', 'beta']);
   });
   it('respects limit', () => {
-    expect(find('main', [], { limit: 1 })).toHaveLength(1);
+    expect(find('main', { limit: 1 })).toHaveLength(1);
   });
   it('keeps TBA sets only once the festival is over', () => {
     const tba = mk('tba', '', '', 0, { artist: 'Tba Act' });
-    const run = (over: boolean) =>
-      findSetsToAdd({ lineup: [tba], days, excludeIds: new Set(), query: 'tba', stages, nowMs: NOW, festivalOver: over }).sets;
-    expect(run(false)).toEqual([]);
-    expect(run(true)).toHaveLength(1);
+    expect(find('tba', { lineup: [tba], nowMs: NOW })).toEqual([]);
+    expect(find('tba', { lineup: [tba], nowMs: afterAll })).toHaveLength(1);
+  });
+  it('reads start times in the festival zone', () => {
+    // It is 20:30 in LA. Read as UTC, 22:00 on this day would already have passed.
+    expect(find('late', { lineup: [mk('late', '22:00', '23:00')] })).toEqual([]);
   });
 });
 

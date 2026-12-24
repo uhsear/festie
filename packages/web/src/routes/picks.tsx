@@ -5,7 +5,7 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useFestivalStore, useAuthStore, selectMyPicks } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
-import { useActiveCrew, usePicksPlan } from '@festie/shared/hooks';
+import { useActiveCrew, useFestivalReadOnly, usePicksPlan } from '@festie/shared/hooks';
 import type { Priority } from '@festie/shared/types';
 import { COPY } from '@festie/shared/constants';
 import { festivalLoadState, buildClashMarks, buildMyDayByDay, buildPlanList, filterPickMap, filterPlanListItems, isSetScheduled, resolveFestivalTimeZone } from '@festie/shared/utils';
@@ -161,6 +161,8 @@ function PicksViewInner() {
   const sets = useFestivalStore((state) => state.sets);
   const days = useFestivalStore((state) => state.days);
   const stages = useFestivalStore((state) => state.stages);
+  const readOnly = useFestivalReadOnly();
+  const emptyTitle = readOnly ? 'You had no picks here' : 'No picks yet';
   const setDetailSet = useUIStore((state) => state.setDetailSet);
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
   const isLoading = useFestivalStore((s) => s.isLoading);
@@ -331,8 +333,12 @@ function PicksViewInner() {
         <OfflineReadinessCard festivalId={currentFestival.id} className="mb-3" />
         <EmptyState
           illustration="picks"
-          title="No picks yet"
-          description="Tap Must See, Want to See or Maybe on any set to start your plan. Your first pick joins the festival."
+          title={emptyTitle}
+          description={
+            readOnly
+              ? undefined
+              : 'Tap Must See, Want to See or Maybe on any set to start your plan. Your first pick joins the festival.'
+          }
           cta={{ label: 'Browse the lineup', onClick: () => navigate({ to: '/cards' }) }}
         />
       </div>
@@ -525,8 +531,8 @@ function PicksViewInner() {
           <EmptyState
             // Guests have cards above this one, so a picture would push the button off a phone screen.
             illustration={user ? 'picks' : undefined}
-            title="No picks yet"
-            description="Browse the lineup and tap the sets you want to see."
+            title={emptyTitle}
+            description={readOnly ? undefined : 'Browse the lineup and tap the sets you want to see.'}
             cta={{ label: 'Browse the lineup', onClick: () => navigate({ to: '/cards' }) }}
           />
           </div>

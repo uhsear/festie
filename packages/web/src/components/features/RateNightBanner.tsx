@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { buttonClasses } from '../ui/Button';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { fetchWrap } from '@festie/shared/services';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { WrapResponse } from '@festie/shared/types';
@@ -13,14 +14,16 @@ export default function RateNightBanner() {
   const days = useFestivalStore((s) => s.days);
   const phase = festivalPhase(festival, days);
   const festivalId = festival?.id;
+  const readOnly = useFestivalReadOnly();
+  const eligible = !!user && !readOnly && (phase === 'live' || phase === 'post');
 
   const { data } = useQuery<WrapResponse>({
     queryKey: ['wrap', festivalId],
     queryFn: () => fetchWrap(festivalId!),
-    enabled: !!festivalId && !!user && (phase === 'live' || phase === 'post'),
+    enabled: !!festivalId && eligible,
   });
 
-  if (!festivalId || !data || (phase !== 'live' && phase !== 'post')) return null;
+  if (!festivalId || !data || !eligible) return null;
   const count = selectSetsToRate(data.planned, data.festival).length;
   if (count === 0) return null;
 

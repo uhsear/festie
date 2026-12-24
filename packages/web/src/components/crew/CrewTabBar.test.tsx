@@ -2,6 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import CrewTabBar from './CrewTabBar';
 
+const select = vi.hoisted(() => vi.fn());
+vi.mock('@/hooks/useHaptics', () => ({ useHaptics: () => ({ select }) }));
+
 describe('CrewTabBar', () => {
   it('renders Find, Members, Plan, Money in order', () => {
     render(<CrewTabBar activeTab="find" onTabChange={() => {}} />);
@@ -34,6 +37,21 @@ describe('CrewTabBar', () => {
     expect(money).toHaveClass('text-accent-aqua', 'transition-[scale]', 'motion-reduce:!transition-none');
     expect(money).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByRole('tab', { name: 'Find' })).not.toHaveClass('text-accent-aqua');
+  });
+
+  it('buzzes once for a new tab, also when it is pressed again before it opens, and moves the mark at once', () => {
+    select.mockClear();
+    render(<CrewTabBar activeTab="find" onTabChange={() => {}} />);
+    const find = screen.getByRole('tab', { name: 'Find' });
+    const money = screen.getByRole('tab', { name: 'Money' });
+    expect(find).toHaveAttribute('data-glide-on');
+    fireEvent.click(find);
+    expect(select).not.toHaveBeenCalled();
+    fireEvent.click(money);
+    expect(money).toHaveAttribute('data-glide-on');
+    expect(find).not.toHaveAttribute('data-glide-on');
+    fireEvent.click(money);
+    expect(select).toHaveBeenCalledTimes(1);
   });
 });
 

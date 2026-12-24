@@ -10,6 +10,7 @@ import { Globe, ExternalLink } from 'lucide-react';
 import { useToast } from '../../lib/toastContext';
 import { SHARING_STATUS_KEY } from '../../hooks/useDiscordSharing';
 import { useSharingStatus } from '../../hooks/useSharingStatus';
+import { useHaptics } from '../../hooks/useHaptics';
 import Button, { buttonClasses } from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Switch from '../ui/Switch';
@@ -23,7 +24,7 @@ export default function PublicScheduleSection() {
   const user = useAuthStore((s) => s.user);
   const setPublicSchedule = useAuthStore((s) => s.setPublicSchedule);
   const offlineMode = useUIStore((s) => s.offlineMode);
-  const [saving, setSaving] = useState(false);
+  const { select, error: errorBuzz } = useHaptics();
   const [copied, setCopied] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -37,15 +38,14 @@ export default function PublicScheduleSection() {
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const toggle = async (next: boolean) => {
-    setSaving(true);
+    select();
     try {
       await setPublicSchedule(next);
       void queryClient.invalidateQueries({ queryKey: SHARING_STATUS_KEY });
       toast(next ? ACCOUNT_COPY.publicScheduleOn : ACCOUNT_COPY.publicScheduleOff, 'success');
     } catch (err) {
+      errorBuzz();
       toast(mapErrorToUserMessage(err, PRIVACY_COPY.publicPage.updateFailed), 'error');
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -98,7 +98,7 @@ export default function PublicScheduleSection() {
           onChange={toggle}
           label={PRIVACY_COPY.publicPage.label}
           describedBy={offlineMode ? `public-schedule-hint ${ACCOUNT_COPY.offlineNoteId}` : 'public-schedule-hint'}
-          disabled={saving || offlineMode}
+          disabled={offlineMode}
         />
       </div>
       {on && (

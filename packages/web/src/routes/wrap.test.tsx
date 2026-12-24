@@ -158,6 +158,15 @@ describe('WrapPage', () => {
     expect(screen.getByRole('link', { name: 'Rate your night' }).getAttribute('href')).toBe('/rate?festival=past1');
   });
 
+  it.each([true, undefined])('asks for no ratings when archived is %s, but keeps the What you caught link', async (archived) => {
+    mocks.archived = archived;
+    mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
+    mocks.toRate = [{ setId: 'a' }];
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'What you caught' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Rate your night' })).toBeNull();
+  });
+
   it('links the What you caught list and repeats no card number under the cards', async () => {
     mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
     renderPage();
@@ -193,6 +202,14 @@ describe('WrapPage', () => {
     renderPage();
     await screen.findByRole('tablist', { name: 'Wrap view' });
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Mine', 'Crew']);
+  });
+
+  it('keeps the press feedback of the shared tab strip, with no colour fade', async () => {
+    renderPage();
+    for (const tab of await screen.findAllByRole('tab')) {
+      expect(tab).toHaveClass('press-scale', 'transition-[scale]');
+      expect(tab).not.toHaveClass('transition-colors');
+    }
   });
 
   it('shows one invite card, not a hero of zeros and two non-results, for a crew of one', async () => {
@@ -253,6 +270,17 @@ describe('WrapPage', () => {
       expect(screen.getByRole('link', { name: 'Add an expense' }).getAttribute('href')).toBe('/crew?tab=money');
       expect(screen.queryByText('Rate more sets together')).toBeNull();
       expect(screen.queryByText('No expenses yet')).toBeNull();
+    });
+
+    it('offers nothing to add in the empty card of an archived crew', async () => {
+      mocks.archived = true;
+      mocks.get.mockResolvedValue({ ...response, crew: { id: 'c1', name: 'Squad' }, wrap: emptyWrap });
+      renderPage();
+      fireEvent.click((await screen.findAllByRole('tab'))[1]!);
+      const card = within(await screen.findByTestId('crew-wrap-empty'));
+      expect(card.getByText('Your Crew Wrap is empty')).toBeTruthy();
+      expect(card.getByText('Nobody in this crew rated a set or added an expense.')).toBeTruthy();
+      expect(card.queryByRole('link')).toBeNull();
     });
 
     it('shows only the superlatives that have data', async () => {

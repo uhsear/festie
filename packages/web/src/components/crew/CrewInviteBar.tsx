@@ -6,6 +6,7 @@ import { buildJoinUrl, crewCopy, formatInviteExpiry, inviteShareMessage } from '
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Switch from '../ui/Switch';
+import { useHaptics } from '../../hooks/useHaptics';
 import { useToast } from '../../lib/toastContext';
 
 // Lazy: keeps qrcode.react out of the crew route chunk until someone opens the QR.
@@ -26,8 +27,8 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
   const { toast, toastError } = useToast();
   const regenerateInvite = useCrewStore((s) => s.regenerateInvite);
   const setCrewLocked = useCrewStore((s) => s.setCrewLocked);
+  const { select, error: errorBuzz } = useHaptics();
   const inviteLocked = useCrewStore((s) => s.activeCrew?.id === crewId && !!s.activeCrew.inviteLocked);
-  const [lockBusy, setLockBusy] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [regenBusy, setRegenBusy] = useState(false);
   const [confirmRegen, setConfirmRegen] = useState(false);
@@ -89,18 +90,16 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
 
   const handleLockChange = useCallback(
     async (next: boolean) => {
-      if (lockBusy) return;
-      setLockBusy(true);
+      select();
       try {
         await setCrewLocked(crewId, next);
         toast(next ? COPY.crewLock.locked : COPY.crewLock.unlocked, 'success');
       } catch (e) {
+        errorBuzz();
         toastError(e, COPY.crewLock.failed);
-      } finally {
-        setLockBusy(false);
       }
     },
-    [crewId, lockBusy, setCrewLocked, toast, toastError],
+    [crewId, errorBuzz, select, setCrewLocked, toast, toastError],
   );
 
   return (
@@ -159,10 +158,11 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
             <p className="text-xs text-text-muted">{inviteLocked ? COPY.crewLock.hintOn : COPY.crewLock.hintOff}</p>
           </div>
           <Switch
+            // A save still in flight for one crew must not move the next crew's knob.
+            key={crewId}
             checked={inviteLocked}
             onChange={handleLockChange}
             label={COPY.crewLock.label}
-            disabled={lockBusy}
             data-testid="crew-lock-switch"
           />
         </div>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Checkbox from '../components/ui/Checkbox';
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { selectMyPicks, useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { fetchSharedPicks } from '@festie/shared/services';
 import {
@@ -162,6 +163,7 @@ function FriendPicksInner() {
   const currentFestivalId = useFestivalStore((s) => s.currentFestivalId);
   const currentProfile = useFestivalStore((s) => s.currentProfile);
   const myPicks = useFestivalStore(selectMyPicks) ?? undefined;
+  const readOnly = useFestivalReadOnly();
   // On a hard load the festival list is still empty, so a null current festival is not yet a real choice.
   const festivalsPending = useFestivalStore((s) => s.isLoading || (s.festivals.length === 0 && !s.error));
   const ref = parseSharedPicksRef(search.from);
@@ -209,8 +211,8 @@ function FriendPicksInner() {
   const { username, festivalName } = payload;
   // No festival selected counts as another festival, as on mobile, so Switch is offered.
   const otherFestival = currentFestivalId !== payload.festivalId && !(currentFestivalId === null && festivalsPending);
-  const notJoined = !otherFestival && !!user && !currentProfile;
-  const canTick = !!user && !!currentProfile && mine !== undefined;
+  const notJoined = !otherFestival && !!user && !currentProfile && !readOnly;
+  const canTick = !!user && !!currentProfile && mine !== undefined && !readOnly;
   const addableCount = comparison.days.flatMap((d) => d.rows).filter((r) => r.addable).length;
   const plan = planSharedPicksAdd(comparison, ticked);
 

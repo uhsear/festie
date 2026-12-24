@@ -66,7 +66,7 @@ const DRAG_CLOSE_TOP = 0.75;
 
 // Share and Close float over the sheet corner; IconButton owns the 44px target, label and focus ring.
 const overlayButtonClass =
-  'transition-[background-color,color,border-color] duration-(--duration-med) ease-(--ease-standard) absolute top-4 rounded-full bg-bg-card border border-border-light text-text-secondary hover:bg-accent-aqua hover:text-[var(--text-on-light-accent)] hover:border-accent-aqua focus-visible:border-accent-aqua z-10';
+  'transition-[background-color,color,border-color,scale] duration-(--duration-med) ease-(--ease-standard) absolute top-4 rounded-full bg-bg-card border border-border-light text-text-secondary hover:bg-accent-aqua hover:text-[var(--text-on-light-accent)] hover:border-accent-aqua focus-visible:border-accent-aqua z-10';
 
 /**
  * Everything inside the panel. Keyed by set id, so each set starts with its own notes, player and scroll position.

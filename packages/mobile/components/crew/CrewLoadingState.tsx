@@ -25,7 +25,7 @@ export default function CrewLoadingState({
       accessibilityLabel="Loading your crews"
     >
       <View style={styles.skeletonList}>
-        {/* faces row, check-in, Home Base */}
+        {/* faces row, live location, Beacon */}
         <Skeleton height={80} />
         <Skeleton height={56} card />
         <Skeleton height={96} card />

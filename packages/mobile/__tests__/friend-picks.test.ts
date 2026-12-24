@@ -28,6 +28,16 @@ describe('T38 mobile friend picks', () => {
   });
 });
 
+describe('friend picks on an archived festival', () => {
+  it('offers no tick box or Add, because the server refuses the picks', () => {
+    expect(screen).toContain('const canAdd = !!user && !!currentProfile && !!mine && !readOnly;');
+    expect(screen).toContain('const readOnly = useFestivalReadOnly();');
+  });
+  it('does not ask a viewer without a profile to join, because the server refuses that too', () => {
+    expect(screen).toMatch(/\) : !currentProfile && !readOnly \? \(\s*<View style=\{styles\.banner\}>/);
+  });
+});
+
 describe('friend picks parity (F16)', () => {
   it('sends sign-in back to the shared link and waits for the festival list', () => {
     expect(screen).toContain("setReturnTo(`/friend-picks?from=");
