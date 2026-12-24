@@ -65,7 +65,7 @@ export default function CrewMyDays({ crewId, myUserId, days, columnWidth }: Crew
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
+      <Text style={styles.title} accessibilityRole="header">
         Which days are you going?
       </Text>
       {days.map((day, dayIndex) => {

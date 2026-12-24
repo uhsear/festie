@@ -6,12 +6,9 @@ import { join } from 'node:path';
 const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
 
 const GROUPS: [string, string][] = [
-  ['app/settings/[section].tsx', 'ACCOUNT_COPY.themeTitle'],
-  ['app/crew-compare.tsx', '>Day</Text>'],
   ['components/picks/PicksControlsRow.tsx', 'Group picks by'],
   ['components/picks/PicksOrderRow.tsx', 'Order sets'],
   ['components/schedule/ScheduleControls.tsx', 'DISCOVER_COPY.genres.groupA11y'],
-  ['components/TimelineView.tsx', 'COPY.grid.stagesLabel'],
   ['components/SegmentedControl.tsx', '{accessibilityLabel}'],
   ['components/RatingButtons.tsx', '{groupLabel}'],
 ];
@@ -23,6 +20,16 @@ describe('control group headings', () => {
     expect(src).toMatch(/accessibilityRole="header"/);
     expect(src).toMatch(/typeStyle\('caption', 600\)/);
     expect(src).toMatch(/text\.secondary/);
+  });
+
+  it('the theme options print a visible header-role heading, drawn by SectionLabel like every settings group', () => {
+    expect(read('app/settings/[section].tsx')).toMatch(
+      /<SectionLabel>\{ACCOUNT_COPY\.themeTitle\}<\/SectionLabel>\s*<View style=\{styles\.card\} accessibilityRole="radiogroup">/,
+    );
+    const label = read('components/SectionLabel.tsx');
+    expect(label).toMatch(/accessibilityRole="header"/);
+    expect(label).toMatch(/typeStyle\('caption'\)/);
+    expect(label).toMatch(/text\.secondary/);
   });
 
   it('SegmentedControl and RatingButtons take showHeading, default true', () => {
@@ -39,6 +46,12 @@ describe('control group headings', () => {
 
   it('the Lineup view switch has no heading, because Cards, Timeline and Grid name it', () => {
     expect(read('components/schedule/ScheduleViewSwitcher.tsx')).toMatch(/<SegmentedControl[^>]*>[^>]*showHeading=\{false\}/);
+  });
+
+  it('the Timeline stage dots have no heading, because the stage name beside them is one', () => {
+    const src = read('components/TimelineView.tsx');
+    expect(src).not.toContain('COPY.grid.stagesLabel');
+    expect(src).toMatch(/style=\{\[styles\.stageHeaderText, [^>]*accessibilityRole="header"/);
   });
 
   it('the Lineup Group by chips print their visible header-role heading', () => {

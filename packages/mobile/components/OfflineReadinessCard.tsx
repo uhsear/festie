@@ -20,6 +20,8 @@ interface Props {
   festivalId: string;
   /** Spacing from the screen, applied only when something is drawn. */
   style?: StyleProp<ViewStyle>;
+  /** For a page that has its own delete row, which asks first. */
+  hideDeleteMap?: boolean;
 }
 
 // R18: Animated aqua dot for the active/syncing state.
@@ -150,7 +152,7 @@ function StepRow({
  * the status chips. Once the festival is over or archived, the card is gone:
  * a signed-in person deletes a saved map from the More tab.
  */
-export default function OfflineReadinessCard({ festivalId, style }: Props) {
+export default function OfflineReadinessCard({ festivalId, style, hideDeleteMap }: Props) {
   const t = useTokens();
   const styles = useCardStyles();
   const {
@@ -257,7 +259,7 @@ export default function OfflineReadinessCard({ festivalId, style }: Props) {
             ))}
           </View>
           {siteplanNeedsConnection ? <Text style={styles.siteplanNote}>{OFFLINE_MAP_COPY.siteplanNeedsConnection}</Text> : null}
-          {deleteMapButton}
+          {hideDeleteMap ? null : deleteMapButton}
         </>
       ) : null}
     </View>
@@ -269,7 +271,7 @@ const useCardStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     padding: t.spacing[4],
   },
   header: {

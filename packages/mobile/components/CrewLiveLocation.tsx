@@ -31,7 +31,8 @@ import {
   resolveFestivalTimeZone,
   type LiveShareOption,
 } from '@festie/shared/utils';
-import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { useTokens, makeStyles, typeStyle, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { stackedRowStyles } from './account/styles';
 import AppSwitch from './AppSwitch';
 import Button from './Button';
 import LiveShareBanner from './LiveShareBanner';
@@ -46,6 +47,7 @@ interface CrewLiveLocationProps {
 export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
   const t = useTokens();
   const styles = useStyles();
+  const large = useLargeText();
   const haptics = useHaptics();
 
   const shareIntent = useLiveLocationStore((s) => s.shareIntent);
@@ -214,15 +216,18 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.row}>
-        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Ionicons name="navigate-circle-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
-        </View>
-        <View style={styles.rowBody}>
+      <View style={[styles.row, large && styles.rowStacked]}>
+        {large ? null : (
+          <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Ionicons name="navigate-circle-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
+          </View>
+        )}
+        <View style={[styles.rowBody, large && styles.rowBodyStacked]}>
           <Text style={styles.rowTitle}>{LIVE_SHARE_COPY.title}</Text>
           <Text style={styles.rowSub}>{lowPowerMode ? LOW_POWER_COPY.livePaused : LIVE_SHARE_COPY.ruleNative}</Text>
         </View>
         <AppSwitch
+          style={large && styles.switchStacked}
           value={sharing || choosing}
           onValueChange={onToggle}
           disabled={busy || lowPowerMode}
@@ -277,12 +282,13 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
             </>
           ) : (
             <>
-              <View style={styles.batteryRow}>
-                <View style={styles.rowBody}>
+              <View style={[styles.batteryRow, large && styles.rowStacked]}>
+                <View style={[styles.rowBody, large && styles.rowBodyStacked]}>
                   <Text style={styles.rowTitle}>{LIVE_SHARE_COPY.battery}</Text>
                   <Text style={styles.rowSub}>{LIVE_SHARE_COPY.batteryHint}</Text>
                 </View>
                 <AppSwitch
+                  style={large && styles.switchStacked}
                   value={shareBattery}
                   onValueChange={setShareBattery}
                   accessibilityRole="switch"
@@ -291,12 +297,13 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
                 />
               </View>
               {BACKGROUND_SHARE_AVAILABLE && (
-                <View style={styles.batteryRow}>
-                  <View style={styles.rowBody}>
+                <View style={[styles.batteryRow, large && styles.rowStacked]}>
+                  <View style={[styles.rowBody, large && styles.rowBodyStacked]}>
                     <Text style={styles.rowTitle}>{LIVE_SHARE_COPY.keepLocked}</Text>
                     <Text style={styles.rowSub}>{LIVE_SHARE_COPY.keepLockedHint}</Text>
                   </View>
                   <AppSwitch
+                    style={large && styles.switchStacked}
                     value={keepLocked}
                     onValueChange={setKeepLocked}
                     accessibilityRole="switch"
@@ -361,8 +368,9 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
+  ...stackedRowStyles,
   rowIcon: {
     width: 28,
     alignItems: 'center',

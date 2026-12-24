@@ -10,7 +10,6 @@ import {
   type HostInstance,
   type ScrollViewInstance,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import AppPressable from '../components/AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, GUEST_LEGAL_COPY } from '@festie/shared/constants';
@@ -18,7 +17,6 @@ import { FESTIE_ORIGIN } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { alertLinkFailed, openPage } from '../components/GuestLegalFooter';
-import ScreenHeader from '../components/ScreenHeader';
 
 /**
  * Privacy Policy screen — a self-contained native mirror of the canonical
@@ -675,7 +673,6 @@ export default function PrivacyScreen() {
   const headingRefs = useRef<Record<number, HostInstance | null>>({});
   const tocTop = useRef(0);
   const tocHeadingRef = useRef<HostInstance | null>(null);
-  const router = useRouter();
 
   const backToContents = () => {
     scrollRef.current?.scrollTo({ y: tocTop.current });
@@ -693,13 +690,6 @@ export default function PrivacyScreen() {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader
-        title={ACCOUNT_COPY.privacyTitle}
-        // On a small phone in large text one line would cut it.
-        titleLines={2}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-      />
-
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}

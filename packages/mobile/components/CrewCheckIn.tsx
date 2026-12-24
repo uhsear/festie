@@ -183,7 +183,7 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[2] },
   title: { ...typeStyle('label', 700), color: t.colors.text.primary, flex: 1 },

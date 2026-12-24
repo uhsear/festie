@@ -470,7 +470,7 @@ describe('NotificationSection preferences', () => {
 
   it('says the lineup and reform toggles cover email as well as push', () => {
     render(<NotificationSection />);
-    expect(screen.getAllByText('Push and email')).toHaveLength(2);
+    expect(screen.getAllByText('Also by email')).toHaveLength(2);
     expect(screen.getByText('Rate your sets and Wrap')).toBeInTheDocument();
   });
 

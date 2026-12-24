@@ -54,6 +54,26 @@ describe('wrap and rate design sweep round 2 source guards', () => {
     expect(wrap).toContain('allSorted.slice(0, RATED_PREVIEW_ROWS)');
   });
 
+  it('a rated set is one full-size button that speaks its rating and stage', () => {
+    const list = wrap.slice(wrap.indexOf('allSorted.slice(0, RATED_PREVIEW_ROWS)'), wrap.indexOf('allSorted.length > RATED_PREVIEW_ROWS'));
+    expect(list).toMatch(/<ArtistNameRow\s[^]*<RatingTag rating=\{s\.rating\} compact \/>[^]*name="chevron-forward"[^]*<\/ArtistNameRow>/);
+    expect(list).toContain("detail={[RATING_LABEL[s.rating] ?? `${s.rating}/5`, s.stageName].filter(Boolean).join(', ')}");
+    // The crew's loved sets use the same row.
+    expect(wrap.match(/<ArtistNameRow\b/g)).toHaveLength(2);
+    expect(wrap.match(/style=\{\[styles\.allRow, i === shown\.length - 1 && styles\.allRowLast\]\}/g)).toHaveLength(2);
+    expect(wrap).toMatch(/ {2}allRow: \{[^}]*minHeight: 44,/);
+    expect(wrap).not.toContain('ArtistNameButton');
+  });
+
+  it('leaves the left edge of the card pager to the iOS back swipe, over the cards only', () => {
+    const block = wrap.slice(wrap.indexOf('<View style={styles.posterBlock}>'), wrap.indexOf('styles.dots, styles.posterInset'));
+    // A later sibling of the pager, so a touch there never reaches it.
+    expect(block).toMatch(/<\/View>\s*\)\}\s*\/>[^]*\{Platform\.OS === 'ios' \? \(\s*<View\s+style=\{styles\.backSwipeEdge\}\s+collapsable=\{false\}\s+accessibilityElementsHidden/);
+    expect(wrap).toContain("backSwipeEdge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 20 }");
+    // The strip relies on the full-screen back gesture that iOS 26 turns on by default.
+    expect(wrap).not.toContain('fullScreenGestureEnabled');
+  });
+
   it('crew superlatives wrap instead of truncating', () => {
     expect(wrap).not.toMatch(/styles\.superValue\} numberOfLines/);
     expect(wrap).toContain('overlapText(wrap.topOverlap)');

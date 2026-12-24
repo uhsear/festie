@@ -72,6 +72,7 @@ vi.mock('@festie/shared/hooks', () => ({
 vi.mock('../hooks/useTokens', () => ({
   MAX_FONT_SCALE: 1,
   makeStyles: () => () => mocks.token,
+  typeScaleCap: () => 1,
   typeStyle: () => ({}),
   useTokens: () => mocks.token,
 }));

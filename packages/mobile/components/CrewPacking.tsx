@@ -456,7 +456,7 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.light,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   // R20 long-press affordance: a coral-tinted dim surfaces the destructive
   // intent while the row is held (no transform/spring — reduce-motion-safe).
@@ -469,7 +469,8 @@ const useStyles = makeStyles((t) => ({
     height: 24,
     borderRadius: t.radii.sm,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    // The row behind it has the same fill in Light, so the border carries the box.
+    borderColor: t.colors.border.input,
     backgroundColor: t.colors.bg.input,
     alignItems: 'center',
     justifyContent: 'center',

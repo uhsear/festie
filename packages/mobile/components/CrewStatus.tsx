@@ -6,6 +6,7 @@ import { useCrewStore, useFestivalDataStore, useUIStore } from '@festie/shared/s
 import { useAutoArrive, useFestival, useFestivalReadOnly } from '@festie/shared/hooks';
 import {
   CREW_STATUS_PRESETS,
+  NO_STATUS_LINE,
   arrivedMessage,
   crewStatusLabel,
   formatStaleness,
@@ -27,6 +28,7 @@ import Button from './Button';
 import SectionLabel from './SectionLabel';
 import TextField from './TextField';
 import CrewFormSheet from './crew/CrewFormSheet';
+import { useStyles as useCrewStyles } from './crew/styles';
 import { crewFormStyles } from './crew/formStyles';
 
 interface CrewStatusProps {
@@ -65,6 +67,7 @@ const statusIcon = (status: string | null): keyof typeof Ionicons.glyphMap =>
 export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
   const t = useTokens();
   const styles = useStyles();
+  const crewStyles = useCrewStyles();
   const haptics = useHaptics();
   const readOnly = useFestivalReadOnly();
 
@@ -271,8 +274,8 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <SectionLabel style={styles.headerLabel}>Crew status</SectionLabel>
+      <View style={[styles.header, readOnly && crewStyles.sectionLabelAlone]}>
+        <SectionLabel style={crewStyles.sectionLabelFlush}>Crew status</SectionLabel>
         {!readOnly ? (
           <Button variant="secondary" size="sm" label={mine ? 'Update mine' : 'Share status'} onPress={() => setShowPresets(true)} />
         ) : null}
@@ -479,7 +482,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
           })}
         </View>
       ) : (
-        <Text style={styles.emptyText}>No one has shared a status yet</Text>
+        <Text style={styles.emptyText}>{NO_STATUS_LINE}</Text>
       )}
     </View>
   );
@@ -494,8 +497,6 @@ const useStyles = makeStyles((t) => ({
     flexWrap: 'wrap',
     rowGap: t.spacing[2],
   },
-  // No margins: the label shares its centre line with the button, and the container has a gap.
-  headerLabel: { marginTop: 0, marginBottom: 0 },
   banner: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
@@ -585,7 +586,7 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     // R2 hairline: neutral white 0.08 separator (was border.light 0.1).
     borderColor: t.colors.glass.border,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   statusRowIcon: {
     marginTop: 1,

@@ -8,7 +8,7 @@ describe('CrewStatus with no statuses', () => {
   const src = read('CrewStatus.tsx');
 
   it('shows one line, without avatars, a member count or the staleness note', () => {
-    expect(src).toContain('<Text style={styles.emptyText}>No one has shared a status yet</Text>');
+    expect(src).toContain('<Text style={styles.emptyText}>{NO_STATUS_LINE}</Text>');
     expect(src).not.toContain('Avatar');
     expect(src).toContain('{activeStatuses.length > 0 ? <Text style={styles.banner}>{CREW_STATUS_HONESTY}</Text> : null}');
   });

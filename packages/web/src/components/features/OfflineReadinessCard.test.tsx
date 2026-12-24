@@ -54,6 +54,13 @@ describe('OfflineReadinessCard', () => {
     expect(screen.queryByText('Weather')).not.toBeInTheDocument();
   });
 
+  it('names the festival only where the page asks for it', () => {
+    const { rerender } = render(<OfflineReadinessCard festivalId="fest-1" />);
+    expect(screen.queryByText('Demo Fest')).not.toBeInTheDocument();
+    rerender(<OfflineReadinessCard festivalId="fest-1" festivalName="Demo Fest" />);
+    expect(screen.getByText('Demo Fest')).toBeInTheDocument();
+  });
+
   it('opens from the whole title row, with Download above that area', () => {
     render(<OfflineReadinessCard festivalId="fest-1" />);
     // jsdom has no layout, so this checks the classes that stretch the chevron button over its row.

@@ -15,6 +15,7 @@ import { Skeleton } from './Skeleton';
 import AppPressable from './AppPressable';
 import Button from './Button';
 import LoadErrorState from './LoadErrorState';
+import SectionLabel from './SectionLabel';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { ArtistNameRow } from './ArtistName';
@@ -33,8 +34,6 @@ interface AccountHistorySectionProps {
 export default function AccountHistorySection({ refreshSignal = 0 }: AccountHistorySectionProps) {
   const t = useTokens();
   const styles = useStyles();
-  // Theme tokens keep the top-three ring visible on Daylight (fixed pastels were 1.5:1).
-  const medal = [t.colors.accent.amber, t.colors.text.secondary, t.colors.text.muted] as const;
   const reduceMotion = useReduceMotion();
   const largeText = useLargeText();
   const router = useRouter();
@@ -80,12 +79,15 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
   if (loading && !data) {
     // Only the timeline card: one festival has no stat tiles, so drawing them here would make it jump.
     return (
-      <View style={styles.card}>
-        <Skeleton width={140} height={12} radius={t.radii.xs} />
-        <View style={{ height: t.spacing[2] }} />
-        <Skeleton width="100%" height={14} radius={t.radii.xs} />
-        <View style={{ height: t.spacing[2] }} />
-        <Skeleton width="80%" height={12} radius={t.radii.xs} />
+      <View>
+        <View style={styles.skelHeading}>
+          <Skeleton width={140} height={12} radius={t.radii.xs} />
+        </View>
+        <View style={styles.card}>
+          <Skeleton width="100%" height={14} radius={t.radii.xs} />
+          <View style={{ height: t.spacing[2] }} />
+          <Skeleton width="80%" height={12} radius={t.radii.xs} />
+        </View>
       </View>
     );
   }
@@ -120,20 +122,9 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
 
   const seenMostCard =
     seenMost.length > 0 ? (
+      <View>
+      <SectionLabel>Artists you&apos;ve seen most</SectionLabel>
       <View style={styles.card}>
-        <View style={styles.cardHead}>
-          <Ionicons
-            name="repeat-outline"
-            size={t.iconSize.compact}
-            color={t.colors.text.secondary}
-            style={styles.cardHeadIcon}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-          <Text style={styles.cardLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            Artists you&apos;ve seen most
-          </Text>
-        </View>
         {seenMost.map((r, i) => (
           <ArtistNameRow
             key={r.artist}
@@ -152,6 +143,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
             {chevron}
           </ArtistNameRow>
         ))}
+      </View>
       </View>
     ) : null;
 
@@ -205,18 +197,9 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
 
       {/* Per-festival timeline */}
       {byFestival.length > 0 ? (
+        <View>
+        <SectionLabel>Your festival timeline</SectionLabel>
         <View style={styles.card}>
-          <View style={styles.cardHead}>
-            <Ionicons
-              name="calendar-outline"
-              size={t.iconSize.compact}
-              color={t.colors.text.secondary}
-              style={styles.cardHeadIcon}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            />
-            <Text style={styles.cardLabel} accessibilityRole="header">Your festival timeline</Text>
-          </View>
           {byFestival.map((f, i) => {
             const span = formatDateSpan(f.startDate, f.endDate);
             const facts = historyFacts(f);
@@ -249,49 +232,35 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
             );
           })}
         </View>
+        </View>
       ) : null}
 
       {/* All-time top artists */}
       {topArtists.length > 0 ? (
+        <View>
+        <SectionLabel>Your all-time top artists</SectionLabel>
         <View style={styles.card}>
-          <View style={styles.cardHead}>
-            <Ionicons
-              name="trophy-outline"
-              size={t.iconSize.compact}
-              color={t.colors.text.secondary}
-              style={styles.cardHeadIcon}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            />
-            <Text style={styles.cardLabel} accessibilityRole="header">Your all-time top artists</Text>
-          </View>
           {topArtists.map((a, i) => {
             const facts = [
               RATING_LABEL[a.bestRating] ?? `${a.bestRating}/5`,
               ...(a.timesRated > 1 ? [`rated ${a.timesRated} times`] : []),
             ];
-            const rating = (
-              <View style={styles.artistMetaWrap}>
-                <Ionicons
-                  name={RATING_IONICON[a.bestRating] ?? 'trophy'}
-                  size={t.iconSize.xs}
-                  color={t.colors.text.secondary}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                />
-                <Text style={styles.artistMeta}>{facts.join(' · ')}</Text>
-              </View>
-            );
+            const rating = <Text style={styles.artistMeta}>{facts.join(' · ')}</Text>;
             return (
               <ArtistNameRow
                 key={a.artist}
                 name={a.artist}
-                detail={[`number ${i + 1}`, ...facts].join(', ')}
+                detail={facts.join(', ')}
                 style={[styles.artistRow, i === topArtists.length - 1 && styles.lastRow]}
               >
-                <View style={[styles.rank, i < 3 && { borderColor: medal[i] }]}>
-                  <Text style={styles.rankText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{i + 1}</Text>
-                </View>
+                {/* The rating leads, not a rank: equal ratings have no order. */}
+                <Ionicons
+                  name={RATING_IONICON[a.bestRating] ?? 'trophy'}
+                  size={t.iconSize.compact}
+                  color={t.colors.text.secondary}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
                 <View style={styles.artistCell}>
                   <Text style={styles.artistName} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                     {a.artist}
@@ -303,6 +272,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
               </ArtistNameRow>
             );
           })}
+        </View>
         </View>
       ) : null}
 
@@ -350,7 +320,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[3],
   },
   card: {
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -362,17 +332,12 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     gap: t.spacing[2],
   },
-  cardHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  // The place of SectionLabel, so the card does not move when the history arrives.
+  skelHeading: {
+    height: typeStyle('caption').lineHeight,
+    justifyContent: 'center',
+    marginTop: t.spacing[3],
     marginBottom: t.spacing[1],
-  },
-  cardHeadIcon: {
-    marginRight: t.spacing[2],
-  },
-  cardLabel: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
   },
   statGrid: {
     flexDirection: 'row',
@@ -382,7 +347,7 @@ const useStyles = makeStyles((t) => ({
   stat: {
     flexGrow: 1,
     flexBasis: '47%',
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -448,30 +413,12 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[2],
     minHeight: t.minTarget,
   },
-  rank: {
-    width: 24,
-    height: 24,
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rankText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
   artistCell: {
     flex: 1,
   },
   artistName: {
     ...typeStyle('body'),
     color: t.colors.text.primary,
-  },
-  artistMetaWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
   },
   artistMeta: {
     ...typeStyle('caption'),

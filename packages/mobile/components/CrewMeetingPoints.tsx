@@ -841,8 +841,9 @@ export default function CrewMeetingPoints({
         onPress={handleCreate}
         accessibilityLabel={editingId ? 'Save meeting point' : 'Add meeting point'}
         accessibilityHint={missing ?? undefined}
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
       />
-      {missing ? <Text style={styles.toggleHint}>{missing}</Text> : null}
+      {missing ? <Text style={styles.toggleHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>{missing}</Text> : null}
     </>
   );
 
@@ -1048,7 +1049,7 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.light,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   // Opacity pushed muted text under 4.5:1; a dashed border marks past rows instead.
   pointRowPast: {

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { View, Text, ActivityIndicator, Alert } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, DATA_COPY } from '@festie/shared/constants';
 import { exportErrorMessage } from '@festie/shared/services';
 import { useFestivalDataStore, useUIStore } from '@festie/shared/stores';
@@ -8,6 +7,7 @@ import { makeStyles, useTokens } from '../hooks/useTokens';
 import { accountSectionStyles } from './account/styles';
 import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
+import { RowIcon } from './AccountNotificationsSection';
 import { shareAccountExport } from '../lib/exportData';
 import { useOfflineDownload } from '../hooks/useOfflineDownload';
 
@@ -52,30 +52,12 @@ export default function AccountDataSection() {
         accessibilityRole="button"
         accessibilityState={{ disabled, busy }}
       >
-        <View style={styles.rowIcon}>
-          <Ionicons
-            name="download-outline"
-            size={t.iconSize.md}
-            color={t.colors.text.secondary}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-        </View>
+        <RowIcon name="download-outline" color={t.colors.text.secondary} />
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{DATA_COPY.title}</Text>
           <Text style={styles.rowHint}>{busy ? DATA_COPY.busy : offlineMode ? ACCOUNT_COPY.offlineHint : DATA_COPY.hint}</Text>
         </View>
-        {busy ? (
-          <ActivityIndicator size="small" color={t.colors.accent.aqua} />
-        ) : (
-          <Ionicons
-            name="share-outline"
-            size={t.iconSize.action}
-            color={t.colors.text.placeholder}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-        )}
+        {busy ? <ActivityIndicator size="small" color={t.colors.accent.aqua} /> : null}
       </AppPressable>
       {festival ? <DeleteMapRow festivalId={festival.id} festivalName={festival.name} /> : null}
     </View>
@@ -95,15 +77,7 @@ function DeleteMapRow({ festivalId, festivalName }: { festivalId: string; festiv
     ], { cancelable: true });
   return (
     <AppPressable style={[styles.row, styles.rowDivider]} onPress={confirmDelete} activeOpacity={0.7} accessibilityRole="button">
-      <View style={styles.rowIcon}>
-        <Ionicons
-          name="trash-outline"
-          size={t.iconSize.md}
-          color={t.colors.text.secondary}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
-      </View>
+      <RowIcon name="trash-outline" color={t.colors.text.secondary} />
       <View style={styles.rowBody}>
         <Text style={styles.rowTitle}>Delete downloaded map</Text>
         <Text style={styles.rowHint}>{festivalName}</Text>
@@ -114,7 +88,6 @@ function DeleteMapRow({ festivalId, festivalName }: { festivalId: string; festiv
 
 const useStyles = makeStyles((t) => ({
   ...accountSectionStyles(t),
-  card: { ...accountSectionStyles(t).card, backgroundColor: t.colors.bg.secondary },
   rowDivider: {
     borderTopWidth: 1,
     borderTopColor: t.colors.border.default,

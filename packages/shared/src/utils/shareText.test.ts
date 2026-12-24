@@ -29,6 +29,11 @@ describe('wrapCardShareText', () => {
     );
     expect(text).toBe('My Test Fest Festival Wrap\nYour plan: 3 sets planned\n1 must-see · 1 day · 1 stage');
   });
+  it('puts the big number before a headline that is only its label', () => {
+    const card = { kicker: 'YOUR TOP SETS', headline: 'sets rated Fire', dominant: { value: '3', label: 'sets rated Fire' } };
+    expect(wrapCardShareText(card, 'F')).toBe('My F Festival Wrap\nYour top sets: 3 sets rated Fire');
+    expect(wrapCardShareText({ ...card, headline: 'X', dominant: { value: '#1', label: 'top set' } }, 'F')).toBe('My F Festival Wrap\nYour top sets: X');
+  });
   it('keeps a mixed-case kicker and skips a missing sub', () => {
     expect(wrapCardShareText({ kicker: 'With DJ Snake', headline: 'h' }, 'F')).toBe('My F Festival Wrap\nWith DJ Snake: h');
   });

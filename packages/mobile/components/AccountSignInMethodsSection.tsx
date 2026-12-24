@@ -15,7 +15,8 @@ import type { IdentitySummary, ProviderCredentialBody, ProviderName, ProvidersCo
 import Button from './Button';
 import LiveText from './LiveText';
 import DiscordSharingRow from './DiscordSharingRow';
-import ProviderButtons from './ProviderButtons';
+import ProviderButtons, { ProviderIcon } from './ProviderButtons';
+import SectionLabel from './SectionLabel';
 import { useReauthPrompt } from './admin';
 import { discordLink } from '../lib/discordAuth';
 import { notifyDiscordSharingChanged, requestDiscordConsent } from '../lib/discordConsent';
@@ -76,11 +77,9 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
   if (!state) {
     if (!loadFailed) return null;
     return (
-      <View style={styles.card}>
-        <Text style={styles.title} accessibilityRole="header">
-          {PROVIDER_COPY.methodsTitle}
-        </Text>
-        <View style={styles.row}>
+      <View>
+        <SectionLabel>{PROVIDER_COPY.methodsTitle}</SectionLabel>
+        <View style={[styles.card, styles.row]}>
           <LiveText style={[styles.error, styles.failedText]}>{ACCOUNT_COPY.identitiesLoadFailed}</LiveText>
           <Button label={ACCOUNT_COPY.tryAgain} variant="secondary" size="sm" onPress={retryAll} />
         </View>
@@ -167,18 +166,18 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
   };
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.title} accessibilityRole="header">
-        {PROVIDER_COPY.methodsTitle}
-      </Text>
-      {rows.map((p) => {
-        const identity = state.identities.find((i) => i.provider === p);
+    <View>
+      <SectionLabel>{PROVIDER_COPY.methodsTitle}</SectionLabel>
+      <View style={styles.card}>
+      {rows.map((p, i) => {
+        const identity = state.identities.find((linked) => linked.provider === p);
         const label = PROVIDER_COPY.providerLabel[p];
         if (identity) {
           const onlyMethod = methodCount <= 1;
           const unlinkBlocked = onlyMethod || offlineMode;
           return (
-            <View key={p} style={styles.row}>
+            <View key={p} style={[styles.row, i > 0 && styles.rowDivider]}>
+              <ProviderIcon provider={p} />
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle}>{label}</Text>
                 <Text style={styles.rowHint}>
@@ -201,13 +200,14 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
         }
         if (!offlineMode && p !== 'discord') {
           return (
-            <View key={p} style={styles.linkRow}>
+            <View key={p} style={[styles.linkRow, i > 0 && styles.rowDivider]}>
               <ProviderButtons mode="link" name={label} only={[p]} onCredential={link} />
             </View>
           );
         }
         return (
-          <View key={p} style={styles.row}>
+          <View key={p} style={[styles.row, i > 0 && styles.rowDivider]}>
+            <ProviderIcon provider={p} />
             <View style={styles.rowBody}>
               <Text style={styles.rowTitle}>{label}</Text>
               <Text style={styles.rowHint}>{offlineMode ? ACCOUNT_COPY.offlineHint : DISCORD_MOBILE_COPY.roleNotice}</Text>
@@ -239,6 +239,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
         </LiveText>
       ) : null}
       {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
+      </View>
       {reauthDialog}
     </View>
   );
@@ -246,19 +247,18 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
 
 const useStyles = makeStyles((t) => ({
   ...accountSectionStyles(t),
-  card: { ...accountSectionStyles(t).card, backgroundColor: t.colors.bg.secondary, paddingBottom: t.spacing[3] },
+  // Inside a row, which has its own padding.
   failedText: {
     flex: 1,
+    paddingHorizontal: 0,
+    paddingBottom: 0,
   },
-  title: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-    paddingHorizontal: t.spacing[4],
-    paddingTop: t.spacing[3],
+  rowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.default,
   },
-  row: { ...accountSectionStyles(t).row, paddingVertical: t.spacing[1] },
   // ProviderButtons draws the row itself, so its error can use the full width below.
   linkRow: { paddingHorizontal: t.spacing[4] },
-  ok: { ...typeStyle('caption'), color: t.colors.status.verified, paddingHorizontal: t.spacing[4] },
-  error: { ...typeStyle('caption'), color: t.colors.text.danger, paddingHorizontal: t.spacing[4] },
+  ok: { ...typeStyle('caption'), color: t.colors.status.verified, paddingHorizontal: t.spacing[4], paddingBottom: t.spacing[3] },
+  error: { ...typeStyle('caption'), color: t.colors.text.danger, paddingHorizontal: t.spacing[4], paddingBottom: t.spacing[3] },
 }));

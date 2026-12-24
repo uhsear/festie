@@ -93,7 +93,7 @@ describe('HistorySection', () => {
     expect(row).toHaveAttribute('href', '/wrap?festival=f1');
   });
 
-  it('shows the facts of a festival, with one stage in the singular', async () => {
+  it('says how many sets were rated at a festival, and nothing that needs explaining', async () => {
     mocks.lifetime = {
       totals,
       byFestival: [
@@ -102,8 +102,9 @@ describe('HistorySection', () => {
       topArtists: [],
     };
     renderSection();
-    for (const fact of ['3 rated', 'avg 4.5 of 5', '1 stage', '2 days', '5.0 hours']) {
-      expect(await screen.findByText(fact)).toBeInTheDocument();
+    expect(await screen.findByText('3 sets rated')).toBeInTheDocument();
+    for (const fact of ['avg 4.5 of 5', '1 stage', '2 days', '5.0 hours']) {
+      expect(screen.queryByText(fact)).toBeNull();
     }
   });
 

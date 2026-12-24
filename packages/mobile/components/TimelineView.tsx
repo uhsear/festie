@@ -13,6 +13,7 @@ import {
 } from 'react';
 import {
   Animated,
+  Platform,
   View,
   Text,
   type FlatList,
@@ -22,7 +23,6 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance,
   type ViewInstance,
-  type TextProps,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet, Priority, Stage } from '@festie/shared/types';
@@ -42,7 +42,7 @@ import { useFestivalDataStore } from '@festie/shared/stores';
 import { useDayClashes, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { fitStageColumns, MULTI_COLUMN_W } from '../lib/compareColumns';
-import { cellTitleLines } from '../lib/gridCellText';
+import { CAPTION_LINE_H, cellTitleLines } from '../lib/gridCellText';
 import { COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { safeStageColor } from '../lib/stageColor';
@@ -69,6 +69,8 @@ const ROW_HEIGHT = 22;
 // reaches the 44pt WCAG touch-target floor; the px/min scale is preserved for
 // any set ≥19 min (everything shorter snaps up to this floor).
 const MIN_BLOCK_H = 28;
+// A set block's paddingVertical (4 + 4) plus the 1 pt border above and below.
+const BLOCK_PAD_V = 10;
 const GUTTER_W = 48;
 // Fits "12 PM" and "21:00" in the caption role at the 1.4 cap plus the 4px left padding.
 const GUTTER_W_LARGE = 56;
@@ -76,9 +78,8 @@ const GUTTER_W_LARGE = 56;
 const STAGE_HEADER_H = 40;
 // The 44pt stage-dot targets, and so the least height of the strip that holds them.
 const DOT_TARGET_H = 44;
-// The least width the strip keeps for the stage name, and the width of the "Stages" heading at normal text size.
+// The least width the strip keeps for the stage name.
 const STAGE_NAME_W = 96;
-const DOTS_HEADING_W = 44;
 const STAGE_DOT_W = 8;
 const NOW_DOT_W = 10;
 const COLUMN_GAP = 8;
@@ -98,6 +99,18 @@ export function stageRestOffsets(count: number, pageStride: number, endOffset: n
 /** The stage that rests at `x`, or -1 between two stages. */
 export function restingStage(restOffsets: number[], x: number): number {
   return restOffsets.findIndex((offset) => Math.abs(offset - x) <= 1);
+}
+
+/**
+ * Which extras a set block of this height has room for: the clash line under the name and the time, and the
+ * crew count in the bottom corner. `fontScale` is the OS text scale, not capped.
+ */
+export function blockExtras(height: number, clashes: boolean, fontScale: number, os: string): { clashLine: boolean; crewCount: boolean } {
+  const scale = Math.min(fontScale, MAX_FONT_SCALE);
+  // maxFontSizeMultiplier caps the line height on iOS, but on Android only the font size.
+  const lineScale = os === 'android' ? fontScale : scale;
+  const clashLine = clashes && height >= Math.max(ROW_HEIGHT * 3, BLOCK_PAD_V + 3 * CAPTION_LINE_H * lineScale);
+  return { clashLine, crewCount: height >= ROW_HEIGHT * (clashLine ? 3.5 : 2) * scale };
 }
 
 /** The page and offset the carousel takes after a new width or stage filter. */
@@ -348,12 +361,10 @@ function StageName({
   stage,
   stageColor,
   live = false,
-  onTextLayout,
 }: {
   stage: Stage;
   stageColor: string;
   live?: boolean;
-  onTextLayout?: TextProps['onTextLayout'];
 }) {
   const t = useTokens();
   const styles = useStyles();
@@ -366,7 +377,6 @@ function StageName({
         accessibilityRole="header"
         accessibilityLabel={live ? `${stage.name}, ${COPY.schedule.liveNow}` : undefined}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
-        onTextLayout={onTextLayout}
       >
         {stage.name}
       </Text>
@@ -486,6 +496,7 @@ const StageColumn = memo(function StageColumn({
           const myPick = getMyPick(s.id);
           const mark = marks.get(s.id);
           const crew = crewCountBySet.get(s.id) ?? 0;
+          const extras = blockExtras(height, !!mark, fontScale, Platform.OS);
           const name = artistDisplayName(s, b2bSeparator);
           // F49 — express the priority tier on the block: thicken + tint the
           // left rail by must/want/maybe, mirroring web's P1-3. A clash keeps
@@ -559,12 +570,12 @@ const StageColumn = memo(function StageColumn({
                   {formatSetTimeRange(s)}
                 </Text>
               ) : null}
-              {mark && height >= ROW_HEIGHT * 3 ? (
+              {mark && extras.clashLine ? (
                 <Text style={styles.clashText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {mark.text}
                 </Text>
               ) : null}
-              {crew > 0 && height >= ROW_HEIGHT * 2 ? (
+              {crew > 0 && extras.crewCount ? (
                 <View style={styles.crewBadge}>
                   <Ionicons name="people" size={t.iconSize.xs} color={t.colors.accent.aqua} />
                   <Text style={styles.crewCount} maxFontSizeMultiplier={MAX_FONT_SCALE}>{crew}</Text>
@@ -727,10 +738,8 @@ export function TimelineStageStrip({
 }: TimelineStageStripProps) {
   const t = useTokens();
   const styles = useStyles();
-  const { width, fontScale } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const reduceMotion = useReduceMotion();
-  // Each stage name's width on one line, as the platform measured it.
-  const [nameWidths, setNameWidths] = useState<{ name: string; w: number }[]>([]);
 
   const jumpToStage = (index: number) => {
     onDotTap();
@@ -757,12 +766,6 @@ export function TimelineStageStrip({
   // A stage filter can leave the page past the end for one render, before TimelineView clamps it.
   const stage = visibleStages[activePage] ?? visibleStages[0];
   if (!stage) return null;
-  // The heading is the first thing to go: every stage's name must stay readable, on one line. The longest name
-  // decides for all of them, so a swipe never brings the heading or takes it away. An unmeasured name keeps it out.
-  const roomBesideHeading =
-    width - t.spacing[3] * 2 - t.spacing[2] * 2 - visibleStages.length * DOT_TARGET_H - DOTS_HEADING_W * fontScale;
-  const longestName = Math.max(...visibleStages.map((st) => nameWidths.find((n) => n.name === st.name)?.w ?? Infinity));
-  const headingFits = roomBesideHeading >= Math.max(STAGE_NAME_W, STAGE_DOT_W + t.spacing[2] + longestName);
 
   return (
     <Animated.View
@@ -784,65 +787,39 @@ export function TimelineStageStrip({
           that would itself need to scroll. */}
       {visibleStages.length > visible ? (
         visibleStages.length <= 8 && visibleStages.length * DOT_TARGET_H <= width - t.spacing[3] * 2 ? (
-          <>
-            {/* Unseen copies of every name, measured up front: the longest one decides on the heading. */}
-            <View
-              style={styles.nameMeasure}
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            >
-              {visibleStages.map((st) => (
-                <StageName
+          <View style={styles.dotsRow} accessibilityRole="tablist">
+            {visibleStages.map((st, i) => {
+              const active = i >= activePage && i < activePage + visible;
+              const live = liveStageIds.has(st.id);
+              return (
+                <AppPressable
                   key={st.id}
-                  stage={st}
-                  stageColor={t.colors.text.muted}
-                  onTextLayout={(e) => {
-                    const w = Math.ceil(e.nativeEvent.lines.reduce((w, line) => w + line.width, 0));
-                    setNameWidths((prev) => [...prev.filter((n) => n.name !== st.name), { name: st.name, w }]);
-                  }}
-                />
-              ))}
-            </View>
-            {headingFits ? (
-              <Text style={styles.dotsHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {COPY.grid.stagesLabel}
-              </Text>
-            ) : null}
-            <View style={styles.dotsRow} accessibilityRole="tablist">
-              {visibleStages.map((st, i) => {
-                const active = i >= activePage && i < activePage + visible;
-                const live = liveStageIds.has(st.id);
-                return (
-                  <AppPressable
-                    key={st.id}
-                    onPress={() => jumpToStage(i)}
-                    style={styles.dotTarget}
-                    accessibilityRole={TAB_ROLE}
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={`${st.name}${live ? `, ${COPY.schedule.liveNow}` : ''}`}
-                  >
-                    <View
-                      style={[
-                        styles.dot,
-                        // On a phone the marker draws the active dot.
-                        wide && active && styles.dotActive,
-                        live && { backgroundColor: t.colors.live.fill },
-                      ]}
-                    />
-                  </AppPressable>
-                );
-              })}
-              {wide ? null : (
-                <StageMarker
-                  scrollX={scrollX}
-                  restOffsets={restOffsets}
-                  stages={visibleStages}
-                  liveStageIds={liveStageIds}
-                />
-              )}
-            </View>
-          </>
+                  onPress={() => jumpToStage(i)}
+                  style={styles.dotTarget}
+                  accessibilityRole={TAB_ROLE}
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`${st.name}${live ? `, ${COPY.schedule.liveNow}` : ''}`}
+                >
+                  <View
+                    style={[
+                      styles.dot,
+                      // On a phone the marker draws the active dot.
+                      wide && active && styles.dotActive,
+                      live && { backgroundColor: t.colors.live.fill },
+                    ]}
+                  />
+                </AppPressable>
+              );
+            })}
+            {wide ? null : (
+              <StageMarker
+                scrollX={scrollX}
+                restOffsets={restOffsets}
+                stages={visibleStages}
+                liveStageIds={liveStageIds}
+              />
+            )}
+          </View>
         ) : (
           <View style={styles.dotsRow} accessible accessibilityRole="text" accessibilityLabel={COPY.scheduleLabels.stagePosition(activePage + 1, visibleStages.length)}>
             <Text style={styles.pageLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -1265,17 +1242,6 @@ const useStyles = makeStyles((t) => ({
     left: 0,
     right: 0,
     bottom: 0,
-  },
-  nameMeasure: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    opacity: 0,
-  },
-  dotsHeading: {
-    ...typeStyle('caption', 600),
-    color: t.colors.text.secondary,
   },
   dotsRow: {
     flexDirection: 'row',

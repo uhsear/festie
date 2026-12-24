@@ -36,6 +36,10 @@ describe('pictures', () => {
     });
   });
 
+  it('draws the picks picture as a flag alone, so no bar beside it looks like content that has not loaded', () => {
+    expect(Object.keys(PICTURES.picks)).toEqual(['flag']);
+  });
+
   it('draws the offline picture for a failed load, and is amber for that picture only', () => {
     expect(pictureFor('loadError')).toBe('offline');
     for (const name of NAMES) {

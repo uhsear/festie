@@ -116,7 +116,7 @@ export default function InboxView() {
                       {[ago, inboxFestivalName(item)].filter(Boolean).join(' · ')}
                     </span>
                   </span>
-                  {tappable && <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />}
+                  {tappable && <ChevronRight className="self-center h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />}
               </>
             );
             return (

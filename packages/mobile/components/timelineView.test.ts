@@ -57,6 +57,7 @@ vi.mock('./ClashHatch', () => ({ default: 'ClashHatch' }));
 vi.mock('./ClashChip', () => ({ default: 'ClashChip' }));
 
 const {
+  blockExtras,
   carouselPlace,
   hidesUntilPlaced,
   nowLineInView,
@@ -265,14 +266,13 @@ describe('the phone carousel', () => {
   });
 });
 
-describe('the "Stages" heading beside the dots', () => {
+describe('the stage dots', () => {
   const stage = (name: string) => ({ id: name, name });
-  const measured = [{ name: 'Main', w: 29 }, { name: 'Forbidden Garden Stage', w: 158 }, { name: 'Temple', w: 43 }];
 
-  /** Whether the heading shows while the carousel rests on each stage in turn. */
-  const headingPerPage = (names: string[], widths: { name: string; w: number }[], width: number) =>
+  /** Whether the word "Stages" shows while the carousel rests on each stage in turn. */
+  const headingPerPage = (names: string[], width: number) =>
     names.map((_, activePage) => {
-      Object.assign(h, { s: 0, states: [widths], window: { width, fontScale: 1 } });
+      Object.assign(h, { s: 0, states: [], window: { width, fontScale: 1 } });
       const strip = TimelineStageStrip({
         columns: { wide: false, visible: 1 },
         visibleStages: names.map(stage),
@@ -290,12 +290,38 @@ describe('the "Stages" heading beside the dots', () => {
     });
 
   it.each([
-    ['stays out on every stage when one name needs its room', ['Main', 'Forbidden Garden Stage', 'Temple'], measured, 375, false],
-    ['stays on every stage when all names leave room', ['Main', 'Temple'], measured, 375, true],
-    ['does not count a name that the filter hides', ['Main', 'Temple', 'Main 2'], [...measured, { name: 'Main 2', w: 43 }], 375, true],
-    ['waits until every name is measured', ['Main', 'Temple'], [{ name: 'Main', w: 29 }], 375, false],
-  ])('%s', (_name, names, widths, width, shown) => {
-    expect(headingPerPage(names, widths, width)).toEqual(names.map(() => shown));
+    ['with a long name', ['Main', 'Forbidden Garden Stage', 'Temple'], 375],
+    ['with short names that leave room', ['Main', 'Temple'], 375],
+    ['on the widest phone', ['Main', 'Temple', 'Main 2'], 430],
+  ])('never put the word "Stages" beside the stage name, %s', (_name, names, width) => {
+    expect(headingPerPage(names, width)).toEqual(names.map(() => false));
+  });
+});
+
+describe('the extras of a set block', () => {
+  // A 45, 60, 75 and 90 minute set is 62, 84, 106 and 128 pt tall.
+  it.each([
+    ['android', 1, 62, true, false, true],
+    ['android', 1, 84, true, true, true],
+    ['android', 1.3, 84, true, true, false],
+    ['android', 2, 84, true, false, true],
+    ['android', 2, 84, false, false, true],
+    // Three 32 pt lines need 106 pt: 70 minutes is too short, 75 is not, and the count then needs a longer set.
+    ['android', 2, 98, true, false, true],
+    ['android', 2, 106, true, true, false],
+    ['android', 2, 128, true, true, true],
+    // iOS caps the line height too: three 22.4 pt lines fit in 84 pt at every larger text size.
+    ['ios', 3, 84, true, true, false],
+    ['ios', 3, 106, true, true, false],
+  ])('%s at text scale %f, %i pt tall, clash %s: clash line %s, crew count %s', (os, scale, height, clashes, clashLine, crewCount) => {
+    expect(blockExtras(height, clashes, scale, os)).toEqual({ clashLine, crewCount });
+  });
+
+  it('decides what the block draws', () => {
+    const src = read('TimelineView.tsx');
+    expect(src).toContain('blockExtras(height, !!mark, fontScale, Platform.OS)');
+    expect(src).toContain('{mark && extras.clashLine ? (');
+    expect(src).toContain('{crew > 0 && extras.crewCount ? (');
   });
 });
 

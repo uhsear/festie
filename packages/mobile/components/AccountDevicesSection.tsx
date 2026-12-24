@@ -144,16 +144,6 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
               ) : null}
               {/* A failed reload keeps the devices already on screen; only a first load with no list shows the error alone. */}
               {devices.filter((d) => d.current).map(renderRow)}
-              {others.length > 0 ? (
-                <Button
-                  label={ACCOUNT_COPY.signOutOthers}
-                  variant="dangerOutline"
-                  size="sm"
-                  onPress={confirmSignOutOthers}
-                  disabled={offlineMode || signingOutId !== null}
-                  accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
-                />
-              ) : null}
               {(showAll ? others : others.slice(0, OTHER_ROWS)).map(renderRow)}
               {others.length > OTHER_ROWS ? (
                 <AppPressable
@@ -164,6 +154,16 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
                 >
                   <Text style={styles.link}>{showAll ? 'Show fewer' : `Show all (${others.length})`}</Text>
                 </AppPressable>
+              ) : null}
+              {others.length > 0 ? (
+                <Button
+                  label={ACCOUNT_COPY.signOutOthers}
+                  variant="dangerOutline"
+                  size="sm"
+                  onPress={confirmSignOutOthers}
+                  disabled={offlineMode || signingOutId !== null}
+                  accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
+                />
               ) : null}
               {devices.length > 0 && others.length === 0 ? <Text style={styles.rowHint}>{ACCOUNT_COPY.onlyThisDevice}</Text> : null}
             </>
@@ -177,7 +177,6 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
 
 const useStyles = makeStyles((t) => ({
   ...accountSectionStyles(t),
-  card: { ...accountSectionStyles(t).card, backgroundColor: t.colors.bg.secondary },
   body: {
     paddingHorizontal: t.spacing[4],
     paddingBottom: t.spacing[4],

@@ -4,6 +4,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import { File } from 'expo-file-system';
+import { useRouter } from 'expo-router';
 import { AVATAR_COPY, ACCOUNT_COPY, AVATAR_SIZE_PX } from '@festie/shared/constants';
 import { getApiBase, mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
@@ -17,7 +18,7 @@ import Avatar from './Avatar';
 
 /**
  * The one identity block on the Account screen: avatar (tap to change the
- * photo), name, @handle, the Admin chip, and the upload state line. The email
+ * photo), name, @handle and the Admin chip (tap to open the Account page), and the upload state line. The email
  * and its verified state live on the Account page and in the verify card.
  *
  * Wired to the shared, platform-neutral store methods:
@@ -69,6 +70,7 @@ async function loadImagePicker(): Promise<ImagePickerModule | null> {
 export default function AccountIdentityCard() {
   const t = useTokens();
   const styles = useStyles();
+  const router = useRouter();
   const haptics = useHaptics();
   const reduceMotion = useReduceMotion();
   const uploadAvatar = useAuthStore((s) => s.uploadAvatar);
@@ -202,30 +204,44 @@ export default function AccountIdentityCard() {
       </AppPressable>
 
       <View style={styles.identityText}>
-      {/* Only the name block is one accessible group; the hint, messages and Remove photo stay reachable. */}
-      <View
+      {/* Only the name block opens Account; the hint, messages and Remove photo stay reachable. */}
+      <AppPressable
         style={styles.identityGroup}
-        accessible
-        accessibilityRole="summary"
-        accessibilityLabel={`Signed in as ${displayName}${user?.username ? `, at ${user.username}` : ''}`}
+        onPress={() => {
+          haptics.tap();
+          router.push('/settings/account');
+        }}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={`Account. Signed in as ${displayName}${user?.username ? `, at ${user.username}` : ''}${isAdmin ? ', Administrator' : ''}`}
+        testID="account-row-account"
       >
-        <Text style={styles.name} numberOfLines={2}>
-          {displayName}
-        </Text>
-        {user?.username ? (
-          <Text style={styles.handle} numberOfLines={1}>
-            @{user.username}
+        <View style={styles.identityNames}>
+          <Text style={styles.name} numberOfLines={2}>
+            {displayName}
           </Text>
-        ) : null}
-        {isAdmin ? (
-          <View style={styles.chipAdmin} accessible accessibilityRole="text" accessibilityLabel="Administrator">
-            <Ionicons name="shield-half" size={t.iconSize.xs} color={t.colors.accent.aqua} style={styles.chipIcon} />
-            <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
-              Admin
+          {user?.username ? (
+            <Text style={styles.handle} numberOfLines={1}>
+              @{user.username}
             </Text>
-          </View>
-        ) : null}
-      </View>
+          ) : null}
+          {isAdmin ? (
+            <View style={styles.chipAdmin}>
+              <Ionicons name="shield-half" size={t.iconSize.xs} color={t.colors.accent.aqua} style={styles.chipIcon} />
+              <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
+                Admin
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        <Ionicons
+          name="chevron-forward"
+          size={t.iconSize.action}
+          color={t.colors.text.placeholder}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
+      </AppPressable>
 
         {busy || saved ? (
           <View style={styles.photoLine}>
@@ -307,6 +323,13 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
   },
   identityGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[3],
+    minHeight: 44,
+  },
+  identityNames: {
+    flex: 1,
     gap: t.spacing[1],
   },
   name: {

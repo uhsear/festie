@@ -120,13 +120,18 @@ describe('privacy screen', () => {
     expect(src).toContain('.catch(');
     expect(src).toContain('Read the previous policy');
   });
-  it('renders ScreenHeader with a back button instead of the native header', () => {
-    expect(src).toContain('<ScreenHeader');
-    expect(src).toContain('title={ACCOUNT_COPY.privacyTitle}');
-    expect(src).toContain('onBack=');
+  // It drew its own header while the top banners floated over native ones. The banners now stand in flow above the
+  // navigator, so the policy has the same native header as every other pushed page.
+  it('has the native header, like the other pages that More opens', () => {
+    expect(src).not.toContain('ScreenHeader');
     expect(src).not.toContain('Stack.Screen');
-    expect(read('components/ScreenHeader.tsx')).toContain('accessibilityLabel="Back"');
-    expect(read('app/_layout.tsx')).toMatch(/name="privacy"\s+options=\{\{ presentation: 'card', headerShown: false \}\}/);
+    const layout = read('app/_layout.tsx');
+    expect(layout).toMatch(
+      /name="privacy"\s+options=\{\{ presentation: 'card', headerShown: true, title: ACCOUNT_COPY\.privacyTitle \}\}/,
+    );
+    expect(layout.indexOf('style={styles.topBanners}')).toBeLessThan(layout.indexOf('name="privacy"'));
+    // A link can open the policy first; the stack then draws a Home button in place of Back.
+    expect(layout).toContain('...(!navigation.canGoBack() && { headerLeft: () => <HeaderHome /> }),');
   });
   it('tells the user when a link fails to open', () => {
     expect(src).toMatch(/Linking\.openURL\(SERVICE_URL\)\.catch[\s\S]*alertLinkFailed\(SERVICE_URL\)/);

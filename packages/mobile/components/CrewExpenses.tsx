@@ -68,7 +68,7 @@ import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { createFormTurn } from '@festie/shared/utils/formTurn';
 import { useKeptState } from '@festie/shared/hooks/useKeptState';
 import { EXPENSE_CATEGORIES, CREW_CURRENCIES, expenseCategoryFor } from '@festie/shared/constants';
-import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { usePaneWidth } from '../lib/columns';
@@ -686,7 +686,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
         <View style={styles.ledger}>
           <View style={styles.ledgerHeader}>
             <Text style={styles.ledgerLabel} accessibilityRole="header">Settle up</Text>
-            <View style={styles.settleToggle}>
+            <View style={[styles.settleToggle, largeText && styles.settleToggleLarge]}>
               {(['fewest', 'everyone'] as const).map((v) => {
                 const active = settleView === v;
                 return (
@@ -970,9 +970,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
                 onPress={handleAdd}
                 accessibilityLabel={editing ? 'Save changes to expense' : 'Add expense'}
                 accessibilityHint={canAdd || splitWith.length === 0 ? undefined : crewFormCopy.expense.needsFields}
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
               />
               {!canAdd && splitWith.length > 0 && !shareProblem ? (
-                <Text style={styles.splitHint}>{crewFormCopy.expense.needsFields}</Text>
+                <Text style={styles.splitHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>{crewFormCopy.expense.needsFields}</Text>
               ) : null}
             </>
           }
@@ -1209,16 +1210,18 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
             activeOpacity={0.8}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: planned }}
-            accessibilityLabel="Mark as a planned (budget) expense"
+            // Without a label the checkbox glyph would be part of the spoken name.
+            accessibilityLabel={`Planned expense. ${crewFormCopy.expense.plannedHint}`}
           >
             <Ionicons
               name={planned ? 'checkbox' : 'square-outline'}
               size={t.iconSize.md}
               color={planned ? t.colors.accent.aqua : t.colors.text.secondary}
             />
-            <Text style={styles.plannedToggleText}>
-              Planned expense <Text style={styles.splitHint}>{crewFormCopy.expense.plannedHint}</Text>
-            </Text>
+            <View style={styles.plannedToggleBody}>
+              <Text style={styles.plannedToggleText}>Planned expense</Text>
+              <Text style={styles.splitHint}>{crewFormCopy.expense.plannedHint}</Text>
+            </View>
           </AppPressable>
         </CrewFormSheet>
       )}
@@ -1239,7 +1242,7 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     gap: t.spacing[1],
   },
   statLabel: {
@@ -1293,15 +1296,17 @@ const useStyles = makeStyles((t) => ({
   },
   plannedToggle: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: t.spacing[2],
     minHeight: t.minTarget,
     paddingVertical: t.spacing[1],
   },
+  plannedToggleBody: {
+    flex: 1,
+  },
   plannedToggleText: {
     ...typeStyle('caption'),
     color: t.colors.text.primary,
-    flexShrink: 1,
   },
   expenseTitleRow: {
     flexDirection: 'row',
@@ -1328,7 +1333,7 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   ledgerLabel: {
     ...typeStyle('caption'),
@@ -1354,6 +1359,11 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.input,
+  },
+  // A row of its own, and options that stack where they do not fit side by side: a shrunk option breaks inside a word.
+  settleToggleLarge: {
+    flexBasis: '100%',
+    flexWrap: 'wrap',
   },
   // flexShrink lets a long option wrap onto two lines instead of running off the card.
   settleToggleTab: {
@@ -1482,7 +1492,8 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.pill,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    // The card behind it has the same fill in Light, so the border carries the edge.
+    borderColor: t.colors.border.light,
     backgroundColor: t.colors.bg.input,
   },
   payLinkText: {
@@ -1541,7 +1552,7 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     // R2 hairline: neutral white 0.08 separator (was border.light 0.1).
     borderColor: t.colors.glass.border,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   // R20 long-press affordance: a coral-tinted dim surfaces the destructive
   // intent while the row is held (no transform/spring — reduce-motion-safe).

@@ -704,7 +704,7 @@ export default function LineupImportScreen() {
           <SectionLabel>Match columns</SectionLabel>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>First row is a header</Text>
-            <AppSwitch value={hasHeader} onValueChange={handleHeaderToggle} accessibilityLabel="First row is a header" />
+            <AppSwitch style={{ alignSelf: 'center' }} value={hasHeader} onValueChange={handleHeaderToggle} accessibilityLabel="First row is a header" />
           </View>
           {LINEUP_IMPORT_FIELDS.map((f) => (
             <ModalSelect
@@ -787,6 +787,7 @@ export default function LineupImportScreen() {
               Update sets that match. Sets match by artist and day. When this is off, matching sets stay as they are.
             </Text>
             <AppSwitch
+              style={{ alignSelf: 'center' }}
               value={updateExisting}
               onValueChange={(v) => handleToggle('update', v)}
               disabled={working}
@@ -796,6 +797,7 @@ export default function LineupImportScreen() {
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Create new stages and days</Text>
             <AppSwitch
+              style={{ alignSelf: 'center' }}
               value={createMissing}
               onValueChange={(v) => handleToggle('create', v)}
               disabled={working}
@@ -808,6 +810,7 @@ export default function LineupImportScreen() {
               skipped and the other rows still import.
             </Text>
             <AppSwitch
+              style={{ alignSelf: 'center' }}
               value={moveDays}
               onValueChange={(v) => handleToggle('move', v)}
               disabled={working}

@@ -6,13 +6,17 @@ const read = (f: string) => readFileSync(join(__dirname, '..', 'components', f),
 
 describe('design sweep r4: pill a11y and ripple', () => {
   it('every role="text" View with a label is accessible (iOS ignores the label otherwise)', () => {
-    for (const f of ['LiveBadge', 'FreshnessChip', 'OfflineStatusChip', 'PasswordStrengthMeter', 'LowPowerControls', 'AccountIdentityCard']) {
+    for (const f of ['LiveBadge', 'FreshnessChip', 'OfflineStatusChip', 'PasswordStrengthMeter', 'LowPowerControls']) {
       const src = read(`${f}.tsx`);
       const sites = src.match(/accessibilityRole="text"/g) ?? [];
       const ok = src.match(/accessible accessibilityRole="text"/g) ?? [];
       expect(sites.length, f).toBeGreaterThan(0);
       expect(ok.length, f).toBe(sites.length);
     }
+    // The Admin badge stands inside a button, where iOS reads only the button's label, so that label says it.
+    const identity = read('AccountIdentityCard.tsx');
+    expect(identity).not.toContain('accessibilityRole="text"');
+    expect(identity).toContain("${isAdmin ? ', Administrator' : ''}`}");
   });
 
   it('LiveBadge uses the 12px caption size', () => {

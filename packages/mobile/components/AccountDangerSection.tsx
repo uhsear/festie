@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { View, Text, Alert,AccessibilityInfo, findNodeHandle, type HostInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -34,6 +34,8 @@ interface AccountDangerSectionProps {
   onRetryIdentities: () => void;
   /** Called once each time the form opens, so the screen can scroll it into view. */
   onOpened?: () => void;
+  /** Rows drawn above Delete account in the same card (Sign out). */
+  children: ReactNode;
 }
 
 /**
@@ -54,7 +56,7 @@ interface AccountDangerSectionProps {
  * A provider-only account has no password: the field is hidden and the delete runs through
  * withReauth, so the user confirms with Google or Apple first (DELETE /account/ with no password).
  */
-export default function AccountDangerSection({ onDeleted, hasPassword, identitiesStatus, onRetryIdentities, onOpened }: AccountDangerSectionProps) {
+export default function AccountDangerSection({ onDeleted, hasPassword, identitiesStatus, onRetryIdentities, onOpened, children }: AccountDangerSectionProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -157,9 +159,10 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
   };
 
   return (
-    <View style={[styles.card, open && styles.cardOpen]}>
+    <View style={styles.card}>
+      {children}
       <AppPressable
-        style={styles.row}
+        style={[styles.row, styles.deleteRow, open && styles.deleteRowOpen]}
         onPress={toggle}
         activeOpacity={0.7}
         accessibilityRole="button"
@@ -170,7 +173,6 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
         </View>
         <View style={styles.rowBody}>
           <Text style={[styles.rowTitle, styles.dangerText]}>{ACCOUNT_COPY.deleteTitle}</Text>
-          <Text style={styles.rowHint}>{ACCOUNT_COPY.deletedHint}</Text>
         </View>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={t.iconSize.action} color={t.colors.text.danger} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
@@ -285,10 +287,13 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     overflow: 'hidden',
   },
-  // When expanded the card takes a coral hairline so it visibly reads as the
-  // armed danger zone, not just another settings row.
-  cardOpen: {
-    borderColor: t.colors.ring.coral,
+  deleteRow: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.default,
+  },
+  // Coral marks the open form as the danger zone. It starts here, so Sign out above stays outside it.
+  deleteRowOpen: {
+    borderTopColor: t.colors.ring.coral,
   },
   dangerText: {
     color: t.colors.text.danger,

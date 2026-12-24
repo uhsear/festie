@@ -489,6 +489,16 @@ export default function AdminScreen() {
             value={findText}
             onChangeText={onFindChange}
             hint="Festivals, artists, users, crews, organizations, open reports and invite codes"
+            placeholder="Search everything"
+            leading={
+              <Ionicons
+                name="search"
+                size={t.iconSize.sm}
+                color={t.colors.text.placeholder}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+            }
             autoCapitalize="none"
           />
           {findResults.length > 0 ? (

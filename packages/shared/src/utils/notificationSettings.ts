@@ -35,8 +35,8 @@ export const NOTIFICATION_TYPE_ROWS: readonly NotificationTypeRow[] = [
   { key: 'crewPolls', label: 'Polls', hint: 'When your crew starts or closes a poll.', onDevice: false, live: false },
   { key: 'crewMoney', label: 'Money', hint: 'Expenses and settle-up in your crew.', onDevice: false, live: false },
   { key: 'crewRides', label: 'Rides', hint: 'Ride offers and changes in your crew.', onDevice: false, live: false },
-  { key: 'lineupDrops', label: 'New lineups and set times', hint: 'Push and email', onDevice: false, live: true },
-  { key: 'crewReformed', label: 'Crew back together', hint: 'Push and email', onDevice: false, live: true },
+  { key: 'lineupDrops', label: 'New lineups and set times', hint: 'Also by email', onDevice: false, live: true },
+  { key: 'crewReformed', label: 'Crew back together', hint: 'Also by email', onDevice: false, live: true },
   { key: 'wrapReady', label: 'Rate your sets and Wrap', hint: 'The morning after, and when your Wrap is ready', onDevice: false, live: true },
 ];
 

@@ -20,8 +20,11 @@ describe('design sweep r5: notification preferences (mobile)', () => {
     // On-device reminders do not need push, so they keep their colour.
     expect(prefs).toContain('color={value && (r.onDevice || pushOn) ? t.colors.accent.aqua : t.colors.text.secondary}');
     expect(prefs).toContain('color={quietOn && pushOn ? t.colors.accent.aqua : t.colors.text.secondary}');
+    // The rows for one festival follow the same rule as the main list.
+    expect(prefs).toContain('<FestivalTopicsRows key={topicsAttempt} pushOn={pushOn} ');
+    expect(prefs).toContain('color={!globalOff && subs[r.key] && pushOn ? t.colors.accent.aqua : t.colors.text.secondary}');
     expect(prefs).toMatch(
-      /\{pushOn \? null : <Text[^>]*>Push is off on this phone\. These still show in your inbox \(the bell\)\.<\/Text>\}/,
+      /\{pushOn \? null : <Text[^>]*>Push is off on this phone\. These still show in your inbox\.<\/Text>\}/,
     );
     const locks = prefs.match(/\b(?:disabled|editable)=\{[^}]*\}/g) ?? [];
     expect(locks.length).toBeGreaterThan(0);

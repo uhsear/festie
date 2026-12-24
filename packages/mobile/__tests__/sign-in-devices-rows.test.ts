@@ -30,6 +30,27 @@ describe('sign-in method rows', () => {
   });
 });
 
+describe('sign-in rows line up with the other settings rows', () => {
+  it('each provider has its logo in the icon column, in both files that draw the rows', () => {
+    const section = read('components/AccountSignInMethodsSection.tsx');
+    expect(section.match(/<ProviderIcon provider=\{p\} \/>/g)).toHaveLength(2);
+    const buttons = read('components/ProviderButtons.tsx');
+    expect(buttons).toContain('name={`logo-${provider}`}');
+    expect(buttons).toMatch(/const nameText = \(\s*<>\s*\{only\?\.\[0\] \? <ProviderIcon provider=\{only\[0\]\} \/> : null\}/);
+    // Icon column plus its gap: the sharing row starts where the provider names start.
+    expect(read('components/DiscordSharingRow.tsx')).toContain('paddingLeft: t.spacing[4] + 24 + t.spacing[3]');
+  });
+
+  it('large text drops the logo, and the sharing row moves back to the names', () => {
+    expect(read('components/ProviderButtons.tsx')).toMatch(
+      /export function ProviderIcon\([^]*?const large = useLargeText\(\);\s*if \(large\) return null;\s*return \(\s*<View style=\{styles\.linkIcon\}/,
+    );
+    const row = read('components/DiscordSharingRow.tsx');
+    expect(row).toContain('<View style={[styles.block, large && styles.blockLarge]}>');
+    expect(row).toContain('blockLarge: { paddingLeft: t.spacing[4] }');
+  });
+});
+
 describe('Discord sharing row', () => {
   const row = read('components/DiscordSharingRow.tsx');
 
@@ -69,13 +90,13 @@ describe('signed-in devices', () => {
     expect(renderRow).toContain('accessibilityLabel={`${ACCOUNT_COPY.signOutDevice} ${deviceTitle(d)}, ${deviceSubtitle(d)}`}');
   });
 
-  it('lists this device, then the others button, then three others, then Show all', () => {
+  it('lists this device, then three others, then Show all, then the others button', () => {
     const marks = [
       '{devices.filter((d) => d.current).map(renderRow)}',
-      'onPress={confirmSignOutOthers}',
       '{(showAll ? others : others.slice(0, OTHER_ROWS)).map(renderRow)}',
       '{others.length > OTHER_ROWS ? (',
       '`Show all (${others.length})`',
+      'onPress={confirmSignOutOthers}',
     ].map((m) => src.indexOf(m));
     expect(marks).not.toContain(-1);
     expect(marks).toEqual([...marks].sort((a, b) => a - b));

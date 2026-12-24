@@ -11,6 +11,14 @@ describe('festival history says each fact once', () => {
     expect(src).not.toMatch(/['"]flame(-outline)?['"]/);
   });
 
+  it('a top artist leads with its rating and has no rank, on screen or spoken', () => {
+    const row = src.slice(src.indexOf('{topArtists.map('), src.indexOf('{seenMostCard}\n    </Wrapper>'));
+    expect(row).toContain("detail={facts.join(', ')}");
+    expect(row.indexOf('RATING_IONICON[a.bestRating]')).toBeLessThan(row.indexOf('styles.artistName}'));
+    expect(row).not.toMatch(/i \+ 1|number \$\{/);
+    expect(src).not.toMatch(/medal|styles\.rank/);
+  });
+
   it('the timeline facts are one line, not chips', () => {
     expect(src).not.toContain('MetaChip');
   });
@@ -49,8 +57,10 @@ describe('a short privacy row keeps the full sentence for screen readers', () =>
     const cards = src.split('<View style={styles.card}>');
     expect(cards).toHaveLength(3);
     expect(cards[1]).toContain('PRIVACY_COPY.stopButton');
-    expect(cards[1]).not.toContain('MODERATION_COPY.blockedListTitle');
-    expect(cards[2]).toContain('MODERATION_COPY.blockedListTitle');
+    expect(cards[1]).not.toContain('blockedUsers.map(');
+    expect(cards[2]).toContain('blockedUsers.map(');
+    // The heading stands right above the second card, after everything in the first one.
+    expect(cards[1]).toMatch(/PRIVACY_COPY\.stopButton[^]*<SectionLabel>\{MODERATION_COPY\.blockedListTitle\}<\/SectionLabel>\s*$/);
   });
 
   it('gives the artist name no flex, which stretched its row over several screens', () => {

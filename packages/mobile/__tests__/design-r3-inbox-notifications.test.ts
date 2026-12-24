@@ -35,5 +35,9 @@ describe('design sweep r3: inbox and notification settings (mobile)', () => {
     expect(src).not.toContain('ListFooterComponent');
     expect(src).toContain('chevron-forward');
     expect(src).toContain('rowTitleRead');
+    // The sliders glyph opens list filters elsewhere, so above a list it would read as a filter.
+    expect(src).toContain('name="settings-outline"');
+    expect(src).not.toContain('options-outline');
+    expect(src).toContain("chevron: { alignSelf: 'center' }");
   });
 });

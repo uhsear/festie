@@ -22,7 +22,7 @@ import {
   rideTimeLabel,
 } from '@festie/shared/utils';
 import { isInFlight } from '@festie/shared/utils/inFlightRows';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useUndoableRemove } from '../hooks/useUndoableRemove';
@@ -257,8 +257,9 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading }: C
                 disabled={!canCreate}
                 onPress={handleSubmit}
                 accessibilityLabel={editingId ? 'Save ride' : 'Post ride'}
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
               />
-              {!canCreate ? <Text style={styles.fieldLabel}>{crewFormCopy.ride.needsOneField}</Text> : null}
+              {!canCreate ? <Text style={styles.fieldLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>{crewFormCopy.ride.needsOneField}</Text> : null}
             </>
           }
         >
@@ -518,7 +519,7 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.light,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   iconBadge: {
     width: 24,

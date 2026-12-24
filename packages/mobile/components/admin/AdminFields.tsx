@@ -1,4 +1,4 @@
-import { useState, type ComponentRef, type Ref } from 'react';
+import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { View, Text, TextInput, ScrollView, Platform, type HostInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
@@ -68,6 +68,8 @@ export interface LabeledTextInputProps {
   onSubmitEditing?: () => void;
   /** Lets a screen scroll to this field and focus it, for example from an error list. */
   fieldRef?: Ref<HostInstance>;
+  /** Drawn inside the field before the text, for example a search icon. */
+  leading?: ReactNode;
 }
 
 export function LabeledTextInput({
@@ -86,6 +88,7 @@ export function LabeledTextInput({
   accessibilityLabel,
   onSubmitEditing,
   fieldRef,
+  leading,
 }: LabeledTextInputProps) {
   const styles = useStyles();
 
@@ -95,6 +98,8 @@ export function LabeledTextInput({
       <TextField
         inputRef={fieldRef as Ref<ComponentRef<typeof TextInput>>}
         style={styles.fieldInput}
+        leading={leading}
+        rowStyle={leading ? styles.fieldInput : undefined}
         invalid={!!error}
         value={value}
         onChangeText={onChangeText}

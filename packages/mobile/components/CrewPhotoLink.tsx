@@ -226,7 +226,7 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   rowIcon: { width: 28, alignItems: 'center' },
   // The 44pt controls reach into the row padding, so a saved album is no taller than an empty row.

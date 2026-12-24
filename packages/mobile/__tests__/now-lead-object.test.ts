@@ -114,6 +114,10 @@ describe('Now & Next lead object (DP-37)', () => {
     expect(src).toContain('icon={CONCEPT_IONICON.wrap}');
     expect(src).not.toMatch(/WrapThumb|wrapThumb|festivalTint/);
   });
+  it('gives the Up next icon the top margin of its label, so both centre on one line', () => {
+    expect(read('components/SectionLabel.tsx')).toContain('marginTop: t.spacing[3],');
+    expect(src).toMatch(/name="play-skip-forward"[^>]*style=\{\{ marginTop: t\.spacing\[3\] \}\}/);
+  });
   it('never prints the festival name inside the hero', () => {
     expect(src).not.toContain('festivalName');
   });

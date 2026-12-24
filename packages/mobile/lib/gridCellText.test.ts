@@ -1,4 +1,21 @@
-import { cellTitleLines, microLineHeight } from './gridCellText';
+import { cellLayout, cellTitleLines, microLineHeight } from './gridCellText';
+
+describe('cellLayout', () => {
+  it.each([
+    // A 33 minute set at the lowest zoom is 44 pt tall.
+    [44, 1, true, true],
+    [44, 1.118, true, true],
+    [44, 1.4, true, false],
+    [46, 1, false, true],
+    [50, 1.4, true, false],
+    [58, 1.4, true, true],
+    [59, 1.4, false, true],
+  ])('a %i pt cell at text scale %f: compact %s, time %s', (height, scale, compact, showTime) => {
+    expect(cellLayout(height, scale)).toEqual({ compact, showTime });
+    // A compact cell holds one name line, with its time or alone.
+    if (compact) expect(cellTitleLines(height, scale, showTime)).toBe(1);
+  });
+});
 
 describe('cellTitleLines', () => {
   it('gives a tall cell at large text the three lines "Ninth Floor Collective" needs', () => {

@@ -2,8 +2,10 @@ import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
 import AppSwitch from './AppSwitch';
+import { RowIcon } from './AccountNotificationsSection';
+import { stackedRowStyles } from './account/styles';
 import { LOW_POWER_COPY } from '@festie/shared/constants';
-import { useTokens, makeStyles, typeStyle, iconSize } from '../hooks/useTokens';
+import { useTokens, makeStyles, typeStyle, iconSize, useLargeText } from '../hooks/useTokens';
 
 /**
  * Low-power mode controls (mobile mirror of the web quick-win), wired
@@ -22,25 +24,19 @@ import { useTokens, makeStyles, typeStyle, iconSize } from '../hooks/useTokens';
 export function LowPowerToggle() {
   const t = useTokens();
   const styles = useStyles();
+  const large = useLargeText();
   const lowPowerMode = useFestivalModeStore((s) => s.lowPowerMode);
   const setLowPowerMode = useFestivalModeStore((s) => s.setLowPowerMode);
 
   return (
-    <View style={styles.row}>
-      <View style={styles.rowLead}>
-        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Ionicons
-            name="battery-half-outline"
-            size={iconSize.md}
-            color={lowPowerMode ? t.colors.accent.amber : t.colors.text.secondary}
-          />
-        </View>
-        <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>{LOW_POWER_COPY.name}</Text>
-          <Text style={styles.rowHint}>{LOW_POWER_COPY.hint}</Text>
-        </View>
+    <View style={[styles.row, large && styles.rowStacked]}>
+      <RowIcon name="battery-half-outline" color={lowPowerMode ? t.colors.accent.amber : t.colors.text.secondary} />
+      <View style={[styles.rowBody, large && styles.rowBodyStacked]}>
+        <Text style={styles.rowTitle}>{LOW_POWER_COPY.name}</Text>
+        <Text style={styles.rowHint}>{LOW_POWER_COPY.hint}</Text>
       </View>
       <AppSwitch
+        style={large && styles.switchStacked}
         tone="amber"
         value={lowPowerMode}
         onValueChange={setLowPowerMode}
@@ -58,21 +54,19 @@ export function LowPowerToggle() {
 export function DaylightToggle() {
   const t = useTokens();
   const styles = useStyles();
+  const large = useLargeText();
   const daylight = useUIStore((s) => s.theme) === 'daylight';
   const setTheme = useUIStore((s) => s.setTheme);
 
   return (
-    <View style={styles.row}>
-      <View style={styles.rowLead}>
-        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Ionicons name="sunny-outline" size={iconSize.md} color={daylight ? t.colors.accent.aqua : t.colors.text.secondary} />
-        </View>
-        <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>Light mode</Text>
-          <Text style={styles.rowHint}>Easier to read in bright sun</Text>
-        </View>
+    <View style={[styles.row, large && styles.rowStacked]}>
+      <RowIcon name="sunny-outline" color={daylight ? t.colors.accent.aqua : t.colors.text.secondary} />
+      <View style={[styles.rowBody, large && styles.rowBodyStacked]}>
+        <Text style={styles.rowTitle}>Light mode</Text>
+        <Text style={styles.rowHint}>Easier to read in bright sun</Text>
       </View>
       <AppSwitch
+        style={large && styles.switchStacked}
         value={daylight}
         onValueChange={(v) => setTheme(v ? 'daylight' : 'stage')}
         accessibilityLabel="Light mode"
@@ -116,16 +110,7 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.card,
   },
-  rowLead: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: t.spacing[3],
-    flex: 1,
-  },
-  rowIcon: {
-    width: 24,
-    alignItems: 'center',
-  },
+  ...stackedRowStyles,
   rowBody: {
     flex: 1,
     gap: t.spacing[1],

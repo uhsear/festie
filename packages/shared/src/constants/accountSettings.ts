@@ -110,7 +110,6 @@ export const ACCOUNT_COPY = {
   deleteConfirmTitle: 'Delete account?',
   deleteConfirmBody: 'We delete your account in 30 days. Sign in before then to cancel.',
   deletedAfter30Days: 'Deleted after 30 days',
-  deletedHint: 'You have 30 days to change your mind',
   deleteScheduledTitle: 'Account deletion scheduled',
   deletePasswordRequired: 'Enter your password to confirm.',
   thirdPartyNotices: 'Open-source licenses',

@@ -132,8 +132,9 @@ export default function TabLayout() {
               <NativeTabs.Trigger.Label>
                 {key === 'more' && !user ? GUEST_PROMPT_COPY.signIn : label}
               </NativeTabs.Trigger.Label>
-              {key === 'crew' && (
-                <NativeTabs.Trigger.Badge hidden={badge.label === null}>
+              {/* The router ignores `hidden` on a badge that has text, so with nothing new there is no badge at all. */}
+              {key === 'crew' && badge.label !== null && (
+                <NativeTabs.Trigger.Badge>
                   {/* With no text iOS shows a dot, but Android a blank blob over the icon: one thing is new, so say 1. */}
                   {badge.label || (Platform.OS === 'android' ? '1' : undefined)}
                 </NativeTabs.Trigger.Badge>
