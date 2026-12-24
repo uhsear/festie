@@ -71,9 +71,7 @@ export default function CrewMyDays({ crewId, myUserId, days, columnWidth }: Crew
               {`${dayShortLabel(day, dayIndex)} ${dayOfMonth}`.trim()}
             </Text>
             <View style={!stacked && styles.control}>
-              {/* Remount when cleared: the control keeps its thumb on the last answer otherwise. */}
               <SegmentedControl<Choice>
-                key={current ? 'set' : 'none'}
                 options={dayOptions[dayIndex] ?? OPTIONS}
                 value={current ?? 'none'}
                 onChange={(v) => choose(dayIndex, current, v)}

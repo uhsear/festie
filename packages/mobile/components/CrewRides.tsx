@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { View, Text, type TextInputInstance, AccessibilityInfo, Platform } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { duration as motionDuration } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
@@ -415,7 +415,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading, onF
           message="Offer a ride so the crew can take a seat."
         />
       ) : (
-        visibleOffers.map((offer, idx) => {
+        visibleOffers.map((offer) => {
           // A queued create has no server id yet, so it cannot be edited or removed.
           const canRemove = !readOnly && !isPending(offer) && (offer.created_by === currentUserId || isOwner);
           const title = offer.driver || 'Ride offer';
@@ -425,10 +425,8 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading, onF
           const meta = [rideTimeLabel(offer, timeZone), rideSeatsLine(offer), offer.depart_from]
             .filter(Boolean)
             .join(' · ');
-          // R22 staggered reveal — shared stagger step and cap; reduce-motion safe.
-          const entering = reduceMotion ? undefined : FadeInDown.delay(staggerDelay(idx)).duration(motionDuration.med);
           return (
-            <Animated.View key={offer.id} entering={entering} style={styles.itemRow}>
+            <Animated.View key={offer.id} entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)} style={styles.itemRow}>
               <View style={styles.iconBadge}>
                 <Ionicons name="car" size={t.iconSize.sm} color={t.colors.accent.aqua} />
               </View>

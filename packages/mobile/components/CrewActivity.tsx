@@ -2,8 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View, Text } from 'react-native';
 import * as Sentry from '@sentry/react-native';
 import { router, useFocusEffect } from 'expo-router';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { duration as motionDuration } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalModeStore, useFestivalStore } from '@festie/shared/stores';
 import { useActiveSos } from '@festie/shared/hooks';
@@ -219,11 +219,8 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
           const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds });
           const visual = ACTIVITY_VISUAL[it.type] ?? FALLBACK_VISUAL;
           const when = activityTimeLabel(Date.parse(it.created_at));
-          // R22 staggered reveal — staggerDelay caps the step so a full page never feels slow;
-          // gated on reduce-motion (a plain View = instant).
-          const entering = reduceMotion ? undefined : FadeInDown.delay(staggerDelay(idx)).duration(motionDuration.med);
           return (
-            <Animated.View key={it.id} entering={entering} style={[styles.row, idx === visible.length - 1 && styles.rowLast]}>
+            <Animated.View key={it.id} entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)} style={[styles.row, idx === visible.length - 1 && styles.rowLast]}>
               <View style={styles.iconColumn} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Ionicons name={visual.icon} size={t.iconSize.sm} color={tintColor[visual.tint]} />
               </View>

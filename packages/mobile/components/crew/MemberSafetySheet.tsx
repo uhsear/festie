@@ -77,7 +77,7 @@ export default function MemberSafetySheet({ visible, crewId, member, onClose, on
   const [busy, setBusy] = useState(false);
   const blocked = useModerationStore((s) => s.isBlocked(member?.userId));
 
-  // The parent mounts the sheet per open, so state starts fresh. Read the block list once on open.
+  // The parent keys the sheet per open, so state starts fresh. Read the block list once on open.
   useEffect(() => {
     useModerationStore.getState().load().catch((err) => console.warn('[moderation] block list load failed', err));
   }, []);

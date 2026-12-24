@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, AccessibilityInfo, Platform } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { View, Text, AccessibilityInfo, Platform, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { ClashSwatch } from './ClashHatch';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,7 +16,7 @@ import { useFestivalDataStore } from '@festie/shared/stores';
 import { useClashResolver, useFestival, useFestivalReadOnly, type ClashResolution } from '@festie/shared/hooks';
 import { artistDisplayName, fmtDurationMinutes, formatTime } from '@festie/shared/utils';
 import type { ConflictGroup } from '@festie/shared/utils';
-import { duration as motionDuration } from '@festie/shared/tokens';
+import { durationEffects, spring } from '@festie/shared/tokens';
 import { COPY, PRIORITY_SYMBOLS, clashChip, clashCount } from '@festie/shared/constants';
 import { ArtistNameRuns, artistOpenActions } from './ArtistName';
 import AppPressable from './AppPressable';
@@ -21,6 +28,7 @@ import { useNow } from '../hooks/useNow';
 import { inkOnFill } from '../lib/inkOnFill';
 import { priorityColor } from '../lib/priorityColor';
 import { priorityIconName } from '../lib/prioritySymbol';
+import { holdGroup } from '../lib/settle';
 import { useColumns } from '../lib/columns';
 
 const UNDO_BAR_MS = 6000;
@@ -28,6 +36,24 @@ const UNDO_BAR_MS = 6000;
 const UNDO_BAR_SCREEN_READER_MS = 15000;
 
 type Day = { index: number; date: string; label?: string };
+type Resolver = ReturnType<typeof useClashResolver>;
+
+/** A clash just solved with Keep. Its card stays as it was at the press until the picks are written. */
+interface SolvedClash {
+  group: ConflictGroup;
+  /** Slot in the clash list, where the Undo bar then takes over. */
+  at: number;
+  keepId: string;
+  plan: ReturnType<Resolver['splitPlan']>;
+  planned: ReturnType<Resolver['plannedSplit']>;
+  catchOption: ReturnType<Resolver['catchOption']>;
+}
+
+type RunAction = (action: () => Promise<ClashResolution>, solved?: Omit<SolvedClash, 'at'>) => Promise<void>;
+
+/** spring.touch as a layout transition. */
+const slide = () =>
+  LinearTransition.springify().mass(spring.touch.mass).stiffness(spring.touch.stiffness).damping(spring.touch.damping);
 
 /** Right-hand meta of a card: overlap or tight-change numbers, plus the walk. */
 function clashMeta(group: ConflictGroup): string {
@@ -44,15 +70,19 @@ function clashMeta(group: ConflictGroup): string {
 /**
  * Clashes on the picks tab, across every festival day. Each card can change
  * picks: Keep one act, Split the time between two, or clear a saved split plan.
- * Every action returns an Undo, shown in a bar at the top for 6 seconds (15 with a screen reader on).
+ * Every action returns an Undo, shown in a bar for 6 seconds (15 with a screen reader on). After Keep the
+ * bar takes the slot of the solved card; otherwise it sits at the top.
  * One card shows until the list is opened. A read-only festival shows none.
  */
-export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; days: Day[] }) {
+export default function ClashCards({ groups: allGroups, days }: { groups: ConflictGroup[]; days: Day[] }) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
+  const reduceMotion = useReduceMotion();
   const resolver = useClashResolver();
-  const [bar, setBar] = useState<{ message: string; undo: (() => Promise<void>) | null } | null>(null);
+  const [bar, setBar] = useState<{ message: string; undo: (() => Promise<void>) | null; at?: number } | null>(null);
+  const [solved, setSolved] = useState<SolvedClash | null>(null);
+  const groups = holdGroup(allGroups, solved);
   const [busy, setBusy] = useState(false);
   // Nothing can be decided on an archived festival, so it gets no cards.
   const readOnly = useFestivalReadOnly();
@@ -93,25 +123,28 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
     if (barMessage && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(barMessage);
   }, [barMessage]);
 
-  const run = useCallback(
-    async (action: () => Promise<ClashResolution>) => {
+  const run = useCallback<RunAction>(
+    async (action, solving) => {
+      const at = solving && allGroups.indexOf(solving.group);
+      haptics.success();
       clearTimer();
       setBar(null);
+      setSolved(solving && at !== undefined ? { ...solving, at } : null);
       setBusy(true);
       try {
         const result = await action();
-        haptics.success();
-        setBar({ message: result.message, undo: result.undo });
+        setBar({ message: result.message, undo: result.undo, at });
         hideBarLater();
       } catch (err) {
         haptics.warning();
         setBar({ message: mapErrorToUserMessage(err, COPY.clash.failed), undo: null });
         hideBarLater();
       } finally {
+        setSolved(null);
         setBusy(false);
       }
     },
-    [clearTimer, haptics, hideBarLater],
+    [allGroups, clearTimer, haptics, hideBarLater],
   );
 
   const onUndo = useCallback(async () => {
@@ -136,33 +169,41 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
   // Folded, the card is the first clash that can still be acted on.
   const next = groups.find((g) => g.picks.some((p) => p.endMs > now)) ?? groups[0];
   const shown = open ? groups : next ? [next] : [];
+  const inSlot = bar?.at !== undefined;
+  // The clash that now follows the solved one; none when the solved one was last.
+  const barBefore = bar?.at === undefined ? undefined : open ? groups[bar.at] : next;
+  const undoBar = bar ? (
+    <Animated.View
+      style={styles.undoBar}
+      accessibilityLiveRegion="polite"
+      entering={reduceMotion ? undefined : FadeIn.duration(durationEffects.med)}
+    >
+      <Text style={styles.undoText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {bar.message}
+      </Text>
+      {bar.undo ? (
+        <AppPressable
+          style={styles.undoButton}
+          onPress={onUndo}
+          // Keep the bar while Undo has focus (keyboard or switch control); restart the timer on blur.
+          onFocus={clearTimer}
+          onBlur={() => {
+            clearTimer();
+            hideBarLater();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={COPY.clash.undo}
+        >
+          <Text style={styles.undoButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {COPY.clash.undo}
+          </Text>
+        </AppPressable>
+      ) : null}
+    </Animated.View>
+  ) : null;
   return (
     <View style={styles.clashWrap}>
-      {bar ? (
-        <View style={styles.undoBar} accessibilityLiveRegion="polite">
-          <Text style={styles.undoText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {bar.message}
-          </Text>
-          {bar.undo ? (
-            <AppPressable
-              style={styles.undoButton}
-              onPress={onUndo}
-              // Keep the bar while Undo has focus (keyboard or switch control); restart the timer on blur.
-              onFocus={clearTimer}
-              onBlur={() => {
-                clearTimer();
-                hideBarLater();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={COPY.clash.undo}
-            >
-              <Text style={styles.undoButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {COPY.clash.undo}
-              </Text>
-            </AppPressable>
-          ) : null}
-        </View>
-      ) : null}
+      {inSlot ? null : undoBar}
       {groups.length > 0 ? (
         <View style={styles.clashHeading}>
           <ClashSwatch color={t.colors.clash.mark} />
@@ -172,23 +213,29 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
         </View>
       ) : null}
       {shown.map((group) => (
-        <ClashCard
-          key={group.picks.map((p) => p.set.id).join('|')}
-          group={group}
-          days={days}
-          busy={busy}
-          run={run}
-          resolver={resolver}
-        />
+        <Fragment key={group.picks.map((p) => p.set.id).join('|')}>
+          {group === barBefore ? undoBar : null}
+          <ClashCard
+            group={group}
+            days={days}
+            busy={busy}
+            solved={group === solved?.group ? solved : null}
+            run={run}
+            resolver={resolver}
+          />
+        </Fragment>
       ))}
+      {inSlot && !barBefore ? undoBar : null}
       {groups.length > 1 ? (
-        <Button
-          label={open ? 'Show fewer' : `Show all ${clashChip(groups.length)}`}
-          variant="ghost"
-          size="sm"
-          accessibilityState={{ expanded: open }}
-          onPress={() => setOpen(!open)}
-        />
+        <Animated.View layout={reduceMotion ? undefined : slide()}>
+          <Button
+            label={open ? 'Show fewer' : `Show all ${clashChip(groups.length)}`}
+            variant="ghost"
+            size="sm"
+            accessibilityState={{ expanded: open }}
+            onPress={() => setOpen(!open)}
+          />
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -198,14 +245,17 @@ function ClashCard({
   group,
   days,
   busy,
+  solved,
   run,
   resolver,
 }: {
   group: ConflictGroup;
   days: Day[];
   busy: boolean;
-  run: (action: () => Promise<ClashResolution>) => Promise<void>;
-  resolver: ReturnType<typeof useClashResolver>;
+  /** Set while this card is held after its Keep. */
+  solved: SolvedClash | null;
+  run: RunAction;
+  resolver: Resolver;
 }) {
   const t = useTokens();
   const styles = useStyles();
@@ -222,9 +272,10 @@ function ClashCard({
   const topLine = [dayLabel, atLabel, meta].filter(Boolean).join(' · ');
   const otherCount = group.picks.length - 1;
 
-  const plan = resolver.splitPlan(group);
-  const planned = resolver.plannedSplit(group);
-  const catchOption = resolver.catchOption(group);
+  // These read the live picks, so a held card keeps the ones from the press and its height.
+  const plan = solved ? solved.plan : resolver.splitPlan(group);
+  const planned = solved ? solved.planned : resolver.plannedSplit(group);
+  const catchOption = solved ? solved.catchOption : resolver.catchOption(group);
 
   const card = (
     <View style={styles.clashCard}>
@@ -257,7 +308,11 @@ function ClashCard({
           const caption = [recommended ? COPY.clash.suggested : '', timeRange, stage].filter(Boolean).join(' · ');
           return (
             // Keep sits beside the details pressable: nested inside it, VoiceOver could not reach Keep.
-            <View key={pick.set.id} style={[styles.clashActRow, wide && styles.clashActRowWide]}>
+            <ActRow
+              key={pick.set.id}
+              lost={solved !== null && solved.keepId !== pick.set.id}
+              style={[styles.clashActRow, wide && styles.clashActRowWide]}
+            >
               <AppPressable
                 style={styles.clashActDetails}
                 activeOpacity={0.8}
@@ -289,10 +344,14 @@ function ClashCard({
                 label="Keep"
                 a11y={`Keep ${name} and remove the other ${otherCount === 1 ? 'pick' : `${otherCount} picks`}`}
                 filled={recommended}
+                kept={solved?.keepId === pick.set.id}
+                dimmed={busy && !solved}
                 disabled={busy}
-                onPress={() => run(() => resolver.keep(group, pick.set.id))}
+                onPress={() =>
+                  run(() => resolver.keep(group, pick.set.id), { group, keepId: pick.set.id, plan, planned, catchOption })
+                }
               />
-            </View>
+            </ActRow>
           );
         })}
       </View>
@@ -331,36 +390,73 @@ function ClashCard({
     </View>
   );
 
-  if (reduceMotion) return card;
-  return <Animated.View entering={FadeIn.duration(motionDuration.med)}>{card}</Animated.View>;
+  return (
+    <Animated.View
+      entering={reduceMotion ? undefined : FadeIn.duration(durationEffects.med)}
+      exiting={reduceMotion ? undefined : solved ? FadeOut.duration(durationEffects.fast) : undefined}
+      layout={reduceMotion ? undefined : slide()}
+    >
+      {card}
+    </Animated.View>
+  );
+}
+
+/** One act of a clash. It fades back when another act was kept. */
+function ActRow({ lost, style, children }: { lost: boolean; style: StyleProp<ViewStyle>; children: ReactNode }) {
+  const reduceMotion = useReduceMotion();
+  const opacity = useSharedValue(1);
+  useEffect(() => {
+    const to = lost ? 0.4 : 1;
+    opacity.set(reduceMotion ? to : withTiming(to, { duration: durationEffects.fast }));
+  }, [lost, reduceMotion, opacity]);
+  const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return <Animated.View style={[style, fade]}>{children}</Animated.View>;
 }
 
 function ActionButton({
   label,
   a11y,
   filled = false,
+  kept = false,
   disabled,
+  dimmed = disabled,
   onPress,
 }: {
   label: string;
   a11y: string;
   filled?: boolean;
+  /** This Keep was pressed: it shows a checkmark until its card leaves. */
+  kept?: boolean;
   disabled: boolean;
+  dimmed?: boolean;
   onPress: () => void;
 }) {
+  const t = useTokens();
   const styles = useStyles();
   return (
     <AppPressable
-      style={[styles.actionButton, filled && styles.actionButtonFilled, disabled && styles.actionButtonDisabled]}
+      style={[
+        styles.actionButton,
+        (filled || kept) && styles.actionButtonFilled,
+        kept && styles.actionButtonKept,
+        dimmed && styles.actionButtonDisabled,
+      ]}
       activeOpacity={0.8}
       disabled={disabled}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, selected: kept || undefined }}
     >
-      <Text style={[styles.actionButtonText, filled && styles.actionButtonTextFilled]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {label}
+      {kept ? (
+        <Ionicons
+          name="checkmark"
+          size={t.iconSize.xs}
+          color={inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent)}
+        />
+      ) : null}
+      <Text style={[styles.actionButtonText, (filled || kept) && styles.actionButtonTextFilled]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {kept ? 'Kept' : label}
       </Text>
     </AppPressable>
   );
@@ -503,6 +599,12 @@ const useStyles = makeStyles((t) => ({
   },
   actionButtonFilled: {
     backgroundColor: t.colors.accent.aqua,
+  },
+  // The checkmark (12) and its gap (4) come out of the padding, so the button does not grow and rewrap the name.
+  actionButtonKept: {
+    flexDirection: 'row',
+    gap: t.spacing[1],
+    paddingHorizontal: t.spacing[1],
   },
   actionButtonDisabled: {
     opacity: 0.5,

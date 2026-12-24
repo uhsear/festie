@@ -34,7 +34,7 @@ export async function submitSetReport(input: { festivalId: string; setId: string
   }
 }
 
-/** Report a wrong time, wrong stage or cancelled set. The parent mounts the sheet per open, so state starts fresh. */
+/** Report a wrong time, wrong stage or cancelled set. The parent keys the sheet per open, so state starts fresh. */
 export default function SetReportSheet({ visible, festivalId, setId, setName, onClose }: SetReportSheetProps) {
   const styles = useStyles();
   const t = useTokens();

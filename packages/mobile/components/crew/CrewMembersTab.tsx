@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFestivalStore, useModerationStore } from '@festie/shared/stores';
-import { COPY, MODERATION_COPY } from '@festie/shared/constants';
+import { COPY, DEFAULT_CREW_MAX_MEMBERS, MODERATION_COPY } from '@festie/shared/constants';
 import {
   formatInviteExpiry,
   crewCopy,
@@ -30,10 +30,12 @@ import SectionLabel from '../SectionLabel';
 import CrewMyDays from '../CrewMyDays';
 import CrewLockRow from '../CrewLockRow';
 import MemberDayChips from '../MemberDayChips';
-import { useRef, useState, type Dispatch, type ReactElement, type ReactNode, type SetStateAction } from 'react';
+import { useRef, useState, type Dispatch, type ReactElement, type ReactNode, type RefObject, type SetStateAction } from 'react';
 import { chunkCells } from '../../lib/columns';
 import CrewColumns from './CrewColumns';
+import CrewSection from './CrewSection';
 import MemberSafetySheet from './MemberSafetySheet';
+import { useKeptScroll, type SectionPlaces } from '../../hooks/useKeptScroll';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { useStyles } from './styles';
 
@@ -76,6 +78,7 @@ interface CrewMembersTabProps {
   renameBusy: boolean;
   renameOpen: boolean;
   renameText: string;
+  sectionPlaces: RefObject<SectionPlaces>;
   setEditTotemEmoji: Dispatch<SetStateAction<string>>;
   setEditTotemName: Dispatch<SetStateAction<string>>;
   setForceAddName: Dispatch<SetStateAction<string>>;
@@ -125,6 +128,7 @@ export default function CrewMembersTab({
   renameBusy,
   renameOpen,
   renameText,
+  sectionPlaces,
   setEditTotemEmoji,
   setEditTotemName,
   setForceAddName,
@@ -153,7 +157,15 @@ export default function CrewMembersTab({
   const keyboardInset = useKeyboardInset(() => {
     if (TextInput.State.currentlyFocusedInput()) listRef.current?.scrollToEnd();
   });
+  const keptScroll = useKeptScroll(sectionPlaces, 'members', (offset) => listRef.current?.scrollToOffset({ offset, animated: false }));
   const [safetyMember, setSafetyMember] = useState<CrewMember | null>(null);
+  // The sheet slides out with the last member still in it, and its key gives each open an empty report.
+  const [lastSafety, setLastSafety] = useState<{ member: CrewMember | null; opens: number }>({ member: null, opens: 0 });
+  const sheetMember = safetyMember ?? lastSafety.member;
+  const openSafety = (member: CrewMember) => {
+    setSafetyMember(member);
+    setLastSafety(({ opens }) => ({ member, opens: opens + 1 }));
+  };
   const closeSafety = () => setSafetyMember(null);
   // Owners may hand over to or remove another member; both hit admin-gated shared store actions.
   const canManageMember = (member: CrewMember) => {
@@ -233,7 +245,7 @@ export default function CrewMembersTab({
         {!isSelf ? (
           <AppPressable
             testID={`crew-member-safety-${item.userId}`}
-            onPress={() => setSafetyMember(item)}
+            onPress={() => openSafety(item)}
             style={styles.manageButton}
             activeOpacity={0.7}
             accessibilityRole="button"
@@ -246,9 +258,12 @@ export default function CrewMembersTab({
     );
   };
   return (
-    <>
+    <CrewSection>
     <FlatList
       ref={listRef}
+      {...keptScroll.handlers}
+      // A full crew at once, so the list is at its real height, with no blank rows, when the kept place returns.
+      initialNumToRender={DEFAULT_CREW_MAX_MEMBERS}
       style={tabBodyStyle}
       data={rows}
       keyExtractor={(row) => row.key}
@@ -563,17 +578,18 @@ export default function CrewMembersTab({
         )}</>
       }
     />
-    {safetyMember ? (
+    {sheetMember ? (
       <MemberSafetySheet
-        visible
+        key={lastSafety.opens}
+        visible={safetyMember !== null}
         crewId={crew.id}
-        member={{ userId: safetyMember.userId, name: crewMemberLabel(safetyMember) }}
+        member={{ userId: sheetMember.userId, name: crewMemberLabel(sheetMember) }}
         onClose={closeSafety}
         // The confirm dialog opens over the sheet; the sheet closes only once the action succeeds.
-        onMakeOwner={canManageMember(safetyMember) ? () => handleTransfer(crew.id, safetyMember, closeSafety) : undefined}
-        onRemove={canManageMember(safetyMember) ? () => handleKick(crew.id, safetyMember, closeSafety) : undefined}
+        onMakeOwner={canManageMember(sheetMember) ? () => handleTransfer(crew.id, sheetMember, closeSafety) : undefined}
+        onRemove={canManageMember(sheetMember) ? () => handleKick(crew.id, sheetMember, closeSafety) : undefined}
       />
     ) : null}
-    </>
+    </CrewSection>
   );
 }

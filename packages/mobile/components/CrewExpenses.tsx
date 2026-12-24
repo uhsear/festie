@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View, Text, type TextInputInstance, Pressable, Alert, Linking, AccessibilityInfo } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { duration as motionDuration } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useCrewDaysIndex, useFestivalReadOnly } from '@festie/shared/hooks';
@@ -1098,7 +1098,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
       ) : visibleExpenses.length === 0 ? (
         <Text style={styles.empty}>Nothing spent yet.</Text>
       ) : (
-        visibleExpenses.map((e, idx) => {
+        visibleExpenses.map((e) => {
           const cat = expenseCategoryFor(e.category);
           // A queued create has no server id yet, so it cannot be removed.
           const queued = isPending(e);
@@ -1127,10 +1127,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
                 style: ({ pressed }: { pressed: boolean }) => [styles.expenseRow, largeText && styles.expenseRowWrapped, pressed && styles.expenseRowPressed],
               }
             : { style: [styles.expenseRow, largeText && styles.expenseRowWrapped] };
-          // R22: staggered entrance — shared stagger step and cap, reduce-motion safe.
-          const rowEntering = reduceMotion ? undefined : FadeInDown.delay(staggerDelay(idx)).duration(motionDuration.med);
           return (
-            <Animated.View key={rowKey(e)} entering={rowEntering}>
+            <Animated.View key={rowKey(e)} entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)}>
               <RowContainer {...rowProps}>
                 <Ionicons name={EXPENSE_IONICON[cat.icon]} size={t.iconSize.md} color={t.colors.text.secondary} />
                 <View style={styles.expenseInfo}>
