@@ -42,7 +42,7 @@ import { useFestivalDataStore } from '@festie/shared/stores';
 import { useDayClashes, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { fitStageColumns, MULTI_COLUMN_W } from '../lib/compareColumns';
-import { CAPTION_LINE_H, cellTitleLines } from '../lib/gridCellText';
+import { CAPTION_LINE_H } from '../lib/gridCellText';
 import { COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { safeStageColor } from '../lib/stageColor';
@@ -101,16 +101,26 @@ export function restingStage(restOffsets: number[], x: number): number {
   return restOffsets.findIndex((offset) => Math.abs(offset - x) <= 1);
 }
 
+/** Height of one text line in a set block. maxFontSizeMultiplier caps it on iOS, but on Android only the font size. */
+function blockLineH(fontScale: number, os: string): number {
+  return CAPTION_LINE_H * (os === 'android' ? fontScale : Math.min(fontScale, MAX_FONT_SCALE));
+}
+
 /**
  * Which extras a set block of this height has room for: the clash line under the name and the time, and the
  * crew count in the bottom corner. `fontScale` is the OS text scale, not capped.
  */
 export function blockExtras(height: number, clashes: boolean, fontScale: number, os: string): { clashLine: boolean; crewCount: boolean } {
   const scale = Math.min(fontScale, MAX_FONT_SCALE);
-  // maxFontSizeMultiplier caps the line height on iOS, but on Android only the font size.
-  const lineScale = os === 'android' ? fontScale : scale;
-  const clashLine = clashes && height >= Math.max(ROW_HEIGHT * 3, BLOCK_PAD_V + 3 * CAPTION_LINE_H * lineScale);
+  const clashLine = clashes && height >= Math.max(ROW_HEIGHT * 3, BLOCK_PAD_V + 3 * blockLineH(fontScale, os));
   return { clashLine, crewCount: height >= ROW_HEIGHT * (clashLine ? 3.5 : 2) * scale };
+}
+
+/** How many lines the name may take, so that the time and the clash line under it stay whole. A longer name ends in "…". */
+export function blockTitleLines(height: number, showTime: boolean, clashLine: boolean, fontScale: number, os: string): number {
+  const line = blockLineH(fontScale, os);
+  const under = (showTime ? line : 0) + (clashLine ? line : 0);
+  return Math.min(3, Math.max(1, Math.floor((height - BLOCK_PAD_V - under) / line)));
 }
 
 /** The page and offset the carousel takes after a new width or stage filter. */
@@ -497,6 +507,7 @@ const StageColumn = memo(function StageColumn({
           const mark = marks.get(s.id);
           const crew = crewCountBySet.get(s.id) ?? 0;
           const extras = blockExtras(height, !!mark, fontScale, Platform.OS);
+          const showTime = height > ROW_HEIGHT * 1.5;
           const name = artistDisplayName(s, b2bSeparator);
           // F49 — express the priority tier on the block: thicken + tint the
           // left rail by must/want/maybe, mirroring web's P1-3. A clash keeps
@@ -547,7 +558,7 @@ const StageColumn = memo(function StageColumn({
               <View style={styles.titleRow}>
                 <Text
                   style={[styles.setArtist, styles.setTitle]}
-                  numberOfLines={cellTitleLines(height, Math.min(fontScale, MAX_FONT_SCALE), height > ROW_HEIGHT * 1.5)}
+                  numberOfLines={blockTitleLines(height, showTime, extras.clashLine, fontScale, Platform.OS)}
                   maxFontSizeMultiplier={MAX_FONT_SCALE}
                 >
                   {name}
@@ -565,7 +576,7 @@ const StageColumn = memo(function StageColumn({
                   </View>
                 ) : null}
               </View>
-              {height > ROW_HEIGHT * 1.5 ? (
+              {showTime ? (
                 <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {formatSetTimeRange(s)}
                 </Text>
