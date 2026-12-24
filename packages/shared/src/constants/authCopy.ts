@@ -1,10 +1,11 @@
+import { FESTIE_WORDMARK } from '../brand/festieMark';
 import { PASSWORD_RULES } from '../utils/passwordPolicy';
 
 const SUPPORT_EMAIL = 'support@festie.us';
 
 export const AUTH_COPY = {
   supportEmail: SUPPORT_EMAIL,
-  wordmark: 'FESTIE',
+  wordmark: FESTIE_WORDMARK,
   tagline: 'Plan your sets. Sync with your crew.',
   signIn: 'Sign in',
   showPassword: 'Show password',
