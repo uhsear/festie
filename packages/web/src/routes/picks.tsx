@@ -5,7 +5,7 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useFestivalStore, useAuthStore, selectMyPicks } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
-import { useActiveCrew, useFestivalReadOnly, usePicksPlan } from '@festie/shared/hooks';
+import { useActiveCrew, useFestivalEnded, useFestivalReadOnly, usePicksPlan } from '@festie/shared/hooks';
 import type { Priority } from '@festie/shared/types';
 import { COPY } from '@festie/shared/constants';
 import { festivalLoadState, buildClashMarks, buildMyDayByDay, buildPlanList, filterPickMap, filterPlanListItems, isSetScheduled, resolveFestivalTimeZone } from '@festie/shared/utils';
@@ -171,6 +171,7 @@ function PicksViewInner() {
   const days = useFestivalStore((state) => state.days);
   const stages = useFestivalStore((state) => state.stages);
   const readOnly = useFestivalReadOnly();
+  const ended = useFestivalEnded();
   const emptyTitle = readOnly ? 'You had no picks here' : 'No picks yet';
   const setDetailSet = useUIStore((state) => state.setDetailSet);
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
@@ -179,7 +180,7 @@ function PicksViewInner() {
   // The shared hook selects the first crew once and does not retry a failed select.
   useActiveCrew();
   const keptId = useKeptPlace('/picks');
-  const [view, setView] = useState<PicksViewMode>('plan');
+  const [chosenView, setView] = useState<PicksViewMode>('plan');
   const [actionsOpen, setActionsOpen] = useState(false);
   // The dialogs mount on the first open and stay mounted, so each keeps its state and its focus-return target.
   // If a chunk fails to load, close the panel; the next open tries again.
@@ -211,11 +212,17 @@ function PicksViewInner() {
   } = usePicksPlan({ deferSearch: true });
 
   // The clash chip on the schedule links here with #clashes. Show the clash cards, scroll to them, then drop the hash.
+  // A festival that is over has no clash cards, so there the link filters the plan to the clashing sets instead.
   // While the skeleton shows there is nothing to scroll to, so the hash waits for the data.
   const ready = !!currentFestival && !(user && !currentProfile && isLoading);
   useEffect(() => {
     if (!ready || hash.replace(/^#/, '') !== 'clashes') return;
     setView('plan');
+    if (ended) {
+      // Cleared first, so the toggle always turns the filter on.
+      clearFilters();
+      toggleFilter('clashes');
+    }
     const id = window.requestAnimationFrame(() => {
       const el = document.getElementById('clashes');
       el?.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
@@ -223,7 +230,7 @@ function PicksViewInner() {
       void navigate({ to: '/picks', hash: undefined, replace: true });
     });
     return () => window.cancelAnimationFrame(id);
-  }, [hash, ready, reducedMotion, navigate]);
+  }, [hash, ready, ended, clearFilters, toggleFilter, reducedMotion, navigate]);
 
   // True when the profile has any pick at all, which gates the calendar export
   // independently of the active filters.
@@ -238,6 +245,9 @@ function PicksViewInner() {
   );
   const reminderItems = useMemo(() => buildPlanList('reminders', planInput), [planInput]);
   const noteItems = useMemo(() => buildPlanList('notes', planInput), [planInput]);
+  // Every set has started, so an empty Reminders tab could only ask for something no set offers.
+  const showReminders = !ended || reminderItems.length > 0;
+  const view = chosenView === 'reminders' && !showReminders ? 'plan' : chosenView;
 
   // One MyDay per festival day, like mobile, then the picks on no known day once.
   const myDayGroups = useMemo(() => {
@@ -363,7 +373,9 @@ function PicksViewInner() {
     { id: 'plan', label: COPY.myDay.allPicks },
     { id: 'myday', label: COPY.myDay.name },
     // A zero count adds width and says nothing, so it is left off.
-    { id: 'reminders', label: reminderItems.length > 0 ? `${COPY.planLists.reminders} · ${reminderItems.length}` : COPY.planLists.reminders },
+    ...(showReminders
+      ? [{ id: 'reminders' as const, label: reminderItems.length > 0 ? `${COPY.planLists.reminders} · ${reminderItems.length}` : COPY.planLists.reminders }]
+      : []),
     { id: 'notes', label: noteItems.length > 0 ? `${COPY.planLists.notes} · ${noteItems.length}` : COPY.planLists.notes },
   ];
   const viewTabRow =
@@ -440,7 +452,8 @@ function PicksViewInner() {
 
   const trimmedSearch = listSearch.trim();
   const clashOnlyEmpty = effectiveFilter === 'clashes' && !trimmedSearch;
-  const showClashes = !(trimmedSearch && rows.length === 0);
+  // Once the festival is over there is nothing to decide, and a Keep would drop picks from the user's history.
+  const showClashes = !ended && !(trimmedSearch && rows.length === 0);
   const clashPane = showClashes && conflictGroups.length > 0;
 
   const filterChips = (

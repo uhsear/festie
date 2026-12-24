@@ -77,6 +77,8 @@ interface Props {
   isOwner?: boolean;
   /** Archived festival: no add, edit, remove or RSVP controls. Directions and the map stay. */
   readOnly?: boolean;
+  /** Festival over: the add buttons hide. Points already there stay as they are. */
+  ended?: boolean;
   /** Rows above the safety controls, in the left pane. */
   lead?: React.ReactNode;
   /** Rows under the meeting points, in the right pane. */
@@ -147,6 +149,7 @@ export default function MeetingPointsTab({
   focusSosUserId,
   isOwner = false,
   readOnly = false,
+  ended = false,
   lead,
   tail,
 }: Props) {
@@ -639,7 +642,7 @@ export default function MeetingPointsTab({
       <div id="meeting-points-panel" className="space-y-3">
       {view === 'map' && (
         <>
-        {!readOnly && (
+        {!readOnly && !ended && (
         <Button
           variant="secondary"
           onClick={() => setPlacing((v) => !v)}
@@ -681,7 +684,7 @@ export default function MeetingPointsTab({
           <h3 className={sectionHeading}>Meeting points</h3>
           {/* With no points the empty state carries the only Add button. */}
           {readOnly && <p className="text-sm text-text-secondary">{crewFormCopy.readOnly}</p>}
-          {!readOnly && !showForm && (current.length > 0 || past.length > 0) && (
+          {!readOnly && !ended && !showForm && (current.length > 0 || past.length > 0) && (
             <Button id="add-meeting-point" variant="primary" onClick={openAddForm} className="w-full min-h-11">
               <Plus className="w-4 h-4" aria-hidden="true" /> Add meeting point
             </Button>
@@ -697,7 +700,7 @@ export default function MeetingPointsTab({
           )}
 
           <GlideOnChange ids={shown.map(rowKey)} />
-          {current.length === 0 && past.length === 0 ? (
+          {current.length === 0 && past.length === 0 && (readOnly || !ended) ? (
             !showForm && (readOnly ? null : <EmptyState
               compact
               title="No meeting points yet"

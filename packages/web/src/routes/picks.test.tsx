@@ -168,8 +168,56 @@ const openTab = async (name: string | RegExp) => {
 describe('PicksView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // The first festival day, so the festival is not over.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-10T12:00:00Z') });
     mockHash = '';
     setStoreState();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe('once the festival is over', () => {
+    const clashing = [
+      makeSet('s1', 'Daft Punk', { startTime: '20:00', endTime: '21:00' }),
+      makeSet('s2', 'Odesza', { startTime: '20:30', endTime: '21:30', stageId: 'st2' }),
+      makeSet('s3', 'Bonobo', { startTime: '23:00', endTime: '23:30' }),
+    ];
+    const planRows = () => screen.getAllByTestId('plan-row').map((r) => r.textContent);
+    beforeEach(() => {
+      vi.setSystemTime(new Date('2026-06-12T12:00:00Z'));
+      setStoreState({ sets: clashing, profile: picksOf({ s1: 'must', s2: 'maybe', s3: 'must' }) });
+    });
+
+    it('shows no clash cards to resolve, and keeps the Clashes filter', () => {
+      render(<PicksView />);
+      expect(screen.queryByTestId('pick-conflicts')).toBeNull();
+      openFilters();
+      expect(screen.getByRole('button', { name: /^Clashes/ })).toBeInTheDocument();
+      expect(planRows()).toHaveLength(3);
+    });
+
+    it('filters the plan to the clashing sets for #clashes', async () => {
+      mockHash = 'clashes';
+      render(<PicksView />);
+      expect(planRows()).toEqual(['Daft Punk', 'Odesza']);
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/picks', hash: undefined, replace: true }));
+    });
+
+    it('drops an empty Reminders tab, even when it was open, and keeps one with reminders', async () => {
+      vi.setSystemTime(new Date('2026-06-10T12:00:00Z'));
+      const { unmount } = render(<PicksView />);
+      await openTab('Reminders');
+      vi.setSystemTime(new Date('2026-06-12T12:00:00Z'));
+      act(() => useFestivalStore.setState({ days: [...DAYS] as never }));
+      expect(screen.queryByRole('tab', { name: /^Reminders/ })).toBeNull();
+      expect(screen.getByRole('tab', { name: 'All picks' })).toHaveAttribute('aria-selected', 'true');
+      unmount();
+
+      setStoreState({ sets: clashing, profile: { ...picksOf({ s1: 'must' }), reminders: { s1: 15 } } });
+      render(<PicksView />);
+      expect(screen.getByRole('tab', { name: 'Reminders · 1' })).toBeInTheDocument();
+    });
   });
 
   it('opens the plan view, scrolls to the clash cards and clears the hash for #clashes', async () => {

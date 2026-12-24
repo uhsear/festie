@@ -29,7 +29,7 @@ import {
   useUIStore,
   selectMyPicks,
 } from '@festie/shared/stores';
-import { usePickActions, useFestival, usePicksPlan, usePickClear, useBulkAddPicks, useFestivalReadOnly } from '@festie/shared/hooks';
+import { usePickActions, useFestival, usePicksPlan, usePickClear, useBulkAddPicks, useFestivalEnded, useFestivalReadOnly } from '@festie/shared/hooks';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import {
   artistDisplayName,
@@ -220,6 +220,7 @@ function PicksScreen() {
   const [planList, setPlanList] = useState<PlanListKind | null>(null);
   // Archived festivals are read-only: the controls below are disabled, and this stops any other route in.
   const readOnly = useFestivalReadOnly();
+  const ended = useFestivalEnded();
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [listenOpen, setListenOpen] = useState(false);
   const listRef = useRef<FlatList<GridRow>>(null);
@@ -241,6 +242,10 @@ function PicksScreen() {
       requestAnimationFrame(() => selectClashFilter());
       // The tab stays mounted, and an old offset would land past the shorter list.
       listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
+    } else if (ended) {
+      // Over but not archived yet: it has no clash cards either.
+      requestAnimationFrame(() => selectClashFilter());
+      listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
     } else {
       listRef.current?.scrollToOffset({ offset: clashY, animated: !reduceMotion });
     }
@@ -248,7 +253,7 @@ function PicksScreen() {
       conflictGroups.length ? clashCount(conflictGroups.length) : COPY.clash.none,
     );
     router.setParams({ show: undefined });
-  }, [show, clashY, reduceMotion, conflictGroups.length, router, readOnly]);
+  }, [show, clashY, reduceMotion, conflictGroups.length, router, readOnly, ended]);
 
   // usePicks() also follows the crew roster, which would re-render this screen on every crew mate's pick.
   const { canPick, savePick } = usePickActions();

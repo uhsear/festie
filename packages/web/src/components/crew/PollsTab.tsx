@@ -58,9 +58,11 @@ interface Props {
   isOwner: boolean;
   /** Archived festival: no create, vote or end controls. */
   readOnly?: boolean;
+  /** Festival over: nothing left to decide, so no create or remind. Votes and End poll stay. */
+  ended?: boolean;
 }
 
-export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = false }: Props) {
+export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = false, ended = false }: Props) {
   const { toast, toastError } = useToast();
   const { select, warning } = useHaptics();
   const qc = useQueryClient();
@@ -340,7 +342,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
         picks={picks}
         onVote={handleVote}
         onClose={setConfirmClosePollId}
-        onNudge={nudge.mutate}
+        onNudge={ended ? undefined : nudge.mutate}
         onAddToPicks={crewFestivalIsCurrent ? addToPicks : undefined}
       />
     </li>
@@ -362,7 +364,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
           />
         </div>
       ) : !showForm ? (
-        <div className="space-y-2">
+        !ended && <div className="space-y-2">
           <Button
             id="create-poll-new"
             variant="primary"
@@ -477,8 +479,8 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
       {polls.length === 0 ? (
         readOnly ? null : <EmptyState
           compact
-          title="No polls yet"
-          description="Ask the crew something."
+          title={ended ? 'No polls' : 'No polls yet'}
+          description={ended ? undefined : 'Ask the crew something.'}
         />
       ) : (
         <ul className="space-y-3">

@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useCrewStore, useUIStore } from '@festie/shared/stores';
-import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useFestivalEnded, useFestivalReadOnly } from '@festie/shared/hooks';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { COPY, MEETING_POINT_KINDS, meetingPointKind } from '@festie/shared/constants';
 import {
@@ -145,6 +145,8 @@ export default function CrewMeetingPoints({
   );
 
   const readOnly = useFestivalReadOnly();
+  // Festival over: the add button hides. Points already there stay as they are.
+  const ended = useFestivalEnded(useCrewStore((s) => s.activeCrew));
   const [showForm, setShowForm] = useState(formOnly);
   // The point as it was when its edit began, so a save sends only what the user changed.
   const [editing, setEditing] = useState<CrewMeetingPoint | null>(null);
@@ -825,7 +827,7 @@ export default function CrewMeetingPoints({
         <Text style={styles.toggleHint}>{crewFormCopy.readOnly}</Text>
       ) : !formOnly ? (
         <>
-          {showForm ? null : (
+          {showForm || ended ? null : (
             <Button
               variant={inviteCardShown ? 'secondary' : 'primary'}
               icon="add"

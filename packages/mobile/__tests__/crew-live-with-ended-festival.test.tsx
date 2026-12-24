@@ -66,6 +66,7 @@ vi.mock('@festie/shared/hooks', () => ({
   useActiveCrew: () => ({ status: 'ready' }),
   useCrewSections: () => ({}),
   useFestivalArchivedById: (id: string) => mocks.archivedById[id],
+  useFestivalEnded: (crew: { festivalId?: string } | null) => !!mocks.archivedById[crew?.festivalId ?? ''],
   useFestivalReadOnly: () => !!(mocks.state.currentFestival as { archivedAt?: string } | null)?.archivedAt,
 }));
 vi.mock('../hooks/useTokens', () => ({

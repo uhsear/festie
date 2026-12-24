@@ -30,6 +30,8 @@ const h = vi.hoisted(() => ({
   status: undefined as string | undefined,
   loadError: null as string | null,
   stale: false,
+  ended: false,
+  endedFor: undefined as unknown,
   isAdmin: false,
   adminOpen: false,
   chunks: [] as string[],
@@ -96,7 +98,7 @@ vi.mock('../components/ui/Button', () => ({
 }));
 
 vi.mock('../components/crew/HomeBaseCard', () => ({
-  default: () => <div data-testid="home-base-card" />,
+  default: ({ isOwner }: { isOwner: boolean }) => <div data-testid="home-base-card" data-can-edit={isOwner} />,
 }));
 
 vi.mock('../components/crew/CrewTotemCard', () => ({
@@ -121,6 +123,10 @@ vi.mock('@festie/shared/hooks', () => ({
     retry: h.retry,
   }),
   useFestivalReadOnly: () => false,
+  useFestivalEnded: (crew: unknown) => {
+    h.endedFor = crew;
+    return h.ended;
+  },
 }));
 
 vi.mock('../components/crew/CrewFacesRow', () => ({ default: () => <div data-testid="crew-faces" /> }));
@@ -264,6 +270,7 @@ describe('CrewView', () => {
     h.status = undefined;
     h.loadError = null;
     h.stale = false;
+    h.ended = false;
     h.isAdmin = false;
     h.adminOpen = false;
     h.chunks = [];
@@ -473,6 +480,22 @@ describe('CrewView', () => {
     expect(screen.getByTestId('crew-tab-bar')).toHaveAttribute('data-active', 'find');
     expect(screen.getByTestId('MeetingPointsTab')).toBeInTheDocument();
     expect(screen.queryByText('Crew plan')).not.toBeInTheDocument();
+  });
+
+  it("stops offering an empty Home Base once the crew's festival is over, but keeps a set one editable", () => {
+    const crew = { id: 'c1', name: 'Squad', festivalId: 'f1', owner: 'u1', members: [] };
+    const canEdit = (activeCrew: object, ended: boolean) => {
+      h.ended = ended;
+      setStoreState({ crews: [crew], activeCrew });
+      const { unmount } = render(<CrewView />);
+      const answer = screen.getByTestId('home-base-card').dataset.canEdit;
+      expect(h.endedFor).toBe(activeCrew);
+      unmount();
+      return answer;
+    };
+    expect(canEdit(crew, false)).toBe('true');
+    expect(canEdit(crew, true)).toBe('false');
+    expect(canEdit({ ...crew, homeBaseLocation: 'Camp' }, true)).toBe('true');
   });
 
   it('has no in-page SOS control: the app shell owns the one SOS control', () => {

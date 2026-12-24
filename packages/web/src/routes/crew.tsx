@@ -32,7 +32,7 @@ import { cn } from '../lib/utils';
 import PromptDialog from '../components/ui/PromptDialog';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import { useActiveCrew, useFestivalReadOnly } from '@festie/shared/hooks';
+import { useActiveCrew, useFestivalEnded, useFestivalReadOnly } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services/errors';
 import { fetchCrewSettlementPlan } from '@festie/shared/services';
 import { balancesQueryOptions, pollsQueryOptions } from '../hooks/useCrewAttention';
@@ -122,6 +122,7 @@ function CrewViewInner() {
 
   const { status, retry, error: loadError, stale } = useActiveCrew();
   const readOnly = useFestivalReadOnly();
+  const ended = useFestivalEnded(activeCrew);
   const userId = user?.id;
 
   // Group labels in the crew picker need festival names; crews of every festival load at once.
@@ -444,6 +445,7 @@ function CrewViewInner() {
             onLeaveCrew={readOnly ? undefined : handleLeaveCrew}
             onDeleteCrew={readOnly ? undefined : () => setConfirmKind('delete')}
             readOnly={readOnly}
+            ended={ended}
             maxMembers={crew?.maxMembers}
             focusSosUserId={focusSosUserId}
             membersTail={
@@ -500,7 +502,8 @@ function CrewViewInner() {
                   crewId={activeCrew.id}
                   currentLocation={crew?.homeBaseLocation ?? null}
                   currentTime={crew?.homeBaseTime ?? null}
-                  isOwner={isOwner && !readOnly}
+                  // After the festival an owner can still correct a Home Base, but the empty card has nothing to offer.
+                  isOwner={isOwner && !readOnly && !(ended && !crew?.homeBaseLocation)}
                   onSaved={() => selectCrew(activeCrew.id)}
                 />
 

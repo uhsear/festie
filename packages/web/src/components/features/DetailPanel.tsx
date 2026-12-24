@@ -399,7 +399,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
                 onPriorityClick={handlePriorityClick}
               />
             )}
-            {currentProfile && !readOnly && (
+            {currentProfile && !readOnly && !ended && (
               <ClashPrompt
                 currentSet={set}
                 conflicts={conflicts}

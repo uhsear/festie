@@ -915,7 +915,7 @@ export default function SetDetailScreen() {
                   "N scheduling conflicts" box that used to sit below was the
                   duplicate coral surface and has been removed. ClashPrompt also keeps a
                   quiet "Clashes with" line after "Keep both". */}
-            {conflicts.length > 0 ? (
+            {conflicts.length > 0 && status?.status !== 'past' ? (
               <ClashPrompt
                 currentSet={set}
                 conflicts={conflicts}

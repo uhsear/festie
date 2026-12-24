@@ -75,6 +75,13 @@ describe('design sweep r6: mobile picks (source-level guards)', () => {
     expect(branch).toContain('scrollToOffset({ offset: 0, animated: !reduceMotion })');
   });
 
+  it('a festival that is over shows no clash cards, and its clash link selects Clashes', () => {
+    expect(read('components/picks/PicksHeader.tsx')).toContain('{ended ? null : <ClashCards ');
+    const src = read('app/(tabs)/picks.tsx');
+    const branch = src.slice(src.indexOf('} else if (ended) {'), src.indexOf('offset: clashY'));
+    expect(branch).toContain('selectClashFilter()');
+  });
+
   it('My day leads the chips, toggles back to the grouping, and All leaves it', () => {
     const row = read('components/picks/PicksSummaryRow.tsx');
     expect(row).toContain('const myDayActive = myDayMode && !activePlanList;');

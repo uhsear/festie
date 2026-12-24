@@ -3,6 +3,7 @@ import { View, Text, AccessibilityInfo } from 'react-native';
 import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore } from '@festie/shared/stores';
+import { useFestivalEnded } from '@festie/shared/hooks';
 import { formatTime, QUEUED_WRITE_MESSAGE } from '@festie/shared/utils';
 import { COPY, planBLine } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -31,6 +32,8 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
   const styles = useStyles();
   const updateHomeBase = useCrewStore((s) => s.updateHomeBase);
 
+  // After the festival an owner can still correct a Home Base, but the empty card has nothing to offer.
+  const ended = useFestivalEnded(useCrewStore((s) => s.activeCrew));
   const storedPlanB = useCrewStore((s) => (s.activeCrew?.id === crewId ? s.activeCrew.homeBasePlanB ?? '' : ''));
 
   const [editing, setEditing] = useState(false);
@@ -51,7 +54,7 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
   const hasHomeBase = !!location;
   const timeDisplay = time && /^\d{2}:\d{2}$/.test(time) ? formatTime(time) : time;
 
-  if (!hasHomeBase && !isOwner) return null;
+  if (!hasHomeBase && (!isOwner || ended)) return null;
 
   const handleSave = async () => {
     const trimmed = loc.trim();

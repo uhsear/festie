@@ -627,6 +627,24 @@ describe('MeetingPointsTab', () => {
     expect(setComing).toHaveBeenCalledWith('c1', 'mp1', 'u1', false);
   });
 
+  it('offers no new point once the festival is over, and leaves the saved ones as they were', async () => {
+    const user = userEvent.setup();
+    setQuery({ data: [POINT] });
+    const { unmount } = render(<MeetingPointsTab crewId="c1" currentUserId="u1" ended />);
+    expect(screen.queryByRole('button', { name: 'Add meeting point' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /I'll be there/ })).toBeInTheDocument();
+    expect(screen.queryByText(/read-only/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Map/ }));
+    await screen.findByRole('button', { name: 'fake map click' });
+    expect(screen.queryByRole('button', { name: /Add meeting point here/ })).not.toBeInTheDocument();
+    unmount();
+
+    setQuery({ data: [] });
+    render(<MeetingPointsTab crewId="c1" currentUserId="u1" ended />);
+    expect(screen.getByText('No meeting points right now.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add meeting point' })).not.toBeInTheDocument();
+  });
+
   it('hides the RSVP and the add control on an archived festival but keeps directions', () => {
     setQuery({ data: [POINT] });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" readOnly />);

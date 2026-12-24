@@ -7,6 +7,7 @@ import { read } from './read-source';
 
 const mocks = vi.hoisted(() => ({
   state: { crewDaysLoaded: false, setMyDays: () => Promise.resolve('sent') } as Record<string, unknown>,
+  ended: false,
   options: [] as { label: string; disabled?: boolean }[],
   host: ({ children }: { children?: ReactNode }) => children ?? null,
 }));
@@ -21,7 +22,7 @@ vi.mock('@festie/shared/stores', () => ({
   useCrewStore: (selector: (s: Record<string, unknown>) => unknown) => selector(mocks.state),
   useUIStore: {},
 }));
-vi.mock('@festie/shared/hooks', () => ({ useCrewDaysIndex: () => new Map() }));
+vi.mock('@festie/shared/hooks', () => ({ useCrewDaysIndex: () => new Map(), useFestivalEnded: () => mocks.ended }));
 vi.mock('../hooks/useTokens', () => ({
   MAX_FONT_SCALE: 1,
   makeStyles: () => () => ({}),
@@ -51,6 +52,12 @@ describe('CrewMyDays before the saved days are read', () => {
     renderToStaticMarkup(<CrewMyDays crewId="c1" myUserId="u1" days={DAYS as never} />);
     expect(mocks.options).toHaveLength(6);
     for (const option of mocks.options) expect(option.disabled).toBe(!loaded);
+  });
+
+  it('asks for no days once the festival is over', () => {
+    mocks.ended = true;
+    expect(renderToStaticMarkup(<CrewMyDays crewId="c1" myUserId="u1" days={DAYS as never} />)).toBe('');
+    mocks.ended = false;
   });
 
   // Static markup runs no effects, so the retry is checked in the source.

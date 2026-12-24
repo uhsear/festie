@@ -28,14 +28,17 @@ vi.mock('./PollItem', () => ({
     poll: p,
     onClose,
     onVote,
+    onNudge,
   }: {
     poll: { id: string; votes: { option: number }[] };
     onClose: (id: string) => void;
     onVote: (id: string, i: number) => void;
+    onNudge?: (id: string) => void;
   }) => (
     <>
       <button onClick={() => onClose(p.id)}>{`end ${p.id}`}</button>
       <button onClick={() => onVote(p.id, 1)}>{`vote ${p.id}`}</button>
+      {onNudge && <button onClick={() => onNudge(p.id)}>{`remind ${p.id}`}</button>}
       <span data-testid={`votes-${p.id}`}>{p.votes.map((v) => v.option).join(',')}</span>
     </>
   ),
@@ -198,6 +201,26 @@ describe('PollsTab end poll', () => {
       vi.restoreAllMocks();
       Reflect.deleteProperty(Element.prototype, 'animate');
     }
+  });
+});
+
+describe('PollsTab once the festival is over', () => {
+  it('offers no new poll and no reminder, and keeps the open poll with its votes', async () => {
+    apiGet.mockResolvedValue({ polls: [poll('p1')] });
+    renderWithQueryClient(<PollsTab crewId="c1" currentUserId="u1" isOwner ended />);
+    expect(await screen.findByRole('button', { name: 'end p1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'vote p1' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'remind p1' })).not.toBeInTheDocument();
+    for (const name of [/Create poll/, /Which set\?/, /Meet where\?/])
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    expect(screen.queryByText(/read-only/)).not.toBeInTheDocument();
+  });
+
+  it('does not ask for a first poll', async () => {
+    apiGet.mockResolvedValue({ polls: [] });
+    renderWithQueryClient(<PollsTab crewId="c1" currentUserId="u1" isOwner ended />);
+    expect(await screen.findByText('No polls')).toBeInTheDocument();
+    expect(screen.queryByText('Ask the crew something.')).not.toBeInTheDocument();
   });
 });
 

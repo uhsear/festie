@@ -29,7 +29,7 @@ import {
   type PollSlot,
 } from '@festie/shared/utils';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { useFestivalArchivedById, useFestivalReadOnly } from '@festie/shared/hooks';
+import { useFestivalArchivedById, useFestivalEnded, useFestivalReadOnly } from '@festie/shared/hooks';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -109,6 +109,8 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
   // The festival on screen can be another one: only the end of the crew's own festival closes this crew's lists.
   const crewArchived = useFestivalArchivedById(activeCrew?.festivalId ?? currentFestival?.id);
   const readOnly = useFestivalReadOnly() && crewArchived !== false;
+  // Festival over: nothing left to decide, so no create or remind. Votes and End poll stay.
+  const ended = useFestivalEnded(activeCrew);
   const [openKind, setKind] = useState<PollKind | null>(null);
   // The kind of a draft closed without saving. The add button opens the form on it again.
   const [draftKind, setDraftKind] = useState<PollKind | null>(null);
@@ -360,7 +362,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
       voting={votingPollIds.has(poll.id) || isInFlight(poll)}
       onVote={(i) => handleVote(poll, i)}
       onEnd={() => handleClose(poll)}
-      onNudge={() => handleNudge(poll.id)}
+      onNudge={ended ? undefined : () => handleNudge(poll.id)}
       onAddToPicks={festivalId ? handleAddToPicks : undefined}
     />
   );
@@ -455,19 +457,21 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
 
   return (
     <View style={styles.container}>
-      <View style={crewStyles.sectionHead}>
-        {heading}
-        {readOnly || shownKind ? null : (
-          <Button
-            label="Create poll"
-            icon="add"
-            size="sm"
-            onPress={() => setKind('own')}
-            disabled={pollState.atCap}
-            accessibilityLabel="Create poll"
-          />
-        )}
-      </View>
+      {ended ? heading : (
+        <View style={crewStyles.sectionHead}>
+          {heading}
+          {readOnly || shownKind ? null : (
+            <Button
+              label="Create poll"
+              icon="add"
+              size="sm"
+              onPress={() => setKind('own')}
+              disabled={pollState.atCap}
+              accessibilityLabel="Create poll"
+            />
+          )}
+        </View>
+      )}
       <CrewFormSheet visible={!readOnly && shownKind !== null} title="New poll" onClose={closeForm} footer={footer}>
         {kindChips}
         {shownKind === 'set' ? (
