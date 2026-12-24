@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { displayNameError, usernameError, validateNewPassword, registerErrorField } from './authValidation';
+import { displayNameError, usernameError, validateNewPassword, validatePasswordChange, registerErrorField } from './authValidation';
+import { ACCOUNT_COPY } from '../constants/accountSettings';
 import { AUTH_COPY } from '../constants/authCopy';
 
 describe('usernameError', () => {
@@ -33,6 +34,39 @@ describe('validateNewPassword', () => {
   });
   it('passes', () => {
     expect(validateNewPassword('longenough', 'longenough')).toEqual({});
+  });
+});
+
+describe('validatePasswordChange', () => {
+  it('requires the current password', () => {
+    expect(validatePasswordChange('', 'longenough', 'longenough')).toEqual({
+      currentPassword: ACCOUNT_COPY.currentPasswordRequired,
+    });
+  });
+  it('keeps the policy, with its context, and the match rule', () => {
+    expect(validatePasswordChange('oldpass', 'alice-rocks-99', 'alice-rocks-99', { username: 'alice' })).toEqual({
+      password: 'Password must not contain your username',
+    });
+    expect(validatePasswordChange('oldpass', 'longenough', 'different')).toEqual({
+      confirmPassword: 'Passwords do not match',
+    });
+  });
+  it('rejects the current password as the new one, also before the confirm field matches', () => {
+    expect(validatePasswordChange('longenough', 'longenough', 'longenough')).toEqual({
+      password: ACCOUNT_COPY.newPasswordSame,
+    });
+    expect(validatePasswordChange('longenough', 'longenough', '')).toEqual({
+      password: ACCOUNT_COPY.newPasswordSame,
+      confirmPassword: 'Passwords do not match',
+    });
+  });
+  it('reports a policy error before the same-password one', () => {
+    expect(validatePasswordChange('short', 'short', 'short')).toEqual({
+      password: 'Password must be at least 8 characters',
+    });
+  });
+  it('passes', () => {
+    expect(validatePasswordChange('oldpass', 'longenough', 'longenough')).toEqual({});
   });
 });
 

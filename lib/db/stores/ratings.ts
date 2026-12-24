@@ -151,6 +151,7 @@ export function createRatingsStore(pool: Pool) {
         FROM set_ratings r
         JOIN festival_sets s ON s.id = r.set_id
         JOIN crew_members cm ON cm.user_id = r.user_id AND cm.crew_id = $1
+        JOIN crews c ON c.id = cm.crew_id AND c.festival_id = s.festival_id
         JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
         WHERE s.festival_id = $2
         ${cursorClause}
@@ -231,6 +232,7 @@ export function createRatingsStore(pool: Pool) {
             JOIN festival_sets s ON s.id = r.set_id
             JOIN crew_members cm ON cm.user_id = r.user_id
             AND cm.crew_id = $1
+            JOIN crews c ON c.id = cm.crew_id AND c.festival_id = s.festival_id
             JOIN users u ON u.id = r.user_id
             AND u.deleted_at IS NULL
           WHERE
