@@ -92,6 +92,12 @@ describe('T52 mobile compass points at people', () => {
     expect(deps![1]).not.toContain('targetCoord');
   });
 
+  it('MeetingPointCompass works out the distance label per position, not per heading reading', () => {
+    const src = read('components/MeetingPointCompass.tsx');
+    expect(src).toContain('useMemo(() => buildPursuit(origin, targetCoord), [origin, targetCoord])');
+    expect(src).not.toContain('formatDistance');
+  });
+
   it('PeerNudge uses the shared hook and a polite live region', () => {
     const src = read('components/PeerNudge.tsx');
     expect(src).toContain('useNudge(');
