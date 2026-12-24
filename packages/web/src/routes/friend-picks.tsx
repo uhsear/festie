@@ -263,7 +263,7 @@ function FriendPicksInner() {
       </header>
 
       {!user ? (
-        <Banner text={signInTo('compare these picks with yours')}>
+        <Banner text={signInTo(location.hash === 'add' ? 'add these picks' : 'compare these picks with yours')}>
           <Button type="button" variant="primary" size="sm" onClick={() => navigate({ to: '/login', search: { next: location.href } })}>
             {COPY.auth.signIn}
           </Button>
