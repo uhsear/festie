@@ -1,8 +1,11 @@
-import { describe, it, beforeEach, mock } from 'node:test';
+import 'dotenv/config';
+import { after, before, describe, it, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Pool } from 'pg';
+import { Pool } from 'pg';
+import { createStores } from '../lib/db/index.js';
 import { createExpensesStore, simplifyDebts } from '../lib/db/stores/expenses.js';
 import type { BalanceCents } from '../lib/db/stores/expenses.js';
+import { TEST_DATABASE_URL, ensureTestSchema, skip } from './_test-schema';
 
 // ---------------------------------------------------------------------------
 // Helper: mock pool factory
@@ -284,6 +287,109 @@ describe('expenses store — getByCrew()', () => {
 
     await assert.rejects(() => store.getByCrew('crew-1'), { message: 'timeout' });
   });
+});
+
+describe('expenses store — getByCrew() with a deleted payer', { skip }, () => {
+  let pool: Pool;
+  let stores: ReturnType<typeof createStores>;
+  const removeRows = async () => {
+    await pool.query("DELETE FROM crews WHERE id LIKE 'deleted-payer-%'");
+    await pool.query("DELETE FROM festivals WHERE id LIKE 'deleted-payer-%'");
+    await pool.query("DELETE FROM users WHERE id LIKE 'deleted-payer-%'");
+  };
+
+  before(async () => {
+    await ensureTestSchema(TEST_DATABASE_URL!);
+    pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    stores = createStores(pool);
+    await removeRows();
+    // Other suites truncate users, which removes the placeholder migration 116 seeds.
+    await pool.query(
+      "INSERT INTO users (id, username, display_name, created_at, deleted_at) VALUES ('deleted-user', '[deleted user]', 'Deleted user', NOW(), '9999-12-31T00:00:00Z') ON CONFLICT (id) DO NOTHING",
+    );
+  });
+  after(async () => {
+    await removeRows();
+    await pool.end();
+  });
+
+  for (const [how, remove] of [
+    ['soft-deleted', (id: string) => pool.query('UPDATE users SET deleted_at = NOW() WHERE id = $1', [id])],
+    ['purged', (id: string) => stores.users.hardDelete(id)],
+  ] as const) {
+    it(`lists the rows of a ${how} payer without the name or id, and leaves a live payer's row alone`, async () => {
+      const prefix = `deleted-payer-${how}`;
+      const [alice, gone, crewId] = [`${prefix}-alice`, `${prefix}-gone`, `${prefix}-crew`];
+      for (const id of [alice, gone]) await stores.users.create({ id, username: id, passwordHash: 'x' });
+      await pool.query("INSERT INTO festivals (id, name) VALUES ($1, 'Deleted payer fest')", [prefix]);
+      await stores.crews.create({ id: crewId, festivalId: prefix, name: 'C', createdBy: alice, inviteCode: prefix, maxMembers: 5 });
+      const add = (description: string, paidBy: string, createdBy: string | null, splitAmounts: object | null = null) =>
+        stores.expenses.create({ crewId, paidBy, createdBy, description, amount: 90, splitWith: [alice, gone], splitAmounts });
+      const edit = (row: any, updatedBy: string) =>
+        stores.expenses.update(row.id, { ...row, paidBy: row.paid_by, splitWith: row.split_with, updatedBy });
+      await add('Gas', gone, gone, { [alice]: 4000, [gone]: 5000 });
+      await edit(await add('Food', gone, alice), gone);
+      await edit(await add('Ice', gone, null), alice);
+      await edit(await add('Tent', alice, gone), gone);
+      const list = async () =>
+        Object.fromEntries((await stores.expenses.getByCrew(crewId)).map((r: any) => [r.description, r]));
+
+      const stored = await list();
+      await remove(gone);
+      const listed = await list();
+
+      const hidden = { paid_by: 'deleted-user', paid_by_name: 'Deleted member' };
+      assert.deepEqual(listed, {
+        Gas: { ...stored.Gas, ...hidden, created_by: 'deleted-user' },
+        Food: { ...stored.Food, ...hidden, updated_by: 'deleted-user' },
+        Ice: { ...stored.Ice, ...hidden },
+        Tent: stored.Tent,
+      });
+      assert.deepEqual(listed.Gas.split_amounts, { [alice]: 4000, [gone]: 5000 });
+      assert.deepEqual([listed.Ice.created_by, listed.Ice.updated_by], [null, alice]);
+      assert.equal(listed.Tent.paid_by_name, alice);
+    });
+
+    it(`takes the name and id of a ${how} member out of the expense lines in the activity feed`, async () => {
+      const prefix = `deleted-payer-${how}-feed`;
+      const [alice, gone, crewId] = [`${prefix}-alice`, `${prefix}-gone`, `${prefix}-crew`];
+      for (const id of [alice, gone]) await stores.users.create({ id, username: id, passwordHash: 'x' });
+      await stores.users.update(gone, { displayName: 'Dana (DJ)' });
+      await stores.users.update(alice, { displayName: 'Alice (DJ)' });
+      await pool.query("INSERT INTO festivals (id, name) VALUES ($1, 'Deleted payer fest')", [prefix]);
+      await stores.crews.create({ id: crewId, festivalId: prefix, name: 'C', createdBy: alice, inviteCode: prefix, maxMembers: 5 });
+      await stores.crews.addMember({ crewId, userId: alice, role: 'owner' });
+      await stores.crews.addMember({ crewId, userId: gone, role: 'member' });
+      const rows: [type: string, before: string, after: string][] = [
+        ['expense-added', 'Gas $90.00 (paid by Dana (DJ))', 'Gas $90.00 (paid by a crewmate)'],
+        ['expense-added', 'Ice $9.00 (paid by Alice (DJ))', 'Ice $9.00 (paid by Alice (DJ))'],
+        ['expense-added', 'Ride to camp $5.00', 'Ride to camp $5.00'],
+        ['expense-settled', '$1,200.00 to Dana (DJ)', '$1,200.00 to a crewmate'],
+        ['expense_settled', `$12.00 to ${gone}`, '$12.00 to a crewmate'],
+        ['expense_settled', `$12.00 to ${alice}`, `$12.00 to ${alice}`],
+        ['settlement-undone', `€12.00 to ${gone}`, '€12.00 to a crewmate'],
+        ['payment-confirmed', '$12.00 from Dana (DJ)', '$12.00 from a crewmate'],
+        ['payment-disputed', '$12.00 from Dana (DJ)', '$12.00 from a crewmate'],
+        ['payment-confirmed', '$12.00 from Alice (DJ)', '$12.00 from Alice (DJ)'],
+        ['meeting-point-added', '5 to Dana (DJ)', '5 to Dana (DJ)'],
+        ['owner-changed', 'Dana (DJ)', 'a crewmate'],
+        ['owner-changed', 'Alice (DJ)', 'Alice (DJ)'],
+        ['sos_cleared', gone, 'a crewmate'],
+        ['sos_cleared', alice, alice],
+        [
+          'expense-added',
+          'Lunch 5.00 (paid by Dana (DJ)) $9.00 (paid by Alice (DJ))',
+          'Lunch 5.00 (paid by Dana (DJ)) $9.00 (paid by Alice (DJ))',
+        ],
+      ];
+      for (const [type, detail] of rows) await stores.activity.log({ crewId, userId: alice, type, detail });
+      const feed = async () => (await stores.activity.getByCrew(crewId)).items.map((r: any) => `${r.type}: ${r.detail}`).sort();
+
+      assert.deepEqual(await feed(), rows.map(([type, detail]) => `${type}: ${detail}`).sort());
+      await remove(gone);
+      assert.deepEqual(await feed(), rows.map(([type, , detail]) => `${type}: ${detail}`).sort());
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------

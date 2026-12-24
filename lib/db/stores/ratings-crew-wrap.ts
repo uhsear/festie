@@ -1,3 +1,5 @@
+import { DELETED_USER_ID } from './users.js';
+
 // ---------------------------------------------------------------------------
 // Crew wrap — superlative aggregation (M3)
 // ---------------------------------------------------------------------------
@@ -96,7 +98,7 @@ export interface CrewWrap {
   setsSeenTogether: CrewWrapSeenTogether[];
   /** Sum of the crew's spending, in dollars. Planned rows and settle-up payments do not count. */
   totalSplit: number;
-  /** The member who paid the most spending (same rows as totalSplit), or null. */
+  /** The member who paid the most spending (same rows as totalSplit, less deleted accounts), or null. */
   biggestSpender: { userId: string; name: string; amount: number } | null;
   /** Per-member top-3 high-rated sets. */
   perMember: CrewWrapMemberSummary[];
@@ -224,7 +226,8 @@ export function aggregateCrewWrap(
     const cents = Math.round(Number(e.amount) * 100);
     if (!Number.isFinite(cents)) continue;
     totalSplitCents += cents;
-    if (!e.paid_by) continue;
+    // The placeholder can stand for several deleted accounts, so it is nobody's total.
+    if (!e.paid_by || e.paid_by === DELETED_USER_ID) continue;
     paidCents.set(e.paid_by, (paidCents.get(e.paid_by) ?? 0) + cents);
     if (e.paid_by_name && !paidByName.has(e.paid_by)) paidByName.set(e.paid_by, e.paid_by_name);
   }

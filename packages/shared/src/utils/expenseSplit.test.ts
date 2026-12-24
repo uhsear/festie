@@ -200,6 +200,7 @@ describe('payments', () => {
       pay({ id: 'no', disputed_at: '2026-01-03T00:00:00Z' }),
       pay({ id: 'opt', _optimistic: true }),
       pay({ id: 'mine', paid_by: 's' }),
+      pay({ id: 'deleted', paid_by: 'deleted-user', paid_by_name: 'Deleted member' }),
       expense({ id: 'food', split_with: ['s'] }),
     ];
     expect(paymentsToConfirm(rows, 's').map((r) => r.id)).toEqual(['new', 'old']);

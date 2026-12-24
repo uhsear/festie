@@ -18,6 +18,56 @@ export function logCrewActivity(
     .catch((err: any) => log?.warn('crew activity log failed', { crewId: entry.crewId, type: entry.type, error: err?.message }));
 }
 
+// These details hold another member's name as text (old rows: the user id). purge_crew_activity() (migration 136)
+// finds the name in the same place. The text before "(paid by" is typed by a member, so the last one counts.
+const PAID_BY = /^(.*\.\d\d \(paid by )(.+)(\))$/s;
+const PAYMENT = /^(.*?\d (?:to|from) )(.+)()$/s;
+const NAME_ONLY = /^()(.+)()$/s;
+const NAME_IN_DETAIL: Record<string, RegExp> = {
+  'expense-added': PAID_BY,
+  'expense-settled': PAYMENT,
+  expense_settled: PAYMENT,
+  'settlement-undone': PAYMENT,
+  'payment-confirmed': PAYMENT,
+  'payment-disputed': PAYMENT,
+  'owner-changed': NAME_ONLY,
+  sos_cleared: NAME_ONLY,
+};
+
+/**
+ * Replaces, in place, the name in each crew_activity row's detail unless a current member of that row's crew has it.
+ * Names from before a rename or an older purge match no account, so only the names of current members stay.
+ */
+export async function hideFormerMemberNames(pool: Pick<Pool, 'query'>, rows: any[]) {
+  const named = rows.flatMap((row) => {
+    const match = NAME_IN_DETAIL[row.type]?.exec(row.detail ?? '');
+    return match ? [{ row, match }] : [];
+  });
+  if (!named.length) return;
+  const { rows: members } = await pool.query(
+    `
+  SELECT
+    cm.crew_id,
+    u.id,
+    u.username,
+    u.display_name
+  FROM
+    crew_members cm
+    JOIN users u ON u.id = cm.user_id
+    AND u.deleted_at IS NULL
+  WHERE
+    cm.crew_id = ANY ($1)
+`,
+    [[...new Set(named.map(({ row }) => row.crew_id))]],
+  );
+  for (const { row, match } of named) {
+    const isCurrent = members.some(
+      (m: any) => m.crew_id === row.crew_id && [m.id, m.username, m.display_name].includes(match[2]),
+    );
+    if (!isCurrent) row.detail = `${match[1]}a crewmate${match[3]}`;
+  }
+}
+
 export function createActivityStore(pool: Pool) {
   return {
     async log({ crewId, userId, type, detail }: any) {
@@ -66,6 +116,7 @@ export function createActivityStore(pool: Pool) {
          LIMIT $2`,
         params,
       );
+      await hideFormerMemberNames(pool, rows);
       return takePage(rows, limit, (r) => encodeTimeIdCursor(r.created_at, r.id));
     },
   };

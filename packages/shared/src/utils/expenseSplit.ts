@@ -8,6 +8,9 @@ import { memberDisplayName } from './crewLogistics';
 import { ZERO_EPSILON, formatAmount, formatCents, toCents } from './money';
 import { timeAgo } from './timeAgo';
 
+/** The payer of every expense a deleted account paid. Same value as DELETED_USER_ID in lib/db/stores/users.ts. */
+const DELETED_USER_ID = 'deleted-user';
+
 type ExpenseShare = { userId: string; cents: number };
 
 /** Equal split: the leftover cents go one each to the first ids, in order. */
@@ -135,7 +138,7 @@ export function balanceSentence(b: CrewExpenseBalance, currentUserId: string, cu
   return self ? `You owe ${amount}` : `${b.username} owes ${amount}`;
 }
 
-/** Payments to the current user they have not answered yet, newest first. */
+/** Payments to the current user they have not answered yet, newest first. None from a deleted account: nobody is left to ask. */
 export function paymentsToConfirm(expenses: CrewExpense[], currentUserId: string): CrewExpense[] {
   return expenses
     .filter(
@@ -143,6 +146,7 @@ export function paymentsToConfirm(expenses: CrewExpense[], currentUserId: string
         e.category === 'settlement' &&
         e.split_with[0] === currentUserId &&
         e.paid_by !== currentUserId &&
+        e.paid_by !== DELETED_USER_ID &&
         !e.confirmed_at &&
         !e.disputed_at &&
         !e._optimistic,

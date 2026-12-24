@@ -111,6 +111,17 @@ describe('aggregateCrewWrap — superlative math', () => {
     assert.strictEqual(noName.biggestSpender!.name, 'A crewmate');
   });
 
+  it('counts what a deleted account paid, but never names it the biggest spender', () => {
+    const deleted = { amount: '80.00', paid_by: 'deleted-user', paid_by_name: 'Deleted member' };
+    const wrap = aggregateCrewWrap('crew-1', 'fest-1', members, highRatings, [
+      deleted,
+      { amount: '10.00', paid_by: 'a', paid_by_name: 'alice' },
+    ]);
+    assert.strictEqual(wrap.totalSplit, 90);
+    assert.deepStrictEqual(wrap.biggestSpender, { userId: 'a', name: 'Alice', amount: 10 });
+    assert.strictEqual(aggregateCrewWrap('crew-1', 'fest-1', members, highRatings, [deleted]).biggestSpender, null);
+  });
+
   it('breaks a spending tie by name', () => {
     const wrap = aggregateCrewWrap('crew-1', 'fest-1', members, highRatings, [
       { amount: '10.00', paid_by: 'c' },
