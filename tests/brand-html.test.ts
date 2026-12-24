@@ -63,6 +63,11 @@ describe('brand-html', () => {
     assert.match(brandCss, /ds-brand-display \{ width: 14rem/);
   });
 
+  it('caps the display name at its container, so 200% text does not push the invite page sideways', () => {
+    assert.match(brandCss, /\.ds-lockup \{[^}]*max-width: 100%/);
+    assert.match(brandCss, /ds-brand-display \{[^}]*max-width: calc\(100% \+ 1\.05rem\)/);
+  });
+
   for (const [variant, file, width, height] of [
     ['name', 'name.svg', 541, 143],
     ['display', 'display-name.svg', 533, 196],

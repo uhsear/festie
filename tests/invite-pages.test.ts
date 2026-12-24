@@ -111,6 +111,12 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(html.includes('<p>Crew: Test Crew</p>'), 'the crew name stays on the page');
   });
 
+  it('lets the faces and the crew line wrap, so 200% text does not push the page sideways', () => {
+    const html = renderInviteJoinPage({ ...defaultArgs, memberInitials: ['D', 'A', 'B', 'C', 'E'], now: NOW });
+    assert.match(html, /\.iv-crew \{[^}]*flex-wrap: wrap/);
+    assert.match(html, /\.iv-faces \{[^}]*flex-wrap: wrap; max-width: 100%/);
+  });
+
   it('shows no faces row content without initials', () => {
     const html = renderInviteJoinPage({ ...defaultArgs, now: NOW });
     assert.ok(!html.includes('iv-face"'));

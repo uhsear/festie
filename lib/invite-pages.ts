@@ -37,10 +37,10 @@ const PAGE_STYLE = `
 main { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
 .iv { width: 100%; max-width: 26rem; padding: 2rem 1.5rem; border: 1px solid var(--ds-border); border-radius: 0.75rem; background: var(--ds-card); }
 .iv .ds-lockup { margin-bottom: 1.5rem; }
-.iv-crew { display: flex; align-items: center; margin-bottom: 0.75rem; font-size: 0.875rem; color: var(--ds-text-secondary); }
+.iv-crew { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; margin-bottom: 0.75rem; font-size: 0.875rem; color: var(--ds-text-secondary); }
 .iv-face { display: inline-flex; width: 2.5rem; height: 2.5rem; margin-right: -0.5rem; align-items: center; justify-content: center; border: 2px solid var(--ds-card); border-radius: 50%; background: var(--ds-border); color: var(--ds-text); font-weight: 600; }
-.iv-faces { display: flex; flex: none; }
-.iv-state { margin-left: 1rem; }
+.iv-faces { display: flex; flex: none; flex-wrap: wrap; max-width: 100%; }
+.iv-state { flex: 1 1 6rem; }
 h1 { margin: 0 0 0.5rem; font-size: 2rem; line-height: 1.1; overflow-wrap: anywhere; letter-spacing: ${letterSpacing.displaySmall}em; }
 .iv-when { margin: 0 0 0.5rem; font: 700 1.5rem ${fontFamily.displayWeb}; letter-spacing: ${letterSpacing.displaySmall}em; word-spacing: ${wordSpacing.display}em; }
 .iv p { margin: 0 0 0.25rem; color: var(--ds-text-secondary); }
