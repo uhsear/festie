@@ -7,6 +7,7 @@ import type { FestivalSet, Priority } from '@festie/shared/types';
 
 // Radix defers onCloseAutoFocus with setTimeout(0), so on a set switch it runs after the next panel has opened.
 const radixClose = vi.hoisted(() => ({ deferred: false }));
+const vaulRoot = vi.hoisted(() => ({ onRelease: undefined as (() => void) | undefined }));
 // Mock vaul Drawer
 vi.mock('vaul', () => ({
   Drawer: {
@@ -14,21 +15,28 @@ vi.mock('vaul', () => ({
       children,
       open,
       onOpenChange: _onOpenChange,
+      onRelease,
     }: {
       children: React.ReactNode;
       open: boolean;
       onOpenChange: (o: boolean) => void;
-    }) => (open ? <div data-testid="drawer-root">{children}</div> : null),
+      onRelease?: () => void;
+    }) => {
+      vaulRoot.onRelease = onRelease;
+      return open ? <div data-testid="drawer-root">{children}</div> : null;
+    },
     Portal: ({ children }: { children: React.ReactNode }) => <>{children}</>,
     Overlay: ({ className }: { className?: string }) => <div data-testid="drawer-overlay" className={className} />,
     // Radix runs onOpenAutoFocus on mount and onCloseAutoFocus on unmount; mirror that.
     Content: ({
       children,
+      ref,
       onOpenAutoFocus,
       onCloseAutoFocus,
       ...props
     }: {
       children: React.ReactNode;
+      ref?: React.Ref<HTMLDivElement>;
       'aria-label'?: string;
       'data-focus-sink'?: boolean;
       onOpenAutoFocus?: (e: Event) => void;
@@ -47,7 +55,7 @@ vi.mock('vaul', () => ({
         };
       }, []);
       return (
-        <div data-testid="drawer-content" aria-label={props['aria-label']} tabIndex={-1} data-focus-sink={props['data-focus-sink']}>
+        <div ref={ref} data-testid="drawer-content" aria-label={props['aria-label']} tabIndex={-1} data-focus-sink={props['data-focus-sink']}>
           {children}
         </div>
       );
@@ -421,6 +429,44 @@ describe('DetailPanel', () => {
       expect(body().className).toContain('overflow-y-auto');
       await userEvent.click(screen.getByRole('button', { name: 'Collapse set details' }));
       expect(body().className).toContain('overflow-hidden');
+    });
+  });
+
+  describe('leaving and switching sets', () => {
+    const sheet = () => screen.getByTestId('drawer-content');
+
+    it('switches sets inside the same sheet: height kept, body scrolled to the top, focus on Close', async () => {
+      const { rerender } = render(<DetailPanel {...defaultProps} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Expand set details' }));
+      const before = sheet();
+      const body = before.querySelector('.overflow-y-auto')!;
+      body.scrollTop = 200;
+      act(() => screen.getByText('Clash Clear').focus());
+      rerender(<DetailPanel {...defaultProps} set={makeSet({ id: 'set-2' })} />);
+      expect(sheet()).toBe(before);
+      expect(screen.getByRole('button', { name: 'Collapse set details' })).toBeInTheDocument();
+      expect(before.querySelector('.overflow-y-auto')!.scrollTop).toBe(0);
+      expect(screen.getByRole('button', { name: 'Close detail panel' })).toHaveFocus();
+    });
+
+    it('tells the exit animation where the sheet is, so it does not jump back first', async () => {
+      const onClose = vi.fn();
+      render(<DetailPanel {...defaultProps} onClose={onClose} />);
+      sheet().style.transform = 'translate3d(0px, 616px, 0px)';
+      await userEvent.click(screen.getByRole('button', { name: 'Close detail panel' }));
+      expect(sheet().style.getPropertyValue('--exit-from')).toContain('616');
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      [0.7, 0],
+      [0.8, 1],
+    ])('a slow drag let go with the top at %s of the window closes it %i times', (share, times) => {
+      const onClose = vi.fn();
+      render(<DetailPanel {...defaultProps} onClose={onClose} />);
+      vi.spyOn(sheet(), 'getBoundingClientRect').mockReturnValue({ top: window.innerHeight * share } as DOMRect);
+      act(() => vaulRoot.onRelease?.());
+      expect(onClose).toHaveBeenCalledTimes(times);
     });
   });
 

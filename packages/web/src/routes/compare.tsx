@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useFestivalStore, useAuthStore, useCrewStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewCompare, useCrewPickAdd, useFestival } from '@festie/shared/hooks';
@@ -76,6 +76,8 @@ function CompareViewInner() {
     sort,
     ready,
   );
+  // One array for every row, so memo(CompareRow) can skip the rows when the screen redraws.
+  const rowColumns = useMemo(() => columns.map((c) => ({ id: c.profileId, isMe: c.isMe })), [columns]);
   const days = useFestivalStore((s) => s.days);
   const festivals = useFestivalStore((s) => s.festivals);
   const selectFestival = useFestivalStore((s) => s.selectFestival);
@@ -328,7 +330,7 @@ function CompareViewInner() {
                       mine={mine}
                       picks={picks}
                       topPriority={topPriority}
-                      columns={columns.map((c) => ({ id: c.profileId, isMe: c.isMe }))}
+                      columns={rowColumns}
                       stageColor={getStageColor(set.stageId)}
                       stageName={getStageName(set.stageId) ?? ''}
                       isConsensus={pickers === columns.length && columns.length > 1}

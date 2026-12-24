@@ -198,6 +198,34 @@ describe('Sheet', () => {
       expect(getComputedStyle(screen.getByRole('dialog')).animationName).not.toBe('none');
     });
 
+    it('takes focus again when it is reopened during the exit', async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      await user.keyboard('{Escape}');
+      expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'closed');
+      // `hidden`: the leaving sheet still hides the page from the accessibility tree.
+      await user.click(screen.getByRole('button', { name: 'Open', hidden: true }));
+      await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+      expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open');
+    });
+
+    it('leaves focus on a control the user moved to during the exit', async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+      const other = document.body.appendChild(document.createElement('button'));
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      await user.keyboard('{Escape}');
+      act(() => other.focus());
+      await waitFor(() => {
+        finishExit();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      await act(() => new Promise((done) => setTimeout(done, 5)));
+      expect(other).toHaveFocus();
+      other.remove();
+    });
+
     it('stays mounted through the exit, so the exit animation runs before focus returns', async () => {
       const user = userEvent.setup();
       render(<Harness />);

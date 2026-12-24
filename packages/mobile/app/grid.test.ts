@@ -7,7 +7,6 @@ const src = readFileSync(join(__dirname, 'grid.tsx'), 'utf8');
 describe('mobile Grid screen', () => {
   it('snaps, zooms, fits two stages, picks on hold, offers pick actions to screen readers, marks clashes and shows TBA', () => {
     for (const needle of [
-      'snapToOffsets',
       'snapToInterval={colW}',
       'GRID_ZOOM_LEVELS',
       'twoUpColumnWidth(',
@@ -19,6 +18,55 @@ describe('mobile Grid screen', () => {
     ]) {
       expect(src).toContain(needle);
     }
+  });
+  it('snaps sideways only, so a flick through the day glides', () => {
+    expect(src).not.toContain('snapToOffsets');
+    expect(src.match(/decelerationRate="fast"/g)).toHaveLength(1);
+  });
+  it('moves the stage names and hours with the grid on the native thread, never by scrollTo from a scroll handler', () => {
+    expect(src.match(/onScroll=\{.*/g)).toEqual(['onScroll={scroll.onBodyScroll}', 'onScroll={onColsScroll}']);
+    const track = src.slice(src.indexOf('const trackCols ='), src.indexOf('const onColsScroll ='));
+    const events = src.match(/Animated\.event\([\s\S]*?\n +\}\),\n/g)!;
+    expect(events).toHaveLength(2);
+    for (const event of events) expect(event).toContain('useNativeDriver: true');
+    for (const handler of [track, ...events]) expect(handler).not.toContain('scrollTo');
+    expect(src).toContain('transform: [{ translateX: scroll.left }]');
+    expect(src).toContain('transform: [{ translateY: scroll.up }]');
+    for (const strip of ['headerStrip', 'gutterStrip']) {
+      expect(src).toMatch(new RegExp(` {2}${strip}: \\{[^}]*overflow: 'hidden'`));
+    }
+  });
+  it('starts the labels at the top left again after a day or search with nothing to draw', () => {
+    expect(src).toContain('if (!gridShown && firstCol !== 0) setFirstCol(0);');
+    expect(src).toMatch(/if \(gridShown\) return;\s*scroll\.x\.setValue\(0\);\s*scroll\.y\.setValue\(0\);/);
+  });
+  it('moves the grid and its labels back together when a zoom, day or stage change ends the grid before the scroll position', () => {
+    expect(src).toContain('onContentSizeChange={keepBodyInRange}');
+    expect(src).toContain('onContentSizeChange={keepColsInRange}');
+    const body = src.slice(src.indexOf('const keepBodyInRange ='), src.indexOf('const keepColsInRange ='));
+    expect(body).toContain('const max = Math.max(0, h - bodyH);');
+    expect(body).toContain('if (scroll.getBodyY() <= max) return;');
+    expect(body).toMatch(/scroll\.y\.setValue\(max\);\s*bodyScrollRef\.current\?\.scrollTo\(\{ y: max, animated: false \}\);/);
+    const cols = src.slice(src.indexOf('const keepColsInRange ='), src.indexOf('const gridShown ='));
+    expect(cols).toContain('const max = Math.max(0, w - (windowW - gutterW));');
+    expect(cols).toContain('if (firstCol * colW <= max) return;');
+    expect(cols).toMatch(
+      /trackCols\(max\);\s*scroll\.x\.setValue\(max\);\s*colsScrollRef\.current\?\.scrollTo\(\{ x: max, animated: false \}\);/,
+    );
+  });
+  it('records each vertical jump before it scrolls, so a shorter day or zoom never clamps from the old offset', () => {
+    // The clamp, the re-centre on NOW and the zoom step.
+    expect(src.match(/bodyScrollRef\.current\?\.scrollTo\(\{[^}]*animated: false \}\)/g)).toHaveLength(3);
+    expect(
+      src.match(/scroll\.setBodyY\((\w+)\);[^}]*?bodyScrollRef\.current\?\.scrollTo\(\{ (?:y: )?\1, animated: false \}\)/g),
+    ).toHaveLength(3);
+  });
+  it('memoises the stage columns, so a swipe mounts one column and does not redraw the rest', () => {
+    expect(src).toContain('const GridColumn = memo(function GridColumn(');
+    expect(src).toContain('stageSets: setsByStage.get(st.id) ?? NO_SETS,');
+  });
+  it('goes back only from the left edge, so a swipe to earlier stages stays on the screen', () => {
+    expect(src).toContain('fullScreenGestureEnabled: false');
   });
   it('gives the set cell a pressed state and keeps hold-to-pick on it', () => {
     expect(src).toMatch(/<AppPressable\s+key=\{set\.id\}[\s\S]*?\{\.\.\.holdToPick\(set\.id, pick\)\}/);

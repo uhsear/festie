@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import {
+  Animated,
   View,
   Text,
   ScrollView,
@@ -11,6 +12,8 @@ import {
   Platform,
   useWindowDimensions,
   type HostInstance,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
@@ -66,7 +69,7 @@ import {
   type GridBounds,
   type HourMark,
 } from '@festie/shared/utils';
-import type { FestivalSet, Priority, Stage } from '@festie/shared/types';
+import type { Festival, FestivalSet, Priority, Stage } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE, type Tokens } from '../hooks/useTokens';
 import { safeStageColor } from '../lib/stageColor';
 import { fitStageColumns, MULTI_COLUMN_W } from '../lib/compareColumns';
@@ -114,6 +117,35 @@ const HEADER_H = 40;
 const MIN_CELL_H = 44;
 // Overrides the hold-to-pick props on an ended festival; a tap still opens the set.
 const NO_HOLD = { onLongPress: undefined, accessibilityHint: undefined };
+// One shared array, so a stage without sets keeps the same prop on every render.
+const NO_SETS: FestivalSet[] = [];
+
+/**
+ * The two scroll offsets, and the label transforms they drive on the native thread. Made once per
+ * screen: a new transform node on each render makes Animated detach and attach the labels mid-swipe.
+ * bodyY is the last vertical offset JavaScript heard; an Animated.Value has no way to read one.
+ */
+function createGridScroll() {
+  const x = new Animated.Value(0);
+  const y = new Animated.Value(0);
+  let bodyY = 0;
+  return {
+    x,
+    y,
+    left: Animated.multiply(x, -1),
+    up: Animated.multiply(y, -1),
+    getBodyY: () => bodyY,
+    setBodyY: (next: number) => {
+      bodyY = next;
+    },
+    onBodyScroll: Animated.event([{ nativeEvent: { contentOffset: { y } } }], {
+      useNativeDriver: true,
+      listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+        bodyY = e.nativeEvent.contentOffset.y;
+      },
+    }),
+  };
+}
 
 /**
  * Grid — the dense 2D stage×time schedule, a mobile port of the web `/grid`
@@ -276,18 +308,57 @@ export default function GridScreen() {
 
   // Auto-scroll the vertical body to NOW on mount (only when NOW is in bounds).
   const bodyScrollRef = useRef<ScrollViewInstance>(null);
-  const headerScrollRef = useRef<ScrollViewInstance>(null);
-  const gutterScrollRef = useRef<ScrollViewInstance>(null);
   const colsScrollRef = useRef<ScrollViewInstance>(null);
+  const [scroll] = useState(createGridScroll);
   const didAutoScroll = useRef(false);
   const [bodyH, setBodyH] = useState(0);
-  // Body scroll offset (kept from onScroll) and the minute to re-centre on after a zoom step.
-  const bodyYRef = useRef(0);
+  // The minute to re-centre on after a zoom step.
   const zoomCentreMinRef = useRef<number | null>(null);
   // Horizontal windowing: only stage columns within one column of the viewport
   // mount their gridlines and set cells; the rest are empty same-width spacers.
   const [firstCol, setFirstCol] = useState(0);
   const lastCol = firstCol + Math.ceil(windowW / colW);
+  const trackCols = useCallback(
+    (x: number) => {
+      // Whole columns leave a few px over, so the last stop sits just short of its column's edge.
+      const col = Math.max(0, wide ? Math.round(x / colW) : Math.floor(x / colW));
+      setFirstCol((prev) => (prev === col ? prev : col));
+    },
+    [wide, colW],
+  );
+  const onColsScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { x: scroll.x } } }], {
+        useNativeDriver: true,
+        listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => trackCols(e.nativeEvent.contentOffset.x),
+      }),
+    [scroll, trackCols],
+  );
+  // A day, zoom or stage change can end the grid before the scroll position. The scroller may then clamp
+  // without a scroll event, or (Android, sideways) not clamp at all, so move it and its labels together.
+  const keepBodyInRange = (_w: number, h: number) => {
+    const max = Math.max(0, h - bodyH);
+    if (scroll.getBodyY() <= max) return;
+    scroll.setBodyY(max);
+    scroll.y.setValue(max);
+    bodyScrollRef.current?.scrollTo({ y: max, animated: false });
+  };
+  const keepColsInRange = (w: number) => {
+    const max = Math.max(0, w - (windowW - gutterW));
+    if (firstCol * colW <= max) return;
+    trackCols(max);
+    scroll.x.setValue(max);
+    colsScrollRef.current?.scrollTo({ x: max, animated: false });
+  };
+  // A day or search with nothing to draw unmounts the scrollers, and new ones start at the top left.
+  const gridShown = !!currentFestival && !!bounds && stages.length > 0 && !gridTimesOff(bounds.span / 15);
+  if (!gridShown && firstCol !== 0) setFirstCol(0);
+  useLayoutEffect(() => {
+    if (gridShown) return;
+    scroll.x.setValue(0);
+    scroll.y.setValue(0);
+    scroll.setBodyY(0);
+  }, [gridShown, scroll]);
   // A new day starts uncentred, so today re-centres on NOW when the user comes back to it.
   useEffect(() => {
     didAutoScroll.current = false;
@@ -296,19 +367,21 @@ export default function GridScreen() {
     if (didAutoScroll.current || nowPx == null || bodyH === 0) return;
     didAutoScroll.current = true;
     const target = Math.max(0, nowPx - bodyH / 2);
+    // Set now: the size change of a shorter day can arrive before the scroll event, and it reads this offset.
+    scroll.setBodyY(target);
     bodyScrollRef.current?.scrollTo({ y: target, animated: false });
-  }, [nowPx, bodyH]);
+  }, [nowPx, bodyH, scroll]);
 
   const changeZoom = useCallback(
     (next: number) => {
       if (next < 0 || next >= GRID_ZOOM_LEVELS.length || next === zoom) return;
-      if (bounds) zoomCentreMinRef.current = bounds.lo + (bodyYRef.current + bodyH / 2) / pxPerMin;
+      if (bounds) zoomCentreMinRef.current = bounds.lo + (scroll.getBodyY() + bodyH / 2) / pxPerMin;
       setZoom(next);
       AccessibilityInfo.announceForAccessibility(
         COPY.grid.zoomLevelOf.replace('{step}', String(next + 1)).replace('{total}', String(GRID_ZOOM_LEVELS.length)),
       );
     },
-    [zoom, bounds, bodyH, pxPerMin],
+    [zoom, bounds, bodyH, pxPerMin, scroll],
   );
 
   // After a zoom step, scroll so the minute that was in the middle stays there.
@@ -317,8 +390,10 @@ export default function GridScreen() {
     if (centreMin == null || !bounds) return;
     zoomCentreMinRef.current = null;
     const y = Math.max(0, (centreMin - bounds.lo) * pxPerMin - bodyH / 2);
+    // Set now: the size change of a zoom-out can arrive before the scroll event, and it reads this offset.
+    scroll.setBodyY(y);
     bodyScrollRef.current?.scrollTo({ y, animated: false });
-  }, [pxPerMin, bounds, bodyH]);
+  }, [pxPerMin, bounds, bodyH, scroll]);
 
   // ── PNG export (replicates wrap.tsx's off-screen captureRef pipeline) ──
   const [sharing, setSharing] = useState(false);
@@ -563,126 +638,26 @@ export default function GridScreen() {
     );
   }
 
-  // One stage column body: hour gridlines + absolutely-positioned set cells.
-  const renderColumn = (st: Stage, forExport: boolean) => {
-    const stageColor = resolveStageColor(st.id);
-    const stageSets = setsByStage.get(st.id) || [];
-    return (
-      <View key={st.id} style={[styles.col, { width: colW, height: totalH }]}>
-        {/* Hour gridlines (and a fainter half-hour line) */}
-        {hours.map(({ m, px }) => (
-          <View key={m} style={[styles.hourLine, { top: px }]} />
-        ))}
-        {hours.slice(0, -1).map(({ m, px }) => (
-          <View key={`half-${m}`} style={[styles.halfHourLine, { top: px + 30 * pxPerMin }]} />
-        ))}
+  const columnProps = (st: Stage): GridColumnProps => ({
+    stageName: getStageName(st.id) || st.id,
+    stageColor: resolveStageColor(st.id),
+    stageSets: setsByStage.get(st.id) ?? NO_SETS,
+    hours,
+    bounds,
+    pxPerMin,
+    colW,
+    totalH,
+    textScale,
+    b2bSeparator: currentFestival.b2bSeparator,
+    crewBySet,
+    marks,
+    getMyPick,
+    holdToPick,
+    setPick,
+    readOnly,
+  });
 
-        {stageSets.map((set) => {
-          const { start: a, end: b } = setMinuteRange(set)!;
-          const top = (a - bounds.lo) * pxPerMin;
-          // The 44px tap floor must not run into the set that starts next on this stage: clip to its start.
-          const nextStart = stageSets.reduce((m, o) => {
-            const os = setMinuteRange(o)!.start;
-            return os > a && os < m ? os : m;
-          }, Infinity);
-          const height = Math.min(Math.max((b - a) * pxPerMin, MIN_CELL_H), Math.max(12, (nextStart - a) * pxPerMin - 2));
-          const pick = getMyPick(set.id) ?? null;
-          const pickColor = pick ? t.colors.priority[pick === 'want-to-see' ? 'want' : pick] : null;
-          const cellColor = pickColor ?? stageColor;
-          const dn = artistDisplayName(set, currentFestival.b2bSeparator);
-          const crew = crewBySet.get(set.id);
-          const mark = marks.get(set.id);
-
-          // The cell is opaque (tint layered over the screen bg) so the hour lines and the NOW line stay behind its text.
-          const tint = pickColor ? withAlpha(t, pickColor, 0.28) : withAlpha(t, stageColor, 0.14);
-          const cellStyle = {
-            top,
-            height,
-            backgroundColor: t.colors.bg.primary,
-            borderColor: cellColor,
-            borderWidth: 1,
-          };
-          const hatchInset = mark ? styles.cellClashed : null;
-
-          // The off-screen export poster is captured by react-native-view-shot;
-          // it must be a flat View (a Pressable inside a captured tree is fine,
-          // but we avoid the press handler / accessibility on the clone).
-          const inner = (
-            <>
-              <View style={[styles.cellTint, { backgroundColor: tint }]} pointerEvents="none" />
-              {mark ? <ClashHatch segments={mark.segments} height={height} color={t.colors.clash.mark} /> : null}
-              {/* The badge sits beside the title, not over it: the title wraps in the space the badge leaves. */}
-              <View style={styles.titleRow}>
-                <Text
-                  style={[styles.cellArtist, styles.cellTitle]}
-                  numberOfLines={cellTitleLines(height, textScale, height >= 48)}
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
-                >
-                  {dn}
-                </Text>
-                {mark || pick ? (
-                  <View style={styles.iconRow}>
-                    {mark ? (
-                      <Text style={styles.clashMinutes} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                        {clashMinutes(mark.overlapMin)}
-                      </Text>
-                    ) : null}
-                    {pick ? <Ionicons name={priorityIconName(pick)} size={t.iconSize.xs} color={cellColor} aria-hidden /> : null}
-                  </View>
-                ) : null}
-              </View>
-              {height >= 48 ? (
-                <Text style={styles.cellTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  {fmtShort(set.startTime!)}–{fmtShort(set.endTime!)}
-                </Text>
-              ) : null}
-              {/* Not pressable: a tap lands on the tile and opens the set. The tile's own label names the crew. */}
-              {crew && height >= MIN_CELL_H ? (
-                <View style={styles.overlapBadge}>
-                  {/* Sub-scale badge exception: iconSize.xs (12) overwhelms this
-                      tiny in-cell overlap pill (micro text, 1px vertical pad). */}
-                  <Ionicons name="people" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-                  <Text style={styles.overlapCount} maxFontSizeMultiplier={MAX_FONT_SCALE}>{crew.total}</Text>
-                </View>
-              ) : null}
-            </>
-          );
-
-          if (forExport) {
-            return (
-              <View key={set.id} style={[styles.cell, cellStyle, hatchInset]}>
-                {inner}
-              </View>
-            );
-          }
-
-          const overlapLabel = crew
-            ? `, ${crew.label}${crew.shown.length ? `: ${crew.shown.map((o) => `${o.name} (${PRIORITY_SYMBOLS[o.priority].label})`).join(', ')}` : ''}${crew.overflow ? `, and ${crew.overflow} more` : ''}`
-            : '';
-          return (
-            <AppPressable
-              key={set.id}
-              style={[styles.cell, cellStyle, hatchInset]}
-              onPress={() => router.push(`/set/${set.id}`)}
-              {...holdToPick(set.id, pick)}
-              {...(readOnly ? NO_HOLD : null)}
-              accessibilityRole="button"
-              accessibilityActions={readOnly ? undefined : pickMenuItems(pick).map((item) => ({ name: item.key, label: item.label }))}
-              onAccessibilityAction={readOnly ? undefined : (e) => {
-                const key = e.nativeEvent.actionName as Priority | 'remove';
-                setPick(set.id, nextPickFromMenu(pick, key));
-              }}
-              accessibilityLabel={`${COPY.scheduleLabels.cellA11y(dn, getStageName(st.id) || st.id, fmtShort(set.startTime!), set.endTime ? fmtShort(set.endTime) : undefined)}${pick ? ', ' + PRIORITY_SYMBOLS[pick].label : ''}${overlapLabel}${mark ? ', ' + mark.text : ''}`}
-            >
-              {inner}
-            </AppPressable>
-          );
-        })}
-      </View>
-    );
-  };
-
-  const openLockScreenImage = () => router.push('/picks-image?mode=full');
+  const openLockScreenImage =() => router.push('/picks-image?mode=full');
   const openShareMenu = () => {
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
@@ -708,10 +683,12 @@ export default function GridScreen() {
 
   return (
     <View style={styles.screen} testID="grid-screen">
+      {/* A right swipe over the stages scrolls them; only a swipe from the left edge goes back. */}
       <Stack.Screen
         options={{
           title: screenTitle,
           headerShown: true,
+          fullScreenGestureEnabled: false,
           headerRight: () => (
             <AppPressable
               onPress={openShareMenu}
@@ -804,19 +781,12 @@ export default function GridScreen() {
           </Text>
         </View>
       ) : null}
-      {/* Sticky chrome: the stage header row and the time gutter are separate,
-          non-interactive ScrollViews whose offsets follow the body below, so
-          stage names and hour labels stay on screen on both axes. */}
+      {/* Sticky chrome: the scrollers below drive the stage header row and the time
+          gutter on the native thread, so stage names and hour labels never lag the cells. */}
       <View style={[styles.headerBar, { height: headerH }]}>
         <View style={[styles.corner, { width: gutterW }]} />
-        <ScrollView
-          ref={headerScrollRef}
-          horizontal
-          scrollEnabled={false}
-          showsHorizontalScrollIndicator={false}
-          style={styles.headerStrip}
-        >
-          <View style={[styles.headerRow, { height: headerH }]}>
+        <View style={styles.headerStrip}>
+          <Animated.View style={[styles.headerRow, { height: headerH, transform: [{ translateX: scroll.left }] }]}>
             {visibleStages.map((st) => (
               <View key={st.id} style={[styles.headerCell, { width: colW }]} accessibilityRole="header">
                 <View style={[styles.stageDot, { backgroundColor: resolveStageColor(st.id) }]} />
@@ -825,66 +795,56 @@ export default function GridScreen() {
                 </Text>
               </View>
             ))}
-          </View>
-        </ScrollView>
+          </Animated.View>
+        </View>
         {/* More stage columns sit off to the right; the hint row goes once a set is picked, the fade stays. */}
         <EndFade visible={firstCol + (wide ? fit.visible : Math.ceil((windowW - gutterW) / colW)) < visibleStages.length} chevron />
       </View>
       <View style={styles.bodyRow}>
-        <ScrollView
-          ref={gutterScrollRef}
-          scrollEnabled={false}
-          showsVerticalScrollIndicator={false}
+        <View
           // Decorative: each set tile names its own times.
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           style={[styles.gutterStrip, { width: gutterW }]}
-          contentContainerStyle={[styles.gutter, { width: gutterW, height: totalH + bodyPadBottom }]}
         >
-          {hours.map(({ m, px }) =>
-            // The NOW label takes the gutter slot an hour label would overlap.
-            nowPx != null && px - nowPx > -1.5 * nowLabelH && px - nowPx < nowLabelH / 2 ? null : (
-              <Text key={m} style={[styles.hourLabel, { top: px }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {fmtHour(m)}
+          <Animated.View
+            style={[styles.gutter, { width: gutterW, height: totalH + bodyPadBottom, transform: [{ translateY: scroll.up }] }]}
+          >
+            {hours.map(({ m, px }) =>
+              // The NOW label takes the gutter slot an hour label would overlap.
+              nowPx != null && px - nowPx > -1.5 * nowLabelH && px - nowPx < nowLabelH / 2 ? null : (
+                <Text key={m} style={[styles.hourLabel, { top: px }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  {fmtHour(m)}
+                </Text>
+              ),
+            )}
+            {/* In the gutter, not on the columns: a set tile's title never sits under it. */}
+            {nowPx != null ? (
+              <Text style={[styles.nowLabel, { top: nowPx - nowLabelH / 2 }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE} aria-hidden>
+                {COPY.grid.nowPill}
               </Text>
-            ),
-          )}
-          {/* In the gutter, not on the columns: a set tile's title never sits under it. */}
-          {nowPx != null ? (
-            <Text style={[styles.nowLabel, { top: nowPx - nowLabelH / 2 }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE} aria-hidden>
-              {COPY.grid.nowPill}
-            </Text>
-          ) : null}
-        </ScrollView>
-        <ScrollView
+            ) : null}
+          </Animated.View>
+        </View>
+        <Animated.ScrollView
           ref={bodyScrollRef}
           style={styles.body}
           showsVerticalScrollIndicator
-          snapToOffsets={hours.map((h) => h.px)}
-          decelerationRate="fast"
           scrollEventThrottle={16}
-          onScroll={(e) => {
-            const y = e.nativeEvent.contentOffset.y;
-            bodyYRef.current = y;
-            gutterScrollRef.current?.scrollTo({ y, animated: false });
-          }}
+          onScroll={scroll.onBodyScroll}
+          onContentSizeChange={keepBodyInRange}
           onLayout={(e) => setBodyH(e.nativeEvent.layout.height)}
           contentContainerStyle={{ paddingBottom: bodyPadBottom }}
         >
-          <ScrollView
+          <Animated.ScrollView
             ref={colsScrollRef}
             horizontal
             showsHorizontalScrollIndicator
             snapToInterval={colW}
             decelerationRate="fast"
             scrollEventThrottle={16}
-            onScroll={(e) => {
-              const x = e.nativeEvent.contentOffset.x;
-              headerScrollRef.current?.scrollTo({ x, animated: false });
-              // Whole columns leave a few px over, so the last stop sits just short of its column's edge.
-              const col = Math.max(0, wide ? Math.round(x / colW) : Math.floor(x / colW));
-              setFirstCol((prev) => (prev === col ? prev : col));
-            }}
+            onScroll={onColsScroll}
+            onContentSizeChange={keepColsInRange}
             // The horizontal scroll lives inside the vertical one so both axes
             // scroll: outer = time, inner = stages (web's outer/inner ScrollView
             // model).
@@ -897,14 +857,14 @@ export default function GridScreen() {
               ) : null}
               {visibleStages.map((st, i) =>
                 i >= firstCol - 1 && i <= lastCol + 1 ? (
-                  renderColumn(st, false)
+                  <GridColumn key={st.id} {...columnProps(st)} />
                 ) : (
                   <View key={st.id} style={[styles.col, { width: colW, height: totalH }]} />
                 ),
               )}
             </View>
-          </ScrollView>
-        </ScrollView>
+          </Animated.ScrollView>
+        </Animated.ScrollView>
         {nowPx != null ? (
           <AppPressable
             style={[styles.fab, { backgroundColor: t.colors.accent.aqua, bottom: t.spacing[5] + bodyPadBottom }]}
@@ -969,13 +929,178 @@ export default function GridScreen() {
               </View>
             ))}
           </View>
-          <View style={styles.colsRow}>{visibleStages.map((st) => renderColumn(st, true))}</View>
+          <View style={styles.colsRow}>
+            {visibleStages.map((st) => (
+              <GridColumn key={st.id} {...columnProps(st)} forExport />
+            ))}
+          </View>
         </View>
       </View>
       ) : null}
     </View>
   );
 }
+
+interface GridColumnProps {
+  stageName: string;
+  stageColor: string;
+  stageSets: FestivalSet[];
+  hours: HourMark[];
+  bounds: GridBounds;
+  pxPerMin: number;
+  colW: number;
+  totalH: number;
+  textScale: number;
+  b2bSeparator: Festival['b2bSeparator'];
+  crewBySet: ReturnType<typeof buildGridCrewAvatarsBySet>;
+  marks: ReturnType<typeof useDayClashes>['marks'];
+  getMyPick: ReturnType<typeof usePicks>['getMyPick'];
+  holdToPick: ReturnType<typeof useQuickPick>['holdToPick'];
+  setPick: ReturnType<typeof useQuickPick>['setPick'];
+  readOnly: boolean;
+  forExport?: boolean;
+}
+
+/**
+ * One stage column body: hour gridlines + absolutely-positioned set cells. Memoised, so a swipe
+ * mounts the next column without redrawing the others: keep every prop referentially stable.
+ */
+const GridColumn = memo(function GridColumn({
+  stageName,
+  stageColor,
+  stageSets,
+  hours,
+  bounds,
+  pxPerMin,
+  colW,
+  totalH,
+  textScale,
+  b2bSeparator,
+  crewBySet,
+  marks,
+  getMyPick,
+  holdToPick,
+  setPick,
+  readOnly,
+  forExport = false,
+}: GridColumnProps) {
+  const t = useTokens();
+  const styles = useStyles();
+  const router = useRouter();
+  return (
+    <View style={[styles.col, { width: colW, height: totalH }]}>
+      {/* Hour gridlines (and a fainter half-hour line) */}
+      {hours.map(({ m, px }) => (
+        <View key={m} style={[styles.hourLine, { top: px }]} />
+      ))}
+      {hours.slice(0, -1).map(({ m, px }) => (
+        <View key={`half-${m}`} style={[styles.halfHourLine, { top: px + 30 * pxPerMin }]} />
+      ))}
+
+      {stageSets.map((set) => {
+        const { start: a, end: b } = setMinuteRange(set)!;
+        const top = (a - bounds.lo) * pxPerMin;
+        // The 44px tap floor must not run into the set that starts next on this stage: clip to its start.
+        const nextStart = stageSets.reduce((m, o) => {
+          const os = setMinuteRange(o)!.start;
+          return os > a && os < m ? os : m;
+        }, Infinity);
+        const height = Math.min(Math.max((b - a) * pxPerMin, MIN_CELL_H), Math.max(12, (nextStart - a) * pxPerMin - 2));
+        const pick = getMyPick(set.id) ?? null;
+        const pickColor = pick ? t.colors.priority[pick === 'want-to-see' ? 'want' : pick] : null;
+        const cellColor = pickColor ?? stageColor;
+        const dn = artistDisplayName(set, b2bSeparator);
+        const crew = crewBySet.get(set.id);
+        const mark = marks.get(set.id);
+
+        // The cell is opaque (tint layered over the screen bg) so the hour lines and the NOW line stay behind its text.
+        const tint = pickColor ? withAlpha(t, pickColor, 0.28) : withAlpha(t, stageColor, 0.14);
+        const cellStyle = {
+          top,
+          height,
+          backgroundColor: t.colors.bg.primary,
+          borderColor: cellColor,
+          borderWidth: 1,
+        };
+        const hatchInset = mark ? styles.cellClashed : null;
+
+        // The off-screen export poster is captured by react-native-view-shot;
+        // it must be a flat View (a Pressable inside a captured tree is fine,
+        // but we avoid the press handler / accessibility on the clone).
+        const inner = (
+          <>
+            <View style={[styles.cellTint, { backgroundColor: tint }]} pointerEvents="none" />
+            {mark ? <ClashHatch segments={mark.segments} height={height} color={t.colors.clash.mark} /> : null}
+            {/* The badge sits beside the title, not over it: the title wraps in the space the badge leaves. */}
+            <View style={styles.titleRow}>
+              <Text
+                style={[styles.cellArtist, styles.cellTitle]}
+                numberOfLines={cellTitleLines(height, textScale, height >= 48)}
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+              >
+                {dn}
+              </Text>
+              {mark || pick ? (
+                <View style={styles.iconRow}>
+                  {mark ? (
+                    <Text style={styles.clashMinutes} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      {clashMinutes(mark.overlapMin)}
+                    </Text>
+                  ) : null}
+                  {pick ? <Ionicons name={priorityIconName(pick)} size={t.iconSize.xs} color={cellColor} aria-hidden /> : null}
+                </View>
+              ) : null}
+            </View>
+            {height >= 48 ? (
+              <Text style={styles.cellTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {fmtShort(set.startTime!)}–{fmtShort(set.endTime!)}
+              </Text>
+            ) : null}
+            {/* Not pressable: a tap lands on the tile and opens the set. The tile's own label names the crew. */}
+            {crew && height >= MIN_CELL_H ? (
+              <View style={styles.overlapBadge}>
+                {/* Sub-scale badge exception: iconSize.xs (12) overwhelms this
+                    tiny in-cell overlap pill (micro text, 1px vertical pad). */}
+                <Ionicons name="people" size={t.iconSize.xs} color={t.colors.accent.aqua} />
+                <Text style={styles.overlapCount} maxFontSizeMultiplier={MAX_FONT_SCALE}>{crew.total}</Text>
+              </View>
+            ) : null}
+          </>
+        );
+
+        if (forExport) {
+          return (
+            <View key={set.id} style={[styles.cell, cellStyle, hatchInset]}>
+              {inner}
+            </View>
+          );
+        }
+
+        const overlapLabel = crew
+          ? `, ${crew.label}${crew.shown.length ? `: ${crew.shown.map((o) => `${o.name} (${PRIORITY_SYMBOLS[o.priority].label})`).join(', ')}` : ''}${crew.overflow ? `, and ${crew.overflow} more` : ''}`
+          : '';
+        return (
+          <AppPressable
+            key={set.id}
+            style={[styles.cell, cellStyle, hatchInset]}
+            onPress={() => router.push(`/set/${set.id}`)}
+            {...holdToPick(set.id, pick)}
+            {...(readOnly ? NO_HOLD : null)}
+            accessibilityRole="button"
+            accessibilityActions={readOnly ? undefined : pickMenuItems(pick).map((item) => ({ name: item.key, label: item.label }))}
+            onAccessibilityAction={readOnly ? undefined : (e) => {
+              const key = e.nativeEvent.actionName as Priority | 'remove';
+              setPick(set.id, nextPickFromMenu(pick, key));
+            }}
+            accessibilityLabel={`${COPY.scheduleLabels.cellA11y(dn, stageName,fmtShort(set.startTime!), set.endTime ? fmtShort(set.endTime) : undefined)}${pick ? ', ' + PRIORITY_SYMBOLS[pick].label : ''}${overlapLabel}${mark ? ', ' + mark.text : ''}`}
+          >
+            {inner}
+          </AppPressable>
+        );
+      })}
+    </View>
+  );
+});
 
 /**
  * Build an `rgba()` from a hex (or pass-through non-hex) color at the given
@@ -1075,6 +1200,7 @@ const useStyles = makeStyles((t: Tokens) => ({
   },
   headerStrip: {
     flex: 1,
+    overflow: 'hidden',
   },
   bodyRow: {
     flex: 1,
@@ -1102,7 +1228,7 @@ const useStyles = makeStyles((t: Tokens) => ({
   },
   gutterStrip: {
     width: GUTTER_W,
-    flexGrow: 0,
+    overflow: 'hidden',
   },
   gutter: {
     width: GUTTER_W,

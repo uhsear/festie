@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, Suspense } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, Suspense } from 'react';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { Loader } from 'lucide-react';
 import { useAuthStore, useFestivalModeStore } from '@festie/shared';
@@ -34,6 +34,7 @@ import { useScrollReset } from '../../hooks/useScrollReset';
 import { OfflineQueueContext, useOfflineQueueBridge } from '../../hooks/useOfflineQueueBridge';
 import { useFestivalLoader } from '../../hooks/useFestivalLoader';
 import { useFestivalMode } from '../../hooks/useFestivalMode';
+import { useOpeningCount } from '../../hooks/useReturnFocus';
 import { prefetchMainRoutes } from '../../router';
 import { cn } from '../../lib/utils';
 import { SocketContext } from '../../lib/socketContext';
@@ -44,7 +45,7 @@ import { createLazyMount } from '../../lib/lazyMount';
 const authRoutes = ['/login', '/register', '/signup/finish', '/forgot-password', '/reset-password', '/verify-email', '/login/discord', '/discord/signin', '/discord/link'];
 
 // Each overlay mounts only once something asks for it, so its chunk (vaul, the focus helpers, the sheet body) stays off
-// first paint. All but the set sheet then stay mounted so their exit animation and focus return still run.
+// first paint. They then stay mounted so their exit animation and focus return still run.
 const lazyDetailPanel = createLazyMount(() => import('../features/DetailPanel'));
 const lazyIosInstall = createLazyMount(() => import('../features/IOSInstallDrawer'));
 const lazyOnboarding = createLazyMount(() => import('../features/Onboarding'));
@@ -168,8 +169,16 @@ export default function AppShell() {
     return isGuest ? undefined : prefetchMainRoutes();
   }, [isGuest]);
 
-  // Lives here because the set sheet remounts per set. The sheet records and clears it.
+  // The set sheet keeps its last set while it slides away.
+  const [lastDetailSet, setLastDetailSet] = useState(detailSet);
+  if (detailSet && detailSet !== lastDetailSet) setLastDetailSet(detailSet);
+  const shownSet = detailSet ?? lastDetailSet;
+  const detailOpening = useOpeningCount(detailSet !== null);
+  // The sheet records and clears it. A reopen during the exit skips the clearing, so each opening starts without one.
   const detailOpenerRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    detailOpenerRef.current = null;
+  }, [detailOpening]);
   const closeDetailPanel = useCallback(() => {
     setDetailSet(null);
     setDetailAutoSpotify(false);
@@ -177,7 +186,7 @@ export default function AppShell() {
 
   // detailSet is the copy taken when the sheet opened; the lineup holds the set as the organizer has it now.
   const detailId = detailSet?.id;
-  const liveSet = useFestivalDataStore((s) => (detailId ? s.sets.find((x) => x.id === detailId) : undefined));
+  const liveSet = useFestivalDataStore((s) => (shownSet ? s.sets.find((x) => x.id === shownSet.id) : undefined));
   // Read from currentFestival, which changes together with the sets: currentFestivalId changes before they load.
   const lineupFestivalId = useFestivalDataStore((s) => (s.sets.length > 0 ? s.currentFestival?.id : undefined));
   const { toast } = useToast();
@@ -329,10 +338,11 @@ export default function AppShell() {
         {!isGuest && <SosDock />}
         {ArtistSheetHost && <ArtistSheetHost />}
 
-        {detailSet && DetailPanel && (
+        {shownSet && DetailPanel && (
           <DetailPanel
-            key={detailSet.id}
-            set={liveSet ?? detailSet}
+            key={detailOpening}
+            open={detailSet !== null}
+            set={liveSet ?? shownSet}
             autoOpenSpotify={detailAutoSpotify}
             onClose={closeDetailPanel}
             openerRef={detailOpenerRef}

@@ -393,6 +393,22 @@ describe('SetCard', () => {
       expect(screen.queryByLabelText('Must See: Daft Punk')).not.toBeInTheDocument();
     });
 
+    it('keeps the collapsed control enabled and focused while the save is pending', async () => {
+      touch();
+      const savePick = vi.fn(() => new Promise(() => {}));
+      vi.mocked(usePicks).mockReturnValue({ getMyPick: vi.fn(() => null), savePick, getMyNote: vi.fn(() => '') } as unknown as ReturnType<typeof usePicks>);
+      render(<SetCard {...defaultProps} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Pick Daft Punk' }));
+      await userEvent.click(screen.getByLabelText('Must See: Daft Punk'));
+      expect(savePick).toHaveBeenCalledTimes(1);
+      const chip = screen.getByRole('button', { name: 'Pick Daft Punk' });
+      expect(chip).toBeEnabled();
+      expect(chip).toHaveFocus();
+      // The save still runs: the reopened trio takes no second choice.
+      await userEvent.click(chip);
+      expect(screen.getByLabelText('Maybe: Daft Punk')).toHaveAttribute('aria-disabled', 'true');
+    });
+
     it('names the chosen state on the collapsed control', () => {
       touch();
       mockPicks('want-to-see');
@@ -451,6 +467,17 @@ describe('SetCard', () => {
     it('has no count chip when there is a single clash', () => {
       render(<SetCard {...defaultProps} clashLabel="Clashes with A (10 min)" clashMore={0} />);
       expect(screen.queryByTestId('clash-more-chip')).toBeNull();
+    });
+
+    it('fades in a clash that appears later, not one that was there at mount', () => {
+      const clash = { clashLabel: 'Clashes with A (10 min)', clashMore: 2 };
+      const chips = () => [screen.getByTitle('Clashes with A (10 min) +2 more'), screen.getByTestId('clash-more-chip')];
+      const { rerender, unmount } = render(<SetCard {...defaultProps} />);
+      rerender(<SetCard {...defaultProps} {...clash} />);
+      chips().forEach((chip) => expect(chip).toHaveClass('starting:opacity-0'));
+      unmount();
+      render(<SetCard {...defaultProps} {...clash} />);
+      chips().forEach((chip) => expect(chip).not.toHaveClass('starting:opacity-0'));
     });
 
     it('re-renders when only clashMore changes', () => {

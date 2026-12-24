@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { useId } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act, waitFor, fireEvent } from '@testing-library/react';
 import { useFestivalModeStore } from '@festie/shared';
@@ -71,14 +72,18 @@ const detailPanel = vi.hoisted(() => ({
   fail: false,
   loads: 0,
   openerRef: undefined as { current: HTMLElement | null } | undefined,
+  seen: [] as { mount: string; open: boolean; set: string }[],
 }));
 vi.mock('../features/DetailPanel', () => {
   detailPanel.loads += 1;
   if (detailPanel.fail) throw new Error('chunk failed');
   return {
-    default: ({ set, openerRef }: { set: { id: string; startTime?: string }; openerRef?: { current: HTMLElement | null } }) => {
+    // Closed, the real panel renders nothing once its exit animation ends. `mount` changes when the panel remounts.
+    default: function DetailPanelMock({ set, open, openerRef }: { set: { id: string; startTime?: string }; open: boolean; openerRef?: { current: HTMLElement | null } }) {
       detailPanel.openerRef = openerRef;
-      return <div data-testid="detail-panel" data-set={set.id}>{set.startTime}</div>;
+      const mount = useId();
+      detailPanel.seen.push({ mount, open, set: set.id });
+      return open ? <div data-testid="detail-panel" data-set={set.id}>{set.startTime}</div> : null;
     },
   };
 });
@@ -233,6 +238,41 @@ describe('AppShell', () => {
     rerender(<AppShell />);
     expect(screen.getByTestId('detail-panel')).toHaveAttribute('data-set', 's2');
     expect(detailPanel.openerRef).toBe(first);
+  });
+
+  describe('the set sheet across close, switch and reopen', () => {
+    const last = () => detailPanel.seen.at(-1)!;
+    const start = async () => {
+      mockDetailSet = { id: 's1' };
+      const { rerender } = render(<AppShell />);
+      await screen.findByTestId('detail-panel');
+      const first = last().mount;
+      return { first, show: (id: string | null) => { mockDetailSet = id ? { id } : null; rerender(<AppShell />); } };
+    };
+
+    it('keeps the panel and its last set while it leaves, so the exit can play', async () => {
+      const { first, show } = await start();
+      show(null);
+      expect(last()).toEqual({ mount: first, open: false, set: 's1' });
+    });
+
+    it('switches sets inside the same panel, so the sheet does not move', async () => {
+      const { first, show } = await start();
+      show('s2');
+      expect(last()).toEqual({ mount: first, open: true, set: 's2' });
+    });
+
+    // Radix moves focus only when the panel mounts, and vaul resets the snap point 500 ms after a close.
+    it.each(['s1', 's2'])('opens %s during the exit as a new panel with no opener left from the old one', async (id) => {
+      const { first, show } = await start();
+      detailPanel.openerRef!.current = document.createElement('button');
+      show(null);
+      expect(detailPanel.openerRef!.current).not.toBeNull();
+      show(id);
+      expect(last()).toMatchObject({ open: true, set: id });
+      expect(last().mount).not.toBe(first);
+      expect(detailPanel.openerRef!.current).toBeNull();
+    });
   });
 
   describe('an open set sheet and the live lineup', () => {

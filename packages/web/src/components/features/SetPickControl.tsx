@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import type { Priority } from '@festie/shared/types';
 import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
+import { popPick } from '@/lib/flip';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import PriorityIcon from '../ui/PriorityIcon';
@@ -25,12 +26,33 @@ const ACTIVE_CLASS = {
 // A touch-first device cannot hover, so it expands the trio with a tap. A fine pointer reveals it in CSS.
 const TOUCH_FIRST = '(hover: none), (pointer: coarse)';
 
+/**
+ * The clock of a pick that is not on the server yet. It sits on the control's corner, so it never changes the
+ * control's size, and a save that ends inside the delay never shows it.
+ */
+export function PendingClock({ state, className }: { state: 'saving' | 'queued'; className?: string }) {
+  return (
+    <Clock
+      className={cn(
+        'absolute top-0.75 right-2.25 w-3 h-3 pointer-events-none',
+        'transition-opacity duration-(--duration-fast) starting:opacity-0',
+        state === 'saving' && 'delay-400',
+        className,
+      )}
+      aria-hidden="true"
+      data-testid="pick-pending-clock"
+    />
+  );
+}
+
 interface SetPickControlProps {
   artistName: string;
   myPick: Priority | null | undefined;
   /** The pick is not yet on the server: the active button shows a clock. */
   syncState?: 'saving' | 'queued' | null;
   disabled?: boolean;
+  /** A save runs, so the trio ignores a choice. The chip stays enabled: disabled, it would turn grey and drop its focus. */
+  saving?: boolean;
   /** A past festival: the pick is shown as a label, not offered. */
   readOnly?: boolean;
   onSelect: (priority: Priority, currentlyActive: boolean) => void;
@@ -41,13 +63,20 @@ interface SetPickControlProps {
  * Must, Want and Maybe appears on hover or focus (fine pointer) or after one tap (touch).
  * The trio stays in the DOM for a fine pointer, so a keyboard reaches each priority in one Tab step.
  */
-export default function SetPickControl({ artistName, myPick, syncState = null, disabled, readOnly, onSelect }: SetPickControlProps) {
+export default function SetPickControl({ artistName, myPick, syncState = null, disabled, saving, readOnly, onSelect }: SetPickControlProps) {
   const touchFirst = useMediaQuery(TOUCH_FIRST);
   const [open, setOpen] = useState(false);
   const groupRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const focusToggle = useRef(false);
+  const pressedRect = useRef<DOMRect | null>(null);
   const expanded = !touchFirst || open;
+
+  // Before the first paint of the chip, so it is never seen at rest before it sets off from the pressed button.
+  useLayoutEffect(() => {
+    if (!open && myPick && pressedRect.current) popPick(toggleRef.current, pressedRect.current);
+    pressedRect.current = null;
+  }, [open, myPick]);
 
   useEffect(() => {
     if (open) groupRef.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"], button')?.focus();
@@ -55,12 +84,13 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
     focusToggle.current = false;
   }, [open]);
 
-  const select = (priority: Priority, active: boolean) => {
-    onSelect(priority, active);
+  const select = (priority: Priority, active: boolean, button: HTMLElement) => {
     if (touchFirst) {
+      if (!active) pressedRect.current = button.getBoundingClientRect();
       focusToggle.current = true;
       setOpen(false);
-    }
+    } else if (!active) popPick(button);
+    onSelect(priority, active);
   };
 
   const chosen = myPick ? PRIORITY_SYMBOLS[myPick] : null;
@@ -69,13 +99,13 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
   if (readOnly) {
     if (!myPick || !chosen) return null;
     return (
-      <span className={cn('h-11 px-3 gap-1.5 inline-flex items-center rounded-full border', ACTIVE_CLASS[PRI_KEY[myPick]])}>
+      <span className={cn('relative h-11 px-3 gap-1.5 inline-flex items-center rounded-full border', ACTIVE_CLASS[PRI_KEY[myPick]])}>
         <span className={myPick === 'must' ? ICON_TEXT.must : undefined}>
           <PriorityIcon priority={myPick} filled />
         </span>
         <span className="text-xs font-semibold" aria-hidden="true">{chosen.short}</span>
         <span className="sr-only">{`${chosen.label}: ${artistName}${pendingNote}`}</span>
-        {syncState && <Clock className="w-4 h-4 ml-0.5" aria-hidden="true" data-testid="pick-pending-clock" />}
+        {syncState && <PendingClock state={syncState} />}
       </span>
     );
   }
@@ -87,7 +117,7 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
         type="button"
         className={cn(
           'card-priority-toggle',
-          'h-11 min-w-11 min-h-11 px-3 gap-1.5 rounded-full flex items-center justify-center',
+          'relative h-11 min-w-11 min-h-11 px-3 gap-1.5 rounded-full flex items-center justify-center',
           'bg-[var(--color-overlay-3)] border border-border-light text-sm text-text-secondary cursor-pointer press-scale',
           'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-[-2px]',
           myPick && ACTIVE_CLASS[PRI_KEY[myPick]],
@@ -104,7 +134,7 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
           <PriorityIcon priority={myPick ?? 'must'} filled={!!myPick} />
         </span>
         <span className="text-xs font-semibold">{chosen ? chosen.short : 'Pick'}</span>
-        {syncState && <Clock className="w-4 h-4 ml-0.5" aria-hidden="true" data-testid="pick-pending-clock" />}
+        {syncState && <PendingClock state={syncState} />}
       </button>
     );
   }
@@ -113,7 +143,8 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape bubbles up from the child buttons
     <div
       ref={groupRef}
-      className="card-priority flex gap-2"
+      // A touch pointer makes the buttons 48px tall and the chip is 44px: the margins keep the card's height when they swap.
+      className="card-priority flex gap-2 pointer-coarse:-my-0.5"
       role="group"
       aria-label={`Priority for ${artistName}`}
       data-has-pick={myPick ? 'true' : 'false'}
@@ -135,12 +166,16 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
             className={cn(
               'card-priority-btn',
               // Below 360px the single-column card is too narrow for px-3 on all three.
-              'h-11 min-w-11 min-h-11 px-3 max-[359px]:px-2 gap-1.5 rounded-full',
+              'relative h-11 min-w-11 min-h-11 px-3 max-[359px]:px-2 gap-1.5 rounded-full',
               'flex items-center justify-center',
               'bg-[var(--color-overlay-3)] border border-border-light',
               'text-sm text-text-muted cursor-pointer',
-              'transition-[scale,box-shadow,background,border-color,color] duration-(--duration-fast) ease-(--ease-out)',
-              'hover:border-text-secondary hover:bg-[var(--color-overlay-5)]',
+              'transition-[scale,translate,opacity,box-shadow,background,border-color,color] duration-(--duration-fast) ease-(--ease-out)',
+              // The first button takes the chip's place; the others come out from behind it.
+              // A literal translate: WebKit drops the variable-based -translate-x-2 inside @starting-style.
+              touchFirst && p !== 'must' && 'starting:opacity-0 starting:[translate:-8px]',
+              // Not on the active one: the hover fill would hide the pick until the mouse leaves.
+              !active && 'hover:border-text-secondary hover:bg-[var(--color-overlay-5)]',
               'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-[-2px]',
               'press-scale',
               // Active priority states: static glow, no infinite pulse, for list-scroll perf.
@@ -150,19 +185,19 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
             aria-pressed={active ? 'true' : 'false'}
             aria-label={`${PRIORITY_SYMBOLS[p].label}: ${artistName}${pendingSuffix}`}
             // aria-disabled, not disabled: a disabled button drops keyboard focus, which would collapse the trio mid-pick.
-            aria-disabled={disabled || undefined}
+            aria-disabled={disabled || saving || undefined}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              if (disabled) return;
-              select(p, active);
+              if (disabled || saving) return;
+              select(p, active, e.currentTarget);
             }}
           >
             <span className={active && p !== 'must' ? undefined : ICON_TEXT[priKey]}>
               <PriorityIcon priority={p} filled={active} />
             </span>
             <span className={cn('text-xs font-semibold', !active && 'text-text-secondary')}>{PRIORITY_SYMBOLS[p].short}</span>
-            {pending && <Clock className="w-4 h-4 ml-0.5" aria-hidden="true" data-testid="pick-pending-clock" />}
+            {pending && <PendingClock state={syncState} />}
           </button>
         );
       })}
