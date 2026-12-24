@@ -195,9 +195,9 @@ export function viewAsTarget(
 }
 
 /** The button's visible text where the row already shows the name; the spoken label is `viewAsButtonLabel`. */
-export const VIEW_AS_LABEL = 'View as';
+export const VIEW_AS_LABEL = 'See picks';
 
-export const viewAsButtonLabel = (name: string): string => `${VIEW_AS_LABEL} ${name}`;
+export const viewAsButtonLabel = (name: string): string => `See ${name}'s picks`;
 export const viewAsPicksLabel = (name: string): string => `${name}'s picks`;
 
 /**

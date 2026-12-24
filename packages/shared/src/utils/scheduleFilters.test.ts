@@ -107,7 +107,7 @@ describe('viewAsTarget', () => {
     expect(viewAsTarget(profiles, 'p3', crew)).toBeNull();
   });
   it('labels', () => {
-    expect(viewAsButtonLabel('Ana')).toBe('View as Ana');
+    expect(viewAsButtonLabel('Ana')).toBe("See Ana's picks");
     expect(viewAsPicksLabel('Ana')).toBe("Ana's picks");
   });
 });
