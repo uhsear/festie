@@ -1024,7 +1024,7 @@ export default function FestivalEditScreen() {
     }
   };
 
-  const headerTitle = editingId ? 'Edit festival' : 'Create festival';
+  const headerTitle = !editingId ? 'Create festival' : orgLoaded && readOnly ? 'View festival' : 'Edit festival';
   const status = festivalStatusLine(meta ?? {});
   const bannerText =
     banner?.text ??

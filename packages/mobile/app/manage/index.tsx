@@ -7,6 +7,7 @@ import {
   canEditOrgFestival,
   fetchManageFestivals,
   fetchManageMe,
+  isOrgOwner,
   organizerFestivalDates,
   organizerFestivalStatus,
   organizerPublicLink,
@@ -153,6 +154,8 @@ export default function ManageScreen() {
   const organizations = me.organizations;
   const current = organizations.find((o) => o.id === orgId) ?? organizations[0];
   const canEdit = !!current && canEditOrgFestival(current.role) && current.status !== 'suspended';
+  // The server lets only an owner create a festival, as on the web.
+  const canCreate = canEdit && isOrgOwner(current.role);
   const mine = (festivals ?? []).filter((f) => !f.deleted && f.organizationId === current?.id);
   // A carried-over query keeps the field visible so it can always be edited or cleared.
   const searchable = mine.length > SEARCH_FROM || query.trim() !== '';
@@ -194,7 +197,7 @@ export default function ManageScreen() {
   } else if (!festivals) {
     body = me.emailConfirmed ? <LoadingState label={COPY.festivalsLoading} /> : null;
   } else if (mine.length === 0) {
-    const empty = canEdit ? COPY.noFestivalsCanCreate : COPY.noFestivals;
+    const empty = canCreate ? COPY.noFestivalsCanCreate : COPY.noFestivals;
     body = <EmptyState icon="calendar-outline" title={empty.title} message={empty.message} />;
   } else {
     body = shown.length === 0 ? (
@@ -314,7 +317,7 @@ export default function ManageScreen() {
           ) : null}
         </View>
       ) : null}
-      {canEdit ? (
+      {canCreate ? (
         <Button label={COPY.newFestival} onPress={() => router.push({ pathname: '/admin/festival-edit', params: { scope: 'manage', orgId: current.id } })} />
       ) : null}
       {deleteNote ? (

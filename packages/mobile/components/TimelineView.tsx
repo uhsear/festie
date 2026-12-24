@@ -116,6 +116,15 @@ export function blockExtras(height: number, clashes: boolean, fontScale: number,
   return { clashLine, crewCount: height >= ROW_HEIGHT * (clashLine ? 3.5 : 2) * scale };
 }
 
+/**
+ * Shows the time under a one-line name only when its digits stay whole. The digits need 13 of the 16 pt line, and
+ * they may reach into the bottom padding. A shorter block leaves the time to the gutter and the accessibility label.
+ */
+export function blockShowsTime(height: number, fontScale: number): boolean {
+  const scale = Math.min(fontScale, MAX_FONT_SCALE);
+  return height > ROW_HEIGHT * 1.5 && height >= BLOCK_PAD_V / 2 + (CAPTION_LINE_H + 13) * scale;
+}
+
 /** How many lines the name may take, so that the time and the clash line under it stay whole. A longer name ends in "…". */
 export function blockTitleLines(height: number, showTime: boolean, clashLine: boolean, fontScale: number, os: string): number {
   const line = blockLineH(fontScale, os);
@@ -507,7 +516,7 @@ const StageColumn = memo(function StageColumn({
           const mark = marks.get(s.id);
           const crew = crewCountBySet.get(s.id) ?? 0;
           const extras = blockExtras(height, !!mark, fontScale, Platform.OS);
-          const showTime = height > ROW_HEIGHT * 1.5;
+          const showTime = blockShowsTime(height, fontScale);
           const name = artistDisplayName(s, b2bSeparator);
           // F49 — express the priority tier on the block: thicken + tint the
           // left rail by must/want/maybe, mirroring web's P1-3. A clash keeps

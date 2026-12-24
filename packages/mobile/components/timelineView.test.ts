@@ -58,7 +58,7 @@ vi.mock('./ClashChip', () => ({ default: 'ClashChip' }));
 
 const {
   blockExtras,
-  blockTitleLines,
+  blockShowsTime, blockTitleLines,
   carouselPlace,
   hidesUntilPlaced,
   nowLineInView,
@@ -333,7 +333,21 @@ describe('the extras of a set block', () => {
     expect(lines(true)).toEqual(clashed);
   });
 
+  // A 30 and a 45 minute set is 40 and 62 pt tall.
+  it.each([
+    [1, 40, true],
+    [1.15, 40, true],
+    [1.3, 40, false],
+    [2, 40, false],
+    [1.3, 62, true],
+    [2, 62, true],
+    [1, 28, false],
+  ])('at text scale %f, a block of %i pt shows its time: %s', (scale, height, shows) => {
+    expect(blockShowsTime(height, scale)).toBe(shows);
+  });
+
   it('decides what the block draws', () => {
+    expect(read('TimelineView.tsx')).toContain('const showTime = blockShowsTime(height, fontScale);');
     const src = read('TimelineView.tsx');
     expect(src).toContain('blockExtras(height, !!mark, fontScale, Platform.OS)');
     expect(src).toContain('numberOfLines={blockTitleLines(height, showTime, extras.clashLine, fontScale, Platform.OS)}');
