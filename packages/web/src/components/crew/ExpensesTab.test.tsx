@@ -102,6 +102,13 @@ describe('ExpensesTab', () => {
     expect(screen.queryByRole('button', { name: /^Remove expense/ })).not.toBeInTheDocument();
   });
 
+  it('invites no first expense on an ended crew with an empty list', async () => {
+    mockApi([], { currency: 'USD', balances: [], settlements: [] });
+    setup(true);
+    expect(await screen.findByText('No expenses were added.')).toBeInTheDocument();
+    expect(screen.queryByText(/Add the first one/)).not.toBeInTheDocument();
+  });
+
   it('splits the Actual, Planned and All filter into three equal columns', async () => {
     mockApi([expense({})]);
     setup();

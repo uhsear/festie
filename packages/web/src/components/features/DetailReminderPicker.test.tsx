@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const push = {
@@ -175,5 +175,52 @@ describe('DetailReminderPicker', () => {
     render(<DetailReminderPicker myReminder={60} reminderBusy={null} onReminderClick={onReminderClick} />);
     expect(screen.getByRole('button', { name: 'Remind me 1 hour before' }).querySelector('svg')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Remind me 5 minutes before' }).querySelector('svg')).toBeNull();
+  });
+
+  describe('20 minutes before the set starts', () => {
+    const chip = (name: string) => screen.getByRole('button', { name: `Remind me ${name} before` });
+    const renderSoon = (props: { myReminder?: number; reminderIsDefault?: boolean }, minutesLeft = 20) =>
+      render(
+        <DetailReminderPicker
+          myReminder={undefined}
+          reminderBusy={null}
+          onReminderClick={onReminderClick}
+          startMs={Date.now() + minutesLeft * 60_000}
+          {...props}
+        />,
+      );
+
+    it('offers only the times that can still arrive', async () => {
+      renderSoon({});
+      for (const name of ['5 minutes', '10 minutes', '15 minutes']) expect(chip(name)).toBeEnabled();
+      for (const name of ['30 minutes', '1 hour']) expect(chip(name)).toBeDisabled();
+      await userEvent.setup().click(chip('15 minutes'));
+      expect(onReminderClick).toHaveBeenCalledWith(15);
+    });
+
+    it('keeps a chosen reminder that already fired checked, and lets a tap clear it', async () => {
+      renderSoon({ myReminder: 30 });
+      expect(chip('30 minutes')).toHaveAttribute('aria-pressed', 'true');
+      expect(chip('30 minutes')).not.toHaveAttribute('aria-disabled');
+      await userEvent.setup().click(chip('30 minutes'));
+      expect(onReminderClick).toHaveBeenCalledWith(null);
+    });
+
+    it('locks a must-see default whose time has passed, because a tap would save it', async () => {
+      renderSoon({ myReminder: 30, reminderIsDefault: true });
+      expect(chip('30 minutes')).toHaveAttribute('aria-pressed', 'true');
+      expect(chip('30 minutes')).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.setup().click(chip('30 minutes'));
+      expect(onReminderClick).not.toHaveBeenCalled();
+    });
+
+    it('checks the time again on a tap, for a chip that went stale since the last clock tick', () => {
+      renderSoon({}, 15.5);
+      expect(chip('15 minutes')).toBeEnabled();
+      const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 45_000);
+      fireEvent.click(chip('15 minutes'));
+      later.mockRestore();
+      expect(onReminderClick).not.toHaveBeenCalled();
+    });
   });
 });

@@ -56,6 +56,13 @@ describe('Dialog', () => {
     expect(overlay?.className).toContain('bg-[var(--color-scrim)]');
   });
 
+  // jsdom has no layout: a sticky `top` counts from inside the scroller's padding, so it must cancel p-5.
+  it('pins the header at the dialog edge, so it does not cover the first field', () => {
+    renderDialog();
+    const header = screen.getByRole('button', { name: 'Close' }).parentElement!;
+    expect(header).toHaveClass('sticky', '-top-5');
+  });
+
   it('calls onOpenChange(false) on Escape', async () => {
     const onOpenChange = vi.fn();
     renderDialog(onOpenChange);

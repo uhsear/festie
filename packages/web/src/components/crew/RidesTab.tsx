@@ -312,7 +312,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
           }}
         />
       ) : visibleOffers.length === 0 ? (
-        <EmptyState
+        readOnly ? null : <EmptyState
           compact
           title="No rides yet"
           description="Offer a ride so the crew can take a seat."

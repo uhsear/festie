@@ -4,8 +4,9 @@ import { Check } from 'lucide-react';
 import { SET_SHEET_COPY } from '@festie/shared/constants';
 import { useNotificationPrefsStore } from '@festie/shared/stores';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
-import { REMINDER_LEAD_MINUTES } from '@festie/shared/utils';
+import { REMINDER_LEAD_MINUTES, reminderCanFire } from '@festie/shared/utils';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
+import { useNow } from '../../hooks/useSetStatus';
 import { reminderDeliveryState } from '../../lib/reminderDeliveryState';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
@@ -17,6 +18,8 @@ interface Props {
   reminderIsDefault?: boolean;
   reminderBusy: number | null | 'clear';
   onReminderClick: (minutes: number | null) => Promise<void>;
+  /** Set start (epoch ms). A time that has already passed cannot be chosen. */
+  startMs?: number;
 }
 
 const baseButtonClass =
@@ -31,7 +34,9 @@ export default function DetailReminderPicker({
   reminderIsDefault = false,
   reminderBusy,
   onReminderClick,
+  startMs,
 }: Props) {
+  const nowMs = useNow();
   const navigate = useNavigate();
   const titleId = useId();
   const [turningOn, setTurningOn] = useState(false);
@@ -79,8 +84,10 @@ export default function DetailReminderPicker({
         {REMINDER_LEAD_MINUTES.map((m) => {
           const active = myReminder === m;
           const isThisBusy = reminderBusy === m;
-          // The active chip keeps its fill (aria-disabled) while a save runs or the festival is archived.
-          const locked = reminderBusy !== null || readOnly;
+          // A tap clears an explicit reminder, also one that has fired. A tap on the default saves it.
+          const clears = active && !reminderIsDefault;
+          // The active chip keeps its fill (aria-disabled) while it is locked.
+          const locked = reminderBusy !== null || readOnly || (!clears && !reminderCanFire(startMs, m, nowMs));
           return (
             <button
               key={m}
@@ -94,8 +101,9 @@ export default function DetailReminderPicker({
               onClick={async (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (locked) return;
-                await onReminderClick(active && !reminderIsDefault ? null : m);
+                // nowMs moves once a minute, so check the real time again.
+                if (locked || (!clears && !reminderCanFire(startMs, m))) return;
+                await onReminderClick(clears ? null : m);
               }}
             >
               <div className="flex items-center justify-center gap-1 text-[length:var(--font-size-12)] font-bold">

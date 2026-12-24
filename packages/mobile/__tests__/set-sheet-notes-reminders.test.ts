@@ -39,6 +39,20 @@ describe('T3 mobile set sheet', () => {
     expect(src).toContain('style={styles.statusFailed}>{SET_SHEET_COPY.status.reminderNotSaved}');
     expect(src.match(/style=\{styles\.statusWarn\}>\{deliveryMessage\}/g)).toHaveLength(2);
   });
+  // The rule itself is tested in shared reminderSchedule.test.ts.
+  it('locks a reminder chip whose time has passed, but never one that a tap clears', () => {
+    expect(src).toContain('getSetTimeBounds(set, days, timeZone)?.startMs');
+    expect(src).toContain('canFire={reminderCanFire(startMs, minutes, nowMs)}');
+    expect(src).toContain('const clears = active && !isDefault;');
+    expect(src).toContain('const locked = disabled || (!canFire && !clears);');
+    expect(src).toContain('disabled={locked}');
+    expect(src).toContain('accessibilityState={{ selected: active, disabled: locked }}');
+  });
+  it('checks the time again on a tap and on Retry, before the save', () => {
+    const guard = src.indexOf('if (minutes != null && !reminderCanFire(startMs, minutes)) return;');
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(src.indexOf('saveReminder(currentFestival.id, set.id, minutes)'));
+  });
   it('no longer manages its own note timers', () => {
     expect(src).not.toContain('clearTimeout(personalTimer');
   });

@@ -670,6 +670,83 @@ describe('an online write while an older one is still queued', () => {
     expect(sent).toEqual([older, newer, ...left]);
   });
 
+  const JOIN = 'POST:/crews/join:join-abc';
+
+  it.each([
+    // [case, path, older id, older body, newer path, newer id, newer body, what is queued]
+    ['nothing when the newer one set the same thing', '/crews/c1/status', 'status-c1-me', { status: 'old' }, '/crews/c1/status', 'status-c1-me', { status: 'new' }, []],
+    ['only the picks of a bulk write that the newer one did not set', '/profiles/p1', 'bulk-p1-1', { pickDeltas: { s1: 'must', s2: 'must', s3: 'must' } }, '/profiles/p1', 'bulk-p1-2', { pickDeltas: { s1: null, s3: 'maybe', s4: 'must' } }, [{ pickDeltas: { s2: 'must' } }]],
+    ['a rating note that the newer stars did not carry', '/ratings/s1', 'rate-s1', { rating: 4, note: 'x' }, '/ratings/s1', 'rate-s1', { rating: 5 }, [{ rating: 5, note: 'x' }]],
+    ['all of it when the newer one set something else', '/crews/c1/status', 'status-c1-me', { status: 'old' }, '/crews/c2/status', 'status-c2-me', { status: 'new' }, [{ status: 'old' }]],
+    ['all of it when the newer body can be partial', '/crews/c1/home-base', undefined, { location: 'a' }, '/crews/c1/home-base', undefined, { notes: 'b' }, [{ location: 'a' }]],
+    ['a create, whose children need its own replay', '/crews/join', JOIN, { inviteCode: 'abc' }, '/crews/join', JOIN, { inviteCode: 'abc' }, [{ inviteCode: 'abc' }]],
+  ])('queues %s, when the older write times out after the newer one succeeded', async (_n, path, olderId, older, newerPath, newerId, newer, left) => {
+    const { api: realApi, net, queue, ui } = await setup();
+    const write = path.startsWith('/ratings/') || path === '/crews/join' ? realApi.post : realApi.put;
+    net.holdNext();
+    const first = write(path, older, { clientId: olderId });
+    await net.held();
+    await tick();
+    await write(newerPath, newer, { clientId: newerId });
+    net.timeOut();
+    expect(await first).toMatchObject({ ...older, _optimistic: true });
+    expect((await queue.readQueueRaw()).map((q) => q.body)).toEqual(left);
+    expect(ui.getState().pendingSync).toBe(left.length);
+  });
+
+  /** Ratings of one set that stay on the wire until the test answers or fails them. */
+  async function setupRatings() {
+    const real = await setup();
+    const wire: { answer: (r: Response) => void; fail: (e: Error) => void }[] = [];
+    vi.stubGlobal('fetch', () => new Promise<Response>((answer, fail) => wire.push({ answer, fail })));
+    const rate = async (body: object) => {
+      const sent = wire.length;
+      const request = real.api.post('/ratings/s1', body, { clientId: 'rate-s1' });
+      await vi.waitFor(() => expect(wire).toHaveLength(sent + 1));
+      await tick();
+      return { request };
+    };
+    return { queue: real.queue, wire, rate };
+  }
+
+  it.each([
+    ['older', [0, 1]],
+    ['newer', [1, 0]],
+  ])('keeps the newer of two rating notes that time out after newer stars succeeded, the %s one first', async (_n, order) => {
+    const { queue, wire, rate } = await setupRatings();
+    const notes = [await rate({ rating: 4, note: 'x' }), await rate({ rating: 3, note: 'y' })];
+    const stars = await rate({ rating: 5 });
+    wire[2]!.answer(okResponse({ data: {}, error: null }));
+    await stars.request;
+    for (const i of order) {
+      wire[i]!.fail(new TypeError('Network request failed'));
+      await notes[i]!.request;
+    }
+    expect((await queue.readQueueRaw()).map((q) => q.body)).toEqual([{ rating: 5, note: 'y' }]);
+  });
+
+  it.each(['before', 'after'])('gives a rating note that timed out the newest stars, also when older stars are answered last, %s the timeout', async (when) => {
+    const { queue, wire, rate } = await setupRatings();
+    const noted = await rate({ rating: 4, note: 'x' });
+    const older = await rate({ rating: 3 });
+    const newest = await rate({ rating: 5 });
+    wire[2]!.answer(okResponse({ data: {}, error: null }));
+    await newest.request;
+    const answerOlder = async () => {
+      wire[1]!.answer(okResponse({ data: {}, error: null }));
+      await older.request;
+    };
+    if (when === 'before') await answerOlder();
+    // No drain: it would send the note, which this test leaves in the queue.
+    vi.stubGlobal('navigator', { onLine: false });
+    wire[0]!.fail(new TypeError('Network request failed'));
+    await noted.request;
+    if (when === 'after') await answerOlder();
+    const [left, ...others] = await queue.readQueueRaw();
+    expect(others).toEqual([]);
+    expect(left!.body).toEqual({ rating: 5, note: 'x' });
+  });
+
   it('still replaces an entry that was held from before when the online write times out', async () => {
     const { api: realApi, net, hold, queue } = await setup();
     await hold(() => realApi.put('/crews/c1/status', { status: 'old' }, { clientId: 'status-c1-me' }));

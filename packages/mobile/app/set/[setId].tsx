@@ -50,6 +50,7 @@ import {
   primarySpotifyArtist,
   spotifyAttributionFor,
   getSetStatus,
+  getSetTimeBounds,
   artistDisplayName,
   artistSubtitle,
   getSetLinks,
@@ -61,6 +62,7 @@ import {
   setShareText,
   resolveFestivalTimeZone,
   REMINDER_LEAD_MINUTES,
+  reminderCanFire,
   reminderDeliveryProblem,
   reminderLeadForSet,
   MAP_COPY,
@@ -175,6 +177,66 @@ function SheetPickButton({ value, active, isRepeat, onPick, accessibilityLabel, 
     >
       {children}
     </PickPressable>
+  );
+}
+
+interface ReminderChipProps {
+  minutes: number;
+  active: boolean;
+  /** True when the shown reminder is the must-see default; tapping it pins it as an explicit reminder. */
+  isDefault: boolean;
+  /** False once the time for this reminder has passed. */
+  canFire: boolean;
+  disabled: boolean;
+  onPick: (minutes: number | null) => void;
+}
+
+/** One lead time under "Reminder and note". */
+function ReminderChip({ minutes, active, isDefault, canFire, disabled, onPick }: ReminderChipProps) {
+  const t = useTokens();
+  const styles = useStyles();
+  // A tap clears an explicit reminder, also one that has fired. A tap on the default saves it.
+  const clears = active && !isDefault;
+  const locked = disabled || (!canFire && !clears);
+  return (
+    <AppPressable
+      style={[
+        styles.reminderChip,
+        locked && !active && styles.controlLocked,
+        active && {
+          backgroundColor: t.colors.accent.aqua,
+          borderColor: t.colors.accent.aqua,
+        },
+      ]}
+      onPress={() => onPick(clears ? null : minutes)}
+      disabled={locked}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active, disabled: locked }}
+      accessibilityLabel={SET_SHEET_COPY.reminder.chipA11y(minutes)}
+      accessibilityHint={
+        active && !locked ? (clears ? SET_SHEET_COPY.reminder.clearHint : SET_SHEET_COPY.reminder.keepHint) : undefined
+      }
+    >
+      {/* Always laid out, so the chip keeps its width when it turns active. */}
+      <Ionicons
+        name="checkmark"
+        size={t.iconSize.compact}
+        color={t.colors.text.onLightAccent}
+        style={{ opacity: active ? 1 : 0 }}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      />
+      <Text
+        style={[
+          styles.priorityText,
+          active && { color: t.colors.text.onLightAccent },
+          locked && !active && styles.controlLockedText,
+        ]}
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+      >
+        {SET_SHEET_COPY.reminder.chipLabel(minutes)}
+      </Text>
+    </AppPressable>
   );
 }
 
@@ -329,6 +391,7 @@ export default function SetDetailScreen() {
   );
   const timeZone = resolveFestivalTimeZone(currentFestival);
   const status = set ? getSetStatus(set, new Date(nowMs), days, timeZone) : null;
+  const startMs = set ? getSetTimeBounds(set, days, timeZone)?.startMs : undefined;
   // Live, soon, upcoming and ended all ride the badge beside the stage pill, so the line carries only the time.
   const whenLine = set ? formatSetWhen(set, days, null) : '';
   const timeRange = (set && formatSetTimeRange(set)) || COPY.tba.time;
@@ -499,8 +562,10 @@ export default function SetDetailScreen() {
   const handleReminder = useCallback(
     (minutes: number | null) => {
       if (!set || !currentFestival || readOnly) return;
-      haptics.select();
       setReminderFailed(null);
+      // nowMs moves once a minute and Retry can come late, so check the real time again.
+      if (minutes != null && !reminderCanFire(startMs, minutes)) return;
+      haptics.select();
       if (minutes != null) void askNotificationPermission(artistName || 'this set');
       saveReminder(currentFestival.id, set.id, minutes).catch((err) => {
         haptics.warning();
@@ -510,7 +575,7 @@ export default function SetDetailScreen() {
           .showToast(mapErrorToUserMessage(err, "Couldn't save your reminder. Try again."), { kind: 'error' });
       });
     },
-    [set, currentFestival, readOnly, saveReminder, haptics, artistName],
+    [set, currentFestival, readOnly, startMs, saveReminder, haptics, artistName],
   );
 
   // iOS VoiceOver ignores accessibilityLiveRegion, so speak the reminder warnings that appear under the chips.
@@ -1053,54 +1118,17 @@ export default function SetDetailScreen() {
                   {canRemind ? (
                     <>
                       <View style={styles.reminderRow}>
-                        {REMINDER_LEAD_MINUTES.map((minutes) => {
-                          const active = myReminder === minutes;
-                          return (
-                            <AppPressable
-                              key={minutes}
-                              style={[
-                                styles.reminderChip,
-                                readOnly && !active && styles.controlLocked,
-                                active && {
-                                  backgroundColor: t.colors.accent.aqua,
-                                  borderColor: t.colors.accent.aqua,
-                                },
-                              ]}
-                              onPress={() => handleReminder(active && !reminderIsDefault ? null : minutes)}
-                              disabled={readOnly}
-                              accessibilityRole="button"
-                              accessibilityState={{ selected: active, disabled: readOnly }}
-                              accessibilityLabel={SET_SHEET_COPY.reminder.chipA11y(minutes)}
-                              accessibilityHint={
-                                active
-                                  ? reminderIsDefault
-                                    ? SET_SHEET_COPY.reminder.keepHint
-                                    : SET_SHEET_COPY.reminder.clearHint
-                                  : undefined
-                              }
-                            >
-                              {/* Always laid out, so the chip keeps its width when it turns active. */}
-                              <Ionicons
-                                name="checkmark"
-                                size={t.iconSize.compact}
-                                color={t.colors.text.onLightAccent}
-                                style={{ opacity: active ? 1 : 0 }}
-                                accessibilityElementsHidden
-                                importantForAccessibility="no-hide-descendants"
-                              />
-                              <Text
-                                style={[
-                                  styles.priorityText,
-                                  active && { color: t.colors.text.onLightAccent },
-                                  readOnly && !active && styles.controlLockedText,
-                                ]}
-                                maxFontSizeMultiplier={MAX_FONT_SCALE}
-                              >
-                                {SET_SHEET_COPY.reminder.chipLabel(minutes)}
-                              </Text>
-                            </AppPressable>
-                          );
-                        })}
+                        {REMINDER_LEAD_MINUTES.map((minutes) => (
+                          <ReminderChip
+                            key={minutes}
+                            minutes={minutes}
+                            active={myReminder === minutes}
+                            isDefault={reminderIsDefault}
+                            canFire={reminderCanFire(startMs, minutes, nowMs)}
+                            disabled={readOnly}
+                            onPick={handleReminder}
+                          />
+                        ))}
                       </View>
                       {reminderIsDefault ? (
                         <View style={styles.statusRow}>

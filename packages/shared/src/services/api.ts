@@ -5,7 +5,7 @@ import { ApiClientError } from './apiError';
 import { FESTIVAL_ARCHIVED_CODE, noticeFestivalArchived } from './festivalArchive';
 import { knownPickBody, legacyPickBody, withoutNewerPicks } from './pickDeltas';
 import { enqueueMutation, drainQueue, rewriteQueued, leftAfterSent, forgetReplacedFailure, forgetSentPicks, madeAtOf } from './offlineQueue';
-import { getOfflineQueue } from './offlineQueueRegistry';
+import { getOfflineQueue, type PendingEntry } from './offlineQueueRegistry';
 import { describeMutation } from '../utils/mutationLabel';
 
 type AuthMode = 'cookie' | 'bearer';
@@ -54,6 +54,10 @@ let _onUnauthorized: (() => Promise<boolean>) | null = null;
 let _refreshPromise: Promise<boolean> | null = null;
 /** Counts ended sessions (either auth mode), so a request that outlives its session is not sent again or queued for the next one. */
 let _sessionEnds = 0;
+/** The last online writes that succeeded, so an older one that times out later is not queued over them. */
+let _succeeded: PendingEntry[] = [];
+/** Only writes made within one request timeout matter, so this is more than a person can make. */
+const MAX_SUCCEEDED = 50;
 
 export function setOnUnauthorized(handler: () => Promise<boolean>): void {
   _onUnauthorized = handler;
@@ -89,6 +93,7 @@ export function getAuthToken(): string | null {
 export function clearAuthToken(): void {
   _bearerToken = null;
   _sessionEnds += 1;
+  _succeeded = [];
 }
 
 function isMutatingMethod(method: string = 'GET'): boolean {
@@ -158,11 +163,18 @@ export function randomId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** What an unsent write must still send after the newer writes that succeeded meanwhile, or null when nothing. */
+function leftAfterSucceeded<T extends PendingEntry>(write: T): T | null {
+  // By the time they were made: the answers can arrive in another order.
+  const newer = _succeeded.filter((sent) => sent.createdAt > madeAtOf(write)).sort((a, b) => a.createdAt - b.createdAt);
+  return newer.reduce<T | null>((left, sent) => left && leftAfterSent(sent, left), write);
+}
+
 /**
  * Enqueue a replay-safe mutation into the platform offline queue and return a
  * synthetic optimistic result so optimistic UIs don't throw. No gating — the
  * caller decides WHEN to queue (offline-up-front, or on a network failure). `startedAt`: the request left
- * the device then, so the server may already have run it, and an edit queued since is newer and stays.
+ * the device then, so the server may already have run it, and an edit queued or sent since is newer and stays.
  */
 async function enqueueOfflineMutation<T>(path: string, method: string, options: ApiOptions, startedAt?: number): Promise<T> {
   const maybeSent = startedAt === undefined ? undefined : true;
@@ -173,28 +185,21 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
   // apiRequest set this key for the call, so each queued version has its own and its replays dedup.
   const idempotencyKey = Object.entries(options.headers || {}).find(([k]) => k.toLowerCase() === 'idempotency-key')?.[1];
 
-  const madeAt = startedAt ?? Date.now();
-  // Web PWA: hand off to the IndexedDB-backed bridge so the web + RN paths share
-  // one durable queue surface per platform.
-  const webQueue = getOfflineQueue();
-  let stored = true;
-  if (webQueue) {
-    stored = (await webQueue.queueMutation({ type: 'api', url: path, method, body, clientId, idempotencyKey, label, maybeSent, startedAt })) !== null;
-  } else {
+  const entry = { clientId, idempotencyKey, url: path, method, body, label, maybeSent, createdAt: startedAt ?? Date.now() };
+  const left = startedAt === undefined ? entry : leftAfterSucceeded(entry);
+  if (left) {
+    const { createdAt: madeAt, ...write } = left;
+    // Web PWA: hand off to the IndexedDB-backed bridge so the web + RN paths share
+    // one durable queue surface per platform.
+    const webQueue = getOfflineQueue();
     // Native: offlineQueue only uses api inside functions, so the api <-> offlineQueue cycle is safe.
-    stored = (await enqueueMutation({
-      clientId,
-      idempotencyKey,
-      url: path,
-      method: method as 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-      body,
-      label,
-      maybeSent,
-    }, startedAt)) !== false;
-  }
-  if (stored) {
-    await forgetReplacedFailure({ clientId, url: path, method, body, wholeValue: options.clientId !== undefined });
-    await dropOlderPicks(path, body, madeAt);
+    const stored = webQueue
+      ? (await webQueue.queueMutation({ type: 'api', ...write, startedAt })) !== null
+      : (await enqueueMutation({ ...write, method: write.method as 'POST' | 'PUT' | 'PATCH' | 'DELETE' }, startedAt)) !== false;
+    if (stored) {
+      await forgetReplacedFailure({ ...write, wholeValue: options.clientId !== undefined });
+      await dropOlderPicks(path, write.body, madeAt);
+    }
   }
 
   if (method === 'POST') {
@@ -299,18 +304,25 @@ async function maybeQueueOffline<T>(path: string, method: string, options: ApiOp
 
 /**
  * An online write succeeded: drop the older queued and failed writes it replaces, or the next drain
- * or Try again puts their value back. Dropping a queued one needs an explicit clientId, because a body
- * under the default `METHOD:path` key can be partial (one home base field). Edits made after
- * `startedAt` stay. An older replay already on the wire cannot be recalled.
+ * or Try again puts their value back. Remember it for the older ones still on the wire (leftAfterSucceeded).
+ * Both need an explicit clientId, because a body under the default `METHOD:path` key can be partial (one home
+ * base field). Edits made after `startedAt` stay. An older replay already on the wire cannot be recalled.
  */
 async function dropReplacedWrites(url: string, method: string, options: ApiOptions, startedAt: number): Promise<void> {
   if (options._bypassOfflineQueue || !isMutatingMethod(method) || !isOfflineEligible(url)) return;
   const { clientId = `${method}:${url}`, body } = options;
   const wholeValue = options.clientId !== undefined;
   const sent = { clientId, url, method, body, createdAt: startedAt };
+  if (wholeValue && !clientId.startsWith('POST:')) _succeeded = [..._succeeded, sent].slice(-MAX_SUCCEEDED);
   try {
     const { pendingSync, failedSync } = useUIStore.getState();
-    if (wholeValue && pendingSync > 0) await rewriteQueued((queued) => leftAfterSent(sent, queued));
+    if (wholeValue && pendingSync > 0) {
+      await rewriteQueued((queued) => {
+        const left = leftAfterSent(sent, queued);
+        // This answer can be late: the stars or status of a newer write that succeeded before it still win.
+        return left && left !== queued ? leftAfterSucceeded(left) : left;
+      });
+    }
     if (failedSync.length > 0) await forgetSentPicks(sent);
     // A failed create stays: its queued children need its own replay to learn the real id.
     if (!clientId.startsWith('POST:') && failedSync.length > 0) await forgetReplacedFailure({ clientId, url, method, body, wholeValue });
