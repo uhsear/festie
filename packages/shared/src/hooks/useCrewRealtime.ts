@@ -306,7 +306,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
 
     const handleSosLocation = (data: SosLocationPayload) => {
       if (data.crewId !== getActiveCrewId()) return;
-      if (useModerationStore.getState().isBlocked(data.userId)) return;
+      // No block check: you still see the SOS of a person you blocked, so also where it is. The store takes this only while that SOS runs.
       useLiveLocationStore.getState().applySosLocation(data.userId, data.position);
     };
 
