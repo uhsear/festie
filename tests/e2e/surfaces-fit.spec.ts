@@ -116,8 +116,10 @@ test('a dialog with a long description leaves every row in reach at 320x568 with
   await openCrew(page, app, 'longdesc', [320, 568]);
   await page.goto(`${app.baseUrl}/cards`);
   const card = page.locator('[data-testid="set-card"][data-artist="Alpha"]');
-  await card.getByRole('button', { name: /^Pick Alpha/ }).click();
-  await card.getByRole('button', { name: /^Must See: Alpha/ }).click();
+  await card.getByRole('button', { name: /^Alpha — / }).focus();
+  const want = card.getByRole('button', { name: /^Want to See/ });
+  await want.click();
+  await expect(want).toHaveAttribute('aria-pressed', 'true');
   await page.goto(`${app.baseUrl}/picks`);
   await doubleText(page);
   await page.getByRole('button', { name: 'Share and export' }).click();
