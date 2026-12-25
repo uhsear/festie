@@ -9,6 +9,7 @@ import type {
   Priority,
   SosEntry,
 } from '../types/domain';
+import { MISSED_CHECKIN_MESSAGE } from '../constants/config';
 import { FESTIVAL_DAY_START_HOUR, getSetTimeBounds, wallMs } from './setStatus';
 import { formatClock } from './format';
 import { nextMeetingOccurrence } from './meetingTime';
@@ -325,6 +326,17 @@ export function sosHeadline(entries: ReadonlyArray<SosEntry>, selfUserId?: strin
   if (entries.length === 1) return name === 'You' ? 'You sent an SOS' : `${name} needs help`;
   const others = entries.length - 1;
   return `${name} and ${others} other${others === 1 ? '' : 's'} need help`;
+}
+
+/** True when a check-in timer ran out and the server raised this SOS: the person pressed nothing. */
+export function isMissedCheckin(entry: SosEntry): boolean {
+  return entry.message === MISSED_CHECKIN_MESSAGE;
+}
+
+/** Title of one SOS card, in the words of its push (lib/sos-raise.ts). */
+export function sosCardTitle(entry: SosEntry, isMine: boolean): string {
+  if (isMissedCheckin(entry)) return isMine ? 'You missed your check-in' : `${entry.username} missed their check-in`;
+  return isMine ? 'You sent an SOS' : `${entry.username} sent an SOS`;
 }
 
 /** `SOS 4m ago`, from the newest entry. Reads Date.now() like `timeAgo`. */
