@@ -44,6 +44,28 @@ test('long names do not scroll the page sideways at 320 px and 200% text', async
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
+test.describe('with the text size of the browser at 200%', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium can set its own text size here');
+
+  test('the pole stays clear of Open in app, and the times stand on one line at 320 px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    // The em rules of @media follow the browser's text size. A font-size on html does not reach them.
+    await (await page.context().newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    await page.setContent(html);
+    const edges = await page.evaluate(() => ({
+      pill: document.querySelector('.ds-open-app')!.getBoundingClientRect(),
+      flag: document.querySelector('.ds-flag')!.getBoundingClientRect(),
+      end: getComputedStyle(document.querySelector('.fp-set-time span')!).display,
+      width: document.documentElement.scrollWidth,
+    }));
+    expect(edges.pill.height).toBeGreaterThan(0);
+    expect(edges.flag.top).toBeGreaterThanOrEqual(edges.pill.bottom);
+    expect(edges.end).toBe('inline');
+    expect(edges.width).toBe(320);
+  });
+});
+
 for (const scheme of ['dark', 'light'] as const) {
   for (const [label, width, height] of [['phone', 390, 844], ['desktop', 1440, 900]] as const) {
     test(`festival page ${label} ${scheme}`, async ({ page }, testInfo) => {

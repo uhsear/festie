@@ -512,6 +512,13 @@ describe('festival page: GET /f/:slug/og.png', () => {
     assert.equal(meta.height, 630);
   });
 
+  it('draws the place of the festival into the picture', async () => {
+    const png = async (location: string | null) => (await getOg(buildDeps({ festival: { ...FESTIVAL, location } }).deps, 'edc-orlando-2026'))._sent as Buffer;
+    const placed = await png('Tinker Field');
+    assert.ok(placed.equals(await png('Tinker Field')), 'the same festival draws the same picture');
+    assert.ok(!placed.equals(await png(null)), 'the place shows');
+  });
+
   it('serves a second request inside 10 minutes from the cache and renders again after', async (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
     const { deps } = buildDeps();

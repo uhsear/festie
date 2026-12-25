@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 
 import { PAGE_THEME_CSP_HASH } from '../lib/page-theme-script';
 import { sendError, ErrorCodes } from '../lib/response';
+import { avatarInk, getAvatarColor } from '../packages/shared/src/utils/colors';
 import createPageRoutes from '../routes/pages';
 
 // ---------------------------------------------------------------------------
@@ -249,6 +250,12 @@ describe('pages: /join/:code', () => {
   it('links Save for later on a dated invite page', async () => {
     const res = await get(inviteDeps({ crew: CREW }), 'abc123');
     assert.ok(res._sent.includes('href="/join/ABC123/save.ics"'));
+  });
+
+  it('gives a member the colour of the app on the face', async () => {
+    const res = await get(inviteDeps({ crew: CREW }), 'ABC123');
+    const { background } = avatarInk(getAvatarColor('DJ Dana'));
+    assert.ok(res._sent.includes(`<span class="ds-face" style="background: ${background}; color: #fff">D</span>`));
   });
 });
 

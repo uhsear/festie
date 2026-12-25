@@ -481,8 +481,9 @@ describe('buildInviteOgSvg', () => {
   });
 
   test('keeps the dates together on one line', async () => {
-    const lines = words(await buildInviteOgSvg({ ...base, festivalName: LONG_NAME })).slice(2);
-    assert.ok(lines.some((line) => line.replaceAll('\u00a0', ' ').includes('Nov 6–8, 2026')), lines.join(' / '));
+    // With plain spaces this name leaves room for all but the year on its own line.
+    const lines = words(await buildInviteOgSvg({ ...base, festivalName: 'Moonlit Orchard Fest 2027' })).slice(2);
+    assert.deepEqual(lines.map((line) => line.replaceAll('\u00a0', ' ')), ['Moonlit Orchard Fest 2027,', 'Nov 6–8, 2026']);
   });
 
   test('ends after the offer when the crew has no festival', async () => {
@@ -510,9 +511,8 @@ describe('buildInviteOgSvg', () => {
 
   test('breaks one unbroken 60-character word and never returns an empty name', async () => {
     const svg = await buildInviteOgSvg({ ...base, crewName: 'W'.repeat(60) });
-    assert.match(words(svg)[0]!, /^W{8,}$/);
     const crew = crewLines(svg);
-    assert.ok(crew.join('') === 'W'.repeat(60) || crew.at(-1)!.endsWith('…'), 'the whole word, or an ellipsis');
+    assert.deepEqual(crew, Array(3).fill('W'.repeat(20)), 'the whole word on three lines');
     await expectLayout(svg, crew.length);
   });
 
