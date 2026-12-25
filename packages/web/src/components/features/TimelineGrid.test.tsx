@@ -106,6 +106,23 @@ describe('TimelineGrid', () => {
     expect(axisTickUnderNowPill(12 * 60 + 20, 21)).toBe(12 * 60);
   });
 
+  it('blanks the hour above for longer when the browser text is at 200%, because both labels are twice as tall', () => {
+    const shows11 = () => {
+      // 11:20 at 36px per slot is 48px under the 11:00 line.
+      const { container, unmount } = renderGrid(390, (80 / 240) * 100);
+      const labels = [...container.querySelectorAll('[class*="sticky left-0"]')].map((n) => n.textContent);
+      unmount();
+      return labels.includes('11 AM');
+    };
+    expect(shows11()).toBe(true);
+    document.documentElement.style.fontSize = '32px';
+    try {
+      expect(shows11()).toBe(false);
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
+  });
+
   it('places the now line inside a track spanning only the time rows', () => {
     const { getByTestId } = renderGrid(1024, 75);
     const track = getByTestId('now-track');
