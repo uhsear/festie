@@ -53,7 +53,7 @@ const useStyles = makeStyles((t) => ({
   endButton: { width: 44, height: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
   errorRow: { flexDirection: 'row' as const, marginBottom: t.spacing[3] },
   errorSign: { marginRight: 6, marginTop: 2 },
-  error: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.danger, flex: 1 },
+  error: { ...typeStyle('label'), color: t.colors.text.danger, flex: 1 },
   help: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary, marginBottom: t.spacing[3] },
 }));
 
