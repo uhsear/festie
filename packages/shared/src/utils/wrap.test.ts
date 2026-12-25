@@ -240,6 +240,8 @@ describe('buildWrapCards', () => {
     expect(secondary(festival.days.slice(0, 1), 0)).toBe('Main');
     expect(secondary(festival.days, null)).toBe('Main');
     expect(secondary(festival.days, 9)).toBe('Main');
+    // 2026-12-24 is a Thursday: a wrong weekday label is corrected, as on the day tabs.
+    expect(secondary([{ date: '2026-12-24', label: 'Friday' }, { date: '2026-12-25', label: 'Saturday' }], 0)).toBe('Thu · Main');
   });
 
   it('uses plural forms and limits plan rows to 5 must-sees by day then start', () => {

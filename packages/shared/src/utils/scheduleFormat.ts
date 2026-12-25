@@ -119,6 +119,11 @@ export function formatDayChip(day: Pick<FestivalDay, 'date' | 'label'>): DayChip
   return chip;
 }
 
+/** The organizer's day label with a wrong weekday corrected from the date, as the day tabs show it; '' when there is none. */
+export function checkedDayLabel(day: { date?: string | null; label?: string | null } | null | undefined): string {
+  return day?.label ? formatDayChip({ date: day.date ?? '', label: day.label }).label : '';
+}
+
 /** 'Saturday, Nov 7', or the label alone when the day has no date. */
 function dayHeading(day: Pick<FestivalDay, 'date' | 'label'>): string {
   const chip = formatDayChip(day);

@@ -80,6 +80,7 @@ import { lineupDays } from '../utils/lineup';
 import { coverLineup } from '../utils/lineupCover';
 import { writeOutcomeOf, type WriteOutcome } from '../utils/crewWrites';
 import { resolveFestivalTimeZone } from '../utils/festivalTime';
+import { checkedDayLabel } from '../utils/scheduleFormat';
 import { useFestivalUIStore } from './festivalUIStore';
 import { useUIStore } from './uiStore';
 
@@ -743,9 +744,11 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         (day.sets ?? []).map((s) => ({ ...s, dayIndex: dayIdx, date: day.date })),
       );
 
-      // Strip nested sets from day objects for the days[] store field (keep label for day tabs)
+      // Strip nested sets from day objects for the days[] store field. Every screen names a day by this
+      // label, so a weekday that contradicts the date is corrected here, once.
       const days: FestivalDay[] = rawDays.map(({ sets: _sets, ...day }, idx) => ({
         ...day,
+        ...(day.label && { label: checkedDayLabel(day) }),
         dayIndex: idx,
       }));
 

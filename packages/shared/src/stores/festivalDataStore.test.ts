@@ -178,6 +178,20 @@ describe('festivalDataStore', () => {
       expect(state.sets[0]!.date).toBe('2026-06-01');
     });
 
+    it('corrects a weekday label that contradicts the date, and leaves every other label alone', async () => {
+      const day = (id: string, date: string, label?: string) => ({ id, festivalId: 'fest-1', date, label, createdAt: '', updatedAt: '', sets: [] });
+      vi.mocked(api.get).mockResolvedValueOnce({
+        ...mockFestival,
+        stages: [],
+        // 2026-12-24 is a Thursday.
+        days: [day('d1', '2026-12-24', 'Friday'), day('d2', '2026-12-25', 'Sat'), day('d3', '2026-12-26', 'Closing night'), day('d4', '2026-12-27')],
+      });
+
+      await useFestivalDataStore.getState().selectFestival('fest-1');
+
+      expect(useFestivalDataStore.getState().days.map((d) => d.label)).toEqual(['Thursday', 'Fri', 'Closing night', undefined]);
+    });
+
     it("restores the festival's remembered filters", async () => {
       const detailResponse = {
         ...mockFestival,

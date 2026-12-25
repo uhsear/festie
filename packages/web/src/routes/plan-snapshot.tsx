@@ -269,9 +269,8 @@ const SKELETON_ROWS_MAX = 10;
 
 /** A day's own label, else 'Friday, Jul 10' from its date; never a raw ISO date. */
 function dayLabel(day: Pick<FestivalDay, 'date' | 'label'>): string {
-  if (day.label) return day.label;
   const chip = formatDayChip(day);
-  return chip.date ? `${chip.label}, ${chip.date}` : chip.label;
+  return chip.date && !day.label ? `${chip.label}, ${chip.date}` : chip.label;
 }
 
 function DayGroup({ group }: { group: { label: string; rows: Row[] } }) {

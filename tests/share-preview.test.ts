@@ -106,6 +106,16 @@ describe('share page previews', () => {
     assert.ok(res.text.includes("<title>testuser's Test Fest picks · Festie</title>"));
   });
 
+  test('corrects a weekday label that contradicts the date', async () => {
+    // 2026-12-24 is a Thursday.
+    const festival = makeFestival({
+      days: [{ label: 'Friday', date: '2026-12-24', sets: [{ id: 'set-a', artist: 'Alpha', stageId: 'stg-1', startTime: '21:30' }] }],
+    });
+    const res = await request(await buildApp({ festival, picks: { 'set-a': 'must' } })).get('/s/tok123');
+    assert.ok(res.text.includes('<h2>Thursday <span class="share-date">Dec 24</span></h2>'));
+    assert.ok(!res.text.includes('Friday'));
+  });
+
   test('has og:image, a large twitter card, theme-color and one Event JSON-LD block', async () => {
     const res = await request(await buildApp()).get('/s/tok123');
     assert.equal(res.status, 200);

@@ -452,6 +452,12 @@ describe('festival page: helpers', () => {
     assert.deepEqual(day.sets.map((set: any) => set.dateTime), ['21:30', '']);
   });
 
+  it('corrects a weekday label that contradicts the date', () => {
+    // 2026-12-24 is a Thursday.
+    const [day] = buildFestivalPageDays({ days: [{ label: 'Friday', date: '2026-12-24', sets: [] }] });
+    assert.deepEqual([day.label, day.date], ['Thursday', 'Dec 24']);
+  });
+
   it('names the weekday once in a day heading', async () => {
     const html: string = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent;
     assert.ok(html.includes('<h2>Friday <span class="fp-date">Nov 6</span></h2>'));
