@@ -57,11 +57,23 @@ describe('Button', () => {
       expect(screen.getByRole('button').className).toContain('bg-accent-coral-strong');
     });
 
-    it('applies ghost variant', () => {
-      render(<Button variant="ghost">Ghost</Button>);
-      expect(screen.getByRole('button').className).toContain('bg-transparent');
-      expect(screen.getByRole('button').className).toContain('text-text-secondary');
+    it.each(['quiet', 'ghost', 'utility'] as const)('draws %s as the quiet grey pill', (variant) => {
+      render(<Button variant={variant}>Quiet</Button>);
+      expect(screen.getByRole('button')).toHaveClass('bg-[var(--color-overlay-5)]', 'text-text-primary');
+      expect(screen.getByRole('button').className).not.toContain('text-text-secondary');
       expect(screen.getByRole('button').className).not.toContain('border-border-light');
+    });
+
+    it('draws a quiet button with the danger tone in danger ink on the quiet ground', () => {
+      render(<Button variant="quiet" tone="danger">Leave crew</Button>);
+      expect(screen.getByRole('button')).toHaveClass('bg-[var(--color-overlay-5)]', 'text-text-danger');
+      expect(screen.getByRole('button').className).not.toMatch(/(^|\s)text-text-primary(\s|$)/);
+    });
+
+    it('gives a floating button a solid ground and a line', () => {
+      render(<Button variant="quiet" floating>Back to top</Button>);
+      expect(screen.getByRole('button')).toHaveClass('bg-bg-card', 'border-border-edge');
+      expect(screen.getByRole('button').className).not.toContain('overlay-5');
     });
 
     it('applies secondary variant', () => {
@@ -80,22 +92,54 @@ describe('Button', () => {
   });
 
   describe('sizes', () => {
-    it('applies sm size', () => {
-      render(<Button size="sm">Small</Button>);
-      expect(screen.getByRole('button').className).toContain('px-3');
-      expect(screen.getByRole('button').className).toContain('text-sm');
-    });
-
     it('applies md size by default', () => {
       render(<Button>Medium</Button>);
-      expect(screen.getByRole('button').className).toContain('px-4');
-      expect(screen.getByRole('button').className).toContain('text-base');
+      expect(screen.getByRole('button')).toHaveClass('min-h-11', 'px-4', 'text-sm', '[&_svg]:size-4');
+    });
+
+    it('draws the old sm size as md', () => {
+      render(<Button size="sm">Small</Button>);
+      expect(screen.getByRole('button').className).toBe(buttonClasses());
     });
 
     it('applies lg size', () => {
       render(<Button size="lg">Large</Button>);
-      expect(screen.getByRole('button').className).toContain('px-5');
-      expect(screen.getByRole('button').className).toContain('text-lg');
+      expect(screen.getByRole('button')).toHaveClass(
+        'min-h-[3.25rem]',
+        'px-4.5',
+        'text-[length:min(1rem,20.8px)]',
+        '[&_svg]:size-5',
+      );
+      expect(screen.getByRole('button').className).not.toMatch(/(^|\s)(text-sm|min-h-11|px-4)(\s|$)/);
+    });
+  });
+
+  describe('chosen state', () => {
+    it('says and shows that it is on, with a check in place of the icon', () => {
+      const { container, rerender } = render(
+        <Button variant="quiet" on={false} icon={<svg data-testid="i" />}>
+          Going
+        </Button>,
+      );
+      expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.getByRole('button')).toHaveClass('bg-[var(--color-overlay-5)]');
+      expect(screen.getByTestId('i')).toBeInTheDocument();
+      rerender(
+        <Button variant="quiet" on icon={<svg data-testid="i" />}>
+          Going
+        </Button>,
+      );
+      expect(screen.getByRole('button', { name: 'Going' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button')).toHaveClass('bg-bg-chosen', 'text-text-chosen');
+      expect(container.querySelector('.lucide-check')).toBeInTheDocument();
+      expect(screen.queryByTestId('i')).not.toBeInTheDocument();
+    });
+
+    it('is no toggle without the prop, and keeps the aria-pressed of the caller', () => {
+      const { rerender } = render(<Button>Save</Button>);
+      expect(screen.getByRole('button')).not.toHaveAttribute('aria-pressed');
+      rerender(<Button aria-pressed>Save</Button>);
+      expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
     });
   });
 
