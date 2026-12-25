@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
-import * as RadixDialog from '@radix-ui/react-dialog';
+import { YesNo } from './ActionRow';
 import Button from './Button';
 import Dialog from './Dialog';
 import { cn } from '../../lib/utils';
@@ -9,11 +9,13 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  /** Accessible name of the field when the title is not a good one (for example "Invite code"). Defaults to the title. */
+  /** Label above the field (for example "Invite code"). Without one the title names the field. */
   fieldLabel?: string;
+  /** One line of help under the field. */
   description?: string;
   placeholder?: string;
   defaultValue?: string;
+  /** A verb: what the button does ("Save", "Join"). */
   confirmLabel?: string;
   cancelLabel?: string;
   inputType?: 'text' | 'email' | 'number' | 'password';
@@ -60,6 +62,8 @@ export default function PromptDialog({
   const [value, setValue] = useState(defaultValue);
   useEffect(() => { if (open) setValue(defaultValue); }, [open, defaultValue]);
   const uid = useId();
+  const formId = `${uid}-form`;
+  const fieldId = `${uid}-field`;
   const errorId = error ? `${uid}-error` : undefined;
   const descriptionId = description ? `${uid}-description` : undefined;
   const describedBy = [descriptionId, errorId].filter(Boolean).join(' ') || undefined;
@@ -84,10 +88,32 @@ export default function PromptDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description} descriptionId={descriptionId} closeDisabled={busy} returnFocusTo={returnFocusTo}>
-      <form onSubmit={submit} className="space-y-3" {...(busy ? { 'aria-busy': true } : {})}>
+    <Dialog
+      question
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      closeDisabled={busy}
+      returnFocusTo={returnFocusTo}
+      footer={
+        <>
+          <YesNo
+            no={{ label: cancelLabel, disabled: busy, onClick: () => onOpenChange(false) }}
+            yes={{ label: confirmLabel, type: 'submit', form: formId, isLoading: busy, loadingLabel: 'Working…', disabled: !value.trim() }}
+          />
+          {footer && <div className="mt-3">{footer}</div>}
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} {...(busy ? { 'aria-busy': true } : {})}>
+        {fieldLabel && (
+          <label htmlFor={fieldId} className="mb-2 block text-sm font-semibold text-text-primary">
+            {fieldLabel}
+          </label>
+        )}
         <div className="flex gap-2">
           <input
+            id={fieldId}
             data-autofocus
             type={inputType}
             value={value}
@@ -100,13 +126,13 @@ export default function PromptDialog({
             // readOnly, not disabled: a disabled field drops keyboard focus to the page.
             readOnly={busy}
             {...(inputType === 'password' ? { autoComplete: 'current-password' } : {})}
-            aria-label={fieldLabel ?? title}
+            aria-label={fieldLabel ? undefined : title}
             aria-describedby={describedBy}
             {...(error ? { 'aria-invalid': true } : {})}
-            className={cn(inputBase,'min-w-0')}
+            className={cn(inputBase, 'min-h-12 min-w-0 bg-transparent px-3.5', error && 'border-[var(--color-text-danger)]')}
           />
           {canPaste && (
-            <Button variant="secondary" type="button" className="min-h-11 shrink-0" disabled={busy} onClick={paste}>
+            <Button variant="secondary" type="button" className="shrink-0" disabled={busy} onClick={paste}>
               Paste
             </Button>
           )}
@@ -115,30 +141,17 @@ export default function PromptDialog({
           <p
             id={errorId}
             role="alert"
-            className="text-sm text-[var(--color-text-danger)] field-error-enter"
+            className="mt-2 text-sm text-[var(--color-text-danger)] field-error-enter"
           >
             {error}
           </p>
         )}
-        <div className="flex gap-2">
-          <RadixDialog.Close asChild>
-            <Button variant="secondary" type="button" className="flex-1 min-h-11" disabled={busy}>
-              {cancelLabel}
-            </Button>
-          </RadixDialog.Close>
-          <Button
-            type="submit"
-            variant="primary"
-            isLoading={busy}
-            loadingLabel="Working…"
-            disabled={!value.trim()}
-            className="flex-1 min-h-11"
-          >
-            {confirmLabel}
-          </Button>
-        </div>
+        {description && (
+          <p id={descriptionId} className="mt-2 break-words text-sm text-text-secondary">
+            {description}
+          </p>
+        )}
       </form>
-      {footer}
     </Dialog>
   );
 }

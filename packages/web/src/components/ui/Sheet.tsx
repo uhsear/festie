@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
+import { surfaceSheet, surfaceSteps, surfaceTitle } from './surface';
 import { keepOpenForToast } from '../../lib/toastPress';
 import { cn } from '../../lib/utils';
 import { useBackCloses } from '../../hooks/useBackCloses';
@@ -16,6 +17,10 @@ interface SheetProps {
   title: string;
   description?: string;
   children: ReactNode;
+  /** The last row, for example ActionRow. It never scrolls. */
+  footer?: ReactNode;
+  /** One height for all steps of a sheet, so the last row does not move. */
+  steps?: boolean;
   /** Leading image beside the title (for example an app icon). */
   icon?: ReactNode;
   /** Non-modal sheets have no scrim and let taps through to the page behind. Default true. */
@@ -35,6 +40,8 @@ function SheetBody({
   title,
   description,
   children,
+  footer,
+  steps = false,
   icon,
   modal = true,
   onCloseClick,
@@ -81,24 +88,23 @@ function SheetBody({
           // A non-modal sheet stays open while the page behind it is in use.
           onInteractOutside={modal ? undefined : (e) => e.preventDefault()}
           className={cn(
-            'fixed bottom-0 inset-x-0 z-[var(--z-modal)] rounded-t-2xl bg-bg-primary border-t border-border-light',
-            // At lg every sheet is a centred 420px panel, not a full-width bar.
-            'lg:bottom-auto lg:inset-x-auto lg:top-1/2 lg:left-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2 lg:w-[min(420px,calc(100vw-2rem))] lg:rounded-2xl lg:border lg:border-border-light',
-            'shadow-2xl max-h-[90dvh] flex flex-col outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua',
+            surfaceSheet,
+            'z-[var(--z-modal)] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua',
+            steps && surfaceSteps,
             className,
           )}
         >
           {/* Drag handle: visual affordance, the whole sheet drags. Hidden on desktop. */}
-          <div aria-hidden="true" className="mx-auto mt-3 mb-2 h-1.5 w-12 rounded-full bg-text-muted/30 flex-shrink-0 lg:hidden" />
+          <div aria-hidden="true" className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-text-muted/60 lg:hidden" />
 
           {/* Outside the scroll area, so Close stays in view and the header always drags the sheet. */}
-          <div className="flex flex-shrink-0 items-start justify-between gap-3 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pb-2 lg:pt-5">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="flex flex-shrink-0 items-start justify-between gap-2 pt-6 pr-[max(0.5rem,env(safe-area-inset-right))] pb-1 pl-[max(1.25rem,env(safe-area-inset-left))] lg:pt-3">
+            <div className="flex min-w-0 items-center gap-3 pt-2.5 pb-2">
               {icon}
               <div className="min-w-0">
-                <RadixDialog.Title className="break-words text-base font-bold text-text-primary">{title}</RadixDialog.Title>
+                <RadixDialog.Title className={surfaceTitle}>{title}</RadixDialog.Title>
                 {description && (
-                  <RadixDialog.Description className="break-words text-xs text-text-secondary mt-0.5">{description}</RadixDialog.Description>
+                  <RadixDialog.Description className="mt-1 break-words text-sm text-text-secondary">{description}</RadixDialog.Description>
                 )}
               </div>
             </div>
@@ -111,10 +117,15 @@ function SheetBody({
           </div>
           <div
             data-sheet-body
-            className="flex min-h-0 flex-col space-y-4 overflow-y-auto overscroll-contain pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pt-4 pb-[max(2rem,env(safe-area-inset-bottom))]"
+            className="flex min-h-0 flex-col space-y-4 overflow-y-auto overscroll-contain pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
           >
             {children}
           </div>
+          {footer && (
+            <div className="mt-auto flex-shrink-0 pt-2 pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))]">
+              {footer}
+            </div>
+          )}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
