@@ -73,12 +73,12 @@ export function useStageInk(color: string | null | undefined): string {
   return daylight ? shadeForDaylight(color) : color;
 }
 
-function Face({ name, old, large }: { name: string; old: boolean; large: boolean }) {
+function Face({ name, old }: { name: string; old: boolean }) {
   const t = useTokens();
   const s = useStyles();
-  if (!old) return <Avatar name={name} size={large ? 'md' : 'sm'} borderColor={t.colors.bg.card} decorative />;
+  if (!old) return <Avatar name={name} size="md" borderColor={t.colors.bg.card} decorative />;
   return (
-    <View style={[s.disc, large && s.discLarge, s.old]}>
+    <View style={[s.disc, s.old]}>
       <Text style={[s.initials, { color: t.colors.text.secondary }]} maxFontSizeMultiplier={1}>
         {getInitials(name)}
       </Text>
@@ -115,12 +115,12 @@ function ZoneSwatch({ color, noGo }: { color: string; noGo: boolean }) {
   );
 }
 
-function SosDisc({ large }: { large: boolean }) {
+function SosDisc() {
   const t = useTokens();
   const s = useStyles();
   const ground = t.colors.accent.coralStrong;
   return (
-    <View style={[s.disc, large && s.discLarge, { backgroundColor: ground }]}>
+    <View style={[s.disc, { backgroundColor: ground }]}>
       <Text style={[s.initials, { color: t.colors.text.onAccent }]} maxFontSizeMultiplier={1}>
         SOS
       </Text>
@@ -128,7 +128,7 @@ function SosDisc({ large }: { large: boolean }) {
   );
 }
 
-/** The picture at the left of a row, or of a card's title when `large`. Decorative. */
+/** The picture at the left of a row, or of a card's title when `large`. People are 40 in both. Decorative. */
 export function Mark({ mark, large = false }: { mark: DockMark; large?: boolean }) {
   const t = useTokens();
   const theme = useUIStore((st) => st.theme);
@@ -141,11 +141,11 @@ export function Mark({ mark, large = false }: { mark: DockMark; large?: boolean 
     case 'place':
       return <AmenityIcon type={mark.type} size={icon} color={amenityGlyph(mark.type, theme).color} />;
     case 'face':
-      return <Face name={mark.name} old={mark.old} large={large} />;
+      return <Face name={mark.name} old={mark.old} />;
     case 'zone':
       return <ZoneSwatch color={zone} noGo={mark.noGo} />;
     case 'sos':
-      return <SosDisc large={large} />;
+      return <SosDisc />;
     case 'meet':
       return <FestieIcon name="meet" size={icon} color={t.colors.accent.aqua} />;
     case 'live':
@@ -282,15 +282,11 @@ const useStyles = makeStyles((t) => ({
     alignSelf: 'center',
   },
   disc: {
-    width: 32,
-    height: 32,
+    width: 40,
+    height: 40,
     borderRadius: t.radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  discLarge: {
-    width: 40,
-    height: 40,
   },
   old: {
     borderWidth: 2,
@@ -336,7 +332,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
   },
   markWide: {
-    width: 32,
+    width: 40,
   },
   markRail: {
     width: 4,
