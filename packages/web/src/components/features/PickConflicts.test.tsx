@@ -228,6 +228,9 @@ describe('PickConflicts', () => {
     for (const line of screen.getAllByTestId('clash-row-time')) {
       expect(line).toHaveClass('mt-1.5');
       expect(line.className).not.toMatch(/(^|\s)-m[ty]-/);
+      // With large text the stage goes under the time. Beside it, a letter per line would be left.
+      expect(line).toHaveClass('@max-[14rem]:flex-col');
+      expect(line.closest('li')).toHaveClass('@container');
     }
   });
 
