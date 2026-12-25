@@ -361,6 +361,15 @@ describe('getSetStatus last minute before start', () => {
     expect(getSetStatus(set, now, [], 'UTC').label).toBe('In 1m');
   });
 
+  it('counts whole minutes as "in N min" on Now & Next does', () => {
+    const label = (secBefore: number) =>
+      getSetStatus(set, new Date(Date.UTC(2026, 8, 4, 20, 0, 0) - secBefore * 1000), [], 'UTC').label;
+    expect(label(20 * 60)).toBe('In 20m');
+    expect(label(20 * 60 - 1)).toBe('In 19m');
+    expect(label(60 * 60)).toBe('In 1h');
+    expect(label(60 * 60 - 1)).toBe('In 59m');
+  });
+
   it('applies in a non-UTC festival zone (America/New_York, EDT)', () => {
     const now = new Date(Date.UTC(2026, 8, 5, 0, 0, 0) - 20_000); // 19:59:40 EDT
     const r = getSetStatus(set, now, [], 'America/New_York');
