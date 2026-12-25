@@ -5,7 +5,7 @@
  */
 import { LIVE_LOCATION } from '../constants/config';
 import { FEET_PER_METER, MAX_WALK_ETA_M, METERS_PER_MILE, WALK_SPEED_M_PER_S } from './geo';
-import { OLD_FIX_MS, type GuideKind, type Trust } from './guide';
+import { MAX_CLOSE_ERROR_M, OLD_FIX_MS, positionErrorM, type GuideKind, type Trust } from './guide';
 
 export type Units = 'imperial' | 'metric';
 
@@ -154,7 +154,7 @@ export const agoWords = (ms: number): string => `${ageWords(ms)} ago`;
 
 /* ---------- the panel ---------- */
 /** What is wrong with the direction, most important first. It never names a cause that the phone cannot know. */
-export type Trouble = 'old-fix' | 'hold' | 'no-compass' | 'walk-only' | 'calibrate' | 'compass-unsure' | 'gps-wide' | 'moved' | null;
+export type Trouble = 'old-fix' | 'hold' | 'no-compass' | 'walk-only' | 'calibrate' | 'compass-unsure' | 'gps-wide' | 'target-rough' | 'moved' | null;
 
 export interface TroubleFacts {
   trust: Trust;
@@ -171,6 +171,14 @@ export interface TroubleFacts {
   /** positionErrorM() without and with GuidePlace.driftMs. */
   selfErrorM: number;
   targetErrorM: number;
+  /** GuidePlace.accuracyM. A place has none. */
+  targetAccuracyM?: number | null;
+}
+
+/** The accuracy of the other person's phone, and what is left of positionErrorM() for your own GPS. */
+function errorParts(errorM: number, targetAccuracyM: number | null | undefined): { ownM: number; theirsM: number } {
+  const theirsM = positionErrorM(0, 0, targetAccuracyM);
+  return { ownM: Math.sqrt(Math.max(0, errorM ** 2 - theirsM ** 2)), theirsM };
 }
 
 /** The one trouble to name. A friend's old position counts only when it makes the error clearly wider than your own GPS. */
@@ -180,7 +188,12 @@ export function troubleFor(f: TroubleFacts): Trouble {
   if (!f.usable) return 'hold';
   if (f.source === 'none') return f.hasCompass ? 'calibrate' : 'no-compass';
   if (f.trust === 'sure') return null;
-  if (f.cause === 'gps') return f.targetErrorM > f.selfErrorM * 1.5 ? 'moved' : 'gps-wide';
+  if (f.cause === 'gps') {
+    const { ownM, theirsM } = errorParts(f.selfErrorM, f.targetAccuracyM);
+    if (theirsM > MAX_CLOSE_ERROR_M) return 'target-rough';
+    if (f.targetErrorM > f.selfErrorM * 1.5) return 'moved';
+    return theirsM > ownM ? 'target-rough' : 'gps-wide';
+  }
   if (f.source === 'walk') return 'walk-only';
   return f.level <= 1 ? 'calibrate' : 'compass-unsure';
 }
@@ -201,6 +214,8 @@ export interface GuideFacts {
   targetAgeMs?: number;
   /** GuidePlace.driftMs. */
   targetDriftMs?: number;
+  /** GuidePlace.accuracyM. */
+  targetAccuracyM?: number | null;
   timing?: string | null;
   timingWarn?: boolean;
 }
@@ -218,14 +233,15 @@ export interface GuideWords {
 }
 
 const CLOSE = 'You’re close';
-const isPerson = (kind: GuideKind) => kind === 'peer' || kind === 'sos';
+export const FINDING_YOU = 'Finding you';
+export const isPerson = (kind: GuideKind) => kind === 'peer' || kind === 'sos';
 const within = (errorM: number, units: Units) => distanceLabel(Math.max(15, errorM), units);
 const spot = (what: string, ageMs: number | undefined) => (ageMs === undefined ? what : `${what} ${agoWords(ageMs)}`);
 /** An SOS can go out with a position from long before it. Then nobody may say that it came from there. Null otherwise. */
 const oldSosSpot = (what: string, f: Pick<GuideFacts, 'targetAgeMs' | 'targetDriftMs'>) =>
   f.targetDriftMs ? `${what}, ${ageWords((f.targetAgeMs ?? 0) + f.targetDriftMs)} old` : null;
 
-export function troubleLine(trouble: Trouble, f: Pick<GuideFacts, 'fixAgeMs' | 'errorM' | 'units' | 'name'>): string | null {
+export function troubleLine(trouble: Trouble, f: Pick<GuideFacts, 'fixAgeMs' | 'errorM' | 'targetAccuracyM' | 'units' | 'name'>): string | null {
   switch (trouble) {
     case 'moved': return `${f.name} may have moved since then`;
     case 'old-fix': return `No GPS for ${ageWords(f.fixAgeMs)}. This is from your last spot`;
@@ -234,7 +250,9 @@ export function troubleLine(trouble: Trouble, f: Pick<GuideFacts, 'fixAgeMs' | '
     case 'walk-only': return 'No compass. Arrow follows the way you walk';
     case 'calibrate': return 'Direction unsure. Move the phone in a figure 8';
     case 'compass-unsure': return 'Direction unsure. Keep walking, it gets better';
-    case 'gps-wide': return `GPS is off by about ${within(f.errorM, f.units)} here`;
+    case 'gps-wide': return `GPS is off by about ${within(errorParts(f.errorM, f.targetAccuracyM).ownM, f.units)} here`;
+    // No number when their phone sent none.
+    case 'target-rough': return `${f.name}’s position is rough${f.targetAccuracyM ? `, off by about ${within(f.targetAccuracyM, f.units)}` : ''}`;
     default: return null;
   }
 }
@@ -253,6 +271,8 @@ function infoLine(f: GuideFacts): GuideWords['info'] {
 }
 
 function wayWord(f: GuideFacts): string {
+  // Without a distance nobody knows where you are, so neither "close" nor an old direction is true.
+  if (!Number.isFinite(f.distanceM)) return FINDING_YOU;
   if (f.trust !== 'none') return turnWord(f.turn, f.trust);
   // At 0 m, as inside an area, the last compass word points back at the edge.
   return f.cardinal && f.distanceM !== 0 ? `${f.cardinal} of you` : CLOSE;
@@ -260,7 +280,7 @@ function wayWord(f: GuideFacts): string {
 
 export function guideWords(f: GuideFacts): GuideWords {
   const [value, unit] = distanceParts(f.distanceM, f.units);
-  return { word: wayWord(f), about: f.trust !== 'sure', value, unit, info: infoLine(f), trouble: troubleLine(f.trouble, f) };
+  return { word: wayWord(f), about: f.trust !== 'sure' && unit !== '', value, unit, info: infoLine(f), trouble: troubleLine(f.trouble, f) };
 }
 
 export function hereWords(f: Pick<GuideFacts, 'kind' | 'name' | 'targetAgeMs' | 'targetDriftMs'>): { title: string; body: string } {
@@ -274,9 +294,11 @@ export function hereWords(f: Pick<GuideFacts, 'kind' | 'name' | 'targetAgeMs' | 
   return { title: 'You’re here', body: f.name };
 }
 
-export function nearWords(f: Pick<GuideFacts, 'kind' | 'name' | 'errorM' | 'units'>): { title: string; body: string } {
+export function nearWords(f: Pick<GuideFacts, 'kind' | 'name' | 'errorM' | 'units' | 'targetDriftMs'>): { title: string; body: string } {
   const look = isPerson(f.kind) ? 'Look up and call out.' : 'Look around.';
-  return { title: CLOSE, body: `${f.name} is somewhere in this circle, within ${within(f.errorM, f.units)}. ${look}` };
+  // A person can have left an old spot. Only the spot is in the circle then.
+  const what = (f.targetDriftMs ?? 0) > LIVE_LOCATION.FRESH_MS ? `The last known spot of ${f.name}` : f.name;
+  return { title: CLOSE, body: `${what} is somewhere in this circle, within ${within(f.errorM, f.units)}. ${look}` };
 }
 
 /* ---------- the voice ---------- */
@@ -323,7 +345,8 @@ export function nextLine(
 /** "Turn left, north-west. About 910 feet to The big cactus. No GPS for 30 s." The one line a tap on the panel reads. */
 export function spokenLine(f: GuideFacts, w: GuideWords): string {
   const way = f.trust === 'none' || !f.cardinal ? w.word : `${w.word}, ${f.cardinal.toLowerCase()}`;
-  const parts = [`${way}. ${w.about ? 'About ' : ''}${distanceSpoken(f.distanceM, f.units)} to ${f.name}`];
+  const distance = distanceSpoken(f.distanceM, f.units);
+  const parts = [distance ? `${way}. ${w.about ? 'About ' : ''}${distance} to ${f.name}` : way];
   if (w.trouble) parts.push(w.trouble);
   if (w.info) parts.push(w.info.text);
   return `${parts.join('. ')}.`;

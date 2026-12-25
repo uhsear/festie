@@ -5,7 +5,7 @@
  */
 import { LIVE_LOCATION } from '../constants/config';
 import type { HapticKind } from './haptics';
-import { bearing, haversineDistance, type Coord } from './geo';
+import { bearing, haversineDistance, WALK_SPEED_M_PER_S, type Coord } from './geo';
 
 export type GuideKind = 'meeting-point' | 'peer' | 'sos' | 'amenity' | 'gate' | 'stage' | 'zone';
 
@@ -101,6 +101,9 @@ export function aimAt(target: GuideTarget, self: Coord): Aim {
 /** What an unknown accuracy counts as. */
 const UNKNOWN_ACCURACY_M = 100;
 
+/** A person can have walked this far from an old position: all of LIVE_LOCATION.STALE_MS at walking speed. */
+const MAX_DRIFT_M = 150;
+
 /**
  * How far wrong the distance to the target can be, in metres. An old position is worth less: people move.
  * `targetAccuracyM` and `targetDriftMs` are GuidePlace.accuracyM and GuidePlace.driftMs. A fixed place has neither; null
@@ -108,10 +111,15 @@ const UNKNOWN_ACCURACY_M = 100;
  * spot when the person has left it.
  */
 export function positionErrorM(selfAccuracyM: number | null, selfAgeMs: number, targetAccuracyM: number | null = 0, targetDriftMs = 0): number {
-  const self = (selfAccuracyM ?? UNKNOWN_ACCURACY_M) + (Math.max(0, selfAgeMs - 5000) / 1000) * 1.25;
-  const other = (targetAccuracyM ?? UNKNOWN_ACCURACY_M) + Math.min(75, (Math.max(0, targetDriftMs - 10_000) / 1000) * 0.6);
+  const walkedM = (ms: number) => (Math.max(0, ms) / 1000) * WALK_SPEED_M_PER_S;
+  const self = (selfAccuracyM ?? UNKNOWN_ACCURACY_M) + walkedM(selfAgeMs - 5000);
+  // From the first second: a friend who went silent while walking is that far from the spot.
+  const other = (targetAccuracyM ?? UNKNOWN_ACCURACY_M) + Math.min(MAX_DRIFT_M, walkedM(targetDriftMs));
   return Math.hypot(self, other);
 }
+
+/** A position that is off by more than this is an area, not a spot. Nobody is "close" to it. */
+export const MAX_CLOSE_ERROR_M = 100;
 
 /** sure: a solid arrow. rough: a hollow arrow in a wide fan. none: no direction at all, only words and the distance. */
 export type Trust = 'sure' | 'rough' | 'none';
@@ -129,8 +137,9 @@ const MAX_ARRIVE_ERROR_M = 25;
 const atTheSpot = (distanceM: number, errorM: number): boolean => distanceM <= errorM && errorM <= MAX_ARRIVE_ERROR_M;
 
 /**
- * Trust from the heading error and from what the GPS error does to the bearing at this distance. `targetDriftMs` is
- * GuidePlace.driftMs. `cause` is null when nothing is wrong: you stand at the target, so there is no direction to it.
+ * Trust from the heading error and from what the GPS error does to the bearing at this distance. `targetDriftMs` and
+ * `targetAccuracyM` are GuidePlace.driftMs and GuidePlace.accuracyM. `cause` is null when nothing is wrong: you stand at
+ * the target, so there is no direction to it.
  */
 export function arrowTrust(
   prev: Trust,
@@ -139,19 +148,21 @@ export function arrowTrust(
   errorM: number,
   selfAgeMs = 0,
   targetDriftMs = 0,
+  targetAccuracyM: number | null = 0,
 ): { trust: Trust; errDeg: number; cause: 'gps' | 'compass' | null } {
   if (!Number.isFinite(distanceM) || selfAgeMs > DEAD_FIX_MS) return { trust: 'none', errDeg: 180, cause: headingErrDeg === null ? 'compass' : 'gps' };
   if (distanceM <= 0) return { trust: 'none', errDeg: 180, cause: atTheSpot(distanceM, errorM) ? null : 'gps' };
   if (headingErrDeg === null) return { trust: 'none', errDeg: 180, cause: 'compass' };
   // The app drops a friend who is silent for this long. An SOS keeps its old position, but no arrow to it is sure.
-  const old = selfAgeMs > OLD_FIX_MS || targetDriftMs > LIVE_LOCATION.STALE_MS;
+  // The same for a person whose position is only an area, however far away: the words must say so.
+  const neverSure = selfAgeMs > OLD_FIX_MS || targetDriftMs > LIVE_LOCATION.STALE_MS || (targetAccuracyM ?? 0) > MAX_CLOSE_ERROR_M;
   const gpsDeg = Math.atan2(errorM, distanceM) * DEG;
   const errDeg = Math.hypot(headingErrDeg, gpsDeg);
-  const cause = gpsDeg > headingErrDeg || old ? 'gps' : 'compass';
+  const cause = gpsDeg > headingErrDeg || neverSure ? 'gps' : 'compass';
   // A step up needs 5 degrees more than a step down, so the arrow does not flicker at the limit.
-  if (!old && errDeg <= (prev === 'sure' ? SURE_DEG + 5 : SURE_DEG)) return { trust: 'sure', errDeg, cause };
+  if (!neverSure && errDeg <= (prev === 'sure' ? SURE_DEG + 5 : SURE_DEG)) return { trust: 'sure', errDeg, cause };
   if (errDeg <= (prev === 'none' ? ROUGH_DEG : ROUGH_DEG + 5)) return { trust: 'rough', errDeg, cause };
-  return { trust: 'none', errDeg, cause: cause === 'gps' && !old && atTheSpot(distanceM, errorM) ? null : cause };
+  return { trust: 'none', errDeg, cause: cause === 'gps' && !neverSure && atTheSpot(distanceM, errorM) ? null : cause };
 }
 
 /** near: the GPS error is as big as the distance. Show the circle and say "look around", because no arrow is honest there. */
@@ -192,8 +203,9 @@ export function stepArrival(prev: Arrival, kind: GuideKind, aim: Aim, errorM: nu
     const insideSince = prev.insideSince ?? t;
     return { phase: t - insideSince >= DWELL_MS ? 'here' : prev.phase, insideSince, outsideSince: null };
   }
-  // With a good fix the arrow leads all the way in, so there is no circle.
-  const nearM = errorM > 12 ? Math.max(radius, errorM) : 0;
+  // With a good fix the arrow leads all the way in, so there is no circle. An SOS from a phone with approximate location
+  // is off by kilometres: that circle would say "You’re close" to someone who is far away.
+  const nearM = errorM > 12 && errorM <= MAX_CLOSE_ERROR_M ? Math.max(radius, errorM) : 0;
   return { phase: d <= (prev.phase === 'near' ? nearM * 1.3 : nearM) ? 'near' : 'far', insideSince: null, outsideSince: null };
 }
 
@@ -244,6 +256,8 @@ export interface CueState {
   /** The hand has guided at least once, so the end of that is news. */
   guided: boolean;
   noneSince: number | null;
+  /** The first known distance could not tell you from the spot. Null before it. */
+  onSpot: boolean | null;
   /** A fix was clearly outside the radius: only a walk in is an arrival. */
   outside: boolean;
   /** The arrival pulse played. */
@@ -251,7 +265,7 @@ export interface CueState {
 }
 
 export const START_CUES: CueState = {
-  on: false, onSince: 0, offSince: 0, lastCue: -1e9, faceAt: -1e9, lookAt: -1e9, held: false, guided: false, noneSince: null, outside: false, arrived: false,
+  on: false, onSince: 0, offSince: 0, lastCue: -1e9, faceAt: -1e9, lookAt: -1e9, held: false, guided: false, noneSince: null, onSpot: null, outside: false, arrived: false,
 };
 
 const BEAT_FROM_M = 60;
@@ -280,14 +294,18 @@ export function nextCue(
   // The circle has no direction either, so the hand is quiet there.
   const blind = trust === 'none' || phase === 'near';
   const on = now.onCourse && !blind;
+  // One fix in three is worse than the accuracy it reports. So a guide that starts on the spot needs twice the error to
+  // count as a walk away from it. A guide that starts outside does not: there the pulse is all that eyes up can get.
+  const spotM = ARRIVE_M[now.kind] + errorM;
+  const onSpot = s.onSpot ?? (Number.isFinite(distanceM) ? distanceM <= spotM : null);
   const next: CueState = {
     ...s,
+    onSpot,
     on,
     onSince: on && !s.on ? t : s.onSince,
     offSince: !on && s.on ? t : s.offSince,
     noneSince: blind && phase !== 'here' ? (s.noneSince ?? t) : null,
-    // Noise at the spot is no walk in from outside. One fix in three is worse than the accuracy it reports, so it counts twice.
-    outside: s.outside || (phase !== 'here' && distanceM > ARRIVE_M[now.kind] + errorM * 2),
+    outside: s.outside || (phase !== 'here' && distanceM > (onSpot ? spotM + errorM : spotM)),
   };
   const play = (cue: Cue) => ({ state: { ...next, lastCue: t }, cue });
   if (phase === 'here') {

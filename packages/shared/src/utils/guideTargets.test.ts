@@ -175,6 +175,15 @@ describe('guideTargets', () => {
       expect(nearestOfType(all, 'water', null)).toBeNull();
       expect(nearestOfType(all, 'atm', self)).toBeNull();
     });
+    it('gives an entrance and an exit the wider circle of a gate', () => {
+      const all = list({ amenityPins: [amenity('in', 'entrance', 28.5), amenity('out', 'exit', 28.51), amenity('w', 'water', 28.52)] });
+      expect(all.map((t) => t.kind)).toEqual(['gate', 'gate', 'amenity']);
+    });
+    it('never leads into an area that the caller calls no-go', () => {
+      const zones = [zone('camp'), zone('pit', { label: 'No-go' })];
+      expect(keys({ zones, isNoGo: (z) => z.label === 'No-go' })).toEqual(['zone:camp']);
+      expect(keys({ zones })).toEqual(['zone:camp', 'zone:pit']);
+    });
     it('names an area without a label, and leaves out one without a shape', () => {
       expect(list({ zones: [zone('z', { label: ' ' }), zone('flat', { centroid: null })] }).map((t) => [t.key, t.name])).toEqual([['zone:z', 'Area']]);
     });

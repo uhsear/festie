@@ -4,16 +4,28 @@ import { goneMessage, GUIDE_BUTTON, GUIDE_MESSAGE } from './guideCopy';
 /** One row of the state table for each case. The states with a direction are in utils/guideWords.test.ts. */
 describe('every state without an arrow', () => {
   it('finding you, then no position', () => {
-    expect(GUIDE_MESSAGE.finding('The big cactus')).toEqual({ title: 'Finding you', body: 'Works without signal. The big cactus is ready.', button: 'Change place' });
+    expect(GUIDE_MESSAGE.finding('meeting-point', 'The big cactus')).toEqual({ title: 'Finding you', body: 'Works without signal. The big cactus is ready.', button: 'Change place' });
     expect(GUIDE_MESSAGE.noFix()).toEqual({ title: 'No GPS here', body: 'Move into the open, away from walls and roofs.', button: 'Try again' });
   });
   it('no permission, and location off on the phone', () => {
-    expect(GUIDE_MESSAGE.noPermission('Mesa')).toEqual({
+    expect(GUIDE_MESSAGE.noPermission('stage', 'Mesa')).toEqual({
       title: 'Location permission needed', body: 'Festie needs your location to guide you to Mesa. Your map still shows where it is.', button: 'Open Settings',
     });
-    expect(GUIDE_MESSAGE.locationOff('Mesa')).toEqual({
+    expect(GUIDE_MESSAGE.locationOff('stage', 'Mesa')).toEqual({
       title: 'Location is off', body: 'Turn it on and the arrow points to Mesa. Your map still shows where it is.', button: 'Turn on location',
     });
+  });
+  it('only approximate location: the way out is a setting, not the open air', () => {
+    expect(GUIDE_MESSAGE.preciseOff()).toEqual({
+      title: 'Precise location is off',
+      body: 'Festie knows only your rough area, so it cannot point the way. Turn on precise location for Festie.',
+      button: 'Open Settings',
+    });
+  });
+  it.each(['peer', 'sos'] as const)('promises no live position of a %s without signal, and calls no person "it"', (kind) => {
+    expect(GUIDE_MESSAGE.finding(kind, 'Maya').body).toBe('Maya’s last known spot is ready. Updates need signal.');
+    expect(GUIDE_MESSAGE.noPermission(kind, 'Maya').body).toBe('Festie needs your location to guide you to Maya. Your map still shows their last known spot.');
+    expect(GUIDE_MESSAGE.locationOff(kind, 'Maya').body).toBe('Turn it on and the arrow points to Maya. Your map still shows their last known spot.');
   });
   it('far from the festival, in the unit of the phone', () => {
     expect(GUIDE_MESSAGE.far(96_560, 'imperial')).toEqual({ title: 'You’re 60 mi away', body: 'The arrow helps once you are at the festival.', button: 'Get directions' });

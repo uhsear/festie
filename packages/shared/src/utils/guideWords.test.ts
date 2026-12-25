@@ -159,6 +159,8 @@ interface Now {
   targetAgeMs?: number;
   /** An SOS from before the call. A friend's drift is their age. */
   targetDriftMs?: number;
+  /** What the phone of a person sent. */
+  targetAccuracyM?: number | null;
   timing?: string;
 }
 
@@ -167,16 +169,16 @@ function panel(now: Now): GuideWords & { trust: Trust } {
   const {
     kind = 'meeting-point', name = 'The big cactus', distanceM = 300, offDeg = 0, accuracyM = 7, fixAgeMs = 500, headingErrDeg = 8,
     source = 'compass', hasCompass = true, usable = true, level = 3, bearingDeg = 0, targetAgeMs, targetDriftMs = kind === 'peer' ? targetAgeMs : undefined, timing,
+    targetAccuracyM = kind === 'peer' || kind === 'sos' ? 8 : undefined,
   } = now;
-  const person = kind === 'peer' || kind === 'sos';
-  const errorM = positionErrorM(accuracyM, fixAgeMs, person ? 8 : 0);
-  const targetErrorM = positionErrorM(accuracyM, fixAgeMs, person ? 8 : 0, targetDriftMs);
-  const { trust, errDeg, cause } = arrowTrust('none', headingErrDeg, distanceM, targetErrorM, fixAgeMs, targetDriftMs);
+  const errorM = positionErrorM(accuracyM, fixAgeMs, targetAccuracyM);
+  const targetErrorM = positionErrorM(accuracyM, fixAgeMs, targetAccuracyM, targetDriftMs);
+  const { trust, errDeg, cause } = arrowTrust('none', headingErrDeg, distanceM, targetErrorM, fixAgeMs, targetDriftMs, targetAccuracyM);
   const on = trust !== 'none' && onCourse(false, offDeg, courseDoor(errDeg, distanceM, kind));
-  const trouble = troubleFor({ trust, cause, fixAgeMs, usable, source, hasCompass, level, selfErrorM: errorM, targetErrorM });
+  const trouble = troubleFor({ trust, cause, fixAgeMs, usable, source, hasCompass, level, selfErrorM: errorM, targetErrorM, targetAccuracyM });
   const words = guideWords({
     kind, name, trust, turn: turnFor(null, offDeg, on), cardinal: cardinalFor(null, bearingDeg), distanceM, errorM, trouble, fixAgeMs,
-    units: 'imperial', targetAgeMs, targetDriftMs, timing,
+    units: 'imperial', targetAgeMs, targetDriftMs, targetAccuracyM, timing,
   });
   return { ...words, trust };
 }
@@ -214,6 +216,20 @@ describe('every state with an arrow or a direction', () => {
     expect(panel({ ...maya, distanceM: 80 })).toMatchObject({ trust: 'rough', info: { text: 'Was here 1 min ago', warn: true }, trouble: 'Maya may have moved since then' });
     expect(panel({ ...maya, targetAgeMs: 4000 }).info).toEqual({ text: 'Was here 4 s ago', warn: false });
   });
+  it.each([['peer', 'Maya'], ['sos', 'Theo']] as const)('the phone of a %s sent only approximate location: their position is rough, not your GPS', (kind, name) => {
+    const rough = { kind, name, targetAgeMs: 4000, targetAccuracyM: 2000 };
+    expect(panel({ ...rough, distanceM: 1900 })).toMatchObject({ trust: 'rough', word: 'Roughly ahead', about: true, trouble: `${name}’s position is rough, off by about 1.2 mi` });
+    // Far enough away the direction holds, but the distance does not.
+    expect(panel({ ...rough, distanceM: 9000 })).toMatchObject({ trust: 'rough', about: true, trouble: `${name}’s position is rough, off by about 1.2 mi` });
+    // An old position too: 120 s of walking is small beside it.
+    expect(panel({ ...rough, targetAgeMs: 110_000, targetDriftMs: 110_000, targetAccuracyM: 101, distanceM: 300 }).trouble).toBe(`${name}’s position is rough, off by about 330 ft`);
+    expect(panel({ ...rough, targetAccuracyM: null, distanceM: 80 })).toMatchObject({ trust: 'rough', trouble: `${name}’s position is rough` });
+  });
+  it('blames the wider of the two phones, with its own number', () => {
+    const maya = { kind: 'peer', name: 'Maya', targetAgeMs: 0, distanceM: 60 } as const;
+    expect(panel({ ...maya, accuracyM: 21, targetAccuracyM: 20 }).trouble).toBe('GPS is off by about 70 ft here');
+    expect(panel({ ...maya, accuracyM: 20, targetAccuracyM: 21 }).trouble).toBe('Maya’s position is rough, off by about 70 ft');
+  });
   it('the age of an SOS does not bend the arrow: it is the spot, not the person', () => {
     expect(panel({ kind: 'sos', name: 'Theo', targetAgeMs: 600_000, distanceM: 80 })).toMatchObject({ trust: 'sure', info: { text: 'Sent the SOS from here 10 min ago', warn: false }, trouble: null });
   });
@@ -241,6 +257,12 @@ describe('every state with an arrow or a direction', () => {
     const f: GuideFacts = { ...FACTS, kind: 'zone', name: 'Vendors', trust: 'none', cardinal: null, distanceM: 0 };
     expect(guideWords(f).word).toBe('You’re close');
     expect(spokenLine(f, guideWords(f))).toBe('You’re close. About 10 feet to Vendors. 1 min walk, straight line to the edge.');
+  });
+  it.each([null, 'North'])('claims no spot and no direction without a distance, last compass word %s', (cardinal) => {
+    const f: GuideFacts = { ...FACTS, kind: 'sos', name: 'Theo', trust: 'none', cardinal, distanceM: NaN, trouble: 'old-fix', fixAgeMs: 30_000 };
+    const w = guideWords(f);
+    expect(w).toMatchObject({ word: 'Finding you', about: false, value: '—', unit: '' });
+    expect(spokenLine(f, w)).toBe('Finding you. No GPS for 30 s. This is from your last spot. Sent the SOS from here.');
   });
   it('names no old direction and no GPS trouble while you walk into an area', () => {
     const at = (east: number) => ({ latitude: 28.5, longitude: -81.4 + east / 97_718 });
@@ -288,6 +310,43 @@ describe('every state with an arrow or a direction', () => {
   });
 });
 
+/** The exact values of the design, each one at its border. */
+describe('the numbers of the words', () => {
+  it('turns at 50 and 135 degrees, and the compass word at 22.5', () => {
+    expect([50, 50.1, 135, 135.1, -50, -50.1, -135, -135.1].map((off) => turnFor(null, off, false))).toEqual(['bear-right', 'right', 'right', 'behind', 'bear-left', 'left', 'left', 'behind']);
+    expect([42.1, 41.9].map((off) => turnFor('right', off, false))).toEqual(['right', 'bear-right']);
+    expect([57.9, 58.1].map((off) => turnFor('bear-right', off, false))).toEqual(['bear-right', 'right']);
+    expect([142.9, 143.1].map((off) => turnFor('right', off, false))).toEqual(['right', 'behind']);
+    expect([127.1, 126.9].map((off) => turnFor('behind', off, false))).toEqual(['behind', 'right']);
+    expect([22.4, 22.6].map((deg) => cardinalFor(null, deg))).toEqual(['North', 'North-east']);
+    expect([30.4, 30.6].map((deg) => cardinalFor('North', deg))).toEqual(['North', 'North-east']);
+  });
+  it('moves the number at 3 m', () => {
+    expect([102.9, 103].map((m) => holdDistance(100, m))).toEqual([100, 103]);
+  });
+  it('is ok with 3 min to spare, tight down to none, and late after that', () => {
+    // 472 m from 9:33 is there at 9:42.
+    const state = (min: number) => setTiming(472, T(9, 33), kestrel(T(9, min)), DAY_END)!.state;
+    expect([45, 44, 42, 41].map(state)).toEqual(['ok', 'tight', 'tight', 'late']);
+  });
+  it('blames the steps of a friend only above 1.5 times your own error, and the figure 8 up to level 1', () => {
+    const facts = { trust: 'rough', cause: 'gps', fixAgeMs: 0, usable: true, source: 'compass', hasCompass: true, level: 3, selfErrorM: 10, targetErrorM: 10 } as const;
+    expect([15, 15.1].map((targetErrorM) => troubleFor({ ...facts, targetErrorM }))).toEqual(['gps-wide', 'moved']);
+    expect([0, 1, 2, 3].map((level) => troubleFor({ ...facts, cause: 'compass', level }))).toEqual(['calibrate', 'calibrate', 'compass-unsure', 'compass-unsure']);
+    expect([10_000, 10_001].map((fixAgeMs) => troubleFor({ ...facts, trust: 'sure', fixAgeMs }))).toEqual([null, 'old-fix']);
+  });
+  it('never says that the circle or the GPS error is under 15 m', () => {
+    expect([1, 15, 16].map((errorM) => nearWords({ ...FACTS, errorM }).body.match(/within ([^.]+)/)![1])).toEqual(['50 ft', '50 ft', '50 ft']);
+    expect(nearWords({ ...FACTS, errorM: 18 }).body).toContain('within 60 ft');
+    expect(guideWords({ ...FACTS, trouble: 'gps-wide', errorM: 5 }).trouble).toBe('GPS is off by about 50 ft here');
+  });
+  it('warns about a tight time, and about a person after 30 s', () => {
+    const f: GuideFacts = { ...FACTS, kind: 'stage', timing: 'Tight: there by about 9:44' };
+    expect([guideWords({ ...f, timingWarn: true }).info?.warn, guideWords(f).info?.warn]).toEqual([true, false]);
+    expect([30_000, 30_001].map((targetAgeMs) => guideWords({ ...FACTS, kind: 'peer', targetAgeMs }).info?.warn)).toEqual([false, true]);
+  });
+});
+
 describe('the panel', () => {
   it('never gives an arrival time from an old spot', () => {
     const w = guideWords({ ...FACTS, kind: 'stage', trust: 'rough', trouble: 'old-fix', fixAgeMs: 38_000, timing: 'There by about 9:42' });
@@ -311,6 +370,12 @@ describe('the panel', () => {
     expect(hereWords({ kind: 'zone', name: 'Vendors' }).title).toBe('You’re in Vendors');
     expect(nearWords({ kind: 'amenity', name: 'Water', errorM: 30, units: 'imperial' }).body).toContain('within 100 ft');
   });
+  it('puts only the old spot in the circle when the person can have left it', () => {
+    const near = (kind: GuideKind, targetDriftMs?: number) => nearWords({ kind, name: 'Theo', errorM: 30, units: 'metric', targetDriftMs }).body;
+    expect(near('sos', 3_540_000)).toBe('The last known spot of Theo is somewhere in this circle, within 30 m. Look up and call out.');
+    expect(near('peer', 30_001)).toContain('The last known spot of Theo');
+    expect([near('peer', 30_000), near('sos')]).toEqual(Array(2).fill('Theo is somewhere in this circle, within 30 m. Look up and call out.'));
+  });
   it('has the words for each arrival and for the circle', () => {
     expect(nearWords({ kind: 'amenity', name: 'Water', errorM: 30, units: 'imperial' })).toEqual({ title: 'You’re close', body: 'Water is somewhere in this circle, within 100 ft. Look around.' });
     expect(nearWords({ kind: 'peer', name: 'Maya', errorM: 30, units: 'metric' }).body).toBe('Maya is somewhere in this circle, within 30 m. Look up and call out.');
@@ -322,6 +387,34 @@ describe('the panel', () => {
 });
 
 describe('the voice', () => {
+  /** Steps of 100 ms: what was said, and when. */
+  const talk = (seconds: number, at: (t: number) => { key: string; distanceM: number }) => {
+    let s = START_VOICE;
+    const said: [number, string][] = [];
+    for (let t = 0; t < seconds * 1000; t += 100) {
+      const r = nextLine(s, { t, full: 'full', short: 'short', ...at(t) });
+      s = r.state;
+      if (r.say) said.push([t, r.say]);
+    }
+    return said;
+  };
+  it('says a new word after exactly 1 s, and the next line after exactly 3 s', () => {
+    expect(talk(10, (t) => ({ key: t < 1500 ? 'a' : 'b', distanceM: 260 }))).toEqual([[1000, 'full'], [4000, 'full']]);
+  });
+  it('does not repeat a distance point that a full line already told', () => {
+    // The 200 m point is passed inside the 3 s of silence, and the new word that ends them tells it.
+    expect(talk(12, (t) => ({ key: t < 1500 ? 'a' : 'b', distanceM: t < 1500 ? 260 : 190 }))).toEqual([[1000, 'full'], [4000, 'full']]);
+  });
+  it('says each distance point of the design', () => {
+    const said: number[] = [];
+    let s = START_VOICE;
+    for (let m = 2500; m > 0; m--) {
+      const r = nextLine(s, { t: (2500 - m) * 5000, key: 'a', full: 'full', short: 'short', distanceM: m });
+      s = r.state;
+      if (r.say === 'short') said.push(m);
+    }
+    expect(said).toEqual([2000, 1000, 500, 400, 300, 200, 100, 50, 25, 10]);
+  });
   it('says trouble and "about" too', () => {
     const f: GuideFacts = { ...FACTS, trust: 'rough', trouble: 'gps-wide', errorM: 21 };
     expect(spokenLine(f, guideWords(f))).toBe('Roughly ahead, north. About 980 feet to The big cactus. GPS is off by about 70 ft here. 4 min walk, straight line.');

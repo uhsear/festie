@@ -43,6 +43,8 @@ export interface GuideTargetsInput {
   stagePins: readonly MapPin[];
   amenityPins: readonly MapPin[];
   zones: readonly MapZone[];
+  /** True for an area that nobody may enter: it is never a target. */
+  isNoGo?: (zone: MapZone) => boolean;
   /** Crew data: empty for a guest. */
   meetingPoints: readonly CrewMeetingPoint[];
   peers: Readonly<Record<string, PeerLocation>>;
@@ -180,7 +182,7 @@ function stageTargets(i: GuideTargetsInput): GuidePlace[] {
 
 function zoneTargets(i: GuideTargetsInput): GuidePlace[] {
   return i.zones.flatMap((z): GuidePlace[] =>
-    z.centroid ? [{ key: `zone:${z.id}`, kind: 'zone', name: z.label.trim() || 'Area', coord: z.centroid, rings: z.rings }] : [],
+    z.centroid && !i.isNoGo?.(z) ? [{ key: `zone:${z.id}`, kind: 'zone', name: z.label.trim() || 'Area', coord: z.centroid, rings: z.rings }] : [],
   );
 }
 

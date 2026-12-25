@@ -4,7 +4,7 @@
  * start of the web app never loads it.
  */
 import type { GuideKind } from '../utils/guide';
-import { distanceLabel, type Units } from '../utils/guideWords';
+import { distanceLabel, FINDING_YOU, isPerson, type Units } from '../utils/guideWords';
 import { FIND_FRIEND_COPY } from './config';
 import { RETRY_LABEL } from './retryCopy';
 
@@ -32,12 +32,14 @@ export interface GuideMessage {
   button: string;
 }
 
-const STILL_ON_MAP = 'Your map still shows where it is.';
+/** A person moves on, so the map shows only where they were. */
+const stillOnMap = (kind: GuideKind): string => `Your map still shows ${isPerson(kind) ? 'their last known spot' : 'where it is'}.`;
 
 export const GUIDE_MESSAGE = {
-  finding: (name: string): GuideMessage => ({
-    title: 'Finding you',
-    body: `Works without signal. ${name} is ready.`,
+  finding: (kind: GuideKind, name: string): GuideMessage => ({
+    title: FINDING_YOU,
+    // A place is saved on the phone. News of a friend or an SOS comes over the network.
+    body: isPerson(kind) ? `${name}’s last known spot is ready. Updates need signal.` : `Works without signal. ${name} is ready.`,
     button: GUIDE_BUTTON.change,
   }),
   noFix: (): GuideMessage => ({
@@ -45,14 +47,20 @@ export const GUIDE_MESSAGE = {
     body: 'Move into the open, away from walls and roofs.',
     button: GUIDE_BUTTON.tryAgain,
   }),
-  noPermission: (name: string): GuideMessage => ({
-    title: 'Location permission needed',
-    body: `Festie needs your location to guide you to ${name}. ${STILL_ON_MAP}`,
+  /** Location is allowed, but only approximate. acceptFix() drops every such fix, so no walk into the open helps. */
+  preciseOff: (): GuideMessage => ({
+    title: 'Precise location is off',
+    body: 'Festie knows only your rough area, so it cannot point the way. Turn on precise location for Festie.',
     button: GUIDE_BUTTON.openSettings,
   }),
-  locationOff: (name: string): GuideMessage => ({
+  noPermission: (kind: GuideKind, name: string): GuideMessage => ({
+    title: 'Location permission needed',
+    body: `Festie needs your location to guide you to ${name}. ${stillOnMap(kind)}`,
+    button: GUIDE_BUTTON.openSettings,
+  }),
+  locationOff: (kind: GuideKind, name: string): GuideMessage => ({
     title: 'Location is off',
-    body: `Turn it on and the arrow points to ${name}. ${STILL_ON_MAP}`,
+    body: `Turn it on and the arrow points to ${name}. ${stillOnMap(kind)}`,
     button: GUIDE_BUTTON.turnOnLocation,
   }),
   far: (distanceM: number, units: Units): GuideMessage => ({

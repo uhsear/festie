@@ -28,6 +28,12 @@ describe('foldFrame', () => {
       last = now;
     }
   });
+  it('rolls the cloth out from 0.4 on, not earlier', () => {
+    const width = (k: number) => { const [left, , right] = box(`${foldFrame(k).split('Z')[2]}Z`); return right! - left!; };
+    // Until then the strip hides in the pole as one line. Only the lean gives it a few units.
+    expect([0, 0.2, 0.4].map(width).every((w) => w < 10)).toBe(true);
+    expect(width(0.42)).toBeGreaterThan(10);
+  });
   it('stays the arrow before 0 and the flag after 1, so a spring may swing past its end', () => {
     expect(foldFrame(-0.2)).toBe(foldFrame(0));
     expect(foldFrame(1.2)).toBe(foldFrame(1));
