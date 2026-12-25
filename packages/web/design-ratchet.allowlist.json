@@ -572,12 +572,6 @@
     },
     {
       "file": "src/components/auth/ProviderButtons.tsx",
-      "rule": "hex",
-      "max": 1,
-      "reason": "Discord brand blurple: the Discord brand guidelines fix it on both themes."
-    },
-    {
-      "file": "src/components/auth/ProviderButtons.tsx",
       "rule": "raw-button",
       "max": 2,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
@@ -701,12 +695,6 @@
       "rule": "fill",
       "max": 1,
       "reason": "Offender today. Button, CountBadge or bg-bg-chosen replaces the fill, then the entry is deleted."
-    },
-    {
-      "file": "src/components/crew/CrewTabBar.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/components/crew/CrewTabBar.tsx",
@@ -1190,12 +1178,6 @@
     },
     {
       "file": "src/components/features/DetailPriorityPicker.tsx",
-      "rule": "capitals",
-      "max": 1,
-      "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
-    },
-    {
-      "file": "src/components/features/DetailPriorityPicker.tsx",
       "rule": "raw-button",
       "max": 3,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
@@ -1443,7 +1425,7 @@
     {
       "file": "src/components/features/RatingButtons.tsx",
       "rule": "raw-button",
-      "max": 3,
+      "max": 1,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
@@ -1700,12 +1682,6 @@
     },
     {
       "file": "src/components/layout/ScheduleViewSwitcher.tsx",
-      "rule": "fill",
-      "max": 2,
-      "reason": "Offender today. Button, CountBadge or bg-bg-chosen replaces the fill, then the entry is deleted."
-    },
-    {
-      "file": "src/components/layout/ScheduleViewSwitcher.tsx",
       "rule": "raw-button",
       "max": 1,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
@@ -1719,7 +1695,7 @@
     {
       "file": "src/components/layout/SubHeader.tsx",
       "rule": "raw-button",
-      "max": 11,
+      "max": 10,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
@@ -1847,12 +1823,6 @@
       "rule": "button-class",
       "max": 3,
       "reason": "Offender today. The size and variant of Button replace the class, then the entry is deleted."
-    },
-    {
-      "file": "src/components/ui/SegmentedTablist.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/components/ui/Sheet.tsx",

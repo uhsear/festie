@@ -188,7 +188,6 @@ function WrapPageInner() {
         ]}
         value={tab}
         onChange={setTab}
-        tone="soft"
         className="grid grid-cols-2 gap-1 bg-bg-card"
         tabClassName="min-h-11 text-sm"
       />

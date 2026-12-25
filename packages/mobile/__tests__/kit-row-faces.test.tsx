@@ -49,9 +49,9 @@ vi.mock('../components/Sign', () => ({ default: ({ name }: { name: string }) => 
 vi.mock('../components/StageName', () => ({ StageRail: ({ color }: { color: string }) => `[${color} rail]` }));
 vi.mock('../components/Avatar',() => ({ default: () => '[face]', FaceCount: ({ children }: { children: string }) => children }));
 vi.mock('../components/AppPressable', () => ({
-  default: (props: { children: (state: { pressed: boolean }) => ReactNode }) => {
+  default: (props: { children: ReactNode }) => {
     h.presses.push(props);
-    return props.children({ pressed: false });
+    return props.children;
   },
 }));
 

@@ -1,5 +1,5 @@
 import React, { useState, useId } from 'react';
-import { Eye, EyeOff, Search } from 'lucide-react';
+import { Eye, EyeOff, Search, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { inputBase } from '../../lib/styles';
 
@@ -7,6 +7,10 @@ import { inputBase } from '../../lib/styles';
 const EYE_ICON =
   'absolute inset-0 w-5 h-5 transition-[opacity,filter,scale] duration-(--duration-slow) ease-(--ease-standard) motion-reduce:transition-none';
 const EYE_HIDDEN = 'opacity-0 scale-[0.25] blur-[4px] motion-reduce:scale-100 motion-reduce:blur-none';
+
+// The round 44px button at the end of a field, 2px from its edge.
+const END_BUTTON =
+  'absolute right-0.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-[color,scale] duration-(--duration-med) ease-(--ease-out) press-scale inline-flex items-center justify-center min-h-11 min-w-11 rounded-full';
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -16,6 +20,10 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   keepHelper?: boolean;
   isPassword?: boolean;
   variant?: 'default' | 'search';
+  /** Shows an X at the end while there is text. Clear the value here; the field takes the focus back. */
+  onClear?: () => void;
+  /** A quiet Button inside the end of the field, for example Paste or Save. */
+  end?: React.ReactNode;
 }
 
 export default function Input({
@@ -25,6 +33,8 @@ export default function Input({
   keepHelper = false,
   isPassword = false,
   variant = 'default',
+  onClear,
+  end,
   className,
   type,
   id,
@@ -41,19 +51,21 @@ export default function Input({
   const describedBy = [errorId, helperId, ariaDescribedBy].filter(Boolean).join(' ') || undefined;
 
   const isSearch = variant === 'search';
+  const canClear = onClear !== undefined && Boolean(props.value);
 
   return (
     <div className="w-full">
       {label && (
-        <label htmlFor={inputId} className="block text-sm font-medium text-text-primary mb-2">
+        <label htmlFor={inputId} className="block text-sm font-semibold text-text-primary mb-2">
           {label}
         </label>
       )}
 
-      <div className="relative">
+      {/* With an `end` button the frame carries the field look and base.css makes the input bare, so the button can have any width. */}
+      <div className={cn('relative', end && [inputBase, 'field-frame'])}>
         {isSearch && (
           <Search
-            className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none"
+            className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-secondary pointer-events-none"
             aria-hidden="true"
           />
         )}
@@ -66,20 +78,33 @@ export default function Input({
           aria-describedby={describedBy}
           className={cn(
             inputBase,
-            isSearch && 'pl-10',
-            // Keep typed text clear of the 44px reveal button.
-            isPassword && 'pr-12',
-            error && 'border-accent-coral focus-visible:border-accent-coral focus-visible:outline-accent-coral',
+            isSearch && 'pl-11.5',
+            // Keep typed text clear of the 44px button at the end.
+            (isPassword || canClear) && 'pr-12',
             className,
           )}
           {...props}
         />
 
+        {canClear && (
+          <button
+            type="button"
+            onClick={(event) => {
+              onClear();
+              event.currentTarget.parentElement?.querySelector('input')?.focus();
+            }}
+            className={END_BUTTON}
+            aria-label="Clear search"
+          >
+            <X className="w-5 h-5" aria-hidden="true" />
+          </button>
+        )}
+
         {isPassword && (
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-1 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary transition-[color,scale] duration-(--duration-med) ease-(--ease-out) press-scale inline-flex items-center justify-center min-h-11 min-w-11"
+            className={END_BUTTON}
             aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
             <span className="relative block w-5 h-5">
@@ -88,20 +113,34 @@ export default function Input({
             </span>
           </button>
         )}
+
+        {end}
       </div>
 
       {error && (
         <p
           id={errorId}
           role="alert"
-          className="text-sm text-[var(--color-text-danger)] mt-1 field-error-enter"
+          className="flex items-start gap-1.5 wrap-anywhere text-sm text-[var(--color-text-danger)] mt-2 field-error-enter"
         >
+          <svg
+            className="mt-0.5 h-4 w-4 shrink-0"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 8v4m0 4h.01" />
+          </svg>
           {error}
         </p>
       )}
 
       {helperId && (
-        <p id={helperId} className="text-sm text-text-muted mt-1">
+        <p id={helperId} className="text-sm text-text-secondary mt-2">
           {helperText}
         </p>
       )}

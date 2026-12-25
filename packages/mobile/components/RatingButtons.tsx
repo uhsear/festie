@@ -1,32 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, View, Text } from 'react-native';
-import AppPressable from './AppPressable';
+import Button from './Button';
 import TextField from './TextField';
-import { Ionicons } from '@expo/vector-icons';
 import { clearSetRating, fetchFestivalRatings, lastKnownRating, mapErrorToUserMessage, rateSet } from '@festie/shared/services';
 import { RATING_SCALE_DATA, ratingCaption } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { RATING_SIGN } from '../lib/ratingIcon';
 import PressableScale from './PressableScale';
 import SetRatingSummary from './SetRatingSummary';
+import Sign from './Sign';
 
-/**
- * Mobile-specific icon map paired with the shared rating scale data. The pure
- * data (value, label, order) comes from RATING_SCALE_DATA; this adds Ionicons
- * names which are mobile-only. Web uses Lucide icons (see lib/ratingIcon.tsx).
- */
-const ICON_FOR_RATING: Record<number, keyof typeof Ionicons.glyphMap> = {
-  5: 'flame',
-  4: 'happy',
-  3: 'thumbs-up',
-  2: 'remove',
-  1: 'thumbs-down',
-};
-
-/** Merged RATING_SCALE_DATA + platform icon, rendered low to high so the row fills left to right. */
+/** RATING_SCALE_DATA with its signs, rendered low to high so the row fills left to right. */
 const RATINGS = RATING_SCALE_DATA.map((r) => ({
   n: r.value,
-  icon: ICON_FOR_RATING[r.value]!,
+  sign: RATING_SIGN[r.value]!,
   label: r.label,
 }));
 
@@ -56,7 +44,7 @@ interface RatingButtonsProps {
 const MEMORY_MAX = 140;
 
 /**
- * Mobile rating primitive — 5 emoji buttons in a row. Mirrors the web
+ * Mobile rating primitive: five steps in a row, the chosen one filled and the ones before it tinted. Mirrors the web
  * RatingButtons behavior: tapping a rating upserts it (POST /ratings/:setId),
  * re-tapping the active rating removes it (DELETE /ratings/:setId). It goes
  * through the shared rateSet / clearSetRating / fetchFestivalRatings services,
@@ -205,29 +193,29 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
           const active = current === r.n;
           const filled = current !== null && r.n < current;
           return (
-            <View key={r.n} style={styles.option}>
-              <PressableScale
-                style={[styles.button, filled && styles.buttonFilled, active && styles.buttonActive]}
-                onPress={() => handlePress(r.n)}
-                disabled={busy || !loaded}
-                hitSlop={6}
-                accessibilityRole="radio"
-                // radio/checkbox roles announce on/off via `checked` (TalkBack
-                // ignores `selected` for radios); keep `selected` for iOS parity (F44).
-                accessibilityState={{ checked: active, selected: active, disabled: busy || !loaded }}
-                accessibilityLabel={`${r.label} (${r.n} of 5)`}
-              >
-                <Ionicons name={r.icon} size={t.iconSize.lg} color={active ? t.colors.text.onLightAccent : filled ? t.colors.accent.aqua : t.colors.text.secondary} />
-              </PressableScale>
+            <PressableScale
+              key={r.n}
+              style={[styles.step, filled && styles.stepBefore, active && styles.stepActive]}
+              onPress={() => handlePress(r.n)}
+              disabled={busy || !loaded}
+              accessibilityRole="radio"
+              // radio/checkbox roles announce on/off via `checked` (TalkBack
+              // ignores `selected` for radios); keep `selected` for iOS parity (F44).
+              accessibilityState={{ checked: active, selected: active, disabled: busy || !loaded }}
+              accessibilityLabel={`${r.label} (${r.n} of 5)`}
+            >
+              <Sign
+                name={r.sign}
+                size={t.iconSize.md}
+                color={active ? t.colors.text.onLightAccent : filled ? t.colors.text.chosen : t.colors.text.secondary}
+              />
               <Text
-                style={[styles.optionLabel, active && styles.captionActive]}
+                style={[styles.optionLabel, filled && styles.labelBefore, active && styles.labelActive]}
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
               >
                 {active || !compact ? r.label : ''}
               </Text>
-            </View>
+            </PressableScale>
           );
         })}
       </View>
@@ -235,7 +223,7 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
         <Text
           style={[
             styles.caption,
-            saveError ? styles.captionError : currentLabel ? styles.captionActive : null,
+            saveError ? styles.captionError : currentLabel ? styles.captionRated : null,
           ]}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           numberOfLines={2}
@@ -269,28 +257,16 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
                 onSubmitEditing={saveMemory}
               />
               <View style={styles.memoryActions}>
-                <AppPressable
-                  onPress={saveMemory}
-                  disabled={memoryBusy}
-                  accessibilityRole="button"
-                  accessibilityLabel="Save"
-                  hitSlop={8}
-                  style={styles.memoryAction}
-                >
-                  <Text style={styles.memoryLink} maxFontSizeMultiplier={MAX_FONT_SCALE}>Save</Text>
-                </AppPressable>
-                <AppPressable
+                <Button label="Save" onPress={saveMemory} disabled={memoryBusy} style={styles.memoryAction} />
+                <Button
+                  label="Cancel"
+                  variant="quiet"
                   onPress={() => {
                     setEditing(false);
                     setMemoryError(null);
                   }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cancel"
-                  hitSlop={8}
                   style={styles.memoryAction}
-                >
-                  <Text style={styles.memoryCancel} maxFontSizeMultiplier={MAX_FONT_SCALE}>Cancel</Text>
-                </AppPressable>
+                />
               </View>
             </>
           ) : (
@@ -300,20 +276,16 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
                   {`“${note}”`}
                 </Text>
               ) : null}
-              <AppPressable
+              <Button
+                label={note ? 'Edit' : 'Add a memory'}
+                variant="quiet"
                 onPress={() => {
                   setDraft(note);
                   setEditing(true);
                 }}
-                accessibilityRole="button"
                 accessibilityLabel={note ? 'Edit memory' : 'Add a memory'}
-                hitSlop={8}
                 style={styles.memoryAction}
-              >
-                <Text style={styles.memoryLink} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  {note ? 'Edit' : 'Add a memory'}
-                </Text>
-              </AppPressable>
+              />
             </View>
           )}
           {memoryError ? (
@@ -340,16 +312,17 @@ const useStyles = makeStyles((t) => ({
   },
   row: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 360,
     gap: t.spacing[2],
   },
   rowLoading: {
     opacity: 0.55,
   },
   caption: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
+    ...typeStyle('label', 400, { brandFace: true }),
+    color: t.colors.text.secondary,
     marginTop: t.spacing[2],
     textAlign: 'center',
   },
@@ -359,16 +332,9 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
   },
   memoryInput: {
-    ...typeStyle('body'),
     alignSelf: 'stretch',
-    color: t.colors.text.primary,
-    borderWidth: 1,
     borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    backgroundColor: t.colors.bg.card,
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[2],
-    marginBottom: 0,
+    marginBottom: t.spacing[1],
   },
   memoryActions: {
     flexDirection: 'row',
@@ -379,60 +345,51 @@ const useStyles = makeStyles((t) => ({
   },
   memoryAction: {
     minHeight: 44,
-    justifyContent: 'center',
   },
   memoryNote: {
-    ...typeStyle('caption'),
+    ...typeStyle('label', 400, { brandFace: true }),
     color: t.colors.text.secondary,
     flexShrink: 1,
-  },
-  memoryLink: {
-    ...typeStyle('label'),
-    color: t.colors.accent.aqua,
-  },
-  memoryCancel: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
   },
   memorySaved: {
     ...typeStyle('caption'),
     color: t.colors.accent.aqua,
   },
-  captionActive: {
-    color: t.colors.accent.aqua,
+  captionRated: {
+    color: t.colors.text.primary,
   },
   captionError: {
     color: t.colors.text.danger,
   },
-  option: {
-    width: 56,
-    flexShrink: 1,
+  // At least 44 wide on a phone of 320, and 60 high.
+  step: {
+    flex: 1,
     minWidth: 44,
+    minHeight: 60,
+    paddingVertical: t.spacing[1],
     alignItems: 'center',
+    justifyContent: 'center',
     gap: t.spacing[1],
+    borderRadius: t.radii.default,
+    backgroundColor: t.colors.overlay[3],
+  },
+  stepBefore: {
+    backgroundColor: t.colors.bg.chosen,
+  },
+  stepActive: {
+    backgroundColor: t.colors.accent.aqua,
   },
   optionLabel: {
-    ...typeStyle('caption'),
+    ...typeStyle('caption', 600),
     color: t.colors.text.secondary,
     textAlign: 'center',
     minHeight: 16,
   },
-  button: {
-    width: '100%',
-    aspectRatio: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.card,
+  labelBefore: {
+    color: t.colors.text.chosen,
   },
-  buttonFilled: {
-    borderColor: t.colors.aquaAlpha[40],
-    backgroundColor: t.colors.aquaAlpha[20],
-  },
-  buttonActive: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.accent.aqua,
+  labelActive: {
+    ...typeStyle('caption', 700),
+    color: t.colors.text.onLightAccent,
   },
 }));
