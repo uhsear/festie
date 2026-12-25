@@ -27,10 +27,11 @@ export default function Skeleton({
 }: SkeletonProps) {
   const grouped = useContext(InSkeletonGroup);
   const variantStyles = {
-    text: 'h-4 w-full rounded',
+    // The corner of skeleton-shimmer (8 px) stays where no other is named.
+    text: 'h-4 w-full',
     circle: 'w-10 h-10 rounded-full',
     card: 'h-32 w-full rounded-xl',
-    header: 'h-8 w-1/3 rounded mb-4',
+    header: 'h-8 w-1/3 mb-4',
   };
 
   return (

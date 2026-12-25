@@ -91,6 +91,20 @@ interface InternalPick extends ConflictPick {
 }
 
 /**
+ * Which of two clashing picks is seen in full: the stronger priority, then the longer set, then the earlier start,
+ * then the lower id. A set without a priority comes after every pick.
+ */
+export function pickToKeep<
+  T extends { set: { id: string }; priority?: Priority | null; startMs: number; durationMin: number },
+>(best: T, cur: T): T {
+  const rank = (p: T) => (p.priority ? PRIORITY_RANK[p.priority] : Infinity);
+  if (rank(cur) !== rank(best)) return rank(cur) < rank(best) ? cur : best;
+  if (cur.durationMin !== best.durationMin) return cur.durationMin > best.durationMin ? cur : best;
+  if (cur.startMs !== best.startMs) return cur.startMs < best.startMs ? cur : best;
+  return cur.set.id < best.set.id ? cur : best;
+}
+
+/**
  * Detect time clashes among the current user's OWN picks on `selectedDay`.
  *
  * Considers only sets where `myPicks[set.id]` is set, the set is on
@@ -206,15 +220,7 @@ export function buildPickConflicts(input: BuildPickConflictsInput): ConflictGrou
       return a.set.id < b.set.id ? -1 : a.set.id > b.set.id ? 1 : 0;
     });
 
-    // recommendedKeepId: strongest priority (rank asc), then longer duration,
-    // then earlier start, then id asc.
-    const keep = bucket.reduce((best, cur) => {
-      const r = PRIORITY_RANK[cur.priority] - PRIORITY_RANK[best.priority];
-      if (r !== 0) return r < 0 ? cur : best;
-      if (cur.durationMin !== best.durationMin) return cur.durationMin > best.durationMin ? cur : best;
-      if (cur.startMs !== best.startMs) return cur.startMs < best.startMs ? cur : best;
-      return cur.set.id < best.set.id ? cur : best;
-    });
+    const keep = bucket.reduce(pickToKeep);
 
     // overlapMin: MAX pairwise overlap minutes within the group.
     let maxOverlapMs = 0;

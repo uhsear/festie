@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { APP_SECTION_ICON } from '@festie/shared/brand';
+import { APP_SECTION_ICON, FESTIE_ICON_TAB_STROKE } from '@festie/shared/brand';
 import { spacing } from '@festie/shared/tokens';
 import { APP_SECTIONS, type AppSectionKey } from '@festie/shared/utils';
 import { useAuthStore } from '@festie/shared/stores';
@@ -54,7 +54,7 @@ export default function TabLayoutWeb() {
           options={{
             title: key === 'more' && !user ? GUEST_PROMPT_COPY.signIn : label,
             tabBarIcon: ({ color, focused }) => (
-              <FestieIcon name={APP_SECTION_ICON[key]} size={22} color={color} solid={focused} />
+              <FestieIcon name={APP_SECTION_ICON[key]} size={22} color={color} solid={focused} strokeWidth={FESTIE_ICON_TAB_STROKE} />
             ),
           }}
         />

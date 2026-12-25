@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { clothPath, qrPosterLayout } from './cloth';
+import { widthOf } from '../utils/posterType';
+import { qrPosterLayout } from '../utils/qrPoster';
+import { clothPath } from './cloth';
 
 const spec = { x: 132, y: -20, pole: 60, foot: 490, drop: 180, w: 1101.6, t: 262, a: 50 };
 const pointsOf = (d: string) =>
@@ -34,27 +36,53 @@ describe('clothPath', () => {
 
 describe('qrPosterLayout', () => {
   const link = 'https://festie.us/f/x';
+  const long = 'The Annual Moonlit Orchard Music & Arts Festival of Central Florida 2027';
 
-  it('sets a smaller title from 19 characters', () => {
-    expect(qrPosterLayout('n'.repeat(18), link).title).toMatchObject({ size: 98, dateSize: 60 });
-    expect(qrPosterLayout('n'.repeat(19), link).title).toMatchObject({ size: 76, dateSize: 52 });
+  it('makes a long title smaller, on up to three lines, above the dates and the call', () => {
+    const title = (name: string) => qrPosterLayout(name, link, 'Jan 23–24').texts.slice(0, -3);
+    expect(title('EDC').map((t) => t.s)).toEqual([8, 3.8]);
+    expect(title('Moonlit Orchard Fest 2027')).toHaveLength(3);
+    const lines = title(long);
+    expect(lines.slice(0, -1).map((t) => t.t).join(' ')).toBe(long);
+    expect(lines).toHaveLength(4);
+    for (const name of ['EDC', 'Moonlit Orchard Fest 2027', long, 'n'.repeat(200)]) {
+      const texts = qrPosterLayout(name, link, 'Jan 23–24').texts;
+      const call = texts.findIndex((t) => t.t === 'Scan for the lineup');
+      texts.slice(0, call).forEach((t, i) => expect(texts[i + 1]!.base - texts[i + 1]!.s * 0.7).toBeGreaterThan(t.base));
+      for (const t of texts) expect(widthOf(t.t, t.s, t.face), t.t).toBeLessThanOrEqual(80.6);
+    }
   });
 
-  it('prints the address without its protocol, smaller from 35 characters', () => {
-    expect(qrPosterLayout('n', link).address).toBe('festie.us/f/x');
-    expect(qrPosterLayout('n', `https://${'a'.repeat(34)}`).addressSize).toBe(38);
-    expect(qrPosterLayout('n', `http://${'a'.repeat(35)}`).addressSize).toBe(32);
+  it('prints the whole address without its protocol, smaller when it is long', () => {
+    const address = (url: string) => qrPosterLayout('n', url).texts.at(-2)!;
+    expect(address(link)).toMatchObject({ t: 'festie.us/f/x', s: 3.7 });
+    expect(address(`http://${'a'.repeat(80)}`).t).toBe('a'.repeat(80));
+    expect(address(`http://${'a'.repeat(80)}`).s).toBeLessThan(3.7);
   });
 
-  it('leaves 4 modules of white around the code', () => {
-    const p = qrPosterLayout('n', link);
-    // 29 modules is a short festival link; longer links have smaller modules.
-    const quiet = 4 * (p.code.size / 29);
-    const bottom = p.code.top + p.code.size;
-    expect(p.code.top - (p.heading.top + p.heading.line)).toBeGreaterThanOrEqual(quiet);
-    expect(p.code.top - p.cloth.height).toBeGreaterThanOrEqual(quiet);
-    expect(p.left).toBeGreaterThanOrEqual(quiet);
-    expect(p.width - p.left - p.code.size).toBeGreaterThanOrEqual(quiet);
-    expect(p.height - p.footer.bottom - p.footer.nameHeight - bottom).toBeGreaterThanOrEqual(quiet);
+  it('makes the code at least 65 % of the width', () => {
+    expect(qrPosterLayout('n', link).code.size).toBeGreaterThanOrEqual(65);
+  });
+
+  it('leaves 4 modules of white around the code, for the largest modules a festival link has', () => {
+    const p = qrPosterLayout(long, link, 'Jan 23–24');
+    // 25 modules is the shortest festival link; longer links have smaller modules.
+    const quiet = 4 * (p.code.size / 25);
+    const [left, top] = [p.code.x - quiet, p.code.y - quiet];
+    const [right, bottom] = [p.code.x + p.code.size + quiet, p.code.y + p.code.size + quiet];
+    expect(right).toBeLessThanOrEqual(100);
+    // Cloth, pole and foot, by the points of their outlines.
+    for (const { d } of p.paths) {
+      const inside = pointsOf(d).filter(([x, y]) => x > left && x < right && y > top && y < bottom);
+      expect(inside).toEqual([]);
+    }
+    // The pole is a straight bar: its right edge at the height of the white area.
+    const pole = pointsOf(p.paths[1]!.d);
+    const [[, y0], [x1], [x2, y2]] = [pole[0]!, pole[1]!, pole[2]!];
+    expect(x1 + ((x2 - x1) * (top - y0)) / (y2 - y0)).toBeLessThanOrEqual(left);
+    for (const t of p.texts) {
+      if (t.base < p.code.y) expect(t.base).toBeLessThanOrEqual(top);
+      else expect(t.base - 0.71 * t.s).toBeGreaterThanOrEqual(bottom);
+    }
   });
 });

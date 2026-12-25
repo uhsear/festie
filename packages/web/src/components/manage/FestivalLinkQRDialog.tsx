@@ -1,9 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { qrPosterLayout } from '@festie/shared/brand';
 import { ORGANIZER_COPY as COPY } from '@festie/shared/constants/organizerCopy';
 import { colors } from '@festie/shared/tokens';
+import { qrPosterLayout } from '@festie/shared/utils/qrPoster';
 import { captureAndShareImage } from '../../lib/shareImage';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
@@ -32,11 +32,11 @@ export default function FestivalLinkQRDialog({ open, onOpenChange, festivalName,
       setFailed(false);
     });
     try {
-      const { width, height, paper } = qrPosterLayout(festivalName, link);
+      const { width, height, ground } = qrPosterLayout(festivalName, link);
       await captureAndShareImage(posterRef.current!, {
         width,
         height,
-        backgroundColor: paper,
+        backgroundColor: ground,
         filename: `festie-${link.split('/').pop()}-poster.png`,
         title: festivalName,
       });

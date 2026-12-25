@@ -6,10 +6,10 @@ export type PictureName = 'crew' | 'picks' | 'map' | 'alerts' | 'lineup' | 'done
 /** The state an empty screen shows. `loadError` is a state of its own because the screen-reader alert depends on it. */
 export type IllustrationName = PictureName | 'loadError';
 
-/** A failed load draws the offline picture: its copy says "Check your connection". */
-export const pictureFor = (state: IllustrationName): PictureName => (state === 'loadError' ? 'offline' : state);
+/** A failure on our side has no picture: words and "Try again" only. */
+export const pictureFor = (state: IllustrationName): PictureName | null => (state === 'loadError' ? null : state);
 
-/** The accent token of the flag. Read the colour from `tokens.accent[...]`. */
+/** The accent token of the `flag` part. Read the colour from `tokens.accent[...]`. */
 export const pictureAccent = (picture: PictureName): 'amber' | 'aqua' => (picture === 'offline' ? 'amber' : 'aqua');
 
 export const PICTURE_VIEWBOX = '0 0 160 112';

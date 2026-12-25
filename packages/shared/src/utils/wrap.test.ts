@@ -377,6 +377,93 @@ describe('buildWrapCards', () => {
   });
 });
 
+describe('the folds of the share picture', () => {
+  const days = (n: number, first = 23) => Array.from({ length: n }, (_, i) => ({ date: `2027-01-${first + i}`, label: null }));
+  const on = (count: number, dayIndex: number | null, over: Partial<WrapPlannedSet> = {}) =>
+    Array.from({ length: count }, (_, i) => planned({ setId: `d${dayIndex}-${i}`, dayIndex, startTime: `${10 + i}:00`, endTime: `${10 + i}:30`, ...over }));
+  const foldsOf = (kind: WrapCard['kind'], over: Partial<WrapResponse>, dayList = days(2)) =>
+    buildWrapCards(wrap({ festival: { ...festival, days: dayList }, ...over })).find((c) => c.kind === kind)!.folds!;
+  const must = { priority: 'must' } as const;
+
+  it.each([[1, 3], [2, 2], [3, 1], [4, 0]])('has room for the Must sets of %i days: %i on each day', (count, rows) => {
+    const sets = Array.from({ length: count }, (_, d) => on(5, d, must)).flat();
+    expect(foldsOf('plan', { planned: sets }, days(count)).map((f) => f.rows.length)).toEqual(Array(count).fill(rows));
+  });
+
+  it('counts the sets of each day and names only its Must sets, in the order of the night', () => {
+    const sets = [...on(3, 0), planned({ setId: 'closer', startTime: '00:30', ...must }), planned({ setId: 'opener', startTime: '14:00', ...must }), ...on(1, 1)];
+    expect(foldsOf('plan', { planned: sets })).toEqual([
+      { title: 'Saturday', note: '5 sets', rows: [{ name: 'OPENER', line: '2:00 PM · Main', must: true }, { name: 'CLOSER', line: '12:30 AM · Main', must: true }] },
+      { title: 'Sunday', note: '1 set', rows: [] },
+    ]);
+  });
+
+  it('draws no fold that says nothing new', () => {
+    expect(foldsOf('plan', { planned: on(4, 0) })).toEqual([]);
+    const lone = rated({ setId: 'a', rating: 5, note: 'wow' });
+    expect(foldsOf('top', { topSets: [lone], allRatings: [lone] })).toEqual([]);
+    expect(buildWrapCards(wrap({ allRatings: [lone] })).find((c) => c.kind === 'memory')!.folds).toBeUndefined();
+    expect(foldsOf('summary', { planned: on(4, 0) })).toEqual([]);
+    for (const card of buildWrapCards(wrap({ planned: [...on(4, 0, must), ...on(4, 1)], topSets: [lone], allRatings: [lone] }))) {
+      for (const fold of card.folds ?? []) expect(fold.rows.length > 0 || (fold.title && fold.note), card.kind).toBeTruthy();
+    }
+  });
+
+  it('adds up to the big number: sets without a day and the days after the third have a fold', () => {
+    const notes = (sets: WrapPlannedSet[], n: number) => foldsOf('plan', { planned: sets }, days(n)).map((f) => [f.title, f.note]);
+    expect(notes([...on(2, 0), ...on(3, null)], 2)).toEqual([['Saturday', '2 sets'], ['No day yet', '3 sets']]);
+    expect(notes([0, 1, 2, 3, 4, 5].flatMap((d) => on(1, d)), 6)).toEqual([['Saturday', '1 set'], ['Sunday', '1 set'], ['Monday', '1 set'], ['Other days', '3 sets']]);
+  });
+
+  it('tells two Fridays apart by their date', () => {
+    const weekends = [...days(1, 1), ...days(1, 8)].map((d) => ({ ...d, date: d.date.replace(/-(\d)$/, '-0$1') }));
+    expect(foldsOf('plan', { planned: [...on(1, 0), ...on(1, 1)] }, weekends).map((f) => f.title)).toEqual(['Friday, Jan 1', 'Friday, Jan 8']);
+  });
+
+  it('gives each day its hours only when they add up to the big number', () => {
+    const sets = [...on(3, 0), ...on(2, 1)];
+    expect(foldsOf('summary', { planned: sets })).toEqual([{ title: 'Saturday', note: '1.5 hours', rows: [] }, { title: 'Sunday', note: '1 hour', rows: [] }]);
+    const ratings = [rated({ setId: 'a', rating: 5 }), rated({ setId: 'b', rating: 4, dayIndex: 1 })];
+    const stats = (totalHours: number) => ({ totalRated: 2, avgRating: 4.5, stagesVisited: 1, daysAttended: 2, totalHours });
+    expect(foldsOf('summary', { topSets: ratings, allRatings: ratings, stats: stats(2) })).toHaveLength(2);
+    expect(foldsOf('summary', { topSets: ratings, allRatings: ratings, stats: stats(7) })).toEqual([]);
+  });
+
+  it('says "1 hour" when the minutes round to it, and never "0 hours"', () => {
+    const lasting = (dayIndex: number, endTime: string) => planned({ setId: `d${dayIndex}`, dayIndex, startTime: '22:00', endTime });
+    const summaryOf = (...sets: WrapPlannedSet[]) => buildWrapCards(wrap({ festival: { ...festival, days: days(2) }, planned: sets })).find((c) => c.kind === 'summary')!;
+    const [min2, min59, min61] = ['22:02', '22:59', '23:01'] as const;
+    for (const end of [min59, min61]) {
+      expect(summaryOf(lasting(0, end))).toMatchObject({ headline: '1 hour of music', dominant: { value: '1', label: 'hour of music' } });
+    }
+    expect(summaryOf(lasting(0, min59), lasting(1, min61)).folds!.map((f) => [f.title, f.note])).toEqual([['Saturday', '1 hour'], ['Sunday', '1 hour']]);
+    // A day of 2 minutes takes the strips away; the big number stays.
+    expect(summaryOf(lasting(0, min59), lasting(1, min2))).toMatchObject({ headline: '1 hour of music', folds: [] });
+    expect(summaryOf(lasting(0, min2))).toMatchObject({ headline: 'Your festival in numbers', dominant: { value: '1', label: 'set planned' } });
+  });
+
+  it('names the hardest call in the order of its times, with its minutes', () => {
+    const pair = [planned({ setId: 'late', startTime: '20:45', endTime: '22:00' }), planned({ setId: 'early', stageName: 'Dome' })];
+    expect(foldsOf('clash', { planned: pair })).toEqual([
+      { title: 'Hardest call', note: '15 min clash', rows: [{ name: 'EARLY', line: '8:00 PM · Dome' }, { name: 'LATE', line: '8:45 PM · Main' }] },
+    ]);
+  });
+
+  it('lists the next two under one top set, and the first three of several equal ones', () => {
+    const sets = (ratings: number[]) => ratings.map((rating, i) => rated({ setId: `s${i}`, rating }));
+    const names = (ratings: number[]) => foldsOf('top', { topSets: sets(ratings), allRatings: sets(ratings) })[0]!.rows.map((r) => r.name);
+    expect(names([5, 4, 4, 3])).toEqual(['S1', 'S2']);
+    expect(names([5, 5, 5, 5])).toEqual(['S0', 'S1', 'S2']);
+    const lead = buildWrapCards(wrap({ topSets: sets([5, 4]), allRatings: sets([5, 4]) }))[0]!.lead;
+    expect(lead).toEqual({ name: 'S0', label: 'My top set, rated Fire' });
+  });
+
+  it('shows how many of the crew agreed', () => {
+    const crew = { id: 'c1', name: 'Squad', memberCount: 5, photoAlbumUrl: null };
+    expect(foldsOf('crew', { planned: [planned({ setId: 'a', crewAlso: 3 })], crew })).toEqual([{ rows: [{ name: 'A', line: 'Main · Sat', end: '4 of 5' }] }]);
+  });
+});
+
 describe('selectSetsToRate', () => {
   // 2026-04-25 09:00 UTC is 02:00 PDT on the morning of day 1 (Apr 25).
   const nowMs = Date.UTC(2026, 3, 25, 9, 0);
@@ -464,6 +551,12 @@ describe('added caught sets (caughtExtra)', () => {
   it('adds hours and stages from added sets', () => {
     const s = summarizePlan([planned({ setId: 'a', caught: true })], [extra({ setId: 'x' })]);
     expect(s).toMatchObject({ planned: 1, hours: 3, stages: 2 });
+  });
+
+  it('gives the days of a picked set and an added set their own hours', () => {
+    const festival = { days: [{ dayIndex: 0, date: '2026-04-25', label: 'Saturday' }, { dayIndex: 1, date: '2026-04-26', label: 'Sunday' }] };
+    const cards = buildWrapCards(wrap({ festival: { ...wrap({}).festival, ...festival }, planned: [planned({ setId: 'a', dayIndex: 0, caught: true })], caughtExtra: [extra({ setId: 'x' })] }));
+    expect(cards.find((c) => c.kind === 'summary')!.folds!.map((f) => [f.title, f.note])).toEqual([['Saturday', '1 hour'], ['Sunday', '2 hours']]);
   });
 
   it('keeps every existing result when called with one argument', () => {

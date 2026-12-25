@@ -4,7 +4,6 @@ import { Suspense, type ComponentType, type ReactElement } from 'react';
 import { useAuthStore } from '@festie/shared';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { Loader } from 'lucide-react';
 import AppShell from './components/layout/AppShell';
 import GuestFooter from './components/layout/GuestFooter';
 import RouteErrorBoundary from './components/layout/RouteErrorBoundary';
@@ -14,6 +13,7 @@ import { pageStayed, watchLeaving } from './lib/pageLeaving';
 import { authReady, isAuthenticated, isAdmin, redirectIfSignedIn } from './routes/auth-guard';
 import { parseAdminSearch } from './components/admin/useAdminSearch';
 import SkeletonBlock, { SkeletonGroup } from './components/ui/Skeleton';
+import WavingFlag from './components/ui/WavingFlag';
 import CardsSkeleton from './components/ui/skeletons/CardsSkeleton';
 import TimelineSkeleton from './components/ui/skeletons/TimelineSkeleton';
 import FestivalModeSkeleton from './components/ui/skeletons/FestivalModeSkeleton';
@@ -110,7 +110,7 @@ const loadNotFound = () => import('./routes/not-found');
 // a layout-matched skeleton isn't worth the bytes. Main-tab routes below get
 // dedicated skeletons keyed to their real layout; single-column pages and the
 // map get the two small fallbacks after it.
-// Centered spinner, the same shape as AppShell's RouteFallback, so a sign-in form never opens on a left-aligned card grid.
+// Centered waving flag, the same shape as AppShell's RouteFallback, so a sign-in form never opens on a left-aligned card grid.
 const MinimalFallback = () => (
   <div
     className="flex flex-1 items-center justify-center w-full min-h-[40vh] py-10"
@@ -118,15 +118,14 @@ const MinimalFallback = () => (
     role="status"
     aria-live="polite"
   >
-    <Loader className="w-8 h-8 animate-spin text-accent-aqua motion-reduce:animate-none" aria-hidden="true" />
+    <WavingFlag />
     <span className="sr-only">Loading…</span>
   </div>
 );
 
-// A phone's sign-in <main> holds the form and the guest footer, and the breathing circle behind them is centred on it. A
-// fallback shorter than the page resizes <main> on the swap and the circle jumps, so the register fallback holds the
-// page's height (1243 px form + 76 px footer, measured at 412 px wide) and parks the spinner where the brand lands.
-// From lg the page is centred in the viewport, so the fallback keeps the centred spinner.
+// A phone's sign-in <main> holds the form and the guest footer. A fallback shorter than the page resizes <main> on the
+// swap, so the register fallback holds the page's height (1243 px form + 76 px footer, measured at 412 px wide) and
+// parks the flag where the brand lands. From lg the page is centred in the viewport, so the fallback centres the flag.
 const RegisterFallback = () => (
   <div
     className="flex flex-1 items-start justify-center w-full min-h-[1319px] lg:items-center lg:min-h-[40vh]"
@@ -134,7 +133,7 @@ const RegisterFallback = () => (
     role="status"
     aria-live="polite"
   >
-    <Loader className="w-8 h-8 animate-spin text-accent-aqua motion-reduce:animate-none" aria-hidden="true" />
+    <WavingFlag />
     <span className="sr-only">Loading…</span>
   </div>
 );
