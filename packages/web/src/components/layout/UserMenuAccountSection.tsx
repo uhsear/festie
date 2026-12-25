@@ -1,8 +1,11 @@
-import React from 'react';
-import { useNavigate } from '@tanstack/react-router';
-import { COPY, SUPPORT_URL_PAYPAL } from '@festie/shared/constants';
+import { CalendarClock, Coffee, Download, LifeBuoy, LogOut, Settings, ShieldCheck, Sun } from 'lucide-react';
+import { useNavigate, type NavigateOptions } from '@tanstack/react-router';
+import { COPY, GUEST_LEGAL_COPY, SUPPORT_URL_PAYPAL } from '@festie/shared/constants';
 import { ACCOUNT_FIRST_LOAD_COPY } from '@festie/shared/constants/accountFirstLoadCopy';
-import Button from '../ui/Button';
+import { DATA_COPY } from '@festie/shared/constants/privacyCopy';
+import { useUIStore } from '@festie/shared/stores/uiStore';
+import MenuRow from '../ui/MenuRow';
+import Switch from '../ui/Switch';
 
 interface UserMenuAccountSectionProps {
   user: { isAdmin?: boolean; organizations?: ReadonlyArray<unknown> };
@@ -12,65 +15,31 @@ interface UserMenuAccountSectionProps {
 
 export default function UserMenuAccountSection({ user, onClose, onLogout }: UserMenuAccountSectionProps) {
   const navigate = useNavigate();
+  const light = useUIStore((s) => s.theme === 'daylight');
+  const setTheme = useUIStore((s) => s.setTheme);
+
+  const go = (options: NavigateOptions) => () => {
+    onClose();
+    void navigate(options);
+  };
 
   return (
-    <section
-      className="pt-3 mt-3 border-t border-border first-of-type:pt-0 first-of-type:mt-0 first-of-type:border-t-0"
-      data-testid="account-section"
-    >
-      <div className="flex flex-col gap-[var(--space-3)]">
-        {/* Desktop hides the bottom nav, so this is the way to /account at lg+. */}
-        <Button
-          variant="secondary"
-          size="sm"
-          type="button"
-          data-testid="user-menu-account-link"
-          onClick={() => {
-            onClose();
-            navigate({ to: '/account' });
-          }}
-        >
-          Account settings
-        </Button>
-        {!!user.organizations?.length && (
-          <Button
-            variant="secondary"
-            size="sm"
-            type="button"
-            data-testid="user-menu-manage-link"
-            onClick={() => {
-              onClose();
-              navigate({ to: '/manage' });
-            }}
-          >
-            Manage your festivals
-          </Button>
-        )}
-        {user.isAdmin && (
-          <Button
-            variant="secondary"
-            size="sm"
-            type="button"
-            onClick={() => {
-              onClose();
-              navigate({ to: '/admin' });
-            }}
-          >
-            Admin
-          </Button>
-        )}
-        <Button variant="ghost" size="sm" type="button" onClick={onLogout}>
-          {COPY.auth.signOut}
-        </Button>
-        <a
-          href={SUPPORT_URL_PAYPAL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="type-caption text-center text-text-muted no-underline hover:text-accent-aqua focus-visible:outline-2 focus-visible:outline-accent-aqua"
-        >
-          {ACCOUNT_FIRST_LOAD_COPY.supportFestie}
-        </a>
-      </div>
+    <section className="flex flex-col" data-testid="account-section">
+      {/* Desktop hides the bottom nav, so this is the way to /account at lg+. */}
+      <MenuRow icon={Settings} label="Account settings" opens onClick={go({ to: '/account' })} data-testid="user-menu-account-link" />
+      {!!user.organizations?.length && (
+        <MenuRow icon={CalendarClock} label="Manage your festivals" opens onClick={go({ to: '/manage' })} data-testid="user-menu-manage-link" />
+      )}
+      <MenuRow
+        icon={Sun}
+        label="Light mode"
+        end={(labelId) => <Switch checked={light} onChange={(on) => setTheme(on ? 'daylight' : 'stage')} labelledBy={labelId} />}
+      />
+      {user.isAdmin && <MenuRow icon={ShieldCheck} label="Admin" opens onClick={go({ to: '/admin' })} />}
+      <MenuRow icon={LifeBuoy} label={GUEST_LEGAL_COPY.help} opens onClick={go({ to: '/account', hash: 'help' })} />
+      <MenuRow icon={Coffee} label={ACCOUNT_FIRST_LOAD_COPY.supportFestie} opens href={SUPPORT_URL_PAYPAL} />
+      <MenuRow icon={Download} label={DATA_COPY.title} opens onClick={go({ to: '/account', hash: 'offline' })} />
+      <MenuRow icon={LogOut} label={COPY.auth.signOut} onClick={onLogout} />
     </section>
   );
 }

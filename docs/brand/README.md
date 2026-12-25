@@ -105,7 +105,7 @@ The mark carries no exception to the product rule that the danger colour means d
 
 1. **Name** in the web header, on server pages, on the share images and posters (`PosterLockup`) and in the
    email header. The web header's cap height is 14 to 16 px.
-   Below 390 px the Now & Next button drops its label, so the signed-in header keeps the whole name.
+   Now & Next drops its label below 360 px, and below 390 px beside "Sign in", so the header keeps the whole name.
 2. **Display name** on the sign-in screens and the invite pages. At large text, the mobile sign-in screens
    show the one-line name, so the form keeps its room.
 3. **Mark alone** where no name is shown: an error state, a square slot, a loading screen and the app icons.

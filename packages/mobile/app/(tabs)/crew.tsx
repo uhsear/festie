@@ -746,6 +746,7 @@ function CrewScreen() {
     <View style={styles.screen} testID="crew-screen">
       <ScreenHeader
         title={crew.name}
+        largeTitle
         subtitle={headerSubtitle}
         onTitlePress={() => {
           setSwitcherMode('list');
