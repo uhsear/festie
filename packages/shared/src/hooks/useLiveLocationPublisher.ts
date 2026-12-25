@@ -23,7 +23,7 @@
 import { useEffect } from 'react';
 import type { Socket } from '../services/socket';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
-import { shouldPublishLocation } from '../utils/liveLocation';
+import { shouldPublishLocation } from '../utils/liveShare';
 
 /** A single GPS fix as the injected watcher reports it. */
 export interface GeoFix {

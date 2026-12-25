@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { NAVIGATE_FALLBACK_DENYLIST, SHARED_SIDE_EFFECT_FREE } from '../chunking';
+import { LOADED_WITH_ENTRY, NAVIGATE_FALLBACK_DENYLIST, SHARED_SIDE_EFFECT_FREE } from '../chunking';
 
 const sharedSrc = path.resolve(__dirname, '../../shared/src');
 
@@ -66,6 +66,62 @@ describe('web chunking config', () => {
       }
     }
     expect(wrong).toEqual([]);
+  });
+
+  // The same rule for the day-of, location and account code. In each pair the first file is all the first load needs, and the
+  // second re-exports it and adds what only pages use.
+  const splitPairs = [
+    ['utils/nowNext', 'utils/dayOf'],
+    ['utils/haversine', 'utils/geo'],
+    ['utils/liveShare', 'utils/liveLocation'],
+    ['utils/crewFestival', 'utils/crewPlan'],
+    ['utils/meetingPointQueued', 'utils/meetingPointEdit'],
+    ['hooks/useActiveSos', 'hooks/useDayOf'],
+    ['hooks/useWrapUpBalance', 'hooks/useDayOf'],
+    ['../../web/src/lib/savedCrewData', '../../web/src/lib/queryPersist'],
+  ] as const;
+  const importsOf = (file: string) =>
+    [...readFileSync(file, 'utf8').matchAll(/^(?:import|export) (?!type )(?:[^;]*? from )?'([^']+)'/gm)].map((m) => m[1]!);
+
+  it('keeps the page-only half of a split module out of the first-load files', () => {
+    const pageOnly = new Set([...splitPairs.map(([, page]) => path.basename(page)), 'meetingTime', 'crewStatus', 'crewFaces']);
+    const firstLoad = [
+      ...splitPairs.map(([first]) => first),
+      'stores/crewStore',
+      'stores/festivalDataStore',
+      'hooks/useActiveCrew',
+      'hooks/useFestivalReadOnly',
+      'hooks/useLiveLocationPublisher',
+      'hooks/useSosSeenAck',
+      'hooks/useUrgentBanner',
+      'utils/scheduleFormat',
+      '../../web/src/hooks/useCrewQuerySink',
+    ].map((m) => path.join(sharedSrc, `${m}.ts`));
+    const wrong = [...firstLoad, path.resolve(__dirname, 'main.tsx')].flatMap((file) =>
+      importsOf(file)
+        .filter((from) => pageOnly.has(path.basename(from)))
+        .map((from) => `${path.basename(file)}: ${from}`),
+    );
+    expect(wrong).toEqual([]);
+    for (const [first, page] of splitPairs) {
+      expect(importsOf(path.join(sharedSrc, `${page}.ts`)).map((from) => path.basename(from)), page).toContain(path.basename(first));
+    }
+  });
+
+  // A first-load file re-exports these. If one imported first-load code, rolldown would split the entry into more files.
+  it('keeps the page-only copy files free of imports', () => {
+    for (const leaf of ['pageCopy', 'planCopy', 'accountMessages']) {
+      expect(importsOf(path.join(sharedSrc, `constants/${leaf}.ts`)), leaf).toEqual([]);
+    }
+  });
+
+  it('leaves out of the preload lists only the chunks that the entry imports', () => {
+    for (const name of ['festie-shared', 'react-core', 'router', 'data', 'ui-motion', 'icons', 'rolldown-runtime', 'preload-helper']) {
+      expect(LOADED_WITH_ENTRY.test(`assets/${name}-DAQ_9x-1.js`), name).toBe(true);
+    }
+    for (const file of ['assets/cards-D6MJPucA.js', 'assets/useDayOf-D6MJPucA.js', 'assets/index-SUbpHWeX.css', 'assets/maplibre-gl-shared-D6MJPucA.js']) {
+      expect(LOADED_WITH_ENTRY.test(file), file).toBe(false);
+    }
   });
 
   it('leaves server-owned paths to the network, including the Discord bot links', () => {
