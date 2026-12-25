@@ -36,8 +36,8 @@ export interface SplitPlan {
 export interface SplitContext {
   b2bSeparator?: string;
   timeZone?: string;
-  /** The clock. Every screen passes it: without it the plan can name a leaving time that has passed. */
-  nowMs?: number;
+  /** The clock: without it the plan could name a leaving time that has passed. */
+  nowMs: number;
   stageName: (stageId: string) => string;
 }
 
@@ -75,8 +75,8 @@ export function buildSplitPlan(group: ConflictGroup, ctx: SplitContext): SplitPl
   const walkMs = (walk ?? 0) * 60000;
   const keepLater = group.recommendedKeepId === b.set.id;
   const plannedMs = keepLater ? b.startMs - walkMs : a.endMs;
-  const late = ctx.nowMs !== undefined && ctx.nowMs >= plannedMs;
-  const leaveAtMs = late ? ctx.nowMs! : plannedMs;
+  const late = ctx.nowMs >= plannedMs;
+  const leaveAtMs = late ? ctx.nowMs : plannedMs;
   const nameA = artistDisplayName(a.set, ctx.b2bSeparator);
   const nameB = artistDisplayName(b.set, ctx.b2bSeparator);
   const stageB = ctx.stageName(b.set.stageId);
@@ -128,7 +128,7 @@ export function savedSplitPlan(
   ctx: SplitContext,
 ): string | null {
   const saved = findSplitPlanLine(group, notes, ctx.b2bSeparator)?.slice(SPLIT_PLAN_PREFIX.length) ?? null;
-  if (saved === null || ctx.nowMs === undefined) return saved;
+  if (saved === null) return null;
   const leaveAtMs = group.picks[1]!.startMs - (group.pairs[0]?.walkMinutes ?? 0) * 60000;
   const inTime = !saved.includes('leave at ') || saved.includes(`leave at ${fmtZonedClock(leaveAtMs, ctx.timeZone)} `);
   return ctx.nowMs < leaveAtMs && inTime ? saved : (buildSplitPlan(group, ctx)?.sentence ?? null);
