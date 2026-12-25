@@ -173,4 +173,10 @@ describe('signOutConfirm', () => {
     expect(COPY.auth.signOutConfirm(1)).toBe(`${plain} 1 unsent change will be lost.`);
     expect(COPY.auth.signOutConfirm(3)).toBe(`${plain} 3 unsent changes will be lost.`);
   });
+
+  it('warns that a check-in timer goes on after sign-out', () => {
+    const warning = "Your check-in timer keeps running after you sign out. If you don't check in on time, your crew gets an SOS.";
+    expect(COPY.auth.signOutConfirm(0, true)).toBe(`Are you sure you want to sign out? ${warning}`);
+    expect(COPY.auth.signOutConfirm(1, true)).toBe(`Are you sure you want to sign out? 1 unsent change will be lost. ${warning}`);
+  });
 });

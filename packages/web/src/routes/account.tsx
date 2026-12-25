@@ -25,7 +25,7 @@ import DataExportSection from '../components/account/DataExportSection';
 import DangerZone from '../components/account/DangerZone';
 import LowPowerToggle from '../components/features/LowPowerToggle';
 import OfflineReadinessCard from '../components/features/OfflineReadinessCard';
-import ConfirmDialog from '../components/ui/ConfirmDialog';
+import SignOutDialog from '../components/layout/SignOutDialog';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { unregisterPushOnSignOut } from '../hooks/usePushNotifications';
 
@@ -79,7 +79,6 @@ function AccountPageInner() {
   const [mountAll, setMountAll] = useState(false);
   const offlineMode = useUIStore((s) => s.offlineMode);
   const festival = useFestivalStore((s) => s.currentFestival);
-  const unsent = useUIStore((s) => s.pendingSync + s.failedSync.length);
 
   useEffect(() => {
     // Keep the hash so /delete-account's link lands on the danger zone after sign-in.
@@ -200,15 +199,7 @@ function AccountPageInner() {
           <LogOut className="w-5 h-5 shrink-0" aria-hidden="true" />
           {COPY.auth.signOut}
         </button>
-        <ConfirmDialog
-          open={confirmSignOut}
-          onOpenChange={setConfirmSignOut}
-          title={COPY.auth.signOut}
-          description={COPY.auth.signOutConfirm(unsent)}
-          confirmLabel={COPY.auth.signOut}
-          destructive
-          onConfirm={handleSignOut}
-        />
+        <SignOutDialog open={confirmSignOut} onOpenChange={setConfirmSignOut} onSignOut={handleSignOut} />
       </>
     ),
     danger: <DangerZone />,

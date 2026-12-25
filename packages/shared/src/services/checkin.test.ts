@@ -1,6 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { checkinErrorMessage, markSosSeen } from './checkin';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
+import { checkinErrorMessage, endCheckins, getCheckin, markSosSeen, runningCheckins, startCheckin } from './checkin';
 import { api, ApiClientError } from './api';
+import { CHECKIN_COPY } from '../constants';
+import { useAuthStore } from '../stores/authStore';
+import { useCrewStore } from '../stores/crewStore';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 
 vi.mock('./api', async (orig) => ({
@@ -51,5 +54,92 @@ describe('markSosSeen', () => {
     await markSosSeen('c1', 'u1');
     expect(api.post).toHaveBeenCalledWith('/crews/c1/sos/seen', { raiserId: 'u1' });
     expect(useLiveLocationStore.getState().sosByUser['u1']!.seenBy).toEqual([{ userId: 'u2', username: 'Sam' }]);
+  });
+});
+
+describe('a sign-out while check-in timers run', () => {
+  const noSignal = () => new ApiClientError('x', 0, undefined, undefined, true);
+  const timer = (inMs = 15 * 60_000) => ({ dueAt: new Date(Date.now() + inMs).toISOString(), minutes: 15 });
+  /** What the server answers for each crew. */
+  const serve = (timers: Record<string, unknown>) =>
+    vi.mocked(api.get).mockImplementation(async (url: string) => ({ checkin: timers[url.split('/')[2]!] ?? null }) as never);
+  let person = 0;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(api.get).mockReset();
+    vi.mocked(api.post).mockReset();
+    useAuthStore.setState({ user: { id: `me${++person}` } as never });
+    useCrewStore.setState({ crews: [{ id: 'c1' }, { id: 'c2' }] as never, activeCrew: { id: 'c1' } as never });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    useAuthStore.setState({ user: null });
+    useCrewStore.setState({ crews: [], activeCrew: null });
+  });
+
+  it('finds the timers of every crew, not only the open one, and asks once for each', async () => {
+    serve({ c2: timer() });
+    await expect(runningCheckins()).resolves.toEqual(['c2']);
+    expect(vi.mocked(api.get).mock.calls.map(([url]) => url)).toEqual(['/crews/c1/checkin', '/crews/c2/checkin']);
+  });
+
+  it('asks nothing without a crew', async () => {
+    useCrewStore.setState({ crews: [], activeCrew: null });
+    await expect(runningCheckins()).resolves.toEqual([]);
+    expect(api.get).not.toHaveBeenCalled();
+  });
+
+  it('without an answer in time, warns about a timer that this phone started', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce(timer() as never);
+    await startCheckin('c1', { minutes: 15 });
+    vi.mocked(api.get).mockImplementation(() => new Promise(() => {}));
+    const found = runningCheckins();
+    await vi.advanceTimersByTimeAsync(1_500);
+    await expect(found).resolves.toEqual(['c1']);
+    // The next person on this phone gets no warning about it.
+    useAuthStore.setState({ user: { id: 'other' } as never });
+    const theirs = runningCheckins();
+    await vi.advanceTimersByTimeAsync(1_500);
+    await expect(theirs).resolves.toEqual([]);
+  });
+
+  it('forgets a remembered timer that ran out, or that the server no longer has', async () => {
+    serve({ c1: timer(60_000), c2: timer() });
+    await expect(runningCheckins()).resolves.toEqual(['c1', 'c2']);
+    vi.mocked(api.get).mockRejectedValue(noSignal());
+    await vi.advanceTimersByTimeAsync(60_000);
+    await expect(runningCheckins()).resolves.toEqual(['c2']);
+    serve({});
+    await getCheckin('c2');
+    await expect(runningCheckins()).resolves.toEqual([]);
+  });
+
+  it('ends each timer, and says nothing when that worked', async () => {
+    serve({ c1: timer(), c2: timer() });
+    const crews = await runningCheckins();
+    vi.mocked(api.post).mockResolvedValue({ cleared: true } as never);
+    await expect(endCheckins(crews)).resolves.toBeNull();
+    expect(vi.mocked(api.post).mock.calls.map(([url]) => url)).toEqual(['/crews/c1/checkin/done', '/crews/c2/checkin/done']);
+  });
+
+  it('says why a timer could not be ended, and a second try leaves out the one that was', async () => {
+    serve({ c1: timer(), c2: timer() });
+    const crews = await runningCheckins();
+    vi.mocked(api.post).mockImplementation(async (url: string) => {
+      if (url.includes('/c2/')) throw noSignal();
+      return { cleared: true } as never;
+    });
+    await expect(endCheckins(crews)).resolves.toBe(checkinErrorMessage(noSignal(), 'done'));
+    vi.mocked(api.post).mockClear().mockResolvedValue({ cleared: true } as never);
+    await expect(endCheckins(crews)).resolves.toBeNull();
+    expect(vi.mocked(api.post).mock.calls.map(([url]) => url)).toEqual(['/crews/c2/checkin/done']);
+  });
+
+  it('says so when the timer had already ended, because the crew then got an SOS', async () => {
+    serve({ c1: timer() });
+    const crews = await runningCheckins();
+    vi.mocked(api.post).mockResolvedValue({ cleared: false } as never);
+    await expect(endCheckins(crews)).resolves.toBe(CHECKIN_COPY.ended);
   });
 });
