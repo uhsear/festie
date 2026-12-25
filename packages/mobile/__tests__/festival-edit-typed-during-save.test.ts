@@ -67,7 +67,7 @@ async function editor({ manage = false, device = new Map<string, string>() } = {
   const backupCache = { current: new Map<string, string>() };
   const state: Row = {
     form: { stages: [], days: [] }, original: null, touched: false, updatedAt: null, expandedDays: new Set(), banner: null,
-    keptKind: null, theirVersion: null,
+    keptKind: null, theirVersion: null, artistDrafts: {},
   };
   const set = (key: string) => (next: unknown) => {
     state[key] = typeof next === 'function' ? next(state[key]) : next;
@@ -83,6 +83,7 @@ async function editor({ manage = false, device = new Map<string, string>() } = {
     artistOrigins: { current: {} },
     allowLeave: { current: false },
     blockedAction: { current: null },
+    askedClashes: { current: '' },
   };
   /** One call is one render: the handlers it returns close over the state of that moment. */
   const screen = () => {
@@ -104,7 +105,7 @@ async function editor({ manage = false, device = new Map<string, string>() } = {
       },
       AsyncStorage: { getItem: async (k: string) => device.get(k) ?? null },
       useEffect: (effect: () => void) => { if (mounting) effect(); },
-      setKeptKind: set('keptKind'), setTheirVersion: set('theirVersion'),
+      setKeptKind: set('keptKind'), setTheirVersion: set('theirVersion'), setArtistDrafts: set('artistDrafts'),
       getSetEngagement: vi.fn(async () => ({})), scrollToField: vi.fn(), goBack: vi.fn(), navigation: {},
       setForm: set('form'), setOriginal: set('original'), setTouched: set('touched'), setUpdatedAt: set('updatedAt'),
       setExpandedDays: set('expandedDays'), setBanner: set('banner'), setFormError: (text: string | null) => set('banner')(text && { text }),
@@ -275,7 +276,7 @@ describe('a phone save that the server refuses because someone else saved first'
     await e.screen().handleSave();
     expect(e.state.keptKind).toBe('stale');
     expect((e.state.banner as { text: string }).text).toBe(
-      `Someone saved this festival. Your changes are still in the form. Reload, then make your change again. ${MANAGE_EDIT_COPY.staleHint}`,
+      `Someone saved this festival. Your changes are still in the form. ${MANAGE_EDIT_COPY.staleHint}`,
     );
     expect(e.form().location).toBe('There');
 
@@ -332,6 +333,41 @@ describe('a phone save that the server refuses because someone else saved first'
       const { e, device, kept } = await typeAgain();
       e.screen().discardAndLeave();
       expect([...device]).toEqual(kept);
+    });
+
+    it.each([['an admin', false], ['an organizer', true]])('asks %s again, with the new list, when a field typed since would be replaced too', async (_, manage) => {
+      const { e, device } = await typeAgain(manage);
+      const day = e.form().days[0]!.id;
+      e.type({ location: 'Typed' });
+      e.screen().restoreEdits();
+      expect(e.state.theirVersion).toEqual(['Location: theirs "Typed", yours "There".']);
+      // A new value in a field that is already on the list.
+      const offer = e.state.banner;
+      e.type({ location: 'Typed later' });
+      e.screen().restoreEdits();
+      expect(e.state.theirVersion).toEqual(['Location: theirs "Typed later", yours "There".']);
+      expect(e.form().location).toBe('Typed later');
+      // A fresh notice object scrolls to the new list and speaks the offer again (useNoticeScroll).
+      expect(e.state.banner).toEqual(offer);
+      expect(e.state.banner).not.toBe(offer);
+      // A field that was not on the list.
+      e.type({ name: 'Typed' });
+      e.screen().restoreEdits();
+      expect(e.state.theirVersion).toEqual(['Name: theirs "Typed", yours "Mine".', 'Location: theirs "Typed later", yours "There".']);
+      expect(e.form().name).toBe('Typed');
+      // A field that the kept edits do not hold stays, so it is no reason to ask again.
+      e.screen().updateForm((f) => editState.setSetField(f, day, 's1', 'startTime', '20:30'));
+      e.screen().restoreEdits();
+      expect(e.form()).toMatchObject({ name: 'Mine', location: 'There', days: [{ sets: [{ startTime: '20:30' }] }] });
+      expect(device.size).toBe(0);
+    });
+
+    it('shows the restored artist names, not the ones typed before', async () => {
+      const { e } = await typeAgain();
+      e.state.artistDrafts = { 'day:s1': ['Typed'] };
+      e.screen().restoreEdits();
+      expect(e.state.keptKind).toBeNull();
+      expect(e.state.artistDrafts).toEqual({});
     });
   });
 
