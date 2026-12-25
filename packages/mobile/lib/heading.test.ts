@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alignHeading, attitudeFacing, chase, headingSource, initHeading, loseCompass, readHeading, readTrueHeading, stepCompass, stepCourse, stepFacing, stepField,
+  alignHeading, attitudeFacing, chase, dropFutureHand, headingSource, initHeading, loseCompass, readHeading, readTrueHeading, stepCompass, stepCourse, stepFacing, stepField,
   stepWalk, wrap180, wrap360, type HeadingState,
 } from './heading';
 
@@ -199,6 +199,19 @@ describe('when the arrow may look sure', () => {
     s = run(s, 10_020, 21_000, () => 0);
     expect(readHeading(run(s, 21_020, 22_000, () => 0, () => 140), 22_000)!.errDeg).toBeGreaterThan(30);
   });
+  it('takes the middle of the sway out of a walk before it compares the course', () => {
+    // The phone swings 12 degrees to each side once a second, and each fix comes at the same end of the swing.
+    const facing = (t: number) => 12 * Math.cos((2 * Math.PI * t) / 1000);
+    let s = initHeading(false);
+    for (let t = 1000; t <= 10_000; t += 1000) s = stepCourse(run(s, t - 980, t, facing), walkEast, t);
+    near(s.course!, 90, 3);
+  });
+  it('learns north again when the clock was set back in the middle of a turn', () => {
+    const s = run(initHeading(false), 1000, 6000, () => 10, () => 100);
+    const after = stepFacing(s, { deg: 50, usable: true }, 5500);
+    expect(after).toMatchObject({ rel: 50, relSlow: 50, relAt: 5500, rate: 0, compass: null });
+    near(readHeading(run(after, 5520, 5700, () => 50, () => 140), 5700)!.deg, 140);
+  });
   it('gives a course from the future no weight of its own, after the clock was set back', () => {
     let s = initHeading(true);
     for (let i = 1; i <= 4; i++) s = stepCourse(run(s, 60_000 + i * 1000, 60_980 + i * 1000, () => 90, () => 0), walkEast, 60_990 + i * 1000);
@@ -249,6 +262,15 @@ describe('"Face it and tap"', () => {
     s = stepFacing(s, { deg: 40, usable: true }, 2020);
     near(readHeading(s, 2020)!.deg, 230);
     expect(readHeading(run(s, 2040, 182_100, () => 40), 182_100)).toBeNull();
+  });
+
+  it('ends when the clock was set back, because nobody knows how old the answer is', () => {
+    const s = alignHeading(run(initHeading(false), 1000, 200_000, () => 10), 200, 200_000);
+    expect(readHeading(s, 20_000)).toBeNull();
+    expect(headingSource(s, 20_000)).toBe('none');
+    // Without this the answer would be back when the clock is.
+    expect(dropFutureHand(s, 20_000).hand).toBeNull();
+    expect(dropFutureHand(s, 200_000)).toBe(s);
   });
 
   it('does nothing while the phone faces down', () => {

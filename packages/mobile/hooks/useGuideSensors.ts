@@ -18,7 +18,7 @@ import { useFestivalModeStore } from '@festie/shared/stores';
 import { haversineDistance, type Coord } from '@festie/shared/utils';
 import { acceptFix, DEAD_FIX_MS, guidePower, NEAR_POWER_M, OLD_FIX_MS, type GuidePower, type Phase } from '@festie/shared/utils/guide';
 import {
-  alignHeading, attitudeFacing, chase, headingSource, initHeading, loseCompass, readHeading, stepCompass, stepCourse, stepFacing, stepField,
+  alignHeading, attitudeFacing, chase, dropFutureHand, headingSource, initHeading, loseCompass, readHeading, stepCompass, stepCourse, stepFacing, stepField,
   stepWalk, wrap180, wrap360, type Attitude, type CompassReading, type CourseFix, type Heading, type HeadingSource, type HeadingState,
 } from '../lib/heading';
 import { appStateAction, canAttachWatch, foregroundPermission } from '../lib/mapGps';
@@ -38,6 +38,8 @@ const FIELD_MS = 200;
 /** A turn this large means that somebody uses the phone. */
 const TURN_DEG = 15;
 const WALK_M_PER_S = 0.5;
+/** This many fixes show how far the clock of the phone is from the GPS time. So a clock that changes is noticed soon. */
+const CLOCK_FIXES = 5;
 /** An older fix says nothing about the way the user walks now. */
 const COURSE_FRESH_MS = 3_000;
 
@@ -134,10 +136,10 @@ async function readGate(mayAsk: () => boolean): Promise<Gate> {
   }
 }
 
-/** Null for a fix without a usable accuracy or position. */
-function toFix({ coords, timestamp }: Location.LocationObject): GuideFix | null {
+/** Null for a fix without a usable accuracy or position. `clockMs`: how far the clock of the phone is ahead of the GPS time. */
+function toFix({ coords, timestamp }: Location.LocationObject, clockMs: number): GuideFix | null {
   const { latitude, longitude, accuracy, speed, heading } = coords;
-  const t = Math.min(timestamp, Date.now());
+  const t = Math.min(timestamp + clockMs, Date.now());
   if (accuracy === null || !acceptFix(null, { coord: { latitude, longitude }, accuracyM: accuracy, t })) return null;
   const known = (v: number | null) => (v !== null && v >= 0 ? v : null);
   return { coord: { latitude, longitude }, accuracyM: accuracy, t, speed: known(speed), course: known(heading) };
@@ -159,6 +161,8 @@ function useLocation(running: boolean, power: GuidePower | null) {
   const failedRef = useRef(false);
   const lastRef = useRef<GuideFix | null>(null);
   const heardAtRef = useRef(0);
+  /** How old the last live fixes were when they came. */
+  const agesRef = useRef<number[]>([]);
 
   // Permission and the location switch: at each start, and again while the GPS is silent, because both can go away.
   useEffect(() => {
@@ -199,10 +203,12 @@ function useLocation(running: boolean, power: GuidePower | null) {
   useEffect(() => {
     if (!watching) return;
     let live = true;
+    let first = true;
     let sub: Location.LocationSubscription | null = null;
     failedRef.current = false;
     const take = (pos: Location.LocationObject | null) => {
-      const next = live && pos ? toFix(pos) : null;
+      const ages = agesRef.current;
+      const next = live && pos ? toFix(pos, ages.length > 0 ? Math.min(...ages) : 0) : null;
       if (!next || !isNewer(lastRef.current, next)) return;
       lastRef.current = next;
       setFix(next);
@@ -220,6 +226,9 @@ function useLocation(running: boolean, power: GuidePower | null) {
       { accuracy, timeInterval, distanceInterval: 0, mayShowUserSettingsDialog: false },
       (pos) => {
         heardAtRef.current = Date.now();
+        // A live fix is new, so an age that all of them have is an error of the clock. The first can be a kept, old one.
+        if (!first) agesRef.current = [...agesRef.current, Date.now() - pos.timestamp].slice(-CLOCK_FIXES);
+        first = false;
         take(pos);
       },
       fail,
@@ -283,7 +292,8 @@ const startCore = (s: HeadingState, startedAt: number): Core => {
 function begin(out: Out, absolute: boolean, t: number) {
   'worklet';
   const { declination } = out.core.value.s;
-  out.core.value = startCore({ ...initHeading(absolute), declination }, t);
+  // An absolute sensor needs it at once: Android is silent while the phone rests.
+  out.core.value = startCore({ ...initHeading(absolute), declination, compass: absolute ? (declination ?? 0) : null }, t);
   out.heading.value = null;
 }
 
@@ -340,7 +350,9 @@ function takeAttitude(out: Out, now: Attitude) {
 function takeFrame(out: Out, dtMs: number) {
   'worklet';
   const t = Date.now();
-  const target = readHeading(out.core.value.s, t);
+  const s = dropFutureHand(out.core.value.s, t);
+  out.core.value = { ...out.core.value, s };
+  const target = readHeading(s, t);
   const shown = out.heading.value;
   out.heading.value = target && { deg: chase(shown && shown.deg, target.deg, dtMs), errDeg: target.errDeg };
   show(out, target, t);
@@ -525,11 +537,11 @@ function useAwake(on: boolean, phase: Phase, fix: GuideFix | null): () => void {
   }, []);
   useEffect(() => {
     if (!fix) return;
-    // Without a speed (Android says 0 then), a walk is a move that the errors of the two fixes cannot explain.
+    // A slow walk through a crowd, or one without a speed (Android says 0 then), is a move that the errors of the two
+    // fixes cannot explain.
     const spot = spotRef.current;
-    const walks = fix.speed
-      ? fix.speed >= WALK_M_PER_S
-      : spot !== null && haversineDistance(spot.coord, fix.coord) > spot.accuracyM + fix.accuracyM;
+    const walks = (fix.speed ?? 0) >= WALK_M_PER_S
+      || (spot !== null && haversineDistance(spot.coord, fix.coord) > spot.accuracyM + fix.accuracyM);
     // The first fix of a cold GPS is so wide that it would hide the walk for minutes.
     if (!spot || walks || fix.accuracyM * 2 < spot.accuracyM) spotRef.current = fix;
     if (walks) movedAtRef.current = Math.max(movedAtRef.current, fix.t);

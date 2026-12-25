@@ -576,6 +576,65 @@ describe('position', () => {
     expect(guide.now.fix?.t).toBe(Date.now());
   });
 
+  describe('when the clock of the phone is not the GPS time', () => {
+    const ageOf = (guide: { now: Result }) => Date.now() - guide.now.fix!.t;
+    /** One fix a second, all of them new, from a phone whose clock is this far ahead. */
+    const live = async (seconds: number, aheadMs: number, o?: Record<string, unknown>) => {
+      for (let i = 0; i < seconds; i++) {
+        await wait(1_000);
+        await sendFix(o, aheadMs);
+      }
+    };
+
+    it.each([95_000, -95_000])('gives a new fix the time of now from the second one on: %d ms ahead', async (aheadMs) => {
+      const guide = await open();
+      await live(2, aheadMs);
+      expect(ageOf(guide)).toBe(0);
+      // And a fix that comes 6 s late is 6 s old.
+      await wait(10_000);
+      await sendFix({}, aheadMs + 6_000);
+      expect(ageOf(guide)).toBe(6_000);
+    });
+
+    it('learns the direction from the walk, and holds the screen for it', async () => {
+      await phone('android');
+      h.has = [];
+      const guide = await open();
+      await live(90, 95_000, { speed: 1.3, heading: 200 });
+      await hold(100, 0);
+      expect(guide.now.heading.value?.deg).toBeCloseTo(200);
+      expect(h.awake.size).toBe(1);
+    });
+
+    it('does not take the old fix that a watch can start with for a new one', async () => {
+      const guide = await open();
+      await sendFix({}, 60_000);
+      expect(ageOf(guide)).toBe(60_000);
+      guide.now.retry();
+      await wait(0);
+      await sendFix({}, 40_000);
+      expect(ageOf(guide)).toBe(40_000);
+    });
+
+    it('keeps what it learned when the watch starts again', async () => {
+      const guide = await open();
+      await live(3, 95_000);
+      await app('background');
+      await wait(1_000);
+      await app('active');
+      await sendFix({}, 95_000);
+      expect(ageOf(guide)).toBe(0);
+    });
+
+    it('notices within five fixes that the clock was set forward', async () => {
+      const guide = await open();
+      await live(10, 0);
+      vi.setSystemTime(Date.now() + 95_000);
+      await live(5, 95_000);
+      expect(ageOf(guide)).toBe(0);
+    });
+  });
+
   it('ignores a last known position that arrives after the app left', async () => {
     let found!: (v: unknown) => void;
     h.lastKnown = new Promise((r) => (found = r));
@@ -823,6 +882,76 @@ describe('facing', () => {
     expect(guide.now.heading.value).toBeNull();
   });
 
+  it('without a rotation sensor, a walk does not replace a compass that works', async () => {
+    await phone('android');
+    h.has = [4];
+    const guide = await open();
+    await hold(1_000, 0, { magHeading: 100 });
+    await sendFix({ speed: 1.3, heading: 200 });
+    await hold(1_000, 0);
+    expect(guide.now.heading.value?.deg).toBeCloseTo(100);
+    expect(guide.now.facing.source).toBe('compass');
+  });
+
+  it('without a rotation sensor, the answer by hand stays when the compass was silent, and turns with it', async () => {
+    await phone('android');
+    h.has = [4];
+    const guide = await open();
+    await hold(1_000, 0, { magHeading: 100 });
+    guide.now.faceIt(250);
+    await hold(3_000, 0);
+    await hold(3_000, 0, { magHeading: 120 });
+    expect(guide.now.heading.value?.deg).toBeCloseTo(270, 0);
+    expect(guide.now.facing.errDeg).toBeLessThanOrEqual(13);
+  });
+
+  it('without a rotation sensor, a clock that was set back ends the answer by hand for good', async () => {
+    await phone('android');
+    h.has = [4];
+    const guide = await open();
+    await hold(1_000, 0, { magHeading: 100 });
+    guide.now.faceIt(250);
+    await hold(3_000, 0);
+    expect(guide.now.heading.value?.deg).toBeCloseTo(250, 0);
+    vi.setSystemTime(Date.now() - 180_000);
+    await hold(3_000, 0);
+    expect(guide.now.heading.value?.deg).toBeCloseTo(100, 0);
+    expect(guide.now.facing.errDeg).toBeGreaterThanOrEqual(15);
+    // The clock is back at the time of the tap.
+    await wait(180_000);
+    await hold(3_000, 0);
+    expect(guide.now.heading.value?.deg).toBeCloseTo(100, 0);
+  });
+
+  it('Android: a phone at rest, where the compass sends nothing, still has a compass', async () => {
+    await phone('android');
+    const guide = await open();
+    await hold(8_000, 10);
+    expect(guide.now.facing).toMatchObject({ source: 'compass', hasCompass: true });
+  });
+
+  it('tells React a new level when nothing else changed', async () => {
+    const guide = await open();
+    await hold(1_000, 10, { magHeading: 100 });
+    guide.now.faceIt(100);
+    await hold(1_000, 10, { magHeading: 100 });
+    const before = guide.now.facing;
+    await hold(1_000, 10, { magHeading: 100, accuracy: 0 });
+    expect(guide.now.facing).toEqual({ ...before, level: 0 });
+  });
+
+  it('tells React a new source when nothing else changed', async () => {
+    const guide = await open();
+    await hold(400, 10);
+    const faceDown = { roll: rad(180) };
+    await hold(40, 10, undefined, faceDown);
+    const before = guide.now.facing;
+    expect(before).toMatchObject({ usable: false, source: 'none', level: 0 });
+    await hold(20, 10, { magHeading: 100, accuracy: 0 }, faceDown);
+    await hold(500, 10, undefined, faceDown);
+    expect(guide.now.facing).toEqual({ ...before, source: 'compass' });
+  });
+
   it('"Face it and tap" sets the direction by hand', async () => {
     const guide = await open();
     await hold(1_000, 10, { magHeading: 100, accuracy: 0 });
@@ -890,6 +1019,19 @@ describe('app in the background, or the screen off', () => {
     expect(guide.now.heading.value).toBeNull();
     await hold(200, 200, { magHeading: 100 });
     expect(guide.now.heading.value?.deg).toBeCloseTo(100);
+  });
+
+  it.each([
+    ['Android, before the compass speaks', 'android', undefined],
+    ['iPhone, while true north is unknown', 'ios', { magHeading: 40, trueHeading: -1 }],
+  ] as const)('keeps the declination: %s', async (_, os, compass) => {
+    await phone(os);
+    const guide = await open();
+    await hold(1_000, 40, { magHeading: 40, trueHeading: 33 });
+    await app('background');
+    await app('active');
+    await hold(200, 40, compass);
+    expect(guide.now.heading.value?.deg).toBeCloseTo(33);
   });
 
   it('forgets a position from before a long absence, and keeps a recent one', async () => {
@@ -1005,6 +1147,24 @@ describe('battery', () => {
       await sendFix({ speed, latitude: HERE.latitude + i * 1.2e-5 });
       expect(h.awake.size).toBe(1);
     }
+  });
+
+  it.each([0.3, 0.45])('holds it during a slow walk through a crowd: %d m/s', async (speed) => {
+    await open();
+    for (let i = 1; i <= 180; i++) {
+      await wait(1_000);
+      await sendFix({ speed, latitude: HERE.latitude + (i * speed) / 111_195 });
+      expect(h.awake.size).toBe(1);
+    }
+  });
+
+  it('lets it sleep when a phone at rest reports a small speed', async () => {
+    await open();
+    for (let i = 0; i < 70; i++) {
+      await wait(1_000);
+      await sendFix({ speed: 0.3, latitude: HERE.latitude + (i % 2) * 9e-5 });
+    }
+    expect(h.awake.size).toBe(0);
   });
 
   it('lets it sleep when the position only trembles within its error', async () => {

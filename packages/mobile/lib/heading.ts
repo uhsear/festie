@@ -288,10 +288,22 @@ function hasCourse(s: HeadingState, t: number): boolean {
   return s.course !== null && s.courseN >= COURSE_MIN_N && t - s.courseAt < COURSE_MAX_AGE_MS;
 }
 
+/** False also for an answer from the future, after the clock of the phone was set back: its age is not known. */
+function hasHand(s: HeadingState, t: number): boolean {
+  'worklet';
+  return s.hand !== null && t >= s.handAt && t - s.handAt < HAND_MS;
+}
+
+/** For a phone without a rotation sensor: stepFacing() does this for the others. Else the answer would come back later. */
+export function dropFutureHand(s: HeadingState, t: number): HeadingState {
+  'worklet';
+  return s.hand !== null && t < s.handAt ? { ...s, hand: null } : s;
+}
+
 export function headingSource(s: HeadingState, t: number): HeadingSource {
   'worklet';
   if (s.rel === null) return 'none';
-  if (s.compass !== null || (s.hand !== null && t - s.handAt < HAND_MS)) return 'compass';
+  if (s.compass !== null || hasHand(s, t)) return 'compass';
   return hasCourse(s, t) ? 'walk' : 'none';
 }
 
@@ -303,7 +315,7 @@ export function readHeading(s: HeadingState, t: number): Heading | null {
   'worklet';
   if (s.rel === null || !s.usable) return null;
   // The gyro drifts slowly, so the doubt grows until the hand's answer is no better than the compass.
-  if (s.hand !== null && t - s.handAt < HAND_MS) {
+  if (s.hand !== null && hasHand(s, t)) {
     return { deg: wrap360(s.rel + s.hand), errDeg: HAND_ERR + (t - s.handAt) / DRIFT_MS_PER_DEG };
   }
   // Android mixes the levels of the accelerometer and the compass, so its best level proves less.
