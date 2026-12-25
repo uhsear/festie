@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import type { CrewSectionStatus } from '@festie/shared/stores';
 import { makeStyles } from '../hooks/useTokens';
 import LoadErrorState from './LoadErrorState';
-import { Skeleton } from './Skeleton';
+import { Skeleton, SkeletonGroup } from './Skeleton';
 
 interface CrewSectionPlaceholderProps {
   status: CrewSectionStatus;
@@ -29,14 +29,22 @@ export default function CrewSectionPlaceholder({ status, noun, onRetry }: CrewSe
     );
   }
   return (
-    <View style={styles.rows} accessible accessibilityRole="progressbar" accessibilityLabel={`Loading ${noun}`}>
+    <SkeletonGroup accessible accessibilityRole="progressbar" accessibilityLabel={`Loading ${noun}`}>
       {[0, 1, 2].map((i) => (
-        <Skeleton key={i} height={56} card />
+        <View key={i} style={styles.row}>
+          <Skeleton width={40} height={40} radius={20} />
+          <View style={styles.words}>
+            <Skeleton width="46%" height={16} />
+            <Skeleton width="64%" height={14} />
+          </View>
+        </View>
       ))}
-    </View>
+    </SkeletonGroup>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  rows: { gap: t.spacing[2] },
+  // The size of a Row, so little moves when the list comes.
+  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: t.spacing[3] },
+  words: { flex: 1, gap: t.spacing[1] },
 }));
