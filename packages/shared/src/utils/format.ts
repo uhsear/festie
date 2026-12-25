@@ -234,17 +234,14 @@ export function pluralize(count: number, one: string, many = `${one}s`): string 
 
 
 /** An ISO timestamp as month and day ("Feb 5") in the device zone and locale; '' for an invalid date. `shortDate` in timeReleases.ts reads UTC, for festival days. */
-export function localShortDate(iso: string): string {
+export function localShortDate(iso: string, year?: 'numeric'): string {
   const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year });
 }
 
 /** Like localShortDate, with the year when it is not this year: "Dec 24", "Dec 24, 2025". */
 export function localDateWithYear(iso: string, now: Date = new Date()): string {
-  const date = new Date(Date.parse(iso));
-  if (Number.isNaN(date.getTime())) return '';
-  const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric';
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year });
+  return localShortDate(iso, new Date(iso).getFullYear() === now.getFullYear() ? undefined : 'numeric');
 }
 
 /** An ISO timestamp as date and clock time ("Dec 24, 7:58 PM") in the device zone and locale; '' for an invalid date. */
