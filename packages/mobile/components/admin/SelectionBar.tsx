@@ -39,6 +39,7 @@ export default function SelectionBar({ count, actionLabel, onAction, onAll, onCl
 
   const act = {
     label: actionLabel,
+    size: 'lg' as const,
     onPress: onAction,
     loading: busy,
     style: styles.button,
@@ -59,8 +60,8 @@ export default function SelectionBar({ count, actionLabel, onAction, onAll, onCl
       </View>
       {note ? <Text style={styles.note}>{note}</Text> : null}
       <View style={styles.actions}>
-        {tone === 'danger' ? <Button {...act} variant="dangerOutline" /> : <Button {...act} />}
-        {onAll ? <Button label="Select all" variant="utility" onPress={onAll} disabled={busy} style={styles.button} /> : null}
+        {tone === 'danger' ? <Button {...act} variant="quiet" tone="danger" /> : <Button {...act} />}
+        {onAll ? <Button label="Select all" variant="quiet" size="lg" onPress={onAll} disabled={busy} style={styles.button} /> : null}
       </View>
     </Animated.View>
   );
@@ -99,6 +100,5 @@ const useStyles = makeStyles((t) => ({
   button: {
     flexGrow: 1,
     flexBasis: 124,
-    minHeight: 52,
   },
 }));

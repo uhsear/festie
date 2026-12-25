@@ -3,7 +3,6 @@ import { View, Text, FlatList, useWindowDimensions } from 'react-native';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { fetchAdminUsers, mapErrorToUserMessage, type AdminUserRow } from '@festie/shared/services';
 import { maskEmail } from '@festie/shared/utils';
-import AppPressable from '../AppPressable';
 import Avatar from '../Avatar';
 import Button from '../Button';
 import SheetShell from '../SheetShell';
@@ -120,7 +119,7 @@ export default function UserPicker({
             {error}
           </Text>
           {searchFailed ? (
-            <Button label={RETRY_LABEL} variant="utility" loading={searching} onPress={() => setAttempt((n) => n + 1)} style={styles.start} />
+            <Button label={RETRY_LABEL} variant="quiet" loading={searching} onPress={() => setAttempt((n) => n + 1)} style={styles.start} />
           ) : null}
         </View>
       ) : null}
@@ -143,7 +142,7 @@ export default function UserPicker({
           searched !== null && !searching && !searchFailed ? (
             <View style={styles.errorBox}>
               <Text style={styles.hint}>{searched ? `No one called "${searched}"` : 'No users yet'}</Text>
-              {searched ? <Button label="Clear search" variant="utility" onPress={() => setQuery('')} style={styles.start} /> : null}
+              {searched ? <Button label="Clear search" variant="quiet" onPress={() => setQuery('')} style={styles.start} /> : null}
             </View>
           ) : undefined
         }
@@ -164,17 +163,15 @@ export default function UserPicker({
                 {isMember ? (
                   <Text style={styles.hint}>In this crew</Text>
                 ) : (
-                  <AppPressable
-                    style={[styles.addButton, addBlocked && styles.addDisabled]}
-                    disabled={addBlocked}
+                  <Button
+                    label="Add"
+                    variant="quiet"
+                    disabled={addBlocked && !adding}
+                    loading={adding}
+                    loadingLabel="Adding…"
                     onPress={() => void pick(user)}
-                    activeOpacity={0.7}
-                    accessibilityRole="button"
                     accessibilityLabel={`Add ${user.username}`}
-                    accessibilityState={{ disabled: addBlocked, busy: adding }}
-                  >
-                    <Text style={[styles.addLabel, addBlocked && styles.addDisabledLabel]}>{adding ? 'Adding…' : 'Add'}</Text>
-                  </AppPressable>
+                  />
                 )}
               </View>
             </View>
@@ -235,24 +232,5 @@ const useStyles = makeStyles((t) => ({
   error: {
     ...typeStyle('label', 400),
     color: t.colors.text.danger,
-  },
-  addButton: {
-    minHeight: 44,
-    minWidth: 64,
-    borderRadius: t.radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: t.spacing[4],
-    backgroundColor: t.colors.overlay[5],
-  },
-  addDisabled: {
-    backgroundColor: t.colors.bg.disabled,
-  },
-  addDisabledLabel: {
-    color: t.colors.text.disabled,
-  },
-  addLabel: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.primary,
   },
 }));

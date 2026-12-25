@@ -12,8 +12,4 @@ export const SEARCH_INPUT_CLASS = INPUT_CLASS;
 // Surface only: each caller adds its own padding.
 export const PANEL_CLASS = 'bg-bg-card border border-border-edge rounded-xl';
 
-export const smallButton = buttonClasses({
-  variant: 'ghost',
-  size: 'sm',
-  className: 'bg-[var(--color-overlay-5)] text-text-primary hover:bg-text-primary/16',
-});
+export const smallButton = buttonClasses({ variant: 'quiet' });

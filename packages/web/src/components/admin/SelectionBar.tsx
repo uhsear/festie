@@ -18,8 +18,6 @@ interface Props {
   note?: string;
 }
 
-const QUIET = 'flex-1 bg-[var(--color-overlay-5)] hover:bg-text-primary/16 lg:flex-none';
-
 /**
  * Bottom bar for bulk actions on the Users and Festivals lists. Under 1024px it floats 8px above the tab bar and
  * 8px from the sides. From there it stands on the bottom edge. The negative margins cancel the gutters of the page
@@ -48,7 +46,7 @@ export default function SelectionBar({ count, actionLabel, onAction, onAll, onCl
       </div>
       <div className="flex basis-full flex-wrap gap-2 lg:basis-auto">
         {tone === 'danger' ? (
-          <Button type="button" size="lg" variant="ghost" isLoading={busy} loadingLabel="Working…" onClick={onAction} className={cn(QUIET, 'text-text-danger hover:text-text-danger')}>
+          <Button type="button" size="lg" variant="quiet" tone="danger" isLoading={busy} loadingLabel="Working…" onClick={onAction} className="flex-1 lg:flex-none">
             {actionLabel}
           </Button>
         ) : (
@@ -57,17 +55,17 @@ export default function SelectionBar({ count, actionLabel, onAction, onAll, onCl
           </Button>
         )}
         {onAll && (
-          <Button type="button" size="lg" variant="ghost" disabled={busy} onClick={onAll} className={cn(QUIET, 'text-text-primary')}>
+          <Button type="button" size="lg" variant="quiet" disabled={busy} onClick={onAll} className="flex-1 lg:flex-none">
             Select all
           </Button>
         )}
       </div>
       <IconButton
         label="Clear the selection"
-        icon={<X className="h-5 w-5" aria-hidden="true" />}
+        icon={<X aria-hidden="true" />}
         disabled={busy}
         onClick={onClear}
-        className="absolute right-2 top-3 rounded-full lg:static lg:bg-[var(--color-overlay-5)]"
+        className="absolute right-2 top-3 lg:static lg:bg-[var(--color-overlay-5)]"
       />
     </div>
   );

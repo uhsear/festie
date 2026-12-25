@@ -897,7 +897,7 @@
     {
       "file": "components/admin/AdminFields.tsx",
       "rule": "raw-press",
-      "max": 5,
+      "max": 4,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
@@ -1150,12 +1150,6 @@
       "file": "components/admin/SpotifyCandidatesPanel.tsx",
       "rule": "raw-press",
       "max": 7,
-      "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/admin/UserPicker.tsx",
-      "rule": "raw-press",
-      "max": 1,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {

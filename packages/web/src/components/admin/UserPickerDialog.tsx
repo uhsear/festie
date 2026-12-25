@@ -12,7 +12,6 @@ import Sheet from '../ui/Sheet';
 import Skeleton from '../ui/Skeleton';
 
 const PAGE_SIZE = 10;
-const QUIET = 'shrink-0 bg-[var(--color-overlay-5)] text-text-primary hover:bg-text-primary/16';
 
 interface PickerProps {
   existingUserIds?: string[];
@@ -108,9 +107,9 @@ function Picker({ existingUserIds = [], fullMessage, onPick }: PickerProps) {
         {query && (
           <IconButton
             label="Clear search"
-            icon={<X className="h-5 w-5" aria-hidden="true" />}
+            icon={<X aria-hidden="true" />}
             onClick={clearSearch}
-            className="absolute right-0.5 top-1/2 -translate-y-1/2 rounded-full"
+            className="absolute right-0.5 top-1/2 -translate-y-1/2"
           />
         )}
       </div>
@@ -126,7 +125,7 @@ function Picker({ existingUserIds = [], fullMessage, onPick }: PickerProps) {
             {searchError ?? addError}
           </p>
           {searchError && (
-            <Button type="button" variant="ghost" isLoading={searching} onClick={() => setAttempt((n) => n + 1)} className={QUIET}>
+            <Button type="button" variant="quiet" isLoading={searching} onClick={() => setAttempt((n) => n + 1)}>
               {RETRY_LABEL}
             </Button>
           )}
@@ -146,7 +145,7 @@ function Picker({ existingUserIds = [], fullMessage, onPick }: PickerProps) {
         <div className="space-y-2">
           <p className="wrap-anywhere text-sm text-text-secondary">{searched ? `No one called "${searched}"` : 'No users yet'}</p>
           {searched && (
-            <Button type="button" variant="ghost" onClick={clearSearch} className={QUIET}>
+            <Button type="button" variant="quiet" onClick={clearSearch}>
               Clear search
             </Button>
           )}
@@ -166,9 +165,8 @@ function Picker({ existingUserIds = [], fullMessage, onPick }: PickerProps) {
                 <span className="text-sm text-text-secondary">Already a member</span>
               ) : (
                 <Button
-                  variant="ghost"
+                  variant="quiet"
                   type="button"
-                  className={QUIET}
                   aria-label={`Add @${u.username}`}
                   disabled={!!fullMessage || addingId !== null}
                   onClick={() => add(u)}

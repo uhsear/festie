@@ -204,7 +204,8 @@ describe('DateField and TimeField (source scan, no RN renderer)', () => {
       expect(field).toContain("<ClearButton label={clearLabel(spoken)} onPress={() => onChangeText('')} />");
     }
     expect(src).toContain('`Clear the ${spoken.charAt(0).toLowerCase()}${spoken.slice(1)}`');
-    expect(src).toMatch(/clearButton: \{\s*width: t\.minTarget,\s*height: t\.minTarget,/);
+    // IconButton is 44 by 44.
+    expect(src).toMatch(/function ClearButton[^\n]*\n {2}return <IconButton label=\{label\}/);
   });
 
   it('the iOS field never changes its shape while someone types, which would drop the focus', () => {

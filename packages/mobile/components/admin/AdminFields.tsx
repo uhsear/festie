@@ -10,6 +10,7 @@ import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { inkOnFill } from '../../lib/inkOnFill';
 import AppPressable from '../AppPressable';
 import Button from '../Button';
+import IconButton from '../IconButton';
 import SheetShell from '../SheetShell';
 import TextField from '../TextField';
 import DialogTitle from './DialogTitle';
@@ -43,15 +44,9 @@ function Sign({ name, size, color, style }: { name: keyof typeof Ionicons.glyphM
   return <Ionicons name={name} size={size} color={color} style={style} accessibilityElementsHidden importantForAccessibility="no" />;
 }
 
-/** A bare X with a full touch target. `label` says what it clears. */
+/** The X that empties a field or a selection. `label` says what it clears. */
 export function ClearButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
-  const t = useTokens();
-  const styles = useStyles();
-  return (
-    <AppPressable onPress={onPress} disabled={disabled} style={styles.clearButton} borderless accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}>
-      <Sign name="close" size={t.iconSize.md} color={disabled ? t.colors.text.disabled : t.colors.text.secondary} />
-    </AppPressable>
-  );
+  return <IconButton label={label} sign={(size, color) => <Sign name="close" size={size} color={color} />} onPress={onPress} disabled={disabled} />;
 }
 
 /** "Start time for Alpha" becomes "Clear the start time for Alpha". */
@@ -542,7 +537,7 @@ function IosPickerField({
             themeVariant={pickerTheme}
             textColor={t.colors.text.primary}
           />
-          <Button label="Done" variant="utility" onPress={() => Keyboard.dismiss()} accessibilityLabel={`Done, ${spoken}`} />
+          <Button label="Done" variant="quiet" onPress={() => Keyboard.dismiss()} accessibilityLabel={`Done, ${spoken}`} />
         </>
       ) : null}
       {error ? <FieldError message={error} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
@@ -722,12 +717,6 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: t.spacing[4],
-  },
-  clearButton: {
-    width: t.minTarget,
-    height: t.minTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   // HexColorField ----------------------------------------------------------
   hexRow: {
