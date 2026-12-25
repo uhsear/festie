@@ -26,6 +26,7 @@
 
 import { colors } from '../tokens/colors';
 import type { Coord } from './geo';
+import { MAP_AID } from './mapStyle';
 import type { ThemePreference } from '../stores/uiStore';
 import type { CrewMeetingPoint, Stage, Festival, FestivalMapConfig, AmenityType } from '../types/domain';
 
@@ -210,7 +211,7 @@ interface AmenityGlyph {
 
 const AMENITY_GLYPHS: Record<AmenityType, AmenityGlyph> = {
   water: { color: '#3aa0ff' }, // blue
-  medical: { color: '#ff5277' }, // red
+  medical: { color: MAP_AID.stage }, // green, the colour of a first-aid sign; red means SOS or no-go
   toilet: { color: '#9b8cff' }, // violet
   food: { color: '#ffa53a' }, // amber
   atm: { color: '#3ad29f' }, // green
@@ -259,7 +260,9 @@ export function amenityGlyph(
     amenityType && Object.prototype.hasOwnProperty.call(AMENITY_GLYPHS, amenityType)
       ? AMENITY_GLYPHS[amenityType as AmenityType]
       : AMENITY_FALLBACK;
-  return theme === 'daylight' ? { color: shadeForDaylight(base.color) } : base;
+  if (theme !== 'daylight') return base;
+  // First aid carries a white cross, so its light-theme green is chosen, not shaded.
+  return { color: amenityType === 'medical' ? MAP_AID.daylight : shadeForDaylight(base.color) };
 }
 
 /** The type's name on screen and its default label: the enum value in title case ('water' → 'Water'), except ATM and Restrooms. */
