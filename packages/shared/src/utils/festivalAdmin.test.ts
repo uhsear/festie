@@ -451,6 +451,28 @@ describe('mergeFestivalEdits', () => {
     expect(form.days![0]!.sets![0]).toEqual(b2b(['A', 'C'], 'vs'));
     expect(conflicts).toEqual([]);
   });
+
+  it('gives clashes a key that also changes with a value the short list leaves out', () => {
+    const many = (artist: string, last = artist) => [
+      day('day-0', 'Fri', '2027-06-04', Array.from({ length: 8 }, (_, i) => set(`s${i}`, { artist: `${i === 7 ? last : artist} ${i}` }))),
+    ];
+    const old = { ...base, days: many('Old') };
+    const over = (theirs: Partial<Form>) => mergeFestivalEdits<Form>(old, { ...old, days: many('Mine') }, { ...old, ...theirs });
+    const shown = over({ days: many('Theirs') });
+    const typed = over({ days: many('Theirs', 'Typed') });
+    expect(typed.conflicts).toEqual(shown.conflicts);
+    expect(typed.clashKey).not.toBe(shown.clashKey);
+    // An edit that nothing replaces is no new clash.
+    expect(over({ days: many('Theirs'), location: 'Tampa' }).clashKey).toBe(shown.clashKey);
+  });
+
+  it('gives the announced names a key by name, because their line names none', () => {
+    const names = (name: string) => ({ lineup: [{ id: 'l1', artists: [{ name }] }] });
+    const [a, b] = [merge(names('Mine'), names('Theirs')), merge(names('Mine'), names('Typed'))];
+    expect(a.conflicts).toEqual(['The announced names differ.']);
+    expect(b.conflicts).toEqual(a.conflicts);
+    expect(b.clashKey).not.toBe(a.clashKey);
+  });
 });
 
 describe('submitBlockers', () => {

@@ -16,12 +16,14 @@ import Textarea from '../ui/Textarea';
 
 interface Props {
   crewId: string;
-  /** Pulse ring while a crew SOS is active (a static ring under reduced motion). */
+  /** A friend needs help: a red ring beats three times, then stands still (a static ring under reduced motion). */
   alerting?: boolean;
 }
 
 const HINT_MS = 2500;
-const RING_R = 29;
+// The ring is drawn on a 64 grid inside the 56px button: this stroke is 4px on screen.
+const RING_STROKE = (4 * 64) / 56;
+const RING_R = 32 - RING_STROKE / 2;
 const RING_LENGTH = 2 * Math.PI * RING_R;
 
 // Best-effort one-shot fix so the crew can actually find the person. The SOS is sent
@@ -151,7 +153,8 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
     }
   }
 
-  const ring = alerting ? (reducedMotion ? ' sos-fab-static-ring' : ' sos-fab-alerting') : '';
+  // The three beats run over the still ring, which stays when they end. Whole names: Tailwind finds no class that touches a `${`.
+  const ring = alerting ? (reducedMotion ? ' sos-fab-static-ring' : ' sos-fab-static-ring sos-fab-alerting') : '';
 
   return (
     <>
@@ -161,7 +164,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
           role="status"
           className={
             hint
-              ? 'absolute bottom-full right-0 mb-2 lg:bottom-auto lg:top-full lg:mb-0 lg:mt-2 whitespace-nowrap rounded-lg bg-bg-elevated px-3 py-1.5 type-caption text-text-primary shadow-lg'
+              ? 'absolute bottom-full right-0 mb-2 lg:bottom-auto lg:top-full lg:mb-0 lg:mt-2 whitespace-nowrap rounded border border-border-edge bg-bg-card px-3 py-2 text-sm font-semibold text-text-primary'
               : 'sr-only'
           }
         >
@@ -172,13 +175,14 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
           data-testid="sos-control"
           aria-label={SOS_CONTROL.name}
           aria-describedby={describedBy}
+          aria-busy={busy || undefined}
           onPointerDown={startHold}
           onPointerUp={cancelHold}
           onPointerCancel={cancelHold}
           onPointerLeave={cancelHold}
           onContextMenu={(e) => e.preventDefault()}
           onClick={onTriggerClick}
-          className={`relative flex size-14 select-none touch-none flex-col items-center justify-center rounded-full bg-accent-coral-strong text-text-on-accent shadow-lg hover:bg-[var(--color-accent-coral-strong-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary${ring}`}
+          className={`relative flex size-14 select-none touch-none flex-col items-center justify-center rounded-full bg-accent-coral-strong text-text-on-accent hover:bg-[var(--color-accent-coral-strong-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary${ring}`}
         >
           <svg className="pointer-events-none absolute inset-0 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
             <circle
@@ -187,11 +191,15 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
               r={RING_R}
               fill="none"
               stroke="currentColor"
-              strokeWidth="3"
-              strokeLinecap="round"
+              strokeWidth={RING_STROKE}
               strokeDasharray={RING_LENGTH}
               strokeDashoffset={holding ? 0 : RING_LENGTH}
-              style={{ transition: holding && !reducedMotion ? `stroke-dashoffset ${SOS_CONTROL.holdMs}ms linear` : 'none' }}
+              // Fills with the hold. Let go too soon and it runs back at once.
+              style={{
+                transition: reducedMotion
+                  ? 'none'
+                  : `stroke-dashoffset ${holding ? `${SOS_CONTROL.holdMs}ms linear` : 'var(--duration-fast) var(--ease-out)'}`,
+              }}
             />
           </svg>
           <AlertCircle className="h-5 w-5" aria-hidden="true" />

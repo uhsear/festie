@@ -22,7 +22,7 @@ const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|
 
 // The phone parts that may hold a press area or a filled ground of their own. On the web these are src/components/ui.
 const PHONE_KIT =
-  /^components\/(AppPressable|Button|Checkbox|ChoiceChip|DialogShell|IconButton|Notice|PressableScale|Radio|Row|SegmentedControl|SheetShell|SosControl|Toaster)\.tsx$/;
+  /^components\/(AppPressable|Button|Checkbox|ChoiceChip|CountBadge|DialogShell|IconButton|Notice|PressableScale|Radio|Row|SegmentedControl|SheetShell|SosControl|Toaster)\.tsx$/;
 
 export const TARGETS = {
   web: {

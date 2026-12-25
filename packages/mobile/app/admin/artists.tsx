@@ -6,19 +6,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   artistDraftChanges,
   artistDraftHasChanges,
+  artistDraftOn,
   artistTitle,
   changeEverywhereText,
   changedArtistFrom,
-  emptyArtistDraft,
+  dropArtistDraft,
+  hasArtistEdits,
+  keepNewerArtists,
   listDuplicateArtists,
   mapErrorToUserMessage,
-  rebaseArtistDraft,
   refreshStaleSpotifyDetails,
+  replaceArtistRow,
   searchArtists,
+  settleArtistDraft,
   updateArtist,
   verifyArtist,
 } from '@festie/shared/services';
-import type { AdminArtistRow, ArtistDraft } from '@festie/shared/services';
+import type { AdminArtistRow, ArtistDraft, HeldArtistDraft } from '@festie/shared/services';
 import { MANAGE_ARTISTS_COPY } from '@festie/shared/constants/manageArtistsCopy';
 import { useAuthStore } from '@festie/shared/stores';
 import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
@@ -66,7 +70,7 @@ export default function AdminArtistsScreen() {
   const [searching, setSearching] = useState(false);
   const [unverifiedOnly, setUnverifiedOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, ArtistDraft>>({});
+  const [drafts, setDrafts] = useState<Record<string, HeldArtistDraft>>({});
   const [asked, setAsked] = useState<Set<string>>(new Set());
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [mergeId, setMergeId] = useState<string | null>(null);
@@ -86,7 +90,7 @@ export default function AdminArtistsScreen() {
     setSearching(true);
     try {
       const list = scope === 'duplicates' ? await listDuplicateArtists() : await searchArtists(query.trim());
-      if (mine === latestLoad.current) setArtists(list);
+      if (mine === latestLoad.current) setArtists((shown) => keepNewerArtists(shown, list));
     } catch {
       if (mine === latestLoad.current) setLoadError(true);
     } finally {
@@ -127,33 +131,32 @@ export default function AdminArtistsScreen() {
   );
   const linked = artists.filter((a) => a.linkCount > 0).length;
   const confirming = artists.find((a) => a.id === confirmId) ?? null;
-  const { leaveDialog } = useUnsavedGuard(artists.some((a) => (drafts[a.id] ? artistDraftHasChanges(a, drafts[a.id]!) : false)));
+  const { leaveDialog } = useUnsavedGuard(hasArtistEdits(drafts, artists));
 
-  const draftOf = (artist: AdminArtistRow) => drafts[artist.id] ?? emptyArtistDraft(artist);
+  const draftOf = (artist: AdminArtistRow) => artistDraftOn(artist, drafts[artist.id]);
   const patchDraft = (artist: AdminArtistRow, patch: Partial<ArtistDraft>) =>
-    setDrafts((d) => ({ ...d, [artist.id]: { ...draftOf(artist), ...patch } }));
-
-  const replaceArtist = (id: string, next: AdminArtistRow) => {
-    setArtists((list) => list.map((a) => (a.id === id ? next : a)));
-    setDrafts((d) => ({ ...d, [id]: emptyArtistDraft(next) }));
-  };
+    setDrafts((d) => ({ ...d, [artist.id]: { ...artistDraftOn(artist, d[artist.id]), ...patch, base: artist } }));
 
   const save = async (artist: AdminArtistRow) => {
+    const sent = draftOf(artist);
     setAsked((s) => new Set(s).add(artist.id));
     setBusy(`save:${artist.id}`);
     setNotice(null);
     setRowNote(null);
     try {
-      const saved = await updateArtist(artist.id, artist.updatedAt, artistDraftChanges(artist, draftOf(artist)));
-      replaceArtist(artist.id, { ...artist, ...saved.artist });
+      const saved = await updateArtist(artist.id, artist.updatedAt, artistDraftChanges(artist, sent));
+      setArtists((list) => replaceArtistRow(list, saved.artist));
+      setDrafts((d) => {
+        const held = d[artist.id];
+        return held ? { ...d, [artist.id]: settleArtistDraft(artist, held, sent, saved.artist) } : d;
+      });
       setNotice({ text: `Saved ${artist.name}.` });
       setRowNote({ id: artist.id, text: 'Saved' });
     } catch (err) {
       const current = changedArtistFrom(err);
       if (current) {
-        // The new version comes in under what was typed, so the edit is not lost.
-        setArtists((list) => list.map((a) => (a.id === artist.id ? { ...artist, ...current } : a)));
-        setDrafts((d) => ({ ...d, [artist.id]: rebaseArtistDraft(d[artist.id] ?? draftOf(artist), artist, current) }));
+        // The new version comes in under what was typed (artistDraftOn), so the edit is not lost.
+        setArtists((list) => replaceArtistRow(list, current));
         setNotice({ text: MANAGE_ARTISTS_COPY.changedByOther, error: true });
       } else {
         setNotice({ text: mapErrorToUserMessage(err, "Couldn't save. Try again."), error: true });
@@ -174,7 +177,7 @@ export default function AdminArtistsScreen() {
     setRowNote(null);
     try {
       const done = await verifyArtist(artist.id);
-      replaceArtist(artist.id, { ...artist, ...done });
+      setArtists((list) => replaceArtistRow(list, done));
       setNotice({ text: `Verified ${artist.name}.` });
       setRowNote({ id: artist.id, text: 'Verified' });
     } catch (err) {
@@ -431,7 +434,8 @@ export default function AdminArtistsScreen() {
                     <ArtistMergePanel
                       artist={artist}
                       suggested={artists.filter((other) => artist.duplicateOf?.includes(other.id))}
-                      onMerged={() => {
+                      onMerged={(goneId) => {
+                        setDrafts((d) => dropArtistDraft(d, goneId));
                         setOpenId(null);
                         setNotice({ text: 'Merged.' });
                         void load();

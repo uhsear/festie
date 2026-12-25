@@ -45,7 +45,7 @@ import {
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
 import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
 import { useAuthStore } from '@festie/shared/stores';
-import { describeVersionDifferences, festivalRequiredErrors, matchDayIds, mergeFestivalEdits, withLineupIds, type EditableFestival } from '@festie/shared/utils/festivalAdmin';
+import { describeVersionDifferences, festivalRequiredErrors, matchDayIds, mergeFestivalEdits, versionDifferenceKey, withLineupIds, type EditableFestival } from '@festie/shared/utils/festivalAdmin';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import AppSwitch from '../../components/AppSwitch';
@@ -302,6 +302,8 @@ export default function FestivalEditScreen() {
   // After a 409 the banner offers Reload and Show their version; 'restore' offers the edits kept on this device (web AdminFestivals).
   const [keptKind, setKeptKind] = useState<'stale' | 'restore' | null>(null);
   const [theirVersion, setTheirVersion] = useState<string[] | null>(null);
+  // The values that the 'restore' list stands for (mergeFestivalEdits clashKey).
+  const askedClashes = useRef('');
   // The shared backup helpers are synchronous: a Map hydrated from AsyncStorage on mount stands in for localStorage, and writes go through to both.
   const backupCache = useRef(new Map<string, string>());
   const backupStorage = useMemo(
@@ -579,20 +581,31 @@ export default function FestivalEditScreen() {
   };
 
   // Puts the kept edits back into the form, on top of the version that is saved now. Asks first when that would
-  // overwrite something a teammate saved.
+  // overwrite something a teammate saved or this person typed since.
   const restoreEdits = () => {
     if (!editingId) return;
     const kept = loadEditBackup(backupStorage, userId, editingId);
     if (kept) {
       const mine = kept.form as FormState;
-      const { form: next, conflicts } = kept.base
+      const { form: next, conflicts, clashKey } = kept.base
         ? mergeFestivalEdits(kept.base as FormState, mine, form)
-        : { form: mine, conflicts: describeVersionDifferences(form, mine) };
+        : { form: mine, conflicts: describeVersionDifferences(form, mine), clashKey: versionDifferenceKey(form, mine) };
+      const seen = askedClashes.current === clashKey;
+      askedClashes.current = clashKey;
       if (conflicts.length > 0 && !theirVersion) {
         setTheirVersion(conflicts);
         return;
       }
+      // The form stays editable under the list, so this press can replace other text than the list shows: ask again.
+      if (conflicts.length > 0 && !seen) {
+        setTheirVersion(conflicts);
+        offerKeptEdits();
+        return;
+      }
       updateForm(() => next);
+      // The rows show these drafts before the names in the form.
+      setArtistDrafts({});
+      artistOrigins.current = {};
     }
     setTheirVersion(null);
     clearEditBackup(backupStorage, userId, editingId);

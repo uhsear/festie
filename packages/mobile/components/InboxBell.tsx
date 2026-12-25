@@ -50,10 +50,14 @@ const useStyles = makeStyles((t) => ({
   },
   countBadge: {
     position: 'absolute',
-    top: -8,
-    // From the left, so "9+" grows away from the bell. Opaque, because the bell would show through the tint.
-    left: 12,
-    backgroundColor: t.colors.bg.primary,
+    top: -10,
+    // From the left, so "9+" grows away from the bell. The ring in the ground colour parts the disc from the bell.
+    left: 10,
+    minWidth: 24,
+    minHeight: 24,
+    paddingHorizontal: 2,
+    borderWidth: 2,
+    borderColor: t.colors.bg.primary,
   },
   // The count grows as tall as the bell, so it sits beside the bell instead of over its right half.
   countBadgeLarge: {

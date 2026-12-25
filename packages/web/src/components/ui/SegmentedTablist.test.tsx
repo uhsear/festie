@@ -92,6 +92,14 @@ describe('SegmentedTablist slide', () => {
     render(<SegmentedTablist slide label="Test" panelId="p" options={options} value="b" onChange={() => {}} />);
     expect(scrollBy).toHaveBeenCalledWith({ left: 212 });
   });
+
+  it('draws the focus ring inside the part, where the scrolling track does not cut it', () => {
+    render(<SegmentedTablist slide label="Test" panelId="p" options={options} value="a" onChange={() => {}} />);
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab).toHaveClass('focus-visible:-outline-offset-2');
+      expect(tab).not.toHaveClass('focus-visible:outline-offset-2');
+    }
+  });
 });
 
 describe('SegmentedTablist with no answer', () => {
