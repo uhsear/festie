@@ -69,14 +69,14 @@ export default function LoginScreen() {
 
   // The keyboard scrolls the focused field into view. Once it closes the offset stays, and the
   // form (taller by the error line) can leave the logo under the status bar, so return to the top.
-  // While an error shows, only if its words are in view there too.
+  // While a mistake shows, only if its words are in view there too.
   useEffect(() => {
     const sub = Keyboard.addListener('keyboardDidHide', () => {
-      if (error) goHome();
+      if (error || fieldError) goHome();
       else scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
     });
     return () => sub.remove();
-  }, [error, goHome, reduceMotion, scrollRef]);
+  }, [error, fieldError, goHome, reduceMotion, scrollRef]);
 
   // The empty field the error names, so it gets a danger border and an invalid state.
   const [invalidField, setInvalidField] = useState<'username' | 'password' | null>(null);
@@ -178,7 +178,8 @@ export default function LoginScreen() {
           wordsRef={wordsRef}
           label={AUTH_COPY.passwordLabel}
           reveal
-          // No hint with the words of the notice: the notice speaks them, and the focus comes here at the same time.
+          // The focus comes here after a refusal and can cut the announcement, so the field says the words too.
+          accessibilityHint={invalidField === 'password' ? (error ?? undefined) : undefined}
           invalid={invalidField === 'password'}
           error={fieldError?.field === 'password' ? fieldError.message : undefined}
           value={password}

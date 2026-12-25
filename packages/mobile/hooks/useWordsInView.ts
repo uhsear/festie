@@ -14,11 +14,13 @@ export function useWordsInView() {
   const reduceMotion = useReduceMotion();
   const gap = useTokens().spacing[2];
   const words = useRef<HostInstance | null>(null);
+  // A field gives its words back when it loses the focus, which is before the keyboard has closed.
+  const lastWords = useRef<HostInstance | null>(null);
 
   /** `home` returns the form to its top when the words are in view there too. */
   const reveal = useCallback(
     (home: boolean) => {
-      const part = words.current;
+      const part = home ? lastWords.current : words.current;
       const scroll = scrollRef.current;
       const content = scroll?.getInnerViewRef();
       if (!part || !scroll || !content) return;
@@ -49,6 +51,7 @@ export function useWordsInView() {
   const wordsRef = useCallback(
     (part: HostInstance | null) => {
       words.current = part;
+      lastWords.current = part;
       show();
       // A part that goes must not take the place of a part that came after it.
       return () => {

@@ -163,6 +163,23 @@ describe('the words of a mistake and the keyboard', () => {
   });
 });
 
+describe('a field that lost the focus with the keyboard', () => {
+  it.each([
+    ['goes back to the top where its words are in view', { window: 844, y: 560, height: 60, content: 1200 }, 335, true],
+    ['keeps its words in view on a small phone', { window: 568, y: 590, height: 60, content: 850 }, 297, false],
+  ])('%s', (_name, size, keyboard, top) => {
+    const f = useForm(size);
+    const blur = f.wordsRef(f.words) as () => void;
+    f.openKeyboard(keyboard);
+    blur();
+    f.closeKeyboard();
+    f.goHome();
+    expect(f.view.offset === 0).toBe(top);
+    expect(f.top()).toBeGreaterThanOrEqual(0);
+    expect(f.bottom()).toBeLessThanOrEqual(size.window);
+  });
+});
+
 describe('AuthField', () => {
   const wordsRef = () => {};
   const draw = (props: Partial<ComponentProps<typeof AuthField>> = {}) =>
@@ -190,10 +207,34 @@ describe('the five forms', () => {
     },
   );
 
-  it('sign in shows and speaks the words of a failed sign-in once, and keeps them when the keyboard closes', () => {
+  it('sign in shows the words of a failed sign-in once, and the password field in focus says them too', () => {
     const src = read('app/(auth)/login.tsx');
     expect(src.match(/\{error\}/g)).toHaveLength(1);
-    expect(src).not.toContain('accessibilityHint');
-    expect(src).toMatch(/if \(error\) goHome\(\);\s+else scrollRef\.current\?\.scrollTo/);
+    const password = src.slice(src.indexOf('testID="login-password-input"'), src.indexOf('<AuthNotice'));
+    expect(password).toContain("accessibilityHint={invalidField === 'password' ? (error ?? undefined) : undefined}");
+  });
+
+  it('sign in keeps a mistake in view when the keyboard closes, of the server or under a field', () => {
+    const src = read('app/(auth)/login.tsx');
+    expect(src).toMatch(/if \(error \|\| fieldError\) goHome\(\);\s+else scrollRef\.current\?\.scrollTo/);
+    expect(src).toContain('[error, fieldError, goHome, reduceMotion, scrollRef]');
+  });
+
+  it('a failed sign-in is told to VoiceOver by the screen and to TalkBack by the notice', () => {
+    expect(read('app/(auth)/login.tsx')).toContain('useAnnounceIos(error ?? fieldError?.message, attempt);');
+    expect(read('components/AuthNotice.tsx')).toMatch(/<View ref=\{wordsRef\}[^>]*accessibilityLiveRegion="assertive"/);
+  });
+
+  // The same words would not appear, scroll or be spoken again.
+  it.each([
+    ['app/(auth)/login.tsx', 'setError'],
+    ['app/(auth)/register.tsx', 'setError'],
+    ['app/(auth)/complete-signup.tsx', 'setFormError'],
+    ['app/(auth)/forgot-password.tsx', 'setError'],
+    ['app/reset-password.tsx', 'setError'],
+  ])('%s takes the old notice away before it asks the server again', (name, clear) => {
+    const src = read(name).replace(/\r\n/g, '\n');
+    const beforeTry = src.slice(0, src.search(/\n {4}try \{/));
+    expect(beforeTry.slice(beforeTry.lastIndexOf('return;'))).toContain(`${clear}(null);`);
   });
 });
