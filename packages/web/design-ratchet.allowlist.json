@@ -740,21 +740,9 @@
     },
     {
       "file": "src/components/crew/InviteQRDialog.tsx",
-      "rule": "capitals",
-      "max": 1,
-      "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
-    },
-    {
-      "file": "src/components/crew/InviteQRDialog.tsx",
       "rule": "hex",
       "max": 1,
       "reason": "QR quiet zone: scanners need a white background in both themes."
-    },
-    {
-      "file": "src/components/crew/InviteQRDialog.tsx",
-      "rule": "radius",
-      "max": 2,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/components/crew/LiveLocationControls.tsx",
@@ -953,12 +941,6 @@
       "rule": "capitals",
       "max": 2,
       "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
-    },
-    {
-      "file": "src/components/crew/SosRaiseButton.tsx",
-      "rule": "button-class",
-      "max": 2,
-      "reason": "Offender today. The size and variant of Button replace the class, then the entry is deleted."
     },
     {
       "file": "src/components/crew/SosRaiseButton.tsx",
@@ -1781,30 +1763,6 @@
       "rule": "loop",
       "max": 1,
       "reason": "Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted."
-    },
-    {
-      "file": "src/components/ui/ConfirmDialog.tsx",
-      "rule": "button-class",
-      "max": 2,
-      "reason": "Offender today. The size and variant of Button replace the class, then the entry is deleted."
-    },
-    {
-      "file": "src/components/ui/Dialog.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
-      "file": "src/components/ui/PromptDialog.tsx",
-      "rule": "button-class",
-      "max": 3,
-      "reason": "Offender today. The size and variant of Button replace the class, then the entry is deleted."
-    },
-    {
-      "file": "src/components/ui/Sheet.tsx",
-      "rule": "radius",
-      "max": 2,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/components/ui/skeletons/AccountSkeleton.tsx",

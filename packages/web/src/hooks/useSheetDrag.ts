@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { duration, spring } from '@festie/shared/tokens';
+import { duration, durationSpatial, spring } from '@festie/shared/tokens';
 import { prefersReducedMotion } from '../lib/reducedMotion';
 import { useHaptics } from './useHaptics';
 
@@ -16,7 +16,7 @@ const STILL_MS = 40;
 const COAST_MS = 150;
 /** Above its top resting place the sheet follows the finger at this share of the distance. */
 const RESISTANCE = 0.2;
-/** Start speed of a close without a throw, per px of the way: spring.touch then clears the screen in duration.med. */
+/** Start speed of a close without a throw, per px of the way: spring.touch then covers the way without a slow start. */
 const PUSH_PER_MS = 0.015;
 /** A smaller change of the visible height is a browser toolbar, not the software keyboard. */
 const KEYBOARD_MIN_PX = 60;
@@ -172,7 +172,7 @@ function attachSheet(sheet: HTMLElement, scrim: () => HTMLElement | null, latest
 
   /** Takes a still sheet to its place. A closed one goes even when it is there already, because the end of the glide unmounts it. */
   const settle = () => {
-    if (!latest.current.open) glideTo(goal(), PUSH_PER_MS * (goal() - y), duration.med);
+    if (!latest.current.open) glideTo(goal(), PUSH_PER_MS * (goal() - y), durationSpatial.med);
     else if (goal() !== y) glideTo(goal(), 0);
   };
 

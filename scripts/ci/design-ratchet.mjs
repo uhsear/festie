@@ -112,6 +112,8 @@ export const TARGETS = {
     exempt: (file, rule) =>
       (['hex', 'rgb'].includes(rule) && (file === 'hooks/useTokens.ts' || file === 'components/ScheduleImagePoster.tsx')) ||
       (['fontSize', 'fontFamily'].includes(rule) && (file === 'hooks/useTokens.ts' || /Poster\.tsx$/.test(file))) ||
+      // `ask` hands a question to the system when no host is there to draw it.
+      (rule === 'alert' && file === 'lib/ask.ts') ||
       (['raw-press', 'fill'].includes(rule) && PHONE_KIT.test(file)),
     rules: {
       // codeOnly: a colour quoted in a comment is not an offender.
