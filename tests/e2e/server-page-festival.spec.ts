@@ -62,7 +62,7 @@ for (const scheme of ['dark', 'light'] as const) {
       const [a, b] = [rgbToLuminance(ink), rgbToLuminance(fill)].sort((x, y) => y - x) as [number, number];
       expect((a + 0.05) / (b + 0.05)).toBeGreaterThanOrEqual(4.5);
 
-      const box = await page.locator('.fp-link').first().boundingBox();
+      const box = await page.locator('.fp-jump .fp-link').first().boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
 
       if (width >= 900) {
