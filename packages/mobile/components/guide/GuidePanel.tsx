@@ -3,7 +3,7 @@
  * only: what is true comes in as `view`, a tap goes out as an action, and useGuide() decides, speaks and measures.
  */
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, StyleSheet, Text, View, findNodeHandle, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, Text, View, findNodeHandle, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -283,16 +283,22 @@ export default function GuidePanel({
   // AppPressable and Button hand a ref on to their Pressable, but their prop types do not name it: hence the spreads below.
   const wordsRef = useRef<ComponentRef<typeof View>>(null);
   const changeRef = useRef<ComponentRef<typeof View>>(null);
-  useEffect(() => focusOn(wordsRef.current), [placeKey]);
-  const wasOpen = useRef(sheetOpen);
+  /** The place when "Where to?" opened. Null once the screen reader is back on the panel. */
+  const openedAt = useRef<string | null>(null);
   useEffect(() => {
-    if (wasOpen.current === sheetOpen) return;
-    wasOpen.current = sheetOpen;
-    if (sheetOpen) return;
+    if (sheetOpen) {
+      openedAt.current ??= placeKey;
+      return;
+    }
+    if (openedAt.current === null) return focusOn(wordsRef.current);
     // The sheet covers the panel until it has slid out. After a pick the place is new, and the words come first again.
-    const id = setTimeout(() => focusOn(changeRef.current ?? wordsRef.current), durationSpatial.slow);
+    const id = setTimeout(() => {
+      const picked = openedAt.current !== placeKey;
+      openedAt.current = null;
+      focusOn(picked ? wordsRef.current : (changeRef.current ?? wordsRef.current));
+    }, durationSpatial.slow);
     return () => clearTimeout(id);
-  }, [sheetOpen]);
+  }, [placeKey, sheetOpen]);
 
   // With this, "Change place", "End" and SOS share one line on a 320 dp screen at every text size.
   const buttonScale = narrow ? DISPLAY_SCALE : MAX_FONT_SCALE;
@@ -313,7 +319,6 @@ export default function GuidePanel({
       ) : null}
       <View style={inset} onLayout={ground.onLayout}>
         <Animated.View style={[styles.ground, ground.style]} pointerEvents="none">
-          <View style={styles.groundFill} />
           {face && text.go ? <View style={styles.handle} /> : null}
         </Animated.View>
         <Animated.View style={[styles.body, { paddingBottom: insets.bottom + t.spacing[2] }, fade]}>
@@ -336,7 +341,7 @@ export default function GuidePanel({
             ))}
           </AppPressable>
           {answer ? (
-            <View accessible accessibilityLiveRegion="polite" accessibilityRole={nudge?.status === 'error' ? 'alert' : undefined}>
+            <View accessible accessibilityLabel={answer} accessibilityLiveRegion="polite" accessibilityRole={nudge?.status === 'error' ? 'alert' : undefined}>
               <Note text={answer} icon={nudge?.status === 'error' ? 'warning-outline' : 'checkmark'} />
             </View>
           ) : null}
@@ -391,7 +396,7 @@ function GoWords({ words, name, narrow, besideButton, nameLines }: { words: Guid
         {words.unit ? <Text style={styles.unit}>{GAP + words.unit}</Text> : null}
       </Text>
       <Text style={styles.name} numberOfLines={nameLines} maxFontSizeMultiplier={1.25}>
-        {name}
+        <DisplayWords text={name} fontSize={styles.name.fontSize} />
       </Text>
     </>
   );
@@ -457,7 +462,6 @@ const FACE_BUTTON = 44;
 const PAD_TOP = 22;
 
 const useStyles = makeStyles((t) => ({
-  // The raised ground is a tint at night, so it lies on the solid one below it.
   ground: {
     position: 'absolute',
     left: 0,
@@ -465,16 +469,9 @@ const useStyles = makeStyles((t) => ({
     bottom: 0,
     borderTopLeftRadius: t.radii.lg,
     borderTopRightRadius: t.radii.lg,
-    backgroundColor: t.colors.bg.secondary,
-    overflow: 'hidden',
-  },
-  groundFill: {
-    ...StyleSheet.absoluteFill,
-    borderTopLeftRadius: t.radii.lg,
-    borderTopRightRadius: t.radii.lg,
     borderWidth: 1,
     borderBottomWidth: 0,
-    borderColor: t.colors.border.light,
+    borderColor: t.colors.border.edge,
     backgroundColor: t.colors.bg.card,
   },
   handle: {
@@ -527,7 +524,7 @@ const useStyles = makeStyles((t) => ({
     lineHeight: undefined,
   },
   name: {
-    ...typeStyle('body', 600),
+    ...typeStyle('display-sm'),
     color: t.colors.text.primary,
     marginTop: t.spacing[1],
     // An Arabic name would go to the other edge, away from its distance.
@@ -596,7 +593,7 @@ const useStyles = makeStyles((t) => ({
   },
   faceIt: {
     marginHorizontal: t.spacing[4],
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   sos: {
     position: 'absolute',

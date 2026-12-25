@@ -5,13 +5,15 @@ import { describe, expect, it, vi } from 'vitest';
 import type { GuidePlace } from '@festie/shared/utils/guideTargets';
 import WhereToSheet, { wayTo, whereToGroups, type GuideSelf, type WhereToSheetProps } from '../components/guide/WhereToSheet';
 
-type Box = { children?: ReactNode; accessibilityLabel?: string };
+type Box = { children?: ReactNode; accessibilityLabel?: string; accessibilityRole?: string };
 vi.mock('react-native', () => ({
   AccessibilityInfo: { setAccessibilityFocus: vi.fn() },
   ScrollView: ({ children }: Box) => <div>{children}</div>,
-  Text: ({ children }: Box) => <span>{children}</span>,
+  // The title of the sheet draws DisplayWords. A plain string with the role is the title of a group.
+  Text: ({ children, accessibilityRole }: Box) => (accessibilityRole === 'header' && typeof children === 'string' ? <h2>{children}</h2> : <span>{children}</span>),
   View: ({ children }: Box) => <div>{children}</div>,
   findNodeHandle: () => null,
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
 }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 vi.mock('../hooks/useTokens', () => ({
@@ -27,7 +29,6 @@ vi.mock('../components/Avatar', () => ({ default: () => null }));
 vi.mock('../components/DisplayWords', () => ({ default: ({ text }: { text: string }) => text }));
 vi.mock('../components/EndFade', () => ({ default: () => null, useScrollMore: () => ({ more: false, less: false, scrollProps: {} }) }));
 vi.mock('../components/FestieIcon', () => ({ default: () => null }));
-vi.mock('../components/SectionLabel', () => ({ default: ({ children }: Box) => <h2>{children}</h2> }));
 vi.mock('../components/SheetShell', () => ({ default: ({ visible, children }: Box & { visible: boolean }) => (visible ? children : null) }));
 
 /** Metres east and north of the start. */

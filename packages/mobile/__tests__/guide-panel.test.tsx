@@ -11,7 +11,6 @@ const screen = vi.hoisted(() => ({ width: 390, height: 844, large: false, reduce
 type Box = { children?: ReactNode; accessibilityLabel?: string; accessibilityLiveRegion?: string; numberOfLines?: number };
 vi.mock('react-native', () => ({
   AccessibilityInfo: { setAccessibilityFocus: vi.fn() },
-  StyleSheet: { absoluteFill: {} },
   Text: ({ children, numberOfLines }: Box) => <span data-lines={numberOfLines}>{children}</span>,
   View: ({ children, accessibilityLiveRegion }: Box) => <div aria-live={accessibilityLiveRegion as 'polite'}>{children}</div>,
   findNodeHandle: () => null,
