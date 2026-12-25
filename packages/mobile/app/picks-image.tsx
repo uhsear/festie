@@ -93,7 +93,7 @@ const OPTIONS_KEY = 'festie.lockscreen.options.v1';
 const STALE_SCHEDULE_MS = 30 * 60 * 1000;
 /** Height in points of the screen header and the Save bar, without the insets. */
 const HEADER_AND_BAR_H = 132;
-const CAPTURE_ERROR ="Couldn't make the image. Try again. If it keeps failing, choose a smaller phone size.";
+const CAPTURE_ERROR = "Couldn't make the image. Try again. If it keeps failing, choose a smaller phone size.";
 
 const HELP_STEPS = IOS
   ? [

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FestivalDay, FestivalSet, Priority, Stage } from '../types/domain';
 import { EDC_SETS, EDC_STAGES } from './lockscreen.fixture';
-import { POSTER_TOP_U, type LockscreenInput } from './lockscreen';
+import { LOCKSCREEN_PRESETS, POSTER_TOP_U, type LockscreenInput } from './lockscreen';
 import { artistDisplayName, formatTimeCompact } from './format';
 import { posterBand } from './festivalTint';
 import { PRIORITY_SYMBOLS } from '../constants/config';
@@ -680,16 +680,33 @@ describe('full-day grid on every EDC day', () => {
     }
   });
   it('shrinks names to fit instead of footnoting them, one image per day', () => {
-    eachCase((m, _day, canvas, _size, clock) => {
+    eachCase((m) => {
       expect(m.pages).toHaveLength(1);
       const bs = grid(m).blocks;
       expect(bs.filter((b) => b.note !== null)).toEqual([]);
-      for (const b of bs) {
-        // The one exception: 50 minutes under a widget row hold the three lines of this name at 1.2u.
-        const least = clock === 'widgets' && canvas === 'lockscreen' && b.artist === 'San Holo (Wholesome Riddim Set)' ? 1.2 : 1.4;
-        expect(b.artistSizeU, b.artist).toBeGreaterThanOrEqual(least);
-      }
+      expect(Math.min(...bs.map((b) => b.artistSizeU))).toBeGreaterThanOrEqual(1.4);
     });
+  });
+  it('keeps the same smallest name on every phone when the festival has a short or a long name', () => {
+    for (const name of ['ARC', 'Moonlit Orchard Music & Arts Festival']) {
+      for (const { width, height } of LOCKSCREEN_PRESETS) {
+        for (const clock of ['normal', 'big', 'widgets'] as const) {
+          for (const dayIndex of [0, 1, 2]) {
+            const at = `${name} ${width}x${height} ${clock} ${dayIndex}`;
+            const m = build({ festival: { ...base.festival, name }, mode: 'full', picks: {}, dayIndex, clock, width, height });
+            expect(m.pages, at).toHaveLength(1);
+            const bs = grid(m).blocks;
+            expect(bs.filter((b) => b.note !== null), at).toEqual([]);
+            expect(Math.min(...bs.map((b) => b.artistSizeU)), at).toBeGreaterThanOrEqual(1.4);
+            // The head still says the day, the whole festival name, the date and what the grid shows.
+            const day = ['Friday', 'Saturday', 'Sunday'][dayIndex]!;
+            const head = linesOf(m).join(' ');
+            for (const word of [day, name, `Nov ${6 + dayIndex}`, 'Full lineup']) expect(head, at).toContain(word);
+            expect(posterFaults(m.pages[0]!.poster, 3.15), at).toEqual([]);
+          }
+        }
+      }
+    }
   });
   it('moves a name to a footnote when only text under 0.8u would hold it', () => {
     // Longer sets step by step, so one of them is just too short for the smallest text.

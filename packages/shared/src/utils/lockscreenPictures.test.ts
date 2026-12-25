@@ -139,13 +139,13 @@ describe('lock screen, grids', () => {
       else expect(top, at).toBeGreaterThan(0.38 * H);
     }
   });
-  it('shows every name in full, at 1.2u or larger, and breaks only words too long for their block', () => {
+  it('shows every name in full, at 1.4u or larger, and breaks only words too long for their block', () => {
     for (const c of cases) {
       const grid = build({ ...c, mode: 'full' }).pages[0]!.grid!;
       for (const b of grid.blocks) {
         const name = artistDisplayName(sets.find((s) => s.id === b.setId)!, 'B2B');
         expect(b.artistLines.map((l) => l.replace(/-$/, '')).join('').replace(/\s/g, '')).toBe(name.replace(/-(?=\s|$)|\s/g, ''));
-        expect(b.artistSizeU, name).toBeGreaterThanOrEqual(1.2);
+        expect(b.artistSizeU, name).toBeGreaterThanOrEqual(1.4);
         const drawn = new Set(b.artistLines.flatMap((l) => l.split(' ')));
         for (const word of name.split(/\s+/)) if (!drawn.has(word)) expect(wordWidthU(word, 1.8), word).toBeGreaterThan(b.textWidth);
       }
@@ -162,9 +162,23 @@ describe('lock screen, grids', () => {
       const usual = c.canvas === 'poster' ? 2 : 2.2;
       for (const b of build({ ...c, mode: 'full' }).pages[0]!.grid!.blocks) {
         if (b.artistSizeU >= usual) continue;
-        // 0.4u is the tight space above and below the lines; fitBlockText itself keeps 1.2u.
-        const best = fitBlockText(b.artist, usual, 0.8, b.textWidth, b.height + 1.2 - 0.4);
+        // The tight space above and below the lines, less under widgets; fitBlockText itself keeps 1.2u.
+        const tight = c.canvas === 'lockscreen' && c.clock === 'widgets' ? 0.1 : 0.4;
+        const best = fitBlockText(b.artist, usual, 0.8, b.textWidth, b.height + 1.2 - tight);
         expect(b.artistSizeU, b.artist).toBe(best!.sizeU);
+      }
+    }
+  });
+  it('keeps the letters of a name clear of the ring around a pick', () => {
+    for (const c of cases) for (const priority of ['must', 'want-to-see', 'maybe'] as const) {
+      const picks = Object.fromEntries(ofDay(c.dayIndex).map((s) => [s.id, priority]));
+      for (const b of build({ ...c, mode: 'full', picks }).pages[0]!.grid!.blocks) {
+        // Measured in a saved picture: 0.18 em free above the capitals and 0.28 em below the last line.
+        const top = Math.max(b.textPadU, b.ringU);
+        const lines = b.artistLines.length * b.artistSizeU * 1.1 + (b.timeShown ? 2.8 * 1.1 : 0);
+        const at = `${JSON.stringify(c)} ${priority} ${b.artist}`;
+        expect(top + 0.18 * b.artistSizeU - b.ringU, at).toBeGreaterThanOrEqual(0.15);
+        expect(b.height - top - lines + 0.28 * b.artistSizeU - b.ringU, at).toBeGreaterThanOrEqual(0.15);
       }
     }
   });

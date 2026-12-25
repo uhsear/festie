@@ -55,14 +55,16 @@ describe('every picture is whole', () => {
           const models = draw(inputOf(format, sets, { theme, top, untimed: n % 4 ? 0 : 2 }));
           for (const m of models) {
             expect(m.over, `${n} sets`).toBe(false);
-            expect(posterFaults(m, SMALLEST[format]), `${n} sets`).toEqual([]);
+            // A print page draws all 24 sets. From 19 long names on, that takes type of 2u: 12 pt on A4.
+            const small = format === 'print' && variant === 'long names' && n > 18;
+            expect(posterFaults(m, small ? 2 : SMALLEST[format]), `${n} sets`).toEqual([]);
           }
           const drawn = models.flatMap((m) => m.setIds);
           // The lines of a name follow each other, so joining them gives the name back.
           const said = texts(models).join(' ');
           for (const s of sets) if (drawn.includes(s.id)) expect(said).toContain(s.artist!.normalize('NFC'));
           const hidden = n - drawn.length;
-          if (format === 'lockscreen') expect(hidden).toBe(0);
+          if (format !== 'story') expect(hidden).toBe(0);
           if (hidden) expect(said).toContain(`+${hidden} more ${hidden === 1 ? 'pick' : 'picks'} in Festie`);
           else expect(said).not.toContain('in Festie');
           if (n % 4 === 0) expect(said).toContain('+2 picks have no set time yet');

@@ -132,6 +132,19 @@ describe('defaultScheduleImageDay', () => {
       const args = { sets: s, picks: { a: 'must' } as Record<string, Priority>, days, timeZone: tz };
       expect(defaultScheduleImageDay({ ...args, selectedDay: 0, nowMs: threeAm })).toBe(0);
     });
+    it('opens a selected day without picks on the next day that is not over, else on the first day', () => {
+      const three = [...days, { ...days[0]!, id: 'd2', date: '2026-09-07', label: 'Monday' }];
+      const s = [0, 1, 2].map((d) => night(`s${d}`, '20:00', '23:00', d));
+      const open = (picked: number[], selectedDay: number, nowMs: number) =>
+        defaultScheduleImageDay({ sets: s, picks: Object.fromEntries(picked.map((d) => [`s${d}`, 'must'])), days: three, timeZone: tz, selectedDay, nowMs });
+      const sundayNoon = at('2026-09-06T16:40:00Z');
+      expect(open([0, 2], 1, sundayNoon)).toBe(2);
+      // Before the festival too, and no day that is over while another one is still to come.
+      expect(open([0, 2], 1, at('2026-09-01T16:00:00Z'))).toBe(2);
+      expect(open([0, 1], 2, sundayNoon)).toBe(1);
+      expect(open([0, 1], 2, at('2026-09-20T16:00:00Z'))).toBe(0);
+      expect(open([], 1, sundayNoon)).toBeNull();
+    });
     it('ignores the rule in full-lineup mode', () => {
       const s = [night('a', '23:00', '02:00', 0), night('c', '20:00', '23:00', 1)];
       expect(
@@ -181,13 +194,31 @@ describe('the drawn picture', () => {
 
   it.each(COUNTS)('%s, %i long names: every name in full, nothing on another row, on the page edge or on the Festie name', (format, n) => {
     const p = layout(format, Array<string>(n).fill(LONG));
-    // Only 24 names of this length are too many for a page: names never shrink below 2.35u, so 9 are counted.
-    const kept = n === 24 ? 15 : n;
-    expect(p.setIds).toHaveLength(kept);
-    expect(namesOf(p).map((t) => t.t).join(' ')).toBe(Array<string>(kept).fill(LONG).join(' '));
-    expect(textsOf(p).filter((t) => t.includes('in Festie'))).toEqual(kept < n ? [`+${n - kept} more picks in Festie`] : []);
+    expect(p.setIds).toHaveLength(n);
+    expect(namesOf(p).map((t) => t.t).join(' ')).toBe(Array<string>(n).fill(LONG).join(' '));
+    expect(textsOf(p).filter((t) => t.includes('in Festie'))).toEqual([]);
     // Text and icons as boxes: none collides with another one, with the Festie name or with an edge.
-    expect(posterFaults(p, SMALLEST[format])).toEqual([]);
+    // 24 names of this length need smaller type: 2u is 12 pt on A4.
+    expect(posterFaults(p, n === 24 ? 2 : SMALLEST[format])).toEqual([]);
+  });
+
+  it('a print page draws 24 long names also with long stage names, clashes, a late night and every rating', () => {
+    const time = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+    const cycle: Priority[] = ['must', 'want-to-see', 'maybe'];
+    for (const artist of [LONG, 'Eli & Fur B2B Matthias Tanzmann B2B Chris Stussy']) {
+      for (const length of [30, 60]) {
+        const sets = Array.from({ length: 30 }, (_, i) => ({ ...set(`p${i}`, time(780 + i * 25)), artist, endTime: time(780 + i * 25 + length) }));
+        const picks = Object.fromEntries(sets.map((s, i) => [s.id, cycle[i % 3]!]));
+        const page = (n: number) => drawn({ sets: sets.slice(0, n), stages: [{ ...stage('a'), name: 'Circuit Grounds' }], picks, format: 'print' });
+        const full = page(24);
+        expect(full.setIds, `${artist} ${length}`).toHaveLength(24);
+        // No text is smaller than the 20 px of before.
+        expect(posterFaults(full, 1.6)).toEqual([]);
+        const more = page(30);
+        expect(more.setIds).toHaveLength(24);
+        expect(textsOf(more)).toContain('+6 more picks in Festie');
+      }
+    }
   });
 
   it('keeps full-size text for the ten-pick day that used to cut four names', () => {
@@ -205,8 +236,7 @@ describe('the drawn picture', () => {
       for (const name of names) {
         let count = 0;
         for (let said = ''; said !== name; count++) said = [said, lines.shift()].filter(Boolean).join(' ');
-        // Larger type than before, so the longest name can take one line more.
-        expect(count, name).toBeLessThanOrEqual(3);
+        expect(count, name).toBeLessThanOrEqual(2);
       }
     }
   });

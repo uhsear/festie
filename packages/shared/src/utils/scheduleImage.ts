@@ -50,7 +50,7 @@ export function buildScheduleImageModel(args: {
 /**
  * The selected day when it has something to show, else the first day that does; null when none does.
  * Picks and crew need a timed pick. Full and stages need a timed set.
- * With `nowMs`, a picks or crew day whose timed picks have all ended gives way to the next day with picks.
+ * With `nowMs`, picks and crew move on to the next day that is not over when the selected day is empty or has ended.
  * `selectedDay` is a position in `days` (what logicalDayIndexAt returns), matched against set.dayIndex.
  */
 export function defaultScheduleImageDay(args: {
@@ -66,8 +66,9 @@ export function defaultScheduleImageDay(args: {
   const shown = args.sets.filter((s) => (!needsPick || args.picks?.[s.id]) && hasStart(s));
   const withTimedSets = new Set(shown.map((s) => s.dayIndex ?? 0));
   const sorted = [...withTimedSets].sort((a, b) => a - b);
-  if (!withTimedSets.has(args.selectedDay)) return sorted.length ? sorted[0]! : null;
-  if (!needsPick || args.nowMs == null) return args.selectedDay;
+  const empty = !withTimedSets.has(args.selectedDay);
+  const first = sorted[0] ?? null;
+  if (!needsPick || args.nowMs == null) return empty ? first : args.selectedDay;
   const now = args.nowMs;
   const ended = (day: number) =>
     shown
@@ -76,8 +77,10 @@ export function defaultScheduleImageDay(args: {
         const bounds = getSetTimeBounds(s, args.days, args.timeZone);
         return bounds != null && bounds.endMs <= now;
       });
-  if (!ended(args.selectedDay)) return args.selectedDay;
-  return sorted.find((d) => d > args.selectedDay && !ended(d)) ?? args.selectedDay;
+  if (!empty && !ended(args.selectedDay)) return args.selectedDay;
+  const next = sorted.find((d) => d > args.selectedDay && !ended(d));
+  if (next !== undefined) return next;
+  return empty ? (sorted.find((d) => !ended(d)) ?? first) : args.selectedDay;
 }
 
 const slug = (text: string) =>

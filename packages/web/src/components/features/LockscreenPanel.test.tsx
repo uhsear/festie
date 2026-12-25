@@ -367,6 +367,36 @@ describe('LockscreenPanel', () => {
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('3 images saved to your downloads.', 'success'));
   });
 
+  it('with all days, gives each file the name of its own day', async () => {
+    mockBuild.mockImplementation(() => ({ ...fakeModel(2), pages: [fakePage(1, 1290, 2796), { ...fakePage(2, 1290, 2796), day: 'Saturday', dayIndex: 1 }] }));
+    mockCaptureMany.mockResolvedValue('downloaded');
+    setup({ picks: { s1: 'must', s3: 'must' } });
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: 'all' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save 2 images' }));
+    await waitFor(() => expect(mockCaptureMany).toHaveBeenCalledOnce());
+    expect((mockCaptureMany.mock.calls[0]![1] as { filenames: string[] }).filenames).toEqual([
+      'festie-fest-friday-picks-1of2.png',
+      'festie-fest-saturday-picks-2of2.png',
+    ]);
+  });
+
+  it('makes the preview smaller for the rows between it and Save, so Save stays on the first screen of a phone', () => {
+    const width = () => parseFloat((document.querySelector('div[aria-hidden="true"].rounded-lg') as HTMLElement).style.width);
+    const before = window.innerHeight;
+    window.innerHeight = 667;
+    setup();
+    const one = width();
+    cleanup();
+    mockBuild.mockImplementation(() => fakeModel(2));
+    setup();
+    const two = width();
+    window.innerHeight = before;
+    expect(one).toBeLessThanOrEqual(151);
+    // The page buttons take 60 px of height.
+    expect(((one - two) * 2796) / 1290).toBeGreaterThanOrEqual(58);
+    expect(two).toBeGreaterThanOrEqual(96);
+  });
+
   it('shows the failure toast when capture rejects', async () => {
     mockCaptureMany.mockRejectedValue(new Error('Capture failed'));
     setup();

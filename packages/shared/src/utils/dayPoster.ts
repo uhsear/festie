@@ -64,6 +64,8 @@ export interface PosterInput {
   theme?: 'dark' | 'light';
   /** Lock screen, full day and stages: draw the head and the name only. The grid starts at `gridTop`. */
   grid?: boolean;
+  /** Above a grid that has little height (clock and widgets): a lower head, closer to the grid. */
+  lowHead?: boolean;
   /** Every row of the day when `rows` is one page of it, so a clash with a set on the other picture is still told. */
   dayRows?: PosterRow[];
 }
@@ -151,6 +153,12 @@ const SPEC: Record<PosterFormat, Spec> = {
     max: { hero: 14, two: 6, one: 3.6 }, wave: [1.4, 5], gap: 0.9, top: 5,
   },
 };
+/**
+ * A print page draws this many sets whatever their names are: its rows get smaller type (2u is 12 pt on A4) before a
+ * set is left out.
+ */
+const PRINT_SETS = 24;
+const SMALL_PRINT = [2, 1.6];
 /** Left edge of the head text above a grid. */
 const GRID_LEFT = 7.4;
 /** Space between the top edge of the flag and the head text, for a head that starts near the top of the page. */
@@ -194,6 +202,7 @@ interface Laid {
   items: Item[];
   bottom: number;
   lines: number;
+  nameLines: number;
   mid: number;
   full: number;
 }
@@ -232,7 +241,8 @@ function fitName(r: PosterRow, kind: Kind, want: number, room: number, ctx: Ctx)
   let size = want;
   let lines: string[] = [];
   const last = Math.min(whole, Math.max(floor, want * 0.8)) - 1e-6;
-  for (let s = Math.min(want, whole); s >= last; s -= want * 0.025) {
+  // In a list a name gives back more before it takes a third line, down to the smallest text size.
+  for (let s = Math.min(want, whole); s >= last || (kind !== 'hero' && lines.length > 2 && s >= spec.floor); s -= want * 0.025) {
     const tried = wrapName(r.name, s, r.pick, room, separator);
     if (!lines.length || tried.length < lines.length) {
       size = s;
@@ -339,7 +349,7 @@ function layRow(r: PosterRow, kind: Kind, N: number, M: number, c: Cols, ctx: Ct
     });
   }
   const bottom = Math.max(...items.map((it) => boxOf(it)[3] + (it.k === 'tag' && it.solid ? 0.35 : 0)));
-  return { items, bottom, lines: used, mid: first - 0.35 * c.T, full: size / want };
+  return { items, bottom, lines: used, nameLines: lines.length, mid: first - 0.35 * c.T, full: size / want };
 }
 
 const PICK_PRIORITY: Record<PosterPick, Priority> = { must: 'must', want: 'want-to-see', maybe: 'maybe' };
@@ -367,6 +377,8 @@ interface Flow {
   /** Lines beyond the usual number of the kind, and the mean share of the wanted size, over all rows. */
   extra: number;
   full: number;
+  /** Names of three lines or more. */
+  tall: number;
 }
 interface Space {
   a: number;
@@ -422,7 +434,7 @@ function flow(page: Page, kind: Kind, N: number, M: number, { a, clear, rowGap }
   const c = columnsOf(rows, kind, N, ctx);
   if (!c) return null;
   const from = page.from + a * 0.5;
-  const out: Flow = { kind, N, M, a, folds: [], items: [], mids: [], from, end: from, extra: 0, full: 0 };
+  const out: Flow = { kind, N, M, a, folds: [], items: [], mids: [], from, end: from, extra: 0, full: 0, tall: 0 };
   const usual = { hero: 0, two: 2, one: 1 }[kind];
   const parts = [...new Set(rows.map(partOf))];
   for (const [p, part] of parts.entries()) {
@@ -446,6 +458,7 @@ function flow(page: Page, kind: Kind, N: number, M: number, { a, clear, rowGap }
       out.mids.push(at + r.mid);
       out.full += r.full / rows.length;
       out.extra += r.lines - usual;
+      if (r.nameLines > 2) out.tall += 1;
       if (i < mine.length - 1) at += r.bottom + rowGap;
     });
     let tail = mine.at(-1)!.items.map((it) => boxOf({ ...it, y: it.y + at }));
@@ -508,7 +521,9 @@ function largest(page: Page, kind: Kind, to: number): { flow: Flow; space: Space
       if (!tried) continue;
       // A little smaller beats a name in one more line, and beats names that had to shrink; a larger Must counts,
       // but less than size for all.
-      const score = N * (M / N) ** 0.45 * (1 - 0.03 * tried.flow.extra) * tried.flow.full ** 1.5;
+      // A name of three lines in a list is worth up to a fifth of the size of all.
+      const tall = kind === 'hero' ? 1 : 0.8 ** tried.flow.tall;
+      const score = N * (M / N) ** 0.45 * (1 - 0.03 * tried.flow.extra) * tried.flow.full ** 1.5 * tall;
       if (!best || score > best.score) best = { score, ...tried };
       if (best.score > N * ratio ** 0.45) break;
     }
@@ -603,7 +618,20 @@ function drawHead(input: PosterInput, spec: Spec, page: { n: number; of: number 
     const S = few ? 4 : 3.4;
     const beside = (room - widthOf(sub, 3.3, 'strong') - 3) / em(input.day, 'title');
     const isBeside = !few && beside >= (input.grid ? GRID_DAY_MIN : 6);
-    const s = isBeside ? Math.min(8, beside) : daySize(few ? 11 : 7.4);
+    if (input.lowHead && !isBeside) {
+      // Two small lines beside the day take less height than a line under it.
+      const lines = [input.festival, dotted(input.date, tail)];
+      const size = 3.15;
+      const day = Math.min(7, (room - Math.max(...lines.map((t) => widthOf(t, size, 'strong'))) - 3) / em(input.day, 'title'));
+      if (day >= GRID_DAY_MIN) {
+        const first = top + size * 0.703;
+        const last = first + size * 1.16;
+        lines.forEach((t, i) => put(t, right, i ? last : first, size, 'strong', 'right'));
+        put(input.day, spec.left - day * 0.03, last - (DESCENDER.test(input.day) ? day * 0.16 : 0), day, 'title');
+        return last;
+      }
+    }
+    const s = isBeside ? Math.min(input.lowHead ? 7 : 8, beside) : daySize(few ? 11 : 7.4);
     const y = block(input.day, top + s * 0.68, s, s, 'title', 1.05, spec.left - s * 0.03);
     if (isBeside) {
       put(sub, right, y, 3.3, 'strong', 'right');
@@ -674,8 +702,11 @@ function windowsOver(bottom: number, px: number): PosterModel['windows'] {
   return cuts.slice(1).map((c, i) => ({ y: cuts[i]!, h: c - cuts[i]! }));
 }
 
-/** One picture. `over` says that the rows do not fit; `lockscreenPosters` and `onePoster` then split or drop them. */
-export function posterModel(input: PosterInput, page?: { n: number; of: number }): PosterModel {
+/**
+ * One picture. `over` says that the rows do not fit; `lockscreenPosters` and `onePoster` then split or drop them.
+ * `smallest` replaces the smallest text size of the rows.
+ */
+export function posterModel(input: PosterInput, page?: { n: number; of: number }, smallest?: number): PosterModel {
   const { format, width, height, rows, grid } = input;
   const H = (height / width) * 100;
   const lock = format === 'lockscreen';
@@ -695,8 +726,9 @@ export function posterModel(input: PosterInput, page?: { n: number; of: number }
   const rx = (y: number) => spec.left - 2.6 + LEAN * (from + 2 - y);
   const to = lock ? H * 0.884 : H - (format === 'story' ? 22.8 : 16.2);
   const { tags, links } = clashTags(rows, input.clashes, input.dayRows ?? rows);
+  const rowSpec: Spec = smallest ? { ...spec, floor: smallest, oneMin: smallest } : spec;
   const ctx: Ctx = {
-    spec, right, tags,
+    spec: rowSpec, right, tags,
     separator: input.separator || 'b2b',
     solidTags: tags.size <= SOLID_TAGS,
     nextDay: input.nextDay,
@@ -706,10 +738,12 @@ export function posterModel(input: PosterInput, page?: { n: number; of: number }
   };
   // One or two sets on a lock screen stay above the first notification.
   const sheetOf: Page = { rows, ctx, from, to, heroTo: lock ? H * 0.785 : to, rx };
-  const empty: Flow = { kind: 'one', N: 0, M: 0, a: 3, folds: [], items: [], mids: [], from: from + 1.5, end: from + 1.5, extra: 0, full: 1 };
+  const { lowHead } = input;
+  const emptyFrom = from + (lowHead ? 0 : 1.5);
+  const empty: Flow = { kind: 'one', N: 0, M: 0, a: lowHead ? spec.wave[0] : 3, folds: [], items: [], mids: [], from: emptyFrom, end: emptyFrom, extra: 0, full: 1, tall: 0 };
   const solved = rows.length && !grid ? solve(sheetOf) : empty;
   // A day that does not fit is still drawn (at the smallest size), so an export never fails.
-  const f = solved ?? flow(sheetOf, 'one', spec.oneMin, spec.oneMin, { a: spec.wave[0], clear: 0.75, rowGap: 1 }) ?? empty;
+  const f = solved ?? flow(sheetOf, 'one', rowSpec.oneMin, rowSpec.oneMin, { a: spec.wave[0], clear: 0.75, rowGap: 1 }) ?? empty;
   const end = grid ? to : Math.max(f.end, to - f.a * 0.5);
   if (f.folds.length) f.folds.at(-1)!.bottom = end;
 
@@ -763,7 +797,7 @@ export function posterModel(input: PosterInput, page?: { n: number; of: number }
     texts,
     logo,
     over: !solved,
-    gridTop: f.from + f.a * 0.506 + 0.8,
+    gridTop: f.from + f.a * 0.506 + (lowHead ? 0.5 : 0.8),
     setIds: rows.map((r) => r.id),
   };
 }
@@ -787,12 +821,16 @@ export function onePoster(input: PosterInput): PosterModel {
   for (let n = keep.length; ; n--) {
     const ids = new Set(keep.slice(0, n).map((r) => r.id));
     const hidden = keep.length - n;
-    const model = posterModel({
+    const shown = {
       ...input,
       rows: input.rows.filter((r) => ids.has(r.id)),
       note: dotted(hidden ? `+${hidden} more ${hidden === 1 ? 'pick' : 'picks'} in Festie` : '', input.note),
-    });
-    if (!model.over || n <= 1) return model;
+    };
+    const sizes = [undefined, ...(input.format === 'print' && n <= PRINT_SETS ? SMALL_PRINT : [])];
+    for (const smallest of sizes) {
+      const model = posterModel(shown, undefined, smallest);
+      if (!model.over || (n <= 1 && smallest === sizes.at(-1))) return model;
+    }
   }
 }
 

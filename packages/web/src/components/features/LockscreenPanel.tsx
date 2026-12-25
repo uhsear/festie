@@ -20,9 +20,12 @@ import { captureAndShareImages } from '../../lib/shareImage';
 import { useToast } from '../../lib/toastContext';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
-/** Preview width, smaller on a short window, so the day, the preview and Save stand together on the first screen. */
-export const previewWidth = (max: number, { width, height }: { width: number; height: number }) =>
-  Math.max(120, Math.min(max, Math.round(((window.innerHeight * 0.9 - 250) * width) / height)));
+/**
+ * Preview width, smaller on a short window, so the day, the preview and Save stand together on the first screen.
+ * `taken` is the height in px of the rows that stand between the preview and Save.
+ */
+export const previewWidth = (max: number, { width, height }: { width: number; height: number }, taken = 0) =>
+  Math.max(96, Math.min(max, Math.round(((window.innerHeight * 0.9 - 274 - taken) * width) / height)));
 const HAS_TIME = /^\d{1,2}:\d{2}$/;
 const PRIORITIES: Priority[] = ['must', 'want-to-see', 'maybe'];
 const MODES: Array<{ value: LockscreenMode; label: string }> = [
@@ -80,6 +83,11 @@ export const optionClass = (active: boolean) =>
 
 /** A group heading: 12px caps, so it reads as a label and not as body text. */
 export const GROUP_LABEL = 'block text-xs font-semibold uppercase tracking-wide text-text-secondary';
+
+/** "Story, Saturday", directly above Save: on a phone the day and shape controls can be out of view there. */
+export const WhatIsSaved = ({ shape, day }: { shape: string; day: string }) => (
+  <p className="break-words text-center text-xs font-semibold text-text-primary">{`${shape}, ${day}`}</p>
+);
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'festival';
 
@@ -258,8 +266,6 @@ export default function LockscreenPanel({ initialMode, lead, day }: LockscreenPa
     }
   };
 
-  const previewW = previewWidth(220, size);
-  const scale = model ? previewW / model.width : 1;
   const setById = new Map(sets.map((s) => [s.id, s]));
   const pageSets = (pages[current]?.setIds ?? []).map((id) => setById.get(id)).filter((s): s is FestivalSet => s != null);
   const timedPicks = isPickMode
@@ -273,6 +279,9 @@ export default function LockscreenPanel({ initialMode, lead, day }: LockscreenPa
   ]
     .filter(Boolean)
     .join(' · ');
+  // The page buttons and the chip are 44 px tall, the line is 16 px, and each has a gap of 16 px.
+  const previewW = previewWidth(220, size, (pages.length > 1 ? 60 : 0) + (statusLine ? 32 : 0) + (drawn?.fitsWithoutMaybe ? 60 : 0));
+  const scale = model ? previewW / model.width : 1;
   const deviceEstimated = !LOCKSCREEN_PRESETS.some((p) => p.width === device.width && p.height === device.height);
   const noPicksAtAll = isPickMode && !Object.keys(picks ?? {}).length;
   const noTimesYet = isPickMode && !sets.some((s) => picks?.[s.id] && HAS_TIME.test(s.startTime ?? ''));
@@ -487,15 +496,18 @@ export default function LockscreenPanel({ initialMode, lead, day }: LockscreenPa
               </div>
             ))}
           </div>
-          <Button variant="primary" size="sm" type="button" fullWidth onClick={save} disabled={busy || crewWaiting || drawing}>
-            {busy
-              ? 'Making image…'
-              : crewWaiting
-                ? "Loading your crew's picks…"
-                : pages.length === 1
-                  ? 'Save image'
-                  : `Save ${pages.length} images`}
-          </Button>
+          <div className="space-y-2">
+            <WhatIsSaved shape="Lock screen" day={dayIndex === 'all' ? 'all days' : dayLabel(dayIndex!)} />
+            <Button variant="primary" size="sm" type="button" fullWidth onClick={save} disabled={busy || crewWaiting || drawing}>
+              {busy
+                ? 'Making image…'
+                : crewWaiting
+                  ? "Loading your crew's picks…"
+                  : pages.length === 1
+                    ? 'Save image'
+                    : `Save ${pages.length} images`}
+            </Button>
+          </div>
         </>
       ) : drawing ? null : (
         <div className="space-y-2 text-sm text-text-secondary">

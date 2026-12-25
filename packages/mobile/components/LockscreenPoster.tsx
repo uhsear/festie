@@ -146,8 +146,10 @@ function GridBlock({ b, u, p, label }: { b: LockscreenGridBlock; u: number; p: L
   const must = b.priority === 'must';
   const corner = b.picked && b.priority && !must ? PRIORITY_SYMBOLS[b.priority].icon : null;
   const ringColor = b.outline ?? (b.ring ? p.text : null);
-  const ringW = ringColor ? (b.outline ? 0.3 : 0.4) : 0;
+  const ringW = b.ringU;
   const borderL = b.picked ? ringW : 0.8;
+  // A border moves the content in here, so the padding is only what is left of the space above the text.
+  const padY = Math.max(b.textPadU - ringW, 0) * u;
   return (
     <View
       style={{
@@ -164,8 +166,8 @@ function GridBlock({ b, u, p, label }: { b: LockscreenGridBlock; u: number; p: L
         borderColor: ringColor ?? undefined,
         borderLeftWidth: borderL * u,
         borderLeftColor: b.picked ? (ringColor ?? undefined) : b.edge,
-        paddingTop: b.textPadU * u,
-        paddingBottom: b.textPadU * u,
+        paddingTop: padY,
+        paddingBottom: padY,
         paddingLeft: (b.textX - b.x - borderL) * u,
         paddingRight: (b.width - (b.textX - b.x) - b.textWidth - ringW) * u,
         overflow: 'hidden',

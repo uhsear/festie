@@ -14,7 +14,7 @@ import type { ScheduleImageFormat } from '@festie/shared/utils';
 import { onePoster } from '@festie/shared/utils/dayPoster';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
-import LockscreenPanel, { GROUP_LABEL, optionClass, previewWidth, type DayChoice } from './LockscreenPanel';
+import LockscreenPanel, { GROUP_LABEL, optionClass, WhatIsSaved, previewWidth, type DayChoice } from './LockscreenPanel';
 import ScheduleImagePoster from './ScheduleImagePoster';
 import { captureAndShareImage } from '../../lib/shareImage';
 import { useToast } from '../../lib/toastContext';
@@ -59,14 +59,14 @@ export default function ScheduleImageDialog() {
     () => new Set(sets.filter((s) => picks?.[s.id] && HAS_TIME.test(s.startTime ?? '')).map((s) => s.dayIndex ?? 0)),
     [sets, picks],
   );
-  // Picks with a TBA time cannot be drawn; say how many were left off.
-  const untimedCount = useMemo(
-    () => sets.filter((s) => picks?.[s.id] && !HAS_TIME.test(s.startTime ?? '')).length,
-    [sets, picks],
-  );
   const defaultDay = defaultScheduleImageDay({ sets, picks, selectedDay, days, nowMs, timeZone: festival?.timeZone });
   // "All days" is for the lock screen only: a Story and a print page show one day.
   const dayIndex = typeof dayChoice === 'number' && timedDays.has(dayChoice) ? dayChoice : defaultDay;
+  // Picks of this day with a TBA time cannot be drawn; say how many were left off.
+  const untimedCount = useMemo(
+    () => sets.filter((s) => picks?.[s.id] && (s.dayIndex ?? 0) === dayIndex && !HAS_TIME.test(s.startTime ?? '')).length,
+    [sets, picks, dayIndex],
+  );
 
   const model = useMemo(
     () =>
@@ -222,24 +222,27 @@ export default function ScheduleImageDialog() {
                   </div>
                 </div>
               </div>
-              {format === 'print' ? (
-                <>
-                  <Button variant="primary" size="sm" type="button" fullWidth onClick={() => window.print()} disabled={drawing}>
-                    Print
+              <div className="space-y-2">
+                <WhatIsSaved shape={format === 'print' ? 'Print' : 'Story'} day={input.day} />
+                {format === 'print' ? (
+                  <>
+                    <Button variant="primary" size="sm" type="button" fullWidth onClick={() => window.print()} disabled={drawing}>
+                      Print
+                    </Button>
+                    <style>{PRINT_CSS}</style>
+                    {createPortal(
+                      <div className="festie-print-poster" aria-hidden="true">
+                        {poster && <ScheduleImagePoster model={poster} />}
+                      </div>,
+                      document.body,
+                    )}
+                  </>
+                ) : (
+                  <Button variant="primary" size="sm" type="button" fullWidth onClick={save} disabled={drawing} isLoading={busy} loadingLabel="Making image…">
+                    Save image
                   </Button>
-                  <style>{PRINT_CSS}</style>
-                  {createPortal(
-                    <div className="festie-print-poster" aria-hidden="true">
-                      {poster && <ScheduleImagePoster model={poster} />}
-                    </div>,
-                    document.body,
-                  )}
-                </>
-              ) : (
-                <Button variant="primary" size="sm" type="button" fullWidth onClick={save} disabled={drawing} isLoading={busy} loadingLabel="Making image…">
-                  Save image
-                </Button>
-              )}
+                )}
+              </div>
             </div>
           </div>
         ) : (

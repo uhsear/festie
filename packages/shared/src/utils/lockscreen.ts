@@ -123,6 +123,8 @@ export interface LockscreenGridBlock {
   outline: string | null;
   /** Must-see: inset ring in the text colour. */
   ring: boolean;
+  /** Width of the ring or outline, 0 without one. The text starts below it: at the larger of this and `textPadU`. */
+  ringU: number;
   /** Set started before this image's first hour: draw "↑ 4:30 Joshwa", square top corners. */
   carryOver: boolean;
   /** Carry-over label, e.g. "↑ 4:30 Joshwa"; null otherwise. */

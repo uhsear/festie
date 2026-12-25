@@ -84,9 +84,7 @@ function GridBody({ body, model }: { body: LockscreenGridPage; model: Lockscreen
         </div>
       ))}
       {body.blocks.map((b) => {
-        const shadow = [b.ring && `inset 0 0 0 ${px(0.4)} ${c.text}`, b.outline && `inset 0 0 0 ${px(0.3)} ${b.outline}`]
-          .filter(Boolean)
-          .join(', ');
+        const padY = px(Math.max(b.textPadU, b.ringU));
         const borderL = b.picked ? 0 : 0.8;
         return (
           <div
@@ -95,13 +93,13 @@ function GridBody({ body, model }: { body: LockscreenGridPage; model: Lockscreen
               ...abs(b.x, b.y, b.width, b.height),
               boxSizing: 'border-box',
               overflow: 'hidden',
-              padding: `${px(b.textPadU)} ${px(b.width - (b.textX - b.x) - b.textWidth)} ${px(b.textPadU)} ${px(b.textX - b.x - borderL)}`,
+              padding: `${padY} ${px(b.width - (b.textX - b.x) - b.textWidth)} ${padY} ${px(b.textX - b.x - borderL)}`,
               borderRadius: px(0.8),
               ...(b.carryOver && { borderTopLeftRadius: 0, borderTopRightRadius: 0 }),
               backgroundColor: b.fill,
               borderLeft: b.picked ? undefined : `${px(0.8)} solid ${b.edge}`,
               color: b.ink,
-              boxShadow: shadow || undefined,
+              boxShadow: b.ringU ? `inset 0 0 0 ${px(b.ringU)} ${b.ring ? c.text : b.outline}` : undefined,
             }}
           >
             {b.timeShown && (

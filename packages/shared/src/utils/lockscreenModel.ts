@@ -21,7 +21,9 @@ import { mixHex } from './lockscreenPoster';
 import { festivalStartMinutes, getSetTimeBounds, setMinuteRange } from './setStatus';
 
 const HHMM = /^\d{1,2}:\d{2}$/;
+/** Row of the stage names; the lower one is for a grid under a clock and widgets, where names need every line of height. */
 const STAGE_ROW_H = 4;
+const LOW_STAGE_ROW_H = 3.5;
 /** The last hour label and the legend share this line: the legend sits right of the label, in the columns area. */
 const LEGEND_H = 3.3;
 const GUTTER_W = 6;
@@ -52,6 +54,8 @@ const WHOLE_WORD_MIN_U = 1.8;
 const TINY_MIN_U = 0.8;
 const BLOCK_PAD_U = 0.8;
 const TIGHT_PAD_U = 0.2;
+/** Under a clock and widgets. The font leaves about 0.2 em free above its capitals, so the letters still clear the edge. */
+const LOW_TIGHT_PAD_U = 0.05;
 /** The grid legend sits between the torch and camera buttons. */
 const SAFE_X = 26;
 const SAFE_W = 48;
@@ -306,6 +310,8 @@ interface Ctx {
   cornerSafeU: number;
   sideU: number;
   canvas: LockscreenCanvas;
+  /** The grid starts under a clock and widgets, so everything above it is kept low. */
+  low: boolean;
 }
 
 function stageColors(stage: Stage | undefined, theme: LockscreenTheme) {
@@ -386,7 +392,8 @@ function buildBlock(
   const roomy = height < MIN_TEXT_BLOCK_U ? null : fitBlockText(text, cols <= 2 ? 4.8 : 4, minU, textWidth, height);
   // fitBlockText allows 1.2u of padding; give that back minus the tight padding so short sets keep their name, and so
   // a name that had to go below the usual minimum is as large as its block allows. Both keep the words whole there.
-  const tight = roomy && roomy.sizeU >= minU ? null : fitBlockText(text, minU, TINY_MIN_U, textWidth, height + 1.2 - 2 * TIGHT_PAD_U);
+  const tightPad = ctx.low ? LOW_TIGHT_PAD_U : TIGHT_PAD_U;
+  const tight = roomy && roomy.sizeU >= minU ? null : fitBlockText(text, minU, TINY_MIN_U, textWidth, height + 1.2 - 2 * tightPad);
   const fit = tight && tight.sizeU > (roomy?.sizeU ?? 0) ? tight : roomy;
   let note: number | null = null;
   if (!fit) {
@@ -396,6 +403,9 @@ function buildBlock(
   // The hour axis already shows the time; add a start-time line only when one more line fits.
   const timeShown = !!fit && !inlineTime && !carryOver && fit.lines.length * fit.sizeU * 1.12 + 1.2 + GRID_LABEL_U * 1.15 <= height;
   const fill = !picked ? palette.surface : it.priority === 'maybe' ? mixHex(colors.mark, palette.surface, 0.4) : colors.mark;
+  const isTight = fit !== roomy;
+  const outline = picked && input.theme === 'light' ? '#0b0b12' : null;
+  const ringU = it.priority === 'must' ? 0.4 : outline ? 0.3 : 0;
   return {
     setId: it.set.id,
     stageId: it.set.stageId,
@@ -408,7 +418,7 @@ function buildBlock(
     artistSizeU: fit?.sizeU ?? Math.max(0, Math.min(GRID_LABEL_U, (height - 1.2) / 1.12)),
     textX,
     textWidth,
-    textPadU: roomy && fit === roomy ? BLOCK_PAD_U : TIGHT_PAD_U,
+    textPadU: roomy && fit === roomy ? BLOCK_PAD_U : tightPad,
     textMode: fit ? 'full' : 'note',
     artistLines: fit ? fit.lines : [String(note)],
     note,
@@ -419,8 +429,10 @@ function buildBlock(
     fill,
     edge: colors.mark,
     ink: picked ? inkOn(fill) : palette.text2,
-    outline: picked && input.theme === 'light' ? '#0b0b12' : null,
+    outline,
     ring: it.priority === 'must',
+    // A name that fills its block gets a thin ring, so the ring stays clear of the letters.
+    ringU: isTight ? Math.min(ringU, 0.2) : ringU,
     carryOver,
     carryLabel,
   };
@@ -487,7 +499,7 @@ function gridPageModels(items: Item[], ctx: Ctx, headerY: number): GridPlan[] {
       mark: colors.mark,
     };
   });
-  const gridY = headerY + STAGE_ROW_H;
+  const gridY = headerY + (ctx.low ? LOW_STAGE_ROW_H : STAGE_ROW_H);
   const first = Math.floor(Math.min(...items.map((i) => i.start)) / 60) * 60;
   const last = Math.ceil(Math.max(...items.map((i) => i.end)) / 60) * 60;
   const plan = (availU: number, noteArea: NoteArea, minPages = 1): GridPlan[] => {
@@ -575,6 +587,7 @@ function contextOf(input: LockscreenInput): Ctx {
     cornerSafeU: LOCKSCREEN_ZONES.cornerSafe * heightU,
     sideU: LOCKSCREEN_ZONES.sidePadU,
     canvas,
+    low: canvas === 'lockscreen' && clock === 'widgets',
   };
 }
 
@@ -583,7 +596,7 @@ function gridPictures(items: Item[], ctx: Ctx, head: PosterInput): Pick<Lockscre
   const { input } = ctx;
   const stageCount = new Set(items.map((i) => i.set.stageId)).size;
   const label = input.mode === 'full' ? 'Full lineup' : `${stageCount} ${stageCount === 1 ? 'stage' : 'stages'}`;
-  const frames = (of: number) => Array.from({ length: of }, (_, i) => posterModel({ ...head, label, grid: true }, { n: i + 1, of }));
+  const frames = (of: number) => Array.from({ length: of }, (_, i) => posterModel({ ...head, label, grid: true, lowHead: ctx.low }, { n: i + 1, of }));
   const plan = (of: number) => gridPageModels(items, ctx, Math.max(...frames(of).map((f) => f.gridTop)));
   let plans = plan(1);
   // "1 of 2" can push the festival to a second line, and then the grid starts lower.

@@ -183,13 +183,38 @@ describe('ScheduleImageDialog', () => {
       now.mockRestore();
     });
 
-    it('shows one day of "All days" on a Story, and all of them again on the lock screen', () => {
+    it('shows one day of "All days" on a Story, and all of them again on the lock screen', async () => {
+      mockCapture.mockResolvedValue('downloaded');
       setup(TWO_DAYS, BOTH, false);
       fireEvent.change(screen.getByLabelText('Day'), { target: { value: 'all' } });
       shape('Story');
       expect(day()).toBe('0');
+      // The picture and its file name have that day too, not only the field.
+      expect(screen.getByText('Day 1')).toBeInTheDocument();
+      expect(screen.getByText('Artist s1')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Save image' }));
+      await waitFor(() => expect(mockCapture).toHaveBeenCalledOnce());
+      expect((mockCapture.mock.calls[0]![1] as { filename: string }).filename).toBe('festie-bonnaroo-day-1-jun-10-story.png');
       shape('Lock screen');
       expect(day()).toBe('all');
+    });
+
+    it('names the shape and the day directly above Save, also after "All days" becomes one day', () => {
+      setup(TWO_DAYS, BOTH, false);
+      /** The line right before the button that saves or prints. */
+      const line = () => screen.getAllByRole('button', { name: /^(Save( \d+)? images?|Print)$/ }).at(-1)!.previousElementSibling!.textContent;
+      const choose = (value: string) => fireEvent.change(screen.getByLabelText('Day'), { target: { value } });
+      expect(line()).toBe('Lock screen, Day 1');
+      choose('all');
+      expect(line()).toBe('Lock screen, all days');
+      shape('Story');
+      expect(line()).toBe('Story, Day 1');
+      choose('1');
+      expect(line()).toBe('Story, Day 2');
+      shape('Print');
+      expect(line()).toBe('Print, Day 2');
+      shape('Lock screen');
+      expect(line()).toBe('Lock screen, Day 2');
     });
   });
 
@@ -281,8 +306,16 @@ describe('ScheduleImageDialog', () => {
     expect(screen.getByRole('group', { name: 'Show' })).toBeInTheDocument();
   });
 
-  it('says how many picks have no set time and are not drawn', () => {
-    setup([set('s1', 0, '20:00'), set('s2', 0, ''), set('s3', 1, '')], { s1: 'must', s2: 'must', s3: 'must' });
+  it('says how many picks of the chosen day have no set time and are not drawn', () => {
+    const sets = [set('s1', 0, '20:00'), set('s2', 0, ''), set('s3', 1, '21:00'), set('s4', 1, ''), set('s5', 1, '')];
+    setup(sets, Object.fromEntries(sets.map((s) => [s.id, 'must'])));
+    expect(screen.getByText('1 pick has no set time yet and is not drawn.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '1' } });
     expect(screen.getByText('2 picks have no set time yet and are not drawn.')).toBeInTheDocument();
+  });
+
+  it('says nothing about picks without a time on another day', () => {
+    setup([set('s1', 0, '20:00'), set('s2', 1, '')], { s1: 'must', s2: 'must' });
+    expect(screen.queryByText(/no set time yet/)).toBeNull();
   });
 });

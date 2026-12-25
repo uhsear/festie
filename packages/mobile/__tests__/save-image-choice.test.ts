@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PosterModel } from '@festie/shared/utils/dayPoster';
 import PicksImageScreen from '../app/picks-image';
 
@@ -210,6 +210,36 @@ describe('Save image takes the choices on screen, not the preview', () => {
     render();
     for (let i = 0; i < 6; i++) await settle();
     expect(photographed).toBe(true);
+  });
+});
+
+describe('the day that the screen opens on', () => {
+  /** Opens the screen anew at this moment, Friday being the day last viewed. */
+  const openAt = async (iso: string) => {
+    vi.spyOn(Date, 'now').mockReturnValue(new Date(iso).getTime());
+    Object.assign(h, { slots: [], effects: [] });
+    render();
+    await settle();
+    return render();
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(['story', 'print'])('%s: the next day with picks once the picks of the selected day have ended', async (shape) => {
+    const shown = () => words(render().find((e) => e.type === 'ScheduleImagePoster')!.props.model);
+    await openAt('2027-11-05T12:40:00');
+    choose(shape);
+    expect(shown()).toContain('Alesso');
+    await openAt('2027-11-06T12:40:00');
+    choose(shape);
+    expect(shown()).toContain('Kaskade');
+    expect(shown()).not.toContain('Alesso');
+  });
+
+  it('lock screen: the same day as the other shapes', async () => {
+    await openAt('2027-11-06T12:40:00');
+    const page = render().find((e) => e.type === 'LockscreenPoster')!.props.page as { poster: PosterModel };
+    expect(words(page.poster)).toContain('Kaskade');
+    expect(words(page.poster)).not.toContain('Alesso');
   });
 });
 
