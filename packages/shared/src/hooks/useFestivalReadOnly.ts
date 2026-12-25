@@ -1,5 +1,5 @@
 import { useFestivalStore } from '../stores/festivalStore';
-import { festivalForCrew } from '../utils/crewPlan';
+import { festivalForCrew } from '../utils/crewFestival';
 import { isFestivalArchived } from '../utils/festivalArchive';
 import { isFestivalOver } from '../utils/festivalTime';
 

@@ -1375,12 +1375,6 @@
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
-      "file": "components/crew/CrewFormSheet.tsx",
-      "rule": "title",
-      "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
-    },
-    {
       "file": "components/crew/CrewMembersTab.tsx",
       "rule": "ionicons",
       "max": 11,
@@ -1805,18 +1799,6 @@
       "rule": "raw-press",
       "max": 5,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/EmptyState.tsx",
-      "rule": "ionicons",
-      "max": 1,
-      "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/EmptyState.tsx",
-      "rule": "title",
-      "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
     },
     {
       "file": "components/EndFade.tsx",
@@ -2427,14 +2409,8 @@
     {
       "file": "components/RowActions.tsx",
       "rule": "raw-press",
-      "max": 2,
-      "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/RowActions.tsx",
-      "rule": "title",
       "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
+      "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
       "file": "components/SaveStatusChip.tsx",

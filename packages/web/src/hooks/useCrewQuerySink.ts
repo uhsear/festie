@@ -6,7 +6,7 @@ import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { CrewMeetingPoint, CrewPoll } from '@festie/shared';
 import { holdsAll, settledHere, unlessHeld } from '@festie/shared/utils/inFlightRows';
-import { invalidateCrewMoney, meetingPointsQuery } from '../lib/queryPersist';
+import { invalidateCrewMoney, meetingPointsQuery } from '../lib/savedCrewData';
 import { pollsQueryOptions } from './useCrewAttention';
 import type { CrewRealtimeSink } from '@festie/shared/realtime/crewRealtimeSink';
 

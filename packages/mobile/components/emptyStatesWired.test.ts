@@ -81,8 +81,8 @@ describe('empty states are wired to EmptyState with an illustration', () => {
     expect(read('app/inbox.tsx')).toContain('<LoadErrorState');
   });
 
-  it('the error boundary shows the brand mark and the not-found screen uses the shared Button via EmptyState', () => {
-    expect(read('components/ErrorBoundary.tsx')).toContain('<BrandMark />');
+  it('the error boundary shows words only and the not-found screen uses the shared Button via EmptyState', () => {
+    expect(read('components/ErrorBoundary.tsx')).not.toMatch(/BrandMark|<Picture|<Svg/);
     expect(read('app/+not-found.tsx')).toContain("action={{ label: COPY.notFound.cta");
   });
 });

@@ -22,8 +22,8 @@ import {
   withoutInFlight,
 } from '../utils/inFlightRows';
 import { crewCopy, utcDay } from '../utils/crewCopy';
-import { defaultCrewId } from '../utils/crewPlan';
-import { queuedMeetingPointEdit } from '../utils/meetingPointEdit';
+import { defaultCrewId } from '../utils/crewFestival';
+import { queuedMeetingPointEdit } from '../utils/meetingPointQueued';
 import { useAuthStore } from './authStore';
 import { useFestivalDataStore } from './festivalDataStore';
 import { useLiveLocationStore } from './liveLocationStore';

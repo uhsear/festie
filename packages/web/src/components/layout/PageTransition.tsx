@@ -14,7 +14,7 @@ interface PageTransitionProps {
  * transforming, and code-split chunks were still loading. Removing
  * AnimatePresence wait-mode lets the new page mount immediately; the Y
  * translate is gone (transforms force compositor repaints); duration is
- * 120 ms opacity-only so the content is interactive within two frames.
+ * 160 ms opacity-only, and the content takes a tap from the first frame.
  * The fade is a CSS keyframe (.page-fade-in), so motion/react stays off first paint
  * and the global prefers-reduced-motion block in animations.css collapses it.
  */
