@@ -8,6 +8,7 @@ import {
   analyticsQuestions,
   analyticsScopeLine,
   funnelSteps,
+  type AnalyticsData,
 } from './analyticsNormalize';
 
 // ---------------------------------------------------------------------------
@@ -264,9 +265,10 @@ describe('timeAgoFromIso', () => {
     expect(timeAgoFromIso(freeze(23 * 60 * 60_000))).toBe('23h ago');
   });
 
-  it('returns days at/after 24h', () => {
-    expect(timeAgoFromIso(freeze(24 * 60 * 60_000))).toBe('1d ago');
-    expect(timeAgoFromIso(freeze(3 * 24 * 60 * 60_000))).toBe('3d ago');
+  it('returns the date at/after 24h, with the year when it is another one', () => {
+    expect(timeAgoFromIso(freeze(24 * 60 * 60_000))).toBe('Jun 20');
+    expect(timeAgoFromIso(freeze(3 * 24 * 60 * 60_000))).toBe('Jun 18');
+    expect(timeAgoFromIso(freeze(365 * 24 * 60 * 60_000))).toBe('Jun 21, 2025');
   });
 });
 
@@ -348,6 +350,22 @@ describe('admin analytics copy', () => {
       install: 'In the last 30 days the install button was offered 1 time: 1 installed and 0 said no.',
     });
     expect(analyticsScopeLine({ ...d, scope: { festivalId: 'f1', festivalName: 'Fest One' } })).toBe('At Fest One: 1 person with a plan.');
+  });
+
+  it('gives the main figure of each question with what it counts', () => {
+    const lines = (d: AnalyticsData) => analyticsQuestions(d).map((q) => `${q.figure} ${q.caption}`);
+    expect(lines(normalizeAnalytics(raw))).toEqual([
+      '6 of 8 people picked a set',
+      '4 of 8 people are in a crew',
+      '2 of 3 crews have 2 or more members',
+      '2.5 sets in an average plan with picks',
+      '2 of 5 install offers accepted in the last 30 days',
+    ]);
+    const big = normalizeAnalytics({ totals: { usersWithPick: 1000, usersWithPlan: 1234 } });
+    expect(analyticsQuestions(big)[0]!.figure).toBe(`${(1000).toLocaleString()} of ${(1234).toLocaleString()}`);
+    expect(analyticsQuestions(normalizeAnalytics({})).map((q) => q.figure)).toEqual([null, null, null, null, null]);
+    const one = normalizeAnalytics({ totals: { usersWithPick: 1, usersWithPlan: 1, usersInCrews: 1, crews: 1, crewsWithTwoPlus: 0 } });
+    expect(lines(one).slice(0, 3)).toEqual(['1 of 1 person picked a set', '1 of 1 person is in a crew', '0 of 1 crew has 2 or more members']);
   });
 
   it('leaves out install in festival scope and words the scope line', () => {

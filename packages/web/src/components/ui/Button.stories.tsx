@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { RefreshCw, Trash2, Download, Heart } from 'lucide-react';
+import { RefreshCw, Download, Plus } from 'lucide-react';
 import Button from './Button';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -10,12 +10,15 @@ const meta = {
   argTypes: {
     variant: {
       control: 'select',
-      options: ['primary', 'secondary', 'ghost', 'danger', 'utility', 'delete'],
+      options: ['primary', 'secondary', 'quiet', 'danger'],
     },
+    tone: { control: 'select', options: [undefined, 'danger'] },
     size: {
       control: 'select',
-      options: ['sm', 'md', 'lg'],
+      options: ['md', 'lg'],
     },
+    on: { control: 'boolean' },
+    floating: { control: 'boolean' },
     isLoading: { control: 'boolean' },
     fullWidth: { control: 'boolean' },
     disabled: { control: 'boolean' },
@@ -29,8 +32,30 @@ type Story = StoryObj<typeof meta>;
 
 export const Primary: Story = {
   args: {
-    children: 'Primary Button',
+    children: 'Guide me',
     variant: 'primary',
+  },
+};
+
+export const Secondary: Story = {
+  args: {
+    children: 'Remind me',
+    variant: 'secondary',
+  },
+};
+
+export const Quiet: Story = {
+  args: {
+    children: 'Cancel',
+    variant: 'quiet',
+  },
+};
+
+export const QuietDanger: Story = {
+  args: {
+    children: 'Leave crew',
+    variant: 'quiet',
+    tone: 'danger',
   },
 };
 
@@ -41,44 +66,7 @@ export const Danger: Story = {
   },
 };
 
-export const Ghost: Story = {
-  args: {
-    children: 'Ghost',
-    variant: 'ghost',
-  },
-};
-
-export const Secondary: Story = {
-  args: {
-    children: 'Secondary',
-    variant: 'secondary',
-  },
-};
-
-export const Utility: Story = {
-  args: {
-    children: 'Install app',
-    variant: 'utility',
-    icon: <Download className="w-4 h-4" />,
-  },
-};
-
-export const Delete: Story = {
-  args: {
-    variant: 'delete',
-    'aria-label': 'Delete item',
-    icon: <Trash2 className="w-4 h-4" />,
-  },
-};
-
 // -- Sizes --
-
-export const Small: Story = {
-  args: {
-    children: 'Small',
-    size: 'sm',
-  },
-};
 
 export const Medium: Story = {
   args: {
@@ -95,6 +83,22 @@ export const Large: Story = {
 };
 
 // -- States --
+
+export const Chosen: Story = {
+  args: {
+    children: "I'll be there",
+    variant: 'quiet',
+    on: true,
+  },
+};
+
+export const Floating: Story = {
+  args: {
+    children: 'Back to top',
+    variant: 'quiet',
+    floating: true,
+  },
+};
 
 export const Disabled: Story = {
   args: {
@@ -132,46 +136,45 @@ export const FullWidth: Story = {
   ],
 };
 
-// -- With Icon --
-
 export const WithIcon: Story = {
   args: {
     children: RETRY_LABEL,
     variant: 'primary',
-    size: 'sm',
-    icon: <RefreshCw className="w-4 h-4" />,
+    icon: <RefreshCw aria-hidden="true" />,
   },
 };
 
-export const GhostWithIcon: Story = {
-  args: {
-    children: 'Support Me',
-    variant: 'ghost',
-    icon: <Heart className="w-4 h-4" />,
-  },
-};
+// -- Every kind and state, 320 px wide --
 
-// -- Combined --
+const KINDS = [
+  { name: 'Primary', look: { variant: 'primary' } },
+  { name: 'Secondary', look: { variant: 'secondary' } },
+  { name: 'Quiet', look: { variant: 'quiet' } },
+  { name: 'Leave', look: { variant: 'quiet', tone: 'danger' } },
+  { name: 'Floating', look: { variant: 'quiet', floating: true } },
+  { name: 'Danger', look: { variant: 'danger' } },
+] as const;
 
-export const AllVariants: Story = {
-  render: () => (
-    <div className="flex flex-wrap items-center gap-3">
-      <Button variant="primary">Primary</Button>
-      <Button variant="danger">Danger</Button>
-      <Button variant="ghost">Ghost</Button>
-      <Button variant="secondary">Secondary</Button>
-      <Button variant="utility" icon={<Download className="w-4 h-4" />}>Install</Button>
-      <Button variant="delete" aria-label="Delete" icon={<Trash2 className="w-4 h-4" />} />
+function EveryKind({ theme }: { theme: 'stage' | 'daylight' }) {
+  return (
+    <div data-theme={theme} className="flex flex-col gap-3 bg-bg-primary p-4" style={{ width: 320 }}>
+      {KINDS.map(({ name, look }) => (
+        <div key={name} className="flex flex-wrap items-center gap-2">
+          <Button {...look}>{name}</Button>
+          <Button {...look} icon={<Download aria-hidden="true" />}>{name}</Button>
+          <Button {...look} disabled>{name} off</Button>
+          <Button {...look} isLoading loadingLabel="Working…">{name}</Button>
+          <Button {...look} size="lg" icon={<Plus aria-hidden="true" />}>{name} large</Button>
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="quiet" on={false}>Not going</Button>
+        <Button variant="quiet" on>Going</Button>
+      </div>
     </div>
-  ),
-};
+  );
+}
 
-export const AllSizes: Story = {
-  render: () => (
-    <div className="flex items-center gap-3">
-      <Button size="sm">Small</Button>
-      <Button size="md">Medium</Button>
-      <Button size="lg">Large</Button>
-    </div>
-  ),
-};
+export const AllKindsStage: Story = { render: () => <EveryKind theme="stage" /> };
+
+export const AllKindsDaylight: Story = { render: () => <EveryKind theme="daylight" /> };
