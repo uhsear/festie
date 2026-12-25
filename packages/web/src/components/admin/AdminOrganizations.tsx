@@ -136,8 +136,8 @@ export default function AdminOrganizations() {
         panelId="org-section-panel"
         value={section}
         onChange={(next) => goTo({ section: next }, true)}
-        className="flex flex-wrap gap-1"
-        tabClassName="px-3 py-1.5 text-sm"
+        wrap
+        className="max-w-3xl"
         options={[
           { value: 'organizations', label: 'Organizations' },
           { value: 'review', label: `Review queue${requestCount ? ` (${requestCount})` : ''}` },

@@ -182,7 +182,7 @@ export default function SettleUpCard(props: SettleUpCardProps) {
           options={SETTLE_VIEWS}
           value={settleView}
           onChange={props.onSettleViewChange}
-          className="grid max-w-80 flex-[1_1_16rem] grid-cols-2 @max-[12rem]:grid-cols-1 gap-1"
+          className="grid max-w-80 flex-[1_1_16rem] grid-cols-2 @max-[12rem]:grid-cols-1 @max-[12rem]:rounded-xl gap-1"
           tabClassName="px-2 py-1 text-sm text-center leading-tight break-normal"
         />
       </div>
