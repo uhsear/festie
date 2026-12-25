@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alignHeading, attitudeFacing, chase, headingSource, initHeading, readHeading, readTrueHeading, stepCompass, stepCourse, stepFacing, stepField, stepWalk,
-  wrap180, wrap360, type HeadingState,
+  alignHeading, attitudeFacing, chase, headingSource, initHeading, loseCompass, readHeading, readTrueHeading, stepCompass, stepCourse, stepFacing, stepField,
+  stepWalk, wrap180, wrap360, type HeadingState,
 } from './heading';
 
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -143,6 +143,70 @@ describe('fused heading', () => {
     s = stepField(s, 80, 40, 30);
     expect(readHeading(s, 2000)!.errDeg).toBeGreaterThan(50);
     expect(readHeading(stepField(s, 20, 10, 35), 2000)!.errDeg).toBe(good);
+  });
+});
+
+describe('when the arrow may look sure', () => {
+  const walkEast = { course: 90, speed: 1.3, accuracyM: 8 };
+
+  it('never trusts the best level of Android as much as that of an iPhone', () => {
+    const errAt = (absolute: boolean) => readHeading(run(initHeading(absolute), 1000, 3000, () => 40, () => 40), 3000)!.errDeg;
+    expect(errAt(false)).toBeCloseTo(12);
+    expect(errAt(true)).toBeCloseTo(15);
+  });
+  it('learns nothing in a fast turn, because the compass is late', () => {
+    // 90 degrees a second after 5 s of rest. The compass says where the phone was 300 ms ago.
+    const facing = (t: number) => (Math.max(0, t - 6000) * 90) / 1000;
+    const s = run(initHeading(false), 1000, 10_000, facing, (t) => facing(t - 300));
+    near(readHeading(s, 10_000)!.deg, facing(10_000), 1);
+    expect(readHeading(s, 10_000)!.errDeg).toBeLessThan(14);
+  });
+  it('learns no north from a compass reading without a gyro sample of the same time', () => {
+    const s = run(initHeading(false), 1000, 2000, () => 10);
+    const north = { trueHeading: 100, magHeading: 100, accuracy: 3 };
+    expect(readHeading(stepCompass(s, north, 2300), 2300)).toBeNull();
+    near(readHeading(stepCompass(s, north, 2100), 2100)!.deg, 100);
+  });
+  it('takes a course only from a fix of 25 m or better', () => {
+    const s = run(initHeading(false), 1000, 3000, () => 0);
+    expect(stepCourse(s, { ...walkEast, accuracyM: 25 }, 3000).courseN).toBe(1);
+    expect(stepCourse(s, { ...walkEast, accuracyM: 26 }, 3000)).toBe(s);
+    expect(stepCourse(s, { ...walkEast, accuracyM: null }, 3000)).toBe(s);
+  });
+  it('takes no course while the phone turns away from the walk', () => {
+    const s = run(run(initHeading(false), 1000, 3000, () => 0), 3020, 3200, () => 40);
+    expect(stepCourse(s, walkEast, 3200)).toBe(s);
+    expect(stepCourse(run(s, 3220, 6000, () => 40), walkEast, 6000).courseN).toBe(1);
+  });
+  it.each([false, true])('doubts the north of a compass that failed, and more with time (absolute: %s)', (absolute) => {
+    let s = run(initHeading(absolute), 1000, 10_000, () => 0, () => 0);
+    s = loseCompass(s, 10_000);
+    near(readHeading(s, 10_000)!.deg, 0);
+    // arrowTrust() calls up to 30 sure and up to 60 rough.
+    expect(readHeading(s, 10_000)!.errDeg).toBeGreaterThan(30);
+    s = loseCompass(run(s, 10_020, 311_000, () => 0), 311_000);
+    expect(readHeading(s, 311_000)!.errDeg).toBeGreaterThan(60);
+    s = run(s, 311_020, 312_000, () => 0, () => 0);
+    expect(readHeading(s, 312_000)!.errDeg).toBeLessThan(16);
+  });
+  it('keeps the doubt after a failure while the new readings cannot be used', () => {
+    const s = loseCompass(run(initHeading(false), 1000, 10_000, () => 0, () => 90), 10_000);
+    const turning = run(s, 10_020, 11_000, (t) => ((t - 10_000) * 90) / 1000, (t) => 90 + ((t - 10_300) * 90) / 1000);
+    expect(readHeading(turning, 11_000)!.errDeg).toBeGreaterThan(30);
+  });
+  it('is not sure when a compass comes back with another north', () => {
+    let s = loseCompass(run(initHeading(false), 1000, 10_000, () => 0, () => 90), 10_000);
+    s = run(s, 10_020, 21_000, () => 0);
+    expect(readHeading(run(s, 21_020, 22_000, () => 0, () => 140), 22_000)!.errDeg).toBeGreaterThan(30);
+  });
+  it('gives a course from the future no weight of its own, after the clock was set back', () => {
+    let s = initHeading(true);
+    for (let i = 1; i <= 4; i++) s = stepCourse(run(s, 60_000 + i * 1000, 60_980 + i * 1000, () => 90, () => 0), walkEast, 60_990 + i * 1000);
+    // 50 s back, where 25 degrees of doubt minus 25 for the age would be none.
+    s = run(s, 14_990, 14_990, () => 90);
+    const heading = readHeading(s, 14_990)!;
+    near(heading.deg, 90, 1);
+    expect(heading.errDeg).toBeGreaterThan(10);
   });
 });
 

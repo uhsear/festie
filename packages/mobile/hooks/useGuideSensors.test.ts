@@ -107,6 +107,12 @@ const h = vi.hoisted(() => ({
   gps: new Set<{ options: Record<string, unknown>; onFix: (p: unknown) => void; onError: (e: string) => void }>(),
   gpsStarts: [] as Record<string, unknown>[],
   compass: new Set<(r: unknown) => void>(),
+  compassStarts: 0,
+  /** The error of the newest compass watch. */
+  compassFails: (_: string) => {},
+  holdCompass: null as Promise<void> | null,
+  /** Calls from the UI thread to React. */
+  toReact: 0,
   awake: new Set<string>(),
   /** Sensor types that the phone has: 4 magnetic field, 5 rotation. */
   has: [4, 5],
@@ -129,7 +135,11 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('react-native-worklets', () => {
   const now = (fn: (...a: unknown[]) => void, ...args: unknown[]) => fn(...args);
-  return { scheduleOnRN: now, scheduleOnUI: now };
+  const toReact: typeof now = (fn, ...args) => {
+    h.toReact += 1;
+    fn(...args);
+  };
+  return { scheduleOnRN: toReact, scheduleOnUI: now };
 });
 /** The container and the hook of Reanimated 4.7.1, with its habits: one sensor for each frame, and it keeps its first interval. */
 vi.mock('react-native-reanimated', () => {
@@ -221,9 +231,12 @@ vi.mock('expo-location', () => ({
     await h.holdWatch;
     return { remove: () => h.gps.delete(watch) };
   },
-  watchHeadingAsync: async (onHeading: (r: unknown) => void) => {
+  watchHeadingAsync: async (onHeading: (r: unknown) => void, onError: (e: string) => void) => {
+    h.compassStarts += 1;
     if (h.noHeading) throw new Error('no compass');
     h.compass.add(onHeading);
+    h.compassFails = onError;
+    await h.holdCompass;
     return { remove: () => h.compass.delete(onHeading) };
   },
 }));
@@ -298,6 +311,7 @@ beforeEach(async () => {
   Object.assign(h, {
     appState: 'active', lowPower: false, osLowPower: false, permission: { status: 'undetermined', canAskAgain: true }, answer: 'granted', services: true,
     asked: 0, prompt: null, lastKnown: null, holdWatch: null, watchFails: false, noHeading: false, gpsStarts: [], has: [4, 5],
+    compassStarts: 0, holdCompass: null, toReact: 0,
   });
   for (const set of [h.appListeners, h.gps, h.compass, h.awake, h.native, h.sensors, h.mappers, h.frames]) set.clear();
   warnings.mockReset();
@@ -391,9 +405,84 @@ describe('permission', () => {
     nothingRuns();
     expect(h.asked).toBe(1);
   });
+
+  it('notices it also after the clock of the phone was set back', async () => {
+    const guide = await open();
+    await sendFix();
+    vi.setSystemTime(Date.now() - 3_600_000);
+    h.permission = { status: 'denied', canAskAgain: false };
+    await wait(15_000);
+    expect(guide.now.location).toBe('denied');
+  });
+
+  it('says nothing about a prompt that the user has not answered yet', async () => {
+    let answer!: () => void;
+    h.prompt = new Promise((r) => (answer = r));
+    const guide = await open();
+    await wait(18_000);
+    expect(guide.now.location).toBe('finding');
+    answer();
+    await wait(0);
+    expect(guide.now.location).toBe('finding');
+    everythingRuns();
+    expect(h.asked).toBe(1);
+  });
+
+  it('ignores an answer that comes after the end of the guide', async () => {
+    let answer!: () => void;
+    h.prompt = new Promise((r) => (answer = r));
+    h.answer = 'denied';
+    const guide = await open();
+    guide.update({ enabled: false });
+    const before = guide.renders;
+    answer();
+    await wait(1_000);
+    expect(guide.now.location).toBe('finding');
+    expect(guide.renders).toBe(before);
+  });
+
+  it('never prompts for a guide that ended before the prompt could show', async () => {
+    const guide = react.mount<Inputs, Result>((p) => hook.useGuideSensors(p), { enabled: true, distanceM: null, phase: 'far' });
+    guide.unmount();
+    await wait(1_000);
+    expect(h.asked).toBe(0);
+  });
 });
 
 describe('location off on the phone', () => {
+  it.each([
+    ['comes back from Settings', async () => { await app('background'); h.services = true; await app('active'); }],
+    ['uses the control centre', async () => { h.services = true; await wait(5_000); }],
+    ['taps "Try again" first', async (guide: { now: Result }) => { guide.now.retry(); await wait(0); h.services = true; await wait(5_000); }],
+  ] as const)('a new iPhone user gets the one prompt once location is on: %s', async (_, turnOn) => {
+    // While location is off, iOS says denied and shows no prompt.
+    h.services = false;
+    h.permission = { status: 'denied', canAskAgain: false };
+    const guide = await open();
+    await wait(20_000);
+    expect(guide.now.location).toBe('services-off');
+    expect(h.asked).toBe(0);
+    h.permission = { status: 'undetermined', canAskAgain: true };
+    await turnOn(guide);
+    expect(h.asked).toBe(1);
+    expect(guide.now.location).toBe('finding');
+    everythingRuns();
+    await wait(20_000);
+    expect(h.asked).toBe(1);
+  });
+
+  it('Android can ask while location is off, so it does, once', async () => {
+    await phone('android');
+    h.services = false;
+    const guide = await open();
+    expect(h.asked).toBe(1);
+    expect(guide.now.location).toBe('services-off');
+    h.services = true;
+    await wait(5_000);
+    expect(guide.now.location).toBe('finding');
+    expect(h.asked).toBe(1);
+  });
+
   it('says so, and goes on by itself when it comes back', async () => {
     h.services = false;
     const guide = await open();
@@ -479,6 +568,22 @@ describe('position', () => {
     vi.setSystemTime(Date.now() - 3_600_000);
     await sendFix({ latitude: 28.50001 });
     expect(guide.now.fix?.coord.latitude).toBe(28.50001);
+  });
+
+  it('gives a fix with a time in the future the time of now, so it gets old like any other', async () => {
+    const guide = await open();
+    await sendFix({}, -60_000);
+    expect(guide.now.fix?.t).toBe(Date.now());
+  });
+
+  it('ignores a last known position that arrives after the app left', async () => {
+    let found!: (v: unknown) => void;
+    h.lastKnown = new Promise((r) => (found = r));
+    const guide = await open();
+    await app('background');
+    found(gpsFix());
+    await wait(0);
+    expect(guide.now.fix).toBeNull();
   });
 
   it('starts a broken watch again every 5 s, without a prompt or a settings dialog', async () => {
@@ -589,6 +694,88 @@ describe('facing', () => {
     nothingRuns();
   });
 
+  it('a compass that fails midway starts again after 10 s, and no arrow is sure until it speaks', async () => {
+    warnings.mockImplementation(() => {});
+    const guide = await open();
+    await hold(1_000, 10, { magHeading: 100 });
+    expect(guide.now.facing.errDeg).toBeLessThanOrEqual(13);
+    h.compassFails('strong magnet');
+    expect(h.compass.size).toBe(0);
+    await hold(500, 10);
+    // 30 is the most that arrowTrust() ever calls sure.
+    expect(guide.now.facing).toMatchObject({ usable: true, source: 'compass' });
+    expect(guide.now.facing.errDeg).toBeGreaterThan(30);
+    expect(guide.now.heading.value?.deg).toBeCloseTo(100);
+    await hold(9_000, 10);
+    expect(h.compassStarts).toBe(1);
+    await hold(1_000, 10);
+    expect(h.compassStarts).toBe(2);
+    expect(guide.now.facing.errDeg).toBeGreaterThan(30);
+    await hold(1_000, 10, { magHeading: 100 });
+    expect(guide.now.facing.errDeg).toBeLessThanOrEqual(13);
+    expect(guide.now.heading.value?.deg).toBeCloseTo(100);
+  });
+
+  it('a compass that failed at the start is tried every 10 s, with one line in the log, and used once it works', async () => {
+    warnings.mockImplementation(() => {});
+    h.noHeading = true;
+    const guide = await open();
+    await hold(61_000, 10);
+    expect(h.compassStarts).toBe(7);
+    expect(warnings).toHaveBeenCalledTimes(1);
+    expect(guide.now.facing).toMatchObject({ source: 'none', hasCompass: false });
+    h.noHeading = false;
+    await hold(10_000, 10, { magHeading: 100 });
+    expect(h.compass.size).toBe(1);
+    expect(guide.now.heading.value?.deg).toBeCloseTo(100);
+    expect(guide.now.facing).toMatchObject({ source: 'compass', hasCompass: true });
+  });
+
+  it('without a rotation sensor, a compass that fails leaves no arrow behind, only the walk', async () => {
+    warnings.mockImplementation(() => {});
+    await phone('android');
+    h.has = [4];
+    const guide = await open();
+    await hold(1_000, 0, { magHeading: 100 });
+    h.noHeading = true;
+    h.compassFails('gone');
+    await hold(6_000, 0);
+    expect(guide.now.heading.value).toBeNull();
+    expect(guide.now.facing).toMatchObject({ source: 'none', hasCompass: false, errDeg: null });
+    await sendFix({ speed: 1.3, heading: 200 });
+    await hold(20_000, 0);
+    expect(guide.now.heading.value?.deg).toBeCloseTo(200);
+    expect(guide.now.facing.source).toBe('walk');
+  });
+
+  it('tells React the truth also after the clock of the phone was set back', async () => {
+    const guide = await open();
+    await hold(1_000, 10, { magHeading: 100 });
+    vi.setSystemTime(Date.now() - 600_000);
+    await hold(500, 10, undefined, { roll: rad(180) });
+    expect(guide.now.heading.value).toBeNull();
+    expect(guide.now.facing).toMatchObject({ usable: false, errDeg: null });
+  });
+
+  it('says that there is no compass also after the clock of the phone was set back', async () => {
+    warnings.mockImplementation(() => {});
+    h.noHeading = true;
+    const guide = await open();
+    await hold(1_000, 10);
+    vi.setSystemTime(Date.now() - 600_000);
+    await hold(5_500, 10);
+    expect(guide.now.facing.hasCompass).toBe(false);
+  });
+
+  it('gives React whole degrees of error, never fewer than there are', async () => {
+    const guide = await open();
+    await hold(1_000, 10, { magHeading: 100 });
+    await hold(1_000, 10, { magHeading: 107 });
+    const exact = guide.now.heading.value!.errDeg;
+    expect(Number.isInteger(exact)).toBe(false);
+    expect(guide.now.facing.errDeg).toBe(Math.ceil(exact));
+  });
+
   it('does not count the empty sample that a new sensor starts with', async () => {
     const guide = await open();
     await hold(1_000, 10, { magHeading: 100 });
@@ -663,6 +850,35 @@ describe('app in the background, or the screen off', () => {
     everythingRuns();
     expect(h.asked).toBe(1);
     expect(guide.now.fix).not.toBeNull();
+  });
+
+  it('forgets what it said about the direction, so the return starts without an old answer', async () => {
+    const guide = await open();
+    const start = guide.now.facing;
+    await hold(1_000, 10, { magHeading: 100 });
+    expect(guide.now.facing).not.toEqual(start);
+    await app('background');
+    expect(guide.now.facing).toEqual(start);
+  });
+
+  it('removes a compass watch that only became ready after the app left', async () => {
+    let ready!: () => void;
+    h.holdCompass = new Promise((r) => (ready = r));
+    await open();
+    await app('background');
+    ready();
+    await wait(0);
+    nothingRuns();
+  });
+
+  it('does not start a failed compass again while the app is away', async () => {
+    warnings.mockImplementation(() => {});
+    await open();
+    h.compassFails('strong magnet');
+    await app('background');
+    await wait(60_000);
+    expect(h.compassStarts).toBe(1);
+    nothingRuns();
   });
 
   it('learns north again, because an iPhone starts at a new zero, also after less than a second', async () => {
@@ -780,6 +996,51 @@ describe('battery', () => {
     expect(h.awake.size).toBe(1);
   });
 
+  it.each([['null', null], ['0, as Android does without one', 0]])('holds it also when the GPS gives no speed: %s', async (_, speed) => {
+    await open();
+    // A cold GPS starts with a wide fix. 1.2e-5 degrees are 1.3 m.
+    await sendFix({ speed, accuracy: 80 });
+    for (let i = 1; i <= 150; i++) {
+      await wait(1_000);
+      await sendFix({ speed, latitude: HERE.latitude + i * 1.2e-5 });
+      expect(h.awake.size).toBe(1);
+    }
+  });
+
+  it('lets it sleep when the position only trembles within its error', async () => {
+    await open();
+    for (let i = 0; i < 70; i++) {
+      await wait(1_000);
+      await sendFix({ speed: null, latitude: HERE.latitude + (i % 2) * 9e-5 });
+    }
+    expect(h.awake.size).toBe(0);
+  });
+
+  it('holds the screen at once when the user comes back after it slept', async () => {
+    await open();
+    await wait(70_000);
+    expect(h.awake.size).toBe(0);
+    await app('background');
+    await app('active');
+    expect(h.awake.size).toBe(1);
+  });
+
+  it('lets the screen sleep also after the clock of the phone was set back', async () => {
+    await open();
+    vi.setSystemTime(Date.now() - 3_600_000);
+    await wait(70_000);
+    expect(h.awake.size).toBe(0);
+  });
+
+  it('calls React at most once a second for the turns of a phone that spins', async () => {
+    await open();
+    await hold(1_000, 0, { magHeading: 0 });
+    h.toReact = 0;
+    for (let i = 0; i < 100; i++) await hold(100, i * 40);
+    expect(h.toReact).toBeGreaterThan(5);
+    expect(h.toReact).toBeLessThanOrEqual(10 + 31);
+  });
+
   it('lets the screen sleep 20 s after the arrival', async () => {
     const guide = await open();
     guide.update({ phase: 'here' });
@@ -829,7 +1090,22 @@ describe('clean-up', () => {
     await wait(0);
     below.unmount();
     expect(running()).toEqual([5]);
+    expect(h.awake.size).toBe(1);
     await hold(1_000, 10, { magHeading: 100 });
     expect(top.now.heading.value?.deg).toBeCloseTo(100);
+    top.unmount();
+    await wait(0);
+    nothingRuns();
+  });
+
+  it('the end of the guide on top does not let the screen sleep under the one below', async () => {
+    const below = await open();
+    const top = await open();
+    top.unmount();
+    await wait(0);
+    expect(h.awake.size).toBe(1);
+    below.update({ enabled: false });
+    await wait(0);
+    expect(h.awake.size).toBe(0);
   });
 });

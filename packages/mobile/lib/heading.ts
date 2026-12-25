@@ -42,6 +42,8 @@ export interface HeadingState {
   compassAt: number;
   miss: number;
   missSince: number | null;
+  /** Since when the compass has failed, null while it works. */
+  lostAt: number | null;
   /** Offset to true north from the walking course. */
   course: number | null;
   courseN: number;
@@ -77,6 +79,10 @@ const MISS_DEG = 20;
 /** How well a person points a phone at something they see, and how long that answer is kept. */
 const HAND_ERR = 12;
 const HAND_MS = 180_000;
+/** Nothing corrects the gyro then: one degree more doubt for each of these. */
+const DRIFT_MS_PER_DEG = 15_000;
+/** The north of a compass that failed: enough doubt for a hollow arrow. */
+const LOST_ERR = 40;
 /** A new north that stays this long is real. A speaker that the user walks past is shorter. */
 const MISS_ACCEPT_MS = 12_000;
 
@@ -156,6 +162,7 @@ export function initHeading(absolute: boolean): HeadingState {
     compassAt: 0,
     miss: 0,
     missSince: null,
+    lostAt: null,
     course: null,
     courseN: 0,
     courseAt: 0,
@@ -190,12 +197,13 @@ export function stepFacing(s: HeadingState, facing: { deg: number; usable: boole
 export function stepCompass(s: HeadingState, r: CompassReading, t: number): HeadingState {
   'worklet';
   const { deg, declination } = readTrueHeading(r, s.declination);
-  const next = { ...s, declination, level: clamp(Math.round(r.accuracy) || 0, 0, 3) };
+  const heard = { ...s, declination, level: clamp(Math.round(r.accuracy) || 0, 0, 3) };
+  const next = { ...heard, lostAt: null };
   // The Android rotation sensor has the compass inside it already, so only the declination is missing.
   if (s.absolute) return { ...next, compass: declination ?? 0, compassN: s.compassN + 1, compassAt: t };
-  if (s.rel === null || t - s.relAt > 200) return next;
+  if (s.rel === null || t - s.relAt > 200) return heard;
   // The reading is older than the gyro sample, so in a turn the two do not belong together.
-  if (s.compass !== null && s.rate > 45) return next;
+  if (s.compass !== null && s.rate > 45) return heard;
   const offset = wrap180(deg - s.rel);
   if (s.compass === null) return { ...next, compass: offset, compassN: 1, compassAt: t };
 
@@ -219,6 +227,12 @@ export function stepCompass(s: HeadingState, r: CompassReading, t: number): Head
     miss: s.miss + (size - s.miss) * (1 - Math.exp(-dt / (size > s.miss ? 1000 : 10_000))),
     missSince,
   };
+}
+
+/** The compass failed. Its last north is still a hint, but no sure one until it speaks again. */
+export function loseCompass(s: HeadingState, t: number): HeadingState {
+  'worklet';
+  return { ...s, lostAt: s.lostAt ?? t };
 }
 
 /** The course of a walking user, or null. Android gives course 0 and speed 0 when it has none, iOS gives -1 for both. */
@@ -290,14 +304,16 @@ export function readHeading(s: HeadingState, t: number): Heading | null {
   if (s.rel === null || !s.usable) return null;
   // The gyro drifts slowly, so the doubt grows until the hand's answer is no better than the compass.
   if (s.hand !== null && t - s.handAt < HAND_MS) {
-    return { deg: wrap360(s.rel + s.hand), errDeg: HAND_ERR + (t - s.handAt) / 15_000 };
+    return { deg: wrap360(s.rel + s.hand), errDeg: HAND_ERR + (t - s.handAt) / DRIFT_MS_PER_DEG };
   }
   // Android mixes the levels of the accelerometer and the compass, so its best level proves less.
-  const levelErr = Math.max(LEVEL_ERR[s.level] ?? 90, s.absolute ? 15 : 0);
+  const lostErr = s.lostAt === null ? 0 : LOST_ERR + Math.max(0, t - s.lostAt) / DRIFT_MS_PER_DEG;
+  const levelErr = Math.max(LEVEL_ERR[s.level] ?? 90, s.absolute ? 15 : 0, lostErr);
   const compassErr = Math.hypot(s.bent ? 60 : levelErr, s.miss);
   const wCompass = s.compass === null ? 0 : 1 / compassErr ** 2;
   const walked = hasCourse(s, t);
-  const wCourse = walked ? 1 / (COURSE_ERR + (t - s.courseAt) / 2000) ** 2 : 0;
+  // Never a negative age, after the clock of the phone was set back: 25 - 25 would be a perfect course.
+  const wCourse = walked ? 1 / (COURSE_ERR + Math.max(0, t - s.courseAt) / 2000) ** 2 : 0;
   const w = wCompass + wCourse;
   if (w === 0) return null;
   if (s.compass === null || !walked || s.course === null) {

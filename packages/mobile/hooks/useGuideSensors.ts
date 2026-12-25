@@ -15,11 +15,11 @@ import * as Battery from 'expo-battery';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
 import { useFestivalModeStore } from '@festie/shared/stores';
-import type { Coord } from '@festie/shared/utils';
+import { haversineDistance, type Coord } from '@festie/shared/utils';
 import { acceptFix, DEAD_FIX_MS, guidePower, NEAR_POWER_M, OLD_FIX_MS, type GuidePower, type Phase } from '@festie/shared/utils/guide';
 import {
-  alignHeading, attitudeFacing, chase, headingSource, initHeading, readHeading, stepCompass, stepCourse, stepFacing, stepField, stepWalk,
-  wrap180, wrap360, type Attitude, type CompassReading, type CourseFix, type Heading, type HeadingSource, type HeadingState,
+  alignHeading, attitudeFacing, chase, headingSource, initHeading, loseCompass, readHeading, stepCompass, stepCourse, stepFacing, stepField,
+  stepWalk, wrap180, wrap360, type Attitude, type CompassReading, type CourseFix, type Heading, type HeadingSource, type HeadingState,
 } from '../lib/heading';
 import { appStateAction, canAttachWatch, foregroundPermission } from '../lib/mapGps';
 
@@ -31,6 +31,8 @@ const NO_FIX_MS = 20_000;
 const CHECK_MS = 5_000;
 /** A compass that said nothing for this long is not there. */
 const COMPASS_WAIT_MS = 5_000;
+/** The wait before a compass that failed is started again. An iPhone ends the stream for good at a strong magnet. */
+const COMPASS_RETRY_MS = 10_000;
 const FACING_MS = 333;
 const FIELD_MS = 200;
 /** A turn this large means that somebody uses the phone. */
@@ -102,19 +104,27 @@ function useForeground(): boolean {
   return front;
 }
 
+/** True once `ms` have passed since `since`, and also when the clock of the phone was set back meanwhile. */
+function isDue(since: number, t: number, ms: number): boolean {
+  'worklet';
+  return t < since || t - since >= ms;
+}
+
 /* ---------- position ---------- */
 type Gate = 'ok' | 'denied' | 'precise-off' | 'services-off';
 
 const warn = (what: string) => (err: unknown) => console.warn(`Guide me: ${what} failed`, err);
 
-async function readGate(auto: boolean): Promise<Gate> {
+/** `mayAsk` is called only when the prompt can show, and true means that it shows. */
+async function readGate(mayAsk: () => boolean): Promise<Gate> {
   try {
+    const servicesOn = await Location.hasServicesEnabledAsync();
+    // iOS calls the permission denied while location is off for the whole phone, and then it shows no prompt.
+    const auto = !((servicesOn || ANDROID) && mayAsk());
     const p = (await foregroundPermission(auto, {
       get: Location.getForegroundPermissionsAsync,
       request: Location.requestForegroundPermissionsAsync,
     })) as Location.LocationPermissionResponse;
-    const servicesOn = await Location.hasServicesEnabledAsync();
-    // iOS calls the permission denied while location is off for the whole phone.
     if (p.status !== 'granted') return !servicesOn && !ANDROID ? 'services-off' : 'denied';
     if (!servicesOn) return 'services-off';
     return p.ios?.accuracy === 'reduced' || p.android?.accuracy === 'coarse' ? 'precise-off' : 'ok';
@@ -158,9 +168,11 @@ function useLocation(running: boolean, power: GuidePower | null) {
     const check = async (first = false) => {
       if (busy) return;
       busy = true;
-      const auto = askedRef.current;
-      askedRef.current = true;
-      const next = await readGate(auto);
+      const next = await readGate(() => {
+        if (!live || askedRef.current) return false;
+        askedRef.current = true;
+        return true;
+      });
       busy = false;
       if (!live) return;
       setGate(next);
@@ -173,7 +185,7 @@ function useLocation(running: boolean, power: GuidePower | null) {
     void check(true);
     const timer = setInterval(() => {
       if (failedRef.current) restart();
-      else if (Date.now() - heardAtRef.current > OLD_FIX_MS) void check();
+      else if (isDue(heardAtRef.current, Date.now(), OLD_FIX_MS)) void check();
     }, CHECK_MS);
     return () => {
       live = false;
@@ -282,7 +294,7 @@ function facingOf(c: Core, h: Heading | null, t: number): Facing {
     usable: s.rel === null || s.usable,
     source: headingSource(s, t),
     // An absolute rotation sensor has a compass inside it.
-    hasCompass: c.heard || (s.absolute && s.rel !== null) || t - c.startedAt < COMPASS_WAIT_MS,
+    hasCompass: c.heard || (s.absolute && s.rel !== null) || !isDue(c.startedAt, t, COMPASS_WAIT_MS),
     level: s.level,
     errDeg: h && Math.ceil(h.errDeg),
   };
@@ -299,14 +311,14 @@ function show(out: Out, target: Heading | null, t: number) {
   const c = { ...out.core.value };
   const { rel, usable } = c.s;
   if (rel !== null && usable && (c.turnedFrom === null || Math.abs(wrap180(rel - c.turnedFrom)) > TURN_DEG)) {
-    if (c.turnedFrom !== null && t - c.turnedAt > 1_000) {
+    if (c.turnedFrom !== null && isDue(c.turnedAt, t, 1_000)) {
       c.turnedAt = t;
       scheduleOnRN(out.onTurn);
     }
     c.turnedFrom = rel;
   }
   const facing = facingOf(c, target, t);
-  if ((c.sent === null || !same(c.sent, facing)) && t - c.sentAt >= FACING_MS) {
+  if ((c.sent === null || !same(c.sent, facing)) && isDue(c.sentAt, t, FACING_MS)) {
     c.sent = facing;
     c.sentAt = t;
     scheduleOnRN(out.setFacing, facing);
@@ -349,6 +361,14 @@ function takeCompass(out: Out, fast: boolean, r: CompassReading, t: number) {
     s = { ...stepFacing(from, { deg: wrap360(r.magHeading), usable: true }, t), hand: from.hand };
   }
   out.core.value = { ...c, s: stepCompass(s, r, t), heard: true };
+}
+
+/** Without a rotation sensor the arrow would stay where the compass left it, whatever way the phone turns. */
+function takeLoss(out: Out, fast: boolean, t: number) {
+  'worklet';
+  const c = out.core.value;
+  if (fast) out.core.value = { ...c, s: loseCompass(c.s, t) };
+  else if (c.heard) begin(out, c.s.absolute, t);
 }
 
 function takeCourse(out: Out, fast: boolean, fix: CourseFix, t: number) {
@@ -448,17 +468,36 @@ function useHeading(on: boolean, power: GuidePower | null, lowPower: boolean, fi
 
   useEffect(() => {
     if (!ready) return;
-    let live = true;
-    let sub: Location.LocationSubscription | null = null;
-    Location.watchHeadingAsync(({ trueHeading, magHeading, accuracy }) => {
-      if (live) scheduleOnUI(takeCompass, out, fast, { trueHeading, magHeading, accuracy }, Date.now());
-    }, warn('the compass')).then((s) => {
-      if (live) sub = s;
-      else s.remove();
-    }, warn('the compass'));
+    let stop = () => {};
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let logged = false;
+    const start = () => {
+      let live = true;
+      let sub: Location.LocationSubscription | null = null;
+      stop = () => {
+        live = false;
+        sub?.remove();
+      };
+      const fail = (err: unknown) => {
+        if (!live) return;
+        stop();
+        scheduleOnUI(takeLoss, out, fast, Date.now());
+        timer = setTimeout(start, COMPASS_RETRY_MS);
+        // Once: a phone without a compass fails at each try.
+        if (!logged) warn('the compass')(err);
+        logged = true;
+      };
+      Location.watchHeadingAsync(({ trueHeading, magHeading, accuracy }) => {
+        if (live) scheduleOnUI(takeCompass, out, fast, { trueHeading, magHeading, accuracy }, Date.now());
+      }, fail).then((s) => {
+        if (live) sub = s;
+        else s.remove();
+      }, fail);
+    };
+    start();
     return () => {
-      live = false;
-      sub?.remove();
+      clearTimeout(timer);
+      stop();
     };
   }, [ready, fast, out]);
 
@@ -472,34 +511,54 @@ function useHeading(on: boolean, power: GuidePower | null, lowPower: boolean, fi
 }
 
 /* ---------- the screen lock ---------- */
+/** Two guides can be open, and they share the tag: only the last one lets the screen sleep. */
+let holders = 0;
+
 /** Holds the screen on while the user turns or walks. guidePower() says for how long after that. */
 function useAwake(on: boolean, phase: Phase, fix: GuideFix | null): () => void {
   const movedAtRef = useRef(0);
+  const spotRef = useRef<GuideFix | null>(null);
   const [awake, setAwake] = useState(true);
   const moved = useCallback(() => {
     movedAtRef.current = Date.now();
     setAwake(true);
   }, []);
   useEffect(() => {
-    if (fix?.speed && fix.speed >= WALK_M_PER_S) movedAtRef.current = Math.max(movedAtRef.current, fix.t);
+    if (!fix) return;
+    // Without a speed (Android says 0 then), a walk is a move that the errors of the two fixes cannot explain.
+    const spot = spotRef.current;
+    const walks = fix.speed
+      ? fix.speed >= WALK_M_PER_S
+      : spot !== null && haversineDistance(spot.coord, fix.coord) > spot.accuracyM + fix.accuracyM;
+    // The first fix of a cold GPS is so wide that it would hide the walk for minutes.
+    if (!spot || walks || fix.accuracyM * 2 < spot.accuracyM) spotRef.current = fix;
+    if (walks) movedAtRef.current = Math.max(movedAtRef.current, fix.t);
   }, [fix]);
   useEffect(() => {
     if (!on) return;
     movedAtRef.current = Date.now();
     const check = () => {
+      // After the clock was set back, a time ahead of it would hold the screen until the clock is there again.
+      movedAtRef.current = Math.min(movedAtRef.current, Date.now());
       const idleMs = Date.now() - movedAtRef.current;
       setAwake(guidePower({ active: true, distanceM: 0, lowPower: false, phase, idleMs })?.keepAwake === true);
     };
     const timer = setInterval(check, CHECK_MS);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      // So the next start holds the screen at once.
+      setAwake(true);
+    };
   }, [on, phase]);
 
   const hold = on && awake;
   useEffect(() => {
     if (!hold) return;
+    holders += 1;
     activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(warn('keeping the screen on'));
     return () => {
-      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(warn('letting the screen sleep'));
+      holders -= 1;
+      if (holders === 0) deactivateKeepAwake(KEEP_AWAKE_TAG).catch(warn('letting the screen sleep'));
     };
   }, [hold]);
   return moved;
