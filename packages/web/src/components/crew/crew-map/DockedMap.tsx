@@ -32,7 +32,7 @@ const NO_POINTS: CrewMeetingPoint[] = [];
 const GAP = 12;
 const CREDIT_PX = 26;
 /** How high "Where am I?" and a note are at the normal text size. */
-const LOCATE_PX = 46;
+const LOCATE_PX = 44;
 const NOTE_PX = 32;
 /** After "Where am I?" the position may use the precise, hungry way for this long. */
 const PRECISE_MS = 30_000;
@@ -275,7 +275,8 @@ export default function DockedMap({
     status === 'pending' ? MAP_COPY.loading : '',
     status === 'ready' && !streets ? MAP_NOTE.streetsNeedSignal : '',
   ].filter(Boolean).join('. ');
-  const moves = 'transition-[bottom] duration-(--duration-spatial-med) ease-(--ease-out)';
+  /** Over the dock, and along with it when it grows. */
+  const overDock = { bottom: low, transition: 'bottom var(--duration-spatial-med) var(--ease-out)' };
 
   return (
     <div ref={boxRef} data-testid="festival-map" className="relative isolate min-h-0 flex-1 overflow-hidden bg-bg-secondary">
@@ -308,19 +309,19 @@ export default function DockedMap({
         },
       )}
       {locateShows && (
-        <Floating ref={locateRef} className={`right-4 ${moves}`} style={{ bottom: low }}>
+        <Floating ref={locateRef} className="right-4" style={overDock}>
           {located ? (
-            <IconButton icon={<LocateFixed className="size-[1.375rem] text-accent-aqua" aria-hidden="true" />} label={MAP_COPY.showMyLocation} onClick={locate} />
+            <IconButton floating icon={<LocateFixed className="text-accent-aqua" aria-hidden="true" />} label={MAP_COPY.showMyLocation} onClick={locate} />
           ) : (
-            <Button variant="ghost" size="sm" icon={<LocateFixed className="size-5" aria-hidden="true" />} isLoading={locating} onClick={locate}>
+            <Button variant="quiet" floating icon={<LocateFixed aria-hidden="true" />} isLoading={locating} onClick={locate}>
               {MAP_NOTE.whereAmI}
             </Button>
           )}
         </Floating>
       )}
       {note === 'home' && !guiding && (
-        <Floating ref={noteRef} className={moves} style={{ bottom: noteLow, left: noteLeft }}>
-          <Button variant="ghost" size="sm" onClick={() => page?.goHome()}>
+        <Floating ref={noteRef} style={{ ...overDock, bottom: noteLow, left: noteLeft }}>
+          <Button variant="quiet" floating onClick={() => page?.goHome()}>
             {MAP_NOTE.showFestival}
           </Button>
         </Floating>
@@ -329,10 +330,10 @@ export default function DockedMap({
         <div
           ref={noteRef}
           aria-hidden="true"
-          style={{ bottom: noteLow, left: noteLeft }}
-          className={`absolute z-[2] flex min-h-8 items-center gap-2 rounded-full border border-border-edge bg-bg-card px-3 text-sm font-medium text-text-primary ${moves}`}
+          style={{ ...overDock, bottom: noteLow, left: noteLeft }}
+          className="absolute z-[2] flex min-h-8 items-center gap-2 rounded-full border border-border-edge bg-bg-card px-3 text-sm font-medium text-text-primary"
         >
-          <span className="size-2 rounded-full border-2 border-accent-amber" />
+          <span className="h-2 w-2 rounded-full border-2 border-accent-amber" />
           {MAP_NOTE.streetsNeedSignal}
         </div>
       )}

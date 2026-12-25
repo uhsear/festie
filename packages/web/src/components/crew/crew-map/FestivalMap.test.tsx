@@ -149,7 +149,9 @@ describe('the map page', () => {
     fireEvent.click(mark(/^Main Stage/));
     await settled();
     expect(slot.model.shape.form).toBe('phone');
-    expect(map().project([LNG - 0.001, LAT - 0.003]).y).toBeLessThan(SCREEN.h - cardPx);
+    // In the middle of the free part. With the height of the dock before the card it stands much lower.
+    const { y } = map().project([LNG - 0.001, LAT - 0.003]);
+    expect(Math.abs(y - (SCREEN.h - cardPx) / 2)).toBeLessThan(30);
     // The marks bring their own z order, up to the open one, and it must end at the map.
     expect(screen.getByRole('region', { name: /map/i })).toHaveClass('isolate');
     vi.restoreAllMocks();
@@ -207,8 +209,12 @@ describe('the map page', () => {
   });
 
   it('says that the location is off only after the person asked', async () => {
+    allow('granted');
     await show(docked());
+    await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(1));
+    act(() => watchPosition.mock.lastCall![1]({ code: 1 }));
     expect(slot.model.line.kind).not.toBe('location');
+    watchPosition.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Where am I?' }));
     act(() => watchPosition.mock.lastCall![1]({ code: 1 }));
     expect(slot.model.line.kind).toBe('location');

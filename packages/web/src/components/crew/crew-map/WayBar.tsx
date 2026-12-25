@@ -88,7 +88,7 @@ export default function WayBar({ target, selfCoord, geoState, peer, sos, onLocat
             </span>
           </p>
         ) : (
-          <Button variant="ghost" size="sm" onClick={onLocate} className="-ml-3 text-left">
+          <Button variant="quiet" onClick={onLocate} className="text-left">
             {locationPromptCopy(geoState, target.label)}
           </Button>
         )}

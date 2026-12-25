@@ -11,16 +11,13 @@ import IconButton from '../../ui/IconButton';
 import type { MapStatus } from './mapDom';
 import { cameraDuration } from './mapMotion';
 
-/** The solid round ground of a button over the map. It is an obstacle for the marks through `covers`. */
+/** Where a `floating` button stands over the map. It is an obstacle for the marks through `covers`. */
 export function Floating({ children, className, style, ref }: { children: ReactNode; className?: string; style?: CSSProperties; ref?: Ref<HTMLDivElement> }) {
   return (
     <div
       ref={ref}
       style={style}
-      className={cn(
-        'absolute z-[2] flex overflow-hidden rounded-full border border-border-edge bg-bg-card shadow-[0_2px_8px_var(--color-shade-7)] [&>button]:min-h-[46px] [&>button]:min-w-[46px] [&>button]:rounded-full',
-        className,
-      )}
+      className={cn('absolute z-[2] flex gap-2', className)}
     >
       {children}
     </div>
@@ -38,8 +35,8 @@ export function ZoomButtons({ page, className, style }: { page: FestivalMapPage 
   };
   return (
     <Floating className={cn('flex-col', className)} style={style}>
-      <IconButton icon={<Plus className="size-5" aria-hidden="true" />} label="Zoom in" onClick={by(1)} />
-      <IconButton icon={<Minus className="size-5" aria-hidden="true" />} label="Zoom out" onClick={by(-1)} />
+      <IconButton floating icon={<Plus aria-hidden="true" />} label="Zoom in" onClick={by(1)} />
+      <IconButton floating icon={<Minus aria-hidden="true" />} label="Zoom out" onClick={by(-1)} />
     </Floating>
   );
 }
@@ -49,14 +46,14 @@ export function MapState({ status, onRetry }: { status: MapStatus; onRetry: () =
   if (status === 'ready') return null;
   if (status === 'pending') {
     return (
-      <p aria-hidden="true" className="absolute inset-x-0 top-1/3 text-center text-sm text-text-secondary">
+      <p aria-hidden="true" className="absolute inset-x-0 top-1/4 text-center text-sm text-text-secondary">
         {MAP_COPY.loading}
       </p>
     );
   }
   return (
     <div role="alert" className="absolute inset-x-4 top-1/4 z-[1] mx-auto flex max-w-xs flex-col items-center gap-3 text-center">
-      <AlertTriangle className="size-8 text-accent-amber" aria-hidden="true" />
+      <AlertTriangle className="h-8 w-8 text-accent-amber" aria-hidden="true" />
       <p className="text-sm text-text-primary">{MAP_COPY.loadError}</p>
       <Button variant="secondary" onClick={onRetry}>
         {MAP_COPY.tryAgain}
