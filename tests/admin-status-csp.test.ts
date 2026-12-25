@@ -51,3 +51,15 @@ test('status page uses status tokens, not hand-written hex', () => {
     assert.ok(html.includes(`:root[data-theme="${theme}"] { --ds-ok: ${c.status.verified}; --ds-warn: ${c.status.warning}; }`), theme);
   }
 });
+
+test('status page marks errors with a sign, leaves zero plain and names the zone of its time', () => {
+  const page = (totalErrors: number) => renderStatusPage({
+    nonceAttr: '', uptimeStr: '1 min', workerId: 1,
+    mem: { rss: 0, heapUsed: 0, heapTotal: 0 }, connections: 0,
+    onlineUsers: 0, totalUsers: 0, totalFestivals: 0, totalProfiles: 0,
+    metrics: { totalRequests: 9, totalErrors, requestCount: 0, totalDuration: 0 },
+  });
+  assert.match(page(3), /<dt>Errors<\/dt><dd><span class="state warn"><svg aria-hidden="true".*?<\/svg>3<\/span><\/dd>/);
+  assert.doesNotMatch(page(0), /class="state warn"/);
+  assert.match(page(0), /Updated <time datetime="[^"]+Z">\d{1,2}:\d\d\s[AP]M \S+<\/time>/);
+});

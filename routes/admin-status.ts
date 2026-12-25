@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { adminAnalyticsQuery, festivalIdParams, validateParams, validateQuery } from '../lib/schemas.js';
 import { renderStatusPage } from '../lib/helpers/status-template.js';
 import { overlappingClashes } from '../lib/helpers/pick-clashes.js';
+import { formatSpan } from '../packages/shared/src/utils/formatSpan';
 import { checkedDayLabel } from '../packages/shared/src/utils/scheduleFormat';
 import type { Router } from 'express';
 import type { RouteDeps } from '../lib/types';
@@ -126,13 +127,10 @@ export default function createAdminStatusRoutes(deps: RouteDeps): { router: Rout
       const uptime = Math.round(process.uptime());
       const days = Math.floor(uptime / 86400);
       const hours = Math.floor((uptime % 86400) / 3600);
-      const mins = Math.floor((uptime % 3600) / 60);
-      const secs = uptime % 60;
       let uptimeStr;
-      if (days > 0) uptimeStr = `${days}d ${hours}h ${mins}m`;
-      else if (hours > 0) uptimeStr = `${hours}h ${mins}m ${secs}s`;
-      else if (mins > 0) uptimeStr = `${mins}m ${secs}s`;
-      else uptimeStr = `${secs}s`;
+      if (days > 0) uptimeStr = `${days} d ${hours} h`;
+      else if (uptime >= 60) uptimeStr = formatSpan(Math.floor(uptime / 60));
+      else uptimeStr = `${uptime} s`;
 
       const html = renderStatusPage({
         nonceAttr: cspNonce ? ` nonce="${cspNonce}"` : '',
