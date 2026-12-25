@@ -98,7 +98,7 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
   const href = sosBannerHref(entries, selfId);
   const toCompass = typeof href !== 'string' && href.pathname === '/compass';
   const stage = sosStageName(entries, stages, selfId);
-  const when = sosWhen(entries) + (own ? `, ${sosSeenLabel(newest)}` : stage ? `, by ${stage}` : '');
+  const when = sosWhen(entries) + (own ? `. ${sosSeenLabel(newest)}` : stage ? `, by ${stage}` : '');
 
   return (
     <Animated.View

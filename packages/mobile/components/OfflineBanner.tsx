@@ -431,6 +431,7 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     color: t.colors.bg.primary,
     flex: 1,
+    paddingVertical: t.spacing[1],
   },
   reviewCue: {
     ...typeStyle('caption', 700),

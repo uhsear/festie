@@ -116,6 +116,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
+    maxWidth: '100%',
     paddingVertical: t.spacing[1],
   },
   dotSlot: {

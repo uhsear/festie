@@ -77,7 +77,7 @@ export default function SosBanner() {
         <button
           type="button"
           onClick={() => navigate({ to: '/crew', search: { sos: newest.userId } })}
-          aria-label={`${headline}, ${when}${seen ? `, ${seen}` : ''}. ${own ? ACTIVE_SOS_COPY.ownHint : newest.position ? 'Guide me. Open the map to find them' : 'Open crew to find them'}`}
+          aria-label={`${headline}, ${when}${seen ? `. ${seen}` : ''}. ${own ? ACTIVE_SOS_COPY.ownHint : newest.position ? 'Guide me. Open the map to find them' : 'Open crew to find them'}`}
           className={cn(
             'relative overflow-hidden bg-accent-coral-strong text-left text-sm',
             compact
@@ -95,7 +95,7 @@ export default function SosBanner() {
             <>
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 <span className="type-display-sm block">{headline}</span>
-                <span className="block tabular-nums">{seen ? `${when}, ${seen}` : when}</span>
+                <span className="block tabular-nums">{seen ? `${when}. ${seen}` : when}</span>
               </span>
               <span className="flex min-h-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-text-on-accent px-6 text-base font-bold text-black">
                 {!own && newest.position && <ArrowUp className="h-5 w-5" aria-hidden="true" />}
