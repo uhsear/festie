@@ -109,6 +109,30 @@ describe('GuideLine, on the way', () => {
     expect(document.querySelector('.text-accent-amber')).not.toBeNull();
   });
 
+  it('warns when you are late for the set', () => {
+    show({ place: mesa({ coord: off(1_400, 0) }) });
+    expect(text()).toContain('min late. Kestrel starts 9:50 PM');
+    expect(document.querySelector('.text-accent-amber')).not.toBeNull();
+  });
+
+  it('marks an SOS with a sign, not with the colour alone', () => {
+    const { set } = show({ place: theo() });
+    const sign = document.querySelector('svg.text-accent-coral');
+    expect(sign?.parentElement).toHaveTextContent('Theo');
+    expect(document.querySelector('.bg-accent-coral')).not.toBeNull();
+    set({ place: maya() });
+    expect(document.querySelector('.text-accent-coral, .bg-accent-coral')).toBeNull();
+  });
+
+  it('holds the distance still while it changes by less than 3 m', () => {
+    const { set } = show({ place: cactus({ coord: off(101, 0) }) });
+    expect(text()).toContain('330 ft');
+    set({ fix: fixAt(off(2, 0), 6, T0 + 1) }); // 99 m is 320 ft
+    expect(text()).toContain('330 ft');
+    set({ fix: fixAt(off(4, 0), 6, T0 + 2) });
+    expect(text()).toContain('320 ft');
+  });
+
   it('leads to the nearest edge of an area', () => {
     const c = off(200, 0);
     const rings = [[[-50, -50], [-50, 50], [50, 50], [50, -50]].map(([n, e]) => { const p = off(200 + n!, e!); return [p.longitude, p.latitude] as [number, number]; })];
@@ -220,6 +244,7 @@ describe('GuideLine, the position', () => {
     expect(text()).toContain(body);
     expect(buttons()).toEqual(rows);
     if (rows[0] === 'Change place') return;
+    screen.getByRole('button', { name: rows[0] }).focus(); // as a real click does
     fireEvent.click(screen.getByRole('button', { name: rows[0] }));
     expect(props.onLocate).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('heading')).toHaveFocus();
@@ -232,7 +257,24 @@ describe('GuideLine, the position', () => {
     expect(text()).not.toContain('ft');
   });
 
+  it('asks for the permission also when an old position is far away', () => {
+    show({ place: cactus({ coord: off(9_000, 0) }), geoState: 'denied' });
+    expect(title()).toBe('Location permission needed');
+    expect(buttons()).toEqual(['Try again', 'End']);
+  });
+
+  it('asks nobody to turn on a setting that a computer does not have', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+    show({ fix: fixAt(HOME, 900) });
+    wait(21_000);
+    expect(title()).toBe('Only a rough position');
+    expect(text()).toContain('This device knows only your rough area. A phone does better.');
+    expect(text()).not.toMatch(/turn on|precise/i);
+    expect(buttons()).toEqual(['Try again', 'End']);
+  });
+
   it('says after 20 seconds that the device gives only a rough area', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 15; Pixel 9)');
     const { set } = show({ fix: fixAt(HOME, 900) });
     expect(title()).toBe('Finding you');
     wait(19_000);
@@ -252,6 +294,19 @@ describe('GuideLine, the position', () => {
     const link = screen.getByRole('link', { name: 'Get directions (opens in a new tab)' });
     expect(link).toHaveAttribute('href', expect.stringMatching(/^https:\/\/maps\.google\.com\/\?q=29\.40\d{4},-81\.400000$/));
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('does not change between far away and the way with each fix at the border', () => {
+    const { set } = show({ place: cactus({ coord: off(3_000, 0) }), fix: fixAt(off(-6, 0)) });
+    expect(title()).toBe('You’re 1.9 mi away');
+    set({ fix: fixAt(off(6, 0), 6, T0 + 1) });
+    expect(title()).toBe('You’re 1.9 mi away');
+    wait(60_000);
+    set({ fix: fixAt(off(250, 0)) });
+    expect(title()).toBe('North of you');
+    wait(60_000);
+    set({ fix: fixAt(off(6, 0)) });
+    expect(title()).toBe('North of you');
   });
 });
 
@@ -326,7 +381,73 @@ describe('GuideLine, at the place', () => {
     show({ place: cactus({ coord: off(20, 0) }), fix: fixAt(HOME, 30) });
     expect(title()).toBe('You’re close');
     expect(text()).toContain('somewhere in this circle, within 100 ft. Look around.');
+    expect(text()).not.toContain('GPS');
     expect(buttons()).toEqual(['Change place', 'End']);
+  });
+
+  it('never makes an arrival out of one position and time', () => {
+    show({ place: cactus({ coord: off(3, 0) }) });
+    wait(5_000);
+    expect(getCurrentPosition).toHaveBeenCalled(); // it asked, and the browser stayed silent
+    expect(title()).toBe('North of you');
+    expect(screen.queryByTestId('planted-flag')).toBeNull();
+  });
+
+  it('lets go of a friend who walks away while the own browser is silent', () => {
+    const { set } = show({ place: maya({ coord: off(3, 0) }) });
+    arrive();
+    expect(title()).toBe('Look up');
+    answer = null;
+    set({ place: maya({ coord: off(400, 0) }), atMs: Date.now() });
+    wait(5_000);
+    expect(title()).toBe('North of you');
+    expect(text()).toContain('1,300 ft');
+  });
+
+  it('ends the circle when the friend walks away while the own browser is silent', () => {
+    const { set } = show({ place: maya({ coord: off(20, 0) }), fix: fixAt(HOME, 30) });
+    expect(title()).toBe('You’re close');
+    wait(1_000);
+    set({ place: maya({ coord: off(600, 0) }), atMs: Date.now() });
+    expect(title()).toBe('North of you');
+    expect(text()).toContain('1,950 ft');
+  });
+
+  it('stays with a friend, and with an SOS, who moves a few steps', () => {
+    const { set, unmount } = show({ place: maya({ coord: off(3, 0) }) });
+    arrive();
+    set({ place: maya({ coord: off(20, 0) }) });
+    expect(title()).toBe('Look up');
+    unmount();
+    const sos = show({ place: theo({ coord: off(3, 0) }), fix: fixAt() });
+    arrive();
+    sos.set({ place: theo({ coord: off(8, 0) }) });
+    expect(title()).toBe('Look for them');
+  });
+
+  it('says in the circle that the GPS is lost, and ends the circle when it is too wide to mean "close"', () => {
+    show({ place: cactus({ coord: off(20, 0) }), fix: fixAt(HOME, 30) });
+    wait(30_000);
+    expect(title()).toBe('You’re close');
+    expect(text()).toContain('No GPS for 30 s. This is from your last spot');
+    expect(said()).toMatch(/Look around\. No GPS for \d+ s\. This is from your last spot\.$/);
+    wait(90_000);
+    expect(title()).toBe('North of you');
+    expect(text()).toContain('No GPS for 2 min');
+    expect(text()).not.toMatch(/close|circle/);
+  });
+
+  it.each([
+    ['the permission is off', { geoState: 'denied' as const }, { geoState: 'on' as const }],
+    ['it has no position', { lost: 'no-position' as const }, { lost: null }],
+  ])('sees that an SOS moved while %s', (_, away, back) => {
+    const { set } = show({ place: theo({ coord: off(3, 0) }) });
+    arrive();
+    set({ place: theo({ coord: off(400, 0) }), ...away });
+    wait(2_000);
+    set(back);
+    expect(title()).toBe('North of you');
+    expect(buttons()).not.toContain('Call 911');
   });
 });
 
@@ -418,11 +539,18 @@ function fakeMap(layers: string[] = []) {
   const drawn: { id: string; before?: string }[] = [];
   const paint: Record<string, unknown> = {};
   let zoom = 15;
+  let hasStyle = true;
+  const needsStyle = () => {
+    if (!hasStyle) throw new Error('Style is not done loading.');
+  };
   const map = {
+    getStyle: () => (hasStyle ? {} : undefined),
     on: (type: string, fn: (e: object) => void) => handlers.set(type, (handlers.get(type) ?? new Set()).add(fn)),
     off: (type: string, fn: (e: object) => void) => handlers.get(type)?.delete(fn),
     getSource: (id: string) => sources.get(id),
     addSource: (id: string, { data }: { data: never }) => {
+      needsStyle();
+      if (sources.has(id)) throw new Error(`Source "${id}" already exists.`);
       const source = { data, setData: (d: never) => { source.data = d; } };
       sources.set(id, source);
     },
@@ -430,16 +558,37 @@ function fakeMap(layers: string[] = []) {
     getLayer: (id: string) => layers.includes(id) || drawn.some((l) => l.id === id) || undefined,
     addLayer: ({ id }: { id: string }, before?: string) => drawn.push({ id, before }),
     removeLayer: (id: string) => drawn.splice(drawn.findIndex((l) => l.id === id), 1),
-    setPaintProperty: (id: string, name: string, value: unknown) => { paint[`${id} ${name}`] = value; },
+    setPaintProperty: (id: string, name: string, value: unknown) => {
+      needsStyle();
+      paint[`${id} ${name}`] = value;
+    },
     getContainer: () => ({ clientWidth: 400, clientHeight: 600 }),
     project: ([lng, lat]: [number, number]) => ({ x: 200 + (lng - HOME.longitude) * 100_000, y: 300 - (lat - HOME.latitude) * 100_000 }),
     getZoom: () => zoom,
     fitBounds: vi.fn(),
   };
+  const fire = (type: string, e: object = {}) => act(() => handlers.get(type)?.forEach((fn) => fn(e)));
   return {
     map: map as unknown as GlMap,
     fitBounds: map.fitBounds,
-    fire: (type: string, e: object = {}) => act(() => handlers.get(type)?.forEach((fn) => fn(e))),
+    fire,
+    /** As setStyle() does: everything that was drawn is gone at once, and the new style comes later. */
+    startStyle: () => {
+      hasStyle = false;
+      sources.clear();
+      drawn.length = 0;
+    },
+    endStyle: () => {
+      hasStyle = true;
+      fire('style.load');
+    },
+    /** As remove() does. After it no call but off() is allowed. */
+    remove: () => {
+      for (const name of Object.keys(map)) {
+        if (name !== 'off') Object.assign(map, { [name]: () => { throw new Error(`${name}() on a removed map`); } });
+      }
+      fire('remove');
+    },
     listeners: () => [...handlers.values()].reduce((n, set) => n + set.size, 0),
     line: () => sources.get('festie-guide-way')?.data.features[0]?.geometry.coordinates,
     drawn, paint, sources,
@@ -467,6 +616,7 @@ describe('GuideLine, on the map', () => {
     expect(m.paint['festie-guide-line line-dasharray']).toEqual([0, 2]);
     act(() => useUIStore.setState({ theme: 'daylight' }));
     expect(m.paint['festie-guide-line line-color']).toBe(colorsDaylight.accent.coral);
+    expect(m.paint['festie-guide-bed line-color']).toBe(colorsDaylight.bg.primary);
   });
 
   it.each([
@@ -546,5 +696,50 @@ describe('GuideLine, on the map', () => {
       throw new TypeError('style is gone');
     };
     expect(() => unmount()).not.toThrow();
+  });
+
+  it('goes over to the new map when a theme change removes the old one', () => {
+    const [m, next] = [fakeMap(), fakeMap()];
+    const { set } = show({ map: m.map });
+    m.fire('movestart', { originalEvent: {} });
+    act(() => {
+      m.remove();
+      useUIStore.setState({ theme: 'daylight' });
+    });
+    set({ mapPadding: DOCK, fix: fixAt(off(10, 0), 6, T0 + 1) });
+    expect(title()).toBe('North of you');
+    set({ map: null });
+    set({ map: next.map });
+    expect(next.line()).toHaveLength(2);
+    expect(next.paint['festie-guide-line line-color']).toBe(colorsDaylight.accent.aqua);
+    expect(next.fitBounds).toHaveBeenCalledTimes(1); // the person moved the old map, not this one
+  });
+
+  it('does not move a map that is already gone', () => {
+    const m = fakeMap();
+    const { set } = show({ map: m.map });
+    m.remove();
+    expect(() => set({ mapPadding: DOCK, place: cactus({ coord: off(900, 0) }) })).not.toThrow();
+  });
+
+  it('waits with the line while a new map style loads', () => {
+    const m = fakeMap();
+    const { set } = show({ map: m.map });
+    m.startStyle();
+    set({ fix: fixAt(off(5, 0), 6, T0 + 1) });
+    act(() => useUIStore.setState({ theme: 'daylight' }));
+    expect(m.line()).toBeUndefined();
+    m.endStyle();
+    expect(m.line()?.[0]).toEqual([off(5, 0).longitude, off(5, 0).latitude]);
+    expect(m.paint['festie-guide-line line-color']).toBe(colorsDaylight.accent.aqua);
+  });
+
+  it('can start while the map style still loads', () => {
+    const m = fakeMap();
+    m.startStyle();
+    show({ map: m.map });
+    expect(m.line()).toBeUndefined();
+    m.endStyle();
+    expect(m.line()).toHaveLength(2);
   });
 });

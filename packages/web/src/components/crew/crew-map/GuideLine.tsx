@@ -17,7 +17,7 @@ import {
 import type { GuidePlace } from '@festie/shared/utils/guideTargets';
 import {
   cardinalFor, distanceSpoken, guideWords, hereWords, holdDistance, isPerson, nearWords, nextLine, setLine, setTiming, spokenLine,
-  START_VOICE, timingLine, troubleFor, unitsForRegion, type GuideFacts, type GuideWords, type Units, type VoiceState,
+  START_VOICE, timingLine, troubleFor, troubleLine, unitsForRegion, type GuideFacts, type GuideWords, type Units, type VoiceState,
 } from '@festie/shared/utils/guideWords';
 import { useVisibleInterval } from '../../../hooks/useVisibleInterval';
 import { installPlatform } from '../../../lib/installAnalytics';
@@ -30,6 +30,8 @@ const WEB_COPY = {
   guidingTo: (name: string) => `Guiding you to ${name}`,
   far: 'The line helps once you are at the festival.',
   inZone: 'Walk out and the line comes back.',
+  /** A computer has no setting for a precise location. "Device", because an iPad calls itself a computer. */
+  rough: { title: 'Only a rough position', body: 'This device knows only your rough area. A phone does better.' },
   app: 'The Festie app has the arrow',
   directions: `${GUIDE_BUTTON.directions} (opens in a new tab)`,
 };
@@ -98,6 +100,8 @@ interface View {
   /** The set of the stage you stand at. */
   set?: string | null;
   words?: GuideWords;
+  /** What is wrong with the position. */
+  trouble?: string | null;
   /** The distance as the voice says it. */
   spoken?: string;
   /** The first button of a message, when it asks for the location. */
@@ -127,6 +131,8 @@ type Facts = Pick<GuideLineProps, 'place' | 'atMs' | 'lost' | 'fix' | 'geoState'
 /** The region of the same locale that formatDistance() reads, so the card and the guide use one unit. */
 const deviceUnits = (): Units => unitsForRegion(new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale).region);
 
+const isComputer = (): boolean => installPlatform(navigator.userAgent) === 'desktop';
+
 function goneView({ place, lost }: Facts): View {
   const { title, body } =
     lost === 'no-position' && place.kind === 'meeting-point'
@@ -149,7 +155,8 @@ function noFixView(w: Pick<Walk, 'now' | 'fix' | 'roughSince'>, { place, geoStat
   }
   const onlyRough = w.roughSince !== null && w.now - w.roughSince >= ROUGH_WAIT_MS;
   if (onlyRough || geoState === 'unavailable') {
-    const { title, body } = w.roughSince === null ? GUIDE_MESSAGE.noFix() : GUIDE_MESSAGE.preciseOff();
+    const rough = isComputer() ? WEB_COPY.rough : GUIDE_MESSAGE.preciseOff();
+    const { title, body } = w.roughSince === null ? GUIDE_MESSAGE.noFix() : rough;
     return { stage: 'location', title, body, retry: GUIDE_BUTTON.tryAgain, way: null };
   }
   const { title, body } = GUIDE_MESSAGE.finding(place.kind, place.name);
@@ -157,11 +164,11 @@ function noFixView(w: Pick<Walk, 'now' | 'fix' | 'roughSince'>, { place, geoStat
 }
 
 /** Farther than a walk to the festival. A wide fix is good enough to know that, when it is not wider than the way. */
-function farView({ place, fix: raw, units }: Facts, fix: Walk['fix']): View | null {
+function farView({ place, fix: raw, units }: Facts, fix: Walk['fix'], shown: boolean): View | null {
   const own = fix ?? raw;
   if (!own) return null;
   const to = aimAt(place, own.coord).coord;
-  const farM = farNoticeDistanceM(own.coord, { center: to, bounds: null }, own.accuracyM);
+  const farM = farNoticeDistanceM(own.coord, { center: to, bounds: null }, own.accuracyM, shown);
   if (farM === null) return null;
   return { stage: 'far', title: GUIDE_MESSAGE.far(farM, units).title, body: WEB_COPY.far, to, way: null };
 }
@@ -170,6 +177,12 @@ function hereView({ place, dayEndMs, timeZone }: Facts, facts: GuideFacts, now: 
   const { title, body } = hereWords(facts);
   const set = place.set ? setLine(place.set, now, dayEndMs, (ms) => formatClock(ms, timeZone)) : null;
   return { stage: 'here', title, body: place.kind === 'zone' ? WEB_COPY.inZone : body, set, way };
+}
+
+/** The circle already says how wide the GPS is. That the GPS is lost is another thing: the circle is round your last spot. */
+function nearView(facts: GuideFacts, way: Way): View {
+  const trouble = facts.trouble === 'old-fix' ? troubleLine(facts.trouble, facts) : null;
+  return { stage: 'near', ...nearWords(facts), trouble, way };
 }
 
 /**
@@ -182,6 +195,7 @@ function wayView({ units }: Facts, facts: GuideFacts, way: Way): View {
     stage: 'way',
     title: words.word,
     words,
+    trouble: words.trouble,
     spoken: distanceSpoken(facts.distanceM, units),
     way: { ...way, drawn: true },
   };
@@ -200,11 +214,11 @@ function placeAt({ place, atMs }: Facts, now: number): GuidePlace {
 /** Says a new state once it held, and the distance at a few points on the way. */
 function speak(w: Omit<Walk, 'view'>, view: View, facts: GuideFacts | null): Pick<Walk, 'voice' | 'said'> {
   const { words, title, body, spoken } = view;
-  const full = words && facts ? spokenLine(facts, words) : [title, body, view.set].filter(Boolean).join('. ').replace(/\.*$/, '.');
+  const full = words && facts ? spokenLine(facts, words) : `${[title, body, view.set, view.trouble].filter(Boolean).join('. ')}.`.replace(/\.{2,}/g, '.');
   const { state, say } = nextLine(w.voice, {
     t: w.now,
     // A lost GPS is news. Other trouble comes and goes with each fix, so it is only part of the line.
-    key: `${title}${words && facts?.trouble === 'old-fix' ? ' old' : ''}`,
+    key: `${title}${facts?.trouble === 'old-fix' ? ' old' : ''}`,
     full,
     short: words && facts ? `${words.about ? 'About ' : ''}${spoken} to ${facts.name}.` : '',
     distanceM: words && facts ? facts.distanceM : Infinity,
@@ -215,32 +229,38 @@ function speak(w: Omit<Walk, 'view'>, view: View, facts: GuideFacts | null): Pic
 const START = { fix: null, roughSince: null, arrival: START_ARRIVAL, trust: 'none' as Trust, shownM: null, cardinal: null, voice: START_VOICE, said: '' };
 
 /** One step for each new position and each second. The words, the line on the map and the voice all come from here. */
-function step(prev: Omit<Walk, 'view' | 'now'>, now: number, f: Facts): Walk {
+function step(prev: Omit<Walk, 'view' | 'now'> & { view?: View }, now: number, f: Facts): Walk {
   const place = placeAt(f, now);
   const raw = f.fix && f.fix.t > (prev.fix?.t ?? -Infinity) ? f.fix : null;
   const fresh = raw && raw.accuracyM !== null && acceptFix(prev.fix, raw) ? { ...raw, accuracyM: raw.accuracyM } : null;
   const fix = fresh ?? prev.fix;
-  const base = { ...prev, now, fix, roughSince: fix || !f.fix ? null : (prev.roughSince ?? now), target: place.coord };
+  const base = { ...prev, now, fix, roughSince: fix || !f.fix ? null : (prev.roughSince ?? now) };
+  const wasFar = prev.view?.stage === 'far';
 
   const done = (view: View, walk: Omit<Walk, 'view'> = base, facts: GuideFacts | null = null): Walk => ({
     ...walk, ...speak(walk, view, facts), view,
   });
   if (f.lost) return done(goneView(f));
   const none = noFixView(base, f);
-  if (none || !fix) return done((f.geoState !== 'denied' && farView(f, fix)) || (none as View));
+  if (none || !fix) return done((f.geoState !== 'denied' && farView(f, fix, wasFar)) || (none as View));
 
   const aim = aimAt(place, fix.coord);
   const fixAgeMs = Math.max(0, now - fix.t);
   const errorM = positionErrorM(fix.accuracyM, fixAgeMs, place.accuracyM);
   const targetErrorM = positionErrorM(fix.accuracyM, fixAgeMs, place.accuracyM, place.driftMs);
+  // `target` is the spot of the last step that got this far, so a jump while there was no position still counts.
+  const shiftM = haversineDistance(prev.target, place.coord);
   // An SOS or a place at a new spot is a new walk. A friend moves all the time.
-  const moved = place.kind !== 'peer' && haversineDistance(prev.target, place.coord) > errorM;
-  const from = moved ? START_ARRIVAL : prev.arrival;
-  const arrival = fresh || moved ? stepArrival(from, place.kind, aim, errorM, now) : from;
+  const from = place.kind !== 'peer' && shiftM > errorM ? START_ARRIVAL : prev.arrival;
+  const next = stepArrival(from, place.kind, aim, errorM, now);
+  // Only a new position, of you or of the place, makes an arrival. Time alone can end one, because a browser stays silent
+  // while you stand still: the friend has walked on, or your own position got too old.
+  const ended = from.phase !== 'far' && next.phase === 'far';
+  const arrival = fresh || shiftM > 0 || ended ? next : from;
   const { trust, cause } = arrowTrust(prev.trust, WORD_ERR_DEG, aim.distanceM, targetErrorM, fixAgeMs, place.driftMs, place.accuracyM);
   const shownM = holdDistance(prev.shownM ?? Infinity, aim.distanceM);
   const cardinal = cardinalFor(prev.cardinal, aim.bearingDeg);
-  const walk = { ...base, arrival, trust, shownM, cardinal };
+  const walk = { ...base, target: place.coord, arrival, trust, shownM, cardinal };
 
   const timing = place.set ? setTiming(aim.distanceM, now, place.set, f.dayEndMs) : null;
   const facts: GuideFacts = {
@@ -253,11 +273,11 @@ function step(prev: Omit<Walk, 'view' | 'now'>, now: number, f: Facts): Walk {
     timing: timing && place.set ? timingLine(place.set, timing, (ms) => formatClock(ms, f.timeZone)) : null,
     timingWarn: timing?.state === 'tight' || timing?.state === 'late',
   };
-  const far = farView(f, fix);
+  const far = farView(f, fix, wasFar);
   if (far) return done(far, walk);
   const way = { from: fix.coord, to: aim.coord, drawn: false, sure: trust === 'sure', sos: place.kind === 'sos' };
   if (arrival.phase === 'here') return done(hereView(f, facts, now, way), walk);
-  if (arrival.phase === 'near') return done({ stage: 'near', ...nearWords(facts), way }, walk);
+  if (arrival.phase === 'near') return done(nearView(facts, way), walk, facts);
   return done(wayView(f, facts, way), walk, facts);
 }
 
@@ -328,13 +348,20 @@ function useWayOnMap(map: GlMap | null, way: Way | null, { top, right, bottom, l
   const wayKey = way && JSON.stringify(way);
   const handsRef = useRef(false);
   const framedRef = useRef(false);
-  const draw = useEffectEvent(() => map && drawWay(map, way, palette));
+  /** A map that its owner removed, as a theme change does while this guide still has it. MapLibre allows no call on it. */
+  const removedRef = useRef<GlMap | null>(null);
+  const draw = useEffectEvent(() => {
+    // No style: a new one is loading, or the browser took the graphics memory. Then 'style.load' draws.
+    if (map && removedRef.current !== map && map.getStyle()) drawWay(map, way, palette);
+  });
 
   useEffect(() => {
     if (!map) return;
-    let alive = true;
+    // Nobody has moved a new map yet.
+    handsRef.current = false;
+    framedRef.current = false;
     const onRemove = () => {
-      alive = false;
+      removedRef.current = map;
     };
     const onStyle = () => draw();
     // Only a move by the person has an original event. A wheel zoom has none, so the wheel is heard directly.
@@ -350,7 +377,7 @@ function useWayOnMap(map: GlMap | null, way: Way | null, { top, right, bottom, l
       map.off('style.load', onStyle);
       map.off('movestart', onHands);
       map.off('wheel', onHands);
-      if (!alive) return;
+      if (removedRef.current === map) return;
       for (const id of [WAY_LINE, WAY_BED]) if (map.getLayer(id)) map.removeLayer(id);
       if (map.getSource(WAY_SOURCE)) map.removeSource(WAY_SOURCE);
     };
@@ -361,7 +388,7 @@ function useWayOnMap(map: GlMap | null, way: Way | null, { top, right, bottom, l
   }, [map, wayKey, palette]);
 
   useEffect(() => {
-    if (!map || !wayKey || handsRef.current) return;
+    if (!map || removedRef.current === map || !wayKey || handsRef.current) return;
     const line = JSON.parse(wayKey) as Way;
     const covered = { top, right, bottom, left };
     const { clientWidth, clientHeight } = map.getContainer();
@@ -446,7 +473,6 @@ function WayWords({ words, spoken, place, timed }: { words: GuideWords; spoken?:
         <bdi className="line-clamp-2 min-w-0 break-words" title={place.name}>{place.name}</bdi>
       </p>
       {words.info && <Line icon={timed ? Clock : Footprints} warn={words.info.warn}>{words.info.text}</Line>}
-      {words.trouble && <Line icon={TriangleAlert} warn>{words.trouble}</Line>}
     </>
   );
 }
@@ -553,6 +579,7 @@ function Guiding({ onLocate, onChangePlace, onEnd, map = null, mapPadding = NOTH
           {view.body && <p className="break-words text-sm text-text-secondary">{view.body}</p>}
           {view.set && <Line icon={Clock}>{view.set}</Line>}
           {view.words && <WayWords words={view.words} spoken={view.spoken} place={place} timed={isPerson(place.kind) || !!place.set} />}
+          {view.trouble && <Line icon={TriangleAlert} warn>{view.trouble}</Line>}
         </div>
       </div>
       <Actions
@@ -566,7 +593,7 @@ function Guiding({ onLocate, onChangePlace, onEnd, map = null, mapPadding = NOTH
         onChangePlace={onChangePlace}
         onEnd={onEnd}
       />
-      {view.stage === 'way' && installPlatform(navigator.userAgent) !== 'desktop' && (
+      {view.stage === 'way' && !isComputer() && (
         <p className="text-xs text-text-secondary">{WEB_COPY.app}</p>
       )}
       {/* The distance changes with every step, so it is no live region. This line says what is news. */}
