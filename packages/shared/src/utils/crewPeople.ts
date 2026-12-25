@@ -78,6 +78,16 @@ function shownPeers({ peers, nowMs }: CrewPeopleInput): Record<string, PeerLocat
   );
 }
 
+/**
+ * The newer fact about a person who is not live: a status set after their last position takes its place. The store keeps
+ * `lostContact` without a time limit, so an old position would else hide every later status.
+ */
+function newestFact(w: CrewWhereabout, offline: boolean): CrewWhereabout {
+  const seenAt = w.liveAt ?? w.lostAt;
+  if ((w.live === 'live' && !offline) || seenAt === null || w.statusAt === null || seenAt >= w.statusAt) return w;
+  return { ...w, live: null, liveAt: null, battery: null, lostAt: null };
+}
+
 /** `Taking a break, 9 min ago`, `On my way, Ferris wheel, by the gate, 2 min ago`. Null without a fresh status. */
 function statusLine(w: CrewWhereabout, i: CrewPeopleInput): string | null {
   if (!w.statusLabel) return null;
@@ -160,9 +170,10 @@ function people(i: CrewPeopleInput): Ranked[] {
   const callers = [...calls.values()].filter((e) => !known.has(e.userId)).map(({ userId, username }) => ({ userId, username }));
   const members = [...i.members, ...callers].filter((m) => calls.has(m.userId) || !i.blockedUserIds.includes(m.userId));
 
-  const whereabouts = selectCrewWhereabouts({ ...i, members, peers, selfUserId: null });
-  const others = whereabouts.filter((w) => w.userId !== i.selfUserId);
+  const reported = selectCrewWhereabouts({ ...i, members, peers, selfUserId: null });
+  const others = reported.filter((w) => w.userId !== i.selfUserId);
   if (i.ended && calls.size === 0 && !others.some((w) => w.live)) return [];
+  const whereabouts = reported.map((w) => newestFact(w, i.offline));
 
   // An SOS stands where it was sent from, never at a live position beside it.
   const spots: Record<string, { lat: number; lng: number }> = { ...peers };
@@ -174,7 +185,8 @@ function people(i: CrewPeopleInput): Ranked[] {
     const { userId } = w;
     const call = calls.get(userId);
     const self = userId === i.selfUserId;
-    const stageId = self ? null : faces[n]!.stageId;
+    // Without a position in the row there is no stage either: the rail must not show where an older fix was.
+    const stageId = self || (!call && w.liveAt === null) ? null : faces[n]!.stageId;
     const stageName = i.stages.find((s) => s.id === stageId)?.name;
     const rest = call
       ? sosRow(call, places.get(`sos:${userId}`), i)

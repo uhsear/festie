@@ -236,6 +236,7 @@ describe('planLead', () => {
       poll('closed', { closed: true }),
       poll('unsent', { _optimistic: true }),
       poll('blocked', { created_by: 'troll' }),
+      { ...poll('sending'), _inFlight: true },
     ];
     expect(plan({ polls, blockedUserIds: ['troll'] }).kind).toBe('ask');
   });

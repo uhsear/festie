@@ -293,7 +293,10 @@ export function planLead(i: PlanLeadInput): PlanLead {
 export interface MoneyLeadInput {
   /** The settlement plan of the crew: balances, payments and the one currency. Call this only once it has loaded. */
   plan: CrewSettlementPlan;
-  /** Every payment row the page knows, with the ones saved on this device that are not sent. Other rows are ignored. */
+  /**
+   * Every payment row the page knows, with the ones saved on this device that are not sent. Other rows are ignored.
+   * Pass each payment once: the same payment as a queued row and as a server row counts twice.
+   */
   payments: ReadonlyArray<CrewExpense>;
   selfUserId: string;
   /** From useFestivalReadOnly(): archived. After a festival that is only over, people still settle up. */
@@ -310,7 +313,10 @@ export interface MoneyLead {
   person: { userId: string; name: string } | null;
   /** `owe`: your open payments. */
   settlements: CrewSettlement[];
-  /** `waiting`: your payments that nobody has confirmed. isPending(): not sent. `disputed_at`: they say it has not arrived. */
+  /**
+   * `waiting`: your payments that nobody has confirmed. `disputed_at`: they say it has not arrived. isPending(): not
+   * sent, or refused by the server; rowSyncState() tells which, so check it before you write "You said you paid".
+   */
   payments: CrewExpense[];
   /** pay: the first of payOptionsFor(). paid: "I've paid". add-expense: "Add expense". */
   main: 'pay' | 'paid' | 'add-expense' | null;

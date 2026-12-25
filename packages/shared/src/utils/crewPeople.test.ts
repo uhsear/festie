@@ -78,6 +78,17 @@ describe('crewPeople: order', () => {
     const live = peers(peer('sam', 28.003), peer('casey', 28.02));
     expect(ids({ peers: live, viewer: { coord: null, at: null } })).toEqual(['me', 'casey', 'sam', 'jordan']);
   });
+  it('sorts live people with the same walk by name, not by who set a status last', () => {
+    const live = peers(peer('sam', 28.003), peer('casey', 28.003));
+    const statuses = [status('sam', MIN), status('casey', 9 * MIN)];
+    expect(ids({ peers: live, statuses })).toEqual(['me', 'casey', 'sam', 'jordan']);
+  });
+  it('sorts by the newer of position and status', () => {
+    // casey and jordan were seen first and set a status later; sam was seen after the status.
+    const lostContact = { casey: ago(2 * MIN), jordan: ago(3 * MIN), sam: ago(30 * MIN) };
+    const statuses = [status('casey', 1.5 * MIN), status('jordan', MIN), status('sam', 40 * MIN)];
+    expect(ids({ lostContact, statuses })).toEqual(['me', 'sam', 'jordan', 'casey']);
+  });
   it('puts the SOS of friends before yours, newest first', () => {
     expect(ids({ sos: [sos('me', 0), sos('casey', 5 * MIN), sos('sam', MIN)] })).toEqual(['sam', 'casey', 'me', 'jordan']);
   });
@@ -114,6 +125,26 @@ describe('crewPeople: the words of a row', () => {
     expect(line(status('casey', 0, { status: 'on-my-way', target_meeting_point_id: 'mp1', note: 'with Al' }))).toBe('On my way, Ferris wheel, with Al, 1 min ago');
     expect(row('casey', { statuses: [status('casey', 4 * 60 * MIN)] })).toMatchObject({ line: 'No signal yet', old: true });
   });
+  it('lets a status that is newer than the last position win', () => {
+    const lostContact = { casey: ago(120 * MIN) };
+    const said = (over: Partial<CrewMemberStatus>) => ({ lostContact, statuses: [status('casey', MIN, over)] });
+    expect(row('casey', said({ status: 'at-stage', note: 'Main Stage' }))).toMatchObject({ line: 'At Main Stage, 1 min ago', old: false, live: false, walkMin: null });
+    expect(row('casey', said({ status: 'lost' }))).toMatchObject({ line: 'Lost — come find me, 1 min ago', old: false });
+    // A fix of 30 to 120 s: still shared, no longer live. The stage of that fix goes too.
+    expect(row('casey', { peers: peers(peer('casey', 28, 90_000)), statuses: [status('casey', 60_000)] })).toMatchObject({
+      line: 'Taking a break, 1 min ago', old: false, live: false, stageId: null,
+    });
+  });
+  it('keeps the last position while it is as new as the status, or the person is live', () => {
+    const statuses = [status('casey', 9 * MIN)];
+    for (const ageMs of [2 * MIN, 9 * MIN]) {
+      const line = `Seen ${ageMs / MIN} min ago`;
+      expect(row('casey', { lostContact: { casey: ago(ageMs) }, statuses })).toMatchObject({ line, old: true });
+      expect(row('casey', { peers: peers(peer('casey', 28, ageMs)), statuses })).toMatchObject({ line: `${line}, by Forest Stage`, old: true, stageId: 'forest' });
+    }
+    // Live wins over any status, also over one set after the last fix.
+    expect(row('casey', { peers: peers(peer('casey', 28, 20_000)), statuses: [status('casey', 0)] })).toMatchObject({ line: 'Forest Stage', stageId: 'forest', live: true, old: false });
+  });
   it('shows your own status, never your own position', () => {
     expect(row('me', { statuses: [status('me', 2 * MIN)], peers: peers(peer('me', 28)) })).toMatchObject({ name: 'You', line: 'Taking a break, 2 min ago', stageId: null, live: false, walkMin: null });
   });
@@ -128,6 +159,11 @@ describe('crewPeople: no signal on this device', () => {
     ]);
     expect(out.rows.map((r) => r.line)).toEqual(['2 min ago', 'Taking a break, 1 min ago', 'Forest Stage, 1 min ago', 'Taking a break, 9 min ago']);
   });
+  it('gives the newer of position and status here too', () => {
+    const at = (ageMs: number) => row('casey', { offline: true, peers: peers(peer('casey', 28, 5_000)), statuses: [status('casey', ageMs)] });
+    expect(at(0)).toMatchObject({ line: 'Taking a break, 1 min ago', stageId: null, old: true, live: false });
+    expect(at(MIN)).toMatchObject({ line: 'Forest Stage, 1 min ago', stageId: 'forest', old: true });
+  });
   it('says when they were seen away from every stage', () => {
     expect(row('casey', { offline: true, peers: peers(peer('casey', 28.01, 5 * MIN)) })!.line).toBe('Seen 5 min ago');
   });
@@ -138,6 +174,9 @@ describe('crewPeople: SOS', () => {
     // Someone who also shares live: the row stays about the call.
     const out = row('casey', { sos: [sos('casey', MIN)], peers: peers(peer('casey', 28.02)) });
     expect(out).toMatchObject({ line: '1 min ago, 3 min walk', walkMin: 3, stageId: 'forest', old: false, live: false, sos: { userId: 'casey' } });
+  });
+  it('names the stage of a call from someone who does not share live', () => {
+    expect(row('casey', { sos: [sos('casey', MIN)] })).toMatchObject({ stageId: 'forest' });
   });
   it('says so when no position came', () => {
     const none = { position: undefined };
@@ -189,6 +228,8 @@ describe('crewPeople: after the festival', () => {
       ['me', null], ['sam', 'Forest Stage'], ['casey', 'Taking a break, 1 min ago'], ['jordan', 'No signal yet'],
     ]);
     expect(ids({ ...ended, sos: [sos('casey', MIN)] })[0]).toBe('casey');
+    // An old fix still counts as sharing when a newer status took its place in the row.
+    expect(ids({ ...ended, peers: peers(peer('casey', 28, 90_000)) })).toEqual(['me', 'casey', 'jordan', 'sam']);
     // A share that you cannot see must not open the list.
     expect(list({ ...ended, peers: peers(peer('sam', 28)), blockedUserIds: ['sam'] }).rows).toEqual([]);
   });
