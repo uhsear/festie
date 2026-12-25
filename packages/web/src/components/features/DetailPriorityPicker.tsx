@@ -76,7 +76,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
           >
             <PriorityIcon priority={p} className={cn('size-4 shrink-0', active ? PICK_LOOK[p].sign : 'text-text-secondary')} filled={active} />
             {short}
-            {active && pending && <PendingClock state={pending} className="top-1.5 right-4" />}
+            {active && pending && <PendingClock state={pending} className="top-1.5 right-3" />}
           </button>
         );
       })}
@@ -93,7 +93,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
     )}
     {sync?.state === 'failed' && (
       <div role="status" className="mt-2 text-xs text-text-danger">
-        <CircleAlert className="inline size-4 mr-1.5 align-[-0.2em]" aria-hidden="true" />
+        <CircleAlert className="inline size-4 mr-1 align-middle" aria-hidden="true" />
         {SET_SHEET_COPY.status.pickNotSaved}{' '}
         <button
           type="button"

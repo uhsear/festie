@@ -3,7 +3,7 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
 import { useHaptics } from '@/hooks/useHaptics';
 import { cn } from '@/lib/utils';
-import { CHIP, CHIP_CHOSEN, CHIP_REST } from './choiceLook';
+import { CHIP, CHIP_CHOSEN, CHIP_REST } from './chipLook';
 
 interface ChipLook {
   label: ReactNode;

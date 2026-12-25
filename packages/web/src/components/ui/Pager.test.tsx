@@ -8,7 +8,7 @@ describe('Pager', () => {
     const onGo = vi.fn();
     render(<Pager noun="card" count={3} index={1} onGo={onGo} pageLabel={(i) => `Top stage, card ${i + 1} of 3`} />);
     const dots = screen.getAllByRole('button', { name: /^Top stage/ });
-    expect(dots.map((d) => d.getAttribute('aria-current'))).toEqual([null, 'true', null]);
+    expect(dots.map((d) => d.getAttribute('aria-current'))).toEqual([null, 'page', null]);
     await userEvent.click(dots[2]!);
     await userEvent.click(dots[1]!);
     await userEvent.click(screen.getByRole('button', { name: 'Previous card' }));
