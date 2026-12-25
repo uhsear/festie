@@ -214,4 +214,6 @@ env:
 - waitForAnimationToEnd:
     timeout: 6000
 - assertNotVisible: "Admins only"
+# Android draws the spaces of a state title as U+2005, so only this form matches there.
+- assertNotVisible: "Admins.only"
 - takeScreenshot: 21-admin
