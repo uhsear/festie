@@ -32,6 +32,7 @@ import {
   paymentsToConfirm,
   expenseTrailLine,
   expenseShareLine,
+  leftBalanceNote,
   mergeExpenseEdit,
   actualExpenses as selectActualExpenses,
   plannedExpenses as selectPlannedExpenses,
@@ -599,6 +600,11 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
           onRemind={(userId, name) => remind.mutate({ userId, name })}
         />
       )}
+      {plan?.left?.map((b) => (
+        <p key={b.userId} className="text-xs text-text-secondary [overflow-wrap:anywhere]">
+          {leftBalanceNote(b, currency)}
+        </p>
+      ))}
       </div>
 
       <div className="space-y-3">

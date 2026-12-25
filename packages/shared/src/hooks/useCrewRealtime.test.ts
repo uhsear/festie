@@ -483,6 +483,14 @@ describe('useCrewRealtime member removal', () => {
     expect(vi.mocked(sink.onExpensesChanged).mock.calls).toEqual([['c1', undefined]]);
   });
 
+  it('crew:member-joined reloads the expenses, since the open balance of someone who comes back counts again', () => {
+    const { fire, sink } = mount();
+    fire('crew:member-joined', { crewId: 'c1', userId: 'u2' });
+    settle();
+    expect(vi.mocked(sink.onExpensesChanged).mock.calls).toEqual([['c1', undefined]]);
+    expect(sink.onRidesChanged).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['before', ['crew:expense-added', 'crew:member-left']],
     ['after', ['crew:member-left', 'crew:expense-added']],

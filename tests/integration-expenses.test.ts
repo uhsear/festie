@@ -127,6 +127,77 @@ describe('Integration — crew money', { concurrency: 1 }, () => {
     });
   }
 
+  test('$1 is forgiven, not the $30 that was paid, and the screen can say whose it was', async () => {
+    const { server, crew, alice, bob, charlie } = await crewOfThree();
+    const base = `/api/v1/crews/${crew.id}`;
+    const splitWith = [alice, bob, charlie].map((u) => u.user.id);
+    const send = (path: string, who: typeof alice, body: object) =>
+      server.request.post(`${base}/expenses${path}`).set('x-user-token', who.token).send(body).expect(201);
+    const nets = async () => {
+      const { balances, left } = await plan(server, crew.id, alice.token);
+      assert.equal(sumCents(balances), 0);
+      return { cents: Object.fromEntries(balances.map((b: any) => [b.userId, Math.round(b.balance * 100)])), left };
+    };
+
+    await send('', alice, { description: 'Campsite', amount: 90, splitWith });
+    await send('/settle', bob, { toUserId: alice.user.id, amount: 30 });
+    await send('', alice, { description: 'Ice', amount: 3, splitWith });
+    const before = await nets();
+    assert.deepEqual(before.cents, { [alice.user.id]: 3200, [bob.user.id]: -100, [charlie.user.id]: -3100 });
+    assert.equal(before.left, undefined);
+
+    await server.request.delete(`${base}/leave`).set('x-user-token', bob.token).expect(200);
+    const after = await nets();
+    assert.deepEqual(after.cents, { [alice.user.id]: 3150, [charlie.user.id]: -3150 });
+    assert.deepEqual(after.left.map((l: any) => [l.userId, l.balance]), [[bob.user.id, -1]]);
+
+    await server.request
+      .post('/api/v1/crews/join')
+      .set('x-user-token', bob.token)
+      .send({ inviteCode: crew.inviteCode })
+      .expect(200);
+    assert.deepEqual(await nets(), before);
+
+    // Bob deletes the account while in the crew, and the account is purged later: the $30 still counts.
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      await pool.query('UPDATE users SET deleted_at = NOW() WHERE id = $1', [bob.user.id]);
+      const deleted = await nets();
+      assert.deepEqual(deleted.cents, after.cents);
+      assert.equal(deleted.left[0].username, 'A deleted member');
+      await pool.query(
+        "INSERT INTO users (id, username, created_at, deleted_at) VALUES ('deleted-user', '[deleted user]', NOW(), '9999-12-31T00:00:00Z') ON CONFLICT (id) DO NOTHING",
+      );
+      await createStores(pool).users.hardDelete(bob.user.id);
+      assert.deepEqual(await nets(), deleted);
+    } finally {
+      await pool.end();
+    }
+  });
+
+  test('a purge moves nobody when the purged person had paid for the crew', async () => {
+    const { server, crew, alice, bob, charlie } = await crewOfThree();
+    const base = `/api/v1/crews/${crew.id}`;
+    const send = (path: string, who: typeof alice, body: object) =>
+      server.request.post(`${base}/expenses${path}`).set('x-user-token', who.token).send(body).expect(201);
+    await send('', bob, { description: 'Cabin', amount: 90, splitWith: [alice, bob, charlie].map((u) => u.user.id) });
+    await send('', alice, { description: 'Gas', amount: 120, splitWith: [alice.user.id, bob.user.id] });
+    await server.request.delete(`${base}/leave`).set('x-user-token', bob.token).expect(200);
+    const before = (await plan(server, crew.id, alice.token)).balances;
+    // Bob was square: $60 for the gas against $60 the others owed for the cabin.
+    assert.deepEqual(before.map((b: any) => Math.round(b.balance * 100)).sort(), [-3000, 3000]);
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      await pool.query(
+        "INSERT INTO users (id, username, created_at, deleted_at) VALUES ('deleted-user', '[deleted user]', NOW(), '9999-12-31T00:00:00Z') ON CONFLICT (id) DO NOTHING",
+      );
+      await createStores(pool).users.hardDelete(bob.user.id);
+    } finally {
+      await pool.end();
+    }
+    assert.deepEqual((await plan(server, crew.id, alice.token)).balances, before);
+  });
+
   test('the owner can set USD, a member gets 403, and any other currency is refused', async () => {
     const { server, crew, alice, bob } = await crewOfThree();
 

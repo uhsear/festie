@@ -146,6 +146,8 @@ interface CrewState {
   // Netted who-pays-whom plan (greedy min-cash-flow) + payee handles. Loaded
   // alongside balances from the settlement-plan endpoint.
   settlements: CrewSettlement[];
+  /** People who left with an open balance, loaded with `settlements`. */
+  leftBalances: CrewExpenseBalance[];
   // ISO 4217 label from the settlement plan; the crew owner sets it. Persisted
   // with `settlements` so offline amounts keep the right symbol.
   expenseCurrency: string;
@@ -340,6 +342,7 @@ export const emptyCrewData = () =>
     expenses: [],
     expenseBalances: [],
     settlements: [],
+    leftBalances: [],
     expenseCurrency: 'USD',
     activity: [],
     activityNextCursor: null,
@@ -395,8 +398,8 @@ function markSection(set: CrewSet, key: CrewSectionKey, status: CrewSectionStatu
 // by the expense mutations so each refetches an authoritative plan after
 // writing.
 async function loadBalances(crewId: string): Promise<void> {
-  const { balances, settlements, currency } = await fetchCrewSettlementPlan(crewId);
-  setForCrew(crewId, {expenseBalances: balances, settlements, expenseCurrency: currency ?? 'USD' });
+  const { balances, settlements, currency, left } = await fetchCrewSettlementPlan(crewId);
+  setForCrew(crewId, {expenseBalances: balances, settlements, leftBalances: left ?? [], expenseCurrency: currency ?? 'USD' });
 }
 
 // ── Persisted read-cache size bounds ──────────────────────────────────────
@@ -2281,6 +2284,7 @@ export const useCrewStore = create<CrewStore>()(
       unsentPayments: state.unsentPayments,
       expenseBalances: state.expenseBalances,
       settlements: state.settlements,
+      leftBalances: state.leftBalances,
       expenseCurrency: state.expenseCurrency,
       activity: state.activity.slice(0, MAX_CACHED_ACTIVITY),
       _cachedAt: state._cachedAt,
