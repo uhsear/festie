@@ -103,7 +103,8 @@ export default function Row({
 }: RowProps) {
   const danger = tone === 'danger';
   const select = selected !== undefined;
-  const target = cn(TARGET, (to || onPress) && PRESS, waiting && 'px-3');
+  // With large text on a phone, the words at the end go below the name in place of off the page.
+  const target = cn(TARGET, end && 'flex-wrap gap-y-1',(to || onPress) && PRESS, waiting && 'px-3');
   const body = (
     <>
       {help && <StageRail color="var(--color-accent-coral-strong)" />}
@@ -134,7 +135,7 @@ export default function Row({
         )}
       </span>
       {end && (
-        <span className="inline-flex max-w-[45%] shrink-0 items-center text-right text-[length:var(--font-size-14)] leading-[1.35] text-text-secondary">
+        <span className="ml-auto inline-flex max-w-full shrink-0 items-center text-right text-[length:var(--font-size-14)] leading-[1.35] text-text-secondary">
           {end}
         </span>
       )}

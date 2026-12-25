@@ -912,7 +912,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
                     accessibilityLabel={`Category ${c.label}`}
                   >
                     <Sign
-                      name={active ? 'check' : EXPENSE_SIGN[c.icon]}
+                      name={EXPENSE_SIGN[c.icon]}
                       size={t.iconSize.sm}
                       color={active ? t.colors.text.chosen : t.colors.text.primary}
                     />
@@ -1119,14 +1119,14 @@ const useStyles = makeStyles((t) => ({
     marginTop: 0,
     marginBottom: 0,
   },
-  // The two switches of the page: a pill, and a tint on the chosen one.
+  // The two switches of the page have the look of SegmentedControl.
   filterRow: {
     flexDirection: 'row',
     alignSelf: 'flex-start',
     maxWidth: '100%',
     borderRadius: t.radii.pill,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.border.edge,
   },
   filterTab: {
     flexShrink: 1,
@@ -1142,7 +1142,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.chosen,
   },
   switchText: {
-    ...typeStyle('label', 600, { brandFace: true }),
+    ...typeStyle('label'),
     textAlign: 'center',
     color: t.colors.text.secondary,
   },
@@ -1167,7 +1167,7 @@ const useStyles = makeStyles((t) => ({
     maxWidth: 320,
     borderRadius: t.radii.pill,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.border.edge,
   },
   // A row of its own, and options that stack where they do not fit side by side: a shrunk option breaks inside a word.
   settleToggleLarge: {
@@ -1230,22 +1230,25 @@ const useStyles = makeStyles((t) => ({
     flexWrap: 'wrap',
     gap: t.spacing[2],
   },
+  // The look of ChoiceChip.
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
     maxWidth: '100%',
     minHeight: t.minTarget,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[2],
+    paddingHorizontal: 14,
+    paddingVertical: t.spacing[1],
     borderRadius: t.radii.pill,
-    backgroundColor: t.colors.overlay[5],
+    borderWidth: 1,
+    borderColor: t.colors.border.edge,
   },
   chipActive: {
+    borderColor: t.colors.accent.aqua,
     backgroundColor: t.colors.bg.chosen,
   },
   chipText: {
-    ...typeStyle('label', 600, { brandFace: true }),
+    ...typeStyle('label', 600),
     color: t.colors.text.primary,
     flexShrink: 1,
   },

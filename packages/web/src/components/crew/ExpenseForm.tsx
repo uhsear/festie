@@ -16,8 +16,9 @@ import {
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { ExpenseIcon } from '../../lib/expenseIcon';
 import ActionRow from '../ui/ActionRow';
-import Button from '../ui/Button';
+import ChoiceChip from '../ui/ChoiceChip';
 import Input from '../ui/Input';
+import RovingGroup from '../ui/RovingGroup';
 import Row from '../ui/Row';
 import Select from '../ui/Select';
 import Sheet from '../ui/Sheet';
@@ -258,13 +259,11 @@ function KindField({ category, onChange }: { category: string; onChange: (id: st
       <span id={id} className={FIELD_LABEL}>
         Kind
       </span>
-      <div className="flex flex-wrap gap-2" role="group" aria-labelledby={id}>
+      <RovingGroup itemRole="radio" role="radiogroup" aria-labelledby={id} className="flex flex-wrap gap-2">
         {EXPENSE_CATEGORIES.map((c) => (
-          <Button key={c.id} type="button" variant="quiet" on={category === c.id} icon={<ExpenseIcon icon={c.icon} />} onClick={() => onChange(c.id)}>
-            {c.label}
-          </Button>
+          <ChoiceChip key={c.id} kind="one" label={c.label} sign={<ExpenseIcon icon={c.icon} />} chosen={category === c.id} onChange={() => onChange(c.id)} />
         ))}
-      </div>
+      </RovingGroup>
     </div>
   );
 }

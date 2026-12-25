@@ -16,6 +16,7 @@ import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { useCrewDaysIndex } from '@festie/shared/hooks';
 import { useFestivalStore } from '@festie/shared/stores';
 import Button from '../ui/Button';
+import ChoiceChip from '../ui/ChoiceChip';
 import Input from '../ui/Input';
 
 type Split = ReturnType<typeof splitDraft>;
@@ -46,16 +47,14 @@ export default function ExpenseSplit({ people, split, setSplit, totalCents, curr
         </span>
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby={labelId}>
           {people.map((p) => (
-            <Button
+            <ChoiceChip
               key={p.userId}
-              type="button"
-              variant="quiet"
-              on={splitWith.includes(p.userId)}
-              onClick={() => setSplit((s) => toggleSplitMember(s, p.userId))}
-              className="max-w-full [overflow-wrap:anywhere]"
-            >
-              {p.name}
-            </Button>
+              kind="many"
+              label={p.name}
+              chosen={splitWith.includes(p.userId)}
+              onChange={() => setSplit((s) => toggleSplitMember(s, p.userId))}
+              className="[overflow-wrap:anywhere]"
+            />
           ))}
         </div>
         {splitWith.length === 0 && (
