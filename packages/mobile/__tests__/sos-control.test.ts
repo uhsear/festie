@@ -57,6 +57,10 @@ describe('the one SOS control (DP-38)', () => {
     expect(control).toContain('accessibilityHint={SOS_CONTROL.hint}');
   });
 
+  it('hands the crew to the confirm, so the question names it', () => {
+    expect(control).toContain('useSosCrew(crewId)');
+  });
+
   it('opens the confirm on a screen reader double-tap, not only on the hold', () => {
     expect(control).toContain('if (screenReader) confirmRaise()');
     expect(control).toContain("addEventListener('screenReaderChanged'");
