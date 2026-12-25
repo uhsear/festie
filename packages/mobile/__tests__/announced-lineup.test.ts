@@ -116,6 +116,10 @@ describe('announced lineup wiring (source guards)', () => {
     expect(component).toContain('userChose.current = true;');
   });
 
+  it('lets the view switch wrap, because "Full lineup" beside it leaves no room for "Interested (12)"', () => {
+    expect(component).toMatch(/<SegmentedControl wrap options=\{viewOptions\}/);
+  });
+
   it('an announced row with no set opens the artist sheet, and the sheet and rows carry the shared Interested toggle', () => {
     const host = read('components/ArtistSheetHost.tsx');
     expect(component).toContain('<ArtistNameButton');
