@@ -234,6 +234,35 @@ for (const signal of ['with signal', 'with no signal'] as const) {
       }
     });
 
+    test('the report form of a crew member opens from the member menu and gives focus back', async ({ app, browser }) => {
+      const { context, page, requested } = await openSavedApp(browser, app);
+      const owner = await browser.newContext({ serviceWorkers: 'block' });
+      try {
+        await registerViaApi(owner, app, `lzmate_${Date.now()}`);
+        const crew = await createCrewViaApi(owner, app, 'Report Crew');
+        const joined = await context.request.post(`${app.baseUrl}/api/v1/crews/join`, {
+          headers: { 'content-type': 'application/json', 'x-festie-request': '1' },
+          data: { inviteCode: crew.inviteCode },
+        });
+        expect(joined.ok(), `join failed (${joined.status()})`).toBe(true);
+        await page.goto(`${app.baseUrl}/crew?tab=members`);
+        const trigger = page.getByRole('button', { name: /^Report or block: / });
+        await expect(trigger).toBeVisible();
+        expect(requested.filter((p) => /\/ReportMemberDialog-/.test(p))).toEqual([]);
+        await cut(context);
+        await trigger.click();
+        await page.getByRole('menuitem', { name: 'Report' }).click();
+        const form = page.getByRole('dialog', { name: 'Report this member' });
+        await expect(form.getByRole('radio').first()).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(form).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+      } finally {
+        await owner.close();
+        await context.close();
+      }
+    });
+
     test('the sign-out question loads with the menu, and its yes signs out', async ({ app, browser }) => {
       const { context, page, requested } = await openSavedApp(browser, app);
       try {
