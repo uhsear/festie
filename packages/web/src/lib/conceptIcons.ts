@@ -1,24 +1,32 @@
 import { createElement, type ComponentType } from 'react';
-import { AlertTriangle, Clock, Gift, Home, MapPin, Zap } from 'lucide-react';
+import { AlertTriangle, Clock, Gift, Home, MapPin, Zap, type LucideIcon } from 'lucide-react';
 import type { ConceptIconKey } from '@festie/shared/constants';
+import type { FestieIconName } from '@festie/shared/brand';
 import FestieIcon from '../components/ui/FestieIcon';
 
-type ConceptIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>;
+interface ConceptIconProps {
+  className?: string;
+  'aria-hidden'?: boolean | 'true';
+  /** The solid cut of an icon that Festie draws. The flag of a meeting point is solid when its place is set, and a line when it is not set or past. */
+  solid?: boolean;
+}
+type ConceptIcon = ComponentType<ConceptIconProps>;
 
 // FestieIcon is always hidden from screen readers, so it needs no aria-hidden from the caller.
-const MeetFlag: ConceptIcon = ({ className }) => createElement(FestieIcon, { name: 'meet', className });
-const PicksList: ConceptIcon = ({ className }) => createElement(FestieIcon, { name: 'picks', className });
+const drawn = (name: FestieIconName): ConceptIcon => ({ className, solid }) => createElement(FestieIcon, { name, className, solid });
+// Lucide has no solid cut and would pass the prop to the svg element, where React logs an error.
+const lucide = (Icon: LucideIcon): ConceptIcon => ({ solid: _solid, ...props }) => createElement(Icon, props);
 
 /** Icon for each named concept in COPY, Lucide except the two that Festie draws. One icon per concept, on web and mobile. */
 export const CONCEPT_ICON: Record<ConceptIconKey, ConceptIcon> = {
-  nowNext: Zap,
-  jumpToNow: Clock,
-  picks: PicksList,
-  wrap: Gift,
-  find: MapPin,
-  homeBase: Home,
-  meetUp: MeetFlag,
-  emergencySpot: AlertTriangle,
+  nowNext: lucide(Zap),
+  jumpToNow: lucide(Clock),
+  picks: drawn('picks'),
+  wrap: lucide(Gift),
+  find: lucide(MapPin),
+  homeBase: lucide(Home),
+  meetUp: drawn('meet'),
+  emergencySpot: lucide(AlertTriangle),
 };
 
 /**

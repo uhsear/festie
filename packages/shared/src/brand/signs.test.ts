@@ -11,6 +11,15 @@ const read = (file: string) => readFileSync(resolve(root, 'packages', file), 'ut
 /** Old Lucide names that the web still imports. */
 const RENAMED: Record<string, string> = { 'alert-triangle': 'triangle-alert', home: 'house' };
 
+const signOf = (lucide: string) => {
+  const name = lucide.replace(/([a-z])([A-Z\d])/g, '$1-$2').toLowerCase();
+  return RENAMED[name] ?? name;
+};
+
+/** The [key, value] pairs of one table in a source file, by the pattern of its rows. */
+const rows = (file: string, table: string, row: RegExp) =>
+  [...read(file).split(`const ${table}`)[1]!.split('};')[0]!.matchAll(row)].map(([, key, value]) => [key!, value!]);
+
 /** Each Lucide sign that a web file imports or passes on, with the name it gets there. */
 const webSigns = (file: string) =>
   [...read(file).matchAll(/(?:import|export) \{([^}]+)\} from 'lucide-react'/g)]
@@ -19,13 +28,13 @@ const webSigns = (file: string) =>
     .filter((entry) => entry && !entry.startsWith('type '))
     .map((entry) => {
       const [lucide, as = lucide] = entry.split(' as ') as [string, string?];
-      const name = lucide.replace(/([a-z])([A-Z\d])/g, '$1-$2').toLowerCase();
-      return { meaning: as!, sign: RENAMED[name] ?? name };
+      return { meaning: as!, sign: signOf(lucide) };
     });
 
 describe('the signs of the phone', () => {
   it('are the drawings of the Lucide version that the web installs', () => {
-    expect(() => execFileSync(process.execPath, [resolve(root, 'scripts/build-signs.mjs'), '--check'], { stdio: 'pipe' })).not.toThrow();
+    // A difference throws, and the error holds the fix command of the script.
+    execFileSync(process.execPath, [resolve(root, 'scripts/build-signs.mjs'), '--check'], { stdio: 'pipe' });
   });
 
   it('hold every sign of the web lists', () => {
@@ -48,6 +57,22 @@ describe('the signs of the phone', () => {
     const table = read('mobile/lib/ratingIcon.ts').split('export const RATING_SIGN')[1]!.split('};')[0]!;
     expect(web).toHaveLength(5);
     expect([...table.matchAll(/(\d): '([\w-]+)'/g)].map(([, n, sign]) => [n, sign])).toEqual(web);
+  });
+
+  it('show a concept with the same sign on web and phone, and draw the picks and the flag in both', () => {
+    const web = rows('web/src/lib/conceptIcons.ts', 'CONCEPT_ICON:', /(\w+): lucide\((\w+)\)/g).map(([key, icon]) => [key, signOf(icon!)]);
+    // The Wrap lines lose their sign, so the phone table has none for them.
+    expect(web).toContainEqual(['wrap', 'gift']);
+    const phone = rows('mobile/lib/conceptIcons.ts', 'CONCEPT_SIGN:', /(\w+): '([\w-]+)'/g);
+    expect(phone).toHaveLength(5);
+    expect(phone).toEqual(web.filter(([key]) => key !== 'wrap'));
+    expect(rows('web/src/lib/conceptIcons.ts', 'CONCEPT_ICON:', /(\w+): drawn\('(\w+)'\)/g)).toEqual([['picks', 'picks'], ['meetUp', 'meet']]);
+  });
+
+  it('show an expense with the same sign on web and phone', () => {
+    const web = rows('web/src/lib/expenseIcon.tsx', 'ICONS:', /(\w+): (\w+),/g).map(([key, icon]) => [key, signOf(icon!)]);
+    expect(web).toHaveLength(6);
+    expect(rows('mobile/lib/expenseIcon.ts', 'EXPENSE_SIGN:', /(\w+): '([\w-]+)'/g)).toEqual(web);
   });
 
   it('have the weight of the web, and stay out of the files the web loads', () => {
