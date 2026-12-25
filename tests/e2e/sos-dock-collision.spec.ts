@@ -139,6 +139,36 @@ test('an open SOS dialog and its message survive a resize across the desktop bre
   }
 });
 
+test('the first card of an SOS from a very long name ends above the tab bar at 320px and 200% text', async ({ app, page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await signedInWithCrew(page, app, 'soslong');
+  const long = { crewId: 'c', username: 'Maximiliana-Alexandrina von Hohenberg-So', raisedAt: new Date().toISOString(), seenBy: [] };
+  await page.route('**/api/v1/crews/*/sos', (route) =>
+    route.fulfill({ json: { data: { sos: [{ ...long, userId: 'm' }, { ...long, userId: 'b', username: 'Ben' }].map((s) => ({ ...s, crewId: route.request().url().split('/').at(-2) })) }, error: null } }),
+  );
+  await page.addInitScript(() => {
+    document.addEventListener('readystatechange', () => (document.documentElement.style.fontSize = '200%'));
+  });
+  await page.goto(`${app.baseUrl}/crew`);
+  // The words of the button stand only on the first card, never on the pill that follows.
+  const card = page.getByTestId('sos-banner').getByRole('button').filter({ hasText: 'Open Crew' });
+  const box = await boxOf(card);
+  const bar = await boxOf(page.locator('[data-bottom-nav]'));
+  expect(box.height, 'the text is not at 200%').toBeGreaterThan(220);
+  expect(box.y + box.height, 'the card runs under the tab bar').toBeLessThanOrEqual(bar.y);
+});
+
+test('Connect to download has no ground of its own while there is no signal', async ({ app, page }) => {
+  await signedInWithCrew(page, app, 'soschip');
+  await page.goto(`${app.baseUrl}/crew`);
+  await expect(page.getByTestId('sos-control')).toBeVisible();
+  await page.context().setOffline(true);
+  const chip = page.getByRole('button', { name: 'Connect to download' });
+  await expect(chip).toBeDisabled();
+  await expect(chip).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await page.context().setOffline(false);
+});
+
 for (const width of [1024, 1279, 1280, 1366]) {
   test(`the header keeps SOS on screen at ${width}px with the install button and the live-updates cue`, async ({ app, page }) => {
     await page.setViewportSize({ width, height: 768 });

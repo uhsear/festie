@@ -61,6 +61,7 @@ export default function SosBanner() {
   const headline = sosHeadline(entries, selfId);
   const stage = sosStageName(entries, stages, selfId);
   const own = newest.userId === selfId;
+  const nameLength = own ? 0 : newest.username.length;
   const seen = own ? sosSeenLabel(newest) : null;
   const when = sosWhen(entries) + (stage ? `, by ${stage}` : '') + (seen ? `. ${seen}` : '');
   const [pillName, pillRest] = sosPillParts(entries, selfId);
@@ -74,7 +75,7 @@ export default function SosBanner() {
       <div role="alert" className="sr-only">
         {headline}
       </div>
-      <div className={cn('absolute top-0', compact ? 'right-2 mr-2 max-w-[calc(100%-2rem)]' : 'inset-x-0 pl-[max(1rem,env(safe-area-inset-left))] pr-4')}>
+      <div className={cn('absolute top-0', compact ? 'right-2 mr-2 max-w-[calc(100%-2rem)]' : 'inset-x-0 px-[max(16px,env(safe-area-inset-left))]')}>
         <button
           type="button"
           onClick={() => navigate({ to: '/crew', search: { sos: newest.userId } })}
@@ -83,7 +84,7 @@ export default function SosBanner() {
             'relative overflow-hidden bg-accent-coral-strong text-left text-sm',
             compact
               ? 'flex min-h-11 max-w-full items-center gap-2 rounded-full px-4 py-1 font-semibold'
-              : 'mx-auto flex w-full max-w-[640px] flex-col gap-2.5 rounded-xl p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4',
+              : 'mx-auto flex w-full max-w-[640px] flex-col gap-2.5 rounded-xl p-[16px] sm:flex-row sm:items-center sm:justify-between sm:gap-4',
             'text-text-on-accent hover:bg-[var(--color-accent-coral-strong-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-text-on-accent',
           )}
         >
@@ -99,10 +100,15 @@ export default function SosBanner() {
           ) : (
             <>
               <span className="min-w-0 [overflow-wrap:anywhere]">
-                <span className="type-display-sm block">{headline}</span>
+                {/* Only the name is ever cut. With large text a very long one would push the button under the tab bar, so the
+                    sides of the card are in px too. */}
+                <span className="type-display-sm flex flex-wrap gap-x-[0.3em]">
+                  <span className="line-clamp-2">{headline.slice(0, nameLength)}</span>
+                  <span>{headline.slice(nameLength)}</span>
+                </span>
                 <span className="block tabular-nums">{when}</span>
               </span>
-              <span className="flex min-h-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-text-on-accent px-6 text-base font-bold text-black">
+              <span className="flex min-h-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-text-on-accent px-[16px] sm:px-6 text-base font-bold text-black">
                 {!own && newest.position && <ArrowUp className="h-5 w-5" aria-hidden="true" />}
                 <span>{own ? ACTIVE_SOS_COPY.ownAction : newest.position ? 'Guide me' : 'Open Crew'}</span>
               </span>

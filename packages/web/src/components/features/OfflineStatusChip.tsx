@@ -70,7 +70,7 @@ function Chip({
       aria-busy={busy || undefined}
       className={cn(
         FACT,
-        'min-h-11 max-w-full shrink-0 rounded-full font-semibold text-left hover:text-text-primary disabled:opacity-60 disabled:cursor-not-allowed',
+        'min-h-11 max-w-full shrink-0 rounded-full font-semibold text-left hover:text-text-primary disabled:bg-transparent!',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
       )}
     >

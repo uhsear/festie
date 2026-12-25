@@ -45,8 +45,10 @@ describe('banners push the navigator down', () => {
 
   it('lets the ended-festival bar wait while two other bars show', () => {
     expect(layout).toMatch(
-      /\{\[bannerActive, sosActive, announcementActive, verifyActive\]\.filter\(Boolean\)\.length < 2 && \(\s*<ArchivedBanner\s/,
+      /<ArchivedBanner\s[^>]*hidden=\{\[bannerActive, sosActive, announcementActive, verifyActive\]\.filter\(Boolean\)\.length >= 2\}/,
     );
+    // Mounted without a condition: archived-banner-return.test.ts checks what the hidden state keeps.
+    expect(layout).not.toMatch(/&& \(\s*<ArchivedBanner/);
   });
 
   it.each(['OfflineBanner', 'SosBanner', 'AnnouncementBanner', 'VerifyEmailBanner', 'ArchivedBanner'])(

@@ -85,7 +85,8 @@ function ToastCard({ toast: t, className, tabIndex, ...props }: ToastCardProps) 
       {...LOOK[t.type]}
       // One at a time: the newest stands, and an older one comes back when it goes. An older one that holds the focus
       // stays, so a new message never takes a button from under a keyboard. Hidden, its Undo still answers Ctrl+Z.
-      className={cn(NOTICE_FLOAT, 'pointer-events-auto not-last:not-focus-within:hidden', className)}
+      // --words: Undo stands beside the words when both fit on one line, else under them.
+      className={cn(NOTICE_FLOAT, 'pointer-events-auto [--words:auto] not-last:not-focus-within:hidden', className)}
       title={<p>{t.message}</p>}
       action={
         t.onUndo && (

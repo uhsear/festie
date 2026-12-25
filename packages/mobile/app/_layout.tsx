@@ -617,12 +617,11 @@ function AuthGate() {
             <VerifyEmailBanner key={user?.id} padTop={!bannerActive && !sosActive} onActiveChange={setVerifyActive} />
           )}
           {/* The least urgent bar: it waits while two others show. */}
-          {[bannerActive, sosActive, announcementActive, verifyActive].filter(Boolean).length < 2 && (
-            <ArchivedBanner
-              padTop={!bannerActive && !sosActive && !announcementActive && !verifyActive}
-              onActiveChange={setArchivedActive}
-            />
-          )}
+          <ArchivedBanner
+            padTop={!bannerActive && !sosActive && !announcementActive && !verifyActive}
+            onActiveChange={setArchivedActive}
+            hidden={[bannerActive, sosActive, announcementActive, verifyActive].filter(Boolean).length >= 2}
+          />
         </ScrollView>
       )}
       <SafeAreaInsetsContext.Provider value={navigatorInsets}>

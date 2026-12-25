@@ -147,6 +147,6 @@ const useStyles = makeStyles((t) => ({
   // Hollow: the changes wait.
   queuedDot: {
     borderWidth: 2,
-    borderColor: t.colors.text.secondary,
+    borderColor: t.colors.accent.amber,
   },
 }));

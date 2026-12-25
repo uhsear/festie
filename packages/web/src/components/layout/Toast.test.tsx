@@ -462,6 +462,14 @@ describe('Toast', () => {
     expect(screen.getByText('Failed').closest('[data-toast-host] > div')!.querySelector('svg')).toHaveClass('text-text-danger');
   });
 
+  it('sizes the words of a toast by their length, so short words keep Undo on their row', () => {
+    setupMockToast([{ id: '1', message: 'Pick removed', type: 'info', onUndo: vi.fn() }]);
+    render(<Toast />);
+    const words = screen.getByText('Pick removed');
+    expect(words.closest('[data-toast-host] > div')).toHaveClass('[--words:auto]');
+    expect(words.closest('.min-h-11')).toHaveClass('flex-[999_1_var(--words,11rem)]');
+  });
+
   it('shows the newest toast alone, and keeps an older one that holds the focus', () => {
     setupMockToast([
       { id: '1', message: 'Removed', type: 'info', onUndo: vi.fn() },

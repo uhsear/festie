@@ -162,6 +162,16 @@ describe('OfflineStatusChip', () => {
     expect(screen.getByRole('button', { name: 'Connect to download' })).toBeDisabled();
   });
 
+  it('keeps the grey ground of a disabled button away, offline and during a download', () => {
+    h.offlineMode = true;
+    const { rerender } = render(<OfflineStatusChip />);
+    expect(screen.getByRole('button', { name: 'Connect to download' })).toHaveClass('disabled:bg-transparent!');
+    h.offlineMode = false;
+    setHook('syncing');
+    rerender(<OfflineStatusChip className="busy" />);
+    expect(screen.getByRole('button', { name: 'Downloading for offline…' })).toHaveClass('disabled:bg-transparent!');
+  });
+
   it('marks a failed download with the danger alert icon, online and offline, and no other state', () => {
     const icon = () => screen.getByRole('button').querySelector('svg')!;
     setHook('partial', { hasError: true });

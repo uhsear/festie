@@ -10,10 +10,14 @@ import AppPressable from './AppPressable';
 import { useFestivalPickerOpen } from '../contexts/TopBannerContext';
 import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 
+const SPOKEN = { accessibilityLiveRegion: 'none' } as const;
+
 interface ArchivedBannerProps {
   /** Pad for the status bar. False when a bar above already does. */
   padTop: boolean;
-  /** Reports whether the banner is showing, so the chrome applies the top inset once. */
+  /** Draws nothing while more urgent bars show. Do not unmount the banner instead: it would close its detail and speak again. */
+  hidden: boolean;
+  /** Reports whether the banner has something to show, so the chrome applies the top inset once. Bars that hide it take that inset too. */
   onActiveChange?: (active: boolean) => void;
 }
 
@@ -22,7 +26,7 @@ interface ArchivedBannerProps {
  * It stays on every tab, More included, so the page titles do not move on a tab switch. It hides on the Wrap,
  * which says by itself that the festival is over, and while the festival picker is open, which is not about that festival.
  */
-export default function ArchivedBanner({ padTop, onActiveChange }: ArchivedBannerProps) {
+export default function ArchivedBanner({ padTop, hidden, onActiveChange }: ArchivedBannerProps) {
   const t = useTokens();
   const s = useStyles();
   const insets = useSafeAreaInsets();
@@ -47,7 +51,15 @@ export default function ArchivedBanner({ padTop, onActiveChange }: ArchivedBanne
     if (readOnly && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(label);
   }, [readOnly, label]);
 
+  // On Android a live region that is drawn again speaks again, so the words are live only until the bar goes the first time.
+  const shows = visible && !hidden;
+  const [spoken, setSpoken] = useState(false);
+  useEffect(() => (shows ? () => setSpoken(true) : undefined), [shows]);
+  // Runs after the line above, so the next festival that is over speaks.
+  useEffect(() => () => setSpoken(false), [readOnly]);
+
   if (!visible) return null;
+  if (hidden) return null;
 
   return (
     <View testID="archived-banner" style={[s.banner, { paddingTop: padTop ? insets.top : 0 }]}>
@@ -60,7 +72,7 @@ export default function ArchivedBanner({ padTop, onActiveChange }: ArchivedBanne
         accessibilityLabel={label}
         accessibilityState={{ expanded: open }}
       >
-        <Text style={s.title} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.banner}</Text>
+        <Text style={s.title} accessibilityLiveRegion="polite" {...(spoken && SPOKEN)} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.banner}</Text>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={iconSize.sm} color={t.colors.text.secondary} />
       </AppPressable>
       {open ? <Text style={s.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.bannerDetail}</Text> : null}

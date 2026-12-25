@@ -142,6 +142,17 @@ describe('SosBanner', () => {
       expect(screen.getByTestId('sos-banner')).toHaveClass('h-12');
     });
 
+    it('cuts only a long name on the first card, never the rest of the sentence', () => {
+      const long = 'Maximiliana-Alexandrina von Hohenberg-So';
+      entries = [{ crewId: 'c1', userId: 'max', username: long, raisedAt: '2026-06-12T21:00:00Z' }];
+      const { rerender } = render(<SosBanner />);
+      expect(screen.getByText(long)).toHaveClass('line-clamp-2');
+      expect(screen.getByText('needs help').closest('.line-clamp-2')).toBeNull();
+      entries = [{ crewId: 'c1', userId: 'me', username: long, raisedAt: '2026-06-12T21:00:00Z' }];
+      rerender(<SosBanner />);
+      expect(screen.getAllByText('You sent an SOS').every((el) => !el.closest('.line-clamp-2'))).toBe(true);
+    });
+
     it('cuts only a long name in the pill, so the count and the minutes stay readable', () => {
       const long = 'Maximiliana-Alexandrina von Hohenberg-So';
       entries = [
