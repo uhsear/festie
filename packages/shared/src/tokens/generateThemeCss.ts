@@ -79,6 +79,7 @@ function paletteGroups(c: Palette) {
   core.push(['--color-border-input', c.border.input]);
   core.push(['--color-border-edge', c.border.edge]);
   core.push(['--color-control-track-off', c.control.trackOff]);
+  core.push(['--color-control-meter', c.control.meter]);
   core.push(['--color-priority-must', c.priority.must]);
   core.push(['--color-priority-want', c.priority.want]);
   core.push(['--color-priority-maybe', c.priority.maybe]);

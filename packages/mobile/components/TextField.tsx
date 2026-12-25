@@ -1,57 +1,100 @@
 import { useState, type ReactNode, type Ref } from 'react';
-import { Text, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AUTH_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import AppPressable from './AppPressable';
 
 const useStyles = makeStyles((t) => ({
-  label: { ...typeStyle('label', 600), color: t.colors.text.primary, marginBottom: t.spacing[1] },
+  label: { ...typeStyle('label', 600), color: t.colors.text.primary, marginBottom: t.spacing[2] },
   input: {
-    backgroundColor: t.colors.bg.input,
+    minHeight: 48,
+    backgroundColor: t.colors.bg.card,
     borderWidth: 1,
     borderColor: t.colors.border.input,
     borderRadius: t.radii.default,
     paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
+    paddingVertical: 11,
     ...typeStyle('body'),
     color: t.colors.text.primary,
     marginBottom: t.spacing[3],
   },
+  // Border and padding are 2px together, so a 44px button stands 2px from the edge and nothing moves on focus.
   row: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    backgroundColor: t.colors.bg.input,
+    minHeight: 48,
+    backgroundColor: t.colors.bg.card,
     borderWidth: 1,
     borderColor: t.colors.border.input,
     borderRadius: t.radii.default,
     marginBottom: t.spacing[3],
-    paddingRight: t.spacing[2],
+    padding: 1,
   },
   rowInput: {
     flex: 1,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
+    minWidth: 0,
+    paddingHorizontal: t.spacing[4] - 2,
+    paddingVertical: t.spacing[2],
     ...typeStyle('body'),
     color: t.colors.text.primary,
   },
-  leading: { paddingLeft: t.spacing[4], justifyContent: 'center' as const },
-  rowInputLeading: { paddingLeft: t.spacing[1] },
+  leading: { paddingLeft: t.spacing[4] - 2, justifyContent: 'center' as const },
+  rowInputLeading: { paddingLeft: t.spacing[2] },
   multiline: { minHeight: 96, textAlignVertical: 'top' as const },
-  disabled: { borderColor: t.colors.border.light },
+  disabled: { borderColor: 'transparent', backgroundColor: t.colors.bg.disabled },
   disabledText: { color: t.colors.text.disabled },
   invalid: { borderColor: t.colors.text.danger },
-  // iOS has no input ripple, so mark the focused field with an accent border and aqua ring.
-  focused: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.ring.aqua },
-  eyeButton: { padding: t.spacing[2], minWidth: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
-  error: { ...typeStyle('label'), color: t.colors.text.danger, marginTop: t.spacing[1], marginBottom: t.spacing[2] },
+  // One line of 2px in the place of the border. The padding gives the pixel back (rowFocused, focusPadding).
+  focused: { borderColor: t.colors.accent.aqua, borderWidth: 2 },
+  rowFocused: { padding: 0 },
+  // The words under a field stand 8px below it.
+  aboveWords: { marginBottom: t.spacing[2] },
+  endButton: { width: 44, height: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
+  errorRow: { flexDirection: 'row' as const, marginBottom: t.spacing[3] },
+  errorSign: { marginRight: 6, marginTop: 2 },
+  error: { ...typeStyle('label'), color: t.colors.text.danger, flex: 1 },
+  help: { ...typeStyle('label', 400), color: t.colors.text.secondary, marginBottom: t.spacing[3] },
 }));
+
+type SignName = 'search' | 'close' | 'eye-outline' | 'eye-off-outline' | 'alert-circle-outline';
+
+function Sign({ name, color }: { name: SignName; color?: string }) {
+  const t = useTokens();
+  return <Ionicons name={name} size={color ? t.iconSize.sm : t.iconSize.md} color={color ?? t.colors.text.secondary} />;
+}
+
+/** The mistake line under a field: round sign and words. The control above also carries the words as its hint. */
+export function FieldError({ children }: { children: string }) {
+  const styles = useStyles();
+  const t = useTokens();
+  return (
+    <View style={styles.errorRow}>
+      <View style={styles.errorSign} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Sign name="alert-circle-outline" color={t.colors.text.danger} />
+      </View>
+      <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+        {children}
+      </Text>
+    </View>
+  );
+}
+
+/** The side and top padding of a field that has the 2px focus line, one pixel less than its own. */
+function focusPadding(style: StyleProp<TextStyle>) {
+  const { paddingHorizontal, paddingVertical } = StyleSheet.flatten(style) ?? {};
+  return { paddingHorizontal: Number(paddingHorizontal) - 1, paddingVertical: Number(paddingVertical) - 1 };
+}
 
 interface Props extends Omit<TextInputProps, 'secureTextEntry' | 'style'> {
   /** Visible label. The input carries it as accessibilityLabel unless one is given. Omit it when the screen draws its own. */
   label?: string;
   /** Message shown under the field; it also turns the border red and becomes the hint. */
   error?: string;
+  /** Words under the field while there is no error. The input carries them as its hint. */
+  help?: string;
+  /** Search field: magnifier in front, and an X that clears it while there is text. */
+  search?: boolean;
   /** Red border without an error line, for screens that show the message elsewhere. */
   invalid?: boolean;
   /** Password field with a show/hide toggle. */
@@ -60,7 +103,7 @@ interface Props extends Omit<TextInputProps, 'secureTextEntry' | 'style'> {
   secure?: boolean;
   /** Rendered before the input inside the bordered row (e.g. an `@` prefix). */
   leading?: ReactNode;
-  /** Rendered after the input inside the bordered row (e.g. a clear button). */
+  /** Rendered after the input inside the bordered row (e.g. a quiet button, 44 high at most). */
   trailing?: ReactNode;
   /** Layout override for the bordered row used by `reveal`, `leading` and `trailing` (e.g. `{ marginBottom: 0 }`). */
   rowStyle?: StyleProp<ViewStyle>;
@@ -70,15 +113,17 @@ interface Props extends Omit<TextInputProps, 'secureTextEntry' | 'style'> {
   style?: StyleProp<TextStyle>;
 }
 
-/** The shared mobile text field: optional label, input, focus and invalid states, error line, multiline, reveal toggle. */
+/** The one text field: 48 high, optional label, help, error line, search, multiline, reveal toggle and an end button. */
 export default function TextField({
   label,
   error,
+  help,
+  search,
   invalid,
   reveal,
   secure,
-  leading,
-  trailing,
+  leading: ownLeading,
+  trailing: ownTrailing,
   rowStyle,
   inputRef,
   toggleTestID,
@@ -100,23 +145,37 @@ export default function TextField({
   const [focused, setFocused] = useState(false);
   const [showPw, setShowPw] = useState(false);
   const isInvalid = invalid || !!error;
-  // Invalid last: the field is usually focused right after its error is set, and red must win.
+  const endButton = (name: string, onPress: () => void, icon: ReactNode, testID?: string) => (
+    <AppPressable testID={testID} onPress={onPress} style={styles.endButton} borderless accessibilityRole="button" accessibilityLabel={name}>
+      {icon}
+    </AppPressable>
+  );
+  const leading = ownLeading ?? (search ? <Sign name="search" /> : null);
+  const trailing =
+    ownTrailing ?? (search && rest.value ? endButton('Clear search', () => rest.onChangeText?.(''), <Sign name="close" />) : null);
   const inRow = !!(reveal || leading || trailing);
   const disabled = editable === false;
-  const stateStyle = disabled ? [styles.disabled, isInvalid && styles.invalid] : [focused && styles.focused, isInvalid && styles.invalid];
+  const inUse = focused && !disabled;
+  // Invalid last: the field is usually focused right after its error is set, and red must win.
+  const stateStyle = [
+    ...(disabled ? [styles.disabled, isInvalid && styles.invalid] : [focused && styles.focused, isInvalid && styles.invalid]),
+    inUse && inRow && styles.rowFocused,
+    !!(error || help) && styles.aboveWords,
+  ];
+  const lookStyle = [styles.input, multiline && styles.multiline, disabled && styles.disabledText, style];
 
   const input = (
     <TextInput
       ref={inputRef}
       placeholderTextColor={t.colors.text.placeholder}
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityHint={accessibilityHint ?? error}
+      accessibilityHint={accessibilityHint ?? error ?? help}
       {...rest}
       editable={editable}
       keyboardType={keyboardType}
       returnKeyType={returnKeyType ?? (numberPad ? 'done' : undefined)}
       multiline={multiline}
-      style={inRow ? [styles.rowInput, !!leading && styles.rowInputLeading, disabled && styles.disabledText] : [styles.input, multiline && styles.multiline, disabled && styles.disabledText, ...stateStyle, style]}
+      style={inRow ? [styles.rowInput, !!leading && styles.rowInputLeading, disabled && styles.disabledText] : [...lookStyle, ...stateStyle, inUse && focusPadding(lookStyle)]}
       secureTextEntry={reveal ? !showPw : secure}
       onFocus={(e) => {
         setFocused(true);
@@ -142,25 +201,24 @@ export default function TextField({
           {leading ? <View style={styles.leading}>{leading}</View> : null}
           {input}
           {trailing}
-          {reveal ? (
-          <AppPressable
-            testID={toggleTestID}
-            onPress={() => setShowPw((v) => !v)}
-            style={styles.eyeButton}
-            borderless
-            accessibilityRole="button"
-            accessibilityLabel={showPw ? AUTH_COPY.hidePassword : AUTH_COPY.showPassword}
-          >
-            <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.md} color={t.colors.text.secondary} />
-          </AppPressable>
-          ) : null}
+          {reveal
+            ? endButton(
+                showPw ? AUTH_COPY.hidePassword : AUTH_COPY.showPassword,
+                () => setShowPw((v) => !v),
+                <Sign name={showPw ? 'eye-off-outline' : 'eye-outline'} />,
+                toggleTestID,
+              )
+            : null}
         </View>
       ) : (
         input
       )}
       {error ? (
-        <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-          {error}
+        <FieldError>{error}</FieldError>
+      ) : help ? (
+        // Visible only, like the label: the input speaks it as its hint, unless the caller gave another one.
+        <Text style={styles.help} accessible={!!accessibilityHint} importantForAccessibility={accessibilityHint ? 'auto' : 'no'}>
+          {help}
         </Text>
       ) : null}
     </>

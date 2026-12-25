@@ -578,12 +578,6 @@
     },
     {
       "file": "src/components/auth/ProviderButtons.tsx",
-      "rule": "hex",
-      "max": 1,
-      "reason": "Discord brand blurple: the Discord brand guidelines fix it on both themes."
-    },
-    {
-      "file": "src/components/auth/ProviderButtons.tsx",
       "rule": "raw-button",
       "max": 2,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
@@ -1461,7 +1455,7 @@
     {
       "file": "src/components/features/RatingButtons.tsx",
       "rule": "raw-button",
-      "max": 3,
+      "max": 1,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {

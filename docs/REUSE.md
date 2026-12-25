@@ -320,14 +320,15 @@ Import the shared file by relative path when its own imports are type-only or re
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `Input` | `packages/web/src/components/ui/Input.tsx` | Labelled text input with error/helperText, password toggle, search variant and aria wiring. | `packages/web/src/components/crew/PollsTab.tsx` |
-| `inputBase` | `packages/web/src/lib/styles.ts` | Shared class string for raw input fields when ui/Input, ui/Select or ui/Textarea does not fit. | `packages/web/src/components/crew/CreateCrewDialog.tsx` |
+| `Input` | `packages/web/src/components/ui/Input.tsx` | Labelled 48px text input with error/helperText, password toggle, search variant (`onClear` adds the X), a button inside the `end`, and aria wiring. | `packages/web/src/components/crew/PollsTab.tsx` |
+| `inputBase / inputCompact / inputQuiet` | `packages/web/src/lib/styles.ts` | Shared class strings for raw input fields when ui/Input, ui/Select or ui/Textarea does not fit. Compact is 44px; quiet hides the line of a cell until it is in use. | `packages/web/src/components/crew/CreateCrewDialog.tsx` |
 | `sectionHeading / tableHead / tableCell / tableNumber` | `packages/web/src/lib/styles.ts` | Shared class strings for a small heading above a group and for the head, cells and numbers of a table. | `packages/web/src/components/crew/MeetingPointsTab.tsx` |
 | `Checkbox` | `packages/web/src/components/ui/Checkbox.tsx` | Labelled checkbox: 24px box, 44px target, optional description and trailing content. | `packages/web/src/components/crew/PollsTab.tsx` |
 | `Radio` | `packages/web/src/components/ui/Radio.tsx` | Labelled radio mirroring Checkbox: 24px control, 44px target, aqua focus ring. | `packages/web/src/components/account/ThemeSection.tsx` |
-| `Select` | `packages/web/src/components/ui/Select.tsx` | Native select with the shared field look (border-input, 44px, outline focus). | `packages/web/src/components/admin/AdminAnalytics.tsx` |
+| `Select` | `packages/web/src/components/ui/Select.tsx` | Native select with the shared field look (border-input, 48px, outline focus). | `packages/web/src/components/admin/AdminAnalytics.tsx` |
 | `Textarea` | `packages/web/src/components/ui/Textarea.tsx` | Multi-line field with the shared field look. | `packages/web/src/components/admin/LineupImportSource.tsx` |
 | `Switch` | `packages/web/src/components/ui/Switch.tsx` | Accessible on/off toggle with 44px target. | `packages/web/src/components/crew/LiveLocationControls.tsx` |
+| `Meter` | `packages/web/src/components/ui/Meter.tsx` | 8px bar with its word and number above, aqua or neutral. Mobile has the same `components/Meter.tsx`. | `packages/web/src/components/crew/PollOptionButton.tsx` |
 | `useOfflineControl` | `packages/web/src/components/account/useOfflineControl.ts` | Props for an account control that is off while offline: disabled, and described by the page's offline note. | `packages/web/src/components/account/DangerZone.tsx` |
 | `validatePasswordChange` | `packages/shared/src/utils/authValidation.ts` | UX-only check for a password change: `validateNewPassword`, plus the current password is required and must differ. Mobile uses it too. | `packages/web/src/components/account/PasswordSection.tsx` |
 
@@ -416,6 +417,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `AppPressable / PressableScale` | `packages/mobile/components/AppPressable.tsx` | Press feedback: AppPressable tints the ground of a row or card (ripple on Android), PressableScale squishes a small control. | `packages/mobile/components/ScreenHeader.tsx` |
 | `AuthField` | `packages/mobile/components/AuthField.tsx` | Label, input, focus and invalid states, error line and optional show/hide toggle for the mobile auth screens. | `packages/mobile/app/(auth)/login.tsx` |
 | `haptic / useHaptics` | `packages/mobile/hooks/useHaptics.ts` | Fire-and-forget haptic feedback by kind. Call haptic(kind) outside React. | `packages/mobile/components/Toaster.tsx` |
+| `Checkbox / Radio` | `packages/mobile/components/Checkbox.tsx` | Labelled choice of a form: 24px box or disc, 44px row, role and state for the screen reader. | `packages/mobile/components/DobTermsFields.tsx` |
 | `AppSwitch / SegmentedControl` | `packages/mobile/components/AppSwitch.tsx` | House toggle and segmented picker with AA track colours. | `packages/mobile/components/AccountNotificationPrefsSection.tsx` |
 | `AdminFields (LabeledTextInput, ModalSelect, TimeField, isValidTime)` | `packages/mobile/components/admin/AdminFields.tsx` | Admin form primitives that are core-RN only so they stay OTA-able. They cover text input, option picker, time and hex fields. | `packages/mobile/app/admin/festival-edit.tsx` |
 | `sanitizeAmountInput / parseHomeBaseTime` | `packages/shared/src/utils/expenseView.ts` | Input sanitising and validation for money and clock text fields. parseHomeBaseTime is in lib/homeBaseTime.ts. | `packages/mobile/components/CrewHomeBase.tsx` |

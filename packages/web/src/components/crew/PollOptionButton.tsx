@@ -1,6 +1,7 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { Check } from 'lucide-react';
+import Meter from '../ui/Meter';
 
 interface PollOptionButtonProps {
   pollId: string;
@@ -27,48 +28,33 @@ export default function PollOptionButton({
   disabled = false,
   onVote,
 }: PollOptionButtonProps) {
-  const frame = cn(
-    'w-full min-h-11 relative rounded-xl transition-colors text-left overflow-hidden',
-    isMine
-      ? 'border-2 border-accent-aqua'
-      : isWinning
-        ? 'border-2 border-dashed border-accent-aqua/60'
-        : 'border border-glass-border',
+  // Rows with a hairline between them. The line under your own answer is aqua; the check beside its name says it.
+  const row = cn(
+    'block w-full min-h-14 py-2 text-left border-b transition-colors duration-(--duration-med)',
+    isMine ? 'border-accent-aqua/40' : 'border-glass-border',
   );
   const body = (
     <>
-      {/* R26: slow-duration ease-out on scaleX change (compositor only). prefers-reduced-motion collapses
-           CSS transitions globally via animations.css — no JS gate needed. */}
-      <div
-        aria-hidden="true"
-        className={cn(
-          'crew-poll-bar absolute inset-y-0 left-0 w-full origin-left',
-          'transition-[transform,background-color] duration-(--duration-slow) ease-out',
-          isMine ? 'bg-accent-aqua/30' : isWinning ? 'bg-accent-aqua/15' : 'bg-text-muted/10',
-        )}
-        style={{ transform: `scaleX(${pct / 100})` }}
-      />
-      <div className="relative flex items-center justify-between px-3 py-2">
-        <span className="min-w-0 flex flex-col">
-          <span className="text-sm text-text-primary flex items-center gap-2">
-            {isMine && <Check className="w-4 h-4 text-accent-aqua flex-shrink-0" />}
-            <span className="break-words">{text}</span>
+      <Meter
+        value={pct}
+        lead={isWinning}
+        number={`${pct}%`}
+        label={
+          <span className="flex items-center gap-2 text-base font-semibold">
+            <span className="min-w-0 break-words">{text}</span>
+            {isMine && <Check className="w-4 h-4 text-accent-aqua shrink-0" aria-hidden="true" />}
           </span>
-          {voterLine && <span className="text-xs text-text-muted break-words">{voterLine}</span>}
-        </span>
-        <span
-          className={cn('text-xs font-medium flex-shrink-0 ml-2', isMine ? 'text-accent-aqua' : 'text-text-secondary')}
-        >
-          {pct}%
-        </span>
-      </div>
+        }
+        fillClassName="crew-poll-bar"
+      />
+      {voterLine && <span className="mt-1 block text-sm text-text-secondary break-words">{voterLine}</span>}
     </>
   );
 
   // An ended poll is a result, not a control: plain text stays readable in order and a disabled button does not.
   if (disabled) {
     return (
-      <div className={frame}>
+      <div className={row}>
         {body}
         {(isMine || isWinning) && (
           <span className="sr-only">{[isMine && 'your vote', isWinning && 'leading'].filter(Boolean).join(', ')}</span>
@@ -87,7 +73,7 @@ export default function PollOptionButton({
       aria-label={`${text}, ${pct} percent${isWinning ? ', leading' : ''}${voterLine ? ', ' + voterLine : ''}`}
       aria-pressed={isMine ? 'true' : 'false'}
       aria-busy={isPending ? 'true' : 'false'}
-      className={cn(frame, 'active:bg-bg-card-hover', !isMine && !isWinning && 'hover:border-aqua-a12', isPending && 'opacity-60')}
+      className={cn(row, 'hover:bg-[var(--color-overlay-2)] active:bg-[var(--color-overlay-4)]', isPending && 'cursor-progress')}
     >
       {body}
     </button>
