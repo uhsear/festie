@@ -160,6 +160,32 @@ describe('text typed while the phone festival editor saves', () => {
     expect(e.updateAdminFestival.mock.calls[1]![1]).toMatchObject({ location: 'Mine', expectedUpdatedAt: 'v1' });
   });
 
+  it.each([
+    ['only this save moved the version', 'v2'],
+    // The server refuses only a version older than the last form edit, so the version of this save stays good.
+    ['a venue lookup moved the version after this save', 'v3'],
+  ])('saves a name that was typed on while its own save gave it an artist id: %s', async (_, reloadedAt) => {
+    const e = await editor();
+    const day = e.form().days[0]!.id;
+    const typeArtist = (name: string) => e.screen().updateForm((f) => editState.setSetArtistNames(f, day, 's1', undefined, [name]));
+    typeArtist('New Act');
+    e.updateAdminFestival.mockImplementationOnce(async () => {
+      typeArtist('New Act Live');
+      const mine = festival({ updatedAt: reloadedAt }) as { days: { sets: Row[] }[] };
+      Object.assign(mine.days[0]!.sets[0]!, { artist: 'New Act', artists: [{ id: 'art-1', name: 'New Act', links: {} }] });
+      e.serve(mine as unknown as Row);
+      return { updatedAt: 'v2' };
+    });
+    await e.screen().handleSave();
+    expect(e.form().days[0]!.sets[0]!.artist).toBe('New Act Live');
+    expect(e.state.touched).toBe(true);
+    await e.screen().handleSave();
+    expect(e.updateAdminFestival.mock.calls[1]![1]).toMatchObject({
+      expectedUpdatedAt: 'v2',
+      days: [{ sets: [{ artist: 'New Act Live' }] }],
+    });
+  });
+
   it('survives a publish', async () => {
     const e = await editor();
     e.publishFestival.mockImplementationOnce(async () => e.type({ location: 'Typed' }));

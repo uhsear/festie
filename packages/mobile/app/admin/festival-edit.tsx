@@ -361,7 +361,8 @@ export default function FestivalEditScreen() {
   // The form the last save sent. A confirm dialog can stand between building the payload and sending it.
   const sentForm = useRef(form);
   // What was typed since `base` (the form that was saved, else the form as this load starts) stays, as an unsaved change.
-  const load = useCallback(async (base: FormState = formRef.current): Promise<boolean> => {
+  // `savedAt` is the version that save wrote.
+  const load = useCallback(async (base: FormState = formRef.current, savedAt?: string): Promise<boolean> => {
     if (!editingId) return true;
     setLoadError(false);
     try {
@@ -402,12 +403,16 @@ export default function FestivalEditScreen() {
         ...(Array.isArray(full.lineup) ? { lineup: full.lineup } : {}),
       });
       const merged = typed ? mergeFestivalEdits(base, formRef.current, loaded) : null;
-      // A teammate saved another value for a typed field: the form keeps the version it was sent from, so the next
-      // save is refused as stale and asks (web AdminFestivals).
-      if (!merged?.conflicts.length) {
+      // The server also changes what it saves (an artist id, a trimmed name). With the version of this save still in
+      // place nobody else wrote, so such a difference is no conflict (web AdminFestivals).
+      if (!merged?.conflicts.length || (savedAt && savedAt === full.updatedAt)) {
         setForm(merged?.form ?? loaded);
         setOriginal(loaded);
         setUpdatedAt(full.updatedAt ?? null);
+      } else if (savedAt) {
+        // A teammate or a venue lookup wrote after this save. The form names the version of this save, so the server
+        // refuses the next one as stale only when a teammate saved.
+        setUpdatedAt(savedAt);
       }
       setMeta({
         publishedAt: full.publishedAt ?? null,
@@ -870,6 +875,7 @@ export default function FestivalEditScreen() {
   const send = async (payload: Record<string, unknown>, confirmRemovals: boolean, alertConfirmed = false) => {
     const savedChanges = changes.total;
     let scheduleText = '';
+    let savedAt: string | undefined;
     setSaving(true);
     setIssues(NO_ISSUES);
     try {
@@ -889,6 +895,7 @@ export default function FestivalEditScreen() {
         if (confirmRemovals && res === null) return; // password prompt cancelled
         // Saved changes confirm in the banner (scrolled into view and announced); a schedule notice joins that text.
         if (res?.scheduleNotice) scheduleText = describeScheduleNotice(res.scheduleNotice);
+        savedAt = res?.updatedAt;
         clearEditBackup(backupStorage, userId, editingId);
       } else {
         const createdFestival = manage
@@ -911,7 +918,7 @@ export default function FestivalEditScreen() {
       setOriginal(sentForm.current);
       setTouched(formRef.current !== sentForm.current);
       resetExpandedDays.current = true;
-      const refreshed = await load(sentForm.current);
+      const refreshed = await load(sentForm.current, savedAt);
       const savedText = `Saved ${pluralize(savedChanges, 'change')}.${scheduleText ? ` ${scheduleText}` : ''}`;
       setBanner(
         refreshed

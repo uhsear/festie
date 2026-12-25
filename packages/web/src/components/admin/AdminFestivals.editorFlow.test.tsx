@@ -275,6 +275,37 @@ describe('AdminFestivals with the real edit form', () => {
     expect(screen.getByLabelText('Location')).toHaveValue('Their place');
   });
 
+  it.each([
+    ['only this save moved the version', NEWER.updatedAt],
+    // The server refuses only a version older than the last form edit, so the version of this save stays good.
+    ['a venue lookup moved the version after this save', '2026-10-05T00:00:09.000Z'],
+  ])('saves a name that was typed on while its own save gave it an artist id: %s', async (_, reloadedAt) => {
+    render();
+    await waitFor(() => expect(artistInput().value).toBe('Old'));
+    fireEvent.change(artistInput(), { target: { value: 'New Act' } });
+    const mine = festival({ updatedAt: reloadedAt });
+    mine.days[0]!.sets[0] = { ...mine.days[0]!.sets[0]!, artist: 'New Act', artists: [{ id: 'art-1', name: 'New Act', links: {} } as never] };
+    mockPut.mockImplementationOnce(async () => {
+      serve(mine);
+      fireEvent.change(artistInput(), { target: { value: 'New Act Live' } });
+      return { updatedAt: NEWER.updatedAt };
+    });
+    const loads = mockGet.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(loads));
+    const save = await screen.findByRole('button', { name: 'Save 1 change' });
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(artistInput()).toHaveValue('New Act Live');
+
+    mockPut.mockResolvedValueOnce(undefined);
+    fireEvent.click(save);
+    await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(2));
+    expect(mockPut.mock.calls[1]![1]).toMatchObject({
+      expectedUpdatedAt: NEWER.updatedAt,
+      days: [{ sets: [{ artists: [{ name: 'New Act Live' }] }] }],
+    });
+  });
+
   it('does not count a good save as unsaved when the refresh after it fails', async () => {
     render();
     await waitFor(() => expect(artistInput().value).toBe('Old'));
