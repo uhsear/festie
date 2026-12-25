@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 const mockNavigate = vi.fn();
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mockNavigate }));
 
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import UserMenuAccountSection from './UserMenuAccountSection';
 
 describe('UserMenuAccountSection', () => {
@@ -47,6 +48,26 @@ describe('UserMenuAccountSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Manage your festivals' }));
     expect(onClose).toHaveBeenCalled();
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/manage' });
+  });
+
+  it('has the theme switch as a row, because a member has no sun in the header', () => {
+    useUIStore.getState().setTheme('stage');
+    render(<UserMenuAccountSection user={{}} onClose={vi.fn()} onLogout={vi.fn()} />);
+    const light = screen.getByRole('switch', { name: 'Light mode' });
+    expect(light).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(light);
+    expect(useUIStore.getState().theme).toBe('daylight');
+    expect(light).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(light);
+    expect(useUIStore.getState().theme).toBe('stage');
+  });
+
+  it('opens the help and the data download in the account page', () => {
+    render(<UserMenuAccountSection user={{}} onClose={vi.fn()} onLogout={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }));
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/account', hash: 'help' });
+    fireEvent.click(screen.getByRole('button', { name: 'Download my data' }));
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/account', hash: 'offline' });
   });
 
   it('labels the sign-out button "Sign out" and calls onLogout', () => {

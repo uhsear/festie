@@ -341,6 +341,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `usePageBackCloses` | `packages/web/src/hooks/usePageBackCloses.ts` | Closes an overlay that the shell keeps mounted when browser Back or Forward changes the page. | `packages/web/src/components/layout/UserMenu.tsx` |
 | `useKeptPlace / pressTab` | `packages/web/src/hooks/useKeptPlace.ts, packages/web/src/hooks/useScrollReset.ts` | Reopens a long list on the row where it was left (mark rows with `data-place`); holdRow keeps one element in place while the content above it loads; pressTab scrolls a page that is already open to its top. | `packages/web/src/routes/cards.tsx` |
 | `useSheetDrag` | `packages/web/src/hooks/useSheetDrag.ts` | Catch, drag and throw for a Radix bottom sheet. | `packages/web/src/components/ui/Sheet.tsx` |
+| `CountBadge / MenuRow` | `packages/web/src/components/ui/CountBadge.tsx, packages/web/src/components/ui/MenuRow.tsx` | The one count: a solid aqua disc for "this needs you", `kind="plain"` for how many there are (mobile has the same part). MenuRow is one 56px row of a menu: sign, words, and an arrow or a control. | `packages/web/src/components/layout/UserMenuAccountSection.tsx` |
 
 ## Show a toast or undo
 
