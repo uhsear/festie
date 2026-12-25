@@ -14,8 +14,18 @@ describe('t47 mobile inbox wiring', () => {
 
   it('each row names its festival and uses the shared label', () => {
     const src = read('app/inbox.tsx');
-    expect(src).toContain('inboxRowLabel(item, ago, unread)');
-    expect(src).toContain('inboxFestivalName(item)');
+    // inboxRowLine names the festival (inboxRow.test.ts); the row shows it and both kinds of row speak it.
+    expect(src).toContain('const line = inboxRowLine(item, urgent);');
+    expect(src).toContain('<Text style={styles.rowBody}>{line}</Text>');
+    expect(src).toContain('const label = inboxRowLabel({ title: item.title, body: line }, inboxAgo(age), unread);');
+    expect(src.match(/accessibilityLabel=\{label\}/g)).toHaveLength(2);
+  });
+
+  it('rows stand under day headings, with a face or a sign first', () => {
+    const src = read('app/inbox.tsx');
+    expect(src).toContain('groupActivityByDay(items)');
+    expect(src).toMatch(/renderSectionHeader=\{[^\n]*<SectionLabel\b/);
+    expect(src).toMatch(/<InboxLead item=\{item\} urgent=\{urgent\} unread=\{unread\} \/>\s*<View style=\{styles\.rowText\}>/);
   });
 
   it('the artist line carries the same "Artist:" prefix as web', () => {
@@ -58,10 +68,11 @@ describe('t47 mobile inbox wiring', () => {
 
 describe('inbox offline and bell badge', () => {
   const src = read;
-  it('shows the saved-notifications notice and joins time and festival on one line', () => {
+  it('shows the saved-notifications notice and puts the age at the end of the row', () => {
     const inbox = src('app/inbox.tsx');
     expect(inbox).toContain('INBOX_SAVED_NOTICE');
-    expect(inbox).toContain("[ago, inboxFestivalName(item)].filter(Boolean).join(' · ')");
+    expect(inbox).toContain('const ageText = <Text style={styles.rowAge}>{age}</Text>;');
+    expect(inbox).toContain('{ageBelow ? null : ageText}');
     expect(inbox).toContain('accessibilityLiveRegion="polite"');
   });
   it('draws the bell count with the shared aqua-tint CountBadge', () => {

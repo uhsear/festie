@@ -173,6 +173,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `formatClock12 (backend)` | `lib/time-zone.ts` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts` |
 | `scheduleFormat helpers` | `packages/shared/src/utils/scheduleFormat.ts` | Formats countdowns, durations and start-time order for schedule views and images. | `packages/shared/src/utils/myDay.ts` |
 | `formatSpan` | `packages/shared/src/utils/formatSpan.ts` | A length of time from whole minutes ("1 h 20 min"), or short for a narrow tile ("1h 20m"). | None yet; new screens start here. |
+| `inboxRowSign / inboxRowPerson / inboxAge` | `packages/shared/src/utils/inboxRow.ts` | The sign or face an inbox row starts with, whether it is urgent, and its age ("4 min"). Both apps use it. | `packages/web/src/routes/inbox.tsx` |
 | `meetAtFromWallInput / meetAtToWallInput / meetingTimeDisplay` | `packages/shared/src/utils/meetingTime.ts` | Converts between festival wall time inputs and stored ISO meet-at times. | `packages/web/src/components/crew/MeetingPointsTab.tsx` |
 
 ## Work with festival time zones and days

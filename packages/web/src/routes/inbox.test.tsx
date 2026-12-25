@@ -24,6 +24,9 @@ vi.mock('@festie/shared/stores', () => ({
 }));
 
 import InboxView from './inbox';
+import type { Crew } from '@festie/shared/types';
+import { useAnnouncementStore } from '@festie/shared/stores/announcementStore';
+import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 
@@ -66,16 +69,16 @@ describe('InboxView', () => {
     await waitFor(() => expect(order).toEqual(['load', 'markAllSeen']));
   });
 
-  it('names the festival on the same meta line as the time and in the row label, without a doubled period', () => {
+  it('names the festival after the message and in the row label, without a doubled period', () => {
     setState({
       items: [{ id: 'c', type: 'announcement', title: 'Third', body: 'Bloom.', festivalName: 'EDC Orlando', createdAt: '2026-11-01T10:00:00.000Z', data: { festivalId: 'f1' } }],
     });
     render(<InboxView />);
-    expect(screen.getByText(/ · EDC Orlando$/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Third\. Bloom\. [^.]*\. EDC Orlando\.$/ })).toBeTruthy();
+    expect(screen.getByText('Bloom. EDC Orlando')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Third\. Bloom\. EDC Orlando\. [^.]*\.$/ })).toBeTruthy();
   });
 
-  it('leaves the festival out of the meta line and the label when the title names it', () => {
+  it('leaves the festival out of the second line and the label when the title names it', () => {
     setState({
       items: [{ id: 'w', type: 'wrap_ready', title: 'EDC Orlando: your wrap is ready', body: 'See it.', festivalName: 'EDC Orlando', createdAt: '2026-11-01T10:00:00.000Z', data: { festivalId: 'f1' } }],
     });
@@ -94,21 +97,71 @@ describe('InboxView', () => {
     expect(container.querySelector('li svg')).toBeNull();
   });
 
-  it('gives every row the same three lines: title, body, then time and festival, with a chevron', () => {
+  it('gives every row the same parts: title, one line, then the age with a chevron', () => {
     const { container } = render(<InboxView />);
-    for (const row of container.querySelectorAll('li > button')) {
+    const rows = container.querySelectorAll('li > button');
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
       const lines = row.querySelectorAll('.min-w-0 > .block');
-      expect(lines).toHaveLength(3);
+      expect(lines).toHaveLength(2);
       expect(lines[0]?.className).toMatch(/font-(semibold|medium)/);
       expect(lines[1]).not.toHaveClass('font-semibold');
       expect(lines[1]).toHaveClass('text-sm');
-      expect(row.querySelector('svg')).toBeTruthy();
+      expect(row.lastElementChild?.textContent).toMatch(/^(now|\d+ (min|h|d))$/);
+      expect(row.lastElementChild?.querySelector('svg')).toBeTruthy();
     }
   });
 
-  it('sits on the page gutter with no inset of its own', () => {
+  it('puts the rows of one day under one heading', () => {
+    // Local parts, so both rows are on one day of the device in every time zone.
+    const at = (day: number, hour: number) => new Date(2026, 9, day, hour).toISOString();
+    setState({
+      items: [at(9, 23), at(9, 0), at(8, 23)].map((createdAt, i) => ({ ...items[0], id: `d${i}`, title: `Row ${i}`, createdAt })),
+    });
+    const { container } = render(<InboxView />);
+    const days = [...container.querySelectorAll('section')];
+    expect(days.map((d) => d.querySelectorAll('li').length)).toEqual([2, 1]);
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2);
+  });
+
+  it('says "Urgent, from Festie" in the row and to a screen reader, and keeps the message', () => {
+    useAnnouncementStore.setState({
+      items: [{ id: 'n1', festivalId: 'f1', severity: 'urgent', title: 'Gates open late', body: 'One hour.', screen: 'home', sentAt: '' }],
+    });
+    const news = { type: 'festival_announcement', title: 'Gates open late', body: 'One hour.', festivalName: 'Demo Fest', createdAt: items[0]!.createdAt };
+    setState({ items: [{ ...news, id: 'u', data: { festivalId: 'f1' } }, { ...news, id: 'v', data: { festivalId: 'f2' } }] });
+    render(<InboxView />);
+    expect(screen.getByText('Urgent, from Festie. One hour. Demo Fest')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Gates open late\. Urgent, from Festie\. One hour\./ })).toHaveLength(1);
+    expect(screen.getByText('One hour. Demo Fest')).toBeTruthy();
+    useAnnouncementStore.setState({ items: [] });
+  });
+
+  it('starts a crew row with the face of the member it is about, and other rows with a sign', () => {
+    useCrewStore.setState({
+      activeCrew: { id: 'c1', name: 'Night Owls' } as Crew,
+      crewMembers: [{ userId: 'u1', name: 'jordan', avatarKey: 'k', avatarVersion: '2' }],
+    });
+    const crewRow = { ...items[1]!, type: 'crew_update', title: 'Night Owls', data: { crewId: 'c1', deepLink: 'https://festie.us/crew' } };
+    setState({ items: [{ ...crewRow, id: 'p', body: 'jordan joined' }, { ...crewRow, id: 'q', body: 'New poll: Where?' }] });
+    const { container } = render(<InboxView />);
+    const [person, thing] = [...container.querySelectorAll('li > button')].map((row) => row.firstElementChild!);
+    expect(person!.querySelector('img')?.getAttribute('src')).toBe('/uploads/avatars/k.webp?v=2');
+    expect(thing!.querySelector('img')).toBeNull();
+    expect(thing!.querySelector('svg')).toBeTruthy();
+    useCrewStore.setState({ activeCrew: null, crewMembers: [] });
+  });
+
+  it('is a column of 640 on the page gutter, with no inset of its own', () => {
     const { container } = render(<InboxView />);
     expect(container.firstElementChild!.className).not.toMatch(/\bpx-\d/);
+    expect(container.firstElementChild).toHaveClass('mx-auto', 'max-w-160');
+  });
+
+  it('opens the notification settings from the title', () => {
+    render(<InboxView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Notification settings' }));
+    expect(navigate).toHaveBeenCalledWith({ to: '/account', hash: 'notifications' });
   });
 
   it('opens a set row', () => {

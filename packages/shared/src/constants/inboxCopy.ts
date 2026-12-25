@@ -7,11 +7,21 @@ export const INBOX_COPY = {
   bellLabel: 'Inbox',
   bellLabelUnread: (n: number) => `Inbox, ${n} unread`,
   unreadA11y: 'Unread',
+  urgent: 'Urgent, from Festie',
 } as const;
 
-/** The festival name for a row's meta line, or null when the title already says it. */
+/** The festival name for a row's second line, or null when the title already says it. */
 export function inboxFestivalName(item: { title: string; festivalName?: string | null }): string | null {
   return item.festivalName && !item.title.includes(item.festivalName) ? item.festivalName : null;
+}
+
+const bare = (s: string) => s.trim().replace(/\.+$/, '');
+const sentence = (part: string) => (/[?!]$/.test(part) ? part : `${part}.`);
+
+/** The second line of a row: what happened, then the festival. "Urgent, from Festie" leads when it is urgent. */
+export function inboxRowLine(item: { title: string; body: string; festivalName?: string | null }, urgent = false): string {
+  const parts = [urgent ? INBOX_COPY.urgent : null, item.body.trim(), inboxFestivalName(item)].filter((p): p is string => !!p);
+  return parts.map((part, i) => (i < parts.length - 1 ? sentence(bare(part)) : part)).join(' ');
 }
 
 /**
@@ -23,11 +33,10 @@ export function inboxRowLabel(
   ago: string,
   unread: boolean,
 ): string {
-  const bare = (s: string) => s.trim().replace(/\.+$/, '');
-  // Same order as the row's visible text, so voice control can say what it sees (WCAG 2.5.3).
+  // Pass the row's `inboxRowLine` as the body: the text is then in the order of the row, so voice control can say what
+  // it sees (WCAG 2.5.3).
   const festivalName = inboxFestivalName(item);
   const parts = [bare(item.title), bare(item.body), ago, ...(festivalName ? [bare(festivalName)] : [])];
-  const sentence = (part: string) => (/[?!]$/.test(part) ? part : `${part}.`);
   return `${parts.map(sentence).join(' ')}${unread ? ` ${INBOX_COPY.unreadA11y}.` : ''}`;
 }
 
