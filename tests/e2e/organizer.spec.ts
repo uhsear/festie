@@ -133,7 +133,9 @@ test('organizer journey: create, submit, decline, fix, approve and share', async
   await expectFitsPhone(ownerPage, 'in the organizer festival editor');
   await ownerPage.getByRole('button', { name: 'Add day' }).click();
   await ownerPage.getByLabel('Day label').fill('Friday');
-  await ownerPage.getByLabel('Day date').fill('2026-12-04');
+  // Always ahead of today: a festival whose days have passed reads "Finished" in step 9, not "Published".
+  const dayDate = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
+  await ownerPage.getByLabel('Day date').fill(dayDate);
   await ownerPage.getByRole('button', { name: /^Save 1 change/ }).click();
   await expect(ownerPage.getByText(/Changes are saved|Saved|Festival updated/).first()).toBeVisible();
   await ownerPage.getByRole('button', { name: 'Submit again' }).click();

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_STAGE_COLOR_NAMES, DEFAULT_STAGE_COLORS,defaultStageColor, resolveStageColor, STAGE_COLOR_FALLBACK } from './stageColor';
+import { DEFAULT_STAGE_COLOR_NAMES, DEFAULT_STAGE_COLORS, defaultStageColor, resolveStageColor, STAGE_COLOR_FALLBACK } from './stageColor';
 import { colors } from '../tokens/colors';
 import { contrastRatioRgb, parseHex } from './contrast';
 

@@ -68,6 +68,7 @@ describe('ManageFestivalList', () => {
     const names = screen.getAllByRole('listitem').map((li) => within(li).getAllByRole('button')[0]?.textContent);
     expect(names).toEqual(['Live Fest', 'Review Fest', 'Draft Fest']);
     expect(screen.queryByText(/^Live at /)).toBeNull();
+    expect(screen.queryByText(/Public page:/)).toBeNull();
     expect(screen.queryByText(/Waiting for review\./)).toBeNull();
     expect(screen.getAllByText(/Edited/)).toHaveLength(3);
   });

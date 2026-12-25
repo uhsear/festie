@@ -179,6 +179,7 @@ describe('FestivalStatusPanel in organizer mode', () => {
     expect(screen.getByRole('link', { name: /\/f\/fest-2026$/ })).toBeInTheDocument();
     expect(screen.queryByText('Before you submit')).not.toBeInTheDocument();
     expect(screen.queryByText(/^Live at /)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Public page:/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/f\/fest-2026$/));
     expect(toast).toHaveBeenCalledWith('Link copied.', 'success');
@@ -188,6 +189,7 @@ describe('FestivalStatusPanel in organizer mode', () => {
     renderPanel(ctx(), { publishedAt: '2026-11-03T00:00:00.000Z', checklist: [...done] });
     expect(screen.getByText('Published')).toBeInTheDocument();
     expect(screen.queryByText('Live.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Published.')).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 

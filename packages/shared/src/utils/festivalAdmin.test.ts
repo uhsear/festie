@@ -194,6 +194,13 @@ describe('countMapChanges', () => {
     expect(countMapChanges(base, withConfig({ amenities: amenities(place('w1', 'Tap'), place('w2')) }))).toBe(2);
   });
 
+  it('keeps two zones without an id apart', () => {
+    const two = withConfig({ zones: zones(zone(undefined, 'Old'), zone(undefined, 'Older')) });
+    expect(countMapChanges(two, structuredClone(two))).toBe(0);
+    expect(countMapChanges(two, withConfig({ zones: zones(zone(undefined, 'Older')) }))).toBe(1);
+    expect(countMapChanges(two, withConfig({ zones: zones() }))).toBe(2);
+  });
+
   it('counts the venue, the site plan, the offline map file and the credit once each', () => {
     expect(countMapChanges(base, { ...base, venue: { latitude: 9, longitude: 9 } })).toBe(1);
     expect(countMapChanges(base, withConfig({ siteplan: { ...siteplan, opacity: 0.3 } }))).toBe(1);
