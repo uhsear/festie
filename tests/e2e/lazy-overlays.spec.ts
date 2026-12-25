@@ -192,6 +192,25 @@ test('the sign-in page leaves the set sheet for the pages that show sets', async
   await expect.poll(() => requested.some((p) => /\/SetSheetHost-/.test(p))).toBe(true);
 });
 
+// Its button is off without a signal, so there is no offline half.
+test('the change-email form loads when it is asked for and gives focus back', async ({ app, browser }) => {
+  const { context, page, requested } = await openSavedApp(browser, app);
+  try {
+    await page.goto(`${app.baseUrl}/account`);
+    const change = page.getByRole('button', { name: 'Change', exact: true });
+    await expect(change).toBeVisible();
+    expect(requested.filter((p) => /\/ChangeEmailModal-/.test(p))).toEqual([]);
+    await change.click();
+    const form = page.getByRole('dialog', { name: 'Change email' });
+    await expect(form.getByLabel('New email')).toBeVisible();
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    await expect(form).toHaveCount(0);
+    await expect(change).toBeFocused();
+  } finally {
+    await context.close();
+  }
+});
+
 for (const signal of ['with signal', 'with no signal'] as const) {
   test.describe(`late shell parts, ${signal}`, () => {
     const cut = (context: BrowserContext) => context.setOffline(signal === 'with no signal');
@@ -226,6 +245,8 @@ for (const signal of ['with signal', 'with no signal'] as const) {
         await report.click();
         const form = page.getByRole('dialog', { name: 'Report a problem with this set' });
         await expect(form.getByRole('radio').first()).toBeVisible();
+        // In its first tenth of a second Escape can close the sheet under the form too, with or without the late load.
+        await page.waitForTimeout(600);
         await page.keyboard.press('Escape');
         await expect(form).toHaveCount(0);
         await expect(report).toBeFocused();
