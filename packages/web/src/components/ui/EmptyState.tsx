@@ -32,7 +32,6 @@ interface EmptyStateProps {
   page?: boolean;
   /** Heading level of the title. Defaults to 2; a page with no other content passes 1. */
   headingLevel?: 1 | 2 | 3 | 4;
-  'aria-label'?: string;
 }
 
 export default function EmptyState({
@@ -48,7 +47,6 @@ export default function EmptyState({
   filtered = false,
   page = false,
   headingLevel = 2,
-  'aria-label': ariaLabel,
 }: EmptyStateProps) {
   const Heading = `h${headingLevel}` as const;
   const picture = illustration ? pictureFor(illustration) : null;
@@ -59,7 +57,6 @@ export default function EmptyState({
     <div
       // A load error appears when a tab finishes loading; announce it.
       role={illustration === 'loadError' ? 'alert' : undefined}
-      aria-label={ariaLabel}
       className={cn(
         // className can still override (e.g. festival-mode's compact slot). Safe: words that outgrow a low
         // window at large text start at its top, so a scroll reaches them all.
