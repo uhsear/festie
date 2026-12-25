@@ -49,10 +49,11 @@ describe('colour roles (DP-29)', () => {
   });
 
   it('live sites read the live group, not coral', () => {
-    for (const file of ['components/LiveBadge.tsx', 'components/LiveDot.tsx', 'components/NowNextStrip.tsx', 'components/SetCardMobile.tsx']) {
+    for (const file of ['components/LiveBadge.tsx', 'components/StatusWord.tsx', 'components/LiveDot.tsx', 'components/NowNextStrip.tsx', 'components/SetCardMobile.tsx']) {
       expect(read(file), file).not.toContain('accent.coral');
     }
-    expect(read('components/LiveBadge.tsx')).toContain('colors.live.fill');
+    expect(read('components/LiveBadge.tsx')).toContain('<StatusWord ');
+    expect(read('components/StatusWord.tsx')).toContain('colors.live.fill');
     expect(read('components/SetCardMobile.tsx')).toMatch(/cardLive: \{[^}]*colors\.live\.fill/);
   });
 

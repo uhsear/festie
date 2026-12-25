@@ -16,14 +16,16 @@ describe('Badge', () => {
   it('defaults to count variant', () => {
     render(<Badge>5</Badge>);
     const el = screen.getByText('5');
-    expect(el.className).toContain('bg-accent-coral/20');
+    expect(el.className).not.toContain('bg-');
+    expect(el.className).toContain('tabular-nums');
+    expect(el.className).toContain('text-text-secondary');
   });
 
   it('applies must variant styling', () => {
     render(<Badge variant="must">Must</Badge>);
     const el = screen.getByText('Must');
-    expect(el.className).toContain('bg-accent-coral/20');
-    expect(el.className).toContain('text-[var(--color-coral-tint-text)]');
+    expect(el.className).not.toContain('bg-');
+    expect(el.querySelector('[data-mark="must"]')!.parentElement!.style.color).toBe('var(--color-priority-must)');
   });
 
   it('applies want variant styling', () => {

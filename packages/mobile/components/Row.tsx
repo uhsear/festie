@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { Platform, Text, View, useWindowDimensions } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -174,15 +174,8 @@ export default function Row({
           accessibilityRole={selected !== undefined ? 'checkbox' : opens === 'web' ? 'link' : 'button'}
           accessibilityState={{ disabled, selected: chosen, checked: selected, expanded }}
           testID={testID}
-          // A row changes its ground. Android has its ripple for that.
-          activeOpacity={1}
         >
-          {({ pressed }) => (
-            <>
-              {pressed && Platform.OS !== 'android' ? <View style={styles.pressed} /> : null}
-              {body}
-            </>
-          )}
+          {body}
         </AppPressable>
       ) : (
         <View style={target} testID={testID}>
@@ -230,14 +223,6 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[3],
     minHeight: 56,
     paddingVertical: t.spacing[2],
-  },
-  pressed: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: t.colors.overlay[4],
   },
   inCard: {
     paddingHorizontal: t.spacing[4],
