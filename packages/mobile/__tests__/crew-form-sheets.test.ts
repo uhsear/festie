@@ -8,6 +8,7 @@ import CrewRides from '../components/CrewRides';
 import EndFade from '../components/EndFade';
 import CrewFindTab from '../components/crew/CrewFindTab';
 import CrewFormSheet from '../components/crew/CrewFormSheet';
+import SheetTitle from '../components/SheetTitle';
 import CrewPlanTab from '../components/crew/CrewPlanTab';
 
 const h = vi.hoisted(() => {
@@ -224,9 +225,11 @@ describe('CrewFormSheet', () => {
   const ids = (list: Element[]) => list.map(({ props }) => props.testID).filter(Boolean);
 
   it('keeps the main button outside the scrolling fields, in a sheet that rides above the keyboard', () => {
+    const sheet = tree().find(({ type }) => type === 'SheetShell')!.props;
     expect(ids(inBody())).toEqual(['field']);
-    expect(ids(tree())).toEqual(['field', 'main']);
-    expect(tree().find(({ type }) => type === 'SheetShell')!.props.keyboardAvoiding).toBe(true);
+    expect(ids(elements(sheet.children))).toEqual(['field']);
+    expect(ids(elements(sheet.footer))).toEqual(['main']);
+    expect(sheet.keyboardAvoiding).toBe(true);
     const body = tree().find(({ type }) => type === 'ScrollView')!.props;
     expect(body.keyboardShouldPersistTaps).toBe('handled');
     expect(body.keyboardDismissMode).toBe('on-drag');
@@ -235,7 +238,10 @@ describe('CrewFormSheet', () => {
   });
 
   it('lets its title grow to the cap of a title, so it stays larger than the labels below it', () => {
-    expect(tree().find(({ props }) => props.accessibilityRole === 'header')!.props.maxFontSizeMultiplier).toBe('title cap');
+    const { title } = tree().find(({ type }) => type === 'SheetShell')!.props;
+    expect(title).toBe('New poll');
+    const header = SheetTitle({ children: title as string }).props;
+    expect([header.accessibilityRole, header.maxFontSizeMultiplier]).toEqual(['header', 'display-sm cap']);
   });
 
   it('shows the error of a failed save above the fields, and leaves a failed load to the screen', () => {
