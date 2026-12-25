@@ -14,7 +14,10 @@ export default function AuthTabs({ active }: { active: 'login' | 'register' }) {
     <SegmentedControl
       options={TABS}
       value={active}
-      onChange={(tab) => router.replace(tab === 'login' ? '/(auth)/login' : '/(auth)/register')}
+      onChange={(tab) => {
+        // The switch also reports a tap on the open half, and a replace by the same route empties the form.
+        if (tab !== active) router.replace(tab === 'login' ? '/(auth)/login' : '/(auth)/register');
+      }}
     />
   );
 }

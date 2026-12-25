@@ -35,7 +35,21 @@ describe('screens before the app', () => {
     for (const b of buttons(src)) expect(b).toContain('size="lg"');
   });
 
-  it('a dead invite is the same page, with the server words and no word of "ended" without its answer', () => {
+  it('email confirmed is the same page: the done picture, the picture of a dead link, or none while it waits', () => {
+    const verify = norm('app/verify-email.tsx');
+    expect(verify).toContain(
+      "<AuthDone picture={outcome.kind === 'done' ? 'done' : outcome.kind === 'dead' ? 'notFound' : undefined} title={title} line={body}>",
+    );
+    expect(verify).not.toContain('accessibilityRole="header"');
+    for (const b of buttons(verify)) expect(b).toContain('size="lg"');
+  });
+
+  it('the second button of an ending screen is quiet', () => {
+    expect(buttons(part(reset, 'if (expired || !token) {', '<KeyboardAvoidingView'))[1]).toContain('variant="quiet"');
+    expect(buttons(norm('app/join/[code].tsx')).find((b) => b.includes('label="Not now" size="lg"'))).toContain('variant="quiet"');
+  });
+
+  it('a dead invite is the same page,with the server words and no word of "ended" without its answer', () => {
     const join = norm('app/join/[code].tsx');
     expect(join).toContain('<AuthDone picture="notFound" title={deadTitle} line={deadLine}>');
     expect(join).toContain("inviteStatus === 'expired' ? AUTH_COPY.inviteExpiredTitle : AUTH_COPY.inviteDeadTitle");

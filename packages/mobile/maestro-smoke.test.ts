@@ -1,6 +1,6 @@
 // Source-level guards for the Maestro smoke flows: the authed phase must keep
 // the controls that catch a broken session, and iOS must check what Android checks.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const read = (name: string): string => readFileSync(join(__dirname, '.maestro', name), 'utf8');
@@ -33,6 +33,30 @@ describe.each(flows)('$name smoke', ({ src, shotDir }) => {
     // Cards no longer print "Must See" text, so both flows wait on the set card testID.
     expect(src).toContain('id: "set-card-.*"');
     expect(src).not.toContain('^Must See');
+  });
+});
+
+describe('sign-in and join steps', () => {
+  const signIns = readdirSync(join(__dirname, '.maestro'), { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.yaml'))
+    // Each part starts after a typed name and ends where the flow waits for the form to go.
+    .flatMap((name) => read(name).split(/inputText: ["']?\$\{\w*USERNAME\w*\}/).slice(1).map((form) => ({ name, form: form.slice(0, form.indexOf('notVisible')) })));
+
+  it('finds the flows that sign in', () => {
+    expect(signIns.length).toBeGreaterThanOrEqual(10);
+  });
+
+  // The switch above the form also reads "Sign in" and comes first.
+  it.each(signIns)('$name taps the sign-in button by its id', ({ form }) => {
+    expect(form).toContain('id: "login-submit-button"');
+    expect(form).not.toMatch(/(?:tapOn|text): ["']\^?Sign in\$?["']/i);
+  });
+
+  it('the ids are on the buttons, and the crew name in the join button does not matter', () => {
+    const app = (path: string) => readFileSync(join(__dirname, 'app', path), 'utf8');
+    expect(app('(auth)/login.tsx')).toMatch(/label=\{AUTH_COPY\.signIn\}\s+testID="login-submit-button"/);
+    expect(app('join/[code].tsx')).toMatch(/'Join crew'\}\s+testID="join-crew-button"/);
+    expect(read('crew-invite.yaml').match(/id: "join-crew-button"/g)).toHaveLength(2);
   });
 });
 

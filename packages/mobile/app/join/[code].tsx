@@ -160,7 +160,7 @@ export default function JoinInviteScreen() {
         <ScrollView contentContainerStyle={[frame.inner, frame.innerDone]}>
           <AuthDone picture="notFound" title={deadTitle} line={deadLine}>
             {typeCode ?? plainAccount}
-            <Button maxFontSizeMultiplier={MAX_FONT_SCALE} label="Not now" size="lg" variant={user ? 'secondary' : 'quiet'} onPress={leave} />
+            <Button maxFontSizeMultiplier={MAX_FONT_SCALE} label="Not now" size="lg" variant="quiet" onPress={leave} />
           </AuthDone>
         </ScrollView>
       </View>
@@ -207,6 +207,7 @@ export default function JoinInviteScreen() {
             <Button
               maxFontSizeMultiplier={MAX_FONT_SCALE}
               label={preview ? `Join ${preview.crewName}` : 'Join crew'}
+              testID="join-crew-button"
               size="lg"
               onPress={handleJoin}
               loading={joining}

@@ -70,7 +70,8 @@ env:
     id: "login-password-input"
 - inputText: "${TEST_PASSWORD}"
 - hideKeyboard
-- tapOn: "Sign in"
+- tapOn:
+    id: "login-submit-button"
 - tapOn:
     text: "Not Now"
     optional: true

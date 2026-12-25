@@ -31,7 +31,8 @@ env:
 - tapOn: "Password"
 - inputText: "${TEST_PASSWORD}"
 - hideKeyboard
-- tapOn: "Sign In"
+- tapOn:
+    id: "login-submit-button"
 - extendedWaitUntil:
     notVisible: "Sign in to your account"
     timeout: 30000

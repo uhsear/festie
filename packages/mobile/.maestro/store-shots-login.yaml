@@ -55,7 +55,7 @@ onFlowComplete:
 - tapOn:
     text: "Sign in to your account"
 - tapOn:
-    text: "^Sign in$"
+    id: "login-submit-button"
 - tapOn:
     text: "Not Now"
     optional: true

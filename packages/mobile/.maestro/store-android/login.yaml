@@ -40,7 +40,8 @@ appId: us.festie.app
     id: "login-password-input"
 - inputText: "${SHOTS_PASSWORD}"
 - hideKeyboard
-- tapOn: "Sign in"
+- tapOn:
+    id: "login-submit-button"
 - tapOn:
     text: "Not Now"
     optional: true

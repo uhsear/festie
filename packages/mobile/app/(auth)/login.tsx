@@ -191,6 +191,7 @@ export default function LoginScreen() {
         {error ? <AuthNotice text={error} /> : null}
         <Button
           label={AUTH_COPY.signIn}
+          testID="login-submit-button"
           onPress={handleLogin}
           loading={isLoading}
           accessibilityState={{ disabled: isLoading, busy: isLoading }}

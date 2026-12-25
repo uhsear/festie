@@ -114,7 +114,7 @@ export default function ResetPasswordScreen() {
         <ScrollView contentContainerStyle={[styles.inner, styles.innerDone]} showsVerticalScrollIndicator={false}>
           <AuthDone picture="notFound" title={deadTitle} line={AUTH_COPY.expiredBody}>
             <Button label={AUTH_COPY.sendNewLink} size="lg" onPress={() => router.replace('/(auth)/forgot-password')} />
-            <Button label={AUTH_COPY.backToSignIn} size="lg" variant="secondary" onPress={() => router.replace('/(auth)/login')} />
+            <Button label={AUTH_COPY.backToSignIn} size="lg" variant="quiet" onPress={() => router.replace('/(auth)/login')} />
           </AuthDone>
         </ScrollView>
       </View>
