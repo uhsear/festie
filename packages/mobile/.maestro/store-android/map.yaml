@@ -4,6 +4,8 @@ appId: us.festie.app
 ---
 - runFlow: map-open.yaml
 - assertNotVisible: "This festival isn.t mapped yet.*"
+# Android draws the spaces of a state title as U+2005, so only this form matches there.
+- assertNotVisible: "This.festival.isn.t.mapped.yet.*"
 - assertNotVisible: "The map didn.t load.*"
 # The map opens on the whole site, where the crew's dots hide the meeting-point pin. Zoom in twice
 # beside the pin (56%,52% is clear ground just east of it), then drag the pin to the middle.
