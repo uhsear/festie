@@ -189,6 +189,18 @@ describe('guideTargets', () => {
       expect(keys({ zones, isNoGo: (z) => z.label === 'No-go' })).toEqual(['zone:camp']);
       expect(keys({ zones })).toEqual(['zone:camp', 'zone:pit']);
     });
+    it('marks a person and a meeting spot anywhere inside a no-go area, and nothing else', () => {
+      const pit = zone('pit', { rings: [[[-81.5, 28], [-81.3, 28], [-81.3, 29], [-81.5, 29]], [[-81.42, 28.7], [-81.38, 28.7], [-81.38, 28.8], [-81.42, 28.8]]] });
+      const all = {
+        meetingPoints: [meet('in'), meet('hole', { latitude: 28.75 }), meet('out', { longitude: -81 })],
+        peers: { u2: peer('u2', 'maya', { lng: -81.4 }) }, sos: [sos('u3', 'theo', { position: { lat: 28.4, lng: -81.4, capturedAt: ago(0) } })],
+        amenityPins: [amenity('w1', 'water', 28.52)], stagePins: [stage('mesa', 28.51)], zones: [pit],
+      };
+      const marked = (isNoGo?: GuideTargetsInput['isNoGo']) => list({ ...all, isNoGo }).filter((t) => t.noGo).map((t) => t.key);
+      expect(marked(() => true)).toEqual(['sos:u3', 'mp:in', 'peer:u2']);
+      expect(marked(() => false)).toEqual([]);
+      expect(marked()).toEqual([]);
+    });
     it('names an area without a label, and leaves out one without a shape', () => {
       expect(list({ zones: [zone('z', { label: ' ' }), zone('flat', { centroid: null })] }).map((t) => [t.key, t.name])).toEqual([['zone:z', 'Area']]);
     });

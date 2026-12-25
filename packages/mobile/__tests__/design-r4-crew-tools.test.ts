@@ -99,7 +99,7 @@ describe('sos and android text', () => {
   });
 
   it('adds the sacrificial trailing space after icons', () => {
-    expect(read('components/CrewSos.tsx')).toContain('Get directions </Text>');
+    expect(read('components/CrewSos.tsx')).toContain('Guide me </Text>');
     expect(read('components/CrewPollCard.tsx')).toContain('End poll </Text>');
     expect(read('components/CrewExpenses.tsx')).toContain('{c.label} </Text>');
   });

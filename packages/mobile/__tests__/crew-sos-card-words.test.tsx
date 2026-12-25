@@ -28,6 +28,7 @@ vi.mock('react-native', () => ({
   Text: mocks.host,
   View: mocks.host,
 }));
+vi.mock('expo-router', () => ({ useRouter: () => ({}) }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('@festie/shared/services', () => ({ clearCrewSos: vi.fn(), sosErrorMessage: vi.fn() }));
@@ -53,8 +54,8 @@ describe('the SOS card on the phone', () => {
   it('says a check-in was missed when nobody pressed SOS, and keeps the actions', () => {
     const missed = { message: 'Missed a check-in timer.' };
     const found = card({ ...missed, position });
-    expect(found).toMatch(/^Dana missed their check-inTap “Get directions”/);
-    expect(found).toContain('Get directions ');
+    expect(found).toMatch(/^Dana missed their check-inTap “Guide me”/);
+    expect(found).toContain('Guide me ');
     expect(found).toContain('Mark resolved ');
     expect(card({ ...missed, userId: 'me' })).toMatch(/^You missed your check-inYour crew has been alerted\./);
     expect(card(missed).split(ACTIVE_SOS_COPY.noLocation)).toHaveLength(2);
