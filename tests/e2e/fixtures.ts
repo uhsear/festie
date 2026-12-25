@@ -200,6 +200,9 @@ async function startServer() {
     AUTH_RATE_LIMIT_MAX: '1000',
     // Login has its own per-IP cap (30 per 5 minutes by default).
     AUTH_LOGIN_IP_RATE_LIMIT_MAX: '1000',
+    // The server runs inside the test worker, whose heap grows with every test. Past 75% of the default 512 MB
+    // the server refuses each live connection, so a spec late in a long run got no live updates.
+    MAX_HEAP_BYTES: '4000000000',
   });
 
   await new Promise<void>((resolve) => planner.server.listen(0, '127.0.0.1', resolve));
