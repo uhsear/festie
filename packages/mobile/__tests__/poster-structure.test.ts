@@ -75,34 +75,36 @@ describe('web and mobile posters share one structure', () => {
     expect(texts[3]).toBe('Aug 30 – Sep 2, 2027');
   });
 
-  it('both lock-screen posters draw the model band and no radial glow', () => {
-    for (const p of ['web/src/components/features/LockscreenPoster.tsx', 'mobile/components/LockscreenPoster.tsx']) {
-      const src = read(p);
-      expect(src).toContain('bg.band');
-      expect(src).not.toMatch(/radial-?gradient|glow/i);
+  // poster-same-picture.test.ts compares the boxes that the two components return.
+  it('both schedule posters draw every part of the shared model, in its order, and place nothing themselves', () => {
+    for (const [file, sheet, cloth, logo] of [
+      ['web/src/components/features/ScheduleImagePoster.tsx', '{sheet &&', 'data-poster="cloth"', 'data-poster="lockup"'],
+      ['mobile/components/ScheduleImagePoster.tsx', '{sheet ?', 'model.windows.map', 'accessibilityLabel="Festie"'],
+    ] as const) {
+      const src = read(file);
+      const parts = ['backgroundColor: model.ground', sheet, cloth, 'model.paths.map', 'model.bars.map', 'model.icons.map', 'model.texts.map', logo, '{children}'];
+      const at = parts.map((p) => src.lastIndexOf(p));
+      expect(at, file).not.toContain(-1);
+      expect([...at].sort((a, b) => a - b)).toEqual(at);
+      expect(src).toContain('fill={p.fill} d={p.d}');
+      expect(src).toContain('baselineEm(t.face)');
+      expect(src).toContain('{spaced(t.t, t.face)}');
+      expect(src).toContain('festieNameArt(');
+      expect(src).not.toMatch(/[★●○]/);
+      expect(src).not.toMatch(/gradient|glow|blur|shadow/i);
     }
   });
 
-  it('both lock-screen posters draw the shared flag and the pick marks of the app, never font characters', () => {
+  it('both lock-screen posters are the schedule poster with the grid on top, with the pick marks of the app', () => {
     for (const p of ['web/src/components/features/LockscreenPoster.tsx', 'mobile/components/LockscreenPoster.tsx']) {
       const src = read(p);
-      expect(src).toContain('fill={flag.color} d={flag.path}');
-      for (const key of ['row', 'time', 'corner', 'legend']) expect(src).toContain(`LOCKSCREEN_MARK_U.${key}`);
+      expect(src).toMatch(/<ScheduleImagePoster model=\{page\.poster\}( pointScale=\{pointScale\})?>\s*\{page\.grid (&&|\?) <GridBody/);
+      for (const key of ['time', 'corner', 'legend']) expect(src).toContain(`LOCKSCREEN_MARK_U.${key}`);
+      expect(src).toMatch(/body\.notes\.length === 0 && body\.showLegend (&&|\?)/);
       expect(src).toContain('festieIconParts(LOCKSCREEN_MARK_ICON[icon])');
       expect(src).toContain('PRIORITY_SYMBOLS');
       expect(src).not.toMatch(/[★●○]/);
-      expect(src).not.toMatch(/gradient|blur/i);
-    }
-  });
-
-  it('both schedule posters draw the shared layout: one cloth, whole act names and the footer lockup', () => {
-    for (const p of ['web/src/components/features/ScheduleImagePoster.tsx', 'mobile/components/ScheduleImagePoster.tsx']) {
-      const src = read(p);
-      expect(src).toContain('schedulePosterLayout(model, format)');
-      expect(src).toContain('fill={p.cloth.color} d={p.cloth.path}');
-      expect(src).toContain('{row.name}');
-      expect(src).toContain('<PosterLockup height={p.footer.nameHeight} palette={p.palette} />');
-      expect(src).not.toMatch(/radial-?gradient/i);
+      expect(src).not.toMatch(/gradient|glow|blur/i);
     }
   });
 
