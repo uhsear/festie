@@ -29,7 +29,9 @@ export default function PeerNudgeButton({ crewId, userId, name, row = false }: P
           name={FIND_FRIEND_COPY.nudge}
           second={message ?? FIND_FRIEND_COPY.nudgeHint(name)}
           onClick={() => void send()}
-          disabled={disabled}
+          // Not `disabled`, which takes the focus away. `send` stops a second push. The look is that of a disabled button.
+          aria-disabled={disabled || undefined}
+          style={disabled ? { color: 'var(--color-text-disabled)', backgroundColor: 'var(--color-bg-disabled)', cursor: 'not-allowed' } : undefined}
         />
         {/* The row shows the answer. A live region inside a button is not read, so it stands here as well. */}
         {message && (

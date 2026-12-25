@@ -142,9 +142,12 @@ export default function MapDock({ model, crewId, top = 0, onAct, onFocusMark, on
   const pressed = useRef<string | null>(null);
   const opener = useRef<string | null>(null);
   const last = useRef({ mode, mark: marks.selected });
+  /** The control of the dock that has the focus. */
+  const held = useRef<Element | null>(null);
 
   const press: Press = (act, from) => {
-    pressed.current = from;
+    // A tap that opens nothing here ("Save the map") is not what opens the next card.
+    if (act.do === 'view') pressed.current = from;
     onAct(act);
   };
   const close = () => onAct({ do: 'view', view: REST });
@@ -170,11 +173,18 @@ export default function MapDock({ model, crewId, top = 0, onAct, onFocusMark, on
     return () => observer.disconnect();
   }, [gap]);
 
-  // Focus: to the title of a card that opens, and back to what opened it. Live data never moves it.
+  // Focus: to the title of a card that opens, and back to what opened it. Live data moves it only when the control
+  // that has it goes away.
   useLayoutEffect(() => {
     const before = last.current;
     last.current = { mode, mark: marks.selected };
-    if (before.mode === mode) return;
+    const lost = () => !document.activeElement || document.activeElement === document.body;
+    const gone = !!held.current && !held.current.isConnected;
+    if (gone) held.current = null;
+    if (before.mode === mode) {
+      if (gone && lost()) (title.current ?? dock.current!.querySelector('button'))?.focus({ preventScroll: true });
+      return;
+    }
     const from = pressed.current;
     pressed.current = null;
     if (open) {
@@ -182,7 +192,6 @@ export default function MapDock({ model, crewId, top = 0, onAct, onFocusMark, on
       title.current?.focus({ preventScroll: true });
       return;
     }
-    const lost = () => !document.activeElement || document.activeElement === document.body;
     if (!lost()) return;
     const buttons = [...dock.current!.querySelectorAll<HTMLElement>('button')];
     const back = buttons.find((b) => !!opener.current && b.dataset.dockKey === opener.current);
@@ -208,6 +217,13 @@ export default function MapDock({ model, crewId, top = 0, onAct, onFocusMark, on
       <section
         ref={dock}
         aria-label="Find on the map"
+        onFocus={(e) => {
+          held.current = e.target;
+        }}
+        onBlur={(e) => {
+          // When only the window loses the focus, the control keeps it.
+          if (document.activeElement !== e.target) held.current = null;
+        }}
         className="pointer-events-auto absolute inset-x-0 bottom-0 rounded-xl border border-border-edge bg-bg-card text-text-primary shadow-lg"
         style={{ transition: 'height var(--duration-spatial-med) var(--ease-out)' }}
       >
