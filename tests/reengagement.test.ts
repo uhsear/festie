@@ -723,6 +723,15 @@ describe('createReengagementTriggers.sendRatePrompt', () => {
     assert.equal(sends[0].title, 'How was Day 2 at Coachella?');
   });
 
+  it('names the day from its date when the weekday label is wrong', async () => {
+    const { triggers, sends } = build({
+      fest: { ...festival, days: [{ dayIndex: 0, label: 'Saturday', date: '2026-04-24' }] },
+      rows: [{ userId: 'u1', unrated: 1 }],
+    });
+    await triggers.sendRatePrompt('fest-1', AT_1030_AFTER_DAY0);
+    assert.equal(sends[0].title, 'How was Friday at Coachella?');
+  });
+
   it('cuts the title to 100 characters', async () => {
     const { triggers, sends } = build({
       fest: { ...festival, name: 'X'.repeat(150) },

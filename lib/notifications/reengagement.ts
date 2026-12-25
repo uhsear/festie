@@ -48,6 +48,7 @@ import { actsDayCoverage } from '../lineup.js';
 import { PREF_MAP } from './send.js';
 import { festivalEndMs } from '../festival-archive.js';
 import { zonedWallTimeToMs } from '../time-zone.js';
+import { checkedDayLabel } from '../../packages/shared/src/utils/scheduleFormat';
 import { appLink, appOrigin } from './links.js';
 import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH, truncate } from './payload.js';
 import type { Stores } from '../types/app-context.js';
@@ -265,7 +266,7 @@ export function createReengagementTriggers({
     const fresh = await filterFresh([...unratedByUser.keys()], 'rate_prompt', eventKey);
 
     const festivalName = festival.name || 'your festival';
-    const dayLabel = festival.days[dayIndex]?.label || `Day ${dayIndex + 1}`;
+    const dayLabel = checkedDayLabel(festival.days[dayIndex]) || `Day ${dayIndex + 1}`;
     const title = truncate(`How was ${dayLabel} at ${festivalName}?`, MAX_TITLE_LENGTH);
     const deepLink = `${appOrigin(config)}/rate?festival=${encodeURIComponent(festivalId)}`;
     const { sent } = await pushFanout(fresh, (uid) => ({
