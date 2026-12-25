@@ -22,9 +22,10 @@ describe('set sheet design sweep round 4', () => {
     expect(read('components/SetContextSection.tsx').match(/accessibilityRole="header"/g)).toHaveLength(2);
   });
 
-  it('uses the 12px caption role for the stage pill and the live badge, not the 10px micro role', () => {
+  it('uses the 12px caption role for the stage pill and the 14px label role for the live badge, not the 10px micro role', () => {
     expect(read('components/set-detail/styles.ts')).toMatch(/stageText: \{\s*\.\.\.typeStyle\('caption', 600\)/);
-    expect(read('components/LiveBadge.tsx')).toContain("typeStyle('caption', 500)");
+    expect(read('components/LiveBadge.tsx')).toContain('<StatusWord ');
+    expect(read('components/StatusWord.tsx')).toContain("typeStyle('label', 600, ");
     expect(sheet).not.toMatch(/styles\.stageText[^>]*numberOfLines/);
   });
 

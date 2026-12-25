@@ -1,72 +1,82 @@
 import { useState } from 'react';
 import { getAvatarColor, getInitials, normalizeIdentityName } from '@festie/shared';
 import { AVATAR_SIZE_PX } from '@festie/shared/constants/accountFirstLoadCopy';
+import { faceLabel } from '@festie/shared/utils/faceLabel';
 import { cn } from '../../lib/utils';
 import { spotifySmallImage } from '../../lib/spotifyImage';
 import { avatarInk } from '../../lib/avatarInk';
 
+export type FaceSize = 24 | 32 | 40 | 56;
+
 interface AvatarProps {
   name?: string;
   image?: string;
-  size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
+  /** 24 in a stack or a line, 32 on the map, 40 in a row, 56 on a profile. The names are the old way to say it. */
+  size?: FaceSize | keyof typeof AVATAR_SIZE_PX;
+  /** The position is old or unsure: a dashed ring without a fill. */
+  old?: boolean;
   className?: string;
   /** Hide from screen readers; set when the name is already shown beside the avatar. */
   decorative?: boolean;
 }
 
-const sizeMap = {
-  xxs: 'w-4 h-4',
-  xs: 'w-6 h-6 text-xs',
-  sm: 'w-8 h-8 text-sm',
-  md: 'w-10 h-10 text-base',
-  lg: 'w-14 h-14 text-lg',
+/** Disc and letters per size. 16 px is too small for letters. */
+export const FACE_CLASS: Record<16 | FaceSize, string> = {
+  16: 'w-4 h-4',
+  24: 'w-6 h-6 text-[length:var(--font-size-10)]',
+  32: 'w-8 h-8 text-[length:var(--font-size-12)]',
+  40: 'w-10 h-10 text-[length:var(--font-size-14)]',
+  56: 'w-14 h-14 text-xl',
 };
 
-// Intrinsic pixel dimensions that match sizeMap's Tailwind classes. Passed
-// as HTML width/height attrs on <img> so the browser reserves layout space
-// before the avatar URL resolves -- eliminates avatar-pop CLS in crew lists
-// and member rows where 20+ avatars load in parallel.
-const sizePx = AVATAR_SIZE_PX;
+/** White rim with a thin dark line around it, so a face stands off a photo, the map and a light card alike. */
+const RIM_WIDTH: Partial<Record<16 | FaceSize, string>> = { 16: 'border', 24: 'border-[1.5px]' };
+export const faceRim = (px: 16 | FaceSize) => cn(RIM_WIDTH[px] ?? 'border-2', 'border-white ring-1 ring-[var(--color-shade-6)]');
 
 export default function Avatar({
   name = 'User',
   image,
   size = 'md',
+  old = false,
   className,
   decorative = false,
 }: AvatarProps) {
+  const px = typeof size === 'number' ? size : AVATAR_SIZE_PX[size];
   const normalizedName = normalizeIdentityName(name);
+  const label = faceLabel(normalizedName, old);
   const initials = getInitials(normalizedName);
   // Keyed by URL so a new image gets a fresh try; a dead URL falls back to initials.
   const [failedImage, setFailedImage] = useState<string | undefined>();
   // An artist photo renders as Spotify's small variant; if that fails, retry the original once before the initials.
   const [fullImage, setFullImage] = useState<string | undefined>();
-  const showImage = !!image && failedImage !== image;
-  const src = fullImage === image ? image : spotifySmallImage(image, sizePx[size]);
+  const showImage = !!image && !old && failedImage !== image;
+  const src = fullImage === image ? image : spotifySmallImage(image, px);
   // Darken the generated background where needed so white initials clear WCAG AA
   // (fixed text-white failed on the lighter hues — axe color-contrast).
   const { background: bgColor, color: textColor } = avatarInk(getAvatarColor(normalizedName));
+  const disc = cn('rounded-full', FACE_CLASS[px], old ? 'border-2 border-dashed border-text-secondary text-text-secondary' : faceRim(px));
 
   return (
     <div className={cn('relative inline-flex flex-shrink-0', className)}>
       {showImage ? (
         <img
           src={src}
-          alt={decorative ? '' : normalizedName}
-          width={sizePx[size]}
-          height={sizePx[size]}
+          alt={decorative ? '' : label}
+          // Reserves the space before the photo arrives, so a list of faces does not jump.
+          width={px}
+          height={px}
           loading="lazy"
           decoding="async"
           onError={() => (src !== image ? setFullImage(image) : setFailedImage(image))}
-          className={cn('rounded-full object-cover img-outline', sizeMap[size])}
+          className={cn('object-cover img-outline', disc)}
         />
       ) : (
         <div
-          style={{ backgroundColor: bgColor, color: textColor }}
-          {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': normalizedName })}
-          className={cn('rounded-full flex-center font-semibold', sizeMap[size])}
+          style={old ? undefined : { backgroundColor: bgColor, color: textColor }}
+          {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label })}
+          className={cn('flex-center font-bold', disc)}
         >
-          {size === 'xxs' ? null : initials}
+          {px === 16 ? null : initials}
         </div>
       )}
     </div>

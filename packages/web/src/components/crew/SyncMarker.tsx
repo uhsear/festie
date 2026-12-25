@@ -1,7 +1,7 @@
 import React from 'react';
-import { CloudOff, AlertTriangle } from 'lucide-react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { FAILED_ROW_LABEL, PENDING_ROW_LABEL, rowSyncState } from '@festie/shared/utils';
+import StatusWord from '../ui/StatusWord';
 
 /**
  * Row marker for a crew write that has not reached the server. A queued row
@@ -13,14 +13,8 @@ export default function SyncMarker({ item }: { item: { id: string; _optimistic?:
   const state = rowSyncState(item, failedIds);
   if (!state) return null;
   return state === 'failed' ? (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-text-danger">
-      <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-      {FAILED_ROW_LABEL}
-    </span>
+    <StatusWord kind="failed">{FAILED_ROW_LABEL}</StatusWord>
   ) : (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-text-secondary">
-      <CloudOff className="w-4 h-4" aria-hidden="true" />
-      {PENDING_ROW_LABEL}
-    </span>
+    <StatusWord kind="waiting">{PENDING_ROW_LABEL}</StatusWord>
   );
 }
