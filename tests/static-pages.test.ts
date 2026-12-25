@@ -79,7 +79,7 @@ describe('static page design', () => {
     assert.ok(html.includes(pictureHtml('offline')));
     assert.doesNotMatch(html, /<img|<picture/);
     assert.doesNotMatch(html, /(?:src|href)="https?:/);
-    assert.match(html, /<a class="ds-cta" href="">Retry<\/a>/);
+    assert.match(html, /<a class="ds-cta" href="">Try again<\/a>/);
     assert.match(html, /<meta name="robots" content="noindex">/);
     assert.ok(html.includes(`<script>${PAGE_THEME_SCRIPT}</script>`));
     assert.doesNotMatch(html, /page-theme\.js/);

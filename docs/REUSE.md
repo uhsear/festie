@@ -288,6 +288,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `TanStack route table` | `packages/web/src/router.tsx` | createRoute entries with validateSearch (festivalSearch), beforeLoad redirects, RouteErrorBoundary. | `packages/web/src/router.tsx` |
+| `messagePage / headRowHtml / LEGAL_LINKS_HTML` | `lib/helpers/public-page.ts` | A whole server page that says one thing (name, picture or none, title, line, one or two buttons, help line, legal row), and the first and last row of any public page. Buttons, labels, stage, face, card and tile classes stand in `lib/design-css.ts`, `iconHtml` in `lib/brand-html.ts`. | `scripts/build-legal-css.ts` |
 | `authReady` | `packages/web/src/routes/auth-guard.ts` | Awaits auth hydration before a guarded route renders. | `packages/web/src/router.tsx` |
 | `useFestivalLoader` | `packages/web/src/hooks/useFestivalLoader.ts` | App-shell loader: session check, festival load, ?joinCrew= and ?ref= capture, profile refetch on login. Not a per-route loader. | `packages/web/src/components/layout/AppShell.tsx` |
 | `festivalLoadState` | `packages/shared/src/utils/festivalTime.ts` | Derives loading/error/empty state from the festival store for skeleton/error/empty branching. | `packages/web/src/routes/picks.tsx` |
