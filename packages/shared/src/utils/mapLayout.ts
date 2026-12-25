@@ -352,9 +352,12 @@ function once(items: readonly Item[], view: View, last: Memory, reserve: Readonl
 }
 
 const mustRead = (i: Item) => i.names.length > 0 && (i.kind === 'stage' || i.kind === 'meet' || i.kind === 'sos' || !!i.must);
-/** Names that must show, stand on the screen and found no ground. */
-const lostNames = (items: readonly Item[], view: Size, placed: ReadonlyMap<string, Placed>) =>
-  items.filter((i) => mustRead(i) && !placed.get(i.id)!.name && onScreen(i, view));
+/**
+ * Names that must show and found no ground. A mark under the header or the dock does not count: no search can help it.
+ * The name of a no-go zone may stand outside, so a zone counts.
+ */
+const lostNames = (items: readonly Item[], view: View, placed: ReadonlyMap<string, Placed>) =>
+  items.filter((i) => mustRead(i) && !placed.get(i.id)!.name && (i.kind === 'zone' ? onScreen(i, view) : seen(i, view)));
 
 /** A friend who walks this far in px has earned a fresh look at the whole picture. */
 const WALKED = 40;
@@ -419,8 +422,9 @@ function keep(items: readonly Item[], view: View, last: ReadonlyMap<string, Plac
 
 /**
  * Places everything. When a stage, a meeting spot or a no-go zone finds no ground for its name, that ground is
- * reserved and people stand elsewhere; the best of at most five runs wins. Pass the last result as `last`, and `live`
- * when only people moved and the camera did not: then nothing changes place unless it has to.
+ * reserved and people stand elsewhere; the best of at most five runs wins. When that is not enough, the names go first
+ * and people stand around them. Pass the last result as `last`, and `live` when only people moved and the camera did
+ * not: then nothing changes place unless it has to.
  */
 export function layout(items: readonly Item[], view: View, last: Memory = null, live = false): Map<string, Placed> {
   const kept = live && last ? keep(items, view, last) : null;
@@ -432,11 +436,29 @@ export function layout(items: readonly Item[], view: View, last: Memory = null, 
     const fresh = search(items, view, null);
     if (lostNames(items, view, fresh).length < lost) out = fresh;
   }
+  // Settle now: ground that was reserved is free again, and a face would step back to it at the next layout.
+  out = search(items, view, out);
   for (const i of items) out.get(i.id)!.from = [i.x, i.y];
   return out;
 }
 
 function search(items: readonly Item[], view: View, last: Memory): Map<string, Placed> {
+  const best = tryRuns(items, view, last);
+  const lost = lostNames(items, view, best).length;
+  if (!lost) return best;
+  // Friends took the ground: write the names as if nobody were there, then people stand around them.
+  const marks = items.filter((i) => i.kind !== 'face').map((i) => ({ ...i, names: i.names.slice(0, 1) }));
+  const empty = tryRuns(marks, view, last);
+  const names = new Map<string, Box>();
+  for (const i of marks) {
+    const { name } = empty.get(i.id)!;
+    if (name && mustRead(i)) names.set(i.id, name);
+  }
+  const beside = once(items, view, new Map([...(last ?? []), ...empty]), names);
+  return lostNames(items, view, beside).length < lost ? beside : best;
+}
+
+function tryRuns(items: readonly Item[], view: View, last: Memory): Map<string, Placed> {
   const reserve = new Map<string, Box>();
   let best = new Map<string, Placed>();
   let low = Infinity;

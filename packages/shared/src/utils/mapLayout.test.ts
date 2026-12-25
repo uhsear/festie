@@ -2,6 +2,7 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { describe, expect, it } from 'vitest';
+import narrow from '../test-fixtures/busyMap360.json';
 import busy from '../test-fixtures/busyMap390.json';
 import {
   FACE_JOIN,
@@ -96,6 +97,17 @@ describe('who stands where', () => {
       const faces = [0, 1, 2, 6].map((i) => face(`crew:${i}`, stages[i]!.x + 5, stages[i]!.y + 3, 3));
       expect(unnamed(stages, layout([...stages, ...faces], view(w, h))), String(w)).toEqual([]);
     }
+  });
+
+  it('friends stand around the names when both want the same ground (a real screen, 360 wide)', () => {
+    const { items, view: small } = narrow as unknown as { items: Item[]; view: View };
+    const out = layout(items, small);
+    const silent = items.filter((i) => (i.kind === 'stage' || i.kind === 'meet') && !out.get(i.id)!.name);
+    expect(silent.map((i) => i.id)).toEqual([]);
+    expectTruth(items.filter((i) => i.kind === 'face'), items.filter((i) => i.kind === 'stage'), out);
+    // The same picture again: nobody changes sides.
+    const again = layout(items, small, out);
+    for (const [id, p] of out) expect([again.get(id)!.stand, again.get(id)!.side], id).toEqual([p.stand, p.side]);
   });
 
   it('a crowd steps aside for a long stage name (boxes from a real screen)', () => {
