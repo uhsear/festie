@@ -59,8 +59,9 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[3],
     paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    minHeight: 52,
+    // The measures of a Row.
+    paddingVertical: t.spacing[2],
+    minHeight: 56,
   },
   rowStacked: {
     flexDirection: 'column',

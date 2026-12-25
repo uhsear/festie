@@ -32,7 +32,7 @@ export const Default: Story = {
   render: (args) => (
     <Card {...args} style={{ width: 320 }}>
       <p className="text-text-primary text-sm">
-        Default card with glass background, border, and rounded corners.
+        Default card: solid ground, one thin line, corner 20. The story of Row shows a card with rows.
       </p>
     </Card>
   ),

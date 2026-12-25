@@ -1,8 +1,8 @@
-import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View } from 'react-native';
 import { useUIStore } from '@festie/shared/stores';
 import { FAILED_ROW_LABEL, FAILED_ROW_SHORT_LABEL, PENDING_ROW_LABEL, rowSyncState } from '@festie/shared/utils';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { useTokens } from '../hooks/useTokens';
+import StatusWord from './StatusWord';
 
 /**
  * Row marker for a crew write that has not reached the server. A queued row
@@ -11,30 +11,17 @@ import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTo
  */
 export default function CrewSyncMarker({ item }: { item: { id: string; _optimistic?: boolean } }) {
   const t = useTokens();
-  const styles = useStyles();
   const failedIds = useUIStore((s) => s.failedSync).map((f) => f.clientId);
   const state = rowSyncState(item, failedIds);
   if (!state) return null;
   const failed = state === 'failed';
+  // A row that waits is calm: the amber is in its sign, not in its words.
   const color = failed ? t.colors.text.danger : t.colors.text.secondary;
   return (
-    <View style={styles.row} accessible accessibilityLabel={failed ? FAILED_ROW_SHORT_LABEL : PENDING_ROW_LABEL}>
-      <Ionicons name={failed ? 'alert-circle-outline' : 'cloud-offline-outline'} size={t.iconSize.xs} color={color} />
-      <Text style={[styles.text, { color }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+    <View accessible accessibilityLabel={failed ? FAILED_ROW_SHORT_LABEL : PENDING_ROW_LABEL}>
+      <StatusWord kind={failed ? 'failed' : 'waiting'} style={{ color }}>
         {failed ? FAILED_ROW_LABEL : PENDING_ROW_LABEL}
-      </Text>
+      </StatusWord>
     </View>
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[1],
-  },
-  text: {
-    ...typeStyle('caption'),
-    flexShrink: 1,
-  },
-}));
