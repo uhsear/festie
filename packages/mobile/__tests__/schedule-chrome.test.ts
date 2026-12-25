@@ -189,6 +189,12 @@ describe('Lineup controls', () => {
     );
   });
 
+  it('rounds the up-next minutes down, as "in N min" on Now & Next does', () => {
+    expect(read('components/TimelineView.tsx')).toContain(
+      'const eta = formatSpan(Math.max(1, Math.floor((nextPick.startMs - nowMs) / 60_000)), { short: true });',
+    );
+  });
+
   it('keeps the slim clash chip at a 44 pt touch target, and the Grid on the full one', () => {
     const chip = read('components/ClashChip.tsx');
     expect(chip).toMatch(/compact: \{\s*minHeight: 32,/);

@@ -233,10 +233,21 @@ export function pluralize(count: number, one: string, many = `${one}s`): string 
 }
 
 
-/** An ISO timestamp as month and day ("Feb 5") in the device zone and locale; '' for an invalid date. `shortDate` in timeReleases.ts is UTC and day-first. */
-export function localShortDate(iso: string): string {
+/** An ISO timestamp as month and day ("Feb 5") in the device zone and locale; '' for an invalid date. `shortDate` in timeReleases.ts reads UTC, for festival days. */
+export function localShortDate(iso: string, year?: 'numeric'): string {
   const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year });
+}
+
+/** Like localShortDate, with the year when it is not this year: "Dec 24", "Dec 24, 2025". */
+export function localDateWithYear(iso: string, now: Date = new Date()): string {
+  return localShortDate(iso, new Date(iso).getFullYear() === now.getFullYear() ? undefined : 'numeric');
+}
+
+/** An ISO timestamp as date and clock time ("Dec 24, 7:58 PM") in the device zone and locale; '' for an invalid date. */
+export function localDateTime(iso: string, now?: Date): string {
+  const date = localDateWithYear(iso, now);
+  return date && `${date}, ${formatClock(Date.parse(iso))}`;
 }
 
 /** Today's date as YYYY-MM-DD in the device's local time zone. `toISOString` gives the UTC date, which is already tomorrow on a US evening. */

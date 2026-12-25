@@ -11,7 +11,8 @@
  *   - which cached meeting point is the "active" one to surface,
  *   - whether we are still inside the festival window at all (so the hook knows
  *     when to cancel),
- *   - the exact title/body strings to render.
+ *   - the exact title/body strings to render (Android), and the same facts as
+ *     single fields (the iOS lock screen card and home widget).
  *
  * Offline-honest by construction: this is driven entirely by the ON-DEVICE timed
  * set model (getSetTimeBounds) plus the LAST-CACHED meeting point — never from a
@@ -25,6 +26,7 @@
 import type { FestivalSet, FestivalDay, CrewMeetingPoint } from '../types/domain';
 import { getSetTimeBounds } from './setStatus';
 import { fmtZonedClock } from './dayOf';
+import { formatTimeCompact, minutesToTime, timeToMinutes } from './format';
 
 /**
  * Minimal shape the ongoing-notification model needs about a picked set. The
@@ -37,6 +39,8 @@ export interface OngoingSetInput {
   name: string;
   /** Optional stage label, surfaced after the set name when present. */
   stageName?: string | null;
+  /** Colour of the stage rail, already resolved for a black ground. */
+  stageColor?: string | null;
 }
 
 /** A picked set resolved to absolute epoch-ms bounds + its display fields. */
@@ -44,8 +48,12 @@ interface TimedSet {
   id: string;
   name: string;
   stageName: string | null;
+  stageColor: string;
   startMs: number;
   endMs: number;
+  /** "7:15 PM", or "8 PM" on the hour. */
+  startLabel: string;
+  endLabel: string;
 }
 
 interface OngoingNotificationModelInput {
@@ -70,7 +78,23 @@ interface OngoingNotificationModelInput {
   meetingPointSyncedAt?: number | null;
 }
 
-interface OngoingNotificationModel {
+/**
+ * What the iOS lock screen card, home widget and Dynamic Island show. Each fact has one field, so nothing
+ * stands twice. Unknown text is ''.
+ */
+export interface OngoingCard {
+  /** `none` has no set: `name` is then the whole message. */
+  kind: 'now' | 'next' | 'none';
+  name: string;
+  stage: string;
+  stageColor: string;
+  /** "until 7:15 PM" while the set plays, "7:15 PM" before it. */
+  time: string;
+  /** The quiet last line: the meeting point, or what to do when nothing is picked. */
+  note: string;
+}
+
+interface OngoingNotificationModel extends OngoingCard {
   /**
    * True while we are inside the festival's overall set window (from the first
    * picked set's start to the last picked set's end, with a small lead-in so the
@@ -99,6 +123,8 @@ interface OngoingNotificationModel {
 const LEAD_IN_MS = 60 * 60_000; // 1h before first set
 const LINGER_MS = 30 * 60_000; // 30m after last set
 
+const NO_CARD: OngoingCard = { kind: 'none', name: '', stage: '', stageColor: '', time: '', note: '' };
+
 /** Resolve picked sets to epoch-ms bounds, dropping TBA/unparseable ones. */
 function toTimedSets(sets: OngoingSetInput[], days: FestivalDay[], timeZone?: string): TimedSet[] {
   const out: TimedSet[] = [];
@@ -109,8 +135,12 @@ function toTimedSets(sets: OngoingSetInput[], days: FestivalDay[], timeZone?: st
       id: entry.set.id,
       name: entry.name,
       stageName: entry.stageName ?? null,
+      stageColor: entry.stageColor ?? '',
       startMs: bounds.startMs,
       endMs: bounds.endMs,
+      startLabel: formatTimeCompact(entry.set.startTime),
+      // A set without an end counts as one hour, as in getSetTimeBounds. The formatter reads 24:30 as 00:30.
+      endLabel: formatTimeCompact(entry.set.endTime || minutesToTime(timeToMinutes(entry.set.startTime) + 60)),
     });
   }
   return out;
@@ -142,9 +172,9 @@ export function pickOngoingMeetingPoint(meetingPoints: CrewMeetingPoint[] = []):
   })[0]!;
 }
 
-/** Compact countdown for the notification body, e.g. "25m" or "1h 5m". */
+/** Compact countdown for the notification body, e.g. "25m" or "1h 5m". Rounds down, as `fmtStartsIn` does. */
 function fmtCountdown(ms: number): string {
-  const mins = Math.max(0, Math.round(ms / 60_000));
+  const mins = Math.max(0, Math.floor(ms / 60_000));
   if (mins < 1) return 'under 1m';
   if (mins < 60) return `${mins}m`;
   const h = Math.floor(mins / 60);
@@ -167,6 +197,7 @@ export function buildOngoingNotificationModel(input: OngoingNotificationModelInp
     body: null,
     focusSet: null,
     meetingPointLabel: null,
+    ...NO_CARD,
   };
 
   if (!timed.length) return inactive;
@@ -201,10 +232,13 @@ export function buildOngoingNotificationModel(input: OngoingNotificationModelInp
     // notification alive (window still active) but show only the meeting point.
     return {
       active: true,
-      title: 'Now & Next',
-      body: mpLine ? `Nothing else picked for now.\n${mpLine}` : 'Nothing else picked for now.',
+      title: 'Nothing else picked',
+      body: mpLine ? `Pick a set in the lineup\n${mpLine}` : 'Pick a set in the lineup',
       focusSet: null,
       meetingPointLabel,
+      ...NO_CARD,
+      name: 'Nothing else picked',
+      note: mpLine ? `Pick a set in the lineup\n${mpLine}` : 'Pick a set in the lineup',
     };
   }
 
@@ -218,7 +252,6 @@ export function buildOngoingNotificationModel(input: OngoingNotificationModelInp
     setContext = `${setLine} · until ${fmtZonedClock(focus.endMs, timeZone)}`;
   } else {
     const inLabel = fmtCountdown(focus.startMs - now);
-    // Sub-minute reads "starting now"; the widget strips this suffix to get the name.
     if (absoluteTime) title = `Next: ${focus.name} at ${fmtZonedClock(focus.startMs, timeZone)}`;
     else title = inLabel === 'under 1m' ? `Next: ${focus.name}, starting now` : `Next: ${focus.name} in ${inLabel}`;
     // No "(in ...)" here: the title and the native timer already carry the countdown.
@@ -233,5 +266,11 @@ export function buildOngoingNotificationModel(input: OngoingNotificationModelInp
     body,
     focusSet: { id: focus.id, name: focus.name, kind: isNow ? 'now' : 'next' },
     meetingPointLabel,
+    kind: isNow ? 'now' : 'next',
+    name: focus.name,
+    stage: focus.stageName ?? '',
+    stageColor: focus.stageColor,
+    time: isNow ? `until ${focus.endLabel}` : focus.startLabel,
+    note: mpLine ?? '',
   };
 }
