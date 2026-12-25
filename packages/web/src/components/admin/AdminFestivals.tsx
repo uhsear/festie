@@ -113,6 +113,10 @@ interface AdminFestivalsProps {
 
 const NO_ORGANIZATIONS: ManageOrganization[] = [];
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+const focusNotice = (notice: HTMLElement | null) => {
+  notice?.focus({ preventScroll: true });
+  notice?.scrollIntoView?.({ block: 'center' });
+};
 
 export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGANIZATIONS, defaultOrgId }: AdminFestivalsProps = {}) {
   const organizer = mode === 'organizer';
@@ -178,9 +182,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const bannerRef = useRef<HTMLDivElement>(null);
   // A refused save can come from far down the form, where a banner at the top is off screen.
   useEffect(() => {
-    if (!banner || banner.kind === 'restore') return;
-    bannerRef.current?.focus({ preventScroll: true });
-    bannerRef.current?.scrollIntoView?.({ block: 'center' });
+    if (banner && banner.kind !== 'restore') focusNotice(bannerRef.current);
   }, [banner]);
   const { toast, toastError } = useToast();
   const { askPassword, reauthDialog } = useReauthPrompt();
@@ -285,6 +287,8 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   useEffect(() => {
     const inPlace = seededId === festivalId && reseed?.id === festivalId ? reseed : null;
     if (!festivalId || !editing || (seededId === festivalId && !inPlace) || !detail.data || detail.isFetching || detail.isError) return;
+    // Without signal the refresh after a save waits, and `detail.data` is still the festival from before that save.
+    if (detail.isPaused && queryClient.getQueryState(adminKeys.festival(festivalId))?.isInvalidated) return;
     const {
       checklist,
       publishedAt,
@@ -302,15 +306,13 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     // Anything typed while the save ran stays, as an unsaved change.
     const merged = inPlace && formData !== inPlace.sent ? mergeFestivalEdits(inPlace.sent, formData, form) : null;
     // The server also changes what it saves (an artist id, a trimmed name). With the version of this save still in
-    // place nobody else wrote, so such a difference is no conflict.
+    // place nobody else wrote, so such a difference is no conflict. Otherwise a teammate or a venue lookup wrote after
+    // this save: the form still names the version of this save, so the server refuses the next one as stale only when a
+    // teammate saved.
     const savedAt = inPlace?.savedAt;
     if (!merged?.conflicts.length || (savedAt && savedAt === full.updatedAt)) {
       setOriginal(form);
       setFormData(merged?.form ?? form);
-    } else if (savedAt) {
-      // A teammate or a venue lookup wrote after this save. The form names the version of this save, so the server
-      // refuses the next one as stale only when a teammate saved.
-      setFormData((f) => ({ ...f, updatedAt: savedAt }));
     }
     setMeta({
       publishedAt,
@@ -336,14 +338,14 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       getLineupInterest(festivalId).then((res) => setInterestCounts(res.counts), () => setInterestCounts(undefined));
     }
     setTheirVersion(null);
-    const kept = organizer ? loadEditBackup(window.localStorage, userId, festivalId) : null;
+    const kept = loadEditBackup(window.localStorage, userId, festivalId);
     if (kept) {
       const at = new Date(kept.savedAt);
-      const when = Number.isNaN(at.getTime()) ? '' : ` from ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
-      setBanner({ kind: 'restore', text: `Your edits${when} were kept on this device when someone else saved first.` });
+      const when = Number.isNaN(at.getTime()) ? undefined : at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+      setBanner({ kind: 'restore', text: `${MANAGE_EDIT_COPY.keptEdits(when)} ${MANAGE_EDIT_COPY.restoreHint}` });
     }
     setSeededId(festivalId);
-  }, [festivalId, editing, seededId, reseed, detail.data, detail.isFetching, detail.isError, organizer, userId, formData]);
+  }, [festivalId, editing, seededId, reseed, detail.data, detail.isFetching, detail.isError, detail.isPaused, queryClient, organizer, userId, formData]);
 
   // Refreshes every admin read, then seeds the form again from the saved festival.
   const reloadEditor = async () => {
@@ -372,10 +374,13 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
 
   const afterEditSave = async (id: string, sent: Partial<FormFestival>, notice?: ScheduleNotice, savedAt?: string) => {
     const n = changes.total;
-    // What was sent is saved, also when the refresh below fails: it must not count as unsaved.
-    setOriginal(sent);
+    // What was sent is saved, also when the refresh below fails: it must not count as unsaved, and the next save must
+    // name the version of this one.
+    const saved = savedAt ? { ...sent, updatedAt: savedAt } : sent;
+    setOriginal(saved);
+    setFormData((f) => (f === sent ? saved : { ...f, updatedAt: saved.updatedAt }));
     await refreshAdmin();
-    setReseed({ id, sent, savedAt });
+    setReseed({ id, sent: saved, savedAt });
     toast(notice ? describeScheduleNotice(notice) : `Saved ${pluralize(n, 'change')}.`, 'success');
   };
 
@@ -394,6 +399,11 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   // `alertConfirmed` is a verified organization's yes to the head count of the people the save would alert.
   // `confirmRemovals` is the yes to removing sets with picks; it never asks for the head count as well.
   const save = async ({ alertConfirmed = false, confirmRemovals = false } = {}) => {
+    // A save would delete or replace the kept edits, so the person first chooses what happens to them.
+    if (banner?.kind === 'restore') {
+      focusNotice(bannerRef.current);
+      return;
+    }
     const missing = festivalRequiredErrors(formData);
     const firstMissing = (['name', 'location', 'timeZone'] as const).find((field) => missing[field]);
     if (firstMissing) {
@@ -469,12 +479,12 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     } catch (err: unknown) {
       // The removal dialog would cover the banner, the highlights and the toast below.
       setPendingRemoval(null);
-      // The form keeps its values: only a banner appears, and Reload is the member's choice (plan-v3 5.6, 5.9).
-      if (organizer && festivalId && err instanceof ApiClientError && err.code === 'FESTIVAL_CHANGED') {
+      // The form keeps its values: only a banner appears, and Reload is the person's choice (plan-v3 5.6, 5.9).
+      if (festivalId && err instanceof ApiClientError && err.code === 'FESTIVAL_CHANGED') {
         // The edits go to local storage first, so a reload that reseeds the form cannot lose them (plan-v3 5.9).
         saveEditBackup(window.localStorage, userId, festivalId, form, new Date(), original);
         setTheirVersion(null);
-        setBanner({ kind: 'stale', text: describeStaleSave(err.details) });
+        setBanner({ kind: 'stale', text: `${describeStaleSave(err.details)} ${MANAGE_EDIT_COPY.staleHint}` });
         return;
       }
       const removal = removalFromError(err);
@@ -629,10 +639,16 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const savedName = detail.data?.name || formData.name || 'this festival';
 
   const reloadAfterNotice = () => {
+    const reload = () => {
+      setBanner(null);
+      void reloadEditor();
+    };
     // The form stays editable after a refused save, so the kept copy takes what was typed since.
-    if (festivalId && changes.total > 0) saveEditBackup(window.localStorage, userId, festivalId, formData, new Date(), original);
-    setBanner(null);
-    void reloadEditor();
+    const kept =
+      !festivalId || changes.total === 0 || saveEditBackup(window.localStorage, userId, festivalId, formData, new Date(), original);
+    // Storage that is full or blocked keeps nothing, so the reload would drop the edits: ask first.
+    if (kept) reload();
+    else confirmLeave(reload);
   };
 
   // What differs between the festival as saved now and the member's copy. It changes nothing.
@@ -822,7 +838,8 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           interestCounts={interestCounts}
           onSave={handleSave}
           onDiscard={() => {
-            if (festivalId) clearEditBackup(window.localStorage, userId, festivalId);
+            // Kept edits still on offer are not in the form, so this discard is not about them.
+            if (festivalId && banner?.kind !== 'restore') clearEditBackup(window.localStorage, userId, festivalId);
             setFormData(original ?? {});
             setIssues([]);
             setShowRequired(false);
@@ -933,7 +950,9 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
               />
             </Suspense>
           ) : !seeded || orgUnknown ? (
-            <LoadingState label="Loading festival…" />
+            <LoadingState
+              label={detail.isPaused ? "You're offline. This festival loads once you're back online." : 'Loading festival…'}
+            />
           ) : (
             <FestivalModeContext.Provider value={organizer ? 'organizer' : 'admin'}>{renderEditor()}</FestivalModeContext.Provider>
           )}
