@@ -45,9 +45,9 @@ const panel = (dates: TimeReleaseDate[], canSend = true): TimeReleasePanelData =
 
 describe('dates', () => {
   it('reads a date in UTC, so the text does not depend on the device', () => {
-    expect(shortDate('2027-02-05')).toBe('5 Feb');
-    expect(shortDate('2027-01-06T23:30:00.000Z')).toBe('6 Jan');
-    expect(weekdayDate('2027-02-05')).toBe('Fri 5 Feb');
+    expect(shortDate('2027-02-05')).toBe('Feb 5');
+    expect(shortDate('2027-01-06T23:30:00.000Z')).toBe('Jan 6');
+    expect(weekdayDate('2027-02-05')).toBe('Fri, Feb 5');
     expect(shortDate('soon')).toBe('soon');
   });
 });
@@ -63,11 +63,11 @@ describe('timeReleaseState', () => {
 
 describe('timeReleaseRowText', () => {
   it('reads each state', () => {
-    expect(timeReleaseRowText(row(), NOW)).toBe('Fri 5 Feb · 44 of 44 timed · Not sent');
-    expect(timeReleaseRowText(row({ claimedAt: new Date(NOW - 60_000).toISOString() }), NOW)).toBe('Fri 5 Feb · 44 of 44 timed · Sending');
-    expect(timeReleaseRowText(row({ claimedAt: new Date(NOW - 20 * 60_000).toISOString() }), NOW)).toBe('Fri 5 Feb · 44 of 44 timed · Not finished');
+    expect(timeReleaseRowText(row(), NOW)).toBe('Fri, Feb 5 · 44 of 44 timed · Not sent');
+    expect(timeReleaseRowText(row({ claimedAt: new Date(NOW - 60_000).toISOString() }), NOW)).toBe('Fri, Feb 5 · 44 of 44 timed · Sending');
+    expect(timeReleaseRowText(row({ claimedAt: new Date(NOW - 20 * 60_000).toISOString() }), NOW)).toBe('Fri, Feb 5 · 44 of 44 timed · Not finished');
     const sent = row({ claimedAt: '2027-01-06T10:00:00.000Z', sentAt: '2027-01-06T10:01:00.000Z', recipients: 640 });
-    expect(timeReleaseRowText(sent, NOW)).toBe('Fri 5 Feb · 44 of 44 timed · Sent 6 Jan to 640 people');
+    expect(timeReleaseRowText(sent, NOW)).toBe('Fri, Feb 5 · 44 of 44 timed · Sent Jan 6 to 640 people');
     expect(timeReleaseRowText({ ...sent, recipients: 1 }, NOW)).toContain('to 1 person');
   });
 });
@@ -99,7 +99,7 @@ describe('timeReleasePrompts', () => {
 describe('orphan and undo text', () => {
   it('names an orphan date', () => {
     expect(timeReleaseOrphanText({ date: '2027-02-05', claimedAt: 'x', sentAt: 'y' })).toBe(
-      'An alert went out for 5 Feb, which no day uses now.',
+      'An alert went out for Feb 5, which no day uses now.',
     );
   });
 
@@ -109,7 +109,7 @@ describe('orphan and undo text', () => {
     expect(undoReleaseWarning(['2027-02-06'], dates)).toBeNull();
     expect(undoReleaseWarning(undefined, dates)).toBeNull();
     expect(undoReleaseWarning(['2027-02-04'], [], [{ date: '2027-02-04', claimedAt: 'x', sentAt: 'y' }])).toBe(
-      'The 4 Feb alert already went out. Undo will not recall it.',
+      'The Feb 4 alert already went out. Undo will not recall it.',
     );
   });
 });

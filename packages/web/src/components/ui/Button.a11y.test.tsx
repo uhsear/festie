@@ -15,7 +15,8 @@ describe('Button — accessibility', () => {
         <Button variant="ghost">Cancel</Button>
         <Button variant="secondary">Later</Button>
         <Button variant="utility">Install</Button>
-        <Button variant="delete" aria-label="Delete" />
+        <Button variant="quiet" tone="danger">Leave crew</Button>
+        <Button variant="quiet" on>Going</Button>
         <Button disabled>Disabled</Button>
       </div>,
     );

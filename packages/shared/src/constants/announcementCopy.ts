@@ -5,7 +5,7 @@ const people = (n: number) => (n === 1 ? '1 person' : `${n} people`);
 export const ANNOUNCEMENT_COPY = {
   heading: 'Announcements',
   intro: (festivalName: string) =>
-    `Send a short notice to everyone who joined ${festivalName}. It arrives as a push and shows as a banner in the app for 24 hours. People see it as from Festie, not from the organiser.`,
+    `Send a short notice to everyone who joined ${festivalName}. It arrives as a push and shows as a banner in the app for 24 hours. People see it as from Festie, not from the organizer.`,
   audience: (n: number) => `${people(n)} joined this festival.`,
   fields: {
     title: 'Title',
@@ -25,9 +25,10 @@ export const ANNOUNCEMENT_COPY = {
     'festival-mode': 'Now & Next',
     crew: 'Crew',
   } satisfies Record<AnnouncementScreen, string>,
-  whenNow: 'Send now',
-  whenLater: 'Send at a set time',
-  submitNow: (n: number) => `Send to ${people(n)}`,
+  whenNow: 'Now',
+  whenLater: 'At a set time',
+  // The audience line above the form and the question after the press say how many people it reaches.
+  submitNow: (_people: number) => 'Post now',
   submitLater: 'Schedule',
   confirmSend: {
     title: 'Send this announcement?',
