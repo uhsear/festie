@@ -134,6 +134,15 @@ describe('the arrival', () => {
     expect(there.view.state).toBe('here');
     expect(walkOver({ ...MAYA, coord: north(324) }, [321], there, 20)[0]!.view.state).toBe('here');
   });
+
+  it('follows a friend who walks off, without a second arrival pulse', () => {
+    const met = walkOver(MAYA, [...Array.from({ length: 30 }, (_, i) => 290 + i), ...standing(320)]);
+    expect(met.filter((w) => w.cue === 'arrive')).toHaveLength(1);
+    const walks = walkOver({ ...MAYA, coord: north(520) }, [...Array.from({ length: 40 }, (_, i) => 320 + i * 5), ...standing(520)], met.at(-1)!, 60);
+    expect(walks.some((w) => w.view.state === 'go')).toBe(true);
+    expect(walks.at(-1)!.view.state).toBe('here');
+    expect(walks.some((w) => w.cue === 'arrive')).toBe(false);
+  });
 });
 
 describe('the states without a way', () => {

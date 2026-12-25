@@ -44,7 +44,7 @@ describe('Guide me to a set', () => {
   it('shows the stage on the button where more than one set is on the screen', () => {
     expect(draw({ named: true })).toContain('>Guide me to Mesa</button>');
     h.store = { ...h.store, stages: [{ ...mesa, name: 'Kaleidoscope Amphitheatre by the lake' }] };
-    expect(draw({ named: true })).toContain('aria-label="Guide me to Kaleidoscope Amphitheatre by the lake">Guide me to Kaleidoscope Amphitheat</button>');
+    expect(draw({ named: true })).toContain('aria-label="Guide me to Kaleidoscope Amphitheatre by the lake">Guide me to Kaleidoscope Amphitheatr</button>');
   });
 
   it('says when you will be there, and warns when that is late', () => {
