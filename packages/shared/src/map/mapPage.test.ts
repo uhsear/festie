@@ -232,6 +232,22 @@ describe('people', () => {
   });
 });
 
+it('zoomed in, a friend halfway between two stages keeps their place while GPS is 4 m off', () => {
+  const stage = (id: string, east: number) => ({ id, label: id, color: null, ...at(0, east) });
+  open({ marks: { ...MARKS, stages: [stage('West', -0.4), stage('East', 0.4)], places: [], meets: [], friends: [] } });
+  page.show({ points: [at(0, 0)], maxZoom: 17 });
+  const meter = 0.00001;
+  const places = new Set<string>();
+  let seed = 3;
+  const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 8 * meter;
+  for (let i = 0; i < 100; i++) {
+    page.set({ friends: [{ ...MAYA, latitude: LAT + noise(), longitude: LNG + noise() }] });
+    vi.advanceTimersByTime(1000);
+    places.add(page.placed().get('peer:u1')!.stand);
+  }
+  expect(places.size).toBe(1);
+});
+
 describe('SOS', () => {
   const call = { id: 'u1', name: 'Maya Cruz', ...at(1.5, -2.5) };
 
@@ -403,6 +419,35 @@ describe('the view', () => {
     expect(on.onAway).toHaveBeenLastCalledWith(false);
   });
 
+  it('opens on the caller when that was asked for before the style was there', () => {
+    mount();
+    page.keepView();
+    page.show({ points: [at(3, 1.5)], maxZoom: 16.8 });
+    map().fire('style.load');
+    vi.advanceTimersByTime(50);
+    expect(map().zoom).toBeCloseTo(16.8);
+    const { x, y } = map().project([LNG + 0.0015, LAT + 0.003]);
+    expect([x > 100 && x < 290, y > 100 && y < 620]).toEqual([true, true]);
+    expect(map().eases).toEqual([]);
+    expect(on.onAway).toHaveBeenLastCalledWith(true);
+    // The opening view is still known.
+    page.goHome();
+    expect(on.onAway).toHaveBeenLastCalledWith(false);
+  });
+
+  it('opens on the festival when an early view was taken back before the style was there', () => {
+    for (const undo of [() => page.goHome(), () => page.back()]) {
+      mount();
+      page.show({ points: [at(3, 1.5)], maxZoom: 16.8 });
+      undo();
+      map().fire('style.load');
+      vi.advanceTimersByTime(50);
+      expect(map().zoom).toBeLessThan(16);
+      expect(on.onAway).not.toHaveBeenCalled();
+      page.destroy();
+    }
+  });
+
   it('jumps with Reduce Motion', () => {
     calm.matches = true;
     open();
@@ -498,6 +543,43 @@ describe('streets', () => {
     page.retry();
     expect(add).toHaveBeenCalledWith('festie-plan', expect.objectContaining({ url: plan.url }));
     expect(quiet).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the street names', () => {
+  type Room = { features: { properties: { room: string } }[] };
+  const room = () => map().sources.get('festie-room')?.data as Room;
+  const north = (px: number) => (px * 360) / (512 * 2 ** map().zoom);
+  const withLetters = (marks: Partial<MapMarks>) => {
+    open({ marks: { ...MARKS, ...marks } });
+    map().fire('data', tile(HERE));
+    map().fire('idle');
+  };
+
+  it('keep off the names of friends and the disc and plate of an SOS', () => {
+    withLetters({ friends: [] });
+    const alone = room().features.length;
+    page.set({ friends: [MAYA] });
+    vi.advanceTimersByTime(1000);
+    expect(room().features).toHaveLength(alone + 1);
+    page.set({ sos: [{ id: 'u1', name: 'Maya Cruz', ...at(1.5, -2.5) }] });
+    expect(room().features).toHaveLength(alone + 2);
+    // Who stops sharing leaves nothing behind.
+    page.set({ sos: [], friends: [] });
+    expect(room().features).toHaveLength(alone);
+  });
+
+  it('are not laid out again while a friend only shakes, and give way anew when they walk', () => {
+    withLetters({ friends: [MAYA] });
+    const first = room();
+    for (let i = 0; i < 20; i++) {
+      page.set({ friends: [{ ...MAYA, latitude: MAYA.latitude + north(4) * Math.sin(i * 7) }] });
+      vi.advanceTimersByTime(1000);
+    }
+    expect(room()).toBe(first);
+    page.set({ friends: [{ ...MAYA, latitude: MAYA.latitude - north(60) }] });
+    vi.advanceTimersByTime(1000);
+    expect(room()).not.toBe(first);
   });
 });
 

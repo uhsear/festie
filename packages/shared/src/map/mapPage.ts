@@ -113,6 +113,8 @@ export class FestivalMapPage {
   private up = false;
   /** Marks may be laid out: from the first style on, also while the graphics are away. */
   private started = false;
+  /** A view asked for before the style was there. It wins over the opening view. */
+  private asked: MapFrame = null;
   private drawn = false;
   private dead = false;
   private gesture = false;
@@ -237,11 +239,15 @@ export class FestivalMapPage {
     if (!again) this.camera.goHome(undefined, true);
     this.started = true;
     this.run();
+    // After the first run, because the camera keeps room for a name that is measured there.
+    if (this.asked) this.camera.show(this.asked, true);
+    this.asked = null;
     if (this.streetsCame) this.letters();
     if (again) return;
     requestAnimationFrame(() => {
       if (this.dead) return;
       this.drawn = true;
+      this.camera.rested();
       this.root.classList.add('fm-in');
       this.o.onDrawn();
     });
@@ -383,11 +389,16 @@ export class FestivalMapPage {
     this.root.style.setProperty('--credit-y', `${at.y}px`);
   }
 
-  /** Moves the camera to `model.frame`. */
+  /** Moves the camera to `model.frame`. Before the first picture, the map opens there. */
   show(frame: MapFrame): void {
-    if (!this.dead) this.camera.show(frame);
+    if (this.started) {
+      if (!this.dead) this.camera.show(frame);
+    } else if (frame) {
+      this.asked = frame;
+    }
   }
   goHome(home?: MapHome): void {
+    this.asked = null;
     if (!this.dead) this.camera.goHome(home);
   }
   /** Call it when a card opens from the map or the dock, and `back` when it closes. */
@@ -395,6 +406,7 @@ export class FestivalMapPage {
     if (!this.dead) this.camera.keep();
   }
   back(): void {
+    this.asked = null;
     if (!this.dead) this.camera.back();
   }
 
@@ -468,12 +480,13 @@ export class FestivalMapPage {
     this.measure(draws);
     const items = draws.map((d) => d.item);
     const you = this.selfItem();
-    this.last = layout(you ? [...items, you] : items, { ...this.size(), covers: this.boxes }, this.last, onlyPeople);
+    const view = { ...this.size(), covers: this.boxes, metersPerPx: metersPerPx(map) };
+    this.last = layout(you ? [...items, you] : items, view, this.last, onlyPeople);
     this.kinds = new Map(items.map((i) => [i.id, i.kind]));
     for (const d of draws) this.place(this.nodes.get(d.item.id)!, this.last.get(d.item.id)!);
     if (focused) this.refocus(focused);
     this.drawSelf();
-    this.keepRoom();
+    this.keepRoom(onlyPeople);
   }
 
   /** Writes first and measures later. Mixing the two costs a reflow for each mark. Returns the id that lost focus. */
@@ -651,8 +664,8 @@ export class FestivalMapPage {
     if (tall) node.style.height = `${height}px`;
   }
 
-  private keepRoom(): void {
-    if (this.up && this.lettersOn && this.last) this.ground.keepRoom(this.last, this.kinds);
+  private keepRoom(live = false): void {
+    if (this.up && this.lettersOn && this.last) this.ground.keepRoom(this.last, this.kinds, live);
   }
 
   // ---------- motion
