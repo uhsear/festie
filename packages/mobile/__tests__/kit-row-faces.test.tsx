@@ -1,0 +1,109 @@
+// What a Row, a StatusWord and a FaceStack of the phone say and do. The looks are in the stories of the web twins.
+// @ts-expect-error -- @types/react-dom is not a mobile dependency; the call below is typed by usage
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { ReactElement, ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import FaceStack from '../components/FaceStack';
+import Row from '../components/Row';
+import StatusWord from '../components/StatusWord';
+
+interface Press {
+  onPress: () => void;
+  disabled?: boolean;
+  accessibilityRole: string;
+  accessibilityState: { checked?: boolean; selected?: boolean; expanded?: boolean; disabled?: boolean };
+}
+const h = vi.hoisted(() => ({
+  presses: [] as unknown[],
+  views: [] as { accessibilityLabel?: string }[],
+  push: vi.fn(),
+}));
+vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
+  Text: ({ children }: { children?: ReactNode }) => children ?? null,
+  View: (props: { children?: ReactNode; accessibilityLabel?: string }) => {
+    h.views.push(props);
+    return props.children ?? null;
+  },
+  useWindowDimensions: () => ({ width: 390, fontScale: 1 }),
+}));
+vi.mock('react-native-reanimated', () => ({
+  default: { View: ({ children }: { children?: ReactNode }) => children ?? null },
+  Easing: { bezier: () => null },
+  useAnimatedStyle: () => ({}),
+  useSharedValue: (value: number) => ({ value }),
+  withTiming: (value: number) => value,
+}));
+vi.mock('react-native-svg', () => ({ default: ({ children }: { children?: ReactNode }) => children ?? null, Path: () => null }));
+vi.mock('expo-router', () => ({ useRouter: () => ({ push: h.push }) }));
+vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => true }));
+vi.mock('../hooks/useTokens', () => {
+  const token: object = new Proxy({}, { get: (_, key) => (key === 'lineHeight' ? 18 : token) });
+  return { makeStyles: () => () => token, typeStyle: () => ({}), useTokens: () => token };
+});
+vi.mock('../components/KitSign', () => ({ default: ({ name }: { name: string }) => `[${name}]` }));
+vi.mock('../components/Avatar', () => ({ default: () => '[face]', FaceCount: ({ children }: { children: string }) => children }));
+vi.mock('../components/AppPressable', () => ({
+  default: (props: { children: (state: { pressed: boolean }) => ReactNode }) => {
+    h.presses.push(props);
+    return props.children({ pressed: false });
+  },
+}));
+
+const draw = (node: ReactElement) => {
+  h.presses.length = 0;
+  h.views.length = 0;
+  const words: string = renderToStaticMarkup(node);
+  return { words, presses: h.presses as Press[] };
+};
+beforeEach(() => h.push.mockClear());
+
+describe('Row', () => {
+  it('opens its page and shows the arrow only then', () => {
+    const page = draw(<Row name="Offline" to="/settings/offline" />);
+    expect(page.words).toBe('Offline[chevron-right]');
+    page.presses[0]!.onPress();
+    expect(h.push).toHaveBeenCalledWith('/settings/offline');
+    expect(draw(<Row name="Ana" onPress={vi.fn()} />).words).toBe('Ana');
+    expect(draw(<Row name="Phone" />).presses).toHaveLength(0);
+  });
+
+  it('is a link with its own sign when it leaves the app', () => {
+    const web = draw(<Row name="Terms" opens="web" onPress={vi.fn()} />);
+    expect(web.words).toBe('Terms[external-link]');
+    expect(web.presses[0]!.accessibilityRole).toBe('link');
+  });
+
+  it('is a check box in the select form and says its other states', () => {
+    const select = draw(<Row name="Ana" selected onPress={vi.fn()} />).presses[0]!;
+    expect(select.accessibilityRole).toBe('checkbox');
+    expect(select.accessibilityState.checked).toBe(true);
+    expect(draw(<Row name="Dates" expanded onPress={vi.fn()} />).presses[0]!.accessibilityState.expanded).toBe(true);
+    const chosen = draw(<Row name="English" chosen onPress={vi.fn()} />);
+    expect(chosen.words).toBe('English[check]');
+    expect(chosen.presses[0]!.accessibilityState.selected).toBe(true);
+    expect(draw(<Row name="Tent" waiting />).words).toContain('Not sent yet');
+  });
+
+  it('keeps the button beside the words outside its own press area', () => {
+    const row = draw(<Row name="Ana" onPress={vi.fn()} action="Find" />);
+    expect(row.words).toBe('AnaFind');
+    expect(row.presses).toHaveLength(1);
+  });
+});
+
+describe('StatusWord', () => {
+  it('has a sign for done and failed, and none for a time', () => {
+    expect(draw(<StatusWord kind="failed">Not sent</StatusWord>).words).toBe('[circle-alert]Not sent');
+    expect(draw(<StatusWord kind="done">Sent</StatusWord>).words).toBe('[check]Sent');
+    expect(draw(<StatusWord kind="soon">In 25m</StatusWord>).words).toBe('In 25m');
+  });
+});
+
+describe('FaceStack', () => {
+  it('draws four people as two faces and +2, and speaks all four names', () => {
+    const people = ['Ana', 'Ben', 'Cem', 'Dee'].map((name) => ({ name }));
+    expect(draw(<FaceStack people={people} />).words).toBe('[face][face]+2');
+    expect(h.views.map((v) => v.accessibilityLabel)).toContain('Ana, Ben, Cem and Dee');
+  });
+});
