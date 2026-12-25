@@ -928,6 +928,7 @@ export default function SetDetailScreen() {
                 days={days}
                 timeZone={timeZone}
                 stages={stages}
+                nowMs={nowMs}
                 getPriority={getMyPick}
                 onClear={handleClashClear}
                 readOnly={readOnly}

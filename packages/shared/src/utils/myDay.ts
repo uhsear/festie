@@ -45,6 +45,8 @@ export function dayPartTitle(part: DayPart, nightLabel: string): string {
   }
 }
 
+type ClashBadge = NonNullable<ReturnType<ReturnType<typeof clashBadgeBySetId>['get']>>;
+
 export type MyDayItem =
   | {
       kind: 'set';
@@ -55,6 +57,8 @@ export type MyDayItem =
       endMs: number;
       walkFromPrev: { minutes: number; fromStageId: string } | null;
       clashLabel: string | null;
+      /** The facts behind `clashLabel`, for a row that writes its own line. */
+      clash?: ClashBadge | null;
     }
   | { kind: 'meet'; key: string; meetingPointId: string; label: string; location: string; startMs: number }
   | { kind: 'gap'; key: string; minutes: number; startMs: number };
@@ -154,6 +158,7 @@ export function buildMyDay(input: BuildMyDayInput): MyDay {
         endMs: bounds.endMs,
         walkFromPrev: null,
         clashLabel: badges.get(set.id)?.label ?? null,
+        clash: badges.get(set.id) ?? null,
       },
       part: dayPartForHour(Number(set.startTime.slice(0, 2))),
       endMs: bounds.endMs,
