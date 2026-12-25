@@ -163,7 +163,7 @@ function Picker({ existingUserIds = [], fullMessage, onPick }: PickerProps) {
                 <p className="wrap-anywhere text-sm text-text-secondary">{maskEmail(u.email)}</p>
               </div>
               {existingUserIds.includes(u.id) ? (
-                <span className="shrink-0 text-sm text-text-secondary">Already a member</span>
+                <span className="text-sm text-text-secondary">Already a member</span>
               ) : (
                 <Button
                   variant="ghost"
