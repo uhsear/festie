@@ -1,0 +1,222 @@
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { AccessibilityInfo, PanResponder, View, findNodeHandle, type HostInstance, type LayoutChangeEvent } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { MAP_NOTE } from '@festie/shared/constants/mapCopy';
+import { durationSpatial, easing, elevation } from '@festie/shared/tokens';
+import type { DockAction, MapDockModel } from '@festie/shared/utils/mapDock';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { makeStyles } from '../../hooks/useTokens';
+import { isSheetDrag, releaseClosesSheet } from '../../lib/sheetLayout';
+import PressableScale from '../PressableScale';
+import MapDockCard from './MapDockCard';
+import { MapLine, MapSlimLine, MapTiles } from './MapDockRest';
+import MapList from './MapList';
+import type { OnAct } from './MapParts';
+
+interface MapDockProps {
+  /** `buildMapDock(…)`. The dock keeps no state of its own about what is open. */
+  model: MapDockModel;
+  /** The crew that "Looking for you" goes to. */
+  crewId: string | null;
+  /** True while the round SOS button stands over the dock. Without it the last row takes the full width. */
+  sos: boolean;
+  /** From the lower edge of the header to the lower edge of the dock. */
+  room: number;
+  /** Space that a tab bar takes under the dock. */
+  bottomInset: number;
+  onAct: OnAct;
+  /** The X, "Show less" or a swipe down: back to the resting dock. */
+  onClose: () => void;
+  /** The height the dock moves to, once per change. Locate, the notes and the map's free part follow it. */
+  onHeight: (height: number) => void;
+}
+
+/** A side panel with less room than this stays folded, so a phone on its side still shows the map. */
+const PANEL_LIST_ROOM = 480;
+/** The least height of a card, so its title and last row always fit. */
+const CARD_MIN = 230;
+
+/**
+ * The one dock of the festival map: tiles and one line at rest, or a card, "Your crew" or the list. It draws the shared
+ * model and reports taps; the owner of the map holds all state. On a wide screen it is a panel at the left.
+ */
+export default function MapDock({ model, crewId, sos, room, bottomInset, onAct, onClose, onHeight }: MapDockProps) {
+  const s = useStyles();
+  const { shape, view, line, sections } = model;
+  const panel = shape.form === 'panel';
+  const compact = shape.form === 'compact';
+  const besideSos = sos && !panel;
+  const card = model.card ?? model.crew;
+  const always = panel && room >= PANEL_LIST_ROOM;
+  const list = !card && (always || view.kind === 'list');
+
+  const { onLayout, heightStyle } = useDockHeight(onHeight);
+  const { act, handle } = useFocusReturn(card?.key ?? null, onAct);
+  const open = () => onAct({ do: 'view', view: { kind: 'list' } });
+  const swipe = useSwipe({ up: list ? undefined : open, down: card || list ? onClose : undefined });
+
+  // At large text the title and the last row alone fill half a small phone, so the card takes more of the map.
+  const maxCard = panel ? room * 0.92 : Math.max(CARD_MIN, room * (shape.large ? 0.8 : 0.54));
+  const maxHeight = card ? Math.min(maxCard, room) : list ? room - 24 : undefined;
+  const tiles = <MapTiles tiles={model.tiles} besideSos={besideSos && compact && !list} onAct={act} />;
+  const lastLine = compact ? (
+    <MapSlimLine line={line} besideSos={besideSos} last onAct={act} />
+  ) : (
+    <MapLine line={line} besideSos={besideSos} onAct={act} />
+  );
+
+  return (
+    <Animated.View
+      testID="map-dock"
+      style={[s.dock, panel ? [s.panel, { width: shape.panelWidth ?? undefined }] : s.wide, { bottom: bottomInset + (panel ? 12 : 0) }, heightStyle]}
+      onAccessibilityEscape={card || list ? onClose : undefined}
+    >
+      <View style={s.clip}>
+        <View style={[s.inside, always && s.insideNoHandle, { maxHeight }]} onLayout={onLayout} {...swipe}>
+          {card ? (
+            <MapDockCard
+              card={card}
+              crew={!model.card}
+              names={new Map(model.marks.friends.map((f) => [f.id, f.name]))}
+              crewId={crewId}
+              sos={besideSos}
+              onAct={act}
+              onClose={onClose}
+            />
+          ) : list ? (
+            // The list has a row for every tile. With two rows of tiles, or only two tiles, it starts at once.
+            <MapList sections={sections} tiles={shape.large || model.tiles.length < 3 ? null : tiles} onAct={act}>
+              {lastLine}
+            </MapList>
+          ) : (
+            <>
+              {compact ? <MapSlimLine line={line} besideSos={besideSos} onAct={act} /> : null}
+              {tiles}
+              {compact ? null : lastLine}
+            </>
+          )}
+        </View>
+        {always ? null : (
+          <PressableScale
+            ref={handle}
+            style={s.handle}
+            onPress={list ? onClose : open}
+            accessibilityRole="button"
+            accessibilityLabel={list ? MAP_NOTE.showLess : MAP_NOTE.openList}
+            accessibilityState={{ expanded: list }}
+          >
+            <View style={s.grip} />
+          </PressableScale>
+        )}
+      </View>
+    </Animated.View>
+  );
+}
+
+/** The new words are there at once, held at the lower edge. Only the height eases, so two texts never lie on each other. */
+function useDockHeight(onHeight: (height: number) => void) {
+  const reduceMotion = useReduceMotion();
+  const height = useSharedValue(0);
+  const last = useRef(0);
+  const onLayout = (event: LayoutChangeEvent) => {
+    const next = Math.round(event.nativeEvent.layout.height) + 2 * BORDER;
+    if (next === last.current) return;
+    const still = reduceMotion || last.current === 0;
+    last.current = next;
+    height.set(still ? next : withTiming(next, { duration: durationSpatial.med, easing: Easing.bezier(...easing.out.bezier) }));
+    onHeight(next);
+  };
+  const heightStyle = useAnimatedStyle(() => ({ height: height.get() }));
+  return { onLayout, heightStyle };
+}
+
+/** A card that a tap in the dock opened gives a screen reader's focus back to the dock. The map does it for its marks. */
+function useFocusReturn(cardKey: string | null, onAct: OnAct) {
+  const handle = useRef<HostInstance>(null);
+  const opened = useRef(false);
+  const act = (action: DockAction) => {
+    if (action.do === 'view') opened.current = true;
+    onAct(action);
+  };
+  useEffect(() => {
+    if (cardKey || !opened.current) return;
+    opened.current = false;
+    const node = handle.current && findNodeHandle(handle.current);
+    if (node) AccessibilityInfo.setAccessibilityFocus(node);
+  }, [cardKey]);
+  return { act, handle };
+}
+
+/** Swipes on the dock do what the handle does. A list or a card body that can scroll keeps its own swipes. */
+function useSwipe({ up, down }: { up?: () => void; down?: () => void }) {
+  const [release, setRelease] = useState<{ dy: number; vy: number } | null>(null);
+  // Made once, so a new render cannot drop a swipe. It only records the release.
+  const [pan] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => isSheetDrag(g.dx, Math.abs(g.dy)),
+      onPanResponderRelease: (_, g) => setRelease({ dy: g.dy, vy: g.vy }),
+    }),
+  );
+  const settle = useEffectEvent(({ dy, vy }: { dy: number; vy: number }) => {
+    if (releaseClosesSheet(dy, vy)) down?.();
+    else if (releaseClosesSheet(-dy, -vy)) up?.();
+  });
+  useEffect(() => {
+    if (release) settle(release);
+  }, [release]);
+  return pan.panHandlers;
+}
+
+const BORDER = 1;
+
+const useStyles = makeStyles((t) => ({
+  dock: {
+    position: 'absolute',
+    borderRadius: t.radii.lg,
+    borderWidth: BORDER,
+    borderColor: t.colors.border.edge,
+    backgroundColor: t.colors.bg.card,
+    ...elevation.high,
+  },
+  wide: {
+    left: t.spacing[2],
+    right: t.spacing[2],
+  },
+  panel: {
+    left: t.spacing[3],
+  },
+  // Apart from the dock, because a view that clips has no shadow on iOS.
+  clip: {
+    flex: 1,
+    overflow: 'hidden',
+    borderRadius: t.radii.lg - BORDER,
+  },
+  inside: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: 18,
+    paddingHorizontal: t.spacing[2],
+    paddingBottom: t.spacing[2],
+  },
+  insideNoHandle: {
+    paddingTop: 10,
+  },
+  handle: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  grip: {
+    width: 36,
+    height: 4,
+    borderRadius: t.radii.pill,
+    backgroundColor: t.colors.text.muted,
+    opacity: 0.6,
+  },
+}));
