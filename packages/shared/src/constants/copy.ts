@@ -1,5 +1,4 @@
 import type { FestivalStatus } from '../utils/festivalTime';
-import { settleUpLine } from '../utils/money';
 
 /** Neutral icon keys for named concepts; web maps them to Lucide, mobile to Ionicons. */
 export type ConceptIconKey =
@@ -219,10 +218,6 @@ export const COPY = {
 export const FESTIVAL_STATUS_LABEL: Record<FestivalStatus, string> = {
   upcoming: 'Upcoming', ongoing: 'Happening now', past: 'Past',
 };
-
-/** Standing line for the wrap-up card: the balance once known, otherwise a neutral line. */
-export const wrapUpBalanceLine = (balance: number | null, failed: boolean): string =>
-  balance !== null ? settleUpLine(balance) : failed ? COPY.wrapUp.failed : COPY.wrapUp.checking;
 
 export const signInTo = (what: string): string => `Sign in to ${what}.`;
 export const clashCount = (n: number): string => (n === 1 ? COPY.clash.one : `${n} schedule clashes`);

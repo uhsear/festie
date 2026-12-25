@@ -68,7 +68,7 @@ import {
   SaveReminderRequest,
 } from '../types';
 
-import { PRIORITY_WEIGHT } from '../utils/crewNudges';
+import { PRIORITY_WEIGHT } from '../utils/priorityOrder';
 import { logicalDayIndexAt } from '../utils/dayOf';
 import {
   guestInterestIdsToMerge,
@@ -78,7 +78,7 @@ import {
 } from '../utils/guestPicks';
 import { lineupDays } from '../utils/lineup';
 import { coverLineup } from '../utils/lineupCover';
-import { writeOutcomeOf, type WriteOutcome } from '../utils/crewWrites';
+import { writeOutcomeOf, type WriteOutcome } from '../utils/writeOutcome';
 import { resolveFestivalTimeZone } from '../utils/festivalTime';
 import { checkedDayLabel } from '../utils/scheduleFormat';
 import { useFestivalUIStore } from './festivalUIStore';

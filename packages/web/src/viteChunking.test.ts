@@ -33,6 +33,41 @@ describe('web chunking config', () => {
     expect(bare.filter((line) => !/zodJitless|\.css$/.test(line))).toEqual([]);
   });
 
+  // A shared module that first-load code uses at all goes into festie-shared whole, with everything it imports. These files
+  // need a few lines of a large module, so the lines live in a small one. The large one re-exports them: import them by path
+  // from the small one, because a barrel import can also split the entry into more first-load files.
+  it('keeps the large crew, money and rating modules out of the first-load files', () => {
+    const small = ['utils/crewCopy', 'utils/writeOutcome', 'utils/crewNotices', 'utils/priorityOrder', 'services/ratingsMemory'];
+    const large = /\/(crewManage|crewWrites|crewActivity|crewNudges|polls|money|paymentLinks|ratings)$/;
+    const read = (file: string) => readFileSync(file, 'utf8');
+    const moved = small.flatMap((m) =>
+      [...read(path.join(sharedSrc, `${m}.ts`)).matchAll(/^export (?:const|let|function|type|interface) (\w+)/gm)].map((e) => e[1]!),
+    );
+    expect(moved).toEqual(expect.arrayContaining(['crewCopy', 'writeOutcomeOf', 'crewNoticeText', 'PRIORITY_WEIGHT', 'clearRatingsCache']));
+    const firstLoad = [
+      ...[
+        ...small,
+        'stores/crewStore',
+        'stores/festivalDataStore',
+        'hooks/useRevocationRealtime',
+        'utils/meetingPointEdit',
+        'utils/crewPlan',
+        'utils/discover',
+      ].map((m) => path.join(sharedSrc, `${m}.ts`)),
+      path.resolve(__dirname, 'lib/toastContext.tsx'),
+      path.resolve(__dirname, 'components/features/OfflineBanner.tsx'),
+    ];
+    const wrong: string[] = [];
+    for (const file of firstLoad) {
+      for (const [, names, from] of read(file).matchAll(/^(?:import|export) (?!type )([^;]*?) from '([^']+)'/gm)) {
+        const viaLarge = large.test(from!);
+        const viaBarrel = !small.some((m) => path.basename(m) === path.basename(from!)) && moved.some((n) => new RegExp(`\\b${n}\\b`).test(names!));
+        if (viaLarge || viaBarrel) wrong.push(`${path.basename(file)}: ${names} from ${from}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it('leaves server-owned paths to the network, including the Discord bot links', () => {
     for (const p of ['/discord/signin', '/discord/link', '/f/some-fest', '/s/abc', '/join/CODE', '/festival/f1']) {
       expect(NAVIGATE_FALLBACK_DENYLIST.some((re) => re.test(p)), p).toBe(true);

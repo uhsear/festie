@@ -1,9 +1,12 @@
 import { api } from './api';
 import { readQueueRaw } from './offlineQueue';
 import { getOfflineQueue } from './offlineQueueRegistry';
+import { cache, mine, type MyRating } from './ratingsMemory';
 import { useUIStore } from '../stores/uiStore';
 import type { CrewWrapResponse } from '../types/crewWrap';
 import type { LifetimeResponse, WrapResponse } from '../types/wrap';
+
+export { clearRatingsCache } from './ratingsMemory';
 
 export interface CrowdRating { avg: number; count: number }
 export interface CrewRating { userId: string; username: string; rating: number }
@@ -13,13 +16,6 @@ const MAX_PAGES = 20;
 const PAGE_LIMIT = 100;
 
 interface RatingsPage<T> { ratings: T[]; nextCursor: string | null }
-
-const cache = new Map<string, { at: number; promise: Promise<unknown> }>();
-
-export function clearRatingsCache(): void {
-  cache.clear();
-  mine = noRatings();
-}
 
 async function fetchAllPages<T>(basePath: string): Promise<T[]> {
   const items: T[] = [];
@@ -70,18 +66,8 @@ export function fetchCrewRatings(crewId: string, festivalId: string): Promise<Ma
 
 interface FestivalRating { setId: string; rating: number; note?: string | null }
 
-/** Your rating of one set; a null rating is a cleared or missing one. */
-interface MyRating { rating: number | null; note?: string | null; festivalId?: string }
-
 const CLEARED: MyRating = { rating: null, note: '' };
 
-/**
- * Your ratings by set id, for the phone, which has no query cache. `saved` is what the server holds, `unsent` a write
- * that was queued, `savedAt` the write count when a write reached `saved`. Sign-out swaps the object, so a call still on
- * its way then writes to the old one.
- */
-const noRatings = () => ({ saved: new Map<string, MyRating>(), unsent: new Map<string, MyRating>(), savedAt: new Map<string, number>() });
-let mine = noRatings();
 let writes = 0;
 
 function saveWrite({ saved, unsent, savedAt }: typeof mine, setId: string, write: MyRating): void {

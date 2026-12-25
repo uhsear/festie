@@ -1,7 +1,7 @@
 import { COPY, meetingPointEditedBy, meetingPointEditedNoName } from '../constants/copy';
 import type { CrewMeetingPoint, UpdateCrewMeetingPointRequest } from '../types/domain';
-import { mergeMeetingPointEdit } from './crewWrites';
 import { meetingTimeDisplay } from './meetingTime';
+import { mergeMeetingPointEdit } from './writeOutcome';
 
 /**
  * The row to show while an edit waits in the offline queue. A time or repeat change also moves `expires_at`,

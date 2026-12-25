@@ -7,6 +7,8 @@
  * weight; these decide the text.
  */
 
+import { COPY } from '../constants/copy';
+
 /** Below this magnitude a balance is treated as exactly zero (rounding noise). */
 export const ZERO_EPSILON = 0.01;
 
@@ -45,6 +47,10 @@ export function settleUpLine(balance: number): string {
   if (balance > ZERO_EPSILON) return `You're owed ${formatAmount(balance)}`;
   return "You're all settled up";
 }
+
+/** Standing line for the wrap-up card: the balance once known, otherwise a neutral line. */
+export const wrapUpBalanceLine = (balance: number | null, failed: boolean): string =>
+  balance !== null ? settleUpLine(balance) : failed ? COPY.wrapUp.failed : COPY.wrapUp.checking;
 
 /**
  * Bare currency string for a (non-signed) amount: "$X.XX". Coerces string|number
