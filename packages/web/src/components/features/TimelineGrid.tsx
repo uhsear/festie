@@ -104,8 +104,9 @@ const TimelineStaticLayer = React.memo(function TimelineStaticLayerImpl({
             aria-hidden="true"
             className={cn(
               'sticky left-0',
-              // 52px gutter on a phone: px-2.5 leaves only 31px of text room, too tight for "21:00".
-              'px-1 py-1 sm:px-2.5',
+              // 52px gutter on a phone: 10px a side leaves only 31px of text room, too tight for "21:00".
+              // Fixed px on wide screens: a rem padding doubles with large text and pushes the hour off the left edge.
+              'px-1 py-1 sm:px-[10px]',
               'text-[length:var(--font-size-12)] font-semibold text-[var(--color-text-muted)]',
               'bg-[var(--color-bg-primary)]',
               'border-r border-r-[var(--color-border)]',

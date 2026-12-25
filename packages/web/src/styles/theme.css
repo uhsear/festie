@@ -213,7 +213,7 @@
   }
   @media (min-width: 1440px) {
     &::before {
-      left: -60px;
+      left: min(-60px, -2.6rem);
     }
   }
 }
