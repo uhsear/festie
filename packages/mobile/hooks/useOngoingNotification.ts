@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as Sentry from '@sentry/react-native';
-import { useFestivalDataStore, useCrewStore } from '@festie/shared/stores';
+import { useAuthStore, useFestivalDataStore, useCrewStore } from '@festie/shared/stores';
 import {
   artistDisplayName,
   buildOngoingNotificationModel,
   getSetTimeBounds,
   resolveFestivalTimeZone,
+  stageMark,
   type OngoingSetInput,
 } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
@@ -96,6 +97,8 @@ export function useOngoingNotification(enabled: boolean = true): void {
   const meetingPointsSyncedAt = useCrewStore((s) => s._cachedAt);
   // Not useFestival(): it follows the search text and filters, and this hook re-renders the whole app shell.
   const stages = useFestivalDataStore((s) => s.stages);
+  // False until the session check ends, so a start never asks a signed-in person to sign in.
+  const signedOut = useAuthStore((s) => s.sessionChecked && !s.user);
 
   const picks = currentProfile?.picks;
   const b2bSeparator = currentFestival?.b2bSeparator;
@@ -106,7 +109,7 @@ export function useOngoingNotification(enabled: boolean = true): void {
   // (Live Activity) while enabled. Without this tick on iOS, the model never
   // recomputes and the Live Activity freezes on the initial state.
   const [now, setNow] = useState(() => Date.now());
-  // What the platform surface last got: title, body and iOS endsAt, or 'off'. The effects below call
+  // What the platform surface last got: title, body, iOS stage colour and endsAt, or 'off'. The effects below call
   // native code only when it changes. Undefined after a relaunch, so the first run still clears a stale card.
   const lastShownRef = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -136,10 +139,13 @@ export function useOngoingNotification(enabled: boolean = true): void {
     const out: OngoingSetInput[] = [];
     for (const s of sets) {
       if (!picks[s.id]) continue;
+      const stage = stages.find((st) => st.id === s.stageId);
       out.push({
         set: s,
         name: artistDisplayName(s, b2bSeparator),
-        stageName: stages.find((stage) => stage.id === s.stageId)?.name ?? null,
+        stageName: stage?.name ?? null,
+        // The card is black in both themes, so a dark stage colour is lifted until its rail shows. No colour gives the neutral one.
+        stageColor: stageMark(stage?.color ?? '', 'dark'),
       });
     }
     return out;
@@ -216,24 +222,25 @@ export function useOngoingNotification(enabled: boolean = true): void {
           }
         }
       }
-      const signature = JSON.stringify([model.title, model.body, endsAt]);
+      const signature = JSON.stringify([model.title, model.body, model.stageColor, endsAt]);
       if (signature === lastShownRef.current) return;
       lastShownRef.current = signature;
-      startOrUpdateLiveActivity({ title: model.title, body: model.body, endsAt });
+      startOrUpdateLiveActivity({ ...model, endsAt });
       // Home-screen widget: push the same model snapshot so the WidgetKit
       // timeline reflects the current set without waiting for a background
       // refresh. Widget failures remain isolated from the main app.
-      updateWidgetSnapshot({ title: model.title, body: model.body, endsAt });
+      updateWidgetSnapshot({ ...model, endsAt });
     } else {
-      if (lastShownRef.current === 'off') return;
-      lastShownRef.current = 'off';
+      const off = signedOut ? 'off, signed out' : 'off';
+      if (lastShownRef.current === off) return;
+      lastShownRef.current = off;
       endLiveActivity();
       // Covers festival end, logout, and account switch: model.active/currentFestival
       // goes falsy while this effect is still mounted, so the stale "Now: X" snapshot
       // must be cleared here too, not just on unmount.
-      clearWidgetSnapshot();
+      clearWidgetSnapshot(signedOut);
     }
-  }, [enabled, currentFestival, model, sets, days, timeZone]);
+  }, [enabled, currentFestival, model, sets, days, timeZone, signedOut]);
 
   // Final cleanup: when the app root unmounts, tear
   // down the sticky notification / Live Activity so it can't linger with stale data.

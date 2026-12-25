@@ -1,54 +1,59 @@
-import { HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { HStack, Image, RoundedRectangle, Text, VStack } from '@expo/ui/swift-ui';
 import {
+  accessibilityElement,
+  accessibilityHidden,
+  accessibilityLabel,
   activityBackgroundTint,
   containerBackground,
+  fixedSize,
   font,
   foregroundStyle,
+  frame,
+  layoutPriority,
   lineLimit,
   monospacedDigit,
+  multilineTextAlignment,
   opacity,
   padding,
   preferredColorScheme,
 } from '@expo/ui/swift-ui/modifiers';
+import type { OngoingCard } from '@festie/shared/utils';
 import { createLiveActivity, createWidget, type LiveActivityEnvironment, type WidgetEnvironment } from 'expo-widgets';
 
 /**
  * Festie "Now & Next" iOS Live Activity + Home-Screen Widget (expo-widgets).
  *
  * Both surfaces present the same on-device model that powers the Android ongoing
- * notification (`buildOngoingNotificationModel` -> { title, body }).
+ * notification (`buildOngoingNotificationModel`), as single fields (`OngoingCard`).
  *
  * Live Activity: Lock Screen banner + Dynamic Island, driven from JS via
  * lib/liveActivity.ts (start/update/end).
  *
- * Home-screen widget: systemSmall (2x2) and systemMedium (4x2) layouts compiled
- * to SwiftUI by expo-widgets at build time. Timeline is kept current by
- * hooks/useOngoingNotification.ts calling lib/liveActivity.ts updateWidgetSnapshot()
- * whenever the model changes, the same rhythm as the Live Activity update.
+ * Home-screen widget: systemSmall (2x2) and systemMedium (4x2). Timeline is kept
+ * current by hooks/useOngoingNotification.ts calling lib/liveActivity.ts
+ * updateWidgetSnapshot() whenever the model changes, the same rhythm as the Live
+ * Activity update.
  *
  * Only builds made with FESTIE_LIVE_ACTIVITY=1 carry the extension (app.config.js);
- * lib/liveActivity.ios.ts loads this file only for those builds.
+ * lib/liveActivity.ios.ts loads this file only for those builds. Loading it hands both
+ * layouts to the extension as text, so an OTA changes them on such a build.
  *
- * Design (DP-69): one lead object per state, as on the in-app Now & Next surface.
- * Now: the set name leads, marked by a live-green dot and the word NOW (shape plus
- * word, never colour alone). Next: the native countdown timer leads and the set name
- * follows. Ground is black with white text in both system schemes (Stage). The only
- * accent is the live token; coral stays reserved for danger/SOS.
+ * Design: a label that says what the card means, the timer when the set is still to
+ * come, then the set with its stage rail. Now is marked by a live-green dot and the
+ * word (shape plus word, never colour alone). Ground is black with white text in both
+ * system schemes (Stage); coral stays reserved for danger/SOS. Text sizes are fixed,
+ * because iOS cuts a banner above 160 pt and a tile never grows.
  *
  * Isolated runtime: 'widget' functions cannot read module scope or the app theme, so
- * each keeps the one mirrored token value (colors.live.text) and parses the title
- * itself. nowNextWidget.test.ts keeps the value in step with the token. The widget extension
- * does not bundle Clash Display (expo-widgets has no font option), so the set name
- * uses the bold system face until it does.
+ * each keeps the one mirrored token value (colors.live.text) and builds its own parts.
+ * nowNextWidget.test.ts keeps the value in step with the token. The widget extension
+ * does not bundle Clash Display (expo-widgets has no font option), so all text uses the
+ * system face, and the FESTIE name does not appear in it.
  */
-type NowNextProps = {
-  /** e.g. "Now: Artist", "Next: Artist in 25m" or "Next: Artist, starting now". */
-  title: string;
-  /** e.g. "Main Stage · until 9:45" or "Main Stage · 9:45". */
-  subtitle: string;
+interface NowNextProps extends OngoingCard {
   /** ISO target time rendered by SwiftUI as a native, live-updating timer. */
   endsAt?: string | null;
-};
+}
 
 const NowNextActivity = (props: NowNextProps, _environment: LiveActivityEnvironment) => {
   'widget';
@@ -56,65 +61,117 @@ const NowNextActivity = (props: NowNextProps, _environment: LiveActivityEnvironm
   // Widget-marked functions run in an isolated runtime and cannot reference
   // module-scope values. Keep the mirrored token (colors.live.text) inside the function.
   const live = '#39ff14';
-  const timer = props.endsAt ? new Date(props.endsAt) : null;
-  // Title is "Now: Name", "Next: Name in 25m" or "Next: Name, starting now"; the native timer replaces the countdown text.
-  const sep = props.title.indexOf(': ');
-  const label = sep > 0 ? props.title.slice(0, sep) : '';
-  const rest = sep > 0 ? props.title.slice(sep + 2) : props.title;
-  const inAt = rest.lastIndexOf(' in ');
   const startingNow = ', starting now';
-  const name =
-    label === 'Next' && rest.endsWith(startingNow)
-      ? rest.slice(0, -startingNow.length)
-      : label === 'Next' && inAt > 0
-        ? rest.slice(0, inAt)
-        : rest;
-  const isNow = label === 'Now';
-  const countdownLeads = label === 'Next' && timer !== null;
-  const dim = [opacity(0.7)];
-  const glyph = isNow ? 'circle.fill' : 'music.note';
+  const isNow = props.kind === 'now';
+  const isNext = props.kind === 'next';
+  const endsAt = props.endsAt ? new Date(props.endsAt) : null;
+  // A native timer counts up after its target, so a set in its last minute has the words and no timer.
+  const startsNow = isNext && endsAt !== null && endsAt.getTime() - Date.now() < 60_000;
+  const timer = startsNow ? null : endsAt;
+  const label = isNow ? 'Now' : startsNow ? `Next${startingNow}` : timer ? 'Next, starts in' : 'Next';
+  const quiet = opacity(0.8);
+
+  const dot = <Image systemName="circle.fill" size={8} color={live} modifiers={[accessibilityHidden()]} />;
+  const labelRow = isNow ? (
+    <HStack spacing={6}>
+      {dot}
+      <Text modifiers={[font({ weight: 'semibold', size: 12 }), foregroundStyle(live)]}>{label}</Text>
+    </HStack>
+  ) : isNext ? (
+    <Text modifiers={[font({ weight: 'semibold', size: 12 }), quiet]}>{label}</Text>
+  ) : null;
+
+  const card = (nameSize: number) => (
+    <HStack spacing={8} modifiers={[fixedSize({ horizontal: false, vertical: true })]}>
+      {props.stageColor ? (
+        <RoundedRectangle cornerRadius={2} modifiers={[foregroundStyle(props.stageColor), frame({ width: 4 })]} />
+      ) : null}
+      <VStack alignment="leading" spacing={1}>
+        <Text modifiers={[font({ weight: 'semibold', size: nameSize }), lineLimit(isNext && timer ? 1 : 2)]}>{props.name}</Text>
+        {props.time ? (
+          // Two texts, so a long stage name is cut and the time never is.
+          <HStack spacing={0}>
+            {props.stage ? <Text modifiers={[font({ size: 13 }), lineLimit(1), quiet]}>{props.stage}</Text> : null}
+            <Text modifiers={[font({ size: 13 }), lineLimit(1), layoutPriority(1), quiet]}>
+              {props.stage ? `, ${props.time}` : props.time}
+            </Text>
+          </HStack>
+        ) : null}
+        {props.note ? (
+          <Text modifiers={[font({ size: 13 }), lineLimit(props.time ? 1 : 3), quiet]}>{props.note}</Text>
+        ) : null}
+      </VStack>
+    </HStack>
+  );
+
+  // The island has no room for words, so its bar says them. Where the timer stands beside it, VoiceOver
+  // reads the running time from the timer itself: a number in the label would soon be old.
+  const mark = (spoken: string) =>
+    props.stageColor ? (
+      <HStack spacing={5} modifiers={[accessibilityElement('ignore'), accessibilityLabel(spoken)]}>
+        {isNow ? dot : null}
+        <RoundedRectangle
+          cornerRadius={2}
+          modifiers={[foregroundStyle(props.stageColor), frame({ width: 4, height: 18 })]}
+        />
+      </HStack>
+    ) : (
+      <Image systemName="checkmark" size={14} modifiers={[accessibilityLabel(props.name)]} />
+    );
+  const state = isNow ? 'Now' : 'Next';
 
   return {
-    // Lock Screen / banner: one lead object, then a quiet detail line.
+    // Lock Screen / banner.
     banner: (
-      <VStack modifiers={[padding({ all: 14 }), activityBackgroundTint('black'), preferredColorScheme('dark')]}>
-        {isNow ? (
-          <HStack>
-            <Image systemName="circle.fill" color={live} />
-            <Text modifiers={[font({ weight: 'bold', size: 12 }), foregroundStyle(live), padding({ leading: 6 })]}>
-              NOW
-            </Text>
-            <Spacer />
-          </HStack>
-        ) : (
-          <Text modifiers={[font({ weight: 'bold', size: 12 }), ...dim]}>{label ? label.toUpperCase() : 'FESTIE'}</Text>
-        )}
-        {countdownLeads && timer ? (
-          <Text date={timer} dateStyle="timer" modifiers={[font({ weight: 'bold', size: 30 }), monospacedDigit()]} />
+      <VStack
+        alignment="leading"
+        spacing={4}
+        modifiers={[
+          frame({ maxWidth: Infinity, alignment: 'leading' }),
+          padding({ all: 14 }),
+          activityBackgroundTint('black'),
+          preferredColorScheme('dark'),
+        ]}
+      >
+        {labelRow}
+        {isNext && timer ? (
+          <Text date={timer} dateStyle="timer" modifiers={[font({ weight: 'bold', size: 32 }), monospacedDigit()]} />
         ) : null}
-        <Text modifiers={[font({ weight: 'bold', size: countdownLeads ? 16 : 22 }), lineLimit(2)]}>{name}</Text>
-        <Text modifiers={[font({ size: 13 }), lineLimit(2), ...dim]}>{props.subtitle}</Text>
+        {card(isNow ? 20 : 17)}
       </VStack>
     ),
     // Dynamic Island: compact, minimal, expanded.
-    compactLeading: <Image systemName={glyph} color={isNow ? live : undefined} />,
+    compactLeading: mark(
+      `${state}, ${props.name}${startsNow ? startingNow : !timer ? '' : isNow ? ', ends in' : ', starts in'}`,
+    ),
     compactTrailing: timer ? (
-      <Text date={timer} dateStyle="timer" modifiers={[font({ size: 12 }), monospacedDigit()]} />
-    ) : (
-      <Text modifiers={[font({ size: 12 })]}>Festie</Text>
-    ),
-    minimal: <Image systemName={glyph} color={isNow ? live : undefined} />,
-    expandedLeading: <Image systemName={glyph} color={isNow ? live : undefined} modifiers={[padding({ all: 8 })]} />,
-    expandedTrailing: (
-      <VStack modifiers={[padding({ all: 8 })]}>
-        {timer ? (
-          <Text date={timer} dateStyle="timer" modifiers={[font({ weight: 'bold', size: 15 }), monospacedDigit()]} />
-        ) : null}
-        <Text modifiers={[font({ size: 12 }), lineLimit(2), ...dim]}>{props.subtitle}</Text>
+      // A timer takes all the width it can get, which would stretch the island.
+      <Text
+        date={timer}
+        dateStyle="timer"
+        modifiers={[
+          font({ weight: 'semibold', size: 15 }),
+          monospacedDigit(),
+          multilineTextAlignment('trailing'),
+          frame({ maxWidth: 60, alignment: 'trailing' }),
+        ]}
+      />
+    ) : props.time ? (
+      <Text modifiers={[font({ weight: 'semibold', size: 15 }), monospacedDigit()]}>{props.time}</Text>
+    ) : null,
+    minimal: mark(`${state}, ${props.name}, ${props.time}`),
+    expandedLeading: labelRow,
+    expandedTrailing: timer ? (
+      <Text
+        date={timer}
+        dateStyle="timer"
+        modifiers={[font({ weight: 'bold', size: 17 }), monospacedDigit(), multilineTextAlignment('trailing')]}
+      />
+    ) : null,
+    expandedBottom: (
+      <VStack alignment="leading" modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}>
+        {card(17)}
       </VStack>
-    ),
-    expandedCenter: (
-      <Text modifiers={[font({ weight: 'bold', size: 17 }), lineLimit(2), padding({ all: 8 })]}>{name}</Text>
     ),
   };
 };
@@ -125,60 +182,95 @@ export default NowNextActivityFactory;
 // ---------------------------------------------------------------------------
 // Home-screen widget layout (systemSmall + systemMedium).
 //
-// Uses the same NowNextProps shape as the Live Activity so a single
-// updateSnapshot({ title, subtitle, endsAt }) call from lib/liveActivity.ios.ts
-// keeps both surfaces in sync. This home-screen widget name matches app.config.js;
-// the Live Activity uses its own runtime-only name above.
+// Uses the same NowNextProps shape as the Live Activity so a single content
+// object from lib/liveActivity.ios.ts keeps both surfaces in sync. This
+// home-screen widget name matches app.config.js; the Live Activity uses its own
+// runtime-only name above.
 // ---------------------------------------------------------------------------
 
 const NowNextWidget = (props: NowNextProps, env: WidgetEnvironment) => {
   'widget';
 
   const live = '#39ff14';
-  const isSmall = env.widgetFamily === 'systemSmall';
-  const timer = props.endsAt ? new Date(props.endsAt) : null;
-  const sep = props.title.indexOf(': ');
-  const label = sep > 0 ? props.title.slice(0, sep) : '';
-  const rest = sep > 0 ? props.title.slice(sep + 2) : props.title;
-  const inAt = rest.lastIndexOf(' in ');
   const startingNow = ', starting now';
-  const name =
-    label === 'Next' && rest.endsWith(startingNow)
-      ? rest.slice(0, -startingNow.length)
-      : label === 'Next' && inAt > 0
-        ? rest.slice(0, inAt)
-        : rest;
-  const isNow = label === 'Now';
-  const countdownLeads = label === 'Next' && timer !== null;
-  const dim = [opacity(0.7)];
+  const isSmall = env.widgetFamily === 'systemSmall';
+  const isNow = props.kind === 'now';
+  const isNext = props.kind === 'next';
+  const endsAt = props.endsAt ? new Date(props.endsAt) : null;
+  const startsNow = isNext && endsAt !== null && endsAt.getTime() - Date.now() < 60_000;
+  const timer = isNext && !startsNow ? endsAt : null;
+  const quiet = opacity(0.8);
+  // The meeting point needs the wide tile; what to do next always shows.
+  const note = props.time && isSmall ? '' : props.note;
 
-  // Stage ground in both system schemes; one lead object, then the detail line.
   return (
-    <VStack modifiers={[padding({ all: 14 }), containerBackground('black', 'widget'), preferredColorScheme('dark')]}>
+    <VStack
+      alignment="leading"
+      spacing={4}
+      modifiers={[
+        frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'topLeading' }),
+        // iOS 17 and later already add margins of their own.
+        padding({ all: env.widgetContentMargins ? 0 : 14 }),
+        containerBackground('black', 'widget'),
+        preferredColorScheme('dark'),
+      ]}
+    >
       {isNow ? (
-        <HStack>
-          <Image systemName="circle.fill" color={live} />
-          <Text modifiers={[font({ weight: 'bold', size: 12 }), foregroundStyle(live), padding({ leading: 6 })]}>
-            NOW
-          </Text>
-          <Spacer />
+        <HStack spacing={6}>
+          <Image systemName="circle.fill" size={8} color={live} modifiers={[accessibilityHidden()]} />
+          <Text modifiers={[font({ weight: 'semibold', size: 12 }), foregroundStyle(live)]}>Now</Text>
         </HStack>
-      ) : (
-        <Text modifiers={[font({ weight: 'bold', size: 12 }), ...dim]}>{label ? label.toUpperCase() : 'FESTIE'}</Text>
-      )}
-      {countdownLeads && timer ? (
+      ) : isNext ? (
+        <Text modifiers={[font({ weight: 'semibold', size: 12 }), quiet]}>
+          {startsNow ? `Next${startingNow}` : timer ? 'Next, starts in' : 'Next'}
+        </Text>
+      ) : null}
+      {timer ? (
         <Text
           date={timer}
           dateStyle="timer"
-          modifiers={[font({ weight: 'bold', size: isSmall ? 26 : 32 }), monospacedDigit()]}
+          modifiers={[font({ weight: 'bold', size: isSmall ? 27 : 32 }), monospacedDigit()]}
         />
       ) : null}
-      <Text modifiers={[font({ weight: 'bold', size: countdownLeads ? 15 : isSmall ? 18 : 22 }), lineLimit(2)]}>
-        {name}
-      </Text>
-      <Text modifiers={[font({ size: isSmall ? 11 : 13 }), lineLimit(isSmall ? 2 : 3), ...dim]}>{props.subtitle}</Text>
+      <HStack spacing={8} modifiers={[fixedSize({ horizontal: false, vertical: true })]}>
+        {props.stageColor ? (
+          <RoundedRectangle cornerRadius={2} modifiers={[foregroundStyle(props.stageColor), frame({ width: 4 })]} />
+        ) : null}
+        <VStack alignment="leading" spacing={1}>
+          <Text
+            modifiers={[font({ weight: 'semibold', size: isNow && !isSmall ? 20 : 17 }), lineLimit(timer ? 1 : isSmall ? 3 : 2)]}
+          >
+            {props.name}
+          </Text>
+          {isSmall ? (
+            // A small tile has no room for both on one line.
+            <VStack alignment="leading" spacing={1}>
+              {props.stage ? <Text modifiers={[font({ size: 13 }), lineLimit(1), quiet]}>{props.stage}</Text> : null}
+              {props.time ? <Text modifiers={[font({ size: 13 }), lineLimit(1), quiet]}>{props.time}</Text> : null}
+            </VStack>
+          ) : props.time ? (
+            <HStack spacing={0}>
+              {props.stage ? <Text modifiers={[font({ size: 13 }), lineLimit(1), quiet]}>{props.stage}</Text> : null}
+              <Text modifiers={[font({ size: 13 }), lineLimit(1), layoutPriority(1), quiet]}>
+                {props.stage ? `, ${props.time}` : props.time}
+              </Text>
+            </HStack>
+          ) : null}
+          {note ? (
+            <Text modifiers={[font({ size: 13 }), lineLimit(props.time ? 1 : 3), quiet]}>{note}</Text>
+          ) : null}
+        </VStack>
+      </HStack>
     </VStack>
   );
 };
 
-export const NowNextWidgetInstance = createWidget<NowNextProps>('NowNextActivity', NowNextWidget);
+// The last argument shows until the app has sent its first card.
+export const NowNextWidgetInstance = createWidget<NowNextProps>('NowNextActivity', NowNextWidget, {
+  kind: 'none',
+  name: 'Open the app to plan your sets',
+  stage: '',
+  stageColor: '',
+  time: '',
+  note: '',
+});
