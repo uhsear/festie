@@ -1,6 +1,7 @@
 import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
-import { assert, startServer, registerUser, joinFestivalProfile } from './_integration-helpers';
+import { createStores } from '../lib/db/index.js';
+import { assert, startServer, registerUser, joinFestivalProfile, Pool, TEST_DATABASE_URL } from './_integration-helpers';
 
 const servers: TestServer[] = [];
 
@@ -85,5 +86,17 @@ describe('Integration — crew ride seats', { concurrency: 1 }, () => {
 
     const charlieSeat = await server.request.post(seatUrl).set('x-user-token', charlie.token).expect(200);
     assert.deepEqual(charlieSeat.body.data.offer.passenger_ids, [charlie.user.id]);
+  });
+
+  test('only the removal that deletes the row counts, so two at once tell the riders once', async () => {
+    const { server, crew, alice } = await crewOfThree();
+    const offer = await postRide(server, crew.id, alice.token, 1);
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      const { crewRides } = createStores(pool);
+      assert.deepEqual([await crewRides.delete(offer.id), await crewRides.delete(offer.id)], [true, false]);
+    } finally {
+      await pool.end();
+    }
   });
 });

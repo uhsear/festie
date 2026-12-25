@@ -175,6 +175,52 @@ describe('Integration — crew money', { concurrency: 1 }, () => {
     }
   });
 
+  test('two people go in the order of their last exit, whether they left or were removed', async () => {
+    const { server, crew, alice, bob, charlie } = await crewOfThree();
+    const base = `/api/v1/crews/${crew.id}`;
+    const dan = await registerUser(server, 'dan');
+    await joinFestivalProfile(server, dan.token, 'fest-1');
+    const join = (who: typeof alice) =>
+      server.request
+        .post('/api/v1/crews/join')
+        .set('x-user-token', who.token)
+        .send({ inviteCode: crew.inviteCode })
+        .expect(200);
+    const leave = (who: typeof alice) =>
+      server.request.delete(`${base}/leave`).set('x-user-token', who.token).expect(200);
+    const send = (path: string, who: typeof alice, body: object) =>
+      server.request.post(`${base}/expenses${path}`).set('x-user-token', who.token).send(body).expect(201);
+    const money = async () => {
+      const { balances, left } = await plan(server, crew.id, alice.token);
+      const byId = (list: any[]) => Object.fromEntries(list.map((b) => [b.userId, Math.round(b.balance * 100)]));
+      return { balances: byId(balances), left: byId(left) };
+    };
+    await join(dan);
+    // Each share is $30, and Charlie has paid one of his two.
+    await send('', alice, { description: 'Tent', amount: 60, splitWith: [bob.user.id, charlie.user.id] });
+    await send('', alice, { description: 'Gas', amount: 60, splitWith: [charlie.user.id, dan.user.id] });
+    await send('/settle', charlie, { toUserId: alice.user.id, amount: 30 });
+
+    // Bob first: Charlie takes over Bob's $30, so $60 is open when Alice removes him. $20 of it falls on Dan.
+    await leave(bob);
+    await server.request
+      .delete(`${base}/members/${charlie.user.id}`)
+      .set('x-user-token', alice.token)
+      .expect(200);
+    assert.deepEqual(await money(), {
+      balances: { [alice.user.id]: 5000, [dan.user.id]: -5000 },
+      left: { [bob.user.id]: -3000, [charlie.user.id]: -6000 },
+    });
+
+    // Bob comes back and leaves again, so now Charlie went first: his $30 is shared by Bob and Dan.
+    await join(bob);
+    await leave(bob);
+    assert.deepEqual(await money(), {
+      balances: { [alice.user.id]: 4500, [dan.user.id]: -4500 },
+      left: { [charlie.user.id]: -3000, [bob.user.id]: -4500 },
+    });
+  });
+
   test('a purge moves nobody when the purged person had paid for the crew', async () => {
     const { server, crew, alice, bob, charlie } = await crewOfThree();
     const base = `/api/v1/crews/${crew.id}`;

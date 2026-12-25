@@ -111,8 +111,10 @@ export function createCrewRidesStore(pool: Pool) {
       return crewRides.getById(id);
     },
 
-    async delete(id: string) {
-      await pool.query('DELETE FROM crew_ride_offers WHERE id = $1', [id]);
+    /** False when the ride was already gone. */
+    async delete(id: string): Promise<boolean> {
+      const result = await pool.query('DELETE FROM crew_ride_offers WHERE id = $1', [id]);
+      return result.rowCount === 1;
     },
 
     async getById(id: string) {

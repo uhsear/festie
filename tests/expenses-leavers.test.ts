@@ -122,6 +122,40 @@ describe('expenses ledger: a member leaves with an open balance', () => {
     const before = await balances(trip, ['ana', 'cleo']);
     assert.deepEqual(await balances(purged(trip, 'ben'), ['ana', 'cleo']), before);
   });
+
+  it('counts a leaver in an old row for the whole crew only when they were still there', async () => {
+    const wholeCrew = (total: number) => row('ana', total, {});
+    const early = [spent('ana', 9000, ['ana', 'ben', 'cleo']), wholeCrew(3000)];
+    const exits = { ben: tick() };
+    const after = await ledger([...early, wholeCrew(6000)], ['ana', 'cleo'], exits);
+    assert.deepEqual(after.left, [{ userId: 'ben', balanceCents: -4000 }]);
+    assert.deepEqual(cents(after.balances), { ana: 9000, cleo: -9000 });
+  });
+
+  it('spreads the rest owed to the leaver in proportion over the people who owe it', async () => {
+    // Ana owes Ben $30, Cleo owes him $60, and he owes Dan $45: half of what each owes is open.
+    const trip = [
+      spent('ben', 9000, ['ana', 'cleo'], { ana: 3000, cleo: 6000 }),
+      spent('dan', 4500, ['ben']),
+    ];
+    const after = await ledger(trip, ['ana', 'cleo', 'dan']);
+    assert.deepEqual(cents(after.balances), { ana: -1500, cleo: -3000, dan: 4500 });
+    assert.deepEqual(after.left, [{ userId: 'ben', balanceCents: 4500 }]);
+  });
+
+  it('keeps a debt that came from a set-off with the people who shared the cost', async () => {
+    // Eli leaves square, so Ben and Cleo owe Dan the $30 each they owed Eli. Then Ben leaves without paying.
+    const trip = [spent('eli', 6000, ['ben', 'cleo']), spent('dan', 6000, ['eli'])];
+    const exits = { eli: tick(), ben: tick() };
+    assert.deepEqual(cents((await ledger(trip, ['ben', 'cleo', 'dan'], { eli: exits.eli })).balances), {
+      ben: -3000,
+      cleo: -3000,
+      dan: 6000,
+    });
+    const after = await ledger(trip, ['cleo', 'dan'], exits);
+    assert.deepEqual(cents(after.balances), { cleo: -6000, dan: 6000 });
+    assert.deepEqual(after.left, [{ userId: 'ben', balanceCents: -3000 }]);
+  });
 });
 
 describe('expenses ledger: random crews', () => {

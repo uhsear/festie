@@ -58,7 +58,7 @@ function makeRidesDeps(overrides: any = {}) {
       })),
       getById: mock.fn(async () => null),
       update: mock.fn(async () => ({ ...DEFAULT_OFFER })),
-      delete: mock.fn(async () => {}),
+      delete: mock.fn(async () => true),
       takeSeat: mock.fn(async () => ({ ...DEFAULT_OFFER, passenger_ids: ['user-1'] })),
       leaveSeat: mock.fn(async () => ({ ...DEFAULT_OFFER, passenger_ids: [] })),
     },
@@ -713,7 +713,7 @@ describe('routes/crew-rides.js — DELETE /:crewId/rides/:itemId', () => {
 
   // ── Happy path: creator removes own offer ─────────────────────────
   test('creator can remove their own offer', async () => {
-    const deleteFn = mock.fn(async () => {});
+    const deleteFn = mock.fn(async () => true);
     const { app } = await buildRidesApp({
       stores: {
         crews: {
@@ -737,7 +737,7 @@ describe('routes/crew-rides.js — DELETE /:crewId/rides/:itemId', () => {
 
   // ── Happy path: owner removes any offer ────────────────────────────
   test('crew owner can remove any offer regardless of creator', async () => {
-    const deleteFn = mock.fn(async () => {});
+    const deleteFn = mock.fn(async () => true);
     const { app } = await buildRidesApp({
       stores: {
         crews: {
@@ -768,7 +768,7 @@ describe('routes/crew-rides.js — DELETE /:crewId/rides/:itemId', () => {
         },
         crewRides: {
           getById: mock.fn(async () => ({ ...DEFAULT_OFFER })),
-          delete: mock.fn(async () => {}),
+          delete: mock.fn(async () => true),
         },
       },
     });
@@ -817,9 +817,36 @@ describe('routes/crew-rides.js — DELETE /:crewId/rides/:itemId', () => {
   });
 
   test('tells the riders but not the driver when the crew owner removes the ride', async () => {
-    const offer = { created_by: 'user-9', depart_from: null, passenger_ids: ['user-9', 'user-2'] };
+    const offer = { created_by: 'user-9', depart_from: null, passenger_ids: ['user-9', 'user-1', 'user-2'] };
     const { pushes } = await removal(offer, 'owner');
     assert.deepEqual(pushes.map((p) => [p.userIds, p.text]), [[['user-2'], 'testuser removed the ride you had a seat in.']]);
+  });
+
+  test("keeps the driver's name out of the line when the crew owner removes the ride", async () => {
+    for (const [depart_from, detail] of [['North lot', 'North lot'], [null, 'Ride']]) {
+      const { lines } = await removal({ created_by: 'user-9', depart_from }, 'owner');
+      assert.deepEqual(lines, [{ crewId: 'crew-1', userId: 'user-1', type: 'ride-removed', detail }]);
+    }
+  });
+
+  test('answers 404 and tells nobody when someone else removed the ride a moment earlier', async () => {
+    const log = mock.fn(async () => 'act-1');
+    const crewNotify = { toUsers: mock.fn(async () => {}) };
+    const io = makeIo();
+    const { app } = await buildRidesApp({
+      crewNotify,
+      io,
+      stores: {
+        crews: { getMember: mock.fn(async () => ({ userId: 'user-1', role: 'owner' })) },
+        crewRides: {
+          getById: mock.fn(async () => ({ ...DEFAULT_OFFER, passenger_ids: ['user-2'] })),
+          delete: mock.fn(async () => false),
+        },
+        activity: { log },
+      },
+    });
+    await request(app).delete('/crew-1/rides/ride-1').expect(404);
+    assert.equal(crewNotify.toUsers.mock.callCount() + log.mock.callCount() + io._emit.mock.callCount(), 0);
   });
 
   test('sends nothing for an empty ride, and still writes the activity line', async () => {

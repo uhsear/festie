@@ -24,7 +24,7 @@ function makeFakeSocket(connected: boolean) {
     },
     emit: vi.fn(),
   } as unknown as Socket;
-  return { socket, fire: (event: string, data?: unknown) => handlers[event]?.(data) };
+  return { socket, handlers, fire: (event: string, data?: unknown) => handlers[event]?.(data) };
 }
 
 function render(connected: boolean) {
@@ -456,6 +456,16 @@ describe('useCrewRealtime live-location snapshot', () => {
     ack('location:sync', { ok: true, peers: [peer('u1')] });
     expect(shown()).toEqual([]);
   });
+});
+
+it('useCrewRealtime removes every socket handler when it unmounts', () => {
+  const { socket, handlers } = makeFakeSocket(true);
+  const { unmount } = renderHook(() =>
+    useCrewRealtime({ socket, getActiveCrewId: () => 'c1', sink: {} as CrewRealtimeSink }),
+  );
+  expect(Object.keys(handlers)).toContain('crew:member-joined');
+  unmount();
+  expect(Object.keys(handlers)).toEqual([]);
 });
 
 describe('useCrewRealtime member removal', () => {

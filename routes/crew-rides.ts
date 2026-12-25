@@ -182,9 +182,14 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
           return sendError(res, 403, 'Only creator or owner can remove offer', ErrorCodes.FORBIDDEN);
         }
 
-        await stores.crewRides.delete(itemId);
+        // Two people can remove the ride at the same moment: only one of them tells the riders.
+        if (!(await stores.crewRides.delete(itemId))) {
+          return sendError(res, 404, 'Ride offer not found', ErrorCodes.NOT_FOUND);
+        }
         emitter.toCrew(crewId, 'crew:ride-deleted', { crewId, itemId });
-        await logCrewActivity(deps, { crewId, userId, type: 'ride-removed', detail: rideLabel(existing) });
+        // `driver` is usually the driver's own name. A line of someone else would keep it after a block or a purge.
+        const detail = rideLabel(userId === existing.created_by ? existing : { depart_from: existing.depart_from });
+        await logCrewActivity(deps, { crewId, userId, type: 'ride-removed', detail });
         // Only the riders lose something: neither the driver nor whoever removed the ride gets a message.
         const riders = (existing.passenger_ids ?? []).filter((id: string) => id !== userId && id !== existing.created_by);
         if (riders.length > 0) {

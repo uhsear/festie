@@ -863,6 +863,16 @@ describe('crewStore', () => {
       expect(useCrewStore.getState().expenseCurrency).toBe('USD');
     });
 
+    it('loadBalances keeps who left with an open balance, and nobody once the plan names nobody', async () => {
+      const left = [{ userId: 'ben', username: 'Ben', balance: -1 }];
+      vi.mocked(api.get).mockResolvedValueOnce([]).mockResolvedValueOnce({ balances: [], settlements: [], left });
+      await useCrewStore.getState().loadExpenses('crew-1');
+      expect(useCrewStore.getState().leftBalances).toEqual(left);
+      vi.mocked(api.get).mockResolvedValueOnce([]).mockResolvedValueOnce({ balances: [], settlements: [] });
+      await useCrewStore.getState().loadExpenses('crew-1');
+      expect(useCrewStore.getState().leftBalances).toEqual([]);
+    });
+
     it('setExpenseCurrency sets at once and rolls back on error', async () => {
       useCrewStore.setState({ expenseCurrency: 'USD' });
       vi.mocked(api.put).mockResolvedValueOnce({ currency: 'EUR' });
