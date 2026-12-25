@@ -641,33 +641,42 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
     <Text style={styles.quiet}>Everyone's balance is zero.</Text>
   );
 
-  const summary = known ? (
-    <>
-      <MoneyLead
-        lead={lead}
-        members={members}
-        currentUserId={currentUserId}
-        currency={currency}
-        settling={settling}
-        noLink={lead.settlements[0] && noPayLinkLine(lead.settlements[0], currency)}
-        lockedNote={readOnly ? crewFormCopy.readOnly : undefined}
-        onPay={handleConfirmPaid}
-        onOpenLink={(link) => void openPayLink(link)}
-        add={
-          <Button
-            icon="add"
-            label="Add expense"
-            size="lg"
-            fullWidth
-            onPress={openCreate}
-            // While the form is open, its own button has this name.
-            accessibilityLabel={showForm ? undefined : 'Add expense'}
-          />
-        }
-      />
+  const reload = () => void loadExpenses(crewId).catch(() => {});
+  // The words of the web for a plan that did not load. With no rows either, the list shows its own error.
+  const planFailed = !known && status === 'error' && expenses.length > 0;
+  const confirms = !readOnly && toConfirm.length > 0;
 
-      {/* Payments that somebody says they sent you: you answer whether the money came. */}
-      {!readOnly && toConfirm.length > 0 ? (
+  // Null when all of it is empty, so a wide screen keeps no empty column.
+  const summary = known || planFailed || confirms ? (
+    <>
+      {planFailed ? <CrewSectionPlaceholder status={status} noun="the crew currency" onRetry={reload} /> : null}
+      {known ? (
+        <MoneyLead
+          lead={lead}
+          members={members}
+          currentUserId={currentUserId}
+          currency={currency}
+          settling={settling}
+          noLink={lead.settlements[0] && noPayLinkLine(lead.settlements[0], currency)}
+          lockedNote={readOnly ? crewFormCopy.readOnly : undefined}
+          onPay={handleConfirmPaid}
+          onOpenLink={(link) => void openPayLink(link)}
+          add={
+            <Button
+              icon="add"
+              label="Add expense"
+              size="lg"
+              fullWidth
+              onPress={openCreate}
+              // While the form is open, its own button has this name.
+              accessibilityLabel={showForm ? undefined : 'Add expense'}
+            />
+          }
+        />
+      ) : null}
+
+      {/* Payments that somebody says they sent you: you answer whether the money came. This needs only the list. */}
+      {confirms ? (
         <View>
           <SectionLabel>To confirm</SectionLabel>
           {toConfirm.map((p, i) => {
@@ -717,7 +726,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
         <CrewSectionPlaceholder
           status={status}
           noun="expenses"
-          onRetry={() => void loadExpenses(crewId).catch(() => {})}
+          onRetry={reload}
         />
       ) : expenses.length === 0 ? (
         <>
