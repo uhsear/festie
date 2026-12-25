@@ -2198,12 +2198,6 @@
     },
     {
       "file": "src/styles/animations.css",
-      "rule": "loop",
-      "max": 2,
-      "reason": "Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted."
-    },
-    {
-      "file": "src/styles/animations.css",
       "rule": "radius",
       "max": 1,
       "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
