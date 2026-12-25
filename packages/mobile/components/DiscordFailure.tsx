@@ -1,27 +1,19 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
 import LiveText from './LiveText';
+import Notice from './Notice';
 import Sign from './Sign';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle } from '../hooks/useTokens';
 
-/**
- * An amber line inside a card or a question: a Discord setting did not load or save. The sign has the colour, the words do not.
- * shortcut: a stand-in for a flat `Notice`, replace it when mobile has one
- */
-export default function DiscordFailure({ text, children }: { text: string; children?: ReactNode }) {
-  const t = useTokens();
+/** An amber notice inside a card or a question: a Discord setting did not load or save. Its words are spoken when it comes. */
+export default function DiscordFailure({ text, action }: { text: string; action?: ReactNode }) {
   const styles = useStyles();
   return (
-    <View style={styles.row}>
-      <Sign name="circle-alert" size={t.iconSize.md} color={t.colors.accent.amber} />
+    <Notice flat tone="wait" sign={(size, color) => <Sign name="circle-alert" size={size} color={color} />} action={action}>
       <LiveText style={styles.words}>{text}</LiveText>
-      {children}
-    </View>
+    </Notice>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  // Wraps, so a button drops below a long line.
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.spacing[2], minHeight: 44 },
-  words: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.primary, flexGrow: 1, flexShrink: 1, flexBasis: 160 },
+  words: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.primary },
 }));

@@ -5,6 +5,7 @@ import { useDiscordSharing } from '../../hooks/useDiscordSharing';
 import { FailedSign } from '../../lib/conceptIcons';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
+import Notice from '../ui/Notice';
 
 interface Props {
   open: boolean;
@@ -41,12 +42,7 @@ export default function DiscordConsentDialog({ open, onDone }: Props) {
       question
       footer={
         <>
-          {failed && (
-            <p role="alert" className="mb-3 flex items-start gap-2 text-sm text-text-primary">
-              <FailedSign className="size-5 shrink-0 text-accent-amber" aria-hidden="true" />
-              {failed}
-            </p>
-          )}
+          {failed && <Notice flat tone="wait" role="alert" sign={FailedSign} title={failed} className="mb-2" />}
           {/* Both choices are the same Button at the same size and variant, so neither one is pushed. */}
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="lg" className={half} disabled={saving} onClick={onDone}>

@@ -87,14 +87,16 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
       ) : null}
       {!sharingOn || detailsOpen ? <Text style={styles.help}>{DISCORD_MOBILE_COPY.sharingHelp}</Text> : null}
       {failed ? (
-        <DiscordFailure text={failed.reason}>
-          <Button variant="quiet" label={PROVIDER_COPY.tryAgain} disabled={disabled} onPress={() => void change(failed.next)} />
-        </DiscordFailure>
+        <DiscordFailure
+          text={failed.reason}
+          action={<Button variant="quiet" label={PROVIDER_COPY.tryAgain} disabled={disabled} onPress={() => void change(failed.next)} />}
+        />
       ) : null}
       {loadFailed && !disabled ? (
-        <DiscordFailure text={DISCORD_MOBILE_COPY.sharingLoadFailed}>
-          <Button variant="quiet" label={PROVIDER_COPY.tryAgain} onPress={() => setAttempt((n) => n + 1)} />
-        </DiscordFailure>
+        <DiscordFailure
+          text={DISCORD_MOBILE_COPY.sharingLoadFailed}
+          action={<Button variant="quiet" label={PROVIDER_COPY.tryAgain} onPress={() => setAttempt((n) => n + 1)} />}
+        />
       ) : null}
     </View>
   );
