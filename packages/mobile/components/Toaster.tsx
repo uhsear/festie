@@ -221,7 +221,6 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderLeftWidth: 4,
     borderColor: t.colors.border.light,
-    // Spec says bg.card, but Stage's bg.card is 65% translucent with no blur, so text under a floating toast bleeds through.
     backgroundColor: t.colors.bg.secondary,
   },
   messageHit: {

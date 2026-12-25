@@ -166,7 +166,7 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
       <View key={`${sos.userId}|${sos.raisedAt}`} style={styles.banner}>
         <View style={styles.bannerHead}>
           <Ionicons name="alert-circle" size={t.iconSize.md} color={t.colors.accent.coral} />
-          <Text style={styles.bannerTitle} accessibilityRole="alert">{isMine ? 'You raised an SOS' : `${sos.username} raised an SOS`}</Text>
+          <Text style={styles.bannerTitle} accessibilityRole="alert">{isMine ? 'You sent an SOS' : `${sos.username} sent an SOS`}</Text>
         </View>
         <Text style={styles.bannerBody}>
           {sos.message
@@ -316,7 +316,7 @@ const useStyles = makeStyles((t) => ({
   bannerButtonPrimary: {
     // Deepened coral so the white label text clears WCAG AA (4.5:1). Plain
     // accent.coral behind white only reaches ~3.55:1 and FAILS AA; coralStrong
-    // reaches ~6.04:1. Keeps the urgent red of a safety action while readable.
+    // reaches ~5.8:1. Keeps the urgent red of a safety action while readable.
     backgroundColor: t.colors.accent.coralStrong,
   },
   bannerButtonPrimaryText: {

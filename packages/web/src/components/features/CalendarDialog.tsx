@@ -81,8 +81,7 @@ export default function CalendarDialog() {
       reminders: currentProfile?.reminders,
       mustSeeLead,
     });
-    const safeName = (currentFestival.name || 'festival').replace(/[^a-z0-9_-]/gi, '_').slice(0, 60);
-    saveBlob(new Blob([result.ics], { type: 'text/calendar;charset=utf-8' }), `${safeName}_picks.ics`);
+    saveBlob(new Blob([result.ics], { type: 'text/calendar;charset=utf-8' }), result.fileName);
     toast(describeIcsExport(result), 'success');
     setOpen(false);
   };

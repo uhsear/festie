@@ -12,6 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useAuthStore, useLiveLocationStore, useUIStore } from '@festie/shared/stores';
+import { useSosCrew } from '@festie/shared/hooks/useSosCrew';
 import { SOS_CONTROL } from '@festie/shared/constants';
 import { duration, durationEffects, elevation, spacing } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -69,7 +70,7 @@ export default function SosControl({ crewId, bottomInset = 0, docked = false, ch
   const userId = useAuthStore((st) => st.user?.id);
   const activeSosList = useLiveLocationStore((st) => st.activeSosList);
   const crewSos = useMemo(() => activeSosList.filter((e) => e.crewId === crewId), [activeSosList, crewId]);
-  const { confirmRaise, raising } = useSosRaise(crewId ?? null);
+  const { confirmRaise, raising } = useSosRaise(crewId ?? null, useSosCrew(crewId));
 
   const hold = useSharedValue(0);
   const glow = useSharedValue(0);

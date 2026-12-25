@@ -14,7 +14,7 @@ export function describeCrewActivity(
     // The server appends "@lat,lng" to the message; coordinates never show in the feed.
     const text = (item.detail ?? '').replace(/\s*@-?\d+(\.\d+)?,-?\d+(\.\d+)?\s*$/, '').trim();
     const action = item.user_id && opts?.activeSosUserIds?.has(item.user_id) ? 'show-sos' : null;
-    return { verb: 'raised an SOS', detail: text || null, action };
+    return { verb: 'sent an SOS', detail: text || null, action };
   }
   if (item.type === 'sos_cleared') {
     const clock = fmtZonedClock(Date.parse(item.created_at), timeZone);

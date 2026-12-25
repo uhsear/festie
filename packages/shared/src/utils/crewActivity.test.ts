@@ -7,7 +7,7 @@ const at = '2026-06-06T23:40:00.000Z';
 describe('describeCrewActivity', () => {
   it('drops coordinates from a raised SOS', () => {
     expect(describeCrewActivity({ type: 'sos_raised', detail: 'Need help @28.5,-81.4', created_at: at })).toEqual({
-      verb: 'raised an SOS',
+      verb: 'sent an SOS',
       detail: 'Need help',
       action: null,
     });

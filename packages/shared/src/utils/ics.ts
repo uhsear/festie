@@ -9,6 +9,7 @@
  */
 import type { FestivalSet, Stage, Priority } from '../types';
 import { PRIORITY_LABELS } from '../constants/config';
+import { slugifySeriesInput } from './festivalSeries';
 import { formatReminderLead } from './notificationSettings';
 import { effectiveReminders } from './reminderSchedule';
 import { FESTIVAL_DAY_START_HOUR, zonedWallTimeToMs } from './setStatus';
@@ -127,6 +128,7 @@ function setArtistLabel(set: FestivalSet): string {
 
 interface PicksIcsResult {
   ics: string;
+  fileName: string;
   timed: number;
   timeTba: number;
   skipped: number;
@@ -201,7 +203,7 @@ export function buildPicksIcsEvents(opts: BuildPicksIcsOpts) {
       .join('\n');
     const base = {
       uid: `${set.id}-${festival.id}@${origin}`,
-      location: stage ? stage.name + (festival.location ? ' - ' + festival.location : '') : festival.location || festival.name || undefined,
+      location: stage ? stage.name + (festival.location ? ', ' + festival.location : '') : festival.location || festival.name || undefined,
       description,
     };
     const artist = setArtistLabel(set);
@@ -253,12 +255,14 @@ export function buildPicksIcsEvents(opts: BuildPicksIcsOpts) {
 /** {@link buildPicksIcsEvents} wrapped in a calendar file, for a download. */
 export function buildPicksIcsExport(opts: BuildPicksIcsOpts): PicksIcsResult {
   const { events, ...counts } = buildPicksIcsEvents(opts);
-  const ics = buildVCalendar(events, { calendarName: `${opts.festival.name || 'Festival'} — My picks` });
-  return { ics, ...counts };
+  const ics = buildVCalendar(events, { calendarName: `${opts.festival.name || 'Festival'} · My picks` });
+  // A name with no Latin letters or digits leaves no slug, so the file is festie-picks.ics.
+  const slug = slugifySeriesInput(opts.festival.name ?? '').replace(/^-+|-+$/g, '');
+  return { ics, fileName: ['festie', slug, 'picks.ics'].filter(Boolean).join('-'), ...counts };
 }
 
 /** One-sentence summary of a download, for the post-export toast. */
-export function describeIcsExport(r: PicksIcsResult): string {
+export function describeIcsExport(r: Omit<PicksIcsResult, 'fileName'>): string {
   const n = r.timed + r.timeTba;
   if (n === 0) return 'None of your picks have a date yet, so there was nothing to add.';
   let text = `Added ${n} ${n === 1 ? 'set' : 'sets'} to your calendar file.`;

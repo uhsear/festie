@@ -81,14 +81,14 @@
   outline-offset: -1px;
 }
 
-/* R24 (design-inspiration-deep-2026-06-10): SOS FAB alert ring � continuous
-   coral pulse ONLY while an active SOS exists. Justified: emergency context.
+/* R24 (design-inspiration-deep-2026-06-10): SOS FAB alert ring. It
+   beats three times when an SOS becomes active, then stands still.
    Applied to the SOS button while any SOS is active (SosRaiseButton's
    `alerting` prop, set by SosDock from useActiveSos).
    Reduce-motion: global block collapses to 0.01ms; the sos-fab-static-ring
    utility class is used instead (high-contrast outline, no animation). */
 @utility sos-fab-alerting {
-  animation: sos-fab-pulse 1.5s ease-out infinite;
+  animation: sos-fab-pulse 700ms var(--ease-out) 3;
 }
 
 /* R24 reduce-motion fallback: static high-contrast coral ring on the SOS
@@ -140,28 +140,6 @@
   vertical-align: middle;
   margin-right: 6px;
   margin-bottom: 2px;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: var(--color-live-fill);
-    will-change: transform, opacity;
-    animation: fm-live-pulse 2s ease-out infinite;
-    pointer-events: none;
-  }
-}
-
-@keyframes fm-live-pulse {
-  0% {
-    transform: scale(1);
-    opacity: 0.55;
-  }
-  100% {
-    transform: scale(2.6);
-    opacity: 0;
-  }
 }
 
 @utility fm-card-enter {
@@ -243,9 +221,7 @@
 }
 
 /* Live set card: a static border in the `live` token group (never aqua, which means
-   "press") plus a glow that moves only transform and opacity. The glow is a
-   ::before layer, so nothing repaints per frame. Reduced motion and low power
-   hold the glow still. */
+   "press") plus a still glow on a ::before layer. */
 .set-card.live {
   border-color: color-mix(in srgb, var(--color-live-fill) 60%, transparent);
 }
@@ -256,13 +232,6 @@
   border-radius: inherit;
   background: radial-gradient(120% 90% at 0% 50%, var(--color-live-ring), transparent 70%);
   pointer-events: none;
-  will-change: transform, opacity;
-  animation: live-glow 3s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .set-card.live::before {
-    animation: none;
-  }
 }
 
 /* Empty state: one opacity fade on mount at the medium effects duration. No
@@ -338,6 +307,28 @@
   word-spacing: var(--word-spacing-display);
   font-weight: 700;
 }
+@utility type-display-sm {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-20);
+  line-height: var(--line-height-tight);
+  letter-spacing: var(--letter-spacing-display-small);
+  word-spacing: var(--word-spacing-display);
+  font-weight: 700;
+}
+@utility type-card-name {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-18);
+  line-height: var(--line-height-tight);
+  letter-spacing: var(--letter-spacing-display-small);
+  word-spacing: var(--word-spacing-display);
+  font-weight: 700;
+}
+/* The display face alone, with the spacing it needs: its own space is so narrow that words run together. */
+@utility font-display {
+  font-family: var(--font-family-display);
+  letter-spacing: var(--letter-spacing-display-small);
+  word-spacing: var(--word-spacing-display);
+}
 @utility type-title {
   font-family: var(--font-family-body);
   font-size: var(--font-size-20);
@@ -366,9 +357,8 @@
   font-family: var(--font-family-body);
   font-size: var(--font-size-10);
   line-height: var(--line-height-snug);
-  letter-spacing: var(--letter-spacing-caps);
+  letter-spacing: 0;
   font-weight: 600;
-  text-transform: uppercase;
 }
 
 /* `numeral` — the figure role, hand-authored here like the other type-* roles

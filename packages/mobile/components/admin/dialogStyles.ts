@@ -30,7 +30,7 @@ export const dialogStyles = (t: Tokens) =>
     confirmPrimary: { backgroundColor: t.colors.accent.aqua },
     // Dark ink on filled aqua: the AA-passing pair per the accent rule.
     confirmPrimaryLabel: { ...typeStyle('label', 600), color: t.colors.text.onLightAccent },
-    // Deepened coral fill, about 6.04:1 against white, passes AA for the label.
+    // Deepened coral fill, about 5.8:1 against white, passes AA for the label.
     confirmDanger: { backgroundColor: t.colors.accent.coralStrong },
     confirmDangerLabel: { ...typeStyle('label', 600), color: t.colors.text.onAccent },
   }) satisfies Record<string, ViewStyle | TextStyle>;

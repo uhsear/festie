@@ -26,6 +26,7 @@ export const colorsDaylight = {
     sticky: '#ececf1',
     chrome: 'rgba(244, 244, 247, 0.88)',
     disabled: 'rgba(0, 0, 0, 0.04)',
+    chosen: '#bfe8e2',
   },
   text: {
     primary: '#0b0b12',
@@ -38,6 +39,7 @@ export const colorsDaylight = {
     danger: '#a3001f',
     disabled: '#5f5f74',
     placeholder: '#5a5a70',
+    chosen: '#0b0b12',
   },
   accent: {
     coral: '#a8002a',
@@ -50,6 +52,7 @@ export const colorsDaylight = {
     default: 'rgba(0, 0, 0, 0.12)',
     light: 'rgba(0, 0, 0, 0.3)',
     input: '#767684',
+    edge: 'rgba(0, 0, 0, 0.12)',
   },
   control: {
     trackOff: '#767684',

@@ -499,7 +499,7 @@ describe('MeetingPointsTab', () => {
 
   it('labels the list and draws its empty state as words, with no picture', () => {
     const { container } = render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
-    expect(screen.getByRole('heading', { name: 'Meeting points' })).toHaveClass('uppercase');
+    expect(screen.getByRole('heading', { name: 'Meeting points' })).toHaveClass('text-sm', 'text-text-secondary');
     expect(screen.getByText('No meeting points yet')).toBeInTheDocument();
     expect(container.querySelector('.empty-state-illustration')).not.toBeInTheDocument();
   });

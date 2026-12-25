@@ -11,6 +11,7 @@ import type { crewIdParams, liveLocationFixSchema } from '../lib/schemas';
 import { LOCATION_UPDATE_LIMIT } from '../lib/rate-limiting.js';
 import {
   buildPeerUpdatePayload,
+  isOldFix,
   dropLivePosition,
   shareWindowError,
   writeLivePosition,
@@ -93,6 +94,11 @@ export default function createCrewLiveLocationRoutes(deps: RouteDeps) {
         const check = await LOCATION_UPDATE_LIMIT.consumeAsync(userId, redis);
         if (!check.allowed) {
           return sendError(res, 429, 'Too many location updates. Try again in a minute.', ErrorCodes.RATE_LIMITED);
+        }
+
+        // Accepted, because a phone ends the share on a refusal.
+        if (await isOldFix(redis, userId, body.capturedAt, nowMs)) {
+          return sendSuccess(res, { serverAt: new Date(nowMs).toISOString() });
         }
 
         const payload = buildPeerUpdatePayload(

@@ -1,4 +1,4 @@
-import { test, expect, DEFAULT_PASSWORD } from './fixtures.js';
+import { test, expect, DEFAULT_PASSWORD, FIXTURE_NOW } from './fixtures.js';
 import type { Page } from '@playwright/test';
 
 /**
@@ -273,6 +273,28 @@ test.describe('festival planner browser regression', () => {
     await page.goto(`${app.baseUrl}/crew`);
     await expect(page).toHaveURL(/\/crew$/);
     await expect(page.getByRole('heading', { name: 'Plan with your crew' })).toBeVisible();
+  });
+
+  // WebKit gives only the first of several map workers its service worker, so more than one of them breaks this there.
+  test('a first map open with no signal loads every map script from the service worker', async ({ app, browser }) => {
+    const context = await browser.newContext({ serviceWorkers: 'allow' });
+    try {
+      await context.clock.setSystemTime(FIXTURE_NOW);
+      await context.addInitScript(() => localStorage.setItem('festie_onboarding_completed', 'true'));
+      const page = await context.newPage();
+      await page.goto(`${app.baseUrl}/cards`);
+      await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller));
+
+      const pageErrors: string[] = [];
+      page.on('pageerror', (error) => pageErrors.push(error.message));
+      await context.setOffline(true);
+      await page.goto(`${app.baseUrl}/map`);
+      // The fixture festival has no map to download, so the online base map cannot load and the page says so.
+      await expect(page.getByText('The map couldn’t load. Check your connection and try again.')).toBeVisible();
+      expect(pageErrors).toEqual([]);
+    } finally {
+      await context.close();
+    }
   });
 });
 
