@@ -104,6 +104,24 @@ describe('SetPickControl on a touch device', () => {
     expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus();
     expect(onSelect).not.toHaveBeenCalled();
   });
+
+  it('closes for the Pick of another card, which stops its own click', async () => {
+    setup(null);
+    render(<SetPickControl artistName="Beta" myPick={null} onSelect={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Pick Alpha' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Pick Beta' }));
+    expect(trio()).toBeNull();
+    expect(screen.getByRole('group', { name: 'Priority for Beta' })).toBeInTheDocument();
+  });
+
+  it('stays open while a finger that lands outside scrolls the page', async () => {
+    setup(null);
+    await userEvent.click(screen.getByRole('button', { name: 'Pick Alpha' }));
+    const outside = screen.getByRole('button', { name: 'Elsewhere' });
+    fireEvent.pointerDown(outside, { pointerType: 'touch' });
+    fireEvent.pointerCancel(outside, { pointerType: 'touch' });
+    expect(trio()).toBeInTheDocument();
+  });
 });
 
 describe('SetPickControl click right after hover reveals the trio', () => {
