@@ -1362,7 +1362,7 @@ describe('re-engagement email recipient', () => {
     ['Coast lineup is out', '2999-01-01', (t) => t.sendLineupDrop('fest-1')],
     ['Coast days are out', '2999-01-01', (t) => t.sendDaysOut('fest-1')],
     ['Coast: Fri set times are out', '2999-01-04', (t) => t.sendTimeRelease('fest-1', 'times:fest-1:key')],
-    ['Goblins reformed for Coast', '2999-01-01', (t) =>
+    ['Goblins is back together for Coast', '2999-01-01', (t) =>
       t.sendCrewReformed({ newCrewId: 'c1', crewName: 'Goblins', festivalName: 'Coast', invitedUserIds: ['u1'], inviteUrl: 'https://festie.test/join/A' })],
   ];
 
