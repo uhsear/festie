@@ -180,3 +180,16 @@ export function mapFormRequest(
     ...(form.venueDirty && form.venue ? { latitude: form.venue.latitude, longitude: form.venue.longitude } : {}),
   };
 }
+
+/**
+ * The festival as a map save left it: what `request` sent, at the version the answer names. A festival loaded again
+ * after the save can hold a teammate's newer one. Naming that version would let the next map save undo theirs.
+ */
+export function mapDetailAfterSave(
+  festival: MapFestivalDetail,
+  request: ReturnType<typeof mapFormRequest>,
+  updatedAt: string,
+): MapFestivalDetail {
+  const { expectedUpdatedAt: _expected, ...sent } = request;
+  return { ...festival, ...sent, updatedAt };
+}

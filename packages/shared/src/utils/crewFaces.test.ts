@@ -73,6 +73,21 @@ describe('selectCrewFaces', () => {
     expect(faces.map((f) => f.stageId)).toEqual([null, null]);
   });
 
+  it('lets a status that is newer than the last position win, with its stage', () => {
+    const status = { statusLabel: 'Taking a break', statusAt: NOW - 60_000 };
+    const face = (over: Partial<CrewWhereabout>) =>
+      selectCrewFaces({
+        whereabouts: [row({ ...status, ...over })], peers: { u: { lat: 28, lng: -81 } }, stages, viewer: noViewer, nowMs: NOW,
+      })[0];
+    expect(face({ live: 'stale', liveAt: NOW - 90_000 })).toMatchObject({ caption: 'Taking a break', stageId: null });
+    expect(face({ lostAt: NOW - 120 * 60_000 })).toMatchObject({ caption: 'Taking a break' });
+    // The position is as new as the status, or live: it stays.
+    expect(face({ live: 'stale', liveAt: NOW - 60_000 })).toMatchObject({ caption: 'Seen 1 min ago', stageId: 'main' });
+    expect(face({ live: 'live', liveAt: NOW - 61_000 })).toMatchObject({ caption: 'Live now', stageId: 'main' });
+    // An SOS keeps the stage: it is where to go.
+    expect(face({ sos: true, live: 'stale', liveAt: NOW - 90_000 })).toMatchObject({ caption: 'SOS', stageId: 'main' });
+  });
+
   it('uses the status line, then a plain fallback, and flags SOS', () => {
     const faces = selectCrewFaces({
       whereabouts: [
