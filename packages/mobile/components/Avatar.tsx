@@ -9,23 +9,22 @@ import {
   getInitials,
   normalizeIdentityName,
 } from '@festie/shared/utils';
+import { faceLabel } from '@festie/shared/utils/faceLabel';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { spotifySmallImage } from '../lib/spotifyImage';
 
-/** Avatar diameters (px), shared with the web Avatar; lg is the Account identity card. */
-const SIZE_PX = AVATAR_SIZE_PX;
+export type FaceSize = 24 | 32 | 40 | 56;
 
 interface AvatarProps {
   /** Display name; drives the deterministic fallback color + initials. */
   name?: string;
   /** Avatar image URL, absolute or the site-relative path the server sends. When absent, renders the initials fallback. */
   image?: string | null;
-  /** Diameter preset: xs=24, sm=32, md=40, lg=56. */
-  size?: Exclude<keyof typeof SIZE_PX, 'xxs'>;
-  /**
-   * Border ring color. Defaults to the card background so overlapping
-   * avatars read as separated rings (matches web's ring-2 ring-bg-card).
-   */
+  /** 24 in a stack or a line, 32 on the map, 40 in a row, 56 on a profile. The names are the old way to say it. */
+  size?: FaceSize | Exclude<keyof typeof AVATAR_SIZE_PX, 'xxs'>;
+  /** The position is old or unsure: a dashed ring without a fill. */
+  old?: boolean;
+  /** A ring outside the white rim: the stage a person stands at, or the ground under overlapping faces. */
   borderColor?: string;
   /**
    * Hide the avatar from screen readers. Set when the person's name is
@@ -34,11 +33,26 @@ interface AvatarProps {
   decorative?: boolean;
 }
 
-/** Smallest initials size that stays legible. */
-const MIN_INITIALS_PX = 10;
+/** Letters per disc, the same steps as the web Avatar. */
+const LETTERS: Record<FaceSize, 10 | 12 | 14 | 20> = { 24: 10, 32: 12, 40: 14, 56: 20 };
+const letters = (sz: FaceSize) => ({ fontSize: LETTERS[sz] });
+
+const disc = (sz: FaceSize) => ({ width: sz, height: sz, borderRadius: sz / 2, borderWidth: sz === 24 ? 1.5 : 2 });
 
 // Avatars remount constantly (set cards, list rows); a photo that loaded once must not flash initials again.
 const loadedImages = new Set<string>();
+
+/** The last disc of a FaceStack: how many more people. */
+export function FaceCount({ size, children }: { size: FaceSize; children: string }) {
+  const styles = useStyles();
+  return (
+    <View style={[styles.avatar, styles.count, disc(size)]}>
+      <Text style={[styles.initials, styles.countInk, letters(size)]} numberOfLines={1} maxFontSizeMultiplier={1}>
+        {children}
+      </Text>
+    </View>
+  );
+}
 
 /**
  * A circular avatar that mirrors the web Avatar: an image when available,
@@ -50,12 +64,13 @@ export default function Avatar({
   name,
   image: imageUrl,
   size = 'sm',
+  old = false,
   borderColor,
   decorative = false,
 }: AvatarProps) {
   const t = useTokens();
   const styles = useStyles();
-  const sz = SIZE_PX[size];
+  const sz = typeof size === 'number' ? size : AVATAR_SIZE_PX[size];
   const image = absoluteAvatarUrl(imageUrl, FESTIE_ORIGIN);
 
   const normalizedName = normalizeIdentityName(name ?? undefined);
@@ -65,7 +80,7 @@ export default function Avatar({
   const [failedImage, setFailedImage] = useState<string | undefined>();
   // An artist photo renders as Spotify's small variant; if that fails, retry the original once before the initials.
   const [fullImage, setFullImage] = useState<string | undefined>();
-  const showImage = !!image && failedImage !== image;
+  const showImage = !!image && !old && failedImage !== image;
   // Only triggers the re-render that drops the initials; loadedImages is what is read.
   const [, setLoadedImage] = useState<string | undefined>();
   const photoReady = showImage && loadedImages.has(image);
@@ -75,23 +90,19 @@ export default function Avatar({
     <View
       style={[
         styles.avatar,
-        {
-          width: sz,
-          height: sz,
-          borderRadius: sz / 2,
-          borderColor: borderColor ?? t.colors.bg.card,
-          backgroundColor: photoReady ? t.colors.bg.secondary : fallbackColor,
-        },
+        disc(sz),
+        borderColor !== undefined && { boxShadow: `0 0 0 2px ${borderColor}` },
+        old ? styles.old : { backgroundColor: photoReady ? t.colors.bg.secondary : fallbackColor },
       ]}
       accessible={!decorative}
       accessibilityElementsHidden={decorative}
       importantForAccessibility={decorative ? 'no-hide-descendants' : 'auto'}
       accessibilityRole="image"
-      accessibilityLabel={normalizedName}
+      accessibilityLabel={faceLabel(normalizedName, old)}
     >
       {photoReady ? null : (
         <Text
-          style={[styles.initials, { color: initialsColor, fontSize: Math.max(MIN_INITIALS_PX, Math.round(sz / 3)) }]}
+          style={[styles.initials, letters(sz), { color: old ? t.colors.text.secondary : initialsColor }]}
           numberOfLines={1}
           // Initials are decoration (the name is the accessible label) and the circle is fixed-size.
           maxFontSizeMultiplier={1}
@@ -118,11 +129,25 @@ export default function Avatar({
 }
 
 const useStyles = makeStyles((t) => ({
+  // White rim with a thin dark line around it, so a face stands off a photo, the map and a light card alike.
   avatar: {
-    borderWidth: 2,
+    borderColor: t.colors.text.onAccent,
+    boxShadow: `0 0 0 1px ${t.colors.shade[6]}`,
     overflow: 'visible',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  old: {
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: t.colors.text.secondary,
+    boxShadow: 'none',
+  },
+  count: {
+    backgroundColor: t.colors.bg.primary,
+  },
+  countInk: {
+    color: t.colors.text.primary,
   },
   image: {
     // Out of flow so it covers the initials instead of sitting beside them.

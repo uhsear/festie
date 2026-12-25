@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { cn } from '../../lib/utils';
+import { inputCompact, inputQuiet } from '../../lib/styles';
+import Button from './Button';
 import Input from './Input';
 
 const meta = {
@@ -140,6 +143,37 @@ export const SearchWithLabel: Story = {
     label: 'Find an artist',
     placeholder: 'Type a name...',
   },
+};
+
+// -- Search with the X, and a quiet button inside the end --
+
+export const SearchWithClear: Story = {
+  args: {
+    variant: 'search',
+    'aria-label': 'Search artists',
+    value: 'Subtronics',
+    onChange: () => {},
+    onClear: () => {},
+  },
+};
+
+export const WithEndButton: Story = {
+  args: {
+    label: 'Invite link',
+    placeholder: 'Paste a link',
+    end: <Button variant="quiet">Paste</Button>,
+  },
+};
+
+// -- Cells of a set line: quiet from 1024px --
+
+export const QuietCells: Story = {
+  render: () => (
+    <div className="flex gap-2">
+      <input aria-label="Artist" defaultValue="Subtronics" className={cn(inputCompact, inputQuiet)} />
+      <input aria-label="Start" aria-invalid defaultValue="25:00" className={cn(inputCompact, inputQuiet)} />
+    </div>
+  ),
 };
 
 // -- All States --

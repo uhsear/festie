@@ -19,8 +19,9 @@ describe('design sweep r4: pill a11y and ripple', () => {
     expect(identity).toContain("${isAdmin ? ', Administrator' : ''}`}");
   });
 
-  it('LiveBadge uses the 12px caption size', () => {
-    expect(read('LiveBadge.tsx')).toContain("typeStyle('caption', 500)");
+  it('LiveBadge is a StatusWord at the 14px label size', () => {
+    expect(read('LiveBadge.tsx')).toContain('<StatusWord ');
+    expect(read('StatusWord.tsx')).toContain("typeStyle('label', 600, ");
   });
 
   it('FollowButton is an AppPressable switch with checked state', () => {
