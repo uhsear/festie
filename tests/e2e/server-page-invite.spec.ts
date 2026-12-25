@@ -38,6 +38,19 @@ test('the longest username does not scroll the join page sideways at 200% text',
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+for (const [name, crewName] of [['one word', 'M'.repeat(60)], ['many words', 'The Extremely Coordinated Sunrise Breakfast Burrito Alliance']] as const) {
+  test(`a crew name of 60 characters in ${name} stays on its cloth at 320 px and 200% text`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.setContent(renderInviteJoinPage({ ...joinArgs, crewName }));
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    const flag = (await page.locator('.ds-flag svg').boundingBox())!;
+    const lines = await page.locator('.ds-cloth h1, .ds-cloth p').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })));
+    expect(Math.min(...lines.map((l) => l.top))).toBeGreaterThanOrEqual(flag.y);
+    expect(Math.max(...lines.map((l) => l.bottom))).toBeLessThanOrEqual(flag.y + flag.height);
+  });
+}
+
 for (const scheme of ['dark', 'light'] as const) {
   for (const [label, width, height] of [['phone', 390, 844], ['desktop', 1440, 900]] as const) {
     for (const [page_, html] of [['join', join], ['error', error]] as const) {
@@ -59,7 +72,7 @@ for (const scheme of ['dark', 'light'] as const) {
         const family = await page.locator('h1').evaluate((el) => getComputedStyle(el).fontFamily);
         expect(family.startsWith('"Clash Display"') || family.startsWith("'Clash Display'")).toBe(true);
 
-        const { ink, fill } = await page.locator('.ds-cta').evaluate((el) => {
+        const { ink, fill } = await page.locator('main .ds-cta').first().evaluate((el) => {
           const s = getComputedStyle(el);
           return { ink: s.color, fill: s.backgroundColor };
         });
@@ -67,8 +80,8 @@ for (const scheme of ['dark', 'light'] as const) {
         expect((a + 0.05) / (b + 0.05)).toBeGreaterThanOrEqual(4.5);
 
         if (page_ === 'join') {
-          await expect(page.locator('.iv-face')).toHaveCount(5);
-          await expect(page.locator('.iv-when')).toHaveText('Fri in 9 days');
+          await expect(page.locator('.ds-face')).toHaveText(['D', 'A', '+4']);
+          await expect(page.locator('.iv-crew p')).toContainText('Led by Dana, in 9 days');
         } else {
           await expect(page.locator('svg[aria-label="Festie"]')).toBeVisible();
         }

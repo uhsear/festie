@@ -36,6 +36,14 @@ const rgbToLuminance = (rgb: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
+test('long names do not scroll the page sideways at 320 px and 200% text', async ({ page }) => {
+  const long = { ...FESTIVAL, name: 'M'.repeat(60), stages: FESTIVAL.stages.map((s) => ({ ...s, name: `${s.name} ${'x'.repeat(40)}` })) };
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.setContent(renderFestivalPage({ festival: long, origin: 'https://example.test', slug: 'example-fest' }));
+  await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
 for (const scheme of ['dark', 'light'] as const) {
   for (const [label, width, height] of [['phone', 390, 844], ['desktop', 1440, 900]] as const) {
     test(`festival page ${label} ${scheme}`, async ({ page }, testInfo) => {
@@ -55,21 +63,21 @@ for (const scheme of ['dark', 'light'] as const) {
       const family = await page.locator('h1').evaluate((el) => getComputedStyle(el).fontFamily);
       expect(family.startsWith('"Clash Display"')).toBe(true);
 
-      const { ink, fill } = await page.locator('.ds-cta').evaluate((el) => {
+      const { ink, fill } = await page.locator('main .ds-cta').first().evaluate((el) => {
         const s = getComputedStyle(el);
         return { ink: s.color, fill: s.backgroundColor };
       });
       const [a, b] = [rgbToLuminance(ink), rgbToLuminance(fill)].sort((x, y) => y - x) as [number, number];
       expect((a + 0.05) / (b + 0.05)).toBeGreaterThanOrEqual(4.5);
 
-      const box = await page.locator('.fp-link').first().boundingBox();
+      const box = await page.locator('.fp-jump a').first().boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
 
       if (width >= 900) {
         const columns = await page.locator('.fp-days').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
         expect(columns).toBeGreaterThanOrEqual(2);
-        await expect(page.locator('.fp-full > summary')).toBeHidden();
       }
+      await expect(page.locator('details')).toHaveCount(0);
       await expect(page.locator('.fp-set').first()).toBeVisible();
 
       const results = await new AxeBuilder({ page }).analyze();

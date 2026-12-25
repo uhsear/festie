@@ -188,7 +188,7 @@ describe('pages: /join/:code', () => {
   it('returns 404 with the error page for an unknown code', async () => {
     const res = await get(inviteDeps(), 'NOPE99');
     assert.equal(res._status, 404);
-    assert.ok(res._sent.includes("This invite doesn't work"));
+    assert.ok(res._sent.includes('This invite doesn&#39;t work'));
     assert.ok(res._sent.includes('We couldn&#39;t find a crew with this code.'));
   });
 
@@ -225,11 +225,11 @@ describe('pages: /join/:code', () => {
 
   it('says a failed lookup is temporary and offers a retry, not that the invite is dead', async () => {
     const res = await get(inviteDeps({ throws: true }), 'ABC123');
-    assert.ok(res._sent.includes("<title>We couldn't load this invite · Festie</title>"));
-    assert.ok(res._sent.includes("<h1>We couldn't load this invite</h1>"));
+    assert.ok(res._sent.includes('<title>We couldn&#39;t load this invite · Festie</title>'));
+    assert.ok(res._sent.includes('<h1>We couldn&#39;t load this invite</h1>'));
     assert.ok(res._sent.includes('<p>Try again in a moment.</p>'));
-    assert.ok(res._sent.includes('<a href="" class="ds-cta">Try again</a>'));
-    assert.ok(!res._sent.includes("This invite doesn't work"));
+    assert.ok(res._sent.includes('<a class="ds-cta" href="">Try again</a>'));
+    assert.ok(!res._sent.includes('This invite doesn&#39;t work'));
   });
 
   it('applies the crew-invite-page rate limit', () => {
@@ -241,7 +241,7 @@ describe('pages: /join/:code', () => {
   it('returns 403 with the locked message for a locked crew', async () => {
     const res = await get(inviteDeps({ crew: { ...CREW, inviteLocked: true } }), 'ABC123');
     assert.equal(res._status, 403);
-    assert.ok(res._sent.includes("This invite doesn't work"));
+    assert.ok(res._sent.includes('This invite doesn&#39;t work'));
     assert.ok(res._sent.includes('This crew isn&#39;t taking new members.'));
     assert.ok(!res._sent.includes('Bass Gang'));
   });
@@ -299,7 +299,7 @@ describe('pages: /join/:code/save.ics', () => {
     assert.equal(res._status, 200);
     assert.equal(res._redirectUrl, null);
     assert.equal(res._headers['Content-Type'], 'text/calendar; charset=utf-8');
-    assert.equal(res._headers['Content-Disposition'], 'attachment; filename="festie-invite.ics"');
+    assert.equal(res._headers['Content-Disposition'], 'attachment; filename="festie-bass-gang-invite.ics"');
     assert.equal(res._headers['Cache-Control'], 'no-store');
     const ics = res._sent.replace(/\r\n /g, '');
     assert.equal(ics.split('BEGIN:VEVENT').length - 1, 1);

@@ -3,6 +3,7 @@ import { after, describe, it, mock } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 import express from 'express';
 import sharp from 'sharp';
@@ -13,12 +14,15 @@ import {
   renderInviteJoinPage,
   renderInviteErrorPage,
   renderInviteIcs,
+  inviteIcsName,
   INVITE_ERROR_MESSAGES,
 } from '../lib/invite-pages';
+import { loadInvitePreview } from '../lib/invite-preview';
 import { pageThemeInlineTag } from '../lib/page-theme-script';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import { wordSpacing } from '../packages/shared/src/tokens/typography';
+import { posterBand } from '../packages/shared/src/utils/festivalTint';
 import createPageRoutes from '../routes/pages';
 
 // ---------------------------------------------------------------------------
@@ -81,7 +85,7 @@ describe('invite-pages: renderInviteJoinPage', () => {
     const crewName = 'M'.repeat(60);
     const html = renderInviteJoinPage({ ...defaultArgs, crewName, now: NOW });
     assert.ok(html.includes(`class="ds-cta">Join ${crewName}</a>`));
-    assert.match(html, /\.iv \.ds-cta \{[^}]*overflow-wrap: anywhere/);
+    assert.match(html, /\.ds-cta \{[^}]*overflow-wrap: anywhere/);
   });
 
   it('replaces Join and Save for later with a full-crew message and an Open Festie link when no spots are left', () => {
@@ -101,25 +105,64 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(html.includes(`:root { color-scheme: dark light; --ds-bg: ${colors.bg.primary}`));
   });
 
-  it('gives the display headings the display word spacing and zero tracking at 32px and 24px', () => {
+  it('gives the display heading the display word spacing and zero tracking at 32px', () => {
     const html = renderInviteJoinPage({ ...defaultArgs, now: NOW });
     const word = `word-spacing: ${wordSpacing.display}em`;
-    assert.ok(/h1 \{[^}]*letter-spacing: 0em/.test(html), 'the h1 is not tracked at -0.02em');
-    assert.ok(/\.iv-when \{[^}]*letter-spacing: 0em; word-spacing: 0\.1em/.test(html));
-    // "Happening" at 200% text is wider than the card on a 360 px phone.
-    assert.match(html, /\.iv-when \{[^}]*overflow-wrap: anywhere/);
-    // So is a 24 character username in "Led by ...".
-    assert.match(html, /\.iv p \{[^}]*overflow-wrap: anywhere/);
+    assert.ok(/\.ds-cloth h1 \{[^}]*letter-spacing: 0;/.test(html), 'the h1 is not tracked at -0.02em');
+    // A long name at 200% text is wider than the cloth on a 360 px phone.
+    assert.match(html, /\.ds-cloth \{[^}]*overflow-wrap: anywhere/);
+    // So is a 24 character username in "Led by ..." and the word "Happening".
+    assert.match(html, /\.iv-crew p \{[^}]*overflow-wrap: anywhere/);
     assert.ok(/h1 \{[^}]*font-weight: 700[^}]*word-spacing/.test(html), 'the shared h1 rule carries the word spacing');
     assert.ok(html.includes(word));
   });
 
-  it('leads with the faces, the festival name and the countdown', () => {
-    const html = renderInviteJoinPage({ ...defaultArgs, memberInitials: ['D', 'A', '<'], now: NOW });
-    assert.ok(html.includes('<span class="iv-face">D</span><span class="iv-face">A</span><span class="iv-face">&lt;</span>'));
-    assert.ok(html.includes('<h1>EDC Orlando</h1>'));
-    assert.ok(html.includes('<p class="iv-when">Fri in 9 days</p>'));
-    assert.ok(html.includes('<p>Crew: Test Crew</p>'), 'the crew name stays on the page');
+  it('leads with the crew on the cloth of its festival, then the faces and the countdown', () => {
+    const html = renderInviteJoinPage({ ...defaultArgs, memberCount: 3, memberInitials: ['D', 'A', '<'], now: NOW });
+    assert.ok(html.includes('<span class="ds-face">D</span><span class="ds-face">A</span><span class="ds-face">&lt;</span>'));
+    assert.ok(html.includes('<h1>Test Crew</h1><p>saved you a spot</p><p>EDC Orlando · Nov 6–8, 2026</p></div>'));
+    assert.ok(html.includes(`style="--cloth: ${posterBand('EDC Orlando').colour}; `));
+    assert.ok(html.includes('<span>Led by Dana, in 9 days</span>'));
+    const bare = renderInviteJoinPage({ ...defaultArgs, festivalName: null, startDate: null, endDate: null });
+    assert.ok(bare.includes('<h1>Test Crew</h1><p>saved you a spot</p></div>'));
+    assert.ok(bare.includes(`style="--cloth: ${colors.accent.aqua}; `), 'a crew with no festival flies aqua');
+  });
+
+  it('shows two faces and the rest as a number in a larger crew, in the colours of the app', () => {
+    const html = renderInviteJoinPage({ ...defaultArgs, memberInitials: ['D', 'A', 'B', 'C', 'E'], memberColors: ['#7c3aed', '"><b>'], now: NOW });
+    assert.ok(html.includes('<span class="ds-face" style="background: #7c3aed; color: #fff">D</span>'));
+    assert.ok(html.includes('<span class="ds-face">+4</span></span>') && !html.includes('>B</span>'));
+    assert.ok(!html.includes('"><b>'));
+  });
+
+  it('sends only a letter and a colour of a member: no name, id or photo address', async () => {
+    const members = [
+      { userId: 'user-1-secret', role: 'owner', username: 'dana', name: 'Dana Lopez', avatarUrl: '/avatars/user-1-secret.png' },
+      { userId: 'user-2-secret', role: 'member', username: 'benny', name: 'Ben Ortiz', avatarUrl: 'https://cdn.example/ben.png' },
+    ];
+    const result = await loadInvitePreview({
+      stores: {
+        crews: {
+          getByInviteCode: async () => ({ id: 'crew-secret', name: 'Test Crew', festivalId: 'fest-secret', maxMembers: 8 }),
+          getExpiredByInviteCode: async () => null,
+          getMembers: async () => members,
+        },
+      },
+      getFestivalById: async () => ({ id: 'fest-secret', name: 'EDC Orlando', publishedAt: '2026-01-01T00:00:00.000Z', days: [{ date: '2026-11-06' }] }),
+    } as any, 'ABC123');
+    assert.equal(result.status, 'ok');
+    if (result.status !== 'ok') return;
+    const html = renderInviteJoinPage({
+      ...result.preview, inviteCode: 'ABC123', origin: 'https://festie.us', memberInitials: result.memberInitials, memberColors: result.memberColors, now: NOW,
+    });
+    assert.equal(html.match(/class="ds-face"/g)?.length, 2);
+    for (const leak of ['secret', 'Ben Ortiz', 'benny', '/avatars/', 'cdn.example', '<img']) assert.ok(!html.includes(leak), leak);
+  });
+
+  it('weighs at most a tenth more than the page before it, because it opens on weak signal', () => {
+    const args = { ...defaultArgs, memberInitials: ['D', 'A', 'B', 'C', 'E'], memberColors: ['#7c3aed', '#b45309', '#0e7490', '#be185d', '#15803d'], now: NOW };
+    const bytes = gzipSync(renderInviteJoinPage(args)).length;
+    assert.ok(bytes <= 4180, `${bytes} bytes after gzip`);
   });
 
   it('lets the faces and the crew line wrap, so 200% text does not push the page sideways', () => {
@@ -130,15 +173,15 @@ describe('invite-pages: renderInviteJoinPage', () => {
 
   it('shows no faces row content without initials', () => {
     const html = renderInviteJoinPage({ ...defaultArgs, now: NOW });
-    assert.ok(!html.includes('iv-face"'));
+    assert.ok(!html.includes('class="ds-face"') && !html.includes('class="iv-faces"'));
   });
 
   it('says Happening now for a running festival and Ended after it', () => {
     const args = { ...defaultArgs, festivalTimeZone: 'America/New_York' };
     const live = renderInviteJoinPage({ ...args, now: new Date('2026-11-06T15:30:00Z') });
-    assert.ok(live.includes('<p class="iv-when">Happening now</p>') && !live.includes('Starts today'));
+    assert.ok(live.includes('<span>Led by Dana</span><span>Happening now</span>') && !live.includes('Starts today'));
     const over = renderInviteJoinPage({ ...args, now: new Date('2026-12-01T00:00:00Z') });
-    assert.ok(over.includes('<p class="iv-when">Ended</p>'));
+    assert.ok(over.includes('<span>Ended</span>'));
   });
 
   it('returns valid HTML document', () => {
@@ -151,7 +194,7 @@ describe('invite-pages: renderInviteJoinPage', () => {
     const html = renderInviteJoinPage(defaultArgs);
     assert.ok(html.includes('<title>Join Test Crew · Festie</title>'));
     assert.ok(html.includes('<meta property="og:title" content="Join Test Crew on Festie">'));
-    assert.ok(html.includes('<h1>EDC Orlando</h1>'));
+    assert.ok(html.includes('<h1>Test Crew</h1>'));
   });
 
   it('describes festival, dates and spots in og:description', () => {
@@ -176,6 +219,11 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(!html.replace(pageThemeInlineTag(), '').includes('null'));
   });
 
+  it('says full when no spots are left, and the last spot on the page', () => {
+    assert.ok(renderInviteJoinPage({ ...defaultArgs, memberCount: 30, spotsLeft: 0 }).includes('<b>Crew of 30</b>, full<span>'));
+    assert.ok(renderInviteJoinPage({ ...defaultArgs, spotsLeft: 1 }).includes('<b>Crew of 6</b>, room for 1 more<span>'));
+  });
+
   it('says full when no spots are left, and 1 spot in the singular', () => {
     assert.ok(renderInviteJoinPage({ ...defaultArgs, memberCount: 30, spotsLeft: 0 }).includes('Crew of 30 · full'));
     assert.ok(renderInviteJoinPage({ ...defaultArgs, spotsLeft: 1 }).includes('Crew of 6 · 1 spot left'));
@@ -185,12 +233,13 @@ describe('invite-pages: renderInviteJoinPage', () => {
     const html = renderInviteJoinPage({ ...defaultArgs, now: NOW });
     const bodyStart = html.indexOf('<body>');
     const order = [
-      'Crew of 6 · 2 spots left',
-      '<h1>EDC Orlando</h1>',
-      'Fri in 9 days',
-      'Nov 6–8, 2026',
-      'Led by Dana',
+      '<h1>Test Crew</h1>',
+      'saved you a spot',
+      'EDC Orlando · Nov 6–8, 2026',
+      '<b>Crew of 6</b>, room for 2 more',
+      'Led by Dana, in 9 days',
       '>Join Test Crew</a>',
+      '>Save for later</a>',
       'New to Festie? You can create an account after you choose Join.',
     ].map((part) => html.indexOf(part, bodyStart));
     assert.ok(order.every((i) => i > bodyStart), `missing body part: ${order}`);
@@ -246,14 +295,17 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(html.includes('width=device-width, initial-scale=1.0'));
   });
 
-  it('offers Save for later under Join when the festival has dates', () => {
+  it('offers Save for later after Join when the festival has dates', () => {
     const html = renderInviteJoinPage({ ...defaultArgs, now: NOW });
-    assert.ok(
-      html.includes('<a href="/join/ABC123/save.ics" class="iv-link" download>Save for later</a>'),
-    );
-    assert.ok(html.includes('Adds the festival dates and this invite to your calendar.'));
+    assert.match(html, /<a href="\/join\/ABC123\/save\.ics" class="ds-cta ds-cta-outline" download><svg aria-hidden="true"[^>]*><path [^>]*\/><\/svg>Save for later<\/a>/, 'the calendar sign says where it goes');
     assert.ok(html.indexOf('>Join Test Crew</a>') < html.indexOf('Save for later'));
-    assert.ok(/\.iv-link \{[^}]*min-height: 2\.75rem/.test(html), 'the link is 44 px tall');
+    const height = /\.ds-cta \{[^}]*min-height: (\d+)px/.exec(html);
+    assert.ok(Number(height?.[1]) >= 44, 'the button is at least 44 px tall');
+  });
+
+  it('names the calendar file after the crew', () => {
+    assert.equal(inviteIcsName('Night Owls'), 'festie-night-owls-invite.ics');
+    assert.equal(inviteIcsName('音乐节 "\r\n/..'), 'festie-invite.ics');
   });
 
   it('has no Save for later link without both dates', () => {
@@ -474,7 +526,8 @@ describe('invite-pages: renderInviteErrorPage', () => {
 
   it('contains the error title', () => {
     const html = renderInviteErrorPage(INVITE_ERROR_MESSAGES.invalid);
-    assert.ok(html.includes("<title>This invite doesn't work · Festie</title>"));
+    assert.ok(html.includes('<title>This invite doesn&#39;t work · Festie</title>'));
+    assert.ok(html.includes('<h1>This invite doesn&#39;t work</h1>'));
   });
 
   it('has the locked message', () => {
@@ -511,7 +564,7 @@ describe('invite-pages: renderInviteErrorPage', () => {
   it('carries the mark and an aqua Open Festie button', () => {
     const html = renderInviteErrorPage('error');
     assert.ok(html.includes('class="ds-lockup"') && html.includes('aria-label="Festie"'));
-    assert.ok(html.includes('<a href="/" class="ds-cta">Open Festie</a>'));
+    assert.ok(html.includes('<a class="ds-cta" href="/">Open Festie</a>'));
     assert.ok(!/d6154f|ff5c85/i.test(html));
   });
 
