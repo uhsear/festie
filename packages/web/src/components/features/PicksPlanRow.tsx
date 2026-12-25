@@ -93,7 +93,7 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
           </div>
           {/* The row button label already says note, reminder, clash and move, so this strip stays out of the reading order. */}
           {(hasNote || hasReminder || hasClash || !!move) && (
-            <div aria-hidden="true" className="mt-0.5 flex items-center gap-2 text-xs text-text-muted">
+            <div aria-hidden="true" className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-muted">
               {hasNote && (
                 <span className="inline-flex items-center">
                   <StickyNote className="w-4 h-4" aria-hidden="true" />
