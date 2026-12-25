@@ -27,6 +27,7 @@ import {
 } from '@festie/shared/utils/lineupImport';
 import type { TimeReleasePanelData } from '@festie/shared/utils/timeReleases';
 import { useToast } from '../../lib/toastContext';
+import { STICKY_BAR_CONTROLS, stickyBarRef } from '../../lib/stickyBar';
 import Checkbox from '../ui/Checkbox';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import LineupImportHistory from './LineupImportHistory';
@@ -522,7 +523,7 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
           </details>
         )}
         {/* -bottom-4 cancels the scroller's py-4 so no content shows below the docked bar. */}
-        <div className="sticky -bottom-4 z-10 flex flex-wrap items-center gap-3 border-t border-glass-border bg-bg-primary px-2 pb-2 pt-3">
+        <div ref={stickyBarRef} className={`sticky -bottom-4 z-10 flex flex-wrap items-center gap-3 border-t border-glass-border bg-bg-primary px-2 pb-2 pt-3 ${STICKY_BAR_CONTROLS}`}>
           <button type="button" className={secondaryButton} onClick={() => setStep(listMode ? 'source' : 'map')}>
             Back
           </button>

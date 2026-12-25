@@ -1,6 +1,8 @@
 import { festivalStartMinutes, startsAfterMidnight } from './setStatus';
 import { timeAgo } from './timeAgo';
 import { formatTime, pluralize } from './format';
+import { lineupEntryKey } from './lineupCover';
+import { joinArtistNames } from './setArtists';
 
 // FestivalIssueTarget, FestivalIssue and ChecklistItem mirror lib/helpers/validation.ts (server).
 export interface FestivalIssueTarget {
@@ -46,7 +48,7 @@ export type EditableFestival = {
   b2bSeparator?: string;
   seriesId?: string | null;
   stages?: { id: string; name?: string; color?: string }[];
-  days?: { label?: string; date?: string; sets?: EditableSet[] }[];
+  days?: { id?: string; label?: string; date?: string; sets?: EditableSet[] }[];
   lineup?: EditableLineupEntry[];
 };
 type EditableLineupEntry = {
@@ -200,6 +202,7 @@ export function shiftSetTimes<T extends EditableSet>(
 
 const normTime = (t?: string | null) => (!t || t === 'TBA' ? '' : t);
 const norm = (v?: string | null) => v ?? '';
+const TEXT_FIELDS = ['name', 'location', 'timeZone', 'b2bSeparator', 'seriesId'] as const;
 
 function setSignature(s: EditableSet, dayIndex: number): string {
   return JSON.stringify([
@@ -219,7 +222,7 @@ export function countFestivalChanges(
 ): { total: number; changedSetIds: Set<string>; newSetIds: Set<string> } {
   const a = before ?? {};
   let total = 0;
-  for (const k of ['name', 'location', 'timeZone', 'b2bSeparator', 'seriesId'] as const) {
+  for (const k of TEXT_FIELDS) {
     if (norm(a[k]) !== norm(after[k])) total++;
   }
 
@@ -290,6 +293,198 @@ export function describeVersionDifferences(theirs: EditableFestival, mine: Edita
   const items = describeItemDifferences(theirs, mine);
   const more = items.length - MAX_ITEM_DIFFERENCES;
   return [...lines, ...items.slice(0, MAX_ITEM_DIFFERENCES), ...(more > 0 ? [`And ${pluralize(more, 'more difference')}.`] : [])];
+}
+
+/** JSON with the keys of each object in one order: the server's jsonb columns return them in another order than they were sent. */
+const orderedJson = (value: unknown) =>
+  JSON.stringify(value ?? '', (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v,
+  );
+
+/** Two values that a save would store alike: null, undefined and '' are one value, and key order does not count. */
+export const sameValue = (a: unknown, b: unknown) => orderedJson(a) === orderedJson(b);
+
+type Row = { id: string };
+type EditableDay = NonNullable<EditableFestival['days']>[number];
+
+/** `theirs`, plus each row that `mine` added, changed (field by field) or removed since `base`. */
+function mergeRows<T extends Row>(base: T[], mine: T[], theirs: T[]): T[] {
+  const before = new Map(base.map((x) => [x.id, x]));
+  const now = new Map(mine.map((x) => [x.id, x]));
+  const kept = theirs.flatMap((t) => {
+    const b = before.get(t.id);
+    const m = now.get(t.id);
+    if (!m) return b ? [] : [t];
+    const out = { ...t };
+    for (const key of Object.keys({ ...b, ...m }) as (keyof T)[]) if (!b || !sameValue(b[key], m[key])) out[key] = m[key];
+    return [out];
+  });
+  const theirIds = new Set(theirs.map((t) => t.id));
+  // A row they removed comes back only when it was edited here.
+  const added = mine.filter((m) => !theirIds.has(m.id) && !(before.has(m.id) && sameValue(before.get(m.id), m)));
+  return [...kept, ...added];
+}
+
+type DayLike = { id?: string; date?: string; sets?: { id: string }[] };
+
+/**
+ * `days` with the ids their twins have in `known`. The server stores no day id, so each load numbers the days again.
+ * While the dates hold, the same date is the same day. Once dates moved, the sets tell which day is which, because
+ * set ids survive a load.
+ */
+export function matchDayIds<D extends DayLike>(days: D[], known: DayLike[]): (D & Row)[] {
+  const twins = days.map(() => -1);
+  const sameDate = (d: DayLike, k: DayLike) => !!d.date && d.date === k.date;
+  const sharedSets = (d: DayLike, k: DayLike) => {
+    const ids = new Set(k.sets?.map((s) => s.id));
+    return (d.sets ?? []).filter((s) => ids.has(s.id)).length;
+  };
+  const otherSets = (d: DayLike, k: DayLike) => !!d.sets?.length && !!k.sets?.length && sharedSets(d, k) === 0;
+  const pair = (i: number, k: number) => {
+    if (twins[i] === -1 && !twins.includes(k)) twins[i] = k;
+  };
+  const byDate = () => days.forEach((d, i) => known.forEach((k, j) => sameDate(d, k) && pair(i, j)));
+  const byPosition = () => days.forEach((d, i) => known[i] && !otherSets(d, known[i]) && pair(i, i));
+  const bySets = () =>
+    days
+      .flatMap((d, i) => known.map((k, j) => ({ i, j, shared: sharedSets(d, k), dated: sameDate(d, k) })))
+      .filter((p) => p.shared > 0)
+      .sort((a, b) => b.shared - a.shared || Number(b.dated) - Number(a.dated))
+      .forEach((p) => pair(p.i, p.j));
+
+  const gone = known.some((k) => !!k.date && !days.some((d) => sameDate(d, k)));
+  const added = days.some((d) => !!d.date && !known.some((k) => sameDate(d, k)));
+  // The same date with other sets on it: the dates moved and a day was added or removed as well.
+  const clash = days.some((d) => known.some((k) => sameDate(d, k) && otherSets(d, k)));
+  if ((gone && added) || ((gone || added) && clash)) {
+    bySets();
+    const found = twins.flatMap((k, i) => (k >= 0 ? [sameDate(days[i]!, known[k]!)] : []));
+    // Days without a shared set follow the others: by position when those changed date, else by date.
+    if (found.length > 0 ? found.includes(false) : days.length === known.length) byPosition();
+    byDate();
+  } else {
+    byDate();
+    bySets();
+  }
+  byPosition();
+
+  const knownIds = new Set(known.map((k) => k.id));
+  return days.map((d, i) => {
+    const own = d.id ?? `day-${i}`;
+    return { ...d, id: known[twins[i]!]?.id ?? (knownIds.has(own) ? `${own}-new` : own) };
+  });
+}
+
+/**
+ * `form` with an id on each new announced name, so an edit made while the save runs still finds its entry. A name that
+ * was removed and added again takes its saved id back, as the server does (normalizeLineup).
+ */
+export function withLineupIds<T extends Pick<EditableFestival, 'lineup'>>(form: T, saved: EditableFestival['lineup']): T {
+  if (!form.lineup?.some((e) => !e.id)) return form;
+  const present = new Set(form.lineup.map((e) => e.id));
+  const removed = new Map((saved ?? []).filter((e) => !present.has(e.id)).map((e) => [lineupEntryKey(e), e.id]));
+  const lineup = form.lineup.map((e) => {
+    if (e.id) return e;
+    const key = lineupEntryKey(e);
+    const id = removed.get(key) ?? `lu-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    removed.delete(key);
+    return { ...e, id };
+  });
+  return { ...form, lineup };
+}
+
+function applyEdits(base: EditableFestival, mine: EditableFestival, theirs: EditableFestival): EditableFestival {
+  const out = { ...theirs };
+  for (const k of TEXT_FIELDS) if (norm(base[k]) !== norm(mine[k])) (out as Record<string, unknown>)[k] = mine[k];
+  out.stages = mergeRows(base.stages ?? [], mine.stages ?? [], theirs.stages ?? []);
+
+  // The day is one field of a set here, so a set keeps its edits when either side moves it.
+  const dayRows = (f: EditableFestival) => (f.days ?? []).map(({ sets: _sets, ...day }) => day as EditableDay & Row);
+  const setRows = (f: EditableFestival) => (f.days ?? []).flatMap((d) => (d.sets ?? []).map((s) => ({ ...s, dayId: d.id })));
+  const days = mergeRows(dayRows(base), dayRows(mine), dayRows(theirs));
+  const sets = mergeRows(setRows(base), setRows(mine), setRows(theirs));
+  // One side removed the day while the other added or edited a set on it: the day stays with that set.
+  for (const { dayId } of sets) {
+    if (days.some((d) => d.id === dayId)) continue;
+    const day = [...dayRows(mine), ...dayRows(theirs)].find((d) => d.id === dayId);
+    if (day) days.push(day);
+  }
+  out.days = days.map((d) => ({ ...d, sets: sets.filter((s) => s.dayId === d.id).map(({ dayId: _dayId, ...s }) => s) }));
+
+  if (theirs.lineup && mine.lineup && lineupSignature(base.lineup) !== lineupSignature(mine.lineup)) {
+    // When both lists changed, their order stands and new names go last.
+    out.lineup =
+      lineupSignature(base.lineup) === lineupSignature(theirs.lineup)
+        ? mine.lineup
+        : mergeRows((base.lineup ?? []) as (EditableLineupEntry & Row)[], mine.lineup as (EditableLineupEntry & Row)[], theirs.lineup as (EditableLineupEntry & Row)[]);
+  }
+  return out;
+}
+
+/**
+ * Three-way merge of a festival form: `theirs` (saved now) with only what `mine` changed since `base` (what the form
+ * was loaded from). `conflicts` has one line per value that both sides changed; there `mine` wins, so ask first.
+ */
+export function mergeFestivalEdits<T extends EditableFestival>(base: T, mine: T, theirs: T): { form: T; conflicts: string[] } {
+  // A new separator rewrites the joined name of every B2B set. Under one separator those names are no edit.
+  const separators = new Set([base, mine, theirs].map((f) => norm(f.b2bSeparator)));
+  const separator = norm(base.b2bSeparator) === norm(mine.b2bSeparator) ? theirs.b2bSeparator : mine.b2bSeparator;
+  const rejoin = (f: EditableFestival): EditableFestival =>
+    separators.size === 1
+      ? f
+      : {
+          ...f,
+          days: f.days?.map((d) => ({
+            ...d,
+            sets: d.sets?.map((s) => (s.artists?.length ? { ...s, artist: joinArtistNames(s.artists.map((a) => a.name), separator) } : s)),
+          })),
+        };
+
+  const baseDays = matchDayIds(base.days ?? [], base.days ?? []);
+  const myDays = matchDayIds(mine.days ?? [], []);
+  const baseDayIds = new Set(baseDays.map((d) => d.id));
+  // A day that both sides added is one day when it has one date.
+  const theirDays = matchDayIds(theirs.days ?? [], baseDays).map((d) =>
+    baseDayIds.has(d.id) ? d : { ...d, id: myDays.find((m) => !baseDayIds.has(m.id) && !!m.date && m.date === d.date)?.id ?? d.id },
+  );
+
+  // A new name has no id, or one that only this form knows, until it is saved. The same act added on both sides is one entry.
+  const baseEntryIds = new Set((base.lineup ?? []).map((e) => e.id));
+  const theirEntryIds = new Set((theirs.lineup ?? []).map((e) => e.id));
+  const theirNew = new Map((theirs.lineup ?? []).filter((e) => !baseEntryIds.has(e.id)).map((e) => [lineupEntryKey(e), e.id]));
+  const standIns = new Set<string>();
+  const myLineup = mine.lineup?.map((e, i) => {
+    if (e.id && (baseEntryIds.has(e.id) || theirEntryIds.has(e.id))) return e;
+    const known = theirNew.get(lineupEntryKey(e));
+    if (known) return { ...e, id: known };
+    if (e.id) return e;
+    standIns.add(`unsaved-${i}`);
+    return { ...e, id: `unsaved-${i}` };
+  });
+
+  const b = rejoin({ ...base, days: baseDays });
+  const m = rejoin({ ...mine, days: myDays, ...(myLineup && { lineup: myLineup }) });
+  const t = rejoin({ ...theirs, days: theirDays });
+  const merged = applyEdits(b, m, t);
+
+  // The two merges differ only where both sides changed one value.
+  const byId = (x: { id?: string }, y: { id?: string }) => norm(x.id).localeCompare(norm(y.id));
+  const ordered = (f: EditableFestival) => ({ ...f, days: [...(f.days ?? [])].sort(byId), ...(f.lineup && { lineup: [...f.lineup].sort(byId) }) });
+  const conflicts = describeVersionDifferences(ordered(applyEdits(b, t, m)), ordered(merged));
+
+  // The result goes into a form that holds their day ids.
+  const theirDayIds = new Map(theirDays.map((d, i) => [d.id, theirs.days?.[i]?.id ?? d.id]));
+  const usedDayIds = new Set(theirDayIds.values());
+  const days = merged.days?.map((d) => {
+    const id = d.id!;
+    return { ...d, id: theirDayIds.get(id) ?? (usedDayIds.has(id) ? `${id}-mine` : id) };
+  });
+  const lineup = merged.lineup?.map((e) => {
+    if (!standIns.has(norm(e.id))) return e;
+    const { id: _id, ...entry } = e;
+    return entry;
+  });
+  return { form: { ...merged, days, ...(lineup && { lineup }) } as T, conflicts };
 }
 
 const MAX_ITEM_DIFFERENCES = 5;
@@ -417,4 +612,20 @@ export function describeShiftResult(
 
 export function isPublishBlocked(checklist: ChecklistItem[]): boolean {
   return checklist.some((i) => i.status === 'todo');
+}
+
+/**
+ * The open items that stop an organizer's Submit for review: the server's submitBlockers rule (lib/helpers/validation.ts).
+ * The days item never does. With no days, the sets item waits for the first announced name. Without `saved` the
+ * lineup is unknown, and only the server applies that part.
+ */
+export function submitBlockers(checklist: ChecklistItem[], saved?: Pick<EditableFestival, 'days' | 'lineup'> | null): ChecklistItem[] {
+  const setsCanWait = !saved || (!saved.days?.length && !!saved.lineup?.length);
+  return checklist.filter((i) => i.status === 'todo' && i.key !== 'days' && !(i.key === 'sets' && setsCanWait));
+}
+
+/** The hint beside a Submit button that the checklist blocks. */
+export function submitBlockedHint(blockers: ChecklistItem[], saved?: Pick<EditableFestival, 'days'> | null): string {
+  if (blockers.length !== 1 || blockers[0]!.key !== 'sets') return 'Finish the open items first.';
+  return saved?.days?.length ? 'Add at least one set to every day first.' : 'Add the announced names or sets first.';
 }

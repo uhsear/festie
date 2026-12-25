@@ -101,7 +101,7 @@ describe('map edits made while a save runs', () => {
     const code = [
       between('const setVenue = useCallback(', 'const [armed, setArmed]'),
       between('const load = useCallback(', 'useEffect('),
-      between('const handleSave = async', 'const goToFestivalEditor'),
+      between('const rebaseOnLatest = async', 'const goToFestivalEditor'),
     ].join('\n');
     const js = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
     const state: Row = {
@@ -124,7 +124,8 @@ describe('map edits made while a save runs', () => {
         ...sharedUtils, ...state, api, edits, MAP_SAVED_REFRESH_FAILED_MESSAGE,
         editingId: 'f1', routeStageId: undefined, scope: 'admin', name: 'Fest', draftVertices: [], draftCorners: [], venueText: '', stageText: {},
         useCallback: (fn: unknown) => fn,
-        isApiClientError: () => false,
+        isApiClientError: (err: { code?: string }) => err.code !== undefined,
+        latest: { current: state }, setConflict: set('conflict'),
         mapErrorToUserMessage: (_err: unknown, text: string) => text,
         setDetail: set('detail'), setStages: set('stages'), setMapConfig: set('mapConfig'), setVenueState: set('venue'),
         setVenueDirty: set('venueDirty'), setTouched: set('touched'), setFormNotice: set('notice'),
@@ -182,6 +183,33 @@ describe('map edits made while a save runs', () => {
     api.get.mockRejectedValueOnce(new Error('down'));
     await screen().handleSave();
     expect(state).toMatchObject({ touched: false, venueDirty: false, notice: { text: MAP_SAVED_REFRESH_FAILED_MESSAGE } });
+  });
+
+  it('puts the edits on the festival someone else saved first, and the next save sends both', async () => {
+    const { state, api, screen } = mapScreen();
+    editAll(screen());
+    api.put.mockRejectedValueOnce(Object.assign(new Error('changed'), { code: 'FESTIVAL_CHANGED' }));
+    api.get.mockResolvedValueOnce({ ...saved('v9'), location: 'Tampa', stages: [{ ...saved('v9').stages[0]!, name: 'Main 2' }] });
+    await screen().handleSave();
+    expect(state).toMatchObject({ touched: true, notice: { text: sharedUtils.MAP_CONFLICT_COPY.kept } });
+    await screen().handleSave();
+    expect(api.put.mock.calls[1]![1]).toMatchObject({
+      location: 'Tampa',
+      expectedUpdatedAt: 'v9',
+      stages: [{ name: 'Main 2', latitude: 5, longitude: 6 }],
+      mapConfig: { version: 1, edited: true },
+      latitude: 7,
+    });
+  });
+
+  it('asks before it replaces a pin that the other person moved too', async () => {
+    const { state, api, screen } = mapScreen();
+    editAll(screen());
+    api.put.mockRejectedValueOnce(Object.assign(new Error('changed'), { code: 'FESTIVAL_CHANGED' }));
+    api.get.mockResolvedValueOnce({ ...saved('v9'), stages: [{ ...saved('v9').stages[0]!, latitude: 1, longitude: 2 }] });
+    await screen().handleSave();
+    expect(state.conflict).toMatchObject({ parts: ['the pin of Main'] });
+    expect(state.detail).toMatchObject({ updatedAt: 'v1' });
   });
 
   it('keeps the map unsaved when the save fails', async () => {

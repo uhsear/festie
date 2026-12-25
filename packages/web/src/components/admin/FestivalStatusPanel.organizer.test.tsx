@@ -81,6 +81,15 @@ describe('FestivalStatusPanel in organizer mode', () => {
     expect(screen.getByRole('button', { name: 'Submit for review' })).toBeEnabled();
   });
 
+  it('blocks Submit and names what is missing while the saved festival has no days, sets or names', () => {
+    const { unmount } = renderPanel(ctx(), { publishedAt: null, checklist: [...done, ...names] }, { saved: { days: [], lineup: [] } });
+    expect(screen.getByRole('button', { name: 'Submit for review' })).toBeDisabled();
+    expect(screen.getByText('Add the announced names or sets first.')).toBeInTheDocument();
+    unmount();
+    renderPanel(ctx(), { publishedAt: null, checklist: [...done, ...names] }, { saved: { days: [], lineup: [{ artists: [{ name: 'Kai' }] }] } });
+    expect(screen.getByRole('button', { name: 'Submit for review' })).toBeEnabled();
+  });
+
   it('still blocks Submit on another open item, and while the form has unsaved edits', () => {
     const { unmount } = renderPanel(ctx(), {
       publishedAt: null,

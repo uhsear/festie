@@ -13,7 +13,7 @@ describe('announced names editor (R4-291, R6-244)', () => {
     expect(edit).toContain('...(lineupToSend ? { lineup: lineupToSend } : {})');
     // The dry-run and the stale-save paths re-use the same payload, so they carry it too.
     expect(edit).toContain('{ ...payload, notify: true, dryRun: true }');
-    expect(edit).toContain('saveEditBackup(backupStorage, userId, editingId, form)');
+    expect(edit).toContain('saveEditBackup(backupStorage, userId, editingId, form, new Date(), original)');
   });
 
   it('the save body carries a set poster name only when it is set, because null clears the stored one', () => {

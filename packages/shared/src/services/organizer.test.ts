@@ -173,6 +173,8 @@ describe('edit backup (two editors at once)', () => {
     expect(saveEditBackup(storage, 'u1', 'f1', { name: 'Mine' }, new Date('2026-11-20T10:00:00Z'))).toBe(true);
     expect(loadEditBackup(storage, 'u1', 'f2')).toBeNull();
     expect(loadEditBackup(storage, 'u1', 'f1')).toEqual({ savedAt: '2026-11-20T10:00:00.000Z', form: { name: 'Mine' } });
+    saveEditBackup(storage, 'u1', 'f1', { name: 'Mine' }, new Date('2026-11-20T10:00:00Z'), { name: 'Loaded' });
+    expect(loadEditBackup(storage, 'u1', 'f1')?.base).toEqual({ name: 'Loaded' });
     clearEditBackup(storage, 'u1', 'f1');
     expect(loadEditBackup(storage, 'u1', 'f1')).toBeNull();
   });

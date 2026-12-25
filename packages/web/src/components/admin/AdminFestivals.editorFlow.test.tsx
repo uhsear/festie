@@ -16,8 +16,12 @@ vi.mock('../../lib/toastContext', () => {
   return { useToast: () => value };
 });
 vi.mock('../../hooks/useReauthPrompt', () => ({ useReauthPrompt: () => ({ askPassword: vi.fn(), reauthDialog: null }) }));
+let guardOn = false;
 vi.mock('../../hooks/useUnsavedChangesGuard', () => ({
-  useUnsavedChangesGuard: () => ({ confirmLeave: (fn: () => void) => fn(), guardDialog: null }),
+  useUnsavedChangesGuard: (dirty: boolean) => {
+    guardOn = dirty;
+    return { confirmLeave: (fn: () => void) => fn(), guardDialog: null };
+  },
 }));
 vi.mock('./FestivalStatusPanel', () => ({ default: () => null }));
 vi.mock('./FestivalMapEditor', () => ({
@@ -115,6 +119,159 @@ describe('AdminFestivals with the real edit form', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
     await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(2));
     expect(mockPut.mock.calls[1]![1].days[0].sets[0].artists).toMatchObject([{ name: 'Mine!' }]);
+  });
+
+  it('restores only the edits, so a stage a teammate renamed and one they added stay', async () => {
+    mockPut.mockRejectedValueOnce(new ApiClientError('changed', 409, 'FESTIVAL_CHANGED'));
+    render();
+    await waitFor(() => expect(artistInput().value).toBe('Old'));
+    fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'There' } });
+    serve(festival({ updatedAt: NEWER.updatedAt, stages: [{ id: 'st1', name: 'Forest 2', color: '#ffffff' }, { id: 'st2', name: 'New', color: '#000000' }] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reload' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore my edits' }));
+    await waitFor(() => expect(screen.getByLabelText('Location')).toHaveValue('There'));
+    mockPut.mockResolvedValueOnce(undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(2));
+    expect(mockPut.mock.calls[1]![1]).toMatchObject({
+      location: 'There',
+      expectedUpdatedAt: NEWER.updatedAt,
+      stages: [{ name: 'Forest 2' }, { name: 'New' }],
+    });
+  });
+
+  it.each([
+    ['a value both sides changed', true],
+    ['a backup from an older app, which has no base', false],
+  ])('asks before a restore overwrites %s', async (_, withBase) => {
+    const backup = { savedAt: '2026-10-04T00:00:00.000Z', form: festival({ location: 'There' }), ...(withBase && { base: festival() }) };
+    window.localStorage.setItem('festie:manage-edits::f1', JSON.stringify(backup));
+    serve(festival({ location: 'Elsewhere', updatedAt: NEWER.updatedAt }));
+    render();
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore my edits' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Your edits would replace these saved changesLocation: theirs "Elsewhere", yours "There".');
+    expect(screen.getByLabelText('Location')).toHaveValue('Elsewhere');
+    fireEvent.click(screen.getByRole('button', { name: 'Replace with my edits' }));
+    await waitFor(() => expect(screen.getByLabelText('Location')).toHaveValue('There'));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('brings the message of a refused save into view and focuses it', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    onTestFinished(() => {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    });
+    mockPut.mockRejectedValueOnce(new ApiClientError('changed', 409, 'FESTIVAL_CHANGED'));
+    render();
+    await waitFor(() => expect(artistInput().value).toBe('Old'));
+    fireEvent.change(artistInput(), { target: { value: 'Mine' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    const alert = await screen.findByRole('alert');
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(scroll.mock.contexts.at(-1)).toBe(alert);
+  });
+
+  it('keeps the form mounted through a save, shows the names the server cleaned and keeps focus in the bar', async () => {
+    render();
+    await waitFor(() => expect(artistInput().value).toBe('Old'));
+    const row = artistInput();
+    const location = screen.getByLabelText('Location');
+    fireEvent.change(row, { target: { value: 'kai ' } });
+    const updated = festival({ updatedAt: NEWER.updatedAt }) as ReturnType<typeof festival>;
+    updated.days[0]!.sets[0] = { ...updated.days[0]!.sets[0]!, artist: 'Kai', artists: [{ name: 'Kai', links: {} }] };
+    mockPut.mockImplementationOnce(async () => {
+      serve(updated);
+      // Typed while the save runs.
+      fireEvent.change(location, { target: { value: 'There' } });
+    });
+    const save = screen.getByRole('button', { name: 'Save 1 change' });
+    save.focus();
+    fireEvent.click(save);
+    // A browser drops focus when the focused button turns disabled; jsdom does not.
+    await waitFor(() => expect(save).toBeDisabled());
+    save.blur();
+    await waitFor(() => expect(artistInput().value).toBe('Kai'));
+    expect(artistInput()).toBe(row);
+    expect(location).toBeInTheDocument();
+    expect(location).toHaveValue('There');
+    await waitFor(() => expect(screen.getByText('1 unsaved change')).toHaveFocus());
+    mockPut.mockResolvedValueOnce(undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(2));
+    expect(mockPut.mock.calls[1]![1]).toMatchObject({ location: 'There', expectedUpdatedAt: NEWER.updatedAt });
+  });
+
+  describe('a new announced name edited while its save runs', () => {
+    const nameRow = (name: string) => screen.queryByLabelText(`Artists for ${name}`) as HTMLInputElement;
+    // Pastes Zed, starts the save, runs `edit` before the server answers, then waits for the refreshed form.
+    const editDuringSave = async (edit: () => void) => {
+      serve(festival({ lineup: [] }));
+      render();
+      fireEvent.click(await screen.findByRole('button', { name: 'Paste names' }));
+      fireEvent.change(screen.getByLabelText('Names'), { target: { value: 'Zed' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      await waitFor(() => expect(nameRow('Zed')).toBeInTheDocument());
+      mockPut.mockImplementationOnce(async (_path: string, body: { lineup: { id?: string }[] }) => {
+        await new Promise((r) => setTimeout(r, 0));
+        edit();
+        // The server keeps an id it gets and makes one when there is none.
+        serve(festival({ updatedAt: NEWER.updatedAt, lineup: body.lineup.map((e) => ({ id: 'made-by-server', ...e })) }));
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+      const next = await screen.findByRole('button', { name: 'Save 1 change' });
+      await waitFor(() => expect(next).toBeEnabled());
+      mockPut.mockResolvedValueOnce(undefined);
+      fireEvent.click(next);
+      await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(2));
+      return mockPut.mock.calls.map((c) => (c[1] as { lineup: { id: string; artists: { name: string }[] }[] }).lineup);
+    };
+
+    it('stays removed', async () => {
+      const [, second] = await editDuringSave(() => fireEvent.click(screen.getByRole('button', { name: 'Remove Zed' })));
+      expect(second).toEqual([]);
+    });
+
+    it('stays one entry when it is renamed, and keeps text that is not committed yet', async () => {
+      const [first, second] = await editDuringSave(() => {
+        const input = nameRow('Zed');
+        fireEvent.change(input, { target: { value: 'Zedd' } });
+        fireEvent.blur(input);
+        fireEvent.change(screen.getByLabelText('Poster name for Zedd'), { target: { value: 'ZEDD' } });
+      });
+      expect(second!.map((e) => [e.id, e.artists[0]!.name])).toEqual([[first![0]!.id, 'Zedd']]);
+      expect(screen.getByLabelText('Poster name for Zedd')).toHaveValue('ZEDD');
+    });
+  });
+
+  it('does not count a good save as unsaved when the refresh after it fails', async () => {
+    render();
+    await waitFor(() => expect(artistInput().value).toBe('Old'));
+    fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'There' } });
+    expect(guardOn).toBe(true);
+    mockPut.mockImplementationOnce(async () => serve(new ApiClientError('down', 503)));
+    fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    expect(await screen.findByText("Couldn't load this festival")).toBeInTheDocument();
+    expect(guardOn).toBe(false);
+    serve(festival({ location: 'There', updatedAt: NEWER.updatedAt }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByLabelText('Location')).toHaveValue('There'));
+    expect(screen.getByText('All changes saved')).toBeInTheDocument();
+  });
+
+  it('keeps what was typed between a refused save and Reload', async () => {
+    mockPut.mockRejectedValueOnce(new ApiClientError('changed', 409, 'FESTIVAL_CHANGED'));
+    render();
+    await waitFor(() => expect(artistInput().value).toBe('Old'));
+    fireEvent.change(artistInput(), { target: { value: 'Mine' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    const reload = await screen.findByRole('button', { name: 'Reload' });
+    fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'There' } });
+    fireEvent.click(reload);
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore my edits' }));
+    await waitFor(() => expect(screen.getByLabelText('Location')).toHaveValue('There'));
+    expect(artistInput().value).toBe('Mine');
   });
 
   it('marks and focuses the first missing field of a refused save, and clears each message once filled', async () => {

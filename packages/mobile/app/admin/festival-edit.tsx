@@ -45,7 +45,7 @@ import {
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
 import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
 import { useAuthStore } from '@festie/shared/stores';
-import { describeVersionDifferences, festivalRequiredErrors, type EditableFestival } from '@festie/shared/utils/festivalAdmin';
+import { describeVersionDifferences, festivalRequiredErrors, mergeFestivalEdits, type EditableFestival } from '@festie/shared/utils/festivalAdmin';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import AppSwitch from '../../components/AppSwitch';
@@ -101,6 +101,8 @@ import {
   pluralize,
   stageRowsFrom,
   stageRowsRequest,
+  submitBlockedHint,
+  submitBlockers,
   type ChecklistItem,
   type DeleteImpact,
   type FestivalIssue,
@@ -532,6 +534,8 @@ export default function FestivalEditScreen() {
   }, [manage, userId, editingId, offerKeptEdits]);
 
   const reloadAfterStale = async () => {
+    // The form stays editable after a refused save, so the kept copy takes what was typed since.
+    if (editingId && changes.total > 0) saveEditBackup(backupStorage, userId, editingId, form, new Date(), original);
     setKeptKind(null);
     setTheirVersion(null);
     setBanner(null);
@@ -554,11 +558,23 @@ export default function FestivalEditScreen() {
     }
   };
 
-  // Puts the kept edits back into the form, on top of the version that is saved now.
+  // Puts the kept edits back into the form, on top of the version that is saved now. Asks first when that would
+  // overwrite something a teammate saved.
   const restoreEdits = () => {
     if (!editingId) return;
     const kept = loadEditBackup(backupStorage, userId, editingId);
-    if (kept) updateForm(() => kept.form as FormState);
+    if (kept) {
+      const mine = kept.form as FormState;
+      const { form: next, conflicts } = kept.base
+        ? mergeFestivalEdits(kept.base as FormState, mine, form)
+        : { form: mine, conflicts: describeVersionDifferences(form, mine) };
+      if (conflicts.length > 0 && !theirVersion) {
+        setTheirVersion(conflicts);
+        return;
+      }
+      updateForm(() => next);
+    }
+    setTheirVersion(null);
     clearEditBackup(backupStorage, userId, editingId);
     setKeptKind(null);
     setBanner(null);
@@ -883,7 +899,7 @@ export default function FestivalEditScreen() {
       const summary = removalFromError(err);
       if (manage && editingId && err instanceof ApiClientError && err.code === 'FESTIVAL_CHANGED') {
         // The form keeps its values; the edits go to the device first so a reload cannot lose them (plan-v3 5.9).
-        saveEditBackup(backupStorage, userId, editingId, form);
+        saveEditBackup(backupStorage, userId, editingId, form, new Date(), original);
         setTheirVersion(null);
         setFormError(describeStaleSave(err.details));
         setKeptKind('stale');
@@ -1035,10 +1051,8 @@ export default function FestivalEditScreen() {
   // An unverified organization submits for review; a verified one publishes itself (web FestivalStatusPanel).
   const submitsForReview = manage && !org?.verified;
   const orgView = manage ? organizerFestivalStatus({ ...meta, published: !!meta?.publishedAt }) : null;
-  // Submitting ignores the days and sets items: the server decides the rest of the gate.
-  const gateBlocked = isPublishBlocked(
-    submitsForReview ? checklist.filter((c) => c.key !== 'days' && c.key !== 'sets') : checklist,
-  );
+  const openItems = submitBlockers(checklist, original);
+  const gateBlocked = submitsForReview ? openItems.length > 0 : isPublishBlocked(checklist);
   const orgActive = !manage || org?.status === 'active' || (!org && isAdmin);
   const canPublish = !busy && !dirty && !gateBlocked && orgActive;
   const publishHint = manage && !orgActive
@@ -1048,7 +1062,9 @@ export default function FestivalEditScreen() {
     : dirty
       ? 'Save your changes first.'
       : gateBlocked
-        ? 'Finish the open items first.'
+        ? submitsForReview
+          ? submitBlockedHint(openItems, original)
+          : 'Finish the open items first.'
         : null;
   // Only an owner deletes, and only a draft (plan-v3 5.5); an admin always can.
   const canDelete = !manage || (isOrgOwner(orgRole) && org?.status !== 'suspended' && !meta?.publishedAt);
@@ -1058,6 +1074,8 @@ export default function FestivalEditScreen() {
       ? MANAGE_EDIT_COPY.submitConfirmMessage
       : "Everyone can find this festival and join it. You can't turn it back into a draft.") +
     (warnings.length ? ` Warnings: ${warnings.join(' ')}` : '');
+  const keptAction =
+    keptKind === 'stale' ? MANAGE_EDIT_COPY.reload : theirVersion ? MANAGE_EDIT_COPY.restoreAnyway : MANAGE_EDIT_COPY.restoreEdits;
   const saveLabel = !editingId
     ? 'Create festival'
     : changes.total === 0
@@ -1220,11 +1238,9 @@ export default function FestivalEditScreen() {
                 style={styles.locationBtn}
                 activeOpacity={0.7}
                 accessibilityRole="button"
-                accessibilityLabel={keptKind === 'stale' ? MANAGE_EDIT_COPY.reload : MANAGE_EDIT_COPY.restoreEdits}
+                accessibilityLabel={keptAction}
               >
-                <Text style={styles.locationBtnText}>
-                  {keptKind === 'stale' ? MANAGE_EDIT_COPY.reload : MANAGE_EDIT_COPY.restoreEdits}
-                </Text>
+                <Text style={styles.locationBtnText}>{keptAction}</Text>
               </AppPressable>
               <AppPressable
                 onPress={() => (keptKind === 'stale' ? void showTheirVersion() : dropKeptEdits())}
@@ -1239,10 +1255,10 @@ export default function FestivalEditScreen() {
               </AppPressable>
             </View>
           ) : null}
-          {keptKind === 'stale' && theirVersion ? (
+          {keptKind && theirVersion ? (
             <View style={styles.card}>
               <Text style={styles.checklistTitle} accessibilityRole="header">
-                {MANAGE_EDIT_COPY.theirVersionTitle}
+                {keptKind === 'stale' ? MANAGE_EDIT_COPY.theirVersionTitle : MANAGE_EDIT_COPY.restoreConflictTitle}
               </Text>
               {theirVersion.map((line) => (
                 <Text key={line} style={styles.emptyHint}>

@@ -4,6 +4,7 @@ import Checkbox from '../ui/Checkbox';
 import Select from '../ui/Select';
 import { cn } from '../../lib/utils';
 import { inputBase } from '../../lib/styles';
+import { STICKY_BAR_CONTROLS, stickyBarRef } from '../../lib/stickyBar';
 import { Plus } from 'lucide-react';
 import {
   describeShiftResult,
@@ -137,7 +138,7 @@ export default function FestivalEditForm({
   const organizer = mode === 'organizer';
   const { toast } = useToast();
   const rootRef = useRef<HTMLDivElement>(null);
-  const actionBarRef = useRef<HTMLDivElement>(null);
+  const statusRef = useRef<HTMLSpanElement>(null);
   const [expandedDays, setExpandedDays] = useState<Set<string>>(initialExpandedDays ?? new Set());
   const [query, setQuery] = useState('');
   // The filter box stays immediate; filtering and auto-expanding the days follow in a lower-priority render.
@@ -202,20 +203,12 @@ export default function FestivalEditForm({
   const dayHasIssue = (day: Day, index: number) =>
     byKey.has(`day:${index}`) || (day.sets || []).some((st) => byKey.has(`set:${st.id}`));
 
-  // Publish the sticky Save/Cancel bar height so the toast stack sits above it instead of covering Save.
+  // A disabled Save button drops keyboard focus to the page body; the bar's status text takes it after the save.
+  const wasSaving = useRef(saving);
   useEffect(() => {
-    const el = actionBarRef.current;
-    if (!el || readOnly) return;
-    const ro = new ResizeObserver((entries) => {
-      const h = entries[0]?.borderBoxSize?.[0]?.blockSize ?? entries[0]?.contentRect?.height ?? 0;
-      document.documentElement.style.setProperty('--sticky-bar-h', `${h}px`);
-    });
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      document.documentElement.style.removeProperty('--sticky-bar-h');
-    };
-  }, [readOnly]);
+    if (wasSaving.current && !saving && document.activeElement === document.body) statusRef.current?.focus({ preventScroll: true });
+    wasSaving.current = saving;
+  }, [saving]);
 
   useEffect(() => {
     const key = focusKey.current;
@@ -867,10 +860,11 @@ export default function FestivalEditForm({
 
       </fieldset>
 
-      {/* -bottom-4 cancels the scroller's py-4 so no content shows below the docked bar. A viewer has nothing to save, so theirs does not dock. */}
-      <div ref={actionBarRef} className={cn('flex flex-wrap items-center justify-end gap-2 border-t border-glass-border px-2 pb-2 pt-4', !readOnly && 'sticky -bottom-4 z-10 bg-bg-primary')}>
+      {/* -bottom-4 cancels the scroller's py-4 so no content shows below the docked bar. A viewer has nothing to save, so theirs does not dock.
+          The rem width undocks it at large text on a phone, where the stacked buttons would cover the form. */}
+      <div ref={readOnly ? undefined : stickyBarRef} className={cn('flex flex-wrap items-center justify-end gap-2 border-t border-glass-border px-2 pb-2 pt-4', !readOnly && ['sticky -bottom-4 z-10 bg-bg-primary max-[19rem]:static', STICKY_BAR_CONTROLS])}>
         {!readOnly && editingId && (
-          <span className="w-full text-sm text-text-muted sm:mr-auto sm:w-auto">
+          <span ref={statusRef} tabIndex={-1} className="w-full text-sm text-text-muted sm:mr-auto sm:w-auto">
             {total > 0 ? `${pluralize(total, 'unsaved change')}` : 'All changes saved'}
           </span>
         )}

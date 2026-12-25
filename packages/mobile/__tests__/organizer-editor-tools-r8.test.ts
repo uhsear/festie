@@ -68,7 +68,7 @@ describe('verified organization alert confirm', () => {
 
 describe('stale save', () => {
   it('keeps the edits on the device through a write-through adapter and offers Reload and Show their version', () => {
-    expect(screen).toContain('saveEditBackup(backupStorage, userId, editingId, form)');
+    expect(screen).toContain('saveEditBackup(backupStorage, userId, editingId, form, new Date(), original)');
     expect(screen).toContain('AsyncStorage.getItem(key)');
     expect(screen).toContain('AsyncStorage.setItem(k, v)');
     expect(screen).toContain('AsyncStorage.removeItem(k)');
@@ -83,6 +83,18 @@ describe('stale save', () => {
     expect(screen.match(/clearEditBackup\(backupStorage, userId, editingId\)/g)?.length).toBeGreaterThanOrEqual(4);
   });
 
+  it('restores only the edits, and asks first when a teammate changed the same thing', () => {
+    expect(screen).toContain('mergeFestivalEdits(kept.base as FormState, mine, form)');
+    expect(screen).toContain('if (conflicts.length > 0 && !theirVersion) {');
+    expect(screen).toContain('MANAGE_EDIT_COPY.restoreAnyway');
+    expect(screen).toContain('MANAGE_EDIT_COPY.restoreConflictTitle');
+  });
+
+  it('blocks Submit for review by the shared rule, on the saved festival', () => {
+    expect(screen).toContain('submitBlockers(checklist, original)');
+    expect(screen).toContain('submitBlockedHint(openItems, original)');
+  });
+
   it('round-trips a form through the shared helpers on a synchronous map', () => {
     const map = new Map<string, string>();
     const storage = {
@@ -94,6 +106,14 @@ describe('stale save', () => {
     expect(loadEditBackup(storage, 'u1', 'f1')?.form).toEqual({ name: 'Mine' });
     clearEditBackup(storage, 'u1', 'f1');
     expect(loadEditBackup(storage, 'u1', 'f1')).toBeNull();
+  });
+
+  it('keeps what was typed after the refused save before Reload replaces the form', () => {
+    const reload = screen.slice(screen.indexOf('const reloadAfterStale = async'), screen.indexOf('const showTheirVersion = async'));
+    const kept = reload.indexOf('saveEditBackup(backupStorage, userId, editingId, form, new Date(), original)');
+    expect(kept).toBeGreaterThan(-1);
+    expect(kept).toBeLessThan(reload.indexOf('setTouched(false)'));
+    expect(kept).toBeLessThan(reload.indexOf('await load()'));
   });
 
   it('words the kept-edits notice like the web banner', () => {

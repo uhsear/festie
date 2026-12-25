@@ -38,5 +38,7 @@ export const MANAGE_EDIT_COPY = {
   theirVersionFailed: "Couldn't load their version. Try again.",
   restoreEdits: 'Restore my edits',
   discardKeptEdits: 'Discard them',
+  restoreConflictTitle: 'Your edits would replace these saved changes',
+  restoreAnyway: 'Replace with my edits',
   keptEdits: (at?: string) => `Your edits${at ? ` from ${at}` : ''} were kept on this device when someone else saved first.`,
 } as const;
