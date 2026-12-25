@@ -127,7 +127,8 @@ describe('text typed while the phone festival editor saves', () => {
     await e.screen().load();
     e.type({ lineup: [{ artists: [{ name: 'Ana', links: {} }] }] as never });
     e.updateAdminFestival.mockImplementationOnce(async (_id, body) => {
-      e.serve(festival({ lineup: body.lineup, updatedAt: 'v2' }));
+      // The server gives an entry that comes without an id a new one.
+      e.serve(festival({ lineup: (body.lineup as object[]).map((n) =>({ id: 'lu-server', ...n })), updatedAt: 'v2' }));
       e.type({ lineup: e.form().lineup!.map((n) => ({ ...n, artists: [{ name: 'Anna', links: {} }] })) as never });
       return {};
     });
