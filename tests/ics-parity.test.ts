@@ -73,6 +73,8 @@ describe('backend ↔ shared ICS builder parity', () => {
     const a = vevents(backend);
     assert.equal(a.length, 7);
     assert.deepStrictEqual(a, vevents(shared));
+    assert.ok(backend.includes('LOCATION:Main Stage\\, Testville\r\n'));
+    assert.ok(shared.includes('X-WR-CALNAME:Fest · My picks\r\n'));
   });
 
   it('VEVENT lines match when the festival has a time zone', () => {

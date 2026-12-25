@@ -212,7 +212,7 @@ export function createReengagementTriggers({
     const { sent: pushSent } = await pushBatches(fresh, {
       type: 'wrap_ready',
       title: festival.name ? `${festival.name}: your Wrap is ready` : 'Your Wrap is ready',
-      body: 'Relive your top sets and crew superlatives.',
+      body: 'Relive your top sets and crew highlights.',
       data: { festivalId, eventKey, deepLink },
     });
 
@@ -436,7 +436,7 @@ export function createReengagementTriggers({
     const deepLink = appLink(config, '/?festival=' + encodeURIComponent(festivalId));
     const { sent: pushSent, errors } = await pushBatches(fresh, {
       type: 'lineup_drop',
-      title: hasTimes ? `${festivalName} lineup just dropped` : `${festivalName} lineup is out`,
+      title: `${festivalName} lineup is out`,
       body: hasTimes ? 'Start picking your sets.' : "See who is playing. We'll tell you when set times are out.",
       data: { festivalId, eventKey, deepLink },
     });
@@ -693,8 +693,8 @@ export function createReengagementTriggers({
     const reformDeepLink = inviteUrl || appLink(config, '/crew');
     const { sent: pushSent } = await pushFanout(fresh, () => ({
       type: 'crew_reformed',
-      title: `${crewName || 'Your crew'} reformed`,
-      body: festivalName ? `Back together for ${festivalName}. Jump in.` : 'Back together. Jump in.',
+      title: `${crewName || 'Your crew'} is back together`,
+      body: festivalName || 'Jump in.',
       data: { crewId: newCrewId, eventKey, deepLink: reformDeepLink },
     }));
 

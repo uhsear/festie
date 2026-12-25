@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { notBlockerOf } from './moderation';
 
 // A session holds a push token while it exists. An unlinked row (an app that cannot register again at sign-in,
 // see migration 134) is held by any session of its user.
@@ -277,6 +278,7 @@ export default function createNotificationsStore(pool: Pool, _utils: any) {
     async listInbox(userId: string, limit: number = 50) {
       // data holds only these four keys, so SOS coordinates in data_json are never returned.
       // festivalName comes from the festival the row names, so two festivals' rows tell apart.
+      // An SOS row goes out of sight once its raiser blocks the reader, like the SOS itself.
       const result = await pool.query(
         `
         SELECT
@@ -297,9 +299,13 @@ export default function createNotificationsStore(pool: Pool, _utils: any) {
         FROM
           notification_log nl
           LEFT JOIN festivals f ON f.id = nl.data_json ->> 'festivalId'
+          CROSS JOIN LATERAL (
+            SELECT CASE WHEN nl.type = 'crew_sos' THEN nl.data_json ->> 'userId' END AS raiser_id
+          ) sos
         WHERE
           nl.user_id = $1
           AND nl.platform = 'inbox'
+          AND ${notBlockerOf('sos.raiser_id', '$1')}
         ORDER BY
           nl.created_at DESC
         LIMIT

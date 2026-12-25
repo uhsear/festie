@@ -35,7 +35,7 @@ import { useLiveLocationStore } from '@festie/shared/stores';
 import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useNow } from '../hooks/useNow';
-import { sosSeenLabel, sosWhen } from '@festie/shared/utils';
+import { isMissedCheckin, sosCardTitle, sosSeenLabel, sosWhen } from '@festie/shared/utils';
 import { ACTIVE_SOS_COPY, FIND_FRIEND_COPY } from '@festie/shared/constants';
 import AppPressable from './AppPressable';
 import MeetingPointCompass, { type MeetingPointTarget } from './MeetingPointCompass';
@@ -158,6 +158,7 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
 
   const renderBanner = (sos: SosEntry) => {
     const isMine = sos.userId === currentUserId;
+    const missed = isMissedCheckin(sos);
     // Directions to your own position are no use to the raiser.
     const target = isMine ? null : sosTargetFor(sos);
     const clearing = clearingId === sos.userId;
@@ -166,10 +167,10 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
       <View key={`${sos.userId}|${sos.raisedAt}`} style={styles.banner}>
         <View style={styles.bannerHead}>
           <Ionicons name="alert-circle" size={t.iconSize.md} color={t.colors.accent.coral} />
-          <Text style={styles.bannerTitle} accessibilityRole="alert">{isMine ? 'You raised an SOS' : `${sos.username} raised an SOS`}</Text>
+          <Text style={styles.bannerTitle} accessibilityRole="alert">{sosCardTitle(sos, isMine)}</Text>
         </View>
         <Text style={styles.bannerBody}>
-          {sos.message
+          {sos.message && !missed
             ? sos.message
             : isMine
               ? 'Your crew has been alerted.'
@@ -177,7 +178,7 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
                 ? 'Tap “Get directions” to walk toward their last location.'
                 : ACTIVE_SOS_COPY.noLocation}
         </Text>
-        {sos.message && !isMine && !target ? <Text style={styles.bannerBody}>{ACTIVE_SOS_COPY.noLocation}</Text> : null}
+        {!missed && sos.message && !isMine && !target ? <Text style={styles.bannerBody}>{ACTIVE_SOS_COPY.noLocation}</Text> : null}
         <Text style={styles.bannerSeen}>{sosSeenLabel(sos)}</Text>
         <View style={styles.bannerActions}>
           {target ? (
@@ -316,7 +317,7 @@ const useStyles = makeStyles((t) => ({
   bannerButtonPrimary: {
     // Deepened coral so the white label text clears WCAG AA (4.5:1). Plain
     // accent.coral behind white only reaches ~3.55:1 and FAILS AA; coralStrong
-    // reaches ~6.04:1. Keeps the urgent red of a safety action while readable.
+    // reaches ~5.8:1. Keeps the urgent red of a safety action while readable.
     backgroundColor: t.colors.accent.coralStrong,
   },
   bannerButtonPrimaryText: {

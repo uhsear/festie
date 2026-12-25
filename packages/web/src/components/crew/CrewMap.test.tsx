@@ -69,7 +69,7 @@ vi.mock('maplibre-gl', () => {
     }
   }
   // maplibre-gl v6 is ESM-only with NO default export — mirror its named shape.
-  return { Map, Marker, Popup, NavigationControl, LngLatBounds, addProtocol: vi.fn(), setWorkerUrl: vi.fn() };
+  return { Map, Marker, Popup, NavigationControl, LngLatBounds, addProtocol: vi.fn(), setWorkerUrl: vi.fn(), setWorkerCount: vi.fn() };
 });
 vi.mock('maplibre-gl/dist/maplibre-gl.css', () => ({}));
 // The `?worker&url` side-import exists so Vite emits the GL worker chunk; jsdom
@@ -378,6 +378,17 @@ describe('CrewMap', () => {
     ]);
     render(<CrewMap meetingPoints={[POINT_WITH_COORDS]} />);
     await waitFor(() => expect(mapInstances).toHaveLength(1));
+  });
+
+  it('starts one map worker, so Safari opens the map offline', async () => {
+    const maplibregl = await import('maplibre-gl');
+    vi.mocked(maplibregl.setWorkerCount).mockClear();
+    extractMeetingPointPins.mockReturnValue([
+      { id: 'mp1', kind: 'meeting-point', label: 'Main Gate', sublabel: '', latitude: 41.88, longitude: -87.62 },
+    ]);
+    render(<CrewMap meetingPoints={[POINT_WITH_COORDS]} />);
+    await waitFor(() => expect(mapInstances).toHaveLength(1));
+    expect(maplibregl.setWorkerCount).toHaveBeenCalledWith(1);
   });
 
   describe('map load errors', () => {

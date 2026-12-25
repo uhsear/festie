@@ -469,7 +469,8 @@ function PicksScreen() {
   );
   useEffect(() => {
     if (!move || move.phase === 'settled') return;
-    const timer = setTimeout(settleRows, durationSpatial.med);
+    // Longer than the slide, which starts a frame or more after this timer.
+    const timer = setTimeout(settleRows, durationSpatial.slow);
     return () => clearTimeout(timer);
   }, [move, settleRows]);
 

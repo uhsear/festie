@@ -157,16 +157,14 @@ export function DurationDemo({ name, ms }) {
 
 | Duration | Use Case |
 |----------|----------|
-| `fast` (120ms) | Micro-interactions: button presses, toggles, icon state changes |
-| `med` (200ms) | Standard transitions: hover effects, panel reveals, color changes |
-| `slow` (320ms) | Emphasis animations: page transitions, modal entry/exit, onboarding |
+| `fast`, `med` (160ms) | Ground, line, ink, press, fade, toast out, scrim |
+| `slow` (320ms) | The longest fade |
 
 | Easing | Use Case |
 |--------|----------|
-| `out` | Default for most enter/appear animations (ease-out expo) |
-| `in` | Exit/disappear animations |
-| `standard` | Subtle, neutral transitions (Material-style ease) |
-| `outQuart` | Smooth deceleration alternative to `out` |
+| `out` | Everything that is not under a finger, in and out |
+| `in` | Old exits that have not moved to `out` yet |
+| `standard`, `outQuart`, `inQuart` | Old names of `out` |
 
 ---
 
@@ -176,20 +174,20 @@ export function DurationDemo({ name, ms }) {
 /* Easing */
 --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 --ease-in: cubic-bezier(0.4, 0, 1, 1);
---ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+--ease-standard: cubic-bezier(0.16, 1, 0.3, 1);   /* old name of --ease-out */
 
-/* Duration — the original undifferentiated scale. Unchanged, still used. */
---duration-fast: 120ms;
---duration-med: 200ms;
+/* Duration — the general scale. */
+--duration-fast: 160ms;
+--duration-med: 160ms;
 --duration-slow: 320ms;
 
 /* Duration — split by what is moving. Prefer these in new work. */
---duration-effects-fast: 120ms;   /* opacity, colour, shadow: no overshoot */
---duration-effects-med: 200ms;
+--duration-effects-fast: 160ms;   /* opacity, colour, shadow: no overshoot */
+--duration-effects-med: 160ms;
 --duration-effects-slow: 320ms;
---duration-spatial-fast: 200ms;   /* position, size: may overshoot */
+--duration-spatial-fast: 320ms;   /* position, size: may overshoot */
 --duration-spatial-med: 320ms;
---duration-spatial-slow: 480ms;
+--duration-spatial-slow: 500ms;
 ```
 
 ### Effects and spatial
@@ -200,14 +198,9 @@ needs the extra time for the eye to track it, and it may overshoot slightly on
 arrival. The two groups name that axis: `effects` for opacity, colour and
 shadow; `spatial` for position, size and translation.
 
-The values are deliberately not new inventions. `effects` **is** the original
-scale, aliased — those three numbers were already tuned on fades in this SPA, so
-naming them costs nothing and moves nothing. `spatial` is the same scale shifted
-one rung up, which makes spatial slower than effects at every step by
-construction, and its top rung continues the ramp's own ~1.6x ratio. Exactly one
-new number enters the system: 480ms.
+There are three times: 160ms for small things, 320ms for what moves and 500ms
+for the largest travel. `effects` **is** the general scale, aliased. `spatial`
+is slower than `effects` at every step.
 
-The original `--duration-fast/med/slow` are unchanged and nothing using them
-needs to move. The mobile app additionally carries a spring preset for anything a
-finger touches or that can be interrupted; springs are native-only and have no
-CSS equivalent here.
+`spring.touch` drives what a finger drags or lets go, on both platforms. It has
+no CSS equivalent here.

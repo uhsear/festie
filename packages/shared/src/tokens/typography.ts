@@ -47,7 +47,7 @@ export const lineHeight = {
  */
 export const letterSpacing = {
   display: -0.02,
-  /** Clash Display below 48px: at -0.02em neighbouring glyphs touch ("ch", "rc"), so the 24px and 32px roles track at zero. */
+  /** Clash Display below 48px: at -0.02em neighbouring glyphs touch ("ch", "rc"), so the roles from 18px to 32px track at zero. */
   displaySmall: 0,
   caps: 0.08,
   body: -0.01,
@@ -67,7 +67,7 @@ export const wordSpacing = {
  * Named type roles (Stagelight). Bundle family/size/line-height/tracking/weight
  * so a "title" is the same on web and React Native. Sizes are the existing
  * ramp (no new pixel values). 11px/13px are intentionally absent — round to
- * 12 or 14. `transform: 'uppercase'` applies to the micro role only.
+ * 12 or 14. No role is set in capitals.
  */
 export const typeRoles = {
   'display-xl': {
@@ -87,6 +87,22 @@ export const typeRoles = {
   heading: {
     family: fontFamily.display,
     size: fontSize[24],
+    lineHeight: lineHeight.tight,
+    letterSpacing: letterSpacing.displaySmall,
+    weight: 700,
+  },
+  /** Title of a sheet, dock, dialog, menu, phone header or pushed screen. */
+  'display-sm': {
+    family: fontFamily.display,
+    size: fontSize[20],
+    lineHeight: lineHeight.tight,
+    letterSpacing: letterSpacing.displaySmall,
+    weight: 700,
+  },
+  /** The artist on a set card. */
+  'card-name': {
+    family: fontFamily.display,
+    size: fontSize[18],
     lineHeight: lineHeight.tight,
     letterSpacing: letterSpacing.displaySmall,
     weight: 700,
@@ -143,9 +159,8 @@ export const typeRoles = {
     family: fontFamily.body,
     size: fontSize[10],
     lineHeight: lineHeight.snug,
-    letterSpacing: letterSpacing.caps,
+    letterSpacing: 0,
     weight: 600,
-    transform: 'uppercase' as const,
   },
 } as const;
 

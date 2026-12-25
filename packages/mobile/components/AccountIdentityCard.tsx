@@ -315,7 +315,6 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    // Opaque in both themes; bg.card lets the photo show through in Stage.
     borderColor: t.colors.bg.primary,
   },
   identityText: {
