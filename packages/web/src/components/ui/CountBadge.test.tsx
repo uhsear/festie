@@ -5,12 +5,19 @@ import CountBadge from './CountBadge';
 describe('CountBadge', () => {
   it('is a 20px capsule at the 12px caption size, so every count looks the same', () => {
     render(<CountBadge>3</CountBadge>);
-    expect(screen.getByText('3')).toHaveClass('min-w-5', 'h-5', 'rounded-full', 'bg-accent-aqua/20', 'text-[length:var(--font-size-12)]');
+    expect(screen.getByText('3')).toHaveClass('min-w-5', 'h-5', 'rounded-full', 'bg-accent-aqua', 'text-[length:var(--font-size-12)]');
   });
 
-  it('renders a solid aqua disc for counts over an icon', () => {
-    render(<CountBadge tone="solid">4</CountBadge>);
-    expect(screen.getByText('4')).toHaveClass('bg-accent-aqua', 'font-bold', 'h-5');
+  it('is a solid aqua disc with the ink for light fills', () => {
+    render(<CountBadge>4</CountBadge>);
+    expect(screen.getByText('4')).toHaveClass('bg-accent-aqua', 'font-semibold', 'h-5', 'text-[var(--text-on-light-accent)]');
+  });
+
+  it('is only a number in second ink when it is plain', () => {
+    render(<CountBadge kind="plain">36</CountBadge>);
+    expect(screen.getByText('36')).toHaveClass('text-text-secondary', 'tabular-nums');
+    expect(screen.getByText('36')).not.toHaveClass('bg-accent-aqua');
+    expect(screen.getByText('36')).not.toHaveClass('h-5');
   });
 
   it('lets the caller position it and pass a11y attributes', () => {

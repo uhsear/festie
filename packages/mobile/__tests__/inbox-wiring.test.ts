@@ -64,11 +64,15 @@ describe('inbox offline and bell badge', () => {
     expect(inbox).toContain("[ago, inboxFestivalName(item)].filter(Boolean).join(' · ')");
     expect(inbox).toContain('accessibilityLiveRegion="polite"');
   });
-  it('draws the bell count with the shared aqua-tint CountBadge', () => {
-    expect(src('components/InboxBell.tsx')).toContain('<CountBadge');
+  it('draws the bell count with the shared solid CountBadge', () => {
+    const bell = src('components/InboxBell.tsx');
+    expect(bell).toContain('<CountBadge');
     // Solid and set from the left: "9+" must not lie on the bell, nor the bell show through it.
-    expect(src('components/InboxBell.tsx')).toMatch(/left: 12,\s*backgroundColor: t\.colors\.bg\.primary/);
-    expect(src('components/CountBadge.tsx')).toContain('backgroundColor: t.colors.aquaAlpha[20]');
+    expect(bell).toMatch(/countBadge: \{[^}]*left: 10,[^}]*borderColor: t\.colors\.bg\.primary/);
+    expect(bell).not.toContain('backgroundColor');
+    const count = src('components/CountBadge.tsx');
+    expect(count).toContain('backgroundColor: t.colors.accent.aqua,');
+    expect(count).toContain('color: t.colors.text.onLightAccent');
     expect(src('components/CrewTabBar.tsx')).toContain('<CountBadge>');
   });
   it('moves the count off the bell at large text, where it is as tall as the bell', () => {
