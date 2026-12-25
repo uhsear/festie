@@ -15,9 +15,9 @@ import {
 } from '@festie/shared/utils';
 import { useToast } from '../../lib/toastContext';
 import { saveBlob } from '../../lib/downloadExport';
-import Badge from '../ui/Badge';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
+import StatusWord from '../ui/StatusWord';
 import { SearchX } from 'lucide-react';
 import { ADMIN_QUERY_OPTIONS, adminKeys } from './adminQueries';
 import { PANEL_CLASS } from './adminStyles';
@@ -278,7 +278,7 @@ export default function AdminAudit() {
                       <div className="font-medium text-text-primary">
                         {auditActionLabel(entry.action)}
                         {entry.status !== 'success' && (
-                          <Badge variant="count" className="ml-2 py-0.5">Failed</Badge>
+                          <StatusWord kind="failed" className="ml-2">Failed</StatusWord>
                         )}
                       </div>
                       <div className="text-xs text-text-muted mt-1">

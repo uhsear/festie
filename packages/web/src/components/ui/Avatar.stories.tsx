@@ -80,6 +80,14 @@ export const AllSizes: Story = {
   ),
 };
 
+export const OldPosition: Story = {
+  args: {
+    name: 'Alice B',
+    size: 40,
+    old: true,
+  },
+};
+
 export const DifferentNames: Story = {
   render: () => (
     <div className="flex items-center gap-3">
