@@ -59,7 +59,8 @@ export const lazyRouteComponent: typeof tanstackLazyRouteComponent = (importer, 
 // and never beside the fallback, where it sat at the bottom of the screen and jumped when the page replaced it.
 // Its value is the width of the page's column, so the row starts below the FESTIE name.
 const FORM_COLUMN = 'max-w-[420px]';
-const MESSAGE_COLUMN = 'max-w-[44rem]';
+// 16px at the sides also at large text, where rem padding would cut a long word of the title. routes/verify-email.tsx has the same width.
+const MESSAGE_COLUMN = 'w-[calc(100vw-32px)] max-w-[44rem]';
 
 function GuestFooterForGuests({ column }: { column: string }) {
   const isGuest = useAuthStore((s) => !s.user);

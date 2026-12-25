@@ -104,7 +104,7 @@ function VerifyEmailPageInner() {
 
   return (
     // shortcut: the frame of components/auth/MessagePage of the Discord pages, use that one when both are on main.
-    <div className="relative z-[1] flex w-full max-w-[44rem] flex-1 flex-col">
+    <div className="relative z-[1] flex w-[calc(100vw-32px)] max-w-[44rem] flex-1 flex-col">
       <Link
         to="/"
         aria-label="Festie home"
