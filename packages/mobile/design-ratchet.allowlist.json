@@ -2517,26 +2517,14 @@
     {
       "file": "components/schedule/styles.ts",
       "rule": "radius",
-      "max": 3,
-      "reason": "Offender today. radii.default, radii.lg or radii.pill replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/ScheduleDayChips.tsx",
-      "rule": "fill",
       "max": 2,
-      "reason": "Offender today. Button, CountBadge or bg.chosen replaces the fill, then the entry is deleted."
+      "reason": "Offender today. radii.default, radii.lg or radii.pill replaces it, then the entry is deleted."
     },
     {
       "file": "components/ScheduleDayChips.tsx",
       "rule": "fontFamily",
       "max": 1,
       "reason": "Android drops the custom face on the date line to avoid trailing-glyph clipping; other platforms keep the typeStyle() face."
-    },
-    {
-      "file": "components/ScheduleDayChips.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. radii.default, radii.lg or radii.pill replaces it, then the entry is deleted."
     },
     {
       "file": "components/ScheduleDayChips.tsx",
@@ -2579,12 +2567,6 @@
       "rule": "capitals",
       "max": 1,
       "reason": "Offender today. A label is 14/600 in sentence case, then the entry is deleted."
-    },
-    {
-      "file": "components/SeenToggle.tsx",
-      "rule": "fill",
-      "max": 1,
-      "reason": "Offender today. Button, CountBadge or bg.chosen replaces the fill, then the entry is deleted."
     },
     {
       "file": "components/SeenToggle.tsx",
