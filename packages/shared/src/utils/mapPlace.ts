@@ -246,6 +246,8 @@ export function isFixRecent(fixAtMs: number | null | undefined, nowMs: number): 
 
 /** A fix this far (metres) from the festival grounds gets the "you are far away" notice. */
 const FAR_FROM_FESTIVAL_M = 3000;
+/** A notice that shows already stays until the fix is this much nearer, because GPS noise moves a fix over the limit and back. */
+const FAR_SLACK_M = 200;
 
 /** Slack around the camera bounds before a fix counts as away from the grounds. */
 const FESTIVAL_BOUNDS_MARGIN_M = 2000;
@@ -272,14 +274,16 @@ export function distanceFromFestivalM(self: Coord | null | undefined, camera: Fe
 /**
  * Metres to show in the "you are far away" notice, or null for no notice. A coarse fix whose
  * error radius exceeds its distance cannot say the user is away; an unknown radius can.
+ * `shown` is true while the notice shows already.
  */
 export function farNoticeDistanceM(
   fix: Coord,
   camera: FestivalCamera,
   accuracyM: number | null | undefined,
+  shown = false,
 ): number | null {
   const distanceM = distanceFromFestivalM(fix, camera);
-  if (distanceM === null || distanceM <= FAR_FROM_FESTIVAL_M) return null;
+  if (distanceM === null || distanceM <= FAR_FROM_FESTIVAL_M - (shown ? FAR_SLACK_M : 0)) return null;
   return accuracyM != null && accuracyM > distanceM ? null : distanceM;
 }
 

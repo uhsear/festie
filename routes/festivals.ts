@@ -338,7 +338,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
           !(req as any).orgVerified &&
           (nextFestival.name !== existingFestival.name || (nextFestival.location ?? '') !== (existingFestival.location ?? ''))
         ) {
-          return sendError(res, 403, 'Ask Festie to change the name or location of a live festival.', ErrorCodes.FORBIDDEN);
+          return sendError(res, 403, 'Ask Festie to change the name or location of a published festival.', ErrorCodes.FORBIDDEN);
         }
         const venueSent = body.latitude !== undefined || body.longitude !== undefined;
         // Days and sets are touched only when the payload sends them; the map
