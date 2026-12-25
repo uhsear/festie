@@ -5,10 +5,10 @@ import { read } from './read-source';
 const screen = read('app/(tabs)/crew.tsx');
 
 describe('crew tab switch', () => {
-  it('fades the section in and skips the entrance of the rows inside it', () => {
-    expect(read('components/crew/CrewSection.tsx')).toMatch(
-      /entering=\{reduceMotion \? undefined : FadeIn\.duration\(motionDuration\.fast\)\}>\s*<LayoutAnimationConfig skipEntering>\{children\}<\/LayoutAnimationConfig>/,
-    );
+  it('shows the section at once and skips the entrance of the rows inside it', () => {
+    const section = read('components/crew/CrewSection.tsx');
+    expect(section).toMatch(/<View style=\{styles\.flex1\}>\s*<LayoutAnimationConfig skipEntering>\{children\}<\/LayoutAnimationConfig>\s*<\/View>/);
+    expect(section).not.toMatch(/entering=|FadeIn/);
   });
 
   it.each(['Members', 'Plan', 'Find', 'Money'])('%s stands in the section alone, without the SOS row', (name) => {

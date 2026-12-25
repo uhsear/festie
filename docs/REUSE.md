@@ -440,6 +440,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `ActionRow / YesNo` | `packages/mobile/components/ActionRow.tsx` | Last row of a sheet or screen, the docked save or selection `bar` (pad the content by `useBarRoom()`), and the two equal halves of a question. | `packages/mobile/components/DialogShell.tsx` |
 | `ConfirmDialog` | `packages/mobile/components/admin/ConfirmDialog.tsx` | Centred confirm or cancel dialog on core Modal, with a sibling backdrop for a11y. | `packages/mobile/app/admin/users.tsx` |
 | `useReauthPrompt / ReauthDialog` | `packages/mobile/components/admin/ReauthDialog.tsx` | Re-authentication prompt. useReauthPrompt() returns ask() and a reauthDialog node to render once. | `packages/mobile/components/AccountDangerSection.tsx` |
+| `CrewLead` | `packages/web/src/components/crew/CrewLead.tsx, packages/mobile/components/crew/CrewLead.tsx` | The answer at the top of a crew page: title, one big figure, quiet facts, last row. Words in `packages/shared/src/constants/crewLeadCopy.ts`. | `packages/web/src/components/crew/CrewLead.test.tsx` |
 | `CrewFormSheet` | `packages/mobile/components/crew/CrewFormSheet.tsx` | Sheet for a crew create or edit form: title, store error, scrolling fields, and a main button pinned above the keyboard. | `packages/mobile/components/CrewExpenses.tsx` |
 
 ## Read location or compute distance
