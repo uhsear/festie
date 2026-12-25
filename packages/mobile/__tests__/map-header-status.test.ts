@@ -119,7 +119,7 @@ describe('map header download icon', () => {
       onPress: h.download,
       disabled: false,
       accessibilityLabel:
-        'Download for offline · 1 of 5 saved. Not saved yet: My picks, Crew plan, Weather, Artist art',
+        'Download for offline, 1 of 5 saved. Not saved yet: My picks, Crew plan, Weather, Artist art',
     });
   });
 

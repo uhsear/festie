@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 import { Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AppPressable from '../AppPressable';
-import Notice, { CloseSign } from '../Notice';
-import { makeStyles, typeStyle } from '../../hooks/useTokens';
+import Notice, { closeSign } from '../Notice';
+import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
  * Result banner above an admin list. A success notice clears itself after
@@ -20,6 +20,7 @@ export interface NoticeBannerProps {
 export const NOTICE_AUTO_DISMISS_MS = 6000;
 
 export default function NoticeBanner({ notice, onDismiss }: NoticeBannerProps) {
+  const t = useTokens();
   const styles = useStyles();
   const error = !!notice.error;
 
@@ -46,7 +47,7 @@ export default function NoticeBanner({ notice, onDismiss }: NoticeBannerProps) {
             accessibilityRole="button"
             accessibilityLabel="Dismiss notice"
           >
-            <CloseSign />
+            {closeSign(t.iconSize.md, t.colors.text.secondary)}
           </AppPressable>
         ) : null
       }

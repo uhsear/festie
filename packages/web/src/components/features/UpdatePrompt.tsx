@@ -3,7 +3,6 @@ import { RefreshCw } from 'lucide-react';
 import { startVisibleInterval } from '../../hooks/useVisibleInterval';
 import Button from '../ui/Button';
 import Notice, { NOTICE_FLOAT } from '../ui/Notice';
-import { cn } from '../../lib/utils';
 import { isLeavingDuringWatchedWork, pageStayed } from '../../lib/pageLeaving';
 
 /**
@@ -105,10 +104,7 @@ export default function UpdatePrompt() {
               </Button>
             </>
           }
-          className={cn(
-            NOTICE_FLOAT,
-            'fixed left-[max(0.75rem,env(safe-area-inset-left))] right-[calc(0.75rem+var(--nav-rail-w,0px))] sm:right-auto sm:left-[calc(50%-var(--nav-rail-w,0px)/2)] sm:-translate-x-1/2 sm:w-full sm:max-w-md bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+12px+env(safe-area-inset-bottom,0px))] z-[var(--z-toast)]',
-          )}
+          className={`update-bar ${NOTICE_FLOAT}`}
         />
       )}
     </div>

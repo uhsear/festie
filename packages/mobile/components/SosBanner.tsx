@@ -12,9 +12,9 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useAuthStore } from '@festie/shared/stores';
+import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import { useActiveSos, useLiveLocationCrewSync } from '@festie/shared/hooks';
-import { sosHeadline, sosPillText, sosSeenLabel, sosWhen } from '@festie/shared/utils';
+import { sosHeadline, sosPillText, sosSeenLabel, sosStageName, sosWhen } from '@festie/shared/utils';
 import { ACTIVE_SOS_COPY } from '@festie/shared/constants';
 import { colors as stageColors, duration, durationEffects, durationSpatial } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -54,6 +54,7 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
   useLiveLocationCrewSync();
   const entries = useActiveSos();
   const selfId = useAuthStore((st) => st.user?.id);
+  const stages = useFestivalDataStore((st) => st.stages);
   useNow(60_000); // keeps "SOS 4m ago" current
   const reduceMotion = useReduceMotion();
   const flash = useSharedValue(0);
@@ -96,7 +97,8 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
   const own = newest.userId === selfId;
   const href = sosBannerHref(entries, selfId);
   const toCompass = typeof href !== 'string' && href.pathname === '/compass';
-  const when = sosWhen(entries) + (own ? ` · ${sosSeenLabel(newest)}` : '');
+  const stage = sosStageName(entries, stages, selfId);
+  const when = sosWhen(entries) + (own ? `. ${sosSeenLabel(newest)}` : stage ? `, by ${stage}` : '');
 
   return (
     <Animated.View

@@ -3,7 +3,7 @@ import { Text, View, type ViewProps } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { FESTIE_ICON_TAB_STROKE, FESTIE_ICON_VIEWBOX } from '@festie/shared/brand';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
-import AppPressable from './AppPressable';
+import IconButton from './IconButton';
 
 export type NoticeTone = 'info' | 'done' | 'wait' | 'failed';
 
@@ -23,25 +23,22 @@ interface NoticeProps extends Omit<ViewProps, 'children'> {
   children?: ReactNode;
 }
 
-/** The X of a notice, drawn with the line of Festie's own signs. */
-export function CloseSign() {
-  const t = useTokens();
-  return (
-    <Svg
-      width={t.iconSize.md}
-      height={t.iconSize.md}
-      viewBox={FESTIE_ICON_VIEWBOX}
-      fill="none"
-      stroke={t.colors.text.secondary}
-      strokeWidth={FESTIE_ICON_TAB_STROKE}
-      strokeLinecap="round"
-      accessible={false}
-      importantForAccessibility="no"
-    >
-      <Path d="M6 6l12 12M18 6L6 18" />
-    </Svg>
-  );
-}
+/** The X of a notice, drawn with the line of Festie's own signs. For `sign` of IconButton. */
+export const closeSign = (size: number, color: string) => (
+  <Svg
+    width={size}
+    height={size}
+    viewBox={FESTIE_ICON_VIEWBOX}
+    fill="none"
+    stroke={color}
+    strokeWidth={FESTIE_ICON_TAB_STROKE}
+    strokeLinecap="round"
+    accessible={false}
+    importantForAccessibility="no"
+  >
+    <Path d="M6 6l12 12M18 6L6 18" />
+  </Svg>
+);
 
 /** One sentence about the app or the festival: a sign, words, at most one action and Close. */
 export default function Notice({
@@ -81,9 +78,7 @@ export default function Notice({
         {action}
       </View>
       {onClose ? (
-        <AppPressable style={s.close} onPress={onClose} borderless accessibilityRole="button" accessibilityLabel={closeLabel}>
-          <CloseSign />
-        </AppPressable>
+        <IconButton label={closeLabel} sign={closeSign} onPress={onClose} />
       ) : null}
     </View>
   );
@@ -114,7 +109,7 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     columnGap: t.spacing[3],
   },
   // Under this basis the action goes to a row of its own.
@@ -133,11 +128,5 @@ const useStyles = makeStyles((t) => ({
   text: {
     ...typeStyle('label', 400),
     color: t.colors.text.secondary,
-  },
-  close: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 }));

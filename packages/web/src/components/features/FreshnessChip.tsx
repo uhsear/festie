@@ -22,7 +22,7 @@ interface FreshnessChipProps {
 
 /**
  * Offline-honest freshness fact, a dot and words with no ground. Renders "Updated N ago" when online or
- * "Showing offline data · updated N ago" when `uiStore.offlineMode` is set,
+ * "Showing offline data, updated N ago" when `uiStore.offlineMode` is set,
  * with "N queued" behind a hollow amber dot, driven by `uiStore.pendingSync`.
  *
  * The relative-time label comes from the SHARED `formatFreshnessLabel` util (single source

@@ -661,12 +661,11 @@ describe('AppShell', () => {
   describe('two notices at most', () => {
     /** Which of the notices the shell hides. An empty string is a closed one: an empty live region. */
     const hidden = (notices: string[], outside = '') => {
-      const { container, unmount } = render(<AppShell />);
-      const rules = [...document.querySelector('.notices')!.className.matchAll(/(?:^|\s)\[(\S+)\]:hidden/g)].map(([, rule]) => rule!.replace('&', '.notices'));
-      unmount();
-      expect(rules).toHaveLength(3);
+      const css = readFileSync(resolve(process.cwd(), 'src/styles/components.css'), 'utf8');
+      const rule = css.match(/\n(\.notices [^{}]*)\{\s*display: none;\s*\}/)![1]!;
+      const container = document.createElement('div');
       container.innerHTML = `<div ${outside}></div><div class="notices">${notices.map((n) => `<div>${n}</div>`).join('')}</div>`;
-      return notices.filter((_, i) => rules.some((rule) => container.querySelector('.notices')!.children[i]!.matches(rule)));
+      return notices.filter((_, i) => container.querySelector('.notices')!.children[i]!.matches(rule));
     };
 
     it('shows the first two and hides the rest', () => {

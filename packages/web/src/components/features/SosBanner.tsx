@@ -1,9 +1,10 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { AlertCircle, MapPin } from 'lucide-react';
+import { AlertCircle, ArrowUp } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores';
+import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { useActiveSos, useLiveLocationCrewSync } from '@festie/shared/hooks';
-import { sosHeadline, sosPillText, sosSeenLabel, sosWhen } from '@festie/shared/utils';
+import { sosHeadline, sosPillText, sosSeenLabel, sosStageName, sosWhen } from '@festie/shared/utils';
 import { ACTIVE_SOS_COPY } from '@festie/shared/constants';
 import { duration } from '@festie/shared/tokens';
 import { cn } from '../../lib/utils';
@@ -25,6 +26,7 @@ export default function SosBanner() {
   useLiveLocationCrewSync();
   const entries = useActiveSos();
   const selfId = useAuthStore((s) => s.user?.id);
+  const stages = useFestivalDataStore((s) => s.stages);
   const navigate = useNavigate();
   // Re-render each minute so "SOS 4m ago" stays true.
   const [, tick] = useReducer((n: number) => n + 1, 0);
@@ -57,7 +59,8 @@ export default function SosBanner() {
 
   if (!newest) return null;
   const headline = sosHeadline(entries, selfId);
-  const when = sosWhen(entries);
+  const stage = sosStageName(entries, stages, selfId);
+  const when = sosWhen(entries) + (stage ? `, by ${stage}` : '');
   const own = newest.userId === selfId;
   const seen = own ? sosSeenLabel(newest) : null;
 
@@ -74,7 +77,7 @@ export default function SosBanner() {
         <button
           type="button"
           onClick={() => navigate({ to: '/crew', search: { sos: newest.userId } })}
-          aria-label={`${headline}, ${when}${seen ? `, ${seen}` : ''}. ${own ? ACTIVE_SOS_COPY.ownHint : newest.position ? 'Open the map to find them' : 'Open crew to find them'}`}
+          aria-label={`${headline}, ${when}${seen ? `. ${seen}` : ''}. ${own ? ACTIVE_SOS_COPY.ownHint : newest.position ? 'Guide me. Open the map to find them' : 'Open crew to find them'}`}
           className={cn(
             'relative overflow-hidden bg-accent-coral-strong text-left text-sm',
             compact
@@ -92,11 +95,11 @@ export default function SosBanner() {
             <>
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 <span className="type-display-sm block">{headline}</span>
-                <span className="block tabular-nums">{seen ? `${when} · ${seen}` : when}</span>
+                <span className="block tabular-nums">{seen ? `${when}. ${seen}` : when}</span>
               </span>
               <span className="flex min-h-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-text-on-accent px-6 text-base font-bold text-black">
-                {!own && newest.position && <MapPin className="h-5 w-5" aria-hidden="true" />}
-                <span>{own ? ACTIVE_SOS_COPY.ownAction : newest.position ? 'Find' : 'Open Crew'}</span>
+                {!own && newest.position && <ArrowUp className="h-5 w-5" aria-hidden="true" />}
+                <span>{own ? ACTIVE_SOS_COPY.ownAction : newest.position ? 'Guide me' : 'Open Crew'}</span>
               </span>
             </>
           )}

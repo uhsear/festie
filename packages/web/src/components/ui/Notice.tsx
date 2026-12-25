@@ -12,8 +12,11 @@ const SIGN_INK: Record<NoticeTone, string> = {
   failed: 'text-text-danger',
 };
 
-/** The card under a notice. A caller whose region must hold the words only puts a `flat` Notice on it. */
-export const NOTICE_GROUND = 'min-h-[60px] rounded border border-border-edge bg-bg-card py-[7px] pl-4 pr-2';
+/**
+ * The card under a notice. A caller whose region must hold the words only puts a `flat` Notice on it.
+ * The sign and the sides are in px: at 200 % text a small phone keeps its width for the words.
+ */
+export const NOTICE_GROUND = 'min-h-[60px] rounded border border-border-edge bg-bg-card py-[7px] pl-[16px] pr-[8px]';
 
 /** Added to a notice that floats over the page: a toast, and the bar of a new version. */
 export const NOTICE_FLOAT = 'border-border-input shadow-[0_8px_24px] shadow-black/45';
@@ -54,14 +57,14 @@ export default function Notice({
         'flex items-start text-left text-sm text-text-primary',
         !flat && NOTICE_GROUND,
         onClose && 'relative',
-        onClose && (flat ? 'pr-12' : 'pr-14'),
+        onClose && (flat ? 'pr-[48px]' : 'pr-[56px]'),
         className,
       )}
     >
-      {Sign && <Sign className={cn('mr-3 mt-3 h-5 w-5 shrink-0', SIGN_INK[tone], signClassName)} aria-hidden="true" />}
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
-        {/* The words take the free room. Under 12rem the actions go to a row of their own. */}
-        <div className="flex min-h-11 min-w-0 flex-[999_1_12rem] flex-col justify-center py-[3px] leading-snug text-pretty [overflow-wrap:anywhere]">
+      {Sign && <Sign className={cn('mr-[12px] mt-3 size-[20px] shrink-0', SIGN_INK[tone], signClassName)} aria-hidden="true" />}
+      <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3">
+        {/* The words take the free room. Under 11rem the actions go to a row of their own. */}
+        <div className="flex min-h-11 min-w-0 flex-[999_1_11rem] flex-col justify-center py-[3px] leading-snug text-pretty [overflow-wrap:anywhere]">
           {title != null && <div className="font-semibold">{title}</div>}
           {text != null && <div className="text-text-secondary">{text}</div>}
         </div>
@@ -74,7 +77,7 @@ export default function Notice({
                 icon={<X className="h-5 w-5" aria-hidden="true" />}
                 onClick={onClose}
                 {...closeProps}
-                className={cn('absolute', flat ? 'right-0 top-0' : 'right-2 top-[7px]')}
+                className={cn('absolute min-h-[44px] min-w-[44px]', flat ? 'right-0 top-0' : 'right-[8px] top-[7px]')}
               />
             )}
           </div>
