@@ -7,6 +7,7 @@ import { ACCOUNT_COPY, ACCOUNT_SECTIONS } from '@festie/shared/constants';
 const mockNavigate = vi.fn().mockResolvedValue(undefined);
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
+  useLocation: ({ select }: { select: (l: { hash: string }) => unknown }) => select({ hash: window.location.hash.slice(1) }),
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
     <a href={to} {...rest}>
       {children}
@@ -306,6 +307,25 @@ describe('AccountPage', () => {
       expect(scrollIntoView.mock.instances[0]).toBe(document.getElementById('notifications'));
       expect(document.getElementById('notifications')).toHaveFocus();
     } finally {
+      window.location.hash = '';
+    }
+  });
+
+  it('moves to the new section when only the hash changes, as from the menu on this page', () => {
+    vi.useFakeTimers();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      const { rerender } = render(<AccountPage />);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      window.location.hash = '#help';
+      rerender(<AccountPage />);
+      expect(document.getElementById('help')).toHaveFocus();
+      vi.advanceTimersByTime(500);
+      expect(scrollIntoView.mock.calls.length).toBeGreaterThan(1);
+      expect(new Set(scrollIntoView.mock.instances)).toEqual(new Set([document.getElementById('help')]));
+    } finally {
+      vi.useRealTimers();
       window.location.hash = '';
     }
   });
