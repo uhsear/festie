@@ -28,7 +28,7 @@ interface RouteErrorBoundaryProps {
  * Contextual error fallback for TanStack Router's `errorComponent` prop.
  *
  * Classifies the error (network / 404 / 5xx / generic) and shows the shared
- * ErrorState: mark, heading, one sentence and one action.
+ * ErrorState: heading, one sentence and one action.
  */
 export default function RouteErrorBoundary({ error, reset }: RouteErrorBoundaryProps) {
   const navigate = useNavigate();

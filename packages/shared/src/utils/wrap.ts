@@ -1,11 +1,11 @@
 import type { Festival, FestivalDay, FestivalSet, Priority } from '../types/domain';
-import type { LifetimeResponse, WrapCaughtSet, WrapCard, WrapFestival, WrapPlannedSet, WrapRatedSet, WrapResponse } from '../types/wrap';
+import type { LifetimeResponse, WrapCaughtSet, WrapCard, WrapFestival, WrapFold, WrapPlannedSet, WrapRatedSet, WrapResponse } from '../types/wrap';
 import { RATING_LABEL } from '../constants/config';
 import { ConflictDetected, detectConflicts } from './conflicts';
 import { formatFestivalDateRange, formatTime, pluralize, timeToMinutes } from './format';
 import { festivalStatus, isFestivalOver, resolveFestivalTimeZone } from './festivalTime';
 import { dayShortLabel } from './crewDays';
-import { checkedDayLabel } from './scheduleFormat';
+import { checkedDayLabel, fmtDurationMinutes, formatDayChip } from './scheduleFormat';
 import { festivalStartMinutes, getSetTimeBounds } from './setStatus';
 
 const UNKNOWN_ARTIST = 'Unknown artist';
@@ -43,6 +43,16 @@ export function isWrapUpcoming(festival: WrapFestival, now: Date = new Date()): 
   );
 }
 
+type SetTimes = { startTime: string | null; endTime: string | null };
+const minutesOf = (s: SetTimes) =>
+  s.startTime && s.endTime ? (timeToMinutes(s.endTime) - timeToMinutes(s.startTime) + 1440) % 1440 : 0;
+
+/** Once the user marked any set, only the sets they saw. Added sets (caught, not picked) count as seen. */
+const seenSets = (planned: WrapPlannedSet[], extra: WrapCaughtSet[]): Array<WrapPlannedSet | WrapCaughtSet> =>
+  anyCaughtMark(planned) || extra.length > 0
+    ? [...planned.filter((s) => s.caught === true), ...extra.filter((s) => s.caught === true)]
+    : planned;
+
 /** Picked sets that have ended and are not rated yet: yesterday first, then by start time. */
 export function selectSetsToRate(
   planned: WrapPlannedSet[],
@@ -77,18 +87,9 @@ export function summarizePlan(
   hours: number;
   clashes: ConflictDetected[];
 } {
-  // Once the user marked any set, hours, stages and seenDays count only the sets they saw (as the server's stats do).
-  // Added sets (caught, not picked) count as seen. `days` always counts every pick, for the plan card.
-  const seen: Array<WrapPlannedSet | WrapCaughtSet> =
-    anyCaughtMark(planned) || extra.length > 0
-      ? [...planned.filter((s) => s.caught === true), ...extra.filter((s) => s.caught === true)]
-      : planned;
-  let minutes = 0;
-  for (const s of seen) {
-    if (s.startTime && s.endTime) {
-      minutes += (timeToMinutes(s.endTime) - timeToMinutes(s.startTime) + 1440) % 1440;
-    }
-  }
+  // Hours, stages and seenDays count the seen sets (as the server's stats do). `days` always counts every pick, for the plan card.
+  const seen = seenSets(planned, extra);
+  const minutes = seen.reduce((sum, s) => sum + minutesOf(s), 0);
   const priorities = new Map<string, Priority>(planned.map((s) => [s.setId, s.priority]));
   const asSets = planned.map(
     (s) =>
@@ -116,12 +117,15 @@ export const WRAP_TAB_LABELS = { me: 'Mine', crew: 'Crew' } as const;
 
 /** One decimal, dropped for a whole number, so the headline and the poster number agree. */
 function hoursValue(hours: number): string {
-  return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
+  return String(Math.round(hours * 10) / 10);
 }
 
-/** "1 hour of music", "4.5 hours of music": whole numbers drop the decimal and 1 is singular. */
+/** The word follows the rounded number that stands beside it, so 59 minutes is "1 hour". */
+const hoursWord = (hours: number) => (hoursValue(hours) === '1' ? 'hour' : 'hours');
+
+/** "1 hour", "4.5 hours": whole numbers drop the decimal and 1 is singular. */
 function hoursLabel(hours: number): string {
-  return `${hoursValue(hours)} ${hours === 1 ? 'hour' : 'hours'} of music`;
+  return `${hoursValue(hours)} ${hoursWord(hours)}`;
 }
 
 /** The facts of one festival in the lifetime history: "3 sets rated". The row opens the wrap, which holds the rest. */
@@ -143,11 +147,80 @@ export function wrapByline(festival: WrapFestival, username: string | null, show
 
 const timeOf = (s: { startTime: string | null }) => (s.startTime ? { time: formatTime(s.startTime) } : {});
 
-/** "Sat · Main": the day comes first because the poster cuts this line at the end. A one-day festival needs no day. */
-function placeOf(s: WrapRatedSet | WrapPlannedSet, days: WrapFestival['days']): string | null {
+/** "Sat". A one-day festival needs no day. */
+function shortDayOf(s: WrapRatedSet | WrapPlannedSet, days: WrapFestival['days']): string | undefined {
   const day = days.length > 1 && s.dayIndex !== null ? days[s.dayIndex] : undefined;
-  const dayLabel = day && dayShortLabel({ date: day.date, label: checkedDayLabel(day) }, s.dayIndex!);
-  return [dayLabel, s.stageName].filter(Boolean).join(' · ') || null;
+  return day && dayShortLabel({ date: day.date, label: checkedDayLabel(day) }, s.dayIndex!);
+}
+
+/** "Sat · Main". */
+function placeOf(s: WrapRatedSet | WrapPlannedSet, days: WrapFestival['days']): string | null {
+  return [shortDayOf(s, days), s.stageName].filter(Boolean).join(' · ') || null;
+}
+
+// ---- the folds of the share picture -------------------------------------
+
+/** Cloth of the picture has four tones, so a longer festival joins its last days in one fold. */
+const MAX_DAY_FOLDS = 4;
+
+interface DayGroup<T> {
+  title: string;
+  sets: T[];
+}
+
+/** The sets of each day, in order. Sets without a day come last, so the counts of the folds add up to the big number. */
+function byDay<T extends { dayIndex: number | null }>(sets: readonly T[], days: WrapFestival['days']): DayGroup<T>[] {
+  const chips = days.map((day) => formatDayChip(day));
+  // A festival over two weekends has two Fridays: they carry their date.
+  const titleOf = ({ label, date }: (typeof chips)[number]) =>
+    date && chips.filter((c) => c.label === label).length > 1 ? `${label}, ${date}` : label;
+  const groups = chips
+    .map((chip, i): DayGroup<T> => ({ title: titleOf(chip), sets: sets.filter((s) => s.dayIndex === i) }))
+    .filter((g) => g.sets.length > 0);
+  const dayless = sets.filter((s) => s.dayIndex === null || !days[s.dayIndex]);
+  return dayless.length > 0 ? [...groups, { title: groups.length > 0 ? 'No day yet' : '', sets: dayless }] : groups;
+}
+
+/** At most four groups: the days after the third become "Other days". */
+function joinDays<T>(groups: DayGroup<T>[]): DayGroup<T>[] {
+  if (groups.length <= MAX_DAY_FOLDS) return groups;
+  const rest = groups.slice(MAX_DAY_FOLDS - 1);
+  return [...groups.slice(0, MAX_DAY_FOLDS - 1), { title: 'Other days', sets: rest.flatMap((g) => g.sets) }];
+}
+
+/** Under an artist: "2:15 PM · Neon Garden". */
+const timeAndStage = (s: WrapPlannedSet) => [timeOf(s).time, s.stageName].filter(Boolean).join(' · ') || undefined;
+/** Under an artist: "Neon Garden · Sat". */
+const stageAndDay = (s: WrapRatedSet | WrapPlannedSet, days: WrapFestival['days']) =>
+  [s.stageName, shortDayOf(s, days)].filter(Boolean).join(' · ') || undefined;
+
+/** Must sets a day has room for, when one, two or three days share the picture. With four days only the counts fit. */
+const MUST_ROWS = [3, 2, 1];
+
+/** Days with their number of sets and their first Must sets. One day repeats the big number, so it shows only its Must sets. */
+function planFolds(planned: WrapPlannedSet[], days: WrapFestival['days']): WrapFold[] {
+  const groups = joinDays(byDay(planned, days));
+  const folds = groups.map(({ title, sets }): WrapFold => ({
+    ...(title && { title }),
+    ...(groups.length > 1 && { note: pluralize(sets.length, 'set') }),
+    rows: sets
+      .filter((s) => s.priority === 'must')
+      .sort(byDayThenStart)
+      .slice(0, MUST_ROWS[groups.length - 1] ?? 0)
+      .map((s) => ({ name: artistOf(s), line: timeAndStage(s), must: true })),
+  }));
+  return folds.length > 1 || folds[0]?.rows.length ? folds : [];
+}
+
+/** Hours of each day, only when two days or more have times, none rounds to 0 and, before rounding, they add up to the big number. */
+function hourFolds(sets: readonly (SetTimes & { dayIndex: number | null })[], days: WrapFestival['days'], total: number): WrapFold[] {
+  const timed = byDay(sets.filter((s) => minutesOf(s) > 0), days);
+  const hoursOf = (g: { sets: readonly SetTimes[] }) => g.sets.reduce((sum, s) => sum + minutesOf(s), 0) / 60;
+  const sum = timed.reduce((n, g) => n + hoursOf(g), 0);
+  if (timed.length < 2 || Math.abs(sum - total) > 0.05) return [];
+  const groups = joinDays(timed);
+  if (groups.some((g) => hoursValue(hoursOf(g)) === '0')) return [];
+  return groups.map((g) => ({ title: g.title, note: hoursLabel(hoursOf(g)), rows: [] }));
 }
 
 function ratedRow(s: WrapRatedSet, days: WrapFestival['days']): Row {
@@ -166,11 +239,15 @@ function distinctCount(values: Array<string | number | null>): number {
   return new Set(values.filter((v) => v != null)).size;
 }
 
-/** The line above the big number on the share picture. `kicker` stays the card's name on screen and in the share text. */
+/** A plain name for the card. `kicker` stays the card's name on screen and in the share text. */
 export function wrapPosterKicker(kind: WrapCard['kind']): string {
   if (kind === 'top') return 'My top sets';
   return kind === 'crew' ? 'My crew' : 'My festival';
 }
+
+/** Rows on a card with one fold. */
+const FOLD_ROWS = 3;
+const oneFold = (rows: WrapFold['rows']): WrapFold[] => (rows.length > 0 ? [{ rows }] : []);
 
 const COLOR = /^#[0-9a-fA-F]{3,8}$/;
 
@@ -196,13 +273,15 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
       dominant: { value: String(plan.planned), label: plan.planned === 1 ? 'set planned' : 'sets planned' },
       sub: `${pluralize(plan.mustSees, 'must-see', 'must-sees')} · ${pluralize(plan.days, 'day', 'days')} · ${pluralize(distinctCount(planned.map((s) => s.stageId)), 'stage', 'stages')}`,
       rows: mustSees.slice(0, MAX_ROWS).map((s) => withStage(s, plannedRow(s, days))),
+      folds: planFolds(planned, days),
     });
   }
 
   if (topSets.length > 0) {
     const best = topSets[0]!.rating;
+    const bestLabel = RATING_LABEL[best] ?? `${best}/5`;
     // Sets that share the top rating have no number 1: their order is only the running order.
-    const tied = topSets[1]?.rating === best ? `sets rated ${RATING_LABEL[best] ?? `${best}/5`}` : null;
+    const tied = topSets[1]?.rating === best ? `sets rated ${bestLabel}` : null;
     cards.push({
       kind: 'top',
       kicker: 'YOUR TOP SETS',
@@ -212,31 +291,46 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
             headline: artistOf(topSets[0]!),
             dominant: { value: '#1', label: 'top set' },
             sub: `#1 of ${pluralize(stats.totalRated, 'set', 'sets')} you rated`,
+            lead: { name: artistOf(topSets[0]!), label: `My top set, rated ${bestLabel}` },
           }),
       rows: topSets.slice(0, MAX_ROWS).map((s) => withStage(s, ratedRow(s, days))),
+      folds: oneFold(
+        (tied ? topSets.slice(0, FOLD_ROWS) : topSets.slice(1, FOLD_ROWS)).map((s) => ({ name: artistOf(s), line: stageAndDay(s, days), rating: s.rating })),
+      ),
     });
   }
 
   if (plan.clashes.length > 0) {
     const hardest = hardestClash(plan.clashes);
+    const pair = [hardest.setA, hardest.setB].map((side) => planned.find((s) => s.setId === side.id)!).sort(byDayThenStart);
     cards.push({
       kind: 'clash',
       kicker: 'CLASHES SURVIVED',
       headline: `You survived ${pluralize(plan.clashes.length, 'clash', 'clashes')}`,
       dominant: { value: String(plan.clashes.length), label: plan.clashes.length === 1 ? 'clash survived' : 'clashes survived' },
       sub: `Hardest call: ${hardest.setA.artist || UNKNOWN_ARTIST} vs ${hardest.setB.artist || UNKNOWN_ARTIST}`,
+      folds: [
+        {
+          title: 'Hardest call',
+          note: `${fmtDurationMinutes(hardest.overlapMinutes)} clash`,
+          rows: pair.map((s) => ({ name: artistOf(s), line: timeAndStage(s) })),
+        },
+      ],
     });
   }
 
   const agreed = planned.filter((s) => (s.crewAlso ?? 0) >= 1);
   if (crew && agreed.length > 0) {
-    const top = [...agreed].sort((a, b) => b.crewAlso! - a.crewAlso! || byDayThenStart(a, b)).slice(0, 3);
+    const top = [...agreed].sort((a, b) => b.crewAlso! - a.crewAlso! || byDayThenStart(a, b)).slice(0, FOLD_ROWS);
+    const share = (s: WrapPlannedSet) => `${s.crewAlso! + 1} of ${crew.memberCount}`;
     cards.push({
       kind: 'crew',
       kicker: 'YOUR CREW',
       headline: `${crew.name} agreed on ${pluralize(agreed.length, 'set', 'sets')}`,
       dominant: { value: String(agreed.length), label: agreed.length === 1 ? 'set agreed' : 'sets agreed' },
-      rows: top.map((s) => withStage(s, { ...plannedRow(s, days), badge: `${s.crewAlso! + 1} of ${crew.memberCount}` })),
+      rows: top.map((s) => withStage(s, { ...plannedRow(s, days), badge: share(s) })),
+      owner: crew.name,
+      folds: oneFold(top.map((s) => ({ name: artistOf(s), line: stageAndDay(s, days), end: share(s) }))),
     });
   }
 
@@ -253,6 +347,7 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
         text: remembered.note!,
         by: [artistOf(remembered), remembered.stageName].filter(Boolean).join(' · '),
       },
+      place: stageAndDay(remembered, days),
     });
   }
 
@@ -260,6 +355,7 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
 
   const everyone = [...planned, ...extra, ...allRatings];
   const hours = plan.planned > 0 || extra.length > 0 ? plan.hours : stats.totalHours;
+  const hasHours = hoursValue(hours) !== '0';
   const marked = anyCaughtMark(planned) || extra.length > 0;
   const stageCount = marked ? plan.stages : distinctCount(everyone.map((s) => s.stageId));
   const dayCount = marked ? plan.seenDays : distinctCount(everyone.map((s) => s.dayIndex));
@@ -271,12 +367,12 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
   cards.push({
     kind: 'summary',
     kicker: 'FESTIVAL WRAP',
-    headline: hours > 0 ? hoursLabel(hours) : 'Your festival in numbers',
+    headline: hasHours ?`${hoursLabel(hours)} of music` : 'Your festival in numbers',
     // 100 hours or more rounds to a whole number so the value stays within the 4 characters the poster box holds.
-    // With no timed sets, 0.0 hours is not worth sharing, so the poster leads with the set count instead.
+    // Hours that round to 0 are not worth sharing, so the poster leads with the set count instead.
     dominant:
-      hours > 0
-        ? { value: hours >= 100 ? String(Math.round(hours)) : hoursValue(hours), label: hours === 1 ? 'hour of music' : 'hours of music' }
+      hasHours
+        ? { value: hours >= 100 ? String(Math.round(hours)) : hoursValue(hours), label: `${hoursWord(hours)} of music` }
         : countDominant,
     stats: [
       { label: 'Planned', value: String(plan.planned) },
@@ -288,6 +384,7 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
       topSets.length > 0
         ? topSets.slice(0, 3).map((s) => withStage(s, ratedRow(s, days)))
         : mustSees.slice(0, 3).map((s) => withStage(s, plannedRow(s, days))),
+    folds: hourFolds(plan.planned > 0 || extra.length > 0 ? seenSets(planned, extra) : allRatings, days, hours),
   });
   return cards;
 }

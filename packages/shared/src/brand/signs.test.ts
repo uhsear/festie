@@ -33,7 +33,8 @@ const webSigns = (file: string) =>
 
 describe('the signs of the phone', () => {
   it('are the drawings of the Lucide version that the web installs', () => {
-    expect(() => execFileSync(process.execPath, [resolve(root, 'scripts/build-signs.mjs'), '--check'], { stdio: 'pipe' })).not.toThrow();
+    // A difference throws, and the error holds the fix command of the script.
+    execFileSync(process.execPath, [resolve(root, 'scripts/build-signs.mjs'), '--check'], { stdio: 'pipe' });
   });
 
   it('hold every sign of the web lists', () => {

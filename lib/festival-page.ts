@@ -35,7 +35,7 @@ import {
   shareTimeText,
 } from './helpers/public-page.js';
 import { escapeHtml } from './helpers/sanitize.js';
-import { CLOCK_TIME_RE, plural } from './helpers/share-og-image.js';
+import { CLOCK_TIME_RE } from './helpers/share-og-image.js';
 import { formatInviteDateRange, inviteCountdown } from './invite-preview.js';
 import { coverLineup, lineupEntryName } from './lineup.js';
 import { festivalStartMinutes } from './time-zone.js';
@@ -281,11 +281,7 @@ export function renderFestivalPage({
   // Keeps a share tag so the follow sign-up credits the share; untagged visitors count as festival-page-follow.
   const followUrl = `/?festival=${encodeURIComponent(festival.id)}&ref=${festivalPageRef(ref, 'festival-page-follow')}`;
   const hasSets = (festival.days || []).some((day: any) => (day?.sets || []).length > 0);
-  const stageCount = ((festival.stages || []) as any[]).length;
-  const setCount = (festival.days || []).reduce((n: number, day: any) => n + (day?.sets || []).length, 0);
-  const ogAlt = [name, dateRange, setCount > 0 && plural(setCount, 'set'), stageCount > 0 && plural(stageCount, 'stage')]
-    .filter(Boolean)
-    .join(', ');
+  const ogAlt = [name, dateRange, location].filter(Boolean).join(', ');
   const archived = festivalEnded(festival, now);
   const description = archived
     ? `The lineup for ${name}${dateRange ? ` · ${dateRange}` : ''}${location ? ` · ${location}` : ''}, kept as a record.`

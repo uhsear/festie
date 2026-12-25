@@ -37,6 +37,24 @@ describe('ambient loops stay on the compositor', () => {
     expect(theme).not.toContain('background-position');
   });
 
+  it('keeps the pulse for marks on the map: the sign-in circle, the sharing dot and the live badges stand still', () => {
+    const components = read('components.css');
+    for (const name of ['live-dot-pulse', 'soon-dot-pulse', 'breathe']) expect(animations + components + theme).not.toContain(name);
+    for (const rule of ['.auth-screen::before', '.festie-live-dot']) {
+      const start = components.indexOf(`${rule} {`);
+      expect(start).toBeGreaterThan(-1);
+      expect(components.slice(start, components.indexOf('}', start))).not.toContain('animation');
+    }
+    expect(keyframes(components, 'festie-live-pulse')).not.toBe('');
+    expect([...components.matchAll(/animation: festie-live-pulse/g)]).toHaveLength(2);
+  });
+
+  it('lets reduced motion skip every wait, of an animation and of a transition', () => {
+    const block = animations.slice(animations.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(block).toContain('animation-delay: 0s !important');
+    expect(block).toContain('transition-delay: 0s !important');
+  });
+
   it('names the live card border in the live token group, never aqua', () => {
     expect(theme).toMatch(/\.set-card\.live\s*\{[^}]*--color-live-fill/);
   });
