@@ -2,23 +2,22 @@ import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * The one count pill: a 20px-high capsule at the 12px caption size (the same as mobile's CountBadge).
- * `tinted` (default) is aqua text on an aqua wash for crew counts; `solid` is a filled aqua disc for
- * counts that sit over an icon or a control (the bell, filter buttons).
- * Callers position it (absolute over a nav item, or inline after a label).
+ * The one count, the same as mobile's CountBadge. `solid` (default) is a filled aqua disc, 20px high at the 12px
+ * caption size: this number needs you. `plain` is only the number in second ink: how many of something there are.
+ * Callers position it. Over an icon or a control, add `ring-2 ring-[var(--color-bg-primary)]`.
  */
 export default function CountBadge({
   className,
-  tone = 'tinted',
+  kind = 'solid',
   ...props
-}: HTMLAttributes<HTMLSpanElement> & { tone?: 'tinted' | 'solid' }) {
+}: HTMLAttributes<HTMLSpanElement> & { kind?: 'solid' | 'plain' }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full text-[length:var(--font-size-12)] tabular-nums leading-none',
-        tone === 'solid'
-          ? 'bg-accent-aqua font-bold text-[var(--text-on-light-accent)]'
-          : 'bg-accent-aqua/20 text-accent-aqua font-semibold',
+        'text-[length:var(--font-size-12)] font-semibold tabular-nums leading-none',
+        kind === 'solid'
+          ? 'inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-accent-aqua text-[var(--text-on-light-accent)]'
+          : 'text-text-secondary',
         className,
       )}
       {...props}

@@ -9,12 +9,13 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { useAuthStore, useLiveLocationStore, useUIStore } from '@festie/shared/stores';
 import { useSosCrew } from '@festie/shared/hooks/useSosCrew';
 import { SOS_CONTROL } from '@festie/shared/constants';
-import { duration, durationEffects, elevation, spacing } from '@festie/shared/tokens';
+import { durationEffects, elevation, spacing } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useSosRaise } from '../hooks/useSosRaise';
@@ -26,8 +27,12 @@ const SIZE = SOS_CONTROL_SIZE;
 const BOTTOM_GAP = spacing[2];
 /** What a toast adds to its bottom offset so it never covers the control: the button and the gap under it. */
 export const SOS_CLEARANCE = SOS_CONTROL_SIZE + BOTTOM_GAP;
-const RING_R = 29;
+const RING_STROKE = 4;
+const RING_R = (SIZE - RING_STROKE) / 2;
 const RING_LENGTH = 2 * Math.PI * RING_R;
+/** A friend needs help: the red ring beats this many times, then stands still. The same times as sos-fab-alerting on the web. */
+const BEATS = 3;
+const BEAT_MS = 700;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export function useScreenReaderEnabled(): boolean {
@@ -80,7 +85,10 @@ export default function SosControl({ crewId, bottomInset = 0, docked = false, ch
       glow.value = 0;
       return;
     }
-    glow.value = withRepeat(withTiming(1, { duration: duration.pulse, easing: Easing.out(Easing.cubic) }), -1, true);
+    glow.value = withSequence(
+      withRepeat(withTiming(1, { duration: BEAT_MS, easing: Easing.out(Easing.cubic) }), BEATS, false),
+      withTiming(0, { duration: durationEffects.fast }),
+    );
   }, [alerting, reduceMotion, glow]);
 
   // The round cap of an empty ring still draws a dot at 12 o'clock on some pixel densities.
@@ -88,10 +96,11 @@ export default function SosControl({ crewId, bottomInset = 0, docked = false, ch
     strokeDashoffset: RING_LENGTH * (1 - hold.value),
     strokeOpacity: hold.value > 0 ? 1 : 0,
   }));
-  const alertStyle = useAnimatedStyle(() => {
-    const v = reduceMotion ? 0.5 : glow.value;
-    return { opacity: 0.15 + v * 0.35, transform: [{ scale: 1 + v * 0.18 }] };
-  });
+  // At 0, before the beats, after them and with Reduce Motion, the ring is a still outline.
+  const alertStyle = useAnimatedStyle(() => ({
+    opacity: 1 - glow.value,
+    transform: [{ scale: 1 + glow.value * 0.18 }],
+  }));
 
   const hidden = !userId || !crewId || crewSos.some((e) => e.userId === userId);
   if (hidden && !(docked && children)) return null;
@@ -137,7 +146,7 @@ export default function SosControl({ crewId, bottomInset = 0, docked = false, ch
             r={RING_R}
             fill="none"
             stroke={t.colors.text.onAccent}
-            strokeWidth={3}
+            strokeWidth={RING_STROKE}
             strokeLinecap="round"
             strokeDasharray={RING_LENGTH}
             animatedProps={ringProps}
@@ -199,12 +208,13 @@ const useStyles = makeStyles((t) => ({
   },
   alertRing: {
     position: 'absolute',
-    top: -8,
-    bottom: -8,
-    left: -8,
-    right: -8,
+    top: -6,
+    bottom: -6,
+    left: -6,
+    right: -6,
     borderRadius: t.radii.pill,
-    backgroundColor: t.colors.accent.coralStrong,
+    borderWidth: 3,
+    borderColor: t.colors.accent.coralStrong,
   },
   button: {
     width: SIZE,
@@ -221,7 +231,9 @@ const useStyles = makeStyles((t) => ({
     left: 0,
   },
   label: {
-    ...typeStyle('label', 700),
+    ...typeStyle('body', 700),
+    // Tight, so the sign and the word stay one group in the middle of the ring.
+    lineHeight: undefined,
     color: t.colors.text.onAccent,
   },
 }));
