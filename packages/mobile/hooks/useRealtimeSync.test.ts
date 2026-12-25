@@ -176,6 +176,13 @@ describe('useRealtimeSync: connection gating', () => {
     expect(h.alert.mock.calls).toEqual([['Your SOS was marked resolved', 'Riley marked your SOS resolved.']]);
   });
 
+  it('names no cause in the alert when my SOS ended while the app was away', () => {
+    mount();
+    h.alert.mockClear();
+    h.useCrewRealtime.mock.calls[0]![0].onSosNotice('Your SOS is no longer showing to your crew.', 'Your SOS has ended');
+    expect(h.alert.mock.calls).toEqual([['Your SOS has ended', 'Your SOS is no longer showing to your crew.']]);
+  });
+
   it('routes a revoked session to the login screen', () => {
     mount();
     h.useRevocationRealtime.mock.calls[0]![0].onSessionRevoked();

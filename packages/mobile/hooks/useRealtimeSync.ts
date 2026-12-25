@@ -67,8 +67,8 @@ export function useRealtimeSync(): void {
     getActiveCrewId,
     sink: crewSink,
     joinRoom: true,
-    onSosNotice: (message) => {
-      if (message) Alert.alert('Your SOS was marked resolved', message);
+    onSosNotice: (message, title = 'Your SOS was marked resolved') => {
+      if (message) Alert.alert(title, message);
     },
   });
 

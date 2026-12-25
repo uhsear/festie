@@ -37,7 +37,7 @@ import {
   routeSosCleared,
 } from '../realtime/crewEventRouter';
 import type { CrewRealtimeSink } from '../realtime/crewRealtimeSink';
-import { sosResolvedNoticeText } from '../utils/crewNotices';
+import { SOS_ENDED_NOTICE, sosResolvedNoticeText } from '../utils/crewNotices';
 import type {
   CrewHomeBaseUpdatedPayload,
   CrewMeetingPointPayload,
@@ -76,8 +76,11 @@ interface UseCrewRealtimeOptions {
    * leave:crew on cleanup / change. Set false if the caller manages rooms.
    */
   joinRoom?: boolean;
-  /** Shows a lasting notice when someone else ended my SOS. `null` takes it away: my new SOS is showing. */
-  onSosNotice?: (message: string | null) => void;
+  /**
+   * Shows a lasting notice when someone else ended my SOS, or when it ended while I was away (then with its own title).
+   * `null` takes it away: my new SOS is showing.
+   */
+  onSosNotice?: (message: string | null, title?: string) => void;
 }
 
 const DEBOUNCE_MS = 300;
@@ -86,6 +89,21 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
   // Held in a ref so an inline callback from the caller does not re-register listeners on every render.
   const onSosNoticeRef = useRef(onSosNotice);
   onSosNoticeRef.current = onSosNotice;
+
+  // sos:cleared is not sent again to a raiser who was offline or in the background, so the next list tells.
+  // Any screen can load that list, with or without a socket. A new SOS can come from it too, when its event was missed.
+  useEffect(
+    () =>
+      useLiveLocationStore.subscribe((now, prev) => {
+        const me = useAuthStore.getState().user?.id;
+        if (!me) return;
+        if (now.sosByUser[me] && !prev.sosByUser[me]) onSosNoticeRef.current?.(null);
+        if (now.sosMissing !== prev.sosMissing && now.sosMissing.includes(me)) {
+          onSosNoticeRef.current?.(SOS_ENDED_NOTICE.message, SOS_ENDED_NOTICE.title);
+        }
+      }),
+    [],
+  );
 
   // Re-run when the socket identity or the active crew id changes so we leave
   // the old crew room and join the new one. getActiveCrewId is read both for

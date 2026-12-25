@@ -1,6 +1,6 @@
 import { api } from './api';
 import { isApiClientError, isEdgeUnavailable, mapErrorToUserMessage, parseRetryAfterMs } from './errors';
-import { useLiveLocationStore } from '../stores/liveLocationStore';
+import { sosClearsInFlight, useLiveLocationStore } from '../stores/liveLocationStore';
 import type { SosEntry } from '../types';
 
 export type SosPosition = NonNullable<SosEntry['position']>;
@@ -58,12 +58,22 @@ export function updateSosLocation(crewId: string, position: SosPosition): Promis
   return api.post(`/crews/${crewId}/sos/location`, { position });
 }
 
-/** Clear one raiser's SOS for everyone. A 409 means it is already cleared, which is the goal. */
+/**
+ * Clear one raiser's SOS for everyone. A 409 means it is already cleared, which is the goal.
+ * So does an SOS that left the crew's list while we waited, even when our own answer is lost.
+ */
 export async function clearCrewSos(crewId: string, raiserId: string): Promise<void> {
+  const inFlight = `${crewId}:${raiserId}`;
+  const isShown = () => raiserId in useLiveLocationStore.getState().sosByUser;
+  const shownBefore = isShown();
+  sosClearsInFlight.add(inFlight);
   try {
     await api.post(`/crews/${crewId}/sos/clear`, { raiserId });
   } catch (err) {
-    if (!(isApiClientError(err) && err.status === 409)) throw err;
+    const ended = shownBefore && !isShown() && useLiveLocationStore.getState().crewId === crewId;
+    if (!ended && !(isApiClientError(err) && err.status === 409)) throw err;
+  } finally {
+    sosClearsInFlight.delete(inFlight);
   }
   useLiveLocationStore.getState().clearSos(raiserId);
 }

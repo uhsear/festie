@@ -12,6 +12,12 @@ export function sosResolvedNoticeText(clearedBy: string): string {
   return `${clearedBy} marked your SOS resolved. If you still need help, send it again.`;
 }
 
+/** For the raiser, when their SOS ended while they were away. The cause is not known: a crewmate, another device or the one-hour limit. */
+export const SOS_ENDED_NOTICE = {
+  title: 'Your SOS has ended',
+  message: 'Your SOS is no longer showing to your crew. If you still need help, send it again.',
+};
+
 export function festivalNoticeText(kind: 'deleted' | 'access-revoked', festivalName: string | null): { title: string; message: string } {
   if (kind === 'access-revoked') return { title: 'Access removed', message: 'You no longer have access to this festival.' };
   return { title: 'Festival deleted', message: festivalName ? `${festivalName} was deleted.` : 'This festival was deleted.' };

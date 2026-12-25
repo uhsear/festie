@@ -73,6 +73,11 @@ interface LiveLocationState {
   sosByUser: Record<string, SosEntry>;
   /** All active SOS entries as an array, newest first (derived from `sosByUser`). */
   activeSosList: SosEntry[];
+  /**
+   * Raisers whose SOS was on screen but not in the last list from the server: it ended while the live
+   * event could not reach us. A new array each time. Leaves out an SOS that this device is clearing.
+   */
+  sosMissing: string[];
 }
 
 interface LiveLocationActions {
@@ -134,6 +139,7 @@ const EMPTY: LiveLocationState = {
   lostContact: {},
   sosByUser: {},
   activeSosList: [],
+  sosMissing: [],
 };
 
 /**
@@ -146,6 +152,15 @@ function deriveSos(sosByUser: Record<string, SosEntry>): Pick<LiveLocationState,
   );
   return { sosByUser, activeSosList };
 }
+
+/** `crewId:raiserId` of each clear this device has sent and not yet heard back about. */
+export const sosClearsInFlight = new Set<string>();
+
+// Numbers each SOS that left the screen, so a list requested before that cannot bring it back.
+let sosEndCount = 0;
+const sosEnds = new Map<string, number>();
+const sosKey = (e: SosEntry) => `${e.crewId}:${e.userId}:${e.raisedAt}`;
+const markSosEnded = (e: SosEntry) => sosEnds.set(sosKey(e), ++sosEndCount);
 
 /** Longer than the server's 5 s wait between tries to reconnect to its cache. */
 const SOS_RETRY_MS = 6_000;
@@ -263,9 +278,12 @@ const liveLocationStore: StateCreator<LiveLocationStore> = (set, get) => ({
       // No raiserId → the socket "clear-all" / resolved path: drop every SOS.
       if (raiserId === undefined) {
         if (Object.keys(state.sosByUser).length === 0) return state;
+        state.activeSosList.forEach(markSosEnded);
         return deriveSos({});
       }
-      if (!(raiserId in state.sosByUser)) return state;
+      const entry = state.sosByUser[raiserId];
+      if (!entry) return state;
+      markSosEnded(entry);
       const next = { ...state.sosByUser };
       delete next[raiserId];
       return deriveSos(next);
@@ -274,19 +292,24 @@ const liveLocationStore: StateCreator<LiveLocationStore> = (set, get) => ({
 
   loadActiveSos: async (crewId, isRetry = false) => {
     clearTimeout(sosRetryTimer);
-    const startedAt = Date.now();
+    const before = get().sosByUser;
+    const endsBefore = sosEndCount;
     try {
       const res = await api.get<{ sos: SosEntry[] }>(`/crews/${crewId}/sos`);
       if (get().crewId !== crewId) return;
       const next: Record<string, SosEntry> = {};
       for (const entry of res.sos) {
-        if (entry.crewId === crewId) next[entry.userId] = entry;
+        if (entry.crewId === crewId && (sosEnds.get(sosKey(entry)) ?? 0) <= endsBefore) next[entry.userId] = entry;
       }
-      // A live sos:raised that landed mid-request is newer than the response.
-      for (const entry of Object.values(get().sosByUser)) {
-        if (new Date(entry.raisedAt).getTime() > startedAt) next[entry.userId] = entry;
+      const shown = Object.values(get().sosByUser);
+      // A live sos:raised that landed mid-request is newer than the response. The phone clock can be wrong, so compare entries, not times.
+      for (const entry of shown) {
+        if (before[entry.userId]?.raisedAt !== entry.raisedAt) next[entry.userId] = entry;
       }
-      set(deriveSos(next));
+      const missing = shown.filter((entry) => !(entry.userId in next));
+      missing.forEach(markSosEnded);
+      const sosMissing = missing.map((entry) => entry.userId).filter((id) => !sosClearsInFlight.has(`${crewId}:${id}`));
+      set({ ...deriveSos(next), ...(sosMissing.length > 0 && { sosMissing }) });
     } catch (err) {
       console.warn('[liveLocationStore] loadActiveSos failed; keeping current SOS state', err);
       if (isRetry || !isApiClientError(err) || err.status !== 503) return;
