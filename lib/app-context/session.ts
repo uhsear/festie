@@ -185,7 +185,7 @@ export function createSessionHelpers({
   async function attachUserSession(req: any, res: any) {
     const resolved = await resolveUserRequestSession(req);
     if (!resolved) {
-      sendError(res, 401, 'Please log in', ErrorCodes.AUTH_REQUIRED);
+      sendError(res, 401, 'Sign in to continue.', ErrorCodes.AUTH_REQUIRED);
       return null;
     }
     // eslint-disable-next-line require-atomic-updates -- req is request-scoped, not shared
@@ -241,10 +241,10 @@ export function createSessionHelpers({
     }
     if (!spec.write) return null;
     if (membership.status === 'suspended') {
-      return "Your organization's access is paused. Your live festivals stay visible to attendees.";
+      return "Your organization's access is paused. Your published festivals stay visible to attendees.";
     }
     if (membership.status === 'pending' && (published || spec.activeOnly)) {
-      return 'Festie is checking your organization. You can edit drafts now. Live festivals and uploads unlock when we approve you.';
+      return 'Festie is checking your organization. You can edit drafts now. Published festivals and uploads unlock when we approve you.';
     }
     return null;
   }
