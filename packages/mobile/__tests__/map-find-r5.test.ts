@@ -4,7 +4,7 @@ import { read } from './read-source';
 
 const map = read('components/OfflineMap.tsx');
 const compass = read('components/MeetingPointCompass.tsx');
-const compassScreen = read('app/compass.tsx');
+const whereTo = read('components/guide/WhereToSheet.tsx');
 const nudge = read('components/PeerNudge.tsx');
 const doc = read('lib/mapDocument.ts');
 
@@ -56,9 +56,9 @@ describe('R5 offline map, compass and nudge', () => {
     expect(compass).not.toMatch(/<Text style=\{styles\.(stateBody|honest)\}>/);
   });
 
-  it('marks the selected compass chip with a check, not colour alone', () => {
-    expect(compassScreen).toContain('name="checkmark-circle"');
-    expect(compassScreen).toContain('styles.chipLabelSelected');
+  it('leaves the place you walk to out of "Where to?", so nothing marks it by colour alone', () => {
+    expect(whereTo).toContain('places.filter((p) => p.key !== currentKey)');
+    expect(read('hooks/useGuide.ts')).toContain('say(`Guiding you to ${name}`)');
   });
 
   it('builds the amenity groups once, with push', () => {
