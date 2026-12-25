@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Button from '../ui/Button';
+import Input from '../ui/Input';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetchFestivalRatings, rateSet, clearSetRating } from '@festie/shared/services';
 import { ratingCaption } from '@festie/shared/constants';
@@ -123,12 +124,10 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
     }
   };
 
-  const iconSize = compact ? 'w-4 h-4' : 'w-5 h-5';
-
   return (
     <div>
       <div
-        className="flex items-start justify-center gap-2"
+        className="mx-auto flex w-full max-w-90 gap-2"
         role="group"
         aria-label={name ? `Rate ${name}` : 'Rate this set'}
       >
@@ -136,37 +135,32 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
           const active = current === r.n;
           const filled = current !== null && r.n < current;
           return (
-            <div key={r.n} className="flex flex-col items-center gap-1">
-              <button
-                type="button"
-                aria-pressed={active}
-                aria-label={`${r.label} (${r.n} of 5)`}
-                aria-disabled={busy || undefined}
-                data-step-state={active ? 'active' : filled ? 'filled' : 'empty'}
-                onClick={() => handleClick(r.n)}
-                className={cn(
-                  'w-11 h-11 rounded-full flex items-center justify-center cursor-pointer',
-                  'transition-[background-color,color,scale] duration-(--duration-fast) ease-(--ease-out) press-scale',
-                  'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
-                  active && 'bg-accent-aqua text-[var(--text-on-light-accent)]',
-                  filled && 'bg-accent-aqua/20 border border-accent-aqua/40 text-accent-aqua',
-                  !active && !filled && 'bg-bg-card/60 border border-border hover:border-border-light text-text-secondary',
-                )}
-              >
-                <r.Icon className={iconSize} aria-hidden="true" />
-              </button>
-              {/* Full size names every step, because the scale mixes thumbs and faces. A compact list row has no
-                  room and names only the active step (DP-40). */}
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'min-h-4 text-[length:var(--font-size-12)] font-semibold',
-                  active ? 'text-text-primary' : 'text-text-secondary',
-                )}
-              >
+            <button
+              key={r.n}
+              type="button"
+              aria-pressed={active}
+              aria-label={`${r.label} (${r.n} of 5)`}
+              aria-disabled={busy || undefined}
+              data-step-state={active ? 'active' : filled ? 'filled' : 'empty'}
+              onClick={() => handleClick(r.n)}
+              className={cn(
+                'flex min-h-15 min-w-11 flex-1 basis-0 flex-col items-center justify-center gap-1 rounded cursor-pointer',
+                // The words stop growing where the longest one fills its step on a narrow phone.
+                'text-[length:min(0.75rem,4vw)] font-semibold',
+                'transition-[background-color,color,scale] duration-(--duration-med) ease-(--ease-out) press-scale',
+                'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
+                active && 'bg-accent-aqua text-[var(--text-on-light-accent)] font-bold',
+                filled && 'bg-bg-chosen text-text-chosen',
+                !active && !filled && 'bg-[var(--color-overlay-3)] text-text-secondary hover:bg-[var(--color-overlay-5)]',
+              )}
+            >
+              <r.Icon className="w-5 h-5" aria-hidden="true" />
+              {/* Full size names every step, because the scale mixes thumbs and faces. A compact list row names only
+                  the active step (DP-40). */}
+              <span aria-hidden="true" className="min-h-[1lh]">
                 {active || !compact ? r.label : ''}
               </span>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -174,8 +168,8 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
         <p
           aria-hidden="true"
           className={cn(
-            'mt-2 text-center text-xs',
-            current != null ? 'text-accent-aqua' : 'text-text-muted',
+            'mt-2 text-center text-sm',
+            current != null ? 'text-text-primary' : 'text-text-secondary',
           )}
         >
           {ratingCaption(current)}
@@ -185,41 +179,35 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
         <div className="mt-2 text-center text-sm">
           {editing ? (
             <div className="flex flex-col gap-2">
-              <input
-                type="text"
+              <Input
                 value={draft}
                 maxLength={MEMORY_MAX}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="What do you want to remember?"
                 aria-label="Memory"
-                className="w-full min-h-11 rounded-xl border border-border-input bg-bg-card px-3 text-base"
               />
               <div className="flex justify-center gap-2">
                 <Button size="sm" disabled={busy} onClick={saveMemory}>
                   Save
                 </Button>
-                <button
-                  type="button"
-                  onClick={() => setEditing(false)}
-                  className="min-h-11 px-3 rounded-full border border-border text-xs font-semibold text-text-secondary cursor-pointer"
-                >
+                <Button type="button" variant="utility" onClick={() => setEditing(false)}>
                   Cancel
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
             <div className="flex items-center justify-center gap-2">
               {savedNote && <span className="text-text-primary italic">“{savedNote}”</span>}
-              <button
+              <Button
                 type="button"
+                variant="utility"
                 onClick={() => {
                   setDraft(savedNote);
                   setEditing(true);
                 }}
-                className="min-h-11 px-2 text-xs font-semibold text-accent-aqua cursor-pointer"
               >
                 {savedNote ? 'Edit' : 'Add a memory'}
-              </button>
+              </Button>
             </div>
           )}
         </div>

@@ -15,7 +15,7 @@ describe('dp-40 rating meter source guard', () => {
   it('selects with the aqua token, never amber or hex concatenation', () => {
     expect(src).not.toContain('accent.amber');
     expect(src).not.toContain("+ '40'");
-    expect(src).toContain('aquaAlpha[20]');
+    expect(src).toContain('bg.chosen');
   });
   it('names every step, a compact row only the active one, and lets a list hide the caption', () => {
     expect(src).toContain("{active || !compact ? r.label : ''}");
