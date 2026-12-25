@@ -122,7 +122,7 @@ export default function NowNextStrip() {
           <span aria-hidden="true" className="absolute inset-x-3 bottom-1.5 h-1 rounded-full bg-live-ring">
             <span
               data-testid="now-next-progress"
-              className="block h-full rounded-full bg-live-fill"
+              className="block h-full rounded-full bg-live-fill forced-colors:bg-[Highlight]"
               style={{ width: `${progress}%` }}
             />
           </span>
