@@ -93,7 +93,7 @@ export default function EmptyState({
   const quiet = compact || filtered;
   const titleRole = page ? 'display-lg' : 'heading';
   const titleStyle = compact ? styles.compactTitle : page ? styles.pageTitle : styles.title;
-  const buttonLook = { size: compact ? 'sm' : 'md', style: compact ? undefined : styles.action } as const;
+  const size = quiet ? 'md' : 'lg';
   return (
     <Content {...contentProps}>
       {quiet ? null : art ? (
@@ -109,14 +109,15 @@ export default function EmptyState({
       </Text>
       {/* R21: Subtext explains next step. */}
       {message ? <Text style={[compact ? styles.small : styles.message, largeText && styles.wide]}>{message}</Text> : null}
-      {action ? <Button label={action.label} onPress={action.onPress} variant={quiet ? 'utility' : 'primary'} {...buttonLook} /> : null}
+      {action ? <Button label={action.label} onPress={action.onPress} variant={quiet ? 'quiet' : 'primary'} size={size} style={compact ? undefined : styles.firstAction} /> : null}
       {secondaryAction ? (
         <Button
           label={secondaryAction.label}
           onPress={secondaryAction.onPress}
-          variant={quiet ? 'utility' : (secondaryAction.variant ?? 'secondary')}
+          variant={quiet ? 'quiet' : (secondaryAction.variant ?? 'secondary')}
+          size={size}
           icon={secondaryAction.icon}
-          {...buttonLook}
+          style={compact ? undefined : action ? styles.action : styles.firstAction}
         />
       ) : null}
       {help ? <Text style={[styles.small, largeText && styles.wide]}>{help}</Text> : null}
@@ -181,14 +182,16 @@ const useStyles = makeStyles((t) => {
     wide: {
       maxWidth: '100%',
     },
-    // R21: CTA layout only — fill/ink/radius live in components/Button (F8).
-    // alignSelf + minWidth prevent the pill from collapsing narrower than its
-    // label (fixes 'Sign' clipping to 'Sign in' defect).
+    // Layout only: look and size live in components/Button. alignSelf and minWidth keep the pill from collapsing
+    // narrower than its label ("Sign" for "Sign in").
     action: {
-      paddingHorizontal: t.spacing[6],
-      marginTop: t.spacing[2],
       alignSelf: 'center',
       minWidth: 120,
+    },
+    firstAction: {
+      alignSelf: 'center',
+      minWidth: 120,
+      marginTop: t.spacing[2],
     },
   };
 });
