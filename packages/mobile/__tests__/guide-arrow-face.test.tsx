@@ -4,7 +4,8 @@ import { createElement, type ReactElement, type ReactNode } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 import { FESTIE_MARK_PATH } from '@festie/shared/brand';
 import { ARROW_PATH, foldFrame } from '@festie/shared/brand/arrowFlag';
-import { colors, colorsDaylight, durationCelebration } from '@festie/shared/tokens';
+import { colors, colorsDaylight, duration, durationCelebration } from '@festie/shared/tokens';
+import { shadeForDaylight } from '@festie/shared/utils';
 import GuideRing, {
   GuideLandmarks,
   GuideLayer,
@@ -20,7 +21,9 @@ import GuideRing, {
   useGuideTurn,
   wrap180,
   type GuideAim,
+  type GuideLandmark,
   type GuideTurn,
+  type LabelRoom,
 } from '../components/guide/GuideRing';
 import GuideArrow, { ARROW_OF_RING } from '../components/guide/GuideArrow';
 import GuideArrival, { LAND_MS, arrivalFrame } from '../components/guide/GuideArrival';
@@ -38,12 +41,16 @@ const h = vi.hoisted(() => ({
   reduce: false,
   fontScale: 1,
   effects: [] as (() => void | (() => void))[],
+  /** The effects React would run after the last render: all of the first one, then those with a changed input. */
+  due: [] as (() => void | (() => void))[],
+  deps: [] as (unknown[] | undefined)[],
+  layouts: [] as ((e: object) => void)[],
   timings: [] as Timing[],
   reactions: [] as (() => void)[],
   shared: [] as { value: unknown }[],
   states: [] as unknown[],
-  /** Set by again(): the next useSharedValue and useState to give back. Undefined: a first render. */
-  next: undefined as { shared: number; state: number } | undefined,
+  /** Set by again(): the next useSharedValue, useState and useEffect of the render before. Undefined: a first render. */
+  next: undefined as { shared: number; state: number; effect: number } | undefined,
   /** The value an animation has while it runs. Undefined: it is at its end at once. */
   running: undefined as number | undefined,
   /** What useState kept from an earlier render. */
@@ -53,7 +60,13 @@ const h = vi.hoisted(() => ({
 
 vi.mock('react', async (original) => ({
   ...(await original<object>()),
-  useEffect: (fn: () => void | (() => void)) => void h.effects.push(fn),
+  useEffect: (fn: () => void | (() => void), deps?: unknown[]) => {
+    h.effects.push(fn);
+    const at = h.next ? h.next.effect++ : h.deps.length;
+    const was = h.deps[at];
+    h.deps[at] = deps;
+    if (!was || !deps || deps.some((dep, i) => !Object.is(dep, was[i]))) h.due.push(fn);
+  },
   useEffectEvent: (fn: unknown) => fn,
   useState: (first: unknown) => {
     if (h.next) return [h.states[h.next.state++], vi.fn()];
@@ -87,7 +100,10 @@ vi.mock('react-native-svg', () => {
 });
 vi.mock('react-native-reanimated', () => ({
   default: {
-    View: ({ style, children }: Props) => <div data-style={JSON.stringify(flat(style))}>{children}</div>,
+    View: ({ style, children, onLayout }: Props) => {
+      if (onLayout) h.layouts.push(onLayout as (e: object) => void);
+      return <div data-style={JSON.stringify(flat(style))}>{children}</div>;
+    },
     createAnimatedComponent: (c: unknown) => c,
   },
   Easing: { linear: 'linear', bezier: () => 'curve', bezierFn: () => (x: number) => x },
@@ -125,14 +141,21 @@ const render = (element: ReactElement): string => unescape(renderToStaticMarkup(
 function mount(element: ReactElement): { html: string; unmount: () => void } {
   const html = render(element);
   const cleanups = h.effects.map((run) => run());
+  h.due = [];
   return { html, unmount: () => cleanups.forEach((clean) => clean?.()) };
 }
 /** The next render of the only element of a test: it keeps its state and its shared values, as in the app. */
 function again(element: ReactElement): string {
-  h.next = { shared: 0, state: 0 };
+  h.next = { shared: 0, state: 0, effect: 0 };
   const html = render(element);
   h.next = undefined;
   return html;
+}
+/** The look after a render, once the effects it started are at their end. */
+function settled(element: ReactElement): string {
+  again(element);
+  h.due.splice(0).forEach((run) => run());
+  return again(element);
 }
 interface Look {
   [key: string]: unknown;
@@ -141,11 +164,19 @@ interface Look {
 }
 /** The style of every view, from the outside in. */
 const looks = (html: string): Look[] => [...html.matchAll(/data-style="(\{.*?\})"[ >]/g)].map((m) => JSON.parse(m[1]!) as Look);
+/** Every number of a path, in its order. */
+const numbers = (d: unknown): number[] => (String(d).match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
+/** Degrees from the top, clockwise, and the way from the middle. */
+const onRing = (x: number, y: number) => ({ deg: Math.round((Math.atan2(x, -y) * 1800) / Math.PI) / 10, r: Math.round(Math.hypot(x, y) * 10) / 10 });
 const drawings = (html: string, tag: string): Record<string, unknown>[] =>
   [...html.matchAll(new RegExp(`<${tag} data-p='?"(\\{.*?\\})"[ >]`, 'g'))].map((m) => JSON.parse(m[1]!) as Record<string, unknown>);
 
+/** Forgets every render, so one test can mount more than one thing. */
+const fresh = () => Object.assign(h, { effects: [], due: [], deps: [], layouts: [], timings: [], reactions: [], shared: [], states: [], next: undefined });
+
 beforeEach(() => {
-  Object.assign(h, { theme: 'stage', reduce: false, fontScale: 1, effects: [], timings: [], reactions: [], shared: [], states: [], next: undefined, running: undefined, kept: undefined });
+  fresh();
+  Object.assign(h, { theme: 'stage', reduce: false, fontScale: 1, running: undefined, kept: undefined });
   vi.clearAllMocks();
 });
 
@@ -199,24 +230,38 @@ describe('angles', () => {
 
 describe('landmarkAlphas', () => {
   const clear = 30;
+  const ROOM: LabelRoom = { radius: 157, screen: 390, width: 96, height: 28 };
   it('shows three names at most, the first in the list first, and never two close together', () => {
-    expect(landmarkAlphas([60, 90, 130, 170, 210, 250], 0, 0, clear, 0)).toEqual([1, 1, 1, 0, 0, 0]);
-    expect(landmarkAlphas([60, 80, 130], 0, 0, clear, 0)).toEqual([1, 0, 1]);
-    expect(landmarkAlphas([170, -170], 0, 0, clear, 0)).toEqual([1, 0]);
+    expect(landmarkAlphas([60, 90, 130, 170, 210, 250], 0, 0, clear, 0, ROOM)).toEqual([1, 1, 1, 0, 0, 0]);
+    expect(landmarkAlphas([60, 80, 130], 0, 0, clear, 0, ROOM)).toEqual([1, 0, 1]);
+    expect(landmarkAlphas([170, -170], 0, 0, clear, 0, ROOM)).toEqual([1, 0]);
   });
 
   it('keeps the gap, the tip of the arrow and the fan clear', () => {
-    expect(landmarkAlphas([31, -31, 0], 0, 180, clear, 0)).toEqual([0, 0, 0]);
-    expect(landmarkAlphas([90], 0, 100, clear, 0)).toEqual([0]);
-    expect(landmarkAlphas([90], 0, 40, clear, 0)).toEqual([1]);
-    expect(landmarkAlphas([90], 0, 40, clear, 40)).toEqual([0]);
+    expect(landmarkAlphas([31, -31, 0], 0, 180, clear, 0, ROOM)).toEqual([0, 0, 0]);
+    expect(landmarkAlphas([90], 0, 100, clear, 0, ROOM)).toEqual([0]);
+    expect(landmarkAlphas([90], 0, 40, clear, 0, ROOM)).toEqual([1]);
+    expect(landmarkAlphas([90], 0, 40, clear, 40, ROOM)).toEqual([0]);
   });
 
   it('fades a name at the border, turns with the phone and shows none without a direction', () => {
-    expect(landmarkAlphas([34], 0, 180, clear, 0)).toEqual([0.5]);
-    expect(landmarkAlphas([10], 280, 0, clear, 0)).toEqual([1]);
-    expect(landmarkAlphas([90], NaN, NaN, clear, 0)).toEqual([0]);
-    expect(landmarkAlphas([NaN], 0, 0, clear, 0)).toEqual([0]);
+    expect(landmarkAlphas([34], 0, 180, clear, 0, ROOM)).toEqual([0.5]);
+    expect(landmarkAlphas([10], 280, 0, clear, 0, ROOM)).toEqual([1]);
+    expect(landmarkAlphas([90], NaN, NaN, clear, 0, ROOM)).toEqual([0]);
+    expect(landmarkAlphas([NaN], 0, 0, clear, 0, ROOM)).toEqual([0]);
+  });
+
+  it('compares the boxes: 30 degrees are enough beside the ring and too few below it', () => {
+    expect(landmarkAlphas([75, 105], 0, 0, clear, 0, ROOM)).toEqual([1, 1]);
+    expect(landmarkAlphas([165, 195], 0, 0, clear, 0, ROOM)).toEqual([1, 0]);
+    // The edge of a narrow screen pushes two names together.
+    expect(landmarkAlphas([150, 210], 0, 0, clear, 0, ROOM)).toEqual([1, 1]);
+    expect(landmarkAlphas([150, 210], 0, 0, clear, 0, { ...ROOM, screen: 180 })).toEqual([1, 0]);
+    // 3 dp between the two boxes: half way to gone.
+    const half = (Math.asin((96 + 3) / 2 / 159) * 180) / Math.PI;
+    const [first, second] = landmarkAlphas([180 - half, 180 + half], 0, 0, clear, 0, ROOM);
+    expect(first).toBe(1);
+    expect(second).toBeCloseTo(0.5);
   });
 });
 
@@ -282,6 +327,20 @@ describe('the arrow', () => {
     expect(discFills({ ...AIM, trust: 'rough', onCourse: true })).toBe(false);
   });
 
+  it('follows the trust after the mount: solid, then an outline, then solid again', () => {
+    const face = (aim: Partial<GuideAim>) => <GuideArrow radius={150} aim={{ ...AIM, ...aim }} turn={turnOf(60)} door={sv(14)} />;
+    const layers = (html: string) => [...html.matchAll(/"opacity":([\d.]+)\}"><svg/g)].map((m) => Number(m[1]));
+    mount(face({}));
+    // It fades: the render alone changes nothing.
+    expect(layers(again(face({ trust: 'rough' })))).toEqual([1, 0, 0]);
+    h.due.splice(0).forEach((run) => run());
+    expect(layers(again(face({ trust: 'rough' })))).toEqual([0, 0, 1]);
+    expect(layers(settled(face({})))).toEqual([1, 0, 0]);
+    expect(layers(settled(face({ onCourse: true })))).toEqual([1, 1, 0]);
+    expect(layers(settled(face({ trust: 'rough', onCourse: true })))).toEqual([0, 0, 1]);
+    expect(new Set(h.timings.map((x) => x.ms))).toEqual(new Set([duration.med]));
+  });
+
   it('is the plain arrow, never the logo, in the colours of the theme', () => {
     const { paths } = arrow({});
     expect(paths.map((p) => p.d)).toEqual([ARROW_PATH, ARROW_PATH, ARROW_PATH]);
@@ -312,6 +371,36 @@ describe('the ring and what stands round it', () => {
     expect(read({ trust: 'rough' })).toEqual([0, 1, 0]);
     expect(read({ trust: 'rough', onCourse: true })).toEqual([0, 1, 0]);
     expect(read({ onCourse: true, lowPower: true })).toEqual([0, 0, 0]);
+  });
+
+  it('follows the trust and the course after the mount, and back', () => {
+    const face = (aim: Partial<GuideAim>) => <GuideRing radius={150} aim={{ ...AIM, ...aim }} turn={turnOf(90)} door={sv(14)} spread={sv(40)} beats={0} />;
+    const read = (html: string) => [disc(html), fan(html), arcAlpha(html), looks(html).find((look) => look.borderWidth === 7)!.opacity];
+    expect(read(mount(face({})).html)).toEqual([0, 0, 1, 0]);
+    expect(read(settled(face({ trust: 'rough' })))).toEqual([0, 1, 0, 0]);
+    expect(read(settled(face({})))).toEqual([0, 0, 1, 0]);
+    expect(read(settled(face({ onCourse: true })))).toEqual([1, 0, 0, 1]);
+    expect(read(settled(face({ trust: 'rough', onCourse: true })))).toEqual([0, 1, 0, 1]);
+    expect(read(settled(face({})))).toEqual([0, 0, 1, 0]);
+  });
+
+  it('draws the open ring with its two posts, and the arc from the gap to behind with a head that points on', () => {
+    const [, open, posts, turning, head] = drawings(ring({}), 'path').map((p) => numbers(p.d));
+    /** Start, way round and end of an arc path. */
+    const read = ([x1, y1, , , , large, sweep, x2, y2]: number[]) => [onRing(x1!, y1!), { large, sweep }, onRing(x2!, y2!)];
+    expect(read(open!)).toEqual([{ deg: 15, r: 150 }, { large: 1, sweep: 1 }, { deg: -15, r: 150 }]);
+    expect(read(turning!)).toEqual([{ deg: 15, r: 150 }, { large: 0, sweep: 1 }, { deg: 180, r: 150 }]);
+    expect([0, 2, 4, 6].map((i) => onRing(posts![i]!, posts![i + 1]!))).toEqual([{ deg: -15, r: 141 }, { deg: -15, r: 161 }, { deg: 15, r: 141 }, { deg: 15, r: 161 }]);
+    const [tipX, tipY, outX, outY, inX, inY] = head!;
+    expect([tipX, tipY]).toEqual([0, -150]);
+    // Both corners lie behind the tip, one on each side of the line.
+    expect([outX! < 0, inX! < 0]).toEqual([true, true]);
+    expect([onRing(outX!, outY!).r, onRing(inX!, inY!).r]).toEqual([167, 133]);
+  });
+
+  it('the fan turns with the arrow and rests with it inside the door', () => {
+    const angle = (off: number) => looks(ring({ trust: 'rough' }, off)).find((look) => look.transform?.[0]?.rotate)!.transform![0]!.rotate;
+    expect([90, -60, 5].map(angle)).toEqual(['90deg', '-60deg', '0deg']);
   });
 
   it('draws nothing that is not a number and points nowhere without a direction', () => {
@@ -409,6 +498,16 @@ describe('the ring and what stands round it', () => {
     expect(swells(8)).toBe(0);
   });
 
+  it('grows by a little in a pulse and comes back', () => {
+    const face = (beats: number) => <GuideRing radius={150} aim={AIM} turn={turnOf(0)} door={sv(14)} spread={sv(9)} beats={beats} />;
+    const scale = (html: string) => looks(html).find((look) => look.transform?.[0]?.scale)!.transform![0]!.scale;
+    expect(scale(mount(face(0)).html)).toBe(1);
+    h.running = 1; // the first frame of the pulse
+    expect(scale(settled(face(1)))).toBeCloseTo(1.035);
+    h.running = undefined;
+    expect(scale(settled(face(2)))).toBe(1);
+  });
+
   it('is for the eye only: no touch and no screen reader', () => {
     const parts = [
       <GuideRing key="1" radius={150} aim={AIM} turn={turnOf(0)} door={sv(14)} spread={sv(9)} beats={0} />,
@@ -445,6 +544,67 @@ describe('the ring and what stands round it', () => {
     };
     expect(at(700)).toBe(152);
     expect(at(320)).toBe((320 - 74) / 2 - 3);
+  });
+
+  it('lets a short name come closer to the edge once its real width is known', () => {
+    const element = <GuideLandmarks width={320} radius={150} stages={[MESA]} aim={AIM} turn={turnOf(-90)} spread={sv(9)} />;
+    render(element);
+    h.layouts[0]!({ nativeEvent: { layout: { width: 50 } } });
+    expect(label(again(element)).transform![0]!.translateX).toBe((320 - 50) / 2 - 3);
+  });
+
+  /** The boxes of the names that show, as wide as the longest name makes them. */
+  const boxes = (stages: GuideLandmark[], screen: number, radius: number, heading: number) => {
+    fresh();
+    const element = <GuideLandmarks width={screen} radius={radius} stages={stages} aim={AIM} turn={turnOf(0, heading)} spread={sv(9)} />;
+    const first = render(element);
+    const text = JSON.parse(/data-text="(\{.*?\})"/.exec(first)![1]!) as { maxWidth: number; lineHeight: number; maxFontSizeMultiplier: number };
+    const { paddingHorizontal, paddingVertical, gap } = label(first) as Record<string, number>;
+    const bar = looks(first).find((look) => look.alignSelf === 'stretch')!.width as number;
+    const wide = text.maxWidth + bar + gap! + 2 * paddingHorizontal!;
+    const high = text.lineHeight * Math.min(h.fontScale, text.maxFontSizeMultiplier) + 2 * paddingVertical!;
+    h.layouts.forEach((onLayout) => onLayout({ nativeEvent: { layout: { width: wide } } }));
+    return looks(again(element))
+      .filter((look) => look.paddingHorizontal && look.opacity! > 0)
+      .map(({ transform }) => ({ x: transform![0]!.translateX as number, y: transform![1]!.translateY as number, wide, high }));
+  };
+  const pair = (deg: number): GuideLandmark[] => [
+    { id: 'a', name: 'Main Stage North', bearingDeg: 180 - deg / 2 },
+    { id: 'b', name: 'The Orchard Stage', bearingDeg: 180 + deg / 2 },
+  ];
+
+  it.each([
+    [390, 157, 1],
+    [390, 157, 2],
+    [320, 122, 1],
+    [320, 101, 1],
+    [320, 101, 2],
+    [390, 70, 1],
+    [390, 70, 2],
+  ])('two long names never cover each other: %i wide, ring %i, text %i', (screen, radius, fontScale) => {
+    h.fontScale = fontScale;
+    // 30 degrees apart behind the user the second name goes. Far enough apart both stay.
+    expect(boxes(pair(30), screen, radius, 0)).toHaveLength(1);
+    expect(boxes(pair(120), screen, radius, 0)).toHaveLength(2);
+    let both = 0;
+    for (const deg of [26, 30, 40, 60]) {
+      for (let heading = 0; heading < 360; heading += 10) {
+        const [a, b] = boxes(pair(deg), screen, radius, heading);
+        if (!a || !b) continue;
+        both++;
+        const covers = Math.abs(a.x - b.x) < a.wide && Math.abs(a.y - b.y) < a.high;
+        expect({ deg, heading, covers }).toEqual({ deg, heading, covers: false });
+      }
+    }
+    expect(both).toBeGreaterThan(20);
+  });
+
+  it('the bar has the colour of the stage, darker in daylight', () => {
+    const bar = () => looks(render(<GuideLandmarks width={390} radius={150} stages={[{ ...MESA, color: '#ffd23a' }]} aim={AIM} turn={turnOf(0)} spread={sv(9)} />)).find((look) => look.alignSelf === 'stretch')!.backgroundColor;
+    expect(bar()).toBe('#ffd23a');
+    h.theme = 'daylight';
+    expect(bar()).toBe(shadeForDaylight('#ffd23a'));
+    expect(bar()).not.toBe('#ffd23a');
   });
 
   const MESA = { id: 's', name: 'Mesa', bearingDeg: 90 };
@@ -512,6 +672,17 @@ describe('arrival', () => {
     expect(at(LAND_MS + durationCelebration.gust).flag.d).toBe(FESTIE_MARK_PATH);
     expect(arrivalFrame(340, 150).scale).toBeCloseTo(225 / 258);
     expect(arrivalFrame(340, 168).scale).toBeCloseTo(230 / (168 * ARROW_OF_RING * 2));
+  });
+
+  it('lifts the flag while it folds and sets it down', () => {
+    mount(<GuideArrival radius={150} walkedIn filled fromDeg={100} />);
+    const place = (ms: number) => {
+      const [x, y] = looks(at(ms).html)[1]!.transform!;
+      return [x!.translateX, y!.translateY];
+    };
+    expect(place(0)).toEqual([0, 0]);
+    expect(place(340)).toEqual([expect.closeTo(225 * 0.07), -34]);
+    expect(place(LAND_MS)).toEqual([expect.closeTo(225 * 0.07), expect.closeTo(0)]);
   });
 
   it('starts without a dark arrow and with an empty disc when the disc was not full', () => {
@@ -589,6 +760,40 @@ describe('the pictures', () => {
       /translate\((\S+) (\S+)\)/.exec(String(g.transform))!.slice(1).map((n) => Math.round(Number(n)) + 0),
     );
     expect(places).toEqual([[0, -150], [150, 0], [0, 150], [-150, 0]]);
+  });
+
+  it('the dotted line of the dial goes from you to the place', () => {
+    const [line] = drawings(render(<GuideDial radius={150} mark={MAYA} bearingDeg={-160} />), 'path');
+    const [x1, y1, x2, y2] = numbers(line!.d);
+    expect([onRing(x1!, y1!), onRing(x2!, y2!)]).toEqual([{ deg: -160, r: 26 }, { deg: -160, r: 99 }]);
+  });
+
+  it.each([
+    ['dial', <GuideDial key="1" radius={150} mark={MAYA} bearingDeg={90} />],
+    ['figure 8', <GuideEight key="2" radius={150} />],
+    ['circle', <GuideNear key="3" radius={150} errorM={30} />],
+    ['search', <GuideSearch key="4" radius={150} mark={MAYA} searching />],
+    ['person', <GuidePerson key="5" radius={150} mark={MAYA} />],
+  ])('appears after the mount: %s', (_, element) => {
+    const read = (html: string) => {
+      const { opacity, transform } = looks(html)[1]!;
+      return [opacity, transform![0]!.scale];
+    };
+    expect(read(mount(element).html)[0]).toBe(0);
+    expect(read(again(element))).toEqual([1, 1]);
+  });
+
+  it('the clock turns the search piece and moves the phone on the figure 8', () => {
+    const moving = (html: string) => looks(html).slice(2).find((look) => look.transform)!.transform!;
+    const search = <GuideSearch radius={150} mark={MAYA} searching />;
+    h.running = 840;
+    expect(moving(mount(search).html)).toEqual([{ rotate: '0rad' }]);
+    expect(moving(again(search))).toEqual([{ rotate: '2rad' }]);
+    fresh();
+    h.running = 650; // a quarter of a round
+    const eight = <GuideEight radius={150} />;
+    expect(moving(mount(eight).html)[0]).toEqual({ translateX: 0 });
+    expect(moving(again(eight))[0]).toEqual({ translateX: 108 });
   });
 
   it('grows in one time, and only fades in with Reduce Motion', () => {

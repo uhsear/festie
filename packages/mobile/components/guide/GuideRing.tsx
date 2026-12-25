@@ -388,22 +388,56 @@ export function GuideSpot({ width, height, kind, turn, distanceM, outline }: Gui
 const MARKS_MAX = 3;
 const NAME_SCALE = 1.2;
 const NAME_WIDTH = 74;
+/** Above and below the text of a label, and at its two ends. */
+const LABEL_PAD = 6;
+const LABEL_GAP = 6;
+const BAR_WIDTH = 4;
+
+/** The room for a stage name: the ring, the width of the screen, and the largest label there can be. */
+export interface LabelRoom {
+  radius: number;
+  screen: number;
+  width: number;
+  height: number;
+}
+
+/** The middle of a label at `deg` on the ring, pushed in from the edge of a screen that is `free` dp wider than it. */
+function labelAt(deg: number, radius: number, free: number): [x: number, y: number] {
+  'worklet';
+  const [x, y] = polar(deg, radius + 2);
+  const most = Math.max(0, free / 2 - 3);
+  return [Math.min(most, Math.max(-most, x)), y];
+}
 
 /**
  * How strongly each stage name shows. The gap, the tip of the arrow and the fan stay clear, two names never touch, and
- * at most three show. A name fades over its last 4 degrees to the gap, the tip and the fan. The first stage in the list
- * wins, so a later name goes at once when an earlier one comes in close to it or takes the third place.
+ * at most three show. Labels lie flat, so below and above the ring the angle between two names says too little: their
+ * boxes must be apart too. A name fades over its last 4 degrees to the gap, the tip and the fan, and over its last 6 dp
+ * to an earlier name. The first stage in the list wins, so a later name goes at once when an earlier one takes its place.
  */
-export function landmarkAlphas(bearings: readonly number[], heading: number, off: number, clear: number, fanHalf: number): number[] {
+export function landmarkAlphas(
+  bearings: readonly number[],
+  heading: number,
+  off: number,
+  clear: number,
+  fanHalf: number,
+  { radius, screen, width, height }: LabelRoom,
+): number[] {
   'worklet';
-  const put: number[] = [];
+  const put: [deg: number, x: number, y: number][] = [];
   return bearings.map((bearing) => {
     const at = wrap180(bearing - heading);
     const room = Math.min(Math.abs(at) - clear - 2, Math.abs(wrap180(at - off)) - Math.max(clear, fanHalf > 0 ? fanHalf + clear - 6 : 0));
     // NaN fails this test too: without a direction no name shows.
-    if (!(room > 0) || put.length === MARKS_MAX || put.some((other) => Math.abs(wrap180(at - other)) < 26)) return 0;
-    put.push(at);
-    return Math.min(1, room / 4);
+    if (!(room > 0) || put.length === MARKS_MAX) return 0;
+    const [x, y] = labelAt(at, radius, screen - width);
+    // The free dp to the closest name before it. Infinity for the first one.
+    const apart = Math.min(
+      ...put.map(([deg, u, v]) => (Math.abs(wrap180(at - deg)) < 26 ? 0 : Math.max(Math.abs(x - u) - width, Math.abs(y - v) - height))),
+    );
+    if (apart <= 0) return 0;
+    put.push([at, x, y]);
+    return Math.min(1, room / 4, apart / 6);
   });
 }
 
@@ -429,13 +463,21 @@ interface GuideLandmarksProps {
 export function GuideLandmarks({ width, radius, stages, aim, turn, spread }: GuideLandmarksProps) {
   const { fontScale } = useWindowDimensions();
   const fade = useFade(!aim.onCourse);
-  const nameWidth = NAME_WIDTH * Math.min(fontScale, NAME_SCALE);
-  const bearings = stages.map((s) => s.bearingDeg);
+  const s = useStyles();
+  const scale = Math.min(fontScale, NAME_SCALE);
+  const nameWidth = NAME_WIDTH * scale;
+  const label: LabelRoom = {
+    radius,
+    screen: width,
+    width: nameWidth + BAR_WIDTH + LABEL_GAP + LABEL_PAD * 2,
+    height: (s.name.lineHeight ?? 0) * scale + LABEL_PAD * 2,
+  };
+  const bearings = stages.map((stage) => stage.bearingDeg);
   const clear = GAP_DEG + (nameWidth / 2 + 12) / radius / RAD;
   const rough = aim.trust === 'rough';
   const { off, heading } = turn;
   const alphas = useDerivedValue(() =>
-    landmarkAlphas(bearings, heading.value, off.value, clear, rough ? Math.min(80, spread.value) : 0),
+    landmarkAlphas(bearings, heading.value, off.value, clear, rough ? Math.min(80, spread.value) : 0, label),
   );
   const all = useAnimatedStyle(() => ({ opacity: fade.value }));
   return (
@@ -467,9 +509,8 @@ function Landmark({ stage, index, alphas, heading, radius, width, nameWidth }: L
   const place = useAnimatedStyle(() => {
     const opacity = alphas.value[index] ?? 0;
     if (opacity === 0) return { opacity, transform: [{ translateX: 0 }, { translateY: 0 }] };
-    const [x, y] = polar(bearingDeg - heading.value, radius + 2);
-    const most = Math.max(0, (width - own.value) / 2 - 3);
-    return { opacity, transform: [{ translateX: Math.min(most, Math.max(-most, x)) }, { translateY: y }] };
+    const [x, y] = labelAt(bearingDeg - heading.value, radius, width - own.value);
+    return { opacity, transform: [{ translateX: x }, { translateY: y }] };
   });
   const base = safeStageColor(stage.color, t.colors.stage.fallback);
   const color = t === tokensForTheme('daylight') ? shadeForDaylight(base) : base;
@@ -488,14 +529,14 @@ const useStyles = makeStyles((t) => ({
     position: 'absolute',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 6,
+    gap: LABEL_GAP,
+    paddingHorizontal: LABEL_PAD,
+    paddingVertical: LABEL_PAD,
     borderRadius: 11,
     backgroundColor: t.colors.bg.primary,
   },
   bar: {
-    width: 4,
+    width: BAR_WIDTH,
     alignSelf: 'stretch',
     borderRadius: 2,
   },
