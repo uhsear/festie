@@ -73,6 +73,64 @@ describe('useSocket', () => {
     useAuthStore.setState({ user: null } as never);
   });
 
+  describe('a signed-in person without a festival profile', () => {
+    const joins = (socket: ReturnType<typeof fakeSocket>) => socket.emit.mock.calls.filter(([event]) => event === 'join:festival');
+    const setProfile = (id: string) => act(() => useFestivalDataStore.setState({ currentProfile: { id } } as never));
+    const mountLoaded = async () => {
+      const { unmount } = renderHook(() => useSocket('fest-1'));
+      await flush();
+      expect(createSocket).not.toHaveBeenCalled();
+      act(() => useFestivalDataStore.setState({ _cachedFestivalId: 'fest-1' } as never));
+      await socketCreated();
+      const socket = createSocket.mock.results[0]!.value as ReturnType<typeof fakeSocket>;
+      socket.connected = true;
+      act(() => socket.handlers.connect!());
+      return { socket, unmount };
+    };
+
+    beforeEach(() => {
+      useAuthStore.setState({ user: { id: 'u1' } } as never);
+      useFestivalDataStore.setState({ currentProfile: null, _cachedFestivalId: null } as never);
+    });
+    afterEach(() => {
+      cleanup();
+      useAuthStore.setState({ user: null } as never);
+      useFestivalDataStore.setState({ currentProfile: null, _cachedFestivalId: null } as never);
+    });
+
+    it('is connected once the festival has loaded, and joins on the same socket when the profile appears', async () => {
+      const { socket } = await mountLoaded();
+      act(() => joins(socket)[0]![3]({ ok: false, code: 'NOT_A_MEMBER' }));
+      expect(joins(socket)).toHaveLength(1);
+
+      setProfile('p1');
+      expect(joins(socket)).toHaveLength(2);
+      act(() => joins(socket)[1]![3]({ ok: true }));
+      setProfile('p1');
+      expect(joins(socket)).toHaveLength(2);
+      expect(createSocket).toHaveBeenCalledTimes(1);
+      expect(socket.disconnect).not.toHaveBeenCalled();
+    });
+
+    it('joins again when the profile appeared before the refusal arrived', async () => {
+      const { socket } = await mountLoaded();
+      setProfile('p1');
+      expect(joins(socket)).toHaveLength(1);
+      act(() => joins(socket)[0]![3]({ ok: false, code: 'NOT_A_MEMBER' }));
+      expect(joins(socket)).toHaveLength(2);
+      act(() => joins(socket)[1]![3]({ ok: false, code: 'NOT_A_MEMBER' }));
+      expect(joins(socket)).toHaveLength(2);
+    });
+
+    it('sends nothing more after the hook is gone', async () => {
+      const { socket, unmount } = await mountLoaded();
+      act(() => joins(socket)[0]![3]({ ok: false, code: 'NOT_A_MEMBER' }));
+      unmount();
+      setProfile('p1');
+      expect(joins(socket)).toHaveLength(1);
+    });
+  });
+
   it('returns the live socket to the caller so listeners can attach to it', async () => {
     const { result, unmount } = renderHook(() => useSocket('fest-1'));
     await waitFor(() => expect(result.current.socket).not.toBeNull());

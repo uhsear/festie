@@ -406,6 +406,47 @@ describe('Integration — Sockets', { concurrency: 1 }, () => {
     for (const socket of sockets) socket.close();
   });
 
+  test('a device without a festival profile stays connected and hears of the profile another device makes, nothing else', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const alice = await registerUser(server, 'alice');
+    const carl = await registerUser(server, 'carl');
+    const carlProfile = await joinFestivalProfile(server, carl.token);
+
+    const laptop = connectSocket(server.baseUrl);
+    await waitForEvent(laptop, 'connect');
+    const events: string[] = [];
+    laptop.onAny((event: string) => events.push(event));
+    const join = () =>
+      new Promise<any>((resolve) => laptop.emit('join:festival', 'fest-1', { userToken: alice.token }, resolve));
+
+    const refused = await join();
+    assert.equal(refused.ok, false);
+    assert.equal(refused.code, 'NOT_A_MEMBER');
+
+    // Sent to the whole festival room, so only a member may hear it.
+    const adminToken = await loginAdmin(server);
+    await server.request.post('/api/v1/auth/reauth').set('x-user-token', adminToken).send({ password: 'test-admin-password' }).expect(200);
+    await server.request.delete(`/api/v1/profiles/${carlProfile.id}`).set('x-user-token', adminToken).expect(200);
+    // Longer than the 5 s limit for a socket that never signed in.
+    await new Promise((r) => setTimeout(r, 5_500));
+    assert.equal(laptop.connected, true);
+    assert.deepEqual(events, []);
+
+    const created = waitForEvent(laptop, 'profile:created', () => true);
+    const profile = await joinFestivalProfile(server, alice.token);
+    const payload: any = await created;
+    assert.equal(payload.festivalId, 'fest-1');
+    assert.equal(payload.profile.id, profile.id);
+
+    const online = waitForEvent(laptop, 'presence:update', (p) => p.online.length === 1);
+    assert.equal((await join()).ok, true);
+    await online;
+
+    laptop.close();
+  });
+
   test('disconnect cleans up presence and room switching works', async () => {
     const server = await startServer();
     servers.push(server);

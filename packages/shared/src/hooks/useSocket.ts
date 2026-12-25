@@ -26,10 +26,13 @@ export function useSocket(festivalId?: string): UseSocketReturn {
   const cookieRenewals = useAuthStore((state) => state.cookieRenewals);
   const setConnected = useUIStore((state) => state.setConnected);
   const currentFestivalId = useFestivalStore((state) => state.currentFestivalId);
-  // The server rejects crew realtime for signed-in non-members; join only once a profile exists.
-  const isMember = useFestivalDataStore((state) => state.currentProfile != null);
+  // A signed-in person connects once their profile exists, or once the festival has loaded without one: the
+  // server then keeps the socket in their own user room, where a profile made on another device is announced.
+  const profileKnown = useFestivalDataStore(
+    (state) => state.currentProfile != null || (!!state._cachedFestivalId && state._cachedFestivalId === (festivalId || currentFestivalId)),
+  );
   // Boolean, not the user object: checkSession/profile edits replace `user` and would recreate the socket.
-  const canJoin = useAuthStore((state) => !state.user) || isMember;
+  const canJoin = useAuthStore((state) => !state.user) || profileKnown;
 
   useEffect(() => {
     const joinedFestivalId = canJoin ? festivalId || currentFestivalId : undefined;
@@ -54,12 +57,30 @@ export function useSocket(festivalId?: string): UseSocketReturn {
         if (cancelled) return;
         const socket = createSocket(userToken || undefined, undefined, createAuthErrorHandler(() => socketRef.current, useAuthStore.getState));
 
+        // Refused without a festival profile: join again on this socket when one appears. Compared by id, because
+        // an offline join shows a placeholder first, which the server does not know yet.
+        let refused = false;
+        const ownProfileId = () => useFestivalDataStore.getState().currentProfile?.id;
+        const joinFestivalRoom = () => {
+          const joinId = joinedFestivalIdRef.current;
+          if (!joinId) return;
+          const profileAtJoin = ownProfileId();
+          refused = false;
+          socket.emit('join:festival', joinId, { _v: 1, presenceDelta: true }, (res?: { code?: string }) => {
+            refused = res?.code === 'NOT_A_MEMBER';
+            retryJoin(ownProfileId(), profileAtJoin);
+          });
+        };
+        const retryJoin = (id: string | undefined, previousId: string | undefined) => {
+          if (refused && id && id !== previousId && socket.connected) joinFestivalRoom();
+        };
+        const unsubscribeProfile = useFestivalDataStore.subscribe((state, prev) =>
+          retryJoin(state.currentProfile?.id, prev.currentProfile?.id),
+        );
+
         const handleConnect = () => {
           setConnected(true);
-          const joinId = joinedFestivalIdRef.current;
-          if (joinId) {
-            socket.emit('join:festival', joinId, { _v: 1, presenceDelta: true }, () => {});
-          }
+          joinFestivalRoom();
         };
 
         const stopReviveWait = () => {
@@ -97,6 +118,7 @@ export function useSocket(festivalId?: string): UseSocketReturn {
 
         teardown = () => {
           stopReviveWait();
+          unsubscribeProfile();
           // Leave the festival room before tearing down so the server stops
           // broadcasting picks to a room we no longer care about. Read the
           // ref rather than the closure-captured local to respect the

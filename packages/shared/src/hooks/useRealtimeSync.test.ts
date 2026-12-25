@@ -307,6 +307,24 @@ describe('useRealtimeStoreSync: event handlers', () => {
     expect(loadProfiles).toHaveBeenCalledTimes(1);
   });
 
+  it('loads the profile another device made, and only when this device has none for the open festival', () => {
+    useFestivalDataStore.setState({ currentProfile: null } as never);
+    mount();
+    socket.fire('profile:created', { festivalId: 'other', profile: { id: 'p9' } });
+    flush();
+    expect(loadProfiles).not.toHaveBeenCalled();
+    socket.fire('profile:created', { festivalId: 'f1', profile: { id: 'p9' } });
+    flush();
+    expect(loadProfiles).toHaveBeenCalledTimes(1);
+    expect(loadProfiles).toHaveBeenCalledWith('f1');
+
+    act(() => useFestivalDataStore.setState({ currentProfile: { id: 'p9' } } as never));
+    socket.fire('profile:created', { festivalId: 'f1', profile: { id: 'mate' } });
+    flush();
+    expect(loadProfiles).toHaveBeenCalledTimes(1);
+    act(() => useFestivalDataStore.setState({ currentProfile: null } as never));
+  });
+
   it('ignores profile:identity and profile:deleted for another festival', () => {
     mount();
     for (const e of ['profile:identity', 'profile:deleted']) socket.fire(e, { festivalId: 'other', profileId: 'p1' });
