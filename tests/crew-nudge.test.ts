@@ -73,7 +73,7 @@ describe('routes/crew-nudge.ts — POST /:crewId/members/:userId/nudge', () => {
     assert.deepEqual(arg.userIds, ['user-2']);
     assert.equal(arg.type, 'crew_nudge');
     assert.equal(arg.crewId, 'crew-1');
-    assert.equal(arg.text, 'testuser is looking for you.');
+    assert.equal(arg.text, 'testuser is looking for you');
     assert.equal(arg.actorId, 'user-1');
     assert.equal(deps.redis.ttls.get('nudge:crew-1:user-1:user-2'), 300_000);
   });
@@ -244,7 +244,7 @@ describe('notifications/send: crew_nudge', () => {
       messaging,
       retryQueue: { enqueue() {} },
     });
-    return svc.send({ userId: 'u1', type, title: 'Crew', body: 'testuser is looking for you.', data: {} });
+    return svc.send({ userId: 'u1', type, title: 'Crew', body: 'testuser is looking for you', data: {} });
   }
   // A fixed window always leaves one minute uncovered, so centre it on the current UTC time.
   const hhmmUtc = (offsetMin: number) => new Date(Date.now() + offsetMin * 60_000).toISOString().slice(11, 16);

@@ -166,7 +166,7 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
       <View key={`${sos.userId}|${sos.raisedAt}`} style={styles.banner}>
         <View style={styles.bannerHead}>
           <Ionicons name="alert-circle" size={t.iconSize.md} color={t.colors.accent.coral} />
-          <Text style={styles.bannerTitle} accessibilityRole="alert">{isMine ? 'You raised an SOS' : `${sos.username} raised an SOS`}</Text>
+          <Text style={styles.bannerTitle} accessibilityRole="alert">{isMine ? 'You sent an SOS' : `${sos.username} sent an SOS`}</Text>
         </View>
         <Text style={styles.bannerBody}>
           {sos.message

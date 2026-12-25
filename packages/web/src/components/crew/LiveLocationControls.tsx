@@ -153,7 +153,7 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
               <AlertCircle className="w-5 h-5 text-accent-coral shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-text-primary">
-                  {isMine ? 'You raised an SOS' : `${entry.username} raised an SOS`}
+                  {isMine ? 'You sent an SOS' : `${entry.username} sent an SOS`}
                 </p>
                 {entry.message && <p className="text-sm text-text-secondary mt-0.5 break-words">{entry.message}</p>}
                 {!entry.position && !isMine && (
