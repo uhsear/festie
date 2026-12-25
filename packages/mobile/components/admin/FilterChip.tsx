@@ -18,7 +18,7 @@ export default function FilterChip({ label, active, ...rest }: FilterChipProps) 
     <PressableScale style={styles.chip} accessibilityLabel={label} {...rest}>
       {/* A sibling, not the parent of the label: Android clips a Text inside a rounded, bordered View. */}
       <View style={[styles.chipBg, active && styles.chipActive]} pointerEvents="none" />
-      <Text style={[styles.text, active && styles.textActive]} textBreakStrategy="simple">
+      <Text style={[styles.text, active && styles.textActive, rest.disabled && styles.textDisabled]} textBreakStrategy="simple">
         {label}
       </Text>
     </PressableScale>
@@ -30,7 +30,7 @@ const useStyles = makeStyles((t) => ({
     minHeight: 44,
     // Shapes the Android press ripple like the pill.
     borderRadius: t.radii.pill,
-    paddingHorizontal: t.spacing[4],
+    paddingHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -42,10 +42,11 @@ const useStyles = makeStyles((t) => ({
     left: 0,
     borderRadius: t.radii.pill,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.border.edge,
     backgroundColor: t.colors.bg.secondary,
   },
   chipActive: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.ring.aqua },
-  text: { ...typeStyle('label', 600), color: t.colors.text.secondary },
-  textActive: { color: t.colors.accent.aqua },
+  text: { ...typeStyle('label', 600), color: t.colors.text.primary },
+  textActive: { color: t.colors.text.chosen },
+  textDisabled: { color: t.colors.text.disabled },
 }));

@@ -175,11 +175,11 @@ a:focus-visible,
     gap: 6px;
     min-height: 44px;
     padding: 0 12px;
-    border: 1px solid var(--color-border-light);
+    border: 1px solid transparent;
     border-radius: 9999px;
-    background: var(--color-overlay-3);
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-12);
+    background: var(--color-overlay-5);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-14);
     font-weight: 600;
   }
 }
@@ -192,6 +192,7 @@ a:focus-visible,
   }
   [aria-pressed='true']:not(.day-tab-underline),
   [aria-selected='true']:not(.day-tab-underline),
+  [role='radio'][aria-checked='true'],
   [aria-current='page']:not(.day-tab-underline) {
     /* Without this the browser paints a Canvas plate behind the label, and HighlightText on that plate is invisible. */
     forced-color-adjust: none;
@@ -202,6 +203,7 @@ a:focus-visible,
   /* forced-color-adjust is inherited, so a child with its own colour (a badge, an icon) would keep it on the Highlight plate. */
   [aria-pressed='true']:not(.day-tab-underline) *,
   [aria-selected='true']:not(.day-tab-underline) *,
+  [role='radio'][aria-checked='true'] *,
   [aria-current='page']:not(.day-tab-underline) * {
     color: inherit;
     background-color: transparent;
@@ -210,6 +212,7 @@ a:focus-visible,
   /* An empty child is a dot, not a label, so it keeps a fill that contrasts with the plate. */
   [aria-pressed='true']:not(.day-tab-underline) *:empty,
   [aria-selected='true']:not(.day-tab-underline) *:empty,
+  [role='radio'][aria-checked='true'] *:empty,
   [aria-current='page']:not(.day-tab-underline) *:empty {
     background-color: currentColor;
   }
@@ -742,7 +745,7 @@ button[aria-label='Back to app'] {
     z-index: -1;
     pointer-events: none;
     scroll-snap-align: none !important;
-    transition: transform var(--duration-med) var(--ease-out);
+    transition: transform var(--duration-slow) var(--ease-out);
   }
   [data-glide-ready] > [data-glide-on] {
     border-color: transparent;
