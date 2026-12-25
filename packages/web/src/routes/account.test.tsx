@@ -286,7 +286,8 @@ describe('AccountPage', () => {
       expect(document.activeElement).toBe(document.getElementById(hash.slice(1)));
       fireEvent.scroll(scroller);
       expect(current()).toBe(label);
-      fireEvent.wheel(scroller);
+      // With the pointer on the section itself: only its focus move is not the user's.
+      fireEvent.wheel(document.getElementById(hash.slice(1))!);
       fireEvent.scroll(scroller);
       expect(current()).toBe('Danger zone');
     } finally {

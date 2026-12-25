@@ -383,7 +383,9 @@ function useActiveSection(ids: string[]) {
     // The jump itself scrolls, and so does content that loads after it. Only a scroll after user input ends the jump.
     // The pin moves focus to the section itself, which is not the user's input.
     const onInput = (e: Event) => {
-      if (jumped.current && e.target !== document.getElementById(jumped.current.id)) jumped.current.userInput = true;
+      if (!jumped.current) return;
+      if (e.type === 'focusin' && e.target === document.getElementById(jumped.current.id)) return;
+      jumped.current.userInput = true;
     };
     const onScroll = () => {
       if (jumped.current?.userInput) jumped.current = null;
