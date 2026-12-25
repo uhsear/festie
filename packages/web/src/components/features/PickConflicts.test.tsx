@@ -222,6 +222,15 @@ describe('PickConflicts', () => {
     });
   });
 
+  it('keeps the time line clear of an artist name on two lines', () => {
+    render(<PickConflicts nowMs={0} groups={[twoPickGroup()]} />);
+    // No layout runs here. The space must come from the line itself: a tall button beside one line of name hides a pull upwards.
+    for (const line of screen.getAllByTestId('clash-row-time')) {
+      expect(line).toHaveClass('mt-1.5');
+      expect(line.className).not.toMatch(/(^|\s)-m[ty]-/);
+    }
+  });
+
   it('wraps the clash header as whole items: the meta text never breaks inside', () => {
     render(<PickConflicts nowMs={0} groups={[twoPickGroup()]} />);
     const header = screen.getByRole('heading', { level: 2 }).parentElement!;

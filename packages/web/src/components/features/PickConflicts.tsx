@@ -158,7 +158,7 @@ export default function PickConflicts({ groups, nowMs }: { groups: ConflictGroup
                       <button
                         type="button"
                         className={cn(
-                          '-my-2 -mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center text-text-secondary hover:text-accent-aqua',
+                          '-my-3 -mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center text-text-secondary hover:text-accent-aqua',
                           'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
                         )}
                         aria-label={`Open details for ${dn}`}
@@ -168,7 +168,7 @@ export default function PickConflicts({ groups, nowMs }: { groups: ConflictGroup
                       </button>
                     </div>
 
-                    <div data-testid="clash-row-time" className="flex flex-nowrap items-center gap-x-2 max-[18rem]:flex-col max-[18rem]:items-start max-[18rem]:gap-y-1 text-xs text-text-muted">
+                    <div data-testid="clash-row-time" className="mt-1.5 flex flex-nowrap items-start gap-x-2 max-[18rem]:flex-col max-[18rem]:gap-y-1 text-xs text-text-muted">
                       <CalendarClock className="h-4 w-4 shrink-0 max-[18rem]:hidden" aria-hidden="true" />
                       <span aria-hidden="true" className="shrink-0 tabular-nums whitespace-nowrap">{formatSetTimeRange(pick.set) || 'TBA'}</span>
                       <span className="sr-only">{spokenSetTimeRange(pick.set) || 'TBA'}</span>
