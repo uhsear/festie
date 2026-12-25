@@ -42,8 +42,7 @@ export function usePicksCalendar() {
         mustSeeLead,
       });
       const ics = result.ics;
-      const safeName = (currentFestival.name || 'festival').replace(/[^a-z0-9_-]/gi, '_').slice(0, 60);
-      const file = new File(Paths.cache, `${safeName}_picks.ics`);
+      const file = new File(Paths.cache, result.fileName);
       file.create({ overwrite: true });
       file.write(ics);
       if (await Sharing.isAvailableAsync()) {

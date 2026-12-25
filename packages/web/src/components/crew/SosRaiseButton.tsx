@@ -8,6 +8,7 @@ import { raiseSos, updateSosLocation, sosErrorMessage } from '@festie/shared';
 import { toSosPosition } from '@festie/shared/services';
 import { SOS_CONTROL } from '@festie/shared/constants';
 import type { SosPosition } from '@festie/shared/services';
+import { useSosCrew } from '@festie/shared/hooks/useSosCrew';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
@@ -58,6 +59,7 @@ function oneShotPosition(): Promise<SosPosition | undefined> {
  */
 export default function SosRaiseButton({ crewId, alerting = false }: Props) {
   const { toast, removeToast } = useToast();
+  const crew = useSosCrew(crewId);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -206,8 +208,8 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
       <Dialog
         open={open}
         onOpenChange={(o) => !busy && setOpen(o)}
-        icon={<AlertCircle className="w-5 h-5 text-accent-coral" aria-hidden="true" />}
-        title={SOS_CONTROL.confirmTitle}
+        icon={<AlertCircle className="w-5 h-5 shrink-0 text-accent-coral" aria-hidden="true" />}
+        title={SOS_CONTROL.confirmTitle(crew)}
         description={SOS_CONTROL.confirmBody}
         closeDisabled={busy}
       >
@@ -229,14 +231,15 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
           {SOS_MESSAGE_MAX - message.length} characters left
         </p>
 
-        <div className="flex gap-2">
+        {/* A long crew name puts Send on its own row. */}
+        <div className="flex flex-wrap gap-2">
           <RadixDialog.Close asChild>
-            <Button variant="secondary" type="button" className="flex-1 min-h-11" disabled={busy}>
+            <Button variant="secondary" type="button" className="flex-auto min-h-11" disabled={busy}>
               Cancel
             </Button>
           </RadixDialog.Close>
-          <Button type="button" variant="danger" onClick={send} isLoading={busy} className="flex-1 min-h-11">
-            {busy ? 'Sending…' : 'Send SOS'}
+          <Button type="button" variant="danger" onClick={send} isLoading={busy} className="flex-auto min-w-0 min-h-11 wrap-anywhere">
+            {busy ? 'Sending…' : <span className="min-w-0">{SOS_CONTROL.confirmSend(crew)}</span>}
           </Button>
         </div>
       </Dialog>

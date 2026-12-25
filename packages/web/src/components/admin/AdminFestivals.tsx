@@ -164,8 +164,9 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const [selectionNote, setSelectionNote] = useState<string | undefined>();
   // The festival id whose saved data is in the form. Null means the form is not seeded yet.
   const [seededId, setSeededId] = useState<string | null>(null);
-  // Set after a save: the next load goes into the open form in place, so scroll and focus stay. `sent` is the form that was saved.
-  const [reseed, setReseed] = useState<{ id: string; sent: Partial<FormFestival> } | null>(null);
+  // Set after a save: the next load goes into the open form in place, so scroll and focus stay. `sent` is the form that was saved,
+  // `savedAt` the version that save wrote.
+  const [reseed, setReseed] = useState<{ id: string; sent: Partial<FormFestival>; savedAt?: string } | null>(null);
   // A navigation that waits one render so the unsaved-changes guard sees a clean form.
   const [pendingNav, setPendingNav] = useState<AdminSearch | null>(null);
   // Organizer mode: the organization a new festival goes to, and a banner that keeps the form on screen (409s).
@@ -298,9 +299,19 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     const days = form.days ?? [];
     setReseed(null);
     setNotifyPickers(true);
-    setOriginal(form);
     // Anything typed while the save ran stays, as an unsaved change.
-    setFormData((now) => (inPlace && now !== inPlace.sent ? mergeFestivalEdits(inPlace.sent, now, form).form : form));
+    const merged = inPlace && formData !== inPlace.sent ? mergeFestivalEdits(inPlace.sent, formData, form) : null;
+    // The server also changes what it saves (an artist id, a trimmed name). With the version of this save still in
+    // place nobody else wrote, so such a difference is no conflict.
+    const savedAt = inPlace?.savedAt;
+    if (!merged?.conflicts.length || (savedAt && savedAt === full.updatedAt)) {
+      setOriginal(form);
+      setFormData(merged?.form ?? form);
+    } else if (savedAt) {
+      // A teammate or a venue lookup wrote after this save. The form names the version of this save, so the server
+      // refuses the next one as stale only when a teammate saved.
+      setFormData((f) => ({ ...f, updatedAt: savedAt }));
+    }
     setMeta({
       publishedAt,
       updatedAt: full.updatedAt,
@@ -332,7 +343,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       setBanner({ kind: 'restore', text: `Your edits${when} were kept on this device when someone else saved first.` });
     }
     setSeededId(festivalId);
-  }, [festivalId, editing, seededId, reseed, detail.data, detail.isFetching, detail.isError, organizer, userId]);
+  }, [festivalId, editing, seededId, reseed, detail.data, detail.isFetching, detail.isError, organizer, userId, formData]);
 
   // Refreshes every admin read, then seeds the form again from the saved festival.
   const reloadEditor = async () => {
@@ -359,12 +370,12 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     if (next === 'archived') loadArchived();
   };
 
-  const afterEditSave = async (id: string, sent: Partial<FormFestival>, notice?: ScheduleNotice) => {
+  const afterEditSave = async (id: string, sent: Partial<FormFestival>, notice?: ScheduleNotice, savedAt?: string) => {
     const n = changes.total;
     // What was sent is saved, also when the refresh below fails: it must not count as unsaved.
     setOriginal(sent);
     await refreshAdmin();
-    setReseed({ id, sent });
+    setReseed({ id, sent, savedAt });
     toast(notice ? describeScheduleNotice(notice) : `Saved ${pluralize(n, 'change')}.`, 'success');
   };
 
@@ -440,7 +451,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         setPendingRemoval(null);
         setVenueGuessedFor(done.res?.venueGuessed ? festivalId : null);
         clearEditBackup(window.localStorage, userId, festivalId);
-        await afterEditSave(festivalId, form, done.res?.scheduleNotice);
+        await afterEditSave(festivalId, form, done.res?.scheduleNotice, done.res?.updatedAt);
       } else {
         const created = organizer
           ? await createManageFestival({ ...formData, organizationId: targetOrgId })
