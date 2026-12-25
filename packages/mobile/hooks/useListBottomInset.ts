@@ -64,7 +64,7 @@
  *     - Crew plan        app/crew-plan.tsx
  *     - Crew compare     app/crew-compare.tsx
  *     - Festival mode    app/festival-mode.tsx
- *     - Compass          app/compass.tsx
+ *     - Guide me         app/compass.tsx
  *     - Map              app/map.tsx
  *     - Wrap             app/wrap.tsx
  *     - Plan share       app/plan-share.tsx
