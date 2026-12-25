@@ -317,6 +317,8 @@ test.describe('focus after a button that goes away or waits', () => {
     await page.getByRole('button', { name: 'Take a seat: Bo' }).press('Enter');
     const leave = page.getByRole('button', { name: 'Leave ride: Bo' });
     await expect(leave).toBeFocused();
+    // The words change a moment before the save ends, and a busy button takes no press.
+    await expect(leave).not.toHaveAttribute('aria-busy');
     await leave.press('Enter');
     await expect(page.getByRole('button', { name: 'Take a seat: Bo' })).toBeFocused();
   });

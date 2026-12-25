@@ -190,7 +190,7 @@ export default function OfflineReadinessCard({ festivalId, festivalName, classNa
       aria-label="Download festival for offline"
     >
       {/* The chevron button's ::after covers the row, so a click on the title opens the details too. Download sits above it. */}
-      <div className="relative isolate flex flex-wrap items-center gap-x-2 min-h-11 py-1">
+      <div className="relative isolate flex flex-wrap items-center gap-x-2 gap-y-1 min-h-11 py-1">
         <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
           {summary.overall === 'ready' ? (
             <Check className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
