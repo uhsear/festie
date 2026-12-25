@@ -38,7 +38,9 @@ interface RowProps extends Pick<LinkProps, 'to' | 'params' | 'search'> {
 }
 
 const TARGET =
-  'flex min-h-14 min-w-min flex-[1_1_0] items-center gap-3 px-[var(--row-bleed,0px)] py-2 text-left transition-[background-color] duration-(--duration-fast)';
+  'flex min-h-14 min-w-min flex-[1_1_0] items-center gap-[12px] px-[var(--row-bleed,0px)] py-2 text-left transition-[background-color] duration-(--duration-fast)';
+// The words keep 130 px times the text scale, or what a narrow window leaves beside a face and an arrow.
+const WORDS_MIN = 'min-w-[min(8.125rem,calc(100vw-7.75rem))]';
 const PRESS =
   'cursor-pointer hover:bg-[var(--color-overlay-2)] active:bg-[var(--color-overlay-4)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent aria-disabled:pointer-events-none aria-disabled:opacity-50';
 // Between two rows only, also when each row is the one child of a list item. A dashed row has its own line.
@@ -113,31 +115,34 @@ export default function Row({
           {lead}
         </span>
       )}
-      <span className="min-w-[min(8.125rem,50vw)] flex-1">
-        <span
-          className={cn(
-            'block text-[length:var(--font-size-16)] font-semibold leading-[1.3] [overflow-wrap:anywhere]',
-            danger ? 'text-text-danger' : 'text-text-primary',
+      {/* The end drops under the words when they get too narrow. */}
+      <span className={cn('flex flex-1 flex-wrap items-center gap-x-3 gap-y-0.5', WORDS_MIN)}>
+        <span className={cn('flex-[1_1_0]', WORDS_MIN)}>
+          <span
+            className={cn(
+              'block text-[length:var(--font-size-16)] font-semibold leading-[1.3] [overflow-wrap:anywhere]',
+              danger ? 'text-text-danger' : 'text-text-primary',
+            )}
+          >
+            {name}
+          </span>
+          {second && (
+            <span className="mt-0.5 block text-[length:var(--font-size-14)] leading-[1.35] text-text-secondary [overflow-wrap:anywhere]">
+              {second}
+            </span>
           )}
-        >
-          {name}
+          {waiting && (
+            <StatusWord kind="waiting" className="mt-0.5 flex">
+              {PENDING_ROW_LABEL}
+            </StatusWord>
+          )}
         </span>
-        {second && (
-          <span className="mt-0.5 block text-[length:var(--font-size-14)] leading-[1.35] text-text-secondary [overflow-wrap:anywhere]">
-            {second}
+        {end && (
+          <span className="inline-flex min-w-0 max-w-full items-center text-[length:var(--font-size-14)] leading-[1.35] text-text-secondary [overflow-wrap:anywhere]">
+            {end}
           </span>
         )}
-        {waiting && (
-          <StatusWord kind="waiting" className="mt-0.5 flex">
-            {PENDING_ROW_LABEL}
-          </StatusWord>
-        )}
       </span>
-      {end && (
-        <span className="inline-flex max-w-[45%] shrink-0 items-center text-right text-[length:var(--font-size-14)] leading-[1.35] text-text-secondary">
-          {end}
-        </span>
-      )}
       {chosen && <Check aria-hidden="true" className="size-5 shrink-0 text-accent-aqua" />}
       {(opens === 'page' || expanded !== undefined) && (
         <ChevronRight
@@ -201,7 +206,7 @@ export default function Row({
         </div>
       )}
       {action && (
-        <div className={cn('ml-auto flex shrink-0 items-center py-1.5 pl-3 pr-[var(--row-bleed,0px)]', waiting && 'pr-3')}>{action}</div>
+        <div className={cn('ml-auto flex min-w-0 max-w-full items-center py-1.5 pl-3 pr-[var(--row-bleed,0px)]', waiting && 'pr-3')}>{action}</div>
       )}
     </div>
   );

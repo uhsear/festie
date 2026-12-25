@@ -9,6 +9,7 @@ import {
 } from '@festie/shared';
 import type { ThemePreference } from '@festie/shared';
 import { colors } from '@festie/shared/tokens';
+import { cn } from '../../lib/utils';
 import StageName from './StageName';
 
 // Re-export so existing web imports (SetCard.tsx / SetCard.test.tsx import
@@ -21,7 +22,7 @@ type StageBadgeVariant = 'chip' | 'pick' | 'default';
 interface StageBadgeProps {
   stageName: string;
   stageColor: string;
-  /** Without effect: both old forms are the same rail and name. */
+  /** `pick`: 12px, the size of the time beside it in the old pick rows. */
   variant?: Exclude<StageBadgeVariant, 'chip'>;
   className?: string;
 }
@@ -184,6 +185,12 @@ export function getStageBadgeStyle(
 }
 
 /** Old name of StageName, kept for its callers. New code uses StageName. */
-export default function StageBadge({ stageName, stageColor, className }: StageBadgeProps) {
-  return <StageName name={stageName} color={stageColor} className={className} />;
+export default function StageBadge({ stageName, stageColor, variant, className }: StageBadgeProps) {
+  return (
+    <StageName
+      name={stageName}
+      color={stageColor}
+      className={cn(variant === 'pick' && 'text-[length:var(--font-size-12)]', className)}
+    />
+  );
 }
