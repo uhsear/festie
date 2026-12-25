@@ -8,15 +8,15 @@ import { registerErrorField, safeReturnPath, usernameError, validateSignupBasics
 import type { ProviderSignupPayload } from '@festie/shared/types';
 import { useToast } from '../lib/toastContext';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import Button from '../components/ui/Button';
+import { AlertCircle } from 'lucide-react';
+import Button, { buttonClasses } from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import AuthLayout from '../components/auth/AuthLayout';
+import AuthNotice from '../components/auth/AuthNotice';
 import DobTermsFields from '../components/auth/DobTermsFields';
-import { linkClass } from '../components/auth/linkClass';
 import DiscordConsentDialog from '../components/account/DiscordConsentDialog';
 import InviteBanner from '../components/auth/InviteBanner';
 import { readSignupRef, startSignedInHandoff } from '../hooks/useFestivalLoader';
-import { cn } from '../lib/utils';
 
 type FieldName = 'username' | 'dateOfBirth' | 'tosAccepted';
 type Errors = Partial<Record<FieldName, string>>;
@@ -108,7 +108,7 @@ function FinishForm({ payload, next, discord }: { payload: ProviderSignupPayload
       if (isApiClientError(err) && err.code === 'SIGNUP_EXPIRED') {
         setExpired(true);
         setFormError(PROVIDER_COPY.signupExpired);
-        // The submit button is disabled from here on, so hand focus to the way out.
+        // The submit button is gone from here on, so hand focus to the way out.
         requestAnimationFrame(() => document.getElementById('finish-expired-link')?.focus());
         return;
       }
@@ -127,70 +127,48 @@ function FinishForm({ payload, next, discord }: { payload: ProviderSignupPayload
   };
 
   return (
-    <AuthLayout subtitle={PROVIDER_COPY.finishTitle}>
+    <AuthLayout subtitle={AUTH_COPY.finishTitle} line={PROVIDER_COPY.finishBody}>
       <InviteBanner />
-      <p className="w-full max-w-[360px] mb-4 text-left text-text-secondary text-[length:var(--font-size-14)] relative z-[1]">
-        {PROVIDER_COPY.finishBody}
-      </p>
 
       <form
-        className="w-full max-w-[360px] relative z-[1] text-left"
+        className="flex flex-col gap-4"
         onSubmit={handleSubmit}
         noValidate
         {...(isLoading ? { 'aria-busy': true } : {})}
       >
-        {formError && (
-          <div
-            className="text-[var(--color-text-danger)] text-[length:var(--font-size-14)] mb-3"
-            role="alert"
-            aria-live="assertive"
-          >
-            {formError}
-          </div>
-        )}
-        {expired && (
-          <Link id="finish-expired-link" to="/login" className={cn(linkClass, 'mb-3 inline-flex min-h-11 items-center text-[length:var(--font-size-14)]')}>
-            {AUTH_COPY.backToSignIn}
-          </Link>
-        )}
+        <Input
+          id="finish-email"
+          label={AUTH_COPY.emailLabel}
+          // Discord sends no email when it is unverified or absent; "Hidden by Apple" would be wrong there.
+          value={payload.email ?? (discord ? '' : PROVIDER_COPY.privateRelay)}
+          readOnly
+          helperText={payload.email ? DISCORD_COPY.finishEmailNotice : discord ? DISCORD_COPY.finishNoEmail : undefined}
+          className="bg-bg-secondary text-text-muted"
+        />
 
-        <div className="mb-3">
-          <Input
-            id="finish-email"
-            label={AUTH_COPY.emailLabel}
-            // Discord sends no email when it is unverified or absent; "Hidden by Apple" would be wrong there.
-            value={payload.email ?? (discord ? '' : PROVIDER_COPY.privateRelay)}
-            readOnly
-            helperText={payload.email ? DISCORD_COPY.finishEmailNotice : discord ? DISCORD_COPY.finishNoEmail : undefined}
-            className="bg-bg-secondary text-text-muted"
-          />
-        </div>
-
-        <div className="mb-3">
-          <Input
-            id={FIELD_IDS.username}
-            label={AUTH_COPY.usernameLabel}
-            name="username"
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            aria-required="true"
-            maxLength={30}
-            value={username}
-            onChange={(e) => {
-              setUsername(e.target.value);
-              clearError('username');
-            }}
-            readOnly={isLoading || expired}
-            error={errors.username}
-            keepHelper
-            helperText={AUTH_COPY.usernameHint}
-            onBlur={() => {
-              if (username) setErrors((prev) => ({ ...prev, username: usernameError(username.trim()) ?? undefined }));
-            }}
-          />
-        </div>
+        <Input
+          id={FIELD_IDS.username}
+          label={AUTH_COPY.usernameLabel}
+          name="username"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-required="true"
+          maxLength={30}
+          value={username}
+          onChange={(e) => {
+            setUsername(e.target.value);
+            clearError('username');
+          }}
+          readOnly={isLoading || expired}
+          error={errors.username}
+          keepHelper
+          helperText={AUTH_COPY.usernameHint}
+          onBlur={() => {
+            if (username) setErrors((prev) => ({ ...prev, username: usernameError(username.trim()) ?? undefined }));
+          }}
+        />
 
         <DobTermsFields
           dobId={FIELD_IDS.dateOfBirth}
@@ -208,16 +186,25 @@ function FinishForm({ payload, next, discord }: { payload: ProviderSignupPayload
           disabled={isLoading || expired}
         />
 
-        <Button variant="primary" fullWidth type="submit" disabled={expired} isLoading={isLoading}>
-          {PROVIDER_COPY.finishButton}
-        </Button>
+        {formError && <AuthNotice role="alert" aria-live="assertive" sign={AlertCircle} tone="failed" text={formError} />}
 
-        <div className="mt-3 flex flex-col items-center">
-          <Link to="/login" className={cn(linkClass, 'inline-flex items-center min-h-11 text-[length:var(--font-size-14)]')}>
-            {AUTH_COPY.cancel}
+        {expired ? (
+          // This sign-up cannot go on, so the way out takes the place of the button.
+          <Link id="finish-expired-link" to="/login" className={buttonClasses({ fullWidth: true, className: 'text-center' })}>
+            {AUTH_COPY.backToSignIn}
           </Link>
-        </div>
+        ) : (
+          <Button size="lg" fullWidth type="submit" isLoading={isLoading}>
+            {PROVIDER_COPY.finishButton}
+          </Button>
+        )}
       </form>
+
+      {!expired && (
+        <Link to="/login" className={buttonClasses({ variant: 'quiet', size: 'lg', fullWidth: true, className: 'mt-4 text-center' })}>
+          {AUTH_COPY.cancel}
+        </Link>
+      )}
       {consentTo !== null && <DiscordConsentDialog open onDone={() => void navigate({ href: consentTo })} />}
     </AuthLayout>
   );
