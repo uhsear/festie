@@ -176,7 +176,7 @@ beforeEach(async () => {
     unsentPayments: [],
     expenseCurrency: 'USD',
     sectionStatus: { polls: 'loaded', meetingPoints: 'loaded', packing: 'loaded', rides: 'loaded', expenses: 'idle' },
-    sectionErrors: { polls: null, meetingPoints: null, packing: null, rides: null, expenses: null },
+    sectionErrors: { polls: null, meetingPoints: null, packing: null, rides: null, expenses: null, statuses: null },
     error: null,
     loadError: null,
   });
@@ -287,6 +287,53 @@ describe('Money when the plan did not load and none is saved', () => {
     server(false);
     await load();
     expect(render()).not.toContain('not sent yet');
+  });
+});
+
+describe('a server outage', () => {
+  const store = () => useCrewStore.getState();
+  const openForm = async () => {
+    const { default: CrewFormSheet } = await vi.importActual<typeof import('../components/crew/CrewFormSheet')>('../components/crew/CrewFormSheet');
+    return renderToStaticMarkup(<CrewFormSheet visible title="New poll" onClose={() => {}} footer={null}>fields</CrewFormSheet>) as string;
+  };
+
+  it('that Find met first leaves no red line on any tab, also after it ends', async () => {
+    vi.spyOn(api, 'get').mockRejectedValue(new Error(FAILED));
+    await store().loadStatuses('c1').catch(() => {});
+    await load();
+    expect(render()).not.toContain('<b>');
+    expect(errors(render())).toHaveLength(1);
+    server(true);
+    await load();
+    expect(errors(render())).toEqual([]);
+  });
+
+  it('shows a failed action with the words of the failed crew load, on the screen and in its form', async () => {
+    vi.spyOn(api, 'get').mockRejectedValue(new Error(FAILED));
+    vi.spyOn(api, 'post').mockRejectedValue(new Error(FAILED));
+    h.tab = 'find';
+    await store().selectCrew('c1').catch(() => {});
+    expect(errors(render())).toEqual(['[stale row]']);
+    expect(await openForm()).toBe('fields');
+
+    await store().createPoll('c1', { question: 'Where?', options: ['a', 'b'] }).catch(() => {});
+    expect(errors(render())).toEqual([`<b>${FAILED}</b>`]);
+    expect(await openForm()).toBe(`<b>${FAILED}</b>fields`);
+
+    await store().selectCrew('c1').catch(() => {});
+    expect(errors(render())).toEqual(['[stale row]']);
+  });
+
+  it('shows the action also when the crew load fails while it runs', async () => {
+    vi.spyOn(api, 'get').mockRejectedValue(new Error(FAILED));
+    let failPost!: (err: Error) => void;
+    vi.spyOn(api, 'post').mockReturnValue(new Promise((_, reject) => (failPost = reject)) as never);
+    h.tab = 'find';
+    const vote = store().createPoll('c1', { question: 'Where?', options: ['a', 'b'] }).catch(() => {});
+    await store().selectCrew('c1').catch(() => {});
+    failPost(new Error(FAILED));
+    await vote;
+    expect(errors(render())).toEqual([`<b>${FAILED}</b>`]);
   });
 });
 

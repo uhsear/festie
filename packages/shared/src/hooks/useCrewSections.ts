@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useCrewStore, type CrewSectionKey } from '../stores/crewStore';
+import { useCrewStore, type CrewSectionErrorKey } from '../stores/crewStore';
 import { useUIStore } from '../stores/uiStore';
 import { isApiClientError, parseRetryAfterMs } from '../services/errors';
 
@@ -43,6 +43,8 @@ const SECTIONS = [
   { key: 'packing', name: 'packing', loader: 'loadPacking' },
   { key: 'rides', name: 'rides', loader: 'loadRides' },
   { key: 'expenses', name: 'expenses', loader: 'loadExpenses' },
+  // The status list loads itself. Here it only gets another try after it failed.
+  { key: 'statuses', name: 'status', loader: 'loadStatuses' },
 ] as const;
 
 /**
@@ -54,7 +56,7 @@ const SECTIONS = [
  */
 export function useCrewSections(crewId: string | undefined): { error: string | null; reload: () => void } {
   // What the last run left failing. A new run keeps it until it settles, so the message does not flicker.
-  const [last, setLast] = useState<{ crewId?: string; running: boolean; failed: CrewSectionKey[] }>({ running: false, failed: [] });
+  const [last, setLast] = useState<{ crewId?: string; running: boolean; failed: CrewSectionErrorKey[] }>({ running: false, failed: [] });
   const sectionErrors = useCrewStore((s) => s.sectionErrors);
   const run = useRef(0);
 
@@ -75,16 +77,27 @@ export function useCrewSections(crewId: string | undefined): { error: string | n
       running: true,
       failed: SECTIONS.map(({ key }) => key).filter((key) => s.sectionErrors[key] || (prev.crewId === crewId && prev.failed.includes(key))),
     }));
+    const sections = SECTIONS.filter(({ key }) => key !== 'statuses' || s.sectionErrors.statuses);
     // The store marks a section at its first failure. While this run retries, only its end counts.
-    Promise.allSettled(SECTIONS.map(({ loader }) => retryTransient(() => s[loader](crewId), cancelled))).then((results) => {
+    Promise.allSettled(sections.map(({ loader }) => retryTransient(() => s[loader](crewId), cancelled))).then((results) => {
       if (cancelled()) return;
-      const failed = SECTIONS.filter((_, i) => results[i]?.status === 'rejected').map(({ key }) => key);
+      const failed = sections.filter((_, i) => results[i]?.status === 'rejected').map(({ key }) => key);
       setLast({ crewId, running: false, failed });
       if (afterReconnect && failed.length) retryTimer.current = setTimeout(() => load(false), RECONNECT_RETRY_MS);
     });
   }, [crewId]);
 
   const reload = useCallback(() => load(false), [load]);
+
+  // A section can also load from its own Try again or a live update. Its name then goes at once, not with the next run.
+  useEffect(
+    () =>
+      useCrewStore.subscribe((now, before) => {
+        if (now.sectionErrors === before.sectionErrors) return;
+        setLast((prev) => ({ ...prev, failed: prev.failed.filter((key) => !before.sectionErrors[key] || now.sectionErrors[key]) }));
+      }),
+    [],
+  );
 
   // `last` of another crew says nothing about this one.
   const mine = last.crewId === crewId;

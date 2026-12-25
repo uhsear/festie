@@ -620,6 +620,24 @@ describe('expense form', () => {
     expect(block('loading')).toBeUndefined();
   });
 
+  it('never blocks the next crew with the failure of the one before', () => {
+    let crewId = 'c1';
+    h.state.expenses = [];
+    const form = driver(() => CrewExpenses({ crewId, members: people('u1', 'u2'), currentUserId: 'u1' }));
+    const shown = () => {
+      // A real render runs again after a state change during it.
+      form.find('noun', '');
+      const part = form.find('noun', 'expenses');
+      return part && [part.status, part.busy];
+    };
+    h.state.sectionStatus = { expenses: 'error' };
+    expect(shown()).toEqual(['error', false]);
+    h.state.sectionStatus = { expenses: 'loading' };
+    expect(shown()).toEqual(['error', true]);
+    crewId = 'c2';
+    expect(shown()).toEqual(['loading', false]);
+  });
+
   it('splits a draft among the crew again when someone in it left', () => {
     const before = money(people('u1', 'u2', 'u3'));
     add(before, 'Dinner', '12');

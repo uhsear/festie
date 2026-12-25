@@ -160,9 +160,11 @@ interface CrewState {
   sectionStatus: Record<CrewSectionKey, CrewSectionStatus>;
   // Why the last load of a section of the open crew failed; null once it loads. It also tells that a section
   // which stays `loaded` is old. These failures never reach `error`, where they would hide a failed action.
-  sectionErrors: Record<CrewSectionKey, string | null>;
+  sectionErrors: Record<CrewSectionErrorKey, string | null>;
   crewLoading: boolean;
   error: string | null;
+  // True when the last write of `error` came from anything but a crew load. The same words cannot tell.
+  errorFromAction: boolean;
   // Message of the last failed crew load (loadCrews / selectCrew) only. `error` also carries mutation
   // failures; the load-error card and its retry read this one so they never show or redo a mutation.
   loadError: string | null;
@@ -315,6 +317,8 @@ type CrewSet = Parameters<StateCreator<CrewStore>>[0];
 
 export type CrewSectionKey = 'polls' | 'meetingPoints' | 'packing' | 'rides' | 'expenses';
 export type CrewSectionStatus = 'idle' | 'loading' | 'loaded' | 'error';
+/** The member statuses have no tab and no load status, only a failure to tell. */
+export type CrewSectionErrorKey = CrewSectionKey | 'statuses';
 
 const idleSections = (): Record<CrewSectionKey, CrewSectionStatus> => ({
   polls: 'idle',
@@ -324,12 +328,13 @@ const idleSections = (): Record<CrewSectionKey, CrewSectionStatus> => ({
   expenses: 'idle',
 });
 
-const noSectionErrors = (): Record<CrewSectionKey, string | null> => ({
+const noSectionErrors = (): Record<CrewSectionErrorKey, string | null> => ({
   polls: null,
   meetingPoints: null,
   packing: null,
   rides: null,
   expenses: null,
+  statuses: null,
 });
 
 /**
@@ -402,9 +407,14 @@ function markSection(set: CrewSet, key: CrewSectionKey, status: CrewSectionStatu
 }
 
 /** Keeps why a section load failed (null: it loaded). A new load leaves it alone, so the message does not flicker. */
-function noteSectionError(set: CrewSet, key: CrewSectionKey, message: string | null): void {
+function noteSectionError(set: CrewSet, key: CrewSectionErrorKey, message: string | null): void {
   set((state) => (state.sectionErrors[key] === message ? state : { sectionErrors: { ...state.sectionErrors, [key]: message } }));
 }
+
+/** The store's `set`, which also notes who wrote `error`: only a crew load writes `loadError` in the same step. */
+const noteErrorSource = (set: CrewSet): CrewSet =>
+  ((patch: Parameters<CrewSet>[0]) =>
+    set(typeof patch === 'object' && 'error' in patch ? { ...patch, errorFromAction: !('loadError' in patch) } : patch)) as CrewSet;
 
 // GET /crews/:crewId/expenses/settlement-plan -> { balances, settlements }.
 // The settlement-plan endpoint returns BOTH the raw balances and the netted
@@ -477,6 +487,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   remindedOn: {},
   crewLoading: false,
   error: null,
+  errorFromAction: false,
   loadError: null,
   _cachedAt: null,
   _cachedCrewId: null,
@@ -1637,7 +1648,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // list, NOT live GPS — consumers render each row's `updated_at` as honest
   // staleness ("as of N ago" via formatStaleness), never as real-time.
   loadStatuses: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     try {
       const res = await api.get<{ statuses: CrewMemberStatus[] } | CrewMemberStatus[]>(`/crews/${crewId}/status`);
       if (!isOpenCrew(crewId)) return;
@@ -1645,10 +1655,10 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // Reload-dedup: drop any lingering optimistic placeholder so an offline
       // self-update isn't duplicated once the authoritative list arrives.
       set({ crewStatuses: dropOptimistic(statuses) });
+      noteSectionError(set, 'statuses', null);
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load crew status');
-      set({ error: message });
+      noteSectionError(set, 'statuses', mapErrorToUserMessage(err, 'Failed to load crew status'));
       throw err;
     }
   },
@@ -2265,7 +2275,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
 });
 
 export const useCrewStore = create<CrewStore>()(
-  persist(crewStore, {
+  persist((set, get, api) => crewStore(noteErrorSource(set), get, api), {
     name: 'festie-crew',
     // v2 (M5): added the persisted `crewStatuses` read-cache. Old v1 blobs lack
     // the key; the migrate below backfills it to an empty list so a rehydrate

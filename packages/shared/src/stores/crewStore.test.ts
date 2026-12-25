@@ -1627,10 +1627,11 @@ describe('crewStore', () => {
     ['packing', 'loadPacking'],
     ['rides', 'loadRides'],
     ['expenses', 'loadExpenses'],
+    ['statuses', 'loadStatuses'],
   ] as const)('a failed load of %s', (key, loader) => {
-    const none = { polls: null, meetingPoints: null, packing: null, rides: null, expenses: null };
+    const none = { polls: null, meetingPoints: null, packing: null, rides: null, expenses: null, statuses: null };
     const store = () => useCrewStore.getState();
-    const body = { polls: [], meetingPoints: [], items: [], offers: [], expenses: [], balances: [], settlements: [], currency: 'EUR' };
+    const body = { polls: [], meetingPoints: [], items: [], offers: [], expenses: [], statuses: [], balances: [], settlements: [], currency: 'EUR' };
     const crewB: Crew = { ...mockCrew, id: 'crew-B' };
     const failLoad = async (message = 'down') => {
       vi.mocked(api.get).mockRejectedValue(new Error(message));
@@ -1660,7 +1661,8 @@ describe('crewStore', () => {
       vi.mocked(api.get).mockResolvedValue(body);
       await store()[loader]('crew-1');
       await failLoad();
-      expect(store().sectionStatus[key]).toBe('loaded');
+      // The statuses have no load status of their own.
+      if (key !== 'statuses') expect(store().sectionStatus[key]).toBe('loaded');
       expect(store().sectionErrors[key]).toBe('down');
     });
 

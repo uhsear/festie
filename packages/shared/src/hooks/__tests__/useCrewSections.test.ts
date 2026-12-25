@@ -163,10 +163,48 @@ describe('useCrewSections', () => {
     // A live update fails later. The message stays while a reload runs and goes when it ends well.
     act(() => mark('down'));
     expect(result.current.error).toBe('Failed to load: rides');
-    loaders.loadPolls!.mockImplementation(() => new Promise<void>((resolve) => setTimeout(resolve, 1000)));
+    loaders.loadRides!.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(mark(null)), 1000)));
     await act(async () => { result.current.reload(); await vi.advanceTimersByTimeAsync(500); });
     expect(result.current.error).toBe('Failed to load: rides');
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(result.current.error).toBeNull();
+  });
+
+  it('drops a section at once when its own Try again works, and keeps the others', async () => {
+    const mark = (patch: object) => useCrewStore.setState((s) => ({ sectionErrors: { ...s.sectionErrors, ...patch } }));
+    const fail = (key: string) => async () => {
+      mark({ [key]: 'down' });
+      throw err(403);
+    };
+    loaders.loadRides!.mockImplementation(fail('rides'));
+    loaders.loadPolls!.mockImplementation(fail('polls'));
+    const { result } = renderHook(() => useCrewSections('c1'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(result.current.error).toBe('Failed to load: polls, rides');
+    act(() => mark({ rides: null }));
+    expect(result.current.error).toBe('Failed to load: polls');
+
+    // The same while a reload runs: the rides answer, the polls are still on their way.
+    act(() => mark({ rides: 'down' }));
+    loaders.loadRides!.mockImplementation(async () => mark({ rides: null }));
+    loaders.loadPolls!.mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 1000)));
+    await act(async () => { result.current.reload(); await vi.advanceTimersByTimeAsync(500); });
+    expect(result.current.error).toBe('Failed to load: polls');
+    act(() => mark({ polls: null }));
+    expect(result.current.error).toBeNull();
+  });
+
+  it('loads the status list only after it failed', async () => {
+    const mark = (statuses: string | null) => useCrewStore.setState((s) => ({ sectionErrors: { ...s.sectionErrors, statuses } }));
+    const loadStatuses = vi.fn(async () => { mark(null); });
+    useCrewStore.setState({ loadStatuses });
+    const { result } = renderHook(() => useCrewSections('c1'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(loadStatuses).not.toHaveBeenCalled();
+    act(() => mark('down'));
+    expect(result.current.error).toBe('Failed to load: status');
+    await act(async () => { result.current.reload(); await vi.advanceTimersByTimeAsync(0); });
+    expect(loadStatuses).toHaveBeenCalledTimes(1);
     expect(result.current.error).toBeNull();
   });
 

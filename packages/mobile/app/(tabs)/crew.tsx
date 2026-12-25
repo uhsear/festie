@@ -122,7 +122,8 @@ function CrewScreen() {
   const crewLoading = useCrewStore((s) => s.crewLoading);
   const moneyPlan = useCrewStore((s) => hasMoneyPlan(s.sectionStatus.expenses, s.expenseBalances));
   const error = useCrewStore((s) => s.error);
-  const loadError = useCrewStore((s) => s.loadError);
+  // Null while `error` is an action's: that one can have the same words as a failed crew load.
+  const loadError = useCrewStore((s) => (s.errorFromAction ? null : s.loadError));
   const refreshCrews = useCrewStore((s) => s.refreshCrews);
   const selectCrew = useCrewStore((s) => s.selectCrew);
   const updateCrew = useCrewStore((s) => s.updateCrew);
