@@ -177,6 +177,7 @@ export const MAP_NOTE = {
   showLess: 'Show less',
   savedEnds: 'Saved map ends here',
   mapEnds: 'Map ends here',
+  credits: 'Map credits',
 } as const;
 
 const andList = (names: readonly string[]) =>
@@ -201,5 +202,6 @@ export const MARK_COPY = {
   placeName: (type: string, label: string) => (label === type ? type : `${type}: ${label}`),
   placesName: (n: number, many: string) => `${n} ${many}`,
   venueName: (label: string) => `${label}, around here. Exact spots are not announced yet.`,
-  selfName: (accuracy: string) => `You are here, accurate to about ${accuracy}`,
+  /** Null while the phone does not say how good the fix is. */
+  selfName: (accuracy: string | null) => (accuracy ? `You are here, accurate to about ${accuracy}` : 'You are here'),
 } as const;

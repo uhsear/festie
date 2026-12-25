@@ -317,13 +317,32 @@ function writeName(i: Item, form: number, run: Run): boolean {
   return false;
 }
 
+/** Who calls for help must read, also where all ground is taken: the name goes where it covers the least. */
+function forceName(i: Item, { view, taken, out }: Run): void {
+  const p = out.get(i.id)!;
+  let low = Infinity;
+  for (const side of i.sides ?? SIDES) {
+    const b = keepOnScreen(besideMark(side, p.box, i.names[0]!), side, i, view);
+    if (!b) continue;
+    let cost = 0;
+    for (const t of taken) if (t.id !== i.id) cost += area(b, t) * t.heavy;
+    for (const c of view.covers) cost += area(b, c) * 100;
+    if (cost < low) {
+      low = cost;
+      out.set(i.id, { ...p, form: 0, side, name: b });
+    }
+  }
+  const { name } = out.get(i.id)!;
+  if (name) taken.push({ ...name, id: i.id, name: true, heavy: NAME_HEAVY });
+}
+
 function once(items: readonly Item[], view: View, last: Memory, reserve: ReadonlyMap<string, Box>): Map<string, Placed> {
   const run: Run = { items, view, last, out: new Map(), taken: [] };
   placeMarks(run, reserve);
   // The reserved ground was only for people to keep off; the names now claim it for real.
   run.taken = run.taken.filter((t) => !(t.name && reserve.has(t.id)));
   const ranked = items.filter((i) => i.names.length).sort(byRank);
-  for (const i of ranked) writeName(i, 0, run);
+  for (const i of ranked) if (!writeName(i, 0, run) && i.kind === 'sos') forceName(i, run);
   // A longer form where it fits: who plays now, the meeting time.
   for (const i of ranked) {
     if (run.out.get(i.id)!.form !== 0) continue;
@@ -522,7 +541,8 @@ export function groupUp<T extends Dot>(
     let low = Infinity;
     for (const p of g.members) {
       const d = Math.hypot(p.x - x, p.y - y);
-      if (d < low) {
+      // Two friends are both as near to their middle. The first one wins, or rounding makes the row hop between them.
+      if (d < low - 0.5) {
         low = d;
         g.x = p.x;
         g.y = p.y;

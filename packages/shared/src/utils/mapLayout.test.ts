@@ -126,6 +126,12 @@ describe('who stands where', () => {
     const crowd = [0, 1, 2, 3].map((i) => face(`peer:${i}`, x + i * 9, y - 6 * i));
     const out = layout([...stages, sos, aid, ...crowd], view(390, 844));
     expect(out.get('sos:a')).toMatchObject({ show: true, name: expect.any(Object) });
+    // Two long names on the smallest phone with stages all around: the call still says who.
+    const walls = Array.from({ length: 40 }, (_, i) => stage(`stage:w${i}`, 20 + (i % 5) * 70, 110 + Math.floor(i / 5) * 32));
+    const long: Item = { ...sos, x: 160, y: 220, names: [{ w: 168, h: 46 }] };
+    const small = view(320, 568);
+    const name = layout([...walls, long], small).get('sos:a')!.name!;
+    expect(name.l >= 0 && name.r <= 320 && !small.covers.some((c) => crosses(name, c))).toBe(true);
     expect(out.get('place:aid')!.show).toBe(true);
     for (const c of crowd) expect(crosses(out.get(c.id)!.box, out.get('sos:a')!.box), c.id).toBe(false);
   });
@@ -211,6 +217,14 @@ describe('groups', () => {
     const joined = new Map([['a', 'a'], ['b', 'a']]);
     expect(groupUp(pair(34), FACE_JOIN, FACE_SPLIT, joined)).toHaveLength(1);
     expect(groupUp(pair(41), FACE_JOIN, FACE_SPLIT, joined)).toHaveLength(2);
+  });
+
+  it('of two stand on the first one, whatever rounding does to their middle', () => {
+    for (let i = 0; i < 200; i++) {
+      const two = [{ id: 'a', x: 201.3 + Math.sin(i) / 3, y: 300.7 }, { id: 'b', x: 219.9, y: 310.1 + Math.cos(i) / 3 }];
+      const [row] = groupUp(two, FACE_JOIN, FACE_SPLIT, null);
+      expect([row!.x, row!.y]).toEqual([two[0]!.x, two[0]!.y]);
+    }
   });
 
   it('stand on a real member and list all of 15 and of 30 friends', () => {
