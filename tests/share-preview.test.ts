@@ -14,6 +14,7 @@ import sharp from 'sharp';
 import { buildShareOgSvg, buildFestivalOgSvg, buildInviteOgSvg, buildSetOgSvg, pickOgArtists } from '../lib/helpers/share-og-image.js';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { contrastRatio } from '../packages/shared/src/utils/lockscreenModel';
+import { festieIconParts } from '../packages/shared/src/brand/icons';
 import { FESTIE_NAME_FLAG_PATH, FESTIE_NAME_LETTERS_PATH } from '../packages/shared/src/brand/festieMark';
 import { festivalTint, posterBand } from '../packages/shared/src/utils/festivalTint';
 import { PAGE_THEME_CSP_HASH, pageThemeInlineTag } from '../lib/page-theme-script';
@@ -157,24 +158,43 @@ describe('share page previews', () => {
     }
   });
 
-  test('times render 12-hour, start only without an end, and Time TBA without a start', async () => {
+  test('times render 12-hour, start only without an end, and TBA without a start', async () => {
     const res = await request(await buildApp()).get('/s/tok123');
-    assert.ok(res.text.includes('<div class="share-set-time">9:30 PM – 10:45 PM</div>'));
-    assert.ok(res.text.includes('<div class="share-set-time">8:00 PM</div>'));
-    assert.ok(res.text.includes('<div class="share-set-time">Time TBA</div>'));
-    assert.ok(!res.text.includes('21:30'));
+    assert.ok(res.text.includes('<time class="fp-set-time" datetime="21:30">9:30 PM <span>to 10:45 PM</span></time>'));
+    assert.ok(res.text.includes('<time class="fp-set-time" datetime="20:00">8:00 PM</time>'));
+    assert.ok(res.text.includes('<time class="fp-set-time">TBA</time>'));
+    assert.ok(!res.text.replaceAll('datetime="21:30"', '').includes('21:30'));
+  });
+
+  test('each row names its priority beside the sign, with the stage', async () => {
+    const res = await request(await buildApp()).get('/s/tok123');
+    const lines = [...res.text.matchAll(/<div class="fp-set-line">(.*?)<\/div>/g)].map((m) => m[1]!);
+    assert.deepEqual(lines.map((line) => line.replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim()), ['Main Must', 'Main Want', 'Main Maybe']);
+    assert.deepEqual(lines.map((line) => /var\((--pr-\w+)\)/.exec(line)![1]), ['--pr-must', '--pr-want', '--pr-maybe']);
+    for (const line of lines) assert.match(line, /<svg [^>]*aria-hidden="true"/, 'the word is there, so the sign is not read');
+  });
+
+  test('the cloth holds the name, the festival and the dates, and a photo stands in the facts row only when there is one', async () => {
+    const res = await request(await buildApp()).get('/s/tok123');
+    assert.ok(res.text.includes(`<div class="ds-cloth" style="--cloth: ${colors.accent.aqua}; `));
+    assert.ok(res.text.includes("<h1>testuser's picks</h1><p>Test Fest · Jun 5–6, 2026</p></div>"));
+    assert.ok(!res.text.includes('<img'));
+    const { default: createShareRoutes } = await import('../routes/share.js');
+    const app = express();
+    app.use('/s', createShareRoutes({ ...makeDeps(), buildAvatarUrl: () => '/avatars/a.png"x' } as any));
+    const photo = await request(app).get('/s/tok123');
+    assert.ok(photo.text.includes('<div class="share-stats"><img class="ds-face" src="/avatars/a.png&quot;x" alt="">'));
   });
 
   test('call to action links to the compare page and the app', async () => {
     const upcoming = makeFestival({ days: makeFestival().days.map((day: any) => ({ ...day, date: '2999-06-05' })) });
     const res = await request(await buildApp({ festival: upcoming })).get('/s/tok123');
-    assert.ok(res.text.includes('href="http://localhost:3000/friend-picks?from=tok123">Compare with my picks'));
-    assert.ok(res.text.includes('href="http://localhost:3000/friend-picks?from=tok123#add">Add their picks to my plan'));
-    assert.ok(res.text.includes('href="festie://friend-picks?from=tok123">Open in the app'));
-    // A computer has no app to open, so the line shows only on touch devices.
-    assert.ok(res.text.includes('<p class="share-app">Have the Festie app?'));
-    assert.match(res.text, /@media \(hover: hover\) and \(pointer: fine\) \{ \.share-app \{ display: none; \} \}/);
-    assert.ok(res.text.includes('href="http://localhost:3000/?ref=share-picks">New to Festie? Plan your own schedule'));
+    assert.ok(res.text.includes('href="http://localhost:3000/friend-picks?from=tok123">Compare picks</a>'));
+    assert.ok(res.text.includes('href="http://localhost:3000/friend-picks?from=tok123#add">Add to my picks</a>'));
+    assert.ok(res.text.includes('<a class="ds-cta ds-cta-quiet ds-open-app" href="festie://friend-picks?from=tok123">Open in app</a>'));
+    // A computer has no app to open, so the pill shows only on touch devices.
+    assert.match(res.text, /@media \(hover: hover\) and \(pointer: fine\) \{ \.ds-head \.ds-open-app \{ display: none; \} \}/);
+    assert.ok(res.text.includes('href="http://localhost:3000/?ref=share-picks">Plan your own days</a>'));
     assert.ok(!res.text.includes('Compare picks with your crew on Festie'));
   });
 
@@ -182,8 +202,8 @@ describe('share page previews', () => {
     const dated = (date: string, extra = {}) => makeFestival({ days: makeFestival().days.map((day: any) => ({ ...day, date })), ...extra });
     for (const festival of [dated('2020-06-05'), dated('2999-06-05', { archivedAt: '2026-06-10T00:00:00.000Z' })]) {
       const res = await request(await buildApp({ festival })).get('/s/tok123');
-      assert.ok(res.text.includes('href="http://localhost:3000/friend-picks?from=tok123">Compare with my picks'));
-      assert.ok(!res.text.includes('Add their picks') && !res.text.includes('#add'));
+      assert.ok(res.text.includes('href="http://localhost:3000/friend-picks?from=tok123">Compare picks</a>'));
+      assert.ok(!res.text.includes('Add to my picks') && !res.text.includes('#add'));
     }
   });
 
@@ -316,7 +336,7 @@ describe('buildShareOgSvg', () => {
 
 describe('OG card brand and layout', () => {
   const plan = { username: 'sam', festivalName: 'EDC Orlando 2026', artists: ['Must 1', 'Must 2', 'Want 1'], total: 9, must: 2 };
-  const fest = { festivalName: 'EDC Orlando 2026', dateRange: 'Nov 6–8, 2026', setCount: 132, stageCount: 5 };
+  const fest = { festivalName: 'EDC Orlando 2026', dateRange: 'Nov 6–8, 2026', location: 'Tinker Field, Orlando, FL' };
 
   test('both cards draw the Festie name from the shared paths, flat on the stage ground, with no brand font', async () => {
     for (const svg of [await buildShareOgSvg(plan), await buildFestivalOgSvg(fest)]) {
@@ -325,25 +345,30 @@ describe('OG card brand and layout', () => {
       assert.ok(name.includes(`<path fill="${colors.accent.aqua}" d="${FESTIE_NAME_FLAG_PATH}"/>`));
       assert.ok(name.includes(`<path fill="${colors.text.primary}" d="${FESTIE_NAME_LETTERS_PATH}"/>`));
       assert.ok(svg.includes(`<rect width="1200" height="630" fill="${colors.bg.primary}"/>`));
-      // Coral stays on the Must dots (danger and must mean coral); the brand paths carry none.
+      // Coral stays on the Must signs (danger and must mean coral); the brand paths carry none.
       assert.ok(!svg.includes(`<path fill="${colors.accent.coral}"`) && !svg.includes('Gradient') && !svg.includes('080810'));
     }
   });
 
-  test('plan card gives each dot the colour of its own priority and carries no festival hue', async () => {
+  test('plan card gives each sign the shape and colour of its own priority and carries no festival hue', async () => {
     const svg = await buildShareOgSvg(plan);
-    const fills = partsOf(svg).dots.map((dot) => /fill="([^"]+)"/.exec(dot)![1]);
+    const { signs } = partsOf(svg);
+    const fills = signs.map((sign) => /fill="([^"]+)"/.exec(sign)![1]);
     assert.deepEqual(fills, [colors.priority.must, colors.priority.must, colors.priority.want]);
+    assert.deepEqual(signs.map((sign) => /data-sign="([^"]+)"/.exec(sign)![1]), ['must', 'must', 'want']);
+    for (const [i, key] of (['must', 'must', 'want'] as const).entries()) {
+      for (const { d } of festieIconParts(key, true)) assert.ok(signs[i]!.includes(`d="${d}"`), key);
+    }
     assert.ok(partsOf(svg).shapes[0]!.startsWith(`<path fill="${colors.accent.aqua}"`));
     assert.ok(!svg.includes(posterBand(plan.festivalName).colour));
   });
 
-  test('festival card carries exactly one shape in the festival hue, with the name, the dates and the count', async () => {
+  test('festival card carries exactly one shape in the festival hue, with the name, the dates and the place', async () => {
     const svg = await buildFestivalOgSvg(fest);
     const { colour } = posterBand(fest.festivalName);
     assert.ok(partsOf(svg).shapes[0]!.startsWith(`<path fill="${colour}"`));
     assert.equal(count(svg, colour), 1);
-    assert.deepEqual(words(svg), ['EDC Orlando 2026', 'Nov 6–8, 2026', '132 sets · 5 stages']);
+    assert.deepEqual(words(svg), ['EDC Orlando 2026', 'Nov 6–8, 2026', 'Tinker Field, Orlando, FL']);
   });
 
   test('festival card turns a hue near aqua instead of going grey', async () => {
@@ -355,9 +380,11 @@ describe('OG card brand and layout', () => {
     assert.ok(!svg.includes(colors.stage.fallback));
   });
 
-  test('an ended festival with the longest count line keeps every word', async () => {
-    const svg = await buildFestivalOgSvg({ ...fest, setCount: 0, stageCount: 12, ended: true });
-    assert.equal(words(svg).slice(2).join(' '), 'Ended · No lineup recorded · 12 stages');
+  test('an ended festival with a place on two lines keeps every word', async () => {
+    const location = 'Central Florida Fairgrounds, Orlando, FL';
+    const svg = await buildFestivalOgSvg({ ...fest, location, ended: true });
+    assert.equal(words(svg)[1], 'Ended, Nov 6–8, 2026');
+    assert.equal(words(svg).slice(2).join(' '), location);
     const baselines = partsOf(svg).texts.map((t) => Number(/ y="([\d.]+)"/.exec(t)![1]));
     assert.ok(baselines[2]! - baselines[1]! > 58, 'the dates move up to make room for two lines');
     await expectLayout(svg, 1);
@@ -373,7 +400,7 @@ describe('OG card brand and layout', () => {
 
 describe('OG card fonts', () => {
   const plan = { username: 'sam', total: 2, must: 1 };
-  const fest = { dateRange: 'Nov 6–8, 2026', setCount: 3, stageCount: 2 };
+  const fest = { dateRange: 'Nov 6–8, 2026', location: 'Field' };
   /** The title rows of a festival card, as raw pixels, so two names can be compared. */
   const titleRows = (png: Buffer) => sharp(png).extract({ left: 164, top: 100, width: 968, height: 220 }).raw().toBuffer();
 
@@ -441,17 +468,29 @@ describe('buildSetOgSvg', () => {
 describe('buildInviteOgSvg', () => {
   const base = { crewName: 'Night Owls', festivalName: 'EDC Orlando 2026', dateRange: 'Nov 6–8, 2026' };
 
-  test('shows the crew, the offer, the festival and the dates in one ink on aqua', async () => {
+  /** The lines of the crew name, which are the ones that stand on the cloth. */
+  const crewLines = (svg: string) => words(svg).slice(0, words(svg).indexOf('saved you a spot'));
+
+  test('shows the crew on the flag of its festival, then the offer, the festival and the dates', async () => {
     const svg = await buildInviteOgSvg(base);
-    assert.deepEqual(words(svg), ['Night Owls', 'saved you a spot', 'EDC Orlando 2026', 'Nov 6–8, 2026']);
-    assert.ok(svg.includes(`<rect width="1200" height="630" fill="${colors.accent.aqua}"/>`));
-    assert.deepEqual([...new Set([...svg.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]))], [colors.accent.aqua, colors.bg.primary]);
+    assert.deepEqual(words(svg).slice(0, 2), ['Night Owls', 'saved you a spot']);
+    assert.equal(words(svg).slice(2).join(' ').replaceAll('\u00a0', ' '), 'EDC Orlando 2026, Nov 6–8, 2026');
+    assert.ok(partsOf(svg).shapes[0]!.startsWith(`<path fill="${posterBand(base.festivalName).colour}"`));
+    assert.ok(svg.includes(`<rect width="1200" height="630" fill="${colors.bg.primary}"/>`));
+    await expectLayout(svg, 1);
+  });
+
+  test('keeps the dates together on one line', async () => {
+    // With plain spaces this name leaves room for all but the year on its own line.
+    const lines = words(await buildInviteOgSvg({ ...base, festivalName: 'Moonlit Orchard Fest 2027' })).slice(2);
+    assert.deepEqual(lines.map((line) => line.replaceAll('\u00a0', ' ')), ['Moonlit Orchard Fest 2027,', 'Nov 6–8, 2026']);
   });
 
   test('ends after the offer when the crew has no festival', async () => {
     const svg = await buildInviteOgSvg({ ...base, festivalName: null, dateRange: null });
     assert.deepEqual(words(svg), ['Night Owls', 'saved you a spot']);
-    await expectLayout(svg, 0);
+    assert.ok(partsOf(svg).shapes[0]!.startsWith(`<path fill="${colors.accent.aqua}"`));
+    await expectLayout(svg, 1);
   });
 
   test('keeps names of every length clear of the flag and of each other, whole up to 60 characters', async () => {
@@ -462,9 +501,9 @@ describe('buildInviteOgSvg', () => {
     for (const crewName of crews) {
       for (const festivalName of [base.festivalName, LONG_NAME]) {
         const svg = await buildInviteOgSvg({ ...base, crewName, festivalName });
-        const crew = words(svg).slice(0, words(svg).indexOf('saved you a spot'));
+        const crew = crewLines(svg);
         assert.equal(crew.join('').replaceAll(' ', ''), crewName.replaceAll(' ', ''), 'the whole name');
-        const png = await expectLayout(svg, 0);
+        const png = await expectLayout(svg, crew.length);
         assert.ok(png.length < 80 * 1024, `${png.length} bytes for ${crewName}`);
       }
     }
@@ -472,9 +511,9 @@ describe('buildInviteOgSvg', () => {
 
   test('breaks one unbroken 60-character word and never returns an empty name', async () => {
     const svg = await buildInviteOgSvg({ ...base, crewName: 'W'.repeat(60) });
-    assert.match(words(svg)[0]!, /^W{8,}$/);
-    assert.ok(words(svg)[words(svg).indexOf('saved you a spot') - 1]!.endsWith('…'));
-    await expectLayout(svg, 0);
+    const crew = crewLines(svg);
+    assert.deepEqual(crew, Array(3).fill('W'.repeat(20)), 'the whole word on three lines');
+    await expectLayout(svg, crew.length);
   });
 
   test('escapes both names', async () => {
@@ -528,18 +567,18 @@ describe('share page: round 4 sparse data and errors', () => {
     const stale = { 'set-a': 'must', 'gone-1': 'must', 'gone-2': 'want-to-see' };
     const res = await request(await buildApp({ picks: stale })).get('/s/tok123');
     assert.equal(res.status, 200);
-    assert.ok(res.text.includes('1 Must</span>'));
-    assert.ok(res.text.includes('0 Want</span>'));
+    assert.ok(res.text.includes('<b>1</b> Must</span>'));
+    assert.ok(res.text.includes('<b>0</b> Want</span>'));
     assert.ok(res.text.includes('content="1 Must See, 0 Want to See, 0 Maybe - 1 total pick"'));
 
     const none = await request(await buildApp({ picks: { 'gone-1': 'must' } })).get('/s/tok123');
-    assert.ok(none.text.includes('No picks saved yet.'));
+    assert.ok(none.text.includes("<h2>No picks yet</h2><p>testuser hasn't saved a set at this festival.</p>"));
     assert.ok(!none.text.includes('class="share-stats"'), 'no zero counts on an empty page');
     assert.ok(none.text.includes('has not picked any sets for'));
-    assert.ok(!none.text.includes('0 total picks') && !none.text.includes('Compare with my picks') && !none.text.includes('Add their picks'));
-    assert.ok(none.text.includes('Open in the app') && none.text.includes('New to Festie?'));
-    assert.ok(none.text.includes('<a class="ds-cta" href="http://localhost:3000/?ref=share-picks">Plan your own schedule</a>'));
-    assert.ok(!none.text.includes('New to Festie? Plan your own schedule'), 'the old text link does not repeat the button');
+    assert.ok(!none.text.includes('0 total picks') && !none.text.includes('Compare picks') && !none.text.includes('Add to my picks'));
+    assert.ok(none.text.includes('>Open in app</a>'));
+    assert.ok(none.text.includes('<a class="ds-cta" href="http://localhost:3000/?ref=share-picks">Plan your own days</a>'));
+    assert.equal(none.text.split('Plan your own days').length - 1, 1, 'the quiet pill does not repeat the button');
   });
 
   test('answers an unexpected failure with the HTML error page, not JSON', async () => {
@@ -552,6 +591,7 @@ describe('share page: round 4 sparse data and errors', () => {
     assert.equal(res.status, 500);
     assert.match(res.headers['content-type']!, /text\/html/);
     assert.ok(res.text.includes('We cannot load this schedule'));
+    assert.ok(res.text.includes('<a class="ds-cta" href="">Try again</a>') && res.text.includes('href="mailto:support@festie.us"'), 'the link may be fine');
     assert.ok(!res.text.startsWith('{'));
   });
 });

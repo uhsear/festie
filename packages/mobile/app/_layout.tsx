@@ -651,12 +651,8 @@ function AuthGate() {
               ...(!navigation.canGoBack() && { headerLeft: () => <HeaderHome /> }),
               // The '(tabs)' group has no title, so iOS showed the route name as the back label.
               headerBackButtonDisplayMode: 'minimal',
-              // ELEVATED-HEADER RULE (design decision, 2026-07-15): pushed-route
-              // native headers sit one tonal step ABOVE the body — header
-              // bg.secondary (#1a1a1a) over content bg.primary (#0a0a0a). This is
-              // a deliberate depth cue, NOT drift. Do not flatten header→primary;
-              // if unifying chrome elevation, converge on bg.secondary/bg.elevated.
-              headerStyle: { backgroundColor: colors.bg.secondary },
+              // The header stands on the page's own ground, with no line, as on the tab screens.
+              headerStyle: { backgroundColor: colors.bg.primary },
               headerTintColor: colors.text.primary,
               // Colours the iOS glass behind the header buttons. Unset, it is always light, because the app
               // sets no navigation theme.
@@ -664,7 +660,7 @@ function AuthGate() {
               // headerTitleStyle cannot set fontFamily on Android (the native
               // header ignores it), so a raw fontWeight here would trigger
               // synthetic bold and clip trailing glyphs. Use the HeaderTitle
-              // component below instead — it resolves SpaceGrotesk_600SemiBold
+              // component below instead — it resolves the Clash Display cut
               // via typeStyle.
               headerTitleStyle: {
                 color: colors.text.primary,

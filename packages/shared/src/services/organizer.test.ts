@@ -141,12 +141,12 @@ describe('describeStaleSave', () => {
   it('names the first editor and the time', () => {
     const text = describeStaleSave({ updatedBy: 'Sam at Venue A', updatedAt: '2026-11-02T15:30:00.000Z' });
     expect(text).toMatch(/^Sam at Venue A saved this festival at /);
-    expect(text).toMatch(/Your changes are still in the form\. Reload, then make your change again\.$/);
+    expect(text).toMatch(/Your changes are still in the form\.$/);
   });
 
   it('falls back to Someone when the server sent no details', () => {
     expect(describeStaleSave(undefined)).toBe(
-      'Someone saved this festival. Your changes are still in the form. Reload, then make your change again.',
+      'Someone saved this festival. Your changes are still in the form.',
     );
   });
 });

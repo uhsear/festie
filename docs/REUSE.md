@@ -172,8 +172,8 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `formatSetTimeRange / spokenSetTimeRange` | `packages/shared/src/utils/scheduleFormat.ts` | The one start to end text of a set, on every row, tile and sheet ("1–2:25 PM"), and the same times for a spoken label ("1:00 PM to 2:25 PM"). | `packages/mobile/components/SetCardMobile.tsx` |
 | `formatClock12 (backend)` | `lib/time-zone.ts` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts` |
 | `scheduleFormat helpers` | `packages/shared/src/utils/scheduleFormat.ts` | Formats countdowns, durations and start-time order for schedule views and images. | `packages/shared/src/utils/myDay.ts` |
-| `formatSpan` | `packages/shared/src/utils/formatSpan.ts` | A length of time from whole minutes ("1 h 20 min"), or short for a narrow tile ("1h 20m"). | `packages/shared/src/utils/dayOf.ts` |
-| `fmtStartsIn / fmtTimeLeft` | `packages/shared/src/utils/dayOf.ts` | "in 25 min" or "Sat 8:00 PM" until a set starts, and "12 min left" while it plays. | `packages/web/src/components/festival-mode/NowHero.tsx` |
+| `formatSpan` | `packages/shared/src/utils/formatSpan.ts` | A length of time from whole minutes ("1 h 20 min"), or short for a narrow tile ("1h 20m"). | `packages/shared/src/utils/nowNext.ts` |
+| `fmtStartsIn / fmtTimeLeft` | `packages/shared/src/utils/nowNext.ts` | "in 25 min" or "Sat 8:00 PM" until a set starts, and "12 min left" while it plays. | `packages/web/src/components/festival-mode/NowHero.tsx` |
 | `DAY_COPY` | `packages/shared/src/constants/dayCopy.ts` | The words of the lineup and the festival day: lead, clash, split, reminder. Import it by path. | `packages/shared/src/utils/nextLead.ts` |
 | `meetAtFromWallInput / meetAtToWallInput / meetingTimeDisplay` | `packages/shared/src/utils/meetingTime.ts` | Converts between festival wall time inputs and stored ISO meet-at times. | `packages/web/src/components/crew/MeetingPointsTab.tsx` |
 
@@ -187,8 +187,9 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `festivalStartMinutes / setMinuteRange` | `packages/shared/src/utils/setStatus.ts` | Minutes from the logical day midnight; starts before 06:00 count as after midnight and ends roll forward. | `packages/web/src/components/features/TimelineGrid.tsx` |
 | `FESTIVAL_DAY_START_HOUR / startsAfterMidnight` | `packages/shared/src/utils/setStatus.ts` | The 06:00 day boundary constant and an after-midnight test for a start time. | `packages/web/src/components/admin/SetEditor.tsx` |
 | `festivalStartMinutes / setMinuteRange (backend)` | `lib/time-zone.ts` | Server re-export of the shared functions. | `lib/festival-page.ts` |
+| `headerCloth / scheduleRowHtml (backend)` | `lib/helpers/public-page.ts` | The page title on a flag in one colour, and one set as a row (time, stage colour, act, stage), for a public server page. Their styles are `clothCss`, `scheduleCss` and `pageFrameCss`. | `lib/festival-page.ts` |
 | `getSetTimeBounds / isSetScheduled / isAfterMidnight` | `packages/shared/src/utils/setStatus.ts` | Epoch bounds for a set from its day and zone; checks the set dayIndex is a real day. | `packages/shared/src/utils/polls.ts` |
-| `logicalDayIndexAt` | `packages/shared/src/utils/dayOf.ts` | Index of the logical festival day that holds a given instant in the festival zone. | `packages/web/src/components/layout/SubHeader.tsx` |
+| `logicalDayIndexAt` | `packages/shared/src/utils/nowNext.ts` | Index of the logical festival day that holds a given instant in the festival zone. | `packages/web/src/components/layout/SubHeader.tsx` |
 | `computeSetStartMs (in reminder-scheduler)` | `lib/reminder-scheduler.ts` | Set start epoch for reminders: reads a stored day and time, then calls getSetTimeBounds. | `lib/reminder-scheduler.ts` |
 
 ## Show set or festival status
@@ -202,10 +203,10 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `useFestivalEnded` | `packages/shared/src/hooks/useFestivalReadOnly.ts` | True once a festival is over or archived. Pass the crew to ask about the crew's festival. Use it to hide offers to plan ahead; use `useFestivalReadOnly` to lock writes. | `packages/web/src/routes/picks.tsx` |
 | `archivedMark / archivedCountLine` | `packages/shared/src/utils/caught.ts` | Read-only mark text for a caught row and the count line on an archived festival. A missed mark wins over a rating; a rated set without a mark counts as seen. | `packages/mobile/app/caught.tsx`, `packages/web/src/routes/caught.tsx` |
 | `useNow` | `packages/mobile/hooks/useNow.ts` | One shared interval clock that snaps to real time on app foreground. Use it instead of per-component setInterval. | `packages/mobile/hooks/useSetStatus.ts` |
-| `selectNowNext` | `packages/shared/src/utils/dayOf.ts` | Current and upcoming picked sets plus the festival phase. Pass `picks ?? {}` for a signed-in viewer, because no picks means the whole lineup. | `packages/mobile/components/NowNextStrip.tsx` |
+| `selectNowNext` | `packages/shared/src/utils/nowNext.ts` | Current and upcoming picked sets plus the festival phase. Pass `picks ?? {}` for a signed-in viewer, because no picks means the whole lineup. | `packages/mobile/components/NowNextStrip.tsx` |
 | `nextLead` | `packages/shared/src/utils/nextLead.ts` | What is next for me today: the pick that leads, its label and its big answer. Import it by path. | None yet; the lead of the new screens starts here. |
 | `SetRow, TimeRow, PickMark, NextLead, ProgressLine` | `packages/web/src/components/day/`, `packages/mobile/components/day/` | The row of a set in any list, the row that leads with the time, the pick at its end, the lead and the thin progress line. Same props on both. Their words come from `packages/shared/src/utils/dayRows.ts`. | None yet; the new day screens start here. See `DayRows.stories.tsx`. |
-| `useWrapUpBalance / refreshDayOf` | `packages/shared/src/hooks/useDayOf.ts` | The crew wrap-up balance with its load state, and the pull-to-refresh of the Now & Next page. | `packages/web/src/routes/festival-mode.tsx` |
+| `useWrapUpBalance / refreshDayOf` | `packages/shared/src/hooks/useWrapUpBalance.ts, useDayOf.ts` | The crew wrap-up balance with its load state, and the pull-to-refresh of the Now & Next page. | `packages/web/src/routes/festival-mode.tsx` |
 | `signalStateFor / signalAgeNumeral / FreshnessChip` | `packages/shared/src/utils/signalState.ts` | Maps cache age and offline mode to the signal state (live, aging, stale, offline; 5 and 60 minute thresholds) and the age numeral. Web draws it with `SignalDot`. | `packages/mobile/components/FreshnessChip.tsx` |
 | `shared time and set maths` | `packages/shared/src/utils/festivalTime.ts` | getSetTimeBounds, getSetStatus, resolveFestivalTimeZone, timeAgo and related helpers. The one place for time rules. | `packages/mobile/components/CrewPolls.tsx` |
 | `clearScheduleFilters / scheduleEmptyReason` | `packages/shared/src/stores/festivalUIStore.ts, packages/shared/src/utils/scheduleFilters.ts` | Resets every schedule filter in one write (keepSearch keeps the search text), and names the filter that narrows the day ('day' means none). Add a new filter to both. | `packages/web/src/components/layout/ScheduleResultsRow.tsx` |
@@ -320,6 +321,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `adminKeys / ADMIN_QUERY_OPTIONS / useAdminSearch` | `packages/web/src/components/admin/adminQueries.ts, packages/web/src/components/admin/useAdminSearch.ts` | Query-key factory, shared react-query options and URL-backed search state. | `packages/web/src/components/admin/AdminDashboard.tsx` |
 | `AdminFestivals mode='organizer' / FestivalScope` | `packages/web/src/components/admin/AdminFestivals.tsx, packages/shared/src/services/festivalAdmin.ts` | The /manage festival editor. It reuses the admin editor over the organizer API (scope `manage`) and leaves out the admin-only panels. | `packages/web/src/routes/manage.tsx` |
 | `mapSaveBlocker` | `packages/shared/src/utils/adminFestivalTools.ts` | Why the festival map cannot be saved yet (open zone, unapplied site-plan corners or typed coordinates), or null. Both map editors ask it before a save. | `packages/web/src/components/admin/FestivalMapEditor.tsx` |
+| `LEAVE_COPY / useUnsavedChangesGuard / useUnsavedGuard` | `packages/shared/src/constants/leaveCopy.ts, packages/web/src/hooks/useUnsavedChangesGuard.tsx, packages/mobile/components/admin/useUnsavedGuard.tsx` | The one question before an editor with unsaved work closes. Pass `{ count, name }` so it names what would be lost. | `packages/mobile/app/manage/profile.tsx` |
 
 ## Add a form on web
 
@@ -351,6 +353,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `usePageBackCloses` | `packages/web/src/hooks/usePageBackCloses.ts` | Closes an overlay that the shell keeps mounted when browser Back or Forward changes the page. | `packages/web/src/components/layout/UserMenu.tsx` |
 | `useKeptPlace / pressTab` | `packages/web/src/hooks/useKeptPlace.ts, packages/web/src/hooks/useScrollReset.ts` | Reopens a long list on the row where it was left (mark rows with `data-place`); holdRow keeps one element in place while the content above it loads; pressTab scrolls a page that is already open to its top. | `packages/web/src/routes/cards.tsx` |
 | `useSheetDrag` | `packages/web/src/hooks/useSheetDrag.ts` | Catch, drag and throw for a Radix bottom sheet. | `packages/web/src/components/ui/Sheet.tsx` |
+| `CountBadge / MenuRow` | `packages/web/src/components/ui/CountBadge.tsx, packages/web/src/components/ui/MenuRow.tsx` | The one count: a solid aqua disc for "this needs you", `kind="plain"` for how many there are (mobile has the same part). MenuRow is one 56px row of a menu: sign, words, and an arrow or a control. | `packages/web/src/components/layout/UserMenuAccountSection.tsx` |
 
 ## Show a toast or undo
 

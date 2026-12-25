@@ -82,7 +82,3 @@ export function iconHtml(name: FestieIconName, solid = false): string {
 /** 16 beside a fact or in a quiet button, 20 in the large button, and it grows with the text. */
 export const iconCss = `.ds-icon { flex: none; width: 1rem; height: 1rem; }
 .ds-cta:not(.ds-cta-quiet) .ds-icon { width: 1.25rem; height: 1.25rem; }`;
-
-/** For a left-aligned page: the dead-link drawing has empty space at its left, so this puts its ink on the text edge. */
-export const pictureStartCss = `${pictureCss}
-.ds-picture { transform: translateX(-3.3%); }`;

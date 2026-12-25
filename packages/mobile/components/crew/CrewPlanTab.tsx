@@ -212,7 +212,7 @@ export default function CrewPlanTab({
             <View style={styles.sectionHeadTitle}>
               <SectionLabel style={styles.sectionLabelFlush}>Rides</SectionLabel>
               {rideCount > 0 ? (
-                <CountBadge accessible accessibilityLabel={`${rideCount} ${rideCount === 1 ? 'ride' : 'rides'} on the board`}>
+                <CountBadge kind="plain" accessible accessibilityLabel={`${rideCount} ${rideCount === 1 ? 'ride' : 'rides'} on the board`}>
                   {rideCount}
                 </CountBadge>
               ) : null}

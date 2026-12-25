@@ -75,11 +75,15 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.disabled,
     borderColor: 'transparent',
   },
-  // Opaque, because the sign would show through the tint of the badge.
+  // The ring in the ground colour parts the disc from the sign.
   count: {
     position: 'absolute',
-    top: 0,
-    right: 0,
-    backgroundColor: t.colors.bg.primary,
+    top: -2,
+    right: -2,
+    minWidth: 24,
+    minHeight: 24,
+    paddingHorizontal: 2,
+    borderWidth: 2,
+    borderColor: t.colors.bg.primary,
   },
 }));

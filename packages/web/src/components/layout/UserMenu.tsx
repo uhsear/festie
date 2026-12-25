@@ -58,9 +58,9 @@ export default function UserMenu({ user }: UserMenuProps) {
 
   return (
     <>
-      {/* Trigger -- profile badge in the header */}
+      {/* Trigger: only the face. The name stands in the menu. */}
       <button
-        className="profile-badge flex items-center gap-[var(--space-5)] px-3 py-2 bg-bg-card backdrop-blur-[8px] border border-border-light rounded-3xl text-[length:var(--font-size-14)] font-semibold cursor-pointer text-text-primary text-left min-h-11 transition-[border-color,box-shadow,background,scale] duration-(--duration-med) ease-out press-scale hover:border-[var(--color-aqua-a4)] hover:shadow-[0_0_20px_var(--color-aqua-a12),0_4px_12px_var(--color-shade-7)] hover:bg-[var(--color-overlay-3)] max-md:py-[3px] max-md:px-1.5 max-md:pr-[3px] max-md:gap-[5px] max-md:shrink-0 max-sm:w-11 max-sm:h-11 max-sm:min-w-11 max-sm:p-[7px] max-sm:justify-center max-sm:gap-0 max-md:[--text-sm:min(0.875rem,14px)]"
+        className="profile-badge inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-[background-color,scale] duration-(--duration-med) ease-(--ease-out) press-scale hover:bg-[var(--color-overlay-5)] focus-visible:outline-2 focus-visible:outline-accent-aqua max-md:[--text-sm:min(0.875rem,14px)]"
         type="button"
         onPointerDown={lazyContent.prefetch}
         onFocus={lazyContent.prefetch}

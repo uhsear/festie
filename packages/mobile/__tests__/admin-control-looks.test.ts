@@ -9,10 +9,10 @@ describe('admin control looks', () => {
     ['app/admin/users.tsx', 1],
     ['app/admin/publish-requests.tsx', 1],
     ['components/admin/SelectionBar.tsx', 1],
-  ])('%s outlines the buttons that only open a confirm step', (file, count) => {
+  ])('%s draws the buttons that only open a confirm step quiet, with red words', (file, count) => {
     const src = read(file);
     expect(src).not.toContain('variant="danger"');
-    expect(src.match(/variant="dangerOutline"/g)).toHaveLength(count);
+    expect(src.match(/variant="dangerOutline"|variant="quiet" tone="danger"/g)).toHaveLength(count);
   });
 
   it.each([

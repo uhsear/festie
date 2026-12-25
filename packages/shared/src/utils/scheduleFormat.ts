@@ -1,6 +1,6 @@
 import type { FestivalDay, FestivalSet } from '../types/domain';
 import { artistDisplayName, formatTime, formatTimeCompact, formatTimeParts, timeToMinutes } from './format';
-import { logicalDayIndexAt } from './dayOf';
+import { logicalDayIndexAt } from './nowNext';
 import { createDateInLocalFrame, festivalStartMinutes, getSetTimeBounds } from './setStatus';
 import type { SetStatusResult } from './setStatus';
 import { primarySpotifyArtist } from './links';

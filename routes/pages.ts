@@ -10,9 +10,8 @@ import sharp from 'sharp';
 import { hashSessionToken } from '../lib/crypto-auth';
 import { festivalDateRange, festivalEnded, renderFestivalErrorPage, renderFestivalNotFoundPage, renderFestivalPage, setArtistName, spaWarmList } from '../lib/festival-page.js';
 import { buildFestivalOgSvg, buildInviteOgSvg, buildSetOgSvg, CLOCK_TIME_RE } from '../lib/helpers/share-og-image.js';
-import { renderInviteJoinPage, renderInviteErrorPage, renderInviteLoadErrorPage, renderInviteIcs, INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
+import { inviteIcsName, renderInviteJoinPage, renderInviteErrorPage, renderInviteLoadErrorPage, renderInviteIcs, INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
 import { formatInviteDateRange, loadInvitePreview } from '../lib/invite-preview.js';
-import { actsDayCoverage } from '../lib/lineup.js';
 import { PAGE_THEME_CSP_HASH } from '../lib/page-theme-script.js';
 import { escapeHtml, parseCookies } from '../lib/helpers/sanitize';
 import { resolveSpaIndex } from '../lib/malformed-url';
@@ -94,7 +93,7 @@ export default function createPageRoutes(deps: RouteDeps) {
     try {
       const result = await loadInvitePreview({ stores, getFestivalById }, code);
       if (result.status === 'ok') {
-        return res.status(200).send(renderInviteJoinPage({ ...result.preview, memberInitials: result.memberInitials, festivalTimeZone: result.festivalTimeZone, inviteCode: code, origin }));
+        return res.status(200).send(renderInviteJoinPage({ ...result.preview, memberInitials: result.memberInitials, memberColors: result.memberColors, festivalTimeZone: result.festivalTimeZone, inviteCode: code, origin }));
       }
       return res
         .status(INVITE_ERROR_STATUS[result.status])
@@ -121,7 +120,7 @@ export default function createPageRoutes(deps: RouteDeps) {
       }
       const { festivalName, crewName, startDate, endDate } = result.preview;
       res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-      res.setHeader('Content-Disposition', 'attachment; filename="festie-invite.ics"');
+      res.setHeader('Content-Disposition', `attachment; filename="${inviteIcsName(crewName)}"`);
       res.setHeader('Cache-Control', 'no-store');
       return res
         .status(200)
@@ -213,9 +212,7 @@ export default function createPageRoutes(deps: RouteDeps) {
       const png = await festivalOg(slug, version, () => buildFestivalOgSvg({
         festivalName: festival.name,
         dateRange: festivalDateRange(festival),
-        setCount: (festival.days || []).reduce((sum: number, day: any) => sum + (day?.sets?.length || 0), 0),
-        stageCount: (festival.stages || []).length,
-        announcedCount: actsDayCoverage(festival).actsTotal,
+        location: festival.location || null,
         ended,
       }));
       res.setHeader('Content-Type', 'image/png');
