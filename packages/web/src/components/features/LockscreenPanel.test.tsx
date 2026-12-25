@@ -390,6 +390,25 @@ describe('LockscreenPanel', () => {
     mockBuild.mockImplementation(() => fakeModel(2));
     setup();
     const two = width();
+    cleanup();
+    // A taller window from here, so the smallest preview width does not hide a difference.
+    window.innerHeight = 740;
+    const showing = (id: string) => () => ({ ...fakeModel(2), pages: [1, 2].map((n) => ({ ...fakePage(n, 1290, 2796), setIds: [id] })) });
+    mockBuild.mockImplementation(showing('a set without hours'));
+    setup();
+    const plain = width();
+    cleanup();
+    mockBuild.mockImplementation(showing('s1'));
+    setup();
+    const withHours = width();
+    cleanup();
+    mockBuild.mockImplementation((input: { priorities: string[] }) => fakeModel(input.priorities.includes('maybe') ? 2 : 1));
+    setup({ picks: { s1: 'must', s2: 'maybe' } });
+    expect(screen.getByRole('button', { name: /^Fit on 1 image/ })).toBeInTheDocument();
+    const withLineAndChip = width();
+    // The line takes 32 px, and the chip 60 px. The preview is rounded to whole px of width, about 2 px of height.
+    expect(((plain - withHours) * 2796) / 1290).toBeGreaterThanOrEqual(28);
+    expect(((withHours - withLineAndChip) * 2796) / 1290).toBeGreaterThanOrEqual(56);
     window.innerHeight = before;
     expect(one).toBeLessThanOrEqual(151);
     // The page buttons take 60 px of height.

@@ -95,6 +95,14 @@ describe('every picture is whole', () => {
     expect(texts(draw(inputOf('print', four)))).toContain('1 h 30 min clash with 10:15 PM');
     expect(texts(draw(inputOf('story', four)))).toContain('Clash with 10:15 PM');
   });
+  it('a long name gets smaller before it takes a third line', () => {
+    const sets = ['20:00', '21:30', '23:00'].map((start, i) => set(`s${i}`, start, `${start.slice(0, 2)}:55`, { artist: LONG[1]! }));
+    for (const n of [2, 3]) {
+      const [m] = draw(inputOf('lockscreen', sets.slice(0, n)));
+      expect(m!.setIds).toHaveLength(n);
+      expect(m!.texts.filter((t) => ['must', 'want', 'maybe'].includes(t.face)), `${n} sets`).toHaveLength(2 * n);
+    }
+  });
   it('a long name on a full Story shrinks to the smallest text size and no further', () => {
     const DAY: [string, string, string, string, Priority][] = [
       ['Landis', 'stereo-bloom', '15:00', '17:45', 'must'], ['Twinsick', 'circuit-grounds', '14:00', '16:45', 'maybe'],

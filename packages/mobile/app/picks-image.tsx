@@ -17,7 +17,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
-import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
@@ -717,9 +716,15 @@ export default function PicksImageScreen() {
 
   const storyName = shape === 'print' ? 'Print page' : 'Story image';
   const expandButton = (
-    <AppPressable style={styles.expand} onPress={() => setFullSize(true)} accessibilityRole="button" accessibilityLabel="See it full size">
-      <Ionicons name="expand-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
-    </AppPressable>
+    <Button
+      label=""
+      icon="expand-outline"
+      variant="ghost"
+      size="sm"
+      style={styles.expand}
+      onPress={() => setFullSize(true)}
+      accessibilityLabel="See it full size"
+    />
   );
   const previewBlock = ready ? (
     <View
@@ -957,18 +962,15 @@ export default function PicksImageScreen() {
         ) : null}
 
         {lockscreen ? (
-          <AppPressable
+          <Button
+            label="More options"
+            icon={moreOpen ? 'chevron-up' : 'chevron-down'}
+            variant="utility"
             onPress={() => setMoreOpen((v) => !v)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: moreOpen }}
             accessibilityLabel="More options"
-            style={styles.moreRow}
-          >
-            <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              More options
-            </Text>
-            <Ionicons name={moreOpen ? 'chevron-up' : 'chevron-down'} size={t.iconSize.action} color={t.colors.accent.aqua} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-          </AppPressable>
+            accessibilityState={{ expanded: moreOpen }}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          />
         ) : null}
 
         {lockscreen && moreOpen ? (
@@ -1101,15 +1103,6 @@ const useStyles = makeStyles((t) => ({
   hintCenter: { ...typeStyle('caption'), color: t.colors.text.secondary, textAlign: 'center' },
   link: { ...typeStyle('label'), color: t.colors.accent.aqua, minHeight: 44, textAlignVertical: 'center', paddingVertical: 10 },
   sizeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing[2] },
-  moreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: t.colors.border.default,
-    marginTop: t.spacing[2],
-    minHeight: t.minTarget,
-  },
   saveBar: {
     gap: t.spacing[1],
     paddingHorizontal: t.spacing[4],
@@ -1158,9 +1151,9 @@ const useStyles = makeStyles((t) => ({
     right: 0,
     top: 0,
     width: t.minTarget,
-    height: t.minTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
+    // Button keeps space for words after its icon: the same space before it puts the icon in the middle.
+    paddingLeft: t.spacing[3],
+    paddingRight: 0,
   },
   offscreen: { position: 'absolute', left: -99999, top: 0 },
   fullRoot: { flex: 1, backgroundColor: t.colors.bg.primary },

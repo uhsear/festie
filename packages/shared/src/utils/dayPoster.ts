@@ -64,7 +64,7 @@ export interface PosterInput {
   theme?: 'dark' | 'light';
   /** Lock screen, full day and stages: draw the head and the name only. The grid starts at `gridTop`. */
   grid?: boolean;
-  /** Above a grid that has little height (clock and widgets): a lower head, closer to the grid. */
+  /** Above a grid that has little height (big clock): a lower head, closer to the grid. */
   lowHead?: boolean;
   /** Every row of the day when `rows` is one page of it, so a clash with a set on the other picture is still told. */
   dayRows?: PosterRow[];
@@ -590,7 +590,7 @@ const dotted = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(
 const DESCENDER = /[gjpqy]/;
 /** A day label too long for this size wraps. */
 const DAY_MIN = 4;
-/** Above a grid a smaller day label stays on one line with the festival: a second line takes its height from the names. */
+/** A lock screen may make the day label this small to keep other words beside it: a line under it takes height from the sets. */
 const GRID_DAY_MIN = 4.8;
 const NO_OWNER = 'My picks';
 
@@ -615,7 +615,7 @@ function drawHead(input: PosterInput, spec: Spec, page: { n: number; of: number 
     const few = !input.grid && input.rows.length <= 3;
     const tail = dotted(page && page.of > 1 ? `${page.n} of ${page.of}` : '', input.label);
     const sub = dotted(festival, tail);
-    const S = few ? 4 : 3.4;
+    const S = few ? 4 : input.lowHead ? 3.15 : 3.4;
     const beside = (room - widthOf(sub, 3.3, 'strong') - 3) / em(input.day, 'title');
     const isBeside = !few && beside >= (input.grid ? GRID_DAY_MIN : 6);
     if (input.lowHead && !isBeside) {
@@ -631,15 +631,18 @@ function drawHead(input: PosterInput, spec: Spec, page: { n: number; of: number 
         return last;
       }
     }
-    const s = isBeside ? Math.min(input.lowHead ? 7 : 8, beside) : daySize(few ? 11 : 7.4);
+    // A line that is too long gives its end to the line of the day, and the day label gets smaller to make room for it.
+    const besideTail = (room - widthOf(tail, 3.3, 'strong') - 3) / em(input.day, 'title');
+    const isTailUp = !isBeside && !!tail && widthOf(sub, 3.15, 'strong') > room && besideTail >= GRID_DAY_MIN;
+    const underDay = Math.min(daySize(few ? 11 : 7.4), isTailUp ? (input.lowHead ? GRID_DAY_MIN : besideTail) : Infinity);
+    const s = isBeside ? Math.min(input.lowHead ? 7 : 8, beside) : underDay;
     const y = block(input.day, top + s * 0.68, s, s, 'title', 1.05, spec.left - s * 0.03);
     if (isBeside) {
       put(sub, right, y, 3.3, 'strong', 'right');
       return y + (DESCENDER.test(input.day) ? s * 0.16 : 0);
     }
-    if (!tail || widthOf(sub, 3.15, 'strong') <= room) return block(sub, y + S * 1.45, S, 3.15, 'strong');
-    if (widthOf(tail, 3.3, 'strong') + widthOf(input.day, s, 'title') + 3 < room) put(tail, right, y, 3.3, 'strong', 'right');
-    return block(festival, y + S * 1.45, S, 3.15, 'strong');
+    if (isTailUp) put(tail, right, y, 3.3, 'strong', 'right');
+    return block(isTailUp ? festival : sub, y + S * (input.lowHead ? 1.25 : 1.45), S, 3.15, 'strong');
   }
 
   const story = input.format === 'story';

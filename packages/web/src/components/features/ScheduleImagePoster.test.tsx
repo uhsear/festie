@@ -149,6 +149,27 @@ describe('LockscreenPoster', () => {
     expect(lockscreen({}).pages[0]!.grid).toBeNull();
   });
 
+  // The phone has the same test for its component (lockscreen-grid-ring.test.ts).
+  it('draws the ring of a pick at its own width, and keeps the text below the ring', () => {
+    for (const theme of ['dark', 'light'] as const) {
+      const model = lockscreen({ mode: 'full', theme });
+      const [page] = model.pages;
+      const blocks = page!.grid!.blocks.flatMap((b) => [b, { ...b, textPadU: 0.05, ringU: b.ringU && 0.2 }]);
+      const root = (LockscreenPoster as (p: { model: typeof model; page: typeof page }) => El)({ model, page: { ...page!, grid: { ...page!.grid!, blocks } } });
+      const [body] = Children.toArray(root.props.children) as El[];
+      const boxes = elements((body!.type as (p: Props) => El)(body!.props)).filter((e) => e.props.style?.boxSizing === 'border-box');
+      expect(boxes).toHaveLength(blocks.length);
+      expect(blocks.filter((b) => b.ringU)).toHaveLength(theme === 'light' ? 12 : 4);
+      const u = model.width / 100;
+      blocks.forEach((b, i) => {
+        const { boxShadow, padding } = boxes[i]!.props.style!;
+        const colour = b.ring ? model.palette.text : b.outline;
+        expect(boxShadow, `${theme} ${b.artist}`).toBe(b.ringU ? `inset 0 0 0 ${b.ringU * u}px ${colour}` : undefined);
+        expect(parseFloat(String(padding))).toBeCloseTo(Math.max(b.textPadU, b.ringU) * u, 5);
+      });
+    }
+  });
+
   it('shows the key to the pick marks only when a set in the picture is picked', () => {
     expect(words({ mode: 'full' })).toMatch(/must.*want.*maybe/);
     expect(words({ mode: 'full' })).not.toContain('pick');

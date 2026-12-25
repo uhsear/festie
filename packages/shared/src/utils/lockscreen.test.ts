@@ -708,6 +708,50 @@ describe('full-day grid on every EDC day', () => {
       }
     }
   });
+  it('a long day label with a long festival name keeps every word of the head and the same smallest name', () => {
+    const name = 'Moonlit Orchard Music & Arts Festival';
+    const label = 'Day 1 - Opening Night';
+    const longDays = days.map((d) => ({ ...d, label }));
+    for (const { width, height } of LOCKSCREEN_PRESETS) {
+      for (const clock of ['normal', 'big', 'widgets'] as const) {
+        for (const dayIndex of [0, 1, 2]) {
+          for (const onePage of [true, false]) {
+            const at = `${width}x${height} ${clock} ${dayIndex} ${onePage}`;
+            const m = build({ festival: { ...base.festival, name }, days: longDays, mode: 'full', picks: {}, dayIndex, clock, width, height, onePage });
+            m.pages.forEach((p, i) => {
+              const count = m.pages.length > 1 ? [`${i + 1} of ${m.pages.length}`] : [];
+              for (const word of [label, name, `Nov ${6 + dayIndex}`, 'Full lineup', ...count]) expect(linesOf(m, i).join(' '), at).toContain(word);
+              // A set that a cut between two images leaves as a sliver has its name on the other image.
+              if (onePage) expect(Math.min(...p.grid!.blocks.map((b) => b.artistSizeU)), at).toBeGreaterThanOrEqual(1.4);
+              expect(p.poster.texts.find((t) => t.face === 'title')!.s, at).toBeGreaterThanOrEqual(4.8);
+              expect(posterFaults(p.poster, 3.15), at).toEqual([]);
+            });
+          }
+        }
+      }
+    }
+    // Longer still, the words wrap under the day.
+    for (const clock of ['normal', 'big', 'widgets'] as const) {
+      const m = build({ festival: { ...base.festival, name }, days: days.map((d) => ({ ...d, label: `${label} of the Long Weekend` })), mode: 'full', clock });
+      for (const word of ['Weekend', name, 'Nov 6', 'Full lineup']) expect(linesOf(m).join(' '), clock).toContain(word);
+      expect(posterFaults(m.pages[0]!.poster, 3.15), clock).toEqual([]);
+    }
+  });
+  it('keeps the smallest name of a day where every set is rated the same', () => {
+    // Want and Maybe have a mark in the corner, which takes width from the name.
+    const smallest = { normal: { must: 1.6, 'want-to-see': 1.4, maybe: 1.4 }, big: { must: 1.6, 'want-to-see': 1.4, maybe: 1.4 }, widgets: { must: 1.4, 'want-to-see': 1.2, maybe: 1.2 } };
+    for (const name of ['EDC Orlando 2026', 'Moonlit Orchard Music & Arts Festival']) {
+      for (const { width, height } of LOCKSCREEN_PRESETS) {
+        for (const clock of ['normal', 'big', 'widgets'] as const) for (const priority of cycle) for (const dayIndex of [0, 1, 2]) {
+          const at = `${name} ${width}x${height} ${clock} ${priority} ${dayIndex}`;
+          const picks = Object.fromEntries(sets.map((s) => [s.id, priority]));
+          const bs = grid(build({ festival: { ...base.festival, name }, mode: 'full', picks, dayIndex, clock, width, height })).blocks;
+          expect(bs.filter((b) => b.note !== null), at).toEqual([]);
+          expect(Math.min(...bs.map((b) => b.artistSizeU)), at).toBeGreaterThanOrEqual(smallest[clock][priority]);
+        }
+      }
+    }
+  });
   it('moves a name to a footnote when only text under 0.8u would hold it', () => {
     // Longer sets step by step, so one of them is just too short for the smallest text.
     const sizesDrawn = [15, 20, 25, 30, 35, 40, 45].map((minutes) => {

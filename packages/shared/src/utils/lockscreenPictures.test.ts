@@ -162,8 +162,8 @@ describe('lock screen, grids', () => {
       const usual = c.canvas === 'poster' ? 2 : 2.2;
       for (const b of build({ ...c, mode: 'full' }).pages[0]!.grid!.blocks) {
         if (b.artistSizeU >= usual) continue;
-        // The tight space above and below the lines, less under widgets; fitBlockText itself keeps 1.2u.
-        const tight = c.canvas === 'lockscreen' && c.clock === 'widgets' ? 0.1 : 0.4;
+        // The tight space above and below the lines, less under a big clock; fitBlockText itself keeps 1.2u.
+        const tight = c.canvas === 'lockscreen' && c.clock !== 'normal' ? 0.1 : 0.4;
         const best = fitBlockText(b.artist, usual, 0.8, b.textWidth, b.height + 1.2 - tight);
         expect(b.artistSizeU, b.artist).toBe(best!.sizeU);
       }
@@ -179,6 +179,16 @@ describe('lock screen, grids', () => {
         const at = `${JSON.stringify(c)} ${priority} ${b.artist}`;
         expect(top + 0.18 * b.artistSizeU - b.ringU, at).toBeGreaterThanOrEqual(0.15);
         expect(b.height - top - lines + 0.28 * b.artistSizeU - b.ringU, at).toBeGreaterThanOrEqual(0.15);
+      }
+    }
+  });
+  it('puts a ring around a Must, and in Daylight around every pick', () => {
+    for (const theme of ['dark', 'light'] as const) for (const priority of ['must', 'want-to-see', 'maybe'] as const) {
+      const picks = Object.fromEntries(ofDay(0).slice(0, 20).map((s) => [s.id, priority]));
+      for (const b of build({ mode: 'full', theme, picks }).pages[0]!.grid!.blocks) {
+        const at = `${theme} ${priority} ${b.artist}`;
+        if (b.picked && (theme === 'light' || priority === 'must')) expect(b.ringU, at).toBeGreaterThanOrEqual(0.2);
+        else expect(b.ringU, at).toBe(0);
       }
     }
   });

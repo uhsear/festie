@@ -21,13 +21,16 @@ import { mixHex } from './lockscreenPoster';
 import { festivalStartMinutes, getSetTimeBounds, setMinuteRange } from './setStatus';
 
 const HHMM = /^\d{1,2}:\d{2}$/;
-/** Row of the stage names; the lower one is for a grid under a clock and widgets, where names need every line of height. */
+/** Row of the stage names; the lower one is for a grid under a big clock, where names need every line of height. */
 const STAGE_ROW_H = 4;
 const LOW_STAGE_ROW_H = 3.5;
 /** The last hour label and the legend share this line: the legend sits right of the label, in the columns area. */
 const LEGEND_H = 3.3;
 const GUTTER_W = 6;
 const COL_GAP = 0.8;
+/** Space under a set; the lower one is for a grid under a big clock. */
+const ROW_GAP = 0.3;
+const LOW_ROW_GAP = 0.2;
 const MAX_HOUR_U = 16;
 const DARK_BG = '#0a0a0a';
 const LIGHT_SHEET = '#ffffff';
@@ -54,7 +57,7 @@ const WHOLE_WORD_MIN_U = 1.8;
 const TINY_MIN_U = 0.8;
 const BLOCK_PAD_U = 0.8;
 const TIGHT_PAD_U = 0.2;
-/** Under a clock and widgets. The font leaves about 0.2 em free above its capitals, so the letters still clear the edge. */
+/** Under a big clock. The font leaves about 0.2 em free above its capitals, so the letters still clear the edge. */
 const LOW_TIGHT_PAD_U = 0.05;
 /** The grid legend sits between the torch and camera buttons. */
 const SAFE_X = 26;
@@ -310,7 +313,7 @@ interface Ctx {
   cornerSafeU: number;
   sideU: number;
   canvas: LockscreenCanvas;
-  /** The grid starts under a clock and widgets, so everything above it is kept low. */
+  /** The grid starts under a big clock, with or without widgets, so everything above it is kept low. */
   low: boolean;
 }
 
@@ -377,7 +380,7 @@ function buildBlock(
   const from = Math.max(it.start, page.startMinute);
   const to = Math.min(it.end, page.endMinute);
   const y = page.gridY + ((from - page.startMinute) / 60) * page.hourU;
-  const height = Math.max(0, ((to - from) / 60) * page.hourU - 0.3);
+  const height = Math.max(0, ((to - from) / 60) * page.hourU - (ctx.low ? LOW_ROW_GAP : ROW_GAP));
   const artist = artistDisplayName(it.set, input.festival.b2bSeparator);
   const carryOver = it.start < page.startMinute;
   const inlineTime = cols <= 2 && !carryOver ? compactRange(it.start, it.end) : null;
@@ -587,7 +590,7 @@ function contextOf(input: LockscreenInput): Ctx {
     cornerSafeU: LOCKSCREEN_ZONES.cornerSafe * heightU,
     sideU: LOCKSCREEN_ZONES.sidePadU,
     canvas,
-    low: canvas === 'lockscreen' && clock === 'widgets',
+    low: canvas === 'lockscreen' && clock !== 'normal',
   };
 }
 
