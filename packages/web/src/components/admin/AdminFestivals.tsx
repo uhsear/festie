@@ -113,6 +113,10 @@ interface AdminFestivalsProps {
 
 const NO_ORGANIZATIONS: ManageOrganization[] = [];
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+const focusNotice = (notice: HTMLElement | null) => {
+  notice?.focus({ preventScroll: true });
+  notice?.scrollIntoView?.({ block: 'center' });
+};
 
 export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGANIZATIONS, defaultOrgId }: AdminFestivalsProps = {}) {
   const organizer = mode === 'organizer';
@@ -178,9 +182,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const bannerRef = useRef<HTMLDivElement>(null);
   // A refused save can come from far down the form, where a banner at the top is off screen.
   useEffect(() => {
-    if (!banner || banner.kind === 'restore') return;
-    bannerRef.current?.focus({ preventScroll: true });
-    bannerRef.current?.scrollIntoView?.({ block: 'center' });
+    if (banner && banner.kind !== 'restore') focusNotice(bannerRef.current);
   }, [banner]);
   const { toast, toastError } = useToast();
   const { askPassword, reauthDialog } = useReauthPrompt();
@@ -397,6 +399,11 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   // `alertConfirmed` is a verified organization's yes to the head count of the people the save would alert.
   // `confirmRemovals` is the yes to removing sets with picks; it never asks for the head count as well.
   const save = async ({ alertConfirmed = false, confirmRemovals = false } = {}) => {
+    // A save would delete or replace the kept edits, so the person first chooses what happens to them.
+    if (banner?.kind === 'restore') {
+      focusNotice(bannerRef.current);
+      return;
+    }
     const missing = festivalRequiredErrors(formData);
     const firstMissing = (['name', 'location', 'timeZone'] as const).find((field) => missing[field]);
     if (firstMissing) {
@@ -831,7 +838,8 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           interestCounts={interestCounts}
           onSave={handleSave}
           onDiscard={() => {
-            if (festivalId) clearEditBackup(window.localStorage, userId, festivalId);
+            // Kept edits still on offer are not in the form, so this discard is not about them.
+            if (festivalId && banner?.kind !== 'restore') clearEditBackup(window.localStorage, userId, festivalId);
             setFormData(original ?? {});
             setIssues([]);
             setShowRequired(false);
@@ -942,7 +950,9 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
               />
             </Suspense>
           ) : !seeded || orgUnknown ? (
-            <LoadingState label="Loading festival…" />
+            <LoadingState
+              label={detail.isPaused ? "You're offline. This festival loads once you're back online." : 'Loading festival…'}
+            />
           ) : (
             <FestivalModeContext.Provider value={organizer ? 'organizer' : 'admin'}>{renderEditor()}</FestivalModeContext.Provider>
           )}

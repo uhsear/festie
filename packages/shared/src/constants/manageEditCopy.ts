@@ -33,7 +33,7 @@ export const MANAGE_EDIT_COPY = {
   alertConfirmLabel: 'Save and tell them',
   // What the two buttons of each notice do. Shown after the sentence that says what happened.
   staleHint: 'Reload loads the saved festival and keeps your edits on this device, so you can restore them. Show their version lists what differs and changes nothing.',
-  restoreHint: 'Restore my edits puts them on top of the saved festival. Discard them deletes them.',
+  restoreHint: 'Restore my edits puts them on top of the saved festival. Discard them deletes them. Choose one before you save.',
   reload: 'Reload',
   showTheirVersion: 'Show their version',
   theirVersionTitle: 'Their version compared with yours',

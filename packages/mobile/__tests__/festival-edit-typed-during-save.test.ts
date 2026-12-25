@@ -30,13 +30,16 @@ type Handlers = {
   doPublish: () => Promise<void>;
   reloadAfterStale: () => Promise<void>;
   restoreEdits: () => void;
+  dropKeptEdits: () => void;
+  discardAndLeave: () => void;
 };
 
 const js = ts.transpileModule(
   [
     between('const updateForm = useCallback(', 'const changes = useMemo('),
     between('const load = useCallback(', 'const loadOrg = useCallback('),
-    between('const offerKeptEdits = useCallback(', 'const dropKeptEdits = '),
+    between('const offerKeptEdits = useCallback(', '// ── Navigation'),
+    between('const discardAndLeave = useCallback(', '// Open the dedicated map editor'),
     between('const handleSave = async', '// ── Submit for review'),
   ].join('\n'),
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
@@ -79,6 +82,7 @@ async function editor({ manage = false, device = new Map<string, string>() } = {
     resetExpandedDays: { current: true },
     artistOrigins: { current: {} },
     allowLeave: { current: false },
+    blockedAction: { current: null },
   };
   /** One call is one render: the handlers it returns close over the state of that moment. */
   const screen = () => {
@@ -101,12 +105,12 @@ async function editor({ manage = false, device = new Map<string, string>() } = {
       AsyncStorage: { getItem: async (k: string) => device.get(k) ?? null },
       useEffect: (effect: () => void) => { if (mounting) effect(); },
       setKeptKind: set('keptKind'), setTheirVersion: set('theirVersion'),
-      getSetEngagement: vi.fn(async () => ({})), scrollToField: vi.fn(),
+      getSetEngagement: vi.fn(async () => ({})), scrollToField: vi.fn(), goBack: vi.fn(), navigation: {},
       setForm: set('form'), setOriginal: set('original'), setTouched: set('touched'), setUpdatedAt: set('updatedAt'),
       setExpandedDays: set('expandedDays'), setBanner: set('banner'), setFormError: (text: string | null) => set('banner')(text && { text }),
     };
     for (const name of new Set(js.match(/\bset[A-Z]\w*(?=\()/g))) scope[name] ??= vi.fn();
-    const run = new Function(...Object.keys(scope), `${js}; return { updateForm, load, handleSave, doPublish, reloadAfterStale, restoreEdits };`);
+    const run = new Function(...Object.keys(scope), `${js}; return { updateForm, load, handleSave, doPublish, reloadAfterStale, restoreEdits, dropKeptEdits, discardAndLeave };`);
     return run(...Object.values(scope)) as Handlers;
   };
   mounting = true;
@@ -283,6 +287,63 @@ describe('a phone save that the server refuses because someone else saved first'
     e.screen().restoreEdits();
     await e.screen().handleSave();
     expect(e.updateAdminFestival.mock.calls[1]![1]).toMatchObject({ name: 'Fest by a teammate', location: 'There', expectedUpdatedAt: 'v2' });
+  });
+
+  describe('while the kept edits are still on offer', () => {
+    const typeAgain = async (manage = false) => {
+      const device = new Map<string, string>();
+      const e = await editor({ manage, device });
+      e.type({ location: 'There', name: 'Mine' });
+      e.updateAdminFestival.mockImplementationOnce(refuse);
+      e.serve(festival({ updatedAt: 'v2' }));
+      await e.screen().handleSave();
+      await e.screen().reloadAfterStale();
+      e.type({ location: 'There' });
+      e.updateAdminFestival.mockClear();
+      return { e, device, kept: [...device] };
+    };
+
+    it.each([['an admin', false], ['an organizer', true]])('does not save for %s, and shows the offer again, until they choose', async (_, manage) => {
+      const { e, device, kept } = await typeAgain(manage);
+      const offer = e.state.banner as { text: string };
+      await e.screen().handleSave();
+      expect(e.updateAdminFestival).not.toHaveBeenCalled();
+      expect([...device]).toEqual(kept);
+      expect(e.state.keptKind).toBe('restore');
+      // A fresh notice object scrolls the form to the offer and speaks it (useNoticeScroll).
+      expect(e.state.banner).toEqual(offer);
+      expect(e.state.banner).not.toBe(offer);
+      expect(offer.text).toContain('Choose one before you save.');
+
+      e.screen().restoreEdits();
+      await e.screen().handleSave();
+      expect(e.updateAdminFestival.mock.calls[0]![1]).toMatchObject({ name: 'Mine', location: 'There', expectedUpdatedAt: 'v2' });
+    });
+
+    it('saves only what was typed since, after Discard them', async () => {
+      const { e, device } = await typeAgain();
+      e.screen().dropKeptEdits();
+      expect(device.size).toBe(0);
+      await e.screen().handleSave();
+      expect(e.updateAdminFestival.mock.calls[0]![1]).toMatchObject({ name: 'Fest', location: 'There' });
+    });
+
+    it('keeps them when the person leaves and discards what was typed since', async () => {
+      const { e, device, kept } = await typeAgain();
+      e.screen().discardAndLeave();
+      expect([...device]).toEqual(kept);
+    });
+  });
+
+  it('still offers Reload, and guards the edits in the form, when Reload has no signal', async () => {
+    const e = await editor();
+    e.type({ location: 'There' });
+    e.updateAdminFestival.mockImplementationOnce(refuse);
+    await e.screen().handleSave();
+    e.fetchAdminFestival.mockRejectedValueOnce(new Error('no signal'));
+    await e.screen().reloadAfterStale();
+    expect(e.form().location).toBe('There');
+    expect(e.state).toMatchObject({ keptKind: 'stale', touched: true, banner: { text: "Couldn't refresh. What you see may be out of date." } });
   });
 
   it.each([['an admin', false], ['an organizer', true]])('offers %s the kept edits when the screen opens again', async (_, manage) => {

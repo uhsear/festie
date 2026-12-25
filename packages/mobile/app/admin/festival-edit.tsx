@@ -559,8 +559,11 @@ export default function FestivalEditScreen() {
     setTouched(false);
     resetExpandedDays.current = true;
     const ok = await load();
-    if (!ok) setFormError("Couldn't refresh. What you see may be out of date.");
-    else offerKeptEdits();
+    if (ok) return offerKeptEdits();
+    // The form still holds the edits: guard them as before, so a return to this screen does not load over them.
+    if (touched) setTouched(true);
+    setKeptKind('stale');
+    setFormError("Couldn't refresh. What you see may be out of date.");
   };
 
   // What differs between the festival as saved now and this copy. It changes nothing.
@@ -610,13 +613,14 @@ export default function FestivalEditScreen() {
   }, [router]);
 
   const discardAndLeave = useCallback(() => {
-    if (editingId) clearEditBackup(backupStorage, userId, editingId);
+    // Kept edits still on offer are not in the form, so this discard is not about them.
+    if (editingId && keptKind !== 'restore') clearEditBackup(backupStorage, userId, editingId);
     allowLeave.current = true;
     const action = blockedAction.current;
     blockedAction.current = null;
     if (action) navigation.dispatch(action as never);
     else goBack();
-  }, [navigation, goBack, userId, editingId, backupStorage]);
+  }, [navigation, goBack, userId, editingId, backupStorage, keptKind]);
 
   // Open the dedicated map editor for this festival. The map screen loads the
   // festival by id and persists stage pins + amenities itself, so geo authoring
@@ -777,6 +781,8 @@ export default function FestivalEditScreen() {
 
   // ── Save ──────────────────────────────────────────────────────────────────
   const handleSave = async () => {
+    // A save would delete or replace the kept edits, so the person first chooses what happens to them.
+    if (keptKind === 'restore') return offerKeptEdits();
     setFormError(null);
     setKeptKind(null);
     setTheirVersion(null);

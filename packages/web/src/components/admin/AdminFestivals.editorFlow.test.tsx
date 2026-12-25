@@ -370,6 +370,57 @@ describe('AdminFestivals with the real edit form', () => {
     expect(mockPut.mock.calls[1]![1]).toMatchObject({ name: 'Fest renamed', location: 'There', expectedUpdatedAt: NEWER.updatedAt });
   });
 
+  describe('while the kept edits are still on offer', () => {
+    const KEPT = 'festie:manage-edits::f1';
+    const typeAgain = async () => {
+      window.localStorage.setItem(KEPT, JSON.stringify({ savedAt: NEWER.updatedAt, form: festival({ location: 'There', name: 'Fest mine' }), base: festival() }));
+      serve(festival({ updatedAt: NEWER.updatedAt }));
+      render();
+      await screen.findByRole('button', { name: 'Restore my edits' });
+      fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'There' } });
+      return window.localStorage.getItem(KEPT);
+    };
+
+    it('does not save, and brings the offer into view, until the person chooses', async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      onTestFinished(() => {
+        delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      });
+      const kept = await typeAgain();
+      fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+      const alert = screen.getByRole('alert');
+      await waitFor(() => expect(alert).toHaveFocus());
+      expect(scroll.mock.contexts.at(-1)).toBe(alert);
+      expect(alert).toHaveTextContent('Choose one before you save.');
+      expect(mockPut).not.toHaveBeenCalled();
+      expect(window.localStorage.getItem(KEPT)).toBe(kept);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Restore my edits' }));
+      await waitFor(() => expect(nameInput().value).toBe('Fest mine'));
+      fireEvent.click(screen.getByRole('button', { name: 'Save 2 changes' }));
+      await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(1));
+      expect(mockPut.mock.calls[0]![1]).toMatchObject({ name: 'Fest mine', location: 'There', expectedUpdatedAt: NEWER.updatedAt });
+    });
+
+    it('saves only what was typed since, after Discard them', async () => {
+      await typeAgain();
+      fireEvent.click(screen.getByRole('button', { name: 'Discard them' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+      await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(1));
+      expect(mockPut.mock.calls[0]![1]).toMatchObject({ name: 'Fest', location: 'There' });
+    });
+
+    it('keeps them when Discard in the save bar drops what was typed since', async () => {
+      const kept = await typeAgain();
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      await waitFor(() => expect(screen.getByLabelText('Location')).toHaveValue('Here'));
+      expect(window.localStorage.getItem(KEPT)).toBe(kept);
+      fireEvent.click(screen.getByRole('button', { name: 'Restore my edits' }));
+      await waitFor(() => expect(nameInput().value).toBe('Fest mine'));
+    });
+  });
+
   it('asks before Reload drops edits that this browser could not keep', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('storage is full');
@@ -416,6 +467,19 @@ describe('AdminFestivals with the real edit form', () => {
       await waitFor(() => expect(nameInput().value).toBe('Fest by a teammate'));
       expect(artistInput().value).toBe('Kai');
       expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+    });
+
+    it('says that Reload waits for the signal, then offers the kept edits', async () => {
+      mockPut.mockRejectedValueOnce(new ApiClientError('changed', 409, 'FESTIVAL_CHANGED'));
+      render();
+      fireEvent.change(await screen.findByLabelText('Location'), { target: { value: 'There' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+      const reload = await screen.findByRole('button', { name: 'Reload' });
+      onlineManager.setOnline(false);
+      fireEvent.click(reload);
+      expect(await screen.findByText("You're offline. This festival loads once you're back online.")).toBeInTheDocument();
+      onlineManager.setOnline(true);
+      expect(await screen.findByRole('button', { name: 'Restore my edits' })).toBeInTheDocument();
     });
 
     it('never seeds Details from the festival as it was before a map save', async () => {
