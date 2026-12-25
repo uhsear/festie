@@ -8,7 +8,7 @@ import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useActiveCrew, useFestivalEnded, useFestivalReadOnly, usePicksPlan } from '@festie/shared/hooks';
 import { useInterestedRows } from '@festie/shared/hooks/useInterest';
 import type { Priority } from '@festie/shared/types';
-import { COPY } from '@festie/shared/constants';
+import { COPY, GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import { festivalLoadState, buildClashMarks, buildMyDayByDay, buildPlanList, filterPickMap, filterPlanListItems, isSetScheduled, markedWithoutSet, planListWithoutPicks, resolveFestivalTimeZone } from '@festie/shared/utils';
 import type { MyDay, PicksFilter, PicksGroupMode, PicksOrder, PicksRow } from '@festie/shared/utils';
 import PriorityIcon from '../components/ui/PriorityIcon';
@@ -546,7 +546,20 @@ function PicksViewInner() {
                 cta={{ label: 'Clear filters', onClick: clearFilters }}
               />
             ) : (
-              <PlanNotesList kind={view} items={shownItems} days={days} onOpenSet={setDetailSet} />
+              <PlanNotesList
+                kind={view}
+                items={shownItems}
+                days={days}
+                onOpenSet={setDetailSet}
+                guest={
+                  user
+                    ? undefined
+                    : {
+                        body: ended ? GUEST_PROMPT_COPY.setSheetOver : GUEST_PROMPT_COPY.setSheet,
+                        onCreateAccount: () => navigate({ to: '/register', search: { next: '/picks' } }),
+                      }
+                }
+              />
             )}
           </div>
         </div>
