@@ -166,7 +166,7 @@ async function openSavedApp(
   browser: Browser,
   app: { baseUrl: string },
   options: BrowserContextOptions = {},
-  prepare?: (context: BrowserContext) => Promise<void>,
+  prepare?: (context: BrowserContext) => Promise<unknown>,
 ) {
   const context = await browser.newContext({ ...options, serviceWorkers: 'allow' });
   await context.clock.setSystemTime(FIXTURE_NOW);
