@@ -23,3 +23,16 @@ export const Default: Story = {
     ],
   },
 };
+
+export const TwoLines: Story = {
+  args: {
+    label: 'More',
+    className: 'w-80',
+    current: 'account',
+    onSelect: fn(),
+    items: [
+      { id: 'account', label: 'Account', second: 'Name, photo, password' },
+      { id: 'help', label: 'Help' },
+    ],
+  },
+};
