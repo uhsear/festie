@@ -28,6 +28,12 @@ describe('StatusWord', () => {
     expect(word('later').sign).toBeNull();
   });
 
+  it('takes live from the live tokens and an ended set from the quiet ink', () => {
+    expect(word('live').ink).toContain('text-live-text');
+    expect(word('live').sign).toContain('bg-live-fill');
+    expect(word('over').ink).toContain('text-text-secondary');
+  });
+
   it('stands still and has no ground', () => {
     for (const kind of ['live', 'soon'] as const) {
       const { ink, sign } = word(kind);

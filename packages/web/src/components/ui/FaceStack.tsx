@@ -1,6 +1,6 @@
 import { faceStack, faceStackLabel, type FacePerson } from '@festie/shared/utils/faces';
 import { cn } from '../../lib/utils';
-import Avatar, { FACE_CLASS, FACE_RIM, type FaceSize } from './Avatar';
+import Avatar, { FACE_CLASS, faceRim, type FaceSize } from './Avatar';
 
 interface FaceStackProps {
   people: FacePerson[];
@@ -31,7 +31,7 @@ export default function FaceStack({ people, max = 3, size = 32, className }: Fac
       {more && (
         <span
           aria-hidden="true"
-          className={cn('-ml-2 flex-center rounded-full bg-bg-primary font-bold tabular-nums text-text-primary', FACE_CLASS[size], FACE_RIM)}
+          className={cn('relative -ml-2 flex-center rounded-full bg-bg-primary font-bold tabular-nums text-text-primary', FACE_CLASS[size], faceRim(size))}
         >
           {more}
         </span>
