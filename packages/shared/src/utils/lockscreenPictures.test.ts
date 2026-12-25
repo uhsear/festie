@@ -94,7 +94,8 @@ describe('lock screen, picks', () => {
   });
   it('ignores the old look and, for picks, the poster canvas', () => {
     const picks = spread(6);
-    expect(build({ picks, style: 'poster', canvas: 'poster' })).toEqual(build({ picks }));
+    // An older app can still have `style` in its saved options.
+    expect(build({ picks, ...{ style: 'poster' }, canvas: 'poster' })).toEqual(build({ picks }));
   });
 });
 

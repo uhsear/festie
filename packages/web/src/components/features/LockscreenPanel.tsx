@@ -25,7 +25,7 @@ const HAS_TIME = /^\d{1,2}:\d{2}$/;
 const PRIORITIES: Priority[] = ['must', 'want-to-see', 'maybe'];
 const MODES: Array<{ value: LockscreenMode; label: string }> = [
   { value: 'picks', label: 'My picks' },
-  { value: 'full', label: 'Full day' },
+  { value: 'full', label: 'Full lineup' },
   { value: 'stages', label: 'Stages' },
   { value: 'crew', label: 'Crew' },
 ];

@@ -1,5 +1,6 @@
 import { FESTIE_NAME_VIEWBOX } from '../brand/festieMark';
 import type { PosterModel, PosterText } from './dayPoster';
+import { contrastRatio } from './lockscreenModel';
 import { POSTER_FACES, widthOf } from './posterType';
 
 interface Box {
@@ -27,9 +28,53 @@ export function tagBars(model: PosterModel): Box[] {
     });
 }
 
-/** Faults a person would see in a picture, by its own numbers: text too small, off the page, colliding, or a window too tall. */
+type Point = readonly [x: number, y: number];
+
+/** A path of absolute M, L, C and Z as a polygon. */
+function outline(d: string): Point[] {
+  const points: Point[] = [];
+  for (const [, command, list] of d.matchAll(/([MLC])([^MLCZ]*)/g)) {
+    const at = [...list!.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m): Point => [Number(m[1]), Number(m[2])]);
+    if (command !== 'C') points.push(...at);
+    else {
+      const [p0, p1, p2, p3] = [points.at(-1)!, at[0]!, at[1]!, at[2]!];
+      for (let i = 1; i <= 12; i++) {
+        const [t, s] = [i / 12, 1 - i / 12];
+        const mix = (k: 0 | 1) => s ** 3 * p0[k] + 3 * s * s * t * p1[k] + 3 * s * t * t * p2[k] + t ** 3 * p3[k];
+        points.push([mix(0), mix(1)]);
+      }
+    }
+  }
+  return points;
+}
+const inside = (points: Point[], [x, y]: Point) =>
+  points.reduce((hit, [x0, y0], i) => {
+    const [x1, y1] = points[(i + 1) % points.length]!;
+    return y0 > y !== y1 > y && x < x0 + ((y - y0) / (y1 - y0)) * (x1 - x0) ? !hit : hit;
+  }, false);
+
+/** Tells the colour that lies under a text or an icon at a place: the last shape drawn there, else the sheet or the ground. */
+export function colourUnder(model: PosterModel): (at: Point) => string {
+  const shapes = model.paths.map((p) => ({ fill: p.fill, points: outline(p.d) })).reverse();
+  const { sheet, ground } = model;
+  return (at) => shapes.find((s) => inside(s.points, at))?.fill ?? (sheet && at[1] >= sheet.y ? sheet.color : ground);
+}
+
+/**
+ * Faults a person would see in a picture, by its own numbers: text too small, off the page, colliding, unreadable on
+ * the colour under it, or a window too tall.
+ */
 export function posterFaults(model: PosterModel, smallest: number): string[] {
   const faults: string[] = [];
+  const under = colourUnder(model);
+  model.texts.forEach((t) => {
+    const { left, right, top } = textBox(t);
+    const places = [left, (left + right) / 2, right].flatMap((x): Point[] => [[x, top], [x, t.base]]);
+    if (places.some((at) => contrastRatio(t.fill, under(at)) < 4.5)) faults.push(`unreadable: ${t.t}`);
+  });
+  for (const i of model.icons) {
+    if (contrastRatio(i.color, under([i.x + i.s / 2, i.y + i.s / 2])) < 4.5) faults.push(`unreadable: icon ${i.icon}`);
+  }
   const bars = tagBars(model);
   // A bar stands for the icon and the words that it carries.
   const carried = (b: Box, word: RegExp) =>

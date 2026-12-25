@@ -12,12 +12,9 @@ import type { CrewOverlap, FestivalDay, FestivalSet, Priority, Stage } from '../
 
 export type LockscreenMode = 'picks' | 'full' | 'stages' | 'crew';
 export type LockscreenTheme = 'dark' | 'light';
-export type LockscreenTier = 'XL' | 'L' | 'M' | 'S';
 /** Where the lock-screen clock ends: 'big' is the tall iOS clock, 'widgets' a big clock plus a widget row. */
 export type LockscreenClock = 'normal' | 'big' | 'widgets';
 export type LockscreenCanvas = 'lockscreen' | 'poster';
-/** 'poster' (named Flag in both apps) flies the festival's flag behind the clock; layout and safe zones are the same. */
-export type LockscreenStyle = 'standard' | 'poster';
 
 interface LockscreenPreset {
   id: string;
@@ -43,14 +40,12 @@ export interface LockscreenInput {
   crewOverlap?: Record<string, CrewOverlap>;
   /**
    * Mode crew: true once crewOverlap has loaded for this crew. An empty overlap is also the
-   * store's initial value, so rows are marked "solo" only when this is true.
+   * store's initial value, so a set says "just you" only when this is true.
    */
   crewLoaded?: boolean;
   /** The signed-in user's id, so crew initials skip them. */
   selfUserId?: string;
   theme: LockscreenTheme;
-  /** Default 'standard'. */
-  style?: LockscreenStyle;
   width: number;
   height: number;
   /** "Big iOS clock": content starts at 0.45 instead of 0.38. Ignored when `clock` is set. */
@@ -66,116 +61,18 @@ export interface LockscreenInput {
   timeZone?: string;
   /** Grid modes: default true; false splits long days. */
   onePage?: boolean;
-  /** 'poster' drops the clock gap and the flag: same phone size, the grid starts at POSTER_TOP_U. Default 'lockscreen'. */
+  /** 'poster' drops the clock gap: same phone size, the head starts at POSTER_TOP_U. Grid modes only. Default 'lockscreen'. */
   canvas?: LockscreenCanvas;
   savedAt: Date;
 }
 
+/** Colours of the grid. */
 export interface LockscreenPalette {
   text: string;
   text2: string;
   muted: string;
   surface: string;
   border: string;
-  must: string;
-  want: string;
-  maybe: string;
-  /** Clash label and bracket colour. Neutral: never the Maybe or a stage orange. */
-  clash: string;
-}
-
-interface LockscreenBackground {
-  color: string;
-  /** Light theme: white sheet from `topU` down; the area above stays `color`. */
-  sheet: { color: string; topU: number; radiusU: number } | null;
-  /** The festival-hue band across the top edge, `heightU` tall, on both themes. Null under the flag, which has the hue. */
-  band: { color: string; heightU: number } | null;
-}
-
-export interface LockscreenHeader {
-  /** "FRIDAY" */
-  day: string;
-  /** Font size in u, shrunk to fit the width. */
-  daySizeU: number;
-  /** "1/2" when more than one image, else null. */
-  pageChip: string | null;
-  /**
-   * "EDC Orlando · Nov 6", shortened to "Nov 6" or "" when the line is too long. Renderers draw
-   * metaTop, " · " and metaBottom on one line.
-   */
-  metaTop: string;
-  /** "My picks · 9", with " · to 7 PM" appended on a split series. */
-  metaBottom: string;
-  /** Font size in u for the one meta line. */
-  metaSizeU: number;
-  y: number;
-  height: number;
-}
-
-interface LockscreenCrewMarks {
-  /** Up to 3 initials. */
-  initials: string[];
-  /** Further members beyond the shown initials. */
-  more: number;
-  /** True when nobody else picked the set. */
-  solo: boolean;
-}
-
-export interface LockscreenListRow {
-  setId: string;
-  /** "7:00" and "PM" */
-  time: string;
-  period: string;
-  /** "to 7:00 PM" */
-  until: string;
-  /** Display name without a trailing set tag. */
-  artist: string;
-  /** Wrapped artist lines, as the renderer must draw them. */
-  artistLines: string[];
-  /** Artist font size in u for this row: the page size, or smaller for a long name. */
-  artistSizeU: number;
-  /** Artist colour by priority (Maybe is softer). */
-  artistColor: string;
-  /** Priority glyph colour; colour only on the must star. Null when no priority. */
-  glyphColor: string | null;
-  /** "Sunset Set" from "Alesso (Sunset Set)"; null when none or (tiers M, S) when it does not fit after the name. */
-  tag: string | null;
-  /** True when the start time equals the row above on this image: renderers leave the time blank. */
-  timeRepeat: boolean;
-  /** Rows whose sets overlap share a group number; null when the set clashes with no other row. */
-  clashGroup: number | null;
-  stage: string;
-  /** Short stage name for the tier M and S chip. */
-  stageShort: string;
-  stageText: string;
-  stageMark: string;
-  /** Chip text colour: higher contrast of near-black or white on stageMark. */
-  ink: string;
-  /** Null only for crew-mode rows the user did not pick. */
-  priority: Priority | null;
-  /** "↔ Matthias" (or "↔ Matthias +1"), drawn in XL/L; tiers M and S show the clash bracket only. Null when none. */
-  clash: { label: string; short: 'clash' } | null;
-  crew: LockscreenCrewMarks | null;
-  y: number;
-  height: number;
-}
-
-export interface LockscreenListPage {
-  kind: 'list';
-  tier: LockscreenTier;
-  artistSizeU: number;
-  timeSizeU: number;
-  /** "PM" size in u. */
-  periodSizeU: number;
-  /** Stage chip text size in u (tiers M and S). */
-  chipSizeU: number;
-  /** Column positions in u. Marks (priority glyph, crew) anchor to the right edge, `100 - sideU`. */
-  layout: { barX: number; timeX: number; timeWidth: number; chipX: number | null; chipWidth: number; artistX: number; artistWidth: number };
-  rows: LockscreenListRow[];
-  /** Clash brackets: a thin bar at `x` beside each run of overlapping rows. */
-  clashSpans: Array<{ x: number; y: number; width: number; height: number }>;
-  /** Index of the row the "AFTER MIDNIGHT" divider sits above, or null. */
-  divider: { beforeIndex: number; y: number; label: string } | null;
 }
 
 interface LockscreenGridColumn {
@@ -270,49 +167,6 @@ export interface LockscreenGridPage {
   labelSizeU: number;
 }
 
-/** Flag of the poster style: one path in image pixels. */
-export interface LockscreenPosterArt {
-  color: string;
-  path: string;
-}
-
-type LockscreenPage = LockscreenListPage | LockscreenGridPage;
-
-export interface LockscreenPageModel {
-  header: LockscreenHeader;
-  /**
-   * Footer text (at most 33 characters) and whether to draw the Festie mark (dark theme only).
-   * Centred in x..x + width, between the torch and camera buttons; `y` is the top of the line.
-   */
-  footer: { text: string; showMark: boolean; y: number; x: number; width: number; sizeU: number };
-  body: LockscreenPage;
-  /** Festival day index this image shows. */
-  dayIndex: number;
-  /** Set ids drawn (not carry-over repeats) on this image. */
-  setIds: string[];
-}
-
-export interface LockscreenModel {
-  width: number;
-  height: number;
-  /** Image height in u: height / width * 100. */
-  heightU: number;
-  theme: LockscreenTheme;
-  palette: LockscreenPalette;
-  background: LockscreenBackground;
-  /** Content band in u from the image top. */
-  contentTopU: number;
-  contentEndU: number;
-  sideU: number;
-  mode: LockscreenMode;
-  style: LockscreenStyle;
-  /** Null for the standard style. */
-  poster: LockscreenPosterArt | null;
-  pages: LockscreenPageModel[];
-  /** True when nothing matched the filters. */
-  empty: boolean;
-}
-
 /** One image of the export: the flag with the head, the rows and the Festie name, and the grid of a full day or of stages. */
 export interface LockscreenPicture {
   /** Drawn first. In the grid modes it holds the head strip and the name only. */
@@ -341,7 +195,7 @@ export interface LockscreenPictures {
 }
 
 /** Pick mark sizes in u. The corner mark must stay inside the room buildBlock keeps clear of the name. */
-export const LOCKSCREEN_MARK_U = { row: 3.4, time: 2.4, corner: 2.2, legend: 2.4 } as const;
+export const LOCKSCREEN_MARK_U = { time: 2.4, corner: 2.2, legend: 2.4 } as const;
 
 /** The Festie icon of each pick mark, drawn filled. The round-joined stroke in the same colour rounds the corners. */
 export const LOCKSCREEN_MARK_ICON = { star: 'must', heart: 'want', circle: 'maybe' } as const satisfies Record<PrioritySymbolKey, FestieIconName>;
@@ -366,15 +220,10 @@ export const LOCKSCREEN_ZONES = {
   tallTop: 0.45,
   /** Big iOS 26 clock plus a widget row. */
   widgetsTop: 0.5,
-  // The schedule runs past the torch and camera buttons: they are see-through and
-  // sit in the bottom corners, and users asked for the whole day on one image.
-  contentEnd: 0.92,
-  footerEnd: 0.96,
-  /** List rows: the time line ends above this, clear of the torch and camera buttons (spec 3.1). */
-  cornerSafe: 0.875,
-  /** The two ends above for `buildLockscreenPictures`: the last hour label stays above the torch button, over the Festie name. */
-  pictureEnd: 0.885,
-  pictureCornerSafe: 0.86,
+  /** The grid ends here: the last hour label stays above the torch button, over the Festie name. */
+  contentEnd: 0.885,
+  /** Below this, a grid footnote must stand between the torch and camera buttons. */
+  cornerSafe: 0.86,
   sidePadU: 6,
 } as const;
 

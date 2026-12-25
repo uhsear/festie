@@ -113,7 +113,7 @@ describe('LockscreenPanel', () => {
 
   it('preselects the initial mode', () => {
     setup({ initialMode: 'full' });
-    expect(screen.getByRole('button', { name: 'Full day' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Full lineup' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'My picks' })).toHaveAttribute('aria-pressed', 'false');
     expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'full', dayIndex: 0 }));
   });
@@ -149,7 +149,7 @@ describe('LockscreenPanel', () => {
   it('offers the split checkbox only for grid modes, and one image is the default', () => {
     setup();
     expect(screen.queryByLabelText('Split long days into 2 images')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Full day' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Full lineup' }));
     expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ onePage: true }));
     fireEvent.click(screen.getByLabelText('Split long days into 2 images'));
     expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ onePage: false }));
@@ -159,10 +159,10 @@ describe('LockscreenPanel', () => {
     setup();
     expect(screen.getByRole('switch', { name: 'Only sets still to come' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.queryByRole('checkbox')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Full day' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Full lineup' }));
     expect(screen.getByRole('switch', { name: 'Split long days into 2 images' })).toBeInTheDocument();
     expect(screen.getByText('Show').className).toContain('uppercase');
-    expect(screen.getByRole('button', { name: 'Full day' }).className).toContain('bg-accent-aqua');
+    expect(screen.getByRole('button', { name: 'Full lineup' }).className).toContain('bg-accent-aqua');
     expect(screen.getByRole('button', { name: 'My picks' }).className).not.toContain('bg-accent-aqua');
   });
 
@@ -171,7 +171,7 @@ describe('LockscreenPanel', () => {
     expect(screen.getByRole('group', { name: 'Include' })).toBeInTheDocument();
     const preview = screen.getByRole('button', { name: /^Save/ }).closest('div.order-1');
     expect(preview).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Full day' }).closest('div.order-2')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Full lineup' }).closest('div.order-2')).not.toBeNull();
   });
 
   it('offers the Poster canvas for the grids only, where it hides Clock and reaches the model', () => {
@@ -180,7 +180,7 @@ describe('LockscreenPanel', () => {
       fireEvent.click(screen.getByRole('button', { name }));
       expect(screen.queryByRole('group', { name: 'Made for' })).toBeNull();
     }
-    for (const name of ['Stages', 'Full day']) {
+    for (const name of ['Stages', 'Full lineup']) {
       fireEvent.click(screen.getByRole('button', { name }));
       expect(screen.getByRole('group', { name: 'Made for' })).toBeTruthy();
     }
@@ -191,7 +191,7 @@ describe('LockscreenPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'My picks' }));
     expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'picks', canvas: 'lockscreen' }));
     expect(screen.getByRole('button', { name: 'Big clock' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Full day' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Full lineup' }));
     fireEvent.click(screen.getByRole('button', { name: 'Wallpaper' }));
     expect(screen.getByRole('button', { name: 'Big clock' })).toBeTruthy();
   });
@@ -276,7 +276,7 @@ describe('LockscreenPanel', () => {
     setup({ picks: { s1: 'must' } });
     const sat = screen.getByRole('option', { name: 'Sat' }) as HTMLOptionElement;
     expect(sat.disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Full day' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Full lineup' }));
     expect((screen.getByRole('option', { name: 'Sat' }) as HTMLOptionElement).disabled).toBe(false);
   });
 
@@ -367,6 +367,6 @@ describe('LockscreenPanel', () => {
     setup({ picks: {} });
     expect(screen.getByText('You have no picks yet.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show full lineup' }));
-    expect(screen.getByRole('button', { name: 'Full day' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Full lineup' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

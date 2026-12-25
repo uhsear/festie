@@ -13,12 +13,12 @@ const at = (part: string) => {
 };
 
 describe('Save image screen', () => {
-  it('puts what to include and the day directly under the preview, before every other option', () => {
+  it('puts the day and then what to include directly under the preview, before every other option', () => {
     const order = [
       '{previewBlock ?? <View />}',
-      "heading('What to include')",
       "heading('Day')",
-      // It comes and goes with the picture, so it must not move the days.
+      "heading('What to include')",
+      // It comes and goes with the picture, so it must not move the choices.
       "chip('fit',",
       'Set it as your wallpaper',
       'accessibilityLabel="More options"',

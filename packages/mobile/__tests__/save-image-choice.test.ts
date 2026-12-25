@@ -212,3 +212,41 @@ describe('Save image takes the choices on screen, not the preview', () => {
     expect(photographed).toBe(true);
   });
 });
+
+describe('the line that explains the share menu', () => {
+  const HINT = 'Then tap Save Image in the share menu.';
+  const said = () => render().filter((e) => e.type === 'Text').map((e) => e.props.children);
+  /** Renders until the share menu has closed and Save is back. */
+  const finish = async () => {
+    for (let i = 0; i < 6; i++) {
+      await settle();
+      render();
+    }
+  };
+
+  it.each(['lockscreen', 'story', 'print'])('%s: shows until the first save, and then for no shape', async (shape) => {
+    choose(shape);
+    expect(said()).toContain(HINT);
+    await save();
+    await finish();
+    for (const next of ['lockscreen', 'story', 'print']) {
+      choose(next);
+      expect(said()).not.toContain(HINT);
+    }
+  });
+
+  it('stays, with a message, when the image could not be made, and Save works again', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    h.onCapture = () => {
+      h.captured.push('tried');
+      throw new Error('No space left on device');
+    };
+    await save();
+    await finish();
+    expect(h.state.showToast).toHaveBeenCalledWith(expect.stringContaining("Couldn't make the image."), { kind: 'error' });
+    expect(said()).toContain(HINT);
+    Object.assign(h, { captured: [], onCapture: () => h.captured.push(...copy()) });
+    await save();
+    expect(h.captured).toHaveLength(1);
+  });
+});

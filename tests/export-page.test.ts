@@ -87,12 +87,40 @@ describe('printable page', () => {
   });
 
   test('names the crew on a shared set and lists their own days', () => {
-    const html = page(me, [{ ...me }, { id: 'x', name: 'A<b>', picks: { b: 'maybe', c: 'must' } }, { id: 'y', name: 'Ben', picks: { b: 'must' } }]);
+    // More than serializeExportCrewProfile hands over: even then, nothing private of a member may reach the page.
+    const x: Person = {
+      id: 'x', name: 'A<b>', picks: { b: 'maybe', c: 'must' },
+      notes: { a: 'xylophone one', b: 'xylophone two', c: 'xylophone three' }, reminders: { a: 47, b: 47, c: 47 },
+    };
+    const html = page(me, [{ ...me }, x, { id: 'y', name: 'Ben', picks: { b: 'must' } }]);
+    assert.doesNotMatch(html, /xylophone|47m/, 'the notes and reminders of a crew member are nowhere on the page');
     const [mine, crew] = html.split('Crew schedules (2)') as [string, string];
     assert.ok(rowOf(mine, 'Second Act').includes('with A&lt;b&gt;, Ben'));
     assert.ok(crew.includes('A&lt;b&gt;<small>2 picks &middot; 2 shared</small>'));
     assert.ok(rowOf(crew, 'Second Act').includes('<span>shared</span>'));
     assert.doesNotMatch(crew, /wheel|Reminder/, 'notes and reminders are private');
+  });
+
+  test('escapes every text that a person or an organizer can type', () => {
+    const hostile = {
+      name: 'fest<b>1',
+      location: 'place<b>2',
+      stages: [{ id: 'main', name: 'stage<b>3' }],
+      days: [{
+        label: 'day<b>4',
+        date: '2026-10-31',
+        sets: [set('a', 'first<b>5', '19:00', '21:00'), set('b', 'second<b>6', '20:30', '21:45'), set('c', 'third<b>7', '22:00', '23:00')],
+      }],
+    };
+    const person: Person = {
+      id: 'me', name: 'owner<b>8', picks: { a: 'must', b: 'must' }, notes: { a: 'note<b>9', c: 'note<b>10' }, reminders: { a: 15, c: 30 },
+    };
+    const html = buildExportHtml(TEMPLATE, hostile, person, [{ id: 'x', name: 'crew<b>11', picks: { b: 'must', c: 'must' } }], '2026-10-31T20:00:00');
+    for (const text of ['fest', 'place', 'stage', 'day', 'first', 'second', 'third', 'owner', 'note', 'crew', 'clash with first']) {
+      assert.ok(html.includes(`${text}&lt;b&gt;`), `${text} is on the page`);
+    }
+    // The page's own <b> holds the clash icon and nothing else.
+    assert.doesNotMatch(html, /<b>(?!<svg)/);
   });
 
   test('lists a reminder for a set that is not picked, so every counted reminder is on the page', () => {

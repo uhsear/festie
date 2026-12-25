@@ -60,6 +60,7 @@ export interface PosterInput {
   saved?: string;
   /** Lock screen: where the header may start, as a share of the height (LOCKSCREEN_ZONES). */
   top?: number;
+  /** Lock screen only: a Story is always dark, and a print page always white. */
   theme?: 'dark' | 'light';
   /** Lock screen, full day and stages: draw the head and the name only. The grid starts at `gridTop`. */
   grid?: boolean;
@@ -375,7 +376,7 @@ interface Space {
 interface Page {
   rows: PosterRow[];
   ctx: Ctx;
-  /** Where the rows start and end, and where 1 or 2 large sets end. */
+  /** Where the rows start and end, and where 1 or 2 sets end. */
   from: number;
   to: number;
   heroTo: number;
@@ -482,10 +483,9 @@ const TIGHT_GAP: Record<Kind, number> = { hero: 0.8, two: 0.6, one: 0.32 };
 const MUST_RATIOS = [1.5, 1.35, 1.2, 1.1, 1];
 
 /** The best type for one kind of row, on the tightest spacing; null when even the smallest does not fit. */
-function largest(page: Page, kind: Kind): { flow: Flow; space: Space } | null {
+function largest(page: Page, kind: Kind, to: number): { flow: Flow; space: Space } | null {
   const { rows, from, ctx } = page;
   const { spec } = ctx;
-  const to = kind === 'hero' ? page.heroTo : page.to;
   const min = { hero: spec.max.hero * 0.5, two: spec.twoMin, one: spec.oneMin }[kind];
   /** One size on the tightest spacing. */
   const attempt = (N: number, M: number) => {
@@ -519,8 +519,11 @@ function largest(page: Page, kind: Kind): { flow: Flow; space: Space } | null {
 /** The largest type that fits the page, with the space that is left in the gaps between the sets and in the wave. */
 function solve(page: Page): Flow | null {
   const { wave } = page.ctx.spec;
-  for (const kind of page.rows.length <= 2 ? (['hero', 'two', 'one'] as const) : (['two', 'one'] as const)) {
-    const best = largest(page, kind);
+  const { heroTo, to } = page;
+  const few = [['hero', heroTo], ['two', heroTo], ['one', heroTo]] as const;
+  // One or two sets go below `heroTo` only when no kind of row fits above it.
+  for (const [kind, limit] of [...(page.rows.length <= 2 ? few : []), ['two', to], ['one', to]] as const) {
+    const best = largest(page, kind, limit);
     if (!best) continue;
     const { space } = best;
     let result = best.flow;
@@ -532,7 +535,7 @@ function solve(page: Page): Flow | null {
         clear: space.clear * (1 + k * (kind === 'hero' ? 4 : 1.5)),
         rowGap: space.rowGap * (1 + k * 2.6),
       };
-      const tried = flow(page, kind, result.N, result.M, loose, kind === 'hero' ? page.heroTo : page.to);
+      const tried = flow(page, kind, result.N, result.M, loose, limit);
       if (tried) {
         result = tried;
         lo = k;
@@ -572,6 +575,7 @@ const dotted = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(
 const DESCENDER = /[gjpqy]/;
 /** A day label too long for this size wraps. */
 const DAY_MIN = 4;
+const NO_OWNER = 'My picks';
 
 type Put = (t: string, x: number, base: number, s: number, face: PosterFace, align?: PosterText['align']) => void;
 
@@ -611,7 +615,9 @@ function drawHead(input: PosterInput, spec: Spec, page: { n: number; of: number 
   const story = input.format === 'story';
   const own = story ? 4.2 : 3;
   const S = story ? 4 : 3;
-  let y = block(input.owner, (story ? 23.4 : 9.3) + own * 0.72, own, spec.floor, 'strong');
+  // A name can wrap between its words. A single word that is too wide even at the smallest size would leave the page.
+  const owner = widestWord(input.owner, 'strong') * spec.floor <= room ? input.owner : NO_OWNER;
+  let y = block(owner, (story ? 23.4 : 9.3) + own * 0.72, own, spec.floor, 'strong');
   const s = daySize(story ? 13.4 : input.rows.length > 14 ? 7 : 9);
   y = block(input.day, y + s * 0.68 + (story ? 2.6 : 1.9), s, s, 'title', 1.05, spec.left - s * 0.035);
   y += s * (DESCENDER.test(input.day) ? 0.2 : 0.06) + S * 1.12;
@@ -671,7 +677,7 @@ export function posterModel(input: PosterInput, page?: { n: number; of: number }
   const { format, width, height, rows, grid } = input;
   const H = (height / width) * 100;
   const lock = format === 'lockscreen';
-  const light = format === 'print' || input.theme === 'light';
+  const light = format === 'print' || (lock && input.theme === 'light');
   // Without a clock to hold, the head strip flies out of the top of the page.
   const flagTop = lock ? Math.min(SPEC.lockscreen.top, H * (input.top ?? 0.38) - HEAD_CLEAR) : SPEC[format].top;
   const spec: Spec = { ...SPEC[format], top: flagTop, ...(grid && { left: GRID_LEFT }) };
@@ -842,7 +848,7 @@ export function dayPosterInput(args: DayPosterArgs): PosterInput {
     day: chip?.label ?? `Day ${dayIndex + 1}`,
     date: chip?.date ?? '',
     nextDay: dayAfter(day?.date),
-    owner: name ? `${name}’s picks` : 'My picks',
+    owner: name ? `${name}’s picks` : NO_OWNER,
     rows,
     clashes: detectConflicts(sets, (id) => picks?.[id]).map((c) => ({ a: c.setA.id, b: c.setB.id, minutes: c.overlapMinutes })),
     note: untimed ? `+${untimed} ${untimed === 1 ? 'pick has' : 'picks have'} no set time yet` : '',

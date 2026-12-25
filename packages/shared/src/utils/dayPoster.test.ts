@@ -4,7 +4,10 @@ import { colorsDaylight } from '../tokens/colorsDaylight';
 import type { FestivalSet, Priority, Stage } from '../types/domain';
 import { dayPosterInput, lockscreenPosters, onePoster, type PosterFormat, type PosterInput, type PosterModel } from './dayPoster';
 import { EDC_SETS, EDC_STAGES } from './lockscreen.fixture';
+import { clockHead, foldColours, paleFolds } from '../brand/clothStrips';
+import { posterBand } from './festivalTint';
 import { posterFaults, tagBars } from './posterChecks.fixture';
+import { POSTER_FACES } from './posterType';
 
 const stages: Stage[] = EDC_STAGES.map(([id, name, color]) => ({ id, name, color, festivalId: 'f', createdAt: '', updatedAt: '' }));
 const friday: FestivalSet[] = EDC_SETS.filter((s) => s[5] === 0).map(([id, artist, stageId, startTime, endTime, dayIndex]) => ({
@@ -115,6 +118,21 @@ describe('every picture is whole', () => {
     expect(posterFaults({ ...clash!, paths: [moved] }, 2.3)).toContain('off the page: clash bar');
     expect(posterFaults({ ...m!, texts: [...m!.texts, { ...first, s: 2 }] }, 3.15).length).toBeGreaterThanOrEqual(2);
     expect(posterFaults({ ...m!, windows: [{ y: 0, h: 60 }] }, 3.15)).toEqual(['window 60u tall']);
+    // Words in the colour of their own bar.
+    const words = clash!.texts.find((t) => t.t.includes('clash'))!;
+    const same = clash!.texts.map((t) => (t === words ? { ...t, fill: bar.fill } : t));
+    expect(posterFaults({ ...clash!, texts: same }, 2.3)).toEqual([`unreadable: ${words.t}`]);
+  });
+  it('emoji, Chinese, Arabic and accented names stand in full, clear of what follows them', () => {
+    const NAMES = ['🔥🔥 DJ Fuego 🔥🔥', '王力宏 演唱會 特別版 現場', 'فرقة الصحراء الكبرى', 'Ólafur Arnalds B2B Çağla Şimşek', '夜の本気ダンス', '🎧⚡️🎶'];
+    for (const format of ['lockscreen', 'story', 'print'] as const) {
+      for (const n of [1, 2, 6, 12]) {
+        const sets = spread(n).map((s, i) => ({ ...s, artist: NAMES[i % NAMES.length]! }));
+        const models = draw(inputOf(format, sets));
+        for (const m of models) expect(posterFaults(m, SMALLEST[format]), `${format} ${n}`).toEqual([]);
+        for (const s of sets) expect(texts(models).join(' ')).toContain(s.artist.normalize('NFC'));
+      }
+    }
   });
   it('a print page holds all 24 sets of a real day', () => {
     expect(draw(inputOf('print', spread(24)))[0]!.setIds).toHaveLength(24);
@@ -150,6 +168,104 @@ describe('every picture is whole', () => {
 });
 
 describe('what a picture says', () => {
+  const FORMATS = ['lockscreen', 'story', 'print'] as const;
+  /** Four sets, one in each part of the day, that do not clash. */
+  const PARTS = [set('a', '15:00', '16:00'), set('b', '18:00', '19:00'), set('c', '22:00', '23:00'), set('d', '00:30', '01:30')];
+
+  it('AM or PM stands beside every time', () => {
+    for (const format of FORMATS) {
+      for (const sets of [PARTS.slice(3), PARTS.slice(0, 2), PARTS, spread(12)]) {
+        for (const m of draw(inputOf(format, sets))) {
+          const at = m.texts.flatMap((t, i) => (t.face === 'time' ? [i] : []));
+          expect(at).toHaveLength(m.setIds.length);
+          for (const i of at) {
+            const [time, period] = [m.texts[i]!, m.texts[i + 1]!];
+            const start = sets.find((s) => s.id === m.setIds[at.indexOf(i)])!.startTime;
+            expect(period, `${format} ${time.t}`).toMatchObject({ t: Number(start.slice(0, 2)) < 12 ? 'AM' : 'PM', base: time.base });
+            expect(period.x).toBeGreaterThan(time.x);
+          }
+        }
+      }
+    }
+  });
+  it('the end time stands with every set that has more than one line', () => {
+    for (const format of FORMATS) {
+      for (const [sets, word] of [[PARTS.slice(1, 2), 'until'], [PARTS, 'to']] as const) {
+        const said = texts(draw(inputOf(format, sets)));
+        for (const s of sets) expect(said, format).toContain(`${word} ${Number(s.endTime!.slice(0, 2)) % 12 || 12}:${s.endTime!.slice(3)}`);
+        expect(texts(draw(inputOf(format, sets.map((s) => ({ ...s, endTime: '' }))))).join(' ')).not.toMatch(/\b(until|to) \d/);
+      }
+    }
+  });
+  it('gives every part of the day its own colour, from the festival', () => {
+    const { hue, colour } = posterBand('EDC Orlando 2027');
+    for (const [format, theme, head, folds] of [
+      ['lockscreen', 'dark', clockHead(hue), foldColours(hue, clockHead(hue))],
+      ['lockscreen', 'light', clockHead(hue), paleFolds(colour)],
+      ['story', 'dark', colour, foldColours(hue, colour)],
+      ['print', 'light', colour, paleFolds(colour)],
+    ] as const) {
+      const [m] = draw(inputOf(format, PARTS, { theme }));
+      const drawn = m!.paths.map((p) => p.fill).filter((fill) => folds.includes(fill));
+      expect(drawn, `${format} ${theme}`).toEqual(folds.slice(0, 4));
+      expect(new Set([head, ...drawn]).size).toBe(5);
+    }
+  });
+  it('a Story keeps all text below the controls of the apps that show it, and above their reply bar', () => {
+    for (const n of [0, 1, 2, 5, 12, 24]) {
+      const [m] = draw(inputOf('story', spread(n)));
+      const H = (1920 / 1080) * 100;
+      for (const t of m!.texts) {
+        expect(t.base - POSTER_FACES[t.face].cap * t.s, `${n} sets: ${t.t}`).toBeGreaterThanOrEqual(23.4 - 0.1);
+        expect(t.base, `${n} sets: ${t.t}`).toBeLessThanOrEqual(H - 8);
+      }
+    }
+  });
+  it('one or two sets on a lock screen end above the first notification', () => {
+    const H = (2556 / 1179) * 100;
+    for (const sets of [PARTS.slice(0, 1), PARTS.slice(1, 3), [set('x', '20:00', '21:00'), set('y', '20:30', '21:30')], spread(1), spread(2)]) {
+      for (const top of [0.38, 0.45, 0.5]) {
+        const models = draw(inputOf('lockscreen', sets, { top }));
+        expect(models).toHaveLength(1);
+        expect(posterFaults(models[0]!, 3.15)).toEqual([]);
+        const rows = models[0]!.texts.filter((t) => !t.t.startsWith('Saved'));
+        expect(Math.max(...rows.map((t) => t.base + t.s * 0.22)), `${sets.length} sets from ${top}`).toBeLessThanOrEqual(0.785 * H);
+      }
+    }
+  });
+  it('says each rating in words: beside its set, or once in a key when a set has one line', () => {
+    const words = (m: PosterModel) => m.texts.filter((t) => ['Must', 'Want', 'Maybe'].includes(t.t)).map((t) => t.t);
+    for (const format of ['story', 'print'] as const) {
+      const [few] = draw(inputOf(format, PARTS));
+      expect(words(few!)).toEqual(['Must', 'Want', 'Maybe', 'Must']);
+      const [many] = draw(inputOf(format, spread(15)));
+      expect(words(many!).sort()).toEqual(['Maybe', 'Must', 'Want']);
+      // One icon per set and one per word of the key.
+      expect(many!.icons.filter((i) => i.icon !== 'clash')).toHaveLength(many!.setIds.length + 3);
+      const [must] = draw(inputOf(format, spread(15), { picks: Object.fromEntries(spread(15).map((s) => [s.id, 'must'])) }));
+      expect(words(must!)).toEqual(['Must']);
+    }
+  });
+  it('Story and print say where to make a plan', () => {
+    for (const format of ['story', 'print'] as const) {
+      for (const n of [0, 1, 4, 15, 24]) expect(texts(draw(inputOf(format, spread(n)))).join(' ')).toMatch(/Make yours at festie\.us$/);
+    }
+  });
+  it('a name that is too wide even at the smallest size becomes "My picks"; a long name of several words stays', () => {
+    for (const format of ['story', 'print'] as const) {
+      for (const owner of ['M'.repeat(60), '夜'.repeat(40), '🔥'.repeat(30)]) {
+        const [m] = draw(inputOf(format, spread(4), { owner }));
+        expect(texts([m!]), format).toContain('My picks');
+        expect(texts([m!]).join(' ')).not.toContain(owner);
+        expect(posterFaults(m!, SMALLEST[format])).toEqual([]);
+      }
+      for (const owner of ['Maximiliana Alexandra Featherstonehaugh-Cholmondeley', 'محمد عبد الرحمن', '山田太郎', 'DJ 🔥']) {
+        const [m] = draw(inputOf(format, spread(4), { owner }));
+        expect(texts([m!]).join(' '), format).toContain(`${owner}’s picks`);
+        expect(posterFaults(m!, SMALLEST[format])).toEqual([]);
+      }
+    }
+  });
   it('Story and print name the owner; a lock screen never does', () => {
     for (const format of ['story', 'print'] as const) {
       expect(texts(draw(inputOf(format, spread(4))))).toContain('Maya’s picks');

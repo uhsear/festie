@@ -68,10 +68,10 @@ const SHAPE_OPTIONS = [
   { value: 'print', label: 'Print' },
 ] as const;
 
-/** The mode 'stages' has no chip: it is Full day with one or more stages chosen in the row below it. */
+/** The mode 'stages' has no chip: it is Full lineup with one or more stages chosen in the row below it. */
 const MODE_OPTIONS = [
   { value: 'picks', label: 'My picks' },
-  { value: 'full', label: 'Full day' },
+  { value: 'full', label: 'Full lineup' },
   { value: 'crew', label: 'Crew' },
 ] as const;
 
@@ -229,6 +229,8 @@ export default function PicksImageScreen() {
   const [fullSize, setFullSize] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [helpSeen, setHelpSeen] = useState(false);
+  /** The share menu has been open once, for any shape: the line that explains it goes away. */
+  const [savedOnce, setSavedOnce] = useState(false);
   /** What the capture copy draws: laid out when Save is tapped, never the preview, which can still show the last choice. */
   const [capture, setCapture] = useState<{ model: LockscreenPictures; page: LockscreenPicture } | { story: PosterModel } | null>(null);
   const [chosenDay, setChosenDay] = useState<DayChoice | null>(() => {
@@ -514,6 +516,7 @@ export default function PicksImageScreen() {
         UTI: 'public.png',
         dialogTitle: shape === 'lockscreen' ? 'Save your lock-screen image' : 'Save your picks image',
       });
+      setSavedOnce(true);
       // The sheet resolves the same way for save and cancel, so the copy never claims a save. The snapshot is
       // recorded anyway: a missed warning about moved times costs more than an extra one.
       if (fresh) {
@@ -807,6 +810,28 @@ export default function PicksImageScreen() {
           </View>
         )}
 
+        {/* First, so the days stand above the Save bar on every phone: nobody should save the wrong day unseen. */}
+        {ready || lockscreen ? (
+          <>
+            {heading('Day')}
+            <View accessibilityRole="radiogroup">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+              {dayChips.map((c) =>
+                chip(
+                  String(c.index),
+                  `${c.index === todayIndex ? `${c.label} · Today` : c.label}${c.enabled ? '' : needsPicks ? ' (no picks)' : ' (nothing to show)'}`,
+                  c.index === dayValue,
+                  () => setChosenDay(c.index),
+                  c.enabled,
+                  'radio',
+                ),
+              )}
+              {lockscreen ? chip('all', 'All days', dayValue === 'all', () => setChosenDay('all'), true, 'radio') : null}
+            </ScrollView>
+            </View>
+          </>
+        ) : null}
+
         {lockscreen ? (
           <>
             {heading('What to include')}
@@ -854,28 +879,7 @@ export default function PicksImageScreen() {
           </>
         ) : null}
 
-        {ready || lockscreen ? (
-          <>
-            {heading('Day')}
-            <View accessibilityRole="radiogroup">
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-              {dayChips.map((c) =>
-                chip(
-                  String(c.index),
-                  `${c.index === todayIndex ? `${c.label} · Today` : c.label}${c.enabled ? '' : needsPicks ? ' (no picks)' : ' (nothing to show)'}`,
-                  c.index === dayValue,
-                  () => setChosenDay(c.index),
-                  c.enabled,
-                  'radio',
-                ),
-              )}
-              {lockscreen ? chip('all', 'All days', dayValue === 'all', () => setChosenDay('all'), true, 'radio') : null}
-            </ScrollView>
-            </View>
-          </>
-        ) : null}
-
-        {/* Below the days: it comes and goes with the picture, and must not push them off the first screen. */}
+        {/* Below the choices: it comes and goes with the picture, and must not push them off the first screen. */}
         {lockModel && drawn?.fitsWithoutMaybe ? (
           <View style={styles.chipCenter}>
             {chip('fit', `Fit on 1 image: hide ${maybeOnDay} Maybe ${maybeOnDay === 1 ? 'pick' : 'picks'}`, false, () =>
@@ -1014,9 +1018,9 @@ export default function PicksImageScreen() {
             loadingLabel={saving ? 'Making image…' : "Loading your crew's picks…"}
             maxFontSizeMultiplier={MAX_FONT_SCALE}
           />
-          {!helpSeen || timesAsOf ? (
+          {!savedOnce || timesAsOf ? (
             <Text style={styles.hintCenter} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {[!helpSeen && (IOS ? 'Next: tap Save Image.' : 'Next: pick Photos or Files to keep it.'), timesAsOf].filter(Boolean).join(' ')}
+              {[!savedOnce && (IOS ? 'Then tap Save Image in the share menu.' : 'Then pick Photos or Files to keep it.'), timesAsOf].filter(Boolean).join(' ')}
             </Text>
           ) : null}
         </View>

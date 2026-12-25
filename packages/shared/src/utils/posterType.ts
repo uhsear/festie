@@ -36,8 +36,10 @@ const GROTESK = /* @__PURE__ */ widths(
 const OTHER: Record<string, number> = {
   '·': 304, '–': 626, '’': 304, 'ß': 714, 'Ø': 786, 'ø': 618, 'Æ': 1216, 'æ': 976,
 };
-/** A sign outside the tables counts as wide as a capital, so a fallback font still fits. */
-const UNKNOWN = 950;
+/** A sign outside the tables counts as wide as a Chinese or Japanese one, so a fallback font still fits. */
+const UNKNOWN = 1000;
+/** The widest emoji font in use. Emoji are the signs of two code units, and the symbols from U+2300 to U+2BFF. */
+const EMOJI = 1380;
 /** Times use tabular figures, so a column of times lines up. */
 const TABULAR = 620;
 /** Text may draw a little wider than its table on one platform. */
@@ -88,10 +90,11 @@ export function em(text: string, face: PosterFace): number {
   if (hit !== undefined) return hit;
   const { table } = POSTER_FACES[face];
   const known = (ch: string) => table[ch.charCodeAt(0) - 32];
+  const other = (ch: string) => (ch.length > 1 || (ch >= '\u2300' && ch <= '\u2bff') ? EMOJI : UNKNOWN);
   let sum = 0;
   for (const ch of spaced(text, face)) {
     if (face === 'time' && ch >= '0' && ch <= '9') sum += TABULAR;
-    else sum += (ch.length === 1 && known(ch)) || OTHER[ch] || known(ch.normalize('NFD')) || UNKNOWN;
+    else sum += (ch.length === 1 && known(ch)) || OTHER[ch] || known(ch.normalize('NFD')) || other(ch);
   }
   const width = (sum / 1000) * SLACK;
   emWidths.set(key, width);

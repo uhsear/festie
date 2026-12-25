@@ -3,14 +3,14 @@ import { colors } from '../tokens/colors';
 import { colorsDaylight } from '../tokens/colorsDaylight';
 import type { FestivalDay, FestivalSet, Priority, Stage } from '../types/domain';
 import { contrastRatio } from './lockscreenModel';
+import { onePoster, type PosterModel } from './dayPoster';
+import { colourUnder, posterFaults } from './posterChecks.fixture';
 import {
   buildScheduleImageModel,
   defaultScheduleImageDay,
   scheduleImageFilename,
-  schedulePosterLayout,
   SCHEDULE_IMAGE_LAYOUT,
 } from './scheduleImage';
-import type { SchedulePosterFormat } from './scheduleImage';
 
 const stage = (id: string, color?: string): Stage => ({
   id, name: `Stage ${id}`, color, festivalId: 'f', createdAt: '', updatedAt: '',
@@ -24,66 +24,73 @@ const days: FestivalDay[] = [
   { id: 'd1', festivalId: 'f', date: '2026-09-06', label: 'Sunday', createdAt: '', updatedAt: '' },
 ];
 const festival = { name: 'Test Fest' };
+type Args = Parameters<typeof buildScheduleImageModel>[0];
+const drawn = (over: Pick<Args, 'sets' | 'picks' | 'format'> & Partial<Args>): PosterModel =>
+  onePoster(buildScheduleImageModel({ festival, stages: [stage('a')], days, dayIndex: 0, ...over }).poster);
+const textsOf = (m: PosterModel) => m.texts.map((t) => t.t);
+const namesOf = (m: PosterModel) => m.texts.filter((t) => ['must', 'want', 'maybe'].includes(t.face));
 
 describe('buildScheduleImageModel', () => {
-  it('keeps 12 rows in story format, all Must picks, in time order', () => {
+  it('keeps 12 rows or more in story format, all Must picks, in time order, and counts the rest', () => {
     const sets: FestivalSet[] = [];
     const picks: Record<string, Priority> = {};
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 30; i++) {
       const id = `s${i}`;
-      sets.push(set(id, `${String(12 + (i % 10)).padStart(2, '0')}:${i < 10 ? '00' : '30'}`));
+      sets.push({ ...set(id, `${String(12 + (i % 10)).padStart(2, '0')}:${i < 10 ? '00' : i < 20 ? '20' : '40'}`), endTime: '' });
       picks[id] = i < 4 ? 'must' : i < 9 ? 'want-to-see' : 'maybe';
     }
-    const m = buildScheduleImageModel({ festival, sets, stages: [stage('a')], days, picks, dayIndex: 0, format: 'story' });
-    expect(m.rows).toHaveLength(12);
-    expect(m.hiddenCount).toBe(3);
-    for (const id of ['s0', 's1', 's2', 's3']) expect(m.rows.some((r) => r.setId === id)).toBe(true);
-    const mins = m.rows.map((r) => r.time);
-    expect(mins).toEqual([...mins].sort((a, b) => {
-      const f = (t: string) => ((parseInt(t, 10) % 12) + (t.endsWith('PM') ? 12 : 0)) * 60 + parseInt(t.split(':')[1]!, 10);
-      return f(a) - f(b);
-    }));
-    expect(m.footer).toBe('+3 more picks in Festie · festie.us');
+    const m = drawn({ sets, picks, format: 'story' });
+    expect(m.over).toBe(false);
+    expect(m.setIds.length).toBeGreaterThanOrEqual(12);
+    expect(m.setIds.length).toBeLessThan(30);
+    // All Must and Want stay; only Maybe picks are dropped.
+    for (let i = 0; i < 9; i++) expect(m.setIds).toContain(`s${i}`);
+    const starts = m.setIds.map((id) => sets.find((s) => s.id === id)!.startTime);
+    expect(starts).toEqual([...starts].sort());
+    expect(textsOf(m)).toContain(`+${30 - m.setIds.length} more picks in Festie`);
   });
 
   it('sorts 00:30 after 23:00', () => {
     const sets = [set('late', '00:30'), set('early', '23:00')];
     const picks: Record<string, Priority> = { late: 'must', early: 'must' };
-    const m = buildScheduleImageModel({ festival, sets, stages: [stage('a')], days, picks, dayIndex: 0, format: 'story' });
-    expect(m.rows.map((r) => r.setId)).toEqual(['early', 'late']);
+    for (const format of ['story', 'print'] as const) expect(drawn({ sets, picks, format }).setIds).toEqual(['early', 'late']);
   });
 
-  it('counts TBA picks and builds the footer', () => {
+  it('counts TBA picks under the rows, and still says where the picture comes from', () => {
     const sets = [set('t1', ''), set('ok', '20:00')];
-    const picks: Record<string, Priority> = { t1: 'must', ok: 'must' };
-    const m = buildScheduleImageModel({ festival, sets, stages: [stage('a')], days, picks, dayIndex: 0, format: 'story' });
-    expect(m.rows.map((r) => r.setId)).toEqual(['ok']);
-    expect(m.tbaCount).toBe(1);
-    expect(m.footer).toBe('+1 with no set time yet · festie.us');
+    const m = drawn({ sets, picks: { t1: 'must', ok: 'must' }, format: 'story' });
+    expect(m.setIds).toEqual(['ok']);
+    expect(textsOf(m)).toEqual(expect.arrayContaining(['+1 pick has no set time yet', 'festie.us']));
   });
 
-  it('uses the spec footer for hidden 3 and TBA 1, and singular for hidden 1', () => {
+  it('counts hidden picks and picks without a time exactly, with a singular for one', { timeout: 60_000 }, () => {
     const mk = (n: number, tba: number) => {
-      const sets: FestivalSet[] = [];
-      const picks: Record<string, Priority> = {};
-      for (let i = 0; i < n; i++) { sets.push(set(`s${i}`, `1${i % 10}:00`)); picks[`s${i}`] = 'must'; }
-      for (let i = 0; i < tba; i++) { sets.push(set(`t${i}`, '')); picks[`t${i}`] = 'must'; }
-      return buildScheduleImageModel({ festival, sets, stages: [stage('a')], days, picks, dayIndex: 0, format: 'lockscreen' });
+      const timed = Array.from({ length: n }, (_, i) => set(`s${i}`, `${10 + Math.floor(i / 4)}:${String((i % 4) * 15).padStart(2, '0')}`));
+      const sets = [...timed, ...Array.from({ length: tba }, (_, i) => set(`t${i}`, ''))];
+      const m = drawn({ sets, picks: Object.fromEntries(sets.map((s) => [s.id, 'must' as Priority])), format: 'print' });
+      return { hidden: n - m.setIds.length, said: textsOf(m).join(' · ') };
     };
-    expect(mk(9 + 3, 1).footer).toBe('+3 more picks in Festie · +1 with no set time yet · festie.us');
-    expect(mk(9 + 1, 0).footer).toBe('+1 more pick in Festie · festie.us');
+    const seen = new Set<number>();
+    for (let n = 22; n <= 34; n++) {
+      const { hidden, said } = mk(n, 1);
+      seen.add(Math.min(hidden, 2));
+      if (hidden) expect(said).toContain(`+${hidden} more ${hidden === 1 ? 'pick' : 'picks'} in Festie · +1 pick has no set time yet`);
+      else expect(said).not.toContain('more pick');
+    }
+    expect(seen).toEqual(new Set([0, 1, 2]));
   });
 
-  it('gives null stageColor for a bad colour and day label with date', () => {
+  it('draws no text of a stage colour, good or bad, and gives the day label with its date', () => {
     const sets = [set('x', '20:00', 0, 'a'), set('y', '21:00', 0, 'b')];
-    const picks: Record<string, Priority> = { x: 'must', y: 'must' };
-    const m = buildScheduleImageModel({
-      festival, sets, stages: [stage('a', 'red; evil'), stage('b', '#ff3366')], days, picks, dayIndex: 0, format: 'story',
-    });
-    expect(m.rows[0]!.stageColor).toBeNull();
-    expect(m.rows[1]!.stageColor).toBe('#ff3366');
-    expect(m.dayLabel).toBe('Saturday · Sep 5');
-    expect(SCHEDULE_IMAGE_LAYOUT.lockscreen.maxRows).toBe(9);
+    const args = {
+      festival, sets, stages: [stage('a', 'red; evil'), stage('b', '#ff3366')], days, dayIndex: 0, format: 'story' as const,
+      picks: { x: 'must', y: 'must' } as Record<string, Priority>,
+    };
+    const model = buildScheduleImageModel(args);
+    expect(model.dayLabel).toBe('Saturday · Sep 5');
+    const m = onePoster(model.poster);
+    expect(JSON.stringify(m)).not.toMatch(/evil|ff3366/i);
+    for (const fill of [m.ground, ...m.paths.map((p) => p.fill), ...m.texts.map((t) => t.fill)]) expect(fill).toMatch(/^#[0-9a-f]{6}$/i);
   });
 });
 
@@ -142,47 +149,45 @@ describe('scheduleImageFilename', () => {
 });
 
 describe('print format', () => {
-  it('is A4 portrait at 150 dpi with 24 rows and a -print.png name', () => {
-    expect(SCHEDULE_IMAGE_LAYOUT.print).toMatchObject({ width: 1240, height: 1754, maxRows: 24 });
+  it('is A4 portrait at 150 dpi with room for 24 rows and a -print.png name', () => {
+    expect(SCHEDULE_IMAGE_LAYOUT.print).toEqual({ width: 1240, height: 1754 });
     expect(scheduleImageFilename('EDC Orlando', 'Saturday', 'print')).toBe('festie-edc-orlando-saturday-print.png');
-    const sets = Array.from({ length: 30 }, (_, i) => set(`p${i}`, `${String(12 + (i % 12)).padStart(2, '0')}:00`));
+    const sets = Array.from({ length: 40 }, (_, i) => ({ ...set(`p${i}`, `${12 + Math.floor(i / 4)}:${String((i % 4) * 15).padStart(2, '0')}`), endTime: '' }));
     const picks = Object.fromEntries(sets.map((s) => [s.id, 'must' as Priority]));
-    const m = buildScheduleImageModel({ festival, sets, stages: [stage('a')], days, picks, dayIndex: 0, format: 'print' });
-    expect(m.rows).toHaveLength(24);
-    expect(m.hiddenCount).toBe(6);
+    expect(drawn({ sets: sets.slice(0, 24), picks, format: 'print' }).setIds).toHaveLength(24);
+    const m = drawn({ sets, picks, format: 'print' });
+    expect(m.setIds.length).toBeGreaterThanOrEqual(24);
+    expect(textsOf(m)).toContain(`+${40 - m.setIds.length} more picks in Festie`);
   });
 });
 
-describe('schedulePosterLayout', () => {
+describe('the drawn picture', () => {
   const LONG = 'Skull Machine (Black Tiger Sex Machine x Kai Wachi)';
-  const layout = (format: SchedulePosterFormat, names: string[], priority: Priority = 'must', name = 'Test Fest') => {
+  type Format = 'story' | 'print';
+  const SMALLEST = { story: 3.15, print: 2.3 };
+  const layout = (format: Format, names: string[], priority: Priority = 'must', name = 'Test Fest') => {
     const sets = names.map((artist, i) => ({
       ...set(`p${i}`, `${12 + Math.floor(i / 4)}:${String((i % 4) * 15).padStart(2, '0')}`),
-      artist,
+      artist, endTime: '',
     }));
     const picks = Object.fromEntries(sets.map((s) => [s.id, priority]));
-    return schedulePosterLayout(
-      buildScheduleImageModel({ festival: { name }, sets, stages: [stage('a', '#4ADE80')], days, picks, dayIndex: 0, format }),
-      format,
-    );
+    return drawn({ festival: { name }, sets, stages: [stage('a', '#4ADE80')], picks, format });
   };
-  const COUNTS: Array<[SchedulePosterFormat, number]> = [
-    ...[1, 7, 8, 12].map((n): [SchedulePosterFormat, number] => ['story', n]),
-    ...[1, 7, 8, 12, 14, 15, 24].map((n): [SchedulePosterFormat, number] => ['print', n]),
+  const px = (p: PosterModel, t: { s: number }) => (t.s * p.width) / 100;
+  const COUNTS: Array<[Format, number]> = [
+    ...[1, 7, 8, 12].map((n): [Format, number] => ['story', n]),
+    ...[1, 7, 8, 12, 14, 15, 24].map((n): [Format, number] => ['print', n]),
   ];
 
-  it.each(COUNTS)('%s, %i long names: every name in full, text inside its row, no row on the next one or the footer', (format, n) => {
+  it.each(COUNTS)('%s, %i long names: every name in full, nothing on another row, on the page edge or on the Festie name', (format, n) => {
     const p = layout(format, Array<string>(n).fill(LONG));
-    expect(p.rows).toHaveLength(n);
-    let bottom = p.cloth.height;
-    for (const row of p.rows) {
-      expect(row.name.replaceAll('\n', ' ')).toBe(LONG);
-      expect(row.top).toBeGreaterThanOrEqual(bottom);
-      bottom = row.top + row.height;
-      const text = row.name.split('\n').length * row.nameText.line + (row.inline ? 0 : row.detailText.line);
-      expect(text).toBeLessThanOrEqual(row.height);
-    }
-    expect(bottom).toBeLessThanOrEqual(p.height - p.footer.bottom - p.footer.height);
+    // Only 24 names of this length are too many for a page: names never shrink below 2.35u, so 9 are counted.
+    const kept = n === 24 ? 15 : n;
+    expect(p.setIds).toHaveLength(kept);
+    expect(namesOf(p).map((t) => t.t).join(' ')).toBe(Array<string>(kept).fill(LONG).join(' '));
+    expect(textsOf(p).filter((t) => t.includes('in Festie'))).toEqual(kept < n ? [`+${n - kept} more picks in Festie`] : []);
+    // Text and icons as boxes: none collides with another one, with the Festie name or with an edge.
+    expect(posterFaults(p, SMALLEST[format])).toEqual([]);
   });
 
   it('keeps full-size text for the ten-pick day that used to cut four names', () => {
@@ -192,51 +197,83 @@ describe('schedulePosterLayout', () => {
     ];
     for (const format of ['story', 'print'] as const) {
       const p = layout(format, names);
-      expect(p.rows.map((r) => r.name.replaceAll('\n', ' '))).toEqual(names);
-      for (const row of p.rows) expect(Math.min(row.nameText.size, row.detailText.size, p.time.size, p.footer.size)).toBeGreaterThanOrEqual(34);
-      expect(p.rows[0]!.nameText.size).toBe(46);
-      expect(Math.max(...p.rows.map((r) => r.name.split('\n').length))).toBe(2);
+      expect(namesOf(p).map((t) => t.t).join(' ')).toBe(names.join(' '));
+      // 34 px on a Story; 28.5 px on paper is 13.7 pt. The first name keeps the 46 px of before.
+      expect(Math.min(...p.texts.map((t) => px(p, t)))).toBeGreaterThanOrEqual(format === 'story' ? 34 : 28.5);
+      expect(px(p, namesOf(p)[0]!)).toBeGreaterThanOrEqual(46);
+      const lines = namesOf(p).map((t) => t.t);
+      for (const name of names) {
+        let count = 0;
+        for (let said = ''; said !== name; count++) said = [said, lines.shift()].filter(Boolean).join(' ');
+        // Larger type than before, so the longest name can take one line more.
+        expect(count, name).toBeLessThanOrEqual(3);
+      }
     }
   });
 
-  it('draws a day of seven picks or fewer larger, and puts the stage in the name line over fourteen', () => {
-    expect(layout('story', Array<string>(7).fill('Gabss')).rows[0]!.nameText.size).toBe(57);
-    expect(layout('story', Array<string>(8).fill('Gabss')).rows[0]!.nameText.size).toBe(46);
-    expect(layout('print', Array<string>(14).fill('Gabss')).rows[0]!.inline).toBe(false);
-    const full = layout('print', Array<string>(24).fill('Gabss')).rows[0]!;
-    expect(full).toMatchObject({ inline: true, nameText: { size: 32 }, detailText: { size: 28 } });
+  it('draws a day of seven picks larger than eight, and puts the stage in the name line of a full page', () => {
+    const day = (format: Format, n: number) => layout(format, Array<string>(n).fill('Gabss'));
+    const size = (p: PosterModel) => px(p, namesOf(p)[0]!);
+    // Never smaller than the 57, 46 and 32 px of before.
+    expect(size(day('story', 7))).toBeGreaterThan(size(day('story', 8)));
+    expect(size(day('story', 7))).toBeGreaterThanOrEqual(57);
+    expect(size(day('story', 8))).toBeGreaterThanOrEqual(46);
+    expect(size(day('print', 24))).toBeGreaterThanOrEqual(32);
+    expect(Math.min(...day('print', 24).texts.map((t) => px(day('print', 24), t)))).toBeGreaterThanOrEqual(28);
+    /** True when each stage stands on the line of its name. */
+    const inline = (p: PosterModel) => {
+      const stagesAt = p.texts.filter((t) => t.t === 'Stage a').map((t) => t.base);
+      expect(stagesAt).toHaveLength(p.setIds.length);
+      return stagesAt.every((base, i) => Math.abs(base - namesOf(p)[i]!.base) < 1e-6);
+    };
+    expect([12, 15, 24].map((n) => inline(day('print', n)))).toEqual([false, true, true]);
   });
 
   it('prints dark ink on white paper, and keeps the story on the Stage ground', () => {
     const print = layout('print', ['Gabss'], 'want-to-see');
-    expect(print).toMatchObject({ ground: '#ffffff', ink: colorsDaylight.text.primary, palette: colorsDaylight });
-    expect(print.rows[0]!.priorityColor).toBe(colorsDaylight.priority.want);
-    expect(contrastRatio(print.rows[0]!.barColor, '#ffffff')).toBeGreaterThanOrEqual(3);
+    expect(print.ground).toBe('#ffffff');
+    const [name] = namesOf(print);
+    expect(name!.fill).toBe(colorsDaylight.text.primary);
+    expect(contrastRatio(name!.fill, colourUnder(print)([name!.x, name!.base]))).toBeGreaterThanOrEqual(4.5);
+    expect(print.icons).toMatchObject([{ icon: 'want', color: colorsDaylight.text.primary }]);
     const story = layout('story', ['Gabss'], 'maybe');
-    expect(story).toMatchObject({ ground: colors.bg.primary, ink: colors.text.primary, rule: null });
-    expect(story.rows[0]!.priorityColor).toBe(colors.priority.maybe);
+    expect(story.ground).toBe(colors.bg.primary);
+    expect(namesOf(story)[0]!.fill).toBe('#ffffff');
+    expect(story.icons).toMatchObject([{ icon: 'maybe', color: '#ffffff' }]);
   });
 
   it('puts the day and the festival on the cloth, in ink that reads on it', () => {
-    const m = buildScheduleImageModel({ festival, sets: [], stages: [], days, picks: {}, dayIndex: 0, format: 'story' });
-    expect([m.title, m.subtitle]).toEqual(['Saturday', 'Test Fest · Sep 5']);
     for (const name of ['Test Fest', 'EDC Orlando 2026', 'Moonlit Orchard Music & Arts Festival', 'Bonnaroo']) {
       const p = layout('story', ['Gabss'], 'must', name);
-      expect(contrastRatio(p.cloth.ink, p.cloth.color)).toBeGreaterThanOrEqual(4.5);
-      expect(p.title.size).toBe(100);
-      expect(p.subtitle.size).toBe(name.length > 26 ? 34 : 42);
+      const under = colourUnder(p);
+      const [day] = p.texts.filter((t) => t.t === 'Saturday');
+      expect(day!.s).toBeGreaterThanOrEqual(100 / 10.8);
+      const head = p.texts.filter((t) => t.base <= day!.base + 14 && t.face !== 'time' && !namesOf(p).includes(t));
+      expect(head.map((t) => t.t).join(' ')).toContain(name);
+      expect(head.map((t) => t.t).join(' ')).toContain('Sep 5');
+      for (const t of head) {
+        const cloth = under([t.x, t.base]);
+        expect(cloth, t.t).toBe(p.paths[0]!.fill);
+        expect(contrastRatio(t.fill, cloth), t.t).toBeGreaterThanOrEqual(4.5);
+        expect(t.s, t.t).toBeGreaterThanOrEqual(3.15);
+      }
     }
   });
 
   it('keeps one row height for one-line names when a long stage name still fits its line', () => {
     const stages = [stage('a'), { ...stage('b'), name: 'The Neon Garden Pavilion' }];
-    const sets = Array.from({ length: 12 }, (_, i) => set(`p${i}`, `${12 + Math.floor(i / 2)}:${i % 2 ? '30' : '00'}`, 0, i % 2 ? 'a' : 'b'));
+    const sets = Array.from({ length: 6 }, (_, i) => ({ ...set(`p${i}`, `${12 + Math.floor(i / 2)}:${i % 2 ? '30' : '00'}`, 0, i % 2 ? 'a' : 'b'), endTime: '' }));
     const picks = Object.fromEntries(sets.map((s) => [s.id, 'maybe' as Priority]));
-    const m = buildScheduleImageModel({ festival, sets, stages, days, picks, dayIndex: 0, format: 'story' });
-    expect(new Set(schedulePosterLayout(m, 'story').rows.map((r) => r.height)).size).toBe(1);
+    const p = drawn({ sets, stages, picks, format: 'print' });
+    expect(textsOf(p)).toContain('The Neon Garden Pavilion');
+    const at = namesOf(p).map((t) => t.base);
+    expect(at).toHaveLength(6);
+    // The same distance from row to row, inside one strip.
+    expect(new Set(at.slice(1).map((y, i) => (y - at[i]!).toFixed(3))).size).toBe(1);
   });
 
   it('draws an empty day without rows', () => {
-    expect(layout('story', []).rows).toEqual([]);
+    const p = layout('story', []);
+    expect([p.setIds, namesOf(p), p.icons]).toEqual([[], [], []]);
   });
 });

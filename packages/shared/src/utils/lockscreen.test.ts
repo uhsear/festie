@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { FestivalDay, FestivalSet, Priority, Stage } from '../types/domain';
 import { EDC_SETS, EDC_STAGES } from './lockscreen.fixture';
-import { LOCKSCREEN_ZONES, POSTER_TOP_U, type LockscreenGridPage, type LockscreenInput, type LockscreenListPage } from './lockscreen';
+import { POSTER_TOP_U, type LockscreenInput } from './lockscreen';
 import { artistDisplayName, formatTimeCompact } from './format';
 import { posterBand } from './festivalTint';
 import { PRIORITY_SYMBOLS } from '../constants/config';
-import { POSTER } from '../tokens/poster';
+import { clockHead } from '../brand/clothStrips';
+import { colourUnder, posterFaults } from './posterChecks.fixture';
+import { widthOf } from './posterType';
 import {
   balancedRanges,
-  buildLockscreenModel,
+  buildLockscreenPictures,
   contrastRatio,
   fitBlockText,
   gridPages,
@@ -19,7 +21,6 @@ import {
   stageText,
   wordWidthU,
   wrapArtist,
-  LOCKSCREEN_FOOTER_MAX,
 } from './lockscreenModel';
 import { defaultScheduleImageDay } from './scheduleImage';
 import { getSetTimeBounds } from './setStatus';
@@ -47,11 +48,21 @@ const base: LockscreenInput = {
   sets, stages, days, picks: {}, dayIndex: 0, mode: 'picks', theme: 'dark',
   width: 1179, height: 2556, savedAt: new Date(2026, 10, 3, 14, 41),
 };
-type Model = ReturnType<typeof buildLockscreenModel>;
-const build = (over: Partial<LockscreenInput>) => buildLockscreenModel({ ...base, ...over });
+type Model = ReturnType<typeof buildLockscreenPictures>;
+const build = (over: Partial<LockscreenInput>) => buildLockscreenPictures({ ...base, ...over });
 const ids = (m: Model) => m.pages.flatMap((p) => p.setIds);
-const list = (m: Model, i = 0) => m.pages[i]!.body as LockscreenListPage;
-const grid = (m: Model, i = 0) => m.pages[i]!.body as LockscreenGridPage;
+const grid = (m: Model, i = 0) => m.pages[i]!.grid!;
+const texts = (m: Model, i = 0) => m.pages[i]!.poster.texts;
+const linesOf = (m: Model, i = 0) => texts(m, i).map((t) => t.t);
+const said = (m: Model) => m.pages.map((_, i) => linesOf(m, i).join(' ')).join(' ');
+/** The lines of artist names: no other text of a picks picture has one of these three faces. */
+const names = (m: Model, i = 0) => texts(m, i).filter((t) => ['must', 'want', 'maybe'].includes(t.face));
+const times = (m: Model, i = 0) => texts(m, i).filter((t) => t.face === 'time');
+const heightU = (m: Model) => (m.height / m.width) * 100;
+/** The grid ends above the torch and camera buttons. */
+const contentEndU = (m: Model) => 0.885 * heightU(m);
+/** Lowest baseline of the rows: what stands under it is the Festie name and the line that says when it was saved. */
+const rowsEnd = (m: Model, i = 0) => Math.max(...texts(m, i).filter((t) => !t.t.startsWith('Saved')).map((t) => t.base));
 
 describe('helpers', () => {
   it('balances 14 as 7+7, never 12+2', () => {
@@ -113,96 +124,98 @@ describe('list modes', () => {
   it('normalizes decomposed artist names to NFC so the width table counts one glyph', () => {
     const nfd = sets.map((s) => (s.id === 'edco26-d0-me-n-u' ? { ...s, artist: 'Menü' } : s));
     const m = build({ sets: nfd, picks: { 'edco26-d0-me-n-u': 'must' } });
-    expect(list(m).rows[0]!.artistLines).toEqual(['Menü']);
+    expect(names(m).map((t) => t.t)).toEqual(['Menü']);
   });
-  it('3 picks: XL or L, one page, nothing lost', () => {
+  it('3 picks: large type, one page, nothing lost', () => {
     const picks = pick(friday, 3);
     const m = build({ picks });
     expect(m.pages).toHaveLength(1);
-    expect(['XL', 'L']).toContain(list(m).tier);
+    // The old large tiers drew names at 6.4u and 7.6u.
+    for (const t of names(m)) expect(t.s).toBeGreaterThanOrEqual(6.4);
     expect(ids(m).sort()).toEqual(Object.keys(picks).sort());
-    expect(m.pages[0]!.header.pageChip).toBeNull();
-    expect(m.pages[0]!.header.day).toBe('FRIDAY');
+    expect(said(m)).not.toMatch(/\d of \d/);
+    expect(linesOf(m)[0]).toBe('Friday');
   });
-  it('9 picks: tier M on one page inside the content band', () => {
+  it('9 picks: one page, with every row between the head and the Festie name', () => {
     const m = build({ picks: spread(9) });
     expect(m.pages).toHaveLength(1);
-    expect(list(m).tier).toBe('M');
     expect(ids(m)).toHaveLength(9);
-    const last = list(m).rows.at(-1)!;
-    expect(last.y + last.height).toBeLessThanOrEqual(m.contentEndU + 1e-6);
-    expect(list(m).rows[0]!.y).toBeGreaterThanOrEqual(m.contentTopU + 8.5);
+    for (const t of names(m)) expect(t.s).toBeGreaterThanOrEqual(4.6);
+    expect(rowsEnd(m)).toBeLessThanOrEqual(0.884 * heightU(m));
+    const head = Math.max(...texts(m).filter((t) => t.t === 'Friday' || t.t.startsWith('EDC')).map((t) => t.base));
+    for (const t of times(m)) expect(t.base - t.s).toBeGreaterThan(head);
   });
-  it('14 picks fit one image at tier S, keeping the stage chip and a 4.2u artist floor', () => {
+  it('14 picks take two balanced images, each with its stage names, its ratings and a 4.2u artist floor', () => {
     const picks = pick(friday, 14);
     const m = build({ picks });
-    expect(m.pages).toHaveLength(1);
+    expect(m.pages.map((p) => p.setIds.length)).toEqual([7, 7]);
     expect(ids(m).sort()).toEqual(Object.keys(picks).sort());
-    const l = list(m);
-    expect(l.tier).toBe('S');
-    expect(l.chipSizeU).toBeGreaterThanOrEqual(2.6);
-    expect(l.rows.every((r) => r.stageShort.length > 0 && r.artistSizeU >= 4.2)).toBe(true);
-    const last = l.rows.at(-1)!;
-    expect(last.y + last.height).toBeLessThanOrEqual(m.contentEndU + 1e-6);
+    m.pages.forEach((p, i) => {
+      for (const t of names(m, i)) expect(t.s).toBeGreaterThanOrEqual(4.2);
+      expect(p.poster.icons.filter((icon) => icon.icon !== 'clash')).toHaveLength(7);
+      const drawn = linesOf(m, i).join(' ');
+      for (const id of p.setIds) expect(drawn).toContain(stages.find((s) => s.id === sets.find((x) => x.id === id)!.stageId)!.name);
+      expect(rowsEnd(m, i)).toBeLessThanOrEqual(0.884 * heightU(m));
+    });
   });
-  it('30 picks fit two images that share one tier', () => {
+  it('30 picks: balanced images that say which one they are, in time order, with every row above the buttons', () => {
     const picks = spread(30);
     const m = build({ picks });
-    expect(m.pages).toHaveLength(2);
+    expect(m.pages.map((p) => p.setIds.length)).toEqual([10, 10, 10]);
     expect(ids(m).sort()).toEqual(Object.keys(picks).sort());
-    expect(new Set(m.pages.map((p) => (p.body as LockscreenListPage).tier)).size).toBe(1);
-    expect(m.pages.map((p) => p.header.pageChip)).toEqual(['1/2', '2/2']);
-    expect(m.pages[0]!.header.metaBottom).toMatch(/ · to \d/);
-    expect(m.pages[1]!.footer.text).toContain('2 of 2');
-    for (const p of m.pages) {
-      const rows = (p.body as LockscreenListPage).rows;
-      expect(rows.at(-1)!.y + rows.at(-1)!.height).toBeLessThanOrEqual(m.contentEndU + 1e-6);
-      // Every time line ends above the torch and camera buttons.
-      for (const r of rows) expect(r.y + (r.height + 4 * 1.1) / 2).toBeLessThanOrEqual(0.875 * m.heightU + 1e-6);
-    }
+    const starts = ids(m).map((id) => getSetTimeBounds(sets.find((s) => s.id === id)!, days)!.startMs);
+    expect(starts).toEqual([...starts].sort((a, b) => a - b));
+    m.pages.forEach((_, i) => {
+      expect(linesOf(m, i).join(' ')).toContain(`${i + 1} of 3`);
+      // Every time ends above the torch and camera buttons.
+      for (const t of times(m, i)) expect(t.base).toBeLessThanOrEqual(0.875 * heightU(m));
+      expect(rowsEnd(m, i)).toBeLessThanOrEqual(0.884 * heightU(m));
+    });
   });
-  it('fewer images beat bigger text: the largest tier is chosen only after the page count', () => {
-    for (const n of [3, 9, 14]) {
-      const m = build({ picks: pick(friday, n) });
-      expect(m.pages).toHaveLength(1);
-    }
-    expect(list(build({ picks: pick(friday, 3) })).tier).toBe('XL');
+  it('fewer images beat bigger text: a day splits only when its rows do not fit at the smallest size', () => {
+    for (const n of [1, 3, 5, 9]) expect(build({ picks: spread(n) }).pages, `${n} picks`).toHaveLength(1);
+    // Nine names stand smaller than three, and still on one image.
+    const largest = (n: number) => Math.max(...names(build({ picks: spread(n) })).map((t) => t.s));
+    expect(largest(9)).toBeLessThan(largest(3));
   });
   it('priority filter keeps only the chosen priorities', () => {
     const m = build({ picks: pick(friday, 9), priorities: ['must'] });
     expect(ids(m)).toHaveLength(3);
-    expect(list(m).rows.every((r) => r.priority === 'must')).toBe(true);
-    expect(m.pages[0]!.header.metaBottom).toBe('Must-sees · 3');
+    expect(m.pages[0]!.poster.icons.filter((i) => i.icon !== 'clash').map((i) => i.icon)).toEqual(['must', 'must', 'must']);
+    expect(said(m)).toContain('Must-sees');
   });
-  it('the big clock moves the band down and never loses a set', () => {
+  it('the big clock moves the head down and never loses a set', () => {
     const picks = spread(9);
     const normal = build({ picks });
     const tall = build({ picks, tallClock: true });
-    expect(tall.contentTopU).toBeGreaterThan(normal.contentTopU);
+    expect(texts(tall)[0]!.base).toBeGreaterThan(texts(normal)[0]!.base);
     expect(tall.pages.length).toBeGreaterThanOrEqual(normal.pages.length);
     expect(ids(tall)).toHaveLength(9);
   });
-  it('a past-midnight set sorts after 23:00 and triggers the divider', () => {
+  it('a past-midnight set sorts after 23:00, under its own title with the next date', () => {
     const late: FestivalSet[] = [
       { ...friday[0]!, id: 'late', artist: 'Late One', startTime: '00:30', endTime: '02:00' },
       { ...friday[1]!, id: 'eve', artist: 'Evening', startTime: '23:00', endTime: '23:50' },
       { ...friday[2]!, id: 'aft', artist: 'Afternoon', startTime: '15:00', endTime: '16:00' },
     ];
     const m = build({ sets: late, picks: { late: 'must', eve: 'want-to-see', aft: 'maybe' } });
-    expect(list(m).rows.map((r) => r.setId)).toEqual(['aft', 'eve', 'late']);
-    expect(list(m).divider).toMatchObject({ beforeIndex: 2, label: 'AFTER MIDNIGHT · STILL FRIDAY' });
+    expect(ids(m)).toEqual(['aft', 'eve', 'late']);
+    const yOf = (t: string) => texts(m).find((x) => x.t === t)!.base;
+    expect(yOf('After midnight · Sat, Nov 7')).toBeGreaterThan(yOf('Evening'));
+    expect(yOf('After midnight · Sat, Nov 7')).toBeLessThan(yOf('Late One'));
   });
   it('flags clashes only between the user own picks', () => {
     const a: FestivalSet = { ...friday[0]!, id: 'a', artist: 'Aaa', startTime: '20:00', endTime: '21:00', stageId: 'bacardi' };
     const b: FestivalSet = { ...friday[1]!, id: 'b', artist: 'Bbb', startTime: '20:30', endTime: '21:30', stageId: 'neon-garden' };
     const c: FestivalSet = { ...friday[2]!, id: 'c', artist: 'Ccc', startTime: '20:00', endTime: '21:00', stageId: 'neon-garden' };
     const both = build({ sets: [a, b, c], picks: { a: 'must', b: 'must' } });
-    expect(list(both).rows.find((r) => r.setId === 'a')!.clash!.label).toMatch(/Bbb/);
-    expect(list(both).rows.some((r) => r.setId === 'c')).toBe(false);
+    expect(linesOf(both)).toContain('30 min clash');
+    expect(ids(both)).toEqual(['a', 'b']);
     const other = build({ sets: [a, b, c], picks: { a: 'must', c: 'maybe' } });
-    expect(list(other).rows.find((r) => r.setId === 'a')!.clash!.label).toMatch(/Ccc/);
+    expect(linesOf(other)).toContain('1 h clash');
     const unpicked = build({ sets: [a, b, c], picks: { a: 'must' } });
-    expect(list(unpicked).rows[0]!.clash).toBeNull();
+    expect(said(unpicked)).not.toMatch(/clash/i);
+    expect(unpicked.pages[0]!.poster).toMatchObject({ bars: [], setIds: ['a'] });
   });
   it('crew mode attaches initials, skips the user, and marks solo sets', () => {
     const picks = pick(friday, 2);
@@ -221,28 +234,32 @@ describe('list modes', () => {
         },
       },
     });
-    const rows = list(m).rows;
-    expect(rows.find((r) => r.setId === s0)!.crew).toEqual({ initials: ['JL', 'MI', 'PR'], more: 2, solo: false });
-    expect(rows.find((r) => r.setId === s1)!.crew).toMatchObject({ solo: true });
-    expect(m.pages[0]!.header.metaBottom).toBe('Picks + crew · 2');
+    // One line per set, in the order of the sets.
+    expect([...ids(m)].sort()).toEqual([s0, s1].sort());
+    const crew = texts(m).filter((t) => /with |just you/.test(t.t)).sort((a, b) => a.base - b.base);
+    expect(crew).toHaveLength(2);
+    expect(crew[ids(m).indexOf(s0)]!.t).toContain('with JL, MI, PR +2');
+    expect(crew[ids(m).indexOf(s1)]!.t).toContain('just you');
+    expect(said(m)).toContain('Picks + crew');
   });
-  it('crew mode never marks solo before the overlap has loaded', () => {
+  it('crew mode never says "just you" before the overlap has loaded', () => {
     const m = build({ mode: 'crew', picks: pick(friday, 2), crewOverlap: {} });
-    expect(list(m).rows.every((r) => r.crew?.solo === false)).toBe(true);
+    expect(ids(m)).toHaveLength(2);
+    expect(said(m)).not.toMatch(/just you|with /);
   });
-  it('counts picks with no set time in the header', () => {
+  it('counts picks with no set time, and only those that pass the filter', () => {
     const tba: FestivalSet = { ...friday[0]!, id: 'tba', startTime: '', endTime: '' };
     const m = build({ sets: [...sets, tba], picks: { ...pick(friday, 2), tba: 'must' } });
-    expect(m.pages[0]!.header.metaBottom).toBe('My picks · 2 · +1 no set time');
+    expect(linesOf(m)).toContain('+1 pick has no set time yet');
     const filtered = build({ sets: [...sets, tba], picks: { ...pick(friday, 2), tba: 'maybe' }, priorities: ['must'] });
-    expect(filtered.pages[0]!.header.metaBottom).not.toContain('no set time');
+    expect(said(filtered)).not.toContain('no set time');
   });
   it('all days builds one series per day with a day-specific header', () => {
     const picks = { ...pick(friday, 2), ...pick(sets.filter((s) => s.dayIndex === 2), 1) };
     const m = build({ picks, dayIndex: 'all' });
     expect(m.pages.map((p) => p.dayIndex)).toEqual([0, 2]);
-    expect(m.pages.map((p) => p.header.day)).toEqual(['FRIDAY', 'SUNDAY']);
-    expect(m.pages[1]!.footer.text).toContain('2 of 2');
+    expect(m.pages.map((_, i) => linesOf(m, i)[0])).toEqual(['Friday', 'Sunday']);
+    expect(m.pages.map((_, i) => linesOf(m, i).find((t) => t.startsWith('EDC')))).toEqual(['EDC Orlando 2026 · Nov 6', 'EDC Orlando 2026 · Nov 8']);
   });
   it('an empty result has no pages', () => {
     const m = build({ picks: {} });
@@ -252,74 +269,79 @@ describe('list modes', () => {
 });
 
 describe('theme and zones', () => {
-  it('dark has the festival band and no glow, sunlight has a dark top and a white sheet', () => {
-    const dark = build({ picks: pick(friday, 3) });
-    expect(dark.background).not.toHaveProperty('glow');
-    expect(dark.background.band).toEqual({ color: posterBand('EDC Orlando 2026').colour, heightU: (POSTER.band.height / POSTER.width) * 100 });
-    expect(dark.pages[0]!.footer.showMark).toBe(true);
-    const light = build({ picks: pick(friday, 3), theme: 'light' });
-    expect(light.background.sheet).toMatchObject({ color: '#ffffff', radiusU: 3 });
-    expect(light.background.sheet!.topU).toBeCloseTo(light.contentTopU - 2);
-    expect(light.pages[0]!.footer.showMark).toBe(false);
+  it('dark stands on the dark ground, sunlight has a dark top and a white sheet from the wave under the head', () => {
+    const dark = build({ picks: pick(friday, 3) }).pages[0]!.poster;
+    expect(dark).toMatchObject({ ground: '#0a0a0a', sheet: null, logo: { ink: 'stage' } });
+    expect(dark.paths[0]!.fill).toBe(clockHead(posterBand('EDC Orlando 2026').hue));
+    const light = build({ picks: pick(friday, 3), theme: 'light' }).pages[0]!.poster;
+    expect(light).toMatchObject({ ground: '#0a0a0a', sheet: { color: '#ffffff' }, logo: { ink: 'daylight' } });
+    const [head, time] = [light.texts.find((t) => t.t.startsWith('EDC'))!, light.texts.find((t) => t.face === 'time')!];
+    expect(light.sheet!.y).toBeGreaterThan(head.base);
+    expect(light.sheet!.y).toBeLessThan(time.base);
   });
-  it('content sits in 0.38 to 0.92 of the height, 0.45 with the big clock', () => {
-    const m = build({ picks: pick(friday, 3) });
-    expect(m.contentTopU / m.heightU).toBeCloseTo(0.38);
-    expect(m.contentEndU / m.heightU).toBeCloseTo(0.92);
-    expect(build({ picks: pick(friday, 3), tallClock: true }).contentTopU / m.heightU).toBeCloseTo(0.45);
+  it('content sits in 0.38 to 0.884 of the height, 0.45 with the big clock', () => {
+    const top = (m: Model) => (texts(m)[0]!.base - 0.68 * texts(m)[0]!.s) / heightU(m);
+    for (const picks of [pick(friday, 3), spread(9), spread(30)]) {
+      const [m, tall] = [build({ picks }), build({ picks, tallClock: true })];
+      expect(top(m)).toBeCloseTo(0.38);
+      expect(top(tall)).toBeCloseTo(0.45);
+      for (const x of [m, tall]) x.pages.forEach((_, i) => expect(rowsEnd(x, i) / heightU(x)).toBeLessThanOrEqual(0.884));
+    }
   });
-  it('stamps the save time in a centred footer of at most 33 characters, clear of the corner buttons', () => {
-    const one = build({ picks: pick(friday, 3) });
-    expect(one.pages[0]!.footer.text).toBe('festie.us · Saved Nov 3 2:41 PM');
+  it('stamps the save time centred under the Festie name on every image, clear of the corner buttons', () => {
     const widest = new Date(2026, 10, 16, 12, 41);
-    const single = build({ picks: pick(friday, 3), savedAt: widest }).pages[0]!.footer;
-    const paged = build({ picks: spread(30), savedAt: widest }).pages[1]!.footer;
-    expect(single.text).toBe('festie.us · Saved Nov 16 12:41 PM');
-    expect(paged.text).toBe('Saved Nov 16 12:41 PM · 2 of 2');
-    for (const f of [single, paged]) {
-      expect(f.text.length).toBeLessThanOrEqual(LOCKSCREEN_FOOTER_MAX);
-      expect(f.x).toBe(26);
-      expect(f.x + f.width).toBe(74);
-      expect((f.y + 0.8 * f.sizeU) / one.heightU).toBeCloseTo(0.945);
+    for (const m of [build({ picks: pick(friday, 3), savedAt: widest }), build({ picks: spread(30), savedAt: widest })]) {
+      m.pages.forEach(({ poster: { logo } }, i) => {
+        const saved = texts(m, i).filter((t) => t.t.startsWith('Saved'));
+        expect(saved).toMatchObject([{ t: 'Saved Nov 16, 12:41 PM', x: 50, align: 'center' }]);
+        const half = widthOf(saved[0]!.t, saved[0]!.s, saved[0]!.face) / 2;
+        for (const [left, right] of [[50 - half, 50 + half], [logo.x, logo.x + logo.width]]) {
+          expect(left).toBeGreaterThanOrEqual(26);
+          expect(right).toBeLessThanOrEqual(74);
+        }
+        expect(saved[0]!.base - saved[0]!.s).toBeGreaterThanOrEqual(logo.y + logo.height - 0.5);
+        expect(saved[0]!.base / heightU(m)).toBeLessThanOrEqual(0.96);
+      });
     }
   });
   it('clock: widgets starts content at 0.50; tallClock stays an alias for big', () => {
-    const at = (over: Partial<LockscreenInput>) => build({ picks: pick(friday, 3), ...over });
-    const m = at({});
-    expect(at({ clock: 'widgets' }).contentTopU / m.heightU).toBeCloseTo(0.5);
-    expect(at({ clock: 'big' }).contentTopU).toBeCloseTo(at({ tallClock: true }).contentTopU);
-    expect(at({ clock: 'normal', tallClock: true }).contentTopU / m.heightU).toBeCloseTo(0.38);
-    expect(ids(at({ clock: 'widgets' }))).toHaveLength(3);
-  });
-  it('the compact header keeps a long day label and one meta line', () => {
-    // The model's header width table: capitals 0.66em, spaces 0.25em, other glyphs 0.55em; meta 0.5em.
-    const dayEm = (w: string) => [...w].reduce((n, ch) => n + (ch === ' ' ? 0.25 : /[A-Z]/.test(ch) ? 0.66 : 0.55), 0);
-    const fits = (h: ReturnType<typeof build>['pages'][number]['header']) => {
-      const meta = [h.metaTop, h.metaBottom].filter(Boolean).join(' · ');
-      return dayEm(h.day) * h.daySizeU + (h.pageChip ? 11 : 0) + 2 + meta.length * 0.5 * h.metaSizeU;
+    const top = (over: Partial<LockscreenInput>) => {
+      const m = build({ picks: pick(friday, 3), ...over });
+      return (texts(m)[0]!.base - 0.68 * texts(m)[0]!.s) / heightU(m);
     };
+    expect(top({ clock: 'widgets' })).toBeCloseTo(0.5);
+    expect(top({ clock: 'big' })).toBeCloseTo(top({ tallClock: true }));
+    expect(top({ clock: 'normal', tallClock: true })).toBeCloseTo(0.38);
+    expect(ids(build({ picks: pick(friday, 3), clock: 'widgets' }))).toHaveLength(3);
+  });
+  it('the head keeps a long day label, the festival and the date in full, inside the margins', () => {
     const opening = days.map((d, i) => (i === 0 ? { ...d, label: 'Day 1 - Opening Night' } : d));
-    const one = build({ days: opening, picks: pick(friday, 3) }).pages[0]!.header;
-    expect(one.height).toBe(8.5);
-    expect(one.day).toBe('DAY 1 - OPENING NIGHT');
-    expect(one.daySizeU).toBeGreaterThanOrEqual(4.8);
-    expect(one.daySizeU).toBeLessThanOrEqual(5.6);
-    expect(fits(one)).toBeLessThanOrEqual(88 + 1e-6);
-    for (const p of build({ days: opening, picks: spread(30) }).pages) {
-      expect(fits(p.header)).toBeLessThanOrEqual(88 + 1e-6);
-      expect(p.header.metaBottom).toContain('My picks · 30');
+    for (const picks of [pick(friday, 3), spread(30)]) {
+      const m = build({ days: opening, picks });
+      m.pages.forEach((p, i) => {
+        const drawn = linesOf(m, i).join(' ');
+        expect(drawn).toContain('Day 1 - Opening Night');
+        expect(drawn).toContain('EDC Orlando 2026 · Nov 6');
+        const day = texts(m, i).filter((t) => t.face === 'title');
+        for (const t of day) {
+          expect(t.s).toBeGreaterThanOrEqual(4.8);
+          expect(t.x + widthOf(t.t, t.s, t.face)).toBeLessThanOrEqual(94.5 + 1e-6);
+        }
+        expect(posterFaults(p.poster, 3.15)).toEqual([]);
+        if (m.pages.length > 1) expect(drawn).toContain(`${i + 1} of ${m.pages.length}`);
+      });
     }
-    const friday1 = build({ picks: pick(friday, 3) }).pages[0]!.header;
-    expect(friday1.daySizeU).toBe(5.6);
-    expect(friday1.metaTop).toBe('EDC Orlando · Nov 6');
+    const one = build({ picks: spread(9) });
+    expect(texts(one)[0]).toMatchObject({ t: 'Friday', s: 8 });
+    expect(linesOf(one)[1]).toBe('EDC Orlando 2026 · Nov 6');
   });
 });
 
 describe('grid modes', () => {
-  it('short stage names skip a leading article on rows and grid columns', () => {
+  it('short stage names skip a leading article on grid columns; a row of picks says the whole name', () => {
     const named = stages.map((s) => (s.id === friday[0]!.stageId ? { ...s, name: 'The Neon Garden Pavilion' } : s));
     const picks = pick(friday, 1);
-    expect(list(build({ stages: named, picks })).rows[0]!.stageShort).toBe('Neon');
+    expect(linesOf(build({ stages: named, picks }))).toContain('The Neon Garden Pavilion');
     const columns = grid(build({ stages: named, picks, mode: 'full' })).columns;
     expect(columns.find((c) => c.stageId === friday[0]!.stageId)!.short).toBe('Neon');
   });
@@ -340,14 +362,17 @@ describe('grid modes', () => {
     expect(a.startMinute % 60).toBe(0);
     expect(a.columns).toHaveLength(5);
     for (const p of [a, b]) {
-      expect(p.gridY + ((p.endMinute - p.startMinute) / 60) * p.hourU).toBeLessThanOrEqual(m.contentEndU + 1e-6);
+      expect(p.gridY + ((p.endMinute - p.startMinute) / 60) * p.hourU).toBeLessThanOrEqual(contentEndU(m) + 1e-6);
     }
-    expect(m.pages[0]!.header.metaBottom).toMatch(/^Full lineup · /);
+    m.pages.forEach((_, i) => {
+      expect(linesOf(m, i).join(' ')).toContain('Full lineup');
+      expect(linesOf(m, i).join(' ')).toContain(`${i + 1} of 2`);
+    });
   });
   it('highlights picks and flags sets cut by a page edge as carry-overs', () => {
     const picks = pick(friday, 6);
     const m = build({ mode: 'full', picks, onePage: false });
-    const blocks = m.pages.flatMap((p) => (p.body as LockscreenGridPage).blocks);
+    const blocks = m.pages.flatMap((p) => p.grid!.blocks);
     expect(new Set(blocks.filter((b) => b.picked).map((b) => b.setId))).toEqual(new Set(Object.keys(picks)));
     expect(blocks.filter((b) => !b.picked).every((b) => b.fill === m.palette.surface)).toBe(true);
     const cut = grid(m, 1).startMinute;
@@ -370,7 +395,7 @@ describe('grid modes', () => {
     const m = build({ mode: 'stages', sets: two, stageIds: ['kinetic-field', 'bacardi'] });
     expect(m.pages).toHaveLength(1);
     expect(grid(m).columns).toHaveLength(2);
-    expect(m.pages[0]!.header.metaBottom).toMatch(/^2 stages · /);
+    expect(said(m)).toContain('2 stages');
     const withText = grid(m).blocks.filter((b) => b.textMode === 'full');
     expect(withText.length).toBeGreaterThan(0);
     expect(withText.every((b) => b.inlineTime !== null)).toBe(true);
@@ -394,7 +419,7 @@ describe('grid modes', () => {
   it('picked blocks use readable ink; sunlight adds an outline; must gets a ring', () => {
     const id = friday[0]!.id;
     const m = build({ mode: 'full', picks: { [id]: 'must' }, theme: 'light' });
-    const b = m.pages.flatMap((p) => (p.body as LockscreenGridPage).blocks).find((x) => x.setId === id)!;
+    const b = m.pages.flatMap((p) => p.grid!.blocks).find((x) => x.setId === id)!;
     expect(b.outline).toBe('#0b0b12');
     expect(b.ring).toBe(true);
     expect(contrastRatio(b.ink, b.fill)).toBeGreaterThanOrEqual(4.5);
@@ -412,29 +437,30 @@ describe('defaultScheduleImageDay with a mode', () => {
 
     it('5-column grid blocks never end a line in an ellipsis', () => {
       for (const p of fullFriday().pages) {
-        for (const b of (p.body as LockscreenGridPage).blocks) {
+        for (const b of p.grid!.blocks) {
           for (const line of b.artistLines) expect(line).not.toContain('…');
         }
       }
     });
     it('a long single word breaks with hyphens in a 5-column block, or moves to a footnote', () => {
       const long = { ...sets.find((s) => s.dayIndex === 0)!, id: 'long', artist: 'Supercalifragilisticexpialidocious', startTime: '16:00', endTime: '18:00' };
-      const m = buildLockscreenModel({ ...base, sets: [long, ...sets], mode: 'full', onePage: true, picks: {} });
+      const m = build({ sets: [long, ...sets], mode: 'full', onePage: true, picks: {} });
       const b = grid(m).blocks.find((x) => x.setId === 'long')!;
       expect(b.artistLines.join('').replace(/-/g, '')).toBe(b.note === null ? 'Supercalifragilisticexpialidocious' : String(b.note));
       expect(b.artistLines.join('')).not.toContain('…');
       expect(b.artistSizeU).toBeGreaterThanOrEqual(2.2);
     });
-    it('sizes the list time column to fit the widest time', () => {
+    it('sizes the time column to fit the widest time, so every name starts at one line right of it', () => {
       const late = { ...sets.find((s) => s.dayIndex === 0)!, id: 'late', artist: 'Late One', startTime: '22:30', endTime: '23:30' };
-      const m = buildLockscreenModel({ ...base, sets: [late, ...sets], mode: 'picks', picks: { late: 'must' } });
-      const l = list(m);
-      const need = (l.timeSizeU * 0.6 * 5) + 0.3 * 2.27 + 2.27 * 0.76 * 2;
-      expect(l.layout.timeWidth).toBeGreaterThanOrEqual(need);
+      const m = build({ sets: [late, ...sets], picks: { ...pick(friday, 3), late: 'must' } });
+      const end = Math.max(...texts(m).filter((t) => t.t === 'PM' || t.face === 'time').map((t) => t.x + widthOf(t.t, t.s, t.face)));
+      expect(new Set(names(m).map((t) => t.x)).size).toBe(1);
+      expect(linesOf(m)).toContain('10:30');
+      expect(names(m)[0]!.x).toBeGreaterThan(end);
     });
     it('a two-word name wraps onto extra lines in a short tile, or moves to a footnote', () => {
       const two = { ...sets.find((s) => s.dayIndex === 0)!, id: 'two', artist: 'Adventure Club Sunset', startTime: '16:00', endTime: '17:00' };
-      const m = buildLockscreenModel({ ...base, sets: [two, ...sets], mode: 'full', onePage: true, picks: {} });
+      const m = build({ sets: [two, ...sets], mode: 'full', onePage: true, picks: {} });
       const b = grid(m).blocks.find((x) => x.setId === 'two')!;
       if (b.note === null) expect(b.artistLines.join(' ')).toBe(b.artist);
       else expect(grid(m).notes.find((n) => n.n === b.note)!.text).toContain('Adventure Club Sunset');
@@ -442,36 +468,42 @@ describe('defaultScheduleImageDay with a mode', () => {
     it('reserves the legend below the last hour label', () => {
       const m = fullFriday();
       for (const p of m.pages) {
-        const g = p.body as LockscreenGridPage;
+        const g = p.grid!;
         const lastHour = g.hours.at(-1)!;
         expect(g.legendX).toBeGreaterThanOrEqual(m.sideU + g.gutterWidth);
         expect(g.legendY).toBeGreaterThanOrEqual(lastHour.y);
-        expect(g.legendY + 3).toBeLessThanOrEqual(m.contentEndU + 1e-6);
+        expect(g.legendY + 3).toBeLessThanOrEqual(contentEndU(m) + 1e-6);
       }
     });
-    it('keeps the header on one short line and every page below the content top', () => {
+    it('starts every page below the clock, and its rows or its grid below the head', () => {
       const saturday = sets.filter((s) => s.dayIndex === 1);
       for (const [picks, dayIndex] of [[pick(friday, 14), 0], [spread(30), 0], [pick(saturday, 36), 1]] as const) {
         for (const mode of ['picks', 'full'] as const) {
           const m = build({ picks, mode, dayIndex });
           expect(m.pages.length).toBeGreaterThan(0);
-          for (const p of m.pages) {
-            expect(p.header.y).toBeGreaterThanOrEqual(m.contentTopU);
-            expect(p.header.metaBottom).not.toMatch(/until|\n/);
-            expect(p.header.metaSizeU).toBeGreaterThanOrEqual(2.2);
-            const first = p.body.kind === 'list' ? p.body.rows[0]!.y : p.body.headerY;
-            expect(first).toBeGreaterThanOrEqual(p.header.y + p.header.height);
-          }
+          m.pages.forEach((p, i) => {
+            const head = texts(m, i).filter((t) => t.face === 'title' || t.t.includes('EDC'));
+            expect(head.length).toBeGreaterThanOrEqual(2);
+            for (const t of head) {
+              expect(t.base - 0.68 * t.s).toBeGreaterThanOrEqual(0.38 * heightU(m) - 1e-6);
+              expect(t.s).toBeGreaterThanOrEqual(3.15);
+              expect(t.t).not.toMatch(/until|\n/);
+            }
+            const headEnd = Math.max(...head.map((t) => t.base));
+            const first = p.grid ? p.grid.headerY : Math.min(...times(m, i).map((t) => t.base - 0.703 * t.s));
+            expect(first).toBeGreaterThan(headEnd);
+          });
         }
       }
     });
-    it('a two-line list row is taller than a one-line row', () => {
-      const m = build({ picks: pick(friday, 4) });
-      const rows = list(m).rows;
-      const two = rows.filter((r) => r.artistLines.length === 2);
-      const one = rows.filter((r) => r.artistLines.length === 1);
-      if (two.length && one.length) expect(two[0]!.height).toBeGreaterThan(one[0]!.height);
-      for (const r of rows) for (const l of r.artistLines) expect(l.endsWith('-')).toBe(false);
+    it('a two-line row is taller than a one-line row', () => {
+      const act = (id: string, artist: string, startTime: string) => ({ ...friday[0]!, id, artist, startTime, endTime: '' });
+      const day = [act('a', 'Dom Dolla B2B John Summit B2B Mau P', '18:00'), act('b', 'Kream', '18:30'), act('c', 'Alok', '19:00')];
+      const m = build({ sets: day, picks: { a: 'want-to-see', b: 'want-to-see', c: 'want-to-see' } });
+      expect(names(m).length).toBeGreaterThan(3);
+      const [a, b, c] = times(m).map((t) => t.base) as [number, number, number];
+      expect(b - a).toBeGreaterThan(c - b);
+      for (const t of names(m)) expect(t.t.endsWith('-')).toBe(false);
     });
   });
 });
@@ -490,45 +522,57 @@ describe('clashes, names and emphasis', () => {
   ];
   const all = (chosen: FestivalSet[]) => Object.fromEntries(chosen.map((s, i) => [s.id, cycle[i % 3]!]));
 
-  it('past midnight: 11:30 PM, 12:15 AM and 1:00 AM read in order, one clash group, the repeated time shown once', () => {
+  it('past midnight: 11:30 PM, 12:15 AM and 1:00 AM read in order, and a bar joins each row to the row it clashes with', () => {
     const m = build({ sets: late, picks: all(late) });
-    const rows = list(m).rows;
-    expect(rows.map((r) => `${r.time} ${r.period}`)).toEqual(['8:00 PM', '10:30 PM', '11:30 PM', '11:30 PM', '12:15 AM', '1:00 AM']);
-    expect(rows.map((r) => r.timeRepeat)).toEqual([false, false, false, true, false, false]);
-    expect(list(m).divider).toMatchObject({ beforeIndex: 4 });
-    const group = rows[1]!.clashGroup;
-    expect(group).not.toBeNull();
-    expect(rows.slice(1).every((r) => r.clashGroup === group)).toBe(true);
-    expect(rows[0]!.clashGroup).toBeNull();
-    // One bracket per run; the after-midnight divider does not split a run of rows.
-    expect(list(m).clashSpans).toHaveLength(1);
-    const span = list(m).clashSpans[0]!;
-    expect(span.y).toBeGreaterThan(rows[1]!.y);
-    expect(span.y + span.height).toBeLessThan(rows[5]!.y + rows[5]!.height);
-    expect(span.x).toBeGreaterThanOrEqual(4);
+    expect(m.pages).toHaveLength(1);
+    const drawn = texts(m);
+    const clock = drawn.flatMap((t, i) => (t.face === 'time' ? [`${t.t} ${drawn[i + 1]!.t}`] : []));
+    expect(clock).toEqual(['8:00 PM', '10:30 PM', '11:30 PM', '11:30 PM', '12:15 AM', '1:00 AM']);
+    const row = times(m).map((t) => t.base);
+    const title = drawn.find((t) => t.t.startsWith('After midnight'))!.base;
+    expect(title).toBeGreaterThan(row[3]!);
+    expect(title).toBeLessThan(row[4]!);
+    // The title of the night does not break the run of rows, and the early act has no bar.
+    const { bars } = m.pages[0]!.poster;
+    expect(bars).toHaveLength(4);
+    bars.forEach((bar, i) => {
+      expect(bar.y).toBeGreaterThan(row[i + 1]! - times(m)[i + 1]!.s);
+      expect(bar.y).toBeLessThan(row[i + 1]!);
+      expect(bar.y + bar.h).toBeGreaterThan(row[i + 2]! - times(m)[i + 2]!.s);
+      expect(bar.y + bar.h).toBeLessThan(row[i + 2]!);
+      expect(bar.x).toBeGreaterThanOrEqual(4);
+    });
   });
-  it('the clash colour is neutral: never the old Maybe orange, never the Maybe colour', () => {
+  it('the clash colour is neutral: only the ink of the rows and the fold under it', () => {
+    const pair = [late[1]!, late[2]!];
     for (const theme of ['dark', 'light'] as const) {
-      const c = build({ picks: pick(friday, 3), theme }).palette;
-      expect(c.clash.toLowerCase()).not.toBe('#ffb020');
-      expect(c.maybe.toLowerCase()).not.toBe('#ffb020');
-      expect(c.clash).not.toBe(c.maybe);
-      expect(contrastRatio(c.clash, theme === 'dark' ? '#0a0a0a' : '#ffffff')).toBeGreaterThanOrEqual(3);
+      // Two picks draw the words on a solid bar; six draw them without one.
+      for (const day of [pair, late]) {
+        const { poster } = build({ sets: day, picks: all(day), theme }).pages[0]!;
+        const ink = theme === 'dark' ? '#ffffff' : '#0b0b12';
+        const under = colourUnder(poster);
+        const tags = poster.texts.filter((t) => /clash/i.test(t.t));
+        expect(tags.length).toBeGreaterThan(0);
+        for (const t of tags) {
+          const cloth = [...poster.paths.map((p) => p.fill), ink, '#ffffff'];
+          expect(cloth).toContain(t.fill);
+          expect(contrastRatio(t.fill, under([t.x, t.base]))).toBeGreaterThanOrEqual(4.5);
+          if (day === pair) expect(under([t.x, t.base])).toBe(ink);
+        }
+        expect(poster.icons.filter((i) => i.icon === 'clash').map((i) => i.color)).toEqual(tags.map((t) => t.fill));
+      }
     }
   });
-  it('Must, Want and Maybe: colour only on the must star, a softer Maybe name', () => {
+  it('Must, Want and Maybe: told by weight, shape and word, never by colour alone', () => {
     const m = build({ picks: pick(friday, 3) });
-    const c = m.palette;
-    const by = (p: Priority) => list(m).rows.find((r) => r.priority === p)!;
-    expect(by('must').glyphColor).toBe(c.must);
-    expect(by('want-to-see').glyphColor).toBe(c.text);
-    expect(by('maybe').glyphColor).toBe(c.text2);
-    expect(by('must').artistColor).toBe(c.text);
-    expect(by('maybe').artistColor).toBe(c.maybe);
-    expect(contrastRatio(c.maybe, '#0a0a0a')).toBeGreaterThanOrEqual(4.5);
+    const { icons } = m.pages[0]!.poster;
+    expect([...new Set(names(m).map((t) => t.face))].sort()).toEqual(['maybe', 'must', 'want']);
+    expect([...icons].map((i) => [i.icon, i.solid]).sort()).toEqual([['maybe', false], ['must', true], ['want', false]]);
+    for (const word of ['Must', 'Want', 'Maybe']) expect(linesOf(m)).toContain(word);
+    expect(new Set([...names(m).map((t) => t.fill), ...icons.map((i) => i.color)])).toEqual(new Set(['#ffffff']));
   });
   it('long and B2B names shrink before they hyphenate, and no name ends in an ellipsis', () => {
-    const names = [
+    const acts = [
       at('n1', 'Interplanetary Criminal', 'stereo-bloom', '18:00', '19:00'),
       at('n2', 'Bullet Tooth B2B Sidney Charles', 'stereo-bloom', '19:00', '20:00'),
       at('n3', 'Dom Dolla B2B John Summit B2B Mau P', 'kinetic-field', '20:00', '21:30'),
@@ -536,20 +580,19 @@ describe('clashes, names and emphasis', () => {
       at('n5', 'Supercalifragilisticexpialidocious', 'neon-garden', '23:30', '23:59'),
     ];
     for (const n of [4, 5]) {
-      const rows = list(build({ sets: names.slice(0, n), picks: all(names.slice(0, n)) })).rows;
-      for (const r of rows) {
-        for (const l of r.artistLines) expect(l.endsWith('…')).toBe(false);
-        if (r.setId !== 'n5') expect(r.artistLines.join(' ')).toBe(r.artist);
-        expect(r.artistSizeU).toBeGreaterThanOrEqual(4.2);
-      }
+      const m = build({ sets: acts.slice(0, n), picks: all(acts.slice(0, n)) });
+      // Every line in order gives every name back, so no name has a hyphen or an ellipsis of its own.
+      expect(m.pages.flatMap((_, i) => names(m, i).map((t) => t.t)).join(' ')).toBe(acts.slice(0, n).map((s) => s.artist).join(' '));
+      // Only the word that is wider than its line at 4.2u is smaller, because no name is cut or hyphenated.
+      m.pages.forEach((_, i) => names(m, i).forEach((t) => expect(t.s, t.t).toBeGreaterThanOrEqual(t.t === 'Supercalifragilisticexpialidocious' ? 3.15 : 4.2)));
     }
     const cutLines = wrapArtist('Interplanetary Criminal', 6, 30);
     expect(cutLines.every((l) => !l.includes('…'))).toBe(true);
     expect(cutLines.map((l) => l.replace(/-$/, '')).join('').replace(/ /g, '')).toBe('InterplanetaryCriminal');
   });
-  it('splits a set tag off the name', () => {
+  it('keeps a set tag with the name', () => {
     const m = build({ sets: [at('t', 'Alesso (Sunset Set)', 'kinetic-field', '17:28', '18:44')], picks: { t: 'must' } });
-    expect(list(m).rows[0]).toMatchObject({ artist: 'Alesso', tag: 'Sunset Set' });
+    expect(names(m).map((t) => t.t).join(' ')).toBe('Alesso (Sunset Set)');
   });
 });
 
@@ -592,7 +635,7 @@ describe('grid legibility', () => {
     for (const onePage of [false, true]) {
       const m = build({ mode: 'full', picks: pick(friday, 6), onePage });
       for (const p of m.pages) {
-        const g = p.body as LockscreenGridPage;
+        const g = p.grid!;
         expect(g.labelSizeU).toBeGreaterThanOrEqual(2.8);
         expect(g.legendX).toBeGreaterThanOrEqual(26);
         expect(g.legendX + g.legendWidth).toBeLessThanOrEqual(74);
@@ -613,13 +656,13 @@ describe('grid legibility', () => {
 
 describe('full-day grid on every EDC day', () => {
   const sizes = [[1320, 2868], [1080, 2340]] as const;
-  const eachCase = (check: (m: Model, day: number, canvas: 'lockscreen' | 'poster', size: readonly [number, number]) => void) => {
+  const eachCase = (check: (m: Model, day: number, canvas: 'lockscreen' | 'poster', size: readonly [number, number], clock: 'normal' | 'big' | 'widgets') => void) => {
     for (const day of [0, 1, 2]) {
       for (const canvas of ['lockscreen', 'poster'] as const) {
         for (const clock of ['normal', 'big', 'widgets'] as const) {
           for (const size of sizes) {
             const m = build({ mode: 'full', picks: {}, dayIndex: day, canvas, clock, width: size[0], height: size[1] });
-            check(m, day, canvas, size);
+            check(m, day, canvas, size, clock);
           }
         }
       }
@@ -637,11 +680,17 @@ describe('full-day grid on every EDC day', () => {
     }
   });
   it('shrinks names to fit instead of footnoting them, one image per day', () => {
-    eachCase((m) => {
+    eachCase((m, _day, _canvas, _size, clock) => {
       expect(m.pages).toHaveLength(1);
       const bs = grid(m).blocks;
       expect(bs.filter((b) => b.note !== null)).toEqual([]);
-      expect(Math.min(...bs.map((b) => b.artistSizeU))).toBeGreaterThanOrEqual(1.4);
+      const small = bs.filter((b) => b.artistSizeU < 1.4);
+      // The grid ends above the Festie name, so under a widget row there is less height: the longest name stands at 1.2u.
+      expect(small.length).toBeLessThanOrEqual(clock === 'widgets' ? 1 : 0);
+      for (const b of small) {
+        expect(b.artistSizeU).toBeGreaterThanOrEqual(1.2);
+        expect(b.artist.length).toBeGreaterThan(30);
+      }
     });
   });
   it('draws every set of the day once, on one image except a dense lock-screen day', () => {
@@ -692,10 +741,10 @@ describe('full-day grid on every EDC day', () => {
   it('keeps footnotes inside the content area, and clear of the corner buttons unless inside the safe band', () => {
     eachCase((m) => {
       const g = grid(m);
-      const cornerSafeU = LOCKSCREEN_ZONES.cornerSafe * m.heightU;
+      const cornerSafeU = 0.86 * heightU(m);
       for (const n of g.notes) {
         const bottom = n.y + n.lines.length * g.noteRowU;
-        expect(bottom).toBeLessThanOrEqual(m.contentEndU + 1e-6);
+        expect(bottom).toBeLessThanOrEqual(contentEndU(m) + 1e-6);
         expect(n.x + n.width).toBeLessThanOrEqual(100 - m.sideU + 1e-6);
         if (bottom > cornerSafeU + 1e-6) {
           expect(n.x).toBeGreaterThanOrEqual(g.legendX - 1e-6);
@@ -738,11 +787,14 @@ describe('full-day grid on every EDC day', () => {
       for (const b of blocksOf(m)) if (b.note !== null && b.height >= 1.4) expect(b.artistSizeU * 1.12 + 1.2).toBeLessThanOrEqual(b.height + 1e-6);
     });
   });
-  it('the poster starts at the top with no clock gap and no flag', () => {
-    const m = build({ mode: 'full', picks: {}, canvas: 'poster', style: 'poster', clock: 'widgets' });
-    expect(m.contentTopU).toBe(POSTER_TOP_U);
-    expect(m.poster).toBeNull();
-    expect(build({ mode: 'full', picks: {}, style: 'poster' }).poster).not.toBeNull();
+  it('the poster starts at the top with no clock gap, on a flag that flies out of the top of the page', () => {
+    const m = build({ mode: 'full', picks: {}, canvas: 'poster', clock: 'widgets' });
+    expect(texts(m)[0]!.base - 0.68 * texts(m)[0]!.s).toBeCloseTo(POSTER_TOP_U);
+    const under = colourUnder(m.pages[0]!.poster);
+    const head = clockHead(posterBand('EDC Orlando 2026').hue);
+    expect([under([50, 0]), under([98, 0])]).toEqual([head, head]);
+    // The wallpaper leaves the clock its room.
+    expect(colourUnder(build({ mode: 'full', picks: {} }).pages[0]!.poster)([98, 0])).toBe('#0a0a0a');
   });
   it('a past-midnight set sits below the 24:00 line', () => {
     const late: FestivalSet[] = [
