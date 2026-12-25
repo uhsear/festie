@@ -95,6 +95,19 @@ describe('the way', () => {
     expect(facts(walk)).toMatchObject({ trust: 'none', trouble: 'old-fix', fixAgeMs: 100_000 });
   });
 
+  it('names a friend who may have walked on as the reason for a rough way', () => {
+    const quiet = { ...MAYA, coord: north(200), ageMs: 80_000, driftMs: 80_000 };
+    expect(facts(stepGuide(startWalk(quiet), now(quiet, 0)))).toMatchObject({ trust: 'rough', trouble: 'moved' });
+  });
+
+  it('carries the warning of a no-go area, and still leads there', () => {
+    const inside: GuidePlace = { ...THEO, noGo: true };
+    const walk = stepGuide(startWalk(inside), now(inside, 0));
+    expect(facts(walk)).toMatchObject({ noGo: true, trust: 'sure' });
+    expect(walk.onCourse).toBe(true);
+    expect(facts(stepGuide(startWalk(THEO), now(THEO, 0))).noGo).toBeFalsy();
+  });
+
   it('warns under a set that you will not reach in time', () => {
     const stage: GuidePlace = { key: 'stage:s1', kind: 'stage', name: 'Mesa', coord: north(1200), set: { artist: 'Kestrel', startMs: T0 + 60_000, endMs: T0 + 3_600_000 } };
     const { timing, timingWarn } = facts(stepGuide(startWalk(stage), now(stage, 0, { dayEndMs: T0 + 8 * 3_600_000 })));
@@ -119,6 +132,14 @@ describe('the arrival', () => {
     const walks = walkOver(CACTUS, standing(320));
     expect(walks.at(-1)!.view.state).toBe('here');
     expect(walks.some((w) => w.arrived?.walkedIn || w.cue === 'arrive')).toBe(false);
+  });
+
+  it('has no course any more once you are there', () => {
+    const walks = walkOver(CACTUS, [...Array.from({ length: 30 }, (_, i) => 285 + i), ...standing(314)]);
+    expect(walks.some((w) => w.view.state === 'go' && w.onCourse)).toBe(true);
+    const there = walks.filter((w) => w.view.state === 'here');
+    expect(there.length).toBeGreaterThan(5);
+    expect(there.some((w) => w.onCourse)).toBe(false);
   });
 
   it('needs new fixes: one fix that is read again and again is no arrival', () => {
@@ -194,6 +215,10 @@ describe('the states without a way', () => {
     ['a spot without a position', { lost: 'no-position' }, { state: 'no-spot', name }],
     ['a spot that was removed', { lost: 'ended' }, { state: 'gone', kind, name, onlyPosition: false }],
   ])('%s', (_name, over, expected) => expect(view(over)).toEqual(expected));
+
+  it.each<GuideInput['location']>(['no-fix', 'finding', 'denied', 'services-off'])('says that the target ended also while your own location is "%s"', (location) => {
+    expect(view({ lost: 'ended', location, fix: null, self: null }, THEO)).toMatchObject({ state: 'gone', kind: 'sos' });
+  });
 
   it('tells a friend who stopped sharing from one whose phone went quiet', () => {
     expect(view({ lost: 'ended' }, MAYA)).toMatchObject({ state: 'gone', onlyPosition: false });

@@ -216,6 +216,8 @@ export interface GuideFacts {
   targetDriftMs?: number;
   /** GuidePlace.accuracyM. */
   targetAccuracyM?: number | null;
+  /** GuidePlace.noGo. */
+  noGo?: boolean;
   timing?: string | null;
   timingWarn?: boolean;
 }
@@ -234,6 +236,8 @@ export interface GuideWords {
 
 const CLOSE = 'You’re close';
 export const FINDING_YOU = 'Finding you';
+/** For a person or a meeting spot. The arrow stays: somebody there can need help. */
+export const NO_GO_LINE = 'Inside a no-go area';
 export const isPerson = (kind: GuideKind) => kind === 'peer' || kind === 'sos';
 const within = (errorM: number, units: Units) => distanceLabel(Math.max(15, errorM), units);
 const spot = (what: string, ageMs: number | undefined) => (ageMs === undefined ? what : `${what} ${agoWords(ageMs)}`);
@@ -339,14 +343,15 @@ export function nextLine(
   s: VoiceState,
   now: { t: number; key: string; full: string; short: string; distanceM: number },
 ): { state: VoiceState; say: string | null } {
-  const n = { ...s };
+  // A clock that was set back must not silence the voice until it has caught up.
+  const n = { ...s, saidAt: Math.min(s.saidAt, now.t), since: Math.min(s.since, now.t) };
   if (now.key !== s.pending) {
     n.pending = now.key;
     n.since = now.t;
   }
   const point = SPOKEN_AT_M.filter((m) => now.distanceM <= m).at(-1) ?? Infinity;
   if (s.passed === Infinity) n.passed = Math.min(point, 1e6);
-  if (now.t - s.saidAt < GAP_MS) return { state: n, say: null };
+  if (now.t - n.saidAt < GAP_MS) return { state: n, say: null };
   if (now.key !== s.said && now.t - n.since >= HOLD_MS) {
     return { state: { ...n, said: now.key, saidAt: now.t, passed: Math.min(n.passed, point) }, say: now.full };
   }
@@ -361,5 +366,6 @@ export function spokenLine(f: GuideFacts, w: GuideWords): string {
   const parts = [distance ? `${way}. ${w.about ? 'About ' : ''}${distance} to ${f.name}` : way];
   if (w.trouble) parts.push(w.trouble);
   if (w.info) parts.push(w.info.text);
+  if (f.noGo) parts.push(NO_GO_LINE);
   return `${parts.join('. ')}.`;
 }

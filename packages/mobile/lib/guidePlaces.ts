@@ -5,7 +5,7 @@
 import { TILE_LABEL, type TileKey } from '@festie/shared/constants/mapCopy';
 import { humanizeAmenityType, type Coord } from '@festie/shared/utils';
 import { isPerson } from '@festie/shared/utils/guideWords';
-import { guideTargets, nearestOfType, type GuidePlace, type GuideTargetsInput } from '@festie/shared/utils/guideTargets';
+import { guideTargets, inNoGoArea, nearestOfType, type GuidePlace, type GuideTargetsInput } from '@festie/shared/utils/guideTargets';
 import { nearType, type GuideStart } from './guideRoute';
 import type { Lost } from './guideWalk';
 
@@ -36,10 +36,20 @@ export function listPlaces({ lostContact: _lostContact, readOnly, ...world }: Gu
   return readOnly ? places.filter((p) => isPerson(p.kind) || p.key === currentKey) : places;
 }
 
-function whyLost(world: GuideWorld, key: string): Lost {
+/**
+ * A friend who still shares, but whose position is too old or missing. Nobody ended that, so nobody may say so. The store
+ * moves such a friend from `peers` to `lostContact` a while later.
+ */
+function isQuiet(world: GuideWorld, id: string, nowMs: number): boolean {
+  if (world.blockedUserIds.includes(id)) return false;
+  const peer = world.peers[id];
+  return id in world.lostContact || (!!peer && !(peer.expiresAt && Date.parse(peer.expiresAt) <= nowMs));
+}
+
+function whyLost(world: GuideWorld, key: string, nowMs: number): Lost {
   const id = idOf(key);
   const stillThere =
-    (key.startsWith('peer:') && id in world.lostContact)
+    (key.startsWith('peer:') && isQuiet(world, id, nowMs))
     || (key.startsWith('sos:') && world.sos.some((s) => s.userId === id))
     || (key.startsWith('mp:') && world.meetingPoints.some((m) => m.id === id));
   return stillThere ? 'no-position' : 'ended';
@@ -67,22 +77,25 @@ function neverSeen(world: GuideWorld, key: string): GuidePlace | null {
 
 const samePoint = (a: Coord, b: Coord): boolean => a.latitude === b.latitude && a.longitude === b.longitude;
 
+/** The middle of an area with a bay can lie outside it, and old links to an area lead to its middle. */
+const isClosedPoint = (world: GuideWorld, coord: Coord): boolean =>
+  inNoGoArea(world, coord) || world.zones.some((z) => z.centroid && samePoint(z.centroid, coord) && world.isNoGo?.(z));
+
 /**
  * The target of `start` among `places`. `last` is the answer of the step before, so a target that went away keeps its
  * name and its last spot. Null opens "Where to?".
  */
-export function locate(world: GuideWorld, places: readonly GuidePlace[], start: GuideStart, last: GuidePlace | null, self: Coord | null): Located | null {
+export function locate(world: GuideWorld, places: readonly GuidePlace[], start: GuideStart, last: GuidePlace | null, self: Coord | null, nowMs: number): Located | null {
   if (!start) return null;
-  if (last && last.coord !== NOWHERE) {
+  // A bare point is looked up again in each step: the link can open before the places and the areas have loaded.
+  if (last && last.coord !== NOWHERE && last.key !== POINT_KEY) {
     const now = places.find((p) => p.key === last.key);
-    if (now) return { place: now, lost: null };
-    return { place: last, lost: last.key === POINT_KEY ? null : whyLost(world, last.key) };
+    return now ? { place: now, lost: null } : { place: last, lost: whyLost(world, last.key, nowMs) };
   }
   if ('coord' in start) {
     // The old links know only the point. The place on it has the right sign, circle and set.
     const place = places.find((p) => p.kind !== 'peer' && samePoint(p.coord, start.coord));
-    // An old link to the middle of an area that nobody may enter.
-    if (!place && world.zones.some((z) => z.centroid && samePoint(z.centroid, start.coord) && world.isNoGo?.(z))) return null;
+    if (!place && isClosedPoint(world, start.coord)) return null;
     return { place: place ?? { key: POINT_KEY, kind: 'meeting-point', name: start.name, coord: start.coord }, lost: null };
   }
   const { key } = start;
@@ -96,5 +109,5 @@ export function locate(world: GuideWorld, places: readonly GuidePlace[], start: 
   const place = places.find((p) => p.key === key);
   if (place) return { place, lost: null };
   const unknown = neverSeen(world, key);
-  return unknown && { place: unknown, lost: whyLost(world, key) };
+  return unknown && { place: unknown, lost: whyLost(world, key, nowMs) };
 }

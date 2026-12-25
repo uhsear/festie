@@ -445,6 +445,22 @@ describe('the voice', () => {
   it('says a new word after exactly 1 s, and the next line after exactly 3 s', () => {
     expect(talk(10, (t) => ({ key: t < 1500 ? 'a' : 'b', distanceM: 260 }))).toEqual([[1000, 'full'], [4000, 'full']]);
   });
+  it('goes on 3 s after the phone clock was set back an hour', () => {
+    let s = START_VOICE;
+    const said: [number, string][] = [];
+    for (let i = 0; i < 200; i++) {
+      const t = (i < 100 ? 3_600_000 : 0) + i * 100;
+      const r = nextLine(s, { t, key: i < 105 ? 'a' : 'b', full: 'full', short: 'short', distanceM: i < 150 ? 260 : 190 });
+      s = r.state;
+      if (r.say) said.push([i, r.say]);
+    }
+    expect(said).toEqual([[10, 'full'], [130, 'full'], [160, 'short']]);
+    // Also a word that was waiting at that moment.
+    const waiting = nextLine({ ...START_VOICE, said: 'a' }, { t: 3_600_000, key: 'b', full: 'full', short: 'short', distanceM: 260 }).state;
+    const back = nextLine(waiting, { t: 0, key: 'b', full: 'full', short: 'short', distanceM: 260 });
+    expect(back.say).toBeNull();
+    expect(nextLine(back.state, { t: 1_000, key: 'b', full: 'full', short: 'short', distanceM: 260 }).say).toBe('full');
+  });
   it('does not repeat a distance point that a full line already told', () => {
     // The 200 m point is passed inside the 3 s of silence, and the new word that ends them tells it.
     expect(talk(12, (t) => ({ key: t < 1500 ? 'a' : 'b', distanceM: t < 1500 ? 260 : 190 }))).toEqual([[1000, 'full'], [4000, 'full']]);

@@ -20,7 +20,7 @@ function world(over: object = {}): GuideWorld {
   } as unknown as GuideWorld;
 }
 const keys = (w: GuideWorld, current: string | null = null) => listPlaces(w, current, NOW).map((p) => p.key);
-const find = (w: GuideWorld, key: string, last: Parameters<typeof locate>[3] = null) => locate(w, listPlaces(w, last?.key ?? key, NOW), { key }, last, AT);
+const find = (w: GuideWorld, key: string, last: Parameters<typeof locate>[3] = null) => locate(w, listPlaces(w, last?.key ?? key, NOW), { key }, last, AT, NOW);
 
 describe('the list of places', () => {
   it('keeps the meeting spot that you walk to after its time ran out', () => {
@@ -41,7 +41,7 @@ describe('the target of a key', () => {
 
   it('opens the list for a key that nobody knows', () => {
     for (const key of ['mp:nope', 'stage:nope', 'amenity:nope', 'zone:nope', 'sos:nope', 'near:medical']) expect(find(world(), key)).toBeNull();
-    expect(locate(world(), [], null, null, AT)).toBeNull();
+    expect(locate(world(), [], null, null, AT, NOW)).toBeNull();
   });
 
   it('names a friend who does not share, and never leads to yourself or for a guest', () => {
@@ -59,10 +59,10 @@ describe('the target of a key', () => {
   it('takes the nearest place of a type once a position is there, and keeps it', () => {
     const w = world();
     const places = listPlaces(w, null, NOW);
-    expect(locate(w, places, { key: 'near:water' }, null, null)).toMatchObject({ place: { key: 'near:water' }, lost: null });
-    const first = locate(w, places, { key: 'near:water' }, null, AT)!.place;
+    expect(locate(w, places, { key: 'near:water' }, null, null, NOW)).toMatchObject({ place: { key: 'near:water' }, lost: null });
+    const first = locate(w, places, { key: 'near:water' }, null, AT, NOW)!.place;
     expect(first.key).toBe('amenity:w2');
-    expect(locate(w, places, { key: 'near:water' }, first, { latitude: 35.009, longitude: -86 })!.place.key).toBe('amenity:w2');
+    expect(locate(w, places, { key: 'near:water' }, first, { latitude: 35.009, longitude: -86 }, NOW)!.place.key).toBe('amenity:w2');
   });
 });
 
@@ -81,6 +81,18 @@ describe('a target that goes away', () => {
 
   it('closes the way to a friend who is blocked now', () => {
     expect(find(world({ blockedUserIds: ['ben'] }), 'peer:ben', ben)!.lost).toBe('ended');
+    expect(find(world({ blockedUserIds: ['ben'], peers: {}, lostContact: { ben: 'x' } }), 'peer:ben', ben)!.lost).toBe('ended');
+  });
+
+  it('says that a friend who is only quiet lost contact, before and after the store notices it', () => {
+    const old = { capturedAt: iso(NOW - 121_000), serverAt: iso(NOW - 121_000) };
+    const lost = (over: object, more: object = {}) => find(world({ peers: { ben: peer('ben', { ...old, ...over }) }, ...more }), 'peer:ben', ben)!.lost;
+    expect(lost({})).toBe('no-position');
+    expect(lost({ expiresAt: iso(NOW + 60_000) })).toBe('no-position');
+    expect(lost({ expiresAt: iso(NOW - 1) })).toBe('ended');
+    expect(lost({}, { blockedUserIds: ['ben'] })).toBe('ended');
+    // Also when the guide opens only now.
+    expect(find(world({ peers: { ben: peer('ben', old) } }), 'peer:ben')!.lost).toBe('no-position');
   });
 
   it('tells a cleared SOS from one that lost its position', () => {
@@ -100,17 +112,29 @@ describe('a point from an old link', () => {
   const places = listPlaces(w, null, NOW);
 
   it('is the place that stands on it', () => {
-    expect(locate(w, places, { name: 'Somewhere', coord: { latitude: 35.004, longitude: -86 } }, null, AT)).toMatchObject({ place: { key: 'stage:Mesa' }, lost: null });
+    expect(locate(w, places, { name: 'Somewhere', coord: { latitude: 35.004, longitude: -86 } }, null, AT, NOW)).toMatchObject({ place: { key: 'stage:Mesa' }, lost: null });
   });
 
   it('is a plain spot elsewhere, and never gets lost', () => {
     const start = { name: 'My tent', coord: { latitude: 35.5, longitude: -86 } };
-    const { place } = locate(w, places, start, null, AT)!;
+    const { place } = locate(w, places, start, null, AT, NOW)!;
     expect(place).toMatchObject({ key: POINT_KEY, kind: 'meeting-point', name: 'My tent' });
-    expect(locate(w, places, start, place, AT)).toEqual({ place, lost: null });
+    expect(locate(w, places, start, place, AT, NOW)).toEqual({ place, lost: null });
   });
 
   it('does not stick to a friend who happens to stand there', () => {
-    expect(locate(w, places, { name: 'My tent', coord: { latitude: 35.002, longitude: -86 } }, null, AT)!.place.key).toBe(POINT_KEY);
+    expect(locate(w, places, { name: 'My tent', coord: { latitude: 35.002, longitude: -86 } }, null, AT, NOW)!.place.key).toBe(POINT_KEY);
+  });
+
+  it('is closed anywhere inside a no-go area, and at the middle of one that lies outside it', () => {
+    // A U that is open to the north: its middle lies in the bay.
+    const rings = [[[-86, 35.1], [-85.997, 35.1], [-85.997, 35.103], [-85.998, 35.103], [-85.998, 35.101], [-85.999, 35.101], [-85.999, 35.103], [-86, 35.103]]];
+    const centroid = { latitude: 35.10175, longitude: -85.9985 };
+    const closed = world({ zones: [{ id: 'pit', label: '', color: '#ff5277', rings, centroid }], isNoGo: (z: { color: string }) => z.color === '#ff5277' });
+    const at = (latitude: number, longitude: number) => locate(closed, listPlaces(closed, null, NOW), { name: 'Link', coord: { latitude, longitude } }, null, AT, NOW);
+    expect(at(35.1005, -85.9999)).toBeNull();
+    expect(at(centroid.latitude, centroid.longitude)).toBeNull();
+    expect(at(35.1025, -85.9985)!.place.key).toBe(POINT_KEY);
+    expect(at(35.0999, -85.9985)!.place.key).toBe(POINT_KEY);
   });
 });

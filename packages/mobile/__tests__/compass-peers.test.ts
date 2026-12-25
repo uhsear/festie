@@ -78,8 +78,8 @@ describe('T52 mobile guide leads to people', () => {
 
   it('says that a friend stopped sharing, or that only the position got too old', () => {
     const start = { key: 'peer:ben' };
-    const last = locate(world(), listPlaces(world(), null, NOW), start, null, null)!.place;
-    const lostIn = (w: GuideWorld) => locate(w, listPlaces(w, 'peer:ben', NOW), start, last, null)!.lost;
+    const last = locate(world(), listPlaces(world(), null, NOW), start, null, null, NOW)!.place;
+    const lostIn = (w: GuideWorld) => locate(w, listPlaces(w, 'peer:ben', NOW), start, last, null, NOW)!.lost;
     expect(lostIn(world())).toBeNull();
     expect(lostIn(world({ peers: {} }))).toBe('ended');
     expect(lostIn(world({ peers: {}, lostContact: { ben: 'x' } }))).toBe('no-position');
@@ -87,7 +87,7 @@ describe('T52 mobile guide leads to people', () => {
 
   it('bare /compass asks "Where to?" and picks nobody by itself', () => {
     expect(readGuideStart({})).toBeNull();
-    expect(locate(world(), listPlaces(world(), null, NOW), null, null, null)).toBeNull();
+    expect(locate(world(), listPlaces(world(), null, NOW), null, null, null, NOW)).toBeNull();
     expect(readGuideStart({ peer: 'ben' })).toEqual({ key: 'peer:ben' });
   });
 
@@ -96,14 +96,14 @@ describe('T52 mobile guide leads to people', () => {
     expect(keysOf(archived)).toEqual(['peer:ben']);
     const start = readGuideStart({ mpId: 'm1' }) as { key: string };
     expect(keysOf(archived, start.key)).toContain('mp:m1');
-    expect(locate(archived, listPlaces(archived, start.key, NOW), start, null, null)).toMatchObject({ place: { name: 'Cactus' }, lost: null });
+    expect(locate(archived, listPlaces(archived, start.key, NOW), start, null, null, NOW)).toMatchObject({ place: { name: 'Cactus' }, lost: null });
     expect(read('hooks/useGuide.ts')).toContain('const readOnly = useFestivalReadOnly();');
   });
 
   it('a peer missing from crewMembers is not named Someone', () => {
-    const shares = locate(world(), listPlaces(world(), null, NOW), { key: 'peer:ben' }, null, null);
+    const shares = locate(world(), listPlaces(world(), null, NOW), { key: 'peer:ben' }, null, null, NOW);
     expect(shares!.place.name).toBe('ben_b');
-    const quiet = locate(world({ peers: {} }), [], { key: 'peer:ben' }, null, null);
+    const quiet = locate(world({ peers: {} }), [], { key: 'peer:ben' }, null, null, NOW);
     expect(quiet!.place.name).toBe('Crew member');
   });
 

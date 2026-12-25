@@ -506,6 +506,64 @@ describe('an area that nobody may enter', () => {
     expect(camp.now.place?.key).toBe('zone:camp');
   });
 
+  it('checks an old point again when the areas have loaded, and refuses each point inside', async () => {
+    h.stores.festival = { ...h.stores.festival, currentFestival: null, stages: [] };
+    const early = open({ name: 'Link', coord: north(410) });
+    face(0);
+    await walk(early, [0]);
+    expect(title(early)).toBe('go');
+    setAreas(AREAS);
+    await walk(early, [1]);
+    expect(early.now).toMatchObject({ place: null, walk: null, sheetOpen: true });
+  });
+
+  it('leads to an SOS, a meeting spot and a friend inside one, with a warning that is said one time', async () => {
+    setAreas([area('stop', '', RED, 200)]);
+    h.sos = [{ crewId: 'c1', userId: 'ann', username: 'Ann', raisedAt: iso(T0), position: { lat: north(230).latitude, lng: -86, accuracy: 5, capturedAt: iso(T0) } }];
+    h.stores.live = { peers: { ben: peer(230) }, lostContact: {} };
+    h.stores.crew = { ...h.stores.crew, meetingPoints: [{ id: 'm1', crew_id: 'c1', label: 'Tent', latitude: north(230).latitude, longitude: -86 }] };
+    for (const start of [{ key: 'sos:ann' }, { key: 'mp:m1' }, { key: 'peer:ben' }, { name: 'Ann', coord: north(230) }]) {
+      h.said = [];
+      // With a position from the start, the words that take the focus have the warning already.
+      h.sensors = { ...h.sensors, location: 'finding', fix: null };
+      const guide = open(start);
+      face(0);
+      await walk(guide, [0, 1, 2, 3, 4]);
+      expect(guide.now.walk).toMatchObject({ view: { state: 'go', facts: { noGo: true } }, trust: 'sure', onCourse: true });
+      // Each turn is a new line.
+      face(90);
+      await walk(guide, [5, 6, 7, 8, 9]);
+      face(0);
+      await walk(guide, [10, 11, 12, 13, 14]);
+      expect(h.said.length).toBeGreaterThanOrEqual(3);
+      expect(h.said.filter((line) => line.includes('Inside a no-go area')), JSON.stringify(start)).toHaveLength(1);
+      mounted.pop()!.unmount();
+    }
+  });
+
+  it('says the warning when a friend walks into one, and not again when they come back to it', async () => {
+    setAreas([area('stop', '', RED, 200)]);
+    const guide = open({ key: 'peer:ben' });
+    face(0);
+    const friendAt = async (m: number) => {
+      for (let s = 0; s < 6; s++) {
+        h.stores.live = { peers: { ben: peer(m) }, lostContact: {} };
+        await walk(guide, [0]);
+      }
+    };
+    const warnings = () => h.said.filter((line) => line.includes('Inside a no-go area')).length;
+    await friendAt(180);
+    expect(warnings()).toBe(0);
+    await friendAt(220);
+    expect(warnings()).toBe(1);
+    const lines = h.said.length;
+    await friendAt(180);
+    await friendAt(220);
+    // Nothing at all: a friend at the edge would bring a line with each step.
+    expect(h.said).toHaveLength(lines);
+    expect(guide.now.walk?.view).toMatchObject({ facts: { noGo: true } });
+  });
+
   it('stops leading there when the area closes on the way, and does not offer it as the last place', async () => {
     setAreas([area('camp', 'Camping', '#3ad29f', 200)]);
     const guide = open({ key: 'zone:camp' });
@@ -549,7 +607,61 @@ describe('the privacy of friends', () => {
   });
 });
 
+describe('a friend on the move', () => {
+  it('leads to where they are now, not to where they were', async () => {
+    h.stores.live = { peers: { ben: peer(200) }, lostContact: {} };
+    const guide = open({ key: 'peer:ben' });
+    face(0);
+    await walk(guide, [0, 0]);
+    expect(guide.now.walk?.distanceM).toBeCloseTo(200, 0);
+    for (const m of [230, 260, 300]) {
+      h.stores.live = { peers: { ben: peer(m) }, lostContact: {} };
+      await walk(guide, [0]);
+    }
+    expect(guide.now.walk?.distanceM).toBeCloseTo(300, 0);
+    expect(guide.now.aims.distanceM.value).toBeCloseTo(300, 0);
+    expect(guide.now.place?.coord.latitude).toBeCloseTo(north(300).latitude, 6);
+  });
+
+  it('is never called "stopped sharing" while they are only quiet, on the screen or by the voice', async () => {
+    h.stores.live = { peers: { ben: peer() }, lostContact: {} };
+    const guide = open({ key: 'peer:ben' });
+    face(0);
+    const view = async (seconds: number) => {
+      await walk(guide, Array<number>(seconds).fill(0));
+      return guide.now.walk?.view;
+    };
+    // The store has not moved Ben to lostContact yet.
+    expect(await view(LIVE_LOCATION.STALE_MS / 1000 + 10)).toMatchObject({ state: 'gone', onlyPosition: true });
+    h.stores.live = { peers: {}, lostContact: { ben: iso(T0) } };
+    expect(await view(5)).toMatchObject({ state: 'gone', onlyPosition: true });
+    expect(h.said.join(' ')).toContain('Lost contact with Ben');
+    expect(h.said.join(' ')).not.toContain('stopped sharing');
+  });
+});
+
+it('gives the list no position of yours while your location is off, although an old one is known', async () => {
+  const guide = open(null);
+  await walk(guide, [0]);
+  expect(guide.now.self).not.toBeNull();
+  h.sensors = { ...h.sensors, location: 'services-off' };
+  guide.update({});
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(guide.now.self).toBeNull();
+});
+
 describe('time alone', () => {
+  it('goes on with the distance and the voice after the phone clock was set back an hour', async () => {
+    const guide = open({ key: 'stage:dune' });
+    face(0);
+    await walk(guide, [0, 1, 2, 3, 4, 5]);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    h.said = [];
+    await walk(guide, Array.from({ length: 150 }, (_, i) => 6 + i * 3));
+    expect(guide.now.walk?.view).toMatchObject({ facts: { distanceM: expect.closeTo(447, -1) } });
+    expect(h.said.join(' ')).toMatch(/to Dune/);
+  });
+
   it('ends the way to a friend whose position gets too old, without any new data', async () => {
     h.stores.live = { peers: { ben: peer() }, lostContact: {} };
     const guide = open({ key: 'peer:ben' });

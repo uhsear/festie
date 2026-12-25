@@ -219,14 +219,19 @@ const say = (line: string) => AccessibilityInfo.announceForAccessibility(line);
 /** The one line of a view, without a layout: the map face and large text change only what the eye reads. */
 const textOf = (view: GuidePanelView) => panelText(view, { northUp: false, tight: false, canNudge: true });
 
-function speak(voice: VoiceState, view: GuidePanelView, t: number, aloud: boolean): VoiceState {
-  if (!aloud) return voice;
-  const { title, spoken, go } = textOf(view);
+function speak(run: Run, view: GuidePanelView, t: number) {
+  const { voice, warned } = run;
+  const noGo = 'facts' in view && !!view.facts.noGo;
+  // The warning is part of one line only. On the screen it stays.
+  const { title, spoken, go } = textOf(noGo && warned ? { ...view, facts: { ...view.facts, noGo: false } } : view);
   const facts = view.state === 'go' ? view.facts : null;
-  // A lost GPS is news. Other trouble comes and goes with each fix, so it is only part of the line.
-  const key = `${title}${facts?.trouble === 'old-fix' ? ' old' : ''}`;
+  // A lost GPS and a no-go area are news. Other trouble comes and goes with each fix, so it is only part of the line.
+  const key = `${title}${facts?.trouble === 'old-fix' ? ' old' : ''}${noGo || warned ? ' no-go' : ''}`;
   // The panel gives its words the focus when a guide starts, so the reader has said the first ones already.
-  if (voice === START_VOICE) return { ...voice, said: key, pending: key, since: t, saidAt: t };
+  if (voice === START_VOICE) {
+    Object.assign(run, { voice: { ...voice, said: key, pending: key, since: t, saidAt: t }, warned: noGo });
+    return;
+  }
   const { state, say: line } = nextLine(voice, {
     t,
     key,
@@ -235,7 +240,7 @@ function speak(voice: VoiceState, view: GuidePanelView, t: number, aloud: boolea
     distanceM: facts ? facts.distanceM : Infinity,
   });
   if (line) say(line);
-  return state;
+  Object.assign(run, { voice: state, warned: warned || (noGo && line === spoken) });
 }
 
 /** What is on the screen now. */
@@ -258,6 +263,8 @@ interface Run {
   located: { place: GuidePlace; atMs: number } | null;
   walk: GuideWalk | null;
   voice: VoiceState;
+  /** The voice has said that the target is inside a no-go area. */
+  warned: boolean;
   beats: number;
   list: { of: GuideWorld; atMs: number; places: GuidePlace[] } | null;
   urgent: string;
@@ -266,7 +273,7 @@ interface Run {
 }
 
 const startRun = (start: GuideStart): Run => ({
-  start, located: null, walk: null, voice: START_VOICE, beats: 0, list: null, urgent: '', words: '', shownAt: 0,
+  start, located: null, walk: null, voice: START_VOICE, warned: false, beats: 0, list: null, urgent: '', words: '', shownAt: 0,
 });
 
 function refreshList(run: Run, world: GuideWorld, t: number): GuidePlace[] {
@@ -282,7 +289,7 @@ function refreshList(run: Run, world: GuideWorld, t: number): GuidePlace[] {
 function findTarget(run: Run, world: GuideWorld, t: number, self: GuideSelf['coord'] | null): { place: GuidePlace; lost: Lost } | null {
   const places = refreshList(run, world, t);
   const before = run.located;
-  const found = locate(world, places, run.start, before?.place ?? null, self);
+  const found = locate(world, places, run.start, before?.place ?? null, self, t);
   if (!found) {
     run.located = null;
     run.walk = null;
@@ -304,7 +311,9 @@ function isNews(run: Run, place: GuidePlace | null, t: number, sheetOpen: boolea
     walk && [Math.round(walk.bearingDeg / 2), Math.round(walk.circleM / 2), place?.kind === 'zone' && Math.round(walk.distanceM)],
     sheetOpen && Math.floor(t / SHEET_MS),
   ]);
-  if (urgent === run.urgent && (words === run.words || t - run.shownAt < SHOW_MS)) return false;
+  // A clock that was set back must not hold the words until it has caught up.
+  const early = t >= run.shownAt && t - run.shownAt < SHOW_MS;
+  if (urgent === run.urgent && (words === run.words || early)) return false;
   Object.assign(run, { urgent, words, shownAt: t });
   return true;
 }
@@ -394,8 +403,10 @@ export function useGuide({ start: opened, focused, onClose }: UseGuideInput): Gu
       if (cue === 'beat' || cue === 'face') now.beats += 1;
       if (now.walk.view.state === 'go' || now.walk.view.state === 'near') move(now.walk);
       // Under the open list nobody walks by the hand, and the voice reads the list.
-      if (!sheetOpen) feel(cue, target.place);
-      now.voice = speak(now.voice, now.walk.view, t, !sheetOpen);
+      if (!sheetOpen) {
+        feel(cue, target.place);
+        speak(now, now.walk.view, t);
+      }
     }
     if (!isNews(now, target?.place ?? null, t, sheetOpen)) return;
     const list = now.list!;

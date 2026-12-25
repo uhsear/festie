@@ -10,7 +10,7 @@ import { FIND_FRIEND_COPY } from '@festie/shared/constants';
 import { GUIDE_BUTTON, GUIDE_MESSAGE, goneMessage, type GuideMessage } from '@festie/shared/constants/guideCopy';
 import { durationEffects, durationSpatial, easing } from '@festie/shared/tokens';
 import type { GuideKind } from '@festie/shared/utils/guide';
-import { guideWords, hereWords, isPerson, nearWords, spokenLine, type GuideFacts, type GuideWords, type Units } from '@festie/shared/utils/guideWords';
+import { guideWords, hereWords, isPerson, nearWords, NO_GO_LINE, spokenLine, type GuideFacts, type GuideWords, type Units } from '@festie/shared/utils/guideWords';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { bigNumberType, makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -91,6 +91,8 @@ const CALL: PanelButton = { action: 'call-911', label: GUIDE_BUTTON.call911, loo
 
 const note = (text: string | null | undefined, icon: PanelNote['icon']): PanelNote[] => (text ? [{ text, icon }] : []);
 
+const noGoNote = ({ noGo }: GuideFacts): PanelNote[] => note(noGo ? NO_GO_LINE : null, 'triangle-alert');
+
 const plain = (message: GuideMessage, buttons: PanelButton[], notes: PanelNote[] = []): PanelText => ({
   go: null,
   title: message.title,
@@ -118,6 +120,7 @@ function goText(facts: GuideFacts, { northUp, tight }: PanelOptions): PanelText 
     notes: [
       ...note(dropsInfo ? null : info?.text, info?.warn ? 'triangle-alert' : timed ? 'clock' : 'footprints'),
       ...note(trouble, 'triangle-alert'),
+      ...noGoNote(facts),
     ],
     buttons: [CHANGE, END],
     spoken: spokenLine(northUp ? compass : facts, words),
@@ -129,7 +132,7 @@ function hereText(facts: GuideFacts, setLine: string | null | undefined, canNudg
     facts.kind === 'sos' ? [CALL, DONE]
     : facts.kind === 'peer' && canNudge ? [NUDGE, DONE]
     : [{ ...DONE, look: 'main' as const }, CHANGE];
-  return plain({ ...hereWords(facts), button: '' }, buttons, note(setLine, 'clock'));
+  return plain({ ...hereWords(facts), button: '' }, buttons, [...note(setLine, 'clock'), ...noGoNote(facts)]);
 }
 
 /** The words and the buttons of one state. Pure, so each row of the design has a test. */
@@ -139,7 +142,7 @@ export function panelText(view: GuidePanelView, options: PanelOptions): PanelTex
       return goText(view.facts, options);
     case 'near': {
       const info = isPerson(view.facts.kind) ? guideWords(view.facts).info : null;
-      return plain({ ...nearWords(view.facts), button: '' }, [CHANGE, END], note(info?.text, info?.warn ? 'triangle-alert' : 'clock'));
+      return plain({ ...nearWords(view.facts), button: '' }, [CHANGE, END], [...note(info?.text, info?.warn ? 'triangle-alert' : 'clock'), ...noGoNote(view.facts)]);
     }
     case 'here':
       return hereText(view.facts, view.setLine, options.canNudge);

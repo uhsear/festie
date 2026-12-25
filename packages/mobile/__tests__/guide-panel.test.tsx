@@ -92,6 +92,14 @@ describe('the words of each state', () => {
     expect(icons(go({ timing: 'About 4 min late', timingWarn: true }))).toEqual(['triangle-alert']);
   });
 
+  it('warns about a no-go area in one line of each way, in the text and for the screen reader', () => {
+    for (const view of [go({ ...THEO, noGo: true }), near({ ...MAYA, noGo: true }), here({ noGo: true }), here({ ...THEO, noGo: true })]) {
+      expect(notes(view).filter((line) => line === 'Inside a no-go area')).toHaveLength(1);
+      expect(panelText(view, ALL).spoken.match(/Inside a no-go area\./g)).toHaveLength(1);
+    }
+    expect(notes(go({ ...THEO, noGo: true }))).toEqual(['Sent the SOS from here 1 min ago', 'Inside a no-go area']);
+  });
+
   it('drops only the plain walking time when large text needs the room', () => {
     const tight = { ...ALL, tight: true };
     expect(notes(go({ trust: 'rough', trouble: 'compass-unsure' }), tight)).toEqual(['Direction unsure. Keep walking, it gets better']);

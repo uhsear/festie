@@ -179,7 +179,7 @@ function factsOf(walk: Pick<GuideWalk, 'trust' | 'turn' | 'cardinal' | 'shownM'>
   });
   return {
     kind: place.kind, name: place.name, trust, turn, cardinal, distanceM: shownM, errorM, trouble, fixAgeMs, units,
-    targetAgeMs: place.ageMs, targetDriftMs: place.driftMs, targetAccuracyM: place.accuracyM,
+    targetAgeMs: place.ageMs, targetDriftMs: place.driftMs, targetAccuracyM: place.accuracyM, noGo: place.noGo,
     timing: timing && place.set ? timingLine(place.set, timing, clock) : null,
     timingWarn: timing?.state === 'tight' || timing?.state === 'late',
   };
