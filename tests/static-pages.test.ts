@@ -149,7 +149,8 @@ const LEGAL_TEXT_SHA256: Record<string, string> = {
 const legalText = (html: string) =>
   html
     .slice(html.indexOf('<body'))
-    .replace(/<svg[\s\S]*?<\/svg>|<!--[\s\S]*?-->| class="[^"]*"/g, '')
+    .split(/<svg[\s\S]*?<\/svg>|<!--[\s\S]*?-->| class="[^"]*"/)
+    .join('')
     .replace(/\s+/g, ' ');
 
 describe('legal text', () => {
