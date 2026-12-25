@@ -58,7 +58,6 @@ export default function Dialog({
 }: DialogProps) {
   const returnFocus = useReturnFocus(returnFocusTo);
   const contentRef = useRef<HTMLDivElement>(null);
-  const footerRef = useRef<HTMLDivElement>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={(o) => { if (o || !closeDisabled) onOpenChange(o); }}>
       <RadixDialog.Portal>
@@ -75,7 +74,7 @@ export default function Dialog({
             // The card grows (.dialog-content) out of the control that opened it, measured from the middle of the window.
             if (card && opener?.width) card.style.transformOrigin = `calc(50% + ${opener.x + (opener.width - innerWidth) / 2}px) calc(50% + ${opener.y + (opener.height - innerHeight) / 2}px)`;
             returnFocus.onOpenAutoFocus();
-            const first = card?.querySelector<HTMLElement>('[data-autofocus]') ?? (question && footerRef.current?.querySelector('button'));
+            const first = card?.querySelector<HTMLElement>('[data-autofocus]') ?? (question && card?.lastElementChild?.querySelector('button'));
             if (!first) return;
             e.preventDefault();
             first.focus({ preventScroll: first.tagName === 'BUTTON' });
@@ -83,19 +82,16 @@ export default function Dialog({
           {...(description ? {} : { 'aria-describedby': undefined })}
           className={cn(
             surfaceCard,
-            // The same colour as bg-card in both themes.
-            'bg-bg-secondary [:root[data-theme=daylight]_&]:bg-bg-card',
-            'z-[var(--z-modal)] space-y-4 p-5 dialog-content',
-            wide && 'md:max-w-3xl',
-            steps && [surfaceSteps, 'flex flex-col *:shrink-0'],
-            // A focused field scrolls clear of the last row.
-            !!footer && 'scroll-pb-24',
+            // The two grounds are bg-card in both themes. scroll-pb: a focused field scrolls clear of the last row.
+            'bg-bg-secondary [:root[data-theme=daylight]_&]:bg-bg-card z-[var(--z-modal)] scroll-pb-24 space-y-4 p-5 *:shrink-0 dialog-content',
+            wide && 'md:w-[min(48rem,calc(100vw-2rem))]',
+            steps && surfaceSteps,
           )}
         >
           {/* Sticky so Close stays in view when the body scrolls (long lists, 200% zoom, landscape phones). */}
           <div className={question ? undefined : 'sticky -top-5 z-10 -mx-5 -mt-5 flex items-start justify-between gap-2 bg-inherit pt-3 pr-2 pl-5'}>
             <div className={question ? undefined : 'min-w-0 py-2.5'}>
-              <RadixDialog.Title className={cn(surfaceTitle, 'wrap-anywhere', !!icon && 'flex items-center gap-2')}>
+              <RadixDialog.Title className={cn(surfaceTitle, icon && 'flex items-center gap-2')}>
                 {icon}
                 {title}
               </RadixDialog.Title>
@@ -113,7 +109,7 @@ export default function Dialog({
           </div>
           {children}
           {/* On a phone held sideways the row scrolls: pinned, it would hide the card and stand under a toast. */}
-          {footer && <div ref={footerRef} className="short:static sticky -bottom-5 z-10 -mx-5 mt-auto -mb-5 bg-inherit px-5 pt-3 pb-5">{footer}</div>}
+          {footer && <div className="short:static sticky -bottom-5 z-10 -mx-5 mt-auto -mb-5 bg-inherit px-5 pt-3 pb-5">{footer}</div>}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

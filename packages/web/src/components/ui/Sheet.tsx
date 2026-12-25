@@ -103,7 +103,7 @@ function SheetBody({
             <div className="flex min-w-0 items-center gap-3 py-2.5">
               {icon}
               <div className="min-w-0">
-                <RadixDialog.Title className={surfaceTitle}>{title}</RadixDialog.Title>
+                <RadixDialog.Title className={`break-words ${surfaceTitle}`}>{title}</RadixDialog.Title>
                 {description && (
                   <RadixDialog.Description className="mt-1 break-words text-sm text-text-secondary">{description}</RadixDialog.Description>
                 )}
