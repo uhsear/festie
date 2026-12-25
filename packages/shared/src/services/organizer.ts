@@ -1,9 +1,10 @@
 import { api } from './api';
 import { MANAGE_PROFILE_COPY } from '../constants/manageActivityCopy';
 import { TEAM_EMAIL_PATTERN } from '../constants/manageTeamCopy';
-import { ORGANIZER_COPY } from '../constants/organizerCopy';
+import { FESTIVAL_STATE_WORDS, ORGANIZER_COPY } from '../constants/organizerCopy';
+import { festivalStatus, type FestivalStatus } from '../utils/festivalTime';
 import { buildFestivalPageUrl } from '../utils/links';
-import { formatFestivalDate, formatFestivalDateRange, formatTime } from '../utils/format';
+import { formatFestivalDate, formatFestivalDateRange, formatTime, localShortDate } from '../utils/format';
 import type { ChecklistItem } from '../utils/festivalAdmin';
 import type { AdminArtist, AdminArtistRow, ArtistChanges, ArtistMatchResult } from './adminArtists';
 import type { ArtistSuggestionChanges } from './adminArtistSuggestions';
@@ -59,7 +60,10 @@ export const withdrawReview = (id: string) => api.delete<{ withdrawn: true }>(`$
 type OrganizerFestivalState = 'draft' | 'review' | 'changes' | 'live';
 
 interface OrganizerFestivalStatus {
+  /** `live` means published. The gates of Announcements, Interest and Share read it. */
   state: OrganizerFestivalState;
+  /** Where a published festival stands against its dates. Absent for the other states. */
+  when?: FestivalStatus;
   chip: string;
   /** The one-line status text of plan-v3 5.6. */
   text: string;
@@ -71,34 +75,39 @@ interface StatusInput {
   publishRequestedAt?: string | null;
   publishReviewNote?: string | null;
   slug?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  timeZone?: string | null;
 }
 
-const shortDate = (iso: string) => {
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-};
-
-/** Draft, waiting for review, changes requested or live. A decline clears the request and keeps the note. */
-export function organizerFestivalStatus(f: StatusInput, origin?: string): OrganizerFestivalStatus {
+/**
+ * Draft, waiting for review, changes requested or published. A decline clears the request and keeps the note.
+ * A festival without dates counts as upcoming. Without a time zone (the festival list has none) the day changes
+ * with the clock of the device.
+ */
+export function organizerFestivalStatus(f: StatusInput, origin?: string, now?: Date): OrganizerFestivalStatus {
+  const words = FESTIVAL_STATE_WORDS;
   if (f.published || f.publishedAt) {
+    const when = festivalStatus(f, undefined, now) ?? 'upcoming';
     const link = f.slug ? buildFestivalPageUrl(f.slug, origin) : null;
-    return { state: 'live', chip: 'Live', text: link ? `Live at ${link.replace(/^https?:\/\//, '')}.` : 'Live.' };
+    const lead = when === 'ongoing' ? 'Published, happening now.' : `${words[when]}.`;
+    return { state: 'live', when, chip: words[when], text: link ? `${lead} Public page: ${link.replace(/^https?:\/\//, '')}` : lead };
   }
   if (f.publishRequestedAt) {
-    const sent = shortDate(f.publishRequestedAt);
-    return { state: 'review', chip: 'Waiting for review', text: `Waiting for review.${sent ? ` Sent ${sent}.` : ''}` };
+    const sent = localShortDate(f.publishRequestedAt);
+    return { state: 'review', chip: words.review, text: `${words.review}.${sent ? ` Sent ${sent}.` : ''}` };
   }
   if (f.publishReviewNote) {
-    return { state: 'changes', chip: 'Changes requested', text: `Festie asked for changes: ${f.publishReviewNote}` };
+    return { state: 'changes', chip: words.changes, text: `Festie asked for changes: ${f.publishReviewNote}` };
   }
-  return { state: 'draft', chip: 'Draft', text: 'Only your team and Festie can see it.' };
+  return { state: 'draft', chip: words.draft, text: 'Only your team and Festie can see it.' };
 }
 
 /** The date line of a festival row: "May 1–2, 2026", or "Dates not set" while no day has a date. */
 export const organizerFestivalDates = (f: { startDate?: string | null; endDate?: string | null }) =>
   formatFestivalDateRange(f.startDate, f.endDate) ?? 'Dates not set';
 
-/** The public link of a live festival, or null for a festival without a slug. */
+/** The public link of a published festival, or null for a festival without a slug. */
 export const organizerPublicLink = (slug: string | null | undefined, origin?: string) =>
   slug ? buildFestivalPageUrl(slug, origin) : null;
 
@@ -107,7 +116,7 @@ export function describeStaleSave(details: { updatedBy?: unknown; updatedAt?: un
   const name = typeof details?.updatedBy === 'string' && details.updatedBy ? details.updatedBy : 'Someone';
   const ms = typeof details?.updatedAt === 'string' ? Date.parse(details.updatedAt) : NaN;
   const at = Number.isNaN(ms) ? '' : ` at ${new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
-  return `${name} saved this festival${at}. Your changes are still in the form. Reload, then make your change again.`;
+  return `${name} saved this festival${at}. Your changes are still in the form.`;
 }
 
 /** Whether a member of this role may use the owner-only actions. The platform admin ("admin") counts as an owner. */

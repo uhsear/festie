@@ -57,7 +57,7 @@ describe('InviteBanner', () => {
     render(<InviteBanner />);
     expect(await screen.findByText('Bass Gang')).toBeInTheDocument();
     expect(screen.getByText('Led by DJ Dana')).toBeInTheDocument();
-    expect(screen.getByText('Crew of 4 · 26 spots left')).toBeInTheDocument();
+    expect(screen.getByText('Crew of 4, room for 26 more')).toBeInTheDocument();
     expect(screen.getByText(/EDC Orlando/)).toBeInTheDocument();
     expect(mockGet).toHaveBeenCalledWith('/crews/join-preview/ABC123');
   });
@@ -74,7 +74,7 @@ describe('InviteBanner', () => {
     mockGet.mockResolvedValue(preview({ crewName: 'Solo', ownerName: null, memberCount: 1 }));
     render(<InviteBanner />);
     expect(await screen.findByText('Solo')).toBeInTheDocument();
-    expect(screen.getByText('Crew of 1 · 29 spots left')).toBeInTheDocument();
+    expect(screen.getByText('Crew of 1, room for 29 more')).toBeInTheDocument();
   });
 
   it('explains an expired invite', async () => {

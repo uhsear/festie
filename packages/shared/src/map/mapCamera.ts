@@ -103,8 +103,8 @@ export class MapCamera {
   }
 
   /** Shows the points with room for their marks and names. When not all fit, the target stays. */
-  show(frame: MapFrame): void {
-    if (frame === 'home') this.goHome();
+  show(frame: MapFrame, jump = false): void {
+    if (frame === 'home') this.goHome(this.home, jump);
     if (!frame || frame === 'home' || !frame.points.length) return;
     const { points, target, maxZoom = FIT_MAX_ZOOM } = frame;
     const size = this.host.size();
@@ -119,7 +119,8 @@ export class MapCamera {
     if (target && homeCamera && (!camera || camera.zoom < homeCamera.zoom - 0.6)) {
       camera = this.cameraFor(boxOf([target]), padding, Math.min(maxZoom, homeCamera.zoom + 1));
     }
-    if (camera) this.go(camera);
+    if (camera && jump) this.host.map.jumpTo(camera);
+    else if (camera) this.go(camera);
   }
 
   /** Remembers this view when a card opens, so that closing it comes back here. */

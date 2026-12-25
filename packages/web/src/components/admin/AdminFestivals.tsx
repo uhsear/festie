@@ -27,7 +27,7 @@ import {
   type ManageOrganization,
 } from '@festie/shared/services/organizer';
 import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
-import { describeVersionDifferences, matchDayIds, mergeFestivalEdits, withLineupIds } from '@festie/shared/utils/festivalAdmin';
+import { describeVersionDifferences, matchDayIds, mergeFestivalEdits, versionDifferenceKey, withLineupIds } from '@festie/shared/utils/festivalAdmin';
 import { getLineupInterest, getSetEngagement, type LineupInterestCounts, type SetEngagementMap } from '@festie/shared/services';
 import {
   updateAdminFestival,
@@ -177,8 +177,10 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const [newOrgId, setNewOrgId] = useState('');
   // 'stale' (409) keeps the form and offers Show their version; 'restore' offers the edits kept on this device.
   const [banner, setBanner] = useState<{ kind: 'stale' | 'owner' | 'restore'; text: string } | null>(null);
-  // For 'restore', what a restore would overwrite: it shows after the first press, and the second press goes ahead.
+  // For 'restore', what a restore would overwrite: it shows after the first press. The next press goes ahead while
+  // `askedClashes`, the values that the list stands for, are still the same.
   const [theirVersion, setTheirVersion] = useState<string[] | null>(null);
+  const askedClashes = useRef('');
   const bannerRef = useRef<HTMLDivElement>(null);
   // A refused save can come from far down the form, where a banner at the top is off screen.
   useEffect(() => {
@@ -382,6 +384,13 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     await refreshAdmin();
     setReseed({ id, sent: saved, savedAt });
     toast(notice ? describeScheduleNotice(notice) : `Saved ${pluralize(n, 'change')}.`, 'success');
+  };
+
+  // The form stays editable while a publish, a submit or a withdraw runs. None of them sends the form, so the festival
+  // loads again under what was typed since the last save.
+  const afterStatusChange = async (id: string) => {
+    await refreshAdmin();
+    if (original) setReseed({ id, sent: original });
   };
 
   // The whole lineup can be large (JSON_LIMIT is 256 kb), so a save resends it only when it changed.
@@ -664,17 +673,23 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   };
 
   // Puts the kept edits back into the form, on top of the version that is saved now. Asks first when that would
-  // overwrite something a teammate saved.
+  // overwrite something a teammate saved or this person typed since.
   const restoreEdits = () => {
     if (!festivalId) return;
     const kept = loadEditBackup(window.localStorage, userId, festivalId);
     if (kept) {
       const mine = kept.form as EditableFestival;
       const now = formData as EditableFestival;
-      const { form, conflicts } = kept.base
+      const { form, conflicts, clashKey } = kept.base
         ? mergeFestivalEdits(kept.base as EditableFestival, mine, now)
-        : { form: { ...mine, updatedAt: formData.updatedAt }, conflicts: describeVersionDifferences(now, mine) };
-      if (conflicts.length > 0 && !theirVersion) {
+        : {
+            form: { ...mine, updatedAt: formData.updatedAt },
+            conflicts: describeVersionDifferences(now, mine),
+            clashKey: versionDifferenceKey(now, mine),
+          };
+      // The form stays editable under the list, so a press can replace other text than the list shows: ask again.
+      if (conflicts.length > 0 && !(theirVersion && askedClashes.current === clashKey)) {
+        askedClashes.current = clashKey;
         setTheirVersion(conflicts);
         return;
       }
@@ -778,7 +793,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           meta={meta}
           dirty={saving || changes.total > 0}
           saved={original as EditableFestival | null}
-          onPublished={() => void reloadEditor()}
+          onPublished={() => void afterStatusChange(festivalId)}
           onImport={() => leave({ tab: 'festivals', festival: festivalId, view: 'import' })}
           onEditMap={() => leave({ tab: 'festivals', festival: festivalId, view: 'map' })}
           organizer={

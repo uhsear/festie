@@ -87,8 +87,37 @@ describe('organizerFestivalStatus', () => {
 
   it('is live once published, and names the public address', () => {
     const s = organizerFestivalStatus({ published: true, slug: 'fest-2026', publishReviewNote: 'old' }, 'https://festie.us');
-    expect(s).toEqual({ state: 'live', chip: 'Live', text: 'Live at festie.us/f/fest-2026.' });
-    expect(organizerFestivalStatus({ publishedAt: '2026-11-03T00:00:00.000Z' }).text).toBe('Live.');
+    expect(s).toEqual({ state: 'live', when: 'upcoming', chip: 'Published', text: 'Published. Public page: festie.us/f/fest-2026' });
+    expect(organizerFestivalStatus({ publishedAt: '2026-11-03T00:00:00.000Z' }).text).toBe('Published.');
+  });
+
+  it('says whether a published festival is ahead, on now or over, and stays live for the gates', () => {
+    // Over New Year, in the zone of the festival: its last night ends at 06:00 on Jan 2 in New York.
+    const f = { published: true, slug: 's', startDate: '2026-12-31', endDate: '2027-01-01', timeZone: 'America/New_York' };
+    const at = (iso: string) => organizerFestivalStatus(f, 'https://festie.us', new Date(iso));
+    expect(at('2026-12-31T04:59:00Z')).toMatchObject({ state: 'live', when: 'upcoming', chip: 'Published' });
+    expect(at('2026-12-31T05:00:00Z')).toEqual({
+      state: 'live',
+      when: 'ongoing',
+      chip: 'Happening now',
+      text: 'Published, happening now. Public page: festie.us/f/s',
+    });
+    expect(at('2027-01-02T10:59:00Z').when).toBe('ongoing');
+    expect(at('2027-01-02T11:00:00Z')).toEqual({ state: 'live', when: 'past', chip: 'Finished', text: 'Finished. Public page: festie.us/f/s' });
+  });
+
+  it('reads a one-day festival, and one without dates or from an older server as upcoming', () => {
+    const day = { published: true, startDate: '2027-03-06', endDate: '2027-03-06', timeZone: 'UTC' };
+    expect(organizerFestivalStatus(day, undefined, new Date('2027-03-06T12:00:00Z')).chip).toBe('Happening now');
+    expect(organizerFestivalStatus(day, undefined, new Date('2027-03-08T12:00:00Z')).chip).toBe('Finished');
+    expect(organizerFestivalStatus({ published: true, startDate: null, endDate: null }).when).toBe('upcoming');
+    expect(organizerFestivalStatus({ published: true }).when).toBe('upcoming');
+  });
+
+  it('gives an unpublished festival no place in time, whatever its dates', () => {
+    const past = { startDate: '2020-01-01', endDate: '2020-01-02' };
+    expect(organizerFestivalStatus(past)).toMatchObject({ state: 'draft', chip: 'Draft' });
+    expect(organizerFestivalStatus(past)).not.toHaveProperty('when');
   });
 });
 
@@ -112,12 +141,12 @@ describe('describeStaleSave', () => {
   it('names the first editor and the time', () => {
     const text = describeStaleSave({ updatedBy: 'Sam at Venue A', updatedAt: '2026-11-02T15:30:00.000Z' });
     expect(text).toMatch(/^Sam at Venue A saved this festival at /);
-    expect(text).toMatch(/Your changes are still in the form\. Reload, then make your change again\.$/);
+    expect(text).toMatch(/Your changes are still in the form\.$/);
   });
 
   it('falls back to Someone when the server sent no details', () => {
     expect(describeStaleSave(undefined)).toBe(
-      'Someone saved this festival. Your changes are still in the form. Reload, then make your change again.',
+      'Someone saved this festival. Your changes are still in the form.',
     );
   });
 });

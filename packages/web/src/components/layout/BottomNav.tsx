@@ -70,23 +70,21 @@ export default function BottomNav() {
         // instead. Clean single handoff at lg — see Header's nav comment.
         // z-40: the SOS hold hint opens above the bar, over the grid's floating controls (z-30).
         'hidden max-lg:flex items-center flex-shrink-0 z-40',
-        'bg-[var(--color-bg-chrome)] backdrop-saturate-[180%] backdrop-blur-[var(--glass-blur-strong)]',
-        'border-t border-border',
-        '[padding:6px_0_max(8px,env(safe-area-inset-bottom))]',
-        '[padding-left:env(safe-area-inset-left)]',
-        '[padding-right:env(safe-area-inset-right)]',
-        'shadow-[0_-1px_0_var(--color-overlay-1),0_-4px_16px_var(--color-shade-6)]',
+        'bg-bg-primary border-t border-border',
+        // 64px with its hairline, above the home indicator.
+        'min-h-[calc(64px+env(safe-area-inset-bottom,0px))]',
+        'pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]',
         // Held sideways: a rail down the right edge. The bar follows main in the DOM, so keyboard order stays visual order,
-        // and SOS keeps its bottom-right corner. The home-indicator inset yields where the 276px of buttons need the height.
-        'rail:fixed rail:inset-y-0 rail:right-0 rail:w-(--nav-rail-w) rail:flex-col rail:items-stretch rail:border-t-0 rail:border-l',
-        'rail:p-0 rail:pr-[env(safe-area-inset-right)] rail:pb-[min(env(safe-area-inset-bottom),100dvh-276px)]',
+        // and SOS keeps its bottom-right corner. The home-indicator inset yields where the 280px of buttons need the height.
+        'rail:fixed rail:inset-y-0 rail:right-0 rail:w-(--nav-rail-w) rail:min-h-0 rail:flex-col rail:items-stretch rail:border-t-0 rail:border-l',
+        'rail:pl-0 rail:pr-[env(safe-area-inset-right)] rail:pb-[min(env(safe-area-inset-bottom),100dvh-280px)]',
         'print:hidden',
         // Pixel spacing here and capped text below, as in a native tab bar, so a large browser font cuts no label.
         '[--spacing:4px]',
       )}
       data-bottom-nav
     >
-      <nav className="flex justify-around flex-1 min-w-0 max-md:gap-0.5 rail:flex-col rail:gap-0 [--font-size-10:min(0.625rem,12px)] [--font-size-12:min(0.75rem,12px)]" aria-label="Primary">
+      <nav className="flex justify-around self-stretch flex-1 min-w-0 max-md:gap-0.5 rail:flex-col rail:gap-0 [--font-size-10:min(0.625rem,12px)] [--font-size-12:min(0.75rem,12px)]" aria-label="Primary">
         {APP_SECTIONS.map((section) => {
           const href = section.key === 'lineup' ? lineupHref : SECTION_HREF[section.key];
           const isGuestTab = section.key === 'more' && !user;
@@ -102,8 +100,8 @@ export default function BottomNav() {
             <span
               className={cn(
                 'max-w-full overflow-hidden text-ellipsis whitespace-nowrap',
-                'max-[359px]:hidden',
-                'short:hidden',
+                // Narrow phones and phones held sideways show the signs only; the link keeps its aria-label.
+                'max-[359px]:hidden short:hidden',
                 badged && 'order-2',
               )}
             >
@@ -118,16 +116,11 @@ export default function BottomNav() {
               aria-current={current === section.key ? 'page' : undefined}
               aria-label={badged ? crewTabName(label, badge.label) : label}
               className={cn(
-                'flex flex-col items-center gap-1 px-3 py-2',
-                'bg-transparent text-text-muted type-micro normal-case tracking-normal no-underline',
-                'rounded-sm min-h-11 min-w-0 flex-1 overflow-hidden',
-                // Short landscape phones: icons only (the link keeps its aria-label) to give the page the height.
-                'short:justify-center short:py-1',
+                'flex flex-col items-center justify-center gap-1 px-0.5 min-[481px]:px-3',
+                'bg-transparent text-text-secondary type-micro normal-case tracking-normal no-underline',
+                'min-h-11 min-w-0 flex-1 overflow-hidden focus-visible:-outline-offset-2',
                 'transition-[scale] duration-(--duration-fast) motion-reduce:!transition-none ease-(--ease-out) press-scale',
-                '[&_svg]:size-5 md:[&_svg]:size-6',
-                'max-[480px]:px-[2px] max-[480px]:py-1.5 max-[480px]:gap-1',
-                'max-[375px]:min-h-11 max-[375px]:px-1 max-[375px]:py-[5px]',
-                'max-[359px]:justify-center max-[359px]:px-0 max-[359px]:py-1.5',
+                '[&_svg]:size-5.5',
                 lit && 'text-accent-aqua',
               )}
               onClick={(e) => {
@@ -145,9 +138,9 @@ export default function BottomNav() {
                   <span className="relative inline-flex order-1">
                     {icon}
                     {badge.label === '' ? (
-                      <span aria-hidden="true" className="absolute -top-1 -right-2 w-1.5 h-1.5 rounded-full bg-accent-aqua" />
+                      <span aria-hidden="true" className="absolute -top-1 -right-2 size-2 rounded-full bg-accent-aqua" />
                     ) : (
-                      <CountBadge tone="solid" aria-hidden="true" className="absolute -top-0.5 left-full -ml-1.5 ring-2 ring-[var(--color-bg-primary)]">
+                      <CountBadge aria-hidden="true" className="absolute -top-1.5 left-full -ml-1.5 ring-2 ring-[var(--color-bg-primary)]">
                         {badge.label}
                       </CountBadge>
                     )}
@@ -163,8 +156,8 @@ export default function BottomNav() {
           );
         })}
       </nav>
-      {/* SosDock puts the SOS button here below lg. The negative margin lets it use the bar's own padding, so the bar keeps its height. */}
-      <div id="sos-slot-bar" className="shrink-0 px-2 -my-1.5 rail:px-1 rail:my-0 rail:self-center [--font-size-14:min(0.875rem,14px)] empty:hidden" />
+      {/* SosDock puts the SOS button here below lg. The button is 56px, so the bar keeps its height. */}
+      <div id="sos-slot-bar" className="shrink-0 px-2 rail:px-1 rail:pb-1 rail:self-center [--font-size-14:min(0.875rem,14px)] empty:hidden" />
     </div>
   );
 }

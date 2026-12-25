@@ -64,7 +64,8 @@ describe('sendPublishDecisionEmail', () => {
   test('an approval says the festival is live and has no note', async () => {
     const { message } = await run({ decision: 'approved' });
     assert.equal(message.subject, 'Fest Subject is live on Festie');
-    assert.match(message.text, /it is live/);
+    assert.match(message.text, /^Fest Subject is live\.\n/);
+    assert.match(message.html, /<h1 [^>]*>Fest Subject is live<\/h1>/);
     assert.doesNotMatch(message.text, /asked for changes/);
   });
 });
@@ -108,7 +109,8 @@ describe('sendOrganizationStatusEmail', () => {
   test('activating says the organization is active again, with no reason', async () => {
     const { message } = await run({ status: 'active', reason: 'ignored' });
     assert.equal(message.subject, 'Your Festie organization is active again');
-    assert.match(message.text, /Venue X is active again on Festie/);
+    assert.match(message.text, /^Venue X is active again\.\n/);
+    assert.match(message.html, /<h1 [^>]*>Venue X is active again<\/h1>/);
     assert.doesNotMatch(message.text, /Reason:|support@festie\.us/);
   });
 });

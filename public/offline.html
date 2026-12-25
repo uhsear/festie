@@ -1,19 +1,77 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="/favicon-daylight.svg" type="image/svg+xml" media="(prefers-color-scheme: light)">
-<link rel="icon" href="/favicon.ico" sizes="48x48">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f4f4f7" media="(prefers-color-scheme: light)">
-<meta name="robots" content="noindex">
-<title>Offline · Festie</title>
-<link rel="manifest" href="/manifest.webmanifest">
-<!-- page-theme:begin -->
-<script>try {
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Offline · Festie</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/favicon-daylight.svg" type="image/svg+xml" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f4f7" media="(prefers-color-scheme: light)">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <style>:root { color-scheme: dark light; --ds-bg: #0a0a0a; --ds-card: #1a1a1a; --ds-border: rgba(255, 255, 255, 0.06); --ds-edge: rgba(255, 255, 255, 0.1); --ds-quiet: rgba(255, 255, 255, 0.1); --ds-text: #eaeaf2; --ds-text-secondary: #9999bb; --ds-text-muted: #8787a8; --ds-name-flag: #00e8d0; --ds-danger: #f87171; --ds-accent: #00e8d0; --ds-accent-hover: #00cfba; --ds-accent-ink: #0a0a0a; }
+@media (prefers-color-scheme: light) { :root { --ds-bg: #f4f4f7; --ds-card: #ffffff; --ds-border: rgba(0, 0, 0, 0.12); --ds-edge: rgba(0, 0, 0, 0.12); --ds-quiet: rgba(0, 0, 0, 0.1); --ds-text: #0b0b12; --ds-text-secondary: #2e2e44; --ds-text-muted: #45455c; --ds-name-flag: #0b0b12; --ds-danger: #a3001f; --ds-accent: #00594f; --ds-accent-hover: #004a41; --ds-accent-ink: #ffffff; } }
+:root[data-theme="stage"] { color-scheme: dark; --ds-bg: #0a0a0a; --ds-card: #1a1a1a; --ds-border: rgba(255, 255, 255, 0.06); --ds-edge: rgba(255, 255, 255, 0.1); --ds-quiet: rgba(255, 255, 255, 0.1); --ds-text: #eaeaf2; --ds-text-secondary: #9999bb; --ds-text-muted: #8787a8; --ds-name-flag: #00e8d0; --ds-danger: #f87171; --ds-accent: #00e8d0; --ds-accent-hover: #00cfba; --ds-accent-ink: #0a0a0a; }
+:root[data-theme="daylight"] { color-scheme: light; --ds-bg: #f4f4f7; --ds-card: #ffffff; --ds-border: rgba(0, 0, 0, 0.12); --ds-edge: rgba(0, 0, 0, 0.12); --ds-quiet: rgba(0, 0, 0, 0.1); --ds-text: #0b0b12; --ds-text-secondary: #2e2e44; --ds-text-muted: #45455c; --ds-name-flag: #0b0b12; --ds-danger: #a3001f; --ds-accent: #00594f; --ds-accent-hover: #004a41; --ds-accent-ink: #ffffff; }
+@font-face { font-family: 'Clash Display'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/clash-display/clash-display-700.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('/fonts/space-grotesk/space-grotesk-vietnamese.woff2') format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('/fonts/space-grotesk/space-grotesk-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('/fonts/space-grotesk/space-grotesk-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Space Grotesk Fallback'; src: local('Arial'); size-adjust: 104%; ascent-override: 92%; descent-override: 25%; line-gap-override: 0%; font-display: swap; }
+@font-face { font-family: 'Clash Display Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'); font-weight: 700; size-adjust: 108.4%; ascent-override: 89%; descent-override: 24%; line-gap-override: 0%; font-display: swap; }
+@font-face { font-family: 'Space Grotesk Fallback Roboto'; src: local('Roboto'); size-adjust: 107%; ascent-override: 92%; descent-override: 27.3%; line-gap-override: 0%; font-display: swap; }
+@font-face { font-family: 'Clash Display Fallback Roboto'; src: local('Roboto'); font-weight: 700; size-adjust: 113.8%; ascent-override: 78%; descent-override: 22%; line-gap-override: 0%; font-display: swap; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ds-bg); color: var(--ds-text); font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', system-ui, sans-serif; line-height: 1.5; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+h1, h2, h3, h4, h5, h6 { font-weight: 600; line-height: 1.2; text-wrap: balance; }
+h1 { font-family: 'Clash Display', 'Clash Display Fallback', 'Clash Display Fallback Roboto', sans-serif; font-weight: 700; letter-spacing: -0.02em; word-spacing: 0.1em; }
+p, li { text-wrap: pretty; }
+time, .ds-time { font-variant-numeric: tabular-nums; }
+.ds-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; min-height: 52px; padding: 8px 18px; border: 0; border-radius: 999px; background: var(--ds-accent); color: var(--ds-accent-ink); font-family: inherit; font-size: min(1rem, 20.8px); font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms cubic-bezier(0.16, 1, 0.3, 1), scale 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+@media (hover: hover) { .ds-cta:hover { background: var(--ds-accent-hover); } }
+.ds-cta:active { scale: 0.96; }
+.ds-cta:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .ds-cta:active { scale: 1; } }
+.ds-cta-outline { background: transparent; color: var(--ds-text); border: 1px solid; border-color: color-mix(in srgb, var(--ds-accent) 70%, transparent); font-weight: 600; }
+@media (hover: hover) { .ds-cta-outline:hover { background: transparent; border-color: var(--ds-accent); } }
+.ds-links { display: flex; flex-wrap: wrap; gap: 0 6px; margin-inline: -3px; }
+.ds-links a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 3px; color: var(--ds-text-secondary); font-size: 0.875rem; text-decoration: none; }
+.ds-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ds-links a:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+.ds-lockup { display: inline-flex; align-items: center; max-width: 100%; color: var(--ds-text); text-decoration: none; }
+.ds-lockup:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+.ds-lockup svg.ds-brand-mark, svg.ds-brand-mark { width: 2rem; height: 2rem; }
+.ds-lockup svg.ds-brand-name { width: 10.8rem; max-width: calc(100% + 0.8rem); height: auto; aspect-ratio: 541.3 / 143; margin-inline: -0.4rem; }
+.ds-lockup svg.ds-brand-display { width: 14rem; max-width: calc(100% + 1.05rem); height: auto; aspect-ratio: 532.7 / 195.5; margin-inline: -0.525rem; }
+.ds-lockup svg.ds-brand-mark { margin-left: -0.25rem; }
+.ds-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; min-height: 60px; }
+.ds-head .ds-lockup { min-height: 44px; }
+.ds-head svg.ds-brand-name { width: 5.915rem; max-width: none; margin-inline: -0.3125rem; }
+@media (min-width: 1024px) { .ds-head { min-height: 72px; } .ds-head svg.ds-brand-name { width: 6.625rem; } }
+@media (hover: hover) and (pointer: fine) { .ds-head .ds-open-app { display: none; } }
+.ds-picture { display: block; width: 160px; height: 112px; }
+@media (max-height: 700px) { .ds-picture { width: 96px; height: 67px; } }
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding: 0 max(16px, calc(50% - 22rem)) 16px; }
+main { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px 8px; text-align: center; }
+.ds-picture { margin-bottom: 8px; }
+h1 { max-width: 100%; margin: 0; font-size: min(2rem, 41.6px); line-height: 1.15; letter-spacing: 0; overflow-wrap: anywhere; }
+p { max-width: min(100%, 32ch); margin: 0; color: var(--ds-text-secondary); line-height: 1.45; overflow-wrap: anywhere; }
+.actions { display: grid; gap: 8px; max-width: 100%; margin-top: 8px; }
+.actions form { display: contents; }
+.help { margin-top: 16px; font-size: 0.875rem; }
+.help a { padding-block: 0.75rem; color: var(--ds-text); text-decoration-color: var(--ds-accent); text-underline-offset: 3px; }
+.help a:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+footer { padding-top: 32px; }
+@media (min-width: 700px) { body { padding-inline: max(24px,calc(50% - 22rem)); } .actions { grid-auto-flow: column; grid-auto-columns: minmax(0, auto); } }
+:root { --ds-warning: #ffb020; }
+@media (prefers-color-scheme: light) { :root { --ds-warning: #6b4100; } }
+:root[data-theme="stage"] { --ds-warning: #ffb020; }
+:root[data-theme="daylight"] { --ds-warning: #6b4100; }
+  </style>
+  <script>try {
   var t = JSON.parse(localStorage.getItem('festie-ui-theme-v1') || 'null');
   var s = t && t.state;
   if (s && s.followSystemTheme === false && (s.theme === 'stage' || s.theme === 'daylight')) {
@@ -32,59 +90,15 @@ if (document.fonts) {
     });
   });
 }</script>
-<!-- page-theme:end -->
-<style>
-/* design-css:begin */
-:root { color-scheme: dark light; --ds-bg: #0a0a0a; --ds-card: #1a1a1a; --ds-border: rgba(255, 255, 255, 0.06); --ds-text: #eaeaf2; --ds-text-secondary: #9999bb; --ds-text-muted: #8787a8; --ds-name-flag: #00e8d0; --ds-danger: #f87171; --ds-accent: #00e8d0; --ds-accent-ink: #0a0a0a; }
-@media (prefers-color-scheme: light) { :root { --ds-bg: #f4f4f7; --ds-card: #ffffff; --ds-border: rgba(0, 0, 0, 0.12); --ds-text: #0b0b12; --ds-text-secondary: #2e2e44; --ds-text-muted: #45455c; --ds-name-flag: #0b0b12; --ds-danger: #a3001f; --ds-accent: #00594f; --ds-accent-ink: #ffffff; } }
-:root[data-theme="stage"] { color-scheme: dark; --ds-bg: #0a0a0a; --ds-card: #1a1a1a; --ds-border: rgba(255, 255, 255, 0.06); --ds-text: #eaeaf2; --ds-text-secondary: #9999bb; --ds-text-muted: #8787a8; --ds-name-flag: #00e8d0; --ds-danger: #f87171; --ds-accent: #00e8d0; --ds-accent-ink: #0a0a0a; }
-:root[data-theme="daylight"] { color-scheme: light; --ds-bg: #f4f4f7; --ds-card: #ffffff; --ds-border: rgba(0, 0, 0, 0.12); --ds-text: #0b0b12; --ds-text-secondary: #2e2e44; --ds-text-muted: #45455c; --ds-name-flag: #0b0b12; --ds-danger: #a3001f; --ds-accent: #00594f; --ds-accent-ink: #ffffff; }
-@font-face { font-family: 'Clash Display'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/clash-display/clash-display-700.woff2') format('woff2'); }
-@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('/fonts/space-grotesk/space-grotesk-vietnamese.woff2') format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
-@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('/fonts/space-grotesk/space-grotesk-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('/fonts/space-grotesk/space-grotesk-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: 'Space Grotesk Fallback'; src: local('Arial'); size-adjust: 104%; ascent-override: 92%; descent-override: 25%; line-gap-override: 0%; font-display: swap; }
-@font-face { font-family: 'Clash Display Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'); font-weight: 700; size-adjust: 108.4%; ascent-override: 89%; descent-override: 24%; line-gap-override: 0%; font-display: swap; }
-@font-face { font-family: 'Space Grotesk Fallback Roboto'; src: local('Roboto'); size-adjust: 107%; ascent-override: 92%; descent-override: 27.3%; line-gap-override: 0%; font-display: swap; }
-@font-face { font-family: 'Clash Display Fallback Roboto'; src: local('Roboto'); font-weight: 700; size-adjust: 113.8%; ascent-override: 78%; descent-override: 22%; line-gap-override: 0%; font-display: swap; }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--ds-bg); color: var(--ds-text); font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', system-ui, sans-serif; line-height: 1.5; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-h1, h2, h3, h4, h5, h6 { font-weight: 600; line-height: 1.2; text-wrap: balance; }
-h1 { font-family: 'Clash Display', 'Clash Display Fallback', 'Clash Display Fallback Roboto', sans-serif; font-weight: 700; letter-spacing: -0.02em; word-spacing: 0.1em; }
-p, li { text-wrap: pretty; }
-time, .ds-time { font-variant-numeric: tabular-nums; }
-.ds-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 24px; border-radius: 999px; background: var(--ds-accent); color: var(--ds-accent-ink); font-family: inherit; font-size: 1rem; font-weight: 600; text-decoration: none; }
-.ds-cta:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 3px; }
-:root { --ds-warning: #ffb020; }
-@media (prefers-color-scheme: light) { :root { --ds-warning: #6b4100; } }
-:root[data-theme="stage"] { --ds-warning: #ffb020; }
-:root[data-theme="daylight"] { --ds-warning: #6b4100; }
-.ds-picture { display: block; width: 160px; height: 112px; }
-@media (max-height: 700px) { .ds-picture { width: 96px; height: 67px; } }
-/* design-css:end */
-body{display:flex;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;padding:1.5rem}
-main{max-width:420px;width:100%;text-align:center;background:var(--ds-card);border:1px solid var(--ds-border);border-radius:16px;padding:2rem 1.5rem}
-.art .ds-picture{margin:0 auto 1rem}
-h1{font-size:1.5rem;line-height:1.15;margin:0 0 .75rem}
-p{color:var(--ds-text-secondary);margin:0 0 1.5rem;font-size:.95rem}
-.ds-cta{min-width:120px;transition:transform .15s ease,opacity .15s ease}
-.ds-cta:hover{opacity:.9}
-.ds-cta:active{transform:scale(.97)}
-@media(prefers-reduced-motion:reduce){.ds-cta{transition:none}}
-</style>
 </head>
 <body>
-<main>
-<div class="art">
-<!-- design-picture:begin -->
-<svg class="ds-picture" aria-hidden="true" viewBox="0 0 160 112"><path fill="var(--ds-text)" fill-opacity="0.3" d="M18.9 82L31.6 82C33.2 82 34.4 83.3 34.2 84.9L32.4 101.7C32.3 103 31.2 104 29.9 104L17.1 104C15.5 104 14.3 102.7 14.5 101.1L16.3 84.3C16.4 83 17.5 82 18.9 82ZM47 62L59.7 62C61.3 62 62.5 63.3 62.3 64.9L58.4 101.7C58.3 103 57.2 104 55.9 104L43.1 104C41.5 104 40.3 102.7 40.5 101.1L44.4 64.3C44.5 63 45.6 62 47 62ZM75.1 42L87.8 42C89.4 42 90.6 43.3 90.4 44.9L84.4 101.7C84.3 103 83.2 104 81.9 104L69.1 104C67.5 104 66.3 102.7 66.5 101.1L72.5 44.3C72.6 43 73.7 42 75.1 42Z"/><path fill="var(--ds-warning)" d="M109 4L116.8 4C118.4 4 119.6 5.3 119.4 6.9L119 10.6C118.9 11.9 119.8 13.2 121.2 13.4C133.7 16.1 142.6 24.9 141.8 40C141.5 52.8 145.8 60.6 144.7 78.7C144.6 80.9 141.8 82 140.2 80.6C133 75.6 126 75.4 118.1 66.1C116.7 64 113.3 64.9 113 67.4L109.4 101.7C109.3 103 108.2 104 106.9 104L99.1 104C97.5 104 96.3 102.7 96.5 101.1L106.5 6.3C106.6 5 107.7 4 109 4Z"/></svg>
-<!-- design-picture:end -->
-</div>
-<h1>You're offline</h1>
-<p>We couldn't reach Festie. When you're back online, choose Retry to load this page again.</p>
-<!-- A plain link: the CSP (script-src-attr none) blocks an inline onclick handler.
-     An empty href reloads the current URL: the service worker serves this page in place of the page the visitor wanted, so Retry retries that page. -->
-<a class="ds-cta" href="">Retry</a>
-</main>
+  <header class="ds-head"><a class="ds-lockup" href="/"><svg class="ds-brand ds-brand-name" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Festie" viewBox="0 0 541.3 143.0"><path fill="var(--ds-name-flag)" d="M33.77 21.5L55.77 21.5C56.37 21.5 56.8 22 56.73 22.57L56.2 26.73C56.13 27.17 56.57 27.53 57 27.37C63.6 24.8 67.7 24.13 74.23 24.13C83.43 24.13 88.13 30.37 97.33 30.37C102.5 30.37 106.17 27.4 111.4 24C112.1 23.57 113 24.17 112.87 24.97L110.13 45.93C110.13 46.2 109.97 46.47 109.7 46.63C102.93 50.77 98.7 53.8 92.4 53.8C83.17 53.8 78.47 47.57 69.27 47.57C63.3 47.57 59.53 48.57 53.33 51.03C53.13 51.13 53 51.3 52.97 51.53L51.67 61.63C51.57 62.1 52.03 62.43 52.47 62.27C57.73 60.2 61.13 59.07 66.33 59.07C76.67 59.07 82.33 64 92.37 64.3C92.93 64.33 93.33 64.8 93.27 65.37L90.63 85.43C90.6 85.93 90.17 86.33 89.67 86.33C79 86.07 73 81.07 62.03 81.07C57.17 81.07 54.03 82.5 48.97 84.53C48.77 84.6 48.63 84.8 48.6 85.03L43.97 120.67C43.93 121.13 43.53 121.5 43 121.5L21.03 121.5C20.47 121.5 20 121 20.07 120.43L32.83 22.33C32.9 21.87 33.3 21.5 33.77 21.5Z"/><path fill="var(--ds-text)" d="M191.3 121.5L194.57 96.27L139.9 96.27L141.53 83.73L194.17 83.73L197.43 58.67L144.8 58.67L146.33 46.73L201 46.73L204.3 21.5L124.37 21.5L111.37 121.5ZM244.87 123C275.23 123 289.03 107.77 291.27 90.6C292.93 77.77 288.63 65.23 267.1 61.63L239.47 57.03C234.73 56.27 233.33 54.8 233.73 51.63C234.3 47.33 237.37 45.37 250.27 45.37C267.2 45.37 269.7 47.77 268.77 54.93L268.47 57.17L293.73 57.17L293.83 56.27C296.77 33.9 284.87 20 256.23 20C223.73 20 210.4 36.73 208.33 52.7C206.23 68.8 213.4 78.8 229.87 81.37L257.53 85.53C264.8 86.57 266.33 88.07 265.87 91.63C265.3 96.13 263.5 97.47 248.2 97.47C231.27 97.47 229.33 95.67 230.23 88.97L230.63 85.83L205.37 85.83L205.27 86.73C201.97 112.1 217.33 123 244.87 123ZM351.37 121.5L361.1 46.73L392.8 46.73L396.07 21.5L307.27 21.5L304 46.73L335.83 46.73L326.1 121.5ZM417.37 121.5L430.37 21.5L405.1 21.5L392.1 121.5ZM508.33 121.5L511.63 96.27L456.97 96.27L458.6 83.73L511.23 83.73L514.5 58.67L461.83 58.67L463.4 46.73L518.07 46.73L521.33 21.5L441.43 21.5L428.43 121.5Z"/></svg></a></header>
+  <main>
+    <svg class="ds-picture" aria-hidden="true" viewBox="0 0 160 112"><path fill="var(--ds-text)" fill-opacity="0.3" d="M18.9 82L31.6 82C33.2 82 34.4 83.3 34.2 84.9L32.4 101.7C32.3 103 31.2 104 29.9 104L17.1 104C15.5 104 14.3 102.7 14.5 101.1L16.3 84.3C16.4 83 17.5 82 18.9 82ZM47 62L59.7 62C61.3 62 62.5 63.3 62.3 64.9L58.4 101.7C58.3 103 57.2 104 55.9 104L43.1 104C41.5 104 40.3 102.7 40.5 101.1L44.4 64.3C44.5 63 45.6 62 47 62ZM75.1 42L87.8 42C89.4 42 90.6 43.3 90.4 44.9L84.4 101.7C84.3 103 83.2 104 81.9 104L69.1 104C67.5 104 66.3 102.7 66.5 101.1L72.5 44.3C72.6 43 73.7 42 75.1 42Z"/><path fill="var(--ds-warning)" d="M109 4L116.8 4C118.4 4 119.6 5.3 119.4 6.9L119 10.6C118.9 11.9 119.8 13.2 121.2 13.4C133.7 16.1 142.6 24.9 141.8 40C141.5 52.8 145.8 60.6 144.7 78.7C144.6 80.9 141.8 82 140.2 80.6C133 75.6 126 75.4 118.1 66.1C116.7 64 113.3 64.9 113 67.4L109.4 101.7C109.3 103 108.2 104 106.9 104L99.1 104C97.5 104 96.3 102.7 96.5 101.1L106.5 6.3C106.6 5 107.7 4 109 4Z"/></svg>
+    <h1>You're offline</h1>
+    <p>We couldn&#39;t reach Festie. Try again when you have signal.</p>
+    <div class="actions"><a class="ds-cta" href="">Try again</a></div>
+  </main>
+  <footer><nav class="ds-links" aria-label="Legal and help"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="/dmca.html">DMCA</a><a href="/security-whitepaper.html">Security</a></nav></footer>
 </body>
 </html>

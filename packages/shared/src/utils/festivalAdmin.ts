@@ -1,8 +1,10 @@
+import { FESTIVAL_STATE_WORDS } from '../constants/organizerCopy';
 import { festivalStartMinutes, startsAfterMidnight } from './setStatus';
 import { timeAgo } from './timeAgo';
-import { formatTime, pluralize } from './format';
+import { formatTime, localDateWithYear, pluralize } from './format';
 import { lineupEntryKey } from './lineupCover';
 import { joinArtistNames } from './setArtists';
+import type { FestivalMapConfig } from '../types/domain';
 
 // FestivalIssueTarget, FestivalIssue and ChecklistItem mirror lib/helpers/validation.ts (server).
 export interface FestivalIssueTarget {
@@ -269,6 +271,22 @@ export function countFestivalChanges(
  * the member what to look at before they make their change again.
  */
 export function describeVersionDifferences(theirs: EditableFestival, mine: EditableFestival): string[] {
+  const { lines, items } = versionDifferences(theirs, mine);
+  const more = items.length - MAX_ITEM_DIFFERENCES;
+  return [...lines, ...items.slice(0, MAX_ITEM_DIFFERENCES), ...(more > 0 ? [`And ${pluralize(more, 'more difference')}.`] : [])];
+}
+
+/**
+ * Every value behind describeVersionDifferences, also those its short list leaves out. Another key means that something
+ * changed since the list was shown.
+ */
+export function versionDifferenceKey(theirs: EditableFestival, mine: EditableFestival): string {
+  const { lines, items } = versionDifferences(theirs, mine);
+  const names = [theirs, mine].map((f) => lineupSignature(f.lineup));
+  return JSON.stringify([lines, items, names[0] === names[1] ? [] : names]);
+}
+
+function versionDifferences(theirs: EditableFestival, mine: EditableFestival): { lines: string[]; items: string[] } {
   const lines: string[] = [];
   const field = (label: string, a?: string | null, b?: string | null) => {
     if (norm(a) !== norm(b)) lines.push(`${label}: theirs "${norm(a)}", yours "${norm(b)}".`);
@@ -290,9 +308,7 @@ export function describeVersionDifferences(theirs: EditableFestival, mine: Edita
     lines.push('The announced names differ.');
   }
 
-  const items = describeItemDifferences(theirs, mine);
-  const more = items.length - MAX_ITEM_DIFFERENCES;
-  return [...lines, ...items.slice(0, MAX_ITEM_DIFFERENCES), ...(more > 0 ? [`And ${pluralize(more, 'more difference')}.`] : [])];
+  return { lines, items: describeItemDifferences(theirs, mine) };
 }
 
 /** JSON with the keys of each object in one order: the server's jsonb columns return them in another order than they were sent. */
@@ -303,6 +319,38 @@ const orderedJson = (value: unknown) =>
 
 /** Two values that a save would store alike: null, undefined and '' are one value, and key order does not count. */
 export const sameValue = (a: unknown, b: unknown) => orderedJson(a) === orderedJson(b);
+
+interface MapFormLike {
+  stages: readonly { id: string; latitude?: number | null; longitude?: number | null }[];
+  mapConfig: FestivalMapConfig | null;
+  venue: { latitude: number; longitude: number } | null;
+}
+
+/**
+ * How many things differ between two states of a map editor: each stage with another spot, each zone and place, the
+ * venue, the site plan, the offline map file and its credit. The names and colours of stages belong to the festival form.
+ */
+export function countMapChanges(before: MapFormLike, after: MapFormLike): number {
+  const differing = <T,>(a: ReadonlyMap<string, T>, b: ReadonlyMap<string, T>) =>
+    [...new Set([...a.keys(), ...b.keys()])].filter((key) => !sameValue(a.get(key), b.get(key))).length;
+  const spots = (form: MapFormLike) => new Map(form.stages.map((s) => [s.id, [s.latitude ?? null, s.longitude ?? null]]));
+  // A zone from an older import can lack an id. Its content is its key then.
+  const features = (list: readonly { properties?: { id?: unknown } }[] = []) =>
+    new Map(list.map((f) => [typeof f.properties?.id === 'string' ? f.properties.id : orderedJson(f), f]));
+  const [a, b] = [before.mapConfig, after.mapConfig];
+  const singles: [unknown, unknown][] = [
+    [before.venue, after.venue],
+    [a?.siteplan, b?.siteplan],
+    [a?.offlineBasemap?.pmtilesUrl, b?.offlineBasemap?.pmtilesUrl],
+    [a?.offlineBasemap?.attribution, b?.offlineBasemap?.attribution],
+  ];
+  return (
+    differing(spots(before), spots(after)) +
+    differing(features(a?.zones?.features), features(b?.zones?.features)) +
+    differing(features(a?.amenities?.features), features(b?.amenities?.features)) +
+    singles.filter(([x, y]) => !sameValue(x, y)).length
+  );
+}
 
 type Row = { id: string };
 type EditableDay = NonNullable<EditableFestival['days']>[number];
@@ -424,8 +472,9 @@ function applyEdits(base: EditableFestival, mine: EditableFestival, theirs: Edit
 /**
  * Three-way merge of a festival form: `theirs` (saved now) with only what `mine` changed since `base` (what the form
  * was loaded from). `conflicts` has one line per value that both sides changed; there `mine` wins, so ask first.
+ * `clashKey` stands for those values (see versionDifferenceKey).
  */
-export function mergeFestivalEdits<T extends EditableFestival>(base: T, mine: T, theirs: T): { form: T; conflicts: string[] } {
+export function mergeFestivalEdits<T extends EditableFestival>(base: T, mine: T, theirs: T): { form: T; conflicts: string[]; clashKey: string } {
   // A new separator rewrites the joined name of every B2B set. Under one separator those names are no edit.
   const separators = new Set([base, mine, theirs].map((f) => norm(f.b2bSeparator)));
   const separator = norm(base.b2bSeparator) === norm(mine.b2bSeparator) ? theirs.b2bSeparator : mine.b2bSeparator;
@@ -470,7 +519,9 @@ export function mergeFestivalEdits<T extends EditableFestival>(base: T, mine: T,
   // The two merges differ only where both sides changed one value.
   const byId = (x: { id?: string }, y: { id?: string }) => norm(x.id).localeCompare(norm(y.id));
   const ordered = (f: EditableFestival) => ({ ...f, days: [...(f.days ?? [])].sort(byId), ...(f.lineup && { lineup: [...f.lineup].sort(byId) }) });
-  const conflicts = describeVersionDifferences(ordered(applyEdits(b, t, m)), ordered(merged));
+  const [theirsWin, mineWins] = [ordered(applyEdits(b, t, m)), ordered(merged)];
+  const conflicts = describeVersionDifferences(theirsWin, mineWins);
+  const clashKey = versionDifferenceKey(theirsWin, mineWins);
 
   // The result goes into a form that holds their day ids.
   const theirDayIds = new Map(theirDays.map((d, i) => [d.id, theirs.days?.[i]?.id ?? d.id]));
@@ -484,7 +535,7 @@ export function mergeFestivalEdits<T extends EditableFestival>(base: T, mine: T,
     const { id: _id, ...entry } = e;
     return entry;
   });
-  return { form: { ...merged, days, ...(lineup && { lineup }) } as T, conflicts };
+  return { form: { ...merged, days, ...(lineup && { lineup }) } as T, conflicts, clashKey };
 }
 
 const MAX_ITEM_DIFFERENCES = 5;
@@ -509,7 +560,7 @@ function describeItemDifferences(theirs: EditableFestival, mine: EditableFestiva
   for (const s of mine.stages ?? []) {
     const old = theirStages.get(s.id);
     if (!old) onlyIn(sameStageCount, `Stage "${norm(s.name)}"`, 'your');
-    else compare(`Stage "${norm(old.name)}"`, [['name', old.name, s.name], ['colour', old.color, s.color]]);
+    else compare(`Stage "${norm(old.name)}"`, [['name', old.name, s.name], ['color', old.color, s.color]]);
     theirStages.delete(s.id);
   }
   for (const s of theirStages.values()) onlyIn(sameStageCount, `Stage "${norm(s.name)}"`, 'their');
@@ -560,11 +611,12 @@ export function festivalStatusLine(
   let edited = '';
   const ms = f.updatedAt ? Date.parse(f.updatedAt) : NaN;
   if (!Number.isNaN(ms)) {
+    // Relative words only for the last day, then the date.
     // timeAgo reads Date.now(); shift the stamp so a caller-supplied `now` gives the same age.
-    const ago = timeAgo(ms + (Date.now() - now));
+    const ago = now - ms < 86_400_000 ? timeAgo(ms + (Date.now() - now)) : localDateWithYear(f.updatedAt!, new Date(now));
     edited = f.updatedByUsername ? `Edited ${ago} by ${f.updatedByUsername}` : `Edited ${ago}`;
   }
-  return { state: published ? 'published' : 'draft', chip: published ? 'Published' : 'Draft', edited };
+  return { state: published ? 'published' : 'draft', chip: published ? FESTIVAL_STATE_WORDS.upcoming : FESTIVAL_STATE_WORDS.draft, edited };
 }
 
 /** The limit of a soft delete, for every delete dialog. The 90 days are in retention_cleanup() (migrations). */

@@ -1,7 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-// The picks sign (CONCEPT_ICON.picks), imported alone so this card does not load every concept icon.
-import { ListChecks } from 'lucide-react';
 import { useCrewHub } from '@festie/shared/hooks';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { artistDisplayName, crewPickCountLabel, CREW_TOP_PICKS_TITLE, type CrewMixEntry } from '@festie/shared/utils';
@@ -10,6 +8,8 @@ import type { FestivalSet } from '@festie/shared/types';
 import { useNow } from '../../hooks/useSetStatus';
 import ArtistName from '../features/ArtistName';
 import { Card } from '../ui/Card';
+// The picks sign (CONCEPT_ICON.picks), imported alone so this card does not load every concept icon.
+import FestieIcon from '../ui/FestieIcon';
 
 // Same outlined pill as the secondary Button, so a link and a button in a plan card read alike.
 export const PILL_LINK =
@@ -71,7 +71,7 @@ export default function CrewTopPicksCard({
   return (
     <Card padding="md">
       <Card.Header className={CARD_HEADER}>
-        <ListChecks className={CARD_ICON} aria-hidden="true" />
+        <FestieIcon name="picks" className={CARD_ICON} />
         <Heading className={CARD_TITLE}>{CREW_TOP_PICKS_TITLE}</Heading>
       </Card.Header>
       <Card.Body className="space-y-2">

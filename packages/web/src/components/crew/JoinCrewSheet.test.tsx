@@ -60,7 +60,7 @@ describe('JoinCrewSheet', () => {
 
   it('shows the state line and festival before the Join button', () => {
     renderSheet();
-    const state = screen.getByText('Crew of 6 · 24 spots left');
+    const state = screen.getByText('Crew of 6, room for 24 more');
     const join = screen.getByRole('button', { name: 'Join crew' });
     expect(state.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText(/EDC Orlando/)).toBeInTheDocument();

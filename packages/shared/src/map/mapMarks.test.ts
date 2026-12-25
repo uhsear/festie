@@ -61,6 +61,52 @@ describe('friends who stand near each other', () => {
   });
 });
 
+describe('a row of three to eight', () => {
+  let seed = 5;
+  const random = (reach: number) => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 2 * reach;
+
+  /** The farthest that the point of a row moves in one of 60 updates, when everybody stands still and GPS is 2 m off. */
+  const farthest = (marksOf: (at: ReturnType<typeof spot>[]) => Partial<MapMarks>) => {
+    let far = 0;
+    for (let count = 3; count <= 8; count++) {
+      for (let row = 0; row < 8; row++) {
+        const home = Array.from({ length: count }, () => [random(10), random(10)] as const);
+        let groups: Scene['groups'] = null;
+        let was: { x: number; y: number } | null = null;
+        for (let update = 0; update < 60; update++) {
+          const out = collectMarks(scene(1, marksOf(home.map(([x, y]) => spot(x + random(2), y + random(2)))), groups));
+          expect(out.draws).toHaveLength(1);
+          groups = out.groups;
+          const { x, y } = out.draws[0]!.item;
+          if (was) far = Math.max(far, Math.hypot(x - was.x, y - was.y));
+          was = { x, y };
+        }
+      }
+    }
+    return far;
+  };
+
+  // From one end of the noise to the other, on both axes.
+  const NOISE = Math.hypot(4, 4) + 0.01;
+
+  it('friends stays on the same friend while GPS is 2 m off', () => {
+    expect(farthest((at) => ({ friends: at.map((p, i) => ({ ...friend(`p${i}`, 0), ...p })) }))).toBeLessThan(NOISE);
+  });
+
+  it('calls for help stays on the same caller while GPS is 2 m off', () => {
+    expect(farthest((at) => ({ sos: at.map((p, i) => ({ id: `p${i}`, name: `p${i}`, ...p })) }))).toBeLessThan(NOISE);
+  });
+
+  it('moves to the friend in the middle when the one it stood on walks to the edge', () => {
+    const crew = (jo: number) => ({ friends: [friend('ari', 0, 6), friend('jo', jo), friend('maya', 0, -6), friend('zoe', 8)] });
+    const first = collectMarks(scene(1, crew(2)));
+    expect(first.draws[0]!.item.x).toBe(197);
+    const after = collectMarks(scene(1, crew(-24), first.groups));
+    expect(after.draws).toHaveLength(1);
+    expect(after.draws[0]!.item.x).toBe(195);
+  });
+});
+
 describe('people who call for help from one spot', () => {
   const call = (id: string, name: string, x: number, y = 0) => ({ id, name, ...spot(x, y) });
   const plate = (marks: Partial<MapMarks>) => collectMarks(scene(1, marks)).draws[0]!;

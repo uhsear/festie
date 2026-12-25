@@ -11,7 +11,17 @@ const verifyArtist = vi.fn();
 const findSpotifyCandidates = vi.fn();
 const refreshSpotifyDetails = vi.fn();
 const refreshStaleSpotifyDetails = vi.fn();
+const getArtistUse = vi.fn();
+const mergeArtists = vi.fn();
+/** What the router asks before it leaves the page. */
+let routerAsks = () => false;
 
+vi.mock('@tanstack/react-router', () => ({
+  useBlocker: (opts: { shouldBlockFn: () => boolean }) => {
+    routerAsks = opts.shouldBlockFn;
+    return { status: 'idle' };
+  },
+}));
 vi.mock('@festie/shared/services', async (orig) => ({
   ...(await orig<typeof import('@festie/shared/services')>()),
   listFestivalArtists: (...a: unknown[]) => listFestivalArtists(...a),
@@ -22,6 +32,8 @@ vi.mock('@festie/shared/services', async (orig) => ({
   findSpotifyCandidates: (...a: unknown[]) => findSpotifyCandidates(...a),
   refreshSpotifyDetails: (...a: unknown[]) => refreshSpotifyDetails(...a),
   refreshStaleSpotifyDetails: (...a: unknown[]) => refreshStaleSpotifyDetails(...a),
+  getArtistUse: (...a: unknown[]) => getArtistUse(...a),
+  mergeArtists: (...a: unknown[]) => mergeArtists(...a),
 }));
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError }) }));
 vi.mock('../../hooks/useReauthPrompt', () => ({ useReauthPrompt: () => ({ askPassword: vi.fn(), reauthDialog: null }) }));
@@ -168,7 +180,7 @@ describe('FestivalArtists', () => {
     fireEvent.change(screen.getByLabelText('Add link for Avello'), { target: { value: 'https://x.com/avello' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Avello' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'Someone changed Avello while you were editing. Here is the new version. Apply your change again.',
+      'Someone changed this artist. Your edits are still here. Save again to apply them.',
     );
     expect(screen.getByLabelText('Add link for Avello')).toBeTruthy();
     expect(screen.getByText('(NL)')).toBeTruthy();
@@ -193,6 +205,136 @@ describe('FestivalArtists', () => {
     await waitFor(() =>
       expect(updateArtist).toHaveBeenLastCalledWith('art-1', '2026-06-03T00:00:00.000Z', { name: 'AVELLO', addLink: 'https://x.com/avello' }),
     );
+  });
+
+  describe('text typed in a row', () => {
+    const V2 = '2026-06-02T00:00:00.000Z';
+    const V3 = '2026-06-03T00:00:00.000Z';
+    const name = () => screen.getByLabelText(/^Name for/);
+    const link = () => screen.getByLabelText(/^Add link for/);
+    const type = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });
+    const saveRow = () => fireEvent.click(screen.getByRole('button', { name: /^Save / }));
+    const openRow = async () => {
+      await open();
+      fireEvent.click(screen.getByRole('button', { name: /^Avello.*, edit$/ }));
+    };
+    const reload = async (list: unknown[]) => {
+      listFestivalArtists.mockResolvedValueOnce(list);
+      refreshSpotifyDetails.mockResolvedValueOnce({ updated: 0, skipped: 0, unavailable: 0, results: [] });
+      const loads = listFestivalArtists.mock.calls.length;
+      fireEvent.click(screen.getByRole('button', { name: 'Fill photos from Spotify' }));
+      await waitFor(() => expect(listFestivalArtists.mock.calls.length).toBe(loads + 1));
+      await waitFor(() => expect(screen.queryByText('Loading artists…')).toBeNull());
+    };
+
+    it('stays when it lands while a save of the row runs, and the next save sends it with the new version', async () => {
+      await openRow();
+      type(name(), 'AVELLO');
+      type(link(), 'https://x.com/avello');
+      updateArtist.mockImplementationOnce(async () => {
+        type(name(), 'AVELLO Live');
+        return { artist: artist({ name: 'AVELLO', updatedAt: V2 }), festivalsUpdated: 1 };
+      });
+      saveRow();
+      expect(await screen.findByText('Saved')).toBeTruthy();
+      expect(name()).toHaveValue('AVELLO Live');
+      expect(link()).toHaveValue('');
+      updateArtist.mockResolvedValueOnce({ artist: artist({ name: 'AVELLO Live', updatedAt: V3 }), festivalsUpdated: 1 });
+      saveRow();
+      await waitFor(() => expect(updateArtist).toHaveBeenLastCalledWith('art-1', V2, { name: 'AVELLO Live' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Save AVELLO Live' })).toBeDisabled());
+    });
+
+    it('stays when a refresh brings a newer version, and no old value goes back', async () => {
+      await openRow();
+      type(link(), 'https://x.com/avello');
+      await reload([artist({ name: 'Avello NL', updatedAt: V2 })]);
+      expect(name()).toHaveValue('Avello NL');
+      expect(link()).toHaveValue('https://x.com/avello');
+      updateArtist.mockResolvedValueOnce({ artist: artist({ name: 'Avello NL', updatedAt: V3 }), festivalsUpdated: 1 });
+      saveRow();
+      await waitFor(() => expect(updateArtist).toHaveBeenCalledWith('art-1', V2, { addLink: 'https://x.com/avello' }));
+    });
+
+    it('a list that was asked for before a save never puts the old version back', async () => {
+      await openRow();
+      updateArtist.mockResolvedValueOnce({ artist: artist({ name: 'AVELLO', updatedAt: V2 }), festivalsUpdated: 1 });
+      type(name(), 'AVELLO');
+      saveRow();
+      await screen.findByText('Saved');
+      await reload(rows());
+      expect(name()).toHaveValue('AVELLO');
+      type(link(), 'https://x.com/avello');
+      saveRow();
+      await waitFor(() => expect(updateArtist).toHaveBeenLastCalledWith('art-1', V2, { addLink: 'https://x.com/avello' }));
+    });
+
+    it('stays when the row is verified', async () => {
+      listFestivalArtists.mockResolvedValue([artist({ verified: false })]);
+      verifyArtist.mockResolvedValue(artist({ verified: true, updatedAt: V2 }));
+      await openRow();
+      type(link(), 'https://x.com/avello');
+      fireEvent.click(screen.getByRole('button', { name: 'Verify Avello' }));
+      expect(await screen.findByText('Verified')).toBeTruthy();
+      expect(link()).toHaveValue('https://x.com/avello');
+      saveRow();
+      await waitFor(() => expect(updateArtist).toHaveBeenCalledWith('art-1', V2, { addLink: 'https://x.com/avello' }));
+    });
+
+    it('a refresh that shows the save before its reply does not bring the old name back', async () => {
+      await openRow();
+      let answer: (value: unknown) => void = () => {};
+      updateArtist.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      type(name(), 'AVELLO');
+      saveRow();
+      await reload([artist({ name: 'AVELLO', updatedAt: V2 })]);
+      type(link(), 'https://x.com/avello');
+      answer({ artist: artist({ name: 'AVELLO', updatedAt: V2 }), festivalsUpdated: 1 });
+      await screen.findByText('Saved');
+      expect(name()).toHaveValue('AVELLO');
+      updateArtist.mockResolvedValueOnce({ artist: artist({ name: 'AVELLO', updatedAt: V3 }), festivalsUpdated: 1 });
+      saveRow();
+      await waitFor(() => expect(updateArtist).toHaveBeenLastCalledWith('art-1', V2, { addLink: 'https://x.com/avello' }));
+    });
+
+    it('asks before Back and before another page drop it, also when its row is closed', async () => {
+      const onClose = vi.fn();
+      render(<FestivalArtists festivalId="f1" festivalName="Fest" onClose={onClose} />);
+      fireEvent.click(await screen.findByRole('button', { name: /^Avello.*, edit$/ }));
+      expect(routerAsks()).toBe(false);
+      type(link(), 'https://x.com/avello');
+      fireEvent.click(screen.getByRole('button', { name: /^Avello.*, collapse$/ }));
+      expect(routerAsks()).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(await screen.findByText('Discard changes?')).toBeTruthy();
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('Back leaves at once when nothing is typed', async () => {
+      const onClose = vi.fn();
+      render(<FestivalArtists festivalId="f1" festivalName="Fest" onClose={onClose} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes with an artist that is merged away, so leaving does not ask about it', async () => {
+      const other = artist({ id: 'art-7', name: 'Avello', label: 'NL' });
+      searchArtists.mockResolvedValue([other]);
+      // The other artist has more appearances, so it survives and the open row goes.
+      getArtistUse.mockImplementation(async (id: string) => ({ festivals: [], counts: { sets: id === 'art-7' ? 2 : 1, lineupEntries: 0 } }));
+      mergeArtists.mockResolvedValue({ artist: other, loserId: 'art-1', counts: { festivals: 0, sets: 1, lineupEntries: 0 } });
+      await openRow();
+      type(link(), 'https://x.com/avello');
+      expect(routerAsks()).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Merge Avello into another artist' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Merge with Avello (NL)' }));
+      listFestivalArtists.mockResolvedValue([other]);
+      fireEvent.click(await screen.findByRole('button', { name: 'Merge' }));
+      expect(await screen.findByText('(NL)')).toBeTruthy();
+      expect(routerAsks()).toBe(false);
+    });
   });
 
   it('shows the server message when a save is refused', async () => {

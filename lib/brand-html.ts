@@ -9,6 +9,7 @@
 
 import { FESTIE_MARK_PATH, FESTIE_MARK_VIEWBOX, festieNameArt } from '../packages/shared/src/brand/festieMark';
 import { FESTIE_DISPLAY_NAME } from '../packages/shared/src/brand/festieDisplayName';
+import { FESTIE_ICON_VIEWBOX, festieIconParts, type FestieIconName } from '../packages/shared/src/brand/icons';
 import {
   PICTURE_LOW_WINDOW, PICTURE_QUIET_OPACITY, PICTURE_VIEWBOX, PICTURES, pictureAccent, pictureSlot, pictureSlotSmall, type PictureName,
 } from '../packages/shared/src/illustrations';
@@ -46,7 +47,7 @@ export function brandLinkHtml(variant: BrandVariant, href = '/'): string {
  * Each drawing has empty space around it, so a negative margin lines its ink up with the text below.
  * The caps let the drawing shrink at large text; the max-width adds both negative margins back. */
 export const brandCss = `.ds-lockup { display: inline-flex; align-items: center; max-width: 100%; color: var(--ds-text); text-decoration: none; }
-.ds-lockup:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 3px; }
+.ds-lockup:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
 .ds-lockup svg.ds-brand-mark, svg.ds-brand-mark { width: 2rem; height: 2rem; }
 .ds-lockup svg.ds-brand-name { width: 10.8rem; max-width: calc(100% + 0.8rem); height: auto; aspect-ratio: 541.3 / 143; margin-inline: -0.4rem; }
 .ds-lockup svg.ds-brand-display { width: 14rem; max-width: calc(100% + 1.05rem); height: auto; aspect-ratio: 532.7 / 195.5; margin-inline: -0.525rem; }
@@ -67,6 +68,17 @@ export function pictureHtml(name: PictureName): string {
 export const pictureCss = `.ds-picture { display: block; width: ${pictureSlot.width}px; height: ${pictureSlot.height}px; }
 @media (max-height: ${PICTURE_LOW_WINDOW}px) { .ds-picture { width: ${pictureSlotSmall.width}px; height: ${pictureSlotSmall.height}px; } }`;
 
-/** For a left-aligned page: the dead-link drawing has empty space at its left, so this puts its ink on the text edge. */
-export const pictureStartCss = `${pictureCss}
-.ds-picture { transform: translateX(-3.3%); }`;
+/** One of Festie's own icons in the current colour, decorative: the words beside it carry the meaning. `solid` is the selected or picked cut. The page needs `iconCss`. */
+export function iconHtml(name: FestieIconName, solid = false): string {
+  const paths = festieIconParts(name, solid).map(
+    ({ d, fill, strokeWidth }) => `<path${fill ? ` fill="${fill}"` : ''}${strokeWidth ? ` stroke-width="${strokeWidth}"` : ''} d="${d}"/>`,
+  );
+  return (
+    `<svg class="ds-icon" aria-hidden="true" viewBox="${FESTIE_ICON_VIEWBOX}" fill="${solid ? 'currentColor' : 'none'}" fill-rule="evenodd"` +
+    ` stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${paths.join('')}</svg>`
+  );
+}
+
+/** 16 beside a fact or in a quiet button, 20 in the large button, and it grows with the text. */
+export const iconCss = `.ds-icon { flex: none; width: 1rem; height: 1rem; }
+.ds-cta:not(.ds-cta-quiet) .ds-icon { width: 1.25rem; height: 1.25rem; }`;
