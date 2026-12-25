@@ -10,7 +10,8 @@
  *   1. emits `location:share` on enable (server sets sharingCrewId),
  *   2. starts the injected watcher,
  *   3. once the server accepts the share, throttles fixes via shouldPublishLocation and emits
- *      `location:update`; each acceptance (start, reconnect) also sends the newest fix at once,
+ *      `location:update`; each acceptance (start, reconnect) also sends the newest fix at once
+ *      unless it is older than STALE_MS,
  *   4. relays `expiresAt` on every emit and starts nothing once it has passed. The
  *      caller (useLiveShareSession) owns the end timer and turns `enabled` off,
  *   5. emits `location:stop` + stops the watcher on disable / unmount / teardown.
@@ -22,8 +23,9 @@
 
 import { useEffect } from 'react';
 import type { Socket } from '../services/socket';
+import { LIVE_LOCATION } from '../constants/config';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
-import { shouldPublishLocation } from '../utils/liveLocation';
+import { isPeerStale, shouldPublishLocation } from '../utils/liveLocation';
 
 /** A single GPS fix as the injected watcher reports it. */
 export interface GeoFix {
@@ -103,7 +105,7 @@ export function useLiveLocationPublisher({
     let stopped = false;
     // The server drops every update until it has accepted the share on this connection, so fixes wait for its ack.
     let granted = false;
-    /** The newest fix, sent or not. It goes out on each ack: a still device may report no other. */
+    /** The newest fix, sent or not. It goes out on each ack while it is recent: a still device may report no other. */
     let latest: GeoFix | null = null;
 
     // 1. Declare intent to share.
@@ -200,7 +202,8 @@ export function useLiveLocationPublisher({
       if (stopped) return;
       if (response.ok) {
         granted = true;
-        if (latest) publish(latest);
+        // Peers judge freshness by when the server got a fix, so an old one would look live: wait for the next.
+        if (latest && !isPeerStale(latest.capturedAt, Date.now(), LIVE_LOCATION.STALE_MS)) publish(latest);
         return;
       }
       teardownLocal();
