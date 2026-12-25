@@ -6,7 +6,7 @@ import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import AppPressable from './AppPressable';
 
 const useStyles = makeStyles((t) => ({
-  label: { ...typeStyle('label', 600), color: t.colors.text.primary, marginBottom: t.spacing[2] },
+  label: { ...typeStyle('label', 600, { brandFace: true }), color: t.colors.text.primary, marginBottom: t.spacing[2] },
   input: {
     minHeight: 48,
     backgroundColor: t.colors.bg.card,
@@ -54,7 +54,7 @@ const useStyles = makeStyles((t) => ({
   errorRow: { flexDirection: 'row' as const, marginBottom: t.spacing[3] },
   errorSign: { marginRight: 6, marginTop: 2 },
   error: { ...typeStyle('label'), color: t.colors.text.danger, flex: 1 },
-  help: { ...typeStyle('label', 400), color: t.colors.text.secondary, marginBottom: t.spacing[3] },
+  help: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary, marginBottom: t.spacing[3] },
 }));
 
 type SignName = 'search' | 'close' | 'eye-outline' | 'eye-off-outline' | 'alert-circle-outline';

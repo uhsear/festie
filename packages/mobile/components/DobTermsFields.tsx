@@ -29,8 +29,8 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 const WORDS_LEFT = 36;
 
 const useStyles = makeStyles((t) => ({
-  label: { ...typeStyle('label', 600), color: t.colors.text.primary, marginBottom: t.spacing[2] },
-  hint: { ...typeStyle('label', 400), color: t.colors.text.secondary, marginBottom: t.spacing[3] },
+  label: { ...typeStyle('label', 600, { brandFace: true }), color: t.colors.text.primary, marginBottom: t.spacing[2] },
+  hint: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary, marginBottom: t.spacing[3] },
   // The look of TextField with the arrow of a select.
   dobPressable: {
     minHeight: 48,
@@ -49,10 +49,11 @@ const useStyles = makeStyles((t) => ({
   dobPressableError: { borderColor: t.colors.text.danger },
   dobText: { ...typeStyle('body'), color: t.colors.text.primary },
   dobPlaceholder: { ...typeStyle('body'), color: t.colors.text.placeholder },
-  tosRow: { flexDirection: 'row' as const, alignItems: 'center' as const, marginTop: t.spacing[1] },
+  tosRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, marginTop: t.spacing[1] },
   // The box stands on the left edge of the fields. Its target reaches under the first letters, which toggle it too.
   tosCheckbox: { minWidth: t.minTarget, minHeight: t.minTarget },
-  tosText: { flex: 1, marginLeft: WORDS_LEFT - t.minTarget, ...typeStyle('label'), color: t.colors.text.secondary },
+  // The padding puts the first line (21 high) on the middle of the box, as in Checkbox.
+  tosText: { flex: 1, marginLeft: WORDS_LEFT - t.minTarget, paddingTop: (t.minTarget - 21) / 2, ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary },
   legalLinkText: { ...typeStyle('label', 400), color: t.colors.text.secondary, textDecorationLine: 'underline' as const },
   iosModalOverlay: { flex: 1, backgroundColor: t.colors.scrim, justifyContent: 'flex-end' as const },
   iosPickerCard: {

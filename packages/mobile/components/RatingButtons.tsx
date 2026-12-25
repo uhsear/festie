@@ -335,7 +335,7 @@ const useStyles = makeStyles((t) => ({
     opacity: 0.55,
   },
   caption: {
-    ...typeStyle('label', 400),
+    ...typeStyle('label', 400, { brandFace: true }),
     color: t.colors.text.secondary,
     marginTop: t.spacing[2],
     textAlign: 'center',

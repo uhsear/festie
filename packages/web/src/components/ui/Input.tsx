@@ -12,12 +12,6 @@ const EYE_HIDDEN = 'opacity-0 scale-[0.25] blur-[4px] motion-reduce:scale-100 mo
 const END_BUTTON =
   'absolute right-0.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-[color,scale] duration-(--duration-med) ease-(--ease-out) press-scale inline-flex items-center justify-center min-h-11 min-w-11 rounded-full';
 
-// With an `end` button the frame carries the field look and the input is bare, so the button can have any width.
-const FRAME =
-  'flex items-center px-0 py-0 pr-px has-[input:focus-visible]:border-accent-aqua has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-1 has-[input:focus-visible]:outline-accent-aqua has-[input:disabled]:border-transparent has-[input:disabled]:bg-bg-disabled';
-const FRAMED_INPUT = 'min-h-11 min-w-0 flex-1 border-transparent bg-transparent focus-visible:border-transparent focus-visible:outline-none';
-const FRAME_ERROR = 'border-accent-coral has-[input:focus-visible]:border-accent-coral has-[input:focus-visible]:outline-accent-coral';
-
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
@@ -67,7 +61,8 @@ export default function Input({
         </label>
       )}
 
-      <div className={cn('relative', end && [inputBase, FRAME, error && FRAME_ERROR])}>
+      {/* With an `end` button the frame carries the field look and base.css makes the input bare, so the button can have any width. */}
+      <div className={cn('relative', end && [inputBase, 'field-frame'])}>
         {isSearch && (
           <Search
             className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-secondary pointer-events-none"
@@ -86,8 +81,6 @@ export default function Input({
             isSearch && 'pl-11.5',
             // Keep typed text clear of the 44px button at the end.
             (isPassword || onClear) && 'pr-12',
-            error && 'border-accent-coral focus-visible:border-accent-coral focus-visible:outline-accent-coral',
-            end && FRAMED_INPUT,
             className,
           )}
           {...props}
@@ -130,9 +123,8 @@ export default function Input({
           role="alert"
           className="flex items-start gap-1.5 wrap-anywhere text-sm text-[var(--color-text-danger)] mt-2 field-error-enter"
         >
-          {/* 1lh puts the sign on the first line at every text size. */}
           <svg
-            className="h-[1lh] w-4 shrink-0"
+            className="mt-0.5 h-4 w-4 shrink-0"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"

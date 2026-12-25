@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { Text, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 import type { HostInstance, StyleProp, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { radii } from '@festie/shared/tokens';
@@ -19,6 +19,8 @@ export interface CheckboxProps extends Omit<AppPressableProps, 'style' | 'childr
 
 // The one corner of 8 in the kit: 12 on a box of 24 is a disc, which means radio.
 const BOX_CORNER = radii.sm;
+// Also the line height of the label at 100 % text.
+const BOX = 24;
 
 /** Checkbox of a form: box of 24, and the whole row of at least 44 can be tapped. Radio has the same form. */
 export default function Checkbox(props: CheckboxProps) {
@@ -39,6 +41,7 @@ export function ChoiceRow({
 }: CheckboxProps & { role: 'checkbox' | 'radio' }) {
   const t = useTokens();
   const styles = useStyles();
+  const { fontScale } = useWindowDimensions();
   const ink = disabled ? t.colors.text.disabled : t.colors.text.onLightAccent;
   return (
     <AppPressable
@@ -53,6 +56,7 @@ export function ChoiceRow({
         style={[
           styles.box,
           role === 'radio' ? styles.disc : { borderRadius: BOX_CORNER },
+          label !== undefined && fontScale > 1 && { marginTop: (BOX * (fontScale - 1)) / 2 },
           invalid && styles.invalid,
           checked && styles.on,
           disabled && styles.off,
@@ -78,13 +82,14 @@ export function ChoiceRow({
 const useStyles = makeStyles((t) => ({
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
+    // The box stands on the first line of the words, as on the web.
+    alignItems: 'flex-start',
     minHeight: t.minTarget,
-    paddingVertical: t.spacing[1],
+    paddingVertical: (t.minTarget - BOX) / 2,
   },
   box: {
-    width: 24,
-    height: 24,
+    width: BOX,
+    height: BOX,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,

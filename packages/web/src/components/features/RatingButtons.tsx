@@ -127,7 +127,7 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
   return (
     <div>
       <div
-        className="mx-auto flex w-full max-w-90 gap-2"
+        className="mx-auto flex w-full max-w-[360px] gap-[8px]"
         role="group"
         aria-label={name ? `Rate ${name}` : 'Rate this set'}
       >
@@ -144,8 +144,8 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
               data-step-state={active ? 'active' : filled ? 'filled' : 'empty'}
               onClick={() => handleClick(r.n)}
               className={cn(
-                'flex min-h-15 min-w-11 flex-1 basis-0 flex-col items-center justify-center gap-1 rounded cursor-pointer',
-                // The words stop growing where the longest one fills its step on a narrow phone.
+                'flex min-h-15 min-w-[44px] flex-1 flex-col items-center justify-center gap-1 rounded cursor-pointer',
+                // At large text the width and the gap stay, and the words stop growing where the longest one fills its step.
                 'text-[length:min(0.75rem,4vw)] font-semibold',
                 'transition-[background-color,color,scale] duration-(--duration-med) ease-(--ease-out) press-scale',
                 'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
@@ -157,7 +157,7 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
               <r.Icon className="w-5 h-5" aria-hidden="true" />
               {/* Full size names every step, because the scale mixes thumbs and faces. A compact list row names only
                   the active step (DP-40). */}
-              <span aria-hidden="true" className="min-h-[1lh]">
+              <span aria-hidden="true" className="min-h-4">
                 {active || !compact ? r.label : ''}
               </span>
             </button>
