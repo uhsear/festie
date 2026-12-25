@@ -89,6 +89,12 @@ describe('PendingSyncSheet', () => {
     expect(screen.getByText('Conflict')).toBeInTheDocument();
   });
 
+  it.each(['This set is gone', 'This set is gone.'])('joins the error "%s" and its age with one comma', (error) => {
+    setStoreState([item({ error, at: Date.now() - 5 * 60_000 })]);
+    render(<PendingSyncSheet onClose={vi.fn()} />);
+    expect(screen.getByText('This set is gone').parentElement).toHaveTextContent(/^This set is gone, 5m ago$/);
+  });
+
   it('names each row in its Retry and Dismiss buttons', () => {
     setStoreState([item({ clientId: 'a', label: 'Add meeting point: Doomed one' }), item({ clientId: 'b', label: 'Update picks' })]);
     render(<PendingSyncSheet onClose={vi.fn()} />);

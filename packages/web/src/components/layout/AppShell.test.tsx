@@ -682,6 +682,15 @@ describe('AppShell', () => {
     it.each(['data-failed', 'data-update'])('leaves one place beside %s', (outside) => {
       expect(hidden(['news', '', 'day', 'ended'], outside)).toEqual(['day', 'ended']);
     });
+
+    it.each(['offline-banner', 'update-prompt'])('has %s as an earlier sibling, which that rule needs', (outside) => {
+      render(<AppShell />);
+      expect(document.querySelector(`[data-testid="${outside}"] ~ .notices`)).toBeInTheDocument();
+    });
+
+    it('keeps one notice when failed changes and a new version both show', () => {
+      expect(hidden(['news', 'day'], 'data-failed data-update')).toEqual(['day']);
+    });
   });
 
   it('opens the artist sheet on the next tap after its chunk failed to load', async () => {

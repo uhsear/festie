@@ -142,6 +142,20 @@ describe('SosBanner', () => {
       expect(screen.getByTestId('sos-banner')).toHaveClass('h-12');
     });
 
+    it('cuts only a long name in the pill, so the count and the minutes stay readable', () => {
+      const long = 'Maximiliana-Alexandrina von Hohenberg-So';
+      entries = [
+        { crewId: 'c1', userId: 'max', username: long, raisedAt: '2026-06-12T21:00:00Z' },
+        { crewId: 'c1', userId: 'sam', username: 'Sam', raisedAt: '2026-06-12T20:00:00Z' },
+      ];
+      render(<SosBanner />);
+      act(() => void vi.advanceTimersByTime(10_000));
+      expect(screen.getByText(long)).toHaveClass('truncate');
+      const rest = screen.getByText('and 1 other, 4 min');
+      expect(rest.closest('.truncate')).toBeNull();
+      expect(rest.parentElement).toHaveClass('flex-wrap');
+    });
+
     it('flashes twice on arrival, once per new raiser, not on the minute tick', () => {
       arrive();
       render(<SosBanner />);

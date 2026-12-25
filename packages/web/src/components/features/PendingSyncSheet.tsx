@@ -142,9 +142,7 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
                 {item.label}
               </p>
               <p className="text-sm text-text-secondary mt-0.5">
-                <span className="text-text-danger">{item.error}</span>
-                <span className="mx-1">·</span>
-                {timeAgo(item.at)}
+                <span className="text-text-danger">{item.error?.replace(/\.$/, '')}</span>, {timeAgo(item.at)}
               </p>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">

@@ -69,7 +69,7 @@ export default function Notice({
           {text != null && <div className="text-text-secondary">{text}</div>}
         </div>
         {(action || onClose) && (
-          <div className="ml-auto flex grow items-center gap-2">
+          <div className="ml-auto flex grow flex-wrap items-center gap-2">
             {action}
             {onClose && (
               <IconButton

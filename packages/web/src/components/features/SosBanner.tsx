@@ -4,7 +4,7 @@ import { AlertCircle, ArrowUp } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores';
 import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { useActiveSos, useLiveLocationCrewSync } from '@festie/shared/hooks';
-import { sosHeadline, sosPillText, sosSeenLabel, sosStageName, sosWhen } from '@festie/shared/utils';
+import { sosHeadline, sosPillParts, sosSeenLabel, sosStageName, sosWhen } from '@festie/shared/utils';
 import { ACTIVE_SOS_COPY } from '@festie/shared/constants';
 import { duration } from '@festie/shared/tokens';
 import { cn } from '../../lib/utils';
@@ -60,9 +60,10 @@ export default function SosBanner() {
   if (!newest) return null;
   const headline = sosHeadline(entries, selfId);
   const stage = sosStageName(entries, stages, selfId);
-  const when = sosWhen(entries) + (stage ? `, by ${stage}` : '');
   const own = newest.userId === selfId;
   const seen = own ? sosSeenLabel(newest) : null;
+  const when = sosWhen(entries) + (stage ? `, by ${stage}` : '') + (seen ? `. ${seen}` : '');
+  const [pillName, pillRest] = sosPillParts(entries, selfId);
 
   return (
     // The slot reserves the height of the pill from the first render, so compaction changes no layout. The card of the
@@ -77,11 +78,11 @@ export default function SosBanner() {
         <button
           type="button"
           onClick={() => navigate({ to: '/crew', search: { sos: newest.userId } })}
-          aria-label={`${headline}, ${when}${seen ? `. ${seen}` : ''}. ${own ? ACTIVE_SOS_COPY.ownHint : newest.position ? 'Guide me. Open the map to find them' : 'Open crew to find them'}`}
+          aria-label={`${headline}, ${when}. ${own ? ACTIVE_SOS_COPY.ownHint : newest.position ? 'Guide me. Open the map to find them' : 'Open crew to find them'}`}
           className={cn(
             'relative overflow-hidden bg-accent-coral-strong text-left text-sm',
             compact
-              ? 'flex min-h-11 max-w-full items-center gap-2 rounded-full px-4 font-semibold'
+              ? 'flex min-h-11 max-w-full items-center gap-2 rounded-full px-4 py-1 font-semibold'
               : 'mx-auto flex w-full max-w-[640px] flex-col gap-2.5 rounded-xl p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4',
             'text-text-on-accent hover:bg-[var(--color-accent-coral-strong-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-text-on-accent',
           )}
@@ -89,13 +90,17 @@ export default function SosBanner() {
           {compact ? (
             <>
               <AlertCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 truncate tabular-nums">{sosPillText(entries, selfId)}</span>
+              {/* With a long name or large text the rest goes to a second line. Only the name is ever cut. */}
+              <span className="flex min-w-0 flex-wrap gap-x-1 leading-tight tabular-nums">
+                <span className="truncate">{pillName}</span>
+                <span>{pillRest}</span>
+              </span>
             </>
           ) : (
             <>
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 <span className="type-display-sm block">{headline}</span>
-                <span className="block tabular-nums">{seen ? `${when}. ${seen}` : when}</span>
+                <span className="block tabular-nums">{when}</span>
               </span>
               <span className="flex min-h-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-text-on-accent px-6 text-base font-bold text-black">
                 {!own && newest.position && <ArrowUp className="h-5 w-5" aria-hidden="true" />}

@@ -205,6 +205,8 @@ describe('SOS', () => {
     expect(sosPillText([ben], 'b')).toBe('Your SOS, 4 min');
     expect(sosPillText([ben, ana], 'me')).toBe('Ben and 1 other, 4 min');
     expect(sosPillText([{ ...ben, raisedAt: new Date().toISOString() }], 'me')).toBe('Ben, now');
+    expect(sosPillText([{ ...ben, raisedAt: '' }], 'me')).toBe('Ben');
+    expect(sosPillText([{ ...ben, raisedAt: '' }, ana], 'me')).toBe('Ben and 1 other');
   });
 });
 

@@ -43,6 +43,12 @@ describe('banners push the navigator down', () => {
     expect(layout).not.toMatch(/topBannerHeight/i);
   });
 
+  it('lets the ended-festival bar wait while two other bars show', () => {
+    expect(layout).toMatch(
+      /\{\[bannerActive, sosActive, announcementActive, verifyActive\]\.filter\(Boolean\)\.length < 2 && \(\s*<ArchivedBanner\s/,
+    );
+  });
+
   it.each(['OfflineBanner', 'SosBanner', 'AnnouncementBanner', 'VerifyEmailBanner', 'ArchivedBanner'])(
     '%s reports before the frame is drawn',
     (banner) => {

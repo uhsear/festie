@@ -33,6 +33,11 @@ describe('Notice', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('lets two actions wrap, so large text never pushes the second one out of the card', () => {
+    render(<Notice title="Title" action={<><button>Reload</button><button>Later</button></>} />);
+    expect(screen.getByRole('button', { name: 'Later' }).parentElement).toHaveClass('flex', 'flex-wrap');
+  });
+
   it('drops ground, line and corner when it is flat', () => {
     const { container } = render(<Notice flat title="Title" />);
     expect(container.firstElementChild!.className).not.toMatch(/\b(bg-|border|rounded|min-h-\[60px\])/);

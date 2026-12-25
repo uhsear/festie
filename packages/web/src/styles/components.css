@@ -12,7 +12,8 @@
 
 /* The notices of the shell. Two show at most, and the next one comes when one is closed. A closed notice leaves nothing
    or an empty live region, so only the filled ones count. Failed changes (OfflineBanner) and a new version (UpdatePrompt)
-   stand outside this box and take one of the two places. */
+   stand outside this box and take one of the two places. When both show, one notice still shows beside them, three in
+   all: it can be an urgent announcement. */
 .notices {
   display: flex;
   flex-direction: column;

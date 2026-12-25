@@ -328,7 +328,7 @@ export default function OfflineBanner({ onActiveChange, onFilledChange }: Offlin
                   {item.label}
                 </Text>
                 <Text style={styles.failedMeta} numberOfLines={FAILED_META_LINES}>
-                  <Text style={styles.failedError}>{item.error}</Text> · {timeAgo(item.at)}
+                  <Text style={styles.failedError}>{item.error?.replace(/\.$/, '')}</Text>, {timeAgo(item.at)}
                 </Text>
               </View>
               <View style={styles.rowActions}>
