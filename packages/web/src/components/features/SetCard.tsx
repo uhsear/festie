@@ -72,7 +72,8 @@ function SetCard({
   entryId,
   dayTba = false,
 }: SetCardProps) {
-  const noTime = dayTba ? COPY.tba.dayAndTime : COPY.tba.time;
+  // Only this card says it, so it stays out of COPY, which loads with the first paint.
+  const noTime = dayTba ? 'Day and time TBA' : COPY.tba.time;
   const setPick = useMyPick(set.id);
   const interest = useInterest(entryId ?? '');
   const myPick = entryId ? interest.priority : setPick;

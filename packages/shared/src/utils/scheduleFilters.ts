@@ -1,6 +1,5 @@
 import type { FestivalSet, Stage, Priority, Profile } from '../types/domain';
 import type { FestivalPhase } from './festivalTime';
-import { COPY } from '../constants/copy';
 import { foldLetters, setSearchMatcher } from './setSearch';
 import { byStartTime, formatSetTimeRange } from './scheduleFormat';
 import { artistDisplayName } from './format';
@@ -259,12 +258,8 @@ export function setTimeRangeLabel(set: Pick<FestivalSet, 'startTime' | 'endTime'
   return set.startTime && set.endTime ? formatSetTimeRange(set) : null;
 }
 
-/** The heading over a TBA list. It claims that times are missing only for what is missing: a set with a start alone shows that start. */
-export function tbaListTitle(sets: readonly Pick<FestivalSet, 'startTime' | 'endTime'>[]): string {
-  if (sets.every((s) => setTimeRangeLabel(s))) return COPY.grid.tbaOrphanTitle;
-  if (sets.every((s) => s.startTime)) return COPY.grid.tbaNoEndTitle;
-  return sets.some((s) => s.startTime) ? COPY.grid.tbaSomeTimesTitle : COPY.grid.tbaSectionTitle;
-}
+// Lives in scheduleGrid so that only the lazy Grid page loads it, not the first paint.
+export { tbaListTitle } from './scheduleGrid';
 
 /** A filter that undoScheduleFilter can clear on its own. */
 export type ScheduleFilterReason = 'viewAs' | 'picks' | 'stages' | 'genres';

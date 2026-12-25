@@ -247,6 +247,26 @@ describe('AccountPage', () => {
     scroller.remove();
   });
 
+  it('keeps the section you jumped to marked when the page ends too soon to bring it to the top, until you scroll', () => {
+    autoIntersect = false;
+    const scroller = document.body.appendChild(document.createElement('main'));
+    scroller.style.overflowY = 'auto';
+    // At the page bottom, where the last section is marked without a jump.
+    Object.defineProperties(scroller, { scrollHeight: { value: 2000 }, clientHeight: { value: 800 }, scrollTop: { value: 1200 } });
+    render(<AccountPage />, { container: scroller.appendChild(document.createElement('div')) });
+    const rail = screen.getByRole('navigation', { name: 'Account sections' });
+    const current = () => rail.querySelector('[aria-current]')?.textContent;
+    const help = within(rail).getByRole('link', { name: 'Help and legal' });
+    fireEvent.pointerDown(help);
+    fireEvent.click(help);
+    fireEvent.scroll(scroller);
+    expect(current()).toBe('Help and legal');
+    fireEvent.wheel(scroller);
+    fireEvent.scroll(scroller);
+    expect(current()).toBe('Danger zone');
+    scroller.remove();
+  });
+
   it('holds a rail jump in place while sections above it load, until the user scrolls', () => {
     vi.useFakeTimers();
     const scrollIntoView = vi.fn();

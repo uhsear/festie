@@ -122,7 +122,6 @@ export const COPY = {
     holdToPick: 'Hold a set to pick', swipeAndHold: 'Swipe for stages · Hold a set to pick',
     holdHint: 'Hold to change your pick', clearPick: 'Clear pick',
     tbaTitle: "Set times aren't out yet",
-    tbaSectionTitle: 'Times not announced yet',
     tbaBody: "Here's who plays each stage. Pick sets now. They move onto the grid when times are published.",
     stageUnknown: 'Stage not set',
     noDaysBody: 'The schedule has not been posted yet. Check back soon.',
@@ -140,8 +139,6 @@ export const COPY = {
     scheduleView: 'Schedule view',
     upNextIn: 'Up next in',
     stagesLabel: 'Stages',
-    tbaOrphanTitle: 'Stage not set yet',
-    tbaNoEndTitle: 'End times not announced yet', tbaSomeTimesTitle: 'Some times not announced yet',
     lineupNotOutTitle: "The lineup isn't out yet", lineupNotOutBody: 'Check back once the festival publishes it.',
     imageFailedFallback: "Couldn't make the image. Sharing text instead.",
   },
@@ -213,7 +210,7 @@ export const COPY = {
   },
   boot: { offline: 'Opening your saved plan', restoring: 'Restoring your saved data', waiting: 'Getting Festie ready' },
   /** A set card with no stage or time yet, a checklist day with no date, and the group that holds the cards for acts with no set. */
-  tba: { stage: 'Stage TBA', time: 'Time TBA', day: 'Day TBA', dayAndTime: 'Day and time TBA', group: 'Stage and time TBA',
+  tba: { stage: 'Stage TBA', time: 'Time TBA', day: 'Day TBA', group: 'Stage and time TBA',
     /** Screen-reader label for the crew avatars on a set card. */
     crewPicked: (n: number) => `${n} crew member${n === 1 ? '' : 's'} picked this`,
   },

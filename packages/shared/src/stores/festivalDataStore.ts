@@ -748,7 +748,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       // label, so a weekday that contradicts the date is corrected here, once.
       const days: FestivalDay[] = rawDays.map(({ sets: _sets, ...day }, idx) => ({
         ...day,
-        ...(day.label && { label: checkedDayLabel(day) }),
+        label: day.label && checkedDayLabel(day),
         dayIndex: idx,
       }));
 
