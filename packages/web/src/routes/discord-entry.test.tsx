@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useAuthStore } from '@festie/shared';
+import { ApiClientError } from '@festie/shared/services/api';
 import { renderWithQueryClient } from '../test-utils';
 
 const mockNavigate = vi.fn().mockResolvedValue(undefined);
@@ -179,7 +180,7 @@ describe('/discord/link', () => {
 
   it('says why the link failed, tries again with the same button, and leaves a way out', async () => {
     mockIdentities.mockReturnValue({ data: { hasPassword: true, identities: [] } });
-    mockStartLink.mockRejectedValueOnce(new Error());
+    mockStartLink.mockRejectedValueOnce(new ApiClientError('', 400, 'X'));
     renderWithQueryClient(<DiscordLinkPage />);
     expect(await screen.findByRole('heading', { level: 1, name: "Discord sign-in didn't finish" })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Try again in a moment.');

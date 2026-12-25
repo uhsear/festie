@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
+import { ApiClientError } from '@festie/shared/services/api';
 
 const setEnabled = vi.fn();
 vi.mock('../../hooks/useDiscordSharing', () => ({ useDiscordSharing: () => ({ setEnabled, saving: false, query: {} }) }));
@@ -65,7 +66,7 @@ describe('DiscordConsentDialog', () => {
   });
 
   it('stays open with the reason when the save fails, and finishes only once Allow is saved', async () => {
-    setEnabled.mockRejectedValueOnce(new Error());
+    setEnabled.mockRejectedValueOnce(new ApiClientError('', 400, 'X'));
     const onDone = vi.fn();
     render(<DiscordConsentDialog open onDone={onDone} />);
     await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
