@@ -110,9 +110,12 @@ for (const [width, height] of [[390, 844], [320, 568], [844, 390], [568, 320]] a
     await page.route('**/api/v1/crews/*/sos', (route) => route.abort());
     const send = page.getByRole('dialog', { name: /^Send an SOS to / }).getByRole('button', { name: 'Send SOS' });
     const stack = page.locator('[data-toast-host]');
-    for (const count of [1, 2, 3]) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const failed = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/sos'));
       await send.click();
-      await expect(stack.locator('> div')).toHaveCount(count);
+      await failed;
+      // A new try takes the message of the last failed one away, so one message stands.
+      await expect(stack.locator('> div')).toHaveCount(1);
       const button = await boxOf(send);
       const toasts = await boxOf(stack);
       expect(intersects(button, toasts), `Send SOS ${JSON.stringify(button)} is under the toasts ${JSON.stringify(toasts)}`).toBe(false);
