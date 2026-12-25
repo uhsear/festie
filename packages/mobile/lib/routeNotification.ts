@@ -18,7 +18,7 @@ export function routeNotification(
 ) {
   const sosCrewId = sosPushCrewId(data);
   if (sosCrewId) {
-    // Open that crew's Find tab, where CrewSos shows the banner with "Get directions".
+    // Open that crew's Find tab, where CrewSos shows the banner with "Guide me".
     if (sosCrewId !== useCrewStore.getState().activeCrew?.id) {
       useCrewStore.getState().selectCrew(sosCrewId).catch(() => {});
     } else {
