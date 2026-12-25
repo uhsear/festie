@@ -6,11 +6,12 @@ import { getNonce, getProviders, availableProviders } from '@festie/shared/servi
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { AUTH_COPY, COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
-import { DISCORD_BRAND } from '@festie/shared/brand/providerMarks';
+import { PROVIDER_COLORS } from '@festie/shared/brand/providerMarks';
 import { ACCOUNT_REACTIVATED_MESSAGE } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { ProviderCredentialBody, ProviderName } from '@festie/shared/types';
 import Button from '../ui/Button';
+import ProviderMark from '../ui/ProviderMark';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 import { APPLE_JS_SRC, GOOGLE_GSI_SRC, loadScript } from '../../lib/providerScripts';
@@ -87,22 +88,6 @@ type SubmitRef = React.MutableRefObject<Submit>;
 // The kit form of a provider button: 52px, pill, 16/600. Ground and ink belong to the company.
 const BRAND_BUTTON =
   'inline-flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-full px-4 py-2 text-base font-semibold transition-[scale] duration-(--duration-med) ease-(--ease-out) press-scale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
-
-function AppleLogo() {
-  return (
-    <svg className="shrink-0" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-      <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
-    </svg>
-  );
-}
-
-function DiscordLogo() {
-  return (
-    <svg className="shrink-0" width="20" height="20" viewBox={DISCORD_BRAND.viewBox} aria-hidden="true" fill="currentColor">
-      <path d={DISCORD_BRAND.mark} />
-    </svg>
-  );
-}
 
 export default function ProviderButtons({ mode, onCredential, only, next, onDiscord }: ProviderButtonsProps) {
   const navigate = useNavigate();
@@ -354,7 +339,7 @@ function AppleButton({
       // Apple's guidance: a white button on the dark theme, a black one on the light theme.
       className={cn(BRAND_BUTTON, dark ? 'bg-white text-black' : 'bg-black text-white')}
     >
-      <AppleLogo />
+      <ProviderMark provider="apple" />
       {busy ? COPY.auth.signingIn : label}
     </button>
   );
@@ -378,10 +363,10 @@ function DiscordButton({ label, onClick, onError }: { label: string; onClick: ()
       onClick={() => void handleClick()}
       disabled={busy}
       aria-busy={busy}
-      style={{ backgroundColor: DISCORD_BRAND.ground, color: DISCORD_BRAND.ink }}
+      style={{ backgroundColor: PROVIDER_COLORS.discord.ground, color: PROVIDER_COLORS.discord.ink }}
       className={BRAND_BUTTON}
     >
-      <DiscordLogo />
+      <ProviderMark provider="discord" />
       {busy ? COPY.auth.signingIn : label}
     </button>
   );

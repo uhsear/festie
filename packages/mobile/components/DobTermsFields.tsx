@@ -11,7 +11,6 @@ import {
   type HostInstance,
   type ScrollViewInstance,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useUIStore } from '@festie/shared/stores';
@@ -20,6 +19,7 @@ import AppPressable from './AppPressable';
 import Button from './Button';
 import Checkbox from './Checkbox';
 import DisplayWords from './DisplayWords';
+import Sign from './Sign';
 import { FieldError } from './TextField';
 import { openPage } from './GuestLegalFooter';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -66,7 +66,7 @@ const useStyles = makeStyles((t) => ({
   iosPickerLabel: { ...typeStyle('display-sm'), color: t.colors.text.primary },
   legalRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, columnGap: t.spacing[6], paddingLeft: WORDS_LEFT },
   legalLink: { minHeight: 44, justifyContent: 'center' as const },
-  iosPickerDoneButton: { minHeight: 52, marginTop: t.spacing[3] },
+  iosPickerDoneButton: { marginTop: t.spacing[3] },
 }));
 
 export type DobTermsHandle = {
@@ -167,7 +167,7 @@ export default function DobTermsFields({
         accessibilityHint={dobError ? `${dobError}. Opens a date picker.` : `Opens a date picker. ${AUTH_COPY.dobHint}.`}
       >
         <Text style={dobLabel ? styles.dobText : styles.dobPlaceholder}>{dobLabel ?? AUTH_COPY.dobLabel}</Text>
-        <Ionicons name="chevron-down" size={t.iconSize.md} color={t.colors.text.secondary} />
+        <Sign name="chevron-down" size={t.iconSize.md} color={t.colors.text.secondary} />
       </Pressable>
       {dobError ? <FieldError>{dobError}</FieldError> : null}
       <Text style={styles.hint}>{AUTH_COPY.dobHint}</Text>
@@ -242,6 +242,7 @@ export default function DobTermsFields({
               {/* Done stays off until the spinner moves: the opening date is a hint, not a choice. */}
               <Button
                 label={dob ? AUTH_COPY.done : AUTH_COPY.pickDate}
+                size="lg"
                 style={styles.iosPickerDoneButton}
                 onPress={closeIosPicker}
                 disabled={!dob}

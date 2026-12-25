@@ -57,13 +57,6 @@ const useStyles = makeStyles((t) => ({
   help: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary, marginBottom: t.spacing[3] },
 }));
 
-type SignName = 'search' | 'close' | 'eye-outline' | 'eye-off-outline' | 'alert-circle-outline';
-
-function Sign({ name, color }: { name: SignName; color?: string }) {
-  const t = useTokens();
-  return <Ionicons name={name} size={color ? t.iconSize.sm : t.iconSize.md} color={color ?? t.colors.text.secondary} />;
-}
-
 /** The mistake line under a field: round sign and words. The control above also carries the words as its hint. */
 export function FieldError({ children }: { children: string }) {
   const styles = useStyles();
@@ -71,7 +64,7 @@ export function FieldError({ children }: { children: string }) {
   return (
     <View style={styles.errorRow}>
       <View style={styles.errorSign} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Sign name="alert-circle-outline" color={t.colors.text.danger} />
+        <Ionicons name="alert-circle-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
       </View>
       <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
         {children}
@@ -150,9 +143,12 @@ export default function TextField({
       {icon}
     </AppPressable>
   );
-  const leading = ownLeading ?? (search ? <Sign name="search" /> : null);
+  const sign = (name: 'search' | 'close' | 'eye-outline' | 'eye-off-outline') => (
+    <Ionicons name={name} size={t.iconSize.md} color={t.colors.text.secondary} />
+  );
+  const leading = ownLeading ?? (search ? sign('search') : null);
   const trailing =
-    ownTrailing ?? (search && rest.value ? endButton('Clear search', () => rest.onChangeText?.(''), <Sign name="close" />) : null);
+    ownTrailing ?? (search && rest.value ? endButton('Clear search', () => rest.onChangeText?.(''), sign('close')) : null);
   const inRow = !!(reveal || leading || trailing);
   const disabled = editable === false;
   const inUse = focused && !disabled;
@@ -205,7 +201,7 @@ export default function TextField({
             ? endButton(
                 showPw ? AUTH_COPY.hidePassword : AUTH_COPY.showPassword,
                 () => setShowPw((v) => !v),
-                <Sign name={showPw ? 'eye-off-outline' : 'eye-outline'} />,
+                sign(showPw ? 'eye-off-outline' : 'eye-outline'),
                 toggleTestID,
               )
             : null}
