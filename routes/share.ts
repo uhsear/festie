@@ -349,9 +349,11 @@ function priorityColor(priority: any) {
 
 const priorityVars = (p: Record<'must' | 'want' | 'maybe', string>) => `--pr-must: ${p.must}; --pr-want: ${p.want}; --pr-maybe: ${p.maybe};`;
 
-/** Priority colours straight from the tokens, so Want is aqua and Maybe is amber here as in the app. */
+/** Priority colours straight from the tokens, in the same four scheme blocks as `designCss`. */
 export const sharePriorityCss = `:root { ${priorityVars(colors.priority)} }
-@media (prefers-color-scheme: light) { :root { ${priorityVars(colorsDaylight.priority)} } }`;
+@media (prefers-color-scheme: light) { :root { ${priorityVars(colorsDaylight.priority)} } }
+:root[data-theme="stage"] { ${priorityVars(colors.priority)} }
+:root[data-theme="daylight"] { ${priorityVars(colorsDaylight.priority)} }`;
 
 const SHARE_CSP = `default-src 'none'; script-src 'self' ${PAGE_THEME_CSP_HASH}; style-src 'unsafe-inline'; img-src 'self' https:; font-src 'self'; frame-ancestors 'none'`;
 
