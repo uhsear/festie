@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, FlatList } from 'react-native';
+import { View, Text, FlatList, useWindowDimensions } from 'react-native';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { fetchAdminUsers, mapErrorToUserMessage, type AdminUserRow } from '@festie/shared/services';
 import { maskEmail } from '@festie/shared/utils';
 import AppPressable from '../AppPressable';
-import DialogShell from '../DialogShell';
-import { LabeledTextInput } from './AdminFields';
-import { dialogStyles } from './dialogStyles';
+import Avatar from '../Avatar';
+import Button from '../Button';
+import SheetShell from '../SheetShell';
+import { Skeleton, SkeletonGroup } from '../Skeleton';
+import { SearchField } from './AdminFields';
+import DialogTitle from './DialogTitle';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
 
 /**
@@ -18,13 +22,14 @@ export interface UserPickerProps {
   onClose: () => void;
   title: string;
   existingUserIds?: string[];
-  /** When set, shown in place of the Add buttons' effect: every Add is disabled. */
+  /** Why nobody can be added now. Every Add is off. */
   fullMessage?: string | null;
   onPick: (user: AdminUserRow) => Promise<void>;
 }
 
 const SEARCH_DEBOUNCE_MS = 300;
 const PAGE_SIZE = 10;
+const SKELETON_ROWS = [0, 1, 2, 3, 4];
 
 export default function UserPicker({
   visible,
@@ -35,14 +40,30 @@ export default function UserPicker({
   onPick,
 }: UserPickerProps) {
   const styles = useStyles();
+  const { fontScale } = useWindowDimensions();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AdminUserRow[]>([]);
-  const [searched, setSearched] = useState('');
+  // null until the first answer.
+  const [searched, setSearched] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [pickingId, setPickingId] = useState<string | null>(null);
   const requestId = useRef(0);
+
+  // A good pick closes the sheet from outside, so each opening clears what the last one left.
+  useEffect(() => {
+    if (!visible) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- each opening starts empty.
+    setQuery('');
+    setResults([]);
+    setTotal(0);
+    setSearched(null);
+    setError(null);
+    setSearchFailed(false);
+  }, [visible]);
 
   useEffect(() => {
     if (!visible) return;
@@ -57,29 +78,29 @@ export default function UserPicker({
           setTotal(all);
           setSearched(query.trim());
           setError(null);
+          setSearchFailed(false);
         })
         .catch((err: unknown) => {
           if (id !== requestId.current) return;
           setError(mapErrorToUserMessage(err, "Couldn't search users. Try again."));
+          setSearchFailed(true);
         })
         .finally(() => {
           if (id === requestId.current) setSearching(false);
         });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [visible, query]);
+  }, [visible, query, attempt]);
 
   const handleClose = () => {
     if (pickingId) return;
-    setQuery('');
-    setResults([]);
-    setError(null);
     onClose();
   };
 
   const pick = async (user: AdminUserRow) => {
     setPickingId(user.id);
     setError(null);
+    setSearchFailed(false);
     try {
       await onPick(user);
     } catch (err: unknown) {
@@ -89,27 +110,36 @@ export default function UserPicker({
     }
   };
 
+  const firstLoad = searching && searched === null && !error;
   return (
-    <DialogShell visible={visible} onClose={handleClose} cardStyle={styles.card}>
-      <Text style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
-      <LabeledTextInput
-        label="Search by username or email"
-        value={query}
-        onChangeText={setQuery}
-        autoCapitalize="none"
-      />
-      {fullMessage ? <Text style={styles.warn}>{fullMessage}</Text> : null}
+    <SheetShell visible={visible} onClose={handleClose} backdropLabel="Close" keyboardAvoiding>
+      <DialogTitle text={title} />
+      <SearchField label="Search users" placeholder="Username or email" value={query} onChangeText={setQuery} />
+      {fullMessage ? <Text style={styles.hint}>{fullMessage}</Text> : null}
       {searching ? (
         <Text style={styles.hint} accessibilityLiveRegion="polite">
           Searching…
         </Text>
       ) : null}
       {error ? (
-        <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
-          {error}
-        </Text>
+        <View style={styles.errorBox}>
+          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+          {searchFailed ? (
+            <Button label={RETRY_LABEL} variant="quiet" loading={searching} onPress={() => setAttempt((n) => n + 1)} style={styles.start} />
+          ) : null}
+        </View>
+      ) : null}
+      {firstLoad ? (
+        <SkeletonGroup>
+          {SKELETON_ROWS.map((i) => (
+            <View key={i} style={[styles.row, i > 0 && styles.rowLine]}>
+              <Skeleton width={40} height={40} radius={20} />
+              <Skeleton width="50%" />
+            </View>
+          ))}
+        </SkeletonGroup>
       ) : null}
       <FlatList
         data={results}
@@ -117,100 +147,110 @@ export default function UserPicker({
         keyboardShouldPersistTaps="handled"
         style={styles.list}
         ListEmptyComponent={
-          <Text style={styles.hint}>{searched && !searching ? `No users match "${searched}".` : ''}</Text>
+          searched !== null && !searching && !searchFailed ? (
+            <View style={styles.errorBox}>
+              <Text style={styles.hint}>{searched ? `No one called "${searched}"` : 'No users yet'}</Text>
+              {searched ? <Button label="Clear search" variant="quiet" onPress={() => setQuery('')} style={styles.start} /> : null}
+            </View>
+          ) : undefined
         }
-        ListFooterComponent={
-          <Text style={styles.hint}>
-            {total > PAGE_SIZE ? `Showing ${PAGE_SIZE} of ${total}. Type more to narrow.` : ''}
-          </Text>
-        }
-        renderItem={({ item: user }) => {
+        ListFooterComponent={total > PAGE_SIZE ? <Text style={styles.footer}>{`Showing ${PAGE_SIZE} of ${total}. Type more to narrow.`}</Text> : undefined}
+        renderItem={({ item: user, index }) => {
           const isMember = existingUserIds.includes(user.id);
           const adding = pickingId === user.id;
           const addBlocked = !!fullMessage || !!pickingId;
           return (
-            <View style={styles.row}>
-              <View style={styles.meta}>
-                <Text style={styles.name} numberOfLines={1}>
-                  @{user.username}
-                </Text>
-                <Text style={styles.hint} numberOfLines={1}>
-                  {maskEmail(user.email)}
-                </Text>
+            <View style={[styles.row, index > 0 && styles.rowLine]}>
+              <Avatar name={user.username} image={user.avatarUrl} size="md" decorative />
+              {/* Add goes under the words when they would get less than 130 at the normal text size. */}
+              <View style={styles.words}>
+                <View style={[styles.meta, { flexBasis: 130 * fontScale }]}>
+                  <Text style={styles.name}>@{user.username}</Text>
+                  <Text style={styles.hint}>{maskEmail(user.email)}</Text>
+                </View>
+                {isMember ? (
+                  <Text style={styles.hint}>In this crew</Text>
+                ) : (
+                  <AppPressable
+                    style={[styles.addButton, addBlocked && styles.addDisabled]}
+                    disabled={addBlocked}
+                    onPress={() => void pick(user)}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Add ${user.username}`}
+                    accessibilityState={{ disabled: addBlocked, busy: adding }}
+                  >
+                    <Text style={[styles.addLabel, addBlocked && styles.addDisabledLabel]}>{adding ? 'Adding…' : 'Add'}</Text>
+                  </AppPressable>
+                )}
               </View>
-              {isMember ? (
-                <Text style={styles.hint}>Already in crew</Text>
-              ) : (
-                <AppPressable
-                  style={[styles.addButton, addBlocked && styles.addDisabled]}
-                  disabled={addBlocked}
-                  onPress={() => void pick(user)}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Add ${user.username}`}
-                >
-                  <Text style={[styles.addLabel, addBlocked && styles.addDisabledLabel]}>{adding ? 'Adding…' : 'Add'}</Text>
-                </AppPressable>
-              )}
             </View>
           );
         }}
       />
-      <AppPressable
-        style={styles.doneButton}
-        onPress={handleClose}
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityLabel="Close"
-      >
-        <Text style={styles.doneLabel}>Close</Text>
-      </AppPressable>
-    </DialogShell>
+    </SheetShell>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  card: { ...dialogStyles(t).card, maxHeight: '85%', gap: t.spacing[3] },
-  title: dialogStyles(t).title,
   list: {
     flexGrow: 0,
+    flexShrink: 1,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[3],
     minHeight: 56,
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.border.default,
+    paddingVertical: t.spacing[2],
+  },
+  rowLine: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.edge,
+  },
+  words: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: t.spacing[3],
+    rowGap: t.spacing[1],
   },
   meta: {
-    flex: 1,
-    gap: t.spacing[1],
+    flexGrow: 1,
+    flexShrink: 1,
   },
   name: {
-    ...typeStyle('body'),
+    ...typeStyle('body', 600),
     color: t.colors.text.primary,
   },
   hint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
-  },
-  warn: {
-    ...typeStyle('caption'),
+    ...typeStyle('label', 400),
     color: t.colors.text.secondary,
   },
+  footer: {
+    ...typeStyle('label', 400),
+    color: t.colors.text.secondary,
+    paddingTop: t.spacing[2],
+  },
+  errorBox: {
+    gap: t.spacing[2],
+  },
+  start: {
+    alignSelf: 'flex-start',
+  },
   error: {
-    ...typeStyle('caption'),
+    ...typeStyle('label', 400),
     color: t.colors.text.danger,
   },
   addButton: {
     minHeight: 44,
     minWidth: 64,
-    borderRadius: t.radii.default,
+    borderRadius: t.radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: t.spacing[4],
-    backgroundColor: t.colors.accent.aqua,
+    backgroundColor: t.colors.overlay[5],
   },
   addDisabled: {
     backgroundColor: t.colors.bg.disabled,
@@ -219,19 +259,6 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.disabled,
   },
   addLabel: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.onLightAccent,
-  },
-  doneButton: {
-    minHeight: 48,
-    borderRadius: t.radii.default,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: t.colors.bg.primary,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-  },
-  doneLabel: {
     ...typeStyle('label', 600),
     color: t.colors.text.primary,
   },

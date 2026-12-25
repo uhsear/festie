@@ -8,21 +8,16 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import PriorityIcon from '../ui/PriorityIcon';
 
 const PRIORITIES = ['must', 'want-to-see', 'maybe'] as const;
-const PRI_KEY: Record<Priority, 'must' | 'want' | 'maybe'> = { must: 'must', 'want-to-see': 'want', maybe: 'maybe' };
-// Literal class strings: Tailwind finds classes by scanning source, so they cannot be built from a key.
-const ICON_TEXT = { must: 'text-priority-must', want: 'text-priority-want', maybe: 'text-priority-maybe' } as const;
-const ACTIVE_CLASS = {
-  // Filled coral is reserved for SOS: a must pick is a coral outline with a filled glyph.
-  must: ['active-must text-text-primary border-priority-must', 'shadow-[0_0_0_1px_var(--color-coral-a3)]'],
-  want: [
-    'active-want bg-priority-want text-[var(--text-on-light-accent)] border-priority-want',
-    'shadow-[var(--shadow-glow-aqua),0_0_0_1px_var(--color-aqua-a3)]',
-  ],
-  maybe: [
-    'active-maybe bg-priority-maybe text-[var(--text-on-light-accent)] border-priority-maybe',
-    'shadow-[var(--shadow-glow-amber),0_0_0_1px_var(--color-amber-a3)]',
-  ],
-} as const;
+/**
+ * A chosen pick: a line and a filled sign in its colour, never a filled ground. Red fill is for SOS only.
+ * Literal class strings: Tailwind finds classes by scanning source, so they cannot be built from a key.
+ */
+export const PICK_LOOK: Record<Priority, { line: string; sign: string }> = {
+  must: { line: 'active-must border-priority-must', sign: 'text-priority-must' },
+  'want-to-see': { line: 'active-want border-priority-want', sign: 'text-priority-want' },
+  maybe: { line: 'active-maybe border-priority-maybe', sign: 'text-priority-maybe' },
+};
+const PILL = 'relative h-11 min-w-11 min-h-11 px-3 gap-1.5 inline-flex items-center justify-center rounded-full border text-sm font-semibold text-text-primary';
 // A touch-first device cannot hover, so it expands the trio with a tap. A fine pointer reveals it in CSS.
 const TOUCH_FIRST = '(hover: none), (pointer: coarse)';
 // Hover puts Must where the resting chip was. A mouse click this soon after was aimed at the chip, so it picks nothing.
@@ -94,9 +89,19 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
   }, [open, myPick]);
 
   useEffect(() => {
-    if (open) groupRef.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"], button')?.focus();
+    const group = groupRef.current;
+    if (open) (group?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? group?.querySelector('button'))?.focus();
     else if (focusToggle.current) toggleRef.current?.focus();
     focusToggle.current = false;
+    if (!open) return;
+    // A tap elsewhere closes the trio and leaves the focus where the tap put it.
+    // On click, not pointerdown: a finger that scrolls keeps the trio, and the page does not move under a tap on the next card.
+    // In the capture phase, because the buttons of a set card stop their click before it bubbles up to the document.
+    const onOutsideClick = (e: Event) => {
+      if (!groupRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('click', onOutsideClick, true);
+    return () => document.removeEventListener('click', onOutsideClick, true);
   }, [open]);
 
   const select = (priority: Priority, active: boolean, button: HTMLElement) => {
@@ -114,11 +119,9 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
   if (readOnly) {
     if (!myPick || !chosen) return null;
     return (
-      <span className={cn('relative h-11 px-3 gap-1.5 inline-flex items-center rounded-full border', ACTIVE_CLASS[PRI_KEY[myPick]])}>
-        <span className={myPick === 'must' ? ICON_TEXT.must : undefined}>
-          <PriorityIcon priority={myPick} filled />
-        </span>
-        <span className="text-xs font-semibold" aria-hidden="true">{chosen.short}</span>
+      <span className={cn(PILL, PICK_LOOK[myPick].line)}>
+        <PriorityIcon priority={myPick} className={cn('size-4', PICK_LOOK[myPick].sign)} filled />
+        <span aria-hidden="true">{chosen.short}</span>
         <span className="sr-only">{`${chosen.label}: ${artistName}${pendingNote}`}</span>
         {syncState && <PendingClock state={syncState} />}
       </span>
@@ -132,11 +135,10 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
         type="button"
         className={cn(
           'card-priority-toggle',
-          'relative h-11 min-w-11 min-h-11 px-3 gap-1.5 rounded-full flex items-center justify-center',
-          'bg-[var(--color-overlay-3)] border border-border-light text-sm text-text-secondary cursor-pointer',
-          'transition-[scale] duration-(--duration-fast) ease-(--ease-out) press-scale',
+          PILL,
+          'cursor-pointer transition-[scale] duration-(--duration-fast) ease-(--ease-out) press-scale',
           'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-[-2px]',
-          myPick && ACTIVE_CLASS[PRI_KEY[myPick]],
+          myPick ? PICK_LOOK[myPick].line : 'border-transparent bg-[var(--color-overlay-5)]',
         )}
         aria-expanded="false"
         aria-label={chosen ? `${chosen.label}: ${artistName}${pendingNote}. Change priority` : `Pick ${artistName}`}
@@ -146,10 +148,8 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
           setOpen(true);
         }}
       >
-        <span className={myPick === 'must' ? ICON_TEXT.must : undefined}>
-          <PriorityIcon priority={myPick ?? 'must'} filled={!!myPick} />
-        </span>
-        <span className="text-xs font-semibold">{chosen ? chosen.short : 'Pick'}</span>
+        <PriorityIcon priority={myPick ?? 'must'} className={cn('size-4', myPick && PICK_LOOK[myPick].sign)} filled={!!myPick} />
+        {chosen ? chosen.short : 'Pick'}
         {syncState && <PendingClock state={syncState} />}
       </button>
     );
@@ -160,7 +160,7 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
     <div
       ref={groupRef}
       // A touch pointer makes the buttons 48px tall and the chip is 44px: the margins keep the card's height when they swap.
-      className="card-priority flex gap-2 pointer-coarse:-my-0.5"
+      className="card-priority flex flex-wrap gap-2 pointer-coarse:-my-0.5"
       role="group"
       aria-label={`Priority for ${artistName}`}
       data-has-pick={myPick ? 'true' : 'false'}
@@ -173,7 +173,6 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
     >
       {PRIORITIES.map((p) => {
         const active = myPick === p;
-        const priKey = PRI_KEY[p];
         const pending = active && !!syncState;
         const pendingSuffix = pending ? (syncState === 'queued' ? ' (saved on this device, will sync)' : ' (saving)') : '';
         return (
@@ -181,21 +180,17 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
             key={p}
             className={cn(
               'card-priority-btn',
+              PILL,
               // Below 360px the single-column card is too narrow for px-3 on all three.
-              'relative h-11 min-w-11 min-h-11 px-3 max-[359px]:px-2 gap-1.5 rounded-full',
-              'flex items-center justify-center',
-              'bg-[var(--color-overlay-3)] border border-border-light',
-              'text-sm text-text-muted cursor-pointer',
-              'transition-[scale,translate,opacity,box-shadow,background,border-color,color] duration-(--duration-fast) ease-(--ease-out)',
+              'max-[359px]:px-2 max-[359px]:gap-1 cursor-pointer',
+              'transition-[scale,translate,opacity,background,border-color] duration-(--duration-fast) ease-(--ease-out)',
               // The first button takes the chip's place; the others come out from behind it.
               // A literal translate: WebKit drops the variable-based -translate-x-2 inside @starting-style.
               touchFirst && p !== 'must' && 'starting:opacity-0 starting:[translate:-8px]',
               // Not on the active one: the hover fill would hide the pick until the mouse leaves.
-              !active && 'hover:border-text-secondary hover:bg-[var(--color-overlay-5)]',
+              active ? PICK_LOOK[p].line : 'border-border-edge hover:bg-[var(--color-overlay-5)]',
               'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-[-2px]',
               'press-scale',
-              // Active priority states: static glow, no infinite pulse, for list-scroll perf.
-              active && ACTIVE_CLASS[priKey],
             )}
             type="button"
             aria-pressed={active ? 'true' : 'false'}
@@ -213,10 +208,8 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
               select(p, active, e.currentTarget);
             }}
           >
-            <span className={active && p !== 'must' ? undefined : ICON_TEXT[priKey]}>
-              <PriorityIcon priority={p} filled={active} />
-            </span>
-            <span className={cn('text-xs font-semibold', !active && 'text-text-secondary')}>{PRIORITY_SYMBOLS[p].short}</span>
+            <PriorityIcon priority={p} className={cn('size-4 shrink-0', active ? PICK_LOOK[p].sign : 'text-text-secondary')} filled={active} />
+            {PRIORITY_SYMBOLS[p].short}
             {pending && <PendingClock state={syncState} />}
           </button>
         );

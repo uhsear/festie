@@ -7,6 +7,7 @@ import { SCHEDULE_VIEWS, dayHasTimedSets, isScheduleView } from '@festie/shared/
 import { cn } from '../../lib/utils';
 import { useAnswerFirst } from '../../hooks/useAnswerFirst';
 import { useGlide } from '../../hooks/useGlide';
+import { CHOSEN, SEGMENT, SEGMENT_REST, SEGMENT_THUMB, SEGMENT_TRACK } from '../ui/choiceLook';
 
 /**
  * In-page switcher for the schedule views (Cards / Grid),
@@ -23,6 +24,8 @@ const VIEW_ICON = { cards: LayoutGrid, grid: Columns3 } as const;
 const VIEWS = SCHEDULE_VIEWS.flatMap(({ key, label }) =>
   key === 'timeline' ? [] : [{ key: `/${key}` as const, label, Icon: VIEW_ICON[key] }],
 );
+
+const PART = 'px-3.5 max-sm:px-3 max-sm:min-w-11 [&_svg]:size-4';
 
 /** Paths the schedule switcher applies to. `/` is the cards view alias. */
 const SCHEDULE_PATHS = ['/', '/cards', '/timeline', '/grid'] as const;
@@ -55,8 +58,8 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
 
   return (
     <nav className={cn('ml-auto shrink-0', className)} aria-label={COPY.grid.scheduleView}>
-      <div ref={trackRef} className="relative isolate flex gap-0.5 p-0.5 rounded-full bg-bg-secondary">
-        <span className="glide-thumb bg-accent-aqua" aria-hidden="true" />
+      <div ref={trackRef} className={cn(SEGMENT_TRACK, 'flex')}>
+        <span className={SEGMENT_THUMB} aria-hidden="true" />
         {VIEWS.map(({ key, label, Icon }) => {
           const active = key === activeKey;
           if (timesNotOut && key === '/grid' && !active) {
@@ -66,7 +69,8 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
                 type="button"
                 disabled
                 title={COPY.grid.tbaTitle}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 max-sm:px-3 max-sm:min-w-11 min-h-11 text-[length:var(--font-size-14)] font-semibold bg-transparent text-text-muted opacity-60 cursor-not-allowed [&_svg]:w-4 [&_svg]:h-4"
+                // Not the SEGMENT classes: a part that cannot open must not answer a press.
+                className={cn(PART, 'inline-flex items-center justify-center gap-1.5 min-h-11 rounded-full text-sm font-semibold')}
               >
                 <Icon aria-hidden="true" />
                 <span className="max-sm:sr-only short:sr-only">{label}</span>
@@ -82,15 +86,7 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
               aria-current={active ? 'page' : undefined}
               data-glide-on={key === shown ? '' : undefined}
               title={label}
-              className={cn(
-                'inline-flex no-underline items-center justify-center gap-1.5 rounded-full px-3.5 max-sm:px-3 max-sm:min-w-11 min-h-11 text-[length:var(--font-size-14)] font-semibold',
-                'cursor-pointer transition-[scale] duration-(--duration-med) motion-reduce:!transition-none ease-(--ease-out) press-scale',
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
-                '[&_svg]:w-4 [&_svg]:h-4',
-                key === shown
-                  ? 'bg-accent-aqua text-[var(--text-on-light-accent)]'
-                  : 'bg-transparent text-text-secondary hover:text-text-primary',
-              )}
+              className={cn(PART, SEGMENT, key === shown ? CHOSEN : SEGMENT_REST)}
             >
               <Icon aria-hidden="true" />
               <span className="max-sm:sr-only short:sr-only">{label}</span>
