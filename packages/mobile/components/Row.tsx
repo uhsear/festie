@@ -245,9 +245,11 @@ const useStyles = makeStyles((t) => ({
   waitingSpace: {
     paddingHorizontal: t.spacing[3],
   },
+  // A row of its own, so a StageRail stretches to the height and a face stands in the middle.
   lead: {
     alignSelf: 'stretch',
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   words: {
     flex: 1,
