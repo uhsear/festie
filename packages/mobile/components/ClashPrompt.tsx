@@ -26,6 +26,8 @@ interface Props {
   days?: FestivalDay[];
   timeZone?: string;
   stages?: readonly Pick<Stage, 'id' | 'latitude' | 'longitude'>[];
+  /** The clock: it keeps the leave-at plan out of the past. */
+  nowMs?: number;
   /**
    * Resolve the user's pick priority for a set. When both sides of a clash are
    * `must`, the prompt escalates to an explicit "you have a conflict" — the
@@ -66,7 +68,7 @@ function overlapStartLabel(a: FestivalSet, b: FestivalSet): string {
  * pair (remembered for the app session); after "Keep both" one quiet
  * "Clashes with" line stays as the lasting signal so we don't double-nag.
  */
-export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days, timeZone, stages, getPriority, onClear, readOnly = false }: Props) {
+export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days, timeZone, stages, nowMs, getPriority, onClear, readOnly = false }: Props) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -143,7 +145,7 @@ export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days,
         const { title, body } = clashPromptCopy({ hard, at, currentName, otherName });
         const plan = days
           ? buildLeaveAtPlan({
-              a: currentSet, b: c, days, timeZone, stages,
+              a: currentSet, b: c, days, timeZone, stages, nowMs,
               priorityA: getPriority?.(currentSet.id), priorityB: getPriority?.(c.id),
             })
           : null;
