@@ -10,7 +10,7 @@
  *
  * Generated: public/legal.css (the archived privacy pages still link it), the inline mark, legal css and
  * theme script in each current legal page, all of public/offline.html, the token block and the inline
- * mark in public/export-template.html, and
+ * name in public/export-template.html, and
  * public/page-theme.js. The legal pages inline their css and the theme script so the first paint waits for
  * no second request; the CSP covers both through the hashes lib/helpers.ts takes from these files. The
  * offline page and the export must stay self-contained (the offline page is shown with no network, the
@@ -128,7 +128,7 @@ const offlinePage = messagePage({
   extraHead: '<link rel="manifest" href="/manifest.webmanifest">',
 });
 
-type Block = 'design-css' | 'legal-css' | 'design-mark' | 'page-theme';
+type Block = 'design-css' | 'legal-css' | 'design-mark' | 'design-name' | 'page-theme';
 
 const isCssBlock = (name: Block) => name === 'design-css' || name === 'legal-css';
 const begin = (name: Block) => (isCssBlock(name) ? `/* ${name}:begin */` : `<!-- ${name}:begin -->`);
@@ -163,7 +163,7 @@ export function buildAll(read: (file: string) => string): Record<string, string>
       }),
     ),
     'offline.html': offlinePage,
-    'export-template.html': replaceBlock(replaceBlock(read('export-template.html'), 'design-css', exportTokens), 'design-mark', mark),
+    'export-template.html': replaceBlock(replaceBlock(read('export-template.html'), 'design-css', exportTokens), 'design-name', brandSvg('name')),
   };
 }
 

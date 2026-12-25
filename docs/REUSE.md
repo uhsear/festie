@@ -272,6 +272,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `buildReminderPlan / DEFAULT_REMINDER_LEAD_MINUTES` | `packages/shared/src/utils/reminderSchedule.ts` | Turns the reminders map into fire times (start minus lead), capped at 64. | `packages/mobile/hooks/useLocalReminders.ts` |
 | `buildPicksIcsExport (client) and ics-builder (server)` | `packages/shared/src/utils/ics.ts` | ICS for picks with reminders; the backend copy in lib/helpers/ics-builder.ts is guarded by tests/ics-parity.test.ts. | `tests/ics-parity.test.ts` |
 | `reminderCanFire` | `packages/shared/src/utils/reminderSchedule.ts` | True while a reminder (start minus lead) is still later than now. An unknown start rules nothing out. | `packages/web/src/components/features/DetailReminderPicker.tsx` |
+| `noticeMailHtml` | `lib/email.ts` | The one Festie mail look for a mail that greets nobody: title, plain lines, one button with its address, footer. It escapes every value. | `lib/moderation-email.ts` |
 
 ## Keep a backend copy of a shared rule in sync
 
@@ -331,7 +332,7 @@ Import the shared file by relative path when its own imports are type-only or re
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `Button / IconButton` | `packages/web/src/components/ui/Button.tsx, packages/web/src/components/ui/IconButton.tsx` | Variant/size buttons with isLoading; IconButton requires a label for a11y. | `packages/web/src/components/crew/PollsTab.tsx` |
+| `Button / IconButton` | `packages/web/src/components/ui/Button.tsx, packages/web/src/components/ui/IconButton.tsx` | The one button: primary, secondary, quiet or danger, `tone="danger"`, `on` for a toggle, `floating` over a map, md or lg. `buttonClasses` gives a link the same look. IconButton is round and requires a label. Sizes come from `packages/shared/src/tokens/buttons.ts`. | `packages/web/src/components/crew/PollsTab.tsx` |
 | `Dialog` | `packages/web/src/components/ui/Dialog.tsx` | Centred modal shell: Radix focus trap, overlay, title/description, close, focus return. | `packages/web/src/components/crew/HandOverDialog.tsx` |
 | `ConfirmDialog` | `packages/web/src/components/ui/ConfirmDialog.tsx` | Styled confirm (replaces window.confirm) built on Dialog. | `packages/web/src/components/crew/CrewInviteBar.tsx` |
 | `PromptDialog` | `packages/web/src/components/ui/PromptDialog.tsx` | Single text-input prompt dialog built on Dialog. | `packages/web/src/components/admin/AdminUsers.tsx` |
@@ -393,7 +394,7 @@ Import the shared file by relative path when its own imports are type-only or re
 |---|---|---|---|
 | `typeStyle / makeStyles / useTokens` | `packages/mobile/hooks/useTokens.ts` | typeStyle(role) spreads a shared type role into a style. makeStyles((t)=>...) builds theme-aware StyleSheets. useTokens() returns the Stage or Daylight palette. Never import tokens directly. | `packages/mobile/components/SectionLabel.tsx` |
 | `iconSize / MAX_FONT_SCALE / useLargeText` | `packages/mobile/hooks/useTokens.ts` | The icon-size scale, the font-scale cap, and a large-text flag. Use these instead of literals. | `packages/mobile/components/AnnouncementBanner.tsx` |
-| `inkOnFill` | `packages/mobile/lib/inkOnFill.ts` | Picks the higher-contrast ink between two colours for a solid fill. | `packages/mobile/components/Button.tsx` |
+| `inkOnFill` | `packages/mobile/lib/inkOnFill.ts` | Picks the higher-contrast ink between two colours for a solid fill. | `packages/mobile/components/ClashCards.tsx` |
 | `ensureStageTextContrast` | `packages/mobile/lib/stageTextContrast.ts` | Shifts a server-supplied stage colour to at least 4.6:1 on the sheet background, for use as text. | `packages/mobile/app/set/[setId].tsx` |
 | `shared colour maths` | `packages/shared/src/utils/contrast.ts` | parseHex, toHex, relativeLuminance, srgbToLinear, linearToSrgb and ensureWhiteContrast. The home for WCAG colour maths; contrastRatio still has copies in packages/mobile/lib/inkOnFill.ts and packages/shared/src/utils/lockscreenModel.ts. | `packages/mobile/lib/inkOnFill.ts` |
 | `@festie/shared/tokens` | `packages/shared/src/tokens/index.ts` | colors, colorsDaylight, spacing, radii, typography, motion and buttons tokens, shared by web and mobile. | `packages/mobile/hooks/useTokens.ts` |
@@ -407,8 +408,9 @@ Import the shared file by relative path when its own imports are type-only or re
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `Button` | `packages/mobile/components/Button.tsx` | Canonical primary, secondary, ghost, danger and utility button. It handles loading, icon and AA ink. | `packages/mobile/components/AccountEmailSection.tsx` |
-| `AppPressable / PressableScale` | `packages/mobile/components/AppPressable.tsx` | Pressable with house ripple, hit-slop and a11y defaults. PressableScale adds a press-scale animation. | `packages/mobile/components/ScreenHeader.tsx` |
+| `Button` | `packages/mobile/components/Button.tsx` | The one button, with the kinds, sizes and states of the web Button. `ghost`, `utility` and `dangerOutline` are old names of quiet. | `packages/mobile/components/AccountEmailSection.tsx` |
+| `IconButton` | `packages/mobile/components/IconButton.tsx` | Round icon-only button with a required label, a chosen state, a count and a floating form for the map. | None yet |
+| `AppPressable / PressableScale` | `packages/mobile/components/AppPressable.tsx` | Press feedback: AppPressable tints the ground of a row or card (ripple on Android), PressableScale squishes a small control. | `packages/mobile/components/ScreenHeader.tsx` |
 | `AuthField` | `packages/mobile/components/AuthField.tsx` | Label, input, focus and invalid states, error line and optional show/hide toggle for the mobile auth screens. | `packages/mobile/app/(auth)/login.tsx` |
 | `haptic / useHaptics` | `packages/mobile/hooks/useHaptics.ts` | Fire-and-forget haptic feedback by kind. Call haptic(kind) outside React. | `packages/mobile/components/Toaster.tsx` |
 | `AppSwitch / SegmentedControl` | `packages/mobile/components/AppSwitch.tsx` | House toggle and segmented picker with AA track colours. | `packages/mobile/components/AccountNotificationPrefsSection.tsx` |

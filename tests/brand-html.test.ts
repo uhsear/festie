@@ -120,13 +120,21 @@ describe('server pages carry the shared mark inline', () => {
     assert.ok(html.includes('class="ds-brand ds-brand-name"'));
   });
 
-  for (const file of ['terms.html', 'privacy.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html', 'export-template.html']) {
+  for (const file of ['terms.html', 'privacy.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html']) {
     it(`public/${file} holds the mark and loads no image`, () => {
       const html = read('public', file);
       assertSharedBrand(html, 'mark', file);
       assert.doesNotMatch(html, /<picture/);
     });
   }
+
+  it('public/export-template.html holds the one-line name in one dark ink on the aqua strip, and loads no image', () => {
+    const html = read('public', 'export-template.html');
+    assertSharedBrand(html, 'name', 'export-template.html');
+    assert.doesNotMatch(html, /<picture/);
+    assert.match(html, /<div class="brand"><svg class="cloth"[^>]*aria-hidden="true"><path fill="var\(--ds-accent\)"/);
+    assert.match(html, /\n\.brand\{[^}]*--ds-text:#0a0a0a;--ds-name-flag:#0a0a0a\}/);
+  });
 
   it('public/offline.html holds the offline picture from the shared data, hidden and with no image request', () => {
     const html = read('public', 'offline.html');
