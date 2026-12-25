@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import { useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { buildFestivalPageUrl, findFestivalBySlug, scheduleViewForLink } from '@festie/shared/utils';
-import BrandMark from '../../components/BrandMark';
-import Button from '../../components/Button';
-import { makeStyles, typeStyle } from '../../hooks/useTokens';
+import EmptyState from '../../components/EmptyState';
+import LoadErrorState from '../../components/LoadErrorState';
+import LoadingState from '../../components/LoadingState';
 import { useAnnounce } from '../../hooks/useAnnounce';
 
 /**
@@ -18,12 +16,8 @@ import { useAnnounce } from '../../hooks/useAnnounce';
  * param: lineup -> cards, times -> timeline (timeline falls back to cards without timed sets).
  */
 
-const useStyles = makeStyles((t) => ({
-  container: { flex: 1, backgroundColor: t.colors.bg.primary, justifyContent: 'center', paddingHorizontal: t.spacing[6] },
-  icon: { alignSelf: 'center' as const, marginBottom: t.spacing[3] },
-  title: { ...typeStyle('label', 600), color: t.colors.text.primary, textAlign: 'center', marginBottom: t.spacing[2] },
-  body: { ...typeStyle('body'), color: t.colors.text.secondary, textAlign: 'center', marginBottom: t.spacing[6] },
-}));
+/** The words of the festival page on festie.us for the same case. */
+const MISSING_LINE = 'It may not be out yet, or the link may be wrong.';
 
 function findBySlug(slug: string) {
   const { festivals, archivedFestivals } = useFestivalDataStore.getState();
@@ -31,9 +25,7 @@ function findBySlug(slug: string) {
 }
 
 export default function FestivalLinkScreen() {
-  const styles = useStyles();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ slug?: string | string[]; view?: string | string[] }>();
   const slug = (Array.isArray(params.slug) ? params.slug[0] : params.slug) ?? '';
   const view = Array.isArray(params.view) ? params.view[0] : params.view;
@@ -76,47 +68,39 @@ export default function FestivalLinkScreen() {
     return () => { cancelled = true; };
   }, [slug, view, router, attempt]);
 
-  const missing = outcome === 'missing';
-  const failed = outcome === 'failed';
-  useAnnounce(missing ? 'Festival not found. This festival is not available in the app.' : failed ? "Couldn't load festivals. Check your connection and retry." : null);
+  // LoadErrorState says a failed load itself.
+  useAnnounce(outcome === 'missing' ? `Festival not found. ${MISSING_LINE}` : null);
 
   return (
     <>
-    <Stack.Screen options={{ title: 'Festival' }} />
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <View style={styles.icon}>
-        <BrandMark />
-      </View>
-      {failed ? (
-        <>
-          <Text accessibilityRole="header" style={styles.title}>
-            Couldn&apos;t load festivals
-          </Text>
-          <Text style={styles.body}>Check your connection and try again.</Text>
-          <Button label={RETRY_LABEL} onPress={() => {
+      <Stack.Screen options={{ title: 'Festival' }} />
+      {outcome === 'failed' ? (
+        <LoadErrorState
+          headerless
+          page
+          title="Couldn&apos;t load festivals"
+          action={{
+            label: RETRY_LABEL,
+            onPress: () => {
               setOutcome('busy');
               setAttempt((n) => n + 1);
-            }} />
-          <Button label="Go to schedule" variant="ghost" onPress={() => router.dismissTo('/(tabs)')} />
-        </>
-      ) : missing ? (
-        <>
-          <Text accessibilityRole="header" style={styles.title}>
-            Festival not found
-          </Text>
-          <Text style={styles.body}>We couldn&apos;t find this festival. It may not be published yet, or the link may be wrong.</Text>
-          <Button
-            label="Open on web"
-            onPress={() => {
-              void WebBrowser.openBrowserAsync(buildFestivalPageUrl(slug));
-            }}
-          />
-          <Button label="Go to schedule" variant="ghost" onPress={() => router.dismissTo('/(tabs)')} />
-        </>
+            },
+          }}
+          secondaryAction={{ label: 'Browse the lineup', onPress: () => router.dismissTo('/(tabs)') }}
+        />
+      ) : outcome === 'missing' ? (
+        <EmptyState
+          headerless
+          page
+          illustration="notFound"
+          title="Festival not found"
+          message={MISSING_LINE}
+          action={{ label: 'Open on web', onPress: () => void WebBrowser.openBrowserAsync(buildFestivalPageUrl(slug)) }}
+          secondaryAction={{ label: 'Browse the lineup', onPress: () => router.dismissTo('/(tabs)') }}
+        />
       ) : (
-        <ActivityIndicator accessibilityLabel="Opening festival" />
+        <LoadingState label="Opening festival" />
       )}
-    </View>
     </>
   );
 }

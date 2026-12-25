@@ -57,17 +57,21 @@ export const lazyRouteComponent: typeof tanstackLazyRouteComponent = (importer, 
 // text fallback and eliminates the visible layout jolt when content arrives.
 // `guestFooter` adds the legal footer to a sign-in page, inside the same boundary: it appears with the page
 // and never beside the fallback, where it sat at the bottom of the screen and jumped when the page replaced it.
-function GuestFooterForGuests() {
+// Its value is the width of the page's column, so the row starts below the FESTIE name.
+const FORM_COLUMN = 'max-w-[420px]';
+const MESSAGE_COLUMN = 'max-w-[44rem]';
+
+function GuestFooterForGuests({ column }: { column: string }) {
   const isGuest = useAuthStore((s) => !s.user);
-  return isGuest ? <GuestFooter /> : null;
+  return isGuest ? <GuestFooter className={column} /> : null;
 }
 
-function withSkeleton(LazyCmp: ComponentType, Skeleton: ComponentType, { guestFooter = false } = {}): () => ReactElement {
+function withSkeleton(LazyCmp: ComponentType, Skeleton: ComponentType, { guestFooter = '' } = {}): () => ReactElement {
   return function SuspendedRoute() {
     return (
       <Suspense fallback={<Skeleton />}>
         <LazyCmp />
-        {guestFooter && <GuestFooterForGuests />}
+        {guestFooter && <GuestFooterForGuests column={guestFooter} />}
       </Suspense>
     );
   };
@@ -192,15 +196,15 @@ const MapView = withSkeleton(lazyRouteComponent(loadMap), MapFallback);
 const NotFoundPage = withSkeleton(lazyRouteComponent(loadNotFound), MinimalFallback);
 const AdminPanel = withSkeleton(lazyRouteComponent(loadAdmin), MinimalFallback);
 const ManagePage = withSkeleton(lazyRouteComponent(loadManage), MinimalFallback);
-const LoginPage = withSkeleton(lazyRouteComponent(loadLogin), MinimalFallback, { guestFooter: true });
-const RegisterPage = withSkeleton(lazyRouteComponent(loadRegister), RegisterFallback, { guestFooter: true });
-const FinishSignupPage = withSkeleton(lazyRouteComponent(loadFinishSignup), MinimalFallback, { guestFooter: true });
-const LoginDiscordPage = withSkeleton(lazyRouteComponent(loadLoginDiscord), MinimalFallback, { guestFooter: true });
-const DiscordSigninPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordSigninPage'), MinimalFallback, { guestFooter: true });
-const DiscordLinkPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordLinkPage'), MinimalFallback, { guestFooter: true });
-const ForgotPasswordPage = withSkeleton(lazyRouteComponent(loadForgot), MinimalFallback, { guestFooter: true });
-const ResetPasswordPage = withSkeleton(lazyRouteComponent(loadReset), MinimalFallback, { guestFooter: true });
-const VerifyEmailPage = withSkeleton(lazyRouteComponent(loadVerifyEmail), MinimalFallback, { guestFooter: true });
+const LoginPage = withSkeleton(lazyRouteComponent(loadLogin), MinimalFallback, { guestFooter: FORM_COLUMN });
+const RegisterPage = withSkeleton(lazyRouteComponent(loadRegister), RegisterFallback, { guestFooter: FORM_COLUMN });
+const FinishSignupPage = withSkeleton(lazyRouteComponent(loadFinishSignup), MinimalFallback, { guestFooter: FORM_COLUMN });
+const LoginDiscordPage = withSkeleton(lazyRouteComponent(loadLoginDiscord), MinimalFallback, { guestFooter: MESSAGE_COLUMN });
+const DiscordSigninPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordSigninPage'), MinimalFallback, { guestFooter: MESSAGE_COLUMN });
+const DiscordLinkPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordLinkPage'), MinimalFallback, { guestFooter: MESSAGE_COLUMN });
+const ForgotPasswordPage = withSkeleton(lazyRouteComponent(loadForgot), MinimalFallback, { guestFooter: FORM_COLUMN });
+const ResetPasswordPage = withSkeleton(lazyRouteComponent(loadReset), MinimalFallback, { guestFooter: FORM_COLUMN });
+const VerifyEmailPage = withSkeleton(lazyRouteComponent(loadVerifyEmail), MinimalFallback, { guestFooter: MESSAGE_COLUMN });
 
 const PREFETCH_QUIET_MS = 1000;
 const PREFETCH_MAX_WAIT_MS = 10_000;

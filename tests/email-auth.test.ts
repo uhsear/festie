@@ -178,8 +178,9 @@ describe('email-auth: verify-email', { concurrency: 1 }, () => {
     servers.push(server);
     const res = await server.request.get('/api/v1/auth/verify-email?token=not-hex');
     assert.equal(res.status, 400);
-    assert.match(res.text, /This verification link is not valid\. Sign in to Festie/);
-    assert.match(res.text, /Link not valid/);
+    assert.match(res.text, /<p>It may be old or used\. Sign in and send a new one\.<\/p>/);
+    assert.match(res.text, /<h1>This link doesn&#39;t work<\/h1>/);
+    assert.match(res.text, /<a class="ds-cta" href="\/login">Sign in<\/a>/);
     assert.match(res.text, /href="\/"/);
     // The result page is built from lib/design-css.ts: tokens, the lockup, the pill CTA and the dead-link picture.
     assert.match(res.text, /--ds-bg:/);
@@ -712,6 +713,34 @@ describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
     assert.doesNotMatch(res.text, /class="ds-picture"/);
   });
 
+  test('a GET leaves the switches of a person who has them on, and a failed POST says so with a way back to the question', async () => {
+    const { server, userId } = await setup(`unsub-keep-${Date.now()}`);
+    const url = `/api/v1/auth/unsubscribe?token=${encodeURIComponent(unsubscribeToken(userId, SECRET))}&from=page`;
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      await pool.query('INSERT INTO notification_preferences (user_id, lineup_drops, crew_reformed, wrap_ready) VALUES ($1, 1, 1, 1)', [userId]);
+      assert.equal((await server.request.get(url)).status, 200);
+      const row = await prefs(userId);
+      assert.deepEqual([row.lineup_drops, row.crew_reformed, row.wrap_ready], [1, 1, 1]);
+    } finally {
+      await pool.end();
+    }
+
+    const pass = (_req: unknown, _res: unknown, next: () => void) => next();
+    const app = express();
+    app.use(createEmailAuthRoutes({
+      express, config: { SESSION_SECRET: SECRET }, log: { error() {} }, schemas: {},
+      userAuth: pass, validate: () => pass, rateLimit: () => pass,
+      getUserById: async () => ({ id: 'u1' }), stores: { notificationPrefs: { upsert: async () => { throw new Error('db down'); } } },
+    } as never));
+    const failed = await request(app).post(`/unsubscribe?token=${encodeURIComponent(unsubscribeToken('u1', SECRET))}&from=page`);
+    assert.equal(failed.status, 500);
+    assert.match(failed.text, /<h1>We couldn&#39;t turn these messages off<\/h1>/);
+    assert.match(failed.text, /<a class="ds-cta" href="">Try again<\/a>/);
+    assert.match(failed.text, /href="mailto:support@festie\.us"/);
+    assert.doesNotMatch(failed.text, /messages are off|class="ds-picture"/);
+  });
+
   test('POST (RFC 8058 one-click) with a valid token unsubscribes', async () => {
     const { server, userId } = await setup(`unsub-post-${Date.now()}`);
     const token = unsubscribeToken(userId, SECRET);
@@ -769,14 +798,14 @@ describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
     for (const token of bad) {
       const get = await server.request.get(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`);
       assert.equal(get.status, 400, token);
-      assert.match(get.text, /Link not valid/);
+      assert.match(get.text, /<h1>This link doesn&#39;t work<\/h1>/);
       assert.match(get.text, /href="\/account"/, 'the invalid page links to notification settings');
       assert.doesNotMatch(get.text, /Need a new link/, 'the sign-in retry hint does not apply to an unsubscribe link');
       const post = await server.request.post(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`).type('form').send('List-Unsubscribe=One-Click');
       assert.equal(post.status, 400, token);
       const page = await server.request.post(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}&from=page`);
       assert.equal(page.status, 400, token);
-      assert.match(page.text, /Link not valid/);
+      assert.match(page.text, /<h1>This link doesn&#39;t work<\/h1>/);
     }
     assert.equal(await prefs(userId), undefined, 'no prefs row was written');
   });

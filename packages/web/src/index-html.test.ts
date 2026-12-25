@@ -59,6 +59,16 @@ describe('index.html boot shell', () => {
     expect(/@keyframes flag-wave \{\s*to \{\s*([^}]*?)\s*\}/.exec(html)?.[1]).toBe(`transform: translateY(${share(24)});`);
   });
 
+  it('gives a failed start a button of 52 and a still flag of 48, and draws that flag without JavaScript too', () => {
+    const rule = (selector: string) => new RegExp(`\\n {6}${selector.replace(/\./g, '\\.')} \\{([^}]*)\\}`).exec(html)![1]!;
+    expect(rule('.boot-shell button')).toMatch(/min-height: 52px;[\s\S]*border-radius: 999px;/);
+    expect(rule('.boot-flag.still')).toMatch(/width: 48px;\s*height: 48px;/);
+    // The mark is drawn once; the no-JavaScript page points to it.
+    expect(html.split(FESTIE_MARK_PATH)).toHaveLength(2);
+    expect(html).toContain(`<path d="${FESTIE_MARK_PATH}" id="boot-mark" />`);
+    expect(html).toMatch(/<noscript>[\s\S]*<div class="boot-flag still" aria-hidden="true">\s*<svg [^>]*><use href="#boot-mark" \/>/);
+  });
+
   it('describes the logo that is in the share picture', () => {
     const alts = [...html.matchAll(/:image:alt"\s+content="([^"]+)"/g)].map((m) => m[1]);
     expect(alts).toHaveLength(2);

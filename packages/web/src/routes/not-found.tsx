@@ -1,5 +1,4 @@
 import { useNavigate } from '@tanstack/react-router';
-import { Compass } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
 import EmptyState from '../components/ui/EmptyState';
 
@@ -9,8 +8,8 @@ export default function NotFoundPage() {
   return (
     <div data-testid="not-found">
       <EmptyState
+        page
         illustration="notFound"
-        icon={<Compass aria-hidden="true" />}
         headingLevel={1}
         title={COPY.notFound.title}
         description={COPY.notFound.description}
