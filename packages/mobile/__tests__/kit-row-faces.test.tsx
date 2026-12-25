@@ -13,11 +13,13 @@ interface Press {
   onPress: () => void;
   disabled?: boolean;
   accessibilityRole: string;
+  accessibilityLabel?: string;
   accessibilityState: { checked?: boolean; selected?: boolean; expanded?: boolean; disabled?: boolean };
 }
 const h = vi.hoisted(() => ({
   presses: [] as unknown[],
-  views: [] as { accessibilityLabel?: string }[],
+  views: [] as { accessibilityLabel?: string; style?: unknown }[],
+  screen: { width: 390, fontScale: 1 },
   push: vi.fn(),
 }));
 vi.mock('react-native', () => ({
@@ -27,7 +29,7 @@ vi.mock('react-native', () => ({
     h.views.push(props);
     return props.children ?? null;
   },
-  useWindowDimensions: () => ({ width: 390, fontScale: 1 }),
+  useWindowDimensions: () => h.screen,
 }));
 vi.mock('react-native-reanimated', () => ({
   default: { View: ({ children }: { children?: ReactNode }) => children ?? null },
@@ -95,9 +97,28 @@ describe('Row', () => {
     expect(row.presses).toHaveLength(1);
   });
 
+  it('speaks its label in place of its words, and shows the words', () => {
+    const row = draw(<Row name="Mesa" end="1,550 ft" label="Guide me to Mesa, 1,550 feet, bear right" onPress={vi.fn()} />);
+    expect(row.words).toBe('Mesa1,550 ft');
+    expect(row.presses[0]!.accessibilityLabel).toBe('Guide me to Mesa, 1,550 feet, bear right');
+    expect(draw(<Row name="Mesa" onPress={vi.fn()} />).presses[0]!.accessibilityLabel).toBeUndefined();
+  });
+
   it('has a red rail for a person who needs help, and for nobody else', () => {
     expect(draw(<Row name="Ana" second="Needs help" help />).words).toBe('[red rail]AnaNeeds help');
     expect(draw(<Row name="Ben" />).words).toBe('Ben');
+  });
+
+  it('drops its end under the name when large text leaves too little room beside it', () => {
+    // No layout runs here: the words ask for a width, and the end wraps when it does not fit beside that.
+    const asked = (fontScale: number) => {
+      h.screen.fontScale = fontScale;
+      draw(<Row name="Mesa" end="1,550 ft" onPress={vi.fn()} />);
+      return h.views.flatMap((v) => [v.style].flat() as ({ flexBasis?: unknown } | null)[]).map((s) => s?.flexBasis).find((width) => typeof width === 'number');
+    };
+    expect(asked(1)).toBe(130);
+    expect(asked(2)).toBe(195);
+    h.screen.fontScale = 1;
   });
 
   it('gives a stage rail at the start the height of the row', () => {
