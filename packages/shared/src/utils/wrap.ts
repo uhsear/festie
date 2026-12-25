@@ -120,9 +120,12 @@ function hoursValue(hours: number): string {
   return String(Math.round(hours * 10) / 10);
 }
 
+/** The word follows the rounded number that stands beside it, so 59 minutes is "1 hour". */
+const hoursWord = (hours: number) => (hoursValue(hours) === '1' ? 'hour' : 'hours');
+
 /** "1 hour", "4.5 hours": whole numbers drop the decimal and 1 is singular. */
 function hoursLabel(hours: number): string {
-  return `${hoursValue(hours)} ${hours === 1 ? 'hour' : 'hours'}`;
+  return `${hoursValue(hours)} ${hoursWord(hours)}`;
 }
 
 /** The facts of one festival in the lifetime history: "3 sets rated". The row opens the wrap, which holds the rest. */
@@ -209,13 +212,15 @@ function planFolds(planned: WrapPlannedSet[], days: WrapFestival['days']): WrapF
   return folds.length > 1 || folds[0]?.rows.length ? folds : [];
 }
 
-/** Hours of each day, only when two days or more have times and they add up to the big number. */
+/** Hours of each day, only when two days or more have times, none rounds to 0 and they add up to the big number. */
 function hourFolds(sets: readonly (SetTimes & { dayIndex: number | null })[], days: WrapFestival['days'], total: number): WrapFold[] {
   const timed = byDay(sets.filter((s) => minutesOf(s) > 0), days);
   const hoursOf = (g: { sets: readonly SetTimes[] }) => g.sets.reduce((sum, s) => sum + minutesOf(s), 0) / 60;
   const sum = timed.reduce((n, g) => n + hoursOf(g), 0);
   if (timed.length < 2 || Math.abs(sum - total) > 0.05) return [];
-  return joinDays(timed).map((g) => ({ title: g.title, note: hoursLabel(hoursOf(g)), rows: [] }));
+  const groups = joinDays(timed);
+  if (groups.some((g) => hoursValue(hoursOf(g)) === '0')) return [];
+  return groups.map((g) => ({ title: g.title, note: hoursLabel(hoursOf(g)), rows: [] }));
 }
 
 function ratedRow(s: WrapRatedSet, days: WrapFestival['days']): Row {
@@ -350,6 +355,7 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
 
   const everyone = [...planned, ...extra, ...allRatings];
   const hours = plan.planned > 0 || extra.length > 0 ? plan.hours : stats.totalHours;
+  const hasHours = hoursValue(hours) !== '0';
   const marked = anyCaughtMark(planned) || extra.length > 0;
   const stageCount = marked ? plan.stages : distinctCount(everyone.map((s) => s.stageId));
   const dayCount = marked ? plan.seenDays : distinctCount(everyone.map((s) => s.dayIndex));
@@ -361,12 +367,12 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
   cards.push({
     kind: 'summary',
     kicker: 'FESTIVAL WRAP',
-    headline: hours > 0 ? `${hoursLabel(hours)} of music` : 'Your festival in numbers',
+    headline: hasHours ?`${hoursLabel(hours)} of music` : 'Your festival in numbers',
     // 100 hours or more rounds to a whole number so the value stays within the 4 characters the poster box holds.
-    // With no timed sets, 0.0 hours is not worth sharing, so the poster leads with the set count instead.
+    // Hours that round to 0 are not worth sharing, so the poster leads with the set count instead.
     dominant:
-      hours > 0
-        ? { value: hours >= 100 ? String(Math.round(hours)) : hoursValue(hours), label: hours === 1 ? 'hour of music' : 'hours of music' }
+      hasHours
+        ? { value: hours >= 100 ? String(Math.round(hours)) : hoursValue(hours), label: `${hoursWord(hours)} of music` }
         : countDominant,
     stats: [
       { label: 'Planned', value: String(plan.planned) },

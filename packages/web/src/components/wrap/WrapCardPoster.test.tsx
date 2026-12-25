@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import type { WrapCard } from '@festie/shared/types';
+import { wrapCardPoster } from '@festie/shared/utils/sharePoster';
 import WrapCardPoster from './WrapCardPoster';
 
 const card: WrapCard = {
@@ -48,6 +49,21 @@ describe('WrapCardPoster', () => {
     signs.forEach((s) => expect(s).toHaveAttribute('stroke', '#ffffff'));
     expect(screen.getByText('Good')).toBeInTheDocument();
     expect(screen.getByText('Okay')).toBeInTheDocument();
+  });
+
+  it('draws the sign of each rating where the shared model puts it, at its size', () => {
+    const { container } = render(<WrapCardPoster card={card} festivalName="Coachella" />);
+    const { ratings, width } = wrapCardPoster({ card, festivalName: 'Coachella' });
+    const signs = Array.from(container.querySelectorAll<SVGElement>('[data-poster="rating"]'));
+    expect(signs.map((s) => s.classList.contains('lucide-smile'))).toEqual([true, false]);
+    expect(signs.map((s) => s.classList.contains('lucide-thumbs-up'))).toEqual([false, true]);
+    expect(ratings).toHaveLength(2);
+    ratings.forEach((r, i) => {
+      const { style } = signs[i]!;
+      expect(style.position).toBe('absolute');
+      const drawn = [style.left, style.top, signs[i]!.getAttribute('width'), signs[i]!.getAttribute('height')].map((v) => parseFloat(v!));
+      [r.x, r.y, r.s, r.s].forEach((v, k) => expect(drawn[k]).toBeCloseTo((v * width) / 100, 3));
+    });
   });
 
   it('keeps the facts on the top card and the clash card once, and does not repeat the lead', () => {

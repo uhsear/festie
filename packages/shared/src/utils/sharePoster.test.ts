@@ -135,7 +135,13 @@ describe('the cards of the Festival Wrap', () => {
       const m = draw(card, `fest-${i}`);
       const [head, first, second] = m.paths.map((p) => p.fill) as [string, string, string];
       expect(contrastRatio(m.texts[0]!.fill, head)).toBeGreaterThanOrEqual(4.4);
-      for (const fold of [first, second]) expect(contrastRatio('#ffffff', fold)).toBeGreaterThanOrEqual(4.5);
+      // Four texts and a star stand on each day: its name, its count, the artist and the line under it.
+      const at = (day: string) => m.texts.findIndex((t) => t.t === day);
+      [first, second].forEach((fold, k) => {
+        const inks = [...m.texts.slice(at(['Saturday', 'Sunday'][k]!)).slice(0, 4).map((t) => t.fill), m.icons[k]!.color];
+        expect(inks).toHaveLength(5);
+        for (const ink of inks) expect(contrastRatio(ink, fold)).toBeGreaterThanOrEqual(4.5);
+      });
     }
   });
 

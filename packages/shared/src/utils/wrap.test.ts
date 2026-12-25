@@ -429,6 +429,19 @@ describe('the folds of the share picture', () => {
     expect(foldsOf('summary', { topSets: ratings, allRatings: ratings, stats: stats(7) })).toEqual([]);
   });
 
+  it('says "1 hour" when the minutes round to it, and never "0 hours"', () => {
+    const lasting = (dayIndex: number, endTime: string) => planned({ setId: `d${dayIndex}`, dayIndex, startTime: '22:00', endTime });
+    const summaryOf = (...sets: WrapPlannedSet[]) => buildWrapCards(wrap({ festival: { ...festival, days: days(2) }, planned: sets })).find((c) => c.kind === 'summary')!;
+    const [min2, min59, min61] = ['22:02', '22:59', '23:01'] as const;
+    for (const end of [min59, min61]) {
+      expect(summaryOf(lasting(0, end))).toMatchObject({ headline: '1 hour of music', dominant: { value: '1', label: 'hour of music' } });
+    }
+    expect(summaryOf(lasting(0, min59), lasting(1, min61)).folds!.map((f) => [f.title, f.note])).toEqual([['Saturday', '1 hour'], ['Sunday', '1 hour']]);
+    // A day of 2 minutes takes the strips away; the big number stays.
+    expect(summaryOf(lasting(0, min59), lasting(1, min2))).toMatchObject({ headline: '1 hour of music', folds: [] });
+    expect(summaryOf(lasting(0, min2))).toMatchObject({ headline: 'Your festival in numbers', dominant: { value: '1', label: 'set planned' } });
+  });
+
   it('names the hardest call in the order of its times, with its minutes', () => {
     const pair = [planned({ setId: 'late', startTime: '20:45', endTime: '22:00' }), planned({ setId: 'early', stageName: 'Dome' })];
     expect(foldsOf('clash', { planned: pair })).toEqual([
