@@ -54,7 +54,7 @@ export default function EmptyState({
   const picture = illustration ? pictureFor(illustration) : null;
   const drawing = compact || filtered ? null : (art ?? (picture && <Picture name={picture} />));
   const quiet = compact || filtered;
-  const size = compact ? 'sm' : filtered ? 'md' : 'lg';
+  const size = quiet ? 'md' : 'lg';
   return (
     <div
       // A load error appears when a tab finishes loading; announce it.
@@ -87,12 +87,12 @@ export default function EmptyState({
       {(cta || secondaryCta) && (
         <div className={cn('flex flex-wrap items-center justify-center gap-3', !compact && 'mt-2')}>
           {cta && (
-            <Button variant={quiet ? 'utility' : 'primary'} size={size} onClick={cta.onClick}>
+            <Button variant={quiet ? 'quiet' : 'primary'} size={size} onClick={cta.onClick}>
               {cta.label}
             </Button>
           )}
           {secondaryCta && (
-            <Button variant={quiet ? 'utility' : 'secondary'} size={size} onClick={secondaryCta.onClick}>
+            <Button variant={quiet ? 'quiet' : 'secondary'} size={size} onClick={secondaryCta.onClick}>
               {secondaryCta.label}
             </Button>
           )}

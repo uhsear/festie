@@ -144,7 +144,7 @@ describe('EmptyState', () => {
   it.each([{ compact: true }, { filtered: true }])('shows words and a quiet button only with %o', (look) => {
     const { html } = mount(<EmptyState {...look} illustration="lineup" art={<b>art</b>} title="Nothing" action={action} />);
     expect(html).not.toMatch(/<img|<b>/);
-    expect(html).toContain('<button data-kind="utility">');
+    expect(html).toContain('<button data-kind="quiet">');
   });
 
   it('titles a page of its own one step larger, and puts the help line last', () => {
