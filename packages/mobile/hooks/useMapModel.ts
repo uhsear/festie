@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
-import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useAuthStore, useCrewStore, useFestivalDataStore, useLiveLocationStore, useUIStore } from '@festie/shared/stores';
 import type { CrewMeetingPoint, Festival, PeerLocation, Priority, SosEntry, Stage } from '@festie/shared/types';
 import { buildMapDock, type MapDockInput, type MapView } from '@festie/shared/utils/mapDock';
@@ -17,6 +16,8 @@ interface MapModelInput {
   festival: Festival & { stages: Stage[] };
   /** Null for a guest and for a person without a crew at this festival. */
   crewId: string | null;
+  /** An archived festival: there is nothing to save for later. */
+  readOnly: boolean;
   meetingPoints: readonly CrewMeetingPoint[];
   peers: readonly PeerLocation[];
   sosList: readonly SosEntry[];
@@ -27,7 +28,7 @@ interface MapModelInput {
 }
 
 /** Store data to all that the festival map shows, again on each change and every 15 seconds. */
-export function useMapModel({ festival, crewId, meetingPoints, peers, sosList, view, location, asked }: MapModelInput) {
+export function useMapModel({ festival, crewId, readOnly, meetingPoints, peers, sosList, view, location, asked }: MapModelInput) {
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const crew = useCrewStore((s) => (crewId && s.activeCrew?.id === crewId ? s.activeCrew : null));
   const crewMembers = useCrewStore((s) => s.crewMembers);
@@ -38,7 +39,7 @@ export function useMapModel({ festival, crewId, meetingPoints, peers, sosList, v
   const offline = useUIStore((s) => s.offlineMode);
   const { width, height, fontScale: textScale } = useWindowDimensions();
   const nowMs = useNow(TICK_MS);
-  const map = useSaveMap(festival.id);
+  const map = useSaveMap(festival.id, readOnly);
 
   const { fix, geoState } = location;
   // Your own SOS takes the round button away, and the dock gets its room.
@@ -78,9 +79,8 @@ export function useMapModel({ festival, crewId, meetingPoints, peers, sosList, v
 }
 
 /** Whether the festival's map is saved on this phone, and the way to save it with a word about how it went. */
-function useSaveMap(festivalId: string) {
+function useSaveMap(festivalId: string, readOnly: boolean) {
   const signedIn = useAuthStore((s) => !!s.user);
-  const readOnly = useFestivalReadOnly();
   const { download, isDownloading, hasMap, mapBytes, mapReady, mapMessage } = useOfflineDownload(festivalId);
   /** The person asked here, so the end is told here. */
   const waiting = useRef(false);

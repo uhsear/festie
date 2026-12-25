@@ -149,8 +149,12 @@ export function useMapPage(input: MapPageInput) {
     look.current = next;
     page.call('setLook', theme, textScale);
   }, [page, theme, textScale]);
-  useEffect(() => page?.call('lowPower', lowPower), [page, lowPower]);
-  useEffect(() => page?.call('zoomButtons', zoomButtons), [page, zoomButtons]);
+  useEffect(() => {
+    page?.call('lowPower', lowPower);
+  }, [page, lowPower]);
+  useEffect(() => {
+    page?.call('zoomButtons', zoomButtons);
+  }, [page, zoomButtons]);
 
   // The page cannot see that the signal is back, so it would wait for its own next try.
   const wasOffline = useRef(offline);
