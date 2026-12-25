@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
  * -------------------------------------------------------------------------*/
 
 const variantStyles = {
-  default: 'bg-bg-card border border-border rounded-lg transition-[translate,box-shadow] duration-(--duration-med)',
+  default: 'bg-bg-card border border-border-edge rounded-xl',
   // A hairline-ruled block on the page ground: no fill, no frame, no radius (Account).
   section: 'border-b border-border-light py-4 first:pt-0',
 } as const;
@@ -25,11 +25,15 @@ const paddingStyles = {
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   variant?: keyof typeof variantStyles;
   padding?: keyof typeof paddingStyles;
+  /** The card holds Rows: less space above and below, and the ground of a pressed or selected row reaches the edges. */
+  rows?: boolean;
   ref?: Ref<HTMLDivElement>;
 }
 
-function CardRoot({ variant = 'default', padding = variant === 'section' ? 'none' : 'md', className, ref, ...props }: CardProps) {
-  return <div ref={ref} className={cn(variantStyles[variant], paddingStyles[padding], className)} {...props} />;
+const ROWS = 'overflow-clip px-4 py-1 [--row-bleed:1rem]';
+
+function CardRoot({ variant = 'default', padding = variant === 'section' ? 'none' : 'md', rows, className, ref, ...props }: CardProps) {
+  return <div ref={ref} className={cn(variantStyles[variant], rows ? ROWS : paddingStyles[padding], className)} {...props} />;
 }
 
 /* ---------------------------------------------------------------------------

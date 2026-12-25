@@ -6,11 +6,10 @@ import {
   srgbToLinear,
   linearToSrgb,
   ensureWhiteContrast,
-  useUIStore,
 } from '@festie/shared';
 import type { ThemePreference } from '@festie/shared';
 import { colors } from '@festie/shared/tokens';
-import { cn } from '../../lib/utils';
+import StageName from './StageName';
 
 // Re-export so existing web imports (SetCard.tsx / SetCard.test.tsx import
 // `ensureWhiteContrast` from this module) keep working unchanged after the
@@ -22,17 +21,10 @@ type StageBadgeVariant = 'chip' | 'pick' | 'default';
 interface StageBadgeProps {
   stageName: string;
   stageColor: string;
+  /** Without effect: both old forms are the same rail and name. */
   variant?: Exclude<StageBadgeVariant, 'chip'>;
   className?: string;
 }
-
-// `default`/`pick` tighten to the mobile stage-pill density: the `micro` type
-// role (10px / 600 / 0.08em caps) at spacing[2]/spacing[1] padding.
-const VARIANT_CLASS: Record<Exclude<StageBadgeVariant, 'chip'>, string> = {
-  // 12px, not the 10px micro role: the stage is the one fact a pick row needs, and 9-10px caps were unreadable.
-  pick: 'type-micro !text-[length:var(--font-size-12)] inline-block max-w-full truncate align-middle rounded-full px-2 py-1',
-  default: 'type-micro inline-block rounded-full px-2 py-1',
-};
 
 // --- WCAG 2.2 contrast helpers (SC 1.4.3) ---
 // The platform-agnostic math (parseHex/toHex/relativeLuminance/srgbToLinear/
@@ -191,18 +183,7 @@ export function getStageBadgeStyle(
   };
 }
 
-export default function StageBadge({
-  stageName,
-  stageColor,
-  variant = 'default',
-  className,
-}: StageBadgeProps) {
-  const theme = useUIStore((state) => state.theme);
-  const style = getStageBadgeStyle(stageColor, variant, true, theme);
-
-  return (
-    <span className={cn(VARIANT_CLASS[variant], className)} style={style} title={variant === 'pick' ? stageName : undefined}>
-      {stageName}
-    </span>
-  );
+/** Old name of StageName, kept for its callers. New code uses StageName. */
+export default function StageBadge({ stageName, stageColor, className }: StageBadgeProps) {
+  return <StageName name={stageName} color={stageColor} className={className} />;
 }

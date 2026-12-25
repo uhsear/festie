@@ -19,8 +19,8 @@ describe('LiveBadge', () => {
     // The visible countdown stays in the name; a hidden prefix adds the meaning.
     expect(wrapper).not.toHaveAttribute('aria-label');
     expect(wrapper).toHaveTextContent('Starting soon, In 15m');
-    // R6: NOW PLAYING uses aqua fill + dark ink
-    expect(wrapper.className).toContain('bg-accent-aqua');
+    // A StatusWord: amber ink, no ground
+    expect(wrapper.querySelector('.text-accent-amber')).toHaveTextContent('In 15m');
   });
 
   it('renders upcoming status with aqua styling', () => {
