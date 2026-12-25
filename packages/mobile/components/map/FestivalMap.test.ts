@@ -384,23 +384,26 @@ describe('what lies over the map', () => {
     expect(called('credit').at(-1)).toEqual([null]);
   });
 
-  it('puts the note above the wide "Where am I?", and back beside the round button', () => {
-    h.streets = false;
+  it('makes "Where am I?" a round button while a note stands beside it, and lets no mark end under the two', () => {
     h.geo = { fix: null, geoState: 'idle' };
     const { map, dock, one } = open();
     map.act(() => dock().onHeight(200));
-    const laid = (name: string, layout: { width: number; height: number }) =>
-      map.act(() => (elements(map.now).find((e) => elements(e.props.children).some((c) => c.type === name || c.props.testID === name) && e.props.onLayout && e.type === 'View' && e !== map.now)!.props.onLayout as (e: object) => void)({ nativeEvent: { layout } }));
-    laid('map-locate', { width: 150, height: 48 });
-    laid('MapNote', { width: 170, height: 32 });
-    const low = () => (one('View', 'map-note')!.props.style as { bottom?: number }[]).at(-1)!.bottom;
-    expect(low()).toBe(200 + 12 + 48 + 12);
-    // No mark ends under either of them.
-    expect(h.covers).toContainEqual({ l: 224, t: 844 - 212 - 48, r: 374, b: 844 - 212 });
-    expect(h.covers).toContainEqual({ l: 52, t: 844 - 272 - 32, r: 222, b: 844 - 272 });
-    h.geo = { fix: here, geoState: 'on' };
+    expect(one('Button', 'map-locate')!.props.label).toBe('Where am I?');
+    h.streets = false;
     map.update();
-    expect(low()).toBe(200 + 12);
+    expect(one('Button', 'map-locate')).toBeUndefined();
+    const round = one('LocateButton')!;
+    expect(round.props.located).toBe(false);
+    map.act(() => (round.props.onPress as () => void)());
+    expect(h.locate).toHaveBeenCalled();
+    const laid = (inside: string, layout: { width: number; height: number }) =>
+      map.act(() => (elements(map.now).find((e) => e !== map.now && e.props.onLayout && elements(e.props.children).some((c) => c.type === inside))!.props.onLayout as (e: object) => void)({ nativeEvent: { layout } }));
+    laid('LocateButton', { width: 48, height: 48 });
+    laid('MapNote', { width: 170, height: 32 });
+    expect(h.covers).toContainEqual({ l: 326, t: 844 - 212 - 48, r: 374, b: 844 - 212 });
+    expect(h.covers).toContainEqual({ l: 52, t: 844 - 212 - 32, r: 222, b: 844 - 212 });
+    // However large the text is, the note ends before the button.
+    expect((one('View', 'map-note')!.props.style as { maxWidth?: number }[]).at(-1)!.maxWidth).toBe(326 - 12 - 52);
   });
 
   it('tells the map how much the dock covers', () => {

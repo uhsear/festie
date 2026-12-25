@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import { MAP_NOTE } from '@festie/shared/constants/mapCopy';
 import { MAP_COPY } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import Button from '../Button';
@@ -48,16 +49,16 @@ export function MapState({ phase, onRetry, top = 0, bottom = 0 }: MapStateProps)
   );
 }
 
-/** Your own dot, from the round button over the map. */
-export function LocateButton({ onPress }: { onPress: () => void }) {
+/** Your own dot, from the round button over the map. Without a position it asks for one. */
+export function LocateButton({ located, onPress }: { located: boolean; onPress: () => void }) {
   const t = useTokens();
   return (
     <IconButton
       floating
       testID="map-locate"
-      label={MAP_COPY.showMyLocation}
+      label={located ? MAP_COPY.showMyLocation : MAP_NOTE.whereAmI}
       onPress={onPress}
-      sign={(size) => <Sign name="locate" size={size} color={t.colors.accent.aqua} />}
+      sign={(size) => <Sign name="locate" size={size} color={located ? t.colors.accent.aqua : t.colors.text.primary} />}
     />
   );
 }

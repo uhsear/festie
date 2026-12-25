@@ -31,9 +31,9 @@ const NO_POINTS: CrewMeetingPoint[] = [];
 /** The panel stands 12 from the edge, and the buttons over the map 12 above the dock. */
 const GAP = 12;
 const CREDIT_PX = 26;
-/** How high "Where am I?" and a note are at the normal text size. */
-const LOCATE_PX = 44;
-const NOTE_PX = 32;
+/** The round button at the right edge, and a note of two lines, at the normal text size. */
+const LOCATE_PX = 48;
+const NOTE_PX = 48;
 /** After "Where am I?" the position may use the precise, hungry way for this long. */
 const PRECISE_MS = 30_000;
 /** A browser can stay silent while the device lies still, and after five minutes a fix counts as none. */
@@ -155,8 +155,8 @@ export default function DockedMap({
   const covers = (): Box[] => {
     const all = [...bars, { l: creditAt.x, t: height - creditAt.y - CREDIT_PX, r: creditAt.x + CREDIT_PX, b: height - creditAt.y }];
     // The place that they are going to: `bottom` eases with the dock.
-    for (const [el, bottom] of [[locateRef.current, low], [noteRef.current, noteLow]] as const) {
-      if (el) all.push({ l: el.offsetLeft, t: height - bottom - el.offsetHeight, r: el.offsetLeft + el.offsetWidth, b: height - bottom });
+    for (const el of [locateRef.current, noteRef.current]) {
+      if (el) all.push({ l: el.offsetLeft, t: height - low - el.offsetHeight, r: el.offsetLeft + el.offsetWidth, b: height - low });
     }
     return all;
   };
@@ -265,10 +265,8 @@ export default function DockedMap({
   });
 
   const locateShows = status === 'ready' && !over && !far && !guiding && !(marks.venue && !marks.places.length) && !listOver && (located || !open);
-  // A phone has no room for a note beside the wide "Where am I?", so it stands above it.
   const { textScale } = input.screen;
-  const noteLow = low + (locateShows && !located && !panel ? LOCATE_PX * textScale + GAP : 0);
-  const roomForNote = height - noteLow - NOTE_PX * textScale > headBottom;
+  const roomForNote = height - low - NOTE_PX * textScale > headBottom;
   const note = away && !open && !listOver ? 'home' : !streets && !listOver && roomForNote ? 'streets' : null;
   const locating = flyToSelf.current && geo.geoState === 'locating';
   const announcement = [
@@ -312,6 +310,9 @@ export default function DockedMap({
         <Floating ref={locateRef} className="right-4" style={overDock}>
           {located ? (
             <IconButton floating icon={<LocateFixed className="text-accent-aqua" aria-hidden="true" />} label={MAP_COPY.showMyLocation} onClick={locate} />
+          ) : note && !panel ? (
+            // A phone has no room for a note beside the button with words.
+            <IconButton floating icon={<LocateFixed aria-hidden="true" />} label={MAP_NOTE.whereAmI} aria-busy={locating} onClick={locate} />
           ) : (
             <Button variant="quiet" floating icon={<LocateFixed aria-hidden="true" />} isLoading={locating} onClick={locate}>
               {MAP_NOTE.whereAmI}
@@ -320,7 +321,7 @@ export default function DockedMap({
         </Floating>
       )}
       {note === 'home' && !guiding && (
-        <Floating ref={noteRef} style={{ ...overDock, bottom: noteLow, left: noteLeft }}>
+        <Floating ref={noteRef} style={{ ...overDock, left: noteLeft }}>
           <Button variant="quiet" floating onClick={() => page?.goHome()}>
             {MAP_NOTE.showFestival}
           </Button>
@@ -330,7 +331,7 @@ export default function DockedMap({
         <div
           ref={noteRef}
           aria-hidden="true"
-          style={{ ...overDock, bottom: noteLow, left: noteLeft }}
+          style={{ ...overDock, left: noteLeft, maxWidth: width - noteLeft - 16 - LOCATE_PX * textScale - GAP }}
           className="absolute z-[2] flex min-h-8 items-center gap-2 rounded-full border border-border-edge bg-bg-card px-3 text-sm font-medium text-text-primary"
         >
           <span className="h-2 w-2 rounded-full border-2 border-accent-amber" />

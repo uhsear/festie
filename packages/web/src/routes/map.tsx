@@ -29,9 +29,9 @@ const NO_POINTS: CrewMeetingPoint[] = [];
 /**
  * The map takes the whole page area. Phones have no gutter here (pages.css). From sm up the page runs over the gutter
  * of the shell, up to the width of the widest pages. With very large text on a small phone the page scrolls: under this
- * height the dock would leave the screen.
+ * height the dock and the buttons over it would cover the header. At the normal size it is 200px.
  */
-const PAGE = 'map-page -my-4 flex min-h-[13rem] flex-1 flex-col short:-mt-2 sm:w-[min(100%_+_3rem,77rem)] sm:self-center';
+const PAGE = 'map-page -my-4 flex min-h-[calc(19.5rem-112px)] flex-1 flex-col short:-mt-2 sm:w-[min(100%_+_3rem,77rem)] sm:self-center';
 
 export default function MapView() {
   return (

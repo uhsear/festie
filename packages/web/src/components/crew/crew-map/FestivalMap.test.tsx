@@ -3,7 +3,7 @@
 
 import { useLayoutEffect } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { GlEvent } from '@festie/shared/map/mapGl';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
@@ -206,6 +206,19 @@ describe('the map page', () => {
     fix(0, 0.5);
     expect(screen.getByRole('button', { name: 'Show my location' })).toBeInTheDocument();
     expect(map().getCenter().lng).toBeCloseTo(LNG + 0.0005, 3);
+  });
+
+  it('makes "Where am I?" a round button while a note stands beside it', async () => {
+    const tall = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(SCREEN.h);
+    onTestFinished(() => tall.mockRestore());
+    vi.stubGlobal('innerWidth', SCREEN.w);
+    vi.stubGlobal('innerHeight', SCREEN.h);
+    await show(docked());
+    const words = () => screen.getByRole('button', { name: 'Where am I?' }).textContent;
+    expect(words()).toBe('Where am I?');
+    act(() => map().fire('error', { sourceId: 'base' }));
+    expect(screen.getByText('Streets need signal', { selector: '[aria-hidden]' })).toBeInTheDocument();
+    expect(words()).toBe('');
   });
 
   it('says that the location is off only after the person asked', async () => {

@@ -106,6 +106,39 @@ test('thirty friends: the dock counts them, the crew lists them, and whoever sto
   await expect.poll(names).toBe(29);
 });
 
+test('your own share starts from the crew tile, shows over the map, and stops there', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation({ latitude: MAIN.lat, longitude: MAIN.lng, accuracy: 8 });
+  await crewOnMap(page, app, 'share');
+  // The page stands in June and the server does not, so the server would call every new share over.
+  const real = Date.now;
+  const shift = (await now(page)) - real();
+  Date.now = () => real() + shift;
+  try {
+    await share(page);
+  } finally {
+    Date.now = real;
+  }
+});
+
+async function share(page: Page) {
+  await dock(page).getByRole('button', { name: /^Crew/ }).click();
+  await dock(page).getByRole('button', { name: 'Share my spot' }).click();
+  await expect(page).toHaveURL(/\/crew\?.*tab=find/);
+  await page.getByRole('switch', { name: 'Share my live location with this crew' }).click();
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await page.getByTestId('live-share-chooser').getByRole('button', { name: /1 hour/ }).click();
+  await expect(page.getByText("You're sharing your live location")).toBeVisible();
+
+  await page.getByRole('link', { name: 'Map', exact: true }).filter({ visible: true }).click();
+  await expect(page.locator('#main-content').getByText(/^Sharing your spot/).first()).toBeVisible();
+  await dock(page).getByRole('button', { name: /^Crew/ }).click();
+  await dock(page).getByRole('button', { name: /^Stop/ }).click();
+  await expect(page.locator('#main-content').getByText(/^Sharing your spot/)).toHaveCount(0);
+  await expect(dock(page).getByRole('button', { name: 'Share my spot' })).toBeVisible();
+}
+
 test('an SOS comes first, says who sent it and when, stays clear of the SOS button and goes when it is over', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { emit } = await crewOnMap(page, app, 'sos');
