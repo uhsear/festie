@@ -44,8 +44,9 @@ function contrast(fg: string, bg: string): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
-/** Composite an rgba() token over an opaque token -> the #rrggbb a user sees. */
+/** Composite an rgba() token over an opaque token -> the #rrggbb a user sees. A solid token covers the ground. */
 function over(fg: string, bg: string): string {
+  if (fg.startsWith('#')) return fg;
   const m = /rgba\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)[,\s/]+([\d.]+)\s*\)/i.exec(fg)!;
   const base = toRgb(bg);
   const a = +m[4]!;
@@ -146,7 +147,27 @@ const pairs: Array<[string, string, string, number]> = [
   ['text.primary on glass.detail', colors.text.primary, colors.glass.detail, NORMAL],
   ['text.primary on glass.panel', colors.text.primary, over(colors.glass.panel, colors.bg.primary), NORMAL],
   ['text.primary on bg.chrome', colors.text.primary, over(colors.bg.chrome, colors.bg.primary), NORMAL],
+  // A chosen day, tab, view or chip, on the page and on a raised surface.
+  ['text.chosen on bg.chosen over bg.primary', colors.text.chosen, over(colors.bg.chosen, colors.bg.primary), NORMAL],
+  ['text.chosen on bg.chosen over bg.card', colors.text.chosen, over(colors.bg.chosen, colors.bg.card), NORMAL],
+  ['Daylight text.chosen on bg.chosen', colorsDaylight.text.chosen, colorsDaylight.bg.chosen, 7],
 ];
+
+// The kit draws these in both themes on the page ground and on the raised ground.
+for (const [theme, p] of [['Stage', colors], ['Daylight', colorsDaylight]] as const) {
+  // The filled danger and SOS button: its words need 4.5:1, and its shape and the white hold ring 3:1 (WCAG 1.4.11).
+  for (const [state, red] of [['coralStrong', p.accent.coralStrong], ['hover.coralStrong', p.hover.coralStrong]] as const) {
+    pairs.push([`${theme} white words on ${state}`, p.text.onAccent, red, NORMAL]);
+    pairs.push([`${theme} white ring on ${state}`, '#ffffff', red, LARGE]);
+    pairs.push([`${theme} ${state} shape on bg.primary`, red, p.bg.primary, LARGE]);
+    pairs.push([`${theme} ${state} shape on bg.card`, red, p.bg.card, LARGE]);
+  }
+  // The quiet button: overlay 5 with text ink, or danger ink.
+  for (const [ground, bg] of [['bg.primary', p.bg.primary], ['bg.card', p.bg.card]] as const) {
+    pairs.push([`${theme} text.primary on a quiet button over ${ground}`, p.text.primary, over(p.overlay[5], bg), NORMAL]);
+    pairs.push([`${theme} text.danger on a quiet button over ${ground}`, p.text.danger, over(p.overlay[5], bg), NORMAL]);
+  }
+}
 
 describe('design token contrast (WCAG AA)', () => {
   for (const [label, fg, bg, threshold] of pairs) {

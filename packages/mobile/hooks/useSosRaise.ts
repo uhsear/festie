@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import * as Location from 'expo-location';
-import { SOS_CONTROL } from '@festie/shared/constants';
+import { SOS_CONTROL, type SosCrew } from '@festie/shared/constants';
 import { isApiClientError, raiseSos, sosErrorMessage, updateSosLocation, type SosPosition } from '@festie/shared/services';
 import { useUIStore } from '@festie/shared/stores';
 import { resolveSeedPosition, resolveSosPosition } from './sosPosition';
@@ -20,7 +20,7 @@ const locationApi = {
  * the background and follow as a location update, so a slow or denied GPS never
  * delays the alert. SOS is online-only; a failed send is surfaced, never queued.
  */
-export function useSosRaise(crewId: string | null) {
+export function useSosRaise(crewId: string | null, { name, festivalName }: SosCrew = {}) {
   const haptics = useHaptics();
   const [raising, setRaising] = useState(false);
   // The state is a stale closure for two confirms back to back; the ref is not.
@@ -87,15 +87,15 @@ export function useSosRaise(crewId: string | null) {
   const confirmRaise = useCallback(() => {
     if (!crewId) return;
     Alert.alert(
-      SOS_CONTROL.confirmTitle,
+      SOS_CONTROL.confirmTitle({ name, festivalName }),
       SOS_CONTROL.confirmBody,
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Send SOS', style: 'destructive', onPress: () => void doRaise() },
+        { text: SOS_CONTROL.confirmSend({ name }), style: 'destructive', onPress: () => void doRaise() },
       ],
       { cancelable: true },
     );
-  }, [crewId, doRaise]);
+  }, [crewId, name, festivalName, doRaise]);
 
   return { confirmRaise, raising };
 }

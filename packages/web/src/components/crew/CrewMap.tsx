@@ -656,6 +656,9 @@ export default function CrewMap({
         // point maplibre at the emitted asset. Idempotent, so no once-guard.
         const { default: workerUrl } = await import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url');
         maplibregl.setWorkerUrl(workerUrl);
+        // One worker, as MapLibre already uses outside Safari, where it starts up to three. WebKit gives only the first
+        // of those its service worker; the others import the shared chunk from the network, so offline the map never loads.
+        maplibregl.setWorkerCount(1);
 
         const cfg = mapConfigRef.current;
         // Phase 3A: only when this festival carries a valid offline basemap do we

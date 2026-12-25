@@ -150,8 +150,8 @@ describe('mobile set detail sheet, design sweep round 3', () => {
 
   it('fills and pops in the press itself, pops only for a pick, and stays still under reduced motion', () => {
     motion.reduce = false;
-    expect(pressPick(true)).toEqual(['1 in 120', ['1.08 in 120', 'spring 1']]);
-    expect(pressPick(false)).toEqual(['0 in 120', 1]);
+    expect(pressPick(true)).toEqual(['1 in 160', ['1.08 in 160', 'spring 1']]);
+    expect(pressPick(false)).toEqual(['0 in 160', 1]);
     motion.reduce = true;
     expect(pressPick(true)).toEqual([1, 1]);
   });

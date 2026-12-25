@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('lucide-react', () => {
@@ -22,6 +22,8 @@ const { toastSpy, removeToastSpy } = vi.hoisted(() => ({ toastSpy: vi.fn(), remo
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: toastSpy, removeToast: removeToastSpy }) }));
 
 import { SOS_CONTROL } from '@festie/shared/constants';
+import { useCrewStore } from '@festie/shared/stores/crewStore';
+import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import SosRaiseButton from './SosRaiseButton';
 
 beforeEach(() => {
@@ -267,6 +269,37 @@ describe('SosRaiseButton', () => {
 
     expect(toastSpy).toHaveBeenCalledWith(expect.stringMatching(/^No signal/), 'error');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  describe('names who gets the alert', () => {
+    const openFor = async (festivals: { id: string; name: string }[]) => {
+      useCrewStore.setState({ activeCrew: { id: 'c1', name: 'Old gang', festivalId: 'f-old' } } as never);
+      useFestivalStore.setState({ currentFestival: { id: 'f-live', name: 'Live fest' }, festivals } as never);
+      onTestFinished(() => {
+        useCrewStore.setState({ activeCrew: null });
+        useFestivalStore.setState({ currentFestival: null, festivals: [] });
+      });
+      const user = userEvent.setup();
+      render(<SosRaiseButton crewId="c1" />);
+      await openWithKeyboard(user);
+    };
+
+    it('the question and the button name the crew, and the question its festival when another one is selected', async () => {
+      await openFor([{ id: 'f-old', name: 'Old fest' }, { id: 'f-live', name: 'Live fest' }]);
+      const dialog = screen.getByRole('dialog', { name: 'Send an SOS to Old gang (Old fest)?' });
+      expect(within(dialog).getByRole('button', { name: 'Send SOS to Old gang' })).toBeInTheDocument();
+    });
+
+    it('still says it is another festival when that festival is no longer listed', async () => {
+      await openFor([{ id: 'f-live', name: 'Live fest' }]);
+      expect(screen.getByRole('dialog', { name: 'Send an SOS to Old gang (another festival)?' })).toBeInTheDocument();
+    });
+
+    it('leaves the festival out when the crew belongs to the selected one', async () => {
+      await openFor([]);
+      act(() => useFestivalStore.setState({ currentFestival: { id: 'f-old', name: 'Old fest' } } as never));
+      expect(screen.getByRole('dialog', { name: 'Send an SOS to Old gang?' })).toBeInTheDocument();
+    });
   });
 
   it('returns focus to the opener on Escape', async () => {

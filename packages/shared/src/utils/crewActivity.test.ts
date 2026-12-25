@@ -7,7 +7,7 @@ const at = '2026-06-06T23:40:00.000Z';
 describe('describeCrewActivity', () => {
   it('drops coordinates from a raised SOS', () => {
     expect(describeCrewActivity({ type: 'sos_raised', detail: 'Need help @28.5,-81.4', created_at: at })).toEqual({
-      verb: 'raised an SOS',
+      verb: 'sent an SOS',
       detail: 'Need help',
       action: null,
     });
@@ -15,6 +15,15 @@ describe('describeCrewActivity', () => {
 
   it('gives null detail when only coordinates are left', () => {
     expect(describeCrewActivity({ type: 'sos_raised', detail: '@28.5,-81.4', created_at: at }).detail).toBeNull();
+  });
+
+  it('says a timer ran out, not that the person sent an SOS', () => {
+    const row = { type: 'sos_raised', created_at: at, user_id: 'u1' };
+    const active = { activeSosUserIds: new Set(['u1']) };
+    const missed = { verb: 'missed their check-in', detail: null, action: 'show-sos' };
+    expect(describeCrewActivity({ ...row, detail: 'Missed a check-in timer. @28.5,-81.4' }, undefined, active)).toEqual(missed);
+    expect(describeCrewActivity({ ...row, detail: 'Missed a check-in timer.' }, undefined, active)).toEqual(missed);
+    expect(describeCrewActivity({ ...row, detail: 'I missed a check-in timer.' }).verb).toBe('sent an SOS');
   });
 
   it('describes a self-clear and an other-clear with the clock', () => {
