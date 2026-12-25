@@ -91,6 +91,47 @@ describe('GET /notifications/history (database)', { concurrency: 1, skip }, () =
     );
   });
 
+  it('leaves out the SOS of a person who has blocked the reader, and gives it back after an unblock', async () => {
+    const h = helpers!;
+    const server = await h.startServer();
+    servers.push(server);
+    const tag = runTag();
+    const raiser = await h.registerUser(server, `sosraiser-${tag}`);
+    const reader = await h.registerUser(server, `sosreader-${tag}`);
+    const friend = await h.registerUser(server, `sosfriend-${tag}`);
+    const [raiserId, readerId, friendId] = [raiser, reader, friend].map((u) => u.user.id as string) as [string, string, string];
+    const inbox = async () => {
+      const res = await server.request
+        .get('/api/v1/notifications/history')
+        .query({ limit: 3 })
+        .set('x-user-token', reader.token as string)
+        .expect(200);
+      return res.body.data.map((item: any) => item.id);
+    };
+
+    const pool = new h.Pool({ connectionString: h.TEST_DATABASE_URL });
+    try {
+      await pool.query(
+        `INSERT INTO notification_log (id, user_id, type, title, body, data_json, status, platform, created_at)
+         VALUES ('b-sos', $1, 'crew_sos', 'raised an SOS', 'at the north gate', $2, 'inbox', 'inbox', NOW()),
+                ('b-friend', $1, 'crew_sos', 'raised an SOS', 'help', $3, 'inbox', 'inbox', NOW() - INTERVAL '1 minute'),
+                ('b-own-timer', $1, 'crew_sos', 'Check in with your crew', 'b', '{"crewId":"c1"}', 'inbox', 'inbox', NOW() - INTERVAL '2 minutes'),
+                ('b-other-type', $1, 'crew_update', 't', 'b', $2, 'inbox', 'inbox', NOW() - INTERVAL '3 minutes')`,
+        [readerId, JSON.stringify({ userId: raiserId, crewId: 'c1' }), JSON.stringify({ userId: friendId, crewId: 'c1' })],
+      );
+      // The reader's own block of a friend hides nothing: an SOS still reaches a person who blocked the raiser.
+      await pool.query('INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)', [readerId, friendId]);
+      assert.deepEqual(await inbox(), ['b-sos', 'b-friend', 'b-own-timer']);
+      await pool.query('INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)', [raiserId, readerId]);
+      // The next row takes the place of the hidden one, so a page stays full.
+      assert.deepEqual(await inbox(), ['b-friend', 'b-own-timer', 'b-other-type']);
+      await pool.query('DELETE FROM user_blocks WHERE blocker_id = $1', [raiserId]);
+      assert.deepEqual(await inbox(), ['b-sos', 'b-friend', 'b-own-timer']);
+    } finally {
+      await pool.end();
+    }
+  });
+
   it('countRecentPushes counts only recent, non-held, non-exempt inbox rows', async () => {
     const h = helpers!;
     const server = await h.startServer();
