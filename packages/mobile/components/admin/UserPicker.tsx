@@ -53,6 +53,18 @@ export default function UserPicker({
   const [pickingId, setPickingId] = useState<string | null>(null);
   const requestId = useRef(0);
 
+  // A good pick closes the sheet from outside, so each opening clears what the last one left.
+  useEffect(() => {
+    if (!visible) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- each opening starts empty.
+    setQuery('');
+    setResults([]);
+    setTotal(0);
+    setSearched(null);
+    setError(null);
+    setSearchFailed(false);
+  }, [visible]);
+
   useEffect(() => {
     if (!visible) return;
     const id = ++requestId.current;
@@ -82,11 +94,6 @@ export default function UserPicker({
 
   const handleClose = () => {
     if (pickingId) return;
-    setQuery('');
-    setResults([]);
-    setSearched(null);
-    setError(null);
-    setSearchFailed(false);
     onClose();
   };
 

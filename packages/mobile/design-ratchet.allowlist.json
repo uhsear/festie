@@ -890,12 +890,6 @@
     },
     {
       "file": "components/admin/AdminFields.tsx",
-      "rule": "ionicons",
-      "max": 1,
-      "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/admin/AdminFields.tsx",
       "rule": "raw-press",
       "max": 4,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."

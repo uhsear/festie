@@ -20,9 +20,9 @@ interface Props {
 
 /**
  * Bottom bar for bulk actions on the Users and Festivals lists. Under 1024px it floats 8px above the tab bar and
- * 8px from the sides. From there it stands on the bottom edge. The negative margins cancel the gutters of the page
- * and of AdminLayout, but stop at its sidebar. The rem width undocks the bar at large text on a phone, where it
- * would cover the list. Few classes on purpose: the stylesheet stands close to its size limit.
+ * 8px from the sides: the negative margins cancel the gutters of the page and of AdminLayout. From there it is as wide
+ * as the list. It ends below a short list, so it is a whole box with a gap above it, never a strip that needs the
+ * window edge. The rem width undocks the bar at large text on a phone, where it would cover the list.
  */
 export default function SelectionBar({ count, actionLabel, onAction, onAll, onClear, busy = false, tone = 'danger', note }: Props) {
   if (count === 0) return null;
@@ -32,8 +32,8 @@ export default function SelectionBar({ count, actionLabel, onAction, onAll, onCl
       role="region"
       aria-label="Selection"
       className={cn(
-        'sticky -bottom-2 z-10 -mx-6 flex flex-col gap-1 rounded-xl border border-border-edge bg-bg-card p-3 max-[19rem]:static',
-        'lg:-bottom-4 lg:-mr-12 lg:flex-row lg:items-center lg:gap-4 lg:rounded-none lg:border-x-0 lg:border-b-0',
+        'sticky -bottom-2 z-10 -mx-6 mt-4 flex flex-col gap-1 rounded-xl border border-border-edge bg-bg-card p-3 max-[19rem]:static',
+        'lg:mx-0 lg:flex-row lg:items-center lg:gap-4',
         'transition-[translate] duration-(--duration-slow) ease-out starting:translate-y-full motion-reduce:transition-none',
         STICKY_BAR_CONTROLS,
       )}

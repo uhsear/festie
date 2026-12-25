@@ -1,10 +1,9 @@
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Keyboard, View, Text, TextInput, ScrollView, Platform, type HostInstance, type StyleProp, type TextStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Keyboard, View, Text, TextInput, ScrollView, Platform, type HostInstance } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { colors } from '@festie/shared/tokens';
 import { useUIStore } from '@festie/shared/stores';
-import { DEFAULT_STAGE_COLORS } from '@festie/shared/utils';
+import { DEFAULT_STAGE_COLOR_NAMES, DEFAULT_STAGE_COLORS } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { inkOnFill } from '../../lib/inkOnFill';
@@ -12,6 +11,7 @@ import AppPressable from '../AppPressable';
 import Button from '../Button';
 import IconButton from '../IconButton';
 import SheetShell from '../SheetShell';
+import Sign from '../Sign';
 import TextField from '../TextField';
 import DialogTitle from './DialogTitle';
 import {
@@ -37,16 +37,12 @@ export { HEX_RE, isValidDate, isValidTime };
  */
 
 // ---------------------------------------------------------------------------
-// The signs of these fields, the X that clears one, and the search field.
+// The X that clears a field, and the search field.
 // ---------------------------------------------------------------------------
-
-function Sign({ name, size, color, style }: { name: keyof typeof Ionicons.glyphMap; size: number; color: string; style?: StyleProp<TextStyle> }) {
-  return <Ionicons name={name} size={size} color={color} style={style} accessibilityElementsHidden importantForAccessibility="no" />;
-}
 
 /** The X that empties a field or a selection. `label` says what it clears. */
 export function ClearButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return <IconButton label={label} sign={(size, color) => <Sign name="close" size={size} color={color} />} onPress={onPress} disabled={disabled} />;
+  return <IconButton label={label} sign={(size, color) => <Sign name="x" size={size} color={color} />} onPress={onPress} disabled={disabled} />;
 }
 
 /** "Start time for Alpha" becomes "Clear the start time for Alpha". */
@@ -84,7 +80,9 @@ export function FieldError({ message }: { message: string }) {
   useAnnounceIos(message);
   return (
     <View style={styles.errorRow}>
-      <Sign name="alert-circle-outline" size={t.iconSize.sm} color={t.colors.text.danger} style={styles.errorSign} />
+      <View style={styles.errorSign}>
+        <Sign name="circle-alert" size={t.iconSize.sm} color={t.colors.text.danger} />
+      </View>
       <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
         {message}
       </Text>
@@ -246,7 +244,7 @@ export function ModalSelect({
         >
           {selected?.label ?? placeholder}
         </Text>
-        <Sign name={isRow ? 'chevron-forward' : 'chevron-down'} size={t.iconSize.md} color={editable ? t.colors.text.secondary : t.colors.text.disabled} />
+        <Sign name={isRow ? 'chevron-right' : 'chevron-down'} size={t.iconSize.md} color={editable ? t.colors.text.secondary : t.colors.text.disabled} />
       </AppPressable>
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
 
@@ -271,7 +269,7 @@ export function ModalSelect({
                 accessibilityState={{ selected: isActive }}
               >
                 <Text style={styles.optionLabel}>{opt.label}</Text>
-                {isActive ? <Sign name="checkmark" size={t.iconSize.md} color={t.colors.accent.aqua} /> : null}
+                {isActive ? <Sign name="check" size={t.iconSize.md} color={t.colors.accent.aqua} /> : null}
               </AppPressable>
             );
           })}
@@ -291,13 +289,8 @@ export function ModalSelect({
  * they are none of the signal colours, so a stage rail never reads as a state. The app's own token
  * hues follow for more variety. A free hex entry remains available for anything off-palette.
  */
-const [stageBlue, stageIndigo, stageOlive, stagePlum] = DEFAULT_STAGE_COLORS;
-
 export const STAGE_COLOR_PRESETS: readonly string[] = [
-  stageBlue,
-  stageIndigo,
-  stageOlive,
-  stagePlum,
+  ...DEFAULT_STAGE_COLORS,
   colors.accent.aqua,
   colors.accent.coral,
   colors.accent.amber,
@@ -314,10 +307,7 @@ export const STAGE_COLOR_PRESETS: readonly string[] = [
 
 /** Spoken names for STAGE_COLOR_PRESETS, in the same order. */
 export const STAGE_COLOR_NAMES: readonly string[] = [
-  'Blue',
-  'Indigo',
-  'Olive',
-  'Plum',
+  ...DEFAULT_STAGE_COLOR_NAMES,
   'Aqua',
   'Coral',
   'Amber',
@@ -387,7 +377,7 @@ export function HexColorField({ label, accessibilityLabel, value, onChangeText, 
               accessibilityState={{ selected: isActive, disabled: !editable }}
             >
               {isActive ? (
-                <Sign name="checkmark" size={t.iconSize.sm} color={inkOnFill(hex, t.colors.text.onLightAccent, t.colors.text.onDark)} />
+                <Sign name="check" size={t.iconSize.sm} color={inkOnFill(hex, t.colors.text.onLightAccent, t.colors.text.onDark)} />
               ) : null}
             </AppPressable>
           );

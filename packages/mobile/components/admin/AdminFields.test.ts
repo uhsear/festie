@@ -213,6 +213,23 @@ describe('DateField and TimeField (source scan, no RN renderer)', () => {
   });
 });
 
+describe('a field with an X at its end (source scan)', () => {
+  it('lets the text shrink, so two fields side by side keep the X inside', () => {
+    const src = readFileSync(join(__dirname, '../TextField.tsx'), 'utf8');
+    expect(src).toMatch(/rowInput: \{\s*flex: 1,\s*minWidth: 0,/);
+  });
+});
+
+describe('UserPicker (source scan)', () => {
+  it('starts empty on each opening, also when a good pick closed it from outside', () => {
+    const src = readFileSync(join(__dirname, 'UserPicker.tsx'), 'utf8');
+    const reset = src.slice(src.indexOf('useEffect(() => {'), src.indexOf('}, [visible]);'));
+    for (const part of ['if (!visible) return;', "setQuery('')", 'setResults([])', 'setTotal(0)', 'setSearched(null)', 'setError(null)', 'setSearchFailed(false)']) {
+      expect(reset).toContain(part);
+    }
+  });
+});
+
 describe('useUnsavedGuard (source scan)', () => {
   it('asks with the shared words, the way back on the left and a red Discard', () => {
     const src = readFileSync(join(__dirname, 'useUnsavedGuard.tsx'), 'utf8');

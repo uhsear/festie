@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import UserPickerDialog from './UserPickerDialog';
 
@@ -71,6 +71,31 @@ describe('UserPickerDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('@bob')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('drops a failed Add when the next search starts', async () => {
+    setup({ onPick: vi.fn().mockRejectedValue(new Error('boom')) });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add @bob' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search users' }), 'a');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('ignores the answer to an older search that arrives last', async () => {
+    const answers: Record<string, (found: { users: (typeof bob)[]; total: number }) => void> = {};
+    mockFetchUsers.mockImplementation(({ search }: { search: string }) => new Promise((resolve) => (answers[search] = resolve)));
+    setup();
+    const field = screen.getByRole('textbox', { name: 'Search users' });
+    await userEvent.type(field, 'al');
+    await vi.waitFor(() => expect(answers).toHaveProperty('al'));
+    await userEvent.clear(field);
+    await userEvent.type(field, 'bo');
+    await vi.waitFor(() => expect(answers).toHaveProperty('bo'));
+    await act(async () => answers.bo!({ users: [bob], total: 1 }));
+    expect(screen.getByText('@bob')).toBeInTheDocument();
+    await act(async () => answers.al!({ users: [alice], total: 1 }));
+    expect(screen.getByText('@bob')).toBeInTheDocument();
+    expect(screen.queryByText('@alice')).toBeNull();
   });
 
   it('names the search that found nobody, and Clear search gives the field back', async () => {

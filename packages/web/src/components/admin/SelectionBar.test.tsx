@@ -41,6 +41,13 @@ describe('SelectionBar', () => {
     expect(screen.getByRole('button', { name: 'Shift times' })).toHaveClass('bg-accent-aqua');
   });
 
+  it('is a whole box with a gap above it at every width, because it ends below a short list', () => {
+    render(<SelectionBar count={1} actionLabel="Delete" onAction={() => {}} onClear={() => {}} />);
+    const bar = screen.getByRole('region', { name: 'Selection' });
+    expect(bar).toHaveClass('mt-4', 'rounded-xl', 'border');
+    expect(bar.className).not.toMatch(/:(-?bottom|rounded|border|-m)/);
+  });
+
   it('keeps the selection while the act runs', () => {
     render(<SelectionBar count={2} actionLabel="Delete" busy onAction={() => {}} onAll={() => {}} onClear={() => {}} />);
     expect(screen.getByRole('button', { name: 'Working…' })).toHaveAttribute('aria-busy', 'true');

@@ -52,6 +52,7 @@ function Picker({ existingUserIds = [], fullMessage, onPick }: PickerProps) {
     const q = query.trim();
     let stale = false;
     setSearching(true);
+    setAddError(null);
     const timer = setTimeout(async () => {
       try {
         const result = await fetchAdminUsers({ search: q, limit: PAGE_SIZE });
