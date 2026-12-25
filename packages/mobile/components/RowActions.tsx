@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { ActionSheetIOS, Platform, ScrollView, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ActionSheetIOS, Platform, ScrollView } from 'react-native';
 import AppPressable from './AppPressable';
+import Row from './Row';
 import SheetShell from './SheetShell';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import Sign from './Sign';
+import { makeStyles, useTokens } from '../hooks/useTokens';
 
 interface RowAction {
   key: string;
@@ -59,27 +60,22 @@ export default function RowActions({ name, actions, onSelect, disabled = false }
         accessibilityLabel={`More actions for ${name}`}
         accessibilityState={{ disabled, expanded: open }}
       >
-        <Ionicons name="ellipsis-horizontal" size={t.iconSize.md} color={t.colors.text.secondary} />
+        <Sign name="ellipsis-vertical" size={t.iconSize.md} color={t.colors.text.secondary} />
       </AppPressable>
       {Platform.OS !== 'ios' ? (
-        <SheetShell visible={open} onClose={() => setOpen(false)} backdropLabel="Close">
-          <Text style={styles.title} accessibilityRole="header">
-            {name}
-          </Text>
+        <SheetShell visible={open} onClose={() => setOpen(false)} backdropLabel="Close" title={name}>
           <ScrollView keyboardShouldPersistTaps="handled">
-            {actions.map((a) => (
-              <AppPressable
+            {actions.map((a, i) => (
+              <Row
                 key={a.key}
-                style={styles.option}
+                name={a.label}
+                tone={a.destructive ? 'danger' : undefined}
+                divider={i > 0}
                 onPress={() => {
                   setOpen(false);
                   onSelect(a.key);
                 }}
-                accessibilityRole="button"
-                accessibilityLabel={a.label}
-              >
-                <Text style={[styles.optionLabel, a.destructive && styles.optionDanger]}>{a.label}</Text>
-              </AppPressable>
+              />
             ))}
           </ScrollView>
         </SheetShell>
@@ -95,8 +91,4 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { ...typeStyle('title'), color: t.colors.text.primary },
-  option: { minHeight: 48, justifyContent: 'center', paddingVertical: t.spacing[2] },
-  optionLabel: { ...typeStyle('body'), color: t.colors.text.primary },
-  optionDanger: { color: t.colors.text.danger },
 }));
