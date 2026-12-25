@@ -13,6 +13,7 @@ import {
   type ClashChange,
   type SplitContext,
 } from './clashPlan';
+import { formatClock } from './format';
 import { buildPickConflicts, type ConflictGroup } from './pickConflicts';
 import type { FestivalDay, FestivalSet, Priority } from '../types/domain';
 
@@ -317,6 +318,21 @@ describe('a split plan never lies in the past', () => {
           expect(savedSplitPlan(splitGroup(), mine, ctxAt(nowMs))).toBe(words);
         }
       }
+    });
+
+    it.each(['en-US', 'en-CA', 'en-GB', 'fr-CA', 'fr-FR', 'el-GR', 'ms-MY', 'sq-AL', 'ko-KR', 'ja-JP', 'zh-TW', 'es-MX', 'es-CO', 'ar-EG', 'hi-IN', 'fi-FI'])(
+      'reads its own line with the clock of %s',
+      (locale) => {
+        for (const time of [at(9, 24), at(21, 24)]) {
+          const line = SPLIT_SENTENCE.replace('9:24 PM', formatClock(time, 'UTC', locale));
+          expect(savedSplitPlan(splitGroup(), { a: SPLIT_PLAN_PREFIX + line }, ctxAt(0))).toBe(SPLIT_SENTENCE);
+        }
+      },
+    );
+
+    it('reads its own line with AM or PM before the time', () => {
+      const line = SPLIT_SENTENCE.replace('9:24 PM', 'PM 9:24');
+      expect(savedSplitPlan(splitGroup(), { a: SPLIT_PLAN_PREFIX + line }, ctxAt(0))).toBe(SPLIT_SENTENCE);
     });
 
     it('reads names with signs of a pattern in them', () => {

@@ -124,8 +124,10 @@ export function findSplitPlanLine(
 function isAppSentence(line: string, nameA: string, nameB: string, stageNames: readonly string[]): boolean {
   const [a, b] = [escapeRe(nameA), escapeRe(nameB)];
   const span = String.raw`\d+ (?:h|min)(?: \d+ min)?`;
-  // `fmtZonedClock` follows the phone's language: "9:24 PM", "21:24", "9:24 p. m.", "오후 9:24".
-  const clock = String.raw`(?:\P{ASCII}+ ?)?\p{Nd}{1,2}[:.]\p{Nd}{2}(?: ?(?:[AaPp]\.? ?[Mm]\.?|\P{ASCII}+\.?))?`;
+  // `fmtZonedClock` follows the phone's language: "9:24 PM", "21:24", "21 h 24", "9:24 p. m.", "9:24 μ.μ.", "오후 9:24".
+  // shortcut: a few rare languages with other day words (for example Somali "9:24 GH") show the line as it was saved.
+  const period = String.raw`(?:[AaPp]\.? ?[Mm]\.?|PT?G|[pm]\.d\.|\P{ASCII}[\P{ASCII}.]*)`;
+  const clock = String.raw`(?:${period} ?)?\p{Nd}{1,2}(?:[:.]| h )\p{Nd}{2}(?: ?${period})?`;
   const stage = `(?:${stageNames.map(escapeRe).join('|')})`;
   return new RegExp(
     `^(?:See the first ${span} of ${a}, (?:leave at ${clock} and walk \\d+ min to ${stage} for ${b}|then leave at ${clock} for ${b} at ${stage})` +
