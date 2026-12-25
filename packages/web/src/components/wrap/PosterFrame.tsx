@@ -1,87 +1,71 @@
 import type { ReactNode } from 'react';
-import { clothPath } from '@festie/shared/brand';
-import { POSTER } from '@festie/shared/tokens';
-import { inkOn, posterBand } from '@festie/shared/utils';
-import PosterDominant, { clampLines } from './PosterDominant';
+import { FESTIE_ICON_VIEWBOX, festieIconParts } from '@festie/shared/brand';
+import { POSTER_FACES, POSTER_LINE, baselineEm, spaced } from '@festie/shared/utils/posterType';
+import type { SharePoster } from '@festie/shared/utils/sharePoster';
 import PosterLockup from './PosterLockup';
 
-interface Props {
-  festivalName: string;
-  kicker: string;
-  /** The big value and its label. A card with no value shows the label alone. */
-  title: { value?: string; label: string };
-  byline?: string | null;
-  /** The "@name" that opens `byline`. Only this part is cut when the line is too long, so the dates stay whole. */
-  handle?: string | null;
-  children: ReactNode;
-}
-
-const CLOTH_PATH = clothPath(POSTER.cloth);
-const oneLine = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
+const FAMILY = { clash: "'Clash Display', system-ui, sans-serif", grotesk: "'Space Grotesk', system-ui, sans-serif" };
 
 /**
- * Fixed 1080x1920 share-poster frame: the title on a flag in the festival colour, a body that starts
- * at a fixed y, and a footer with the festival and the Festie name. Inline styles only, because CSS
- * variables do not resolve reliably in html-to-image. The mobile frame places the same boxes from
- * POSTER.layout, so a card matches on both apps.
+ * Draws one share picture from the shared model: a Wrap card, the Crew Wrap or the QR poster. The model decides every
+ * position, so nothing here does. `children` go on top. Inline styles only, because CSS variables do not resolve
+ * reliably in html-to-image.
  */
-export default function PosterFrame({ festivalName, kicker, title, byline, handle, children }: Props) {
-  const { font, colors, layout, cloth, line, detailLine } = POSTER;
-  const { colour } = posterBand(festivalName);
-  const ink = inkOn(colour);
+export default function PosterFrame({ model, children }: { model: SharePoster; children?: ReactNode }) {
+  const { width, height, logo } = model;
+  const u = width / 100;
+  const px = (v: number) => `${v * u}px`;
   return (
-    <div
-      style={{
-        position: 'relative',
-        width: POSTER.width,
-        height: POSTER.height,
-        background: colors.ground,
-        color: colors.text,
-        fontFamily: 'Space Grotesk, system-ui, -apple-system, sans-serif',
-        textAlign: 'left',
-        overflow: 'hidden',
-      }}
-    >
-      <svg data-poster="band" width={POSTER.width} height={cloth.y + cloth.foot} style={{ position: 'absolute', top: 0, left: 0 }} aria-hidden="true">
-        <path fill={colour} d={CLOTH_PATH} />
+    // The model measured its lines without the page's own letter and word spacing.
+    <div style={{ position: 'relative', overflow: 'hidden', width, height, backgroundColor: model.ground, textAlign: 'left', letterSpacing: 0, wordSpacing: 0 }}>
+      {/* One piece, not `model.windows`: those are for Android, and their cuts show as lines in the scaled preview. */}
+      <svg data-poster="cloth" width={width} height={height} viewBox={`0 0 100 ${height / u}`} style={{ position: 'absolute', left: 0, top: 0 }} aria-hidden="true">
+        {model.paths.map((p) => (
+          <path key={p.d} fill={p.fill} d={p.d} />
+        ))}
       </svg>
-      <header>
-        <div
-          style={{ position: 'absolute', top: layout.kickerTop, left: layout.left, width: layout.titleWidth, fontSize: font.kicker, fontWeight: POSTER.weight, lineHeight: line, color: ink, ...oneLine }}
+      {model.icons.map((i) => (
+        <svg
+          key={`${i.x} ${i.y}`}
+          data-poster={i.icon}
+          width={i.s * u}
+          height={i.s * u}
+          viewBox={FESTIE_ICON_VIEWBOX}
+          fill={i.color}
+          stroke={i.color}
+          strokeWidth={2}
+          strokeLinejoin="round"
+          style={{ position: 'absolute', left: px(i.x), top: px(i.y) }}
+          aria-hidden="true"
         >
-          {kicker}
+          {festieIconParts(i.icon).map((part) => (
+            <path key={part.d} {...part} />
+          ))}
+        </svg>
+      ))}
+      {model.texts.map((t) => (
+        <div
+          key={`${t.x} ${t.base} ${t.t}`}
+          data-face={t.face}
+          style={{
+            position: 'absolute',
+            top: px(t.base - baselineEm(t.face) * t.s),
+            ...(t.align === 'right' ? { right: px(100 - t.x) } : { left: px(t.x) }),
+            whiteSpace: 'pre',
+            fontFamily: FAMILY[POSTER_FACES[t.face].family],
+            fontWeight: POSTER_FACES[t.face].weight,
+            fontSize: px(t.s),
+            lineHeight: POSTER_LINE,
+            color: t.fill,
+          }}
+        >
+          {spaced(t.t, t.face)}
         </div>
-        <PosterDominant {...title} ink={ink} />
-      </header>
-
-      <section style={{ position: 'absolute', top: layout.bodyTop, left: layout.left, width: layout.bodyWidth }}>{children}</section>
-
-      <footer
-        style={{ position: 'absolute', left: layout.left, bottom: layout.footerBottom, width: layout.bodyWidth, display: 'flex', alignItems: 'flex-end', gap: layout.footerGap }}
-      >
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            style={{
-              fontFamily: "'Clash Display', system-ui, sans-serif",
-              fontSize: festivalName.length > layout.festivalChars ? font.longFestival : font.festival,
-              fontWeight: POSTER.weight,
-              lineHeight: line,
-              ...clampLines(2),
-            }}
-          >
-            {festivalName}
-          </div>
-          {byline && (
-            <div style={{ display: 'flex', fontSize: font.detail, lineHeight: `${detailLine}px`, color: colors.secondary, marginTop: 8 }}>
-              {handle && <span style={{ minWidth: 0, ...oneLine }}>{handle}</span>}
-              <span style={{ flexShrink: 0, whiteSpace: 'pre' }}>{byline.slice(handle?.length ?? 0)}</span>
-            </div>
-          )}
-        </div>
-        <div style={{ flexShrink: 0, marginBottom: layout.markInset, marginRight: layout.markInset }}>
-          <PosterLockup height={layout.markSize} />
-        </div>
-      </footer>
+      ))}
+      <div style={{ position: 'absolute', left: px(logo.x), top: px(logo.y) }}>
+        <PosterLockup height={logo.height * u} oneInk />
+      </div>
+      {children}
     </div>
   );
 }
