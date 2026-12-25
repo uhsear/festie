@@ -2270,7 +2270,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
 });
 
 export const useCrewStore = create<CrewStore>()(
-  persist((set, get, api) => crewStore(noteErrorSource(set), get, api), {
+  persist((set, get, store) => crewStore(noteErrorSource(set), get, store), {
     name: 'festie-crew',
     // v2 (M5): added the persisted `crewStatuses` read-cache. Old v1 blobs lack
     // the key; the migrate below backfills it to an empty list so a rehydrate
