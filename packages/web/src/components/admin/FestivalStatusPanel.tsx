@@ -42,7 +42,7 @@ interface Props {
   /** True while the form has unsaved edits; the checklist is computed from the last save. */
   dirty: boolean;
   /** The festival as last saved: a names-only festival can go to review, an empty one cannot. */
-  saved?: Pick<EditableFestival, 'days' | 'lineup'> | null;
+  saved?: Pick<EditableFestival, 'days' | 'lineup' | 'timeZone'> | null;
   /** Called after any status change: published, submitted or withdrawn. */
   onPublished: () => void;
   onImport: () => void;
@@ -79,7 +79,14 @@ export default function FestivalStatusPanel({
   const [busy, setBusy] = useState(false);
   const [blockedChecklist, setBlockedChecklist] = useState<ChecklistItem[] | null>(null);
   const status = festivalStatusLine(meta);
-  const orgView = organizer ? organizerFestivalStatus({ ...meta, published: !!meta.publishedAt }, window.location.origin) : null;
+  // The first and last dated day, like the server's festival list, so the editor and the list show the same state.
+  const dates = (saved?.days ?? []).flatMap((d) => d.date || []).sort();
+  const orgView = organizer
+    ? organizerFestivalStatus(
+        { ...meta, published: !!meta.publishedAt, startDate: dates[0], endDate: dates.at(-1), timeZone: saved?.timeZone },
+        window.location.origin,
+      )
+    : null;
   const checklist = blockedChecklist ?? meta.checklist ?? [];
   // An organizer's festival stays editable while it waits for review, so only the checklist and buttons change.
   const isDraft = orgView ? orgView.state !== 'live' : status.state === 'draft';
