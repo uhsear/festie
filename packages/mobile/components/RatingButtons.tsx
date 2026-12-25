@@ -2,31 +2,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, View, Text } from 'react-native';
 import Button from './Button';
 import TextField from './TextField';
-import { Ionicons } from '@expo/vector-icons';
 import { clearSetRating, fetchFestivalRatings, lastKnownRating, mapErrorToUserMessage, rateSet } from '@festie/shared/services';
 import { RATING_SCALE_DATA, ratingCaption } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { RATING_SIGN } from '../lib/ratingIcon';
 import PressableScale from './PressableScale';
 import SetRatingSummary from './SetRatingSummary';
+import Sign from './Sign';
 
-/**
- * Mobile-specific icon map paired with the shared rating scale data. The pure
- * data (value, label, order) comes from RATING_SCALE_DATA; this adds Ionicons
- * names which are mobile-only. Web uses Lucide icons (see lib/ratingIcon.tsx).
- */
-const ICON_FOR_RATING: Record<number, keyof typeof Ionicons.glyphMap> = {
-  5: 'flame',
-  4: 'happy',
-  3: 'thumbs-up',
-  2: 'remove',
-  1: 'thumbs-down',
-};
-
-/** Merged RATING_SCALE_DATA + platform icon, rendered low to high so the row fills left to right. */
+/** RATING_SCALE_DATA with its signs, rendered low to high so the row fills left to right. */
 const RATINGS = RATING_SCALE_DATA.map((r) => ({
   n: r.value,
-  icon: ICON_FOR_RATING[r.value]!,
+  sign: RATING_SIGN[r.value]!,
   label: r.label,
 }));
 
@@ -216,8 +204,8 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
               accessibilityState={{ checked: active, selected: active, disabled: busy || !loaded }}
               accessibilityLabel={`${r.label} (${r.n} of 5)`}
             >
-              <Ionicons
-                name={r.icon}
+              <Sign
+                name={r.sign}
                 size={t.iconSize.md}
                 color={active ? t.colors.text.onLightAccent : filled ? t.colors.text.chosen : t.colors.text.secondary}
               />

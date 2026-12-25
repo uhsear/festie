@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { AUTH_COPY, COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
-import { DISCORD_BRAND, GOOGLE_BRAND } from '@festie/shared/brand/providerMarks';
+import { PROVIDER_COLORS } from '@festie/shared/brand/providerMarks';
 import { availableProviders, getNonce, getProviders, mapErrorToUserMessage } from '@festie/shared/services';
 import type {
   ProviderCredentialBody,
@@ -18,6 +16,7 @@ import type {
 import AppPressable from './AppPressable';
 import Button from './Button';
 import PressableScale from './PressableScale';
+import ProviderMark from './ProviderMark';
 import { Skeleton } from './Skeleton';
 import {
   appleAvailable,
@@ -84,6 +83,7 @@ const useStyles = makeStyles((t) => ({
     minHeight: 52,
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[2],
+    borderWidth: 1,
     borderRadius: t.radii.pill,
   },
   brandOff: { backgroundColor: t.colors.bg.disabled, borderColor: 'transparent' },
@@ -122,7 +122,7 @@ export function ProviderIcon({ provider }: { provider: ProviderName }) {
   if (large) return null;
   return (
     <View style={styles.linkIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Ionicons name={`logo-${provider}`} size={t.iconSize.md} color={t.colors.text.secondary} />
+      <ProviderMark provider={provider} size={t.iconSize.md} color={t.colors.text.secondary} />
     </View>
   );
 }
@@ -143,7 +143,7 @@ function BrandButton({
 }) {
   const t = useTokens();
   const styles = useStyles();
-  const company = brand === 'google' ? GOOGLE_BRAND : DISCORD_BRAND;
+  const company = PROVIDER_COLORS[brand];
   // The one that works keeps its colours; the others are off.
   const off = disabled && !loading;
   const ink = off ? t.colors.text.disabled : company.ink;
@@ -151,8 +151,7 @@ function BrandButton({
     <PressableScale
       style={[
         styles.brand,
-        { backgroundColor: company.ground },
-        brand === 'google' && { borderWidth: 1, borderColor: GOOGLE_BRAND.line },
+        { backgroundColor: company.ground, borderColor: company.line },
         off && styles.brandOff,
       ]}
       onPress={onPress}
@@ -165,13 +164,7 @@ function BrandButton({
         {loading ? (
           <ActivityIndicator size="small" color={ink} />
         ) : (
-          <Svg width={20} height={20} viewBox={company.viewBox}>
-            {brand === 'google' ? (
-              GOOGLE_BRAND.mark.map((part) => <Path key={part.fill} d={part.d} fill={off ? ink : part.fill} />)
-            ) : (
-              <Path d={DISCORD_BRAND.mark} fill={ink} />
-            )}
-          </Svg>
+          <ProviderMark provider={brand} size={t.iconSize.md} color={ink} />
         )}
       </View>
       {/* The last space takes the width that Android measures too small beside a sign, as in Button. */}

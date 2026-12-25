@@ -11,7 +11,6 @@ import {
   type HostInstance,
   type ScrollViewInstance,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useUIStore } from '@festie/shared/stores';
@@ -20,6 +19,7 @@ import AppPressable from './AppPressable';
 import Button from './Button';
 import Checkbox from './Checkbox';
 import DisplayWords from './DisplayWords';
+import Sign from './Sign';
 import { FieldError } from './TextField';
 import { openPage } from './GuestLegalFooter';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -167,7 +167,7 @@ export default function DobTermsFields({
         accessibilityHint={dobError ? `${dobError}. Opens a date picker.` : `Opens a date picker. ${AUTH_COPY.dobHint}.`}
       >
         <Text style={dobLabel ? styles.dobText : styles.dobPlaceholder}>{dobLabel ?? AUTH_COPY.dobLabel}</Text>
-        <Ionicons name="chevron-down" size={t.iconSize.md} color={t.colors.text.secondary} />
+        <Sign name="chevron-down" size={t.iconSize.md} color={t.colors.text.secondary} />
       </Pressable>
       {dobError ? <FieldError>{dobError}</FieldError> : null}
       <Text style={styles.hint}>{AUTH_COPY.dobHint}</Text>
