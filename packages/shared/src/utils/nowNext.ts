@@ -2,6 +2,7 @@ import type { FestivalDay, FestivalSet, Priority, SosEntry } from '../types/doma
 import { MISSED_CHECKIN_MESSAGE } from '../constants/config';
 import { FESTIVAL_DAY_START_HOUR, getSetTimeBounds, wallMs } from './setStatus';
 import { formatClock } from './format';
+import { formatSpan } from './formatSpan';
 import { timeAgo } from './timeAgo';
 
 /**
@@ -165,34 +166,25 @@ export function fmtZonedDayClock(ms: number, timeZone?: string): string {
 
 const RELATIVE_START_MINS = 12 * 60;
 
-/** True while `fmtStartsIn` still counts down (`in 3h 10m`); false once it shows a weekday and clock. */
+/** True while `fmtStartsIn` still counts down (`in 3 h 10 min`); false once it shows a weekday and clock. */
 export function startsInIsRelative(startMs: number, nowMs: number): boolean {
   return Math.floor((startMs - nowMs) / 60_000) < RELATIVE_START_MINS;
 }
 
 /**
- * When a set starts, relative to now: `starting now`, `in 25m`, `in 3h 10m`,
+ * When a set starts, relative to now: `starting now`, `in 25 min`, `in 3 h 10 min`,
  * then a weekday and clock (`Sat 20:00`) once it is 12 hours or more away.
  */
 export function fmtStartsIn(startMs: number, nowMs: number, timeZone?: string): string {
   const mins = Math.floor((startMs - nowMs) / 60_000);
   if (mins < 1) return 'starting now';
-  if (mins < 60) return `in ${mins}m`;
-  if (startsInIsRelative(startMs, nowMs)) {
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return m ? `in ${h}h ${m}m` : `in ${h}h`;
-  }
+  if (startsInIsRelative(startMs, nowMs)) return `in ${formatSpan(mins)}`;
   return fmtZonedDayClock(startMs, timeZone);
 }
 
-/** Minutes left in a live set, as `12m left` or `1h 5m left`. */
+/** Minutes left in a live set, as `12 min left` or `1 h 5 min left`. */
 export function fmtTimeLeft(endMs: number, nowMs: number): string {
-  const mins = Math.max(0, Math.round((endMs - nowMs) / 60_000));
-  if (mins < 60) return `${mins}m left`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m ? `${h}h ${m}m left` : `${h}h left`;
+  return `${formatSpan((endMs - nowMs) / 60_000)} left`;
 }
 
 // ── SOS ──────────────────────────────────────────────────────────────────────

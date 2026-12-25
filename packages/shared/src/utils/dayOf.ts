@@ -56,7 +56,7 @@ function fmtZonedDate(ms: number, timeZone?: string): string {
   }).format(new Date(ms));
 }
 
-/** When a crew meets: `8:00 PM · in 2h`, `8:00 PM · now`, or `Wed 8:00 PM` while it is too far off for a countdown. */
+/** When a crew meets: `8:00 PM · in 2 h`, `8:00 PM · now`, or `Wed 8:00 PM` while it is too far off for a countdown. */
 export function fmtMeetingWhen(atMs: number, nowMs: number, timeZone?: string): string {
   const clock = fmtZonedClock(atMs, timeZone);
   if (atMs <= nowMs) return `${clock} · now`;

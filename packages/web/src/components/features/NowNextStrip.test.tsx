@@ -74,8 +74,8 @@ describe('NowNextStrip', () => {
     expect(strip).toHaveTextContent('NOW');
     expect(strip).toHaveTextContent('Alpha');
     expect(strip).toHaveTextContent('Main Stage');
-    expect(strip).toHaveTextContent('12m left');
-    fireEvent.click(screen.getByRole('button', { name: 'Now playing: Alpha at Main Stage, 12m left. Open Now and Next.' }));
+    expect(strip).toHaveTextContent('12 min left');
+    fireEvent.click(screen.getByRole('button', { name: 'Now playing: Alpha at Main Stage, 12 min left. Open Now and Next.' }));
     expect(nav).toHaveBeenCalledWith({ to: '/festival-mode' });
   });
 
@@ -94,7 +94,7 @@ describe('NowNextStrip', () => {
     expect(strip).toHaveTextContent('Beta');
     expect(screen.getByTestId('now-next-more')).toHaveTextContent('+2 more live');
     expect(
-      screen.getByRole('button', { name: 'Now playing: Beta at Main Stage, 10m left. +2 more live. Open Now and Next.' }),
+      screen.getByRole('button', { name: 'Now playing: Beta at Main Stage, 10 min left. +2 more live. Open Now and Next.' }),
     ).toBeInTheDocument();
     // The count drops to its own line before it cuts the stage name.
     expect(screen.getByTestId('now-next-more').parentElement).toHaveClass('flex-wrap');
@@ -118,7 +118,7 @@ describe('NowNextStrip', () => {
     render(<NowNextStrip />);
     const strip = screen.getByTestId('now-next-strip');
     expect(strip).toHaveTextContent('UP NEXT');
-    expect(strip).toHaveTextContent('in 25m');
+    expect(strip).toHaveTextContent('in 25 min');
   });
 
   it('shows the weekday and clock for a pick on another day', () => {

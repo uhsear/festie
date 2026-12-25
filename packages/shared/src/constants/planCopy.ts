@@ -51,6 +51,9 @@ export function leaveAtCopy(o: {
   const walk = o.walk === 'now' ? 'head over' : `walk about ${o.walk}`;
   return `Stay at ${o.stayName} until ${o.leaveAt}, ${walk}, catch the last ${o.catchFor} of ${o.thenName}.`;
 }
+/** The same plan once its leaving time has come. */
+export const leaveNowCopy = (catchFor: string, thenName: string): string =>
+  `Leave now and you catch the last ${catchFor} of ${thenName}.`;
 export const leaveAtHardCopy = (overlapMin: number): string =>
   `Only ${overlapMin} min of overlap leaves too little for both after the walk. Keep one.`;
 
