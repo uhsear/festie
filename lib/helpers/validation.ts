@@ -8,6 +8,7 @@
 import { sanitizeString, sanitizeIdentifier } from './sanitize';
 import { festivalStartMinutes, formatClock12, setMinuteRange } from '../time-zone';
 import { coverLineup, lineupIssues } from '../lineup';
+import { checkedDayLabel } from '../../packages/shared/src/utils/scheduleFormat';
 
 export function validateTime(value: any) {
   if (typeof value !== 'string' || !/^\d{2}:\d{2}$/.test(value)) return false;
@@ -152,7 +153,7 @@ export function validateFestivalIssues(config: any, body: any): FestivalIssue[] 
     if (!cleanName) add('stage_name_required', 'Every stage requires a name', target('name'));
     if (!cleanId) add('stage_id_invalid', `Stage "${cleanName || 'Unnamed'}" requires a valid id`, target('id'));
     if (stage?.color !== undefined && !validateColor(stage.color)) {
-      add('stage_color_invalid', `Stage "${cleanName || 'Unnamed'}" needs a colour like #1a2b3c`, target('color'));
+      add('stage_color_invalid', `Stage "${cleanName || 'Unnamed'}" needs a color like #1a2b3c`, target('color'));
     }
     if (cleanId && stageIds.has(cleanId)) add('stage_id_duplicate', `Duplicate stage id: ${cleanId}`, target('id'));
     if (cleanId) stageIds.add(cleanId);
@@ -275,6 +276,9 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' 
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+/** The day as the day tabs name it, so a weekday label that disagrees with the date is corrected. */
+const dayNameOf = (day: any, dayIndex: number): string => checkedDayLabel(day) || `Day ${dayIndex + 1}`;
+
 /**
  * "{a} and {b} overlap on {stage}, Sat 10:00 PM." for each same-stage overlap.
  * Orders sets by the 6 AM day rule, so a 00:30 set follows a 23:00 set on the same day.
@@ -304,7 +308,7 @@ function stageOverlapWarnings(festival: any): string[] {
         if (later.start >= earlier.end) continue;
         const weekday = date
           ? WEEKDAYS[new Date(Date.UTC(+date[1]!, +date[2]! - 1, +date[3]! + Math.floor(later.start / 1440))).getUTCDay()]
-          : day?.label || `Day ${dayIndex + 1}`;
+          : dayNameOf(day, dayIndex);
         out.push(`${earlier.artist} and ${later.artist} overlap on ${stageNames.get(stageId) ?? stageId}, ${weekday} ${formatClock12(later.startTime)}.`);
       }
     }
@@ -360,7 +364,7 @@ function setTimeWarnings(festival: any): { odd: string[]; unusual: string[] } {
   (Array.isArray(festival?.days) ? festival.days : []).forEach((day: any, dayIndex: number) => {
     const daySets: any[] = Array.isArray(day?.sets) ? day.sets : [];
     const dayLate = dayRunsLate(daySets);
-    const dayName = day?.label || `Day ${dayIndex + 1}`;
+    const dayName = dayNameOf(day, dayIndex);
     for (const set of daySets) {
       const flags = setTimeFlags(set, dayLate);
       const name = artistNamesOf(set).join(' b2b ') || 'Unnamed';
@@ -409,7 +413,7 @@ function artistDoubleBookedWarnings(festival: any): string[] {
           stageId: set.stageId,
           start: offsets[dayIndex]! + range.start,
           end: offsets[dayIndex]! + range.end,
-          dayName: day?.label || `Day ${dayIndex + 1}`,
+          dayName: dayNameOf(day, dayIndex),
         });
         byName.set(key, list);
       }
@@ -439,7 +443,7 @@ export function publishChecklist(config: any, festival: any, extras: { ambiguous
   const sets = days.flatMap((day: any) => (Array.isArray(day?.sets) ? day.sets : []));
   const dayLabels = (pick: (day: any) => boolean) =>
     days
-      .map((day: any, i: number) => (pick(day) ? day?.label || `Day ${i + 1}` : null))
+      .map((day: any, i: number) => (pick(day) ? dayNameOf(day, i) : null))
       .filter(Boolean)
       .join(', ');
 

@@ -162,6 +162,13 @@ describe('validateFestivalIssues targets', () => {
     });
   });
 
+  test('a bad stage color says what to type, in US English', () => {
+    assert.equal(
+      issueOf({ name: 'F', stages: [stage('a', 'Main', { color: 'red' })] }, 'stage_color_invalid').message,
+      'Stage "Main" needs a color like #1a2b3c',
+    );
+  });
+
   test('validateFestival returns the same strings as before', () => {
     const body = {
       name: '',
@@ -376,6 +383,25 @@ describe('publishChecklist', () => {
       status: 'warn',
       label: 'One and Two overlap on Main, Friday 11:00 PM (and 1 more).',
     });
+  });
+
+  test('names a day as the day tabs do: a weekday label that disagrees with the date is corrected', () => {
+    const map = byKey(publishChecklist(config, {
+      name: 'Drift',
+      stages: [stage('a', 'Main'), stage('b', 'Tent')],
+      days: [
+        // 2026-06-07 is a Sunday.
+        { label: 'Saturday', date: '2026-06-07', sets: [
+          set('s1', 'Kai', 'a', '20:00', '20:10'), set('s2', 'Kai', 'b', '20:00', '21:00'), set('s3', 'Nine', 'b', '09:00', '10:00'),
+        ] },
+        { label: ' Opening night ', date: '2026-06-08', sets: [] },
+        { label: null, date: '2026-06-09', sets: [] },
+      ],
+    }));
+    assert.equal(map.duration_odd.label, 'Kai is 10 min long on Sunday.');
+    assert.match(map.start_unusual_hour.label, /^Nine starts at 9:00 AM on Sunday,/);
+    assert.match(map.artist_double_booked.label, /^Kai is on Main and Tent at the same time on Sunday\./);
+    assert.equal(map.sets.label, 'Add sets to Opening night, Day 3. Import the lineup or add them by hand.');
   });
 });
 

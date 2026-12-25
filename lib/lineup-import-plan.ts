@@ -34,6 +34,7 @@ import type {
   LineupImportPlanRow as SharedPlanRow,
   LineupImportRowStatus,
 } from '../packages/shared/src/utils/lineupImport';
+import { checkedDayLabel } from '../packages/shared/src/utils/scheduleFormat';
 
 /** One live artist row from the artist repository, as the import needs it. */
 export interface ArtistRef {
@@ -293,7 +294,7 @@ function createContext(input: PlanInput) {
       return {
         id: s.id,
         dayKey: `e${i}`,
-        dayLabel: d.label || '',
+        dayLabel: dayName(days[i]),
         key: names.map(normKey).join('|'),
         names,
         values: {
@@ -355,6 +356,7 @@ function createContext(input: PlanInput) {
 type Ctx = ReturnType<typeof createContext>;
 type RowErrors = LineupImportPlanRow['errors'];
 
+// The stored labels, not dayName: a person types one of these in the file, and resolveDay matches the stored label.
 const dayLabels = (ctx: Ctx) => ctx.days.map((d) => d.label || d.date).join(', ') || 'none yet';
 const stageNameOf = (ctx: Ctx, id: string | undefined) => ctx.stages.find((s) => s.id === id)?.name;
 
@@ -516,7 +518,8 @@ function describeLinkChanges(before: Record<string, string>, after: Record<strin
   return out;
 }
 
-const dayName = (d: DayInfo | undefined) => d?.label || d?.date || '';
+/** The day as the day tabs name it, so a weekday label that disagrees with the date is corrected. */
+const dayName = (d: DayInfo | undefined) => checkedDayLabel(d) || d?.date || '';
 const isBlank = (v: string | undefined) => !(v ?? '').trim();
 
 function artistFromRef(name: string, ref: ArtistRef): ArtistEntry {
@@ -720,7 +723,7 @@ function planRow(ctx: Ctx, row: LineupImportRowInput, index: number) {
   if (poster) values.displayName = poster;
   const changes = match ? describeChanges(ctx, match, values, links, move) : [];
   if (values.startTime && values.startTime < AFTER_MIDNIGHT_CUTOFF && dayInfo) {
-    warnings.push(`Starts after midnight, so it counts as ${dayInfo.label || dayInfo.date} night.`);
+    warnings.push(`Starts after midnight, so it counts as ${dayName(dayInfo)} night.`);
   }
   if (!match && !unplaced && errors.length === 0) addNearMatchWarning(ctx, key, dayInfo, warnings, resolutions);
   if (!match && errors.length === 0 && !row.setId?.trim()) addSecondSetWarning(ctx, key, day ?? undefined, warnings);
@@ -754,7 +757,7 @@ function pushPlanRow(
     status,
     ...(match ? { setId: match.id } : {}),
     artists: names,
-    dayLabel: dayInfo ? dayInfo.label || dayInfo.date : undefined,
+    dayLabel: dayInfo ? dayName(dayInfo) : undefined,
     stageName: stageNameOf(ctx, values.stageId || undefined),
     startTime: values.startTime,
     endTime: values.endTime,
@@ -1041,7 +1044,7 @@ function limitProblems(ctx: Ctx, newStages: Ctx['stages'], newDays: DayInfo[]): 
       ctx.existing.filter((s) => (movedTo.get(s.id) ?? s.dayKey) === day.key).length +
       ctx.inserts.filter((s) => s.dayKey === day.key).length;
     if (total > config.MAX_SETS_PER_DAY) {
-      problems.push(`${day.label || day.date} would have ${total} sets. The limit is ${config.MAX_SETS_PER_DAY}.`);
+      problems.push(`${dayName(day)} would have ${total} sets. The limit is ${config.MAX_SETS_PER_DAY}.`);
     }
   }
 
@@ -1091,7 +1094,7 @@ function finish(ctx: Ctx): { plan: LineupImportPlan; writes: LineupImportWrites 
     },
     rows: ctx.planRows,
     newStages: newStages.map((s) => ({ name: s.name, color: s.color })),
-    newDays: newDays.map((d) => ({ label: d.label, date: d.date })),
+    newDays: newDays.map((d) => ({ label: dayName(d), date: d.date })),
     missingFromFile,
     unmatchedActs,
     problems,
@@ -1131,6 +1134,6 @@ function findUnmatchedActs(ctx: Ctx): LineupImportPlan['unmatchedActs'] {
     .flatMap((entry) => {
       const day = entry.dayDate ? ctx.days.find((d) => d.date === entry.dayDate) : undefined;
       if (!day || !ctx.filledDays.has(day.key)) return [];
-      return [{ entryId: entry.id, name: lineupEntryName(entry, ctx.sep), dayLabel: day.label || day.date }];
+      return [{ entryId: entry.id, name: lineupEntryName(entry, ctx.sep), dayLabel: dayName(day) }];
     });
 }
