@@ -12,6 +12,7 @@ const toastError = vi.fn();
 const bulkSavePicks = vi.fn();
 const restorePicks = vi.fn();
 const selectFestival = vi.fn();
+const joinFestival = vi.fn();
 
 // Mutable store state: each test sets who is signed in and which plan is loaded.
 const authState: { user: { id: string } | null } = { user: null };
@@ -33,7 +34,7 @@ vi.mock('@festie/shared/services', () => ({
 vi.mock('@festie/shared/stores', () => ({
   useAuthStore: (select: (s: typeof authState) => unknown) => select(authState),
   useFestivalStore: Object.assign((select: (s: typeof festivalState) => unknown) => select(festivalState), {
-    getState: () => ({ ...festivalState, bulkSavePicks, restorePicks, selectFestival }),
+    getState: () => ({ ...festivalState, bulkSavePicks, restorePicks, selectFestival, joinFestival }),
   }),
 }));
 
@@ -461,7 +462,12 @@ describe('PlanSnapshotPage', () => {
       festivalState.currentProfile = null;
       render(<PlanSnapshotPage />);
       expect(screen.getByText(/You haven't joined Snap Fest yet/)).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Open Snap Fest' })).toHaveAttribute('href', '/cards');
+      joinFestival.mockRejectedValueOnce(new Error('500')).mockResolvedValueOnce('p1');
+      await userEvent.click(screen.getByRole('button', { name: 'Join this festival' }));
+      expect(joinFestival).toHaveBeenCalledWith('fest-1');
+      expect(toastError).toHaveBeenCalledWith(expect.any(Error), "Couldn't join this festival. Try again.");
+      await userEvent.click(screen.getByRole('button', { name: 'Join this festival' }));
+      expect(joinFestival).toHaveBeenCalledTimes(2);
     });
   });
 });

@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { ExternalLink } from 'lucide-react';
 import { api, isApiClientError } from '@festie/shared/services';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
-import { COPY, PRIORITY_LABELS, planBLine, signInTo } from '@festie/shared/constants';
+import { COPY, PRIORITY_LABELS, SET_SHEET_COPY, planBLine, signInTo } from '@festie/shared/constants';
 import type { Festival, FestivalDay, FestivalSet, Priority, Stage } from '@festie/shared/types';
 import {
   applyPlanImport,
@@ -71,6 +71,7 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
   const currentProfile = storeProfile?.festivalId === snapshot.festivalId ? storeProfile : null;
   const [busy, setBusy] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [joining, setJoining] = useState(false);
   const [added, setAdded] = useState(0);
   // The Add button unmounts after a successful add, so focus moves to this status line.
   const addedRef = useRef<HTMLParagraphElement>(null);
@@ -95,6 +96,20 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
       }),
     [snapshot, currentFestivalId, currentProfile, sets],
   );
+
+  const join = async () => {
+    if (joining) return;
+    focusLoading.current = true;
+    setJoining(true);
+    try {
+      await useFestivalStore.getState().joinFestival(snapshot.festivalId);
+    } catch (err) {
+      toastError(err, SET_SHEET_COPY.join.failure);
+    } finally {
+      focusLoading.current = false;
+      setJoining(false);
+    }
+  };
 
   const add = async () => {
     if (busy || preview.toAdd.length === 0) return;
@@ -189,9 +204,15 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
         <p className="text-[length:var(--font-size-14)] text-text-primary">
           You haven&apos;t joined {snapshot.festivalName} yet. Join it to add these picks.
         </p>
-        <Link to="/cards" className={PRIMARY}>
-          Open {snapshot.festivalName}
-        </Link>
+        <button
+          type="button"
+          aria-disabled={joining}
+          aria-busy={joining}
+          className={`${PRIMARY} aria-disabled:opacity-50`}
+          onClick={join}
+        >
+          {joining ? SET_SHEET_COPY.join.busy : SET_SHEET_COPY.join.cta}
+        </button>
       </>
     );
   } else if (added > 0) {
