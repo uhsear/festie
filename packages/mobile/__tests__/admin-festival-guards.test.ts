@@ -185,6 +185,20 @@ describe('map edits made while a save runs', () => {
     expect(state).toMatchObject({ touched: false, venueDirty: false, notice: { text: MAP_SAVED_REFRESH_FAILED_MESSAGE } });
   });
 
+  it.each([
+    ['the refresh would fail', async () => Promise.reject(new Error('down'))],
+    ['a teammate saved right after it', async () => ({ ...saved('v3'), stages: [{ ...saved('v3').stages[0]!, name: 'Main 2' }] })],
+  ])('the next save names the version this save wrote when %s', async (_, reload) => {
+    const { state, api, screen } = mapScreen();
+    editAll(screen());
+    api.put.mockResolvedValueOnce({ updatedAt: 'v2' });
+    api.get.mockImplementationOnce(reload);
+    await screen().handleSave();
+    expect(state).toMatchObject({ touched: false, notice: { text: 'Map saved.', ok: true } });
+    await screen().handleSave();
+    expect(api.put.mock.calls[1]![1]).toMatchObject({ expectedUpdatedAt: 'v2', stages: moved });
+  });
+
   it('puts the edits on the festival someone else saved first, and the next save sends both', async () => {
     const { state, api, screen } = mapScreen();
     editAll(screen());

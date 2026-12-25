@@ -172,9 +172,9 @@ export function pickOngoingMeetingPoint(meetingPoints: CrewMeetingPoint[] = []):
   })[0]!;
 }
 
-/** Compact countdown for the notification body, e.g. "25m" or "1h 5m". */
+/** Compact countdown for the notification body, e.g. "25m" or "1h 5m". Rounds down, as `fmtStartsIn` does. */
 function fmtCountdown(ms: number): string {
-  const mins = Math.max(0, Math.round(ms / 60_000));
+  const mins = Math.max(0, Math.floor(ms / 60_000));
   if (mins < 1) return 'under 1m';
   if (mins < 60) return `${mins}m`;
   const h = Math.floor(mins / 60);

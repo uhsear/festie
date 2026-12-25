@@ -200,6 +200,20 @@ describe('buildMyDay', () => {
       'Clashes with A (30 min)',
     ]);
   });
+
+  it('gives the facts of the clash beside the label, and null without one', () => {
+    const sets = [
+      makeSet('a', '20:00', '21:00'),
+      makeSet('b', '20:30', '21:30'),
+      makeSet('c', '20:50', '22:00'),
+      makeSet('free', '12:00', '13:00'),
+    ];
+    const conflictGroups = buildPickConflicts({ sets, myPicks: pickAll(sets), selectedDay: 0, days: DAYS, timeZone: TZ });
+    const items = myDay(sets, { conflictGroups }).sections.flatMap((s) => s.items);
+    const clashOf = (id: string) => items.flatMap((i) => (i.kind === 'set' && i.set.id === id ? [i.clash] : []))[0];
+    expect(clashOf('a')).toMatchObject({ otherSetId: 'b', otherName: 'B', overlapMinutes: 30, more: 1, tight: false });
+    expect(clashOf('free')).toBeNull();
+  });
 });
 
 describe('buildMyDayByDay', () => {
