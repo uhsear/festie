@@ -115,6 +115,16 @@ describe('Header', () => {
     expect(screen.queryByRole('link', { name: /^Inbox/ })).not.toBeInTheDocument();
   });
 
+  it('gives a guest the sun, and a member the switch in the account menu instead', () => {
+    const { unmount } = render(<Header />);
+    expect(screen.getByLabelText('Light mode')).toBeInTheDocument();
+    unmount();
+    mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
+    render(<Header />);
+    expect(screen.queryByLabelText('Light mode')).not.toBeInTheDocument();
+    expect(screen.getByTestId('user-menu')).toBeInTheDocument();
+  });
+
   it('gives the bell a pressed state', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     render(<Header />);

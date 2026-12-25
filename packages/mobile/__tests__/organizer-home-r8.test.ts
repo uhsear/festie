@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ORGANIZER_COPY } from '@festie/shared/constants/organizerCopy';
 import { describeEngagementCount, organizerFestivalStatus, rankEngagementSets } from '@festie/shared/services/organizer';
+import { qrPosterLayout } from '@festie/shared/utils/qrPoster';
 
 const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
 const home = read('app/manage/index.tsx');
@@ -37,7 +38,10 @@ describe('organizer home R8: QR code', () => {
     expect(read('components/manage/FestivalLinkPoster.tsx')).toContain("(4 * size) / (genMatrix(value, 'M')");
   });
   it('saves a poster that shows the address as text, drawn only while saving', () => {
-    expect(read('components/manage/FestivalLinkPoster.tsx')).toContain('{p.address}');
+    const poster = read('components/manage/FestivalLinkPoster.tsx');
+    expect(poster).toContain('const p = qrPosterLayout(name, link, dates);');
+    expect(poster).toContain('<ScheduleImagePoster model={p}>');
+    expect(qrPosterLayout('Foo', 'https://festie.us/f/foo', null).texts.map((t) => t.t)).toContain('festie.us/f/foo');
     expect(qr).toContain('{saving ? (');
     expect(qr).toContain('COPY.posterSave');
   });

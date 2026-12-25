@@ -36,9 +36,62 @@ describe('EmptyState', () => {
     expect(container.firstElementChild).not.toHaveClass('min-h-[200px]');
   });
 
-  it("compact keeps a caller's own icon", () => {
-    render(<EmptyState title="No activity yet" compact icon={<span data-testid="empty-icon" />} />);
-    expect(screen.getByTestId('empty-icon')).toBeInTheDocument();
+  it("compact draws no icon and no drawing of the caller, and its buttons are quiet", () => {
+    render(
+      <EmptyState
+        title="No activity yet"
+        compact
+        icon={<span data-testid="empty-icon" />}
+        art={<span data-testid="art" />}
+        cta={{ label: 'Go', onClick: vi.fn() }}
+      />,
+    );
+    expect(screen.queryByTestId('empty-icon')).toBeNull();
+    expect(screen.queryByTestId('art')).toBeNull();
+    expect(screen.getByRole('button')).not.toHaveClass('bg-accent-aqua');
+  });
+
+  it('a failed load is an alert with words and a button, and no picture', () => {
+    const { container } = render(
+      <EmptyState title="Couldn't load festivals" illustration="loadError" cta={{ label: 'Try again', onClick: vi.fn() }} />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load festivals");
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveClass('bg-accent-aqua');
+    expect(container.querySelector('.empty-state-illustration, svg, img')).toBeNull();
+  });
+
+  it('a search that found nothing shows words and one quiet button', () => {
+    const { container } = render(
+      <EmptyState title="No sets match" illustration="lineup" filtered cta={{ label: 'Clear filters', onClick: vi.fn() }} />,
+    );
+    expect(container.querySelector('.empty-state-illustration')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Clear filters' })).not.toHaveClass('bg-accent-aqua');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it("draws the caller's own drawing in place of the picture, and one help line after the buttons", () => {
+    const { container } = render(
+      <EmptyState title="You're in" illustration="crew" art={<span data-testid="art" />} cta={{ label: 'Go', onClick: vi.fn() }} help="You can leave at any time." />,
+    );
+    expect(screen.getByTestId('art')).toBeInTheDocument();
+    expect(container.querySelector('.empty-state-illustration')).toBeNull();
+    const help = screen.getByText('You can leave at any time.');
+    expect(screen.getByRole('button').compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("does not fade in over the caller's own drawing, which moves by itself, and fades in for every other state", () => {
+    const art = <span />;
+    const fade = (props: Partial<Parameters<typeof EmptyState>[0]>) =>
+      (render(<EmptyState title="You're in" {...props} />).container.firstElementChild as HTMLElement).style.animationName;
+    expect(fade({ art })).toBe('none');
+    for (const props of [{}, { illustration: 'crew' as const }, { art, compact: true }, { art, filtered: true }]) expect(fade(props)).toBe('');
+  });
+
+  it('titles a page of its own one step larger than a state inside a page', () => {
+    const { rerender } = render(<EmptyState title="Link gone" page />);
+    expect(screen.getByRole('heading')).toHaveClass('type-display-lg');
+    rerender(<EmptyState title="Link gone" />);
+    expect(screen.getByRole('heading')).toHaveClass('type-heading');
   });
 
   it('keeps the illustration and the 200px floor by default', () => {
@@ -65,14 +118,14 @@ describe('EmptyState', () => {
     expect(paragraphs.length).toBe(0);
   });
 
-  it('renders icon when provided', () => {
+  it('draws no icon, because a state shows its picture or words only', () => {
     render(
       <EmptyState
         title="Empty"
         icon={<span data-testid="empty-icon">star</span>}
       />,
     );
-    expect(screen.getByTestId('empty-icon')).toBeInTheDocument();
+    expect(screen.queryByTestId('empty-icon')).toBeNull();
   });
 
   it('does not render icon section when not provided', () => {
@@ -151,7 +204,6 @@ describe('EmptyState', () => {
     ['picks', 'picks', 'fill-accent-aqua'],
     ['notFound', 'notFound', 'fill-accent-aqua'],
     ['offline', 'offline', 'fill-accent-amber'],
-    ['loadError', 'offline', 'fill-accent-amber'],
   ] as const)('draws %s as the %s picture in the theme colours once its chunk loads', async (illustration, picture, flagFill) => {
     const { container } = render(<EmptyState title="Empty" illustration={illustration} />);
     await waitFor(() => expect(container.querySelector('svg')).not.toBeNull());

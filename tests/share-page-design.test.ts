@@ -12,7 +12,7 @@ import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 
 const page = renderSharePage({
-  username: 'dana', avatarUrl: '', festivalName: 'Example Fest', festivalLocation: '',
+  username: 'dana', avatarUrl: '', festivalName: 'Example Fest', dates: 'Nov 6–8, 2026',
   days: [{ label: 'Fri', date: '', sets: [{ artist: 'Alpha', timeText: '8:00 PM', stage: 'Main', stageColor: '#112233', priority: 'want-to-see' }] }],
   totalPicks: 1, mustCount: 0, wantCount: 1, maybeCount: 0,
   origin: 'https://example.test', shareUrl: 'https://example.test/s/x', ogUrl: 'https://example.test/s/x/og.png',

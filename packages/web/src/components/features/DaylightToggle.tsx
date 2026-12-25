@@ -1,10 +1,9 @@
 import { Moon, Sun } from 'lucide-react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import IconButton from '../ui/IconButton';
-import { cn } from '@/lib/utils';
 
-/** One-tap Light (stored as 'daylight') theme toggle. */
-export default function DaylightToggle({ className }: { className?: string }) {
+/** One-tap Light (stored as 'daylight') theme toggle in a guest's header. A member has the switch in the account menu. */
+export default function DaylightToggle() {
   const theme = useUIStore((s) => s.theme);
   const setTheme = useUIStore((s) => s.setTheme);
   const on = theme === 'daylight';
@@ -14,8 +13,7 @@ export default function DaylightToggle({ className }: { className?: string }) {
       label="Light mode"
       aria-pressed={on}
       data-testid="daylight-toggle"
-      className={cn(className, on && 'bg-[var(--color-aqua-a12)] ring-1 ring-inset ring-[var(--color-aqua-a3)]')}
-      icon={on ? <Moon className="w-5 h-5 text-accent-aqua" aria-hidden="true" /> : <Sun className="w-5 h-5" aria-hidden="true" />}
+      icon={on ? <Moon className="w-5 h-5" aria-hidden="true" /> : <Sun className="w-5 h-5" aria-hidden="true" />}
       onClick={() => setTheme(on ? 'stage' : 'daylight')}
     />
   );
