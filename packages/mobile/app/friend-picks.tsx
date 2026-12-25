@@ -11,6 +11,7 @@ import {
   bulkSaveByPriority,
   compareSharedPicks,
   defaultSharedPickTicks,
+  isSharedPicksFestivalOver,
   isSharedPicksRetryable,
   parseSharedPicksRef,
   planSharedPicksAdd,
@@ -52,6 +53,7 @@ export default function FriendPicksScreen() {
   const myPicks = useFestivalDataStore(selectMyPicks);
   // Archived or over: comparing still works, but there is nothing left to add or join.
   const readOnly = useFestivalEnded();
+  const festivals = useFestivalDataStore((s) => s.festivals);
   // On a cold start the festival list is still empty, so a null current festival is not yet a real choice.
   const festivalsPending = useFestivalDataStore((s) => s.isLoading || (s.festivals.length === 0 && !s.error));
 
@@ -234,11 +236,13 @@ export default function FriendPicksScreen() {
   }
 
   const { username, festivalName } = payload;
+  // readOnly speaks for the selected festival only, and a guest can open a link to another one.
+  const linkOver = sameFestival && !festivalsPending ? readOnly : isSharedPicksFestivalOver(payload, festivals);
 
   const banner = !user ? (
     <View style={styles.banner}>
       <Text style={styles.bannerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {signInTo(add === '1' && !readOnly ? 'add these picks' : 'compare these picks with yours')}
+        {signInTo(add === '1' && !linkOver ? 'add these picks' : 'compare these picks with yours')}
       </Text>
       <View style={styles.bannerActions}>
         <Button label={COPY.auth.signIn} size="sm" onPress={() => goAuth('/(auth)/login')} />

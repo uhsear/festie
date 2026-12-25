@@ -238,6 +238,23 @@ describe('FriendPicksView', () => {
     expect(screen.queryByText(/Their Must See picks are ticked/)).toBeNull();
   });
 
+  it.each([
+    { linked: 'finished', selected: 'live', date: '2020-09-05', line: 'Sign in to compare these picks with yours.' },
+    { linked: 'live', selected: 'finished', date: '2999-09-05', line: 'Sign in to add these picks.' },
+  ])('words the add link for its $linked festival while a $selected one is selected', async ({ selected, date, line }) => {
+    authUser.value = null;
+    ended.value = selected === 'finished';
+    hash.value = 'add';
+    onTestFinished(() => {
+      hash.value = '';
+    });
+    Object.assign(storeState, { currentFestivalId: 'f2', currentProfile: null, festivals: [{ id: 'f1' }, { id: 'f2' }] });
+    const days = payload.festival.days.map((day) => ({ ...day, date }));
+    fetchSharedPicks.mockResolvedValue({ ...payload, festival: { ...payload.festival, days } });
+    renderView();
+    expect(await screen.findByText(/^Sign in to /)).toHaveTextContent(line);
+  });
+
   it('pins the add bar outside the add section so it spans the whole list', async () => {
     const { container } = renderView();
     const bar = (await screen.findByRole('button', { name: 'Add 1 to my picks' })).parentElement!;

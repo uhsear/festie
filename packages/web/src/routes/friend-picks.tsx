@@ -10,6 +10,7 @@ import {
   bulkSaveByPriority,
   compareSharedPicks,
   defaultSharedPickTicks,
+  isSharedPicksFestivalOver,
   isSharedPicksRetryable,
   parseSharedPicksRef,
   planSharedPicksAdd,
@@ -165,6 +166,7 @@ function FriendPicksInner() {
   const myPicks = useFestivalStore(selectMyPicks) ?? undefined;
   // Over or archived: a comparison only. Adding their picks would change the user's record of the festival.
   const readOnly = useFestivalEnded();
+  const festivals = useFestivalStore((s) => s.festivals);
   // On a hard load the festival list is still empty, so a null current festival is not yet a real choice.
   const festivalsPending = useFestivalStore((s) => s.isLoading || (s.festivals.length === 0 && !s.error));
   const ref = parseSharedPicksRef(search.from);
@@ -216,6 +218,9 @@ function FriendPicksInner() {
   const { username, festivalName } = payload;
   // No festival selected counts as another festival, as on mobile, so Switch is offered.
   const otherFestival = currentFestivalId !== payload.festivalId && !(currentFestivalId === null && festivalsPending);
+  // readOnly speaks for the selected festival only, and a guest can open a link to another one.
+  const linkOver =
+    currentFestivalId === payload.festivalId && !festivalsPending ? readOnly : isSharedPicksFestivalOver(payload, festivals);
   const notJoined = !otherFestival && !!user && !currentProfile && !readOnly;
   const addableCount = comparison.days.flatMap((d) => d.rows).filter((r) => r.addable).length;
   const plan = planSharedPicksAdd(comparison, ticked);
@@ -267,7 +272,7 @@ function FriendPicksInner() {
       </header>
 
       {!user ? (
-        <Banner text={signInTo(location.hash === 'add' && !readOnly ? 'add these picks' : 'compare these picks with yours')}>
+        <Banner text={signInTo(location.hash === 'add' && !linkOver ? 'add these picks' : 'compare these picks with yours')}>
           <Button type="button" variant="primary" size="sm" onClick={() => navigate({ to: '/login', search: { next: location.href } })}>
             {COPY.auth.signIn}
           </Button>
