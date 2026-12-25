@@ -98,7 +98,7 @@ export function createCalendarFeedRoute(deps: any) {
       }
 
       const ics = buildVCalendar(events, {
-        calendarName: `${festival.name} — My picks`,
+        calendarName: `${festival.name} · My picks`,
         extraHeaders: [
           // Refresh hint for calendar clients
           'X-PUBLISHED-TTL:PT15M',

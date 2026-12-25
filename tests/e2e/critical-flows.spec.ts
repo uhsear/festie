@@ -117,12 +117,12 @@ test.describe('critical flows', () => {
     await page.getByRole('button', { name: 'Send SOS', exact: true }).press('Enter');
     await page.getByRole('dialog').getByRole('button', { name: 'Send SOS', exact: true }).click();
 
-    await expect(panel.getByText('You raised an SOS')).toBeVisible();
+    await expect(panel.getByText('You sent an SOS')).toBeVisible();
 
     await panel.getByRole('button', { name: "I'm safe — clear SOS" }).click();
     await page.getByRole('dialog').getByRole('button', { name: "I'm safe", exact: true }).click();
 
-    await expect(panel.getByText('You raised an SOS')).toHaveCount(0);
+    await expect(panel.getByText('You sent an SOS')).toHaveCount(0);
   });
 
   test('an SOS raised by one member shows for another member and clears for them', async ({ app, page, browser }) => {
@@ -145,9 +145,9 @@ test.describe('critical flows', () => {
       await page.goto(`${app.baseUrl}/crew?tab=find`);
       await page.getByRole('button', { name: 'Send SOS', exact: true }).press('Enter');
       await page.getByRole('dialog').getByRole('button', { name: 'Send SOS', exact: true }).click();
-      await expect(page.getByRole('tabpanel').getByText('You raised an SOS')).toBeVisible();
+      await expect(page.getByRole('tabpanel').getByText('You sent an SOS')).toBeVisible();
 
-      const alert = watcherPage.getByTestId('sos-banner').filter({ hasText: `${raiser} raised an SOS` });
+      const alert = watcherPage.getByTestId('sos-banner').filter({ hasText: `${raiser} sent an SOS` });
       await expect(alert).toBeVisible({ timeout: 30_000 });
       // The banner owns a 48px slot from its first render (#1037), so shrinking
       // to the pill moves nothing. Its arrival does reflow the page: it takes

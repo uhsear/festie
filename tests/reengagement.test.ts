@@ -147,6 +147,8 @@ describe('createReengagementTriggers.sendCrewReformed', () => {
     for (const s of sends) {
       assert.equal(s.type, 'crew_reformed');
       assert.equal(s.data.eventKey, 'reform:crew-2');
+      assert.equal(s.title, 'The Goblins is back together');
+      assert.equal(s.body, 'Coast 2027');
     }
   });
 
@@ -293,7 +295,7 @@ describe('createReengagementTriggers.sendLineupDrop', () => {
     it('with a timed set, keeps the picking copy', async () => {
       const { triggers, sends } = build(mockPool('North Coast', { followers: ['f1'], hasTimes: true }));
       await triggers.sendLineupDrop('fest-2027');
-      assert.equal(sends[0].title, 'North Coast lineup just dropped');
+      assert.equal(sends[0].title, 'North Coast lineup is out');
       assert.equal(sends[0].body, 'Start picking your sets.');
     });
   });

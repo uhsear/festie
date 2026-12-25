@@ -245,7 +245,7 @@ describe('routes/crew-sos.ts — POST /:crewId/sos', () => {
     await request(app).post('/crew-1/sos').send({}).expect(200);
     assert.equal((ioObj._emit.mock.calls as any[])[0].arguments[1].username, 'Tess K');
     await new Promise((resolve) => setImmediate(resolve));
-    assert.equal((deps._notificationService.send.mock.calls as any[])[0].arguments[0].title, 'Tess K raised an SOS');
+    assert.equal((deps._notificationService.send.mock.calls as any[])[0].arguments[0].title, 'Tess K sent an SOS');
   });
 
   // ── Durable side-effect #2: socket broadcast ────────────────────────
