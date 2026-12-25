@@ -37,7 +37,6 @@ export function LowPowerToggle() {
       </View>
       <AppSwitch
         style={large && styles.switchStacked}
-        tone="amber"
         value={lowPowerMode}
         onValueChange={setLowPowerMode}
         accessibilityLabel={LOW_POWER_COPY.name}
