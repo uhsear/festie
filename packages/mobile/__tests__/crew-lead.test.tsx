@@ -18,13 +18,13 @@ vi.mock('react-native-reanimated', () => ({
   FadeIn: { duration: () => undefined },
   LayoutAnimationConfig: ({ children }: { children?: ReactNode }) => children,
 }));
-vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => false }));
 vi.mock('../hooks/useTokens', () => {
   const token: object = new Proxy({}, { get: () => token });
   return { makeStyles: () => () => token, typeScaleCap: () => undefined, typeStyle: () => ({}) };
 });
 vi.mock('../components/DisplayWords', () => ({ default: ({ text }: { text: string }) => text }));
+vi.mock('../components/Sign', () => ({ default: () => null }));
 vi.mock('../components/IconButton', () => ({ default: ({ label }: { label: string }) => createElement('button', { 'aria-label': label }) }));
 
 const html = (props: Parameters<typeof CrewLead>[0]): string => renderToStaticMarkup(createElement(CrewLead, props));
@@ -45,7 +45,7 @@ describe('CrewLead on the phone', () => {
   it('puts a plain line and the words beside the faces into a Text, which React Native needs', () => {
     const page = html({ title: 'Where do you meet?', facts: 'Drop a pin.', people: { faces: createElement('i'), words: 'jordan will be there' } });
     expect(page).toContain('<span>Drop a pin.</span>');
-    expect(page).toContain('<i></i><span>jordan will be there</span>');
+    expect(page).toContain('<div aria-hidden="true"><i></i></div><span>jordan will be there</span>');
   });
 
   it('hides the sign from screen readers', () => {

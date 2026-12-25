@@ -1,6 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, LayoutAnimationConfig } from 'react-native-reanimated';
 import { CREW_LEAD_COPY } from '@festie/shared/constants/crewLeadCopy';
 import { duration } from '@festie/shared/tokens';
@@ -8,6 +7,7 @@ import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { makeStyles, typeScaleCap, typeStyle } from '../../hooks/useTokens';
 import DisplayWords from '../DisplayWords';
 import IconButton from '../IconButton';
+import Sign from '../Sign';
 
 interface CrewLeadProps {
   /** Decorative sign of 20 before the title. Colour it only when it is the flag. */
@@ -40,7 +40,8 @@ interface CrewLeadProps {
  */
 export default function CrewLead({ sign, title, small, tag, figure, unit, facts, people, onMenu, actions, inline }: CrewLeadProps) {
   const styles = useStyles();
-  const entering = useReduceMotion() ? undefined : FadeIn.duration(duration.fast);
+  const reduceMotion = useReduceMotion();
+  const entering = reduceMotion ? undefined : FadeIn.duration(duration.fast);
   const heading = { accessibilityRole: 'header' } as const;
 
   return (
@@ -66,7 +67,7 @@ export default function CrewLead({ sign, title, small, tag, figure, unit, facts,
           </Animated.View>
           {onMenu ? (
             <IconButton
-              sign={(size, color) => <Ionicons name="ellipsis-vertical" size={size} color={color} />}
+              sign={(size, color) => <Sign name="ellipsis-vertical" size={size} color={color} />}
               label={CREW_LEAD_COPY.menu(title ?? '')}
               onPress={onMenu}
               style={styles.menu}
@@ -76,17 +77,18 @@ export default function CrewLead({ sign, title, small, tag, figure, unit, facts,
         {figure || facts || people ? (
           <Animated.View key={`${title} answer`} entering={entering}>
             {figure ? (
-              <View style={[styles.figureRow, title ? styles.below : null]}>
+              <View style={[styles.figureRow, title && !small ? styles.below : null]}>
                 <Text {...(title ? null : heading)} style={styles.figure} maxFontSizeMultiplier={typeScaleCap('display-lg')}>
                   {typeof figure === 'string' ? <DisplayWords text={figure} fontSize={styles.figure.fontSize} /> : figure}
                 </Text>
                 {typeof unit === 'string' ? <Text style={styles.quiet}>{unit}</Text> : unit}
               </View>
             ) : null}
-            {facts ? <View style={styles.facts}>{typeof facts === 'string' ? <Text style={styles.quiet}>{facts}</Text> : facts}</View> : null}
+            {facts ? <View style={[styles.facts, inline ? null : styles.below]}>{typeof facts === 'string' ? <Text style={styles.quiet}>{facts}</Text> : facts}</View> : null}
             {people ? (
               <View style={styles.people}>
-                {people.faces}
+                {/* The words say who it is, so the names are not read twice. */}
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{people.faces}</View>
                 <Text style={styles.quiet}>{people.words}</Text>
               </View>
             ) : null}
@@ -115,7 +117,7 @@ const useStyles = makeStyles((t) => ({
   below: { marginTop: t.spacing[2] },
   figureRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 },
   figure: { ...typeStyle('display-lg', 700, { tabular: true }), color: t.colors.text.primary, flexShrink: 1 },
-  facts: { marginTop: t.spacing[2], gap: 6 },
+  facts: { gap: 6 },
   people: { marginTop: t.spacing[2], flexDirection: 'row', alignItems: 'center', gap: 10 },
   actions: { marginTop: t.spacing[4] },
 }));

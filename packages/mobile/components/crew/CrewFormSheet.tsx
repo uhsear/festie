@@ -101,7 +101,7 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
   },
   fields: {
-    gap: t.spacing[3],
+    gap: t.spacing[4],
   },
   footer: {
     gap: t.spacing[2],

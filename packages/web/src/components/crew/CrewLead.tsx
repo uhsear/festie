@@ -49,7 +49,7 @@ export default function CrewLead({ sign, title, small, tag, figure, unit, facts,
             <h2
               className={cn(
                 'mr-auto flex min-w-0 items-start gap-2 [overflow-wrap:anywhere]',
-                small ? 'font-semibold' : 'type-display-sm text-text-primary',
+                small ? 'text-sm font-semibold' : 'type-display-sm text-text-primary',
               )}
             >
               {sign && (
@@ -76,15 +76,18 @@ export default function CrewLead({ sign, title, small, tag, figure, unit, facts,
       {(figure || facts || people) && (
         <div key={`answer ${answer}`} className={cn('min-w-0', fade)}>
           {figure && (
-            <div className={cn('flex flex-wrap items-baseline gap-x-2.5 text-sm text-text-secondary', title && 'mt-2')}>
+            <div className={cn('flex flex-wrap items-baseline gap-x-2.5 text-sm text-text-secondary', title && !small && 'mt-2')}>
               <Figure className="type-display-lg min-w-0 tabular-nums text-text-primary [overflow-wrap:anywhere]">{figure}</Figure>
               {unit && <div className="min-w-0">{unit}</div>}
             </div>
           )}
-          {facts && <div className="mt-2 grid justify-items-start gap-1.5 text-sm text-text-secondary">{facts}</div>}
+          {facts && <div className={cn('grid justify-items-start gap-1.5 text-sm text-text-secondary', !inline && 'mt-2')}>{facts}</div>}
           {people && (
             <div className="mt-2 flex items-center gap-2.5 text-sm text-text-secondary">
-              {people.faces}
+              {/* The words say who it is, so the names are not read twice. */}
+              <span aria-hidden="true" className="shrink-0">
+                {people.faces}
+              </span>
               <p className="min-w-0 [overflow-wrap:anywhere]">{people.words}</p>
             </div>
           )}
