@@ -15,6 +15,8 @@ export interface GeolocationWatch {
   selfCoord: Coord | null;
   /** The fix's reported accuracy radius in metres, or null when unknown. */
   accuracyM: number | null;
+  /** When the fix was taken, or null without one. */
+  fixAtMs: number | null;
   geoState: GeoState;
   /** Start a continuous browser geolocation watch (idempotent while active). */
   enableLocation: () => void;
@@ -22,23 +24,29 @@ export interface GeolocationWatch {
   retryLocation: () => void;
 }
 
+/** A held fix this fresh is better than the browser's cached one, which can be minutes old and rough. */
+const FRESH_FIX_MS = 60_000;
+
 /**
  * Browser geolocation watch for pursue / nearest-X. A continuous `watchPosition`
  * keeps `selfCoord` fresh as the user moves so the arrow + ETA recompute live.
  * Low-power mode lowers accuracy and accepts older fixes (the watch restarts when
- * it flips). The watch stops while the tab is hidden and resumes when it is
- * visible again, and is torn down on unmount.
+ * it flips), and so does `precise: false`, for a map at rest. The watch stops while
+ * the tab is hidden and resumes when it is visible again, and is torn down on unmount.
  */
-export function useGeolocationWatch(): GeolocationWatch {
+export function useGeolocationWatch(precise = true): GeolocationWatch {
   const [selfCoord, setSelfCoord] = useState<Coord | null>(null);
   const [accuracyM, setAccuracyM] = useState<number | null>(null);
+  const [fixAtMs, setFixAtMs] = useState<number | null>(null);
   const [geoState, setGeoState] = useState<GeoState>('idle');
   const lowPowerMode = useFestivalModeStore((s) => s.lowPowerMode);
+  const coarse = lowPowerMode || !precise;
   const watchIdRef = useRef<number | null>(null);
   // The user enabled location; survives a hidden tab so the watch can resume.
   const wantedRef = useRef(false);
-  const lowPowerRef = useRef(lowPowerMode);
-  lowPowerRef.current = lowPowerMode;
+  const coarseRef = useRef(coarse);
+  coarseRef.current = coarse;
+  const heldAtRef = useRef<number | null>(null);
 
   const noFixTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // True once the watch itself delivered a fix, so a late cached seed never overwrites it.
@@ -65,15 +73,22 @@ export function useGeolocationWatch(): GeolocationWatch {
     if (watchIdRef.current != null) return; // already watching
     setGeoState((s) => (s === 'on' ? s : 'locating'));
     watchFixRef.current = false;
+    const take = (pos: GeolocationPosition) => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      heldAtRef.current = Number.isFinite(pos.timestamp) ? pos.timestamp : Date.now();
+      setSelfCoord({ latitude, longitude });
+      setAccuracyM(Number.isFinite(accuracy) ? accuracy : null);
+      setFixAtMs(heldAtRef.current);
+      setGeoState('on');
+    };
     // Show the browser's recent fix at once; the watch refines it and wins when it lands.
     geo.getCurrentPosition(
       (pos) => {
-        const { latitude, longitude, accuracy } = pos.coords;
+        const { latitude, longitude } = pos.coords;
         if (watchFixRef.current || watchIdRef.current == null) return;
+        if (heldAtRef.current !== null && Date.now() - heldAtRef.current < FRESH_FIX_MS) return;
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-        setSelfCoord({ latitude, longitude });
-        setAccuracyM(Number.isFinite(accuracy) ? accuracy : null);
-        setGeoState('on');
+        take(pos);
       },
       () => {},
       { enableHighAccuracy: false, maximumAge: RECENT_FIX_MS, timeout: 5_000 },
@@ -93,13 +108,11 @@ export function useGeolocationWatch(): GeolocationWatch {
     }, NO_FIX_TIMEOUT_MS);
     watchIdRef.current = geo.watchPosition(
       (pos) => {
-        const { latitude, longitude, accuracy } = pos.coords;
+        const { latitude, longitude } = pos.coords;
         if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
           watchFixRef.current = true;
           clearNoFixTimer();
-          setSelfCoord({ latitude, longitude });
-          setAccuracyM(Number.isFinite(accuracy) ? accuracy : null);
-          setGeoState('on');
+          take(pos);
         }
       },
       (err) => {
@@ -112,7 +125,7 @@ export function useGeolocationWatch(): GeolocationWatch {
         // A timeout or lost signal is not a refusal: keep watching so a later fix wins.
         setGeoState((s) => (s === 'on' ? s : 'unavailable'));
       },
-      lowPowerRef.current
+      coarseRef.current
         ? { enableHighAccuracy: false, maximumAge: 30_000, timeout: 20_000 }
         : { enableHighAccuracy: true, maximumAge: 5_000, timeout: 15_000 },
     );
@@ -128,7 +141,7 @@ export function useGeolocationWatch(): GeolocationWatch {
     enableLocation();
   }, [clearWatch, enableLocation]);
 
-  // Restart with the new options when low-power mode flips mid-watch.
+  // Restart with the new options when low-power mode or `precise` flips mid-watch.
   const firstRunRef = useRef(true);
   useEffect(() => {
     if (firstRunRef.current) {
@@ -138,7 +151,7 @@ export function useGeolocationWatch(): GeolocationWatch {
     if (watchIdRef.current == null) return;
     clearWatch();
     startWatch();
-  }, [lowPowerMode, clearWatch, startWatch]);
+  }, [coarse, clearWatch, startWatch]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -152,5 +165,5 @@ export function useGeolocationWatch(): GeolocationWatch {
     };
   }, [clearWatch, startWatch]);
 
-  return { selfCoord, accuracyM, geoState, enableLocation, retryLocation };
+  return { selfCoord, accuracyM, fixAtMs, geoState, enableLocation, retryLocation };
 }

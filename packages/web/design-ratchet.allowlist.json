@@ -675,7 +675,7 @@
     {
       "file": "src/components/crew/CrewMap.tsx",
       "rule": "raw-button",
-      "max": 10,
+      "max": 8,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {

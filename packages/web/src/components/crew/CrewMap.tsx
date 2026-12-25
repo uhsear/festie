@@ -2,7 +2,7 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapPin, AlertTriangle, Navigation, X, LocateFixed, Loader2 } from 'lucide-react';
+import { MapPin, AlertTriangle, X, LocateFixed, Loader2 } from 'lucide-react';
 import {
   extractMeetingPointPins,
   extractStagePins,
@@ -13,7 +13,6 @@ import {
   extractSiteplan,
   amenityGlyph,
   pickFestivalCamera,
-  buildPursuit,
   basemapPaint,
   pickMapStyle,
   hasOfflineBasemap,
@@ -25,7 +24,6 @@ import {
   MAP_COPY,
   humanizeAmenityType,
   isPeerStale,
-  formatStaleness,
   formatShareWindow,
   locationPromptCopy,
   type Coord,
@@ -46,23 +44,23 @@ import {
 import { Link } from '@tanstack/react-router';
 import { FIND_FRIEND_COPY, OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
-import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, AmenityType } from '@festie/shared/types';
 import EmptyState from '../ui/EmptyState';
 import { basemapCacheInfo, basemapSupported } from '../../lib/basemapCache';
 import { relAge, type MapLibre } from './crew-map/mapDom';
-import { cameraDuration, unwrapAngle } from './crew-map/mapMotion';
+import { cameraDuration } from './crew-map/mapMotion';
 import { useGeolocationWatch } from './crew-map/useGeolocationWatch';
 import { useSelfMarker } from './crew-map/useSelfMarker';
 import AmenityIcon from './crew-map/AmenityIcon';
 import PlaceCard from './crew-map/PlaceCard';
+import WayBar from './crew-map/WayBar';
+import { loadMapLibre } from './crew-map/mapLibrary';
 import { useMeetingPointMarkers } from './crew-map/useMeetingPointMarkers';
 import { useStageMarkers } from './crew-map/useStageMarkers';
 import { useAmenityMarkers } from './crew-map/useAmenityMarkers';
 import { usePeerMarkers } from './crew-map/usePeerMarkers';
 import { useSosMarkers } from './crew-map/useSosMarkers';
-import PeerNudgeButton from './crew-map/PeerNudgeButton';
 import { useZoneLayer } from './crew-map/useZoneLayer';
 import { useSiteplanLayer } from './crew-map/useSiteplanLayer';
 import { useDraftMarkers } from './crew-map/useDraftMarkers';
@@ -160,21 +158,7 @@ const PEER_REFRESH_MS = 15_000;
 /** One identity for "no SOS", so the memos and effects keyed on the list do not re-run each render. */
 const NO_SOS: SosEntry[] = [];
 
-/** Loads the map engine, its stylesheet and its worker ahead of the first map open. */
-export function warmMapLibre() {
-  return Promise.all([
-    import('maplibre-gl'),
-    import('maplibre-gl/dist/maplibre-gl.css'),
-    import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url').then(({ default: workerUrl }) => fetch(workerUrl)),
-  ]);
-}
-
-// One-shot guard for the process-global `maplibregl.addProtocol('pmtiles', …)`
-// registration below (see the map-lifecycle effect). It holds the in-flight
-// registration rather than a boolean so concurrent map mounts await the SAME
-// attempt instead of racing past a not-yet-set flag, and so a failed attempt
-// clears itself and the next mount can retry.
-let pmtilesRegistration: Promise<void> | null = null;
+export { warmMapLibre } from './crew-map/mapLibrary';
 
 // Basemap style is chosen by the shared `pickMapStyle` (Phase 3A): a festival
 // with an `offlineBasemap.pmtilesUrl` gets a PMTiles VECTOR basemap; every other
@@ -425,25 +409,11 @@ export default function CrewMap({
     ? `${siteplan.imageUrl}:${siteplan.corners.map((c) => c.join(',')).join('|')}:${siteplan.opacity}`
     : '';
 
-  const selfId = useAuthStore((s) => s.user?.id);
   // Resolve the pursue target's LIVE coord: a peer/SOS target tracks the latest
   // position from props (so the arrow follows them), while a nearest-amenity
   // target is static (uses its captured coord). Returns null if the target
   // vanished (e.g. the peer stopped sharing) so the overlay clears itself.
   const liveTarget = useMemo(() => resolvePursueTarget(pursue, peers, sosList), [pursue, peers, sosList]);
-
-  // The pursuit bundle (bearing + distance + compass + ETA) self → target.
-  // Recomputed whenever self GPS or the target's live coord changes.
-  const pursuit = useMemo(
-    () => (selfCoord && liveTarget ? buildPursuit(selfCoord, liveTarget.coord) : null),
-    [selfCoord, liveTarget],
-  );
-
-  // Unwrapped bearing so the arrow crosses north by the short turn instead of spinning back.
-  const arrowAngleRef = useRef(0);
-  const arrowAngle = pursuit && Number.isFinite(pursuit.bearingDeg)
-    ? (arrowAngleRef.current = unwrapAngle(arrowAngleRef.current, pursuit.bearingDeg))
-    : arrowAngleRef.current;
 
   // "Show my location": fly to the fix now, or ask for one and fly when it lands.
   const flyToSelfRef = useRef(false);
@@ -647,46 +617,9 @@ export default function CrewMap({
 
     (async () => {
       try {
-        const maplibregl = await import('maplibre-gl');
-        await import('maplibre-gl/dist/maplibre-gl.css');
-        // v6 resolves its worker at runtime from `import.meta.url`, which no
-        // bundler can see — so nothing emits the worker and every vector/GeoJSON
-        // source silently renders nothing. Hand Vite the worker entry explicitly
-        // (`?worker&url` bundles it, following its own shared-chunk import) and
-        // point maplibre at the emitted asset. Idempotent, so no once-guard.
-        const { default: workerUrl } = await import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url');
-        maplibregl.setWorkerUrl(workerUrl);
-        // One worker, as MapLibre already uses outside Safari, where it starts up to three. WebKit gives only the first
-        // of those its service worker; the others import the shared chunk from the network, so offline the map never loads.
-        maplibregl.setWorkerCount(1);
-
         const cfg = mapConfigRef.current;
-        // Phase 3A: only when this festival carries a valid offline basemap do we
-        // register the pmtiles protocol + read it from a vector style. Otherwise
-        // pickMapStyle returns the themed online OpenFreeMap style. addProtocol is a
-        // process-global registration; the module-level flag guards repeated map
-        // mounts from double-registering (maplibre warns on a duplicate). The
-        // flag lives on this module because maplibre-gl v6 is ESM-only and its
-        // import namespace object is frozen — it cannot carry the marker. Done
-        // BEFORE the final mounted-guard so no await sits between that guard and
-        // the mapRef assignment (keeps the atomic-update lint happy).
-        if (hasOfflineBasemap(cfg)) {
-          // The latch is installed synchronously, so a second mount that reaches
-          // here before the import settles joins this attempt instead of starting
-          // its own. On failure it clears itself: in this offline-first PWA the
-          // usual failure is the pmtiles chunk missing from the service-worker
-          // cache, and a permanently claimed latch would silently skip
-          // registration for every later mount, leaving the vector basemap dead
-          // until a full reload.
-          pmtilesRegistration ??= (async () => {
-            const { Protocol } = await import('pmtiles');
-            maplibregl.addProtocol('pmtiles', new Protocol().tile);
-          })().catch((err: unknown) => {
-            pmtilesRegistration = null;
-            throw err;
-          });
-          await pmtilesRegistration;
-        }
+        // Before the guard below, so no await sits between it and the mapRef assignment.
+        const maplibregl = await loadMapLibre(hasOfflineBasemap(cfg));
         if (cancelled || !containerRef.current || mapRef.current) return;
 
         const c = centerRef.current;
@@ -910,8 +843,6 @@ export default function CrewMap({
   // A peer target that stopped sharing: say so instead of dropping the bar without a word.
   const peerGoneName = pursue && !liveTarget && pursue.id.startsWith('peer:') ? pursue.label : null;
   const showPeerGone = status === 'ready' && peerGoneName !== null && !showPlaceCard;
-  // The marker says "last seen N ago"; the way bar must not read as live while it says that.
-  const staleNote = nudgePeer && isPeerStale(nudgePeer.serverAt, Date.now()) ? formatStaleness(nudgePeer.serverAt) : '';
   // The way bar already shows the location problem while it waits for a fix; do not say it twice.
   const wayBarSaysLocation = showPursueOverlay && !selfCoord && awaitingFix;
 
@@ -1099,83 +1030,17 @@ export default function CrewMap({
           />
         )}
 
-        {/* bottom-9 on this and the place card leaves the attribution button visible. */}
-        {/* ── Pursue overlay: directional arrow + label "Alex · 210 m NE · ~3 min". */}
         {showPursueOverlay && (
-          <div
+          <WayBar
             ref={wayBarRef}
-            className="absolute inset-x-2 bottom-9 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-bg-elevated/95 px-3 py-2 shadow-lg"
-            style={{ borderColor: pursueIsSos ? 'var(--color-accent-coral)' : 'var(--color-accent-aqua)' }}
-          >
-            {selfCoord && pursuit && Number.isFinite(pursuit.bearingDeg) ? (
-              <Navigation
-                className="w-7 h-7 shrink-0"
-                aria-hidden="true"
-                style={{
-                  color: pursueIsSos ? 'var(--color-accent-coral)' : 'var(--color-accent-aqua)',
-                  // lucide's Navigation glyph points NE (45°) at rotation 0, so
-                  // subtract 45° so a due-north target points straight up.
-                  transform: `rotate(${arrowAngle - 45}deg)`,
-                  transition: 'transform var(--duration-med) var(--ease-out)',
-                }}
-              />
-            ) : (
-              <Navigation className="w-7 h-7 shrink-0 text-text-muted opacity-50" aria-hidden="true" />
-            )}
-            {/* basis-40 keeps the text column wide; the nudge and close buttons wrap to a second row on a phone. */}
-            <div className="min-w-[9rem] flex-1 basis-40">
-              {/* The distance changes every fix, so it is not a live region. The shared announcer names the target once. */}
-              {selfCoord && pursuit ? (
-                // The name truncates; the distance, direction and time never do.
-                <p className="flex min-w-0 items-baseline gap-1 text-sm text-text-primary">
-                  <span className="min-w-0 truncate font-semibold" title={liveTarget.label}>
-                    {liveTarget.label}
-                  </span>
-                  <span className="shrink-0 text-text-secondary">
-                    {'· '}
-                    {pursuit.distanceLabel}
-                    {pursuit.compass ? ` ${pursuit.compass}` : ''}
-                    {pursuit.etaLabel !== '—' ? ` · ~${pursuit.etaLabel}` : ''}
-                    {staleNote ? ` · ${staleNote}` : ''}
-                  </span>
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={locate}
-                  className="inline-flex min-h-11 items-center text-left text-sm text-accent-aqua underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
-                >
-                  {locationPromptCopy(geoState, liveTarget.label)}
-                </button>
-              )}
-            </div>
-            {nudgePeer && <PeerNudgeButton crewId={nudgePeer.crewId} userId={nudgePeer.userId} name={liveTarget.label} />}
-            <button
-              type="button"
-              onClick={clearPursue}
-              className="shrink-0 rounded p-1 min-h-11 min-w-11 inline-flex items-center justify-center text-text-muted hover:text-text-primary"
-              aria-label={MAP_COPY.stopShowingWay}
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-            {pursuedSos && (pursuedSos.message || pursuedSos.userId !== selfId) && (
-              <div className="flex basis-full items-center gap-3">
-                {/* A long message scrolls here, so the bar never grows over the marker. */}
-                <p className="max-h-12 min-w-0 flex-1 overflow-y-auto break-words text-xs text-text-primary">{pursuedSos.message}</p>
-                {pursuedSos.userId !== selfId && (
-                  <a
-                    href={`https://maps.google.com/?q=${liveTarget.coord.latitude},${liveTarget.coord.longitude}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Get directions (opens in a new tab)"
-                    className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-accent-aqua"
-                  >
-                    Get directions
-                  </a>
-                )}
-              </div>
-            )}
-          </div>
+            target={liveTarget}
+            selfCoord={selfCoord}
+            geoState={geoState}
+            peer={nudgePeer}
+            sos={pursuedSos}
+            onLocate={locate}
+            onClose={clearPursue}
+          />
         )}
         {showPeerGone && (
           <div
