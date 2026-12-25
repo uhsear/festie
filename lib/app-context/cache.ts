@@ -21,6 +21,7 @@
  * keys, and the caches in this file.
  */
 
+import { inDateOrder } from '../festival-days';
 import { createCacheInvalidationBus } from '../redis';
 
 const CACHE_TTL_MS = 60_000;
@@ -64,6 +65,19 @@ export function createCacheHelpers({ stores, redis, log }: { stores: any; redis:
 
   // ── Data access helpers ────────────────────────────────────────────
   async function getFestivals() {
+    const festivals = (await stores.festivals.readAll()) || [];
+    // Festivals saved before saves kept the days in date order are put in order once, here. A failure is logged and the
+    // stored order is served, which every row that points to a day still matches.
+    const mixed = festivals.filter((f: any) => f.days && inDateOrder(f.days) !== f.days);
+    if (mixed.length === 0) return festivals;
+    for (const { id } of mixed) {
+      try {
+        await stores.festivals.sortDays(id);
+        log.info('festival days put in date order', { festivalId: id });
+      } catch (error: any) {
+        log.warn('festival days could not be put in date order', { festivalId: id, error: error?.message });
+      }
+    }
     return (await stores.festivals.readAll()) || [];
   }
 

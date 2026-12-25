@@ -458,6 +458,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
         const refsSeen: { value: RefsResult | null } = { value: null };
         const refsNeeded = daysSent || body.lineup !== undefined;
         const artistViewer = refsNeeded ? await memberViewer(req) : undefined;
+        let movedCrewIds: string[] = [];
         const festival = await stores.festivals.update(
           (req.validatedParams as Params).id as string,
           {
@@ -491,10 +492,15 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
                   return { days: refsSeen.value.days, lineup: refsSeen.value.lineup };
                 }
               : undefined,
+            onCrewDaysMoved: (crewIds: string[]) => {
+              movedCrewIds = crewIds;
+            },
           },
         );
         if (!festival) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
         invalidateFestivalCache();
+        // After the cache drop, so an app that reads the crew again gets the new order of days too.
+        for (const id of movedCrewIds) emitter.toCrew(id, 'crew:updated', { id });
 
         invalidateFestivalListCache();
         // A person who picked a changed set gets that alert only, so marks are counted once.

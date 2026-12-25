@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { withTransaction, withTransactionRetry } from '../connection';
-import { planMoveMarks } from '../../set-moves';
+import { dayPositions, inDateOrder } from '../../festival-days';
+import { planMoveMarks, type StoredSet } from '../../set-moves';
 import { cleanLineupLinks } from '../../lineup';
 import { FESTIVAL_SELECT } from '../utils';
 import type createUtils from '../utils';
@@ -90,6 +91,8 @@ export interface FestivalUpdateOptions {
   beforeChildren?: (client: PoolClient, fields: FestivalWrite) => Promise<{ days?: DayInput[]; lineup?: unknown[] } | void>;
   /** False for a write that is not an admin edit of the form (the venue geocode), so an open form stays current. */
   touchEdited?: boolean;
+  /** Gets the crews whose day answers the save moved or dropped. A retried save calls it again, so keep the last list. */
+  onCrewDaysMoved?: (crewIds: string[]) => void;
 }
 
 /**
@@ -245,42 +248,136 @@ async function restoreRatingsBatch(client: PoolClient, ratingRows: DroppedRating
   );
 }
 
-/** Old days and set slots with their marks, read before the delete. Null for a draft, which gets no marks. */
+/** Old days and set slots with their marks, read before the delete. */
 async function readPriorSlots(client: PoolClient, festivalId: string) {
-  const fest = await client.query('SELECT published_at FROM festivals WHERE id = $1', [festivalId]);
-  if (!fest.rows[0]?.published_at) return null;
-  const days = await client.query(
-    'SELECT day_index AS "dayIndex", label, date FROM festival_days WHERE festival_id = $1',
-    [festivalId],
-  );
-  const sets = await client.query(
+  const { rows } = await client.query(
     `
   SELECT
-    id,
-    day_index AS "dayIndex",
-    stage_id AS "stageId",
-    start_time AS "start",
-    end_time AS "end",
-    moved_at AS "movedAt",
-    moved_from AS "movedFrom"
+    f.published_at IS NOT NULL AS published,
+    ARRAY(
+      SELECT
+        json_build_object('dayIndex', d.day_index, 'label', d.label, 'date', d.date)
+      FROM
+        festival_days d
+      WHERE
+        d.festival_id = f.id
+      ORDER BY
+        d.day_index
+    ) AS days,
+    ARRAY(
+      SELECT
+        json_build_object(
+          'id',
+          s.id,
+          'dayIndex',
+          s.day_index,
+          'stageId',
+          s.stage_id,
+          'start',
+          s.start_time,
+          'end',
+          s.end_time,
+          'movedAt',
+          s.moved_at,
+          'movedFrom',
+          s.moved_from
+        )
+      FROM
+        festival_sets s
+      WHERE
+        s.festival_id = f.id
+    ) AS sets
   FROM
-    festival_sets
+    festivals f
   WHERE
-    festival_id = $1
+    f.id = $1
 `,
     [festivalId],
   );
-  return { days: days.rows, sets: sets.rows };
+  type OldDay = { dayIndex: number; label: string; date: string };
+  const row: { published: boolean; days: OldDay[]; sets: StoredSet[] } | undefined = rows[0];
+  return row ?? { published: false, days: [], sets: [] };
 }
 
-/** Compute and write the "moved" marks for sets that survive the save, in one statement. */
+/**
+ * Crew day answers and the undo of open lineup imports point to a day by its position, so they follow the days that
+ * this save moves. The answers for a day that is gone go with it. Returns the crews whose answers changed.
+ */
+async function followMovedDays(
+  client: PoolClient,
+  festivalId: string,
+  prior: Awaited<ReturnType<typeof readPriorSlots>>,
+  days: DayInput[],
+): Promise<string[]> {
+  if (prior.days.length === 0) return [];
+  const oldDays = prior.days.map((day) => ({ ...day, sets: prior.sets.filter((s) => s.dayIndex === day.dayIndex) }));
+  // The stored positions can have a gap after an undo, so the old rows map back to their own day_index.
+  const moved = new Map([...dayPositions(oldDays, days)].map(([i, to]) => [oldDays[i]!.dayIndex, to]));
+  const from = [...moved.keys()];
+  const dropped = await client.query(
+    'DELETE FROM crew_member_days WHERE crew_id IN (SELECT id FROM crews WHERE festival_id = $1) AND day_index <> ALL ($2::int[]) RETURNING crew_id',
+    [festivalId, from],
+  );
+  const crewIds = new Set<string>(dropped.rows.map((r) => r.crew_id));
+  if (from.every((day) => moved.get(day) === day)) return [...crewIds];
+
+  // Two steps, because a position is part of the key: first past every real position, then to the new one.
+  const shifted = await client.query(
+    `
+  UPDATE crew_member_days AS d
+  SET
+    day_index = m.new_day + 1000
+  FROM
+    unnest($2::int[], $3::int[]) AS m (old_day, new_day)
+  WHERE
+    d.crew_id IN (
+      SELECT
+        id
+      FROM
+        crews
+      WHERE
+        festival_id = $1
+    )
+    AND d.day_index = m.old_day
+  RETURNING
+    d.crew_id
+`,
+    [festivalId, from, [...moved.values()]],
+  );
+  for (const row of shifted.rows) crewIds.add(row.crew_id);
+  await client.query(
+    'UPDATE crew_member_days SET day_index = day_index - 1000 WHERE crew_id IN (SELECT id FROM crews WHERE festival_id = $1) AND day_index >= 1000',
+    [festivalId],
+  );
+
+  const at = (dayIndex: number) => moved.get(dayIndex) ?? -1;
+  const imports = await client.query(
+    'SELECT id, created_day_indexes AS days, updated_sets AS items FROM lineup_imports WHERE festival_id = $1 AND undone_at IS NULL',
+    [festivalId],
+  );
+  for (const { id, days: created, items } of imports.rows) {
+    const next = items.map((item: { dayIndex?: number; dayMove?: { from: number; to: number } }) => ({
+      ...item,
+      ...(item.dayIndex === undefined ? {} : { dayIndex: at(item.dayIndex) }),
+      ...(item.dayMove ? { dayMove: { from: at(item.dayMove.from), to: at(item.dayMove.to) } } : {}),
+    }));
+    await client.query('UPDATE lineup_imports SET created_day_indexes = $2::int[], updated_sets = $3::jsonb WHERE id = $1', [
+      id,
+      created.map(at).filter((day: number) => day >= 0),
+      JSON.stringify(next),
+    ]);
+  }
+  return [...crewIds];
+}
+
+/** Compute and write the "moved" marks for sets that survive the save, in one statement. A draft gets no marks. */
 async function writeMoveMarks(
   client: PoolClient,
   festivalId: string,
   prior: Awaited<ReturnType<typeof readPriorSlots>>,
   children: ReturnType<typeof collectFestivalChildren>,
 ) {
-  if (!prior) return;
+  if (!prior.published) return;
   const newDays = children.dayRows.map((r) => ({ dayIndex: r[1] as number, label: r[2] as string, date: r[3] as string }));
   const newSets = children.setRows.map((r) => ({
     id: r[0] as string,
@@ -315,15 +412,17 @@ async function writeMoveMarks(
 /**
  * Upsert the sets by id, delete the sets the save drops, rewrite the days, then write "moved" marks.
  * Surviving sets keep their row, so picks, ratings, notes and caught marks stay attached.
- * Used by update.
+ * Used by update. Returns the crews whose day answers changed.
  */
 async function replaceChildRows(
   client: PoolClient,
   festivalId: string,
   children: ReturnType<typeof collectFestivalChildren>,
+  days: DayInput[],
 ) {
   const { dayRows, setRows, newSetIds, setIdentityMap } = children;
   const priorSlots = await readPriorSlots(client, festivalId);
+  const movedCrewIds = await followMovedDays(client, festivalId, priorSlots, days);
   const keptIds = [...newSetIds];
 
   // Ratings of dropped sets are re-pointed by (artist, start_time) after the new sets exist.
@@ -364,6 +463,7 @@ async function replaceChildRows(
   await upsertSetsBatch(client, festivalId, setRows);
   await restoreRatingsBatch(client, droppedRatings.rows, setIdentityMap);
   await writeMoveMarks(client, festivalId, priorSlots, children);
+  return movedCrewIds;
 }
 
 /** Deletes one festival and every row that references it. Runs inside the caller's transaction. */
@@ -796,7 +896,8 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
 
         // Update days and sets if provided (batch insert with pick/rating preservation)
         if (days !== undefined) {
-          await replaceChildRows(client, festivalId, children);
+          const movedCrewIds = await replaceChildRows(client, festivalId, children, days);
+          options.onCrewDaysMoved?.(movedCrewIds);
         }
 
         // Drop stages missing from the payload only once no set uses them, so this never
@@ -835,6 +936,22 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
         );
         return result.rows[0] || null;
       });
+    },
+
+    /** Puts the days of a festival saved before saves kept date order in date order. Whatever points to a day follows it. */
+    async sortDays(festivalId: string) {
+      return festivals.update(
+        festivalId,
+        {},
+        {
+          touchEdited: false,
+          beforeChildren: async (client) => {
+            const days: DayInput[] = (await festivals.getById(festivalId, client))?.days ?? [];
+            const sorted = inDateOrder(days);
+            return sorted === days ? undefined : { days: sorted };
+          },
+        },
+      );
     },
 
     /** True when the festival exists and is not soft-deleted. */
