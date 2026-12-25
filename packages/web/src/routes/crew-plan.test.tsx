@@ -261,6 +261,19 @@ describe('CrewPlanView', () => {
     expect(container.querySelector('.page-panes')!.children).toHaveLength(1);
   });
 
+  it('says nothing was planned, with the Wrap link, when a past plan has no card left', () => {
+    const crew = { ...baseCrew(), homeBaseLocation: null, homeBaseTime: null };
+    Object.assign(hubState, baseHub({ isPast: true, upNext: [], memberCount: 1, meetingPoint: null, crew }));
+    const { unmount } = render(<CrewPlanView />);
+    expect(screen.getByText('Nothing was planned here.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See your Festival Wrap' })).toHaveAttribute('href', '/wrap');
+    unmount();
+
+    Object.assign(hubState, baseHub({ isPast: true, upNext: [], memberCount: 1 }));
+    render(<CrewPlanView />);
+    expect(screen.queryByText('Nothing was planned here.')).toBeNull();
+  });
+
   it('shows a recurring meet-up time in the festival zone, not the device zone', () => {
     festivalState.currentFestival = { id: 'f1', name: 'Forbidden Kingdom', timeZone: 'Asia/Tokyo' };
     festivalState.days = [];

@@ -285,6 +285,14 @@ export default function CrewPlanScreen() {
           </View>
         ) : null}
 
+        {/* CrewTopPicksCard renders nothing for a crew of one, so a past plan can end up with no card at all. */}
+        {hub.isPast && !showMeetUp && !showHomeBase && hub.memberCount < 2 && hub.whereabouts.length === 0 ? (
+          <>
+            <Text style={styles.emptyLine}>Nothing was planned here.</Text>
+            <Button label={COPY.wrap.open} variant="secondary" size="sm" onPress={() => router.push('/wrap')} />
+          </>
+        ) : null}
+
         {hub.openPolls.length > 0 ? (
           <View style={styles.card}>
             <View style={styles.cardHeader}>

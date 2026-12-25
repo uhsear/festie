@@ -170,8 +170,8 @@ describe('buildWrapCards', () => {
     expect(cards[1]!.stats).toEqual([
       { label: 'Planned', value: '1' },
       { label: 'Rated', value: '0' },
-      { label: 'Stages', value: '1' },
-      { label: 'Days', value: '1' },
+      { label: 'Stage', value: '1' },
+      { label: 'Day', value: '1' },
     ]);
   });
 
@@ -187,18 +187,18 @@ describe('buildWrapCards', () => {
     expect(cards[0]!.sub).toBe('0 must-sees · 1 day · 2 stages');
     const summary = cards.find((c) => c.kind === 'summary')!;
     expect(summary.headline).toBe('2 hours of music');
-    expect(summary.stats).toContainEqual({ label: 'Stages', value: '1' });
+    expect(summary.stats).toContainEqual({ label: 'Stage', value: '1' });
   });
 
   it('counts summary days over seen sets once any set is marked, keeping the plan card on every day', () => {
     const daysOf = (caught: Array<boolean | null>) => {
       const cards = buildWrapCards(wrap({ planned: caught.map((c, i) => planned({ setId: `s${i}`, dayIndex: i, caught: c })) }));
       expect(cards[0]!.sub).toContain(' 3 days ');
-      return cards.find((c) => c.kind === 'summary')!.stats!.find((s) => s.label === 'Days')!.value;
+      return cards.find((c) => c.kind === 'summary')!.stats!.at(-1);
     };
-    expect(daysOf([true, false, null])).toBe('1');
-    expect(daysOf([false, false, false])).toBe('0');
-    expect(daysOf([null, null, null])).toBe('3');
+    expect(daysOf([true, false, null])).toEqual({ label: 'Day', value: '1' });
+    expect(daysOf([false, false, false])).toEqual({ label: 'Days', value: '0' });
+    expect(daysOf([null, null, null])).toEqual({ label: 'Days', value: '3' });
   });
 
   it('lists an after-midnight set last in its night, on every card built from picks', () => {

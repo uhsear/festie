@@ -1,7 +1,7 @@
 import React, { memo, useState, useEffect, useCallback, useRef, type ComponentProps } from 'react';
 import { FestivalSet, Priority } from '@festie/shared/types';
 import { setShareText, artistDisplayName, hasSetStarted, buildSetUrl, formatSetTimeRange, formatSetWhen, spokenSetTimeRange, primarySpotifyArtist, spotifyAttributionFor, stageCoord, resolveFestivalTimeZone, getSetTimeBounds, MAP_COPY } from '@festie/shared/utils';
-import { useDebouncedNote, useSpotifyPreview, usePickClear, useCanPick, useSetMove, useViewAs, useFestivalReadOnly } from '@festie/shared/hooks';
+import { useDebouncedNote, useSpotifyPreview, usePickClear, useCanPick, useSetMove, useViewAs, useFestivalEnded, useFestivalReadOnly } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY } from '@festie/shared/constants';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
@@ -104,6 +104,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
   const canPick = useCanPick();
   // An archived festival is read-only: the controls stay visible but disabled, and one line in the sheet says why.
   const readOnly = useFestivalReadOnly();
+  const over = useFestivalEnded();
   const navigate = useNavigate();
   const location = useLocation();
   const viewAs = useViewAs();
@@ -471,7 +472,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
         ) : readOnly ? null : user ? (
           <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">
             <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal mb-3">
-              {GUEST_PROMPT_COPY.joinForNotes}
+              {over ? GUEST_PROMPT_COPY.joinForNotesOver : GUEST_PROMPT_COPY.joinForNotes}
             </p>
             <Button
               variant="primary"
@@ -486,7 +487,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
         ) : (
           <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">
             <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal mb-3">
-              {GUEST_PROMPT_COPY.setSheet}
+              {over ? GUEST_PROMPT_COPY.setSheetOver : GUEST_PROMPT_COPY.setSheet}
             </p>
             <div className="flex gap-2">
               <Button variant="primary" type="button" onClick={() => goToAuth('/register')}>

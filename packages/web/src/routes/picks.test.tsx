@@ -93,8 +93,23 @@ vi.mock('../components/features/GuestPicksBanner', () => ({
 }));
 
 // SharePicksDialog has its own test (it needs router, crew store and QR mocks).
-vi.mock('../components/features/SharePicksDialog', () => ({
-  default: () => <button type="button">Share picks</button>,
+// Its field stands for the dialog, which a portal draws outside the row.
+vi.mock('../components/features/SharePicksDialog', async () => {
+  const { createPortal } = await import('react-dom');
+  return {
+    default: () => (
+      <>
+        <button type="button">Share picks</button>
+        {createPortal(<input aria-label="Dialog field" />, document.body)}
+      </>
+    ),
+  };
+});
+
+// The shared minute clock reads the real time at import; these tests set the date per case.
+vi.mock('../hooks/useSetStatus', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  useNow: () => Date.now(),
 }));
 
 // ScheduleImageDialog has its own test (it needs the capture and export mocks).
@@ -204,6 +219,17 @@ describe('PicksView', () => {
       await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/picks', hash: undefined, replace: true }));
     });
 
+    it.each([
+      ['a member with no picks', { id: 'u1', username: 'testuser' }, picksOf({})],
+      ['a member with no profile', { id: 'u1', username: 'testuser' }, null],
+      ['a guest', null, null],
+    ])('asks %s for no picks', (_, user, profile) => {
+      setStoreState({ sets: clashing, user, profile });
+      render(<PicksView />);
+      expect(screen.getByRole('heading', { name: 'You had no picks here' })).toBeInTheDocument();
+      expect(screen.queryByText(/to start your plan|tap the sets/)).toBeNull();
+    });
+
     it('drops an empty Reminders tab, even when it was open, and keeps one with reminders', async () => {
       vi.setSystemTime(new Date('2026-06-10T12:00:00Z'));
       const { unmount } = render(<PicksView />);
@@ -217,6 +243,40 @@ describe('PicksView', () => {
       setStoreState({ sets: clashing, profile: { ...picksOf({ s1: 'must' }), reminders: { s1: 15 } } });
       render(<PicksView />);
       expect(screen.getByRole('tab', { name: 'Reminders · 1' })).toBeInTheDocument();
+    });
+  });
+
+  describe('during the festival, with a clash from yesterday', () => {
+    const yesterday = [
+      makeSet('s1', 'Daft Punk', { startTime: '20:00', endTime: '21:00' }),
+      makeSet('s2', 'Odesza', { startTime: '20:30', endTime: '21:30', stageId: 'st2' }),
+    ];
+    const tonight = [
+      makeSet('s3', 'Bonobo', { startTime: '20:00', endTime: '21:00', dayIndex: 1 }),
+      makeSet('s4', 'Fisher', { startTime: '20:30', endTime: '21:30', dayIndex: 1, stageId: 'st2' }),
+    ];
+    beforeEach(() => vi.setSystemTime(new Date('2026-06-11T12:00:00Z')));
+
+    it('shows a card for the clash still to come only, and filters to both', () => {
+      setStoreState({ sets: [...yesterday, ...tonight], profile: picksOf({ s1: 'must', s2: 'maybe', s3: 'must', s4: 'maybe' }) });
+      render(<PicksView />);
+      expect(screen.getByTestId('pick-conflicts')).toHaveTextContent('1');
+      openFilters();
+      fireEvent.click(screen.getByRole('button', { name: /^Clashes/ }));
+      expect(screen.getAllByTestId('plan-row')).toHaveLength(4);
+    });
+
+    it('filters the plan for #clashes when every clash is over', async () => {
+      Element.prototype.scrollIntoView = vi.fn();
+      mockHash = 'clashes';
+      setStoreState({
+        sets: [...yesterday, makeSet('s5', 'Four Tet', { startTime: '10:00', endTime: '11:00' })],
+        profile: picksOf({ s1: 'must', s2: 'maybe', s5: 'must' }),
+      });
+      render(<PicksView />);
+      expect(screen.getByTestId('pick-conflicts')).toHaveTextContent('0');
+      await waitFor(() => expect(screen.getAllByTestId('plan-row').map((r) => r.textContent)).toEqual(['Daft Punk', 'Odesza']));
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/picks', hash: undefined, replace: true }));
     });
   });
 
@@ -927,6 +987,16 @@ describe('PicksView', () => {
     expect(panel).toHaveAttribute('hidden');
     expect(screen.getByRole('button', { name: 'Share picks', hidden: true })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save image', hidden: true })).toBeInTheDocument();
+  });
+
+  it('keeps the row open for the Escape that closes a dialog opened from it', async () => {
+    setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: picksOf({ s1: 'must' }) });
+    render(<PicksView />);
+    const more = screen.getByRole('button', { name: 'Share and export' });
+    fireEvent.click(more);
+    fireEvent.keyDown(await screen.findByLabelText('Dialog field'), { key: 'Escape' });
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById('picks-actions')).not.toHaveAttribute('hidden');
   });
 
   it('subscribes to the location hash only', () => {

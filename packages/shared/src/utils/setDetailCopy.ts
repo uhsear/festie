@@ -17,7 +17,7 @@ export function setShareText(artistName: string, festivalName?: string | null, s
 }
 
 /**
- * Heading of the "who picked this" block. `going` counts named picks; `total` is the anonymous count; `over` is an archived festival.
+ * Heading of the "who picked this" block. `going` counts named picks; `total` is the anonymous count; `over` is a festival that has ended or is archived.
  * The counts include maybes, so no wording may claim that anyone is going.
  */
 export function whoGoingTitle(opts: { inCrew?: boolean; going: number; total: number; over?: boolean }): string {
@@ -31,7 +31,7 @@ export function whoGoingTitle(opts: { inCrew?: boolean; going: number; total: nu
 /**
  * Sentence under the "who picked this" heading when there is no row to list, else null.
  * A non-zero `total` with no rows means the picks are anonymous counts, so say how to see who.
- * Null once the festival is archived: nobody can pick the set any more.
+ * Null once the festival is over: nobody plans to see the set any more.
  */
 export function whoGoingEmptyLine(opts: { going: number; total: number; over?: boolean }): string | null {
   if (opts.over || opts.going > 0) return null;

@@ -513,6 +513,9 @@ export const GUEST_PROMPT_COPY = {
   setSheet: 'Create a free account to keep private notes, set reminders and compare crew overlap.',
   /** Signed in but not yet in this festival: no profile to hold notes or reminders. */
   joinForNotes: 'Join this festival to unlock notes and reminders.',
+  /** The same two once the festival is over: no set offers a reminder any more. */
+  setSheetOver: 'Create a free account to keep private notes and compare crew overlap.',
+  joinForNotesOver: 'Join this festival to unlock notes.',
   follow: {
     title: (festivalName: string): string => `Follow ${festivalName}`,
     message: 'Create a free account to hear when the lineup and set times are out.',
@@ -523,6 +526,7 @@ export const GUEST_PROMPT_COPY = {
         ? 'Your picks are saved on this device'
         : `Your ${count} ${count === 1 ? 'pick is' : 'picks are'} saved on this device only`,
     body: 'Create a free account to keep them on every device and plan with your crew.',
+    bodyOver: 'Create a free account to keep them on every device.',
     cta: 'Create free account',
     signIn: 'I have an account',
   },

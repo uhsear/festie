@@ -180,7 +180,10 @@ const PAGE_STYLE = `
     .fp-days { display: grid; gap: 1rem; }
     .fp-day { margin: 0; padding: 1rem; border: 1px solid var(--ds-border); border-radius: 0.75rem; background: var(--ds-card); }
     .fp-sets { list-style: none; }
-    .fp-set { display: grid; grid-template-columns: minmax(6.5rem, auto) 1fr; gap: 0.75rem; padding: 0.625rem 0; border-top: 1px solid var(--ds-border); }
+    /* The act drops under its time when large text leaves no room beside it. */
+    .fp-set { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.625rem 0; border-top: 1px solid var(--ds-border); }
+    .fp-set-time { min-width: 6.5rem; }
+    .fp-set-time + div { flex: 1 1 6rem; min-width: 0; overflow-wrap: anywhere; }
     .fp-set:first-child { border-top: 0; }
     .fp-set-time { font-size: 0.8125rem; color: var(--ds-text-secondary); font-weight: 500; padding-top: 0.125rem; }
     .fp-set-artist { font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }

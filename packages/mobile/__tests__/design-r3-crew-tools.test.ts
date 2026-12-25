@@ -63,7 +63,7 @@ describe('section title and add button', () => {
     ['CrewExpenses', 'readOnly \\|\\| showForm', 'Add expense', 'crew/CrewMoneyTab'],
     ['CrewPolls', 'readOnly \\|\\| shownKind', 'Create poll', 'crew/CrewPlanTab'],
     ['CrewRides', 'readOnly \\|\\| showForm', 'Post a ride', 'crew/CrewPlanTab'],
-    ['CrewPacking', 'readOnly \\|\\| showForm', 'Add packing item', 'crew/CrewPlanTab'],
+    ['CrewPacking', 'readOnly \\|\\| ended \\|\\| showForm', 'Add packing item', 'crew/CrewPlanTab'],
   ])('%s share one row, and the title stays without the button', (name, hidden, label, tab) => {
     const src = read(`components/${name}.tsx`);
     const row = src.slice(src.lastIndexOf('<View style={crewStyles.sectionHead}>'));

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { FestivalSet, Priority } from '../types/domain';
+import type { Festival, FestivalSet, Priority } from '../types/domain';
 import type { SharedPicksPayload } from '../services/sharedPicks';
 import {
   parseSharedPicksRef,
@@ -7,6 +7,7 @@ import {
   planSharedPicksAdd,
   defaultSharedPickTicks,
   sharedPicksErrorText,
+  isSharedPicksFestivalOver,
   isSharedPicksRetryable,
   SHARED_PICKS_BAD_LINK,
 } from './sharedPicks';
@@ -30,6 +31,20 @@ function payload(picks: Record<string, Priority>): SharedPicksPayload {
     },
   };
 }
+
+describe('isSharedPicksFestivalOver', () => {
+  const other = { id: 'other', name: 'Other', timeZone: 'UTC' } as Festival;
+  const linked = { id: 'f', name: 'Fest', timeZone: 'America/Los_Angeles' } as Festival;
+
+  it("turns true at 06:00 after the last day, in the linked festival's zone", () => {
+    expect(isSharedPicksFestivalOver(payload({}), [other, linked], new Date('2026-09-06T12:59:00Z'))).toBe(false);
+    expect(isSharedPicksFestivalOver(payload({}), [other, linked], new Date('2026-09-06T13:00:00Z'))).toBe(true);
+  });
+  it('reads the days of the link when the list lacks the festival', () => {
+    expect(isSharedPicksFestivalOver(payload({}), [other], new Date('2026-09-01T12:00:00Z'))).toBe(false);
+    expect(isSharedPicksFestivalOver(payload({}), [other], new Date('2026-09-09T12:00:00Z'))).toBe(true);
+  });
+});
 
 describe('parseSharedPicksRef', () => {
   it('accepts tokens and vanity refs', () => {

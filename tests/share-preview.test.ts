@@ -156,7 +156,8 @@ describe('share page previews', () => {
   });
 
   test('call to action links to the compare page and the app', async () => {
-    const res = await request(await buildApp()).get('/s/tok123');
+    const upcoming = makeFestival({ days: makeFestival().days.map((day: any) => ({ ...day, date: '2999-06-05' })) });
+    const res = await request(await buildApp({ festival: upcoming })).get('/s/tok123');
     assert.ok(res.text.includes('href="http://localhost:3000/friend-picks?from=tok123">Compare with my picks'));
     assert.ok(res.text.includes('href="http://localhost:3000/friend-picks?from=tok123#add">Add their picks to my plan'));
     assert.ok(res.text.includes('href="festie://friend-picks?from=tok123">Open in the app'));
@@ -165,6 +166,15 @@ describe('share page previews', () => {
     assert.match(res.text, /@media \(hover: hover\) and \(pointer: fine\) \{ \.share-app \{ display: none; \} \}/);
     assert.ok(res.text.includes('href="http://localhost:3000/?ref=share-picks">New to Festie? Plan your own schedule'));
     assert.ok(!res.text.includes('Compare picks with your crew on Festie'));
+  });
+
+  test('a finished or archived festival keeps the compare link and offers nothing to add', async () => {
+    const dated = (date: string, extra = {}) => makeFestival({ days: makeFestival().days.map((day: any) => ({ ...day, date })), ...extra });
+    for (const festival of [dated('2020-06-05'), dated('2999-06-05', { archivedAt: '2026-06-10T00:00:00.000Z' })]) {
+      const res = await request(await buildApp({ festival })).get('/s/tok123');
+      assert.ok(res.text.includes('href="http://localhost:3000/friend-picks?from=tok123">Compare with my picks'));
+      assert.ok(!res.text.includes('Add their picks') && !res.text.includes('#add'));
+    }
   });
 
   test('a viewer can report the page by mail, with the page address in the subject', async () => {

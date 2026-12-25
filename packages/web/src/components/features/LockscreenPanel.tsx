@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { selectMyPicks, useAuthStore, useCrewStore, useFestivalStore } from '@festie/shared/stores';
-import { useCrewOverlapStatus } from '@festie/shared/hooks';
+import { useCrewOverlapStatus, useFestivalEnded } from '@festie/shared/hooks';
 import { PRIORITY_LABEL } from '@festie/shared/constants';
 import {
   LOCKSCREEN_PRESETS,
@@ -127,6 +127,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
   const preset = LOCKSCREEN_PRESETS.find((p) => p.id === presetId);
   const size = preset ? { width: preset.width, height: preset.height } : device;
   const isPickMode = mode === 'picks' || mode === 'crew';
+  const ended = useFestivalEnded();
   const crew = useCrewOverlapStatus(mode === 'crew', festival?.id);
   const crewLoaded = crew.status === 'ready';
   const crewWaiting = mode === 'crew' && crew.status === 'loading';
@@ -373,7 +374,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
         </Select>
       </label>
 
-      {isPickMode && (
+      {isPickMode && !ended && (
         <div className="flex items-center justify-between gap-3 text-sm text-text-secondary">
           <span id="lockscreen-from-now">Only sets still to come</span>
           <Switch checked={fromNow} onChange={setFromNow} labelledBy="lockscreen-from-now" />

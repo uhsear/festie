@@ -209,6 +209,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     );
   }
   if (queue.length === 0) {
+    const over = isWrapUnlocked(data.festival);
     return (
       <div className="max-w-[480px] mx-auto w-full py-4">
         <h1 className="text-lg font-bold text-text-primary">{RATE_TITLE}</h1>
@@ -216,8 +217,8 @@ function RateFlow({ festivalId }: { festivalId: string }) {
         <p className="text-sm text-text-secondary mt-1">{data.festival.name}</p>
         <EmptyState
           icon={<Music className="w-9 h-9" aria-hidden="true" />}
-          title={`Nothing to rate at ${data.festival.name} yet`}
-          description="Sets you picked show up here after they end."
+          title={over ? `Nothing to rate at ${data.festival.name}` : `Nothing to rate at ${data.festival.name} yet`}
+          description={over ? 'Add the sets you saw.' : 'Sets you picked show up here after they end.'}
         />
         <div className="mt-4 flex justify-center">
           <Link to="/caught" search={{ festival: festivalId }} className={outlineLinkClass}>

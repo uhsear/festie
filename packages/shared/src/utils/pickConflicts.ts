@@ -256,6 +256,26 @@ export function buildFestivalPickConflicts(input: Omit<BuildPickConflictsInput, 
   return days.flatMap((_, selectedDay) => buildPickConflicts({ ...input, selectedDay }));
 }
 
+/**
+ * The clashes that can still be decided at `nowMs`. Sets that have ended leave their group, which is then
+ * regrouped, so a Keep never drops a pick from the past.
+ */
+export function openClashGroups(
+  groups: ConflictGroup[],
+  nowMs: number,
+  context: Pick<BuildPickConflictsInput, 'days' | 'timeZone' | 'stages'>,
+): ConflictGroup[] {
+  return groups.flatMap((group) => {
+    const left = group.picks.filter((p) => p.endMs > nowMs);
+    if (left.length === group.picks.length) return [group];
+    return buildFestivalPickConflicts({
+      ...context,
+      sets: left.map((p) => p.set),
+      myPicks: Object.fromEntries(left.map((p) => [p.set.id, p.priority])),
+    });
+  });
+}
+
 /** Every set id that takes part in any group. */
 export function conflictSetIds(groups: ConflictGroup[]): Set<string> {
   const ids = new Set<string>();

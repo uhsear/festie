@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import type { CrewRideOffer } from '@festie/shared/types';
-import { useFestivalArchivedById, useFestivalReadOnly } from '@festie/shared/hooks';
+import { useFestivalArchivedById, useFestivalEnded, useFestivalReadOnly } from '@festie/shared/hooks';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import {
   isPending,
@@ -120,6 +120,8 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading }: C
   // The festival on screen can be another one: only the end of the crew's own festival closes this crew's lists.
   const crewArchived = useFestivalArchivedById(activeCrew?.festivalId ?? currentFestival?.id);
   const readOnly = useFestivalReadOnly() && crewArchived !== false;
+  // Festival over: people are still travelling home, so a new ride starts on that direction.
+  const ended = useFestivalEnded(activeCrew);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [direction, setDirection] = useState<Direction>('to_festival');
@@ -158,7 +160,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, heading }: C
   };
 
   const openCreate = () => {
-    openForm(draft ?? { ...EMPTY_RIDE, driver: myName }, null);
+    openForm(draft ?? { ...EMPTY_RIDE, direction: ended ? 'home' : 'to_festival', driver: myName }, null);
     setDraft(null);
   };
 

@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { makeFestivalSet } from '../test-fixtures/festivalSet';
-import { buildCrewTogether, buildPickConflicts, buildFestivalPickConflicts, conflictSetIds } from './pickConflicts';
+import {
+  buildCrewTogether,
+  buildPickConflicts,
+  buildFestivalPickConflicts,
+  conflictSetIds,
+  openClashGroups,
+} from './pickConflicts';
 import type { FestivalSet, FestivalDay, Priority } from '../types/domain';
 
 function makeSet(overrides: Partial<FestivalSet> & { id: string }): FestivalSet {
@@ -22,6 +28,31 @@ function profile(userId: string, picks: Record<string, Priority>, name?: string)
 }
 
 const DAYS: FestivalDay[] = [makeDay({ date: '2026-06-15' }), makeDay({ id: 'day-1', date: '2026-06-16' })];
+
+describe('openClashGroups', () => {
+  const sets = [
+    makeSet({ id: 'a', startTime: '14:00', endTime: '15:00' }),
+    makeSet({ id: 'b', startTime: '14:30', endTime: '16:00' }),
+    makeSet({ id: 'c', startTime: '15:30', endTime: '17:00' }),
+  ];
+  const context = { days: DAYS, timeZone: 'UTC' };
+  const groups = buildFestivalPickConflicts({ ...context, sets, myPicks: { a: 'must', b: 'maybe', c: 'must' } });
+  const idsAt = (time: string) =>
+    openClashGroups(groups, Date.parse(`2026-06-15T${time}:00Z`), context).map((g) => g.picks.map((p) => p.set.id));
+
+  it('keeps a group untouched until one of its sets ends', () => {
+    expect(openClashGroups(groups, Date.parse('2026-06-15T14:59:00Z'), context)[0]).toBe(groups[0]);
+  });
+
+  it('leaves an ended set out, so a Keep cannot drop a past pick', () => {
+    expect(idsAt('15:00')).toEqual([['b', 'c']]);
+  });
+
+  it('drops the group once fewer than two of its sets are left', () => {
+    expect(idsAt('16:00')).toEqual([]);
+    expect(idsAt('18:00')).toEqual([]);
+  });
+});
 
 describe('buildPickConflicts', () => {
   it('groups two overlapping picks (must vs maybe) and recommends keeping the must', () => {

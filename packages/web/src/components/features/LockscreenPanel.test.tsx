@@ -28,7 +28,8 @@ vi.mock('@festie/shared/utils', async (orig) => {
 });
 
 const crewHook = { status: 'ready', retry: vi.fn() };
-vi.mock('@festie/shared/hooks', () => ({ useCrewOverlapStatus: () => crewHook }));
+const ended = vi.hoisted(() => ({ value: false }));
+vi.mock('@festie/shared/hooks', () => ({ useCrewOverlapStatus: () => crewHook, useFestivalEnded: () => ended.value }));
 
 const mockCaptureMany = vi.fn();
 vi.mock('../../lib/shareImage', () => ({ captureAndShareImages: (...a: unknown[]) => mockCaptureMany(...a) }));
@@ -143,6 +144,13 @@ describe('LockscreenPanel', () => {
     expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ onePage: true }));
     fireEvent.click(screen.getByLabelText('Split long days into 2 images'));
     expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ onePage: false }));
+  });
+
+  it('offers no "Only sets still to come" once the festival is over', () => {
+    ended.value = true;
+    setup();
+    ended.value = false;
+    expect(screen.queryByRole('switch', { name: 'Only sets still to come' })).toBeNull();
   });
 
   it('uses switches for the two toggles, labels the groups in caps, and fills the selected chip', () => {

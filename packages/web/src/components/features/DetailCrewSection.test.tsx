@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import DetailCrewSection from './DetailCrewSection';
 
 describe('DetailCrewSection', () => {
@@ -15,6 +16,19 @@ describe('DetailCrewSection', () => {
   it('closes the empty state with a sentence under the heading', () => {
     render(<DetailCrewSection title="Nobody else going yet" others={[]}total={0} />);
     expect(screen.getByText('When friends pick this set, they show up here.')).toBeInTheDocument();
+  });
+
+  it('promises no later friends once the festival is over', () => {
+    useFestivalStore.setState({
+      currentFestival: { id: 'f1', timeZone: 'UTC' } as never,
+      days: [{ id: 'd0', festivalId: 'f1', date: '2020-06-10' }] as never,
+    });
+    try {
+      render(<DetailCrewSection title="Nobody else picked this" others={[]} total={0} />);
+      expect(screen.queryByText(/show up here/)).not.toBeInTheDocument();
+    } finally {
+      useFestivalStore.setState({ currentFestival: null, days: [] });
+    }
   });
 
   it('explains an anonymous count instead of promising friends will show up', () => {

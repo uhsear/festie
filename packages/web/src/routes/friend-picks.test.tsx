@@ -30,9 +30,11 @@ vi.mock('@festie/shared/stores', async (orig) => {
 const authUser: { value: unknown } = { value: { id: 'u1' } };
 
 const readOnly = vi.hoisted(() => ({ value: false }));
+const ended = vi.hoisted(() => ({ value: false }));
 vi.mock('@festie/shared/hooks', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   useFestivalReadOnly: () => readOnly.value,
+  useFestivalEnded: () => readOnly.value || ended.value,
 }));
 
 const toast = vi.fn();
@@ -74,6 +76,7 @@ beforeEach(() => {
   search.from = 'tok123';
   authUser.value = { id: 'u1' };
   readOnly.value = false;
+  ended.value = false;
   Object.assign(storeState, {
     currentFestivalId: 'f1',
     festivals: [{ id: 'f1' }],
@@ -213,6 +216,18 @@ describe('FriendPicksView', () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
+  it('asks a guest from an add link only to compare once the festival is over', async () => {
+    authUser.value = null;
+    ended.value = true;
+    hash.value = 'add';
+    onTestFinished(() => {
+      hash.value = '';
+    });
+    renderView();
+    await screen.findByText('Sign in to compare these picks with yours.');
+    expect(screen.queryByText('Sign in to add these picks.')).toBeNull();
+  });
+
   it('still compares on an archived festival, with nothing to tick or add', async () => {
     readOnly.value = true;
     const { container } = renderView();
@@ -221,6 +236,23 @@ describe('FriendPicksView', () => {
     expect(container.querySelector('#add')).toBeNull();
     expect(screen.queryByRole('button', { name: /to my picks/ })).toBeNull();
     expect(screen.queryByText(/Their Must See picks are ticked/)).toBeNull();
+  });
+
+  it.each([
+    { linked: 'finished', selected: 'live', date: '2020-09-05', line: 'Sign in to compare these picks with yours.' },
+    { linked: 'live', selected: 'finished', date: '2999-09-05', line: 'Sign in to add these picks.' },
+  ])('words the add link for its $linked festival while a $selected one is selected', async ({ selected, date, line }) => {
+    authUser.value = null;
+    ended.value = selected === 'finished';
+    hash.value = 'add';
+    onTestFinished(() => {
+      hash.value = '';
+    });
+    Object.assign(storeState, { currentFestivalId: 'f2', currentProfile: null, festivals: [{ id: 'f1' }, { id: 'f2' }] });
+    const days = payload.festival.days.map((day) => ({ ...day, date }));
+    fetchSharedPicks.mockResolvedValue({ ...payload, festival: { ...payload.festival, days } });
+    renderView();
+    expect(await screen.findByText(/^Sign in to /)).toHaveTextContent(line);
   });
 
   it('pins the add bar outside the add section so it spans the whole list', async () => {
@@ -328,6 +360,20 @@ describe('FriendPicksView', () => {
     renderView();
     expect(await screen.findByText("You haven't joined EDC yet. Join it to compare and add picks.")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open EDC' })).toBeTruthy();
+  });
+
+  it('offers nothing to add or join once the festival is over, before it is archived', async () => {
+    ended.value = true;
+    const { container, unmount } = renderView();
+    expect(await screen.findByText('1 in common · 2 only alice · 0 only you')).toBeTruthy();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(container.querySelector('#add')).toBeNull();
+    unmount();
+
+    Object.assign(storeState, { currentProfile: null });
+    renderView();
+    await screen.findByText('Two');
+    expect(screen.queryByText(/haven't joined/)).toBeNull();
   });
 
   it('does not ask a viewer without a profile to join an archived festival', async () => {

@@ -22,7 +22,7 @@ import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore, useFes
 import { COPY, PRIORITY_LABEL } from '@festie/shared/constants';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { fetchPrintableSchedule, mapErrorToUserMessage } from '@festie/shared/services';
-import { useCrewOverlapStatus } from '@festie/shared/hooks';
+import { useCrewOverlapStatus, useFestivalEnded } from '@festie/shared/hooks';
 import {
   LOCKSCREEN_PRESETS,
   SCHEDULE_IMAGE_LAYOUT,
@@ -205,6 +205,7 @@ export default function PicksImageScreen() {
     touched: boolean;
   }>({ priorities: PRIORITIES, theme: 'dark', lockStyle: 'standard', clock: 'normal', canvas: 'lockscreen', touched: false });
   const { priorities, theme, lockStyle, clock, canvas } = look;
+  const ended = useFestivalEnded();
   const [fromNow, setFromNow] = useState(false);
   const [onePage, setOnePage] = useState(true);
   const [presetId, setPresetId] = useState<string | null>(null);
@@ -895,7 +896,7 @@ export default function PicksImageScreen() {
 
         {lockscreen && moreOpen ? (
           <>
-            {needsPicks
+            {needsPicks && !ended
               ? switchRow('Only sets still to come', fromNow, setFromNow, 'Leaves out sets that have already ended.')
               : null}
             {canvas === 'lockscreen' ? (

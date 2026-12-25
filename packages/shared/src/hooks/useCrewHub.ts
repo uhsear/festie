@@ -37,6 +37,7 @@ interface CrewHub {
   whereabouts: CrewWhereabout[];
   /** Sharing members the list leaves out, so the card can say so. */
   whereaboutsMore: number;
+  /** Empty once the festival is over: nothing is left to decide. */
   openPolls: CrewPoll[];
   myPicks: Record<string, Priority>;
 }
@@ -108,9 +109,9 @@ export function useCrewHub(nowMs: number): CrewHub {
       mix: isPast ? [] : buildCrewMix({ sets, days, profiles: crewProfiles, nowMs, timeZone, limit: 3, isAttending: attending }),
       whereabouts: sharing.slice(0, WHEREABOUTS_SHOWN),
       whereaboutsMore: Math.max(0, sharing.length - WHEREABOUTS_SHOWN),
-      openPolls: polls
-        .filter((p) => !p.closed)
-        .sort((a, b) => b.created_at.localeCompare(a.created_at)),
+      openPolls: isPast
+        ? []
+        : polls.filter((p) => !p.closed).sort((a, b) => b.created_at.localeCompare(a.created_at)),
       myPicks: (currentProfile?.picks as Record<string, Priority> | undefined) ?? EMPTY_PICKS,
     };
   }, [
