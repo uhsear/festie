@@ -1021,12 +1021,6 @@
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
-      "file": "src/components/crew/StaleNote.tsx",
-      "rule": "button-class",
-      "max": 1,
-      "reason": "Offender today. The size and variant of Button replace the class, then the entry is deleted."
-    },
-    {
       "file": "src/components/features/AlsoPickedSection.tsx",
       "rule": "radius",
       "max": 1,
