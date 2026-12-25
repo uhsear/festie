@@ -2,8 +2,8 @@ import { createPortal } from 'react-dom';
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { onSignedOutNotice } from '@festie/shared/services';
-import { UNDO_WINDOW_MS } from '@festie/shared/utils';
 import { capToasts } from '@festie/shared/utils/capToasts';
+import { UNDO_WINDOW_MS } from '@festie/shared/utils/writeOutcome';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 

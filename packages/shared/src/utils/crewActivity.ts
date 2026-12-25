@@ -3,6 +3,7 @@ import type { CrewMember } from '../types/domain';
 import { fmtZonedClock } from './dayOf';
 import { crewMemberName } from './polls';
 
+
 /** One feed line: a verb phrase after the actor's name, plus an optional detail. */
 export function describeCrewActivity(
   item: { type: string; detail: string | null; created_at: string; user_id?: string },
