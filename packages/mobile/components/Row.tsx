@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Text, View, useWindowDimensions } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -52,7 +52,7 @@ interface RowProps {
 
 /** The words keep this much, times the text scale. Less than that puts the button under them. */
 const MIN_WORDS = 130;
-/** SOS (56), and the space around it. */
+/** SOS (64), and 12 beside it. */
 const SOS_SPACE = 76;
 const FACE = 40;
 
@@ -139,12 +139,15 @@ export default function Row({
           {lead}
         </View>
       ) : null}
-      <View style={styles.words}>
-        {typeof name === 'string' ? <Text style={[styles.name, danger]}>{name}</Text> : name}
-        {typeof second === 'string' ? <Text style={styles.second}>{second}</Text> : second}
-        {waiting ? <StatusWord kind="waiting">{PENDING_ROW_LABEL}</StatusWord> : null}
+      {/* The end drops under the words when they get too narrow. */}
+      <View style={styles.wordsAndEnd}>
+        <View style={[styles.words, end ? { flexBasis: words } : null]}>
+          {typeof name === 'string' ? <Text style={[styles.name, danger]}>{name}</Text> : name}
+          {typeof second === 'string' ? <Text style={styles.second}>{second}</Text> : second}
+          {waiting ? <StatusWord kind="waiting">{PENDING_ROW_LABEL}</StatusWord> : null}
+        </View>
+        {end ? <View style={styles.end}>{typeof end === 'string' ? <Text style={styles.second}>{end}</Text> : end}</View> : null}
       </View>
-      {end ? <View style={styles.end}>{typeof end === 'string' ? <Text style={styles.second}>{end}</Text> : end}</View> : null}
       {chosen ? <KitSign name="check" size={t.iconSize.md} color={t.colors.accent.aqua} /> : null}
       {opens === 'page' || expanded !== undefined ? <Arrow expanded={expanded} /> : null}
       {opens === 'web' ? <KitSign name="external-link" size={t.iconSize.md} color={t.colors.text.secondary} /> : null}
@@ -171,8 +174,15 @@ export default function Row({
           accessibilityRole={selected !== undefined ? 'checkbox' : opens === 'web' ? 'link' : 'button'}
           accessibilityState={{ disabled, selected: chosen, checked: selected, expanded }}
           testID={testID}
+          // A row changes its ground. Android has its ripple for that.
+          activeOpacity={1}
         >
-          {body}
+          {({ pressed }) => (
+            <>
+              {pressed && Platform.OS !== 'android' ? <View style={styles.pressed} /> : null}
+              {body}
+            </>
+          )}
         </AppPressable>
       ) : (
         <View style={target} testID={testID}>
@@ -221,6 +231,14 @@ const useStyles = makeStyles((t) => ({
     minHeight: 56,
     paddingVertical: t.spacing[2],
   },
+  pressed: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: t.colors.overlay[4],
+  },
   inCard: {
     paddingHorizontal: t.spacing[4],
   },
@@ -247,12 +265,19 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label', 400, { brandFace: true }),
     color: t.colors.text.secondary,
   },
+  wordsAndEnd: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: t.spacing[3],
+    rowGap: 2,
+  },
   end: {
-    flexShrink: 0,
-    maxWidth: '45%',
-    alignItems: 'flex-end',
+    maxWidth: '100%',
   },
   action: {
+    maxWidth: '100%',
     marginLeft: 'auto',
     paddingLeft: t.spacing[3],
     paddingVertical: 6,

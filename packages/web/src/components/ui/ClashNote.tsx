@@ -19,7 +19,8 @@ export default function ClashNote({ minutes, withName, onPress, children, classN
   const look = cn(
     'inline-flex max-w-full items-start gap-2 text-left text-[length:var(--font-size-14)] font-medium leading-[1.35] text-text-primary',
     onPress &&
-      'min-h-11 cursor-pointer items-center rounded-full press-scale hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
+      // One line stands in the middle of 44 px; more lines keep the bars beside the first.
+      'min-h-11 py-[calc((2.75rem-1.35em)/2)] cursor-pointer rounded-full press-scale transition-[scale,outline-color] duration-(--duration-fast) ease-out hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
     className,
   );
   const line = (
