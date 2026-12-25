@@ -33,6 +33,7 @@ vi.mock('react-native', () => ({
   TextInput: host('TextInput'),
   View: host('View'),
   StyleSheet: { flatten },
+  useWindowDimensions: () => ({ fontScale: 1 }),
 }));
 vi.mock('react-native-svg', () => ({ default: host('Svg'), Path: host('Path') }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: host('Ionicons') }));

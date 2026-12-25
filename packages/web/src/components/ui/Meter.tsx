@@ -32,11 +32,12 @@ export default function Meter({ value, label, number, lead = false, tone = 'aqua
         <div
           className={cn(
             'h-full w-full origin-left transition-transform duration-(--duration-slow) ease-(--ease-out)',
-            tone === 'neutral' ? 'bg-control-meter forced-colors:bg-[CanvasText]' : 'bg-accent-aqua forced-colors:bg-[Highlight]',
+            'forced-colors:bg-[Highlight]',
+            tone === 'neutral' ? 'bg-control-meter' : 'bg-accent-aqua',
             fillClassName,
           )}
-          // The scale also narrows the corner, so the corner is that much wider first and ends as a round 4px.
-          style={{ transform: `scaleX(${share})`, borderRadius: share > 0 ? `${4 / share}px / 4px` : undefined }}
+          // The scale also narrows the corner, so the corner is that much wider first and ends round.
+          style={{ transform: `scaleX(${share})`, borderRadius: share > 0 ? `${0.25 / share}rem / 0.25rem` : undefined }}
         />
       </div>
     </div>

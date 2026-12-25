@@ -59,12 +59,12 @@ const useStyles = makeStyles((t) => ({
   // Divider line plus one button row of 52, with the wrap's gap.
   placeholder: { marginTop: t.spacing[4], height: 20 + t.spacing[3] + 52, justifyContent: 'flex-end' as const },
   wrap: { marginTop: t.spacing[4], gap: t.spacing[3] },
-  divider: { ...typeStyle('label', 400), color: t.colors.text.secondary, textAlign: 'center' as const },
+  divider: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary, textAlign: 'center' as const },
   apple: { height: 52, width: '100%' as const },
   appleBusy: { opacity: 0.6, justifyContent: 'center' as const },
   spinner: { position: 'absolute' as const, alignSelf: 'center' as const },
-  error: { ...typeStyle('label'), color: t.colors.text.danger, textAlign: 'center' as const },
-  unavailable: { ...typeStyle('label', 400), color: t.colors.text.secondary, textAlign: 'center' as const },
+  error: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.danger, textAlign: 'center' as const },
+  unavailable: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary, textAlign: 'center' as const },
   // The quiet button of the kit.
   retry: {
     alignSelf: 'center' as const,

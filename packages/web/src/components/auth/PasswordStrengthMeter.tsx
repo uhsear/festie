@@ -27,7 +27,8 @@ export default function PasswordStrengthMeter({
                 key={i}
                 data-testid="strength-segment"
                 data-filled={i <= score}
-                className={`flex-1 ${i <= score ? 'bg-accent-aqua forced-colors:bg-[Highlight]' : ''} ${i === score ? 'rounded-r-full' : ''}`}
+                // The pixel to the left covers the seam that a fractional width leaves between two quarters.
+                className={`flex-1 ${i <= score ? '-ml-px bg-accent-aqua forced-colors:bg-[Highlight]' : ''} ${i === score ? 'rounded-r-full' : ''}`}
               />
             ))}
           </div>

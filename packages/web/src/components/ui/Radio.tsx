@@ -24,7 +24,7 @@ export default function Radio({ label, description, className, disabled, ...inpu
         disabled={disabled}
         // When on, the border is 7px wide, so the ground shows as a dot of 10px.
         // The margin lines the control up with a first text line; a caller that centres its row needs none.
-        className="mt-2.5 [.items-center>&]:mt-0 h-6 w-6 min-w-6 shrink-0 p-0 rounded-full appearance-none! forced-colors:appearance-auto! border border-border-input bg-transparent checked:border-[7px] checked:border-accent-aqua checked:bg-[var(--text-on-light-accent)] disabled:border-transparent disabled:bg-bg-disabled disabled:checked:border-border-input disabled:checked:bg-text-disabled transition-[border-color] duration-(--duration-med) focus:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+        className="mt-2.5 [.items-center>&]:mt-0 h-6 w-6 min-w-6 shrink-0 p-0 rounded-full appearance-none! forced-colors:appearance-auto! border border-border-input bg-transparent checked:border-[0.4375rem] checked:border-accent-aqua checked:bg-[var(--text-on-light-accent)] disabled:border-transparent disabled:bg-bg-disabled disabled:checked:border-border-input disabled:checked:bg-text-disabled transition-colors duration-(--duration-med) focus:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
       />
       <span className="min-w-0 flex-1 self-center py-[max(0px,calc(1.375rem-0.5lh))] [.items-center>&]:py-0">
         {label}

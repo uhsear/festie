@@ -73,7 +73,7 @@ export default function PollOptionButton({
       aria-label={`${text}, ${pct} percent${isWinning ? ', leading' : ''}${voterLine ? ', ' + voterLine : ''}`}
       aria-pressed={isMine ? 'true' : 'false'}
       aria-busy={isPending ? 'true' : 'false'}
-      className={cn(row, 'hover:bg-[var(--color-overlay-2)] active:bg-[var(--color-overlay-4)]', isPending && 'cursor-progress')}
+      className={cn(row, 'hover:bg-bg-card-hover active:bg-bg-card-hover', isPending && 'cursor-progress')}
     >
       {body}
     </button>
