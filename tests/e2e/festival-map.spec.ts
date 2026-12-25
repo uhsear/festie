@@ -197,11 +197,33 @@ test('the map never asks for the position when it opens', async ({ app, page }) 
   await expect.poll(asked).toBeGreaterThan(0);
 });
 
-test('without streets the marks stay, and one line says why', async ({ app, page }) => {
+for (const width of [320, 390]) {
+  test(`without streets the marks stay, and one line says why, clear of the button beside it at ${width}px`, async ({ app, page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await withoutStreets(page.context());
+    await openMap(page, app);
+    const note = page.getByTestId('festival-map').locator('[aria-hidden="true"]', { hasText: 'Streets need signal' });
+    await expect(note).toBeVisible();
+    await expect(mark(page, /^Forest Stage/)).toBeVisible();
+    const button = (await page.getByRole('button', { name: 'Where am I?' }).boundingBox())!;
+    await expect.poll(async () => {
+      const box = (await note.boundingBox())!;
+      return box.y + box.height <= button.y || box.x + box.width <= button.x;
+    }).toBe(true);
+  });
+}
+
+test('with text at 200 % on the smallest phone the page scrolls to the whole dock', async ({ app, page }) => {
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '32px'; }));
+  await page.setViewportSize({ width: 320, height: 568 });
   await withoutStreets(page.context());
-  await openMap(page, app);
-  await expect(page.getByText('Streets need signal').first()).toBeAttached();
-  await expect(mark(page, /^Forest Stage/)).toBeVisible();
+  await page.goto(`${app.baseUrl}/map`);
+  const tile = dock(page).getByRole('button', { name: /^Crew/ });
+  await tile.scrollIntoViewIfNeeded();
+  await expect(tile).toBeInViewport({ ratio: 1 });
+  await tile.click();
+  const sideways = await page.locator('#main-content').evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(sideways).toBe(0);
 });
 
 /**
@@ -227,7 +249,8 @@ function worldOfWater(): number[] {
   // Clustered, no compression in the directory or the tile, vector tiles, zoom 0 to 0.
   head.set([1, 1, 1, 1, 0, 0], 96);
   [-1_800_000_000, -850_000_000, 1_800_000_000, 850_000_000].forEach((n, i) => head.writeInt32LE(n, 102 + i * 4));
-  return [...head, ...directory, ...meta, ...tile];
+  // The reader always asks for the first 16 KB, and the service worker refuses a range past the end of the file.
+  return [...head, ...directory, ...meta, ...tile, ...new Array<number>(16_384).fill(0)];
 }
 
 test.describe('no signal', () => {

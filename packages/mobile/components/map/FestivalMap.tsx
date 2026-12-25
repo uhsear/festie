@@ -95,11 +95,11 @@ export default function FestivalMap(props: FestivalMapProps) {
 
   const { fix } = location;
   const far = !!fix && farNoticeDistanceM(fix, model.home, fix.accuracyM) !== null;
-  const layout = useOverlays(model, tabBarInset, sosInDock);
-  const placing = usePlacing(model.view.kind === 'placing', props.onMapPress, marks.self, closeDock);
   const locateShows = !over && !far && !marks.venue && !listOver && (!!marks.self || !open);
+  const layout = useOverlays(model, tabBarInset, sosInDock, locateShows && !marks.self);
+  const placing = usePlacing(model.view.kind === 'placing', props.onMapPress, marks.self, closeDock);
   const homeShows = away && !open && !listOver;
-  const { covers, credit, onSize, onHeader, onDock, onNote } = layout;
+  const { covers, credit, onSize, onHeader, onDock, onNote, onLocate } = layout;
 
   const pickedRef = useRef<string | null>(null);
   const { canvas, page, phase, streets, retry } = useMapPage({
@@ -198,7 +198,7 @@ export default function FestivalMap(props: FestivalMapProps) {
         </View>
       )}
       {ready && locateShows ? (
-        <View style={[s.locate, { bottom: layout.locateLow }]}>
+        <View style={[s.locate, { bottom: layout.locateLow }]} onLayout={onLocate}>
           {marks.self ? (
             <LocateButton onPress={() => { showSelf.now(); ask(); }} />
           ) : (
@@ -215,7 +215,7 @@ export default function FestivalMap(props: FestivalMapProps) {
         </View>
       ) : null}
       {note ? (
-        <View style={[s.note, { bottom: layout.low, left: layout.noteLeft }]} onLayout={onNote}>
+        <View testID="map-note" style={[s.note, { bottom: layout.noteLow, left: layout.noteLeft }]} onLayout={onNote}>
           {note === 'home' ? (
             <Button testID="map-show-festival" variant="quiet" floating label={MAP_NOTE.showFestival} onPress={() => page?.call('goHome')} />
           ) : (
@@ -259,12 +259,13 @@ function openDirections({ latitude, longitude }: Coord) {
 }
 
 /** What lies over the map, in px of it, so no mark and no camera view ends under it. */
-function useOverlays({ shape }: MapDockModel, bottomInset: number, sos: boolean) {
+function useOverlays({ shape }: MapDockModel, bottomInset: number, sos: boolean, wideLocate: boolean) {
   const screen = useWindowDimensions();
   const [size, setSize] = useState({ width: screen.width, height: screen.height });
   const [top, setTop] = useState(0);
   const [dock, setDock] = useState(0);
   const [note, setNote] = useState({ width: 0, height: 0 });
+  const [locateSize, setLocateSize] = useState<{ width: number; height: number }>({ width: iconButton.floating, height: iconButton.floating });
   const { width, height } = size;
   const panel = shape.panelWidth !== null;
   const panelRight = GAP + (shape.panelWidth ?? 0);
@@ -272,6 +273,8 @@ function useOverlays({ shape }: MapDockModel, bottomInset: number, sos: boolean)
   // Beside a panel the SOS button stands alone in the corner, and the others stay above it.
   const low = panel ? bottomInset + GAP : dockTop + GAP;
   const locateLow = panel && sos ? bottomInset + SOS_CLEARANCE + 2 * 8 : low;
+  // A phone has no room for a note beside the wide "Where am I?", so it stands above it.
+  const noteLow = low + (wideLocate && !panel ? locateSize.height + GAP : 0);
   const credit = panel ? { x: panelRight + 16, y: bottomInset + GAP } : { x: 14, y: dockTop + 14 };
   const noteLeft = credit.x + CREDIT + GAP;
   /** From the lower left corner, as the styles have it. */
@@ -280,20 +283,20 @@ function useOverlays({ shape }: MapDockModel, bottomInset: number, sos: boolean)
     panel ? { l: GAP, t: 0, r: panelRight, b: top } : { l: 0, t: 0, r: width, b: top },
     panel ? box(GAP, bottomInset + GAP, shape.panelWidth ?? 0, dock) : { l: 0, t: height - dockTop, r: width, b: height },
     box(credit.x, credit.y, CREDIT, CREDIT),
-    ...(locate ? [box(width - 16 - iconButton.floating, locateLow, iconButton.floating, iconButton.floating)] : []),
-    ...(note.width ? [box(noteLeft, low, note.width, note.height)] : []),
+    ...(locate ? [box(width - 16 - locateSize.width, locateLow, locateSize.width, locateSize.height)] : []),
+    ...(note.width ? [box(noteLeft, noteLow, note.width, note.height)] : []),
     ...(panel && sos ? [box(width - 16 - SOS_CONTROL_SIZE, bottomInset + 8, SOS_CONTROL_SIZE, SOS_CONTROL_SIZE)] : []),
   ];
   const measure = (set: (next: { width: number; height: number }) => void) => ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
     set({ width: layout.width, height: layout.height });
   return {
-    covers, credit, dockTop, low, locateLow, noteLeft, top,
+    covers, credit, dockTop, locateLow, noteLeft, noteLow, top,
     room: height - top - bottomInset,
     /** The note went away, and a view that leaves reports no size. */
     dropNote: () => {
       if (note.width) setNote({ width: 0, height: 0 });
     },
-    onSize: measure(setSize), onNote: measure(setNote), onHeader: setTop, onDock: setDock,
+    onSize: measure(setSize), onNote: measure(setNote), onLocate: measure(setLocateSize), onHeader: setTop, onDock: setDock,
   };
 }
 
