@@ -1,6 +1,7 @@
 // Source-level guards for the account/auth consistency fixes (web parity).
 import fs from 'node:fs';
 import path from 'node:path';
+import { buttonSize } from '@festie/shared/tokens';
 import { read } from './read-source';
 
 const sharedRead = (rel: string) => fs.readFileSync(path.join(__dirname, '..', '..', 'shared', rel), 'utf8');
@@ -89,10 +90,14 @@ describe('register parity', () => {
   it('keeps text links at the 44pt tap target', () => {
     for (const file of ['app/(auth)/login.tsx', 'app/(auth)/register.tsx']) {
       const s = read(file);
-      for (const name of ['guestButton', 'linkButton']) {
-        expect(s).toMatch(new RegExp(`${name}: \\{[^}]*minHeight: 44`));
-      }
+      // The guest button is a Button of 52, and the link to the other form is one half of the switch.
+      expect(s).toMatch(/label=\{AUTH_COPY\.browseAsGuest\}[^<]*?size="lg"\s+fullWidth/);
+      expect(s).toContain('<AuthTabs active=');
     }
+    expect(read('components/Button.tsx')).toContain('minHeight: buttonSize.lg.height');
+    expect(buttonSize.lg.height).toBeGreaterThanOrEqual(44);
+    expect(read('components/AuthTabs.tsx')).toContain('<SegmentedControl');
+    expect(read('components/SegmentedControl.tsx')).toMatch(/\n {2}segment: \{[^}]*minHeight: 44/);
     expect(read('app/(auth)/login.tsx')).toMatch(/forgotButton: \{[^}]*minHeight: 44/);
   });
 });

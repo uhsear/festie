@@ -80,9 +80,10 @@ env:
 - tapOn:
     id: "login-username-input"
 - inputText: "${TEST_USERNAME}"
-# hideKeyboard fails on iOS ("Couldn't hide the keyboard"); tap the plain subtitle instead.
+# hideKeyboard fails on iOS ("Couldn't hide the keyboard"); tap the plain "or" above the
+# fields instead. The title at the top can be scrolled away while the keyboard is up.
 - tapOn:
-    text: "Sign in to your account"
+    text: "or"
 # Focus the password field by its placeholder/label. Its testID doesn't resolve
 # on iOS — it's a secureTextEntry field nested in a row, and iOS hides secure
 # fields' accessibility identifiers from XCUITest (the top-level username id works).
@@ -98,21 +99,21 @@ env:
 # submitted and the flow ran as an unauthenticated guest — every AuthGate-gated tab
 # then bounced to login). hideKeyboard fails on the secure field, and with the
 # keyboard up the button sits behind it, out of Maestro's hierarchy ("^Sign in$ not
-# found"). Dismiss the keyboard by tapping the non-input subtitle — the login screen
+# found"). Dismiss the keyboard by tapping the plain "or" above the fields — the login screen
 # sets keyboardShouldPersistTaps="handled", so a tap on plain text closes it — then
-# tap the button. Anchor ^Sign in$ so it hits the button, not this subtitle.
+# tap the button by its id: the switch above the form also reads "Sign in".
 - tapOn:
-    text: "Sign in to your account"
+    text: "or"
 - tapOn:
-    text: "^Sign in$"
+    id: "login-submit-button"
 - tapOn:
     text: "Not Now"
     optional: true
-# The subtitle taps above keep this honest: with the keyboard down, a failed login
-# still shows this subtitle, so notVisible can't false-pass the way it did while
-# the keyboard covered it. The picks-screen assertion later is the real auth gate.
+# A failed login opens the keyboard again and can scroll the title away, but the fields stay
+# in view, so wait for a field to go. The picks-screen assertion later is the real auth gate.
 - extendedWaitUntil:
-    notVisible: "Sign in to your account"
+    notVisible:
+      id: "login-username-input"
     timeout: 30000
 
 # Authenticated, read-only product routes.

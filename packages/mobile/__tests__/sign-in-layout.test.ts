@@ -7,21 +7,33 @@ const norm = (p: string) => read(p).replace(/\r\n/g, '\n');
 describe('sign-in layout', () => {
   const login = norm('app/(auth)/login.tsx');
 
-  it('orders password, forgot, sign in, providers, create account, browse', () => {
+  it('orders name, title, invite, switch, providers, password, sign in, forgot, browse, legal links', () => {
     const marks = [
-      'testID="login-password-input"',
-      'style={styles.forgotButton}',
-      'label={AUTH_COPY.signIn}',
+      '<BrandWordmark',
+      'text={AUTH_COPY.tagline}',
+      '<InviteCard',
+      '<AuthTabs active="login"',
       '<ProviderButtons',
-      'style={styles.linkButton}',
-      'style={styles.guestButton}',
+      'testID="login-password-input"',
+      '<AuthNotice text={error}',
+      'label={AUTH_COPY.signIn}',
+      'style={own.forgotButton}',
+      'label={AUTH_COPY.browseAsGuest}',
+      '<GuestLegalFooter',
     ].map((m) => login.indexOf(m));
     expect(marks).not.toContain(-1);
     expect(marks).toEqual([...marks].sort((a, b) => a - b));
   });
 
-  it('login draws no tagline', () => {
-    expect(login).not.toContain('AUTH_COPY.tagline');
+  it.each([
+    ['login', 'signInTitle'],
+    ['register', 'createYourAccount'],
+  ])('%s has the tagline as its title and says its purpose', (name, spoken) => {
+    const src = norm(`app/(auth)/${name}.tsx`);
+    expect(src).toMatch(
+      new RegExp(`accessibilityRole="header"\\s*accessibilityLabel=\\{AUTH_COPY\\.${spoken}\\}\\s*>\\s*<DisplayWords text=\\{AUTH_COPY\\.tagline\\}`),
+    );
+    expect(src.match(/accessibilityRole="header"/g)).toHaveLength(1);
   });
 
   it('a visible label is not repeated as the placeholder', () => {

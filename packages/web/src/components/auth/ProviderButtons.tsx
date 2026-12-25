@@ -53,6 +53,9 @@ const PROVIDER_DIVIDER_PX = 21;
 // Height plus the 12px gap. Google draws its own button and offers no height above 40px, so its row stays 44.
 const PROVIDER_ROW_PX: Record<ProviderName, number> = { apple: 64, google: 56, discord: 64 };
 const ALL_PROVIDERS: ProviderName[] = ['apple', 'google', 'discord'];
+// Google allows at most 400 px, so Apple and Discord stop there too.
+const GOOGLE_MAX_PX = 400;
+const ONE_WIDTH = 'mx-auto w-full max-w-[400px]';
 
 // The Google GSI script is about 107 KB of the sign-in page's third-party bytes and adds a layout shift, so a
 // sign-in page loads it on the first sign of use, or after this idle delay if the visitor only reads.
@@ -87,7 +90,8 @@ type SubmitRef = React.MutableRefObject<Submit>;
 
 // The kit form of a provider button: 52px, pill, 16/600. Ground and ink belong to the company.
 const BRAND_BUTTON =
-  'inline-flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-full px-4 py-2 text-base font-semibold transition-[scale] duration-(--duration-med) ease-(--ease-out) press-scale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+  ONE_WIDTH +
+  ' inline-flex min-h-[3.25rem] items-center justify-center gap-2 rounded-full px-4 py-2 text-base font-semibold transition-[scale] duration-(--duration-med) ease-(--ease-out) press-scale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
 export default function ProviderButtons({ mode, onCredential, only, next, onDiscord }: ProviderButtonsProps) {
   const navigate = useNavigate();
@@ -140,13 +144,19 @@ export default function ProviderButtons({ mode, onCredential, only, next, onDisc
   }
   if (!cfg || providers.length === 0) return null;
 
+  const divider = (
+    <div className="flex items-center gap-3 text-[length:var(--font-size-14)] text-text-secondary" aria-hidden="true">
+      <span className="h-px flex-1 bg-current opacity-30" />
+      {PROVIDER_COPY.divider}
+      <span className="h-px flex-1 bg-current opacity-30" />
+    </div>
+  );
+  // On sign-in the buttons stand above the form, so "or" comes after them.
+  const first = mode === 'signin';
+
   return (
     <div className="w-full max-w-[360px] relative z-[1] mt-4 flex flex-col gap-3 text-left">
-      <div className="flex items-center gap-3 text-[length:var(--font-size-14)] text-text-secondary" aria-hidden="true">
-        <span className="h-px flex-1 bg-current opacity-30" />
-        {PROVIDER_COPY.divider}
-        <span className="h-px flex-1 bg-current opacity-30" />
-      </div>
+      {!first && divider}
       {/* `providers` is already in display order: Apple, Google, Discord. */}
       {providers.map((provider) => {
         if (provider === 'apple' && cfg.apple) {
@@ -182,6 +192,7 @@ export default function ProviderButtons({ mode, onCredential, only, next, onDisc
           {error}
         </div>
       )}
+      {first && divider}
     </div>
   );
 }
@@ -252,7 +263,7 @@ function GoogleButton({
           // The white button with its line, on both themes, as on the phone.
           theme: 'outline',
           size: 'large',
-          width: Math.min(360, el.clientWidth || 360),
+          width: Math.min(GOOGLE_MAX_PX, el.clientWidth || 360),
         });
       } catch (err) {
         if (cancelled) return;
@@ -273,7 +284,7 @@ function GoogleButton({
       aria-label={label}
       hidden={failed}
       style={{ colorScheme: dark ? 'dark' : 'light' }}
-      className="flex min-h-11 justify-center bg-transparent"
+      className={`${ONE_WIDTH} flex min-h-11 justify-center bg-transparent`}
     />
   );
 }
