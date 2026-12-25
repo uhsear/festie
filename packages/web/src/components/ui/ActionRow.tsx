@@ -42,7 +42,7 @@ export default function ActionRow({ main, second, quiet, sosRoom, bar, ...words 
     <div className={cn('flex flex-wrap-reverse items-center gap-2', sosRoom && 'max-lg:min-h-16 max-lg:pr-19', bar && 'lg:ml-auto')}>
       <ActButton act={main} variant="primary" className="min-w-0 flex-[4_1_auto]" />
       {second && <ActButton act={second} variant="secondary" className="min-w-0 flex-auto [@media(max-height:679px)]:basis-full" />}
-      {quiet && <ActButton act={quiet} variant="ghost" className="min-w-0 flex-auto" />}
+      {quiet && <ActButton act={quiet} variant="quiet" className="min-w-0 flex-auto" />}
     </div>
   );
   return bar ? <Bar at={bar} {...words}>{row}</Bar> : row;

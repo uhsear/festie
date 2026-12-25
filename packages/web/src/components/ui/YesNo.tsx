@@ -42,7 +42,7 @@ export function YesNo({ no, yes, danger = false }: { no: Act; yes: Act; danger?:
   const half = 'min-w-[min(100%,7.75rem)] flex-[1_1_calc(50%-4px)]';
   return (
     <div className="flex flex-wrap-reverse gap-2">
-      <ActButton act={no} variant="ghost" className={half} />
+      <ActButton act={no} variant="quiet" className={half} />
       <ActButton act={yes} variant={danger ? 'danger' : 'primary'} className={half} />
     </div>
   );

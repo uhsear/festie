@@ -69,8 +69,6 @@ function DialogWindow({ visible, onClose, cardStyle, keyboardAvoiding = true, sc
   );
 }
 
-const BUTTON_VARIANT = { primary: 'primary', danger: 'danger', secondary: 'secondary', quiet: 'ghost' } as const;
-
 function Answers({ buttons }: { buttons: AskButton[] }) {
   const styles = useStyles();
   const act = (b: AskButton) => ({ label: b.label, onPress: () => answer(b.onPress) });
@@ -79,7 +77,7 @@ function Answers({ buttons }: { buttons: AskButton[] }) {
   return (
     <View style={styles.column}>
       {buttons.map((b, i) => (
-        <Button key={i} {...act(b)} variant={BUTTON_VARIANT[b.kind]} />
+        <Button key={i} {...act(b)} size="lg" variant={b.kind} />
       ))}
     </View>
   );

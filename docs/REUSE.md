@@ -217,6 +217,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `clashingSets` | `packages/shared/src/utils/conflicts.ts` | The picked sets that overlap one set. The caller chooses the picks: `selectMyPicks` includes a guest's. | `packages/mobile/app/set/[setId].tsx` |
 | `useSetCrew` | `packages/shared/src/hooks/useSetCrew.ts` | Who else picked a set, limited to the open crew and without blocked members. | `packages/web/src/components/features/useDetailPanelData.ts` |
 | `ensureSetFestivalLoaded` | `packages/shared/src/services/setFestival.ts` | Finds the festival of a linked set and selects it unless it is fully loaded. The caller passes the select. | `packages/web/src/routes/set.tsx` |
+| `splitLeaveMs / pickToKeep` | `packages/shared/src/utils/leaveAtPlan.ts, packages/shared/src/utils/pickConflicts.ts` | The one rule for when to leave the first of two clashing picks, and which of the two is seen in full. Picks and the set page both use it. | `packages/shared/src/utils/clashPlan.ts` |
 | `buildPickConflicts / buildCrewSplits` | `packages/shared/src/utils/pickConflicts.ts` | Groups overlapping picks and finds tight changes; crew version lists who splits up. | `packages/web/src/components/features/PickConflicts.tsx` |
 | `buildPollSlots / defaultPickedSets / togglePickedSet / buildSchedulePoll` | `packages/shared/src/utils/polls.ts` | Schedule poll rules: clash slots, the default and capped picks, and the options, set refs and close time to send. `MAX_POLL_OPTIONS` and `SCHEDULE_POLL_REMINDER_LEAD` live beside them. | `packages/web/src/components/crew/SchedulePollComposer.tsx` |
 | `overlappingClashes` | `lib/helpers/pick-clashes.ts` | Backend filter of co-picked pairs that overlap in festival minutes, ranked by people. | `routes/admin-status.ts` |
@@ -271,6 +272,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `buildReminderPlan / DEFAULT_REMINDER_LEAD_MINUTES` | `packages/shared/src/utils/reminderSchedule.ts` | Turns the reminders map into fire times (start minus lead), capped at 64. | `packages/mobile/hooks/useLocalReminders.ts` |
 | `buildPicksIcsExport (client) and ics-builder (server)` | `packages/shared/src/utils/ics.ts` | ICS for picks with reminders; the backend copy in lib/helpers/ics-builder.ts is guarded by tests/ics-parity.test.ts. | `tests/ics-parity.test.ts` |
 | `reminderCanFire` | `packages/shared/src/utils/reminderSchedule.ts` | True while a reminder (start minus lead) is still later than now. An unknown start rules nothing out. | `packages/web/src/components/features/DetailReminderPicker.tsx` |
+| `noticeMailHtml` | `lib/email.ts` | The one Festie mail look for a mail that greets nobody: title, plain lines, one button with its address, footer. It escapes every value. | `lib/moderation-email.ts` |
 
 ## Keep a backend copy of a shared rule in sync
 
@@ -286,6 +288,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `TanStack route table` | `packages/web/src/router.tsx` | createRoute entries with validateSearch (festivalSearch), beforeLoad redirects, RouteErrorBoundary. | `packages/web/src/router.tsx` |
+| `messagePage / headRowHtml / LEGAL_LINKS_HTML` | `lib/helpers/public-page.ts` | A whole server page that says one thing (name, picture or none, title, line, one or two buttons, help line, legal row), and the first and last row of any public page. Buttons, labels, stage, face, card and tile classes stand in `lib/design-css.ts`, `iconHtml` in `lib/brand-html.ts`. | `scripts/build-legal-css.ts` |
 | `authReady` | `packages/web/src/routes/auth-guard.ts` | Awaits auth hydration before a guarded route renders. | `packages/web/src/router.tsx` |
 | `useFestivalLoader` | `packages/web/src/hooks/useFestivalLoader.ts` | App-shell loader: session check, festival load, ?joinCrew= and ?ref= capture, profile refetch on login. Not a per-route loader. | `packages/web/src/components/layout/AppShell.tsx` |
 | `festivalLoadState` | `packages/shared/src/utils/festivalTime.ts` | Derives loading/error/empty state from the festival store for skeleton/error/empty branching. | `packages/web/src/routes/picks.tsx` |
@@ -329,7 +332,7 @@ Import the shared file by relative path when its own imports are type-only or re
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `Button / IconButton` | `packages/web/src/components/ui/Button.tsx, packages/web/src/components/ui/IconButton.tsx` | Variant/size buttons with isLoading; IconButton requires a label for a11y. | `packages/web/src/components/crew/PollsTab.tsx` |
+| `Button / IconButton` | `packages/web/src/components/ui/Button.tsx, packages/web/src/components/ui/IconButton.tsx` | The one button: primary, secondary, quiet or danger, `tone="danger"`, `on` for a toggle, `floating` over a map, md or lg. `buttonClasses` gives a link the same look. IconButton is round and requires a label. Sizes come from `packages/shared/src/tokens/buttons.ts`. | `packages/web/src/components/crew/PollsTab.tsx` |
 | `Dialog` | `packages/web/src/components/ui/Dialog.tsx` | Centred modal shell: Radix focus trap, overlay, title/description, close, focus return. | `packages/web/src/components/crew/HandOverDialog.tsx` |
 | `ConfirmDialog` | `packages/web/src/components/ui/ConfirmDialog.tsx` | Styled confirm (replaces window.confirm) built on Dialog. | `packages/web/src/components/crew/CrewInviteBar.tsx` |
 | `ActionRow / YesNo` | `packages/web/src/components/ui/ActionRow.tsx` | Last row of a sheet, dialog or page (`main`, `second`, `quiet`, the save or selection `bar`) and the two equal halves of a question. Put it in `footer` of Dialog or Sheet. | `packages/web/src/components/ui/ConfirmDialog.tsx` |
@@ -392,12 +395,13 @@ Import the shared file by relative path when its own imports are type-only or re
 |---|---|---|---|
 | `typeStyle / makeStyles / useTokens` | `packages/mobile/hooks/useTokens.ts` | typeStyle(role) spreads a shared type role into a style. makeStyles((t)=>...) builds theme-aware StyleSheets. useTokens() returns the Stage or Daylight palette. Never import tokens directly. | `packages/mobile/components/SectionLabel.tsx` |
 | `iconSize / MAX_FONT_SCALE / useLargeText` | `packages/mobile/hooks/useTokens.ts` | The icon-size scale, the font-scale cap, and a large-text flag. Use these instead of literals. | `packages/mobile/components/AnnouncementBanner.tsx` |
-| `inkOnFill` | `packages/mobile/lib/inkOnFill.ts` | Picks the higher-contrast ink between two colours for a solid fill. | `packages/mobile/components/Button.tsx` |
+| `inkOnFill` | `packages/mobile/lib/inkOnFill.ts` | Picks the higher-contrast ink between two colours for a solid fill. | `packages/mobile/components/ClashCards.tsx` |
 | `ensureStageTextContrast` | `packages/mobile/lib/stageTextContrast.ts` | Shifts a server-supplied stage colour to at least 4.6:1 on the sheet background, for use as text. | `packages/mobile/app/set/[setId].tsx` |
 | `shared colour maths` | `packages/shared/src/utils/contrast.ts` | parseHex, toHex, relativeLuminance, srgbToLinear, linearToSrgb and ensureWhiteContrast. The home for WCAG colour maths; contrastRatio still has copies in packages/mobile/lib/inkOnFill.ts and packages/shared/src/utils/lockscreenModel.ts. | `packages/mobile/lib/inkOnFill.ts` |
 | `@festie/shared/tokens` | `packages/shared/src/tokens/index.ts` | colors, colorsDaylight, spacing, radii, typography, motion and buttons tokens, shared by web and mobile. | `packages/mobile/hooks/useTokens.ts` |
-| `CONCEPT_IONICON` | `packages/mobile/lib/conceptIcons.ts` | Ionicons for each shared ConceptIconKey except meetUp, which is drawn as `<FestieIcon name="meet">`. The web twin `CONCEPT_ICON` uses Lucide, with FestieIcon for meetUp. | `packages/mobile/components/CrewMeetingPoints.tsx` |
-| `EXPENSE_IONICON / RATING_IONICON` | `packages/mobile/lib/expenseIcon.ts, ratingIcon.ts` | Mobile Ionicons mapping for expense categories and ratings. | `packages/mobile/components/CrewExpenses.tsx` |
+| `CONCEPT_SIGN / CONCEPT_IONICON` | `packages/mobile/lib/conceptIcons.ts` | The sign of each shared ConceptIconKey, for `<Sign>`. Picks and meetUp are a `FestieIcon` (`picks`, `meet`), and the Wrap has no sign. The flag is `solid` when its place is set, and a line when it is not set or past. The web twin `CONCEPT_ICON` uses Lucide, with FestieIcon for meetUp and picks, and takes `solid`. `CONCEPT_IONICON` is only for screens that still use Ionicons. | `packages/mobile/components/CrewMeetingPoints.tsx` |
+| `Sign / ProviderMark` | `packages/mobile/components/Sign.tsx, ProviderMark.tsx` | `<Sign name="arrow-up">` draws the Lucide shape that the web shows (`packages/shared/src/brand/signs.ts`, written by `scripts/build-signs.mjs`). Use it in place of Ionicons. The web takes the same meanings from `packages/web/src/lib/conceptIcons.ts`. `ProviderMark` (both apps) draws Google, Apple and Discord. | `packages/mobile/lib/ratingIcon.ts` |
+| `EXPENSE_SIGN / RATING_SIGN` | `packages/mobile/lib/expenseIcon.ts, ratingIcon.ts` | The sign of each expense category and rating, for `<Sign>`. `EXPENSE_IONICON` and `RATING_IONICON` are only for screens that still use Ionicons. | `packages/mobile/components/CrewExpenses.tsx` |
 | `PriorityIcon (mobile) / priorityMarkName` | `packages/mobile/components/PriorityIcon.tsx, packages/mobile/lib/prioritySymbol.ts` | The priority mark (star, heart, disc), the same drawing as web. Solid is a pick, outline can be picked. | `packages/mobile/components/SetCardMobile.tsx` |
 | `iconSize` and icon fill | `packages/mobile/hooks/useTokens.ts` | Outline by default. Solid only for selected, your own pick, a finished or alarm state, or at 14 px and smaller. Header actions are `iconSize.md`; only the back arrow is `lg`. | `packages/mobile/components/InboxBell.tsx` |
 
@@ -405,8 +409,9 @@ Import the shared file by relative path when its own imports are type-only or re
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `Button` | `packages/mobile/components/Button.tsx` | Canonical primary, secondary, ghost, danger and utility button. It handles loading, icon and AA ink. | `packages/mobile/components/AccountEmailSection.tsx` |
-| `AppPressable / PressableScale` | `packages/mobile/components/AppPressable.tsx` | Pressable with house ripple, hit-slop and a11y defaults. PressableScale adds a press-scale animation. | `packages/mobile/components/ScreenHeader.tsx` |
+| `Button` | `packages/mobile/components/Button.tsx` | The one button, with the kinds, sizes and states of the web Button. `ghost`, `utility` and `dangerOutline` are old names of quiet. | `packages/mobile/components/AccountEmailSection.tsx` |
+| `IconButton` | `packages/mobile/components/IconButton.tsx` | Round icon-only button with a required label, a chosen state, a count and a floating form for the map. | None yet |
+| `AppPressable / PressableScale` | `packages/mobile/components/AppPressable.tsx` | Press feedback: AppPressable tints the ground of a row or card (ripple on Android), PressableScale squishes a small control. | `packages/mobile/components/ScreenHeader.tsx` |
 | `AuthField` | `packages/mobile/components/AuthField.tsx` | Label, input, focus and invalid states, error line and optional show/hide toggle for the mobile auth screens. | `packages/mobile/app/(auth)/login.tsx` |
 | `haptic / useHaptics` | `packages/mobile/hooks/useHaptics.ts` | Fire-and-forget haptic feedback by kind. Call haptic(kind) outside React. | `packages/mobile/components/Toaster.tsx` |
 | `AppSwitch / SegmentedControl` | `packages/mobile/components/AppSwitch.tsx` | House toggle and segmented picker with AA track colours. | `packages/mobile/components/AccountNotificationPrefsSection.tsx` |
@@ -428,6 +433,9 @@ Import the shared file by relative path when its own imports are type-only or re
 |---|---|---|---|
 | `useCurrentPosition` | `packages/shared/src/hooks/useCurrentPosition.ts` | One-shot geolocation with locating flag and error callback. | `packages/web/src/components/crew/CrewStatus.tsx` |
 | `shared geo` | `packages/shared/src/utils/geo.ts` | haversineDistance, bearing, etaMinutes, formatDistance, compass8, nearestPin. Mobile lib/compass.ts only adds heading smoothing. | `packages/mobile/components/MeetingPointCompass.tsx` |
+| `buildMapDock / viewForPick / dockShape` | `packages/shared/src/utils/mapDock.ts` | Store data to all that the festival map shows: marks, tiles, line, card, crew view, list, camera. Pure, with the clock as `nowMs`. Import it by its own path, never through a barrel. | `packages/shared/src/utils/mapDock.test.ts` |
+| `layout / groupUp / pick` | `packages/shared/src/utils/mapLayout.ts` | Where marks, friends and names stand on the map, friends in one row, and one answer for each tap. Pure screen px. Import it by its own path. | `packages/shared/src/utils/mapLayout.test.ts` |
+| `mountMap` | `packages/shared/src/map/mapPage.ts` | The festival map in one element, the same for the web and the phone's WebView: marks, names, friends, SOS, zones, camera, taps, missing streets. The caller passes MapLibre. Import it by its own path, only from lazy map code. | `packages/shared/src/map/mapPage.test.ts` |
 
 ## Add a backend integration test
 

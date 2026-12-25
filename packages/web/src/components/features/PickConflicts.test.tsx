@@ -288,7 +288,7 @@ describe('PickConflicts', () => {
   it('shows Split for a staggered pair and no Split for a contained pair', async () => {
     const { buildSplitPlan } = await vi.importActual<typeof import('@festie/shared/utils')>('@festie/shared/utils');
     resolver.splitPlan.mockImplementation(((g: ConflictGroup) =>
-      buildSplitPlan(g, { timeZone: 'UTC', nowMs: 0, stageName: () => 'Main Stage' })) as never);
+      buildSplitPlan(g, { timeZone: 'UTC', nowMs: 0, stageName: () => 'Main Stage', stageNames: [] })) as never);
 
     const { unmount } = render(<PickConflicts nowMs={0} groups={[twoPickGroup()]} />);
     expect(screen.getByRole('button', { name: /^Split: / })).toBeInTheDocument();

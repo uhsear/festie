@@ -16,6 +16,7 @@ import {
   baseCss,
   chosenThemeCss,
   ctaCss,
+  ctaQuietCss,
   daylightCss,
   daylightVars,
   designCss,
@@ -23,14 +24,18 @@ import {
   emailColorsDark,
   fontFaceCss,
   headSnippet,
+  linksCss,
+  partsCss,
   stageRootCss,
   stageVars,
   webFontFaceCss,
 } from '../lib/design-css';
+import { buttonSize } from '../packages/shared/src/tokens/buttons';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import { fontFamily } from '../packages/shared/src/tokens/typography';
 import { contrastRatioRgb, parseHex } from '../packages/shared/src/utils/contrast';
+import { buildLegalCss } from '../scripts/build-legal-css';
 
 const ratio = (a: string, b: string) => contrastRatioRgb(parseHex(a)!, parseHex(b)!);
 
@@ -91,16 +96,45 @@ describe('design-css token parity', () => {
     assert.deepEqual([emailColors.accent, emailColors.accentInk], [emailColorsDark.accent, emailColorsDark.accentInk]);
   });
 
-  it('names the base rules, a 44 px aqua pill and the head snippet', () => {
+  it('names the base rules, a 52 px aqua pill and the head snippet', () => {
     assert.match(baseCss, /text-wrap: balance/);
     assert.match(baseCss, /text-wrap: pretty/);
     assert.match(baseCss, /tabular-nums/);
     assert.match(baseCss, /-webkit-font-smoothing: antialiased/);
-    assert.match(ctaCss, /min-height: 44px/);
+    assert.match(ctaCss, /min-height: 52px/);
     assert.match(ctaCss, /border-radius: 999px/);
     assert.match(headSnippet, /favicon-daylight\.svg/);
     assert.equal((headSnippet.match(/name="theme-color"/g) || []).length, 2);
     assert.ok(designCss.includes(fontFaceCss));
+  });
+
+  it('draws the large and the standard button of the app, and the same button on the legal pages', () => {
+    const rule = (css: string, selector: string) => css.split('\n').find((line) => line.startsWith(`${selector} {`)) ?? '';
+    const large = rule(ctaCss, '.ds-cta');
+    for (const part of ['min-height: 52px', 'padding: 8px 18px', 'font-size: min(1rem, 20.8px)', 'font-weight: 700']) assert.ok(large.includes(part), part);
+    assert.deepEqual([buttonSize.lg.height, buttonSize.lg.side, buttonSize.lg.text], [52, 18, 16]);
+    const quiet = rule(ctaQuietCss, '.ds-cta-quiet');
+    for (const part of ['min-height: 44px', 'padding: 6px 16px', 'font-size: 0.875rem', 'font-weight: 600']) assert.ok(quiet.includes(part), part);
+    assert.equal(rule(buildLegalCss(), '.button'), large.replace('.ds-cta', '.button'));
+  });
+
+  it('gives a card, a tile, a rail and a face the measures of the app, and a legal link 44 px both ways', () => {
+    assert.match(partsCss, /\.ds-card \{[^}]*border-radius: 20px/);
+    assert.match(partsCss, /\.ds-tile \{[^}]*border-radius: 12px/);
+    assert.match(partsCss, /\.ds-stage::before \{[^}]*width: 4px/);
+    assert.match(partsCss, /\.ds-face \{[^}]*border: 2px solid #ffffff/);
+    assert.match(linksCss, /\.ds-links a \{[^}]*min-width: 44px; min-height: 44px/);
+  });
+
+  it('keeps the button readable under the pointer, and still under Reduce Motion', () => {
+    for (const vars of [stageVars, daylightVars]) assert.ok(ratio(vars['--ds-accent-ink']!, vars['--ds-accent-hover']!) >= 4.5);
+    assert.match(ctaCss, /\.ds-cta:active \{ scale: 0\.96; \}/);
+    assert.match(ctaCss, /prefers-reduced-motion: reduce\) \{ \.ds-cta:active \{ scale: 1; \} \}/);
+  });
+
+  it('keeps the bright mail button in light mail, because 12:1 survives a mail app that changes colours', () => {
+    assert.equal(emailColors.accent, colors.accent.aqua);
+    assert.ok(ratio(emailColors.accentInk, emailColors.accent) >= 12);
   });
 });
 
