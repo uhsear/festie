@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { RefreshCw, Download, Star } from 'lucide-react';
+import { RefreshCw, Download, Plus } from 'lucide-react';
 import Button from './Button';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -164,7 +164,7 @@ function EveryKind({ theme }: { theme: 'stage' | 'daylight' }) {
           <Button {...look} icon={<Download aria-hidden="true" />}>{name}</Button>
           <Button {...look} disabled>{name} off</Button>
           <Button {...look} isLoading loadingLabel="Working…">{name}</Button>
-          <Button {...look} size="lg" icon={<Star aria-hidden="true" />}>{name} large</Button>
+          <Button {...look} size="lg" icon={<Plus aria-hidden="true" />}>{name} large</Button>
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-2">

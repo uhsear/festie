@@ -170,6 +170,12 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
     try {
       const result = await updateManageArtist(editing.id, editing.updatedAt, changes, organization.id);
       toast(result.status === 'suggested' ? result.message : COPY.saved(result.festivalsUpdated), 'success');
+      // Without signal the refresh below waits, and the next edit of this row must start from the version just saved.
+      if (result.status === 'saved') {
+        queryClient.setQueriesData<AdminArtistRow[]>({ queryKey: ['manage', 'artists'] }, (rows) =>
+          rows?.map((row) => (row.id === editing.id ? { ...row, ...result.artist } : row)),
+        );
+      }
       setEditing(null);
       await refresh();
     } catch (err) {
