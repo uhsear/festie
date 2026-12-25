@@ -12,12 +12,14 @@ import {
   emptyArtistDraft,
   listDuplicateArtists,
   mapErrorToUserMessage,
+  rebaseArtistDraft,
   refreshStaleSpotifyDetails,
   searchArtists,
   updateArtist,
   verifyArtist,
 } from '@festie/shared/services';
 import type { AdminArtistRow, ArtistDraft } from '@festie/shared/services';
+import { MANAGE_ARTISTS_COPY } from '@festie/shared/constants/manageArtistsCopy';
 import { useAuthStore } from '@festie/shared/stores';
 import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
 import NoticeBanner from '../../components/admin/NoticeBanner';
@@ -149,11 +151,10 @@ export default function AdminArtistsScreen() {
     } catch (err) {
       const current = changedArtistFrom(err);
       if (current) {
-        replaceArtist(artist.id, { ...artist, ...current });
-        setNotice({
-          text: `Someone changed ${current.name} while you were editing. Here is the new version. Apply your change again.`,
-          error: true,
-        });
+        // The new version comes in under what was typed, so the edit is not lost.
+        setArtists((list) => list.map((a) => (a.id === artist.id ? { ...artist, ...current } : a)));
+        setDrafts((d) => ({ ...d, [artist.id]: rebaseArtistDraft(d[artist.id] ?? draftOf(artist), artist, current) }));
+        setNotice({ text: MANAGE_ARTISTS_COPY.changedByOther, error: true });
       } else {
         setNotice({ text: mapErrorToUserMessage(err, "Couldn't save. Try again."), error: true });
       }

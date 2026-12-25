@@ -306,6 +306,8 @@ export function getSetStatus(
   const msUntilStart = setStartTime - nowMs;
   const msUntilEnd = setEndTime - nowMs;
   const minutesUntil = Math.round(msUntilStart / 60000);
+  // The label rounds down, as `fmtStartsIn` does, so a set reads the same on its card and on Now & Next.
+  const wholeMinutes = Math.max(1, Math.floor(msUntilStart / 60000));
 
   if (msUntilStart <= 0 && msUntilEnd > 0) {
     const duration = setEndTime - setStartTime;
@@ -320,13 +322,13 @@ export function getSetStatus(
 
   if (msUntilStart > 0 && minutesUntil <= 30) {
     // Under 30 s rounds to 0 minutes: say "Starting" rather than an empty/"In 0m" badge.
-    const label = minutesUntil < 1 ? 'Starting' : `In ${minutesUntil}m`;
+    const label = minutesUntil < 1 ? 'Starting' : `In ${wholeMinutes}m`;
     return { status: 'soon', label, minutesUntil, progress: 0 };
   }
 
   if (minutesUntil > 30 && minutesUntil <= 120) {
-    const hours = Math.floor(minutesUntil / 60);
-    const mins = minutesUntil % 60;
+    const hours = Math.floor(wholeMinutes / 60);
+    const mins = wholeMinutes % 60;
     const label = hours === 0 ? `In ${mins}m` : mins > 0 ? `In ${hours}h ${mins}m` : `In ${hours}h`;
     return { status: 'upcoming', label, minutesUntil, progress: 0 };
   }
