@@ -1305,14 +1305,8 @@
     {
       "file": "src/components/features/LockscreenPanel.tsx",
       "rule": "raw-button",
-      "max": 8,
+      "max": 7,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
-    },
-    {
-      "file": "src/components/features/LockscreenPoster.tsx",
-      "rule": "capitals",
-      "max": 2,
-      "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
     },
     {
       "file": "src/components/features/MyDayList.tsx",

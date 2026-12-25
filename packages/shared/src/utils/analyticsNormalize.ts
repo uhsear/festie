@@ -9,7 +9,7 @@
  * can reuse the same types and normalization without a web dependency.
  */
 
-import { localIsoDate, pluralize } from './format';
+import { localDateWithYear, localIsoDate, pluralize } from './format';
 
 interface TopSetData {
   artist: string;
@@ -213,6 +213,7 @@ export function formatDate(s: string): string {
  * Relative-time label from an ISO date string (e.g. lastActive from the
  * analytics API). Different from the epoch-ms `timeAgo` in ./timeAgo — this
  * accepts the ISO strings the server returns and collapses invalid input to "—".
+ * After one day it gives the date ("Dec 24", with the year when it is not this year).
  */
 export function timeAgoFromIso(s: string): string {
   if (!s) return '—';
@@ -222,7 +223,7 @@ export function timeAgoFromIso(s: string): string {
   if (diff < 60) return 'just now';
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  return `${Math.floor(diff / 86400)}d ago`;
+  return localDateWithYear(s);
 }
 
 export function pct(n: number, d: number): string {
@@ -231,13 +232,27 @@ export function pct(n: number, d: number): string {
 
 const avg = (n: number, d: number): string => (n / d).toFixed(1);
 
-export function analyticsQuestions(data: AnalyticsData): Array<{ id: string; question: string; answer: string }> {
+interface AnalyticsQuestion {
+  id: string;
+  /** The main figure ("4 of 4"), or null while there is nothing to count. `answer` says so then. */
+  figure: string | null;
+  /** What the figure counts: "people picked a set". */
+  caption: string;
+  question: string;
+  answer: string;
+}
+
+export function analyticsQuestions(data: AnalyticsData): AnalyticsQuestion[] {
   const { totals: t, install: i } = data;
   const noPlan = 'No one has a plan yet.';
   const planned = pluralize(t.usersWithPlan, 'person', 'people');
-  const qs = [
+  const of = (n: number, d: number) => (d ? `${n.toLocaleString()} of ${d.toLocaleString()}` : null);
+  const onePlanner = t.usersWithPlan === 1;
+  const qs: AnalyticsQuestion[] = [
     {
       id: 'picked',
+      figure: of(t.usersWithPick, t.usersWithPlan),
+      caption: onePlanner ? 'person picked a set' : 'people picked a set',
       question: 'How many people picked at least one set?',
       answer: t.usersWithPlan
         ? `${t.usersWithPick} of ${planned} with a plan (${pct(t.usersWithPick, t.usersWithPlan)}).`
@@ -245,6 +260,8 @@ export function analyticsQuestions(data: AnalyticsData): Array<{ id: string; que
     },
     {
       id: 'crewed',
+      figure: of(t.usersInCrews, t.usersWithPlan),
+      caption: onePlanner ? 'person is in a crew' : 'people are in a crew',
       question: 'How many people are in a crew?',
       answer: t.usersWithPlan
         ? `${t.usersInCrews} of ${planned} with a plan (${pct(t.usersInCrews, t.usersWithPlan)}).`
@@ -252,6 +269,8 @@ export function analyticsQuestions(data: AnalyticsData): Array<{ id: string; que
     },
     {
       id: 'crewSize',
+      figure: of(t.crewsWithTwoPlus, t.crews),
+      caption: t.crews === 1 ? 'crew has 2 or more members' : 'crews have 2 or more members',
       question: 'How many crews have 2 or more members?',
       answer: t.crews
         ? `${t.crewsWithTwoPlus} of ${pluralize(t.crews, 'crew')}. The average crew has ${avg(t.crewMembers, t.crews)} members.`
@@ -259,6 +278,8 @@ export function analyticsQuestions(data: AnalyticsData): Array<{ id: string; que
     },
     {
       id: 'picksPerPlan',
+      figure: t.plansWithPicks ? avg(t.picks, t.plansWithPicks) : null,
+      caption: 'sets in an average plan with picks',
       question: 'How many sets does a plan pick?',
       answer: t.plansWithPicks
         ? `${avg(t.picks, t.plansWithPicks)} on average, across ${pluralize(t.plansWithPicks, 'plan')} with at least one pick.`
@@ -268,6 +289,8 @@ export function analyticsQuestions(data: AnalyticsData): Array<{ id: string; que
   if (data.scope.festivalId) return qs;
   qs.push({
     id: 'install',
+    figure: of(i.accepted, i.shown),
+    caption: i.shown === 1 ? 'install offer accepted in the last 30 days' : 'install offers accepted in the last 30 days',
     question: 'Do people install the web app?',
     answer: i.shown
       ? `In the last 30 days the install button was offered ${pluralize(i.shown, 'time')}: ${i.accepted} installed and ${i.dismissed} said no.`
