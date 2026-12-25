@@ -570,7 +570,7 @@ describe('DetailPanel', () => {
     await renderFull(<DetailPanel {...defaultProps} />);
     expect(screen.queryByTestId('report-set-dialog')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Report a problem with this set' }));
-    expect(screen.getByTestId('report-set-dialog')).toHaveTextContent(`fest-1:${defaultProps.set.id}`);
+    expect(await screen.findByTestId('report-set-dialog')).toHaveTextContent(`fest-1:${defaultProps.set.id}`);
   });
 
   it('hides Report a problem with this set from a guest', async () => {
