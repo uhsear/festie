@@ -296,11 +296,13 @@ export function ModalSelect({
  * they are none of the signal colours, so a stage rail never reads as a state. The app's own token
  * hues follow for more variety. A free hex entry remains available for anything off-palette.
  */
+const [stageBlue, stageIndigo, stageOlive, stagePlum] = DEFAULT_STAGE_COLORS;
+
 export const STAGE_COLOR_PRESETS: readonly string[] = [
-  DEFAULT_STAGE_COLORS[0],
-  DEFAULT_STAGE_COLORS[1],
-  DEFAULT_STAGE_COLORS[2],
-  DEFAULT_STAGE_COLORS[3],
+  stageBlue,
+  stageIndigo,
+  stageOlive,
+  stagePlum,
   colors.accent.aqua,
   colors.accent.coral,
   colors.accent.amber,

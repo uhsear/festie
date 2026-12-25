@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, FlatList } from 'react-native';
+import { View, Text, FlatList, useWindowDimensions } from 'react-native';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { fetchAdminUsers, mapErrorToUserMessage, type AdminUserRow } from '@festie/shared/services';
 import { maskEmail } from '@festie/shared/utils';
@@ -40,6 +40,7 @@ export default function UserPicker({
   onPick,
 }: UserPickerProps) {
   const styles = useStyles();
+  const { fontScale } = useWindowDimensions();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AdminUserRow[]>([]);
   // null until the first answer.
@@ -154,25 +155,28 @@ export default function UserPicker({
           return (
             <View style={[styles.row, index > 0 && styles.rowLine]}>
               <Avatar name={user.username} image={user.avatarUrl} size="md" decorative />
-              <View style={styles.meta}>
-                <Text style={styles.name}>@{user.username}</Text>
-                <Text style={styles.hint}>{maskEmail(user.email)}</Text>
+              {/* Add goes under the words when they would get less than 130 at the normal text size. */}
+              <View style={styles.words}>
+                <View style={[styles.meta, { flexBasis: 130 * fontScale }]}>
+                  <Text style={styles.name}>@{user.username}</Text>
+                  <Text style={styles.hint}>{maskEmail(user.email)}</Text>
+                </View>
+                {isMember ? (
+                  <Text style={styles.hint}>In this crew</Text>
+                ) : (
+                  <AppPressable
+                    style={[styles.addButton, addBlocked && styles.addDisabled]}
+                    disabled={addBlocked}
+                    onPress={() => void pick(user)}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Add ${user.username}`}
+                    accessibilityState={{ disabled: addBlocked, busy: adding }}
+                  >
+                    <Text style={[styles.addLabel, addBlocked && styles.addDisabledLabel]}>{adding ? 'Adding…' : 'Add'}</Text>
+                  </AppPressable>
+                )}
               </View>
-              {isMember ? (
-                <Text style={styles.hint}>In this crew</Text>
-              ) : (
-                <AppPressable
-                  style={[styles.addButton, addBlocked && styles.addDisabled]}
-                  disabled={addBlocked}
-                  onPress={() => void pick(user)}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Add ${user.username}`}
-                  accessibilityState={{ disabled: addBlocked, busy: adding }}
-                >
-                  <Text style={[styles.addLabel, addBlocked && styles.addDisabledLabel]}>{adding ? 'Adding…' : 'Add'}</Text>
-                </AppPressable>
-              )}
             </View>
           );
         }}
@@ -197,8 +201,17 @@ const useStyles = makeStyles((t) => ({
     borderTopWidth: 1,
     borderTopColor: t.colors.border.edge,
   },
-  meta: {
+  words: {
     flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: t.spacing[3],
+    rowGap: t.spacing[1],
+  },
+  meta: {
+    flexGrow: 1,
+    flexShrink: 1,
   },
   name: {
     ...typeStyle('body', 600),

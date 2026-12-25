@@ -39,7 +39,6 @@ export function useUnsavedChangesGuard(dirty: boolean, work?: UnsavedWork) {
       }}
       title={LEAVE_COPY.title}
       description={LEAVE_COPY.body(work)}
-      cancelLabel={LEAVE_COPY.stay}
       confirmLabel={LEAVE_COPY.discard}
       destructive
       onConfirm={() => {

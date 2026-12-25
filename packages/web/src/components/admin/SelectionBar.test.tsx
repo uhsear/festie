@@ -23,6 +23,11 @@ describe('SelectionBar', () => {
     for (const f of [onAction, onAll, onClear]) expect(f).toHaveBeenCalledTimes(1);
   });
 
+  it('writes a large count with a comma', () => {
+    render(<SelectionBar count={1000} actionLabel="Delete" onAction={() => {}} onClear={() => {}} />);
+    expect(screen.getByText('1,000 selected')).toHaveAttribute('aria-live', 'polite');
+  });
+
   it('leaves Select all out when the page cannot do it', () => {
     render(<SelectionBar count={2} actionLabel="Delete" onAction={() => {}} onClear={() => {}} />);
     expect(screen.queryByRole('button', { name: 'Select all' })).toBeNull();

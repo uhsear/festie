@@ -30,10 +30,11 @@ export default function SelectionBar({ count, actionLabel, onAction, onAll, onCl
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
+  const chosen = `${count.toLocaleString('en-US')} selected`;
   // Android speaks the count through its live region; iOS has no live regions, so announce it.
   useEffect(() => {
-    if (count > 0 && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`${count} selected`);
-  }, [count]);
+    if (count > 0 && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(chosen);
+  }, [count, chosen]);
   if (count === 0) return null;
 
   const act = {
@@ -52,7 +53,7 @@ export default function SelectionBar({ count, actionLabel, onAction, onAll, onCl
     >
       <View style={styles.countRow}>
         <Text style={styles.count} accessibilityLiveRegion="polite">
-          {count} selected
+          {chosen}
         </Text>
         <ClearButton label="Clear the selection" onPress={onClear} disabled={busy} />
       </View>

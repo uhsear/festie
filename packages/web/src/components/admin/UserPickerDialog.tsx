@@ -156,24 +156,27 @@ function Picker({ existingUserIds = [], fullMessage, onPick }: PickerProps) {
         {users.map((u) => (
           <li key={u.id} className="flex min-h-14 items-center gap-3 py-2">
             <Avatar name={u.username} image={u.avatarUrl ?? undefined} decorative />
-            <div className="min-w-0 flex-1">
-              <p className="wrap-anywhere font-semibold text-text-primary">@{u.username}</p>
-              <p className="wrap-anywhere text-sm text-text-secondary">{maskEmail(u.email)}</p>
+            {/* Add goes under the words when they would get less than 130px at the normal text size. */}
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+              <div className="min-w-0 flex-[1_1_8.125rem]">
+                <p className="wrap-anywhere font-semibold text-text-primary">@{u.username}</p>
+                <p className="wrap-anywhere text-sm text-text-secondary">{maskEmail(u.email)}</p>
+              </div>
+              {existingUserIds.includes(u.id) ? (
+                <span className="shrink-0 text-sm text-text-secondary">Already a member</span>
+              ) : (
+                <Button
+                  variant="ghost"
+                  type="button"
+                  className={QUIET}
+                  aria-label={`Add @${u.username}`}
+                  disabled={!!fullMessage || addingId !== null}
+                  onClick={() => add(u)}
+                >
+                  {addingId === u.id ? 'Adding…' : 'Add'}
+                </Button>
+              )}
             </div>
-            {existingUserIds.includes(u.id) ? (
-              <span className="shrink-0 text-sm text-text-secondary">Already a member</span>
-            ) : (
-              <Button
-                variant="ghost"
-                type="button"
-                className={QUIET}
-                aria-label={`Add @${u.username}`}
-                disabled={!!fullMessage || addingId !== null}
-                onClick={() => add(u)}
-              >
-                {addingId === u.id ? 'Adding…' : 'Add'}
-              </Button>
-            )}
           </li>
         ))}
       </ul>

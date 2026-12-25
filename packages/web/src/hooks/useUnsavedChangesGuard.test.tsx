@@ -41,12 +41,12 @@ describe('useUnsavedChangesGuard', () => {
     expect(action).toHaveBeenCalledTimes(1);
   });
 
-  it('names what would be lost, and Keep editing stays', async () => {
+  it('names what would be lost, and Cancel stays', async () => {
     const action = vi.fn();
     renderHarness(true, action, { count: 2, name: 'Demo Fest 2027' });
     await userEvent.click(await screen.findByRole('button', { name: 'Leave' }));
     expect(await screen.findByText('2 changes in Demo Fest 2027 are not saved.')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(action).not.toHaveBeenCalled();
     expect(screen.queryByText('Discard changes?')).toBeNull();
   });
