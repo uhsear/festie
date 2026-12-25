@@ -51,7 +51,7 @@ describe('organizer tools on the status card', () => {
   });
 
   it('words the lock notes like the web page', () => {
-    expect(MANAGE_EDIT_COPY.announcementsLockedOwner).toBe('Announcements unlock once the festival is live and your organization is active.');
+    expect(MANAGE_EDIT_COPY.announcementsLockedOwner).toBe('Announcements unlock once the festival is published and your organization is active.');
     expect(MANAGE_EDIT_COPY.announcementsLockedMember).toBe('Only an owner of your organization can send announcements.');
   });
 });
