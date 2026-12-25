@@ -2480,12 +2480,6 @@
     },
     {
       "file": "components/RowActions.tsx",
-      "rule": "ionicons",
-      "max": 1,
-      "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/RowActions.tsx",
       "rule": "raw-press",
       "max": 2,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."

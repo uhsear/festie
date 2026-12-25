@@ -7,13 +7,12 @@ import { usePickActions } from './usePicks';
 import { resolveFestivalTimeZone } from '../utils/festivalTime';
 import type { ConflictGroup } from '../utils/pickConflicts';
 import {
-  SPLIT_PLAN_PREFIX,
   buildSplitPlan,
-  findSplitPlanLine,
   invertChange,
   planClearSplit,
   planKeep,
   planSplit,
+  savedSplitPlan,
   type ClashChange,
   type SplitContext,
   type SplitPlan,
@@ -30,10 +29,12 @@ export interface ClashResolution {
  * Keep, Split and Clear plan for the clash cards, with Undo. Writes go through
  * `usePickActions`, so every one is offline-queued. A store failure rejects, so the
  * card can show `COPY.clash.failed`.
+ *
+ * Pass `nowMs`, a clock that ticks: without it a plan can name a leaving time that has passed.
  */
-export function useClashResolver(): {
+export function useClashResolver(nowMs?: number): {
   splitPlan: (group: ConflictGroup) => SplitPlan | null;
-  /** The saved plan line without its prefix, or null. */
+  /** The saved plan as it reads now, without its prefix, or null. */
   plannedSplit: (group: ConflictGroup) => string | null;
   keep: (group: ConflictGroup, keepSetId: string) => Promise<ClashResolution>;
   split: (group: ConflictGroup) => Promise<ClashResolution>;
@@ -59,9 +60,10 @@ export function useClashResolver(): {
     () => ({
       b2bSeparator: separator,
       timeZone,
+      nowMs,
       stageName: (stageId) => stages.find((s) => s.id === stageId)?.name ?? 'their stage',
     }),
-    [separator, timeZone, stages],
+    [separator, timeZone, nowMs, stages],
   );
 
   const apply = useCallback(
@@ -96,10 +98,7 @@ export function useClashResolver(): {
 
   const splitPlan = useCallback((group: ConflictGroup) => buildSplitPlan(group, ctx), [ctx]);
 
-  const plannedSplit = useCallback(
-    (group: ConflictGroup) => findSplitPlanLine(group, notes, separator)?.slice(SPLIT_PLAN_PREFIX.length) ?? null,
-    [notes, separator],
-  );
+  const plannedSplit = useCallback((group: ConflictGroup) => savedSplitPlan(group, notes, ctx), [notes, ctx]);
 
   const keep = useCallback(
     (group: ConflictGroup, keepSetId: string) => apply(planKeep(group, keepSetId, separator)),

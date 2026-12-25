@@ -294,6 +294,9 @@ export const LIVE_SHARE_COPY = {
   battery: 'Show my battery level',
   batteryHint: 'Helps your crew see why your dot went quiet. At 10% or less, your crew feed says so once.',
   cancel: 'Not now',
+  /** The one line while you share. `left` is a length of time: "40 min". */
+  runningStrip: (left: string) => `Sharing your spot, ${left} left`,
+  add15: 'Add 15 min',
   sharingTitle: "You're sharing your live location",
   sharingSub: (countdown: string, clock: string) => `Ends in ${countdown} · ${clock}`,
   pausedTitle: 'Sharing paused',
@@ -312,7 +315,7 @@ export const LIVE_SHARE_COPY = {
     'If you allow background location, it keeps going while your phone is locked. On the web it runs only while Festie is open.',
     'It stops at the time you pick. You can pause or stop it at any time.',
   ],
-  explainerOk: 'Got it',
+  explainerOk: 'Choose how long',
 } as const;
 
 export const LOW_POWER_COPY = {
@@ -467,6 +470,7 @@ export const ONBOARDING_COPY = {
   next: 'Next',
   skip: 'Skip',
   skipA11y: 'Skip intro',
+  step: (n: number, of: number) => `Step ${n} of ${of}`,
   festival: {
     title: 'Which festival?',
     description: 'Pick the one you are going to. You can switch later.',

@@ -45,14 +45,14 @@ describe('NowHero walk time', () => {
 
   it('turns the countdown amber when the walk is late', () => {
     renderHero({ minutes: 120, late: true, label: '120 min walk' });
-    expect(screen.getByText('in 1h 30m')).toHaveClass('text-accent-amber');
+    expect(screen.getByText('in 1 h 30 min')).toHaveClass('text-accent-amber');
     expect(screen.getByRole('button', { name: /, leave now\. Open details$/ })).toBeInTheDocument();
   });
 
   it('keeps the plain stage line without a walk', () => {
     renderHero();
     expect(screen.getByText('Head to Main')).toBeInTheDocument();
-    expect(screen.getByText('in 1h 30m')).not.toHaveClass('text-accent-amber');
+    expect(screen.getByText('in 1 h 30 min')).not.toHaveClass('text-accent-amber');
   });
 });
 

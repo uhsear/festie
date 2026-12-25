@@ -43,7 +43,7 @@ export const COPY = {
   find: { name: 'Find', action: 'Find your crew', icon: 'find' },
   homeBase: {
     name: 'Home Base', set: 'Set Home Base', edit: 'Edit Home Base',
-    hint: "Your crew's main meeting spot. Only the crew owner can change it.", icon: 'homeBase',
+    hint: "Your crew's main meeting point. Only the crew owner can change it.", icon: 'homeBase',
     planBLabel: 'Plan B (optional)', planBPlaceholder: 'Here at the top of each hour',
   },
   crewLock: {
@@ -271,13 +271,17 @@ export function leaveAtCopy(o: {
   const walk = o.walk === 'now' ? 'head over' : `walk about ${o.walk}`;
   return `Stay at ${o.stayName} until ${o.leaveAt}, ${walk}, catch the last ${o.catchFor} of ${o.thenName}.`;
 }
+/** The same plan once its leaving time has come. */
+export const leaveNowCopy = (catchFor: string, thenName: string): string =>
+  `Leave now and you catch the last ${catchFor} of ${thenName}.`;
 export const leaveAtHardCopy = (overlapMin: number): string =>
   `Only ${overlapMin} min of overlap leaves too little for both after the walk. Keep one.`;
 
 /** The two meeting-point kinds users choose from. Stored in the existing server enum. */
 export const MEETING_POINT_KINDS = [
   { type: 'during', label: 'Meet-up', icon: 'meetUp' },
-  { type: 'emergency', label: 'Emergency spot', icon: 'emergencySpot' },
+  // The same flag as a meet-up: a meeting point is a flag everywhere, and the words tell the two apart.
+  { type: 'emergency', label: 'Emergency spot', icon: 'meetUp' },
 ] as const satisfies readonly { type: string; label: string; icon: ConceptIconKey }[];
 
 /** Legacy types (pre-show, post-show, post-event, general) read as Meet-up. */

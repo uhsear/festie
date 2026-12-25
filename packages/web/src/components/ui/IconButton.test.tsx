@@ -55,6 +55,27 @@ describe('IconButton', () => {
     });
   });
 
+  it('is round and draws its sign at 20 px', () => {
+    render(<IconButton icon={icon} label="Edit" />);
+    expect(screen.getByRole('button')).toHaveClass('rounded-full', '[&_svg]:size-5');
+    expect(screen.getByRole('button')).not.toHaveAttribute('aria-pressed');
+  });
+
+  it('shows and says that it is on', () => {
+    render(<IconButton icon={icon} label="Grid" on />);
+    const btn = screen.getByRole('button');
+    expect(btn).toHaveAttribute('aria-pressed', 'true');
+    expect(btn).toHaveClass('bg-bg-chosen', 'text-text-chosen');
+    expect(btn.className).not.toContain('text-text-muted');
+  });
+
+  it('stands on a solid ground of 48 px over a map', () => {
+    render(<IconButton icon={icon} label="Zoom in" floating />);
+    const btn = screen.getByRole('button');
+    expect(btn).toHaveClass('min-h-12', 'min-w-12', 'bg-bg-card', 'border-border-edge', 'text-text-primary');
+    expect(btn.className).not.toContain('min-h-11');
+  });
+
   describe('sizes', () => {
     it('applies md size (44x44) by default', () => {
       render(<IconButton icon={icon} label="Action" />);

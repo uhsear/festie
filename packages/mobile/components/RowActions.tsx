@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ActionSheetIOS, Platform, ScrollView, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import AppPressable from './AppPressable';
 import SheetShell from './SheetShell';
+import Sign from './Sign';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 
 interface RowAction {
@@ -59,7 +59,7 @@ export default function RowActions({ name, actions, onSelect, disabled = false }
         accessibilityLabel={`More actions for ${name}`}
         accessibilityState={{ disabled, expanded: open }}
       >
-        <Ionicons name="ellipsis-horizontal" size={t.iconSize.md} color={t.colors.text.secondary} />
+        <Sign name="ellipsis-vertical" size={t.iconSize.md} color={t.colors.text.secondary} />
       </AppPressable>
       {Platform.OS !== 'ios' ? (
         <SheetShell visible={open} onClose={() => setOpen(false)} backdropLabel="Close">
@@ -96,7 +96,7 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
   title: { ...typeStyle('title'), color: t.colors.text.primary },
-  option: { minHeight: 48, justifyContent: 'center', paddingVertical: t.spacing[2] },
+  option: { minHeight: 56, justifyContent: 'center', paddingVertical: t.spacing[2] },
   optionLabel: { ...typeStyle('body'), color: t.colors.text.primary },
   optionDanger: { color: t.colors.text.danger },
 }));
