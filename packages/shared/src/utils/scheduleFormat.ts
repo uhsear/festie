@@ -84,7 +84,13 @@ function reconcileWeekdayLabel(label: string, d: Date | null): string {
   return d.toLocaleDateString('en-US', { weekday: label.length <= 3 ? 'short' : 'long' });
 }
 
-function computeDayChip(day: Pick<FestivalDay, 'date' | 'label'>): DayChip {
+/** The server's festival rows hold null where the app's days hold undefined. */
+interface DayName {
+  date?: string | null;
+  label?: string | null;
+}
+
+function computeDayChip(day: DayName): DayChip {
   const d = dayKeyDate(day.date);
   const shortDate = d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
   const long = d ? d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : null;
@@ -109,7 +115,7 @@ const dayChipCache = new Map<string, DayChip>();
  * Keyed by input rather than by a cached Intl formatter, so a changed device time
  * zone cannot leave a formatter from the old zone behind.
  */
-export function formatDayChip(day: Pick<FestivalDay, 'date' | 'label'>): DayChip {
+export function formatDayChip(day: DayName): DayChip {
   const key = `${day.date ?? ''}\u0000${day.label ?? ''}`;
   const hit = dayChipCache.get(key);
   if (hit) return hit;
@@ -117,6 +123,11 @@ export function formatDayChip(day: Pick<FestivalDay, 'date' | 'label'>): DayChip
   if (dayChipCache.size >= DAY_CHIP_CACHE_MAX) dayChipCache.clear();
   dayChipCache.set(key, chip);
   return chip;
+}
+
+/** The organizer's day label with a wrong weekday corrected from the date, as the day tabs show it; '' when there is none. */
+export function checkedDayLabel(day: DayName | null | undefined): string {
+  return day?.label ? formatDayChip(day).label : '';
 }
 
 /** 'Saturday, Nov 7', or the label alone when the day has no date. */

@@ -56,6 +56,9 @@ export default function ScheduleStatusLine({
       data-testid="schedule-status-line"
       className={cn(
         'ml-auto inline-flex h-6 shrink-0 items-center gap-2 whitespace-nowrap text-xs font-medium tabular-nums text-text-muted',
+        // With nothing to show, a phone takes it out of the row: Firefox wraps even an empty slot to a line of its own.
+        // It stays mounted, because a live region must exist before its text arrives.
+        !updated && !status && 'max-sm:absolute',
         className,
       )}
     >

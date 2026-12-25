@@ -326,4 +326,10 @@ describe('caughtDayLabel', () => {
     expect(caughtDayLabel({ label: null }, 2)).toBe('Day 3');
     expect(caughtDayLabel(undefined, 1)).toBe('Day 2');
   });
+
+  it('corrects a weekday label that contradicts the date, as the day tabs do', () => {
+    // 2026-12-24 is a Thursday.
+    expect(caughtDayLabel({ label: 'Friday', date: '2026-12-24' }, 0)).toBe('Thursday');
+    expect(caughtDayLabel({ label: 'Closing night', date: '2026-12-24' }, 0)).toBe('Closing night');
+  });
 });

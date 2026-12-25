@@ -22,7 +22,8 @@ export default function Radio({ label, description, className, disabled, ...inpu
         {...inputProps}
         type="radio"
         disabled={disabled}
-        className="mt-2.5 h-6 w-6 min-w-6 shrink-0 p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+        // The margin lines the control up with a first text line; a caller that centres its row needs none.
+        className="mt-2.5 [.items-center>&]:mt-0 h-6 w-6 min-w-6 shrink-0 p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
       />
       <span className="min-w-0 flex-1 self-center">
         {label}

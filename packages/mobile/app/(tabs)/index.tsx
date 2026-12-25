@@ -67,6 +67,7 @@ import {
   lineupReplacesEmptyState,
   lineupEntryName,
   splitDaySets,
+  tbaListTitle,
   timelineBounds,
   type ScheduleFilterReason,
 } from '@festie/shared/utils';
@@ -437,6 +438,9 @@ export default function TimelineScreen() {
   // The row stays while open so it can fold the sets away again; only the forced cases hide it.
   const earlierForced = restSets.length === 0 || searchQuery.trim() !== '';
   const showEarlier = earlierOpen || earlierForced;
+  // An act with no day is listed under every day. Once some acts have one, a "Day TBA" header sets the others apart.
+  const datedCards = useMemo(() => entryCards.filter((card) => noDays || !card.dayTba), [entryCards, noDays]);
+  const undatedCards = useMemo(() => entryCards.filter((card) => !noDays && card.dayTba), [entryCards, noDays]);
   const nextRows = useMemo<ListRow[]>(
     () => [
       ...(earlierSets.length > 0 && !earlierForced
@@ -458,10 +462,12 @@ export default function TimelineScreen() {
         ...g.sets.map((set) => ({ kind: 'set' as const, key: set.id, set })),
       ]),
       // On a names-only list the set-times card above already says this. That card goes once any set has a time.
-      ...(entryCards.length > 0 && (festivalHasTimedSets || filteredSets.length > 0)
+      ...(datedCards.length > 0 && (festivalHasTimedSets || filteredSets.length > 0)
         ? [{ kind: 'groupHeader' as const, key: 'group-lineup-tba', label: stages.length === 0 ? COPY.tba.time : COPY.tba.group }]
         : []),
-      ...entryCards.map((card) => ({ kind: 'entry' as const, key: card.set.id, entry: card.entry, set: card.set })),
+      ...datedCards.map((card) => ({ kind: 'entry' as const, key: card.set.id, entry: card.entry, set: card.set })),
+      ...(undatedCards.length > 0 ? [{ kind: 'groupHeader' as const, key: 'group-lineup-day-tba', label: COPY.tba.day }] : []),
+      ...undatedCards.map((card) => ({ kind: 'entry' as const, key: card.set.id, entry: card.entry, set: card.set })),
     ],
     [
       earlierSets.length,
@@ -474,7 +480,8 @@ export default function TimelineScreen() {
       currentFestival?.b2bSeparator,
       getStageColor,
       t.colors.text.muted,
-      entryCards,
+      datedCards,
+      undatedCards,
       festivalHasTimedSets,
     ],
   );
@@ -839,7 +846,13 @@ export default function TimelineScreen() {
       <EmptyState
         icon="musical-notes"
         illustration={dayTimesPending ? 'lineup' : undefined}
-        title={dayTimesPending ? COPY.grid.tbaTitle : COPY.grid.noSetsTitle}
+        title={
+          !dayTimesPending
+            ? COPY.grid.noSetsTitle
+            : timelessSets.some((s) => s.startTime)
+              ? tbaListTitle(timelessSets)
+              : COPY.grid.tbaTitle
+        }
         message={dayTimesPending ? COPY.grid.tbaBody : COPY.grid.noSetsBody}
         action={dayTimesPending ? { label: COPY.grid.openCards, onPress: () => setScheduleView('cards') } : showAnotherDayAction}
       />

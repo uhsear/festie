@@ -23,6 +23,7 @@ import { PRIORITY_LABEL, PRIORITY_LABELS } from '../packages/shared/src/constant
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import type { Priority } from '../packages/shared/src/types/domain';
+import { checkedDayLabel } from '../packages/shared/src/utils/scheduleFormat';
 import { brandCss, brandLinkHtml, pictureHtml, pictureStartCss } from '../lib/brand-html.js';
 import { ctaOutlineCss, designCss } from '../lib/design-css.js';
 import { dayHeadingDate, festivalEnded, setArtistName } from '../lib/festival-page.js';
@@ -165,7 +166,8 @@ export default function createShareRoutes(deps: RouteDeps) {
             (a.startTime ? festivalStartMinutes(a.startTime) : Number.MAX_SAFE_INTEGER) -
             (b.startTime ? festivalStartMinutes(b.startTime) : Number.MAX_SAFE_INTEGER),
         );
-      return { label: escapeHtml(day.label || `Day ${dayIndex + 1}`), date: escapeHtml(dayHeadingDate(day.date, day.label)), sets: daySets };
+      const label = checkedDayLabel(day);
+      return { label: escapeHtml(label || `Day ${dayIndex + 1}`), date: escapeHtml(dayHeadingDate(day.date, label)), sets: daySets };
     }).filter((day: any) => day.sets.length > 0);
   }
 

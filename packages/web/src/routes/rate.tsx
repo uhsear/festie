@@ -8,6 +8,7 @@ import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { WrapPlannedSet, WrapResponse } from '@festie/shared/types';
 import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
 import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
+import { caughtDayLabel } from '@festie/shared/utils/caught';
 import { Archive, Music } from 'lucide-react';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
@@ -259,8 +260,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   }
 
   const set = queue[index]!;
-  const day = set.dayIndex === null ? undefined : data.festival.days[set.dayIndex];
-  const dayLabel = set.dayIndex === null ? null : day?.label || `Day ${set.dayIndex + 1}`;
+  const dayLabel = set.dayIndex === null ? null : caughtDayLabel(data.festival.days[set.dayIndex], set.dayIndex);
   const meta = [set.stageName, dayLabel, set.startTime ? formatTime(set.startTime) : null].filter(Boolean).join(' · ');
 
   return (

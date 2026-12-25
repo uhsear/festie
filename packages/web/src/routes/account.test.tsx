@@ -237,12 +237,55 @@ describe('AccountPage', () => {
     const current = () => rail.querySelector('[aria-current]')?.textContent;
     const labels = Array.from(rail.querySelectorAll('a'), (a) => a.textContent);
     expect(observed.find((o) => o.target.id === 'account')?.options?.root).toBe(scroller);
+    // Below the top edge, which the section above still touches, and above the 16px where a jump lands.
+    expect(observed.find((o) => o.target.id === 'account')?.options?.rootMargin).toBe('-8px 0px -60% 0px');
     fireEvent.scroll(scroller);
     expect(current()).toBe(labels[0]);
     scroller.scrollTop = 1200;
     fireEvent.scroll(scroller);
     expect(current()).toBe(labels.at(-1));
     scroller.remove();
+  });
+
+  it('keeps the section you jumped to marked when the page ends too soon to bring it to the top, until you scroll', () => {
+    autoIntersect = false;
+    const scroller = document.body.appendChild(document.createElement('main'));
+    scroller.style.overflowY = 'auto';
+    // At the page bottom, where the last section is marked without a jump.
+    Object.defineProperties(scroller, { scrollHeight: { value: 2000 }, clientHeight: { value: 800 }, scrollTop: { value: 1200 } });
+    render(<AccountPage />, { container: scroller.appendChild(document.createElement('div')) });
+    const rail = screen.getByRole('navigation', { name: 'Account sections' });
+    const current = () => rail.querySelector('[aria-current]')?.textContent;
+    const help = within(rail).getByRole('link', { name: 'Help and legal' });
+    fireEvent.pointerDown(help);
+    fireEvent.click(help);
+    fireEvent.scroll(scroller);
+    expect(current()).toBe('Help and legal');
+    fireEvent.wheel(scroller);
+    fireEvent.scroll(scroller);
+    expect(current()).toBe('Danger zone');
+    scroller.remove();
+  });
+
+  it('holds a rail jump in place while sections above it load, until the user scrolls', () => {
+    vi.useFakeTimers();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      render(<AccountPage />);
+      const rail = screen.getByRole('navigation', { name: 'Account sections' });
+      fireEvent.click(within(rail).getByRole('link', { name: 'Help and legal' }));
+      scrollIntoView.mockClear();
+      vi.advanceTimersByTime(500);
+      expect(scrollIntoView.mock.calls.length).toBeGreaterThan(1);
+      expect(scrollIntoView.mock.instances[0]).toBe(document.getElementById('help'));
+      window.dispatchEvent(new Event('wheel'));
+      scrollIntoView.mockClear();
+      vi.advanceTimersByTime(500);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('closes the Jump to menu after a section is chosen', () => {

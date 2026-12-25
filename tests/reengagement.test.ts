@@ -723,6 +723,15 @@ describe('createReengagementTriggers.sendRatePrompt', () => {
     assert.equal(sends[0].title, 'How was Day 2 at Coachella?');
   });
 
+  it('names the day from its date when the weekday label is wrong', async () => {
+    const { triggers, sends } = build({
+      fest: { ...festival, days: [{ dayIndex: 0, label: 'Saturday', date: '2026-04-24' }] },
+      rows: [{ userId: 'u1', unrated: 1 }],
+    });
+    await triggers.sendRatePrompt('fest-1', AT_1030_AFTER_DAY0);
+    assert.equal(sends[0].title, 'How was Friday at Coachella?');
+  });
+
   it('cuts the title to 100 characters', async () => {
     const { triggers, sends } = build({
       fest: { ...festival, name: 'X'.repeat(150) },
@@ -923,6 +932,15 @@ describe('createReengagementTriggers.sendTimeRelease', () => {
     await triggers.sendTimeRelease('fest-1', KEY);
     assert.equal(sends[0].title, 'EDC: Friday and Saturday set times are out');
     assert.equal(sends[0].body, 'Gates open at noon.');
+  });
+
+  it('names a released day from its date when the weekday label is wrong, and by the date alone with no label', async () => {
+    const { triggers, sends } = build({
+      festival: { ...FEST, days: [{ date: '2027-02-05', label: 'Saturday' }, { date: '2027-02-06', label: '' }] },
+      releases: [{ date: '2027-02-05', note: null }, { date: '2027-02-06', note: null }],
+    });
+    await triggers.sendTimeRelease('fest-1', KEY);
+    assert.equal(sends[0].title, 'EDC: Friday and 2027-02-06 set times are out');
   });
 
   it('a draft, a festival that is gone and a key with no claimed rows send nothing and stamp nothing', async () => {
@@ -1315,7 +1333,7 @@ describe('re-engagement email recipient', () => {
     ['Coast: your Wrap is ready', '2000-01-01', (t) => t.sendWrapReady('fest-1')],
     ['Coast lineup is out', '2999-01-01', (t) => t.sendLineupDrop('fest-1')],
     ['Coast days are out', '2999-01-01', (t) => t.sendDaysOut('fest-1')],
-    ['Coast: Fri set times are out', '2999-01-01', (t) => t.sendTimeRelease('fest-1', 'times:fest-1:key')],
+    ['Coast: Fri set times are out', '2999-01-04', (t) => t.sendTimeRelease('fest-1', 'times:fest-1:key')],
     ['Goblins reformed for Coast', '2999-01-01', (t) =>
       t.sendCrewReformed({ newCrewId: 'c1', crewName: 'Goblins', festivalName: 'Coast', invitedUserIds: ['u1'], inviteUrl: 'https://festie.test/join/A' })],
   ];

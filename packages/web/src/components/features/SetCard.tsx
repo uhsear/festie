@@ -44,6 +44,8 @@ interface SetCardProps {
    * writes the act's interest mark, which becomes a real pick when a set covers the act.
    */
   entryId?: string;
+  /** The act has no announced day either, so the time line says so: the card is listed under every day. */
+  dayTba?: boolean;
 }
 
 const NO_PROFILES: ReturnType<typeof useFestivalStore.getState>['allProfiles'] = [];
@@ -68,7 +70,10 @@ function SetCard({
   clashMore = 0,
   b2bSeparator,
   entryId,
+  dayTba = false,
 }: SetCardProps) {
+  // Only this card says it, so it stays out of COPY, which loads with the first paint.
+  const noTime = dayTba ? 'Day and time TBA' : COPY.tba.time;
   const setPick = useMyPick(set.id);
   const interest = useInterest(entryId ?? '');
   const myPick = entryId ? interest.priority : setPick;
@@ -251,7 +256,7 @@ function SetCard({
             ? `${formatTime(set.startTime)} to ${formatTime(set.endTime)}`
             : set.startTime
               ? `starts at ${formatTime(set.startTime)}`
-              : COPY.tba.time
+              : noTime
         }${move ? `, ${move.a11y}` : ''}`}
         onClick={() => {
           tap();
@@ -307,7 +312,7 @@ function SetCard({
         <div
           className={cn('card-time', 'type-label font-semibold tabular-nums', 'text-text-secondary')}
         >
-          <span>{formatSetTimeRange(set) || COPY.tba.time}</span>
+          <span>{formatSetTimeRange(set) || noTime}</span>
           {isAfterMidnight(set, days) && (
             <span className="ml-2 text-[length:var(--font-size-12)] font-semibold uppercase tracking-wide text-text-muted">
               Late
@@ -519,7 +524,7 @@ function setCardPropsAreEqual(prev: Readonly<SetCardProps>, next: Readonly<SetCa
   if (prev.showPicks !== next.showPicks) return false;
   if (prev.picksLoading !== next.picksLoading) return false;
   if (prev.b2bSeparator !== next.b2bSeparator) return false;
-  if (prev.entryId !== next.entryId) return false;
+  if (prev.entryId !== next.entryId || prev.dayTba !== next.dayTba) return false;
 
   // friendProfiles — compare length + element identity
   const prevFriends = prev.friendProfiles ?? [];

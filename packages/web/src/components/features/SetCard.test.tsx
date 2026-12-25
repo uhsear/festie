@@ -829,6 +829,15 @@ describe('SetCard for an act with no set yet', () => {
     expect(screen.getByRole('button', { name: 'Must See: Nova' })).toBeInTheDocument();
   });
 
+  it('shows and speaks that the day is open too, and drops it once the act gets a day', () => {
+    const card = (dayTba: boolean) => <SetCard set={placeholder} entryId="lu-1" dayTba={dayTba} onTap={vi.fn()} stageName="Stage TBA" />;
+    const { rerender } = render(card(true));
+    expect(screen.getByText('Day and time TBA')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Nova.*, Day and time TBA$/ })).toBeInTheDocument();
+    rerender(card(false));
+    expect(screen.getByText('Time TBA')).toBeInTheDocument();
+  });
+
   it('writes the pick row to the act mark, and a second tap clears it with Undo', async () => {
     const { rerender } = render(<SetCard set={placeholder} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
     const user = userEvent.setup();

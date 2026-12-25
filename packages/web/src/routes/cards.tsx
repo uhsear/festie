@@ -193,7 +193,7 @@ function CardsViewInner() {
   // Acts with no set yet render as the same set card, with Stage TBA and Time TBA, in a last group.
   // The sub-header keeps its stage chips before any set exists, so a pressed one must filter.
   const entryCards = useUnscheduledCards(announced, { filtersNeedSets: false, query: searchQuery });
-  const entryBySetId = useMemo(() => new Map(entryCards.map((card) => [card.set.id, card.entry])), [entryCards]);
+  const cardBySetId = useMemo(() => new Map(entryCards.map((card) => [card.set.id, card])), [entryCards]);
   const groups = useMemo(() => {
     const setGroups = groupScheduleSets(visibleSets, groupBy, stages, currentFestival?.b2bSeparator);
     if (entryCards.length === 0) return setGroups;
@@ -442,7 +442,8 @@ function CardsViewInner() {
               {group.sets.map((set) => {
                 if ((mountRank.get(set.id) ?? 0) >= mountLimit) return null;
                 const idx = renderIndex.get(set.id) ?? 0;
-                const entry = entryBySetId.get(set.id);
+                const card = cardBySetId.get(set.id);
+                const entry = card?.entry;
                 const sc = entry ? 'var(--color-overlay-3)' : getStageColor(set.stageId);
                 // A festival with no stages has nothing to be "TBA" about, so the card drops the stage line.
                 const unknownStage = stages.length === 0 ? '' : COPY.tba.stage;
@@ -485,6 +486,7 @@ function CardsViewInner() {
                     <SetCard
                       set={set}
                       entryId={entry?.id}
+                      dayTba={card?.dayTba}
                       onTap={open ?? (() => setDetailSet(set))}
                       onPreview={entry ? undefined : () => handlePreview(set)}
                       showPicks={canPick}

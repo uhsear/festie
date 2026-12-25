@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { View, Text, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet, Priority, Stage, Festival } from '@festie/shared/types';
-import { artistDisplayName, groupUntimedByStage, setTimeRangeLabel, spokenSetTimeRange } from '@festie/shared/utils';
+import { artistDisplayName, formatSetTimeRange, groupUntimedByStage, spokenSetTimeRange, tbaListTitle } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { useOtherPicks } from '@festie/shared/hooks';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -27,7 +27,7 @@ export interface TBASectionProps {
   onOpenDetail: (set: FestivalSet) => void;
   /** Start expanded (e.g. when the day has no timed sets, so TBA is all there is). */
   defaultExpanded?: boolean;
-  /** The day has no timed sets: show the "times aren't out yet" heading above the stage groups. */
+  /** No set on the day has both times: a plain heading and the open list replace the collapsible header. */
   allTba?: boolean;
 }
 
@@ -58,7 +58,7 @@ function TBACard({
   const styles = useStyles();
   const others = useOtherPicks(set.id);
   const name = artistDisplayName(set, b2bSeparator);
-  const timeRange = setTimeRangeLabel(set);
+  const timeRange = formatSetTimeRange(set);
   const borderLeftColor = myPick ? priorityColor(t, myPick) : (stageColor ?? t.colors.border.default);
 
   return (
@@ -77,7 +77,7 @@ function TBACard({
         onPress={() => onOpenDetail(set)}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel={`${name}${stageName ? ' at ' + stageName : ''}, ${timeRange ? spokenSetTimeRange(set) : COPY.tba.time}`}
+        accessibilityLabel={`${name}${stageName ? ' at ' + stageName : ''}, ${spokenSetTimeRange(set) || COPY.tba.time}`}
         {...artistOpenActions(set, b2bSeparator)}
       >
         <ArtistName set={set} separator={b2bSeparator} textStyle={styles.cardArtist} numberOfLines={2} />
@@ -186,8 +186,10 @@ export default function TBASection({
   const toggle = useCallback(() => setExpanded((v) => !v), []);
 
   if (sets.length === 0) return null;
-  const sectionTitle = sets.every((s) => setTimeRangeLabel(s)) ? COPY.grid.tbaOrphanTitle : COPY.grid.tbaSectionTitle;
+  const sectionTitle = tbaListTitle(sets);
   const countLabel = COPY.schedule.setCount(sets.length);
+  // A set with a start and no end is in this list too, and its row shows the start.
+  const noTimes = allTba && !sets.some((s) => s.startTime);
 
   return (
     <View style={styles.section}>
@@ -209,11 +211,11 @@ export default function TBASection({
       {expanded || allTba ? (
         <>
           {allTba ? (
-            <>
-              <Text style={styles.allTbaTitle} accessibilityRole="header">{COPY.grid.tbaTitle}</Text>
-              <Text style={styles.allTbaBody}>{COPY.grid.tbaBody}</Text>
-            </>
+            <Text style={styles.allTbaTitle} accessibilityRole="header">
+              {noTimes ? COPY.grid.tbaTitle : sectionTitle}
+            </Text>
           ) : null}
+          {noTimes ? <Text style={styles.allTbaBody}>{COPY.grid.tbaBody}</Text> : null}
           {groups.map(({ stage, sets: groupSets }) => (
             <View key={stage?.id ?? 'unknown-stage'}>
               <View style={styles.groupHeader} accessibilityRole="header">

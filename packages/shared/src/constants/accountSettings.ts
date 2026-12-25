@@ -35,6 +35,8 @@ export const ACCOUNT_COPY = {
   emailAdd: 'Add email',
   vibrationHint: 'Buzz on taps, saves and clashes. SOS alerts always vibrate.',
   emailPending: (email: string) => `Waiting for you to confirm ${email}. Check that inbox.`,
+  emailPendingCancel: 'To cancel, enter your current email as the new one.',
+  emailCancelled: 'Email change cancelled.',
   verified: 'Verified',
   unverified: 'Unverified',
   emailAddPrompt: 'Add an email so you can reset your password.',

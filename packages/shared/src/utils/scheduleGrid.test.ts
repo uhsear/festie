@@ -114,6 +114,18 @@ describe('groupUntimedByStage', () => {
     const sets = ['Zed', 'Élan', 'Elan', 'alpha'].map((artist, i) => makeSet(String(i), { artist, stageId: 's1' }));
     expect(groupUntimedByStage(sets, stages)[0]!.sets.map((s) => s.artist)).toEqual(['alpha', 'Élan', 'Elan', 'Zed']);
   });
+  it('orders announced starts by time, after midnight late, then names, and puts sets with no time last', () => {
+    const rows: [string, string, string][] = [
+      ['Able', '', 's1'], ['Echo', '15:05', 's1'], ['Hotel', '22:50', 's1'], ['India', '16:25', 's1'],
+      ['Kilo', '00:30', 's1'], ['Zulu', '16:25', 's1'], ['Baker', '', 's1'],
+      ['Alpha', '21:00', 'gone'], ['Bravo', '18:00', 'gone'],
+    ];
+    const sets = rows.map(([artist, startTime, stageId], i) => makeSet(String(i), { artist, startTime, endTime: '', stageId }));
+    expect(groupUntimedByStage(sets, stages).map((g) => g.sets.map((s) => s.artist))).toEqual([
+      ['Echo', 'India', 'Zulu', 'Hotel', 'Kilo', 'Able', 'Baker'],
+      ['Bravo', 'Alpha'],
+    ]);
+  });
 });
 
 describe('gridNeighbour', () => {

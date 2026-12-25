@@ -140,6 +140,13 @@ describe('TBASection', () => {
     expect(screen.getByRole('button', { name: /9:00 PM to 10:30 PM/ })).toBeTruthy();
   });
 
+  it.each([true, false])('shows and speaks the start of a set with no end, and never says its time is missing (allTba %s)', (allTba) => {
+    renderTba([{ ...mk('a', 's1'), startTime: '20:00', endTime: '' } as FestivalSet], allTba);
+    expect(screen.getByText('8 PM')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'a at Main, 8:00 PM' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('End times not announced yet');
+  });
+
   it('lists the crew who picked a set with their photo or initials', () => {
     const { container } = render(
       <TBASection

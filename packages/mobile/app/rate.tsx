@@ -6,7 +6,7 @@ import { fetchWrap, isApiClientError, mapErrorToUserMessage, markCaught } from '
 import { COPY, WRAP_STATE_COPY, signInTo } from '@festie/shared/constants';
 import { useFestivalArchivedById } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
-import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
+import { caughtDayLabel, festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
 import type { WrapFestival, WrapPlannedSet } from '@festie/shared/types';
 import EmptyState from '../components/EmptyState';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
@@ -25,7 +25,7 @@ const LOAD_ERROR_FALLBACK = 'Something went wrong loading your sets.';
 type Loaded = { festival: WrapFestival; sets: WrapPlannedSet[] };
 
 function metaLine(set: WrapPlannedSet, festival: WrapFestival): string {
-  const day = set.dayIndex === null ? null : (festival.days[set.dayIndex]?.label ?? `Day ${set.dayIndex + 1}`);
+  const day = set.dayIndex === null ? null : caughtDayLabel(festival.days[set.dayIndex], set.dayIndex);
   return [set.stageName, day, set.startTime ? formatTime(set.startTime) : null].filter(Boolean).join(' · ');
 }
 

@@ -47,13 +47,13 @@ export default function AccountEmailSection({ hasPassword, divider, onFormShown 
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [doneText, setDoneText] = useState<string | null>(null);
   const passwordRef = useRef<TextInputInstance>(null);
 
   const current = user?.email ?? null;
 
   const toggle = () => {
-    if (!open) setSentTo(null);
+    if (!open) setDoneText(null);
     setEmail('');
     setPassword('');
     setError(null);
@@ -87,7 +87,8 @@ export default function AccountEmailSection({ hasPassword, divider, onFormShown 
       setEmail('');
       setPassword('');
       setOpen(false);
-      setSentTo(clean);
+      // validate() lets the current address through only while a change is pending, and then it cancels that change.
+      setDoneText(clean.toLowerCase() === current?.toLowerCase() ? ACCOUNT_COPY.emailCancelled : ACCOUNT_COPY.emailSent(clean));
       await useAuthStore.getState().checkSession();
     } catch (err) {
       haptics.warning();
@@ -124,16 +125,19 @@ export default function AccountEmailSection({ hasPassword, divider, onFormShown 
 
       {!current && !open ? <Text style={styles.prompt}>{ACCOUNT_COPY.emailAddPrompt}</Text> : null}
 
-      {sentTo && !open ? (
+      {doneText && !open ? (
         <View style={styles.notice}>
           <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.noticeIcon} accessible={false} importantForAccessibility="no" />
-          <LiveText kind="status" style={styles.noticeText}>{ACCOUNT_COPY.emailSent(sentTo)}</LiveText>
+          <LiveText kind="status" style={styles.noticeText}>{doneText}</LiveText>
         </View>
       ) : null}
 
-      {user?.pendingEmail && !sentTo && !open ? (
+      {user?.pendingEmail && !doneText && !open ? (
         <View style={styles.notice}>
-          <Text style={styles.rowHint}>{ACCOUNT_COPY.emailPending(user.pendingEmail)}</Text>
+          <Text style={styles.rowHint}>
+            {ACCOUNT_COPY.emailPending(user.pendingEmail)}
+            {current ? ` ${ACCOUNT_COPY.emailPendingCancel}` : ''}
+          </Text>
         </View>
       ) : null}
 

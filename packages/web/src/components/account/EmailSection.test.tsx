@@ -29,9 +29,10 @@ const mockWithReauth = vi.fn();
 vi.mock('@festie/shared/services/admin', () => ({
   withReauth: (run: () => Promise<unknown>, ask: unknown) => mockWithReauth(run, ask),
 }));
+let submitted = 'new@x.us';
 vi.mock('../layout/ChangeEmailModal', () => ({
   default: ({ onSubmit, needsPassword, pendingEmail }: { onSubmit: (e: string, p?: string) => Promise<void>; needsPassword: boolean; pendingEmail?: string | null }) => (
-    <button data-pending={pendingEmail} onClick={() => onSubmit('new@x.us', needsPassword ? 'pw' : undefined)}>submit-change</button>
+    <button data-pending={pendingEmail} onClick={() => onSubmit(submitted, needsPassword ? 'pw' : undefined)}>submit-change</button>
   ),
 }));
 
@@ -44,6 +45,7 @@ function setAuth(user: Record<string, unknown>) {
 beforeEach(() => {
   vi.clearAllMocks();
   useUIStore.setState({ verificationSent: null });
+  submitted = 'new@x.us';
   identities = { hasPassword: true, identities: [] };
   mockWithReauth.mockImplementation((run: () => Promise<unknown>) => run());
   mockChangeEmail.mockResolvedValue('Check it');
@@ -114,6 +116,17 @@ describe('EmailSection', () => {
     render(<EmailSection />);
     await userEvent.click(screen.getByRole('button', { name: ACCOUNT_COPY.emailChange }));
     expect(screen.getByText('submit-change')).toHaveAttribute('data-pending', 'new@x.us');
+  });
+
+  it('says how to cancel a pending change, and that sending the current address did', async () => {
+    submitted = 'A@x.us';
+    setAuth({ id: 'u1', email: 'a@x.us', emailVerified: true, pendingEmail: 'new@x.us' });
+    render(<EmailSection />);
+    expect(screen.getByText(ACCOUNT_COPY.emailPendingCancel)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: ACCOUNT_COPY.emailChange }));
+    await userEvent.click(screen.getByText('submit-change'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Email change cancelled.', 'success'));
+    expect(mockToast).toHaveBeenCalledTimes(1);
   });
 
   it('shows the pending address until it is confirmed', () => {

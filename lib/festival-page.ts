@@ -9,6 +9,7 @@
 
 import fs from 'node:fs';
 
+import { checkedDayLabel } from '../packages/shared/src/utils/scheduleFormat';
 import { shownSetName } from './artist-key.js';
 import { brandCss, brandLinkHtml, pictureHtml, pictureStartCss } from './brand-html.js';
 import { designCss } from './design-css.js';
@@ -89,9 +90,10 @@ export function buildFestivalPageDays(festival: any) {
       })
       .sort((a: any, b: any) => a.minutes - b.minutes)
       .map(({ minutes: _minutes, ...row }: any) => row);
+    const label = checkedDayLabel(day);
     return {
-      label: escapeHtml(day?.label || `Day ${dayIndex + 1}`),
-      date: escapeHtml(dayHeadingDate(day?.date, day?.label)),
+      label: escapeHtml(label || `Day ${dayIndex + 1}`),
+      date: escapeHtml(dayHeadingDate(day?.date, label)),
       sets,
     };
   });
