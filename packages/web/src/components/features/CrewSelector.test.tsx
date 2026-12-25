@@ -46,9 +46,9 @@ describe('CrewSelector', () => {
     expect(screen.getByText('Alpha Crew')).toBeInTheDocument();
   });
 
-  it('shows "Select Crew" when no crews match selectedCrewId', () => {
+  it('shows "Select crew" when no crews match selectedCrewId', () => {
     render(<CrewSelector {...defaultProps} crews={[]} selectedCrewId={undefined} />);
-    expect(screen.getByText('Select Crew')).toBeInTheDocument();
+    expect(screen.getByText('Select crew')).toBeInTheDocument();
   });
 
   it('starts collapsed (listbox not visible)', () => {

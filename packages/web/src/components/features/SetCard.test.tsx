@@ -831,12 +831,16 @@ describe('SetCard for an act with no set yet', () => {
 
   it('writes the pick row to the act mark, and a second tap clears it with Undo', async () => {
     const { rerender } = render(<SetCard set={placeholder} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
-    await userEvent.click(screen.getByRole('button', { name: 'Must See: Nova' }));
+    const user = userEvent.setup();
+    await user.hover(screen.getByRole('button', { name: 'Must See: Nova' }));
+    // A click right after the mouse reveals the trio saves nothing.
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await user.click(screen.getByRole('button', { name: 'Must See: Nova' }));
     expect(interestMock.setPriority).toHaveBeenLastCalledWith('must');
     interestMock.priority = 'must';
     rerender(<SetCard set={{ ...placeholder, updatedAt: 'x' }} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
     expect(screen.getByRole('button', { name: 'Must See: Nova' })).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(screen.getByRole('button', { name: 'Must See: Nova' }));
+    await user.click(screen.getByRole('button', { name: 'Must See: Nova' }));
     expect(clearInterestMock).toHaveBeenCalledWith('lu-1', 'Nova');
     expect(interestMock.setPriority).toHaveBeenCalledTimes(1);
   });

@@ -25,6 +25,8 @@ const ACTIVE_CLASS = {
 } as const;
 // A touch-first device cannot hover, so it expands the trio with a tap. A fine pointer reveals it in CSS.
 const TOUCH_FIRST = '(hover: none), (pointer: coarse)';
+// Hover puts Must where the resting chip was. A mouse click this soon after was aimed at the chip, so it picks nothing.
+const REVEAL_READ_MS = 300;
 
 /**
  * The clock of a pick that is not on the server yet. It sits on the control's corner, so it never changes the
@@ -70,7 +72,20 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
   const toggleRef = useRef<HTMLButtonElement>(null);
   const focusToggle = useRef(false);
   const pressedRect = useRef<DOMRect | null>(null);
+  const revealedAt = useRef<number | null>(null);
   const expanded = !touchFirst || open;
+
+  // The CSS reveals the trio when the mouse enters the card, not the control. Outside a card the trio is never hidden.
+  useEffect(() => {
+    const card = groupRef.current?.closest<HTMLElement>('.set-card');
+    if (touchFirst || !card) return;
+    const onEnter = (e: PointerEvent) => {
+      // Focus inside the card has already opened the trio.
+      revealedAt.current = e.pointerType === 'mouse' && !card.contains(document.activeElement) ? e.timeStamp : null;
+    };
+    card.addEventListener('pointerenter', onEnter);
+    return () => card.removeEventListener('pointerenter', onEnter);
+  }, [touchFirst, readOnly]);
 
   // Before the first paint of the chip, so it is never seen at rest before it sets off from the pressed button.
   useLayoutEffect(() => {
@@ -191,6 +206,10 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
               e.preventDefault();
               e.stopPropagation();
               if (disabled || saving) return;
+              const shownAt = revealedAt.current;
+              revealedAt.current = null;
+              // The chosen button was visible at rest, so it is never guarded. A key press has detail 0.
+              if (!active && e.detail > 0 && shownAt !== null && e.timeStamp - shownAt < REVEAL_READ_MS) return;
               select(p, active, e.currentTarget);
             }}
           >

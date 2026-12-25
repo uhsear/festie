@@ -51,14 +51,14 @@ describe('ChangeEmailModal', () => {
     render(<ChangeEmailModal currentEmail="old@example.com" needsPassword={false} onClose={onClose} onSubmit={onSubmit} />);
     expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('New email'), 'new@example.com');
-    await user.click(screen.getByRole('button', { name: 'Send Verification Link' }));
+    await user.click(screen.getByRole('button', { name: 'Send verification link' }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('new@example.com', undefined));
   });
 
   it('disables submit until both fields are filled', async () => {
     const user = userEvent.setup();
     renderModal();
-    const submit = screen.getByRole('button', { name: 'Send Verification Link' });
+    const submit = screen.getByRole('button', { name: 'Send verification link' });
     expect(submit).toBeDisabled();
     await user.type(screen.getByLabelText('New email'), 'new@example.com');
     expect(submit).toBeDisabled();
@@ -70,7 +70,7 @@ describe('ChangeEmailModal', () => {
     const user = userEvent.setup();
     renderModal();
     await fillForm(user, '  new@example.com  ');
-    await user.click(screen.getByRole('button', { name: 'Send Verification Link' }));
+    await user.click(screen.getByRole('button', { name: 'Send verification link' }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('new@example.com', 'hunter2hunter2'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -100,7 +100,7 @@ describe('ChangeEmailModal', () => {
     );
     renderModal();
     await fillForm(user);
-    await user.click(screen.getByRole('button', { name: 'Send Verification Link' }));
+    await user.click(screen.getByRole('button', { name: 'Send verification link' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect password');
   });
 
@@ -111,10 +111,10 @@ describe('ChangeEmailModal', () => {
     );
     renderModal();
     await fillForm(user);
-    await user.click(screen.getByRole('button', { name: 'Send Verification Link' }));
+    await user.click(screen.getByRole('button', { name: 'Send verification link' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many tries. Wait 30 seconds and try again.');
     // Still open and retryable — the modal never closes itself on failure.
-    expect(screen.getByRole('button', { name: 'Send Verification Link' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Send verification link' })).toBeEnabled();
   });
 
   it('closes on Cancel', async () => {

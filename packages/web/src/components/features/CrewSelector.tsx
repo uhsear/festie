@@ -147,7 +147,7 @@ export default function CrewSelector({
       >
         <span className="min-w-0 text-left">
           <span className="sr-only">Select crew: </span>
-          <span className="block truncate text-xl font-display font-bold">{selectedCrew?.name || 'Select Crew'}</span>
+          <span className="block truncate text-xl font-display font-bold">{selectedCrew?.name || 'Select crew'}</span>
           {(selectedFestival || memberCount !== undefined) && (
             <span className="block truncate text-sm font-normal text-text-secondary">
               {[
