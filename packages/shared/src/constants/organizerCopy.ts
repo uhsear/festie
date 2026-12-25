@@ -1,3 +1,13 @@
+/** The one word for each state of a festival, for admins and organizers on web and mobile. "Live" is only for location sharing. */
+export const FESTIVAL_STATE_WORDS = {
+  draft: 'Draft',
+  review: 'Waiting for review',
+  changes: 'Changes requested',
+  upcoming: 'Published',
+  ongoing: 'Happening now',
+  past: 'Finished',
+} as const;
+
 // The words of the organizer screens on mobile (the /manage mirror). Web reads only the QR code
 // and poster words, the unnamed-set and removed-set names, and the Edit and View buttons.
 export const ORGANIZER_COPY = {

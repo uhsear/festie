@@ -25,9 +25,10 @@ export const ANNOUNCEMENT_COPY = {
     'festival-mode': 'Now & Next',
     crew: 'Crew',
   } satisfies Record<AnnouncementScreen, string>,
-  whenNow: 'Send now',
-  whenLater: 'Send at a set time',
-  submitNow: (n: number) => `Send to ${people(n)}`,
+  whenNow: 'Now',
+  whenLater: 'At a set time',
+  // The audience line above the form and the question after the press say how many people it reaches.
+  submitNow: (_people: number) => 'Post now',
   submitLater: 'Schedule',
   confirmSend: {
     title: 'Send this announcement?',

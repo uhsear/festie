@@ -1,3 +1,4 @@
+import { FESTIVAL_STATE_WORDS } from '../constants/organizerCopy';
 import { festivalStartMinutes, startsAfterMidnight } from './setStatus';
 import { timeAgo } from './timeAgo';
 import { formatTime, localDateWithYear, pluralize } from './format';
@@ -598,7 +599,7 @@ export function festivalStatusLine(
     const ago = now - ms < 86_400_000 ? timeAgo(ms + (Date.now() - now)) : localDateWithYear(f.updatedAt!, new Date(now));
     edited = f.updatedByUsername ? `Edited ${ago} by ${f.updatedByUsername}` : `Edited ${ago}`;
   }
-  return { state: published ? 'published' : 'draft', chip: published ? 'Published' : 'Draft', edited };
+  return { state: published ? 'published' : 'draft', chip: published ? FESTIVAL_STATE_WORDS.upcoming : FESTIVAL_STATE_WORDS.draft, edited };
 }
 
 /** The limit of a soft delete, for every delete dialog. The 90 days are in retention_cleanup() (migrations). */

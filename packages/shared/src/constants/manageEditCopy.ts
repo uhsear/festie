@@ -2,7 +2,7 @@
 export const MANAGE_EDIT_COPY = {
   noAccessTitle: 'No access to this festival',
   noAccessMessage: 'Only members of the organization that owns this festival can open it.',
-  identityLockedHint: 'Ask Festie to change the name or location of a live festival.',
+  identityLockedHint: 'Ask Festie to change the name or location of a published festival.',
   contactFestie: 'Contact Festie',
   contactFestieNoMail: 'No mail app is set up. Write to support@festie.us.',
   viewerNote: 'You can look at this festival but not change it.',
@@ -27,7 +27,7 @@ export const MANAGE_EDIT_COPY = {
     `Attendees already picked these sets. An owner of ${orgName} must confirm the removal.`,
   toolsTitle: 'Tools',
   announcements: 'Announcements',
-  announcementsLockedOwner: 'Announcements unlock once the festival is live and your organization is active.',
+  announcementsLockedOwner: 'Announcements unlock once the festival is published and your organization is active.',
   announcementsLockedMember: 'Only an owner of your organization can send announcements.',
   alertConfirmTitle: 'Tell people about this change?',
   alertConfirmLabel: 'Save and tell them',

@@ -233,7 +233,7 @@ export function pluralize(count: number, one: string, many = `${one}s`): string 
 }
 
 
-/** An ISO timestamp as month and day ("Feb 5") in the device zone and locale; '' for an invalid date. `shortDate` in timeReleases.ts is UTC and day-first. */
+/** An ISO timestamp as month and day ("Feb 5") in the device zone and locale; '' for an invalid date. `shortDate` in timeReleases.ts reads UTC, for festival days. */
 export function localShortDate(iso: string): string {
   const ms = Date.parse(iso);
   return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });

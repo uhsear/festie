@@ -120,6 +120,6 @@ export function dashboardStatRows(stats: DashboardStats): Array<{
     { key: 'users', label: 'Users', hint: 'Accounts that are not deleted', value: stats.users, target: 'users' },
     { key: 'festivals', label: 'Festivals', hint: 'Festivals that are not deleted', value: stats.festivals, target: 'festivals' },
     { key: 'profiles', label: 'Festival plans', hint: "One person's plan for one festival", value: stats.profiles, target: 'analytics' },
-    { key: 'picks', label: 'Total picks', hint: 'Sets added to plans', value: stats.picks, target: 'analytics' },
+    { key: 'picks', label: 'Picks', hint: 'Sets added to plans', value: stats.picks, target: 'analytics' },
   ];
 }

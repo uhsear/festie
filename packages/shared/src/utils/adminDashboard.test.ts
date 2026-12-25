@@ -130,7 +130,7 @@ describe('dashboardStatRows', () => {
       ['users', 'Users', 11, 'users'],
       ['festivals', 'Festivals', 3, 'festivals'],
       ['profiles', 'Festival plans', 20, 'analytics'],
-      ['picks', 'Total picks', 400, 'analytics'],
+      ['picks', 'Picks', 400, 'analytics'],
     ]);
     expect(rows[2]!.hint).toBe("One person's plan for one festival");
   });
