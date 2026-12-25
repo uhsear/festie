@@ -71,7 +71,7 @@ function Chip({
       aria-busy={busy || undefined}
       className={cn(
         PILL,
-        'min-h-11 shrink-0 hover:text-text-primary disabled:opacity-60 disabled:cursor-not-allowed',
+        'min-h-11 max-w-full shrink-0 hover:text-text-primary disabled:opacity-60 disabled:cursor-not-allowed',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
       )}
     >

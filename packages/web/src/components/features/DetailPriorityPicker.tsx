@@ -34,7 +34,7 @@ const activeStyles: Record<Priority, string> = {
 };
 
 const baseButtonClass =
-  'relative flex-1 py-3 min-h-[44px] rounded-DEFAULT text-center bg-bg-card border-2 border-border cursor-pointer transition-[background-color,border-color,scale,box-shadow,color] duration-(--duration-med) ease-(--ease-standard) text-text-primary touch-manipulation appearance-none overflow-hidden press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
+  'relative flex-1 min-w-fit py-3 min-h-[44px] rounded-DEFAULT text-center bg-bg-card border-2 border-border cursor-pointer transition-[background-color,border-color,scale,box-shadow,color] duration-(--duration-med) ease-(--ease-standard) text-text-primary touch-manipulation appearance-none overflow-hidden press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
 
 export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPriorityClick }: Props) {
   const { sync, retry } = usePickSync(setId);
@@ -59,7 +59,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
     <span id={titleId} className="sr-only">
       Your pick
     </span>
-    <div role="group" aria-labelledby={titleId} className="flex gap-4">
+    <div role="group" aria-labelledby={titleId} className="flex flex-wrap gap-4">
       {priorityOptions.map(({ value: p, label, short }) => {
         const active = myPick === p;
         const isThisBusy = priorityBusy === p;

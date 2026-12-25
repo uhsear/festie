@@ -324,7 +324,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
         Set details, schedule, and crew info for {artistDisplayName(set, b2bSeparator)}
       </RadixDialog.Description>
       <IconButton
-        className={overlayButtonClass + ' right-[calc(max(1rem,env(safe-area-inset-right))+52px)]'}
+        className={overlayButtonClass + ' right-[calc(max(1rem,env(safe-area-inset-right))+3.25rem)]'}
         label="Share this set"
         icon={<Share2 className="w-5 h-5" aria-hidden="true" />}
         onClick={handleShare}

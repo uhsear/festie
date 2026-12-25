@@ -6,6 +6,7 @@ import createAdminStatusRoutes from '../routes/admin-status.js';
 import { renderStatusPage } from '../lib/helpers/status-template.js';
 import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { colors } from '../packages/shared/src/tokens/colors';
+import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 
 test('GET /admin/status sends a nonce CSP that matches the inline style', async () => {
   const deps: any = {
@@ -45,4 +46,8 @@ test('status page uses status tokens, not hand-written hex', () => {
   assert.doesNotMatch(html, /4ade80|facc15|ef4444|0f0f0f|Courier/i);
   assert.match(html, new RegExp(`--ds-ok: ${colors.status.verified}`));
   assert.match(html, new RegExp(`--ds-warn: ${colors.status.warning}`));
+  // A theme chosen in the app beats the system scheme for the status colours too.
+  for (const [theme, c] of [['stage', colors], ['daylight', colorsDaylight]] as const) {
+    assert.ok(html.includes(`:root[data-theme="${theme}"] { --ds-ok: ${c.status.verified}; --ds-warn: ${c.status.warning}; }`), theme);
+  }
 });

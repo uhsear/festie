@@ -103,16 +103,18 @@ const TimelineStaticLayer = React.memo(function TimelineStaticLayerImpl({
             // Decorative: each set's button name already carries its times.
             aria-hidden="true"
             className={cn(
-              'sticky left-0 z-5',
-              // 52px gutter on a phone: px-2.5 leaves only 31px of text room, too tight for "21:00".
-              'px-1 py-1 sm:px-2.5',
+              'sticky left-0',
+              // 52px gutter on a phone: 10px a side leaves only 31px of text room, too tight for "21:00".
+              // Fixed px on wide screens: a rem padding doubles with large text and pushes the hour off the left edge.
+              'px-1 py-1 sm:px-[10px]',
               'text-[length:var(--font-size-12)] font-semibold text-[var(--color-text-muted)]',
               'bg-[var(--color-bg-primary)]',
               'border-r border-r-[var(--color-border)]',
               'flex items-start justify-end whitespace-nowrap',
               'tabular-nums [font-feature-settings:"tnum"_1]',
               'tracking-[0.01em]',
-              mm === 0 && '[scroll-snap-align:start_none]',
+              // Large text is taller than a row: the hour paints over the empty cell below it, and on a phone it sits tighter.
+              mm === 0 ? 'z-5 max-[18rem]:leading-none [scroll-snap-align:start_none]' : 'z-4',
             )}
             style={{
               gridRow: i + 2,
@@ -281,9 +283,9 @@ export default function TimelineGrid({
       aria-label={COPY.grid.gridLabel}
       data-day={selectedDay}
       style={{
-        // The rem floors widen the columns with large text, so a short name does not break inside a word. The phone floor is
-        // the 320px column at the default font size, so two stages still fit there.
-        gridTemplateColumns: `${gutterW}px repeat(${visibleStages.length}, ${
+        // The rem floors widen the columns with large text, so a short name does not break inside a word and an hour label
+        // is not cut. The phone floor is the 320px column at the default font size, so two stages still fit there.
+        gridTemplateColumns: `max(${gutterW}px, 2.75rem) repeat(${visibleStages.length}, ${
           compact ? `max(${twoUpColumnWidth(vpW, gutterW)}px, 8.375rem)` : 'minmax(8.75rem, 1fr)'
         })`,
         gridTemplateRows: `auto repeat(${timeBounds.totalSlots}, ${rowHeight}px)`,

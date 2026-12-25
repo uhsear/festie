@@ -260,7 +260,7 @@ function CompareViewInner() {
             Not there {formatDayChip(days[selectedDay]).label}: {memberSummary(notThere.map((c) => c.name))}
           </p>
         )}
-        <div role="group" aria-label="Sort by" className="mb-2 flex items-center gap-2">
+        <div role="group" aria-label="Sort by" className="mb-2 flex flex-wrap items-center gap-2">
           <span className="text-sm text-text-secondary" aria-hidden="true">
             Sort by
           </span>

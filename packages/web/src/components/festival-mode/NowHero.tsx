@@ -243,11 +243,12 @@ export default function NowHero({
               <span className="break-words">Head to {stage}{walk ? ` · ${walk.label}` : ''}</span>
             </span>
           )}
-          <span className="flex items-baseline gap-2">
+          <span className="flex flex-wrap items-baseline gap-2">
             <span
               data-testid="fm-lead-countdown"
               className={cn(
-                'type-display-xl tabular-nums leading-none',
+                // Below 12rem (large text on a narrow phone) the 48px role is wider than the card.
+                'type-display-xl max-[12rem]:text-[length:var(--font-size-32)] tabular-nums leading-none',
                 imminent || walk?.late ? 'text-accent-amber font-bold' : 'text-accent-aqua',
               )}
             >

@@ -29,6 +29,14 @@ describe('share page design', () => {
     assert.equal(colors.priority.want, colors.accent.aqua, 'Want is aqua');
   });
 
+  test('a theme chosen in the app beats the system scheme for the priority colours too', () => {
+    const chosen = (theme: string) => sharePriorityCss.split(`:root[data-theme="${theme}"] {`)[1]?.split('}')[0] ?? '';
+    for (const key of ['must', 'want', 'maybe'] as const) {
+      assert.ok(chosen('stage').includes(`--pr-${key}: ${colors.priority[key]};`), `stage ${key}`);
+      assert.ok(chosen('daylight').includes(`--pr-${key}: ${colorsDaylight.priority[key]};`), `daylight ${key}`);
+    }
+  });
+
   test('a pick shows its priority through the token variable, not a literal colour', () => {
     assert.ok(page.includes('color: var(--pr-want)'));
     assert.ok(!/ffaa00|#888|d6154f|ff5c85/i.test(page));

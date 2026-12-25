@@ -7,9 +7,13 @@ import { brandCss, brandLinkHtml } from '../brand-html.js';
 import { designCss } from '../design-css.js';
 import { pageHead } from './public-page.js';
 
-// design-css has no status variables, so the page maps ok and warning to the status tokens itself.
-const statusVarsCss = `:root { --ds-ok: ${colors.status.verified}; --ds-warn: ${colors.status.warning}; }
-@media (prefers-color-scheme: light) { :root { --ds-ok: ${colorsDaylight.status.verified}; --ds-warn: ${colorsDaylight.status.warning}; } }`;
+const statusVars = (c: typeof colors | typeof colorsDaylight) => `--ds-ok: ${c.status.verified}; --ds-warn: ${c.status.warning};`;
+
+// design-css has no status variables, so the page maps ok and warning to the status tokens itself, in the same four scheme blocks.
+const statusVarsCss = `:root { ${statusVars(colors)} }
+@media (prefers-color-scheme: light) { :root { ${statusVars(colorsDaylight)} } }
+:root[data-theme="stage"] { ${statusVars(colors)} }
+:root[data-theme="daylight"] { ${statusVars(colorsDaylight)} }`;
 
 /**
  * Renders the admin status HTML dashboard page.
