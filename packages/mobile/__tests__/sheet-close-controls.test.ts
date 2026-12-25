@@ -42,6 +42,10 @@ describe('sheet close controls', () => {
     expect(src).toContain('Math.min(300, width - 2 * t.spacing[5] - 2 * t.spacing[4])');
   });
 
+  it('has the invite code spoken sign by sign', () => {
+    expect(read('components/InviteQRSheet.tsx')).toContain("accessibilityLabel={`Invite code ${[...code].join(' ')}`}");
+  });
+
   it('marks the chosen report reason with a radio icon', () => {
     const src = read('components/crew/MemberSafetySheet.tsx');
     expect(src).toContain("name={reason === r ? 'radio-button-on' : 'radio-button-off'}");

@@ -17,9 +17,10 @@ const CODE_GROUP = 3;
 export default function InviteQRDialog({ open, onOpenChange, crewName, code }: InviteQRDialogProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={`Scan to join ${crewName}`}>
-      {/* Dark on white in every theme so cameras lock on in dark mode. */}
+      {/* Dark on white in every theme so cameras lock on in dark mode. A camera needs the whole code at once: 8rem is the
+          room of the title and the padding, so the code fits in a low window too. */}
       <div
-        className="shrink-0 overflow-hidden rounded bg-white"
+        className="mx-auto w-full max-w-[min(400px,calc(100dvh-8rem))] shrink-0 overflow-hidden rounded bg-white"
         data-testid="invite-qr-code"
         role="img"
         aria-label={`QR code to join ${crewName}`}

@@ -74,6 +74,15 @@ describe('ActionRow as a bar', () => {
 });
 
 describe('YesNo', () => {
+  it('fills the act red when it destroys something, else in the main colour, and never Cancel', () => {
+    const { rerender } = render(<YesNo no={{ label: 'Cancel' }} yes={{ label: 'Leave' }} danger />);
+    expect(screen.getByRole('button', { name: 'Leave' })).toHaveClass('bg-accent-coral-strong');
+    expect(screen.getByRole('button', { name: 'Cancel' })).not.toHaveClass('bg-accent-coral-strong');
+    rerender(<YesNo no={{ label: 'Cancel' }} yes={{ label: 'Leave' }} />);
+    expect(screen.getByRole('button', { name: 'Leave' })).toHaveClass('bg-accent-aqua');
+    expect(screen.getByRole('button', { name: 'Leave' })).not.toHaveClass('bg-accent-coral-strong');
+  });
+
   it('has Cancel first and the act second, in equal halves', () => {
     render(<YesNo no={{ label: 'Cancel' }} yes={{ label: 'Leave crew' }} danger />);
     expect(names()).toEqual(['Cancel', 'Leave crew']);

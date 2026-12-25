@@ -75,9 +75,12 @@ export default function Dialog({
             if (card && opener?.width) card.style.transformOrigin = `calc(50% + ${opener.x + (opener.width - innerWidth) / 2}px) calc(50% + ${opener.y + (opener.height - innerHeight) / 2}px)`;
             returnFocus.onOpenAutoFocus();
             const first = card?.querySelector<HTMLElement>('[data-autofocus]') ?? (question && card?.lastElementChild?.querySelector('button'));
-            if (!first) return;
+            if (!card || !first) return;
             e.preventDefault();
-            first.focus({ preventScroll: first.tagName === 'BUTTON' });
+            const button = first.tagName === 'BUTTON';
+            // On a phone held sideways the row starts below the edge. The card then takes the focus, where it is seen.
+            const unseen = button && first.getBoundingClientRect().bottom > card.getBoundingClientRect().bottom;
+            (unseen ? card : first).focus({ preventScroll: button });
           }}
           {...(description ? {} : { 'aria-describedby': undefined })}
           className={cn(

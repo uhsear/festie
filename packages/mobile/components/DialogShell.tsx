@@ -69,9 +69,10 @@ function DialogWindow({ visible, onClose, cardStyle, keyboardAvoiding = true, sc
   );
 }
 
-function Answers({ buttons }: { buttons: AskButton[] }) {
+function Answers({ question }: { question: Question }) {
   const styles = useStyles();
-  const act = (b: AskButton) => ({ label: b.label, onPress: () => answer(b.onPress) });
+  const { buttons } = question;
+  const act = (b: AskButton) => ({ label: b.label, onPress: () => answer(question, b.onPress) });
   const [no, yes] = buttons;
   if (buttons.length === 2 && no && yes) return <YesNo no={act(no)} yes={act(yes)} danger={yes.kind === 'danger'} />;
   return (
@@ -100,7 +101,7 @@ export function AskHost() {
     <DialogWindow
       visible={question !== null}
       onClose={() => {
-        if (question?.onDismiss) answer(question.onDismiss);
+        if (question?.onDismiss) answer(question, question.onDismiss);
       }}
       cardStyle={styles.question}
     >
@@ -108,7 +109,7 @@ export function AskHost() {
         <SheetTitle>{shown.title}</SheetTitle>
         {shown.message ? <Text style={styles.message}>{shown.message}</Text> : null}
       </ScrollView>
-      <Answers buttons={shown.buttons} />
+      <Answers question={shown} />
     </DialogWindow>
   );
 }

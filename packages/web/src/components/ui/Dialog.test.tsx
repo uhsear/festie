@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, onTestFinished, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Dialog from './Dialog';
@@ -152,6 +152,17 @@ describe('Dialog', () => {
     unmount();
     renderDialog();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
+  });
+
+  it('focuses the card of a question when Cancel starts below its edge, so the focus is never out of view', async () => {
+    const box = vi.spyOn(HTMLButtonElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 353, 100, 66));
+    onTestFinished(() => box.mockRestore());
+    render(
+      <Dialog question open onOpenChange={vi.fn()} title="Send SOS?" footer={<button type="button">Cancel</button>}>
+        <textarea aria-label="Message" />
+      </Dialog>,
+    );
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
   });
 
   it('focuses Cancel in a question, so an unmarked field does not open the keyboard over the last row', async () => {
