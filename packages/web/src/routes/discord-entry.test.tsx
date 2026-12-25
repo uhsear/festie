@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useAuthStore } from '@festie/shared';
+import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { ApiClientError } from '@festie/shared/services/api';
 import { renderWithQueryClient } from '../test-utils';
 
@@ -182,7 +183,7 @@ describe('/discord/link', () => {
     mockIdentities.mockReturnValue({ data: { hasPassword: true, identities: [] } });
     mockStartLink.mockRejectedValueOnce(new ApiClientError('', 400, 'X'));
     renderWithQueryClient(<DiscordLinkPage />);
-    expect(await screen.findByRole('heading', { level: 1, name: "Discord sign-in didn't finish" })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: DISCORD_COPY.failedTitle })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Try again in a moment.');
     expect(screen.getByRole('link', { name: 'Not now' })).toHaveAttribute('href', '/account');
     mockStartLink.mockResolvedValue(false);

@@ -40,6 +40,7 @@ const setEnabled = vi.fn();
 vi.mock('../hooks/useDiscordSharing', () => ({ useDiscordSharing: () => ({ setEnabled, saving: false, query: {} }) }));
 
 import LoginDiscordPage from './login-discord';
+import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { ApiClientError } from '@festie/shared/services/api';
 
 const CODE = 'c'.repeat(43);
@@ -137,7 +138,7 @@ describe('/login/discord', () => {
     redeemDiscord.mockRejectedValue(new ApiClientError('Nope', 400, 'X'));
     const first = visit({ code: CODE });
     expect(await screen.findByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/discord/signin');
-    expect(screen.getByRole('heading', { level: 1, name: "Discord sign-in didn't finish" })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: DISCORD_COPY.failedTitle })).toBeInTheDocument();
     first.unmount();
     signedIn = true;
     redeemDiscordCode.mockRejectedValue(new ApiClientError('Nope', 409, 'X'));

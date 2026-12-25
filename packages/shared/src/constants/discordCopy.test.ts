@@ -31,8 +31,9 @@ describe('one list of words for web and mobile', () => {
   });
 
   it('the title and line of a page say the sentence of the toast', () => {
-    expect(DISCORD_COPY.signInFailed.startsWith(`${DISCORD_COPY.failedTitle}. `)).toBe(true);
-    expect(`${PROVIDER_COPY.loadFailedTitle}. ${PROVIDER_COPY.loadFailedLine}`).toBe(PROVIDER_COPY.loadFailed);
+    const plain = (title: string) => title.replace('sign-\u2060in', 'sign-in');
+    expect(DISCORD_COPY.signInFailed.startsWith(`${plain(DISCORD_COPY.failedTitle)}. `)).toBe(true);
+    expect(`${plain(PROVIDER_COPY.loadFailedTitle)}. ${PROVIDER_COPY.loadFailedLine}`).toBe(PROVIDER_COPY.loadFailed);
   });
 });
 

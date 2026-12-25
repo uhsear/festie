@@ -29,7 +29,8 @@ export const DISCORD_COPY = {
   shareSaveFailed: "Couldn't save that. Try again.",
   connecting: 'Taking you to Discord…',
   signingIn: 'Signing you in with Discord…',
-  failedTitle: "Discord sign-in didn't finish",
+  /** U+2060 keeps "sign-in" on one line of a large title. */
+  failedTitle: "Discord sign-\u2060in didn't finish",
   /** The line under failedTitle when nobody knows the reason. */
   failedLine: 'Try again in a moment.',
   /** The same failure as one line, for a toast. */
