@@ -431,6 +431,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `mountMap` | `packages/shared/src/map/mapPage.ts` | The festival map in one element, the same for the web and the phone's WebView: marks, names, friends, SOS, zones, camera, taps, missing streets. The caller passes MapLibre. Import it by its own path, only from lazy map code. | `packages/shared/src/map/mapPage.test.ts` |
 | `MapDock / MapHeader` | `packages/mobile/components/map/MapDock.tsx, MapHeader.tsx` | The phone's map dock (tiles, one line, card, crew, list) and its header, drawn from a `buildMapDock` model. The owner keeps the view and handles each `DockAction`. | `packages/mobile/__tests__/map-dock.test.tsx` |
 | `buildMapPageHtml / mapPageScript / readMapPageMessage` | `packages/mobile/lib/mapDocument.ts, webviewBridge.ts` | The phone's document around `mountMap`, one typed call into it, and the check of each message from it. After a change to the page run `node packages/mobile/scripts/vendor-map-page.mjs`. | `packages/mobile/lib/mapPageHost.ts` |
+| `MapDock` | `packages/web/src/components/crew/crew-map/MapDock.tsx` | The dock or side panel of the web map: draws a `buildMapDock` model and hands every tap to `onAct`. Its rows, tiles and handle are in `components/ui/DockParts.tsx`. Load it only with the map. | `packages/web/src/components/crew/crew-map/MapDock.stories.tsx` |
 
 ## Add a backend integration test
 
