@@ -21,7 +21,7 @@ import {
   SCHEDULE_GROUP_BYS,
   setTimesPending,
 } from '@festie/shared/utils';
-import { getStageBadgeStyle } from '../ui/StageBadge';
+import { getStageBadgeStyle } from '../../lib/stageBadgeStyle';
 import { useAnswerFirst } from '../../hooks/useAnswerFirst';
 import { useGlide } from '../../hooks/useGlide';
 import { useHaptics } from '../../hooks/useHaptics';

@@ -1,7 +1,10 @@
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import SectionLabel from '../features/SectionLabel';
+import { Card } from './Card';
 import ClashNote from './ClashNote';
+import QuietFact from './QuietFact';
 import Row from './Row';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -64,6 +67,51 @@ describe('Row', () => {
     expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-current', 'true');
     expect(screen.getByText('Not sent yet')).toBeInTheDocument();
     expect(screen.getByText('Leave')).toHaveClass('text-text-danger');
+  });
+
+  it('has a red rail for a person who needs help, and for nobody else', () => {
+    const rail = (row: ReactElement) => render(row).container.querySelector('[style*="--color-accent-coral-strong"]');
+    expect(rail(<Row name="Ana" second="Needs help" help />)).not.toBeNull();
+    expect(rail(<Row name="Ben" />)).toBeNull();
+  });
+
+  it('keeps the place of the SOS button free on a phone page', () => {
+    const row = (el: ReactElement) => render(el).container.firstElementChild!;
+    expect(row(<Row name="Ana" sosSpace />)).toHaveClass('max-lg:pr-[76px]');
+    expect(row(<Row name="Ana" />)).not.toHaveClass('max-lg:pr-[76px]');
+  });
+
+  it('reaches the edges of a card of rows, which cuts it at its corners', () => {
+    const { container } = render(
+      <Card rows>
+        <Row name="Ana" />
+      </Card>,
+    );
+    const card = container.firstElementChild as HTMLElement;
+    expect(card).toHaveClass('overflow-hidden', 'px-4');
+    expect(card.style.getPropertyValue('--row-bleed')).toBe('1rem');
+    expect((card.firstElementChild as HTMLElement).style.marginInline).toContain('var(--row-bleed');
+  });
+});
+
+describe('QuietFact', () => {
+  it('says "about" only for an estimate', () => {
+    render(
+      <>
+        <QuietFact about>6 min walk</QuietFact>
+        <QuietFact>12 people</QuietFact>
+      </>,
+    );
+    expect(screen.getByText('about 6 min walk')).toBeInTheDocument();
+    expect(screen.getByText('12 people')).toBeInTheDocument();
+  });
+});
+
+describe('SectionLabel', () => {
+  it('puts its button beside the heading, not in its name', () => {
+    render(<SectionLabel action={<button>See all</button>}>Your crew</SectionLabel>);
+    expect(screen.getByRole('heading', { level: 3, name: 'Your crew' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'See all' }).closest('h3')).toBeNull();
   });
 });
 

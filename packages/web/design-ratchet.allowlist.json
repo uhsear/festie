@@ -1383,7 +1383,7 @@
     {
       "file": "src/components/features/PickConflicts.tsx",
       "rule": "radius",
-      "max": 3,
+      "max": 2,
       "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
@@ -1889,18 +1889,6 @@
       "rule": "radius",
       "max": 1,
       "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
-      "file": "src/components/ui/StageBadge.tsx",
-      "rule": "hex",
-      "max": 1,
-      "reason": "Contrast maths: pure black is where darkening a stage colour ends."
-    },
-    {
-      "file": "src/components/ui/StageBadge.tsx",
-      "rule": "rgb",
-      "max": 1,
-      "reason": "Text shadow alpha on a stage-colour fill."
     },
     {
       "file": "src/components/wrap/PosterPreview.tsx",
