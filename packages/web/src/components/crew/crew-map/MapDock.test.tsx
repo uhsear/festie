@@ -93,6 +93,15 @@ describe('at rest', () => {
     expect(title('Maya Cruz')).toHaveFocus();
   });
 
+  it('gives only an SOS the red bar', () => {
+    show({ sos: [dockSos('maya', 'Maya Cruz')] });
+    const rail = () => document.querySelector<HTMLElement>('[data-dock-key="line"] > span')!.style.backgroundColor;
+    expect(rail()).toBe('var(--color-accent-coral-strong)');
+    change({ sos: [] });
+    expect(button(/^Next for you/)).toBeInTheDocument();
+    expect(rail()).toBe('rgb(0, 232, 208)');
+  });
+
   it('is one slim line over the tiles on the smallest screen, with the reason beside a bare "Try again"', () => {
     const dock = show({ screen: SMALL, ...NO_FIX, location: 'unavailable', asked: true });
     expect(names(dock)[1]).toBe(`${LINE_COPY.tryAgain} ${LINE_COPY.noFix}`);
@@ -136,10 +145,21 @@ describe('a card', () => {
   it('asks for the location in place of Guide me while there is none', () => {
     show({ ...NO_FIX, view: { kind: 'near', key: 'water' } });
     expect(title('2 water spots on the map')).toBeInTheDocument();
+    button(CARD_COPY.turnOn).focus();
     fireEvent.click(button(CARD_COPY.turnOn));
     expect(onAct).toHaveBeenLastCalledWith({ do: 'locate' });
+    onAct.mockClear();
     change({ location: 'locating' });
-    expect(button(CARD_COPY.finding)).toBeDisabled();
+    // Not `disabled`: a browser takes the focus from a disabled button.
+    const finding = button(CARD_COPY.finding);
+    expect(finding).toHaveAttribute('aria-disabled', 'true');
+    expect(finding).toBeEnabled();
+    expect(finding).toHaveFocus();
+    fireEvent.click(finding);
+    expect(onAct).not.toHaveBeenCalled();
+    change({ fix: mapDockInput().fix, location: 'on' });
+    expect(button(CARD_COPY.guide)).toHaveFocus();
+    expect(button(CARD_COPY.guide)).not.toHaveAttribute('aria-disabled');
   });
 
   it('gives a guest no meeting point, and an archived festival no Guide me', () => {
@@ -191,10 +211,16 @@ describe('a card', () => {
     show({ view: { kind: 'friend', id: 'maya' } });
     const nudge = button(new RegExp(`^${FIND_FRIEND_COPY.nudge}`));
     expect(nudge).toHaveTextContent(FIND_FRIEND_COPY.nudgeHint('Maya Cruz'));
+    nudge.focus();
     fireEvent.click(nudge);
     fireEvent.click(nudge);
+    expect(nudge).toHaveAttribute('aria-disabled', 'true');
     await waitFor(() => expect(nudge).toHaveTextContent(FIND_FRIEND_COPY.nudgeSent('Maya Cruz')));
-    expect(nudge).toBeDisabled();
+    expect(nudge).toHaveAttribute('aria-disabled', 'true');
+    // Not `disabled`: a browser takes the focus from a disabled button.
+    expect(nudge).toBeEnabled();
+    expect(nudge).toHaveFocus();
+    fireEvent.click(nudge);
     expect(nudgeCrewMember.mock.calls).toEqual([['c1', 'maya']]);
     expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain(FIND_FRIEND_COPY.nudgeSent('Maya Cruz'));
     expect(onAct).not.toHaveBeenCalled();
@@ -219,6 +245,13 @@ describe('the crew view', () => {
     expect(screen.getByText('40 min left')).toBeInTheDocument();
     fireEvent.click(button(LIVE_SHARE_COPY.stopA11y));
     expect(onAct).toHaveBeenLastCalledWith({ do: 'stop-sharing' });
+  });
+
+  it('draws a dashed face for an old position only', () => {
+    show({ view: { kind: 'crew' } });
+    const dashed = (name: RegExp) => button(name).querySelector('.border-dashed');
+    expect(dashed(/Finn Moss/)).toHaveTextContent('FM');
+    expect(dashed(/Maya Cruz/)).toBeNull();
   });
 });
 
@@ -276,6 +309,51 @@ describe('focus', () => {
     expect(title('Main Stage')).toHaveFocus();
     fireEvent.click(button('Close'));
     expect(onFocusMark).toHaveBeenCalledWith('stage:main');
+  });
+
+  it('goes back to the mark, not to a line that was pressed before and opened nothing', () => {
+    show({ picks: {}, meetingPoints: [], mapSaved: false, save: { bytes: 38e6 } });
+    fireEvent.click(button(new RegExp(LINE_COPY.saveTitle)));
+    expect(onAct).toHaveBeenLastCalledWith({ do: 'save-map' });
+    open({ kind: 'stage', id: 'main' });
+    fireEvent.click(button('Close'));
+    expect(onFocusMark).toHaveBeenCalledWith('stage:main');
+  });
+
+  it('goes to the title when the button that has it goes away', () => {
+    const share = { expiresAt: new Date(DOCK_NOW + 40 * 60_000).toISOString(), paused: false };
+    show({ view: { kind: 'crew' }, share });
+    const stop = button(LIVE_SHARE_COPY.stopA11y);
+    stop.focus();
+    fireEvent.click(stop);
+    change({ share: null });
+    expect(stop).not.toBeInTheDocument();
+    expect(title(CREW_COPY.title)).toHaveFocus();
+  });
+
+  it('stays in the list when the friend that has it stops sharing', () => {
+    const dock = show({ view: { kind: 'list' } });
+    const row = button(/Maya Cruz/);
+    row.focus();
+    change({ peers: [dockPeer('jo', 'Jo Park', 195, 155)] });
+    expect(row).not.toBeInTheDocument();
+    expect(dock).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('is not taken from the page when a button of the dock goes away', () => {
+    const share = { expiresAt: new Date(DOCK_NOW + 40 * 60_000).toISOString(), paused: false };
+    show({ view: { kind: 'crew' }, share });
+    const mark = button('A mark on the map');
+    button(LIVE_SHARE_COPY.stopA11y).focus();
+    mark.focus();
+    change({ share: null });
+    expect(mark).toHaveFocus();
+    // Nor from the bare page, after a tap beside every control.
+    change({ share });
+    button(LIVE_SHARE_COPY.stopA11y).focus();
+    act(() => button(LIVE_SHARE_COPY.stopA11y).blur());
+    change({ share: null });
+    expect(document.body).toHaveFocus();
   });
 
   it('stays where it is while live data comes in', () => {

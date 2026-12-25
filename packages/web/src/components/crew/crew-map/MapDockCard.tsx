@@ -56,7 +56,9 @@ function LastRowButton({ button, main, press }: { button: DockButton; main?: boo
       size="lg"
       style={style}
       icon={act ? ICONS[act.do] : undefined}
-      disabled={!act}
+      // Not `disabled`, which takes the focus away while the phone looks for a position.
+      isLoading={!act}
+      loadingLabel={label}
       onClick={act ? () => press(act, 'last-row') : undefined}
     >
       {label}
