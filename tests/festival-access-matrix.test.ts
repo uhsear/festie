@@ -752,7 +752,7 @@ describe('festival access: organization cells', { skip }, () => {
     await o.reauth(server, users.ownerA.token);
     const live = await o.as(server, users.ownerA.token).delete(`${MANAGE}/f-a-live`);
     assert.equal(live.status, 403);
-    assert.match(live.body.error.message, /live/);
+    assert.match(live.body.error.message, /published festival/);
     const hard = await o.as(server, users.ownerA.token).delete(`${MANAGE}/f-a?hard=true`);
     assert.equal(hard.status, 403);
     assert.match(hard.body.error.message, /permanently/);
