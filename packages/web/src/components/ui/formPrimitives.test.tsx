@@ -13,6 +13,7 @@ describe('Radio', () => {
     render(<Radio name="g" label="Stage" description="Dark look" checked={false} onChange={onChange} />);
     const radio = screen.getByRole('radio', { name: /Stage/ });
     expect(radio.className).toContain('h-6');
+    expect(radio).toHaveClass('[.items-center>&]:mt-0');
     await userEvent.click(screen.getByText('Stage'));
     expect(onChange).toHaveBeenCalledTimes(1);
   });

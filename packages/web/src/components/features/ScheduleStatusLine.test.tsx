@@ -121,6 +121,21 @@ describe('ScheduleStatusLine', () => {
     expect(screen.getByTestId('schedule-status-line')).toHaveClass('h-6');
   });
 
+  it('takes no place in a phone row while it has nothing to show, with its live region still mounted', () => {
+    mockStatus = null;
+    mockCachedAt = Date.now();
+    const idle = render(<ScheduleStatusLine showFreshness={false} />);
+    expect(screen.getByTestId('schedule-status-line')).toHaveClass('max-sm:absolute');
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    idle.unmount();
+    const fresh = render(<ScheduleStatusLine showFreshness />);
+    expect(screen.getByTestId('schedule-status-line')).not.toHaveClass('max-sm:absolute');
+    fresh.unmount();
+    mockStatus = { kind: 'saving', label: 'Saving…' };
+    render(<ScheduleStatusLine showFreshness={false} />);
+    expect(screen.getByTestId('schedule-status-line')).not.toHaveClass('max-sm:absolute');
+  });
+
   describe('hidden tab', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => {
