@@ -7,7 +7,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { GuidePlace } from '@festie/shared/utils/guideTargets';
 import { FESTIE_ICONS } from '@festie/shared/brand';
 import { amenityGlyph, amenityIconPath, getInitials, normalizeIdentityName, shadeForDaylight } from '@festie/shared/utils';
@@ -66,8 +66,11 @@ function Letters({ text, y = 0, size, color }: { text: string; y?: number; size:
   );
 }
 
-/** The disc of the target with its middle at 0, 0. `lost`: empty and dashed, because nobody is there any more. */
-function Mark({ mark, r, lost = false }: { mark: GuideMark; r: number; lost?: boolean }) {
+/**
+ * The disc of the target with its middle at 0, 0. `lost`: empty and dashed, because nobody is there any more. `plain`:
+ * only the disc, without the rings that make it the target.
+ */
+function Mark({ mark, r, lost = false, plain = false }: { mark: GuideMark; r: number; lost?: boolean; plain?: boolean }) {
   const t = useTokens();
   const { kind } = mark;
   const fill = markFill(mark, t);
@@ -86,11 +89,11 @@ function Mark({ mark, r, lost = false }: { mark: GuideMark; r: number; lost?: bo
   const scale = (r * icon.size) / 24;
   return (
     <>
-      {lost ? null : shape(r + 6, { fill: guideColors(t, kind === 'sos').tint })}
-      {lost ? null : shape(r + 3, { fill: t.colors.bg.primary })}
+      {lost || plain ? null : shape(r + 6, { fill: guideColors(t, kind === 'sos').tint })}
+      {lost || plain ? null : shape(r + 3, { fill: t.colors.bg.primary })}
       {shape(r, {
         fill: lost ? t.colors.bg.primary : fill,
-        stroke: lost ? t.colors.text.secondary : edge,
+        stroke: lost ? t.colors.text.secondary : plain ? undefined : edge,
         strokeWidth: 2,
         strokeDasharray: lost ? [4, 3] : undefined,
       })}
@@ -108,6 +111,15 @@ function Mark({ mark, r, lost = false }: { mark: GuideMark; r: number; lost?: bo
         </G>
       )}
     </>
+  );
+}
+
+/** The same disc in a list, `size` wide. */
+export function GuideDisc({ mark, size }: { mark: GuideMark; size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`} accessible={false} importantForAccessibility="no">
+      <Mark mark={mark} r={size / 2} plain />
+    </Svg>
   );
 }
 

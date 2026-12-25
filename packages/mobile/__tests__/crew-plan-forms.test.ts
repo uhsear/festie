@@ -131,7 +131,7 @@ describe('list row actions', () => {
 
   it('keeps compass and directions on a meeting point row, stacked on a narrow screen or at large text', () => {
     const src = read('components/CrewMeetingPoints.tsx');
-    expect(src).toContain('name="compass-outline"');
+    expect(src).toContain('<Sign name="arrow-up"');
     expect(src).toContain('name="navigate-outline"');
     expect(src).toContain('const stackActions = useLargeText() || width < 400;');
     // Half of a wide screen is narrow too, so a list in a column goes by the column.
