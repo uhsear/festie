@@ -374,14 +374,14 @@ describe('Header', () => {
     });
   });
 
-  it('hides the Install App button until a prompt is captured', () => {
+  it('hides the Install app button until a prompt is captured', () => {
     render(<Header />);
     // No beforeinstallprompt has fired (Firefox/Safari/jsdom): button no-ops, so
     // it must not render.
     expect(screen.queryByTestId('install-app-btn')).not.toBeInTheDocument();
   });
 
-  it('reveals the Install App button after beforeinstallprompt fires', () => {
+  it('reveals the Install app button after beforeinstallprompt fires', () => {
     render(<Header />);
     const evt = new Event('beforeinstallprompt');
     Object.assign(evt, { prompt: vi.fn(), userChoice: Promise.resolve({ outcome: 'accepted' }) });
@@ -389,9 +389,10 @@ describe('Header', () => {
       window.dispatchEvent(evt);
     });
     expect(screen.getByTestId('install-app-btn')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Install app for Festie' })).toHaveTextContent('Install app');
   });
 
-  describe('Install App click', () => {
+  describe('Install app click', () => {
     function capturePrompt(prompt: () => Promise<void>, outcome: 'accepted' | 'dismissed') {
       const evt = new Event('beforeinstallprompt');
       Object.assign(evt, { prompt, userChoice: Promise.resolve({ outcome }) });

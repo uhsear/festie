@@ -120,19 +120,19 @@ export default function Header() {
           <div
             className={cn(
               'flex gap-4 items-center',
-              /* hidden on mobile (<768px) — Install App */
+              /* hidden on mobile (<768px) — Install app */
               'max-md:!hidden',
             )}
           >
-            {/* Install App button — only rendered when a captured install prompt
+            {/* Install app button — only rendered when a captured install prompt
                 is available; hidden on Firefox/Safari and after install where it
                 would silently no-op. */}
             {installAvailable && (
             <Button
               variant="utility"
               type="button"
-              aria-label="Install App for Festie"
-              title="Install App for Festie"
+              aria-label="Install app for Festie"
+              title="Install app for Festie"
               data-testid="install-app-btn"
               icon={
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -147,7 +147,7 @@ export default function Header() {
               }}
             >
               {/* Icon only from lg to xl, where the tabs and SOS share the row. */}
-              <span className="lg:max-xl:hidden">Install App</span>
+              <span className="lg:max-xl:hidden">Install app</span>
             </Button>
             )}
           </div>

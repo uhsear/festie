@@ -57,7 +57,7 @@ export const Secondary: Story = {
 
 export const Utility: Story = {
   args: {
-    children: 'Install App',
+    children: 'Install app',
     variant: 'utility',
     icon: <Download className="w-4 h-4" />,
   },

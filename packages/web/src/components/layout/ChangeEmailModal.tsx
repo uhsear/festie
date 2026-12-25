@@ -83,7 +83,7 @@ export default function ChangeEmailModal({ currentEmail, pendingEmail, needsPass
           )}
           <div className="flex flex-col gap-[var(--space-3)]">
             <Button variant="primary" size="sm" type="submit" disabled={busy || !email || (needsPassword && !password)}>
-              {busy ? 'Sending…' : 'Send Verification Link'}
+              {busy ? 'Sending…' : 'Send verification link'}
             </Button>
             <Button variant="ghost" size="sm" type="button" onClick={onClose} disabled={busy}>
               Cancel
