@@ -301,11 +301,16 @@ export function hereWords(f: Pick<GuideFacts, 'kind' | 'name' | 'targetAgeMs' | 
   return { title: 'You’re here', body: f.name };
 }
 
-export function nearWords(f: Pick<GuideFacts, 'kind' | 'name' | 'errorM' | 'units' | 'targetDriftMs'>): { title: string; body: string } {
+/** `errorM` is the one that stepArrival() got, so it has no drift in it. This adds what the person can have walked. */
+export function nearWords(
+  f: Pick<GuideFacts, 'kind' | 'name' | 'errorM' | 'units' | 'targetAccuracyM' | 'targetDriftMs'>,
+): { title: string; body: string } {
   const look = isPerson(f.kind) ? 'Look up and call out.' : 'Look around.';
-  // A person can have left an old spot. Only the spot is in the circle then.
-  const what = (f.targetDriftMs ?? 0) > LIVE_LOCATION.FRESH_MS ? `The last known spot of ${f.name}` : f.name;
-  return { title: CLOSE, body: `${what} is somewhere in this circle, within ${within(f.errorM, f.units)}. ${look}` };
+  const driftMs = f.targetDriftMs ?? 0;
+  // A person can have left an old spot. Only the spot is in the circle then, and a spot does not walk.
+  const old = driftMs > LIVE_LOCATION.FRESH_MS;
+  const errorM = old ? f.errorM : Math.hypot(errorParts(f.errorM, f.targetAccuracyM).ownM, positionErrorM(0, 0, f.targetAccuracyM, driftMs));
+  return { title: CLOSE, body: `${old ? `The last known spot of ${f.name}` : f.name} is somewhere in this circle, within ${within(errorM, f.units)}. ${look}` };
 }
 
 /* ---------- the voice ---------- */

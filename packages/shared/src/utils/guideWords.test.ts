@@ -402,7 +402,23 @@ describe('the panel', () => {
     const near = (kind: GuideKind, targetDriftMs?: number) => nearWords({ kind, name: 'Theo', errorM: 30, units: 'metric', targetDriftMs }).body;
     expect(near('sos', 3_540_000)).toBe('The last known spot of Theo is somewhere in this circle, within 30 m. Look up and call out.');
     expect(near('peer', 30_001)).toContain('The last known spot of Theo');
-    expect([near('peer', 30_000), near('sos')]).toEqual(Array(2).fill('Theo is somewhere in this circle, within 30 m. Look up and call out.'));
+    expect(near('sos')).toBe('Theo is somewhere in this circle, within 30 m. Look up and call out.');
+    expect(near('peer', 30_000)).toContain('Theo is somewhere in this circle');
+  });
+  it('grows the circle by what the person can have walked, until it names only the spot', () => {
+    // The review case: their accuracy 10 m, your GPS 12 m, 1.25 m each second.
+    const errorM = positionErrorM(12, 0, 10);
+    const metres = (targetDriftMs?: number, kind: GuideKind = 'sos', targetAccuracyM: number | null = 10) =>
+      Number(/within ([\d,]+) m/.exec(nearWords({ kind, name: 'Theo', errorM, units: 'metric', targetAccuracyM, targetDriftMs }).body)![1]);
+    expect([metres(), metres(0), metres(15_000), metres(30_000)]).toEqual([20, 20, 30, 50]);
+    expect(metres(30_000, 'peer')).toBe(50);
+    // From 30 s on the words name the spot, and a spot does not walk.
+    expect(metres(30_001)).toBe(20);
+    // The same number as the arrow uses, so the panel and a drawn circle agree.
+    for (const ms of [0, 5_000, 15_000, 30_000]) {
+      const body = (m: number, targetDriftMs?: number) => nearWords({ kind: 'sos', name: 'Theo', errorM: m, units: 'metric', targetAccuracyM: 10, targetDriftMs }).body;
+      expect(body(errorM, ms)).toBe(body(positionErrorM(12, 0, 10, ms)));
+    }
   });
   it('has the words for each arrival and for the circle', () => {
     expect(nearWords({ kind: 'amenity', name: 'Water', errorM: 30, units: 'imperial' })).toEqual({ title: 'You’re close', body: 'Water is somewhere in this circle, within 100 ft. Look around.' });
