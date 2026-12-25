@@ -276,15 +276,15 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   // The row above owns the spacing, so the label and its badge share one centre line.
-  // The padding makes it as tall as the 44 pt button beside it (16 + 28): VoiceOver reads the higher frame first.
+  // The padding makes it as tall as the 44 pt button beside it (21 + 24): VoiceOver reads the higher frame first.
   sectionLabelFlush: {
     marginTop: 0,
     marginBottom: 0,
-    paddingVertical: 14,
+    paddingVertical: 12,
   },
   // Takes that padding back where the label stands without a button.
   sectionLabelAlone: {
-    marginVertical: -14,
+    marginVertical: -12,
   },
   // "All packed" affordance — a calm aqua confirmation pill (not coral; this is
   // a positive done-state, not an alarm) shown when nothing is left to claim.
