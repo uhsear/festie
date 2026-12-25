@@ -4,6 +4,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { LEAVE_COPY } from '@festie/shared/constants/leaveCopy';
 import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
 import { nameAfterBy } from '@festie/shared/constants/manageTeamCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
@@ -107,6 +108,7 @@ const RULES = [
 const NOT_MAPPED = '-1';
 const FIELD_LABEL: Record<string, string> = {
   artist: 'Artist',
+  displayName: 'Display name',
   day: 'Day',
   date: 'Date (YYYY-MM-DD)',
   stage: 'Stage',
@@ -258,15 +260,17 @@ export default function LineupImportScreen() {
   }, [allowed, orgLoaded, loadSide]);
 
   // Leaving mid-import drops the pasted text, the mapping and the preview, so ask first. Android Back steps
-  // back through the screen's own steps before it leaves; the header back and the iOS swipe reach beforeRemove.
+  // back through the screen's own steps before it leaves; the header back reaches beforeRemove. The iOS swipe
+  // is off meanwhile (gestureEnabled below), because the system takes the screen away before the question.
   // beforeRemove is a documented React Navigation event that expo-router's useNavigation types leave out.
   const navigation = useNavigation() as unknown as LeaveGuardNavigation;
   const allowLeave = useRef(false);
   const blockedAction = useRef<unknown>(null);
+  const hasWork = step !== 'result' && importText.trim().length > 0;
   const hasWorkRef = useRef(false);
   useEffect(() => {
-    hasWorkRef.current = step === 'map' || step === 'preview' || (step === 'source' && importText.trim().length > 0);
-  }, [step, importText]);
+    hasWorkRef.current = hasWork;
+  }, [hasWork]);
   useEffect(
     () =>
       navigation.addListener('beforeRemove', (e) => {
@@ -492,7 +496,8 @@ export default function LineupImportScreen() {
         const file = new File(Paths.cache, `${safeName}-${suffix}-${new Date().toISOString().slice(0, 10)}.csv`);
         const csv = await makeCsv();
         file.create({ overwrite: true });
-        file.write(csv);
+        // U+FEFF marks UTF-8. Without it Excel reads another encoding and "Björk" comes back damaged.
+        file.write(`\uFEFF${csv}`);
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text' });
         } else {
@@ -1221,9 +1226,10 @@ export default function LineupImportScreen() {
 
       <ConfirmDialog
         visible={discardVisible}
-        title="Discard this import?"
-        message="Leaving now drops the pasted data, the column match and the preview."
-        confirmLabel="Discard"
+        title={LEAVE_COPY.title}
+        message={LEAVE_COPY.body({ name: festivalName })}
+        cancelLabel={LEAVE_COPY.stay}
+        confirmLabel={LEAVE_COPY.discard}
         destructive
         onConfirm={discardAndLeave}
         onCancel={() => {
@@ -1232,7 +1238,7 @@ export default function LineupImportScreen() {
         }}
       />
 
-      <Stack.Screen options={{ headerShown: true, title: festivalName ? `Import: ${festivalName}` : 'Import lineup' }} />
+      <Stack.Screen options={{ headerShown: true, title: festivalName ? `Import: ${festivalName}` : 'Import lineup', gestureEnabled: !hasWork }} />
     </View>
   );
 }

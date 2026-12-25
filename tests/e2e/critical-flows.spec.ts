@@ -263,4 +263,29 @@ test.describe('critical flows', () => {
     await expect(page.locator('[data-testid="set-card"][data-artist="Zeta Wave"]')).toBeVisible();
     await expect(page.locator('[data-testid="set-card"][data-artist="Omicron"]')).toBeVisible();
   });
+
+  test('an Excel CSV keeps its accents and US dates, and leaving the import asks first', async ({ app, page }) => {
+    await loginAdminUi(page, app);
+    await page.goto(`${app.baseUrl}/admin?tab=festivals&festival=fest-1&view=import`);
+
+    // latin1 writes one byte for each letter, as the plain CSV of Excel does.
+    const csv = 'artist,stage,date,start,end\nBjörk Test,Main Stage,6/5/2026,3:00:00 PM,4:00:00 PM\n';
+    await page.getByLabel('Lineup file').setInputFiles({ name: 'lineup.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'latin1') });
+    await expect(page.getByRole('dialog', { name: 'Are these names right?' })).toContainText('Björk Test');
+    await page.getByRole('button', { name: 'Yes, use them' }).click();
+    await page.getByRole('button', { name: 'Next: match columns' }).click();
+    await page.getByRole('button', { name: 'Check rows' }).click();
+    const row = page.getByRole('row').filter({ hasText: 'Björk Test' });
+    await expect(row).toContainText('15:00');
+    await expect(row).toContainText('Friday');
+    await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
+
+    const question = page.getByRole('dialog', { name: 'Discard changes?' });
+    await page.getByRole('tab', { name: 'Details' }).click();
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(row).toBeVisible();
+    await page.getByRole('tab', { name: 'Details' }).click();
+    await question.getByRole('button', { name: 'Discard' }).click();
+    await expect(page.getByLabel('Festival Name')).toBeVisible();
+  });
 });

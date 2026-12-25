@@ -50,6 +50,17 @@ describe('lineup import for organizers (scope manage)', () => {
     expect(screen).toMatch(/if \(result\?\.importId === target\.id\) handleAgain\(\);\s*say\(\s*`Import undone\./);
   });
 
+  it('asks the shared question before a half-done import closes, and holds the iOS swipe', () => {
+    expect(screen).toContain('title={LEAVE_COPY.title}');
+    expect(screen).toContain('LEAVE_COPY.body({ name: festivalName })');
+    expect(screen).toContain("const hasWork = step !== 'result' && importText.trim().length > 0;");
+    expect(screen).toContain('gestureEnabled: !hasWork');
+  });
+
+  it('shares CSV files with the mark that makes Excel read UTF-8', () => {
+    expect(screen).toContain('file.write(`\\uFEFF${csv}`)');
+  });
+
   it('calls the import step Import, because Approve means a Festie review', () => {
     expect(screen).toContain('title="Import lineup?"');
     expect(screen).not.toContain('Approve');

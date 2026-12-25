@@ -9,6 +9,8 @@ vi.mock('../../lib/toastContext', () => {
   return { useToast: () => value };
 });
 const { useToast } = await import('../../lib/toastContext');
+// No router here. LineupImport.leave.test.tsx covers the question before leaving.
+vi.mock('@tanstack/react-router', () => ({ useBlocker: () => ({ status: 'idle' }) }));
 
 const api = vi.hoisted(() => ({
   preview: vi.fn(),
@@ -393,6 +395,72 @@ describe('LineupImport', () => {
     expect(await screen.findByText('2 names match artists already in Festie.')).toBeInTheDocument();
     expect(matchArtists).toHaveBeenCalledWith([{ name: 'Aurora Lights' }, { name: 'Kai' }, { name: 'Mira' }]);
     expect(screen.getByText(/Mira: more than one artist has this name\./)).toBeInTheDocument();
+  });
+});
+
+describe('LineupImport files', () => {
+  const box = () => screen.getByLabelText(/paste cells from google sheets/i);
+  const choose = async (bytes: Uint8Array<ArrayBuffer>, name = 'lineup.csv') => {
+    render(<LineupImport festivalId="f1" festivalName="Fest" />);
+    await userEvent.upload(screen.getByLabelText('Lineup file'), new File([bytes], name, { type: 'text/csv' }));
+  };
+  // Every letter of these texts has one byte in Windows-1252, and that byte is its code, but ’ is 0x92.
+  const windows1252 = (text: string) => Uint8Array.from(text, (c) => (c === '’' ? 0x92 : c.charCodeAt(0)));
+  const csv = 'artist,stage\nBjörk,Lake\nJosé Björn,Lake\nCarl’s Act,Lake';
+
+  it('shows the names of an Excel CSV and uses them after a yes', async () => {
+    await choose(windows1252(csv));
+    const dialog = await screen.findByRole('dialog', { name: 'Are these names right?' });
+    expect(dialog).toHaveTextContent('Festie reads: Björk, José Björn, Carl’s Act.');
+    expect(box()).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, use them' }));
+    expect(box()).toHaveValue(csv);
+    expect(useToast().toast).not.toHaveBeenCalled();
+  });
+
+  it('leaves the text alone after a no, and says how to save the sheet', async () => {
+    await choose(windows1252(csv));
+    await userEvent.click(await screen.findByRole('button', { name: 'No' }));
+    expect(box()).toHaveValue('');
+    expect(useToast().toast).toHaveBeenCalledWith(expect.stringContaining('pick CSV UTF-8'), 'info', expect.any(Number));
+  });
+
+  it('takes a UTF-8 file with no question', async () => {
+    await choose(new TextEncoder().encode(csv));
+    await vi.waitFor(() => expect(box()).toHaveValue(csv));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says at once that a workbook is not a CSV and how to save it', async () => {
+    await choose(Uint8Array.of(0x50, 0x4b, 0x03, 0x04, 0x14, 0x00), 'lineup.csv');
+    await vi.waitFor(() =>
+      expect(useToast().toast).toHaveBeenCalledWith(
+        'This is a spreadsheet file, not a CSV. Open your sheet in Excel, choose File, then Save As, and pick CSV UTF-8. Then choose that file here.',
+        'error',
+        expect.any(Number),
+      ),
+    );
+    expect(box()).toHaveValue('');
+  });
+
+  it('saves its CSV files with the mark that makes Excel read UTF-8', async () => {
+    api.exportCsv.mockResolvedValue('set_id,artist\ns1,Björk');
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:x');
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    render(<LineupImport festivalId="f1" festivalName="Fest" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Export lineup CSV' }));
+    const bytes = new Uint8Array(await createObjectURL.mock.calls[0]![0].arrayBuffer());
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    click.mockRestore();
+  });
+
+  it('offers a box for a poster name that lost a letter', async () => {
+    const damaged = { field: 'displayName', message: '"Bj\ufffdrk live" has a damaged letter. Type it again.' };
+    api.preview.mockResolvedValue(plan([planRow({ status: 'error', errors: [damaged] })], { error: 1 }));
+    await pasteSampleAndCheck();
+    expect(await screen.findByLabelText('Row 2 displayName')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled();
   });
 });
 
