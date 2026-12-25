@@ -70,6 +70,26 @@
   );
   pointer-events: none;
 }
+/* These rules stand here and not on the element in AppShell, because AppShell is in the first script. */
+.auth-screen {
+  padding-top: max(1.5rem, env(safe-area-inset-top, 0px));
+}
+/* On tall desktop viewports the form left ~55% dead space below when top-pinned: center it there. */
+@media (min-width: 1024px) and (min-height: 720px) {
+  .auth-screen {
+    justify-content: center;
+  }
+}
+/* Space between the offline line and the name under it. The empty bar takes none. */
+.auth-screen > [role='status']:not(:empty) {
+  margin-bottom: 16px;
+}
+/* The sample acts of AuthLayout take the left half, so the form and the footer stand in the right one. */
+@media (min-width: 1024px) {
+  .auth-screen:has(> aside) {
+    padding-inline: 50% 0;
+  }
+}
 
 /* Scrollbar — single global definition (8px, matching base.css). This block
    loads after base.css and is authoritative: refined transparent track +
