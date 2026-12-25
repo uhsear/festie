@@ -13,6 +13,8 @@ describe('fields', () => {
     for (const cls of [inputBase, inputCompact]) {
       expect(cls).toContain('focus-visible:outline-2 focus-visible:-outline-offset-1');
       expect(cls.split(' ')).toContain('rounded');
+      // Without the space between them, the browser gets neither the transition nor its duration.
+      expect(cls.split(' ')).toEqual(expect.arrayContaining(['transition-[border-color,background-color,color]', 'duration-(--duration-med)']));
     }
     expect(inputCompact).toContain('md:text-sm');
   });
