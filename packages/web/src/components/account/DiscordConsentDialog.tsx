@@ -62,7 +62,8 @@ export default function DiscordConsentDialog({ open, onDone }: Props) {
           shortcut: a stand-in for a flat `Notice`, use that part once both apps have it. */}
       {failed && (
         <p ref={showEnd} role="alert" className="flex items-start gap-2 text-sm text-text-primary">
-          <FailedSign className="size-5 shrink-0 text-accent-amber" aria-hidden="true" />
+          {/* In px, so the words keep their width in large text. */}
+          <FailedSign size={20} className="shrink-0 text-accent-amber" aria-hidden="true" />
           {failed}
         </p>
       )}

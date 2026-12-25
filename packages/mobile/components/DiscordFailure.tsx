@@ -14,8 +14,12 @@ export default function DiscordFailure({ text, action }: { text: string; action?
   const styles = useStyles();
   return (
     <View style={styles.row}>
-      <Sign name="circle-alert" size={t.iconSize.md} color={t.colors.accent.amber} />
-      <LiveText style={styles.words}>{text}</LiveText>
+      <View style={styles.sign}>
+        <Sign name="circle-alert" size={t.iconSize.md} color={t.colors.accent.amber} />
+      </View>
+      <View style={styles.words}>
+        <LiveText style={styles.text}>{text}</LiveText>
+      </View>
       {action}
     </View>
   );
@@ -23,6 +27,9 @@ export default function DiscordFailure({ text, action }: { text: string; action?
 
 const useStyles = makeStyles((t) => ({
   // Wraps, so the action drops below a long line.
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.spacing[2], minHeight: 44 },
-  words: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.primary, flexGrow: 1, flexShrink: 1, flexBasis: 160 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: t.spacing[2] },
+  // Stands beside the first line, also when large text makes many lines.
+  sign: { marginTop: (44 - t.iconSize.md) / 2 },
+  words: { flexGrow: 1, flexShrink: 1, flexBasis: 160, minHeight: 44, justifyContent: 'center', paddingVertical: t.spacing[1] },
+  text: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.primary },
 }));
