@@ -172,7 +172,9 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `formatSetTimeRange / spokenSetTimeRange` | `packages/shared/src/utils/scheduleFormat.ts` | The one start to end text of a set, on every row, tile and sheet ("1–2:25 PM"), and the same times for a spoken label ("1:00 PM to 2:25 PM"). | `packages/mobile/components/SetCardMobile.tsx` |
 | `formatClock12 (backend)` | `lib/time-zone.ts` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts` |
 | `scheduleFormat helpers` | `packages/shared/src/utils/scheduleFormat.ts` | Formats countdowns, durations and start-time order for schedule views and images. | `packages/shared/src/utils/myDay.ts` |
-| `formatSpan` | `packages/shared/src/utils/formatSpan.ts` | A length of time from whole minutes ("1 h 20 min"), or short for a narrow tile ("1h 20m"). | None yet; new screens start here. |
+| `formatSpan` | `packages/shared/src/utils/formatSpan.ts` | A length of time from whole minutes ("1 h 20 min"), or short for a narrow tile ("1h 20m"). | `packages/shared/src/utils/dayOf.ts` |
+| `fmtStartsIn / fmtTimeLeft` | `packages/shared/src/utils/dayOf.ts` | "in 25 min" or "Sat 8:00 PM" until a set starts, and "12 min left" while it plays. | `packages/web/src/components/festival-mode/NowHero.tsx` |
+| `DAY_COPY` | `packages/shared/src/constants/dayCopy.ts` | The words of the lineup and the festival day: lead, clash, split, reminder. Import it by path. | `packages/shared/src/utils/nextLead.ts` |
 | `meetAtFromWallInput / meetAtToWallInput / meetingTimeDisplay` | `packages/shared/src/utils/meetingTime.ts` | Converts between festival wall time inputs and stored ISO meet-at times. | `packages/web/src/components/crew/MeetingPointsTab.tsx` |
 
 ## Work with festival time zones and days
@@ -201,6 +203,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `archivedMark / archivedCountLine` | `packages/shared/src/utils/caught.ts` | Read-only mark text for a caught row and the count line on an archived festival. A missed mark wins over a rating; a rated set without a mark counts as seen. | `packages/mobile/app/caught.tsx`, `packages/web/src/routes/caught.tsx` |
 | `useNow` | `packages/mobile/hooks/useNow.ts` | One shared interval clock that snaps to real time on app foreground. Use it instead of per-component setInterval. | `packages/mobile/hooks/useSetStatus.ts` |
 | `selectNowNext` | `packages/shared/src/utils/dayOf.ts` | Current and upcoming picked sets plus the festival phase. Pass `picks ?? {}` for a signed-in viewer, because no picks means the whole lineup. | `packages/mobile/components/NowNextStrip.tsx` |
+| `nextLead` | `packages/shared/src/utils/nextLead.ts` | What is next for me today: the pick that leads, its label and its big answer. Import it by path. | None yet; the lead of the new screens starts here. |
 | `useWrapUpBalance / refreshDayOf` | `packages/shared/src/hooks/useDayOf.ts` | The crew wrap-up balance with its load state, and the pull-to-refresh of the Now & Next page. | `packages/web/src/routes/festival-mode.tsx` |
 | `signalStateFor / signalAgeNumeral / FreshnessChip` | `packages/shared/src/utils/signalState.ts` | Maps cache age and offline mode to the signal state (live, aging, stale, offline; 5 and 60 minute thresholds) and the age numeral. Web draws it with `SignalDot`. | `packages/mobile/components/FreshnessChip.tsx` |
 | `shared time and set maths` | `packages/shared/src/utils/festivalTime.ts` | getSetTimeBounds, getSetStatus, resolveFestivalTimeZone, timeAgo and related helpers. The one place for time rules. | `packages/mobile/components/CrewPolls.tsx` |
@@ -326,7 +329,7 @@ Import the shared file by relative path when its own imports are type-only or re
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `Button / IconButton` | `packages/web/src/components/ui/Button.tsx, packages/web/src/components/ui/IconButton.tsx` | Variant/size buttons with isLoading; IconButton requires a label for a11y. | `packages/web/src/components/crew/PollsTab.tsx` |
+| `Button / IconButton` | `packages/web/src/components/ui/Button.tsx, packages/web/src/components/ui/IconButton.tsx` | The one button: primary, secondary, quiet or danger, `tone="danger"`, `on` for a toggle, `floating` over a map, md or lg. `buttonClasses` gives a link the same look. IconButton is round and requires a label. Sizes come from `packages/shared/src/tokens/buttons.ts`. | `packages/web/src/components/crew/PollsTab.tsx` |
 | `Dialog` | `packages/web/src/components/ui/Dialog.tsx` | Centred modal shell: Radix focus trap, overlay, title/description, close, focus return. | `packages/web/src/components/crew/HandOverDialog.tsx` |
 | `ConfirmDialog` | `packages/web/src/components/ui/ConfirmDialog.tsx` | Styled confirm (replaces window.confirm) built on Dialog. | `packages/web/src/components/crew/CrewInviteBar.tsx` |
 | `PromptDialog` | `packages/web/src/components/ui/PromptDialog.tsx` | Single text-input prompt dialog built on Dialog. | `packages/web/src/components/admin/AdminUsers.tsx` |
@@ -388,7 +391,7 @@ Import the shared file by relative path when its own imports are type-only or re
 |---|---|---|---|
 | `typeStyle / makeStyles / useTokens` | `packages/mobile/hooks/useTokens.ts` | typeStyle(role) spreads a shared type role into a style. makeStyles((t)=>...) builds theme-aware StyleSheets. useTokens() returns the Stage or Daylight palette. Never import tokens directly. | `packages/mobile/components/SectionLabel.tsx` |
 | `iconSize / MAX_FONT_SCALE / useLargeText` | `packages/mobile/hooks/useTokens.ts` | The icon-size scale, the font-scale cap, and a large-text flag. Use these instead of literals. | `packages/mobile/components/AnnouncementBanner.tsx` |
-| `inkOnFill` | `packages/mobile/lib/inkOnFill.ts` | Picks the higher-contrast ink between two colours for a solid fill. | `packages/mobile/components/Button.tsx` |
+| `inkOnFill` | `packages/mobile/lib/inkOnFill.ts` | Picks the higher-contrast ink between two colours for a solid fill. | `packages/mobile/components/ClashCards.tsx` |
 | `ensureStageTextContrast` | `packages/mobile/lib/stageTextContrast.ts` | Shifts a server-supplied stage colour to at least 4.6:1 on the sheet background, for use as text. | `packages/mobile/app/set/[setId].tsx` |
 | `shared colour maths` | `packages/shared/src/utils/contrast.ts` | parseHex, toHex, relativeLuminance, srgbToLinear, linearToSrgb and ensureWhiteContrast. The home for WCAG colour maths; contrastRatio still has copies in packages/mobile/lib/inkOnFill.ts and packages/shared/src/utils/lockscreenModel.ts. | `packages/mobile/lib/inkOnFill.ts` |
 | `wrapCardPoster / crewWrapPoster / qrPosterLayout / PosterFrame` | `packages/shared/src/utils/sharePoster.ts` | Models of the share pictures: a Wrap card, the Crew Wrap, and the QR poster (`qrPoster.ts`). `PosterFrame` on web and phone draws any of them, so a new picture needs only a model. | `packages/web/src/components/wrap/WrapCardPoster.tsx` |
@@ -402,8 +405,9 @@ Import the shared file by relative path when its own imports are type-only or re
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `Button` | `packages/mobile/components/Button.tsx` | Canonical primary, secondary, ghost, danger and utility button. It handles loading, icon and AA ink. | `packages/mobile/components/AccountEmailSection.tsx` |
-| `AppPressable / PressableScale` | `packages/mobile/components/AppPressable.tsx` | Pressable with house ripple, hit-slop and a11y defaults. PressableScale adds a press-scale animation. | `packages/mobile/components/ScreenHeader.tsx` |
+| `Button` | `packages/mobile/components/Button.tsx` | The one button, with the kinds, sizes and states of the web Button. `ghost`, `utility` and `dangerOutline` are old names of quiet. | `packages/mobile/components/AccountEmailSection.tsx` |
+| `IconButton` | `packages/mobile/components/IconButton.tsx` | Round icon-only button with a required label, a chosen state, a count and a floating form for the map. | None yet |
+| `AppPressable / PressableScale` | `packages/mobile/components/AppPressable.tsx` | Press feedback: AppPressable tints the ground of a row or card (ripple on Android), PressableScale squishes a small control. | `packages/mobile/components/ScreenHeader.tsx` |
 | `AuthField` | `packages/mobile/components/AuthField.tsx` | Label, input, focus and invalid states, error line and optional show/hide toggle for the mobile auth screens. | `packages/mobile/app/(auth)/login.tsx` |
 | `haptic / useHaptics` | `packages/mobile/hooks/useHaptics.ts` | Fire-and-forget haptic feedback by kind. Call haptic(kind) outside React. | `packages/mobile/components/Toaster.tsx` |
 | `AppSwitch / SegmentedControl` | `packages/mobile/components/AppSwitch.tsx` | House toggle and segmented picker with AA track colours. | `packages/mobile/components/AccountNotificationPrefsSection.tsx` |
