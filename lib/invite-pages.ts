@@ -43,9 +43,9 @@ main { min-height: 100vh; display: flex; align-items: center; justify-content: c
 .iv-state { flex: 1 1 6rem; }
 h1 { margin: 0 0 0.5rem; font-size: 2rem; line-height: 1.1; overflow-wrap: anywhere; letter-spacing: ${letterSpacing.displaySmall}em; }
 .iv-when { margin: 0 0 0.5rem; font: 700 1.5rem ${fontFamily.displayWeb}; letter-spacing: ${letterSpacing.displaySmall}em; word-spacing: ${wordSpacing.display}em; overflow-wrap: anywhere; }
-.iv p { margin: 0 0 0.25rem; color: var(--ds-text-secondary); }
+.iv p { margin: 0 0 0.25rem; color: var(--ds-text-secondary); overflow-wrap: anywhere; }
 .iv p.iv-when { color: var(--ds-text); }
-.iv .ds-cta { width: 100%; margin-top: 1.5rem; text-align: center; padding-block: 0.5rem; border-radius: 1.5rem; }
+.iv .ds-cta { width: 100%; margin-top: 1.5rem; text-align: center; padding-block: 0.5rem; border-radius: 1.5rem; overflow-wrap: anywhere; }
 .iv-link { display: flex; align-items: center; min-height: 2.75rem; color: var(--ds-text); font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
 .iv .iv-small { margin-top: 0.5rem; font-size: 0.8125rem; }
 .iv .fp-legal { margin-top: 1rem; }

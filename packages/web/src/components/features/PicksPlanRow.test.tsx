@@ -82,6 +82,12 @@ describe('PicksPlanRow', () => {
     ).toBeInTheDocument();
   });
 
+  // The row clips what leaves it (content-visibility), so markers that do not fit one line must wrap: at 320 px they never fit.
+  it('wraps the markers onto a second line instead of cutting the clash', () => {
+    render(<PicksPlanRow set={set} hasClash clashMin={45} />);
+    expect(screen.getByText('45m').closest('div')).toHaveClass('flex-wrap');
+  });
+
   it('lets the browser skip off-screen rows while keeping them in the accessibility tree', () => {
     render(<PicksPlanRow set={set} hasClash={false} />);
     const row = screen.getByTestId('picks-plan-row');
@@ -159,6 +165,16 @@ describe('PicksPlanRow', () => {
     expect(meta).not.toBe(nameBlock?.parentElement);
     expect(meta?.className).toContain('flex-wrap');
     expect(meta?.className).toContain('@min-[34rem]:contents');
+  });
+
+  // At 200% text three 2.75rem buttons fill a phone row, so beside them the name had no width. jsdom has no layout: this pins the classes.
+  it('moves the priority buttons under the name when large text fills a phone row', () => {
+    render(<PicksPlanRow set={set} hasClash />);
+    const group = screen.getByRole('group', { name: 'Priority for Odesza' });
+    expect(screen.getByTestId('picks-plan-row')).toHaveClass('flex-wrap');
+    expect(group.previousElementSibling).toHaveClass('@max-[14rem]:basis-full');
+    expect(group).toHaveClass('@max-[14rem]:w-full');
+    for (const b of group.querySelectorAll('button')) expect(b).toHaveClass('@max-[14rem]:min-w-0', '@max-[14rem]:flex-1');
   });
 
   // The row sits in panes of many widths, so its own width picks the layout, never the window's.

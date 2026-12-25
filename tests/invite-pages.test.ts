@@ -77,6 +77,13 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(renderInviteErrorPage('x').includes('@media (prefers-color-scheme: light)'));
   });
 
+  it('breaks a long crew name without spaces inside the Join button', () => {
+    const crewName = 'M'.repeat(60);
+    const html = renderInviteJoinPage({ ...defaultArgs, crewName, now: NOW });
+    assert.ok(html.includes(`class="ds-cta">Join ${crewName}</a>`));
+    assert.match(html, /\.iv \.ds-cta \{[^}]*overflow-wrap: anywhere/);
+  });
+
   it('replaces Join and Save for later with a full-crew message and an Open Festie link when no spots are left', () => {
     const html = renderInviteJoinPage({ ...defaultArgs, spotsLeft: 0, now: NOW });
     assert.ok(html.includes('This crew is full. Ask the owner to make room.'));
@@ -101,6 +108,8 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(/\.iv-when \{[^}]*letter-spacing: 0em; word-spacing: 0\.1em/.test(html));
     // "Happening" at 200% text is wider than the card on a 360 px phone.
     assert.match(html, /\.iv-when \{[^}]*overflow-wrap: anywhere/);
+    // So is a 24 character username in "Led by ...".
+    assert.match(html, /\.iv p \{[^}]*overflow-wrap: anywhere/);
     assert.ok(/h1 \{[^}]*font-weight: 700[^}]*word-spacing/.test(html), 'the shared h1 rule carries the word spacing');
     assert.ok(html.includes(word));
   });

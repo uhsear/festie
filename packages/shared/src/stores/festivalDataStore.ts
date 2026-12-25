@@ -300,7 +300,7 @@ function rollbackKeys<T>(
   field: 'picks' | 'notes' | 'reminders' | 'interests',
   prev: Record<string, T | undefined>,
   written: Record<string, T | undefined>,
-  message: string,
+  message: string | null,
 ): void {
   const cur = get().currentProfile;
   if (!cur) {
@@ -341,6 +341,19 @@ export function selectedViewerFor(festivalId: string): string | null {
 export function hasLeftFestival(festivalId: string): boolean {
   const { currentFestivalId } = useFestivalDataStore.getState();
   return currentFestivalId !== null && currentFestivalId !== festivalId;
+}
+
+// The list requests on the wire. A read whose sign-in ended must not stop the loading state of the guest's list.
+let _listLoads = 0;
+
+/** True for a 401 once nobody is signed in: it is about the sign-in that ended, and a guest needs none to read festivals. */
+function isEndedSession(err: unknown): boolean {
+  return (err as { status?: number } | null)?.status === 401 && !useAuthStore.getState().user;
+}
+
+/** What the festival screens show for a failed request. */
+function errorText(err: unknown, fallback: string): string | null {
+  return isEndedSession(err) ? null : mapErrorToUserMessage(err, fallback);
 }
 
 // A guest has no profile and no account: their pick writes stay on the device.
@@ -417,7 +430,7 @@ async function writeInterest(
     try {
       await joinBeforeWrite(get, get().currentFestivalId);
     } catch (err) {
-      set({ error: mapErrorToUserMessage(err, 'Failed to save your mark') });
+      set({ error: errorText(err, 'Failed to save your mark') });
       throw err;
     }
   }
@@ -439,7 +452,7 @@ async function writeInterest(
     set({ currentProfile: { ...currentProfile, interests } });
     await trackedPut(get, set, `/profiles/${currentProfile.id}`, body, `interest-${currentProfile.id}-${entryId}`);
   } catch (err) {
-    const message = mapErrorToUserMessage(err, 'Failed to save your mark');
+    const message = errorText(err, 'Failed to save your mark');
     rollbackKeys(get, set, 'interests', { [entryId]: prevMark }, { [entryId]: writtenMark }, message);
     throw err;
   }
@@ -638,6 +651,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
 
   loadFestivals: async () => {
     set({ isLoading: true, error: null });
+    _listLoads += 1;
     try {
       const festivals = await withRetry(() => api.get<Festival[]>('/festivals'));
       // A 200 with a null/non-array body (misbehaving proxy) must fail here, not crash consumers.
@@ -647,6 +661,8 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       const message = mapErrorToUserMessage(err, 'Failed to load festivals');
       set({ error: message, isLoading: false });
       throw err;
+    } finally {
+      _listLoads -= 1;
     }
   },
 
@@ -700,7 +716,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       const viewerId = useAuthStore.getState().user?.id;
       // Logged out or another user by now: the answer is not wanted (see the same check after the profiles).
       if (viewerAtStart && viewerId !== viewerAtStart) {
-        if (_lastSelectFestivalId === festivalId) set({ isLoading: false });
+        if (_lastSelectFestivalId === festivalId) set({ isLoading: _listLoads > 0 });
         return;
       }
       let profiles: Profile[] = [];
@@ -782,7 +798,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       if (_lastSelectFestivalId !== festivalId) return;
       // The session ended while the requests were out: the answer is not wanted either.
       if (viewerId && useAuthStore.getState().user?.id !== viewerId) {
-        set({ isLoading: false });
+        set({ isLoading: _listLoads > 0 });
         return;
       }
 
@@ -880,8 +896,8 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       });
       _landedProfiles = prevState.allProfiles === profilesBefore ? { selectSeq, profiles } : null;
     } catch (err) {
-      if (hasLeftFestival(festivalId)) {
-        set({ isLoading: false });
+      if (hasLeftFestival(festivalId) || isEndedSession(err)) {
+        set({ isLoading: _listLoads > 0 });
         throw err;
       }
       const message = mapErrorToUserMessage(err, 'Failed to load profiles');
@@ -991,7 +1007,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         // A delta needs none of the profile's loaded state, so the pick still saves after a festival switch.
         if (await joinBeforeWrite(get, request.festivalId, putPick)) return;
       } catch (err) {
-        set({ error: mapErrorToUserMessage(err, failureText) });
+        set({ error: errorText(err, failureText) });
         // A failed join shows the failed-pick chip; its Retry joins again. A guest gets no chip.
         if (canJoin(get, request.festivalId)) {
           set({ pickSync: { ...get().pickSync, [request.setId]: { state: 'failed', priority: request.priority } } });
@@ -1034,7 +1050,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       const outcome = await putPick(currentProfile.id);
       swapPickSync(get, set, request.setId, syncEntry, outcome === 'queued' ? { ...syncEntry, state: 'queued' } : undefined);
     } catch (err) {
-      const message = mapErrorToUserMessage(err, failureText);
+      const message = errorText(err, failureText);
       // Roll back ONLY this set's pick against the LATEST state so the UI never
       // shows a pick as saved when the write failed, WITHOUT discarding a
       // concurrent sibling mutation that committed while this PUT was in flight.
@@ -1119,7 +1135,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       );
       return changed;
     } catch (err) {
-      const message = mapErrorToUserMessage(err, 'Failed to save picks');
+      const message = errorText(err, 'Failed to save picks');
       // Roll back only the picks this call changed, against the latest state.
       const written = Object.fromEntries(Object.keys(prevValues).map((setId) => [setId, priority]));
       rollbackKeys(get, set, 'picks', prevValues, written, message);
@@ -1165,7 +1181,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         `set-note-${currentProfile.id}-${request.setId}`,
       );
     } catch (err) {
-      const message = mapErrorToUserMessage(err, 'Failed to save note');
+      const message = errorText(err, 'Failed to save note');
       // Roll back only this set's note against the latest state.
       rollbackKeys(get, set, 'notes', { [request.setId]: prevNote }, { [request.setId]: request.note }, message);
       throw err;
@@ -1211,7 +1227,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         `set-reminder-${currentProfile.id}-${request.setId}`,
       );
     } catch (err) {
-      const message = mapErrorToUserMessage(err, 'Failed to save reminder');
+      const message = errorText(err, 'Failed to save reminder');
       // Roll back only this set's reminder against the latest state.
       const written = { [request.setId]: request.minutes ?? undefined };
       rollbackKeys(get, set, 'reminders', { [request.setId]: prevReminder }, written, message);
@@ -1271,7 +1287,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         bulkPickClientId(currentProfile.id),
       );
     } catch (err) {
-      const message = mapErrorToUserMessage(err, 'Failed to restore picks');
+      const message = errorText(err, 'Failed to restore picks');
       rollbackKeys(get, set, 'picks', rollback, prev, message);
       throw err;
     }

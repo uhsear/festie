@@ -22,6 +22,7 @@ import { fmtDurationMinutes, formatDayChip } from '../../packages/shared/src/uti
 import { startsAfterMidnight } from '../../packages/shared/src/utils/setStatus';
 import type { Profile } from '../types/contracts';
 import { FESTIVAL_DAY_START_HOUR, festivalStartMinutes } from '../time-zone';
+import { checkedDayLabel } from '../../packages/shared/src/utils/scheduleFormat';
 
 export { toCents } from '../../packages/shared/src/utils/money';
 
@@ -154,7 +155,7 @@ export function buildFestivalSetList(festival: ExportFestival): any[] {
     .flatMap((day, dayIndex) => (day.sets || []).map((set) => ({
       ...set,
       dayIndex,
-      dayLabel: day.label || day.date || 'Day',
+      dayLabel: checkedDayLabel(day) || day.date || 'Day',
       dayDate: day.date || '',
     })))
     .sort(compareExportSets);

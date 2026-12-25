@@ -101,6 +101,13 @@ describe('GET /admin/analytics/festivals/:festivalId/picks', () => {
     assert.deepEqual(countCall.arguments[1], ['f1']);
   });
 
+  test('a weekday label that contradicts the date is named from the date', async () => {
+    const festival = { ...FESTIVAL, days: [{ ...FESTIVAL.days[0], label: 'Sunday' }] };
+    const { app } = makeApp({ festival });
+    const res = await request(app).get(ROUTE).expect(200);
+    assert.equal(res.body.data.sets[0].dayLabel, 'Friday');
+  });
+
   test('a festival with sets but no picks returns zero counts and no clashes', async () => {
     const { app } = makeApp();
     const res = await request(app).get(ROUTE).expect(200);
