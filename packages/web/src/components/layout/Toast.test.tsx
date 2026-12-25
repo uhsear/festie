@@ -256,6 +256,35 @@ describe('Toast', () => {
     vi.restoreAllMocks();
   });
 
+  it.each([
+    // The box spans 230 to 136 px from the bottom edge, so a stack just above Send would hide its lower part.
+    ['rises above the message box of a dialog', 78, '0px -222px'],
+    ['stays just above Send when there is no room above the message box', window.innerHeight - 150, '0px -102px'],
+  ])('%s', async (_, height, translate) => {
+    setupMockToast([{ id: '1', message: 'If you still need help, send it again.', type: 'warning' }]);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(height);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.tagName === 'TEXTAREA') return new DOMRect(16, window.innerHeight - 230, 288, 94);
+      return new DOMRect(16, this.textContent === 'Send' ? window.innerHeight - 110 : 20, 288, 44);
+    });
+    const page = (open: boolean) => (
+      <>
+        <Dialog open={open} onOpenChange={vi.fn()} title="Send an SOS">
+          <textarea aria-label="Message" />
+          <button type="button">Send</button>
+        </Dialog>
+        <Toast />
+      </>
+    );
+    const { rerender } = render(page(false));
+    const host = screen.getByRole('region', { name: 'Notifications' });
+    host.style.bottom = '16px';
+    rerender(page(true));
+    await waitFor(() => expect(host).toHaveAttribute('aria-hidden', 'true'));
+    expect(host.style.translate).toBe(translate);
+    vi.restoreAllMocks();
+  });
+
   it('lets go of a toast that was held by focus in a modal that closed', async () => {
     setupMockToast([{ id: 'p1', message: 'Saved', type: 'success' }]);
     const page = (open: boolean) => (

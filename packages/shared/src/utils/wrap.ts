@@ -5,6 +5,7 @@ import { ConflictDetected, detectConflicts } from './conflicts';
 import { formatFestivalDateRange, formatTime, pluralize, timeToMinutes } from './format';
 import { festivalStatus, isFestivalOver, resolveFestivalTimeZone } from './festivalTime';
 import { dayShortLabel } from './crewDays';
+import { checkedDayLabel } from './scheduleFormat';
 import { festivalStartMinutes, getSetTimeBounds } from './setStatus';
 
 const UNKNOWN_ARTIST = 'Unknown artist';
@@ -145,7 +146,7 @@ const timeOf = (s: { startTime: string | null }) => (s.startTime ? { time: forma
 /** "Sat · Main": the day comes first because the poster cuts this line at the end. A one-day festival needs no day. */
 function placeOf(s: WrapRatedSet | WrapPlannedSet, days: WrapFestival['days']): string | null {
   const day = days.length > 1 && s.dayIndex !== null ? days[s.dayIndex] : undefined;
-  const dayLabel = day && dayShortLabel({ date: day.date, label: day.label ?? undefined }, s.dayIndex!);
+  const dayLabel = day && dayShortLabel({ date: day.date, label: checkedDayLabel(day) }, s.dayIndex!);
   return [dayLabel, s.stageName].filter(Boolean).join(' · ') || null;
 }
 
@@ -280,8 +281,8 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
     stats: [
       { label: 'Planned', value: String(plan.planned) },
       { label: 'Rated', value: String(stats.totalRated) },
-      { label: 'Stages', value: String(stageCount) },
-      { label: 'Days', value: String(dayCount) },
+      { label: stageCount === 1 ? 'Stage' : 'Stages', value: String(stageCount) },
+      { label: dayCount === 1 ? 'Day' : 'Days', value: String(dayCount) },
     ],
     rows:
       topSets.length > 0

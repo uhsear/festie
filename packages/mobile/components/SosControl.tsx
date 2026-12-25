@@ -82,7 +82,11 @@ export default function SosControl({ crewId, bottomInset = 0, docked = false, ch
     glow.value = withRepeat(withTiming(1, { duration: duration.pulse, easing: Easing.out(Easing.cubic) }), -1, true);
   }, [alerting, reduceMotion, glow]);
 
-  const ringProps = useAnimatedProps(() => ({ strokeDashoffset: RING_LENGTH * (1 - hold.value) }));
+  // The round cap of an empty ring still draws a dot at 12 o'clock on some pixel densities.
+  const ringProps = useAnimatedProps(() => ({
+    strokeDashoffset: RING_LENGTH * (1 - hold.value),
+    strokeOpacity: hold.value > 0 ? 1 : 0,
+  }));
   const alertStyle = useAnimatedStyle(() => {
     const v = reduceMotion ? 0.5 : glow.value;
     return { opacity: 0.15 + v * 0.35, transform: [{ scale: 1 + v * 0.18 }] };

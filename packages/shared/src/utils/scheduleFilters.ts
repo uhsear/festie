@@ -258,6 +258,9 @@ export function setTimeRangeLabel(set: Pick<FestivalSet, 'startTime' | 'endTime'
   return set.startTime && set.endTime ? formatSetTimeRange(set) : null;
 }
 
+// Lives in scheduleGrid so that only the lazy Grid page loads it, not the first paint.
+export { tbaListTitle } from './scheduleGrid';
+
 /** A filter that undoScheduleFilter can clear on its own. */
 export type ScheduleFilterReason = 'viewAs' | 'picks' | 'stages' | 'genres';
 type ScheduleEmptyReason = 'search' | ScheduleFilterReason | 'day';

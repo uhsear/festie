@@ -380,6 +380,7 @@ export const SOS_CONTROL = {
   confirmBody:
     'Everyone in this crew gets an alert with your last location so they can find you. Use this for emergencies. It alerts your crew only. It does not contact 911 or festival staff.',
   locationAddedToast: 'Location added to your SOS',
+  alreadyActiveToast: 'You just sent an SOS. Wait a moment before sending another.',
 } as const;
 
 /** Words for an active SOS, on web and mobile. */
@@ -513,6 +514,9 @@ export const GUEST_PROMPT_COPY = {
   setSheet: 'Create a free account to keep private notes, set reminders and compare crew overlap.',
   /** Signed in but not yet in this festival: no profile to hold notes or reminders. */
   joinForNotes: 'Join this festival to unlock notes and reminders.',
+  /** The same two once the festival is over: no set offers a reminder any more. */
+  setSheetOver: 'Create a free account to keep private notes and compare crew overlap.',
+  joinForNotesOver: 'Join this festival to unlock notes.',
   follow: {
     title: (festivalName: string): string => `Follow ${festivalName}`,
     message: 'Create a free account to hear when the lineup and set times are out.',
@@ -523,6 +527,7 @@ export const GUEST_PROMPT_COPY = {
         ? 'Your picks are saved on this device'
         : `Your ${count} ${count === 1 ? 'pick is' : 'picks are'} saved on this device only`,
     body: 'Create a free account to keep them on every device and plan with your crew.',
+    bodyOver: 'Create a free account to keep them on every device.',
     cta: 'Create free account',
     signIn: 'I have an account',
   },

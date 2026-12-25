@@ -8,6 +8,7 @@ import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { WrapPlannedSet, WrapResponse } from '@festie/shared/types';
 import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
 import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
+import { caughtDayLabel } from '@festie/shared/utils/caught';
 import { Archive, Music } from 'lucide-react';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
@@ -209,6 +210,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     );
   }
   if (queue.length === 0) {
+    const over = isWrapUnlocked(data.festival);
     return (
       <div className="max-w-[480px] mx-auto w-full py-4">
         <h1 className="text-lg font-bold text-text-primary">{RATE_TITLE}</h1>
@@ -216,8 +218,8 @@ function RateFlow({ festivalId }: { festivalId: string }) {
         <p className="text-sm text-text-secondary mt-1">{data.festival.name}</p>
         <EmptyState
           icon={<Music className="w-9 h-9" aria-hidden="true" />}
-          title={`Nothing to rate at ${data.festival.name} yet`}
-          description="Sets you picked show up here after they end."
+          title={over ? `Nothing to rate at ${data.festival.name}` : `Nothing to rate at ${data.festival.name} yet`}
+          description={over ? 'Add the sets you saw.' : 'Sets you picked show up here after they end.'}
         />
         <div className="mt-4 flex justify-center">
           <Link to="/caught" search={{ festival: festivalId }} className={outlineLinkClass}>
@@ -258,8 +260,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   }
 
   const set = queue[index]!;
-  const day = set.dayIndex === null ? undefined : data.festival.days[set.dayIndex];
-  const dayLabel = set.dayIndex === null ? null : day?.label || `Day ${set.dayIndex + 1}`;
+  const dayLabel = set.dayIndex === null ? null : caughtDayLabel(data.festival.days[set.dayIndex], set.dayIndex);
   const meta = [set.stageName, dayLabel, set.startTime ? formatTime(set.startTime) : null].filter(Boolean).join(' · ');
 
   return (

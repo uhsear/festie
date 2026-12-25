@@ -199,6 +199,8 @@ describe('CaughtPage', () => {
     mocks.wrap = { festival, planned: [] };
     renderPage();
     expect(await screen.findByText('Nothing to check off yet')).toBeInTheDocument();
+    // This festival is over, so picking from the lineup is no longer a way in.
+    expect(screen.getByText('Add a set you caught.')).toBeInTheDocument();
     const add = screen.getByRole('button', { name: 'Add a set I caught' });
     // The only action on an empty page: filled and centred, as the empty-state copy above it is.
     expect(add.className).toContain('bg-accent-aqua');

@@ -24,7 +24,7 @@ import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore, useFes
 import { COPY, PRIORITY_LABEL } from '@festie/shared/constants';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { fetchPrintableSchedule, mapErrorToUserMessage } from '@festie/shared/services';
-import { useCrewOverlapStatus } from '@festie/shared/hooks';
+import { useCrewOverlapStatus, useFestivalEnded } from '@festie/shared/hooks';
 import {
   LOCKSCREEN_PRESETS,
   SCHEDULE_IMAGE_LAYOUT,
@@ -221,6 +221,7 @@ export default function PicksImageScreen() {
     touched: boolean;
   }>({ priorities: PRIORITIES, theme: 'dark', clock: 'normal', canvas: 'lockscreen', touched: false });
   const { priorities, theme, clock, canvas: gridCanvas } = look;
+  const ended = useFestivalEnded();
   const [fromNow, setFromNow] = useState(false);
   const [onePage, setOnePage] = useState(true);
   const [presetId, setPresetId] = useState<string | null>(null);
@@ -376,14 +377,18 @@ export default function PicksImageScreen() {
 
   const dayChips = useMemo(
     () =>
-      days.map((day, i) => ({
-        index: i,
-        label: formatDayChip(day).label,
-        enabled:
-          shape === 'lockscreen'
-            ? lockscreenHasSets(lockInput(i))
-            : defaultScheduleImageDay({ sets, picks, selectedDay: i }) === i,
-      })),
+      days.map((day, i) => {
+        const picked = sets.filter((s) => picks?.[s.id] && (s.dayIndex ?? 0) === i);
+        return {
+          index: i,
+          label: formatDayChip(day).label,
+          enabled:
+            shape === 'lockscreen'
+              ? lockscreenHasSets(lockInput(i))
+              : defaultScheduleImageDay({ sets, picks, selectedDay: i }) === i,
+          noTimes: picked.length > 0 && !picked.some((s) => HHMM.test(s.startTime ?? '')),
+        };
+      }),
     [days, shape, lockInput, sets, picks],
   );
 
@@ -676,6 +681,8 @@ export default function PicksImageScreen() {
   const shownPicks = lockModel?.pages.reduce((n, p) => n + p.setIds.length, 0) ?? 0;
   const statusLine = lockModel
     ? [
+        // With all days, only the title in the small preview would tell which day this image is.
+        lockDay === 'all' ? (lockModel.pages[visiblePage]?.day ?? '') : '',
         // One image says its own hours; of several, the line tells which hours this one has.
         ...(pageCount > 1 ? [`Image ${visiblePage + 1} of ${pageCount}`, pageSpan(visiblePage)] : []),
         needsPicks && shownPicks < timedPicks ? `Showing ${shownPicks} of ${timedPicks} picks` : '',
@@ -696,12 +703,14 @@ export default function PicksImageScreen() {
         ? 'Save to Photos…'
         : 'Share image…';
 
-  const noPicksAtAll = needsPicks && !Object.keys(picks ?? {}).length;
+  const drawsPicks = needsPicks || !lockscreen;
+  const noPicksAtAll = drawsPicks && !Object.keys(picks ?? {}).length;
   const dayName = typeof lockDay === 'number' && days[lockDay] ? formatDayChip(days[lockDay]!).label : 'this day';
-  const emptyText = !lockscreen
-    ? 'None of your picks have a set time yet, so there is nothing to draw.'
-    : noPicksAtAll
-      ? 'You have no picks yet.'
+  // `picksDay` is null when no pick of any day has a time.
+  const emptyText = noPicksAtAll
+    ? 'You have no picks yet.'
+    : drawsPicks && picksDay == null
+      ? 'None of your picks have a set time yet, so there is nothing to draw.'
       : needsPicks
         ? `No picks on ${dayName} with these filters.`
         : 'Nothing matches these choices for this day, so there is nothing to draw.';
@@ -819,7 +828,7 @@ export default function PicksImageScreen() {
               {dayChips.map((c) =>
                 chip(
                   String(c.index),
-                  `${c.index === todayIndex ? `${c.label} · Today` : c.label}${c.enabled ? '' : needsPicks ? ' (no picks)' : ' (nothing to show)'}`,
+                  `${c.index === todayIndex ? `${c.label} · Today` : c.label}${c.enabled ? '' : !needsPicks ? ' (nothing to show)' : c.noTimes ? ' (no set times yet)' : ' (no picks)'}`,
                   c.index === dayValue,
                   () => setChosenDay(c.index),
                   c.enabled,
@@ -964,7 +973,7 @@ export default function PicksImageScreen() {
 
         {lockscreen && moreOpen ? (
           <>
-            {needsPicks
+            {needsPicks && !ended
               ? switchRow('Only sets still to come', fromNow, setFromNow, 'Leaves out sets that have already ended.')
               : null}
             {canvas === 'lockscreen' ? (

@@ -4,6 +4,7 @@ import { RATING_LABEL } from '../constants/config';
 import { COPY } from '../constants/copy';
 import { resolveFestivalTimeZone } from './festivalTime';
 import { artistDisplayName } from './format';
+import { checkedDayLabel } from './scheduleFormat';
 import { setSearchMatcher } from './setSearch';
 import { festivalStartMinutes, getSetTimeBounds } from './setStatus';
 import { isWrapUnlocked } from './wrap';
@@ -19,8 +20,8 @@ export const CAUGHT_COPY = {
 } as const;
 
 /** A day's label, else `Day N`. `??` would keep an empty label and print a blank heading. */
-export function caughtDayLabel(day: { label?: string | null } | undefined, dayIndex: number): string {
-  return day?.label || `Day ${dayIndex + 1}`;
+export function caughtDayLabel(day: { date?: string | null; label?: string | null } | undefined, dayIndex: number): string {
+  return checkedDayLabel(day) || `Day ${dayIndex + 1}`;
 }
 
 const CATCH_WINDOW_MS = 2 * 60 * 60 * 1000;

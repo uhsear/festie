@@ -1,9 +1,11 @@
+import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 import { FESTIE_NAME_FLAG_PATH, FESTIE_NAME_LETTERS_PATH } from '@festie/shared/brand';
 import type { FestivalDay, FestivalSet, Priority, Stage } from '@festie/shared/types';
 import { buildLockscreenPictures, buildScheduleImageModel, type LockscreenInput } from '@festie/shared/utils';
 import { onePoster, type PosterModel } from '@festie/shared/utils/dayPoster';
+import { PICTURE_CASES, expectedPicture, kinds, num, type Picture } from '@festie/shared/utils/posterPicture.fixture';
 import { spaced } from '@festie/shared/utils/posterType';
 import LockscreenPoster from './LockscreenPoster';
 import ScheduleImagePoster from './ScheduleImagePoster';
@@ -34,6 +36,57 @@ const print = onePoster(buildScheduleImageModel({ ...day, format: 'print' }).pos
 const light = lockscreen({ theme: 'light' }).pages[0]!.poster;
 
 const all = (root: ParentNode, selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
+
+type Props = Record<string, unknown> & { style?: Record<string, number | string>; children?: ReactNode };
+type El = ReactElement<Props>;
+const elements = (node: ReactNode): El[] =>
+  Children.toArray(node).flatMap((child) => (isValidElement<Props>(child) ? [child, ...elements(child.props.children)] : []));
+const pathsOf = (el: El) => elements(el.props.children).map((p) => [p.props.fill, p.props.d]);
+
+/** The boxes that the component returns, read from its elements: jsdom would drop or rewrite some of the styles. */
+function readWeb(model: PosterModel): Picture {
+  const root = (ScheduleImagePoster as (p: { model: PosterModel }) => El)({ model });
+  const s = root.props.style!;
+  const out: Picture = { size: [num(s.width), num(s.height)], ground: s.backgroundColor, sheet: null, cloth: [], bars: [], icons: [], texts: [], logo: [], order: [] };
+  for (const el of Children.toArray(root.props.children) as El[]) {
+    const { style: st = {}, viewBox } = el.props;
+    const name = el.props['data-poster'];
+    if (name === 'cloth') {
+      out.cloth = pathsOf(el);
+      out.order.push('cloth');
+    } else if (name === 'lockup') {
+      out.logo = [num(st.left), num(st.top), num(el.props.width), num(el.props.height), viewBox, pathsOf(el)];
+      out.order.push('logo');
+    } else if (el.type === 'svg') {
+      const { fill, stroke, strokeWidth } = el.props;
+      const parts = elements(el.props.children).map((p) => [p.props.d, p.props.fill ?? fill, p.props.strokeWidth ?? strokeWidth, stroke]);
+      out.icons.push([num(st.left), num(st.top), num(el.props.width), num(el.props.height), viewBox, parts]);
+      out.order.push('icons');
+    } else if (st.whiteSpace === 'pre') {
+      const x = st.right !== undefined ? num(out.size[0]! - parseFloat(String(st.right))) : num(st.left);
+      const align = st.right !== undefined ? 'right' : st.transform ? 'center' : 'left';
+      const face = `${String(st.fontFamily).split("'")[1]} ${st.fontWeight}`;
+      out.texts.push([el.props.children, align, x, num(st.top), num(st.fontSize), num(parseFloat(String(st.fontSize)) * Number(st.lineHeight)), face, st.color, st.fontVariantNumeric === 'tabular-nums']);
+      out.order.push('texts');
+    } else if (st.borderRadius !== undefined) {
+      out.bars.push([num(st.left), num(st.top), num(st.width), num(st.height), num(st.borderRadius), st.backgroundColor]);
+      out.order.push('bars');
+    } else {
+      out.sheet = [num(st.top), st.backgroundColor];
+      out.order.push('sheet');
+    }
+  }
+  return { ...out, order: kinds(out.order) };
+}
+
+// The phone has the same test for its component (poster-same-picture.test.ts), against the same boxes.
+describe('the web app draws the shared picture', () => {
+  it.each(PICTURE_CASES)('%s: same cloth, bars, icons, words, places, sizes, colours and order', (_, build) => {
+    const models = build();
+    expect(models.length).toBeGreaterThan(0);
+    for (const model of models) expect(readWeb(model)).toEqual(expectedPicture(model));
+  });
+});
 
 describe('ScheduleImagePoster', () => {
   it.each<[string, PosterModel]>([['Story', story], ['print', print], ['light lock screen', light]])('draws the whole %s model, each part once', (_name, model) => {

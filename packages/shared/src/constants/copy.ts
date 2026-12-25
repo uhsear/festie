@@ -1,5 +1,4 @@
 import type { FestivalStatus } from '../utils/festivalTime';
-import { settleUpLine } from '../utils/money';
 
 /** Neutral icon keys for named concepts; web maps them to Lucide, mobile to Ionicons. */
 export type ConceptIconKey =
@@ -122,7 +121,6 @@ export const COPY = {
     holdToPick: 'Hold a set to pick', swipeAndHold: 'Swipe for stages · Hold a set to pick',
     holdHint: 'Hold to change your pick', clearPick: 'Clear pick',
     tbaTitle: "Set times aren't out yet",
-    tbaSectionTitle: 'Times not announced yet',
     tbaBody: "Here's who plays each stage. Pick sets now. They move onto the grid when times are published.",
     stageUnknown: 'Stage not set',
     noDaysBody: 'The schedule has not been posted yet. Check back soon.',
@@ -140,7 +138,6 @@ export const COPY = {
     scheduleView: 'Schedule view',
     upNextIn: 'Up next in',
     stagesLabel: 'Stages',
-    tbaOrphanTitle: 'Stage not set yet',
     lineupNotOutTitle: "The lineup isn't out yet", lineupNotOutBody: 'Check back once the festival publishes it.',
     imageFailedFallback: "Couldn't make the image. Sharing text instead.",
   },
@@ -221,10 +218,6 @@ export const COPY = {
 export const FESTIVAL_STATUS_LABEL: Record<FestivalStatus, string> = {
   upcoming: 'Upcoming', ongoing: 'Happening now', past: 'Past',
 };
-
-/** Standing line for the wrap-up card: the balance once known, otherwise a neutral line. */
-export const wrapUpBalanceLine = (balance: number | null, failed: boolean): string =>
-  balance !== null ? settleUpLine(balance) : failed ? COPY.wrapUp.failed : COPY.wrapUp.checking;
 
 export const signInTo = (what: string): string => `Sign in to ${what}.`;
 export const clashCount = (n: number): string => (n === 1 ? COPY.clash.one : `${n} schedule clashes`);

@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import * as Location from 'expo-location';
 import { SOS_CONTROL } from '@festie/shared/constants';
-import { raiseSos, sosErrorMessage, updateSosLocation, type SosPosition } from '@festie/shared/services';
+import { isApiClientError, raiseSos, sosErrorMessage, updateSosLocation, type SosPosition } from '@festie/shared/services';
 import { useUIStore } from '@festie/shared/stores';
 import { resolveSeedPosition, resolveSosPosition } from './sosPosition';
 import { useHaptics } from './useHaptics';
@@ -66,12 +66,16 @@ export function useSosRaise(crewId: string | null) {
       // No cached fix: the alert still goes out at once.
     }
     try {
-      await raiseSos(crewId, seed ? { position: seed } : {});
+      const result = await raiseSos(crewId, seed ? { position: seed } : {});
       // The sos:raised broadcast populates the banner for the whole crew (incl. us).
-      useUIStore.getState().showToast('SOS sent. Adding your location…', { kind: 'success' });
-      void addLocation(crewId, seed);
+      const { showToast } = useUIStore.getState();
+      if (result === 'active') showToast(SOS_CONTROL.alreadyActiveToast, { kind: 'warning' });
+      else showToast('SOS sent. Adding your location…', { kind: 'success' });
+      // The refused SOS took its seed with it, so the active one still needs the fix.
+      void addLocation(crewId, result === 'active' ? undefined : seed);
     } catch (err) {
-      Alert.alert('SOS not sent', sosErrorMessage(err, 'send'));
+      const unconfirmed = isApiClientError(err) && err.isNetworkError;
+      Alert.alert(unconfirmed ? 'SOS not confirmed' : 'SOS not sent', sosErrorMessage(err, 'send'));
     } finally {
       inFlight.current = false;
       setRaising(false);

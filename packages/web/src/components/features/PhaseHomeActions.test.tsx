@@ -18,6 +18,12 @@ describe('PhaseHomeActions', () => {
     expect(navigate).toHaveBeenCalledWith({ to: '/wrap' });
   });
 
+  it('opens the crew money tab from Settle up', async () => {
+    render(<PhaseHomeActions actions={[{ key: 'settle', kind: 'link', label: 'Settle up', a11y: 'Settle up with your crew' }]} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Settle up with your crew' }));
+    expect(navigate).toHaveBeenLastCalledWith({ to: '/crew', search: { tab: 'money' } });
+  });
+
   it('renders a hint as text with no button', () => {
     render(
       <PhaseHomeActions

@@ -118,6 +118,10 @@ describe('every picture is whole', () => {
     expect(posterFaults({ ...clash!, paths: [moved] }, 2.3)).toContain('off the page: clash bar');
     expect(posterFaults({ ...m!, texts: [...m!.texts, { ...first, s: 2 }] }, 3.15).length).toBeGreaterThanOrEqual(2);
     expect(posterFaults({ ...m!, windows: [{ y: 0, h: 60 }] }, 3.15)).toEqual(['window 60u tall']);
+    // The line that joins two rows, moved over their times.
+    expect(clash!.bars).toHaveLength(1);
+    const over = clash!.bars.map((b) => ({ ...b, x: b.x + 3.1 }));
+    expect(posterFaults({ ...clash!, bars: over }, 2.3)).toContain('collide: 8:30 / join of two rows');
     // Words in the colour of their own bar.
     const words = clash!.texts.find((t) => t.t.includes('clash'))!;
     const same = clash!.texts.map((t) => (t === words ? { ...t, fill: bar.fill } : t));
@@ -319,6 +323,17 @@ describe('what a picture says', () => {
     expect(lines.join(' ')).toBe('Dom Dolla B2B John Summit B2B Mau P');
     for (const act of ['Dom Dolla', 'John Summit', 'Mau P']) expect(lines.some((l) => l.includes(act))).toBe(true);
     expect(texts(draw(inputOf('story', [set('u', '20:00', '21:00', { artist: 'Obsku\u0302r' })])))).toContain('Obsk\u00fbr');
+  });
+  it.each([['(+)', '(+)'], ['with no separator of its own', undefined]])('a name breaks before the separator of the festival: %s', (_, b2bSeparator) => {
+    const word = b2bSeparator ?? 'B2B';
+    const acts = ['Dom Dolla', `${word} John Summit`, `${word} Mau P`];
+    const day = [...spread(3), set('b2b', '23:30', '23:50', { artist: acts.join(' ') })];
+    const [m] = draw(inputOf('lockscreen', day, { festival: { name: 'EDC Orlando 2027', b2bSeparator } }));
+    const lines = m!.texts.filter((t) => /Dolla|Summit|Mau P/.test(t.t)).map((t) => t.t);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join(' ')).toBe(acts.join(' '));
+    for (const line of lines) expect(line.endsWith(word), line).toBe(false);
+    for (const act of acts) expect(lines.some((l) => l.includes(act)), act).toBe(true);
   });
   it('prints dark ink on white paper, and keeps the Story on the Stage ground', () => {
     const [print] = draw(inputOf('print', spread(6)));

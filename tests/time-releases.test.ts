@@ -20,9 +20,9 @@ import { createReengagementTriggers } from '../lib/notifications/reengagement.js
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 
 
-const FRI = '2099-02-05';
-const SAT = '2099-02-06';
-const SUN = '2099-02-07';
+const FRI = '2099-02-06';
+const SAT = '2099-02-07';
+const SUN = '2099-02-08';
 const ID = 'tr-fest';
 
 const set = (id: string, startTime: string | null) => ({ id, artist: id, artists: [{ name: id }], stageId: 'main', startTime, endTime: null });
@@ -253,6 +253,15 @@ describe('time-release routes', { skip, concurrency: 1 }, () => {
     assert.equal(data.dates[1].claimedAt, null);
     assert.equal(data.dates[1].previewTitle, 'Wasteland: Saturday set times are out');
     assert.deepEqual(data.orphanDates, []);
+  });
+
+  test('GET previews a day by its date when the weekday label is wrong, as the push does, and keeps a custom label', async () => {
+    await create(festival([{ ...FULL_DAYS[0], label: 'Saturday' }, { ...FULL_DAYS[1], label: 'Closing Night' }]));
+    const { dates } = (await get().expect(200)).body.data;
+    assert.deepEqual(dates.map((d: any) => [d.label, d.previewTitle]), [
+      ['Friday', 'Wasteland: Friday set times are out'],
+      ['Closing Night', 'Wasteland: Closing Night set times are out'],
+    ]);
   });
 
   test('GET reports a release for a date no day uses as an orphan', async () => {

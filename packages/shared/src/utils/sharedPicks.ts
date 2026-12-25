@@ -1,7 +1,8 @@
-import type { FestivalSet, Priority } from '../types/domain';
+import type { Festival, FestivalSet, Priority } from '../types/domain';
 import type { SharedPicksPayload } from '../services/sharedPicks';
 import { isApiClientError, mapErrorToUserMessage } from '../services/errors';
 import { PRIORITY_WEIGHT } from './crewNudges';
+import { festivalStatus } from './festivalTime';
 import { artistDisplayName, formatTime } from './format';
 import { byStartTime, formatDayChip } from './scheduleFormat';
 
@@ -16,6 +17,16 @@ export function parseSharedPicksRef(raw: unknown): string | null {
   const v = raw.trim();
   if (VANITY.test(v)) return `u/${v.slice(2).toLowerCase()}`;
   return TOKEN.test(v) ? v : null;
+}
+
+/** True once the festival of the link is over, whichever one is selected. The payload has no time zone, so the festival list gives it. */
+export function isSharedPicksFestivalOver(
+  payload: SharedPicksPayload,
+  festivals: readonly Festival[],
+  now: Date = new Date(),
+): boolean {
+  const linked = festivals.find((f) => f.id === payload.festivalId) ?? {};
+  return festivalStatus(linked, payload.festival.days, now) === 'past';
 }
 
 type CompareBucket = 'both' | 'theirs' | 'mine';

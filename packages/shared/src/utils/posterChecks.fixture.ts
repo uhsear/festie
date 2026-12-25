@@ -85,14 +85,18 @@ export function posterFaults(model: PosterModel, smallest: number): string[] {
   for (const t of [...texts, ...bars]) if (t.left < 0 || t.right > 95) faults.push(`off the page: ${t.name}`);
   const icons = model.icons.map((i) => ({ name: `icon ${i.icon}`, left: i.x, right: i.x + i.s, top: i.y + i.s * 0.1, bottom: i.y + i.s * 0.9 }));
   const { x, y, width, height } = model.logo;
+  const JOIN = 'join of two rows';
   const all: Box[] = [
     ...texts.filter((t) => !carried(t, /clash/i)),
     ...icons.filter((i) => !carried(i, /^icon clash$/)),
     ...bars,
+    ...model.bars.map((b) => ({ name: JOIN, left: b.x, right: b.x + b.w, top: b.y, bottom: b.y + b.h })),
     { name: 'logo', left: x, right: x + width, top: y, bottom: y + height },
   ];
   all.forEach((a, i) => {
     for (const b of all.slice(i + 1)) {
+      // Three sets that overlap in a row have two joins, which meet at the middle set.
+      if (a.name === JOIN && b.name === JOIN) continue;
       if (a.left < b.right - 0.1 && b.left < a.right - 0.1 && a.top < b.bottom - 0.1 && b.top < a.bottom - 0.1) faults.push(`collide: ${a.name} / ${b.name}`);
     }
   });

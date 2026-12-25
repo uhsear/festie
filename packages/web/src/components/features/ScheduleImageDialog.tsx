@@ -14,15 +14,12 @@ import type { ScheduleImageFormat } from '@festie/shared/utils';
 import { onePoster } from '@festie/shared/utils/dayPoster';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
-import LockscreenPanel, { GROUP_LABEL, optionClass } from './LockscreenPanel';
+import LockscreenPanel, { GROUP_LABEL, optionClass, previewWidth, type DayChoice } from './LockscreenPanel';
 import ScheduleImagePoster from './ScheduleImagePoster';
 import { captureAndShareImage } from '../../lib/shareImage';
 import { useToast } from '../../lib/toastContext';
 import Select from '../ui/Select';
 
-const PREVIEW_WIDTH = 240;
-// The tallest shape's preview (Story, 1080 x 1920), so the other shapes sit in the same box.
-const PREVIEW_BOX_HEIGHT = Math.round((SCHEDULE_IMAGE_LAYOUT.story.height * PREVIEW_WIDTH) / SCHEDULE_IMAGE_LAYOUT.story.width);
 const FORMATS: Array<{ value: ScheduleImageFormat; label: string }> = [
   { value: 'story', label: 'Story' },
   { value: 'lockscreen', label: 'Lock screen' },
@@ -40,7 +37,9 @@ body>*:not(.festie-print-poster){display:none!important}
 export default function ScheduleImageDialog() {
   const [open, setOpen] = useState(false);
   const [format, setFormat] = useState<ScheduleImageFormat>('lockscreen');
-  const [dayChoice, setDayChoice] = useState<number | null>(null);
+  // One choice for every shape: a change of shape must not change the day.
+  const [dayChoice, setDayChoice] = useState<DayChoice>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [printBusy, setPrintBusy] = useState(false);
   const posterRef = useRef<HTMLDivElement>(null);
@@ -65,8 +64,9 @@ export default function ScheduleImageDialog() {
     () => sets.filter((s) => picks?.[s.id] && !HAS_TIME.test(s.startTime ?? '')).length,
     [sets, picks],
   );
-  const defaultDay = defaultScheduleImageDay({ sets, picks, selectedDay });
-  const dayIndex = dayChoice !== null && timedDays.has(dayChoice) ? dayChoice : defaultDay;
+  const defaultDay = defaultScheduleImageDay({ sets, picks, selectedDay, days, nowMs, timeZone: festival?.timeZone });
+  // "All days" is for the lock screen only: a Story and a print page show one day.
+  const dayIndex = typeof dayChoice === 'number' && timedDays.has(dayChoice) ? dayChoice : defaultDay;
 
   const model = useMemo(
     () =>
@@ -87,13 +87,14 @@ export default function ScheduleImageDialog() {
   const layout = SCHEDULE_IMAGE_LAYOUT[format];
   // A picture of the other shape does not fit this preview.
   const poster = drawnInput?.format === format ? drawn : null;
-  const scale = PREVIEW_WIDTH / layout.width;
+  const previewW = previewWidth(240, SCHEDULE_IMAGE_LAYOUT.story);
+  const scale = previewW / layout.width;
   const shapeGroup = (
     <div className="space-y-2">
       <span id="schedule-image-shape" className={GROUP_LABEL}>
         Shape
       </span>
-      <div role="group" aria-labelledby="schedule-image-shape" className="flex gap-2">
+      <div role="group" aria-labelledby="schedule-image-shape" className="flex flex-wrap gap-2">
         {FORMATS.map((f) => (
           <button
             key={f.value}
@@ -158,7 +159,10 @@ export default function ScheduleImageDialog() {
         variant="secondary"
         size="sm"
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setNowMs(Date.now());
+          setOpen(true);
+        }}
       >
         <ImageDown className="w-4 h-4" aria-hidden="true" />
         {COPY.picks.saveImage}
@@ -175,27 +179,12 @@ export default function ScheduleImageDialog() {
         wide
       >
         {format === 'lockscreen' ? (
-          <LockscreenPanel initialMode="picks" lead={shapeGroup} />
+          <LockscreenPanel initialMode="picks" lead={shapeGroup} day={[dayChoice, setDayChoice]} />
         ) : input && dayIndex !== null ? (
-          // Phones: preview and Save first, options below. From md up: options left, preview right.
+          // Phones: the day, the preview and Save first, options below. From md up: options left, preview right.
           <div className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_240px] md:gap-6">
             <div className="order-2 space-y-4 md:order-1">
               {shapeGroup}
-              <label className="flex items-center gap-2 text-sm text-text-secondary">
-                Day
-                <Select
-                  value={dayIndex}
-                  onChange={(e) => setDayChoice(Number(e.target.value))}
-                  className="w-auto pl-2 pr-8"
-                >
-                  {Array.from({ length: dayCount }, (_, i) => (
-                    <option key={i} value={i} disabled={!timedDays.has(i)}>
-                      {dayLabels[i] ?? `Day ${i + 1}`}
-                      {timedDays.has(i) ? '' : ' (no timed picks)'}
-                    </option>
-                  ))}
-                </Select>
-              </label>
               {untimedCount > 0 && (
                 <p className="text-xs text-text-muted">
                   {untimedCount === 1
@@ -204,13 +193,27 @@ export default function ScheduleImageDialog() {
                 </p>
               )}
             </div>
-            <div className="order-1 space-y-4 md:order-2 md:sticky md:top-0 md:self-start">
-              {/* One fixed-height box for every shape, so the Save button does not jump when Story and Print differ in height. */}
-              <div className="flex items-start justify-center" style={{ minHeight: PREVIEW_BOX_HEIGHT }}>
+            <div className="order-1 min-w-0 space-y-4 md:order-2 md:sticky md:top-0 md:self-start">
+              <label className="flex items-center gap-2 text-sm text-text-secondary">
+                Day
+                <Select value={dayIndex} onChange={(e) => setDayChoice(Number(e.target.value))} className="min-w-0 w-auto pl-2 pr-8">
+                  {Array.from({ length: dayCount }, (_, i) => (
+                    <option key={i} value={i} disabled={!timedDays.has(i)}>
+                      {dayLabels[i] ?? `Day ${i + 1}`}
+                      {timedDays.has(i) ? '' : ' (no timed picks)'}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              {/* One box as tall as a Story for every shape, so the Save button does not jump when Story and Print differ in height. */}
+              <div
+                className="flex items-start justify-center"
+                style={{ minHeight: Math.round((SCHEDULE_IMAGE_LAYOUT.story.height * previewW) / SCHEDULE_IMAGE_LAYOUT.story.width) }}
+              >
                 <div
                   aria-hidden="true"
                   className="overflow-hidden rounded-lg border border-border pointer-events-none"
-                  style={{ width: PREVIEW_WIDTH, height: layout.height * scale }}
+                  style={{ width: previewW, height: layout.height * scale }}
                 >
                   <div
                     style={{ width: layout.width, height: layout.height, transform: `scale(${scale})`, transformOrigin: 'top left' }}
@@ -243,7 +246,9 @@ export default function ScheduleImageDialog() {
           <div className="space-y-4">
             {shapeGroup}
             <p className="text-sm text-text-secondary">
-              None of your picks have a set time yet, so there is nothing to draw.
+              {Object.keys(picks ?? {}).length
+                ? 'None of your picks have a set time yet, so there is nothing to draw.'
+                : 'You have no picks yet.'}
             </p>
           </div>
         )}

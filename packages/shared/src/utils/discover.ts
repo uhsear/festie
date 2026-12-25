@@ -1,5 +1,5 @@
 import type { FestivalDay, FestivalSet, Priority } from '../types/domain';
-import { PRIORITY_WEIGHT } from './crewNudges';
+import { PRIORITY_WEIGHT } from './priorityOrder';
 import { artistDisplayName } from './format';
 import { byStartTime } from './scheduleFormat';
 import { getSetTimeBounds } from './setStatus';

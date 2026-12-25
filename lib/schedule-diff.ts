@@ -11,6 +11,7 @@
 
 import { festivalStartMinutes, formatClock12 } from './time-zone.js';
 import { lineupEntryName } from '../packages/shared/src/utils/lineupCover';
+import { checkedDayLabel } from '../packages/shared/src/utils/scheduleFormat';
 import { MAX_BODY_LENGTH, truncate } from './notifications/payload.js';
 
 // dayKey and stageId are the identity; dayLabel and stageName are display text that an admin can rename.
@@ -44,7 +45,7 @@ export function indexSets(festival: any): Map<string, IndexedSet> {
         slot: {
           // Key the day by its date, so inserting or reordering a day does not move every later set.
           dayKey: day?.date || day?.label || `#${dayIndex}`,
-          dayLabel: day.label || `Day ${dayIndex + 1}`,
+          dayLabel: checkedDayLabel(day) || `Day ${dayIndex + 1}`,
           startTime: set.startTime || null,
           endTime: set.endTime || null,
           stageId,

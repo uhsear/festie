@@ -8,11 +8,11 @@ import ScrollRow from '../ui/ScrollRow';
 
 type RoutePath = '/crew' | '/wrap';
 
-const LINKS: Partial<Record<HomeActionKey, { Icon: LucideIcon; to: RoutePath }>> = {
+const LINKS: Partial<Record<HomeActionKey, { Icon: LucideIcon; to: RoutePath; search?: { tab: 'money' } }>> = {
   crew: { Icon: Users, to: '/crew' },
   find: { Icon: MapPin, to: '/crew' },
   wrap: { Icon: Sparkles, to: '/wrap' },
-  settle: { Icon: Wallet, to: '/crew' },
+  settle: { Icon: Wallet, to: '/crew', search: { tab: 'money' } },
 };
 
 interface PhaseHomeActionsProps {
@@ -50,13 +50,13 @@ export default function PhaseHomeActions({ actions, onDismiss, trailing }: Phase
                 </span>
               );
             }
-            const { Icon } = link;
+            const { Icon, ...target } = link;
             return (
               <button
                 key={a.key}
                 type="button"
                 data-testid={`phase-action-${a.key}`}
-                onClick={() => navigate({ to: link.to })}
+                onClick={() => navigate(target)}
                 aria-label={a.a11y}
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold',

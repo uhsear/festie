@@ -238,7 +238,7 @@ describe('invite-pages: renderInviteJoinPage', () => {
   });
 
   it('offers Save for later under Join when the festival has dates', () => {
-    const html = renderInviteJoinPage(defaultArgs);
+    const html = renderInviteJoinPage({ ...defaultArgs, now: NOW });
     assert.ok(
       html.includes('<a href="/join/ABC123/save.ics" class="iv-link" download>Save for later</a>'),
     );
@@ -255,8 +255,19 @@ describe('invite-pages: renderInviteJoinPage', () => {
     }
   });
 
+  it('keeps Save for later through the last night and drops it once the festival has ended', () => {
+    const args = { ...defaultArgs, festivalTimeZone: 'America/New_York' };
+    // 05:59 and 06:00 in New York on the morning after the last day.
+    assert.ok(renderInviteJoinPage({ ...args, now: new Date('2026-11-09T10:59:00Z') }).includes('save.ics'));
+    const over = renderInviteJoinPage({ ...args, now: new Date('2026-11-09T11:00:00Z') });
+    assert.ok(!over.includes('save.ics'));
+    assert.ok(!over.includes('Save for later'));
+    assert.ok(!over.includes('to your calendar'));
+    assert.ok(over.includes('>Join Test Crew</a>'));
+  });
+
   it('encodes and escapes the code in the Save for later link', () => {
-    const html = renderInviteJoinPage({ ...defaultArgs, inviteCode: 'A"B<x>' });
+    const html = renderInviteJoinPage({ ...defaultArgs, inviteCode: 'A"B<x>', now: NOW });
     assert.ok(html.includes('href="/join/A%22B%3Cx%3E/save.ics"'));
     assert.ok(!html.includes('A"B<x>'));
   });

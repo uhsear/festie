@@ -2,6 +2,7 @@ import type { FestivalSet, Priority, Stage } from '../types/domain';
 import type { ConflictGroup } from './pickConflicts';
 import { compareNames } from './collate';
 import { artistDisplayName } from './format';
+import { byStartTime } from './scheduleFormat';
 import { setMinuteRange } from './setStatus';
 import { clashesWith } from '../constants/copy';
 
@@ -112,22 +113,32 @@ export function buildClashMarks(
   return marks;
 }
 
+/**
+ * The heading over a TBA list. It claims that times are missing only for what is missing: a set with a start alone shows
+ * that start. The headings stay out of COPY, which loads with the first paint.
+ */
+export function tbaListTitle(sets: readonly Pick<FestivalSet, 'startTime' | 'endTime'>[]): string {
+  if (sets.every((s) => s.startTime && s.endTime)) return 'Stage not set yet';
+  if (sets.every((s) => s.startTime)) return 'End times not announced yet';
+  return sets.some((s) => s.startTime) ? 'Some times not announced yet' : 'Times not announced yet';
+}
+
 interface UntimedStageGroup { stage: Stage | null; sets: FestivalSet[] }
 
-/** Stage order from `stages`; sets sorted by display name; sets with an unknown stage last (stage: null). Empty groups left out. */
+/** Stage order from `stages`; sets sorted by start time, then display name, with unannounced starts last; sets with an unknown stage last (stage: null). Empty groups left out. */
 export function groupUntimedByStage(
   sets: FestivalSet[],
   stages: Stage[],
   b2bSeparator?: string,
 ): UntimedStageGroup[] {
-  const byName = (a: FestivalSet, b: FestivalSet) =>
-    compareNames(artistDisplayName(a, b2bSeparator), artistDisplayName(b, b2bSeparator));
+  const byTimeThenName = (a: FestivalSet, b: FestivalSet) =>
+    byStartTime(a, b) || compareNames(artistDisplayName(a, b2bSeparator), artistDisplayName(b, b2bSeparator));
   const known = new Set(stages.map((s) => s.id));
   const groups: UntimedStageGroup[] = stages.map((stage) => ({
     stage,
-    sets: sets.filter((s) => s.stageId === stage.id).sort(byName),
+    sets: sets.filter((s) => s.stageId === stage.id).sort(byTimeThenName),
   }));
-  groups.push({ stage: null, sets: sets.filter((s) => !known.has(s.stageId)).sort(byName) });
+  groups.push({ stage: null, sets: sets.filter((s) => !known.has(s.stageId)).sort(byTimeThenName) });
   return groups.filter((g) => g.sets.length > 0);
 }
 

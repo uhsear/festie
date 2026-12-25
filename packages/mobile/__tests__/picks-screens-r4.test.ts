@@ -41,7 +41,7 @@ describe('design sweep r4 picks screens', () => {
     // The screen it opens is titled Festival Wrap.
     expect(src).toContain('label: COPY.wrap.openNeutral');
     expect(src).toContain("params: { festival: wrapFestivalId, tab: 'crew' }");
-    expect(src).toContain('stats.total === 0 && readOnly');
+    expect(src).toContain('stats.total === 0 && ended');
   });
 
   it('opens the notes or reminders of an ended festival with no picks, and no tap turns them off', () => {

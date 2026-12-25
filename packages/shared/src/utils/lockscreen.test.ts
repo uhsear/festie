@@ -680,18 +680,34 @@ describe('full-day grid on every EDC day', () => {
     }
   });
   it('shrinks names to fit instead of footnoting them, one image per day', () => {
-    eachCase((m, _day, _canvas, _size, clock) => {
+    eachCase((m, _day, canvas, _size, clock) => {
       expect(m.pages).toHaveLength(1);
       const bs = grid(m).blocks;
       expect(bs.filter((b) => b.note !== null)).toEqual([]);
-      const small = bs.filter((b) => b.artistSizeU < 1.4);
-      // The grid ends above the Festie name, so under a widget row there is less height: the longest name stands at 1.2u.
-      expect(small.length).toBeLessThanOrEqual(clock === 'widgets' ? 1 : 0);
-      for (const b of small) {
-        expect(b.artistSizeU).toBeGreaterThanOrEqual(1.2);
-        expect(b.artist.length).toBeGreaterThan(30);
+      for (const b of bs) {
+        // The one exception: 50 minutes under a widget row hold the three lines of this name at 1.2u.
+        const least = clock === 'widgets' && canvas === 'lockscreen' && b.artist === 'San Holo (Wholesome Riddim Set)' ? 1.2 : 1.4;
+        expect(b.artistSizeU, b.artist).toBeGreaterThanOrEqual(least);
       }
     });
+  });
+  it('moves a name to a footnote when only text under 0.8u would hold it', () => {
+    // Longer sets step by step, so one of them is just too short for the smallest text.
+    const sizesDrawn = [15, 20, 25, 30, 35, 40, 45].map((minutes) => {
+      const artist = 'Skull Machine (Black Tiger Sex Machine x Kai Wachi) and Friends';
+      const long = { ...sets.find((s) => s.dayIndex === 0)!, id: 'long', artist, startTime: '16:00', endTime: `16:${minutes}` };
+      const rest = sets.filter((s) => s.stageId !== long.stageId);
+      const m = build({ sets: [long, ...rest], mode: 'full', onePage: true, picks: {}, dayIndex: 0, clock: 'widgets' });
+      const b = grid(m).blocks.find((x) => x.setId === 'long')!;
+      if (b.note !== null) {
+        expect(grid(m).notes.find((n) => n.n === b.note)!.text).toContain(artist);
+        return null;
+      }
+      expect(b.artistSizeU, `${minutes} minutes`).toBeGreaterThanOrEqual(0.8);
+      return b.artistSizeU;
+    });
+    expect(sizesDrawn[0]).toBeNull();
+    expect(sizesDrawn.at(-1)).not.toBeNull();
   });
   it('draws every set of the day once, on one image except a dense lock-screen day', () => {
     eachCase((m, day, canvas) => {

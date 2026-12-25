@@ -38,6 +38,8 @@ interface Props {
   isOwner: boolean;
   /** Archived festival: no add, rename, claim or remove controls. */
   readOnly?: boolean;
+  /** Festival over: nothing left to bring, so no add or starter lists. Saved items stay editable. */
+  ended?: boolean;
 }
 
 /**
@@ -48,7 +50,7 @@ interface Props {
  * to the current user; only that member or the crew owner can release it. The
  * claimer can tick "Packed", and anyone can rename an item.
  */
-export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = false }: Props) {
+export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = false, ended = false }: Props) {
   const { toast, toastError } = useToast();
   const { select, warning } = useHaptics();
 
@@ -154,7 +156,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
       {readOnly ? (
         <p className="text-sm text-text-secondary">{crewFormCopy.readOnly}</p>
       ) : !showForm ? (
-        <Button id="add-packing-new" variant="primary" onClick={() => setShowForm(true)} className="w-full min-h-11">
+        !ended && <Button id="add-packing-new" variant="primary" onClick={() => setShowForm(true)} className="w-full min-h-11">
           <Plus className="w-4 h-4" aria-hidden="true" /> Add packing item
         </Button>
       ) : (
@@ -206,7 +208,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
           }}
         />
       ) : visibleItems.length === 0 ? (
-        readOnly ? null : <>
+        readOnly ? null : ended ? <EmptyState compact title="Nothing on the list" /> : <>
           <EmptyState
             compact
             title="Nothing on the list yet"

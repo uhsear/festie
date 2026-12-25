@@ -90,6 +90,20 @@ describe('diffPickedSchedule', () => {
     assert.deepEqual(diffPickedSchedule(dated('Sat', 'Sahara'), dated('Saturday', 'Sahara Stage')), []);
   });
 
+  it('names the day from its date when the weekday label is wrong, and keeps a custom label', () => {
+    // 2026-04-10 is a Friday, 2026-04-11 a Saturday.
+    const days = (first: any[], second: any[]) => ({
+      ...festival([]),
+      days: [
+        { date: '2026-04-10', label: 'Saturday', sets: first },
+        { date: '2026-04-11', label: 'Closing night', sets: second },
+      ],
+    });
+    const changes = diffPickedSchedule(days([peggy], []), days([], [peggy]));
+    const [push] = buildSchedulePushes('Coachella', changes, new Map([['set-1', ['u1']]]));
+    assert.equal(push!.body, 'Now Closing night 10:00 PM at Sahara. Was Friday 10:00 PM at Sahara.');
+  });
+
   it('ignores a map change and a link change', () => {
     const after = { ...festival([{ ...peggy, linkUrl: 'https://open.spotify.com/x' }]), mapConfig: { imageUrl: 'x' } };
     assert.deepEqual(diffPickedSchedule(festival([peggy]), after), []);

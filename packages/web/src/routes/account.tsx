@@ -39,6 +39,29 @@ function decodeHash(hash: string): string {
   }
 }
 
+/** Input that can start a scroll. Assistive tech raises focusin, not wheel or keys. */
+const USER_INPUT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin'];
+
+/**
+ * Scrolls to a section, moves focus to it once, and re-pins it every 100 ms for 2 s, because sections above it fetch
+ * after they mount and still shift the layout. Stops as soon as the user scrolls or focus moves. Returns the
+ * stop function.
+ */
+function pinSection(id: string): () => void {
+  const pin = () => document.getElementById(id)?.scrollIntoView();
+  const stop = () => {
+    window.clearInterval(timer);
+    window.clearTimeout(timeout);
+    USER_INPUT_EVENTS.forEach((e) => window.removeEventListener(e, stop));
+  };
+  pin();
+  document.getElementById(id)?.focus({ preventScroll: true });
+  const timer = window.setInterval(pin, 100);
+  const timeout = window.setTimeout(stop, 2000);
+  USER_INPUT_EVENTS.forEach((e) => window.addEventListener(e, stop, { passive: true }));
+  return stop;
+}
+
 export default function AccountPage() {
   return (
     <RenderErrorBoundary name="account">
@@ -73,28 +96,12 @@ function AccountPageInner() {
     if (!user) navigate({ to: '/login', search: { next: `/account${window.location.hash}` } }).catch(() => {});
   }, [user, navigate]);
   // The public /delete-account page links to /account#danger and the inbox to /account#notifications. useScrollReset
-  // leaves a hash target alone, but async sections above it still shift the layout after mount, so re-pin every 100 ms
-  // for 2 s. Move focus to the target once, then stop pinning as soon as the user scrolls or focus moves (assistive
-  // tech raises focusin, not wheel/keys).
+  // leaves a hash target alone.
   const hasUser = !!user;
   useEffect(() => {
     const targetId = decodeHash(window.location.hash);
     if (!hasUser || !targetId) return;
-    const pin = () => document.getElementById(targetId)?.scrollIntoView();
-    const stopEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin'];
-    const stop = () => {
-      window.clearInterval(timer);
-      stopEvents.forEach((e) => window.removeEventListener(e, stop));
-    };
-    pin();
-    document.getElementById(targetId)?.focus({ preventScroll: true });
-    const timer = window.setInterval(pin, 100);
-    const timeout = window.setTimeout(stop, 2000);
-    stopEvents.forEach((e) => window.addEventListener(e, stop, { passive: true }));
-    return () => {
-      window.clearTimeout(timeout);
-      stop();
-    };
+    return pinSection(targetId);
   }, [hasUser]);
   if (!user) return null;
 
@@ -332,9 +339,14 @@ function LazyMount({ eager, children }: { eager: boolean; children: React.ReactN
 
 type RailSection = { id: string; label: string };
 
-/** The id of the topmost section on screen, for aria-current. Sections are in page order. */
+/**
+ * The id of the section for aria-current, and a function to call after a jump to one. That is the topmost section on
+ * screen, in page order, or the one the user jumped to until they scroll: a page that ends too soon cannot bring a
+ * section near its end to the top.
+ */
 function useActiveSection(ids: string[]) {
   const [active, setActive] = useState<string | null>(null);
+  const jumped = useRef<{ id: string; userInput: boolean } | null>(null);
   const key = ids.join('|');
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
@@ -344,6 +356,7 @@ function useActiveSection(ids: string[]) {
     const first = document.getElementById(sectionIds[0] ?? '');
     const scroller = first && scrollParent(first);
     const update = () => {
+      if (jumped.current) return setActive(jumped.current.id);
       // The last section is short, so at the page bottom it never reaches the top band; pick it then.
       const { scrollTop, clientHeight, scrollHeight } = scroller ?? document.documentElement;
       const atBottom = scrollHeight > clientHeight && scrollTop + clientHeight >= scrollHeight - 2;
@@ -358,32 +371,51 @@ function useActiveSection(ids: string[]) {
         }
         update();
       },
-      { root: scroller, rootMargin: '0px 0px -60% 0px' },
+      // A jump lands a section 16px below the top edge (scroll-mt-4), where the one above still touches that edge
+      // and counts as visible. The band starts between the two.
+      { root: scroller, rootMargin: '-8px 0px -60% 0px' },
     );
     sectionIds.forEach((id) => {
       const el = document.getElementById(id);
       if (el) observer.observe(el);
     });
+    // The jump itself scrolls, and so does content that loads after it. Only a scroll after user input ends the jump.
+    const onInput = () => {
+      if (jumped.current) jumped.current.userInput = true;
+    };
+    const onScroll = () => {
+      if (jumped.current?.userInput) jumped.current = null;
+      update();
+    };
     const scrollTarget = scroller ?? window;
-    scrollTarget.addEventListener('scroll', update, { passive: true });
+    scrollTarget.addEventListener('scroll', onScroll, { passive: true });
+    USER_INPUT_EVENTS.forEach((e) => window.addEventListener(e, onInput, { passive: true }));
     return () => {
-      scrollTarget.removeEventListener('scroll', update);
+      scrollTarget.removeEventListener('scroll', onScroll);
+      USER_INPUT_EVENTS.forEach((e) => window.removeEventListener(e, onInput));
       observer.disconnect();
     };
   }, [key]);
-  return active;
+  const markJump = (id: string) => {
+    jumped.current = { id, userInput: false };
+    setActive(id);
+  };
+  return [active, markJump] as const;
 }
 
 function SectionRail({ sections, onBeforeJump }: { sections: readonly RailSection[]; onBeforeJump: () => void }) {
-  const active = useActiveSection(sections.map((s) => s.id));
+  const [active, markJump] = useActiveSection(sections.map((s) => s.id));
+  const stopPin = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopPin.current?.(), []);
   const jump = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     e.preventDefault();
     // Close the <lg menu first so its height is gone before the scroll lands.
     e.currentTarget.closest('details')?.removeAttribute('open');
     onBeforeJump();
-    const el = document.getElementById(id);
-    el?.scrollIntoView();
-    el?.focus({ preventScroll: true });
+    stopPin.current?.();
+    stopPin.current = pinSection(id);
+    // After the pin, whose focus move is not the user's.
+    markJump(id);
   };
   const list = (
     <ul className="m-0 list-none space-y-1 p-0">

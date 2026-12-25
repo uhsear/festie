@@ -50,8 +50,8 @@ vi.mock('@festie/shared/hooks/useInterest', () => ({
 }));
 vi.mock('../components/ui/Avatar', () => ({ default: () => null }));
 vi.mock('../components/features/SetCard', () => ({
-  default: ({ set, clashLabel }: { set: { id: string }; clashLabel?: string }) => (
-    <div data-testid="set-card" data-id={set.id}>{clashLabel}</div>
+  default: ({ set, clashLabel, dayTba }: { set: { id: string }; clashLabel?: string; dayTba?: boolean }) => (
+    <div data-testid="set-card" data-id={set.id} data-day-tba={dayTba || undefined}>{clashLabel}</div>
   ),
 }));
 vi.mock('../components/features/PhaseHomeActions', () => ({
@@ -325,6 +325,18 @@ describe('CardsView announced lineup', () => {
     expect(cardIds()).toEqual(['lineup:1', 'lineup:2']);
     expect(screen.getByRole('heading', { name: 'Time TBA' })).toBeInTheDocument();
     expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
+  });
+
+  it('marks only the acts with no announced day, and none when the festival has a single day', () => {
+    const dayTbaIds = () => screen.getAllByTestId('set-card').filter((c) => c.hasAttribute('data-day-tba')).map((c) => c.getAttribute('data-id'));
+    setLineup([entry('1', 'Friday Act', { dayDate: '2026-11-20' }), entry('2', 'Some Day Act')]);
+    const { unmount } = render(<CardsView />);
+    expect(cardIds()).toEqual(['lineup:1', 'lineup:2']);
+    expect(dayTbaIds()).toEqual(['lineup:2']);
+    unmount();
+    festivalState.days = [{ index: 0, date: '2026-11-20', label: 'Fri' }];
+    render(<CardsView />);
+    expect(dayTbaIds()).toEqual([]);
   });
 
   it('keeps a small group whole but lets a big all-TBA lineup flow across the columns, never splitting a card', async () => {

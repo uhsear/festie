@@ -20,6 +20,7 @@ import {
   findSetsToAdd,
   formatTime,
   festivalLoadState,
+  isWrapUnlocked,
   isWrapUpcoming,
   lineupFromDays,
 } from '@festie/shared/utils';
@@ -204,7 +205,13 @@ function CaughtList({ festivalId }: { festivalId: string }) {
         <EmptyState
           icon={<Music className="w-9 h-9" aria-hidden="true" />}
           title={archived ? 'Nothing marked' : 'Nothing to check off yet'}
-          description={archived ? "You didn't pick or mark any sets at this festival." : 'Pick sets from the lineup, or add a set you caught.'}
+          description={
+            archived
+              ? "You didn't pick or mark any sets at this festival."
+              : isWrapUnlocked(data.festival)
+                ? 'Add a set you caught.'
+                : 'Pick sets from the lineup, or add a set you caught.'
+          }
         />
       )}
 

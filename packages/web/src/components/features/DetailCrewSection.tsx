@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useFestivalEnded } from '@festie/shared/hooks';
 import { getAvatarColor, getInitials, viewAsButtonLabel, whoGoingEmptyLine } from '@festie/shared/utils';
 import { PRIORITY_LABELS } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
@@ -27,7 +27,7 @@ const COLLAPSED_ROWS = 8;
 
 export default function DetailCrewSection({ title, others, total, canViewAs, onViewAs }: Props) {
   const [showAll, setShowAll] = useState(false);
-  const emptyLine = whoGoingEmptyLine({ going: others.length, total, over: useFestivalReadOnly() });
+  const emptyLine = whoGoingEmptyLine({ going: others.length, total, over: useFestivalEnded() });
   const shown = showAll ? others : others.slice(0, COLLAPSED_ROWS);
   return (
     <div className="mb-6">

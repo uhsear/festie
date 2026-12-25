@@ -150,7 +150,7 @@ describe('pages: /join/:code', () => {
           getMembers: mock.fn(async () => [{ userId: 'u1', role: 'owner', username: 'dj', name: 'DJ Dana' }]),
         },
       },
-      getFestivalById: mock.fn(async () => ({ id: 'fest-1', name: 'EDC Orlando', publishedAt: '2026-01-01T00:00:00.000Z', days: [{ date: '2026-11-06' }] })),
+      getFestivalById: mock.fn(async () => ({ id: 'fest-1', name: 'EDC Orlando', publishedAt: '2026-01-01T00:00:00.000Z', days: [{ date: '2999-11-06' }] })),
       rateLimit: (max: any, key: any) => {
         opts.rateCalls?.push({ max, key });
         return (_req: any, _res: any, next: any) => next();

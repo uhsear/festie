@@ -41,10 +41,10 @@ describe('T38 mobile friend picks', () => {
   });
 });
 
-describe('friend picks on an archived festival', () => {
+describe('friend picks on an archived or finished festival', () => {
   it('offers no tick box or Add, because the server refuses the picks', () => {
     expect(screen).toContain('const canAdd = !!user && !!currentProfile && !!mine && !readOnly;');
-    expect(screen).toContain('const readOnly = useFestivalReadOnly();');
+    expect(screen).toContain('const readOnly = useFestivalEnded();');
   });
   it('does not ask a viewer without a profile to join, because the server refuses that too', () => {
     expect(screen).toMatch(/\) : !currentProfile && !readOnly \? \(\s*<View style=\{styles\.banner\}>/);
@@ -57,7 +57,10 @@ describe('friend picks parity (F16)', () => {
     expect(screen).toContain('festivalsPending');
   });
   it('asks a guest from an add link to sign in to add, and keeps add=1 through sign-in', () => {
-    expect(screen).toContain("signInTo(add === '1' ? 'add these picks' : 'compare these picks with yours')");
+    expect(screen).toContain("signInTo(add === '1' && !linkOver ? 'add these picks' : 'compare these picks with yours')");
+    expect(screen).toContain(
+      'const linkOver = sameFestival && !festivalsPending ? readOnly : isSharedPicksFestivalOver(payload, festivals);',
+    );
     expect(screen).toContain("${encodeURIComponent(from ?? '')}${add === '1' ? '&add=1' : ''}`);");
   });
 });

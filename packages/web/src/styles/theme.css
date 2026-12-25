@@ -1,5 +1,7 @@
 @import 'tailwindcss/theme.css';
-@import 'tailwindcss/utilities.css';
+/* source(none): by default Tailwind reads every file in packages/web, and class names in lint messages, lists and docs became CSS.
+   The @source lines below name what it reads. */
+@import 'tailwindcss/utilities.css' source(none);
 
 /* Generated @theme block — single-sourced from @festie/shared TS tokens.
    Regenerate with `npm run gen:theme`; the
@@ -9,6 +11,9 @@
 @import './theme.generated.css';
 
 @source "../**/*.{ts,tsx,js,jsx}";
+@source not "../**/*.test.{ts,tsx}";
+@source "../../index.html";
+@source "../../.storybook/*.tsx";
 
 /* A phone held sideways: height is scarce and width is not. The shared width tokens cannot say that. */
 @custom-variant short (@media (max-height: 480px) and (orientation: landscape));

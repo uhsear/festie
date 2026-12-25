@@ -6,8 +6,10 @@ import { useAuthStore } from '../stores/authStore';
 import { useCrewStore } from '../stores/crewStore';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import { useModerationStore } from '../stores/moderationStore';
+import { api, ApiClientError } from '../services/api';
+import { clearCrewSos } from '../services/sos';
 import type { Socket } from '../services/socket';
-import type { CrewRealtimeSink } from '../realtime/crewRealtimeSink';
+import { createStoreSink, type CrewRealtimeSink } from '../realtime/crewRealtimeSink';
 import type { PeerLocation } from '../types';
 
 function makeFakeSocket(connected: boolean) {
@@ -148,6 +150,175 @@ describe('useCrewRealtime reconnect resync cost', () => {
     unmount();
     settle();
     expect(sink.onReconnectResync).not.toHaveBeenCalled();
+  });
+});
+
+describe('useCrewRealtime: a crewmate ends my SOS', () => {
+  const clear = (userId: string, clearedById?: string) => ({ _v: 1, crewId: 'c1', userId, clearedBy: 'Riley', clearedById, clearedAt: 'x' });
+  let onSosNotice: ReturnType<typeof vi.fn<(message: string | null) => void>>;
+  let fire: ReturnType<typeof makeFakeSocket>['fire'];
+
+  beforeEach(() => {
+    useAuthStore.setState({ user: { id: 'me' } as never });
+    useLiveLocationStore.getState().reset();
+    for (const userId of ['me', 'friend']) {
+      useLiveLocationStore.getState().applySos({ crewId: 'c1', userId, username: userId, raisedAt: '2026-06-06T12:00:00.000Z' });
+    }
+    const fake = makeFakeSocket(true);
+    fire = fake.fire;
+    onSosNotice = vi.fn();
+    const sink = { onSosRaised: vi.fn(), onSosCleared: (_c: string, id: string) => useLiveLocationStore.getState().clearSos(id) } as unknown as CrewRealtimeSink;
+    renderHook(() => useCrewRealtime({ socket: fake.socket, getActiveCrewId: () => 'c1', sink, onSosNotice }));
+  });
+  afterEach(() => {
+    useLiveLocationStore.getState().reset();
+    useAuthStore.setState({ user: null });
+  });
+
+  it('tells me once, by name, and still clears the alert', () => {
+    fire('sos:cleared', clear('me', 'riley'));
+    fire('sos:cleared', clear('me', 'riley'));
+    expect(onSosNotice).toHaveBeenCalledTimes(1);
+    expect(onSosNotice.mock.calls[0]![0]).toBe('Riley marked your SOS resolved. If you still need help, send it again.');
+    expect(Object.keys(useLiveLocationStore.getState().sosByUser)).toEqual(['friend']);
+  });
+
+  it('takes the notice away when my new SOS is up, not for a new SOS of someone else', () => {
+    const raised = (userId: string) => ({ _v: 1, crewId: 'c1', userId, username: userId, activityId: '', raisedAt: '2026-06-06T12:05:00.000Z' });
+    fire('sos:raised', raised('friend'));
+    expect(onSosNotice).not.toHaveBeenCalled();
+    fire('sos:raised', raised('me'));
+    expect(onSosNotice.mock.calls).toEqual([[null]]);
+  });
+
+  it.each([
+    ['I cleared it, here or on another device', clear('me', 'me')],
+    ['it was the SOS of someone else', clear('friend', 'riley')],
+    ['an older server does not say who cleared it', clear('me')],
+  ])('stays silent when %s', (_name, payload) => {
+    fire('sos:cleared', payload);
+    expect(onSosNotice).not.toHaveBeenCalled();
+    expect(useLiveLocationStore.getState().sosByUser).not.toHaveProperty(payload.userId);
+  });
+});
+
+describe('useCrewRealtime: my SOS ended while I was away', () => {
+  const own = (raisedAt = '2026-06-06T12:00:00.000Z') => ({ crewId: 'c1', userId: 'me', username: 'me', raisedAt });
+  const clearedByRiley = { _v: 1, crewId: 'c1', userId: 'me', clearedBy: 'Riley', clearedById: 'riley', clearedAt: 'x' };
+  const gone = ['Your SOS is no longer showing to your crew. If you still need help, send it again.', 'Your SOS has ended'];
+  const store = () => useLiveLocationStore.getState();
+  const flush = () => new Promise((resolve) => setTimeout(resolve));
+  let onSosNotice: ReturnType<typeof vi.fn<(message: string | null, title?: string) => void>>;
+  let fire: ReturnType<typeof makeFakeSocket>['fire'];
+  let lists: { resolve: (sos: unknown[]) => void; reject: (err: Error) => void }[];
+
+  beforeEach(() => {
+    useAuthStore.setState({ user: { id: 'me' } as never });
+    store().reset();
+    store().setActiveCrew('c1');
+    store().applySos(own());
+    lists = [];
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(api, 'get').mockImplementation((url: string) =>
+      url === '/crews/c1/sos'
+        ? new Promise((resolve, reject) => lists.push({ resolve: (sos) => resolve({ sos } as never), reject }))
+        : Promise.reject(new Error('not mocked')),
+    );
+    const fake = makeFakeSocket(false);
+    fire = fake.fire;
+    onSosNotice = vi.fn();
+    const sink = createStoreSink(useCrewStore, useLiveLocationStore);
+    renderHook(() => useCrewRealtime({ socket: fake.socket, getActiveCrewId: () => 'c1', sink, onSosNotice }));
+    fire('connect');
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    store().reset();
+    useAuthStore.setState({ user: null });
+  });
+
+  it('tells me once when the list no longer holds it, also when two loads run together', async () => {
+    void store().loadActiveSos('c1');
+    lists[0]!.resolve([]);
+    lists[1]!.resolve([]);
+    await flush();
+    fire('sos:cleared', clearedByRiley);
+    expect(onSosNotice.mock.calls).toEqual([gone]);
+  });
+
+  it('does not bring it back from an older list, so the next list gives no second notice', async () => {
+    fire('sos:cleared', clearedByRiley);
+    lists[0]!.resolve([own()]);
+    await flush();
+    expect(store().sosByUser).toEqual({});
+    fire('connect');
+    lists[1]!.resolve([]);
+    await flush();
+    expect(onSosNotice).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays silent when the load fails', async () => {
+    lists[0]!.reject(new Error('offline'));
+    await flush();
+    expect(onSosNotice).not.toHaveBeenCalled();
+    expect(store().sosByUser).toHaveProperty('me');
+  });
+
+  it('stays silent after a crew switch during the load', async () => {
+    store().setActiveCrew('c2');
+    lists[0]!.resolve([]);
+    await flush();
+    expect(onSosNotice).not.toHaveBeenCalled();
+  });
+
+  it('stays silent when the list still holds it, or holds a newer one of mine', async () => {
+    lists[0]!.resolve([own()]);
+    await flush();
+    fire('connect');
+    lists[1]!.resolve([own('2026-06-06T12:30:00.000Z')]);
+    await flush();
+    expect(onSosNotice).not.toHaveBeenCalled();
+  });
+
+  // The fixture dates lie far behind this device's clock, as they do on a phone with a fast clock.
+  it('keeps a new SOS of mine that went out during the load', async () => {
+    store().applySos(own('2026-06-06T12:30:00.000Z'));
+    lists[0]!.resolve([]);
+    await flush();
+    expect(onSosNotice).not.toHaveBeenCalled();
+    expect(store().sosByUser['me']?.raisedAt).toBe('2026-06-06T12:30:00.000Z');
+  });
+
+  it.each([
+    ['answered', () => Promise.resolve({})],
+    ['lost its answer', () => Promise.reject(new ApiClientError('x', 0, undefined, undefined, true))],
+  ])('stays silent for my own clear when the list lands first and the clear %s', async (_name, answer) => {
+    let finish = () => {};
+    vi.spyOn(api, 'post').mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)).then(answer) as never);
+    const clearing = clearCrewSos('c1', 'me');
+    lists[0]!.resolve([]);
+    await flush();
+    finish();
+    await expect(clearing).resolves.toBeUndefined();
+    expect(onSosNotice).not.toHaveBeenCalled();
+    expect(store().sosByUser).toEqual({});
+  });
+
+  it('stays silent when my own clear was answered before the list', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue({});
+    await clearCrewSos('c1', 'me');
+    lists[0]!.resolve([]);
+    await flush();
+    expect(onSosNotice).not.toHaveBeenCalled();
+  });
+
+  it('takes the notice away when only the list tells that my new SOS is up', async () => {
+    lists[0]!.resolve([]);
+    await flush();
+    fire('connect');
+    lists[1]!.resolve([own('2026-06-06T12:30:00.000Z')]);
+    await flush();
+    expect(onSosNotice.mock.calls).toEqual([gone, [null]]);
   });
 });
 

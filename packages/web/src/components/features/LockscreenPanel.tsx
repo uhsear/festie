@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { selectMyPicks, useAuthStore, useCrewStore, useFestivalStore } from '@festie/shared/stores';
-import { useCrewOverlapStatus } from '@festie/shared/hooks';
+import { useCrewOverlapStatus, useFestivalEnded } from '@festie/shared/hooks';
 import { PRIORITY_LABEL } from '@festie/shared/constants';
 import {
   LOCKSCREEN_PRESETS,
@@ -20,7 +20,9 @@ import { captureAndShareImages } from '../../lib/shareImage';
 import { useToast } from '../../lib/toastContext';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
-const PREVIEW_WIDTH = 220;
+/** Preview width, smaller on a short window, so the day, the preview and Save stand together on the first screen. */
+export const previewWidth = (max: number, { width, height }: { width: number; height: number }) =>
+  Math.max(120, Math.min(max, Math.round(((window.innerHeight * 0.9 - 250) * width) / height)));
 const HAS_TIME = /^\d{1,2}:\d{2}$/;
 const PRIORITIES: Priority[] = ['must', 'want-to-see', 'maybe'];
 const MODES: Array<{ value: LockscreenMode; label: string }> = [
@@ -81,8 +83,17 @@ export const GROUP_LABEL = 'block text-xs font-semibold uppercase tracking-wide 
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'festival';
 
+export type DayChoice = number | 'all' | null;
+
+interface LockscreenPanelProps {
+  initialMode: LockscreenMode;
+  lead?: ReactNode;
+  /** The chosen day and its setter, when the dialog keeps it for its other shapes too. */
+  day?: [DayChoice, (choice: DayChoice) => void];
+}
+
 /** Lock-screen options: what to show, theme, phone size, a page preview, and saving every page. */
-export default function LockscreenPanel({ initialMode, lead }: { initialMode: LockscreenMode; lead?: ReactNode }) {
+export default function LockscreenPanel({ initialMode, lead, day }: LockscreenPanelProps) {
   const festival = useFestivalStore((s) => s.currentFestival);
   const sets = useFestivalStore((s) => s.sets);
   const stages = useFestivalStore((s) => s.stages);
@@ -99,7 +110,8 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
   const [saved] = useState(readSavedOptions);
   const [priorities, setPriorities] = useState<Priority[]>(saved.priorities ?? PRIORITIES);
   const [stageIds, setStageIds] = useState<string[]>(() => stages.map((s) => s.id));
-  const [dayChoice, setDayChoice] = useState<number | 'all' | null>(null);
+  const ownDay = useState<DayChoice>(null);
+  const [dayChoice, setDayChoice] = day ?? ownDay;
   const [theme, setTheme] = useState<LockscreenTheme>(saved.theme ?? 'dark');
   const [clock, setClock] = useState<Clock>(saved.clock ?? 'normal');
   const [gridCanvas, setGridCanvas] = useState<LockscreenCanvas>(saved.canvas ?? 'lockscreen');
@@ -126,6 +138,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
   const isPickMode = mode === 'picks' || mode === 'crew';
   // Picks have the Story and the print page for sharing, so only the grids come without the clock gap.
   const canvas: LockscreenCanvas = isPickMode ? 'lockscreen' : gridCanvas;
+  const ended = useFestivalEnded();
   const crew = useCrewOverlapStatus(mode === 'crew', festival?.id);
   const crewLoaded = crew.status === 'ready';
   const crewWaiting = mode === 'crew' && crew.status === 'loading';
@@ -245,7 +258,8 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
     }
   };
 
-  const scale = model ? PREVIEW_WIDTH / model.width : 1;
+  const previewW = previewWidth(220, size);
+  const scale = model ? previewW / model.width : 1;
   const setById = new Map(sets.map((s) => [s.id, s]));
   const pageSets = (pages[current]?.setIds ?? []).map((id) => setById.get(id)).filter((s): s is FestivalSet => s != null);
   const timedPicks = isPickMode
@@ -253,16 +267,17 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
     : 0;
   const shownPicks = pages.reduce((n, p) => n + p.setIds.length, 0);
   const statusLine = [
-    // One image says its own hours; of several, the line tells which hours this one has.
-    ...(pages.length > 1 ? [`Image ${current + 1} of ${pages.length}`, setsSpanLabel(pageSets)] : []),
+    // One image says its own day and hours; of several, the line tells which ones this image has.
+    ...(pages.length > 1 ? [dayIndex === 'all' ? pages[current]!.day : '', setsSpanLabel(pageSets)] : []),
     isPickMode && shownPicks < timedPicks ? `Showing ${shownPicks} of ${timedPicks} picks` : '',
   ]
     .filter(Boolean)
     .join(' · ');
   const deviceEstimated = !LOCKSCREEN_PRESETS.some((p) => p.width === device.width && p.height === device.height);
   const noPicksAtAll = isPickMode && !Object.keys(picks ?? {}).length;
+  const noTimesYet = isPickMode && !sets.some((s) => picks?.[s.id] && HAS_TIME.test(s.startTime ?? ''));
   return (
-    // Phones show the preview and Save first and the options below. From md up the options sit left and the
+    // Phones show the day, the preview and Save first and the options below. From md up the options sit left and the
     // preview with Save stays in view on the right, so changing an option never happens blind.
     <div className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_240px] md:gap-6">
       <div className="order-2 space-y-4 md:order-1">
@@ -334,28 +349,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
         </div>
       )}
 
-      <label className="flex items-center gap-2 text-sm text-text-secondary">
-        Day
-        <Select
-          value={dayIndex ?? ''}
-          onChange={(e) => {
-            setDayChoice(e.target.value === 'all' ? 'all' : Number(e.target.value));
-            setPageIndex(0);
-          }}
-          className="w-auto"
-        >
-          {Array.from({ length: dayCount }, (_, i) => (
-            <option key={i} value={i} disabled={!dayHasSets.has(i)}>
-              {dayLabel(i)}
-            </option>
-          ))}
-          <option value="all" disabled={dayHasSets.size === 0}>
-            All days
-          </option>
-        </Select>
-      </label>
-
-      {isPickMode && (
+      {isPickMode && !ended && (
         <div className="flex items-center justify-between gap-3 text-sm text-text-secondary">
           <span id="lockscreen-from-now">Only sets still to come</span>
           <Switch checked={fromNow} onChange={setFromNow} labelledBy="lockscreen-from-now" />
@@ -433,20 +427,41 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
         </>
       )}
       </div>
-      <div className="order-1 space-y-4 md:order-2 md:sticky md:top-0 md:self-start">
+      <div className="order-1 min-w-0 space-y-4 md:order-2 md:sticky md:top-0 md:self-start">
+      {/* Next to the preview and Save: nobody should save the wrong day unseen. */}
+      {dayIndex !== null && (
+        <label className="flex items-center gap-2 text-sm text-text-secondary">
+          Day
+          <Select
+            value={dayIndex}
+            onChange={(e) => {
+              setDayChoice(e.target.value === 'all' ? 'all' : Number(e.target.value));
+              setPageIndex(0);
+            }}
+            className="min-w-0 w-auto"
+          >
+            {Array.from({ length: dayCount }, (_, i) => (
+              <option key={i} value={i} disabled={!dayHasSets.has(i)}>
+                {dayLabel(i)}
+              </option>
+            ))}
+            <option value="all">All days</option>
+          </Select>
+        </label>
+      )}
       {model && pages.length > 0 ? (
         <>
           <div
             aria-hidden="true"
             className="mx-auto overflow-hidden rounded-lg border border-border pointer-events-none"
-            style={{ width: PREVIEW_WIDTH, height: model.height * scale }}
+            style={{ width: previewW, height: model.height * scale }}
           >
             <div style={{ width: model.width, height: model.height, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
               <LockscreenPoster model={model} page={pages[current]!} />
             </div>
           </div>
           {pages.length > 1 && (
-            <div className="flex items-center justify-center gap-3 text-xs text-text-secondary">
+            <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-text-secondary">
               <Button variant="secondary" size="sm" type="button" disabled={current === 0} onClick={() => setPageIndex(current - 1)}>
                 Previous
               </Button>
@@ -487,9 +502,11 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
           <p>
             {noPicksAtAll
               ? 'You have no picks yet.'
-              : isPickMode
-                ? 'No picks on this day with these filters.'
-                : 'Nothing matches these options, so there is nothing to draw.'}
+              : noTimesYet
+                ? 'None of your picks have a set time yet, so there is nothing to draw.'
+                : isPickMode
+                  ? 'No picks on this day with these filters.'
+                  : 'Nothing matches these options, so there is nothing to draw.'}
           </p>
           {isPickMode && (
             <Button variant="secondary" size="sm" type="button" onClick={() => setMode('full')}>

@@ -452,6 +452,12 @@ describe('festival page: helpers', () => {
     assert.deepEqual(day.sets.map((set: any) => set.dateTime), ['21:30', '']);
   });
 
+  it('corrects a weekday label that contradicts the date', () => {
+    // 2026-12-24 is a Thursday.
+    const [day] = buildFestivalPageDays({ days: [{ label: 'Friday', date: '2026-12-24', sets: [] }] });
+    assert.deepEqual([day.label, day.date], ['Thursday', 'Dec 24']);
+  });
+
   it('names the weekday once in a day heading', async () => {
     const html: string = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent;
     assert.ok(html.includes('<h2>Friday <span class="fp-date">Nov 6</span></h2>'));
@@ -704,6 +710,13 @@ describe('festival page: round 4 server-page fixes', () => {
     assert.ok(html.includes('<span>Stage TBA</span>'));
     assert.ok(!html.includes('TBD'));
     assert.match(html, /\.fp-stages li \{[^}]*min-width: 0; overflow-wrap: anywhere/);
+  });
+
+  it('drops a set below its time when large text leaves no room beside it, and lets the logo shrink', () => {
+    const html = renderFestivalPage({ festival: FESTIVAL, origin: 'https://festie.us', slug: 'x' });
+    assert.match(html, /\.fp-set \{ display: flex; flex-wrap: wrap;/);
+    assert.match(html, /\.fp-set-time \+ div \{ flex: 1 1 6rem; min-width: 0; overflow-wrap: anywhere; \}/);
+    assert.match(html, /ds-brand-name \{ width: 10\.8rem; max-width: calc\(100% \+ 0\.8rem\);/);
   });
 
   it('prints with white-paper tokens and an open lineup', () => {

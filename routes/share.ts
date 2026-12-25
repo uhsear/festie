@@ -23,9 +23,10 @@ import { PRIORITY_LABEL, PRIORITY_LABELS } from '../packages/shared/src/constant
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import type { Priority } from '../packages/shared/src/types/domain';
+import { checkedDayLabel } from '../packages/shared/src/utils/scheduleFormat';
 import { brandCss, brandLinkHtml, pictureHtml, pictureStartCss } from '../lib/brand-html.js';
 import { ctaOutlineCss, designCss } from '../lib/design-css.js';
-import { dayHeadingDate, setArtistName } from '../lib/festival-page.js';
+import { dayHeadingDate, festivalEnded, setArtistName } from '../lib/festival-page.js';
 import { escapeHtml } from '../lib/helpers/sanitize.js';
 import { PAGE_THEME_CSP_HASH } from '../lib/page-theme-script.js';
 import { SUPPORT_INBOX } from '../lib/moderation-email.js';
@@ -165,7 +166,8 @@ export default function createShareRoutes(deps: RouteDeps) {
             (a.startTime ? festivalStartMinutes(a.startTime) : Number.MAX_SAFE_INTEGER) -
             (b.startTime ? festivalStartMinutes(b.startTime) : Number.MAX_SAFE_INTEGER),
         );
-      return { label: escapeHtml(day.label || `Day ${dayIndex + 1}`), date: escapeHtml(dayHeadingDate(day.date, day.label)), sets: daySets };
+      const label = checkedDayLabel(day);
+      return { label: escapeHtml(label || `Day ${dayIndex + 1}`), date: escapeHtml(dayHeadingDate(day.date, label)), sets: daySets };
     }).filter((day: any) => day.sets.length > 0);
   }
 
@@ -239,7 +241,8 @@ export default function createShareRoutes(deps: RouteDeps) {
       ogAlt: escapeHtml(`${username}'s picks for ${festival.name}`),
       jsonLd: buildEventJsonLd(festival, { shareUrl, ogUrl, description: shareDescription({ ...stats, username, festivalName: festival.name }) }),
       compareUrl: escapeHtml(compareUrl),
-      addUrl: escapeHtml(`${compareUrl}#add`),
+      // Nothing can be added once the festival is over or archived.
+      addUrl: festivalEnded(festival) ? '' : escapeHtml(`${compareUrl}#add`),
       appUrl: escapeHtml(`festie://friend-picks?from=${encodeURIComponent(shareRef)}`),
       // A viewer outside the crew has no in-app report path; a plain mail link stores nothing.
       reportUrl: escapeHtml(`mailto:${SUPPORT_INBOX}?subject=${encodeURIComponent(`Report a shared page: ${shareUrl}`)}`),
@@ -464,8 +467,8 @@ ${pageHead({
 
     <div class="share-cta">
       ${totalPicks === 0 ? `<p>New to Festie?</p>
-      <a class="ds-cta" href="${origin}/?ref=share-picks">Plan your own schedule</a>` : `<a class="ds-cta" href="${compareUrl}">Compare with my picks</a>
-      <a class="ds-cta ds-cta-outline" href="${addUrl}">Add their picks to my plan</a>`}
+      <a class="ds-cta" href="${origin}/?ref=share-picks">Plan your own schedule</a>` : `<a class="ds-cta" href="${compareUrl}">Compare with my picks</a>${addUrl ? `
+      <a class="ds-cta ds-cta-outline" href="${addUrl}">Add their picks to my plan</a>` : ''}`}
       <p class="share-app">Have the Festie app? <a class="share-link" href="${appUrl}">Open in the app</a></p>
       ${totalPicks === 0 ? '' : `<p><a class="share-link" href="${origin}/?ref=share-picks">New to Festie? Plan your own schedule</a></p>`}
       ${reportUrl ? `<p><a class="share-link" href="${reportUrl}">Report this page</a></p>` : ''}

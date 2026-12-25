@@ -141,6 +141,73 @@ describe('ScheduleImageDialog', () => {
     onDraw.mockReset();
   });
 
+  describe('one day for every shape', () => {
+    const TWO_DAYS = [set('s1', 0, '20:00'), set('s2', 1, '21:00')];
+    const BOTH = { s1: 'must', s2: 'must' };
+    const shape = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const day = () => (screen.getByLabelText('Day') as HTMLSelectElement).value;
+
+    it('keeps the day chosen on the lock screen for Story and Print and on the way back, and saves that day', async () => {
+      mockCapture.mockResolvedValue('downloaded');
+      setup(TWO_DAYS, BOTH, false);
+      expect(day()).toBe('0');
+      fireEvent.change(screen.getByLabelText('Day'), { target: { value: '1' } });
+      for (const name of ['Story', 'Print', 'Lock screen', 'Story']) {
+        shape(name);
+        expect(day(), name).toBe('1');
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Save image' }));
+      await waitFor(() => expect(mockCapture).toHaveBeenCalledOnce());
+      expect((mockCapture.mock.calls[0]![1] as { filename: string }).filename).toBe('festie-bonnaroo-day-2-jun-11-story.png');
+    });
+
+    it('gives the lock screen the day chosen for a Story', () => {
+      setup(TWO_DAYS, BOTH);
+      fireEvent.change(screen.getByLabelText('Day'), { target: { value: '1' } });
+      shape('Lock screen');
+      expect(day()).toBe('1');
+    });
+
+    it('opens every shape on the next day once the picks of the selected day have ended', () => {
+      // The page was opened on day 1, and the dialog on day 2.
+      const now = vi.spyOn(Date, 'now').mockReturnValue(new Date(2026, 5, 10, 12, 40).getTime());
+      setup(TWO_DAYS, BOTH, false);
+      expect(day()).toBe('0');
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      now.mockReturnValue(new Date(2026, 5, 11, 12, 40).getTime());
+      fireEvent.click(screen.getByRole('button', { name: 'Save image' }));
+      for (const name of ['Lock screen', 'Story', 'Print']) {
+        shape(name);
+        expect(day(), name).toBe('1');
+      }
+      now.mockRestore();
+    });
+
+    it('shows one day of "All days" on a Story, and all of them again on the lock screen', () => {
+      setup(TWO_DAYS, BOTH, false);
+      fireEvent.change(screen.getByLabelText('Day'), { target: { value: 'all' } });
+      shape('Story');
+      expect(day()).toBe('0');
+      shape('Lock screen');
+      expect(day()).toBe('all');
+    });
+  });
+
+  it('puts the day in the same pane as the preview and Save, which a phone shows first', () => {
+    setup([set('s1', 0, '20:00')], { s1: 'must' });
+    for (const name of ['Story', 'Lock screen']) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      const pane = screen.getByLabelText('Day').closest('div.order-1')!;
+      expect(pane, name).toContainElement(screen.getByRole('button', { name: 'Save image' }));
+    }
+  });
+
+  it('says "no picks yet" without picks, and does not blame the set times', () => {
+    setup([set('s1', 0, '20:00')], {});
+    expect(screen.getByText('You have no picks yet.')).toBeInTheDocument();
+    expect(screen.queryByText(/None of your picks/)).toBeNull();
+  });
+
   it('swaps in the lock-screen options when Lock screen is selected', () => {
     setup([set('s1', 0, '20:00')], { s1: 'must' });
     expect(screen.queryByRole('group', { name: 'Show' })).toBeNull();

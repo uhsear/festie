@@ -30,4 +30,18 @@ describe('poster type', () => {
     const width = 5 * em('B2B John Summit', 'want') + 0.01;
     expect(wrapName('Dom Dolla B2B John Summit', 5, 'want', width, 'B2B')).toEqual(['Dom Dolla', 'B2B John Summit']);
   });
+
+  it.each([
+    ['the separator of the festival, taken as plain text', 'Kaskade (+) John Summit', '(+)', ['Kaskade', '(+) John Summit']],
+    ['"vs"', 'Subtronics vs John Summit', 'B2B', ['Subtronics', 'vs John Summit']],
+    ['"VS."', 'Subtronics VS. John Summit', 'B2B', ['Subtronics', 'VS. John Summit']],
+    ['"B2B", also when the festival writes something else', 'Dom Dolla B2B John Summit', '(+)', ['Dom Dolla', 'B2B John Summit']],
+    ['"& The"', 'Sam Feldt & The Heartfeldt', 'B2B', ['Sam Feldt', '& The Heartfeldt']],
+  ])('breaks a name before %s, never inside an artist', (_, name, separator, lines) => {
+    // One line holds the last act, and also the first act with the word that joins the two.
+    const joined = `${lines[0]} ${lines[1]!.split(' ')[0]}`;
+    const width = 5 * Math.max(em(lines[1]!, 'want'), em(joined, 'want')) + 0.01;
+    expect(wrap(name, 5, 'want', width)[0]).toContain(joined);
+    expect(wrapName(name, 5, 'want', width, separator)).toEqual(lines);
+  });
 });

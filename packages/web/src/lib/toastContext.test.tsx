@@ -19,6 +19,16 @@ describe('toast timing', () => {
     expect(result.current.toasts.map((t) => t.duration)).toEqual([5000, 3000]);
   });
 
+  it('keeps a toast with duration 0 until removeToast gets the id that toast returned', () => {
+    const { result } = renderHook(() => useToastWithList(), { wrapper });
+    let id: string | void;
+    act(() => { id = result.current.toast('stay', 'warning', 0); });
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(result.current.toasts).toHaveLength(1);
+    act(() => { result.current.removeToast(id as string); vi.advanceTimersByTime(120); });
+    expect(result.current.toasts).toHaveLength(0);
+  });
+
   it('keeps a toast alive while hover and focus overlap, then removes it after the remaining time', () => {
     const { result } = renderHook(() => useToastWithList(), { wrapper });
     act(() => result.current.toast('hi', 'success', 3000));

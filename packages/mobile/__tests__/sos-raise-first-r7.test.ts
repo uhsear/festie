@@ -24,6 +24,7 @@ vi.mock('expo-location', () => ({
   getCurrentPositionAsync: vi.fn(),
 }));
 vi.mock('@festie/shared/services', () => ({
+  isApiClientError: (err: object) => 'status' in err,
   raiseSos: h.raiseSos,
   updateSosLocation: h.updateSosLocation,
   sosErrorMessage: () => 'send failed',

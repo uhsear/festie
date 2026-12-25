@@ -4,6 +4,8 @@ export * from './authCopy';
 // consumers can import everything pick-priority-related from one subpath.
 export { PRIORITY_WEIGHT } from '../utils/crewNudges';
 export * from './copy';
+// Here and not in copy.ts, which the first page load holds: the line needs the money formatters.
+export { wrapUpBalanceLine } from '../utils/money';
 export * from './accountSettings';
 export * from './accountCopy';
 export * from './announcementCopy';

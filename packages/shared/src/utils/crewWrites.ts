@@ -15,27 +15,17 @@ import type {
   CrewSettlement,
   UpdateCrewMeetingPointRequest,
 } from '../types';
-import { crewCopy } from './crewManage';
-import { pluralize } from './format';
+import { crewCopy } from './crewCopy';
 import { formatCents } from './money';
 import { cashAppLink, payPalLink, venmoLink, type PaymentLink } from './paymentLinks';
+import { UNDO_WINDOW_MS, type WriteOutcome } from './writeOutcome';
 
-export type WriteOutcome = 'sent' | 'queued';
+export * from './writeOutcome';
 
 /** Copy for a write that is saved locally but not yet acknowledged by the server. */
 export const QUEUED_WRITE_MESSAGE = 'Saved on this device — will send when online';
 /** Row marker for an optimistic (queued) entity. */
 export const PENDING_ROW_LABEL = 'Not sent yet';
-
-/**
- * api.ts returns a synthetic `{ ..., _optimistic: true }` result when it queued
- * the write instead of sending it. Anything else came back from the server.
- */
-export function writeOutcomeOf(result: unknown): WriteOutcome {
-  return result != null && typeof result === 'object' && (result as { _optimistic?: unknown })._optimistic === true
-    ? 'queued'
-    : 'sent';
-}
 
 /** Success copy only after a server ack; the queued copy otherwise. */
 export function writeOutcomeMessage(outcome: WriteOutcome, sentMessage: string): string {
@@ -46,20 +36,6 @@ export function writeOutcomeMessage(outcome: WriteOutcome, sentMessage: string):
 export const FAILED_ROW_LABEL = "Couldn't send. Review it in the banner above.";
 /** Short screen-reader name for the failed row marker; the banner above carries the instruction. */
 export const FAILED_ROW_SHORT_LABEL = "Couldn't send";
-
-/** Words for the offline status row, with the queued count in the sentence (not a bare number). */
-export function offlineBarText(pending: number): string {
-  return pending > 0
-    ? `Offline, ${pluralize(pending, 'change')} waiting. They send when you reconnect.`
-    : 'Offline, showing your saved schedule. Changes sync when you reconnect.';
-}
-
-/** Words for the failed bar. While offline it keeps the offline state and the waiting count, so Retry is not misleading. */
-export function failedBarText(failed: number, offline: boolean, pending: number): string {
-  const base = `${pluralize(failed, 'change')} couldn't sync`;
-  if (!offline) return base;
-  return pending > 0 ? `${base}. You're offline, ${pending} waiting` : `${base}. You're offline`;
-}
 
 /** True while an entity is a local placeholder whose create has not reached the server. */
 export function isPending(item: { _optimistic?: boolean } | null | undefined): boolean {
@@ -106,21 +82,6 @@ export function changedMeetingPointFields(
   return changed;
 }
 
-/** The row with an edit applied. Only the keys the request holds change; the server's own fields keep their old values. */
-export function mergeMeetingPointEdit(point: CrewMeetingPoint, edit: UpdateCrewMeetingPointRequest): CrewMeetingPoint {
-  return {
-    ...point,
-    ...(edit.label !== undefined ? { label: edit.label } : {}),
-    ...(edit.location !== undefined ? { location: edit.location } : {}),
-    ...(edit.type !== undefined ? { type: edit.type } : {}),
-    ...(edit.meetAt !== undefined ? { meet_at: edit.meetAt } : {}),
-    ...(edit.stageReference !== undefined ? { stage_reference: edit.stageReference } : {}),
-    ...(edit.latitude !== undefined ? { latitude: edit.latitude } : {}),
-    ...(edit.longitude !== undefined ? { longitude: edit.longitude } : {}),
-    ...(edit.recursDaily !== undefined ? { recurs_daily: edit.recursDaily } : {}),
-  };
-}
-
 // ── Destructive crew actions ────────────────────────────────────────────────
 
 /** Confirm copy for deleting a crew. Matches the ON DELETE CASCADE set in migrations. */
@@ -135,7 +96,7 @@ export function deleteCrewConfirmMessage(crewName: string, memberCount: number):
 
 /** Confirm copy for leaving a crew. */
 export function leaveCrewConfirmMessage(crewName: string): string {
-  return `Leave "${crewName}"? You lose access to its meeting points, polls and expenses. ${crewCopy.keepsPicks} To rejoin you need a new invite code.`;
+  return `Leave "${crewName}"? You lose access to its meeting points, polls and expenses. ${crewCopy.keepsPicks} To rejoin you need an invite code.`;
 }
 
 /** Confirm copy for an owner removing a member. */
@@ -182,12 +143,6 @@ export function exitBalanceNotice({
 }
 
 // ── Undoable delete ─────────────────────────────────────────────────────────
-
-/**
- * How long a delete stays undoable before the API call is made. Long enough for a keyboard or
- * screen-reader user to reach the Undo control (WCAG 2.2.1); the pending delete waits the same time.
- */
-export const UNDO_WINDOW_MS = 15_000;
 
 interface UndoableAction {
   /** Cancel the pending commit. Returns false if it already ran. */

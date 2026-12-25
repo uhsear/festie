@@ -22,7 +22,7 @@ import type {
   Priority,
   Profile,
 } from '../types/domain';
-import { PRIORITY_WEIGHT } from './crewNudges';
+import { PRIORITY_WEIGHT } from './priorityOrder';
 import { formatTime } from './format';
 import { selectActiveMeet } from './dayOf';
 import { festivalStatus, pickDefaultFestival } from './festivalTime';

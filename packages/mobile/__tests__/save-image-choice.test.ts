@@ -88,7 +88,7 @@ vi.mock('@festie/shared/stores', () => ({
   useUIStore: h.store,
 }));
 vi.mock('@festie/shared/services', () => ({ fetchPrintableSchedule: async () => '', mapErrorToUserMessage: () => '' }));
-vi.mock('@festie/shared/hooks', () => ({ useCrewOverlapStatus: () => ({ status: 'ready', retry: () => {} }) }));
+vi.mock('@festie/shared/hooks', () => ({ useCrewOverlapStatus: () => ({ status: 'ready', retry: () => {} }), useFestivalEnded: () => false }));
 vi.mock('../hooks/useTokens', () => ({
   MAX_FONT_SCALE: 1,
   makeStyles: () => () => h.token,
@@ -213,9 +213,36 @@ describe('Save image takes the choices on screen, not the preview', () => {
   });
 });
 
+const said = () => render().filter((e) => e.type === 'Text').map((e) => e.props.children);
+
+describe('what the screen says about the days', () => {
+  const NONE = 'You have no picks yet.';
+  const NO_TIMES = 'None of your picks have a set time yet, so there is nothing to draw.';
+
+  it.each(['lockscreen', 'story', 'print'])('%s: tells no picks at all from picks without a time', (shape) => {
+    choose(shape);
+    h.state.picks = {};
+    expect(said()).toContain(NONE);
+    expect(said()).not.toContain(NO_TIMES);
+    Object.assign(h.state, { picks: { a: 'must' }, sets: [{ ...set('a', 'Alesso', 0), startTime: '' }, set('b', 'Kaskade', 1)] });
+    expect(said()).toContain(NO_TIMES);
+    expect(said()).not.toContain(NONE);
+  });
+
+  it('a day whose picks have no time does not say "no picks"', () => {
+    Object.assign(h.state, { picks: { a: 'must' }, sets: [{ ...set('a', 'Alesso', 0), startTime: '' }, set('b', 'Kaskade', 1)] });
+    expect(said()).toEqual(expect.arrayContaining(['Friday (no set times yet)', 'Saturday (no picks)']));
+  });
+
+  it('with all days, the line under the preview names the day of the image on screen', () => {
+    const line = () => said().find((text) => String(text).includes('Image 1 of 2'));
+    press('All days');
+    expect(line()).toMatch(/^Friday · Image 1 of 2 · /);
+  });
+});
+
 describe('the line that explains the share menu', () => {
   const HINT = 'Then tap Save Image in the share menu.';
-  const said = () => render().filter((e) => e.type === 'Text').map((e) => e.props.children);
   /** Renders until the share menu has closed and Save is back. */
   const finish = async () => {
     for (let i = 0; i < 6; i++) {

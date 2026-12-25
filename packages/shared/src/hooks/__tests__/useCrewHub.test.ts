@@ -80,6 +80,16 @@ describe('useCrewHub', () => {
     expect(result.current.howWeDid.map((e) => e.set.id)).toEqual(['s1', 's2', 's3', 's4']);
   });
 
+  it('lists open polls until the festival is over', () => {
+    const polls = [{ id: 'p1', closed: false, created_at: '2026-09-01' }];
+    const during = setup('2026-09-04T12:00:00');
+    useCrewStore.setState({ polls } as never);
+    expect(renderHook(() => useCrewHub(during)).result.current.openPolls).toHaveLength(1);
+    const after = setup('2027-01-01T12:00:00');
+    useCrewStore.setState({ polls } as never);
+    expect(renderHook(() => useCrewHub(after)).result.current.openPolls).toEqual([]);
+  });
+
   it('upcoming festival: mix capped at 3 and upNext grouped', () => {
     const nowMs = setup('2026-08-01T12:00:00');
     const { result } = renderHook(() => useCrewHub(nowMs));

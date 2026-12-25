@@ -575,6 +575,8 @@ const dotted = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(
 const DESCENDER = /[gjpqy]/;
 /** A day label too long for this size wraps. */
 const DAY_MIN = 4;
+/** Above a grid a smaller day label stays on one line with the festival: a second line takes its height from the names. */
+const GRID_DAY_MIN = 4.8;
 const NO_OWNER = 'My picks';
 
 type Put = (t: string, x: number, base: number, s: number, face: PosterFace, align?: PosterText['align']) => void;
@@ -600,7 +602,7 @@ function drawHead(input: PosterInput, spec: Spec, page: { n: number; of: number 
     const sub = dotted(festival, tail);
     const S = few ? 4 : 3.4;
     const beside = (room - widthOf(sub, 3.3, 'strong') - 3) / em(input.day, 'title');
-    const isBeside = !few && beside >= 6;
+    const isBeside = !few && beside >= (input.grid ? GRID_DAY_MIN : 6);
     const s = isBeside ? Math.min(8, beside) : daySize(few ? 11 : 7.4);
     const y = block(input.day, top + s * 0.68, s, s, 'title', 1.05, spec.left - s * 0.03);
     if (isBeside) {

@@ -28,7 +28,8 @@ function useOpenModal(active: boolean): HTMLElement | null {
 }
 
 /**
- * How far the stack must rise so that it covers no button of a centred dialog: on a small phone it would sit on Send SOS.
+ * How far the stack must rise so that it covers no button and no message box of a centred dialog: on a small phone it
+ * would sit on Send SOS, or on the text the person is typing.
  * When no place is free, the later buttons win, because they are the actions: the stack may cover Close,
  * and to clear the lowest action it may even run off the top of the screen, oldest toast first.
  * Over a bottom sheet it rises above the whole sheet, or stays at rest when the sheet leaves no room.
@@ -47,13 +48,13 @@ function liftOver(modal: HTMLElement | null, host: HTMLElement): number {
   const toScroll = modal.scrollHeight - modal.clientHeight - modal.scrollTop;
   let bottom = rest;
   // Dialog.tsx and Onboarding.tsx put Close first.
-  const [close, ...actions] = modal.querySelectorAll('button');
-  for (const button of [...actions.reverse(), close]) {
-    if (!button || button.closest('[data-toast-keys]')) continue;
-    const box = button.getBoundingClientRect();
+  const [close, ...controls] = modal.querySelectorAll('button, textarea');
+  for (const control of [...controls.reverse(), close]) {
+    if (!control || control.closest('[data-toast-keys]')) continue;
+    const box = control.getBoundingClientRect();
     const covered = box.left < right && box.right > left && box.top - toScroll < bottom && box.bottom - toScroll > bottom - host.offsetHeight;
     const above = box.top - toScroll - 8;
-    if (covered && (above >= host.offsetHeight || (bottom === rest && button !== close))) bottom = above;
+    if (covered && (above >= host.offsetHeight || (bottom === rest && control !== close))) bottom = above;
   }
   return rest - bottom;
 }

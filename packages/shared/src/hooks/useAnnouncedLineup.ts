@@ -35,6 +35,8 @@ export function useAnnouncedLineup(nowMs: number): AnnouncedLineupModel {
 interface UnscheduledCard {
   entry: LineupEntry;
   set: FestivalSet;
+  /** The act has no announced day and the festival has several, so it is listed under each one: the card must say so. */
+  dayTba: boolean;
 }
 
 /**
@@ -68,7 +70,10 @@ export function useUnscheduledCards(
         onlyMine,
         hasPicks,
         marks,
-      }).map((entry) => ({ entry, set: lineupEntryCardSet(entry, model.cover[entry.id], festivalId) })),
+      }).map((entry) => {
+        const set = lineupEntryCardSet(entry, model.cover[entry.id], festivalId);
+        return { entry, set, dayTba: set.dayIndex === undefined && model.days.length > 1 };
+      }),
     [model, searchQuery, stageFilterOn, genreFilterOn, target, onlyMine, hasPicks, marks, festivalId],
   );
 }

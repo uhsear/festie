@@ -3,6 +3,7 @@ import type { CrewMember } from '../types/domain';
 import { fmtZonedClock } from './dayOf';
 import { crewMemberName } from './polls';
 
+
 /** One feed line: a verb phrase after the actor's name, plus an optional detail. */
 export function describeCrewActivity(
   item: { type: string; detail: string | null; created_at: string; user_id?: string },
@@ -49,16 +50,4 @@ export function describeCrewActivity(
 /** The feed no longer lists every single vote. */
 export function visibleCrewActivity<T extends { type: string }>(items: T[]): T[] {
   return items.filter((i) => i.type !== 'poll-voted');
-}
-
-export function crewNoticeText(kind: 'removed' | 'deleted', crewName: string | null): { title: string; message: string } {
-  if (kind === 'removed') {
-    return { title: 'Removed from crew', message: crewName ? `You were removed from ${crewName}.` : 'You were removed from a crew.' };
-  }
-  return { title: 'Crew deleted', message: crewName ? `${crewName} was deleted by its owner.` : 'Your crew was deleted by its owner.' };
-}
-
-export function festivalNoticeText(kind: 'deleted' | 'access-revoked', festivalName: string | null): { title: string; message: string } {
-  if (kind === 'access-revoked') return { title: 'Access removed', message: 'You no longer have access to this festival.' };
-  return { title: 'Festival deleted', message: festivalName ? `${festivalName} was deleted.` : 'This festival was deleted.' };
 }

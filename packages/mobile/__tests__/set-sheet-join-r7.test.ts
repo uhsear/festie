@@ -14,7 +14,7 @@ describe('set sheet join and opening label (R3-27, R4-35)', () => {
   it('puts a one-tap join button beside the join line, hidden when archived', () => {
     // The whole box, and the guest sign-in box after it, sits behind the read-only gate.
     expect(flat).toContain(
-      ') : readOnly ? null : user ? ( <View style={styles.joinBox}> <Text style={styles.joinCopy}>{GUEST_PROMPT_COPY.joinForNotes}</Text> <Button label={SET_SHEET_COPY.join.cta}',
+      ') : readOnly ? null : user ? ( <View style={styles.joinBox}> <Text style={styles.joinCopy}>{over ? GUEST_PROMPT_COPY.joinForNotesOver : GUEST_PROMPT_COPY.joinForNotes}</Text> <Button label={SET_SHEET_COPY.join.cta}',
     );
     expect(src).toContain('label={SET_SHEET_COPY.join.cta}');
     expect(src).toContain('loading={joining}');

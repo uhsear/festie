@@ -1,7 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useFestivalStore, selectMyPicks } from '../stores/festivalStore';
 import { getStorage } from '../platform/storage';
-import { buildFestivalPickConflicts, conflictSetIds, type ConflictGroup } from '../utils/pickConflicts';
+import { buildFestivalPickConflicts, conflictSetIds, openClashGroups, type ConflictGroup } from '../utils/pickConflicts';
 import { resolveFestivalTimeZone } from '../utils/festivalTime';
 import {
   buildPicksRows,
@@ -27,8 +27,11 @@ export const picksOrderStorageKey = (festivalId: string) => `festie-picks-order-
  *
  * `rows` and `filtersActive` follow `listSearch`. With `deferSearch` it is a deferred copy of `search`, so a typed
  * letter paints before the list; without it the two are the same.
+ *
+ * `openClashes` is the part of `conflictGroups` that can still be decided at `nowMs`: the clash cards show it, while
+ * the counts, the marks and the Clashes filter keep every clash.
  */
-export function usePicksPlan({ deferSearch = false }: { deferSearch?: boolean } = {}): {
+export function usePicksPlan({ deferSearch = false, nowMs = 0 }: { deferSearch?: boolean; nowMs?: number } = {}): {
   groupMode: PicksGroupMode;
   setGroupMode: (m: PicksGroupMode) => void;
   order: PicksOrder;
@@ -45,6 +48,7 @@ export function usePicksPlan({ deferSearch = false }: { deferSearch?: boolean } 
   filtersActive: boolean;
   stats: PicksStats;
   conflictGroups: ConflictGroup[];
+  openClashes: ConflictGroup[];
   clashIds: ReadonlySet<string>;
   rows: PicksRow[];
 } {
@@ -98,6 +102,10 @@ export function usePicksPlan({ deferSearch = false }: { deferSearch?: boolean } 
     () => (picks ? buildFestivalPickConflicts({ sets, myPicks: picks, days, timeZone, stages }) : []),
     [sets, picks, days, timeZone, stages],
   );
+  const openClashes = useMemo(
+    () => openClashGroups(conflictGroups, nowMs, { days, timeZone, stages }),
+    [conflictGroups, nowMs, days, timeZone, stages],
+  );
   const clashIds = useMemo(() => conflictSetIds(conflictGroups), [conflictGroups]);
   const stats = useMemo(() => picksStats(sets, picks, clashIds), [sets, picks, clashIds]);
   const effectiveFilter = effectivePicksFilter(filter, stats);
@@ -146,6 +154,7 @@ export function usePicksPlan({ deferSearch = false }: { deferSearch?: boolean } 
     filtersActive,
     stats,
     conflictGroups,
+    openClashes,
     clashIds,
     rows,
   };
