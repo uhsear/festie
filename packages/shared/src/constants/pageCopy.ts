@@ -1,47 +1,6 @@
 // Text and lists that only single pages and sheets show. They live apart from config.ts, which the first page load of the
 // web app holds, and load with the page that uses them. config.ts re-exports them.
 
-// ── Crew activity feed ─────────────────────────────────────────────────────
-
-/**
- * Human-readable verb labels for crew activity event types. Keyed by the
- * `type` column emitted by the server (crew_activity table). Missing keys
- * degrade gracefully: callers replace hyphens with spaces as a fallback.
- *
- * Single source for web ActivityTab + mobile CrewActivity.
- */
-export const CREW_ACTIVITY_LABELS: Record<string, string> = {
-  'member-joined': 'joined the crew',
-  'member-left': 'left the crew',
-  'member-kicked': 'was removed from the crew',
-  'owner-changed': 'changed the crew owner',
-  'poll-closed': 'ended a poll',
-  'meeting-point-updated': 'changed a meeting point',
-  'packing-created': 'added to the packing list',
-  'ride-created': 'offered a ride',
-  'photo-album-updated': 'updated the shared photo album',
-  'poll-created': 'created a poll',
-  'poll-voted': 'voted on a poll',
-  'expense-added': 'added an expense',
-  'expense-deleted': 'removed an expense',
-  'expense-settled': 'settled up',
-  expense_settled: 'settled up',
-  'expense-edited': 'edited an expense',
-  'payment-confirmed': 'confirmed a payment',
-  'payment-disputed': 'said a payment has not arrived',
-  'currency-changed': 'changed the crew currency',
-  'settlement-undone': 'undid a payment',
-  'home-base-updated': 'updated Home Base',
-  'meeting-point-added': 'dropped a meeting point',
-  'meeting-point-removed': 'removed a meeting point',
-  'crew-updated': 'updated the crew',
-  sos_raised: 'sent an SOS',
-  sos_cleared: 'cleared an SOS',
-  'checkin-started': 'started a check-in timer',
-  'checkin-done': 'checked in safe',
-  'battery-low': 'is low on battery',
-};
-
 // ── Crew packing ───────────────────────────────────────────────────────────
 
 /** Starter packing lists offered on an empty crew packing tab. */
