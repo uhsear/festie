@@ -86,7 +86,7 @@ export default function CheckInCard({ crewId }: Props) {
           <p className="text-sm text-text-secondary">
             {CHECKIN_COPY.activeBody(formatCountdown(Math.max(0, dueMs - now)))}
           </p>
-          <Button onClick={finish} disabled={busy} aria-label={CHECKIN_COPY.okA11y}>
+          <Button onClick={finish} isLoading={busy} aria-label={CHECKIN_COPY.okA11y}>
             {CHECKIN_COPY.ok}
           </Button>
         </>

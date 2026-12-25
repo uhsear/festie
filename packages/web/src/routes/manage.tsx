@@ -203,7 +203,7 @@ function ManagePageInner() {
       {me.data && !me.data.emailConfirmed && (
         <div role="status" className="flex flex-col gap-2 rounded-xl border border-accent-amber p-3 text-sm text-text-primary sm:flex-row sm:items-center sm:justify-between">
           <p>Confirm your email to see and edit your organization&apos;s festivals.</p>
-          <Button size="sm" disabled={resending || cooldown > 0} title={cooldown > 0 ? ACCOUNT_COPY.verifyCooldownA11y(cooldown) : undefined} onClick={() => void resend()}>
+          <Button size="sm" isLoading={resending} aria-disabled={cooldown > 0} title={cooldown > 0 ? ACCOUNT_COPY.verifyCooldownA11y(cooldown) : undefined} onClick={() => void resend()} className="aria-disabled:opacity-60">
             Resend email
           </Button>
         </div>

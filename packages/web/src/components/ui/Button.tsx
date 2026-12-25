@@ -102,7 +102,7 @@ export default function Button({
       {...props}
       onClick={handleClick}
       disabled={disabled}
-      aria-disabled={isLoading || undefined}
+      aria-disabled={isLoading || props['aria-disabled']}
       aria-busy={isLoading || undefined}
       className={buttonClasses({ variant, tone, size, on, floating, fullWidth, hasIcon: !!sign, className })}
     >

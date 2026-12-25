@@ -85,6 +85,7 @@ describe('/manage', () => {
     expect(await screen.findByText("Confirm your email to see and edit your organization's festivals.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Resend email' }));
     await waitFor(() => expect(resendVerification).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: /^Resend email/ })).toHaveFocus();
     expect(toast).toHaveBeenCalledWith(expect.any(String), 'success');
     expect(screen.queryByText('You are not part of an organization on Festie yet')).not.toBeInTheDocument();
   });

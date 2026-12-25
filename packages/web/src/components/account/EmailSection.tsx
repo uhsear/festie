@@ -63,7 +63,7 @@ export default function EmailSection() {
       ) : null}
       <div className="flex flex-wrap gap-2">
         {user.email && !user.emailVerified ? (
-          <Button variant="secondary" size="sm" isLoading={resending} {...offline(cooldown > 0)} title={cooldown > 0 ? ACCOUNT_COPY.verifyCooldownA11y(cooldown) : undefined} onClick={resend} className="min-h-[44px]" aria-label={ACCOUNT_COPY.verifySendA11y}>
+          <Button variant="secondary" size="sm" isLoading={resending} {...offline()} aria-disabled={cooldown > 0} title={cooldown > 0 ? ACCOUNT_COPY.verifyCooldownA11y(cooldown) : undefined} onClick={resend} className="min-h-[44px] aria-disabled:opacity-60" aria-label={ACCOUNT_COPY.verifySendA11y}>
             {ACCOUNT_COPY.verifySendLink}
           </Button>
         ) : null}

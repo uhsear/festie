@@ -1,6 +1,6 @@
-import { test, expect, createCrewViaApi, registerViaApi, signIn } from './fixtures.js';
+import { test, expect, createCrewViaApi, openUserContext, registerViaApi, signIn } from './fixtures.js';
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
 
 /**
  * Automated accessibility scan (axe-core) over the key guest-reachable routes,
@@ -145,6 +145,240 @@ test.describe('accessibility (axe) — signed-in routes', () => {
     ]);
   });
 });
+
+type SeedApp = { baseUrl: string; databaseUrl: string };
+
+async function post(context: BrowserContext, app: SeedApp, path: string, data: unknown = {}) {
+  const res = await context.request.post(`${app.baseUrl}/api/v1${path}`, {
+    headers: { 'content-type': 'application/json', 'x-festie-request': '1' },
+    data,
+  });
+  expect(res.ok(), `POST ${path} failed (${res.status()})`).toBe(true);
+  return ((await res.json()) as { data: { poll: { id: string } } }).data;
+}
+
+/**
+ * The signed-in owner of a crew, with one more member. The owner's poll has all its votes on the first option, and the
+ * member offers a ride. Both leave a line in the activity list.
+ */
+async function openCrewWithMember(page: Page, browser: Browser, app: SeedApp) {
+  const stamp = Date.now();
+  const owner = `state_${stamp}`;
+  await registerViaApi(page.context(), app, owner);
+  const crew = await createCrewViaApi(page.context(), app, `State Crew ${stamp}`);
+  const { poll } = await post(page.context(), app, `/crews/${crew.id}/polls`, {
+    question: 'When do we leave?',
+    options: ['Yes, leave together at nine', 'No, stay'],
+  });
+  await post(page.context(), app, `/crews/${crew.id}/polls/${poll.id}/vote`, { optionIndexes: [0] });
+  const other = await openUserContext(browser);
+  await registerViaApi(other, app, `mate_${stamp}`);
+  await post(other, app, '/crews/join', { inviteCode: crew.inviteCode });
+  await post(other, app, `/crews/${crew.id}/rides`, { driver: 'Bo', seats: 3 });
+  await signIn(page, app, owner);
+  return { crewId: crew.id, other };
+}
+
+/** What a person cannot see in the page as it stands: a switch without its knob, a choice without its mark, words under a bar. */
+async function unseenStates(page: Page) {
+  return page.evaluate(() => {
+    type Rgba = [number, number, number, number];
+    const rgba = (value: string): Rgba => {
+      const [r = 0, g = 0, b = 0, a = 1] = (value.match(/[\d.]+/g) ?? []).map(Number);
+      return [r, g, b, a];
+    };
+    const light = (c: Rgba) => {
+      const [r, g, b] = c.slice(0, 3).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const contrast = (a: Rgba, b: Rgba) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+    const ground = (el: Element | null): Rgba => {
+      for (let node = el; node; node = node.parentElement) {
+        const fill = rgba(getComputedStyle(node).backgroundColor);
+        if (fill[3] > 0.99) return fill;
+      }
+      return rgba(getComputedStyle(document.body).backgroundColor);
+    };
+    const shown = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
+    const name = (el: Element) => `${el.getAttribute('role') ?? el.tagName} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40)}"`;
+    const faults: string[] = [];
+    let switches = 0;
+    let chosen = 0;
+    let bars = 0;
+
+    for (const el of [...document.querySelectorAll<HTMLButtonElement>('[role="switch"]')].filter(shown)) {
+      switches += 1;
+      const natural = el.disabled;
+      for (const disabled of [false, true]) {
+        el.disabled = disabled;
+        const ratio = contrast(ground(el.firstElementChild), ground(el));
+        if (ratio < 3) faults.push(`${name(el)} (${el.ariaChecked}, disabled ${disabled}): knob ${ratio.toFixed(2)}`);
+      }
+      el.disabled = natural;
+    }
+
+    const marks = '[aria-pressed="true"], [aria-selected="true"], [role="radio"][aria-checked="true"], [aria-current="page"]';
+    for (const el of [...document.querySelectorAll(marks)].filter(shown)) {
+      chosen += 1;
+      const style = getComputedStyle(el);
+      if (contrast(ground(el), ground(el.parentElement)) < 3 && parseFloat(style.borderBottomWidth) < 3) faults.push(`${name(el)}: no mark`);
+      if (contrast(rgba(style.color), ground(el)) < 4.5) faults.push(`${name(el)}: words too faint`);
+      const words = document.createRange();
+      words.selectNodeContents(el);
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const lines: DOMRect[] = [];
+      while (walker.nextNode()) {
+        if (walker.currentNode.parentElement!.closest('.sr-only')) continue;
+        words.selectNode(walker.currentNode);
+        lines.push(...words.getClientRects());
+      }
+      for (const empty of [...el.querySelectorAll(':empty')].filter(shown)) {
+        if (empty.closest('svg') || rgba(getComputedStyle(empty).backgroundColor)[3] === 0) continue;
+        const box = empty.getBoundingClientRect();
+        if (lines.some((line) => box.left < line.right - 1 && line.left < box.right - 1 && box.top < line.bottom - 1 && line.top < box.bottom - 1)) {
+          faults.push(`${name(el)}: words under a filled box`);
+        }
+      }
+    }
+
+    for (const el of [...document.querySelectorAll('.crew-poll-bar')].filter((bar) => bar.getBoundingClientRect().width > 0)) {
+      bars += 1;
+      const ratio = contrast(ground(el), ground(el.parentElement));
+      if (ratio < 3) faults.push(`result bar in ${name(el.closest('button') ?? el)}: ${ratio.toFixed(2)}`);
+    }
+    return { faults, switches, chosen, bars };
+  });
+}
+
+test.describe('forced colours', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium draws every control in the forced colours here');
+
+  for (const colorScheme of ['dark', 'light'] as const) {
+    test(`every switch, choice, tab and result bar shows its state, ${colorScheme}`, async ({ app, page, browser }) => {
+      await openCrewWithMember(page, browser, app);
+      await page.emulateMedia({ forcedColors: 'active', colorScheme, reducedMotion: 'reduce' });
+      const seen = { switches: 0, chosen: 0, bars: 0 };
+      for (const route of ['/cards', '/picks', '/crew?tab=find', '/crew?tab=members', '/crew?tab=plan', '/crew?tab=money', '/account']) {
+        await page.goto(`${app.baseUrl}${route}`);
+        await waitForShell(page);
+        if (route === '/account') await mountLazySections(page);
+        if (route === '/crew?tab=plan') await expect(page.getByRole('button', { name: /^Yes, leave together/ })).toBeVisible();
+        const { faults, ...counts } = await unseenStates(page);
+        expect(faults, `states a person cannot see on ${route}`).toEqual([]);
+        for (const key of ['switches', 'chosen', 'bars'] as const) seen[key] += counts[key];
+      }
+      expect(seen.switches).toBeGreaterThan(5);
+      expect(seen.chosen).toBeGreaterThan(10);
+      expect(seen.bars).toBeGreaterThan(0);
+    });
+  }
+});
+
+test.describe('poll results', () => {
+  for (const colorScheme of ['dark', 'light'] as const) {
+    test(`the words on the option you voted for reach 4.5:1, ${colorScheme}`, async ({ app, page, browser }) => {
+      await openCrewWithMember(page, browser, app);
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await page.goto(`${app.baseUrl}/crew?tab=plan`);
+      const mine = page.getByRole('button', { name: /^Yes, leave together at nine, 100 percent/ });
+      await expect(mine).toHaveAttribute('aria-pressed', 'true');
+      const results = await new AxeBuilder({ page }).include('[aria-pressed="true"]').withRules(['color-contrast']).analyze();
+      expect(results.violations).toEqual([]);
+      expect(results.incomplete).toEqual([]);
+    });
+  }
+});
+
+test.describe('focus after a button that goes away or waits', () => {
+  test('Show more in the activity list moves to the first new row', async ({ app, page, browser }) => {
+    const { crewId } = await openCrewWithMember(page, browser, app);
+    for (const driver of ['Al', 'Cy', 'Di', 'Ed', 'Flo']) {
+      await post(page.context(), app, `/crews/${crewId}/rides`, { driver, seats: 2 });
+    }
+    await page.goto(`${app.baseUrl}/crew?tab=find`);
+    const rows = page.getByRole('list', { name: 'Crew activity' }).getByRole('listitem');
+    await expect(rows).toHaveCount(5);
+    await page.getByRole('button', { name: /^Show \d+ more$/ }).press('Enter');
+    await expect(rows.nth(5)).toBeFocused();
+  });
+
+  test('a sent poll reminder takes the focus and says so once', async ({ app, page, browser }) => {
+    await openCrewWithMember(page, browser, app);
+    await page.goto(`${app.baseUrl}/crew?tab=plan`);
+    await page.getByRole('button', { name: 'Remind 1 person' }).press('Enter');
+    await expect(page.getByText('Reminder sent', { exact: true })).toBeFocused();
+    // No second message, for example a toast, says it again.
+    await expect(page.getByText(/Reminder sent/)).toHaveCount(1);
+  });
+
+  test('taking and leaving a seat keeps the focus on the seat button', async ({ app, page, browser }) => {
+    await openCrewWithMember(page, browser, app);
+    await page.goto(`${app.baseUrl}/crew?tab=plan`);
+    await page.getByRole('button', { name: 'Take a seat: Bo' }).press('Enter');
+    const leave = page.getByRole('button', { name: 'Leave ride: Bo' });
+    await expect(leave).toBeFocused();
+    await leave.press('Enter');
+    await expect(page.getByRole('button', { name: 'Take a seat: Bo' })).toBeFocused();
+  });
+
+  for (const [route, name] of [
+    ['/manage', 'Resend email'],
+    ['/crew', /^(Send|Resend) link$/],
+    ['/account', /^(Send|Resend) link to confirm your email$/],
+  ] as const) {
+    test(`the email button on ${route} keeps the focus while it waits, and sends once`, async ({ app, page }) => {
+      const username = `mail_${Date.now()}`;
+      await registerViaApi(page.context(), app, username);
+      await signIn(page, app, username);
+      let sends = 0;
+      await page.route('**/api/v1/auth/resend-verification', (r) => {
+        sends += 1;
+        return r.fulfill({ json: { data: { ok: true }, error: null } });
+      });
+      await page.goto(`${app.baseUrl}${route}`);
+      const button = page.locator('#main-content, [data-testid="verify-email-banner"]').getByRole('button', { name }).last();
+      await button.press('Enter');
+      await expect(button).toHaveAttribute('aria-disabled', 'true');
+      await expect(button).not.toHaveAttribute('aria-busy');
+      await expect(button).toBeFocused();
+      await button.press('Enter');
+      expect(sends).toBe(1);
+    });
+  }
+});
+
+for (const fontSize of ['100%', '150%', '200%']) {
+  test(`the offline row of Picks keeps its words clear of Download at ${fontSize} text`, async ({ app, page }) => {
+    const username = `offrow_${Date.now()}`;
+    await registerViaApi(page.context(), app, username);
+    await signIn(page, app, username);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${app.baseUrl}/picks`);
+    await page.addStyleTag({ content: `html { font-size: ${fontSize}; }` });
+    const card = page.getByRole('region', { name: 'Download festival for offline' });
+    const words = card.getByText('Not saved for offline');
+    await expect(words).toBeVisible();
+    const { text, buttons, row } = await words.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const box = ({ left, right, top, bottom }: DOMRect) => ({ left, right, top, bottom });
+      const section = el.closest('section')!;
+      return {
+        text: [...range.getClientRects()].map(box),
+        buttons: [...section.querySelectorAll('button')].map((b) => box(b.getBoundingClientRect())),
+        row: box(section.getBoundingClientRect()),
+      };
+    });
+    for (const b of buttons) {
+      expect(b.right).toBeLessThanOrEqual(row.right);
+      for (const t of text) {
+        const apart = t.right <= b.left || b.right <= t.left || t.bottom <= b.top || b.bottom <= t.top;
+        expect(apart, `words ${JSON.stringify(t)} under a button ${JSON.stringify(b)}`).toBe(true);
+      }
+    }
+    if (fontSize === '100%') expect(row.bottom - row.top).toBeLessThanOrEqual(56);
+  });
+}
 
 test.describe('accessibility (axe) — open dialog', () => {
   test('no serious/critical a11y violations in the Create Crew dialog', async ({ app, page }) => {

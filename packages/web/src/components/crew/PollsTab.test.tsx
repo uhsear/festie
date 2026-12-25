@@ -4,7 +4,13 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import PollsTab from './PollsTab';
 
-const { apiGet, apiPost, closePoll } = vi.hoisted(() => ({ apiGet: vi.fn(), apiPost: vi.fn(), closePoll: vi.fn() }));
+const { apiGet, apiPost, closePoll, nudgePoll, toast } = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  apiPost: vi.fn(),
+  closePoll: vi.fn(),
+  nudgePoll: vi.fn(),
+  toast: vi.fn(),
+}));
 
 vi.mock('@festie/shared/services/api', async (orig) => ({
   ...(await orig<typeof import('@festie/shared/services/api')>()),
@@ -16,12 +22,12 @@ vi.mock('@festie/shared', async (orig) => {
     ...actual,
     useCrewStore: Object.assign(
       (sel: (s: Record<string, unknown>) => unknown) => sel({ closePoll, activeCrew: { id: 'c1', festivalId: 'f-crew', members: [] } }),
-      { getState: () => ({ meetingPoints: [] }) },
+      { getState: () => ({ meetingPoints: [], nudgePoll }) },
     ),
     useFestivalStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ currentFestival: { id: 'f1' } }),
   };
 });
-vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError: vi.fn() }) }));
 vi.mock('../../hooks/useHaptics', () => ({ useHaptics: () => ({ select: vi.fn(), warning: vi.fn() }) }));
 vi.mock('./PollItem', () => ({
   default: ({
@@ -133,6 +139,18 @@ describe('PollsTab failed refetch', () => {
     expect(await screen.findByText(/Showing saved data/)).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load polls")).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Create poll/ })).toBeInTheDocument();
+  });
+});
+
+describe('PollsTab reminder', () => {
+  it('marks the poll as reminded at once, and leaves the words to the poll, not to a toast as well', async () => {
+    apiGet.mockResolvedValueOnce({ polls: [poll('p1')] }).mockReturnValue(new Promise(() => {}));
+    nudgePoll.mockResolvedValue(1);
+    const qc = createTestQueryClient();
+    renderWithQueryClient(<PollsTab crewId="c1" currentUserId="u1" isOwner />, qc);
+    fireEvent.click(await screen.findByRole('button', { name: 'remind p1' }));
+    await waitFor(() => expect(qc.getQueryData<{ nudged_at?: string }[]>(['polls', 'c1'])?.[0]?.nudged_at).toBeTruthy());
+    expect(toast).not.toHaveBeenCalled();
   });
 });
 

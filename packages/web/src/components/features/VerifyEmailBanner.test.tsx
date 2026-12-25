@@ -33,7 +33,24 @@ describe('VerifyEmailBanner', () => {
   it('waits out the shared cooldown after a send from another control', () => {
     useUIStore.setState({ verificationSent: { email: 'a@b.co', at: Date.now() } });
     render(<VerifyEmailBanner />);
-    expect(screen.getByRole('button', { name: 'Send link' })).toBeDisabled();
+    const button = screen.getByRole('button', { name: 'Send link' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+    expect(resendVerification).not.toHaveBeenCalled();
+  });
+
+  it('keeps the keyboard focus through the send and the wait after it', async () => {
+    resendVerification.mockImplementation(async () => {
+      useUIStore.setState({ verificationSent: { email: 'a@b.co', at: Date.now() } });
+    });
+    render(<VerifyEmailBanner />);
+    const button = screen.getByRole('button', { name: 'Send link' });
+    button.focus();
+    fireEvent.click(button);
+    expect(button).toHaveFocus();
+    await screen.findByText(/Link sent to a@b.co/);
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('shows a failed send as an alert and offers Try again', async () => {

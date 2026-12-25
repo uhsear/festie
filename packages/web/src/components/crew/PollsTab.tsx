@@ -220,9 +220,11 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
 
   const nudge = useMutation({
     mutationFn: (pollId: string) => useCrewStore.getState().nudgePoll(crewId, pollId),
-    onSuccess: (n) => {
+    // No toast: "Reminder sent" takes the place and the focus of the button at once, and a toast would say it a second time.
+    onSuccess: (_n, pollId) => {
+      const nudgedAt = new Date().toISOString();
+      qc.setQueryData<CrewPoll[]>(['polls', crewId], (old) => old?.map((p) => (p.id === pollId ? { ...p, nudged_at: nudgedAt } : p)));
       qc.invalidateQueries({ queryKey: ['polls', crewId] });
-      toast(`Reminder sent to ${n} ${n === 1 ? 'person' : 'people'}.`, 'success');
     },
     onError: (e) => toastError(e, "Couldn't send the reminder. Try again."),
   });

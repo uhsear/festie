@@ -133,5 +133,18 @@ describe('ActivityTab', () => {
     expect(apiGet).toHaveBeenLastCalledWith('/crews/c1/activity?cursor=c1');
     expect(screen.getByText(/\$1\.00 to Sam/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Show older' })).toBeNull();
+    expect(screen.getAllByRole('listitem')[1]).toHaveFocus();
+  });
+
+  it('Show more gives the focus to the first new row', async () => {
+    const items = Array.from({ length: 9 }, (_, i) => row(`a${i}`, 'expense-settled', `$${i}.00 to Sam`));
+    apiGet.mockResolvedValue({ items, nextCursor: null });
+    renderTab();
+    const more = await screen.findByRole('button', { name: /^Show \d+ more$/ });
+    const before = screen.getAllByRole('listitem').length;
+    more.focus();
+    fireEvent.click(more);
+    expect(screen.getAllByRole('listitem')).toHaveLength(9);
+    expect(screen.getAllByRole('listitem')[before]).toHaveFocus();
   });
 });

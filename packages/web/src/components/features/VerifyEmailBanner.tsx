@@ -41,7 +41,7 @@ export default function VerifyEmailBanner() {
         {error || (sent ? COPY.verifyBannerSent(user.email) : COPY.verifyBannerBody(user.email))}
       </p>
       <div className="ml-auto flex items-center gap-x-2 max-sm:gap-x-1">
-        <Button type="button" variant="ghost" size="sm" isLoading={busy} loadingLabel={COPY.verifySending} disabled={cooldown > 0} title={cooldown > 0 ? COPY.verifyCooldownA11y(cooldown) : undefined} onClick={resend}>
+        <Button type="button" variant="ghost" size="sm" isLoading={busy} loadingLabel={COPY.verifySending} aria-disabled={cooldown > 0} title={cooldown > 0 ? COPY.verifyCooldownA11y(cooldown) : undefined} onClick={resend} className="aria-disabled:opacity-60">
           {error ? 'Try again' : sent ? COPY.verifyResendLink : COPY.verifySendLink}
         </Button>
         <IconButton label={COPY.verifyBannerDismiss} icon={<X className="h-5 w-5" aria-hidden="true" />} onClick={dismiss} />

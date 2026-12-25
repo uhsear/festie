@@ -7,6 +7,7 @@ import { fetchAdminReports, resolveAdminReport } from '@festie/shared/services/a
 import { REPORT_STATUS_FILTERS, buildSetUrl, reportReasonLabel, reportSubLine, reportSubject } from '@festie/shared/utils';
 import type { ReportStatus, UserReport } from '@festie/shared/types';
 import { useToast } from '../../lib/toastContext';
+import { useShowMoreFocus } from '../../hooks/useShowMoreFocus';
 import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
@@ -114,6 +115,7 @@ export default function AdminReports() {
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const items = reports.data?.pages.flatMap((p) => p.items) ?? [];
+  const focusNewRows = useShowMoreFocus();
 
   // A resolved row unmounts and takes focus with it. Once the refetch drops it and the dialog has closed,
   // focus the next report (or the heading). The timeout runs after the dialog's own return-focus step.
@@ -206,7 +208,10 @@ export default function AdminReports() {
           variant="secondary"
           className="min-h-11"
           isLoading={reports.isFetchingNextPage}
-          onClick={() => void reports.fetchNextPage()}
+          onClick={(e) => {
+            focusNewRows(e.currentTarget, e.currentTarget.previousElementSibling?.lastElementChild);
+            void reports.fetchNextPage();
+          }}
         >
           Load more
         </Button>

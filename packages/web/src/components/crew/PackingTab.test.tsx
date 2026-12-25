@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { act, render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import PackingTab from './PackingTab';
 
 const { state, addPackingItems, updatePackingItem } = vi.hoisted(() => ({
@@ -179,6 +179,15 @@ describe('PackingTab', () => {
     setup([item({ claimed: true, brought_by: 'me', packed })]);
     const toggle = await screen.findByRole('button', { name: /^Packed/ });
     expect(toggle.querySelector('svg') !== null).toBe(packed);
+  });
+
+  it('gives the focus back to Packed after its save', async () => {
+    updatePackingItem.mockResolvedValue(undefined);
+    setup([item({ claimed: true, brought_by: 'me' })]);
+    const toggle = await screen.findByRole('button', { name: /^Packed/ });
+    fireEvent.click(toggle);
+    expect(document.body).toHaveFocus();
+    await waitFor(() => expect(toggle).toHaveFocus());
   });
 
   it('the rename button says when the item is packed', async () => {

@@ -367,7 +367,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
                       variant="secondary"
                       aria-label={`${seatAction === 'take' ? 'Take a seat' : 'Leave ride'}: ${title}`}
                       onClick={() => changeSeat(offer.id, seatAction)}
-                      disabled={seatBusyId === offer.id}
+                      isLoading={seatBusyId === offer.id}
                       className="mt-1.5 min-h-11"
                     >
                       {seatAction === 'take' ? 'Take a seat' : 'Leave ride'}

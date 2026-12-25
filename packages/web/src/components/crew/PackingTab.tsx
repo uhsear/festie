@@ -118,8 +118,9 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
     } finally {
       // Committed now: a button that is still disabled when the frame runs cannot take focus.
       flushSync(() => setBusyId(null));
-      // A claim change, or its rollback, swaps the pressed button for another; keep keyboard focus on the primary action.
-      if ('claimed' in request) requestAnimationFrame(() => document.getElementById(`packing-primary-${itemId}`)?.focus());
+      // A claim change, or its rollback, swaps the pressed button for another, and Packed was disabled during its save;
+      // keep keyboard focus on the primary action.
+      if ('claimed' in request || 'packed' in request) requestAnimationFrame(() => document.getElementById(`packing-primary-${itemId}`)?.focus());
     }
   }
 

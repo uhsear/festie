@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { BellRing, Check, Lock } from 'lucide-react';
 import {
   decisionSetId,
@@ -63,6 +64,15 @@ export default function PollItem({
   ).filter((id) => id !== currentUserId);
   const person = (n: number) => (n === 1 ? 'person' : 'people');
 
+  // The Remind button goes away once the reminder is out. The words in its place take the focus, which also reads them.
+  const reminded = useRef(false);
+  const sentRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!poll.nudged_at || !reminded.current) return;
+    reminded.current = false;
+    if (document.activeElement === document.body) sentRef.current?.focus();
+  }, [poll.nudged_at]);
+
   return (
     <div className="rounded-xl bg-bg-card border border-border p-3 space-y-2">
       <div className="flex items-start justify-between gap-2">
@@ -124,11 +134,16 @@ export default function PollItem({
             <Lock className="w-4 h-4" aria-hidden="true" /> End poll
           </button>
           {poll.nudged_at ? (
-            <span className="text-xs text-text-muted">Reminder sent</span>
+            <span ref={sentRef} tabIndex={-1} className="text-xs text-text-muted">
+              Reminder sent
+            </span>
           ) : (
             onNudge && nonVoters.length > 0 && (
               <button
-                onClick={() => onNudge(poll.id)}
+                onClick={() => {
+                  reminded.current = true;
+                  onNudge(poll.id);
+                }}
                 className="min-h-11 flex items-center gap-2 text-xs text-text-secondary hover:text-text-primary"
               >
                 <BellRing className="w-4 h-4" aria-hidden="true" /> Remind {nonVoters.length} {person(nonVoters.length)}

@@ -26,6 +26,12 @@ export function useResendVerification(
   const resend = async () => {
     // Read before the request, so a send that another control finishes meanwhile also outdates this failure.
     const lastSendAtStart = useUIStore.getState().verificationSent;
+    // A button that waits out the cooldown stays pressable, because a disabled one drops the keyboard focus.
+    if (
+      lastSendAtStart?.email === useAuthStore.getState().user?.email &&
+      Date.now() - (lastSendAtStart?.at ?? 0) < RESEND_COOLDOWN_S * 1000
+    )
+      return;
     setBusy(true);
     setFailure(null);
     try {

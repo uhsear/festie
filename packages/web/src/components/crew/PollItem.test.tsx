@@ -37,6 +37,21 @@ function makeProps(overrides: Partial<PollItemProps> = {}): PollItemProps {
 }
 
 describe('PollItem', () => {
+  it('gives the focus of the Remind button to "Reminder sent", and only then', async () => {
+    const member = { userId: 'user-c', username: 'cee', name: 'Cee' } as CrewMember;
+    const props = makeProps({ isOwner: true, members: [member] });
+    const reminded = makePoll({ nudged_at: '2026-10-31T13:00:00.000Z' });
+    const { rerender, unmount } = render(<PollItem {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Remind 1 person' }));
+    expect(screen.getByRole('button', { name: 'Remind 1 person' })).toHaveFocus();
+    rerender(<PollItem {...props} poll={reminded} />);
+    expect(screen.getByText('Reminder sent')).toHaveFocus();
+    unmount();
+    // A reminder that another person sent takes nothing.
+    render(<PollItem {...props} poll={reminded} />);
+    expect(document.body).toHaveFocus();
+  });
+
   it('renders the poll question', () => {
     render(<PollItem {...makeProps()} />);
     expect(screen.getByText('Where should we camp?')).toBeInTheDocument();

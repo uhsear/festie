@@ -64,13 +64,16 @@ describe('EmailSection', () => {
     expect(screen.queryByRole('button', { name: ACCOUNT_COPY.verifySendA11y })).not.toBeInTheDocument();
   });
 
-  it('waits out the shared cooldown after a send from another control', () => {
+  it('waits out the shared cooldown after a send from another control', async () => {
     useUIStore.setState({ verificationSent: { email: 'a@x.us', at: Date.now() } });
     setAuth({ id: 'u1', email: 'a@x.us', emailVerified: false });
     render(<EmailSection />);
     const button = screen.getByRole('button', { name: ACCOUNT_COPY.verifySendA11y });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAccessibleDescription(ACCOUNT_COPY.verifyCooldownA11y(30));
+    await userEvent.click(button);
+    expect(mockResend).not.toHaveBeenCalled();
+    expect(button).toHaveFocus();
   });
 
   it('toasts why a resend failed', async () => {

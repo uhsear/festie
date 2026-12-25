@@ -10,6 +10,7 @@ import {
 import { filterAdminCrews, formatDate, removeMemberCopy } from '@festie/shared/utils';
 import { useToast } from '../../lib/toastContext';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
+import { useShowMoreFocus } from '../../hooks/useShowMoreFocus';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import Button from '../ui/Button';
@@ -50,6 +51,7 @@ export default function AdminCrews() {
   // The box keeps what was typed (the URL value is trimmed); the URL follows after a pause.
   const [searchQuery, setSearchQuery] = useState(q ?? '');
   const [shown, setShown] = useState(CREW_PAGE_SIZE);
+  const focusNewRows = useShowMoreFocus();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [membersByCrew, setMembersByCrew] = useState<Record<string, CrewMember[]>>({});
   const [membersLoading, setMembersLoading] = useState<Record<string, boolean>>({});
@@ -403,7 +405,15 @@ export default function AdminCrews() {
               <p className="text-xs text-text-muted">
                 Showing {shown} of {filteredCrews.length}
               </p>
-              <Button type="button" variant="secondary" onClick={() => setShown((n) => n + CREW_PAGE_SIZE)} className="min-h-11">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={(e) => {
+                  focusNewRows(e.currentTarget, e.currentTarget.parentElement?.previousElementSibling);
+                  setShown((n) => n + CREW_PAGE_SIZE);
+                }}
+                className="min-h-11"
+              >
                 Show more
               </Button>
             </div>
