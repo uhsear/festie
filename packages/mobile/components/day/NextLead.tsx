@@ -94,15 +94,9 @@ export default function NextLead({ size, label, big, name, stageName, stageColor
           <DisplayWords text={name} fontSize={fontSize[24]} />
         </Text>
       </View>
-      {/* Under 360 the answer gets smaller where one line at 48 has no room, and never breaks. */}
-      <Text
-        style={s.bigXl}
-        numberOfLines={small ? 1 : undefined}
-        adjustsFontSizeToFit={small}
-        minimumFontScale={0.5}
-        maxFontSizeMultiplier={small ? 1 : typeScaleCap('display-xl')}
-      >
-        <DisplayWords text={big} fontSize={fontSize[48]} />
+      {/* One line at 48 has no room under 360. */}
+      <Text style={small ? s.bigLg : s.bigXl} maxFontSizeMultiplier={typeScaleCap(small ? 'display-lg' : 'display-xl')}>
+        <DisplayWords text={big} fontSize={fontSize[small ? 32 : 48]} />
       </Text>
       {leave}
       {stage ? (

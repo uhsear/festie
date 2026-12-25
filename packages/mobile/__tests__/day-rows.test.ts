@@ -377,6 +377,16 @@ describe('NextLead', () => {
     expect(spoken()).toEqual(['Beta Collective']);
     expect(without).not.toContain('There by about');
   });
+
+  it('draws the answer at 32 on a phone under 360, and at 48 on the others', () => {
+    const largest = () => {
+      render(NextLead, { ...base, size: 'page' });
+      return Math.max(...h.texts.map((t) => (t.style as { fontSize?: number }).fontSize ?? 0));
+    };
+    expect(largest()).toBe(48);
+    h.width = 320;
+    expect(largest()).toBe(32);
+  });
 });
 
 it('ProgressLine stays inside its ends', () => {
