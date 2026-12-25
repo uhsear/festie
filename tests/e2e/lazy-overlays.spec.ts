@@ -191,10 +191,12 @@ for (const signal of ['with signal', 'with no signal'] as const) {
       try {
         await cut(context);
         await page.reload();
-        const opener = page.getByRole('button', { name: /^Open Alpha/ }).first();
-        await opener.click();
-        const sheet = page.getByRole('dialog', { name: 'Alpha' });
-        await expect(sheet).toBeVisible();
+        // The card itself opens the set; the artist name on it opens the artist sheet.
+        const opener = page.getByRole('button', { name: /^Alpha — Main Stage/ });
+        await opener.focus();
+        await page.keyboard.press('Enter');
+        const sheet = page.locator('[role="dialog"][data-sheet="side"]');
+        await expect(sheet).toContainText('Alpha');
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);
         await expect(opener).toBeFocused();
