@@ -7,7 +7,7 @@ import QRCode from 'react-native-qrcode-svg';
 // @ts-expect-error the package ships no types for this file
 import buildMatrix from 'react-native-qrcode-svg/src/genMatrix';
 import { qrPosterLayout } from '@festie/shared/utils/qrPoster';
-import PosterFrame from '../wrap/PosterFrame';
+import ScheduleImagePoster from '../ScheduleImagePoster';
 
 // The screens that show a code re-render often (typing, a closed sheet, a clock tick), so each link is encoded once.
 const matrices = new Map<string, unknown[]>();
@@ -31,10 +31,10 @@ export default function FestivalLinkPoster({ name, dates, link }: { name: string
   const p = qrPosterLayout(name, link, dates);
   const u = p.width / 100;
   return (
-    <PosterFrame model={p}>
+    <ScheduleImagePoster model={p}>
       <View style={{ position: 'absolute', left: p.code.x * u, top: p.code.y * u }}>
         <QRCode value={link} size={p.code.size * u} color={p.ink} backgroundColor={p.ground} ecl="M" />
       </View>
-    </PosterFrame>
+    </ScheduleImagePoster>
   );
 }

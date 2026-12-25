@@ -24,11 +24,10 @@ const texts = (container: HTMLElement) => Array.from(container.querySelectorAll<
 
 describe('WrapCardPoster', () => {
   it('renders owner, festival, headline, label and rows', () => {
-    const { container } = render(<WrapCardPoster card={card} festivalName="Coachella" handle="@asir" byline="@asir · Apr 24 – Apr 26, 2026" />);
+    render(<WrapCardPoster card={card} festivalName="Coachella" handle="@asir" byline="@asir · Apr 24 – Apr 26, 2026" />);
     expect(screen.getByText('@asir’s festival')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Festie' })).toBeTruthy();
-    // The big name stands on two lines, and its words stay apart for a reader of the text.
-    expect(container.textContent!.split('Artist One')).toHaveLength(2);
+    expect(screen.getAllByText('Artist One').length).toBe(1);
     expect(screen.getByText('My top set, rated Fire')).toBeTruthy();
     expect(screen.getByText('Coachella · Apr 24 – Apr 26, 2026')).toBeTruthy();
     expect(screen.getByText('Tent · Sat')).toBeTruthy();

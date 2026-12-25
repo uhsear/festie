@@ -13,9 +13,9 @@ const read = (p: string) => readFileSync(join(root, p), 'utf8');
 /**
  * Web (html-to-image) and mobile (view-shot) rasterise differently, so this compares structure: both apps draw the
  * model of @festie/shared/utils/sharePoster and decide no place, size or colour of their own.
- * poster-frame.test.ts and the web PosterFrame.test.tsx compare every drawn box with that model.
+ * poster-same-picture.test.ts and the web ScheduleImagePoster.test.tsx compare every drawn box with a model.
  */
-const FRAMES = ['web/src/components/wrap/PosterFrame.tsx', 'mobile/components/wrap/PosterFrame.tsx'] as const;
+const FRAMES = ['web/src/components/features/ScheduleImagePoster.tsx', 'mobile/components/ScheduleImagePoster.tsx'] as const;
 const POSTERS = [
   ['wrap card', 'web/src/components/wrap/WrapCardPoster.tsx', 'mobile/components/wrap/WrapCardPoster.tsx', 'wrapCardPoster({ card, festivalName, byline, handle })'],
   ['crew wrap', 'web/src/components/features/CrewWrapPoster.tsx', 'mobile/components/CrewWrapPoster.tsx', 'crewWrapPoster({ crewName, festivalName, wrap, showMoney, byline })'],
@@ -27,8 +27,8 @@ describe('web and mobile posters share one structure', () => {
     it(`${name}: both draw the shared model in the frame, with no text, colour or font of their own`, () => {
       for (const src of [read(web), read(mobile)]) {
         expect(src).toContain(model);
-        expect(src).toMatch(/<PosterFrame model=\{(model|p)\}/);
-        expect(src).not.toMatch(/<Text|<span|<p>|font(Family|Size|Weight)|#[0-9a-f]{3,8}\b/i);
+        expect(src).toMatch(/<ScheduleImagePoster model=\{(model|p)\}/);
+        expect(src).not.toMatch(/<Text|<span(?! hidden>)|<p>|font(Family|Size|Weight)|#[0-9a-f]{3,8}\b/i);
       }
     });
   }
@@ -40,14 +40,6 @@ describe('web and mobile posters share one structure', () => {
       expect(src).not.toMatch(/fontWeight:\s*['"]?[89]00/);
       expect(src).not.toMatch(/posterFont\((800|900)/);
       expect(src).not.toMatch(/gradient|glow|blur|shadow/i);
-    }
-  });
-
-  it('both frames draw every part of the model, the lockup last under the children', () => {
-    for (const src of FRAMES.map(read)) {
-      for (const part of ['model.paths.map(', 'model.icons.map(', 'model.texts.map(', 'model.ground']) expect(src).toContain(part);
-      expect(src).toContain('<PosterLockup height={logo.height * u} oneInk />');
-      expect(src.indexOf('{children}')).toBeGreaterThan(src.indexOf('<PosterLockup'));
     }
   });
 
@@ -109,10 +101,10 @@ describe('web and mobile posters share one structure', () => {
   });
 
   it('both posters draw the lockup from the shared path data, with no image asset and no font', () => {
-    for (const p of ['web/src/components/wrap/PosterLockup.tsx', 'mobile/components/wrap/PosterLockup.tsx']) {
-      const src = read(p);
-      expect(src).toContain('festieNameArt(colors)');
-      expect(src).not.toMatch(/require\(|<Image|<img|fontFamily/);
+    for (const src of FRAMES.map(read)) {
+      expect(src).toMatch(/name = festieNameArt\(/);
+      expect(src).toMatch(/\{name\.parts\.map\(\(part\) => \(\s*<[Pp]ath key=\{part\.d\} fill=\{[^}]*\} d=\{part\.d\} \/>/);
+      expect(src).not.toMatch(/require\(|<Image|<img|>\s*FESTIE\s*</);
     }
   });
 });

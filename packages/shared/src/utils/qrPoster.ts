@@ -2,10 +2,11 @@ import { LEAN } from '../brand/cloth';
 import { polePath, stripPath } from '../brand/clothStrips';
 import { ORGANIZER_COPY } from '../constants/organizerCopy';
 import { colorsDaylight } from '../tokens/colorsDaylight';
+import type { PosterModel, PosterText } from './dayPoster';
 import { posterBand } from './festivalTint';
 import { inkOn } from './lockscreenModel';
 import { em, type PosterFace } from './posterType';
-import { LEFT, POLE, RIGHT, ROOM, clean, fitText, foot, windowsOf, type SharePoster, type ShareText } from './sharePoster';
+import { LEFT, POLE, RIGHT, ROOM, clean, fitText, foot, windowsOf, NO_SCHEDULE } from './sharePoster';
 
 /**
  * The festival QR poster, A4 at 150 dpi, on white paper. The apps draw the code into `code`, in `ink`.
@@ -25,8 +26,9 @@ export function qrPosterLayout(name: string, link: string, dates?: string | null
   const step = title.s * 1.05;
   const first = Math.min(17.5, 21.8 - (title.lines.length - 1) * step);
   const address = link.replace(/^https?:\/\//, '');
-  const text = (t: string, base: number, s: number, face: PosterFace, fill: string): ShareText => ({ t, x: LEFT, base, s, face, fill });
-  const poster: SharePoster = {
+  const text = (t: string, base: number, s: number, face: PosterFace, fill: string): PosterText => ({ t, x: LEFT, base, s, face, fill });
+  const poster: PosterModel = {
+    ...NO_SCHEDULE,
     width,
     height,
     ground: '#ffffff',

@@ -2875,12 +2875,6 @@
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
-      "file": "components/wrap/PosterFrame.tsx",
-      "rule": "fontSize",
-      "max": 1,
-      "reason": "Poster size path: fixed-artboard sizes from POSTER tokens; only the face comes from posterFont() in hooks/useTokens.ts."
-    },
-    {
       "file": "components/wrap/WrapCardPoster.tsx",
       "rule": "ionicons",
       "max": 1,

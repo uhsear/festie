@@ -6,43 +6,18 @@ import { colors } from '../tokens/colors';
 import type { CrewWrapData } from '../types/crewWrap';
 import type { WrapCard, WrapFold } from '../types/wrap';
 import { crewPosterContent } from './crewWrapPoster';
+import type { PosterModel, PosterText } from './dayPoster';
 import { posterBand } from './festivalTint';
 import { inkOn } from './lockscreenModel';
 import { em, widthOf, wrap, wrapName, type PosterFace } from './posterType';
 
 /**
  * The Wrap cards and the Crew Wrap as one flag, in the frame of the exported schedule. Pure. qrPoster.ts has the QR poster.
- * Every number is in u (1u = 1% of the width) and text is placed by its baseline, so web and mobile draw the same
- * picture with one small loop (PosterFrame).
+ * Every number is in u (1u = 1% of the width) and text is placed by its baseline. ScheduleImagePoster of each app draws it.
  */
-export interface ShareText {
-  t: string;
-  /** The left edge, or the right edge with `align`. */
-  x: number;
-  base: number;
-  s: number;
-  face: PosterFace;
-  fill: string;
-  align?: 'right';
-}
-
-/** Everything PosterFrame draws, in this order: ground, windows with all paths, icons, texts, logo. */
-export interface SharePoster {
-  width: number;
-  height: number;
-  ground: string;
-  paths: { fill: string; d: string }[];
-  /** The phone draws the cloth through these windows, because Android fails on one tall Svg. */
-  windows: { y: number; h: number }[];
-  /** The Must star, a Festie icon. */
-  icons: { icon: 'must'; x: number; y: number; s: number; color: string }[];
-  texts: ShareText[];
-  /** The one-line name in one ink. */
-  logo: { x: number; y: number; width: number; height: number };
-}
 
 /** A card also has the sign of each rating. The apps draw it, because each has its own set of signs. */
-export interface WrapPoster extends SharePoster {
+export interface WrapPoster extends PosterModel {
   ratings: { rating: number; x: number; y: number; s: number; color: string }[];
 }
 
@@ -121,6 +96,9 @@ const CLOTH_W = 108;
 const NAME = festieNameArt(colors);
 const WHITE = '#ffffff';
 
+/** What only the schedule pictures have. */
+export const NO_SCHEDULE = { sheet: null, bars: [], over: false, gridTop: 0, setIds: [] };
+
 export const windowsOf = (height: number) =>
   Array.from({ length: Math.ceil(height / WINDOW) }, (_, i) => ({ y: i * WINDOW, h: Math.min(WINDOW, height - i * WINDOW) }));
 
@@ -132,7 +110,7 @@ export function foot(rx: (y: number) => number, hem: Pick<Strip, 'top' | 'bottom
     mid,
     path: { fill: colors.accent.aqua, d: stripPath(rx, { ...hem, cut: true }) },
     // The drawing has empty space at its left, so the F stands on the margin.
-    logo: { x: LEFT - 0.062 * width, y: mid - height / 2, width, height },
+    logo: { x: LEFT - 0.062 * width, y: mid - height / 2, width, height, ink: 'one' as const },
   };
 }
 
@@ -210,8 +188,8 @@ function placeCard(words: CardWords, detail: Detail = 2): WrapPoster {
   const boxes = foldBoxes(words.folds, detail);
   const from = END - boxes.reduce((sum, b) => sum + b.height + GAP, 0);
 
-  const texts: ShareText[] = [];
-  const icons: SharePoster['icons'] = [];
+  const texts: PosterText[] = [];
+  const icons: PosterModel['icons'] = [];
   const ratings: WrapPoster['ratings'] = [];
   const put = (t: string, x: number, base: number, s: number, face: PosterFace, fill: string, align?: 'right') =>
     texts.push({ t, x, base, s, face, fill, ...(align && { align }) });
@@ -270,7 +248,7 @@ function placeCard(words: CardWords, detail: Detail = 2): WrapPoster {
     for (const { row, end, name, height: rowHeight } of rows) {
       const x = LEFT + (row.must ? MUST_SIGN : 0);
       const base = v + (row.line ? 3.4 : 5.2);
-      if (row.must) icons.push({ icon: 'must', x: LEFT, y: base - 4, s: 4.6, color: WHITE });
+      if (row.must) icons.push({ icon: 'must', x: LEFT, y: base - 4, s: 4.6, color: WHITE, solid: true });
       lines(name, base, name.s * LINE, 'title', WHITE, x);
       const endX = RIGHT - widthOf(end, endSize, ENDS);
       const nameEnd = base + (name.lines.length - 1) * name.s * LINE;
@@ -286,7 +264,7 @@ function placeCard(words: CardWords, detail: Detail = 2): WrapPoster {
   paths.push({ fill: colour, d: polePath(rx, POLE, -2, H - 4) }, hem.path);
   put('Make yours at', RIGHT, hem.mid - 1.3, 3.4, 'soft', WHITE, 'right');
   put('festie.us', RIGHT, hem.mid + 4, 5.6, 'detail', WHITE, 'right');
-  return { width: WIDTH, height: HEIGHT, ground: colors.bg.primary, paths, windows: windowsOf(H), icons, ratings, texts, logo: hem.logo };
+  return { ...NO_SCHEDULE, width: WIDTH, height: HEIGHT, ground: colors.bg.primary, paths, windows: windowsOf(H), icons, ratings, texts, logo: hem.logo };
 }
 
 /** The one large thing: a number on one line, a name on up to four, or a note on as many lines as fit. */

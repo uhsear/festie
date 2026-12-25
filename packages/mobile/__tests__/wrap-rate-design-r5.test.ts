@@ -57,7 +57,7 @@ describe('wrap and rate design sweep round 5 source guards', () => {
     expect(words).toContain("'sets loved together'");
     for (const src of [crewPoster, words]) expect(src).not.toMatch(/shared pick(?!s\.)|favorite/i);
     expect(cardPoster).toContain("<Ionicons name={RATING_IONICON[r.rating] ?? 'trophy'}");
-    expect(read('components/wrap/PosterFrame.tsx')).toContain('{model.icons.map((i) => (');
+    expect(read('components/ScheduleImagePoster.tsx')).toContain('{model.icons.map((i) => (');
     const folds = [{ rows: [{ name: 'Nala', must: true }, { name: 'Wooli', rating: 4 }] }];
     const model = wrapCardPoster({ card: { kind: 'plan', kicker: '', headline: 'Nala', folds }, festivalName: 'Coachella' });
     expect([model.icons.length, model.ratings.map((r) => r.rating)]).toEqual([1, [4]]);

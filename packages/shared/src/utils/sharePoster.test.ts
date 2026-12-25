@@ -3,12 +3,13 @@ import type { CrewWrapData } from '../types/crewWrap';
 import type { WrapCard } from '../types/wrap';
 import { contrastRatio } from './lockscreenModel';
 import { POSTER_FACES, widthOf } from './posterType';
-import { crewWrapPoster, fitText, wrapCardPoster, type SharePoster, type WrapPoster } from './sharePoster';
+import type { PosterModel } from './dayPoster';
+import { crewWrapPoster, fitText, wrapCardPoster, type WrapPoster } from './sharePoster';
 import { plannedSet, ratedSet, wrapResponse } from './sharePoster.fixture';
 import { buildWrapCards } from './wrap';
 
 /** Text boxes from the capitals to the baseline, or to the tail of a letter such as "g". */
-const boxes = (m: SharePoster) =>
+const boxes = (m: PosterModel) =>
   m.texts.map((t) => {
     const w = widthOf(t.t, t.s, t.face);
     const left = t.align === 'right' ? t.x - w : t.x;
@@ -42,7 +43,7 @@ function name(seed: number, count: number): string {
 }
 const draw = (card: WrapCard, festivalName = 'Moonlit Orchard Fest 2027', handle: string | null = null) =>
   wrapCardPoster({ card, festivalName, handle, byline: `${handle ? `${handle} · ` : ''}Jan 23–24, 2027` });
-const textsOf = (m: SharePoster) => m.texts.map((t) => t.t);
+const textsOf = (m: PosterModel) => m.texts.map((t) => t.t);
 
 describe('share pictures with long names', () => {
   it('keeps every text on the card, readable and apart, for 200 long names on every card', () => {
