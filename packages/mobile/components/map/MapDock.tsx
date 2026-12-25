@@ -1,8 +1,16 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { AccessibilityInfo, PanResponder, View, findNodeHandle, type HostInstance, type LayoutChangeEvent } from 'react-native';
+import {
+  AccessibilityInfo,
+  PanResponder,
+  View,
+  findNodeHandle,
+  useWindowDimensions,
+  type HostInstance,
+  type LayoutChangeEvent,
+} from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { MAP_NOTE } from '@festie/shared/constants/mapCopy';
-import { durationSpatial, easing, elevation } from '@festie/shared/tokens';
+import { durationSpatial, easing, elevation, spacing } from '@festie/shared/tokens';
 import type { DockAction, MapDockModel } from '@festie/shared/utils/mapDock';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { makeStyles } from '../../hooks/useTokens';
@@ -42,6 +50,7 @@ const CARD_MIN = 230;
  */
 export default function MapDock({ model, crewId, sos, room, bottomInset, onAct, onClose, onHeight }: MapDockProps) {
   const s = useStyles();
+  const screen = useWindowDimensions();
   const { shape, view, line, sections } = model;
   const panel = shape.form === 'panel';
   const compact = shape.form === 'compact';
@@ -51,18 +60,20 @@ export default function MapDock({ model, crewId, sos, room, bottomInset, onAct, 
   const list = !card && (always || view.kind === 'list');
 
   const { onLayout, heightStyle } = useDockHeight(onHeight);
-  const { act, handle } = useFocusReturn(card?.key ?? null, onAct);
+  const { act, home } = useFocusReturn(card?.key ?? null, onAct);
   const open = () => onAct({ do: 'view', view: { kind: 'list' } });
   const swipe = useSwipe({ up: list ? undefined : open, down: card || list ? onClose : undefined });
 
   // At large text the title and the last row alone fill half a small phone, so the card takes more of the map.
   const maxCard = panel ? room * 0.92 : Math.max(CARD_MIN, room * (shape.large ? 0.8 : 0.54));
   const maxHeight = card ? Math.min(maxCard, room) : list ? room - 24 : undefined;
-  const tiles = <MapTiles tiles={model.tiles} besideSos={besideSos && compact && !list} onAct={act} />;
+  const inner = (shape.panelWidth ?? screen.width - 2 * spacing[2]) - 2 * (spacing[2] + BORDER);
+  const tiles = <MapTiles tiles={model.tiles} width={inner} besideSos={besideSos && compact && !list} onAct={act} />;
   const lastLine = compact ? (
     <MapSlimLine line={line} besideSos={besideSos} last onAct={act} />
   ) : (
-    <MapLine line={line} besideSos={besideSos} onAct={act} />
+    // A panel that is always open has no handle, so focus comes back to its line.
+    <MapLine ref={always ? home : undefined} line={line} besideSos={besideSos} onAct={act} />
   );
 
   return (
@@ -71,10 +82,13 @@ export default function MapDock({ model, crewId, sos, room, bottomInset, onAct, 
       style={[s.dock, panel ? [s.panel, { width: shape.panelWidth ?? undefined }] : s.wide, { bottom: bottomInset + (panel ? 12 : 0) }, heightStyle]}
       onAccessibilityEscape={card || list ? onClose : undefined}
     >
-      <View style={s.clip}>
-        <View style={[s.inside, always && s.insideNoHandle, { maxHeight }]} onLayout={onLayout} {...swipe}>
+      {/* The handle lies over the content, so the swipe is on what holds both. */}
+      <View style={s.clip} {...swipe}>
+        <View style={[s.inside, always && s.insideNoHandle, { maxHeight }]} onLayout={onLayout}>
           {card ? (
             <MapDockCard
+              // A new card starts at its top, not where the last one was scrolled to.
+              key={card.key}
               card={card}
               crew={!model.card}
               names={new Map(model.marks.friends.map((f) => [f.id, f.name]))}
@@ -98,7 +112,7 @@ export default function MapDock({ model, crewId, sos, room, bottomInset, onAct, 
         </View>
         {always ? null : (
           <PressableScale
-            ref={handle}
+            ref={home}
             style={s.handle}
             onPress={list ? onClose : open}
             accessibilityRole="button"
@@ -130,21 +144,30 @@ function useDockHeight(onHeight: (height: number) => void) {
   return { onLayout, heightStyle };
 }
 
+const opensCard = (action: DockAction) =>
+  action.do === 'meet-here' || (action.do === 'view' && action.view.kind !== 'list' && action.view.kind !== 'rest');
+
 /** A card that a tap in the dock opened gives a screen reader's focus back to the dock. The map does it for its marks. */
 function useFocusReturn(cardKey: string | null, onAct: OnAct) {
-  const handle = useRef<HostInstance>(null);
-  const opened = useRef(false);
+  const home = useRef<HostInstance>(null);
+  const asked = useRef(false);
+  const fromDock = useRef(false);
   const act = (action: DockAction) => {
-    if (action.do === 'view') opened.current = true;
+    asked.current = opensCard(action);
     onAct(action);
   };
   useEffect(() => {
-    if (cardKey || !opened.current) return;
-    opened.current = false;
-    const node = handle.current && findNodeHandle(handle.current);
+    if (cardKey) {
+      fromDock.current = asked.current;
+      asked.current = false;
+      return;
+    }
+    if (!fromDock.current) return;
+    fromDock.current = false;
+    const node = home.current && findNodeHandle(home.current);
     if (node) AccessibilityInfo.setAccessibilityFocus(node);
   }, [cardKey]);
-  return { act, handle };
+  return { act, home };
 }
 
 /** Swipes on the dock do what the handle does. A list or a card body that can scroll keeps its own swipes. */
