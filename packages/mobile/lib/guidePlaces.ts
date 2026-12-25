@@ -2,6 +2,7 @@
  * guidePlaces.ts: which place the guide leads to now, from the live data. A target can move, go quiet, end or come back
  * while you walk, and an old link can name one that nobody knows. Pure: the clock comes in.
  */
+import { TILE_LABEL, type TileKey } from '@festie/shared/constants/mapCopy';
 import { humanizeAmenityType, type Coord } from '@festie/shared/utils';
 import { isPerson } from '@festie/shared/utils/guideWords';
 import { guideTargets, nearestOfType, type GuidePlace, type GuideTargetsInput } from '@festie/shared/utils/guideTargets';
@@ -22,6 +23,9 @@ export interface Located {
 
 /** The key of a point that no place stands on. It is not in the list, so nobody can go back to it. */
 export const POINT_KEY = 'point';
+
+/** The words of the map: "First aid" and "Way out". */
+export const placeTypeName = (type: string): string => TILE_LABEL[type as TileKey] ?? humanizeAmenityType(type);
 
 const idOf = (key: string): string => key.slice(key.indexOf(':') + 1);
 
@@ -85,7 +89,7 @@ export function locate(world: GuideWorld, places: readonly GuidePlace[], start: 
     const of = places.filter((p) => p.amenityType === type);
     if (!of[0]) return null;
     const nearest = self && nearestOfType(of, type, self);
-    return { place: nearest ?? { key, kind: of[0].kind, name: humanizeAmenityType(type), amenityType: type, coord: NOWHERE }, lost: null };
+    return { place: nearest ?? { key, kind: of[0].kind, name: placeTypeName(type), amenityType: type, coord: NOWHERE }, lost: null };
   }
   const place = places.find((p) => p.key === key);
   if (place) return { place, lost: null };

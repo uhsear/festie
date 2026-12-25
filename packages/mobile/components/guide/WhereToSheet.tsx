@@ -7,11 +7,12 @@ import { AccessibilityInfo, ScrollView, Text, View, findNodeHandle, useWindowDim
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LIVE_LOCATION } from '@festie/shared/constants';
 import { durationSpatial } from '@festie/shared/tokens';
-import { amenityGlyph, humanizeAmenityType, MAP_AMENITY_CATEGORIES, type Coord } from '@festie/shared/utils';
+import { amenityGlyph, MAP_AMENITY_CATEGORIES, type Coord } from '@festie/shared/utils';
 import { aimAt, arrowTrust, DEAD_FIX_MS, positionErrorM, type GuideKind } from '@festie/shared/utils/guide';
 import { nearestOfType, type GuidePlace } from '@festie/shared/utils/guideTargets';
 import { agoWords, distanceSpoken, turnFor, turnWord, type GuideSet, type Units } from '@festie/shared/utils/guideWords';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { placeTypeName } from '../../lib/guidePlaces';
 import { ensureStageTextContrast } from '../../lib/stageTextContrast';
 import { safeStageColor } from '../../lib/stageColor';
 import AmenityIcon from '../AmenityIcon';
@@ -168,7 +169,7 @@ function WhereToList({ onPick, places, currentKey, lastKey, self, units, setLine
     );
   };
   const nearestTile = (place: GuidePlace) => {
-    const type = humanizeAmenityType(place.amenityType!);
+    const type = placeTypeName(place.amenityType!);
     // The nearest one is left out while you go there, so this is the one after it. Useful when that one is closed or full.
     const isNext = nearestOfType(places, place.amenityType!, known!.coord)?.key !== place.key;
     return tile(place, isNext ? { name: `Next ${type}`, spoken: `the next ${type}` } : { name: type, spoken: `the nearest ${type}` });
@@ -237,7 +238,7 @@ function WhereToList({ onPick, places, currentKey, lastKey, self, units, setLine
         {groups.places.length ? (
           <Section title={COPY.places}>
             {rows(groups.places, (p) => {
-              const type = humanizeAmenityType(p.amenityType ?? '');
+              const type = placeTypeName(p.amenityType ?? '');
               return type === p.name ? null : type;
             })}
           </Section>

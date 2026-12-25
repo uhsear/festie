@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapPin } from '@festie/shared/utils';
-import { listPlaces, locate, POINT_KEY, type GuideWorld } from './guidePlaces';
+import { listPlaces, locate, placeTypeName, POINT_KEY, type GuideWorld } from './guidePlaces';
 
 const NOW = Date.UTC(2027, 2, 6, 20);
 const AT = { latitude: 35, longitude: -86 };
@@ -64,6 +64,10 @@ describe('the target of a key', () => {
     expect(first.key).toBe('amenity:w2');
     expect(locate(w, places, { key: 'near:water' }, first, { latitude: 35.009, longitude: -86 })!.place.key).toBe('amenity:w2');
   });
+});
+
+it('calls each type what the map calls it', () => {
+  expect(['medical', 'exit', 'entrance', 'toilet', 'atm'].map(placeTypeName)).toEqual(['First aid', 'Way out', 'Entrance', 'Restrooms', 'ATM']);
 });
 
 describe('a target that goes away', () => {
