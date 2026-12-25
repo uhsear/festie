@@ -209,7 +209,7 @@ env:
     timeout: 30000
 - extendedWaitUntil:
     visible:
-      text: "Find|Couldn't load admin data"
+      text: "Find|Couldn't.load.admin.data"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 6000
