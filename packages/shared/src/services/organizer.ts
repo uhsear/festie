@@ -107,7 +107,7 @@ export function describeStaleSave(details: { updatedBy?: unknown; updatedAt?: un
   const name = typeof details?.updatedBy === 'string' && details.updatedBy ? details.updatedBy : 'Someone';
   const ms = typeof details?.updatedAt === 'string' ? Date.parse(details.updatedAt) : NaN;
   const at = Number.isNaN(ms) ? '' : ` at ${new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
-  return `${name} saved this festival${at}. Your changes are still in the form. Reload, then make your change again.`;
+  return `${name} saved this festival${at}. Your changes are still in the form.`;
 }
 
 /** Whether a member of this role may use the owner-only actions. The platform admin ("admin") counts as an owner. */

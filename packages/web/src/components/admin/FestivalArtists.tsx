@@ -3,19 +3,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   artistDraftChanges,
   artistDraftHasChanges,
+  artistDraftOn,
   changeEverywhereText,
   changedArtistFrom,
-  emptyArtistDraft,
+  keepNewerArtists,
   listDuplicateArtists,
   listFestivalArtists,
-  rebaseArtistDraft,
   refreshSpotifyDetails,
   refreshStaleSpotifyDetails,
+  replaceArtistRow,
   searchArtists,
+  settleArtistDraft,
   updateArtist,
   verifyArtist,
 } from '@festie/shared/services';
-import type { AdminArtistRow, ArtistDraft } from '@festie/shared/services';
+import type { AdminArtistRow, ArtistDraft, HeldArtistDraft } from '@festie/shared/services';
+import { MANAGE_ARTISTS_COPY } from '@festie/shared/constants/manageArtistsCopy';
 import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import LoadingState from '../ui/LoadingState';
@@ -58,7 +61,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
   const [noLinksOnly, setNoLinksOnly] = useState(false);
   const [unverifiedOnly, setUnverifiedOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, ArtistDraft>>({});
+  const [drafts, setDrafts] = useState<Record<string, HeldArtistDraft>>({});
   const [status, setStatus] = useState<Record<string, RowStatus>>({});
   const [asked, setAsked] = useState<Set<string>>(new Set());
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -77,7 +80,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
         : scope === 'duplicates'
           ? await listDuplicateArtists()
           : await searchArtists(query.trim());
-    if (mine === latestLoad.current) setArtists(list);
+    if (mine === latestLoad.current) setArtists((shown) => keepNewerArtists(shown, list));
   }, [scope, festivalId, query]);
 
   // Only the first load replaces the screen: later loads leave the toolbar and the search box mounted.
@@ -103,38 +106,33 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
     return () => clearTimeout(timer);
   }, [refresh, scope, query]);
 
-  const draftOf = (artist: AdminArtistRow) => drafts[artist.id] ?? emptyArtistDraft(artist);
+  const draftOf = (artist: AdminArtistRow) => artistDraftOn(artist, drafts[artist.id]);
   const patchDraft = (artist: AdminArtistRow, patch: Partial<ArtistDraft>) =>
-    setDrafts((d) => ({ ...d, [artist.id]: { ...draftOf(artist), ...patch } }));
+    setDrafts((d) => ({ ...d, [artist.id]: { ...artistDraftOn(artist, d[artist.id]), ...patch, base: artist } }));
   const setRowStatus = (id: string, next: RowStatus | null) =>
     setStatus((s) => {
       const { [id]: _gone, ...rest } = s;
       return next ? { ...rest, [id]: next } : rest;
     });
 
-  const replaceArtist = (id: string, next: AdminArtistRow) => {
-    setArtists((list) => list.map((a) => (a.id === id ? next : a)));
-    setDrafts((d) => ({ ...d, [id]: emptyArtistDraft(next) }));
-  };
-
   const save = async (artist: AdminArtistRow) => {
-    const changes = artistDraftChanges(artist, draftOf(artist));
+    const sent = draftOf(artist);
     setAsked((s) => new Set(s).add(artist.id));
     setRowStatus(artist.id, { kind: 'saving' });
     try {
-      const saved = await updateArtist(artist.id, artist.updatedAt, changes);
-      replaceArtist(artist.id, { ...artist, ...saved.artist });
+      const saved = await updateArtist(artist.id, artist.updatedAt, artistDraftChanges(artist, sent));
+      setArtists((list) => replaceArtistRow(list, saved.artist));
+      setDrafts((d) => {
+        const held = d[artist.id];
+        return held ? { ...d, [artist.id]: settleArtistDraft(artist, held, sent, saved.artist) } : d;
+      });
       setRowStatus(artist.id, { kind: 'saved' });
     } catch (err) {
       const current = changedArtistFrom(err);
       if (current) {
-        // The new version comes in under what was typed, so the edit is not lost.
-        setArtists((list) => list.map((a) => (a.id === artist.id ? { ...artist, ...current } : a)));
-        setDrafts((d) => ({ ...d, [artist.id]: rebaseArtistDraft(d[artist.id] ?? draftOf(artist), artist, current) }));
-        setRowStatus(artist.id, {
-          kind: 'conflict',
-          message: `Someone changed ${current.name} while you were editing. Here is the new version. Apply your change again.`,
-        });
+        // The new version comes in under what was typed (artistDraftOn), so the edit is not lost.
+        setArtists((list) => replaceArtistRow(list, current));
+        setRowStatus(artist.id, { kind: 'conflict', message: MANAGE_ARTISTS_COPY.changedByOther });
         return;
       }
       setRowStatus(artist.id, { kind: 'error', message: mapErrorToUserMessage(err, "Couldn't save. Try again.") });
@@ -175,7 +173,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
     setRowStatus(artist.id, { kind: 'saving' });
     try {
       const done = await verifyArtist(artist.id);
-      replaceArtist(artist.id, { ...artist, ...done });
+      setArtists((list) => replaceArtistRow(list, done));
       setRowStatus(artist.id, { kind: 'saved', message: 'Verified' });
     } catch (err) {
       setRowStatus(artist.id, { kind: 'error', message: mapErrorToUserMessage(err, "Couldn't verify. Try again.") });

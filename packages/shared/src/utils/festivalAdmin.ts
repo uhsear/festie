@@ -269,6 +269,22 @@ export function countFestivalChanges(
  * the member what to look at before they make their change again.
  */
 export function describeVersionDifferences(theirs: EditableFestival, mine: EditableFestival): string[] {
+  const { lines, items } = versionDifferences(theirs, mine);
+  const more = items.length - MAX_ITEM_DIFFERENCES;
+  return [...lines, ...items.slice(0, MAX_ITEM_DIFFERENCES), ...(more > 0 ? [`And ${pluralize(more, 'more difference')}.`] : [])];
+}
+
+/**
+ * Every value behind describeVersionDifferences, also those its short list leaves out. Another key means that something
+ * changed since the list was shown.
+ */
+export function versionDifferenceKey(theirs: EditableFestival, mine: EditableFestival): string {
+  const { lines, items } = versionDifferences(theirs, mine);
+  const names = [theirs, mine].map((f) => lineupSignature(f.lineup));
+  return JSON.stringify([lines, items, names[0] === names[1] ? [] : names]);
+}
+
+function versionDifferences(theirs: EditableFestival, mine: EditableFestival): { lines: string[]; items: string[] } {
   const lines: string[] = [];
   const field = (label: string, a?: string | null, b?: string | null) => {
     if (norm(a) !== norm(b)) lines.push(`${label}: theirs "${norm(a)}", yours "${norm(b)}".`);
@@ -290,9 +306,7 @@ export function describeVersionDifferences(theirs: EditableFestival, mine: Edita
     lines.push('The announced names differ.');
   }
 
-  const items = describeItemDifferences(theirs, mine);
-  const more = items.length - MAX_ITEM_DIFFERENCES;
-  return [...lines, ...items.slice(0, MAX_ITEM_DIFFERENCES), ...(more > 0 ? [`And ${pluralize(more, 'more difference')}.`] : [])];
+  return { lines, items: describeItemDifferences(theirs, mine) };
 }
 
 /** JSON with the keys of each object in one order: the server's jsonb columns return them in another order than they were sent. */
@@ -424,8 +438,9 @@ function applyEdits(base: EditableFestival, mine: EditableFestival, theirs: Edit
 /**
  * Three-way merge of a festival form: `theirs` (saved now) with only what `mine` changed since `base` (what the form
  * was loaded from). `conflicts` has one line per value that both sides changed; there `mine` wins, so ask first.
+ * `clashKey` stands for those values (see versionDifferenceKey).
  */
-export function mergeFestivalEdits<T extends EditableFestival>(base: T, mine: T, theirs: T): { form: T; conflicts: string[] } {
+export function mergeFestivalEdits<T extends EditableFestival>(base: T, mine: T, theirs: T): { form: T; conflicts: string[]; clashKey: string } {
   // A new separator rewrites the joined name of every B2B set. Under one separator those names are no edit.
   const separators = new Set([base, mine, theirs].map((f) => norm(f.b2bSeparator)));
   const separator = norm(base.b2bSeparator) === norm(mine.b2bSeparator) ? theirs.b2bSeparator : mine.b2bSeparator;
@@ -470,7 +485,9 @@ export function mergeFestivalEdits<T extends EditableFestival>(base: T, mine: T,
   // The two merges differ only where both sides changed one value.
   const byId = (x: { id?: string }, y: { id?: string }) => norm(x.id).localeCompare(norm(y.id));
   const ordered = (f: EditableFestival) => ({ ...f, days: [...(f.days ?? [])].sort(byId), ...(f.lineup && { lineup: [...f.lineup].sort(byId) }) });
-  const conflicts = describeVersionDifferences(ordered(applyEdits(b, t, m)), ordered(merged));
+  const [theirsWin, mineWins] = [ordered(applyEdits(b, t, m)), ordered(merged)];
+  const conflicts = describeVersionDifferences(theirsWin, mineWins);
+  const clashKey = versionDifferenceKey(theirsWin, mineWins);
 
   // The result goes into a form that holds their day ids.
   const theirDayIds = new Map(theirDays.map((d, i) => [d.id, theirs.days?.[i]?.id ?? d.id]));
@@ -484,7 +501,7 @@ export function mergeFestivalEdits<T extends EditableFestival>(base: T, mine: T,
     const { id: _id, ...entry } = e;
     return entry;
   });
-  return { form: { ...merged, days, ...(lineup && { lineup }) } as T, conflicts };
+  return { form: { ...merged, days, ...(lineup && { lineup }) } as T, conflicts, clashKey };
 }
 
 const MAX_ITEM_DIFFERENCES = 5;

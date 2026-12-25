@@ -7,17 +7,20 @@ import {
   api,
   artistDraftChanges,
   artistDraftHasChanges,
+  artistDraftOn,
   artistTitle,
   changeEverywhereText,
   changedArtistFrom,
-  emptyArtistDraft,
+  hasArtistEdits,
+  keepNewerArtists,
   listFestivalArtists,
   mapErrorToUserMessage,
-  rebaseArtistDraft,
+  replaceArtistRow,
+  settleArtistDraft,
   updateArtist,
   verifyArtist,
 } from '@festie/shared/services';
-import type { AdminArtistRow, ArtistDraft } from '@festie/shared/services';
+import type { AdminArtistRow, ArtistDraft, HeldArtistDraft } from '@festie/shared/services';
 import { MANAGE_ARTISTS_COPY } from '@festie/shared/constants/manageArtistsCopy';
 import { useAuthStore } from '@festie/shared/stores';
 import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
@@ -66,7 +69,7 @@ export default function FestivalArtistsScreen() {
   const [show, setShow] = useState<Show>('all');
   const [nameFilter, setNameFilter] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, ArtistDraft>>({});
+  const [drafts, setDrafts] = useState<Record<string, HeldArtistDraft>>({});
   const [asked, setAsked] = useState<Set<string>>(new Set());
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [mergeId, setMergeId] = useState<string | null>(null);
@@ -84,7 +87,8 @@ export default function FestivalArtistsScreen() {
     if (!festivalId) return;
     setLoadError(false);
     try {
-      setArtists(await listFestivalArtists(festivalId));
+      const list = await listFestivalArtists(festivalId);
+      setArtists((shown) => keepNewerArtists(shown ?? [], list));
       // The name only labels the screen: a failed lookup leaves the plain title.
       api.get<{ name?: string }>(`/admin/festivals/${festivalId}`).then((f) => setFestivalName(f.name || null), () => undefined);
     } catch {
@@ -120,34 +124,32 @@ export default function FestivalArtistsScreen() {
   }, [artists, show, nameFilter]);
   const linked = (artists ?? []).filter((a) => a.linkCount > 0).length;
   const confirming = (artists ?? []).find((a) => a.id === confirmId) ?? null;
-  const { leaveDialog } = useUnsavedGuard((artists ?? []).some((a) => (drafts[a.id] ? artistDraftHasChanges(a, drafts[a.id]!) : false)));
+  const { leaveDialog } = useUnsavedGuard(hasArtistEdits(drafts, artists ?? []));
 
-  const draftOf = (artist: AdminArtistRow) => drafts[artist.id] ?? emptyArtistDraft(artist);
+  const draftOf = (artist: AdminArtistRow) => artistDraftOn(artist, drafts[artist.id]);
   const patchDraft = (artist: AdminArtistRow, patch: Partial<ArtistDraft>) =>
-    setDrafts((d) => ({ ...d, [artist.id]: { ...draftOf(artist), ...patch } }));
-
-  const replaceArtist = (artistId: string, next: AdminArtistRow) => {
-    setArtists((list) => (list ?? []).map((a) => (a.id === artistId ? next : a)));
-    setDrafts((d) => ({ ...d, [artistId]: emptyArtistDraft(next) }));
-  };
+    setDrafts((d) => ({ ...d, [artist.id]: { ...artistDraftOn(artist, d[artist.id]), ...patch, base: artist } }));
 
   const save = async (artist: AdminArtistRow) => {
-    const changes = artistDraftChanges(artist, draftOf(artist));
+    const sent = draftOf(artist);
     setAsked((s) => new Set(s).add(artist.id));
     setBusy(`save:${artist.id}`);
     setNotice(null);
     setRowNote(null);
     try {
-      const saved = await updateArtist(artist.id, artist.updatedAt, changes);
-      replaceArtist(artist.id, { ...artist, ...saved.artist });
+      const saved = await updateArtist(artist.id, artist.updatedAt, artistDraftChanges(artist, sent));
+      setArtists((list) => replaceArtistRow(list ?? [], saved.artist));
+      setDrafts((d) => {
+        const held = d[artist.id];
+        return held ? { ...d, [artist.id]: settleArtistDraft(artist, held, sent, saved.artist) } : d;
+      });
       setNotice({ text: `Saved ${artist.name}.` });
       setRowNote({ id: artist.id, text: 'Saved' });
     } catch (err) {
       const current = changedArtistFrom(err);
       if (current) {
-        // The new version comes in under what was typed, so the edit is not lost.
-        setArtists((list) => (list ?? []).map((a) => (a.id === artist.id ? { ...artist, ...current } : a)));
-        setDrafts((d) => ({ ...d, [artist.id]: rebaseArtistDraft(d[artist.id] ?? draftOf(artist), artist, current) }));
+        // The new version comes in under what was typed (artistDraftOn), so the edit is not lost.
+        setArtists((list) => replaceArtistRow(list ?? [], current));
         setNotice({ text: MANAGE_ARTISTS_COPY.changedByOther, error: true });
       } else {
         setNotice({ text: mapErrorToUserMessage(err, "Couldn't save. Try again."), error: true });
@@ -163,7 +165,7 @@ export default function FestivalArtistsScreen() {
     setRowNote(null);
     try {
       const done = await verifyArtist(artist.id);
-      replaceArtist(artist.id, { ...artist, ...done });
+      setArtists((list) => replaceArtistRow(list ?? [], done));
       setNotice({ text: `Verified ${artist.name}.` });
       setRowNote({ id: artist.id, text: 'Verified' });
     } catch (err) {
