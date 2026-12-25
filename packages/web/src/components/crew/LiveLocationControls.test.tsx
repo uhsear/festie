@@ -358,6 +358,21 @@ describe('LiveLocationControls — active SOS banner', () => {
     expect(screen.getByText(/2 active sos/i)).toBeInTheDocument();
   });
 
+  it('says when a crewmate\'s SOS has no location, but not on your own', () => {
+    const note = 'No location yet. Call or message them.';
+    setSos([{ ...baseSos }]);
+    const { unmount } = render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
+    expect(within(screen.getByTestId('sos-banner')).getByText(note)).toBeInTheDocument();
+    unmount();
+    setSos([{ ...baseSos, position: { lat: 41.88, lng: -87.62, capturedAt: new Date().toISOString() } }]);
+    const placed = render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
+    expect(screen.queryByText(note)).toBeNull();
+    placed.unmount();
+    setSos([{ ...baseSos, userId: ME }]);
+    render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
   it('offers a directions link when the SOS carries a position', () => {
     setSos([
       { ...baseSos, position: { lat: 41.88, lng: -87.62, capturedAt: new Date().toISOString() } },

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { MouseEvent } from 'react';
-import { useKeptPlace } from './useKeptPlace';
+import { holdRow, useKeptPlace } from './useKeptPlace';
 import { leavePage, pressTab, useScrollReset } from './useScrollReset';
 
 describe('useScrollReset', () => {
@@ -306,6 +306,27 @@ describe('a return to a long list', () => {
     expect(scroller.scrollTop).toBe(500);
     expect(frame).not.toHaveBeenCalled();
     frame.mockRestore();
+  });
+
+  it('leaves the scroll to a page that holds a row, until the user touches the page or the row is gone', () => {
+    const shell = renderHook(({ path }) => useScrollReset(path), { initialProps: { path: '/cards' } });
+    const hold = () => {
+      showList(ids);
+      scroller.scrollTop = 500;
+      holdRow(document.querySelector('[data-place="s4"]')!, scroller, 100);
+    };
+    hold();
+    shell.rerender({ path: '/crew' });
+    expect(scroller.scrollTop).toBe(500);
+
+    window.dispatchEvent(new Event('pointerdown'));
+    shell.rerender({ path: '/picks' });
+    expect(scroller.scrollTop).toBe(0);
+
+    hold();
+    document.querySelector('[data-place="s4"]')!.remove();
+    shell.rerender({ path: '/grid' });
+    expect(scroller.scrollTop).toBe(0);
   });
 
   it.each([

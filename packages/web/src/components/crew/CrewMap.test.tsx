@@ -1071,7 +1071,11 @@ describe('CrewMap way bar when the festival changes', () => {
 });
 
 describe('CrewMap arrival from an SOS banner', () => {
-  beforeEach(stubGeolocation);
+  beforeEach(() => {
+    stubGeolocation();
+    const barHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(100);
+    return () => barHeight.mockRestore();
+  });
   const sosAt = (lat: number) => [
     { crewId: 'c1', userId: 'u1', username: 'Dana', raisedAt: 'x', position: { lat, lng: -87.62, capturedAt: 'x' } },
   ];
@@ -1093,6 +1097,39 @@ describe('CrewMap arrival from an SOS banner', () => {
     expect(wayBar()).toBeInTheDocument();
     expect(flyTo).toHaveBeenCalledTimes(1);
     expect(flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [-87.62, 41.89] }));
+  });
+
+  it('says in the bar what the popup under it says, and hides the popups while the bar shows', async () => {
+    const [dana] = sosAt(41.88);
+    const activeSosList = [{ ...dana!, message: 'Twisted ankle by the lake gate' }];
+    const props = { meetingPoints: [], festival: FESTIVAL, focusSosUserId: 'u1', activeSosList };
+    await renderReadyMap({ ...props, sosArrival: 1 });
+    const frame = screen.getByRole('region', { name: /map/i }).parentElement!;
+    // Above the bar, also under reduced motion, where MapLibre ignores the offset of a move that is not essential.
+    expect(mapInstances[0]!.flyTo).toHaveBeenLastCalledWith(expect.objectContaining({ offset: [0, -68], essential: true }));
+    expect(screen.getByText('Twisted ankle by the lake gate')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Get directions/ })).toHaveAttribute('href', 'https://maps.google.com/?q=41.88,-87.62');
+    expect(frame).toHaveClass('[&_.maplibregl-popup]:hidden');
+    fireEvent.click(wayBar()!);
+    expect(screen.queryByText('Twisted ankle by the lake gate')).toBeNull();
+    expect(frame).not.toHaveClass('[&_.maplibregl-popup]:hidden');
+  });
+
+  it('moves the camera above the bar when the raiser pin is tapped, and not when that tap closes the bar', async () => {
+    const props = { meetingPoints: [], festival: FESTIVAL };
+    const view = await renderReadyMap({ ...props, activeSosList: sosAt(41.88) });
+    const { flyTo } = mapInstances[0]!;
+    flyTo.mockClear();
+    const pin = markerElements.find((m) => m.classList.contains('festie-sos-marker'))!;
+    fireEvent.click(pin);
+    expect(wayBar()).toBeInTheDocument();
+    expect(flyTo).toHaveBeenCalledTimes(1);
+    expect(flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [-87.62, 41.88], offset: [0, -68], essential: true }));
+
+    view.rerender(<CrewMap {...props} activeSosList={sosAt(41.89)} />);
+    fireEvent.click(pin);
+    expect(wayBar()).toBeNull();
+    expect(flyTo).toHaveBeenCalledTimes(1);
   });
 
   it('closes an open place card, which would hide the way bar', async () => {

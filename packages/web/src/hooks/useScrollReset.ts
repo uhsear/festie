@@ -14,6 +14,12 @@ let tabPath: string | null = null;
 /** The path that this navigation returns to, when its place is known. */
 let returnPath: string | null = null;
 
+/** The row that its page holds in place (holdRow in useKeptPlace). The page chose its own scroll, so the reset leaves it. */
+let heldRow: Element | null = null;
+export const setHeldRow = (row: Element | null) => {
+  heldRow = row;
+};
+
 export function scrollerOf(row: Element): HTMLElement | null {
   for (let el = row.parentElement; el; el = el.parentElement) {
     if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
@@ -97,7 +103,7 @@ export function useScrollReset(pathname: string) {
     if (parentScroller && parentScroller.scrollTop > 0) scrollEls.push(parentScroller);
     if (scrollEls.length === 0) return;
     const resetAll = () => {
-      if (hasHashTarget()) return;
+      if (hasHashTarget() || heldRow?.isConnected) return;
       scrollEls.forEach((el) => { el.scrollTop = 0; });
     };
     resetAll();

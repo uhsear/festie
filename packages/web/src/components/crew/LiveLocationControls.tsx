@@ -10,7 +10,7 @@ import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useFestivalModeStore } from '@festie/shared/stores/festivalModeStore';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useShareExplainer } from '@festie/shared/hooks';
-import { LIVE_SHARE_COPY, LOW_POWER_COPY } from '@festie/shared/constants';
+import { ACTIVE_SOS_COPY, LIVE_SHARE_COPY, LOW_POWER_COPY } from '@festie/shared/constants';
 import { formatStaleness, liveShareOptions, resolveFestivalTimeZone, sosSeenLabel } from '@festie/shared/utils';
 import { useSharedSocket } from '../../lib/socketContext';
 import { useToast } from '../../lib/toastContext';
@@ -156,6 +156,9 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
                   {isMine ? 'You raised an SOS' : `${entry.username} raised an SOS`}
                 </p>
                 {entry.message && <p className="text-sm text-text-secondary mt-0.5 break-words">{entry.message}</p>}
+                {!entry.position && !isMine && (
+                  <p className="text-sm text-text-secondary mt-0.5">{ACTIVE_SOS_COPY.noLocation}</p>
+                )}
                 <p className="text-xs text-text-muted mt-0.5">{formatStaleness(entry.raisedAt)}</p>
                 <p className="text-xs text-text-muted">{sosSeenLabel(entry)}</p>
               </div>

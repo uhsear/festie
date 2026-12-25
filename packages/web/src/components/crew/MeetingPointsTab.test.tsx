@@ -631,6 +631,38 @@ describe('MeetingPointsTab', () => {
       expect(scrolledTo()[0]).toContainElement(screen.getByTestId('map-sos-focus'));
     });
 
+    it('keeps the map where it scrolled it when the crew status above it lands', () => {
+      const resized: (() => void)[] = [];
+      vi.stubGlobal('ResizeObserver', class {
+        constructor(private callback: () => void) {}
+        // The wrapper around the whole page is as tall as the scroller, so only the ones inside it report a new height.
+        observe(el: Element) { if (el.id === 'meeting-points-panel') resized.push(this.callback); }
+        disconnect() {}
+      });
+      const scroller = document.createElement('div');
+      scroller.style.overflowY = 'auto';
+      Object.defineProperty(scroller, 'clientHeight', { value: 600 });
+      Object.defineProperty(scroller, 'scrollHeight', { value: 3000 });
+      document.body.append(scroller);
+      let above = 1000;
+      const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        return new DOMRect(0, this === scroller ? 0 : above - scroller.scrollTop, 390, 288);
+      });
+      vi.mocked(Element.prototype.scrollIntoView).mockImplementationOnce(() => { scroller.scrollTop = 800; });
+      try {
+        setSos([{ ...sos, position }]);
+        const { rerender } = render(tab('u2'), { container: scroller });
+        rerender(tab());
+        above = 750;
+        resized.forEach((tell) => tell());
+        expect(above - scroller.scrollTop).toBe(200);
+      } finally {
+        rect.mockRestore();
+        vi.unstubAllGlobals();
+        scroller.remove();
+      }
+    });
+
     it('scrolls to the SOS card when the raiser has no position, because the map has no marker', () => {
       setSos([sos]);
       render(tab('u2'));
@@ -655,6 +687,14 @@ describe('MeetingPointsTab', () => {
       expect(screen.getByTestId('map-sos-arrival')).toHaveTextContent(first!);
       rerender(tab('u2'));
       expect(screen.getByTestId('map-sos-arrival')).not.toHaveTextContent(first!);
+    });
+
+    it('scrolls to your own SOS card with its "I\'m safe" button, and does not aim the map at you', () => {
+      setSos([{ ...sos, userId: 'u1', position }]);
+      render(tab('u1'));
+      expect(scrolledTo()).toEqual([screen.getByTestId('sos-banner')]);
+      expect(mockNavigate).toHaveBeenCalledWith(clearedUrl);
+      expect(screen.getByRole('tab', { name: /List/ })).toHaveAttribute('aria-selected', 'true');
     });
 
     it('waits for the SOS to load before it scrolls or clears the URL', () => {

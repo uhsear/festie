@@ -89,7 +89,8 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const timeZone = resolveFestivalTimeZone(festivalForCrew(activeCrew, currentFestival));
   const sosEntries = useActiveSos();
-  const activeSosUserIds = useMemo(() => new Set(sosEntries.map((e) => e.userId)), [sosEntries]);
+  // Only an SOS with a position has a marker to show.
+  const sosOnMapUserIds = useMemo(() => new Set(sosEntries.filter((e) => e.position).map((e) => e.userId)), [sosEntries]);
   // Festival low-power mode slows the background refresh to save battery; the
   // feed still loads once on mount / crew-change, just polls far less often.
   const lowPowerMode = useFestivalModeStore((s) => s.lowPowerMode);
@@ -201,7 +202,7 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
       ) : null}
       <View>
         {visible.map((it, idx) => {
-          const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds });
+          const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds: sosOnMapUserIds });
           const when = activityTimeLabel(Date.parse(it.created_at));
           return (
             <Animated.View key={it.id} entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)} style={[styles.row, idx === visible.length - 1 && styles.rowLast]}>

@@ -4,6 +4,7 @@ import { AlertCircle, ChevronRight } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores';
 import { useActiveSos, useLiveLocationCrewSync } from '@festie/shared/hooks';
 import { sosHeadline, sosSeenLabel, sosWhen } from '@festie/shared/utils';
+import { ACTIVE_SOS_COPY } from '@festie/shared/constants';
 import { duration } from '@festie/shared/tokens';
 import { cn } from '../../lib/utils';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -12,7 +13,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
  * App-wide SOS banner: filled coral (the AA-safe strong fill) under the
  * header on every screen while any crew member's SOS is active. It cannot be
  * dismissed; it clears when the SOS does. One tap opens the crew Meet tab
- * in Map view, aimed at the newest raiser. Its slot is 48px tall from the first
+ * in Map view, aimed at the newest raiser; your own SOS opens its card. Its slot is 48px tall from the first
  * render, so shrinking to the pill never moves the content below it mid-tap.
  * A new raiser flashes it twice (never under reduced motion). After that it
  * shrinks to an icon-only pill at the right edge, so the picker and filters under it
@@ -57,7 +58,8 @@ export default function SosBanner() {
   if (!active) return null;
   const headline = sosHeadline(entries, selfId);
   const when = sosWhen(entries);
-  const seen = entries[0]!.userId === selfId ? sosSeenLabel(entries[0]!) : null;
+  const own = entries[0]!.userId === selfId;
+  const seen = own ? sosSeenLabel(entries[0]!) : null;
 
   return (
     // The slot reserves its height from the first render, so compaction changes no layout.
@@ -71,7 +73,7 @@ export default function SosBanner() {
         <button
           type="button"
           onClick={() => navigate({ to: '/crew', search: { sos: entries[0]!.userId } })}
-          aria-label={`${headline}, ${when}${seen ? `, ${seen}` : ''}. Open the map to find them`}
+          aria-label={`${headline}, ${when}${seen ? `, ${seen}` : ''}. ${own ? ACTIVE_SOS_COPY.ownHint : entries[0]!.position ? 'Open the map to find them' : 'Open crew to find them'}`}
           className={cn(
             'relative flex items-center gap-3 w-full pl-[max(1rem,env(safe-area-inset-left))] pr-4 py-2 text-left bg-accent-coral-strong',
             compact ? 'min-h-11 min-w-11 justify-center rounded-full overflow-hidden px-0 py-0' : 'min-h-12',
@@ -84,7 +86,7 @@ export default function SosBanner() {
             <span className="type-caption tabular-nums opacity-90">{seen ? `${when} · ${seen}` : when}</span>
           </span>
           <span className={cn('flex items-center gap-0.5 type-label font-semibold shrink-0', compact && 'hidden')}>
-            Find
+            {own ? ACTIVE_SOS_COPY.ownAction : 'Find'}
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </span>
           <span

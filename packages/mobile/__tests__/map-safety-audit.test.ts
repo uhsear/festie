@@ -127,6 +127,7 @@ describe('Compass states', () => {
 });
 
 describe('SOS surfaces', () => {
+  const map = read('app/(tabs)/map.tsx');
   it('CrewSos derives the compass entry from the live list and closes when it clears', () => {
     const src = read('components/CrewSos.tsx');
     expect(src).toContain('sosList.find((s) => s.userId === navUserId)');
@@ -139,6 +140,27 @@ describe('SOS surfaces', () => {
     const src = read('components/SosBanner.tsx');
     expect(src).toContain('sosBannerHref(entries, selfId)');
     expect(src).toContain('Open the compass to find them');
+  });
+
+  it('SosBanner offers the raiser their own SOS to clear, not to find themselves', () => {
+    const src = read('components/SosBanner.tsx');
+    expect(src).toContain('own ? ACTIVE_SOS_COPY.ownHint :');
+    expect(src).toContain("{own ? ACTIVE_SOS_COPY.ownAction : 'Find'}");
+  });
+
+  it("says when a crewmate's SOS has no location, also under a typed message", () => {
+    const src = read('components/CrewSos.tsx');
+    expect(src).toContain(': ACTIVE_SOS_COPY.noLocation}');
+    expect(src).toContain('sos.message && !isMine && !target ? <Text style={styles.bannerBody}>{ACTIVE_SOS_COPY.noLocation}</Text>');
+  });
+
+  it('CrewActivity offers Show on map only for an SOS that has a position', () => {
+    expect(read('components/CrewActivity.tsx')).toContain('sosEntries.filter((e) => e.position)');
+  });
+
+  it('the map drops a meeting point that is over', () => {
+    expect(map).toContain('splitMeetingPoints(meetingPoints ?? [], [], now).current');
+    expect(map).toContain('meetingPoints={crewLayers ? currentPoints : []}');
   });
 });
 

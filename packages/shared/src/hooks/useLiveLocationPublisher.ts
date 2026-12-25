@@ -9,7 +9,8 @@
  * on mobile), this hook:
  *   1. emits `location:share` on enable (server sets sharingCrewId),
  *   2. starts the injected watcher,
- *   3. throttles fixes via shouldPublishLocation and emits `location:update`,
+ *   3. once the server accepts the share, throttles fixes via shouldPublishLocation and emits
+ *      `location:update`; each acceptance (start, reconnect) also sends the newest fix at once,
  *   4. relays `expiresAt` on every emit and starts nothing once it has passed. The
  *      caller (useLiveShareSession) owns the end timer and turns `enabled` off,
  *   5. emits `location:stop` + stops the watcher on disable / unmount / teardown.
@@ -100,8 +101,12 @@ export function useLiveLocationPublisher({
 
     const store = useLiveLocationStore;
     let stopped = false;
+    // The server drops every update until it has accepted the share on this connection, so fixes wait for its ack.
+    let granted = false;
+    /** The newest fix, sent or not. It goes out on each ack: a still device may report no other. */
+    let latest: GeoFix | null = null;
 
-    // 1. Declare intent to share. Send the first fix inline once we have it.
+    // 1. Declare intent to share.
     store.getState().startSharing(crewId);
     // Not connected yet: the server rejects the share until the socket is in the crew room, so
     // skip the first emit and let the connect handler send it from the join ack.
@@ -120,36 +125,44 @@ export function useLiveLocationPublisher({
       });
     };
     socket.on('connect', onReconnect);
+    // An update emitted while disconnected is buffered and sent before the new share, so the server drops it.
+    const onDisconnect = () => {
+      granted = false;
+    };
+    socket.on('disconnect', onDisconnect);
+
+    const publish = (fix: GeoFix) => {
+      const now = Date.now();
+      socket.emit('location:update', {
+        _v: 1,
+        crewId,
+        lat: fix.lat,
+        lng: fix.lng,
+        accuracy: fix.accuracy,
+        heading: fix.heading,
+        speed: fix.speed,
+        // Phase 4C: relay battery (when a source supplies it) + the fixed
+        // share-window expiry so peers can render direction/battery/countdown.
+        // Pure pass-through: the adapter reads the level (mobile: expo-battery).
+        battery: shareBattery === false ? undefined : fix.battery,
+        // Peer low-power flag (#5): relay the sharer's battery-saver state (when
+        // a source supplies it) so peers see a low-power cue next to the battery
+        // chip. Optional — undefined on web / when unavailable; pure pass-through.
+        lowPower: shareBattery === false ? undefined : fix.lowPower,
+        expiresAt,
+        capturedAt: fix.capturedAt,
+      });
+      store.getState().recordSent({ lat: fix.lat, lng: fix.lng }, now);
+    };
 
     // 2. Start watching. Each fix is throttled before publishing.
     const teardownWatcher = watchPosition(
       (fix) => {
         if (stopped) return;
         const now = Date.now();
+        latest = { ...fix, capturedAt: fix.capturedAt ?? new Date(now).toISOString() };
         const { lastSentCoord, lastSentAt } = store.getState();
-        const next = { lat: fix.lat, lng: fix.lng };
-        if (!shouldPublishLocation(lastSentCoord, next, lastSentAt, now)) return;
-
-        socket.emit('location:update', {
-          _v: 1,
-          crewId,
-          lat: fix.lat,
-          lng: fix.lng,
-          accuracy: fix.accuracy,
-          heading: fix.heading,
-          speed: fix.speed,
-          // Phase 4C: relay battery (when a source supplies it) + the fixed
-          // share-window expiry so peers can render direction/battery/countdown.
-          // Pure pass-through: the adapter reads the level (mobile: expo-battery).
-          battery: shareBattery === false ? undefined : fix.battery,
-          // Peer low-power flag (#5): relay the sharer's battery-saver state (when
-          // a source supplies it) so peers see a low-power cue next to the battery
-          // chip. Optional — undefined on web / when unavailable; pure pass-through.
-          lowPower: shareBattery === false ? undefined : fix.lowPower,
-          expiresAt,
-          capturedAt: fix.capturedAt ?? new Date(now).toISOString(),
-        });
-        store.getState().recordSent(next, now);
+        if (granted && shouldPublishLocation(lastSentCoord, latest, lastSentAt, now)) publish(latest);
       },
       (err) => {
         onError?.(err);
@@ -167,6 +180,7 @@ export function useLiveLocationPublisher({
       if (stopped) return;
       stopped = true;
       socket!.off('connect', onReconnect);
+      socket!.off('disconnect', onDisconnect);
       try {
         teardownWatcher();
       } catch {
@@ -183,7 +197,12 @@ export function useLiveLocationPublisher({
     // `!stopped` so a late/stale ack arriving after a normal stop (unmount,
     // expiry, manual toggle-off) is a no-op.
     function handleShareAck(response: { ok: boolean; code?: string }) {
-      if (response.ok || stopped) return;
+      if (stopped) return;
+      if (response.ok) {
+        granted = true;
+        if (latest) publish(latest);
+        return;
+      }
       teardownLocal();
       onShareRejected?.(response.code);
     }

@@ -54,6 +54,16 @@ beforeEach(() => {
 });
 
 describe('useActiveCrew', () => {
+  it('selects the default crew once when two mounts see the list in the same pass', () => {
+    selectCrew.mockImplementation(() => {
+      useCrewStore.setState({ crewLoading: true });
+      return new Promise(() => {});
+    });
+    renderHook(() => [useActiveCrew(), useActiveCrew()]);
+    act(() => useCrewStore.setState({ crews: [crew('c1')] }));
+    expect(selectCrew).toHaveBeenCalledTimes(1);
+  });
+
   it('reports its own failure in user words, not the store error, and flags a cached crew as stale', async () => {
     useCrewStore.setState({ crews: [crew('c1')], activeCrew: crew('c1'), error: 'Invalid invite code' });
     selectCrew.mockRejectedValue(Object.assign(new Error('x'), { name: 'ApiClientError', status: 0, isNetworkError: true }));

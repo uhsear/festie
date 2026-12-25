@@ -15,6 +15,7 @@ import { router } from 'expo-router';
 import { useAuthStore } from '@festie/shared/stores';
 import { useActiveSos, useLiveLocationCrewSync } from '@festie/shared/hooks';
 import { sosHeadline, sosSeenLabel, sosWhen } from '@festie/shared/utils';
+import { ACTIVE_SOS_COPY } from '@festie/shared/constants';
 import { duration, durationEffects, durationSpatial } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useNow } from '../hooks/useNow';
@@ -103,7 +104,7 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
         style={compact ? [s.strip, { paddingTop: topInset, minHeight: topInset + MIN_TAP_TARGET }] : [s.banner, { paddingTop: topInset + t.spacing[2] }]}
         onPress={() => router.push(href)}
         accessibilityRole="button"
-        accessibilityLabel={`${headline}, ${when}. ${toCompass ? 'Open the compass to find them' : 'Open crew to find them'}`}
+        accessibilityLabel={`${headline}, ${when}. ${own ? ACTIVE_SOS_COPY.ownHint : toCompass ? 'Open the compass to find them' : 'Open crew to find them'}`}
         rippleColor={t.colors.shade[9]}
       >
         <Ionicons name="alert-circle" size={compact ? iconSize.compact : iconSize.md} color={t.colors.text.onAccent} />
@@ -115,7 +116,7 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
               <Text style={s.headline} maxFontSizeMultiplier={MAX_FONT_SCALE}>{headline}</Text>
               <Text style={s.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>{when}</Text>
             </View>
-            <Text style={s.cta} maxFontSizeMultiplier={MAX_FONT_SCALE}>Find</Text>
+            <Text style={s.cta} maxFontSizeMultiplier={MAX_FONT_SCALE}>{own ? ACTIVE_SOS_COPY.ownAction : 'Find'}</Text>
             <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.text.onAccent} />
           </>
         )}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { api, parseActivityPage, useCrewStore, useFestivalStore, resolveFestivalTimeZone } from '@festie/shared';
+import { api, parseActivityPage, useAuthStore, useCrewStore, useFestivalStore, resolveFestivalTimeZone } from '@festie/shared';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import type { CrewActivityEntry } from '@festie/shared/types';
 import { activityTimeLabel, describeCrewActivity, visibleCrewActivity, crewCopy } from '@festie/shared/utils';
@@ -38,9 +38,16 @@ export default function ActivityTab({ crewId }: Props) {
   const members = useCrewStore((s) => s.activeCrew?.members);
   const timeZone = useFestivalStore((s) => resolveFestivalTimeZone(s.currentFestival));
   const sosByUser = useLiveLocationStore((s) => s.sosByUser);
-  const activeSosUserIds = React.useMemo(
-    () => new Set(Object.values(sosByUser).filter((e) => e.crewId === crewId).map((e) => e.userId)),
-    [sosByUser, crewId],
+  const selfId = useAuthStore((s) => s.user?.id);
+  // Only an SOS with a position has a marker to show, and the link of your own SOS opens its card instead.
+  const sosOnMapUserIds = React.useMemo(
+    () =>
+      new Set(
+        Object.values(sosByUser)
+          .filter((e) => e.crewId === crewId && e.position && e.userId !== selfId)
+          .map((e) => e.userId),
+      ),
+    [sosByUser, crewId, selfId],
   );
   const { data, error, isLoading, isError, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteQuery({
     queryKey: ['crew-activity', crewId, 'pages'],
@@ -102,7 +109,7 @@ export default function ActivityTab({ crewId }: Props) {
       <StaleNote show={isError} onRetry={() => void refetch()} />
       <ul aria-label="Crew activity" className="space-y-2">
       {(expanded ? items : items.slice(0, COLLAPSED_LIMIT)).map((it) => {
-        const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds });
+        const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds: sosOnMapUserIds });
         return (
           <li
             key={it.id}

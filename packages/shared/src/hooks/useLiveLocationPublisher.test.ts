@@ -21,6 +21,15 @@ function makeSocket(connected = true) {
   return { socket: { connected, emit, on, off } as unknown as Socket, emit, on, off, fire };
 }
 
+/** Answer the newest location:share as the server does when it accepts it. */
+function acceptShare(emit: ReturnType<typeof makeSocket>['emit']) {
+  const share = emit.mock.calls.filter((c) => c[0] === 'location:share').at(-1)!;
+  (share[2] as (res: { ok: boolean }) => void)({ ok: true });
+}
+
+const updates = (emit: ReturnType<typeof makeSocket>['emit']) =>
+  emit.mock.calls.filter((c) => c[0] === 'location:update').map((c) => c[1]);
+
 /**
  * A controllable injected geolocation watcher. `push` feeds fixes to the hook;
  * `teardown` is the spy returned by the watcher (cleanup).
@@ -151,6 +160,7 @@ describe('useLiveLocationPublisher', () => {
       useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
     );
 
+    acceptShare(emit);
     vi.setSystemTime(5_000);
     w.push({ lat: 40.0, lng: -74.0, accuracy: 7 });
 
@@ -169,6 +179,7 @@ describe('useLiveLocationPublisher', () => {
     renderHook(() =>
       useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
     );
+    acceptShare(emit);
     vi.setSystemTime(8_000);
     w.push({ lat: 1, lng: 2 });
     const updateCall = emit.mock.calls.find((c) => c[0] === 'location:update');
@@ -181,9 +192,11 @@ describe('useLiveLocationPublisher', () => {
     renderHook(() =>
       useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
     );
+    acceptShare(emit);
     vi.setSystemTime(1_000);
     w.push({ lat: 40.0, lng: -74.0 });
     const after1 = emit.mock.calls.filter((c) => c[0] === 'location:update').length;
+    expect(after1).toBe(1);
 
     // Same spot, well within UPDATE_INTERVAL_MS -> dropped.
     vi.setSystemTime(2_000);
@@ -288,6 +301,73 @@ describe('useLiveLocationPublisher', () => {
     expect(emit.mock.calls.filter((c) => c[0] === 'location:share').length).toBe(2);
   });
 
+  describe('waits for the server to accept the share', () => {
+    const start = () => {
+      const s = makeSocket(true);
+      const w = makeWatcher();
+      const view = renderHook(() =>
+        useLiveLocationPublisher({ socket: s.socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
+      );
+      return { ...s, w, ...view };
+    };
+    const reconnect = ({ emit, fire }: ReturnType<typeof start>) => {
+      fire('connect');
+      const join = emit.mock.calls.filter((c) => c[0] === 'join:crew').at(-1)!;
+      (join[2] as () => void)();
+    };
+
+    it('holds the fixes until the ack, then sends only the newest with its own time', () => {
+      const { emit, w } = start();
+      vi.setSystemTime(1_000);
+      w.push({ lat: 40, lng: -74 });
+      vi.setSystemTime(2_000);
+      w.push({ lat: 41, lng: -75 });
+      expect(updates(emit)).toEqual([]);
+      expect(useLiveLocationStore.getState().lastSentAt).toBeNull();
+
+      vi.setSystemTime(3_000);
+      acceptShare(emit);
+      expect(updates(emit)).toEqual([
+        expect.objectContaining({ lat: 41, lng: -75, capturedAt: new Date(2_000).toISOString() }),
+      ]);
+      expect(useLiveLocationStore.getState().lastSentAt).toBe(3_000);
+    });
+
+    it('sends the last fix again after a reconnect, also when the device reports no new one', () => {
+      const s = start();
+      acceptShare(s.emit);
+      s.w.push({ lat: 40, lng: -74 });
+      expect(updates(s.emit)).toHaveLength(1);
+
+      s.fire('disconnect');
+      reconnect(s);
+      expect(updates(s.emit)).toHaveLength(1);
+      acceptShare(s.emit);
+      expect(updates(s.emit)).toHaveLength(2);
+      expect(updates(s.emit)[1]).toMatchObject({ lat: 40, lng: -74 });
+    });
+
+    it('emits no update while disconnected, because socket.io would send it before the new share', () => {
+      const s = start();
+      acceptShare(s.emit);
+      s.fire('disconnect');
+      s.w.push({ lat: 42, lng: -76 });
+      expect(updates(s.emit)).toEqual([]);
+      reconnect(s);
+      acceptShare(s.emit);
+      expect(updates(s.emit)).toEqual([expect.objectContaining({ lat: 42, lng: -76 })]);
+    });
+
+    it('drops both connection listeners on stop, and a late ack sends nothing', () => {
+      const { emit, off, w, unmount } = start();
+      w.push({ lat: 40, lng: -74 });
+      unmount();
+      expect(off.mock.calls.map((c) => c[0]).sort()).toEqual(['connect', 'disconnect']);
+      acceptShare(emit);
+      expect(updates(emit)).toEqual([]);
+    });
+  });
+
   describe('absolute end time and battery opt-in', () => {
     // The end itself (stop, teardown, 'expired') is covered in useLiveShareSession.test.ts, which owns the timer.
     it('sends the exact expiresAt with the share and with every update', () => {
@@ -296,6 +376,7 @@ describe('useLiveLocationPublisher', () => {
       renderHook(() =>
         useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
       );
+      acceptShare(emit);
       w.push({ lat: 40, lng: -74 });
       const withEnd = expect.objectContaining({ expiresAt: EXPIRES_AT });
       expect(emit).toHaveBeenCalledWith('location:share', withEnd, expect.any(Function));
@@ -326,6 +407,7 @@ describe('useLiveLocationPublisher', () => {
         renderHook(() =>
           useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition, shareBattery }),
         );
+        acceptShare(emit);
         w.push(fix);
         return emit.mock.calls.find((c) => c[0] === 'location:update')![1] as { battery?: number; lowPower?: boolean };
       };

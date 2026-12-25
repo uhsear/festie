@@ -29,6 +29,8 @@ import {
 import { useCurrentPosition } from '@festie/shared/hooks';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useToast } from '../../lib/toastContext';
+import { holdRow } from '../../hooks/useKeptPlace';
+import { scrollerOf } from '../../hooks/useScrollReset';
 import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import MeetingPointCard from './MeetingPointCard';
 import MeetingPointForm from './MeetingPointForm';
@@ -71,7 +73,7 @@ const SWEEP_INTERVAL_MS = 15_000;
 interface Props {
   crewId: string;
   currentUserId: string;
-  /** Raiser to aim the map at; opens Map view. */
+  /** Raiser to aim the map at; opens Map view. Your own id scrolls to your SOS card instead. */
   focusSosUserId?: string;
   /** Crew owner may edit and remove any point. */
   isOwner?: boolean;
@@ -189,10 +191,13 @@ export default function MeetingPointsTab({
   const editBaseline = useRef<{ point: CrewMeetingPoint; meetAt: string } | null>(null);
   const { locating, getCurrentPosition } = useCurrentPosition();
   // List vs Map view. Map is lazy + reveals <CrewMap/> only when chosen.
-  const [view, setView] = useState<'list' | 'map'>(focusSosUserId ? 'map' : 'list');
+  // Your own SOS needs its "I'm safe" button, not the way to yourself, so it opens its card and leaves the view alone.
+  const ownSos = focusSosUserId === currentUserId;
+  const aimMap = !!focusSosUserId && !ownSos;
+  const [view, setView] = useState<'list' | 'map'>(aimMap ? 'map' : 'list');
   useEffect(() => {
-    if (focusSosUserId) setView('map');
-  }, [focusSosUserId]);
+    if (aimMap) setView('map');
+  }, [aimMap]);
 
   // ── Live Location + SOS (ephemeral) ─────────────────────────────────────────
   // Scope the (non-persisted) liveLocationStore to this crew so peer markers and
@@ -288,12 +293,15 @@ export default function MeetingPointsTab({
   const sosLoaded = !!focusedSos;
   const sosPlaced = !!focusedSos?.position;
   useEffect(() => {
-    if (!focusSosUserId || !sosLoaded || isLoading || view !== 'map') return;
-    const target = (sosPlaced && mapBoxRef.current) || document.getElementById(`sos-card-${focusSosUserId}`);
+    if (!focusSosUserId || !sosLoaded || (!ownSos && (isLoading || view !== 'map'))) return;
+    const target = (!ownSos && sosPlaced && mapBoxRef.current) || document.getElementById(`sos-card-${focusSosUserId}`);
     target?.scrollIntoView?.({ block: 'center' });
-    setSosOnMap((prev) => ({ userId: focusSosUserId, arrival: (prev?.arrival ?? 0) + 1 }));
+    // The crew status above is often still loading, and it moves the target when it lands.
+    const scroller = target && scrollerOf(target);
+    if (scroller) holdRow(target, scroller, target.getBoundingClientRect().top - scroller.getBoundingClientRect().top);
+    if (!ownSos) setSosOnMap((prev) => ({ userId: focusSosUserId, arrival: (prev?.arrival ?? 0) + 1 }));
     void navigate({ to: '/crew', search: { tab: 'find' }, replace: true });
-  }, [focusSosUserId, sosLoaded, sosPlaced, isLoading, view, navigate]);
+  }, [focusSosUserId, ownSos, sosLoaded, sosPlaced, isLoading, view, navigate]);
 
   const createPoint = useMutation({
     mutationFn: (payload: MeetingPointPayload) => createMeetingPoint(crewId, payload),
