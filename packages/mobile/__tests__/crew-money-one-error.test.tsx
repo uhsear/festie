@@ -102,6 +102,9 @@ vi.mock('../components/Button', () => ({
 }));
 vi.mock('../components/Skeleton', () => ({ Skeleton: () => null, SkeletonGroup: () => '[skeleton]' }));
 vi.mock('../components/StaleRow', () => h.named('stale row'));
+vi.mock('../components/SheetShell', () => ({ default: h.host }));
+vi.mock('../components/EndFade', () => ({ default: () => null, useScrollMore: () => ({ more: false, scrollProps: {} }) }));
+vi.mock('../components/LiveText', () => ({ default: ({ children }: Part) => <b>{children}</b> }));
 vi.mock('../components/crew/MoneyLead', () => h.named('money lead'));
 vi.mock('../components/DisplayWords', () => h.none);
 vi.mock('../components/Picture', () => h.none);
@@ -173,6 +176,7 @@ beforeEach(async () => {
     unsentPayments: [],
     expenseCurrency: 'USD',
     sectionStatus: { polls: 'loaded', meetingPoints: 'loaded', packing: 'loaded', rides: 'loaded', expenses: 'idle' },
+    sectionErrors: { polls: null, meetingPoints: null, packing: null, rides: null, expenses: null },
     error: null,
     loadError: null,
   });
@@ -211,6 +215,40 @@ describe('Money when the plan did not load and none is saved', () => {
     expect(render()).toContain(`<b>${FAILED}</b>`);
   });
 
+  // Each order lets another section fail last. A store that keeps one message for all sections shows that one too.
+  it.each([0, 1, 2, 3, 4])('shows one error at every moment while all five sections fail and retry (order %i)', async (first) => {
+    const parts = ['/polls', '/meeting-points', '/packing', '/rides', '/expenses'];
+    vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
+      const at = parts.findIndex((part) => path.includes(part));
+      await new Promise((resolve) => setTimeout(resolve, ((at - first + 5) % 5) * 2));
+      throw new Error(`${parts[at]} is down`);
+    }) as never);
+    const { loadPolls, loadMeetingPoints, loadPacking, loadRides, loadExpenses } = useCrewStore.getState();
+    const most: number[] = [];
+    const stop = useCrewStore.subscribe(() => most.push(errors(render()).length));
+    const retrying = [loadPolls, loadMeetingPoints, loadPacking, loadRides, loadExpenses].map(async (loadSection) => {
+      for (let attempt = 0; attempt < 3; attempt++) await loadSection('c1').catch(() => {});
+    });
+    await Promise.all(retrying);
+    stop();
+    h.sectionsError = 'Failed to load: polls, meeting points, packing, rides, expenses';
+    expect(Math.max(...most)).toBe(1);
+    const html = render();
+    expect(errors(html)).toHaveLength(1);
+    expect(html).toContain('load expenses');
+    h.tab = 'find';
+    expect(errors(render())).toEqual(['[stale row]']);
+  });
+
+  it('shows one error for two overlapping loads with different words', async () => {
+    let turn = 0;
+    vi.spyOn(api, 'get').mockImplementation((async () => {
+      throw new Error(`down ${turn++}`);
+    }) as never);
+    await Promise.all([load(), load()]);
+    expect(errors(render())).toHaveLength(1);
+  });
+
   it('keeps the stale row on the other tabs, and on Money once a plan is saved', async () => {
     server(false);
     await load();
@@ -235,10 +273,35 @@ describe('Money when the plan did not load and none is saved', () => {
     expect(html).not.toMatch(/77|[$€]/);
   });
 
+  it('says "expenses" when the list failed too and only unsent payments are here', async () => {
+    vi.spyOn(api, 'get').mockRejectedValue(new Error(FAILED));
+    useCrewStore.setState({ unsentPayments: [{ ...gas, id: 'p0', category: 'settlement', _optimistic: true } as CrewExpense] });
+    await load();
+    const html = render();
+    expect(html).toContain('load expenses');
+    expect(html).not.toContain('currency');
+    expect(html).toContain('1 payment is not sent yet.');
+  });
+
   it('says nothing about payments when all went out', async () => {
     server(false);
     await load();
     expect(render()).not.toContain('not sent yet');
+  });
+});
+
+describe('an open form on another tab', () => {
+  it('shows a failed action, and no failed load', async () => {
+    const { default: CrewFormSheet } = await vi.importActual<typeof import('../components/crew/CrewFormSheet')>('../components/crew/CrewFormSheet');
+    const form = () => renderToStaticMarkup(<CrewFormSheet visible title="New poll" onClose={() => {}} footer={null}>fields</CrewFormSheet>) as string;
+    server(false);
+    await load();
+    expect(form()).toBe('fields');
+
+    vi.spyOn(api, 'post').mockRejectedValue(new Error(FAILED));
+    await useCrewStore.getState().createPoll('c1', { question: 'Where?', options: ['a', 'b'] }).catch(() => {});
+    await load();
+    expect(form()).toBe(`<b>${FAILED}</b>fields`);
   });
 });
 

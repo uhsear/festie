@@ -119,7 +119,7 @@ const noPayLinkLine = (s: CrewSettlement, currency: string) =>
  * crewStore actions (addExpense / removeExpense / settleExpense). The screen
  * owns the initial load.
  */
-export default function CrewExpenses({ crewId, members, currentUserId, heading, onReload }:CrewExpensesProps) {
+export default function CrewExpenses({ crewId, members, currentUserId, heading, onReload }: CrewExpensesProps) {
   const t = useTokens();
   const styles = useStyles();
   const crewStyles = useCrewStyles();
@@ -515,8 +515,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
 
   // The list can come without the plan. Until a plan is read no amount and no form shows, as on the web.
   if (!known) {
-    // With no rows either, the whole load failed.
-    const currencyFailed = blocked && expenses.length > 0;
+    // With no rows either, the whole load failed. Unsent payments are on this device, so they do not count.
+    const currencyFailed = blocked && loadedExpenses.length > 0;
     const unsent = unsentPayments.filter((p) => p.crew_id === crewId).length;
     return (
       <View style={styles.container}>

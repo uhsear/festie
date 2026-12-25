@@ -146,6 +146,43 @@ describe('useCrewSections', () => {
     expect(result.current.error).toBeNull();
   });
 
+  it('names a section that another load failed or repaired, but only once its own retries ended', async () => {
+    const mark = (rides: string | null) => useCrewStore.setState((s) => ({ sectionErrors: { ...s.sectionErrors, rides } }));
+    loaders.loadRides!.mockImplementationOnce(async () => {
+      mark('down');
+      throw err(503);
+    });
+    const { result } = renderHook(() => useCrewSections('c1'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    // The first attempt failed. A retry follows, so nobody is told yet.
+    expect(result.current.error).toBeNull();
+    loaders.loadRides!.mockImplementation(async () => mark(null));
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(result.current.error).toBeNull();
+
+    // A live update fails later. The message stays while a reload runs and goes when it ends well.
+    act(() => mark('down'));
+    expect(result.current.error).toBe('Failed to load: rides');
+    loaders.loadPolls!.mockImplementation(() => new Promise<void>((resolve) => setTimeout(resolve, 1000)));
+    await act(async () => { result.current.reload(); await vi.advanceTimersByTimeAsync(500); });
+    expect(result.current.error).toBe('Failed to load: rides');
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(result.current.error).toBeNull();
+  });
+
+  it('does not show the failure of one crew on the next one', async () => {
+    loaders.loadRides!.mockRejectedValue(err(403));
+    const seen: Record<string, (string | null)[]> = { c1: [], c2: [] };
+    const { rerender } = renderHook(({ id }: { id: 'c1' | 'c2' }) => seen[id]!.push(useCrewSections(id).error), { initialProps: { id: 'c1' } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(seen.c1!.at(-1)).toBe('Failed to load: rides');
+    loaders.loadRides!.mockImplementation(() => new Promise<void>((resolve) => setTimeout(resolve, 1000)));
+    rerender({ id: 'c2' });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    // Every render of the next crew, also the first one, before its own load starts.
+    expect(new Set(seen.c2)).toEqual(new Set([null]));
+  });
+
   it('does not reload on reconnect when nothing failed', async () => {
     useUIStore.setState({ offlineMode: true });
     renderHook(() => useCrewSections('c1'));

@@ -19,7 +19,7 @@ interface CrewMoneyTabProps {
   staleNote?: ReactNode;
   members: CrewMember[];
   onReload: () => void;
-  sectionPlaces:RefObject<SectionPlaces>;
+  sectionPlaces: RefObject<SectionPlaces>;
   tabBodyStyle: StyleProp<ViewStyle>;
   tabScrollStyle: StyleProp<ViewStyle>;
   user: User;

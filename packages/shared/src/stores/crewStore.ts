@@ -158,14 +158,14 @@ interface CrewState {
   // Per-section load status so a tab can tell "still loading" and "failed" from "empty".
   // Not persisted; reset when a different crew is selected.
   sectionStatus: Record<CrewSectionKey, CrewSectionStatus>;
+  // Why the last load of a section of the open crew failed; null once it loads. It also tells that a section
+  // which stays `loaded` is old. These failures never reach `error`, where they would hide a failed action.
+  sectionErrors: Record<CrewSectionKey, string | null>;
   crewLoading: boolean;
   error: string | null;
   // Message of the last failed crew load (loadCrews / selectCrew) only. `error` also carries mutation
   // failures; the load-error card and its retry read this one so they never show or redo a mutation.
   loadError: string | null;
-  // True while `error` is the message of a failed expense load, so a page that shows that failure in its
-  // place can leave it out. A flag, not the text: a failed action can have the same words.
-  errorFromExpenses: boolean;
   // ── Offline read-cache bookkeeping (persisted) ──────────────────
   // `_cachedAt` is the epoch-ms when the active crew's data was last loaded;
   // a later UI can render "showing offline data · synced N ago" from it.
@@ -324,6 +324,14 @@ const idleSections = (): Record<CrewSectionKey, CrewSectionStatus> => ({
   expenses: 'idle',
 });
 
+const noSectionErrors = (): Record<CrewSectionKey, string | null> => ({
+  polls: null,
+  meetingPoints: null,
+  packing: null,
+  rides: null,
+  expenses: null,
+});
+
 /**
  * Every field that belongs to one crew, emptied. Add a new per-crew field here, so that a crew
  * switch, a lost crew and sign-out all clear it. The cache stamps (`_cached*`), `remindedOn` and
@@ -347,6 +355,7 @@ export const emptyCrewData = () =>
     activity: [],
     activityNextCursor: null,
     sectionStatus: idleSections(),
+    sectionErrors: noSectionErrors(),
   }) satisfies Partial<CrewState>;
 
 /** Merges a patch onto a crew wherever the store holds it: the open crew and its row in the list. */
@@ -390,6 +399,11 @@ function markSection(set: CrewSet, key: CrewSectionKey, status: CrewSectionStatu
     if (current === 'loaded' && status !== 'loaded') return state;
     return { sectionStatus: { ...state.sectionStatus, [key]: status } };
   });
+}
+
+/** Keeps why a section load failed (null: it loaded). A new load leaves it alone, so the message does not flicker. */
+function noteSectionError(set: CrewSet, key: CrewSectionKey, message: string | null): void {
+  set((state) => (state.sectionErrors[key] === message ? state : { sectionErrors: { ...state.sectionErrors, [key]: message } }));
 }
 
 // GET /crews/:crewId/expenses/settlement-plan -> { balances, settlements }.
@@ -464,7 +478,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   crewLoading: false,
   error: null,
   loadError: null,
-  errorFromExpenses: false,
   _cachedAt: null,
   _cachedCrewId: null,
 
@@ -845,7 +858,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // ── Polls ──────────────────────────────────────────────────────
   // GET /crews/:crewId/polls -> { polls } (api unwraps the data envelope).
   loadPolls: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     if (isOpenCrew(crewId)) markSection(set, 'polls', 'loading');
     try {
       const polls = await fetchCrewPolls(crewId);
@@ -854,11 +866,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // so a refetch can't duplicate an offline-created poll (reload-dedup).
       set({ polls: mergeInFlight(inFlightListKey('polls', crewId), dropOptimistic(polls), placeFirst) });
       markSection(set, 'polls', 'loaded');
+      noteSectionError(set, 'polls', null);
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load polls');
       markSection(set, 'polls', 'error');
-      set({ error: message });
+      noteSectionError(set, 'polls', mapErrorToUserMessage(err, 'Failed to load polls'));
       throw err;
     }
   },
@@ -1033,7 +1045,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // ── Meeting points ─────────────────────────────────────────────
   // GET /crews/:crewId/meeting-points -> { meetingPoints }.
   loadMeetingPoints: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     if (isOpenCrew(crewId)) markSection(set, 'meetingPoints', 'loading');
     try {
       const meetingPoints = await fetchMeetingPoints(crewId);
@@ -1048,11 +1059,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         ),
         sectionStatus: { ...state.sectionStatus, meetingPoints: 'loaded' },
       }));
+      noteSectionError(set, 'meetingPoints', null);
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load meeting points');
       markSection(set, 'meetingPoints', 'error');
-      set({ error: message });
+      noteSectionError(set, 'meetingPoints', mapErrorToUserMessage(err, 'Failed to load meeting points'));
       throw err;
     }
   },
@@ -1208,7 +1219,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // GET /crews/:crewId/packing -> { items }. Drop any lingering optimistic
   // placeholders so a refetch can't duplicate an offline-created item.
   loadPacking: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     if (isOpenCrew(crewId)) markSection(set, 'packing', 'loading');
     try {
       const res = await api.get<{ items: CrewPackingItem[] } | CrewPackingItem[]>(`/crews/${crewId}/packing`);
@@ -1216,11 +1226,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       const items = Array.isArray(res) ? res : (res?.items ?? []);
       set({ packingItems: mergeInFlight(inFlightListKey('packing', crewId), dropOptimistic(items), placePacking) });
       markSection(set, 'packing', 'loaded');
+      noteSectionError(set, 'packing', null);
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load packing list');
       markSection(set, 'packing', 'error');
-      set({ error: message });
+      noteSectionError(set, 'packing', mapErrorToUserMessage(err, 'Failed to load packing list'));
       throw err;
     }
   },
@@ -1426,7 +1436,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // GET /crews/:crewId/rides -> { offers }. Drop any lingering optimistic
   // placeholders so a refetch can't duplicate an offline-created offer.
   loadRides: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     if (isOpenCrew(crewId)) markSection(set, 'rides', 'loading');
     try {
       const res = await api.get<{ offers: CrewRideOffer[] } | CrewRideOffer[]>(`/crews/${crewId}/rides`);
@@ -1434,11 +1443,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       const offers = Array.isArray(res) ? res : (res?.offers ?? []);
       set({ rideOffers: dropOptimistic(offers) });
       markSection(set, 'rides', 'loaded');
+      noteSectionError(set, 'rides', null);
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load ride board');
       markSection(set, 'rides', 'error');
-      set({ error: message });
+      noteSectionError(set, 'rides', mapErrorToUserMessage(err, 'Failed to load ride board'));
       throw err;
     }
   },
@@ -1837,7 +1846,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // Fetches the expense list AND the balance ledger together so one call
   // populates the whole tab; the mutations below re-call this to refresh.
   loadExpenses: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     if (isOpenCrew(crewId)) markSection(set, 'expenses', 'loading');
     const loadList = async () => {
       const res = await api.get<CrewExpense[] | { expenses: CrewExpense[] }>(`/crews/${crewId}/expenses`);
@@ -1852,12 +1860,13 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     };
     try {
       await Promise.all([loadList(), loadBalances(crewId)]);
-      if (isOpenCrew(crewId)) markSection(set, 'expenses', 'loaded');
+      if (!isOpenCrew(crewId)) return;
+      markSection(set, 'expenses', 'loaded');
+      noteSectionError(set, 'expenses', null);
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load expenses');
       markSection(set, 'expenses', 'error');
-      set({ error: message, errorFromExpenses: true });
+      noteSectionError(set, 'expenses', mapErrorToUserMessage(err, 'Failed to load expenses'));
       throw err;
     }
   },
@@ -2305,13 +2314,6 @@ export const useCrewStore = create<CrewStore>()(
     },
   }),
 );
-
-// Every action and load clears `error` before it writes its own, so a change ends the claim of the expense load.
-useCrewStore.subscribe((state, prev) => {
-  if (state.errorFromExpenses && prev.errorFromExpenses && state.error !== prev.error) {
-    useCrewStore.setState({ errorFromExpenses: false });
-  }
-});
 
 /**
  * The open crew follows the selected festival. Every crew screen reads `activeCrew`, and

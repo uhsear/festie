@@ -121,9 +121,8 @@ function CrewScreen() {
   const expenseCurrency = useCrewStore((s) => s.expenseCurrency);
   const crewLoading = useCrewStore((s) => s.crewLoading);
   const moneyPlan = useCrewStore((s) => hasMoneyPlan(s.sectionStatus.expenses, s.expenseBalances));
-  // The Money tab itself says that its plan did not load.
-  const error = useCrewStore((s) => (s.errorFromExpenses && !moneyPlan ? null : s.error));
-  const loadError= useCrewStore((s) => s.loadError);
+  const error = useCrewStore((s) => s.error);
+  const loadError = useCrewStore((s) => s.loadError);
   const refreshCrews = useCrewStore((s) => s.refreshCrews);
   const selectCrew = useCrewStore((s) => s.selectCrew);
   const updateCrew = useCrewStore((s) => s.updateCrew);

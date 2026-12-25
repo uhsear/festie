@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useCrewStore } from '../stores/crewStore';
+import { useCrewStore, type CrewSectionKey } from '../stores/crewStore';
 import { useUIStore } from '../stores/uiStore';
 import { isApiClientError, parseRetryAfterMs } from '../services/errors';
 
@@ -37,14 +37,25 @@ async function retryTransient<T>(fn: () => Promise<T>, isCancelled: () => boolea
   }
 }
 
+const SECTIONS = [
+  { key: 'polls', name: 'polls', loader: 'loadPolls' },
+  { key: 'meetingPoints', name: 'meeting points', loader: 'loadMeetingPoints' },
+  { key: 'packing', name: 'packing', loader: 'loadPacking' },
+  { key: 'rides', name: 'rides', loader: 'loadRides' },
+  { key: 'expenses', name: 'expenses', loader: 'loadExpenses' },
+] as const;
+
 /**
  * Loads a crew's polls, meeting points, packing list, rides and expenses, each with
- * bounded retry. `error` names the sections still failing; `reload` starts over
+ * bounded retry. `error` names the sections still failing, also when another load (a live
+ * update, the tab badge) failed after the retries ended; `reload` starts over
  * (a Try again tap, screen focus, app foreground). A failure left over from an offline
  * spell reloads at once when the connection returns. A new crew id or unmount cancels pending retries.
  */
 export function useCrewSections(crewId: string | undefined): { error: string | null; reload: () => void } {
-  const [error, setError] = useState<string | null>(null);
+  // What the last run left failing. A new run keeps it until it settles, so the message does not flicker.
+  const [last, setLast] = useState<{ crewId?: string; running: boolean; failed: CrewSectionKey[] }>({ running: false, failed: [] });
+  const sectionErrors = useCrewStore((s) => s.sectionErrors);
   const run = useRef(0);
 
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -54,28 +65,31 @@ export function useCrewSections(crewId: string | undefined): { error: string | n
     const id = ++run.current;
     clearTimeout(retryTimer.current);
     if (!crewId) {
-      setError(null);
+      setLast({ running: false, failed: [] });
       return;
     }
     const cancelled = () => run.current !== id;
     const s = useCrewStore.getState();
-    const sections: [string, () => Promise<unknown>][] = [
-      ['polls', () => s.loadPolls(crewId)],
-      ['meeting points', () => s.loadMeetingPoints(crewId)],
-      ['packing', () => s.loadPacking(crewId)],
-      ['rides', () => s.loadRides(crewId)],
-      ['expenses', () => s.loadExpenses(crewId)],
-    ];
-    // The loaders share one store `error` field, so collect failures locally instead.
-    Promise.allSettled(sections.map(([, loadSection]) => retryTransient(loadSection, cancelled))).then((results) => {
+    setLast((prev) => ({
+      crewId,
+      running: true,
+      failed: SECTIONS.map(({ key }) => key).filter((key) => s.sectionErrors[key] || (prev.crewId === crewId && prev.failed.includes(key))),
+    }));
+    // The store marks a section at its first failure. While this run retries, only its end counts.
+    Promise.allSettled(SECTIONS.map(({ loader }) => retryTransient(() => s[loader](crewId), cancelled))).then((results) => {
       if (cancelled()) return;
-      const failed = sections.filter((_, i) => results[i]?.status === 'rejected').map(([name]) => name);
-      setError(failed.length ? `Failed to load: ${failed.join(', ')}` : null);
+      const failed = SECTIONS.filter((_, i) => results[i]?.status === 'rejected').map(({ key }) => key);
+      setLast({ crewId, running: false, failed });
       if (afterReconnect && failed.length) retryTimer.current = setTimeout(() => load(false), RECONNECT_RETRY_MS);
     });
   }, [crewId]);
 
   const reload = useCallback(() => load(false), [load]);
+
+  // `last` of another crew says nothing about this one.
+  const mine = last.crewId === crewId;
+  const names = SECTIONS.filter(({ key }) => mine && (last.failed.includes(key) || (!last.running && sectionErrors[key]))).map(({ name }) => name);
+  const error = names.length ? `Failed to load: ${names.join(', ')}` : null;
 
   useEffect(() => {
     load(false);
