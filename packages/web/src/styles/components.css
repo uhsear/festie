@@ -190,7 +190,8 @@ a:focus-visible,
   [role='tab'] {
     border: 1px solid ButtonText;
   }
-  /* The knob of a switch that is off. */
+  /* The live dot and bar, and the knob of a switch that is off. */
+  .bg-live-fill:empty,
   [role='switch'] > :empty {
     background-color: ButtonText;
   }

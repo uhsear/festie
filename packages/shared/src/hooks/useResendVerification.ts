@@ -51,6 +51,12 @@ export function useResendVerification(
   return { busy, sent, error, resend };
 }
 
+/** For a web resend button: while it waits it says so and keeps the keyboard focus, which `disabled` would drop. */
+export const waitingProps = (cooldown: number) =>
+  cooldown > 0
+    ? { 'aria-disabled': true, className: 'opacity-60', title: ACCOUNT_FIRST_LOAD_COPY.verifyCooldownA11y(cooldown) }
+    : {};
+
 /**
  * Whether any control sent a link to the signed-in user's current address, and the seconds until the next
  * send. A new link makes the earlier one invalid, so every control waits out the same cooldown.

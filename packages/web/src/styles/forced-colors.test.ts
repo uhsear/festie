@@ -13,8 +13,8 @@ describe('forced colours', () => {
     expect(rule).toContain(`${SWITCH}${child}`);
   });
 
-  it('draws the knob of a switch that is off', () => {
-    expect(css).toMatch(/\[role='switch'\] > :empty \{\s*background-color: ButtonText;/);
+  it('draws the live bar and the knob of a switch that is off', () => {
+    expect(css).toMatch(/\.bg-live-fill:empty,\s*\[role='switch'\] > :empty \{\s*background-color: ButtonText;/);
   });
 
   // The browser drops the tint of a chosen part, so without these rules a chosen radio looks like the rest.
