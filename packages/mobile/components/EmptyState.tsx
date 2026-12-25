@@ -1,14 +1,15 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, View, Text, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import type { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from './Button';
+import DisplayWords from './DisplayWords';
 import Picture from './Picture';
 import { pictureFor, pictureSlotSmall, type IllustrationName } from '@festie/shared/illustrations';
-import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeScaleCap, typeStyle, useLargeText } from '../hooks/useTokens';
 
 export interface EmptyStateProps {
-  /** Ionicons name for the centered glyph. Optional when `illustration` is given. */
+  /** Old prop that draws nothing. A state shows its picture or words only. */
   icon?: keyof typeof Ionicons.glyphMap;
   /** Headline describing the empty/placeholder condition. */
   title: string;
@@ -18,13 +19,21 @@ export interface EmptyStateProps {
   action?: { label: string; onPress: () => void };
   /** Optional second action, rendered under the primary one; `ghost` draws it as plain text. */
   secondaryAction?: { label: string; onPress: () => void; variant?: 'secondary' | 'ghost'; icon?: keyof typeof Ionicons.glyphMap };
+  /** One small line under the buttons. */
+  help?: string;
   /**
-   * The state, drawn as its picture instead of the icon. `loadError` and `offline` also announce the title, with or
-   * without the picture. `emptyList` draws nothing: the crew sections that pass it share their screen with others.
+   * The state, drawn as its picture. `loadError` has no picture. `loadError` and `offline` also announce the title.
+   * `emptyList` draws nothing: the crew sections that pass it share their screen with others.
    */
   illustration?: IllustrationName | 'emptyList';
-  /** For a section that shares a screen with others: words and buttons, with no picture. A caller's own icon stays. */
+  /** A drawing of the caller in place of the picture, such as `<FlagPlants />`. */
+  art?: ReactNode;
+  /** For a section that shares a screen with others: small words and quiet buttons, with no picture. */
   compact?: boolean;
+  /** The person's own search or filter found nothing: words and one quiet button, with no picture. */
+  filtered?: boolean;
+  /** This state is a page of its own outside the tabs, such as a dead link: the title is one step larger. */
+  page?: boolean;
   /** The small picture on every window, for a screen where a form follows the words. */
   smallPicture?: boolean;
   /**
@@ -46,12 +55,25 @@ export interface EmptyStateProps {
 }
 
 /**
- * Centered empty/placeholder state: a large icon, a title, optional message,
- * and an optional action button. Use when a list or screen has no content.
+ * Centered empty/placeholder state: the picture of the state, a title, optional message,
+ * and up to two buttons. Use when a list or screen has no content.
  */
-export default function EmptyState({ icon, title, message, action, secondaryAction, illustration, compact = false, smallPicture = false, headerless = false, align = 'center' }: EmptyStateProps) {
+export default function EmptyState({
+  title,
+  message,
+  action,
+  secondaryAction,
+  help,
+  illustration,
+  art,
+  compact = false,
+  filtered = false,
+  page = false,
+  smallPicture = false,
+  headerless = false,
+  align = 'center',
+}: EmptyStateProps) {
   const styles = useStyles();
-  const t = useTokens();
   const insets = useSafeAreaInsets();
   const largeText = useLargeText();
   const picture = illustration && illustration !== 'emptyList' && !compact ? pictureFor(illustration) : null;
@@ -68,84 +90,105 @@ export default function EmptyState({ icon, title, message, action, secondaryActi
   const contentProps = largeText
     ? { contentContainerStyle: [styles.container, top ? styles.top : styles.grow, insetStyle], style: top ? styles.ownHeight : styles.fill }
     : { style: [top ? styles.top : styles.fill, styles.container, insetStyle] };
+  const quiet = compact || filtered;
+  const titleRole = page ? 'display-lg' : 'heading';
+  const titleStyle = compact ? styles.compactTitle : page ? styles.pageTitle : styles.title;
+  const buttonLook = { size: compact ? 'sm' : 'md', style: compact ? undefined : styles.action } as const;
   return (
     <Content {...contentProps}>
-      {/* R21: Icon 48px in secondary text colour (same token as web), or the picture of the state. */}
-      {picture ? (
-        <Picture name={picture} size={smallPicture ? pictureSlotSmall : undefined} />
-      ) : icon ? (
-        <Ionicons
-          name={icon}
-          size={t.iconSize.xl}
-          style={styles.icon}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
+      {quiet ? null : art ? (
+        <View style={styles.art}>{art}</View>
+      ) : picture ? (
+        <View style={styles.art}>
+          <Picture name={picture} size={smallPicture ? pictureSlotSmall : undefined} />
+        </View>
       ) : null}
       {/* R21: Headline contextual not generic (e.g. "No crew yet" not "Empty"). */}
-      <Text style={styles.title} accessibilityRole="header" accessibilityLiveRegion={announces ? 'assertive' : undefined}>{title}</Text>
-      {/* R21: Subtext explains next step, max-width 280px. */}
-      {message ? <Text style={styles.message}>{message}</Text> : null}
-      {/* R21: CTA button aqua pill per R3 spec (canonical Button primitive). */}
-      {action ? <Button label={action.label} onPress={action.onPress} style={styles.action} /> : null}
+      <Text style={titleStyle} maxFontSizeMultiplier={compact ? undefined : typeScaleCap(titleRole)} accessibilityRole="header" accessibilityLiveRegion={announces ? 'assertive' : undefined}>
+        {compact ? title : <DisplayWords text={title} fontSize={titleStyle.fontSize} />}
+      </Text>
+      {/* R21: Subtext explains next step. */}
+      {message ? <Text style={[compact ? styles.small : styles.message, largeText && styles.wide]}>{message}</Text> : null}
+      {action ? <Button label={action.label} onPress={action.onPress} variant={quiet ? 'utility' : 'primary'} {...buttonLook} /> : null}
       {secondaryAction ? (
-        <Button label={secondaryAction.label} onPress={secondaryAction.onPress} variant={secondaryAction.variant ?? 'secondary'} icon={secondaryAction.icon} style={styles.action} />
+        <Button
+          label={secondaryAction.label}
+          onPress={secondaryAction.onPress}
+          variant={quiet ? 'utility' : (secondaryAction.variant ?? 'secondary')}
+          icon={secondaryAction.icon}
+          {...buttonLook}
+        />
       ) : null}
+      {help ? <Text style={[styles.small, largeText && styles.wide]}>{help}</Text> : null}
     </Content>
   );
 }
 
-const useStyles = makeStyles((t) => ({
-  // R21: Empty state container with proper spacing and alignment.
-  fill: {
-    flex: 1,
-  },
-  grow: {
-    flexGrow: 1,
-  },
-  container: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: t.spacing[4],
-    paddingHorizontal: t.spacing[6],
-  },
-  top: {
-    paddingTop: t.spacing[6],
-  },
-  // A ScrollView grows and shrinks by default.
-  ownHeight: {
-    flexGrow: 0,
-    flexShrink: 0,
-  },
-  // R21: Icon in secondary text colour, 48px per spec.
-  icon: {
-    color: t.colors.text.secondary,
-  },
-  // R21: Headline, Space Grotesk 20px weight 600 (weight passed INTO typeStyle
-  // so the SemiBold cut loads — a stacked fontWeight literal fake-bolds and
-  // clips on Android).
-  title: {
-    ...typeStyle('title', 600),
-    color: t.colors.text.primary,
-    textAlign: 'center',
-  },
-  // R21: Subtext explains the next step. alignSelf:'stretch' is load-bearing:
-  // inside an alignItems:'center' column RN gives the Text its intrinsic
-  // single-line width and clips instead of wrapping (the "…with your" bug) —
-  // stretching it to the padded container width restores wrapping.
-  message: {
-    ...typeStyle('body'),
-    color: t.colors.text.secondary,
-    textAlign: 'center',
-    alignSelf: 'stretch',
-  },
-  // R21: CTA layout only — fill/ink/radius live in components/Button (F8).
-  // alignSelf + minWidth prevent the pill from collapsing narrower than its
-  // label (fixes 'Sign' clipping to 'Sign in' defect).
-  action: {
-    paddingHorizontal: t.spacing[6],
-    marginTop: t.spacing[2],
-    alignSelf: 'center',
-    minWidth: 120,
-  },
-}));
+const useStyles = makeStyles((t) => {
+  // width:'100%' is load-bearing: inside an alignItems:'center' column RN gives the Text its intrinsic
+  // single-line width and clips instead of wrapping (the "…with your" bug).
+  const words = { width: '100%', textAlign: 'center' } as const;
+  // About 32 signs in a line of 16 px. At large text the line takes the whole width.
+  const line = { ...words, maxWidth: 320, color: t.colors.text.secondary } as const;
+  return {
+    // R21: Empty state container with proper spacing and alignment.
+    fill: {
+      flex: 1,
+    },
+    grow: {
+      flexGrow: 1,
+    },
+    container: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: t.spacing[3],
+      paddingHorizontal: t.spacing[6],
+    },
+    top: {
+      paddingTop: t.spacing[6],
+    },
+    // A ScrollView grows and shrinks by default.
+    ownHeight: {
+      flexGrow: 0,
+      flexShrink: 0,
+    },
+    art: {
+      marginBottom: t.spacing[2],
+    },
+    title: {
+      ...typeStyle('heading'),
+      ...words,
+      color: t.colors.text.primary,
+    },
+    pageTitle: {
+      ...typeStyle('display-lg'),
+      ...words,
+      color: t.colors.text.primary,
+    },
+    compactTitle: {
+      ...typeStyle('label', 600, { brandFace: true }),
+      ...words,
+      color: t.colors.text.primary,
+    },
+    message: {
+      ...typeStyle('body'),
+      ...line,
+    },
+    small: {
+      ...typeStyle('label', 400, { brandFace: true }),
+      ...line,
+    },
+    wide: {
+      maxWidth: '100%',
+    },
+    // R21: CTA layout only — fill/ink/radius live in components/Button (F8).
+    // alignSelf + minWidth prevent the pill from collapsing narrower than its
+    // label (fixes 'Sign' clipping to 'Sign in' defect).
+    action: {
+      paddingHorizontal: t.spacing[6],
+      marginTop: t.spacing[2],
+      alignSelf: 'center',
+      minWidth: 120,
+    },
+  };
+});

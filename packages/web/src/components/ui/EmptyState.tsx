@@ -5,6 +5,7 @@ import Picture from './Picture';
 import { cn } from '../../lib/utils';
 
 interface EmptyStateProps {
+  /** Old prop that draws nothing. A state shows its picture or words only. */
   icon?: ReactNode;
   title: string;
   description?: string;
@@ -12,81 +13,92 @@ interface EmptyStateProps {
     label: string;
     onClick: () => void;
   };
-  /** The state, drawn as its picture instead of the icon. `loadError` also makes the block an alert, with or without the picture. */
+  /** The state, drawn as its picture. `loadError` has no picture and makes the block an alert. */
   illustration?: IllustrationName;
+  /** A drawing of the caller in place of the picture, such as `<FlagPlants />`. */
+  art?: ReactNode;
   secondaryCta?: {
     label: string;
     onClick: () => void;
   };
+  /** One small line under the buttons. */
+  help?: string;
   className?: string;
-  /** For a section that shares a screen with others: words and buttons, with no picture and no 200px floor. A caller's own icon stays. */
+  /** For a section that shares a screen with others: small words and quiet buttons, with no picture and no 200px floor. */
   compact?: boolean;
+  /** The person's own search or filter found nothing: words and one quiet button, with no picture. */
+  filtered?: boolean;
+  /** This state is a page of its own outside the tabs, such as a dead link: the title is one step larger. */
+  page?: boolean;
   /** Heading level of the title. Defaults to 2; a page with no other content passes 1. */
   headingLevel?: 1 | 2 | 3 | 4;
+  'aria-label'?: string;
 }
 
 export default function EmptyState({
-  icon,
   title,
   description,
   cta,
   illustration,
+  art,
   secondaryCta,
+  help,
   className,
   compact = false,
+  filtered = false,
+  page = false,
   headingLevel = 2,
+  'aria-label': ariaLabel,
 }: EmptyStateProps) {
   const Heading = `h${headingLevel}` as const;
+  const picture = illustration ? pictureFor(illustration) : null;
+  const drawing = compact || filtered ? null : (art ?? (picture && <Picture name={picture} />));
+  const quiet = compact || filtered;
+  const size = compact ? 'sm' : filtered ? 'md' : 'lg';
   return (
     <div
       // A load error appears when a tab finishes loading; announce it.
       role={illustration === 'loadError' ? 'alert' : undefined}
+      aria-label={ariaLabel}
       className={cn(
-        // R21: Container with flex centering.
-        // Vertical padding scales with viewport so the empty state stays
-        // proportionate in tight panels (crew/picks) and roomy on desktop.
-        // className can still override (e.g. festival-mode's compact slot).
-        'empty-state flex flex-col items-center justify-center gap-4 py-4 sm:py-6 px-6 text-center',
-        compact ? 'min-h-0' : 'min-h-[200px]',
+        // className can still override (e.g. festival-mode's compact slot). Safe: words that outgrow a low
+        // window at large text start at its top, so a scroll reaches them all.
+        'empty-state flex flex-col items-center justify-center-safe py-4 sm:py-6 px-6 text-center wrap-anywhere',
+        compact ? 'min-h-0 gap-2' : 'min-h-[200px] gap-3',
         className,
       )}
     >
-      <div className="flex flex-col items-center gap-4 w-full">
-        {illustration && !compact ? (
-          <Picture name={pictureFor(illustration)} />
-        ) : (
-          icon && (
-            <div className="flex justify-center">
-              <div className="text-text-secondary [&_svg]:w-12 [&_svg]:h-12">{icon}</div>
-            </div>
-          )
-        )}
+      {drawing && <div className="mb-2 flex max-w-full justify-center">{drawing}</div>}
 
-        <Heading className="type-title font-semibold text-text-primary text-balance">{title}</Heading>
-
-        {description && (
-          <p className="text-sm text-text-secondary max-w-[280px] text-pretty">{description}</p>
+      <Heading
+        className={cn(
+          'max-w-full text-text-primary text-balance',
+          compact ? 'text-sm font-semibold' : page ? 'type-display-lg' : 'type-heading',
         )}
+      >
+        {title}
+      </Heading>
 
-        {(cta || secondaryCta) && (
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            {cta && (
-              <Button variant="primary" size="md" onClick={cta.onClick}>
-                {cta.label}
-              </Button>
-            )}
-            {secondaryCta && (
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={secondaryCta.onClick}
-              >
-                {secondaryCta.label}
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
+      {description && (
+        <p className={cn('max-w-[32ch] text-text-secondary text-pretty', compact ? 'text-sm' : 'text-base')}>{description}</p>
+      )}
+
+      {(cta || secondaryCta) && (
+        <div className={cn('flex flex-wrap items-center justify-center gap-3', !compact && 'mt-2')}>
+          {cta && (
+            <Button variant={quiet ? 'utility' : 'primary'} size={size} onClick={cta.onClick}>
+              {cta.label}
+            </Button>
+          )}
+          {secondaryCta && (
+            <Button variant={quiet ? 'utility' : 'secondary'} size={size} onClick={secondaryCta.onClick}>
+              {secondaryCta.label}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {help && <p className="max-w-[40ch] text-sm text-text-secondary text-pretty">{help}</p>}
     </div>
   );
 }
