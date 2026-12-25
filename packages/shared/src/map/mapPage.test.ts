@@ -361,6 +361,22 @@ describe('a tap', () => {
 });
 
 describe('an open card', () => {
+  it('takes the marks under it out of the way of the keyboard, and gives them back when it closes', () => {
+    open();
+    const stops = () => [...root.querySelectorAll<HTMLElement>('.fm-hit')].filter((e) => e.tabIndex === 0).length;
+    expect(stops()).toBe(names().length);
+    const main = 'Main Stage. Playing now: Volt, until 10:30';
+    page.covers([{ l: 0, t: middle('stage:main').y - 30, r: SCREEN.w, b: SCREEN.h }]);
+    expect(button(main).tabIndex).toBe(-1);
+    expect(button('Sub. Next: Marlow at 11:00').tabIndex).toBe(0);
+    // Whoever closes the card can still give the focus back to its mark.
+    expect(page.focus('stage:main')).toBe(true);
+    page.covers([{ l: 0, t: 0, r: SCREEN.w, b: SCREEN.h }]);
+    expect(stops()).toBe(0);
+    page.covers(COVERS);
+    expect(stops()).toBe(names().length);
+  });
+
   it('whose mark goes away leaves the focus on the map', () => {
     open();
     button('Sub. Next: Marlow at 11:00').focus();

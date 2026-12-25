@@ -4,6 +4,7 @@ import { DOCK_NOW, dockPeer, dockSos, mapDockInput } from '@festie/shared/test-f
 import type { Coord, GeoState } from '@festie/shared/utils';
 import { buildMapDock, type DockAction, type MapDockInput, type MapDockModel, type MapView } from '@festie/shared/utils/mapDock';
 
+import { readGuideStart } from '../../lib/guideRoute';
 import FestivalMap from './FestivalMap';
 
 const react = await vi.hoisted(async () => (await import('../../__tests__/mini-react')).miniReact());
@@ -336,13 +337,38 @@ describe('a new meeting point', () => {
     expect(stays.onMapPress).toHaveBeenCalledExactlyOnceWith({ latitude: here!.latitude, longitude: here!.longitude });
     expect(leaves.onMapPress).not.toHaveBeenCalled();
   });
+
+  it('"Use my spot" says that the location is off, with the way to turn it on', () => {
+    h.geo = { fix: null, geoState: 'idle' };
+    const map = open();
+    map.act({ do: 'view', view: { kind: 'placing' } });
+    map.act({ do: 'use-my-spot' });
+    const card = () => map.dock().model.card!;
+    h.geo.geoState = 'locating';
+    map.map.update();
+    expect(card().main).toEqual({ label: 'Finding you…', act: null });
+    h.geo.geoState = 'denied';
+    map.map.update();
+    expect(card()).toMatchObject({ rows: [{ title: 'Location is off for Festie' }], main: { act: { do: 'open-settings' } } });
+    map.act(card().main!.act!);
+    expect(h.openSettings).toHaveBeenCalledOnce();
+    // Back from the settings with a position: the wait goes on where it was.
+    h.geo = { fix: here, geoState: 'on' };
+    map.map.update();
+    expect(map.onMapPress).toHaveBeenCalledOnce();
+  });
 });
 
 describe('what a tap in the dock does', () => {
   const coord = spot(0);
   it.each([
-    ['guide to a friend', { do: 'guide', target: { id: 'peer:maya', label: 'Maya', coord } }, () => h.push, (to: unknown) => expect(JSON.stringify(to)).toContain('maya')],
-    ['guide to a stage', { do: 'guide', target: { id: 'stage:main', label: 'Main Stage', coord } }, () => h.push, (to: unknown) => expect(JSON.stringify(to)).toContain('41.87')],
+    // By name and never by point: then the guide follows the person, and knows a no-go area and a point that is gone.
+    ...[['peer:maya', 'peer:maya'], ['sos:maya', 'sos:maya'], ['place:stage:main', 'stage:main'], ['place:amenity:w1', 'amenity:w1'], ['place:meeting-point:totem', 'mp:totem']].map(
+      ([id, to]) => [`guide to ${id}`, { do: 'guide', target: { id, label: 'Maya', coord } }, () => h.push, (href: unknown) => {
+        expect(href).toEqual({ pathname: '/compass', params: { to } });
+        expect(readGuideStart((href as { params: Record<string, string> }).params)).toEqual({ key: to });
+      }],
+    ),
     ['a set', { do: 'set', setId: 'tide' }, () => h.push, (to: unknown) => expect(to).toBe('/set/tide')],
     ['sign in', { do: 'sign-in' }, () => h.navigate, (to: unknown) => expect(to).toBe('/(auth)/login')],
     ['the Wrap', { do: 'wrap' }, () => h.push, (to: unknown) => expect(to).toBe('/wrap')],

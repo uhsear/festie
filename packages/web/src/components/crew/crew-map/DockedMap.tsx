@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { LocateFixed, MapPin } from 'lucide-react';
 import { goneMessage } from '@festie/shared/constants/guideCopy';
 import { MAP_NOTE } from '@festie/shared/constants/mapCopy';
@@ -10,6 +10,7 @@ import { freePadding } from '@festie/shared/map/mapCamera';
 import type { CrewMeetingPoint, PeerLocation, SosEntry } from '@festie/shared/types';
 import { extractStagePins, farNoticeDistanceM, MAP_COPY, type Coord } from '@festie/shared/utils';
 import { nearStageName } from '@festie/shared/utils/findFriends';
+import { guideKey } from '@festie/shared/utils/guideTargets';
 import { viewForPick, type MapView } from '@festie/shared/utils/mapDock';
 import type { Box } from '@festie/shared/utils/mapLayout';
 import { locateFits, mapHome } from '@festie/shared/utils/mapOwner';
@@ -23,7 +24,7 @@ import type { FestivalMapProps } from './FestivalMap';
 import { Floating, MapState, ZoomButtons } from './MapControls';
 import { useDockActions } from './useDockActions';
 import { useGeolocationWatch } from './useGeolocationWatch';
-import { guideKey, useMapGuide } from './useMapGuide';
+import { useMapGuide } from './useMapGuide';
 import { useMapModel } from './useMapModel';
 import { useMapPage } from './useMapPage';
 
@@ -102,7 +103,6 @@ export default function DockedMap({
   peers = NO_PEERS,
   activeSosList = NO_SOS,
   focusSosUserId,
-  sosArrival,
   focusPinId,
   onFocusHandled,
   onSetMeetingPoint,
@@ -150,6 +150,17 @@ export default function DockedMap({
     const name = nearStageName(at, extractStagePins(festival)) ?? 'this spot';
     onSetMeetingPoint?.({ id: 'spot', kind: 'amenity', name, kindLabel: 'Place', coord: at });
   };
+  /** "Use my spot" waits here for the first position. */
+  const [spotWaits, setSpotWaits] = useState(false);
+  // The person went on to something else, so a late position must not open the form.
+  if (spotWaits && model.view.kind !== 'placing') setSpotWaits(false);
+  const placeAtSelf = useEffectEvent(placeAt);
+  const { self } = marks;
+  useEffect(() => {
+    if (!spotWaits || !self) return;
+    setSpotWaits(false);
+    placeAtSelf({ latitude: self.latitude, longitude: self.longitude });
+  }, [spotWaits, self]);
 
   // ---------- what lies over the map
   const locateRef = useRef<HTMLDivElement>(null);
@@ -224,7 +235,6 @@ export default function DockedMap({
 
   // ---------- where you are
   const flyToSelf = useRef(false);
-  const { self } = marks;
   const showSelf = useCallback(() => {
     if (self) page?.show({ points: [self], maxZoom: LOCATE_ZOOM });
   }, [page, self]);
@@ -269,7 +279,9 @@ export default function DockedMap({
     if (!focusSosUserId || !sosHere) return;
     setGuideTo((to) => (to === `sos:${focusSosUserId}` ? to : null));
     setView({ kind: 'friend', id: focusSosUserId });
-  }, [focusSosUserId, sosArrival, sosHere]);
+    // The caller takes the name away again, so a second tap on the banner is a new arrival.
+    onFocusHandled?.();
+  }, [focusSosUserId, sosHere, onFocusHandled]);
 
   const act = useDockActions({
     sets: input.sets,
@@ -279,7 +291,10 @@ export default function DockedMap({
       setGuideTo(guideKey(target.id));
     },
     ask,
-    placeAt: () => geo.selfCoord && placeAt(geo.selfCoord),
+    placeAt: () => {
+      if (!self) ask();
+      setSpotWaits(true);
+    },
     meetHere: (place) => onSetMeetingPoint?.(place),
     saveMap: () => void saveMap(),
   });
@@ -288,10 +303,12 @@ export default function DockedMap({
   const locateShows = status === 'ready' && !over && !far && !guiding && !(marks.venue && !marks.places.length) && !listOver && (located || !open)
     && (!height || locateFits(height - low - headBottom, LOCATE_PX * textScale, open));
   const roomForNote = height - low - NOTE_PX * textScale > headBottom;
-  const note = away && !open && !listOver ? 'home' : !streets && !listOver && roomForNote ? 'streets' : null;
+  // The guide frames you and the place in all the room there is, so no note may lie on them.
+  const note = guiding ? null : away && !open && !listOver ? 'home' : !streets && !listOver && roomForNote ? 'streets' : null;
   const locating = flyToSelf.current && geo.geoState === 'locating';
   const announcement = [
-    status === 'pending' ? MAP_COPY.loading : '',
+    // A festival without a map loads none.
+    home && status === 'pending' ? MAP_COPY.loading : '',
     status === 'ready' && !streets ? MAP_NOTE.streetsNeedSignal : '',
   ].filter(Boolean).join('. ');
   /** Over the dock, and along with it when it grows. */
@@ -341,7 +358,7 @@ export default function DockedMap({
           )}
         </Floating>
       )}
-      {note === 'home' && !guiding && (
+      {note === 'home' && (
         <Floating ref={noteRef} style={{ ...overDock, left: noteLeft }}>
           <Button variant="quiet" floating onClick={goHome}>
             {MAP_NOTE.showFestival}

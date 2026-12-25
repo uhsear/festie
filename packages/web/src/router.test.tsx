@@ -37,12 +37,20 @@ vi.mock('./routes/register', async () => {
 });
 
 // Counts what prefetchMainRoutes pulls in for the map without loading maplibre-gl into jsdom.
-const mapWarm = vi.hoisted(() => ({ routeLoaded: vi.fn(), warmMapLibre: vi.fn(() => Promise.resolve()) }));
+const mapWarm = vi.hoisted(() => ({ routeLoaded: vi.fn(), partLoaded: vi.fn(), warmMapLibre: vi.fn(() => Promise.resolve()) }));
 vi.mock('./routes/map', () => {
   mapWarm.routeLoaded();
   return { default: () => null };
 });
-vi.mock('./components/crew/CrewMap', () => ({ default: () => null, warmMapLibre: mapWarm.warmMapLibre }));
+vi.mock('./components/crew/crew-map/mapLibrary', () => ({ warmMapLibre: mapWarm.warmMapLibre }));
+vi.mock('./components/crew/crew-map/FestivalMap', () => {
+  mapWarm.partLoaded('map');
+  return { default: () => null };
+});
+vi.mock('./components/crew/crew-map/MapDock', () => {
+  mapWarm.partLoaded('dock');
+  return { default: () => null };
+});
 
 // Records the address each time the shell renders, where the real one reads its ?festival= link.
 const shellAt = vi.hoisted(() => vi.fn());
@@ -172,6 +180,16 @@ describe('browser push landing', () => {
     expect(shellAt.mock.calls[0]![0]).toBe(`${landed}?festival=f2`);
     // The router counts its steps in this state, and Back needs the count.
     window.history.replaceState({ __TSR_index: 0 }, '', '/');
+  });
+});
+
+describe('/map search', () => {
+  it('takes the stage of a link and the caller of the SOS banner, and nothing else', () => {
+    const validate = router.routesByPath['/map'].options.validateSearch as (s: Record<string, unknown>) => unknown;
+    expect(validate({ focusStage: 's1' })).toEqual({ focusStage: 's1' });
+    expect(validate({ sos: 'u1' })).toEqual({ sos: 'u1' });
+    expect(validate({ focusStage: '', sos: 'x'.repeat(101), other: 1 })).toEqual({});
+    expect(validate({ focusStage: 7, sos: ['u1'] })).toEqual({});
   });
 });
 
@@ -325,6 +343,7 @@ describe('prefetchMainRoutes', () => {
     vi.advanceTimersByTime(1);
     await vi.waitFor(() => expect(mapWarm.warmMapLibre).toHaveBeenCalledTimes(1));
     expect(mapWarm.routeLoaded).toHaveBeenCalled();
+    await vi.waitFor(() => expect(mapWarm.partLoaded.mock.calls.flat().sort()).toEqual(['dock', 'map']));
   });
 
   it('does nothing once cancelled', () => {

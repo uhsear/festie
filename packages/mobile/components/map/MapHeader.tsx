@@ -13,7 +13,8 @@ import { LiveSpot } from './MapParts';
 interface MapHeaderProps {
   /** The festival. */
   name: string;
-  status: MapDockModel['status'];
+  /** Your own share. The app says "Offline" in one row over every screen, so this header does not. */
+  sharing: MapDockModel['sharing'];
   shape: MapDockModel['shape'];
   /** The list is open, so its button closes it. */
   listOpen: boolean;
@@ -26,13 +27,11 @@ interface MapHeaderProps {
 const FADE = 26;
 
 /** The festival's name over the map, with the list and the bell. On a wide screen it is a plate over the panel. */
-export default function MapHeader({ name, status, shape, listOpen, onList, onHeight }: MapHeaderProps) {
+export default function MapHeader({ name, sharing, shape, listOpen, onList, onHeight }: MapHeaderProps) {
   const s = useStyles();
   const top = useHeaderTopInset();
   const panel = shape.form === 'panel';
   const nameStyle = shape.form === 'compact' ? s.nameSmall : s.name;
-  // The app says "Offline" in one row over every screen, so this line is only for your own share.
-  const sharing = status?.kind === 'sharing' ? status.text : null;
   const onLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => onHeight(Math.round(layout.y + layout.height));
   return (
     <View

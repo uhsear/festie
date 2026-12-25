@@ -13,7 +13,8 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
  * App-wide SOS banner: filled coral (the AA-safe strong fill) under the
  * header on every screen while any crew member's SOS is active. It cannot be
  * dismissed; it clears when the SOS does. One tap opens the crew Meet tab
- * in Map view, aimed at the newest raiser; your own SOS opens its card. Its slot is 48px tall from the first
+ * in Map view, aimed at the newest raiser; on the festival map it opens the raiser there,
+ * and your own SOS opens its card. Its slot is 48px tall from the first
  * render, so shrinking to the pill never moves the content below it mid-tap.
  * A new raiser flashes it twice (never under reduced motion). After that it
  * shrinks to an icon-only pill at the right edge, so the picker and filters under it
@@ -60,6 +61,12 @@ export default function SosBanner() {
   const when = sosWhen(entries);
   const own = entries[0]!.userId === selfId;
   const seen = own ? sosSeenLabel(entries[0]!) : null;
+  const find = () => {
+    const search = { sos: entries[0]!.userId };
+    // The festival map shows the call itself, so whoever has it open stays there.
+    const onMap = !own && !!entries[0]!.position && window.location.pathname === '/map';
+    return onMap ? navigate({ to: '/map', search }) : navigate({ to: '/crew', search });
+  };
 
   return (
     // The slot reserves its height from the first render, so compaction changes no layout.
@@ -72,7 +79,7 @@ export default function SosBanner() {
       <div className={cn('absolute top-0 shadow-lg', compact ? 'right-2 top-1 rounded-full' : 'inset-x-0')}>
         <button
           type="button"
-          onClick={() => navigate({ to: '/crew', search: { sos: entries[0]!.userId } })}
+          onClick={() => void find()}
           aria-label={`${headline}, ${when}${seen ? `, ${seen}` : ''}. ${own ? ACTIVE_SOS_COPY.ownHint : entries[0]!.position ? 'Open the map to find them' : 'Open crew to find them'}`}
           className={cn(
             'relative flex items-center gap-3 w-full pl-[max(1rem,env(safe-area-inset-left))] pr-4 py-2 text-left bg-accent-coral-strong',

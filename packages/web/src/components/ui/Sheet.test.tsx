@@ -48,6 +48,17 @@ describe('Sheet', () => {
     expect(heading.parentElement?.parentElement).toHaveClass('min-w-0');
   });
 
+  it('keeps the last row out of the part that scrolls', () => {
+    render(
+      <Sheet open onOpenChange={vi.fn()} title="Share" footer={<button type="button">Share link</button>}>
+        <p>Body</p>
+      </Sheet>,
+    );
+    const body = document.querySelector('[data-sheet-body]')!;
+    expect(body).toContainElement(screen.getByText('Body'));
+    expect(body).not.toContainElement(screen.getByRole('button', { name: 'Share link' }));
+  });
+
   it('calls onOpenChange(false) when Close is pressed', async () => {
     const onOpenChange = vi.fn();
     render(

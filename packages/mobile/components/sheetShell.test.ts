@@ -68,6 +68,14 @@ describe('SheetShell', () => {
     expect(src).toContain("Keyboard.addListener('keyboardWillHide', () => setIosKeyboardUp(false))");
     expect(src).toMatch(/\{ paddingBottom: t\.spacing\[5\] \+ insets\.bottom \},\s*iosKeyboardUp && \{ paddingBottom: t\.spacing\[5\] \},/);
   });
+  it('keeps the title and the last row while it slides out, and the last row out of the body', () => {
+    expect(src).toMatch(/<HeldContent held=\{!visible\}>\{children\}<\/HeldContent>\s*\{footer \? \(/);
+    expect(src).toContain('<HeldContent held={!visible}>{footer}</HeldContent>');
+    expect(src).toMatch(/footer: \{\s*marginTop: 'auto',/);
+  });
+  it('mounts a host for questions inside its window', () => {
+    expect(src).toContain('{visible ? <AskHost /> : null}');
+  });
   it('caps the bottom inset at the window inset', () => {
     expect(src).toContain('sheetBottomInset(useSafeAreaInsets().bottom, initialWindowMetrics?.insets.bottom)');
   });

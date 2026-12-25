@@ -19,7 +19,8 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 // Lazy: the map engine and the words of the dock stay out of the main bundle, and the name of the festival shows first.
 const FestivalMap = lazy(() => import('../components/crew/crew-map/FestivalMap'));
 const MapDock = lazy(() => import('../components/crew/crew-map/MapDock'));
-const GuideDock = lazy(() => import('../components/crew/crew-map/GuideDock'));
+const loadGuide = () => import('../components/crew/crew-map/GuideDock');
+const GuideDock = lazy(loadGuide);
 
 // Same cadence as MeetingPointsTab: sweep stale peers while the map is mounted.
 const SWEEP_INTERVAL_MS = 15_000;
@@ -42,7 +43,8 @@ export default function MapView() {
 }
 
 function MapViewInner() {
-  const { focusStage } = useSearch({ from: '/map' });
+  // ?sos= comes from the SOS banner while this map is open.
+  const { focusStage, sos: focusSosUserId } = useSearch({ from: '/map' });
   const navigate = useNavigate();
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const festivalStages = useFestivalStore((s) => s.stages);
@@ -65,6 +67,15 @@ function MapViewInner() {
   const activeSosList = useLiveLocationStore((s) => s.activeSosList);
   const peers = useMemo(() => (hasCrew ? Object.values(peersMap) : []), [hasCrew, peersMap]);
   const sosList = useMemo(() => activeSosList.filter((e) => e.crewId === crewId), [activeSosList, crewId]);
+
+  // So the first tap on "Guide me" does not wait. A failed load is tried again at the tap.
+  useEffect(() => void loadGuide().catch(() => {}), []);
+
+  // The call is from a crew at another festival, so it is not on this map. The Crew page has it.
+  const sosElsewhere = !!focusSosUserId && !crewPending && !sosList.some((e) => e.userId === focusSosUserId);
+  useEffect(() => {
+    if (sosElsewhere) void navigate({ to: '/crew', search: { sos: focusSosUserId }, replace: true });
+  }, [sosElsewhere, focusSosUserId, navigate]);
 
   // Scope live peers and SOS to this crew. No cleanup: sharing is owned app-wide
   // by LiveLocationSharing, so leaving the map must not stop it.
@@ -176,6 +187,7 @@ function MapViewInner() {
           meetingPoints={hasCrew ? currentPoints : NO_POINTS}
           peers={peers}
           activeSosList={sosList}
+          focusSosUserId={focusSosUserId}
           focusPinId={focusStage ?? null}
           onFocusHandled={onFocusHandled}
           onSetMeetingPoint={canAddPoint ? setMeetingPointAt : undefined}
@@ -188,8 +200,17 @@ function MapViewInner() {
               {crewFacts}
             </MapHeader>
           )}
-          // The guide takes the place of the dock, so the page never shows two bars.
-          renderDock={(dock, guide) => (guide ? <GuideDock dock={dock} guide={guide} /> : <MapDock {...dock} />)}
+          // The guide takes the place of the dock, so the page never shows two bars. The dock stays while the guide loads:
+          // without its own Suspense the whole map would go away, and come back with a wrong size and camera.
+          renderDock={(dock, guide) =>
+            guide ? (
+              <Suspense fallback={<MapDock {...dock} />}>
+                <GuideDock dock={dock} guide={guide} />
+              </Suspense>
+            ) : (
+              <MapDock {...dock} />
+            )
+          }
         />
       </Suspense>
     </div>

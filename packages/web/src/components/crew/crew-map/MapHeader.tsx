@@ -25,7 +25,7 @@ export default function MapHeader({ name, model, onList, children }: MapHeaderPr
   const panel = width !== null;
   const listOpen = model?.view.kind === 'list';
   // The app says "Offline" in one row over every page, so this line is only for your own share.
-  const sharing = model?.status?.kind === 'sharing' ? model.status.text : null;
+  const sharing = model?.sharing;
   return (
     <header
       style={panel ? { width } : undefined}

@@ -30,11 +30,6 @@ export interface GuideFacts {
   timeZone: string | undefined;
 }
 
-/** The key of guideTargets() for the target of a "Guide me" button: they name places in two ways. */
-export function guideKey(targetId: string): string {
-  return targetId.replace(/^place:meeting-point:/, 'mp:').replace(/^place:/, '');
-}
-
 function targetsOf(i: MapDockInput, blockedUserIds: readonly string[], timeZone: string | undefined): GuidePlace[] {
   const { festival, stages, days, sets, members = [], selfUserId = null, meetingPoints, peers, sos, nowMs } = i;
   return guideTargets({

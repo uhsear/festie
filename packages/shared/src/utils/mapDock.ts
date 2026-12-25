@@ -274,6 +274,8 @@ export interface MapDockModel {
   /** The list. */
   sections: DockSection[];
   status: { kind: 'offline' | 'sharing'; text: string } | null;
+  /** "Sharing your spot, 40 min left" for the header. A share runs on without signal, so this stays while `status` says "Offline". */
+  sharing: string | null;
   marks: MapMarks;
   frame: MapFrame;
   /** The opening view. `center` is null only when nothing is known about where the festival is. */
@@ -771,15 +773,19 @@ function meetCard(f: Facts, m: MeetFact): DockCard {
   };
 }
 
-const placingCard = (): DockCard => ({
-  key: 'placing',
-  mark: { kind: 'meet' },
-  title: LINE_COPY.placing,
-  sub: LINE_COPY.placingHow,
-  rows: [],
-  main: { label: CARD_COPY.useMySpot, act: { do: 'use-my-spot' } },
-  side: null,
-});
+/** "Use my spot" asks for the position when there is none, so the card also says how that goes. The map takes taps all the while. */
+function placingCard(f: Facts): DockCard {
+  const notice = locationNotice(f);
+  const finding = !f.me && f.farM === null && f.i.asked && f.i.location === 'locating';
+  const button: DockButton =
+    notice === 'denied' ? { label: LINE_COPY.openSettings, act: { do: 'open-settings' } }
+    : finding ? { label: CARD_COPY.finding, act: null }
+    : { label: CARD_COPY.useMySpot, act: { do: 'use-my-spot' } };
+  const rows: DockRow[] = [];
+  if (notice === 'denied') rows.push({ key: 'location', title: LINE_COPY.denied, act: null });
+  if (notice === 'unavailable') rows.push({ key: 'location', title: LINE_COPY.noFix, detail: LINE_COPY.noFixHow, act: null });
+  return { key: 'placing', mark: { kind: 'meet' }, title: LINE_COPY.placing, sub: LINE_COPY.placingHow, rows, main: button, side: null };
+}
 
 function openCard(f: Facts): DockCard | null {
   const { view } = f.i;
@@ -797,7 +803,7 @@ function openCard(f: Facts): DockCard | null {
     const meet = f.meets.find((m) => m.id === view.id);
     return meet ? meetCard(f, meet) : null;
   }
-  return view.kind === 'placing' && f.active ? placingCard() : null;
+  return view.kind === 'placing' && f.active ? placingCard(f) : null;
 }
 
 // ---------- rows of the crew view and the list
@@ -1036,10 +1042,15 @@ function line(f: Facts, view: MapView): DockLine {
   return { ...text, act: acts[text.kind], ...(text.kind === 'next' ? { color: pick?.stage?.color ?? null } : {}) };
 }
 
+function sharing(f: Facts): string | null {
+  const share = shareRow(f);
+  return share && `${share.title}, ${share.value}`;
+}
+
 function status(f: Facts): MapDockModel['status'] {
   if (f.i.offline) return { kind: 'offline', text: f.i.mapSaved ? MAP_NOTE.offlineSaved : MAP_NOTE.offline };
-  const share = shareRow(f);
-  return share ? { kind: 'sharing', text: `${share.title}, ${share.value}` } : null;
+  const text = sharing(f);
+  return text ? { kind: 'sharing', text } : null;
 }
 
 // ---------- marks and camera
@@ -1150,6 +1161,7 @@ export function buildMapDock(input: MapDockInput): MapDockModel {
     crew,
     sections: listSections(f),
     status: status(f),
+    sharing: sharing(f),
     marks: marks(f, view),
     frame: frame(f, view),
     home: home(f),

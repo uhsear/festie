@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   useActiveCrew: vi.fn(),
   crewMapProps: vi.fn(),
   setActiveCrew: vi.fn(),
-  search: {} as { focusStage?: string },
+  search: {} as { focusStage?: string; sos?: string },
   navigate: vi.fn(),
   sosList: [] as unknown[],
   error: null as string | null,
@@ -94,7 +94,16 @@ vi.mock('../components/crew/crew-map/FestivalMap', () => ({
   },
 }));
 vi.mock('../components/crew/crew-map/MapDock', () => ({ default: () => <span>dock</span> }));
-vi.mock('../components/crew/crew-map/GuideDock', () => ({ default: () => <span>guide</span> }));
+/** The guide loads once, when a test lets it. */
+const guideFile = vi.hoisted(() => {
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => (arrive = resolve));
+  return { arrive, arrived };
+});
+vi.mock('../components/crew/crew-map/GuideDock', async () => {
+  await guideFile.arrived;
+  return { default: () => <span>guide</span> };
+});
 
 import MapView from './map';
 
@@ -197,17 +206,65 @@ describe('MapView', () => {
   });
 
   it('says in the header that you share, and leaves "Offline" to the row of the app', async () => {
-    h.model = { ...h.model, status: { kind: 'sharing', text: 'Sharing your spot, 40 min left' } };
+    const sharing = 'Sharing your spot, 40 min left';
+    h.model = { ...h.model, sharing, status: { kind: 'sharing', text: sharing } };
     const { unmount } = render(<MapView />);
-    expect(await screen.findByText('Sharing your spot, 40 min left')).toBeInTheDocument();
+    expect(await screen.findByText(sharing)).toBeInTheDocument();
     unmount();
+    // Without signal the share runs on, so the header goes on saying it.
     h.model = { ...h.model, status: { kind: 'offline', text: 'Offline' } };
     render(<MapView />);
-    await screen.findByTestId('crew-map');
+    expect(await screen.findByText(sharing)).toBeInTheDocument();
     expect(screen.queryByText('Offline')).not.toBeInTheDocument();
   });
 
+  it('puts the calls of this crew on the map, and never those of another', async () => {
+    h.user = { id: 'u1' };
+    h.crew = { id: 'c1' };
+    h.sosList = [{ crewId: 'c1', userId: 'dani' }, { crewId: 'c2', userId: 'sam' }];
+    render(<MapView />);
+    await screen.findByTestId('crew-map');
+    expect(h.crewMapProps.mock.calls.at(-1)![0].activeSosList).toEqual([{ crewId: 'c1', userId: 'dani' }]);
+  });
+
+  it('opens the caller of the SOS banner here, and on Crew when the call is not from the crew of this map', async () => {
+    h.user = { id: 'u1' };
+    h.crew = { id: 'c1' };
+    h.sosList = [{ crewId: 'c1', userId: 'dani' }, { crewId: 'c2', userId: 'sam' }];
+    h.search = { sos: 'dani' };
+    const { unmount } = render(<MapView />);
+    await screen.findByTestId('crew-map');
+    expect(h.crewMapProps.mock.calls.at(-1)![0].focusSosUserId).toBe('dani');
+    expect(h.navigate).not.toHaveBeenCalled();
+    unmount();
+    h.search = { sos: 'sam' };
+    h.crewStatus = 'loading';
+    h.crew = null;
+    const { rerender } = render(<MapView />);
+    await screen.findByTestId('crew-map');
+    expect(h.navigate, 'the crew is not known yet').not.toHaveBeenCalled();
+    h.crewStatus = 'ready';
+    h.crew = { id: 'c1' };
+    rerender(<MapView key="again" />);
+    await screen.findByTestId('crew-map');
+    expect(h.navigate).toHaveBeenCalledWith({ to: '/crew', search: { sos: 'sam' }, replace: true });
+  });
+
+  it('keeps the map and its dock on screen while the guide still loads', async () => {
+    h.guide = {};
+    render(<MapView />);
+    const map = await screen.findByTestId('crew-map');
+    expect(map).toBeVisible();
+    expect(await screen.findByText('dock')).toBeVisible();
+    expect(screen.queryByText(/Loading map/)).not.toBeInTheDocument();
+    guideFile.arrive();
+    expect(await screen.findByText('guide')).toBeVisible();
+    expect(screen.getByTestId('crew-map')).toBe(map);
+    expect(screen.queryByText('dock')).not.toBeInTheDocument();
+  });
+
   it('shows one bar: the dock, or the guide in its place', async () => {
+    guideFile.arrive();
     const { unmount } = render(<MapView />);
     expect(await screen.findByText('dock')).toBeInTheDocument();
     expect(screen.queryByText('guide')).not.toBeInTheDocument();

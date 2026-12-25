@@ -158,8 +158,6 @@ const PEER_REFRESH_MS = 15_000;
 /** One identity for "no SOS", so the memos and effects keyed on the list do not re-run each render. */
 const NO_SOS: SosEntry[] = [];
 
-export { warmMapLibre } from './crew-map/mapLibrary';
-
 // Basemap style is chosen by the shared `pickMapStyle` (Phase 3A): a festival
 // with an `offlineBasemap.pmtilesUrl` gets a PMTiles VECTOR basemap; every other
 // festival gets the online OpenFreeMap style for the current theme.

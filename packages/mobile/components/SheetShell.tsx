@@ -6,6 +6,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
   type DimensionValue,
   type LayoutChangeEvent,
@@ -23,13 +24,20 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { durationEffects, durationSpatial, easing, spring } from '@festie/shared/tokens';
+import { durationEffects, durationSpatial, easing, spacing, spring } from '@festie/shared/tokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { makeStyles, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { isSheetDrag, releaseClosesSheet, sheetBottomInset, sheetDragOffset } from '../lib/sheetLayout';
 import { ModalToastHost } from './Toaster';
 import KeyboardAvoidingRoot, { keyboardGlide } from './KeyboardAvoidingRoot';
 import AppPressable from './AppPressable';
+import AskHost from './AskHost';
+import SheetTitle from './SheetTitle';
+
+/** Height of a sheet with steps at the normal text size. It never passes `maxHeight`. */
+const STEPS_H = 440;
+/** Top of the title row, under the grabber. */
+const TITLE_TOP = spacing[5];
 
 interface SheetShellProps {
   visible: boolean;
@@ -38,6 +46,12 @@ interface SheetShellProps {
   maxHeight?: DimensionValue;
   keyboardAvoiding?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Stands in one row with the X. A string is drawn as SheetTitle, an element as it is. */
+  title?: ReactNode;
+  /** The last row, for example ActionRow. It never scrolls. */
+  footer?: ReactNode;
+  /** One height for all steps of a sheet, so the last row does not move. */
+  steps?: boolean;
   children: ReactNode;
 }
 
@@ -86,7 +100,7 @@ function useSheetMotion({ visible, onClose, onExited, keyboardAvoiding }: Pick<S
     };
     if (reduceMotion) shown.set(withTiming(0, fade, done));
     else if (velocity === undefined) {
-      y.set(withTiming(closed, { duration: durationEffects.med, easing: Easing.bezier(...easing.in.bezier) }, done));
+      y.set(withTiming(closed, { duration: durationSpatial.med, easing: Easing.bezier(...easing.out.bezier) }, done));
     } else y.set(withSpring(closed, { ...spring.touch, velocity, overshootClamping: true }, done));
   };
   const onLayout = (event: LayoutChangeEvent) => {
@@ -150,8 +164,9 @@ function useSheetMotion({ visible, onClose, onExited, keyboardAvoiding }: Pick<S
 }
 
 /** The scrim and the panel. It mounts on each open, so the motion always starts closed. */
-function SheetContent({ visible, onClose, onExited, backdropLabel, maxHeight, keyboardAvoiding, style, children }: SheetContentProps) {
+function SheetContent({ visible, onClose, onExited, backdropLabel, maxHeight, keyboardAvoiding, style, title, footer, steps = false, children }: SheetContentProps) {
   const t = useTokens();
+  const { fontScale } = useWindowDimensions();
   const styles = useStyles();
   const reduceMotion = useReduceMotion();
   // A native tab nests its own SafeAreaProvider, whose inset counts the tab bar that the Modal covers.
@@ -173,7 +188,7 @@ function SheetContent({ visible, onClose, onExited, backdropLabel, maxHeight, ke
   const pointerEvents = visible ? 'auto' : 'none';
 
   const panel = (
-    <Animated.View style={[styles.sheet, { paddingBottom: t.spacing[5] + insets.bottom }, iosKeyboardUp && { paddingBottom: t.spacing[5] }, style, panelStyle]}>
+    <Animated.View style={[styles.sheet, { paddingBottom: t.spacing[5] + insets.bottom }, iosKeyboardUp && { paddingBottom: t.spacing[5] }, steps && { height: STEPS_H * fontScale }, style, panelStyle]}>
       {/* First, so it paints behind: when the sheet grows it can keep its old place and would cover the last button. */}
       <View style={styles.apron} />
       <View style={styles.band} {...pan.panHandlers}>
@@ -187,17 +202,29 @@ function SheetContent({ visible, onClose, onExited, backdropLabel, maxHeight, ke
         >
           <View style={styles.grabber} />
         </AppPressable>
-        <AppPressable
-          style={styles.close}
-          onPress={onClose}
-          borderless
-          accessibilityRole="button"
-          accessibilityLabel={backdropLabel}
-        >
-          <Ionicons name="close" size={t.iconSize.md} color={t.colors.text.secondary} />
-        </AppPressable>
+        {title ? (
+          <View style={styles.title}>
+            <HeldContent held={!visible}>{typeof title === 'string' ? <SheetTitle>{title}</SheetTitle> : title}</HeldContent>
+          </View>
+        ) : null}
+        <View style={[styles.corner, !!title && styles.titledCorner]}>
+          <AppPressable
+            style={styles.close}
+            onPress={onClose}
+            borderless
+            accessibilityRole="button"
+            accessibilityLabel={backdropLabel}
+          >
+            <Ionicons name="close" size={t.iconSize.md} color={t.colors.text.secondary} />
+          </AppPressable>
+        </View>
       </View>
       <HeldContent held={!visible}>{children}</HeldContent>
+      {footer ? (
+        <View style={styles.footer}>
+          <HeldContent held={!visible}>{footer}</HeldContent>
+        </View>
+      ) : null}
     </Animated.View>
   );
   const content = (
@@ -244,6 +271,9 @@ export default function SheetShell({
   maxHeight = '90%',
   keyboardAvoiding = false,
   style,
+  title,
+  footer,
+  steps,
   children,
 }: SheetShellProps) {
   // animationType "none" removes the Modal the moment its `visible` flips, so it stays up until the
@@ -269,11 +299,15 @@ export default function SheetShell({
           maxHeight={maxHeight}
           keyboardAvoiding={keyboardAvoiding}
           style={style}
+          title={title}
+          footer={footer}
+          steps={steps}
         >
           {children}
         </SheetContent>
       ) : null}
       {visible ? <ModalToastHost /> : null}
+      {visible ? <AskHost /> : null}
     </Modal>
   );
 }
@@ -292,9 +326,11 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
     gap: t.spacing[3],
     padding: t.spacing[5],
-    borderTopLeftRadius: t.radii.default,
-    borderTopRightRadius: t.radii.default,
-    backgroundColor: t.colors.bg.secondary,
+    borderTopWidth: 1,
+    borderColor: t.colors.border.edge,
+    borderTopLeftRadius: t.radii.lg,
+    borderTopRightRadius: t.radii.lg,
+    backgroundColor: t.colors.bg.card,
   },
   // The sheet's ground below its own edge, so a spring or an upward pull never opens a gap there.
   apron: {
@@ -303,10 +339,10 @@ const useStyles = makeStyles((t) => ({
     left: 0,
     right: 0,
     height: '100%',
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
   },
   band: {
-    height: 44,
+    minHeight: 44,
     // Fill the sheet's top padding edge to edge, so the content starts right under the band.
     marginTop: -t.spacing[5],
     marginHorizontal: -t.spacing[5],
@@ -315,21 +351,39 @@ const useStyles = makeStyles((t) => ({
     zIndex: 1,
   },
   grabberHit: {
+    position: 'absolute',
+    top: 0,
     alignSelf: 'center',
     minHeight: 44,
-    justifyContent: 'center',
+    paddingTop: t.spacing[2],
     paddingHorizontal: t.spacing[4],
   },
   grabber: {
-    width: t.spacing[8],
+    width: 36,
     height: t.spacing[1],
     borderRadius: t.radii.pill,
     backgroundColor: t.colors.text.muted,
   },
-  close: {
+  // The first line of the title stands on the middle of the X.
+  title: {
+    minHeight: t.minTarget,
+    paddingVertical: (t.minTarget - (typeStyle('display-sm').lineHeight ?? 0)) / 2,
+    marginTop: TITLE_TOP,
+    paddingLeft: t.spacing[5],
+    paddingRight: t.minTarget + t.spacing[3],
+  },
+  footer: {
+    marginTop: 'auto',
+  },
+  corner: {
     position: 'absolute',
     top: t.spacing[1],
     right: t.spacing[2],
+  },
+  titledCorner: {
+    top: TITLE_TOP,
+  },
+  close: {
     width: t.minTarget,
     height: t.minTarget,
     alignItems: 'center',

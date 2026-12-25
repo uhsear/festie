@@ -5,8 +5,6 @@ import type { ReactNode } from 'react';
 import type { CrewMeetingPoint, Festival, PeerLocation, SosEntry, Stage } from '@festie/shared/types';
 import type { MapPlace } from '@festie/shared/utils';
 import type { DockAction, MapDockModel } from '@festie/shared/utils/mapDock';
-import DockedMap from './DockedMap';
-import PlainMap from './PlainMap';
 import type { GuideFacts } from './useMapGuide';
 
 export type MapFestivalWithStages = Festival & { stages?: Stage[] };
@@ -52,11 +50,11 @@ export interface FestivalMapProps {
   activeSosList?: SosEntry[];
   /** The raiser from an SOS banner. */
   focusSosUserId?: string;
-  /** Changes on each arrival from an SOS banner, so a second tap for the same raiser aims the map again. */
+  /** PlainMap only: changes on each arrival from an SOS banner, so a second tap for the same raiser aims it again. */
   sosArrival?: number;
   /** A stage id to open on arrival (from "Show stage on map"). */
   focusPinId?: string | null;
-  /** Called once the focus was applied, so the caller can clear its search param. */
+  /** Called once the stage or the raiser is open, so the caller can clear its search param. */
   onFocusHandled?: () => void;
   /** Starts a meeting point at a place. Omit it for guests and after the festival. */
   onSetMeetingPoint?: (place: MapPlace) => void;
@@ -75,11 +73,9 @@ export interface FestivalMapProps {
 }
 
 /**
- * The festival map. With `renderDock` it is the map page: marks, friends, SOS and one dock that answers the questions.
- * Without it, it is the organizer's editor and the small map of the crew page.
+ * The festival map of the map page: marks, friends, SOS and one dock that answers the questions.
  *
- * It takes the props of today's CrewMap, so CrewMap.tsx can become `export { default } from './crew-map/FestivalMap'`.
+ * PlainMap takes the same props without `renderDock`, for the organizer's editor and the small map of the crew page.
+ * Those two still use CrewMap. This file does not import PlainMap, so nobody downloads it before a page needs it.
  */
-export default function FestivalMap(props: FestivalMapProps) {
-  return props.renderDock ? <DockedMap {...props} renderDock={props.renderDock} /> : <PlainMap {...props} />;
-}
+export { default } from './DockedMap';

@@ -39,6 +39,26 @@ describe('SosBanner', () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew', search: { sos: 'dani' } });
   });
 
+  it('stays on the festival map while that is open, unless the call is your own or has no position', () => {
+    window.history.pushState({}, '', '/map');
+    try {
+      const dani = { crewId: 'c1', userId: 'dani', username: 'Dani', raisedAt: '2026-06-12T21:00:00Z' };
+      const position = { lat: 1, lng: 2, capturedAt: '2026-06-12T21:00:00Z' };
+      const { rerender } = render(<SosBanner />);
+      const tapped = (entry: SosEntry) => {
+        entries = [entry];
+        rerender(<SosBanner />);
+        fireEvent.click(screen.getByRole('button'));
+        return mockNavigate.mock.lastCall![0];
+      };
+      expect(tapped({ ...dani, position })).toEqual({ to: '/map', search: { sos: 'dani' } });
+      expect(tapped(dani)).toEqual({ to: '/crew', search: { sos: 'dani' } });
+      expect(tapped({ ...dani, userId: 'me', position })).toEqual({ to: '/crew', search: { sos: 'me' } });
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+
   it('summarises several raisers', () => {
     entries = [
       { crewId: 'c1', userId: 'dani', username: 'Dani', raisedAt: '2026-06-12T21:00:00Z' },

@@ -218,6 +218,8 @@ export interface GuideFacts {
   targetLive?: boolean;
   /** GuidePlace.accuracyM. */
   targetAccuracyM?: number | null;
+  /** GuidePlace.noGo. */
+  noGo?: boolean;
   timing?: string | null;
   timingWarn?: boolean;
 }
@@ -236,6 +238,8 @@ export interface GuideWords {
 
 const CLOSE = 'You’re close';
 export const FINDING_YOU = 'Finding you';
+/** For a person or a meeting spot. The arrow stays: somebody there can need help. */
+export const NO_GO_LINE = 'Inside a no-go area';
 export const isPerson = (kind: GuideKind) => kind === 'peer' || kind === 'sos';
 const within = (errorM: number, units: Units) => distanceLabel(Math.max(15, errorM), units);
 const spot = (what: string, ageMs: number | undefined) => (ageMs === undefined ? what : `${what} ${agoWords(ageMs)}`);
@@ -305,11 +309,16 @@ export function hereWords(f: Pick<GuideFacts, 'kind' | 'name' | 'targetAgeMs' | 
   return { title: 'You’re here', body: f.name };
 }
 
-export function nearWords(f: Pick<GuideFacts, 'kind' | 'name' | 'errorM' | 'units' | 'targetDriftMs'>): { title: string; body: string } {
+/** `errorM` is the one that stepArrival() got, so it has no drift in it. This adds what the person can have walked. */
+export function nearWords(
+  f: Pick<GuideFacts, 'kind' | 'name' | 'errorM' | 'units' | 'targetAccuracyM' | 'targetDriftMs'>,
+): { title: string; body: string } {
   const look = isPerson(f.kind) ? 'Look up and call out.' : 'Look around.';
-  // A person can have left an old spot. Only the spot is in the circle then.
-  const what = (f.targetDriftMs ?? 0) > LIVE_LOCATION.FRESH_MS ? `The last known spot of ${f.name}` : f.name;
-  return { title: CLOSE, body: `${what} is somewhere in this circle, within ${within(f.errorM, f.units)}. ${look}` };
+  const driftMs = f.targetDriftMs ?? 0;
+  // A person can have left an old spot. Only the spot is in the circle then, and a spot does not walk.
+  const old = driftMs > LIVE_LOCATION.FRESH_MS;
+  const errorM = old ? f.errorM : Math.hypot(errorParts(f.errorM, f.targetAccuracyM).ownM, positionErrorM(0, 0, f.targetAccuracyM, driftMs));
+  return { title: CLOSE, body: `${old ? `The last known spot of ${f.name}` : f.name} is somewhere in this circle, within ${within(errorM, f.units)}. ${look}` };
 }
 
 /* ---------- the voice ---------- */
@@ -338,14 +347,15 @@ export function nextLine(
   s: VoiceState,
   now: { t: number; key: string; full: string; short: string; distanceM: number },
 ): { state: VoiceState; say: string | null } {
-  const n = { ...s };
+  // A clock that was set back must not silence the voice until it has caught up.
+  const n = { ...s, saidAt: Math.min(s.saidAt, now.t), since: Math.min(s.since, now.t) };
   if (now.key !== s.pending) {
     n.pending = now.key;
     n.since = now.t;
   }
   const point = SPOKEN_AT_M.filter((m) => now.distanceM <= m).at(-1) ?? Infinity;
   if (s.passed === Infinity) n.passed = Math.min(point, 1e6);
-  if (now.t - s.saidAt < GAP_MS) return { state: n, say: null };
+  if (now.t - n.saidAt < GAP_MS) return { state: n, say: null };
   if (now.key !== s.said && now.t - n.since >= HOLD_MS) {
     return { state: { ...n, said: now.key, saidAt: now.t, passed: Math.min(n.passed, point) }, say: now.full };
   }
@@ -360,5 +370,6 @@ export function spokenLine(f: GuideFacts, w: GuideWords): string {
   const parts = [distance ? `${way}. ${w.about ? 'About ' : ''}${distance} to ${f.name}` : way];
   if (w.trouble) parts.push(w.trouble);
   if (w.info) parts.push(w.info.text);
+  if (f.noGo) parts.push(NO_GO_LINE);
   return `${parts.join('. ')}.`;
 }

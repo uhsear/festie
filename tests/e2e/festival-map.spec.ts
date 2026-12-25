@@ -149,6 +149,15 @@ test('an SOS comes first, says who sent it and when, stays clear of the SOS butt
   }).toPass();
   await expect(mark(page, /^SOS from Maya/)).toBeInViewport();
 
+  // The banner over every page opens the call on this map, and a second tap opens it again.
+  for (let taps = 0; taps < 2; taps++) {
+    await page.getByTestId('sos-banner').getByRole('button').click();
+    await expect(dock(page).getByRole('heading', { name: 'Maya' })).toBeVisible();
+    await expect(page).toHaveURL(/\/map$/);
+    await dock(page).getByRole('button', { name: 'Close' }).click();
+    await expect(dock(page).getByRole('heading', { name: 'Maya' })).toHaveCount(0);
+  }
+
   await dock(page).getByRole('button', { name: /Maya/ }).click();
   await expect(dock(page).getByRole('heading', { name: 'Maya' })).toBeFocused();
   await expect(dock(page).getByText('Sent an SOS just now')).toBeVisible();
@@ -205,6 +214,11 @@ test('"Guide me" takes the place of the dock, and End brings the dock back with 
   await expect(dock(page)).toHaveCount(0);
   const guide = page.getByTestId('guide-dock');
   await expect(guide.getByRole('region', { name: 'Guiding you to Forest Stage' }).getByRole('heading')).toBeFocused();
+  // Also when the tap comes while the map still moves to the card.
+  await expect.poll(async () => {
+    const [stage, panel] = [(await mark(page, /^Forest Stage/).boundingBox())!, (await guide.boundingBox())!];
+    return stage.y + stage.height <= panel.y || stage.x >= panel.x + panel.width;
+  }, 'the place stands clear of the guide').toBe(true);
   await guide.getByRole('button', { name: 'End' }).click();
   await expect(dock(page)).toBeVisible();
   await expect(guide).toHaveCount(0);

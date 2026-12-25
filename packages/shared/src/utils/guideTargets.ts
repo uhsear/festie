@@ -11,7 +11,7 @@ import type { AmenityType, CrewMeetingPoint, CrewMember, FestivalDay, FestivalSe
 import { logicalDayEndAt } from './dayOf';
 import { artistDisplayName } from './format';
 import { nearestPin, type Coord } from './geo';
-import type { GuideTarget } from './guide';
+import { aimAt, type GuideTarget } from './guide';
 import { playsToday, type GuideSet } from './guideWords';
 import { isPeerStale } from './liveLocation';
 import { extractMeetingPointPins, groupStagePins, humanizeAmenityType, type MapPin } from './mapPins';
@@ -37,6 +37,8 @@ export interface GuidePlace extends GuideTarget {
   driftMs?: number;
   /** An SOS whose caller shares: this is where they are now, not where the call came from. */
   live?: true;
+  /** True for a person or a meeting spot inside a no-go area. They stay targets, with a warning. */
+  noGo?: true;
   /** The set on a stage now, else the next one of this festival day. */
   set?: GuideSet;
 }
@@ -202,9 +204,23 @@ function zoneTargets(i: GuideTargetsInput): GuidePlace[] {
   );
 }
 
+/** Someone whose position moves with them: a friend, or the caller of an SOS who shares. */
+export const isMoving = (place: Pick<GuidePlace, 'kind' | 'live'>): boolean => place.kind === 'peer' || !!place.live;
+
+/** The key of guideTargets() for the target of a "Guide me" button on the map: placeTarget() names places in its own way. */
+export const guideKey = (targetId: string): string => targetId.replace(/^place:meeting-point:/, 'mp:').replace(/^place:/, '');
+
+/** True for a point anywhere inside an area that nobody may enter. A hole in the area is outside it. */
+export function inNoGoArea({ zones, isNoGo }: Pick<GuideTargetsInput, 'zones' | 'isNoGo'>, coord: Coord): boolean {
+  return zones.some((z) => !!isNoGo?.(z) && aimAt({ kind: 'zone', coord, rings: z.rings }, coord).inside);
+}
+
 /** SOS first, then the crew, the places, the stages and the areas. Every target has a position. */
 export function guideTargets(input: GuideTargetsInput): GuidePlace[] {
-  return [sosTargets, meetTargets, peerTargets, placeTargets, stageTargets, zoneTargets].flatMap((list) => list(input));
+  const crew = [sosTargets, meetTargets, peerTargets]
+    .flatMap((list) => list(input))
+    .map((p): GuidePlace => (inNoGoArea(input, p.coord) ? { ...p, noGo: true } : p));
+  return [...crew, ...[placeTargets, stageTargets, zoneTargets].flatMap((list) => list(input))];
 }
 
 /** The nearest mapped place of a type. Ask one time, at the tap: the target must not jump while you walk. */

@@ -14,9 +14,9 @@ import { farNoticeDistanceM, formatClock, haversineDistance, locationPromptCopy,
 import {
   acceptFix, aimAt, arrowTrust, plantsFlag, positionErrorM, START_ARRIVAL, stepArrival, type Arrival, type Trust,
 } from '@festie/shared/utils/guide';
-import type { GuidePlace } from '@festie/shared/utils/guideTargets';
+import { isMoving, type GuidePlace } from '@festie/shared/utils/guideTargets';
 import {
-  cardinalFor, distanceSpoken, guideWords, hereWords, holdDistance, isPerson, nearWords, nextLine, setLine, setTiming, spokenLine,
+  cardinalFor, distanceSpoken, guideWords, hereWords, holdDistance, isPerson, nearWords, nextLine, NO_GO_LINE, setLine, setTiming, spokenLine,
   START_VOICE, timingLine, troubleFor, troubleLine, unitsForRegion, type GuideFacts, type GuideWords, type Units, type VoiceState,
 } from '@festie/shared/utils/guideWords';
 import { useVisibleInterval } from '../../../hooks/useVisibleInterval';
@@ -201,9 +201,6 @@ function wayView({ units }: Facts, facts: GuideFacts, way: Way): View {
   };
 }
 
-/** Someone whose position moves with them: a friend, or the caller of an SOS who shares. */
-const isMoving = (place: GuidePlace) => place.kind === 'peer' || !!place.live;
-
 /** The place, with its ages at `now`. Who moves can have walked on since. Another SOS keeps the spot of the call. */
 function placeAt({ place, atMs }: Facts, now: number): GuidePlace {
   const since = Math.max(0, now - atMs);
@@ -272,7 +269,7 @@ function step(prev: Omit<Walk, 'view' | 'now'> & { view?: View }, now: number, f
       trust, cause, fixAgeMs, usable: true, source: 'compass', hasCompass: true, level: 3,
       selfErrorM: errorM, targetErrorM, targetAccuracyM: place.accuracyM,
     }),
-    targetAgeMs: place.ageMs, targetDriftMs: place.driftMs, targetLive: place.live, targetAccuracyM: place.accuracyM,
+    targetAgeMs: place.ageMs, targetDriftMs: place.driftMs, targetLive: place.live, targetAccuracyM: place.accuracyM, noGo: place.noGo,
     timing: timing && place.set ? timingLine(place.set, timing, (ms) => formatClock(ms, f.timeZone)) : null,
     timingWarn: timing?.state === 'tight' || timing?.state === 'late',
   };
@@ -398,7 +395,8 @@ function useWayOnMap(map: GlMap | null, way: Way | null, { top, right, bottom, l
     const [freeWidth, freeHeight] = [clientWidth - left - right, clientHeight - top - bottom];
     // MapLibre throws when the padding fills the map, as while the dock covers all of it.
     if (freeWidth <= 0 || freeHeight <= 0) return;
-    if (framedRef.current && isFramed(map, line, covered)) return;
+    // While the camera is still on its way, for the card or for the old size of the dock, what is in view now says nothing.
+    if (framedRef.current && !map.isMoving() && isFramed(map, line, covered)) return;
     framedRef.current = true;
     const margin = Math.min(VIEW_MARGIN, freeWidth / 4, freeHeight / 4);
     const { from, to } = line;
@@ -584,6 +582,7 @@ function Guiding({ onLocate, onChangePlace, onEnd, map = null, mapPadding = NOTH
           {view.set && <Line icon={Clock}>{view.set}</Line>}
           {view.words && <WayWords words={view.words} spoken={view.spoken} place={place} timed={isPerson(place.kind) || !!place.set} />}
           {view.trouble && <Line icon={TriangleAlert} warn>{view.trouble}</Line>}
+          {view.way && place.noGo && <Line icon={TriangleAlert} warn>{NO_GO_LINE}</Line>}
         </div>
       </div>
       <Actions

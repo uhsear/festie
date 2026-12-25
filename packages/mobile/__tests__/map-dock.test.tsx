@@ -716,21 +716,24 @@ describe('the header', () => {
     const dock = model({ kind: 'rest' }, more);
     return words(
       renderToStaticMarkup(
-        <MapHeader name="Demo Fest 2027" status={dock.status} shape={dock.shape} listOpen={false} onList={() => {}} onHeight={() => {}} />,
+        <MapHeader name="Demo Fest 2027" sharing={dock.sharing} shape={dock.shape} listOpen={false} onList={() => {}} onHeight={() => {}} />,
       ) as string,
     );
   };
   it('says that you share, and leaves "Offline" to the row over every screen', () => {
-    expect(header({ share: { expiresAt: new Date(NOW + 24e5).toISOString(), paused: false } })).toContain('Sharing your spot');
+    const share = { expiresAt: new Date(NOW + 24e5).toISOString(), paused: false };
+    expect(header({ share })).toContain('Sharing your spot');
     expect(header({ offline: true })).not.toMatch(/offline/i);
+    // The share runs on without signal, so the header goes on saying it.
+    expect(header({ share, offline: true })).toContain('Sharing your spot');
   });
 });
 
 describe('the list button of the header', () => {
   it.each([[false, 'Open the list'], [true, 'Show less']])('says whether the list is open: %s', (listOpen, name) => {
-    const { status, shape } = model({ kind: 'rest' });
+    const { sharing, shape } = model({ kind: 'rest' });
     m.presses = [];
-    renderToStaticMarkup(<MapHeader name="Demo Fest 2027" status={status} shape={shape} listOpen={listOpen} onList={() => {}} onHeight={() => {}} />);
+    renderToStaticMarkup(<MapHeader name="Demo Fest 2027" sharing={sharing} shape={shape} listOpen={listOpen} onList={() => {}} onHeight={() => {}} />);
     expect(named(name).accessibilityState).toEqual({ expanded: listOpen });
   });
 });

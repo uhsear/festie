@@ -16,7 +16,8 @@ import { useFestivalEnded } from '@festie/shared/hooks';
 import { useFestivalModeStore, useLiveLocationStore } from '@festie/shared/stores';
 import { iconButton } from '@festie/shared/tokens';
 import type { CrewMeetingPoint, Festival, PeerLocation, SosEntry, Stage } from '@festie/shared/types';
-import { MAP_COPY, farNoticeDistanceM, type Coord, type MapPlace, type PursueTarget } from '@festie/shared/utils';
+import { MAP_COPY, farNoticeDistanceM, type Coord, type MapPlace } from '@festie/shared/utils';
+import { guideKey } from '@festie/shared/utils/guideTargets';
 import { viewForPick, type DockAction, type MapDockModel, type MapView } from '@festie/shared/utils/mapDock';
 import type { Box } from '@festie/shared/utils/mapLayout';
 import { locateFits, mapHome } from '@festie/shared/utils/mapOwner';
@@ -26,7 +27,8 @@ import { useMapHeading, useMapLocation } from '../../hooks/useMapLocation';
 import { useMapModel } from '../../hooks/useMapModel';
 import { useMapPage, type PhoneMapPage } from '../../hooks/useMapPage';
 import { makeStyles } from '../../hooks/useTokens';
-import { CREW_MEET_HREF, compassHref, peerCompassHref } from '../../lib/dayOfRoutes';
+import { CREW_MEET_HREF } from '../../lib/dayOfRoutes';
+import { guideHref } from '../../lib/guideRoute';
 import Button from '../Button';
 import EmptyState from '../EmptyState';
 import Sign from '../Sign';
@@ -151,7 +153,8 @@ export default function FestivalMap(props: FestivalMapProps) {
       case 'set':
         return router.push(`/set/${action.setId}`);
       case 'guide':
-        return router.push(guideHref(action.target));
+        // By its name and not its point: the caller of an SOS can walk on before the guide opens.
+        return router.push(guideHref(guideKey(action.target.id)) as Href);
       case 'directions':
         return openDirections(action.coord);
       case 'meet-here':
@@ -226,7 +229,7 @@ export default function FestivalMap(props: FestivalMapProps) {
       ) : null}
       <MapHeader
         name={festival.name}
-        status={model.status}
+        sharing={model.sharing}
         shape={shape}
         listOpen={model.view.kind === 'list'}
         onList={() => act({ do: 'view', view: model.view.kind === 'list' ? REST : { kind: 'list' } })}
@@ -246,9 +249,6 @@ export default function FestivalMap(props: FestivalMapProps) {
     </View>
   );
 }
-
-const guideHref = (target: PursueTarget): Href =>
-  (target.id.startsWith('peer:') ? peerCompassHref(target.id.slice('peer:'.length)) : compassHref(target.label, target.coord)) as Href;
 
 function openDirections({ latitude, longitude }: Coord) {
   const to = `${latitude},${longitude}`;

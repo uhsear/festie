@@ -15,13 +15,16 @@ import { FakeMap, fakeGl, SCREEN, stubBrowser } from '@festie/shared/test-fixtur
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import type { CrewMeetingPoint, FestivalMapConfig, PeerLocation, SosEntry, Stage } from '@festie/shared/types';
 import FestivalMap, { type FestivalMapProps, type MapDockSlot, type MapFestivalWithStages, type MapGuide } from './FestivalMap';
+import PlainMap from './PlainMap';
 
 const navigate = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => vi.fn());
 const load = vi.hoisted(() => vi.fn());
+const saveMap = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate, Link: () => null }));
 vi.mock('../../../lib/toastContext', () => ({ useToast: () => ({ toast }) }));
 vi.mock('./mapLibrary', () => ({ loadMapLibre: load }));
+vi.mock('./useSavedMap', () => ({ useSavedMap: () => ({ saved: false, offer: null, save: saveMap }) }));
 
 const LAT = 28.53;
 const LNG = -81.4;
@@ -405,13 +408,14 @@ describe('the map page', () => {
     expect(guide).toBeNull();
     expect(slot.model.card?.title).toBe('Maya');
     toMain();
-    rerender(docked({ activeSosList: calls, focusSosUserId: 'u1', sosArrival: 1 }));
+    rerender(docked({ activeSosList: calls, focusSosUserId: 'u1' }));
     expect(guide).toBeNull();
     expect(slot.model.card?.title).toBe('Maya');
+    rerender(docked({ activeSosList: calls }));
     // On the way to that same call, neither ends it.
     act(() => slot.onAct({ do: 'guide', target: { id: 'sos:u1', label: 'Maya', coord: at(1.5, -2.5) } }));
     fireEvent.click(mark(/^SOS from Maya/));
-    rerender(docked({ activeSosList: calls, focusSosUserId: 'u1', sosArrival: 2 }));
+    rerender(docked({ activeSosList: calls, focusSosUserId: 'u1' }));
     expect(guide?.place.key).toBe('sos:u1');
   });
 
@@ -432,12 +436,17 @@ describe('the map page', () => {
     expect(slot.model.card?.title).toBe('Sub');
     expect(onFocusHandled).toHaveBeenCalledTimes(1);
     const calls = [sosOf(MAYA)];
-    rerender(docked({ activeSosList: calls, focusSosUserId: 'u1', sosArrival: 1 }));
+    const onSosHandled = vi.fn();
+    const banner = docked({ activeSosList: calls, focusSosUserId: 'u1', onFocusHandled: onSosHandled });
+    rerender(banner);
     expect(slot.model.view).toEqual({ kind: 'friend', id: 'u1' });
+    expect(onSosHandled).toHaveBeenCalledTimes(1);
     act(() => slot.onAct({ do: 'view', view: { kind: 'rest' } }));
-    rerender(docked({ activeSosList: calls, focusSosUserId: 'u1', sosArrival: 1 }));
+    rerender(docked({ activeSosList: [...calls], focusSosUserId: 'u1', onFocusHandled: onSosHandled }));
     expect(slot.model.view).toEqual({ kind: 'rest' });
-    rerender(docked({ activeSosList: calls, focusSosUserId: 'u1', sosArrival: 2 }));
+    // The page takes the name out of its address, so the next tap on the banner is a new arrival.
+    rerender(docked({ activeSosList: calls, onFocusHandled: onSosHandled }));
+    rerender(banner);
     expect(slot.model.view).toEqual({ kind: 'friend', id: 'u1' });
   });
 
@@ -446,7 +455,21 @@ describe('the map page', () => {
     useFestivalStore.setState({ sets: [night] } as never);
     useLiveLocationStore.setState({ shareIntent: { crewId: 'c1', expiresAt: new Date(Date.now() + 60_000).toISOString(), paused: false, shareBattery: false, background: false } });
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    await show(docked());
+    const onSetMeetingPoint = vi.fn();
+    await show(docked({ onSetMeetingPoint }));
+    act(() => slot.onAct({ do: 'add-crew' }));
+    expect(navigate).toHaveBeenLastCalledWith({ to: '/crew' });
+    act(() => slot.onAct({ do: 'wrap' }));
+    expect(navigate).toHaveBeenLastCalledWith({ to: '/wrap' });
+    act(() => slot.onAct({ do: 'save-map' }));
+    expect(saveMap).toHaveBeenCalledTimes(1);
+    const place = { id: 'main', kind: 'stage', name: 'Main Stage', kindLabel: 'Stage', coord: at(-3, -1) } as const;
+    act(() => slot.onAct({ do: 'meet-here', place }));
+    expect(onSetMeetingPoint).toHaveBeenLastCalledWith(place);
+    act(() => slot.onAct({ do: 'view', view: { kind: 'placing' } }));
+    act(() => slot.onAct({ do: 'use-my-spot' }));
+    fix(0.1, 0.1);
+    expect(onSetMeetingPoint).toHaveBeenLastCalledWith(expect.objectContaining({ coord: at(0.1, 0.1) }));
     act(() => slot.onAct({ do: 'set', setId: 's1' }));
     expect(useUIStore.getState().detailSet).toBe(night);
     act(() => slot.onAct({ do: 'sign-in' }));
@@ -484,13 +507,155 @@ describe('the map page', () => {
     expect(screen.getByText("This festival isn't mapped yet")).toBeInTheDocument();
     expect(screen.getByTestId('dock')).toBeInTheDocument();
     expect(maps).toHaveLength(0);
+    // Nothing loads, so nobody hears that something does.
+    expect(screen.getByTestId('map-announcer')).toBeEmptyDOMElement();
+  });
+
+  it('says that the map loads while it does', async () => {
+    render(docked());
+    expect(screen.getByTestId('map-announcer')).toHaveTextContent('Loading map');
+    await waitFor(() => expect(maps).toHaveLength(1));
+  });
+});
+
+describe('"Use my spot" without a position', () => {
+  const start = async () => {
+    const onSetMeetingPoint = vi.fn();
+    const view = await show(docked({ onSetMeetingPoint }));
+    act(() => slot.onAct({ do: 'view', view: { kind: 'placing' } }));
+    expect(slot.model.card?.main).toEqual({ label: 'Use my spot', act: { do: 'use-my-spot' } });
+    act(() => slot.onAct({ do: 'use-my-spot' }));
+    expect(watchPosition).toHaveBeenCalledTimes(1);
+    expect(onSetMeetingPoint).not.toHaveBeenCalled();
+    return { ...view, onSetMeetingPoint };
+  };
+
+  it('asks for it, says so, and opens the form with the first one, once', async () => {
+    const { onSetMeetingPoint } = await start();
+    expect(slot.model.card?.main).toEqual({ label: 'Finding you…', act: null });
+    fix(0.1, 0.1);
+    expect(onSetMeetingPoint).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ coord: at(0.1, 0.1), name: 'this spot' }));
+    fix(0.2, 0.1);
+    expect(onSetMeetingPoint).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens no form once the person went on to something else', async () => {
+    const { onSetMeetingPoint } = await start();
+    act(() => slot.onAct({ do: 'view', view: { kind: 'rest' } }));
+    fix(0.1, 0.1);
+    act(() => slot.onAct({ do: 'view', view: { kind: 'placing' } }));
+    fix(0.2, 0.1);
+    expect(onSetMeetingPoint).not.toHaveBeenCalled();
+  });
+
+  it('says that the location is off, with the way to turn it on, and still takes a tap on the map', async () => {
+    const { onSetMeetingPoint } = await start();
+    act(() => watchPosition.mock.lastCall![1]({ code: 1 }));
+    expect(slot.model.card).toMatchObject({
+      rows: [{ title: 'Location is off for Festie' }], main: { label: 'Open Settings', act: { do: 'open-settings' } },
+    });
+    act(() => slot.onAct(slot.model.card!.main!.act!));
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('Location is off'), 'info', 6000);
+    tapMap();
+    expect(onSetMeetingPoint).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the position over time', () => {
+  const precise = () => watchPosition.mock.lastCall![2].enableHighAccuracy;
+
+  it('does not start by itself once the festival is over, and the map offers no locate button', async () => {
+    allow('granted');
+    const past = { ...FESTIVAL, startDate: '2020-01-01', endDate: '2020-01-02' };
+    useFestivalStore.setState({ currentFestival: past, days: [{ date: '2020-01-01' }, { date: '2020-01-02' }] } as never);
+    await show(docked({ festival: past }));
+    expect(watchPosition).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Where am I?' })).toBeNull();
+  });
+
+  it('is precise for half a minute after "Where am I?", and for as long as the guide is on', async () => {
+    await show(docked());
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    fireEvent.click(screen.getByRole('button', { name: 'Where am I?' }));
+    fix(0, 0.5);
+    expect(precise()).toBe(true);
+    act(() => void vi.advanceTimersByTime(30_000));
+    expect(precise()).toBe(false);
+    act(() => slot.onAct({ do: 'guide', target: { id: 'place:stage:main', label: 'Main Stage', coord: at(-3, -1) } }));
+    expect(precise()).toBe(true);
+    act(() => guide!.onEnd());
+    expect(precise()).toBe(false);
+  });
+
+  it('is asked for again when the last one is two minutes old, because a browser can stay silent', async () => {
+    await show(docked());
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    fireEvent.click(screen.getByRole('button', { name: 'Where am I?' }));
+    fix(0, 0.5);
+    act(() => void vi.advanceTimersByTime(90_000));
+    const before = watchPosition.mock.calls.length;
+    act(() => void vi.advanceTimersByTime(90_000));
+    expect(watchPosition.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it('far away has no locate button, because the map there is empty', async () => {
+    allow('granted');
+    await show(docked());
+    await waitFor(() => expect(watchPosition).toHaveBeenCalled());
+    fix(0, 0.5);
+    expect(screen.getByRole('button', { name: 'Show my location' })).toBeInTheDocument();
+    fix(1000, 0);
+    expect(screen.queryByRole('button', { name: 'Show my location' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Where am I?' })).toBeNull();
+  });
+});
+
+describe('small things on the map', () => {
+  it('hides the credit under the list of a phone', async () => {
+    vi.stubGlobal('innerWidth', SCREEN.w);
+    vi.stubGlobal('innerHeight', SCREEN.h);
+    const { container } = await show(docked());
+    expect(container.querySelector('.fm-nocredit')).toBeNull();
+    act(() => slot.onAct({ do: 'view', view: { kind: 'list' } }));
+    expect(container.querySelector('.fm-nocredit')).not.toBeNull();
+    act(() => slot.onAct({ do: 'view', view: { kind: 'rest' } }));
+    expect(container.querySelector('.fm-nocredit')).toBeNull();
+  });
+
+  it('answers a tap on an SOS and on a friend with a short buzz, and on a stage with none', async () => {
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vibrate });
+    onTestFinished(() => void Reflect.deleteProperty(navigator, 'vibrate'));
+    await show(docked({ activeSosList: [sosOf(MAYA)] }));
+    fireEvent.click(mark(/^Main Stage/));
+    expect(vibrate).not.toHaveBeenCalled();
+    fireEvent.click(mark(/^SOS from Maya/));
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    fireEvent.click(mark(/^Finn, /));
+    expect(vibrate).toHaveBeenCalledTimes(2);
+  });
+
+  it('puts no note on the way while it guides', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(SCREEN.h);
+    onTestFinished(() => void vi.restoreAllMocks());
+    await show(docked());
+    act(() => map().fire('error', { sourceId: 'base' }));
+    const note = () => screen.queryByText('Streets need signal', { selector: '[aria-hidden]' });
+    expect(note()).toBeInTheDocument();
+    act(() => slot.onAct({ do: 'guide', target: { id: 'place:stage:main', label: 'Main Stage', coord: at(-3, -1) } }));
+    expect(note()).toBeNull();
+    expect(screen.getByTestId('map-announcer')).toHaveTextContent('Streets need signal');
+    act(() => guide!.onEnd());
+    expect(note()).toBeInTheDocument();
   });
 });
 
 describe('the map without a dock', () => {
-  const editor = (props: Partial<FestivalMapProps> = {}) => <FestivalMap authoring festival={FESTIVAL} meetingPoints={[]} {...props} />;
+  const editor = (props: Partial<FestivalMapProps> = {}) => <PlainMap authoring festival={FESTIVAL} meetingPoints={[]} {...props} />;
   const small = (props: Partial<FestivalMapProps> = {}) => (
-    <FestivalMap hasList festival={FESTIVAL} meetingPoints={[TOTEM]} peers={[MAYA]} {...props} />
+    <PlainMap hasList festival={FESTIVAL} meetingPoints={[TOTEM]} peers={[MAYA]} {...props} />
   );
 
   it('gives the editor each tap with its place, also on a mark, and no dock, card or position', async () => {

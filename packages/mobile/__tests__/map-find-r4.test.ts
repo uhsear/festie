@@ -9,7 +9,7 @@ const find = read('components/crew/CrewFindTab.tsx');
 const live = read('components/CrewLiveLocation.tsx');
 const banner = read('components/LiveShareBanner.tsx');
 const compass = read('components/MeetingPointCompass.tsx');
-const compassScreen = read('app/compass.tsx');
+const guide = read('hooks/useGuide.ts');
 const doc = read('lib/mapDocument.ts');
 
 describe('R4 map and find-friend', () => {
@@ -73,12 +73,15 @@ describe('R4 map and find-friend', () => {
   it('shows one live-share strip on the Map and Crew tabs, announced by the crew card only', () => {
     expect(live).toContain('<LiveShareBanner />');
     // The map says it in its header and its dock, so a banner over it would be a second strip.
-    const { status, crew } = buildMapDock(mapDockInput({ share: { expiresAt: new Date(DOCK_NOW + 40 * 60_000).toISOString(), paused: false }, view: { kind: 'crew' } }));
+    const share = { expiresAt: new Date(DOCK_NOW + 40 * 60_000).toISOString(), paused: false };
+    // The share runs on without signal, so the words stay.
+    for (const offline of [false, true]) expect(buildMapDock(mapDockInput({ share, offline })).sharing).toBe('Sharing your spot, 40 min left');
+    const { status, crew } = buildMapDock(mapDockInput({ share, view: { kind: 'crew' } }));
     expect(status).toEqual({ kind: 'sharing', text: 'Sharing your spot, 40 min left' });
     expect(JSON.stringify(crew)).toContain('"do":"stop-sharing"');
     const map = read('app/(tabs)/map.tsx') + read('components/map/FestivalMap.tsx');
     expect(map).not.toContain('<LiveShareBanner');
-    expect(map).toContain('status={model.status}');
+    expect(map).toContain('sharing={model.sharing}');
     expect(banner).toContain('LIVE_SHARE_COPY.lockedOffSub');
     expect(live).toContain('announceForAccessibility(bannerTitle)');
     for (const src of [banner, read('app/(tabs)/map.tsx')]) expect(src).not.toContain('announceForAccessibility');
@@ -96,6 +99,6 @@ describe('R4 map and find-friend', () => {
   it('caps the compass display text and announces a target change', () => {
     expect(compass).toContain("maxFontSizeMultiplier={typeScaleCap('display-lg')}");
     expect(compass).toContain('accessibilityRole="progressbar"');
-    expect(compassScreen).toContain('COMPASS_COPY.pointingTo(c.label)');
+    expect(guide).toContain('say(`Guiding you to ${name}`)');
   });
 });
