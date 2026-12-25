@@ -119,6 +119,20 @@ describe('ClashPrompt', () => {
     }
   });
 
+  it('plans for a higher pick inside a long set, and says so when a long overlap has no plan', () => {
+    const days = [{ id: 'd0', festivalId: 'fest-1', date: '2026-05-01', createdAt: '', updatedAt: '' }];
+    const a = makeSet({ id: 'a', artist: 'Headliner', dayIndex: 0, startTime: '21:00', endTime: '23:00' });
+    const b = makeSet({ id: 'b', artist: 'DJ Snake', dayIndex: 0, startTime: '22:00', endTime: '23:00' });
+    const prompt = (must: string) => (
+      <ClashPrompt nowMs={0} currentSet={a} conflicts={[b]} days={days} timeZone="America/Chicago"
+        getPriority={(id) => (id === must ? 'must' : 'want-to-see')} onClear={vi.fn()} />
+    );
+    const { rerender } = render(prompt('b'));
+    expect(screen.getByText('Stay at Headliner until 10:00 PM, head over, catch the last 1 h of DJ Snake.')).toBeInTheDocument();
+    rerender(prompt('a'));
+    expect(screen.getByText('You cannot see enough of both. Keep one.')).toBeInTheDocument();
+  });
+
   describe('as time passes', () => {
     const days = [{ id: 'd0', festivalId: 'fest-1', date: '2026-05-01', createdAt: '', updatedAt: '' }];
     const a = makeSet({ id: 'a', artist: 'Headliner', dayIndex: 0, startTime: '21:00', endTime: '22:55' });

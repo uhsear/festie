@@ -28,6 +28,7 @@ const CTX: SplitContext = {
   timeZone: 'UTC',
   nowMs: 0,
   stageName: (id) => (id === 'main' ? 'Main Stage' : 'Other Stage'),
+  stageNames: ['Main Stage', 'Other Stage', 'Forest'],
 };
 
 function makeSet(id: string, startTime: string, endTime: string, stageId = 'other'): FestivalSet {
@@ -74,12 +75,21 @@ describe('buildSplitPlan', () => {
     expect(buildSplitPlan(g, CTX)?.sentence).toBe('See all of A, then go to Main Stage for the last 30 min of B.');
   });
 
-  it('has no split when one set contains the other', () => {
+  it('has no split when the kept set contains the other', () => {
     const g = group([makeSet('a', '21:00', '23:00'), makeSet('b', '21:30', '22:30', 'main')], {
-      a: 'maybe',
-      b: 'must',
+      a: 'must',
+      b: 'maybe',
     });
     expect(buildSplitPlan(g, CTX)).toBeNull();
+  });
+
+  it.each([['inside the other', '22:30'], ['to the same end', '23:00']])('leaves for the start of a kept set that plays %s', (_, end) => {
+    const g = group([makeSet('a', '21:00', '23:00'), makeSet('b', '21:30', end, 'main')], { a: 'maybe', b: 'must' });
+    expect(buildSplitPlan(g, CTX)?.sentence).toBe(SPLIT_SENTENCE);
+    // The saved line is found, read and cleared like every other plan.
+    const notes = { a: (planSplit(g, undefined, CTX) as ClashChange).notes[0]!.to! };
+    expect(savedSplitPlan(g, notes, CTX)).toBe(SPLIT_SENTENCE);
+    expect(planClearSplit(g, notes)?.notes[0]!.to).toBe('');
   });
 
   it('has no split when it leaves less than 10 minutes of the set', () => {
@@ -139,8 +149,8 @@ describe('planSplit', () => {
 
   it('refuses when the sets cannot be split', () => {
     const g = group([makeSet('a', '21:00', '23:00'), makeSet('b', '21:30', '22:30', 'main')], {
-      a: 'maybe',
-      b: 'must',
+      a: 'must',
+      b: 'maybe',
     });
     expect(planSplit(g, undefined, CTX)).toEqual({ error: 'These sets cannot be split.' });
   });
@@ -296,6 +306,10 @@ describe('a split plan never lies in the past', () => {
         SPLIT_SENTENCE.replace('9:24 PM', '9:00 PM or so'),
         SPLIT_SENTENCE.replace('of A', 'of A (front left)'),
         'See all of A, then go to Main Stage. Sam is there for the last 5 min of B.',
+        'See the first 24 min of A, then leave at 9:24 PM for B at Main Stage, meet Sam at the bar.',
+        SPLIT_SENTENCE.replace('Main Stage', 'Main Stage with Sam and Alex'),
+        SPLIT_SENTENCE.replace('Main Stage', 'the bar at Main Stage'),
+        'See all of A, then go to Main Stage with Sam for the last 30 min of B.',
       ];
       for (const words of own) {
         const mine = { a: `Bring earplugs\n${SPLIT_PLAN_PREFIX}${words}` };

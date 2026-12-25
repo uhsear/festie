@@ -38,6 +38,8 @@ export interface SplitContext {
   /** The clock: without it the plan could name a leaving time that has passed. */
   nowMs: number;
   stageName: (stageId: string) => string;
+  /** The stage names that a saved line of the app can hold. Any other text there is the person's own words. */
+  stageNames: readonly string[];
 }
 
 /**
@@ -50,12 +52,10 @@ export interface ClashChange {
   message: string;
 }
 
-/** The two picks of a splittable group, earlier first; null when the group cannot split. */
+/** The two picks of a 2-pick group, earlier first, or null. `splitLeaveMs` decides if they have a split. */
 function splitPair(group: ConflictGroup) {
   if (group.picks.length !== 2) return null;
   const [a, b] = group.picks as [ConflictGroup['picks'][number], ConflictGroup['picks'][number]];
-  // A set that contains the other has no split.
-  if (!(a.startMs < b.startMs && a.endMs < b.endMs)) return null;
   return { a, b };
 }
 
@@ -117,16 +117,16 @@ export function findSplitPlanLine(
 }
 
 /**
- * True when `line` is a sentence of `buildSplitPlan` for these two sets, with any time, minutes or stage. A line that
- * the person changed is not.
+ * True when `line` is a sentence of `buildSplitPlan` for these two sets, with any time, any minutes and any of
+ * `stageNames`. A line with other words in it is not.
+ * shortcut: a line with a stage name that the festival no longer has shows as it was saved, until the plan is cleared.
  */
-function isAppSentence(line: string, nameA: string, nameB: string, stageB: string): boolean {
+function isAppSentence(line: string, nameA: string, nameB: string, stageNames: readonly string[]): boolean {
   const [a, b] = [escapeRe(nameA), escapeRe(nameB)];
   const span = String.raw`\d+ (?:h|min)(?: \d+ min)?`;
   // `fmtZonedClock` follows the phone's language: "9:24 PM", "21:24", "9:24 p. m.", "오후 9:24".
   const clock = String.raw`(?:\P{ASCII}+ ?)?\p{Nd}{1,2}[:.]\p{Nd}{2}(?: ?(?:[AaPp]\.? ?[Mm]\.?|\P{ASCII}+\.?))?`;
-  // An old stage may have any name. A full stop and a space start the person's own words, unless the stage has them.
-  const stage = String.raw`(?:${escapeRe(stageB)}|(?:(?!\. ).)+)`;
+  const stage = `(?:${stageNames.map(escapeRe).join('|')})`;
   return new RegExp(
     `^(?:See the first ${span} of ${a}, (?:leave at ${clock} and walk \\d+ min to ${stage} for ${b}|then leave at ${clock} for ${b} at ${stage})` +
       `|See all of ${a}, then (?:walk \\d+ min|go) to ${stage} for the last ${span} of ${b})\\.$`,
@@ -147,7 +147,7 @@ export function savedSplitPlan(
   if (saved === null) return null;
   const [a, b] = group.picks.map((p) => p.set) as [FestivalSet, FestivalSet];
   const names = [artistDisplayName(a, ctx.b2bSeparator), artistDisplayName(b, ctx.b2bSeparator)] as const;
-  if (!isAppSentence(saved, ...names, ctx.stageName(b.stageId))) return saved;
+  if (!isAppSentence(saved, ...names, [ctx.stageName(b.stageId), ...ctx.stageNames])) return saved;
   return buildSplitPlan(group, ctx)?.sentence ?? null;
 }
 

@@ -30,7 +30,7 @@ type Picks = Record<string, Priority>;
 const picksPage = (sets: FestivalSet[], picks: Picks, nowMs: number) => {
   const all = buildFestivalPickConflicts({ sets, myPicks: picks, days, timeZone: TZ, stages });
   return openClashGroups(all, nowMs, { days, timeZone: TZ, stages }).map((group) => {
-    const plan = buildSplitPlan(group, { timeZone: TZ, nowMs, stageName: (id) => id });
+    const plan = buildSplitPlan(group, { timeZone: TZ, nowMs, stageName: (id) => id, stageNames: [] });
     if (!plan) return null;
     return plan.sentence.startsWith('Leave now') ? plan.sentence : plan.leaveAtMs;
   });
@@ -73,10 +73,16 @@ const ROWS: Row[] = [
   // Equal picks: the longer set is seen in full.
   ['equal, the second is longer', SAME, ['21:00', '22:30'], ['21:30', '23:30', 'min6'], '9:24 PM'],
   ['equal, the first is longer', SAME, ['21:00', '22:30'], ['21:30', '22:50', 'min6'], '10:30 PM'],
+  // The later set ends with the first one or inside it: a higher pick is still seen from its start.
+  ['later higher, same end', LATER, ['21:00', '22:30'], ['21:30', '22:30', 'min6'], '9:24 PM'],
+  ['later higher, inside the other', LATER, ['21:00', '23:00'], ['21:30', '22:30', 'min6'], '9:24 PM'],
+  ['later higher, ends one minute later', LATER, ['21:00', '23:00'], ['22:00', '23:01', 'min6'], '9:54 PM'],
+  ['later higher, same end over midnight', LATER, ['23:30', '01:00'], ['00:10', '01:00', 'min6'], '12:04 AM'],
+  ['later higher, inside, 21 min: 9 min of the first', LATER, ['21:00', '23:00'], ['21:30', '22:30', 'min21'], null],
   // Nothing to split.
   ['same start', [...LATER, ...FIRST, ...SAME], ['21:00', '22:00'], ['21:00', '22:30', 'min6'], null],
-  ['same end', [...LATER, ...FIRST, ...SAME], ['21:00', '22:30'], ['21:30', '22:30', 'min6'], null],
-  ['one inside the other', [...LATER, ...FIRST, ...SAME], ['21:00', '23:00'], ['21:30', '22:30', 'min6'], null],
+  ['same end', [...FIRST, ...SAME], ['21:00', '22:30'], ['21:30', '22:30', 'min6'], null],
+  ['one inside the other', [...FIRST, ...SAME], ['21:00', '23:00'], ['21:30', '22:30', 'min6'], null],
 ];
 const CASES = ROWS.flatMap(([name, pairs, a, b, leave]) =>
   pairs.map(([pa, pb]) => ({ name: `${name}, ${pa} and ${pb}`, sets: [act('a', ...a), act('b', ...b)], picks: { a: pa, b: pb } as Picks, leave })),

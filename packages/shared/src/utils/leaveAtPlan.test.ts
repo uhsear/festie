@@ -74,6 +74,12 @@ describe('buildLeaveAtPlan', () => {
     expect(r).toEqual({ kind: 'hard', overlapMin: 60 });
   });
 
+  it('leaves for the start of the higher pick when both end together', () => {
+    const b = set({ id: 'b', stageId: 'sb', startTime: '22:00', endTime: '23:00' });
+    expect(buildLeaveAtPlan({ a: set({ id: 'a', endTime: '23:00' }), b, days, timeZone: CHI, nowMs: BEFORE, stages, priorityA: 'want-to-see', priorityB: 'must' }))
+      .toMatchObject({ kind: 'plan', leaveAtLabel: '9:53 PM', walkMin: 7, catchMin: 60 });
+  });
+
   it('returns null for back-to-back sets, other days, or unresolvable times', () => {
     const a = set({ id: 'a' });
     expect(buildLeaveAtPlan({ a, b: set({ id: 'b', startTime: '22:00', endTime: '23:00' }), days, timeZone: CHI, nowMs: BEFORE })).toBeNull();
@@ -117,6 +123,12 @@ describe('leave-at copy', () => {
     expect(leaveAtCopy(o)).toBe('Stay at A until 10:14 PM, walk about 6 min, catch the last 40 min of B.');
     expect(leaveAtCopy({ ...o, walk: 'now' })).toContain('head over');
     expect(leaveAtHardCopy(20).toLowerCase()).not.toContain('conflict');
+    expect(leaveAtHardCopy(60).toLowerCase()).not.toContain('conflict');
+  });
+
+  it('blames a short overlap only when the overlap is under an hour', () => {
+    expect(leaveAtHardCopy(59)).toBe('Only 59 min of overlap leaves too little for both after the walk. Keep one.');
+    for (const min of [60, 120]) expect(leaveAtHardCopy(min)).toBe('You cannot see enough of both. Keep one.');
   });
 });
 

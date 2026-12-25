@@ -73,11 +73,11 @@ interface Span {
 /**
  * The one rule for when to leave the first of two clashing picks, for Picks and for the set page. The pick you keep
  * (`pickToKeep`) is seen in full. Keep the second: leave in time to walk there for its start. Keep the first: leave
- * when it ends. Null when both start or end together or one contains the other, or when fewer than MIN_SET_MIN
- * minutes are left of the set you split.
+ * when it ends. Null when both start together, or when fewer than MIN_SET_MIN minutes are left of the set you split:
+ * so there is also no plan when the kept first set ends with the second one or after it.
  */
 export function splitLeaveMs(first: Span, second: Span, keepSecond: boolean, walkMin: number): number | null {
-  if (!(first.startMs < second.startMs && first.endMs < second.endMs)) return null;
+  if (first.startMs >= second.startMs) return null;
   const walkMs = walkMin * 60000;
   const leaveAtMs = keepSecond ? second.startMs - walkMs : first.endMs;
   const splitMs = keepSecond ? leaveAtMs - first.startMs : second.endMs - leaveAtMs - walkMs;
