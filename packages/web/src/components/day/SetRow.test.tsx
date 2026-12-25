@@ -50,11 +50,12 @@ describe('SetRow', () => {
     const papa = setRowWords(makeFestivalSet({ artist: 'Papa', artists: [{ name: 'Papa' }] }));
     const row = () => screen.getByRole('button', { name: /^Papa/ });
     const setup = async () => {
-      const act = { open: vi.fn(), pick: vi.fn(), end: vi.fn() };
+      const act = { open: vi.fn(), pick: vi.fn(), end: vi.fn(), below: vi.fn() };
       render(
         <>
           <SetRow words={words} onOpen={act.open} pick={{ current: null, onPick: act.pick }} />
           <SetRow words={papa} onOpen={act.open} end={<button type="button" onClick={act.end}>Saw it</button>} />
+          <button type="button" onClick={act.below}>Below the list</button>
         </>,
       );
       await userEvent.click(screen.getByRole('button', { name: 'Pick Kilo' }));
@@ -72,6 +73,27 @@ describe('SetRow', () => {
       expect(open).not.toHaveBeenCalled();
       expect(end).not.toHaveBeenCalled();
       press(row(), after + 300);
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores it on a button below the list too', async () => {
+      const { below } = await setup();
+      const before = performance.now();
+      press(screen.getByRole('button', { name: 'Maybe: Kilo' }), before + 1000);
+      const after = performance.now();
+      const button = screen.getByRole('button', { name: 'Below the list' });
+      expect(press(button, before + 299)).toBe(false);
+      expect(below).not.toHaveBeenCalled();
+      press(button, after + 300);
+      expect(below).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts no guard for a key, also after a click that left the pills open', async () => {
+      const { open } = await setup();
+      await userEvent.click(screen.getByRole('group'));
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByRole('group')).not.toBeInTheDocument();
+      press(row(), performance.now());
       expect(open).toHaveBeenCalledTimes(1);
     });
 

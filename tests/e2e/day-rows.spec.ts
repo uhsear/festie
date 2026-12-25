@@ -190,9 +190,10 @@ const TAPS: Record<string, Tap> = {
  * Opens the pills of a row, presses twice at one spot and returns what acted. A slow machine can send the second press
  * after the guard: that run says nothing, so it starts again.
  */
-async function pressTwice(page: Page, story: 'set-rows' | 'time-rows', width: number, sign: string, gapMs: number, tap: Tap, spot: () => Promise<Spot>) {
+async function pressTwice(page: Page, story: 'set-rows' | 'time-rows', width: number, sign: string, gapMs: number, tap: Tap, spot: () => Promise<Spot>, prepare = async () => {}) {
   for (let run = 1; run <= 5; run += 1) {
     await openStory(page, story, width);
+    await prepare();
     await page.getByRole('button', { name: sign }).click();
     await expect(page.getByRole('group')).toHaveCount(1);
     await page.waitForTimeout(SETTLED_MS);
@@ -248,6 +249,29 @@ for (const width of [320, 390]) {
           }
         });
       }
+
+      test('on a pill of the last row do not press what is below the list', async ({ page }) => {
+        const pill = 'Maybe: Papa';
+        for (const gapMs of [60, 120, 250]) {
+          const { acted, at, below } = await pressTwice(page, 'set-rows', width, 'Pick Papa', gapMs, tap, async () => {
+            const box = (await page.getByRole('button', { name: pill }).boundingBox())!;
+            return [box.x + box.width / 2, box.y + box.height / 2];
+          }, () => page.getByRole('button', { name: /^Papa, \d/ }).evaluate((button) => {
+            // Papa becomes the last row, and a button of the screen follows the list.
+            const row = button.parentElement!;
+            for (let next = row.nextElementSibling; next; next = next.nextElementSibling) (next as HTMLElement).style.display = 'none';
+            const after = document.createElement('button');
+            after.setAttribute('aria-label', 'Below the list');
+            after.style.cssText = 'display:block;width:100%;height:160px';
+            row.parentElement!.after(after);
+          }));
+          expect(below).toBe('Below the list');
+          expect(acted, `after ${gapMs} ms`).toEqual([pill]);
+          await page.waitForTimeout(SETTLED_MS);
+          await tap(page, ...at);
+          await expect.poll(() => page.evaluate(() => window.acted)).toEqual([pill, below]);
+        }
+      });
 
       test('on a time row below open pills open that set alone', async ({ page }) => {
         for (const gapMs of [60, 120, 250]) {

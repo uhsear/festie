@@ -20,7 +20,7 @@ const h = vi.hoisted(() => ({
   views: [] as Record<string, unknown>[],
   pills: undefined as Record<string, unknown> | undefined,
   texts: [] as { words: ReactNode; style: { fontFamily?: string }; cap?: unknown }[],
-  screenReader: false,
+  screenReader: false as boolean | 'unknown',
   fontScale: 1,
   width: 390,
   back: undefined as (() => boolean) | undefined,
@@ -35,7 +35,10 @@ vi.mock('react-native', async () => {
   const { createElement: el } = await import('react');
   const flat = (style: unknown): object => Object.assign({}, ...[style].flat(5).filter(Boolean));
   return {
-    AccessibilityInfo: { setAccessibilityFocus: vi.fn(), isScreenReaderEnabled: () => Promise.resolve(h.screenReader) },
+    AccessibilityInfo: { setAccessibilityFocus: vi.fn(), isScreenReaderEnabled: async () => {
+      if (h.screenReader === 'unknown') throw new Error('no answer');
+      return h.screenReader;
+    } },
     BackHandler: {
       addEventListener: (_: string, fn: () => boolean) => {
         h.back = fn;
@@ -92,8 +95,8 @@ const kilo = makeFestivalSet({ artist: 'Kilo', artists: [{ name: 'Kilo' }], star
 const words = setRowWords(kilo, { stageName: 'Main Stage', locale: 'en-US' });
 
 /** The clock of the guard against a double tap. It outlives a test, so every test starts later. */
-let clock = Date.now();
-const later = (ms: number) => void vi.spyOn(Date, 'now').mockReturnValue((clock += ms));
+let clock = performance.now();
+const later = (ms: number) => void vi.spyOn(performance, 'now').mockReturnValue((clock += ms));
 
 beforeEach(() => {
   Object.assign(h, { open: false, fontScale: 1, width: 390, back: undefined, screenReader: false });
@@ -248,6 +251,14 @@ describe('SetRow', () => {
     const release = () => (h.views.find((v) => v.onTouchEnd)!.onTouchEnd as () => void)();
     const settled = () => new Promise((done) => setTimeout(done));
 
+    it('after the pills opened', () => {
+      openKilo();
+      later(399);
+      expect(takes()).toBe(true);
+      later(1);
+      expect(takes()).toBe(false);
+    });
+
     it('after a pill was tapped', () => {
       openKilo();
       later(400);
@@ -286,6 +297,14 @@ describe('SetRow', () => {
       expect(takes()).toBe(false);
       openKilo();
       tap('Maybe: Kilo');
+      await settled();
+      expect(takes()).toBe(false);
+    });
+
+    it('not when the phone cannot tell if there is a screen reader', async () => {
+      h.screenReader = 'unknown';
+      openKilo();
+      expect(takes()).toBe(true);
       await settled();
       expect(takes()).toBe(false);
     });

@@ -138,6 +138,14 @@ describe('PickMark', () => {
       expect(onPick).toHaveBeenCalledExactlyOnceWith('maybe');
     });
 
+    it('ends with a scroll too', () => {
+      const { onPick, before } = setup();
+      fireEvent(maybe(), stamp(createEvent.pointerDown(maybe()), before + 100));
+      fireEvent.pointerCancel(maybe());
+      fireEvent.click(maybe(), { detail: 1 });
+      expect(onPick).toHaveBeenCalledExactlyOnceWith('maybe');
+    });
+
     it('does not hold up a key press', () => {
       const { onPick, before } = setup();
       press(maybe(), before + 100);

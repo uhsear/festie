@@ -21,27 +21,35 @@ export function PickSign({ priority, word = false }: { priority: Priority; word?
 }
 
 /**
- * The pills open where the sign was, and the rows below move when they close. A press that begins this soon after was
- * aimed at what stood there before (a double click), so it does nothing.
+ * The pills open where the sign was, and all that is below them moves when they close, also what follows the list. A press
+ * that begins this soon after was aimed at what stood there before (a double click), so it does nothing on the whole page.
  */
 const REVEAL_READ_MS = 300;
 
 let movedAt = -Infinity;
 let early = false;
-const beginPress = (e: Pick<PointerEvent, 'timeStamp'>) => {
+const beginPress = (e: PointerEvent) => {
   early = e.timeStamp - movedAt < REVEAL_READ_MS;
 };
-/** True for the rest of an early press, which then moves no focus and reaches nothing. A key press has detail 0. */
-const dropEarlyPress = (e: Pick<MouseEvent, 'type' | 'detail' | 'preventDefault' | 'stopPropagation'>) => {
-  if (!early || e.detail === 0) return false;
+/** A scroll sends no click, so it ends the press here. */
+const cancelPress = () => {
+  early = false;
+};
+/** The rest of an early press moves no focus and reaches nothing. A key press has detail 0. */
+const dropEarlyPress = (e: MouseEvent) => {
+  if (!early || e.detail === 0) return;
   e.preventDefault();
-  e.stopPropagation();
+  e.stopImmediatePropagation();
   if (e.type === 'click') early = false;
-  return true;
 };
 
-/** For the root of a row. While pills are open the whole page has this guard, after that only the rows: nothing else moved. */
-export const rowPressGuard = { onPointerDownCapture: beginPress, onMouseDownCapture: dropEarlyPress, onClickCapture: dropEarlyPress };
+/** It stays after the pills close. The browser adds the same listener only once, so the page has one guard. */
+const guardPage = () => {
+  document.addEventListener('pointerdown', beginPress, true);
+  document.addEventListener('pointercancel', cancelPress, true);
+  document.addEventListener('mousedown', dropEarlyPress, true);
+  document.addEventListener('click', dropEarlyPress, true);
+};
 
 /** The browser clicks again for each repeat of a held Enter: without this it opens, picks and opens again. */
 const ignoreHeldEnter = (e: Pick<KeyboardEvent, 'key' | 'repeat' | 'preventDefault'>) => {
@@ -88,12 +96,12 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
       if (!pressing) onAway(e);
     };
     movedAt = performance.now();
-    const onDown = (e: PointerEvent) => {
+    // First, so an early click does not reach onClick.
+    guardPage();
+    const onDown = () => {
       pressing = true;
-      beginPress(e);
     };
-    const onPress = (e: MouseEvent) => {
-      if (dropEarlyPress(e) || e.type !== 'click') return;
+    const onClick = (e: MouseEvent) => {
       pressing = false;
       byPointer = e.detail > 0;
       onAway(e);
@@ -101,16 +109,14 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
     window.addEventListener('keydown', onKey, true);
     document.addEventListener('focusin', onFocus);
     document.addEventListener('pointerdown', onDown, true);
-    document.addEventListener('mousedown', onPress, true);
-    document.addEventListener('click', onPress, true);
+    document.addEventListener('click', onClick, true);
     return () => {
       // After a key nobody presses the old place again.
       movedAt = byPointer ? performance.now() : -Infinity;
       window.removeEventListener('keydown', onKey, true);
       document.removeEventListener('focusin', onFocus);
       document.removeEventListener('pointerdown', onDown, true);
-      document.removeEventListener('mousedown', onPress, true);
-      document.removeEventListener('click', onPress, true);
+      document.removeEventListener('click', onClick, true);
     };
   }, [open]);
 

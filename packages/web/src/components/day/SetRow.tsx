@@ -6,7 +6,7 @@ import { RowOpenButton } from '../features/ArtistName';
 import Button from '../ui/Button';
 import ClashNote from '../ui/ClashNote';
 import { StageRail } from '../ui/StageName';
-import PickMark, { PickSign, rowPressGuard } from './PickMark';
+import PickMark, { PickSign } from './PickMark';
 
 export interface SetRowProps {
   /** setRowWords() or timeRowWords(). */
@@ -51,7 +51,7 @@ export default function SetRow({
   const rowEnd = hasEnd ? end : pick && <PickMark name={name} {...pick} />;
   const failed = pick?.onPick && pick.sync === 'failed';
   return (
-    <div className={cn('relative flex gap-2', className)} {...rowPressGuard}>
+    <div className={cn('relative flex gap-2', className)}>
       {onOpen && <RowOpenButton label={rowLabel({ spoken, pick: pick?.current, clash, childrenSpoken })} onClick={onOpen} />}
       {time && (
         <div aria-hidden={onOpen ? true : undefined} className="pointer-events-none relative min-w-11 shrink-0 py-2.5 leading-[1.35] tabular-nums">
