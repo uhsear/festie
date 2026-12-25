@@ -39,7 +39,9 @@ export default function CrewGuestState({ tabBodyStyle }: CrewGuestStateProps) {
         },
       }}
     />
-    <GuestLegalFooter />
+    <View style={{ alignItems: 'center' }}>
+      <GuestLegalFooter />
+    </View>
   </View>
   );
 }

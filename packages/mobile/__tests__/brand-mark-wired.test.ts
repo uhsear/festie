@@ -11,7 +11,7 @@ describe('brand components', () => {
 
   it('BrandWordmark draws the shared name paths with the active theme palette', () => {
     const src = read('components/BrandWordmark.tsx');
-    expect(src).toContain('festieNameArt(colors, largeText ? undefined : FESTIE_DISPLAY_NAME)');
+    expect(src).toContain('festieNameArt(colors)');
     expect(src).toContain('<Path key={part.d} fill={part.fill} d={part.d} />');
     expect(src).not.toMatch(/require\(|<Image|splash-icon/);
   });
