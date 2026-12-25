@@ -172,6 +172,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `formatSetTimeRange / spokenSetTimeRange` | `packages/shared/src/utils/scheduleFormat.ts` | The one start to end text of a set, on every row, tile and sheet ("1–2:25 PM"), and the same times for a spoken label ("1:00 PM to 2:25 PM"). | `packages/mobile/components/SetCardMobile.tsx` |
 | `formatClock12 (backend)` | `lib/time-zone.ts` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts` |
 | `scheduleFormat helpers` | `packages/shared/src/utils/scheduleFormat.ts` | Formats countdowns, durations and start-time order for schedule views and images. | `packages/shared/src/utils/myDay.ts` |
+| `formatSpan` | `packages/shared/src/utils/formatSpan.ts` | A length of time from whole minutes ("1 h 20 min"), or short for a narrow tile ("1h 20m"). | None yet; new screens start here. |
 | `meetAtFromWallInput / meetAtToWallInput / meetingTimeDisplay` | `packages/shared/src/utils/meetingTime.ts` | Converts between festival wall time inputs and stored ISO meet-at times. | `packages/web/src/components/crew/MeetingPointsTab.tsx` |
 
 ## Work with festival time zones and days
@@ -312,6 +313,7 @@ Import the shared file by relative path when its own imports are type-only or re
 |---|---|---|---|
 | `Input` | `packages/web/src/components/ui/Input.tsx` | Labelled text input with error/helperText, password toggle, search variant and aria wiring. | `packages/web/src/components/crew/PollsTab.tsx` |
 | `inputBase` | `packages/web/src/lib/styles.ts` | Shared class string for raw input fields when ui/Input, ui/Select or ui/Textarea does not fit. | `packages/web/src/components/crew/CreateCrewDialog.tsx` |
+| `sectionHeading / tableHead / tableCell / tableNumber` | `packages/web/src/lib/styles.ts` | Shared class strings for a small heading above a group and for the head, cells and numbers of a table. | `packages/web/src/components/crew/MeetingPointsTab.tsx` |
 | `Checkbox` | `packages/web/src/components/ui/Checkbox.tsx` | Labelled checkbox: 24px box, 44px target, optional description and trailing content. | `packages/web/src/components/crew/PollsTab.tsx` |
 | `Radio` | `packages/web/src/components/ui/Radio.tsx` | Labelled radio mirroring Checkbox: 24px control, 44px target, aqua focus ring. | `packages/web/src/components/account/ThemeSection.tsx` |
 | `Select` | `packages/web/src/components/ui/Select.tsx` | Native select with the shared field look (border-input, 44px, outline focus). | `packages/web/src/components/admin/AdminAnalytics.tsx` |

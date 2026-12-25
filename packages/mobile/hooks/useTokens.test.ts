@@ -74,7 +74,7 @@ describe('makeStyles — one cached sheet per theme', () => {
 
 describe('typeStyle — Clash Display on native', () => {
   it('maps display roles to the registered ClashDisplay family and never applies negative tracking', () => {
-    for (const role of ['display-xl', 'display-lg', 'heading'] as const) {
+    for (const role of ['display-xl', 'display-lg', 'heading', 'display-sm', 'card-name'] as const) {
       const style = typeStyle(role);
       expect(style.fontFamily).toBe('ClashDisplay-Bold');
       expect(style.letterSpacing).toBeGreaterThanOrEqual(0);
@@ -143,6 +143,8 @@ describe('typeScaleCap — per-role Dynamic Type cap', () => {
   it('caps display and title roles and leaves body roles uncapped', () => {
     expect(typeScaleCap('display-xl')).toBe(1.2);
     expect(typeScaleCap('heading')).toBe(MAX_FONT_SCALE);
+    expect(typeScaleCap('display-sm')).toBe(MAX_FONT_SCALE);
+    expect(typeScaleCap('card-name')).toBe(MAX_FONT_SCALE);
     expect(typeScaleCap('title')).toBe(1.6);
     expect(typeScaleCap('body')).toBeUndefined();
     expect(typeScaleCap('caption')).toBeUndefined();
@@ -150,7 +152,7 @@ describe('typeScaleCap — per-role Dynamic Type cap', () => {
   });
 
   it('keeps every cap in (1, 1.6] and never lets a bigger role grow more', () => {
-    const order = ['display-xl', 'display-lg', 'heading', 'title'] as const;
+    const order = ['display-xl', 'display-lg', 'heading', 'display-sm', 'card-name', 'title'] as const;
     const caps = order.map((role) => typeScaleCap(role));
     for (const cap of caps) {
       expect(cap).toBeGreaterThan(1);

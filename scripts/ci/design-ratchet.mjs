@@ -20,6 +20,10 @@ const HEX = /(?<![&\w])#[0-9a-fA-F]{3,8}\b/g;
 // shortcut: comment stripping is regex-based and ignores `//` inside strings that follow whitespace; upgrade to a tokenizer if that ever miscounts.
 const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
 
+// The phone parts that may hold a press area or a filled ground of their own. On the web these are src/components/ui.
+const PHONE_KIT =
+  /^components\/(AppPressable|Button|Checkbox|ChoiceChip|DialogShell|IconButton|Notice|PressableScale|Radio|Row|SegmentedControl|SheetShell|SosControl|Toaster)\.tsx$/;
+
 export const TARGETS = {
   web: {
     dir: 'packages/web',
@@ -28,9 +32,43 @@ export const TARGETS = {
     skipDirs: ['node_modules', 'dist', '__tests__'],
     skipFile: (name) => /\.(test|spec|stories)\.[tj]sx?$/.test(name) || name === 'theme.generated.css',
     roots: ['src'],
+    // The parts themselves draw the button and its fill.
+    exempt: (file, rule) => ['raw-button', 'fill'].includes(rule) && file.startsWith('src/components/ui/'),
     rules: {
       hex: { re: HEX, seed: 'Offender today. DP-28 tokenises it or names a reason to keep it.' },
       rgb: { re: /\brgba?\(/g, seed: 'Offender today. DP-28 tokenises it or names a reason to keep it.' },
+      // The common look: one button, three corners (12, 20, pill), no capitals, one filled button per view, nothing moves at rest.
+      'raw-button': {
+        re: /<button\b/g,
+        codeOnly: true,
+        seed: 'Offender today. A part of src/components/ui replaces it, then the entry is deleted.',
+      },
+      // `=>` is matched first, so an arrow function before className does not end the tag.
+      'button-class': {
+        re: /<Button\b(?:=>|[^>])*?className=(?:"[^"]*|\{[^}]*?)(?:\btext-(?:xs|sm|base|lg|\[)|\bborder|\brounded|!?\bp[xy]-|min-h-)/gs,
+        codeOnly: true,
+        seed: 'Offender today. The size and variant of Button replace the class, then the entry is deleted.',
+      },
+      radius: {
+        re: /\brounded(?:-[trbl]{1,2})?-(?:xs|sm|md|lg|2xl|3xl|\[)/g,
+        codeOnly: true,
+        seed: 'Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted.',
+      },
+      capitals: {
+        re: /\buppercase\b|text-transform:\s*uppercase|tracking-wide/g,
+        codeOnly: true,
+        seed: 'Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted.',
+      },
+      fill: {
+        re: /\bbg-accent-(?:aqua|coral-strong)\b(?!\/)/g,
+        codeOnly: true,
+        seed: 'Offender today. Button, CountBadge or bg-bg-chosen replaces the fill, then the entry is deleted.',
+      },
+      loop: {
+        re: /\binfinite\b|animate-(?:pulse|ping|bounce|spin)\b/g,
+        codeOnly: true,
+        seed: 'Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted.',
+      },
       'text-px': { re: /\btext-\[\d/g, seed: 'Offender today. TK-19 removes it, then the entry is deleted.' },
       duration: { re: /\bduration-(\d|\[)/g, seed: 'Offender today. DP-47 moves it to a motion token, then the entry is deleted.' },
       ease: { re: /\bease-\[ease/g, seed: 'Offender today. DP-47 moves it to a motion token, then the entry is deleted.' },
@@ -71,7 +109,8 @@ export const TARGETS = {
     // every poster's type, which sits on its own artboard.
     exempt: (file, rule) =>
       (['hex', 'rgb'].includes(rule) && (file === 'hooks/useTokens.ts' || file === 'components/ScheduleImagePoster.tsx')) ||
-      (['fontSize', 'fontFamily'].includes(rule) && (file === 'hooks/useTokens.ts' || /Poster\.tsx$/.test(file))),
+      (['fontSize', 'fontFamily'].includes(rule) && (file === 'hooks/useTokens.ts' || /Poster\.tsx$/.test(file))) ||
+      (['raw-press', 'fill'].includes(rule) && PHONE_KIT.test(file)),
     rules: {
       // codeOnly: a colour quoted in a comment is not an offender.
       hex: { re: HEX, codeOnly: true, seed: 'Offender today. DP-29 tokenises it or names a reason to keep it.' },
@@ -91,6 +130,47 @@ export const TARGETS = {
         seed: 'Offender today. DP-47 moves it to a motion token, then the entry is deleted.',
       },
       'animated-true': { re: /\banimated:\s*true/g, seed: 'Offender today. DP-49 honours reduced motion, then the entry is deleted.' },
+      // The common look, the same rules as on the web.
+      'raw-press': {
+        re: /<(?:AppPressable|Pressable|TouchableOpacity)\b/g,
+        codeOnly: true,
+        seed: 'Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted.',
+      },
+      alert: {
+        re: /\bAlert\.alert\(/g,
+        codeOnly: true,
+        seed: 'Offender today. A question on DialogShell replaces the system alert, then the entry is deleted.',
+      },
+      capitals: {
+        re: /textTransform:\s*['"]uppercase['"]/g,
+        codeOnly: true,
+        seed: 'Offender today. A label is 14/600 in sentence case, then the entry is deleted.',
+      },
+      fill: {
+        re: /backgroundColor:\s*[\w.]*accent\.(?:aqua|coralStrong)\b/g,
+        codeOnly: true,
+        seed: 'Offender today. Button, CountBadge or bg.chosen replaces the fill, then the entry is deleted.',
+      },
+      radius: {
+        re: /borderRadius:\s*(?:\d+|[\w.]*radii\.(?:xs|sm|md)\b)/g,
+        codeOnly: true,
+        seed: 'Offender today. radii.default, radii.lg or radii.pill replaces it, then the entry is deleted.',
+      },
+      loop: {
+        re: /withRepeat\(|Animated\.loop\(/g,
+        codeOnly: true,
+        seed: 'Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted.',
+      },
+      title: {
+        re: /typeStyle\('title'/g,
+        codeOnly: true,
+        seed: "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted.",
+      },
+      ionicons: {
+        re: /<Ionicons\b/g,
+        codeOnly: true,
+        seed: 'Offender today. A Festie sign replaces it, then the entry is deleted.',
+      },
     },
   },
 };
@@ -147,8 +227,8 @@ export function check(name, repo = REPO, allowlist = loadAllowlist(name, repo)) 
   const counts = scan(name, repo);
   for (const [key, count] of counts) {
     const max = allowed.get(key);
-    if (max === undefined) problems.push(`${key}: ${count} new offender(s), not in the allowlist. Use a token instead.`);
-    else if (count > max) problems.push(`${key}: ${count} offenders, allowlist max is ${max}. Use a token instead.`);
+    if (max === undefined) problems.push(`${key}: ${count} new offender(s), not in the allowlist. Use a token or a shared part instead.`);
+    else if (count > max) problems.push(`${key}: ${count} offenders, allowlist max is ${max}. Use a token or a shared part instead.`);
   }
   for (const [key, max] of allowed) {
     const count = counts.get(key) ?? 0;

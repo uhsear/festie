@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -23,6 +23,16 @@ const CASES = {
     ['duration', 'src/a.tsx', 'const c = "duration-300";'],
     ['ease', 'src/a.tsx', 'const c = "ease-[ease]";'],
     ['hex', 'src/a.css', '.a { color: #fff; }'],
+    ['raw-button', 'src/a.tsx', 'const e = <button type="button">Go</button>;'],
+    ['button-class', 'src/a.tsx', 'const e = <Button className="min-h-11">Go</Button>;'],
+    ['button-class', 'src/b.tsx', 'const e = <Button onClick={() => go()} className={cn("text-sm", x)}>Go</Button>;'],
+    ['radius', 'src/a.tsx', 'const c = "rounded-t-2xl";'],
+    ['radius', 'src/b.tsx', 'const c = "rounded-[24px]";'],
+    ['capitals', 'src/a.tsx', 'const c = "uppercase";'],
+    ['capitals', 'src/a.css', '.a { text-transform: uppercase; }'],
+    ['fill', 'src/a.tsx', 'const c = "bg-accent-aqua";'],
+    ['loop', 'src/a.css', '.a { animation: x 1s infinite; }'],
+    ['loop', 'src/a.tsx', 'const c = "animate-pulse";'],
   ],
   server: [
     ['hex', 'routes/email-auth.ts', 'const c = "#ff00aa";'],
@@ -42,8 +52,53 @@ const CASES = {
     ['ionicons-size', 'components/A.tsx', 'const e = <Ionicons name="x" size={20} />;'],
     ['duration-ms', 'components/A.tsx', 'withTiming(1, { duration: 200 });'],
     ['animated-true', 'components/A.tsx', 'ref.scrollTo({ y: 0, animated: true });'],
+    ['raw-press', 'components/A.tsx', 'const e = <AppPressable onPress={go} />;'],
+    ['alert', 'components/A.tsx', 'Alert.alert("Leave?");'],
+    ['capitals', 'components/A.tsx', "const s = { textTransform: 'uppercase' };"],
+    ['fill', 'components/A.tsx', 'const s = { backgroundColor: t.colors.accent.coralStrong };'],
+    ['radius', 'components/A.tsx', 'const s = { borderRadius: 16 };'],
+    ['radius', 'components/B.tsx', 'const s = { borderRadius: t.radii.sm };'],
+    ['loop', 'components/A.tsx', 'v.value = withRepeat(x, -1);'],
+    ['title', 'components/A.tsx', "const s = { ...typeStyle('title') };"],
+    ['ionicons', 'components/A.tsx', 'const e = <Ionicons name="x" size={s} />;'],
   ],
 };
+
+test('the kit files may draw their own button, press area and fill, and nothing else', () => {
+  const web = fakeRepo('web', { 'src/components/ui/A.tsx': '<button className="bg-accent-aqua rounded-lg" />' });
+  const mobile = fakeRepo('mobile', {
+    'components/Button.tsx': '<Pressable style={{ backgroundColor: t.colors.accent.aqua, borderRadius: 4 }} />',
+  });
+  try {
+    assert.deepEqual([...scan('web', web).keys()], ['src/components/ui/A.tsx|radius']);
+    assert.deepEqual([...scan('mobile', mobile).keys()], ['components/Button.tsx|radius']);
+  } finally {
+    rmSync(web, { recursive: true, force: true });
+    rmSync(mobile, { recursive: true, force: true });
+  }
+});
+
+test('the corners 12, 20 and pill, a tint and a comment are not offenders', () => {
+  const web = fakeRepo('web', { 'src/a.tsx': '// uppercase\nconst c = "rounded rounded-xl rounded-full bg-accent-aqua/15";' });
+  const mobile = fakeRepo('mobile', {
+    'components/A.tsx': 'const s = { borderRadius: t.radii.default, a: { borderRadius: t.radii.lg }, b: { borderRadius: t.radii.pill } };',
+  });
+  try {
+    assert.equal(scan('web', web).size, 0);
+    assert.equal(scan('mobile', mobile).size, 0);
+  } finally {
+    rmSync(web, { recursive: true, force: true });
+    rmSync(mobile, { recursive: true, force: true });
+  }
+});
+
+// Both ESLint configs exempt the allowlisted files from their colour and type rules. An entry of a count-only rule must not.
+test('ESLint takes its exemptions only from the rules that its selectors cover', () => {
+  for (const [name, covered] of [['web', "['hex', 'rgb', 'text-px']"], ['mobile', "['hex', 'fontSize', 'fontFamily', 'ionicons-size']"]]) {
+    const config = readFileSync(new URL(`../../packages/${name}/eslint.config.js`, import.meta.url), 'utf8');
+    assert.ok(config.includes(`.filter((e) => ${covered}.includes(e.rule))`), name);
+  }
+});
 
 for (const [name, cases] of Object.entries(CASES)) {
   for (const [rule, file, body] of cases) {

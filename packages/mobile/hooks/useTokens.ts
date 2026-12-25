@@ -171,9 +171,6 @@ export function typeStyle(role: TypeRoleName, weight?: number, opts?: { brandFac
     // is the only weight signal.
     style.fontWeight = String(resolvedWeight) as TextStyle['fontWeight'];
   }
-  if ('transform' in r && r.transform) {
-    style.textTransform = r.transform;
-  }
   // Tabular figures (the `numeral` role). RN maps this onto the font's
   // OpenType `tnum` feature, which every bundled Space Grotesk weight ships,
   // so confidence/delivery figures keep column alignment while they tick.
@@ -211,6 +208,8 @@ const TYPE_SCALE_CAPS: Partial<Record<TypeRoleName, number>> = {
   'display-xl': 1.2,
   'display-lg': 1.3,
   heading: 1.4,
+  'display-sm': 1.4,
+  'card-name': 1.4,
   title: 1.6,
 };
 

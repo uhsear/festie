@@ -62,8 +62,12 @@ module.exports = [
   {
     files: ['**/*.{ts,tsx}'],
     ignores: [
-      // No selector here covers rgb(), so an rgb entry must not switch these rules off.
-      ...new Set(entries.filter((e) => e.rule !== 'rgb').map((e) => globEscape(e.file))),
+      // Only an entry of a rule that a selector covers switches these rules off. An rgb, raw-press or radius entry must not.
+      ...new Set(
+        entries
+          .filter((e) => ['hex', 'fontSize', 'fontFamily', 'ionicons-size'].includes(e.rule))
+          .map((e) => globEscape(e.file)),
+      ),
       '**/*.test.{ts,tsx}',
       '__tests__/**',
       // Token source and fixed-artwork posters.
