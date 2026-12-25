@@ -199,6 +199,7 @@ function PicksViewInner() {
   const shiftBelow = useRevealShift(filtersOpen);
   const listRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLDivElement>(null);
+  const nowMs = useNow();
   const {
     groupMode,
     setGroupMode,
@@ -217,7 +218,7 @@ function PicksViewInner() {
     openClashes,
     clashIds,
     rows,
-  } = usePicksPlan({ deferSearch: true, nowMs: useNow() });
+  } = usePicksPlan({ deferSearch: true, nowMs });
   const clashesOver = conflictGroups.length > 0 && openClashes.length === 0;
 
   // The clash chip on the schedule links here with #clashes. Show the clash cards, scroll to them, then drop the hash.
@@ -684,7 +685,7 @@ function PicksViewInner() {
         <MarkedNoSet />
         {/* Wide windows: the clash cards sit beside the plan, or the rows share the width when nothing clashes. */}
         <div className={cn(clashPane && 'lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-6')}>
-        {showClashes && <PickConflicts groups={openClashes} />}
+        {showClashes && <PickConflicts groups={openClashes} nowMs={nowMs} />}
         <div className={cn(!clashPane && 'lg:grid lg:grid-cols-[repeat(auto-fit,minmax(min(100%,30rem),1fr))] lg:gap-x-6')}>
         {rows.length === 0 && (
           <EmptyState

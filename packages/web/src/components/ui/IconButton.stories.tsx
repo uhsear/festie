@@ -11,6 +11,8 @@ const meta = {
       control: 'select',
       options: ['default', 'danger'],
     },
+    on: { control: 'boolean' },
+    floating: { control: 'boolean' },
     disabled: { control: 'boolean' },
     label: { control: 'text' },
   },
@@ -19,86 +21,63 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// -- Default --
-
 export const Default: Story = {
   args: {
-    icon: <X className="w-5 h-5" />,
+    icon: <X />,
     label: 'Close',
-  },
-};
-
-// -- Variants --
-
-export const DefaultVariant: Story = {
-  args: {
-    icon: <Settings className="w-5 h-5" />,
-    label: 'Settings',
-    variant: 'default',
   },
 };
 
 export const Danger: Story = {
   args: {
-    icon: <Trash2 className="w-5 h-5" />,
+    icon: <Trash2 />,
     label: 'Delete',
     variant: 'danger',
   },
 };
 
-// -- States --
+export const Chosen: Story = {
+  args: {
+    icon: <Heart />,
+    label: 'Like',
+    on: true,
+  },
+};
+
+export const Floating: Story = {
+  args: {
+    icon: <Share2 />,
+    label: 'Share',
+    floating: true,
+  },
+};
 
 export const Disabled: Story = {
   args: {
-    icon: <Heart className="w-5 h-5" />,
+    icon: <Heart />,
     label: 'Like',
     disabled: true,
   },
 };
 
-// -- Combined --
+// -- Every state, 320 px wide --
 
-export const AllVariants: Story = {
-  args: {
-    icon: <X className="w-5 h-5" />,
-    label: 'All variants',
-  },
-  render: () => (
-    <div className="flex items-center gap-3">
-      <IconButton icon={<Settings className="w-5 h-5" />} label="Settings" variant="default" />
-      <IconButton icon={<Trash2 className="w-5 h-5" />} label="Delete" variant="danger" />
+function EveryState({ theme }: { theme: 'stage' | 'daylight' }) {
+  return (
+    <div data-theme={theme} className="flex flex-wrap items-center gap-3 bg-bg-primary p-4" style={{ width: 320 }}>
+      <IconButton icon={<Settings />} label="Settings" />
+      <IconButton icon={<Trash2 />} label="Delete" variant="danger" />
+      <IconButton icon={<Heart />} label="Like" on />
+      <IconButton icon={<MoreVertical />} label="More" floating />
+      <IconButton icon={<Heart />} label="Liked, floating" floating on />
+      <IconButton icon={<Heart />} label="Disabled" disabled />
+      <IconButton icon={<Share2 />} label="Floating, disabled" floating disabled />
     </div>
-  ),
-};
+  );
+}
 
-export const AllStates: Story = {
-  args: {
-    icon: <X className="w-5 h-5" />,
-    label: 'All states',
-  },
-  render: () => (
-    <div className="flex items-center gap-3">
-      <IconButton icon={<Heart className="w-5 h-5" />} label="Normal" />
-      <IconButton icon={<Heart className="w-5 h-5" />} label="Disabled" disabled />
-      <IconButton icon={<Trash2 className="w-5 h-5" />} label="Danger" variant="danger" />
-      <IconButton icon={<Trash2 className="w-5 h-5" />} label="Danger disabled" variant="danger" disabled />
-    </div>
-  ),
-};
+const args = { icon: <X />, label: 'All states' };
 
-export const CommonIcons: Story = {
-  args: {
-    icon: <X className="w-5 h-5" />,
-    label: 'Common icons',
-  },
-  render: () => (
-    <div className="flex items-center gap-3">
-      <IconButton icon={<X className="w-5 h-5" />} label="Close" />
-      <IconButton icon={<Trash2 className="w-5 h-5" />} label="Delete" variant="danger" />
-      <IconButton icon={<Settings className="w-5 h-5" />} label="Settings" />
-      <IconButton icon={<Heart className="w-5 h-5" />} label="Like" />
-      <IconButton icon={<Share2 className="w-5 h-5" />} label="Share" />
-      <IconButton icon={<MoreVertical className="w-5 h-5" />} label="More" />
-    </div>
-  ),
-};
+export const AllStatesStage: Story = { args, render: () => <EveryState theme="stage" /> };
+
+export const AllStatesDaylight: Story = { args, render: () => <EveryState theme="daylight" /> };

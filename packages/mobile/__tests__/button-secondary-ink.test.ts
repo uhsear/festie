@@ -12,9 +12,10 @@ describe('Button ink order: primary, secondary, ghost, disabled', () => {
     expect(iconColor('secondary')).toBe('text.primary');
   });
 
-  it('ghost stays on secondary ink', () => {
-    expect(labelColor('labelGhost')).toBe('text.secondary');
-    expect(iconColor('ghost')).toBe('text.secondary');
+  it('quiet and its old name ghost use primary ink on the quiet ground', () => {
+    expect(labelColor('labelGhost')).toBe('text.primary');
+    expect(iconColor('ghost')).toBe('text.primary');
+    expect(iconColor('quiet')).toBe('text.primary');
   });
 
   it('a disabled button of any variant uses disabled ink', () => {

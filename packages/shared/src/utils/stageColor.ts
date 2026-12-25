@@ -20,6 +20,9 @@
 // grounds, so the card's stage rail shows on both. stageColor.test.ts holds these rules.
 export const DEFAULT_STAGE_COLORS = ['#496ea2', '#6265bc', '#788b41', '#9d4d8d'] as const;
 
+/** The names of DEFAULT_STAGE_COLORS, in the same order. */
+export const DEFAULT_STAGE_COLOR_NAMES = ['Blue', 'Indigo', 'Olive', 'Plum'] as const;
+
 /** The colour a new stage starts with, so an organizer is not asked to pick one. Cycles through the palette. */
 export const defaultStageColor = (existingStageCount: number): string =>
   DEFAULT_STAGE_COLORS[existingStageCount % DEFAULT_STAGE_COLORS.length]!;
