@@ -64,11 +64,11 @@ export default function CompareSummary({ columns, freeTogether, together, timeZo
         {columns.map((c) => (
           <li key={c.profileId} className="flex items-center gap-1.5 text-xs text-text-secondary">
             <span
-              className="inline-block h-[10px] w-[10px] rounded-full"
+              className="inline-block h-[10px] w-[10px] shrink-0 rounded-full"
               style={{ background: c.color }}
               aria-hidden="true"
             />
-            {c.isMe ? 'You' : c.name}
+            <span className="min-w-0 [overflow-wrap:anywhere]">{c.isMe ? 'You' : c.name}</span>
           </li>
         ))}
       </ul>

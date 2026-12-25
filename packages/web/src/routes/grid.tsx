@@ -374,7 +374,7 @@ function GridViewInner() {
         }}
         className="timeline-scroll relative overflow-auto h-full [-webkit-overflow-scrolling:touch] overscroll-contain [scroll-snap-type:both_proximity]"
         // shortcut: 40px approximates the two-line sticky stage header; measure it if snapped hours land under it
-        style={{ scrollPaddingLeft: gutterW, scrollPaddingTop: 40 }}
+        style={{ scrollPaddingLeft: `max(${gutterW}px, 2.75rem)`, scrollPaddingTop: 40 }}
         role="region"
         aria-label={COPY.grid.regionLabel}
         data-scroll-sentinel
@@ -432,6 +432,8 @@ function GridViewInner() {
               className={cn(
                 'fixed right-[calc(1rem+var(--nav-rail-w,0px))]',
                 'bottom-[calc(var(--bottom-nav-h,88px)+8px+env(safe-area-inset-bottom,0px))]',
+                // With large text on a phone even the icon does not fit beside the zoom and share pill, so it sits above it.
+                'max-[14.5rem]:bottom-[calc(var(--bottom-nav-h,88px)+8px+env(safe-area-inset-bottom,0px)+3.5rem)]',
                 'lg:bottom-6',
                 'inline-flex items-center gap-1.5',
                 'px-3.5 py-2.5 rounded-full',
@@ -449,8 +451,8 @@ function GridViewInner() {
               onClick={scrollToNow}
             >
               <JumpToNowIcon aria-hidden="true" className="w-4 h-4" />
-              {/* Icon only below 360px: the label would run under the zoom and share pill on the same line. */}
-              <span className="max-[359px]:sr-only">{COPY.jumpToNow.label}</span>
+              {/* Icon only below 360px (in rem, so also with large text): the label would run under the zoom and share pill on the same line. */}
+              <span className="max-[22.49rem]:sr-only">{COPY.jumpToNow.label}</span>
             </button>
           )}
 

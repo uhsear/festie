@@ -475,8 +475,8 @@ function PrefsSubsection({ push }: { push: PushState }) {
                 onChange={(v) => void updatePrefs({ [row.key]: v })}
               />
               {row.key === 'setReminders' ? (
-                <div className="flex items-center justify-between gap-3 py-2">
-                  <label htmlFor="must-see-reminder" className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-3 py-2">
+                  <label htmlFor="must-see-reminder" className="min-w-0 flex-1 basis-32">
                     <span className="block text-sm text-text-primary">{NOTIFICATION_TOPIC_COPY.mustSeeTitle}</span>
                     <span className="block text-xs text-text-muted">{NOTIFICATION_TOPIC_COPY.mustSeeHint}</span>
                   </label>

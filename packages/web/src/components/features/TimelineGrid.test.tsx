@@ -47,6 +47,10 @@ describe('TimelineGrid', () => {
     expect(root.className).not.toContain('min-w-[800px]');
   });
 
+  it.each([[390, 52], [1024, 70]])('widens the time column with large text at %i px, so the hour is not cut', (vpW, px) => {
+    expect(renderGrid(vpW).root.style.gridTemplateColumns).toMatch(new RegExp(`^max\\(${px}px, 2\\.75rem\\) `));
+  });
+
   it('keeps one tab stop and moves focus with arrow keys', () => {
     const { container } = renderGrid(1024);
     const open = (id: string) => container.querySelector<HTMLElement>(`[data-set-id="${id}"] [data-open]`)!;
