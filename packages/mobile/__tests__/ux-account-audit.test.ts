@@ -15,6 +15,12 @@ describe('account email section', () => {
   it('refuses the current address only when no change is pending, because sending it cancels the change', () => {
     expect(read('components/AccountEmailSection.tsx')).toMatch(/current && !user\?\.pendingEmail && .*return ACCOUNT_COPY\.emailSame/);
   });
+
+  it('says how to cancel a pending change, and never says a link was sent for a cancelled one', () => {
+    const src = read('components/AccountEmailSection.tsx');
+    expect(src).toContain('ACCOUNT_COPY.emailPendingCancel');
+    expect(src).toContain('=== current?.toLowerCase() ? ACCOUNT_COPY.emailCancelled : ACCOUNT_COPY.emailSent(clean)');
+  });
 });
 
 describe('error mapping', () => {

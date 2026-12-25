@@ -260,6 +260,8 @@ describe('leaveCrewConfirmMessage', () => {
     const msg = leaveCrewConfirmMessage('Alpha');
     expect(msg).toContain('Your picks and notes stay with you.');
     expect(msg.indexOf('stay with you')).toBeLessThan(msg.indexOf('To rejoin'));
+    // Leaving does not change the crew's code, so the old one still works.
+    expect(msg).toContain('To rejoin you need an invite code.');
   });
 });
 

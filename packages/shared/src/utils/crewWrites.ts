@@ -135,7 +135,7 @@ export function deleteCrewConfirmMessage(crewName: string, memberCount: number):
 
 /** Confirm copy for leaving a crew. */
 export function leaveCrewConfirmMessage(crewName: string): string {
-  return `Leave "${crewName}"? You lose access to its meeting points, polls and expenses. ${crewCopy.keepsPicks} To rejoin you need a new invite code.`;
+  return `Leave "${crewName}"? You lose access to its meeting points, polls and expenses. ${crewCopy.keepsPicks} To rejoin you need an invite code.`;
 }
 
 /** Confirm copy for an owner removing a member. */

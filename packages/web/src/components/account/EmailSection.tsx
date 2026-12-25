@@ -40,7 +40,9 @@ export default function EmailSection() {
       ? await withReauth(() => changeEmail(email), ask)
       : await changeEmail(email, password);
     if (message === null) return;
-    toast(message || 'Check your new address for the verification link.', 'success');
+    // Asking for the current address replaces the pending change, so nothing is left to confirm.
+    const cancelled = !!user.pendingEmail && email.toLowerCase() === user.email?.toLowerCase();
+    toast(cancelled ? ACCOUNT_COPY.emailCancelled : message || 'Check your new address for the verification link.', 'success');
     setShowChange(false);
     await useAuthStore.getState().checkSession();
   };
@@ -53,7 +55,12 @@ export default function EmailSection() {
       ) : (
         <p className="text-sm text-text-muted italic">{ACCOUNT_COPY.emailNotSet}</p>
       )}
-      {user.pendingEmail ? <p className="text-xs text-text-muted">{ACCOUNT_COPY.emailPending(user.pendingEmail)}</p> : null}
+      {user.pendingEmail ? (
+        <div className="text-xs text-text-muted">
+          <p>{ACCOUNT_COPY.emailPending(user.pendingEmail)}</p>
+          {user.email ? <p>{ACCOUNT_COPY.emailPendingCancel}</p> : null}
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {user.email && !user.emailVerified ? (
           <Button variant="secondary" size="sm" isLoading={resending} {...offline(cooldown > 0)} title={cooldown > 0 ? ACCOUNT_COPY.verifyCooldownA11y(cooldown) : undefined} onClick={resend} className="min-h-[44px]" aria-label={ACCOUNT_COPY.verifySendA11y}>
