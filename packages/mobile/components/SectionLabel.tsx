@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Text, type StyleProp, type TextStyle } from 'react-native';
+import { Text, View, type StyleProp, type TextStyle } from 'react-native';
 import { makeStyles, typeStyle } from '../hooks/useTokens';
 
 interface SectionLabelProps {
@@ -11,39 +11,48 @@ interface SectionLabelProps {
   tone?: 'secondary' | 'muted';
   /** Optional style override (e.g. to clear a default margin in a custom row). */
   style?: StyleProp<TextStyle>;
+  /** A quiet button at the right end, for example "See all". */
+  action?: ReactNode;
 }
 
-/**
- * The single mobile section-label convention: an uppercase, caps-tracked caption
- * used to title a group of rows/cards (e.g. "Polls", "Meeting points",
- * "Profile"). Previously every screen re-rolled its own (caption vs label vs
- * micro, muted vs secondary, uppercase or not); this centralizes the look so the
- * chrome reads consistently across screens.
- */
-export default function SectionLabel({ children, tone = 'secondary', style }: SectionLabelProps) {
+/** The one label above a group of rows or cards: a caption in sentence case. */
+export default function SectionLabel({ children, tone = 'secondary', style, action }: SectionLabelProps) {
   const styles = useStyles();
-  return (
-    <Text accessibilityRole="header" style={[styles.label, tone === 'muted' && styles.muted, style]}>
+  const words = (
+    <Text accessibilityRole="header" style={[styles.label, tone === 'muted' && styles.muted, style, action ? styles.beside : null]}>
       {children}
     </Text>
+  );
+  if (!action) return words;
+  return (
+    <View style={styles.row}>
+      {words}
+      {action}
+    </View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
+  // The screens put a gap of 12 to 16 between their blocks. With it, the space above comes to 24 or more.
   label: {
-    ...typeStyle('caption'),
-    // Caps tracking (0.08em × 12px) gives the uppercase label its spaced look.
-    letterSpacing: t.fontSize[12] * t.letterSpacing.caps,
-    textTransform: 'uppercase',
-    color: t.colors.text.secondary,
+    ...typeStyle('caption'),    color: t.colors.text.secondary,
     marginTop: t.spacing[3],
     marginBottom: t.spacing[1],
-    // Android's text-measure slightly under-counts the trailing letter-spacing
-    // on uppercase caps-tracked text, clipping the last glyph. A small right
-    // padding absorbs the measurement rounding without affecting visual layout.
-    paddingRight: t.spacing[1],
   },
   muted: {
     color: t.colors.text.muted,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[3],
+    minHeight: t.minTarget,
+    marginTop: t.spacing[3],
+    marginBottom: t.spacing[1],
+  },
+  beside: {
+    flex: 1,
+    marginTop: 0,
+    marginBottom: 0,
   },
 }));

@@ -77,7 +77,7 @@ export default function DetailReminderPicker({
 
   return (
     <div>
-      <SectionLabel as="h3" id={titleId}>
+      <SectionLabel as="h3" id={titleId} className="mt-3">
         Remind me before it starts
       </SectionLabel>
       <div role="group" aria-labelledby={titleId} className={cn('flex gap-2', problem || reminderIsDefault ? 'mb-2' : 'mb-6')}>
