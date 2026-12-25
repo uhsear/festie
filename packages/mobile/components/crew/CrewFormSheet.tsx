@@ -102,6 +102,8 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
   },
   fields: {
+    // The sheet starts its content right under the title, which can take several lines.
+    paddingTop: t.spacing[2],
     gap: t.spacing[4],
   },
   footer: {
