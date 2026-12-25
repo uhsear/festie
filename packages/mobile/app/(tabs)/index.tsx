@@ -462,7 +462,7 @@ export default function TimelineScreen() {
         ...g.sets.map((set) => ({ kind: 'set' as const, key: set.id, set })),
       ]),
       // On a names-only list the set-times card above already says this. That card goes once any set has a time.
-      ...(entryCards.length > 0 && (festivalHasTimedSets || filteredSets.length > 0)
+      ...(datedCards.length > 0 && (festivalHasTimedSets || filteredSets.length > 0)
         ? [{ kind: 'groupHeader' as const, key: 'group-lineup-tba', label: stages.length === 0 ? COPY.tba.time : COPY.tba.group }]
         : []),
       ...datedCards.map((card) => ({ kind: 'entry' as const, key: card.set.id, entry: card.entry, set: card.set })),
@@ -480,7 +480,6 @@ export default function TimelineScreen() {
       currentFestival?.b2bSeparator,
       getStageColor,
       t.colors.text.muted,
-      entryCards.length,
       datedCards,
       undatedCards,
       festivalHasTimedSets,

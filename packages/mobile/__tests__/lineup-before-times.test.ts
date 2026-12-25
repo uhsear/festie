@@ -70,6 +70,13 @@ describe('an act with no announced day', () => {
     expect(index).toContain('entryCards.filter((card) => !noDays && card.dayTba)');
     expect(index).toMatch(/undatedCards\.length > 0 \? \[\{ kind: 'groupHeader' as const, key: 'group-lineup-day-tba', label: COPY\.tba\.day \}\]/);
   });
+
+  it('is the only heading when every act without a set is undated: the stage and time header needs a dated act', () => {
+    const index = read('app/(tabs)/index.tsx');
+    expect(index).toMatch(
+      /\.\.\.\(datedCards\.length > 0 && \(festivalHasTimedSets \|\| filteredSets\.length > 0\)\s*\? \[\{ kind: 'groupHeader' as const, key: 'group-lineup-tba'/,
+    );
+  });
 });
 
 describe('Lineup screen before set times are out', () => {
