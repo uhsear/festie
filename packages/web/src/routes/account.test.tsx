@@ -297,6 +297,25 @@ describe('AccountPage', () => {
     }
   });
 
+  it('marks the new section when only the address changes, and none for an unknown name', () => {
+    autoIntersect = false;
+    const current = () => screen.getByRole('navigation', { name: 'Account sections' }).querySelector('[aria-current]')?.textContent;
+    window.location.hash = '#help';
+    try {
+      const { rerender } = render(<AccountPage />);
+      expect(current()).toBe('Help and legal');
+      window.location.hash = '#danger';
+      rerender(<AccountPage />);
+      expect(current()).toBe('Danger zone');
+      window.location.hash = '#nonsense';
+      rerender(<AccountPage />);
+      fireEvent.scroll(window);
+      expect(current()).toBe('Account');
+    } finally {
+      window.location.hash = '';
+    }
+  });
+
   it('holds a rail jump in place while sections above it load, until the user scrolls', () => {
     vi.useFakeTimers();
     const scrollIntoView = vi.fn();

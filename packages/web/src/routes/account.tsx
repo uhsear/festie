@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Building2, ChevronDown, Gauge, LogOut, Sparkles, WifiOff } from 'lucide-react';
@@ -334,9 +334,17 @@ type RailSection = { id: string; label: string };
  * section near its end to the top.
  */
 function useActiveSection(ids: string[]) {
-  // A page opened by address (/account#help) starts as a jump to that section.
-  const [active, setActive] = useState<string | null>(() => decodeHash(window.location.hash) || null);
-  const jumped = useRef<{ id: string; userInput: boolean } | null>(active ? { id: active, userInput: false } : null);
+  const [active, setActive] = useState<string | null>(null);
+  const jumped = useRef<{ id: string; userInput: boolean } | null>(null);
+  const markJump = useCallback((id: string) => {
+    jumped.current = { id, userInput: false };
+    setActive(id);
+  }, []);
+  // An address with a section (/account#help) is a jump to it, also when only the hash changes on this page.
+  const hash = useLocation({ select: (l) => l.hash });
+  useEffect(() => {
+    if (hash) markJump(hash);
+  }, [hash, markJump]);
   const key = ids.join('|');
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
@@ -389,10 +397,6 @@ function useActiveSection(ids: string[]) {
       observer.disconnect();
     };
   }, [key]);
-  const markJump = (id: string) => {
-    jumped.current = { id, userInput: false };
-    setActive(id);
-  };
   return [active, markJump] as const;
 }
 
