@@ -51,6 +51,19 @@ export const ZONE_PALETTE = [
   { color: '#ffa53a', label: 'Vendors' },
 ] as const;
 
+const NO_GO_COLOR = ZONE_PALETTE.find((z) => z.label === 'No-go')!.color;
+
+/**
+ * True for a zone people must stay out of: the No-go preset colour in any letter case, or a name that says so.
+ * Pass the stored colour, not the one shaded for Daylight.
+ */
+export function isNoGo(zone: { label: string; color: string }): boolean {
+  return (
+    zone.color.toLowerCase() === NO_GO_COLOR ||
+    /\b(no[\s-]?(go|entry|access)|keep out|danger|restricted|closed|off limits)\b/i.test(zone.label)
+  );
+}
+
 /** A zone ready to render: per-zone fill color, label, polygon rings, label anchor. */
 export interface MapZone {
   id: string;
