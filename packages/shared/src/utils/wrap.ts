@@ -212,7 +212,7 @@ function planFolds(planned: WrapPlannedSet[], days: WrapFestival['days']): WrapF
   return folds.length > 1 || folds[0]?.rows.length ? folds : [];
 }
 
-/** Hours of each day, only when two days or more have times, none rounds to 0 and they add up to the big number. */
+/** Hours of each day, only when two days or more have times, none rounds to 0 and, before rounding, they add up to the big number. */
 function hourFolds(sets: readonly (SetTimes & { dayIndex: number | null })[], days: WrapFestival['days'], total: number): WrapFold[] {
   const timed = byDay(sets.filter((s) => minutesOf(s) > 0), days);
   const hoursOf = (g: { sets: readonly SetTimes[] }) => g.sets.reduce((sum, s) => sum + minutesOf(s), 0) / 60;

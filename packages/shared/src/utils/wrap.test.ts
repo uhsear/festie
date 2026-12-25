@@ -553,6 +553,12 @@ describe('added caught sets (caughtExtra)', () => {
     expect(s).toMatchObject({ planned: 1, hours: 3, stages: 2 });
   });
 
+  it('gives the days of a picked set and an added set their own hours', () => {
+    const festival = { days: [{ dayIndex: 0, date: '2026-04-25', label: 'Saturday' }, { dayIndex: 1, date: '2026-04-26', label: 'Sunday' }] };
+    const cards = buildWrapCards(wrap({ festival: { ...wrap({}).festival, ...festival }, planned: [planned({ setId: 'a', dayIndex: 0, caught: true })], caughtExtra: [extra({ setId: 'x' })] }));
+    expect(cards.find((c) => c.kind === 'summary')!.folds!.map((f) => [f.title, f.note])).toEqual([['Saturday', '1 hour'], ['Sunday', '2 hours']]);
+  });
+
   it('keeps every existing result when called with one argument', () => {
     expect(summarizePlan([planned({ setId: 'a' })])).toMatchObject({ hours: 1, stages: 1 });
   });

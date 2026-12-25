@@ -7,7 +7,7 @@ import { qrPosterLayout } from '@festie/shared/utils/qrPoster';
 import { wrapCardPoster } from '@festie/shared/utils/sharePoster';
 import FestivalLinkPoster from '../components/manage/FestivalLinkPoster';
 import WrapCardPoster from '../components/wrap/WrapCardPoster';
-import { RATING_IONICON } from '../lib/ratingIcon';
+import { RATING_SIGN } from '../lib/ratingIcon';
 import { read } from './read-source';
 
 /**
@@ -22,7 +22,7 @@ vi.mock('react-native', () => ({
     return children;
   },
 }));
-vi.mock('@expo/vector-icons', () => ({ Ionicons: (props: object) => void h.drawn.push(props) }));
+vi.mock('../components/Sign', () => ({ default: (props: object) => void h.drawn.push(props) }));
 vi.mock('react-native-qrcode-svg', () => ({ default: (props: object) => void h.drawn.push(props) }));
 vi.mock('react-native-qrcode-svg/src/genMatrix', () => ({ default: () => [] }));
 vi.mock('../components/ScheduleImagePoster', () => ({
@@ -50,11 +50,11 @@ describe('what the phone draws on top of a share picture', () => {
     renderToStaticMarkup(<WrapCardPoster card={card} festivalName="Coachella" pointScale={pointScale} />);
     const { ratings, width } = wrapCardPoster({ card, festivalName: 'Coachella' });
     const u = (width * pointScale) / 100;
-    expect(ratings.map((r) => RATING_IONICON[r.rating])).toEqual(['happy', 'thumbs-up']);
+    expect(ratings.map((r) => RATING_SIGN[r.rating])).toEqual(['smile', 'thumbs-up']);
     expect(h.drawn).toEqual(
       ratings.flatMap((r) => [
         { position: 'absolute', left: r.x * u, top: r.y * u },
-        { name: RATING_IONICON[r.rating], size: r.s * u, color: r.color },
+        { name: RATING_SIGN[r.rating], size: r.s * u, color: r.color },
       ]),
     );
     expect(h.scales).toEqual([pointScale]);

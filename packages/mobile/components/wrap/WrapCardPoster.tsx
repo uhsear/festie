@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import type { WrapCard } from '@festie/shared/types';
 import { wrapCardPoster } from '@festie/shared/utils/sharePoster';
-import { RATING_IONICON } from '../../lib/ratingIcon';
+import { RATING_SIGN } from '../../lib/ratingIcon';
 import ScheduleImagePoster from '../ScheduleImagePoster';
+import Sign from '../Sign';
 
 interface Props {
   card: WrapCard;
@@ -23,7 +23,7 @@ export default function WrapCardPoster({ card, festivalName, byline, handle, poi
     <ScheduleImagePoster model={model} pointScale={pointScale}>
       {model.ratings.map((r) => (
         <View key={r.y} style={{ position: 'absolute', left: r.x * u, top: r.y * u }}>
-          <Ionicons name={RATING_IONICON[r.rating] ?? 'trophy'} size={r.s * u} color={r.color} />
+          <Sign name={RATING_SIGN[r.rating] ?? 'trophy'} size={r.s * u} color={r.color} />
         </View>
       ))}
     </ScheduleImagePoster>
