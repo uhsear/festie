@@ -12,6 +12,8 @@ const LARGE_TEXT_HEIGHT = 40;
 const useStyles = makeStyles((t) => ({
   wordmark: {
     alignSelf: 'flex-start',
+    // Undoes the clear space inside the drawing, so the F stands on the left edge.
+    marginLeft: -t.spacing[1],
     marginBottom: t.spacing[6],
   },
 }));

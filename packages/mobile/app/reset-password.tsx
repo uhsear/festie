@@ -18,6 +18,7 @@ import AuthDone from '../components/AuthDone';
 import AuthField from '../components/AuthField';
 import AuthNotice from '../components/AuthNotice';
 import BrandWordmark from '../components/BrandWordmark';
+import DisplayWords from '../components/DisplayWords';
 import Button from '../components/Button';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
 import { useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -132,7 +133,7 @@ export default function ResetPasswordScreen() {
       >
         <BrandWordmark />
         <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
-          {AUTH_COPY.newPasswordTitle}
+          <DisplayWords text={AUTH_COPY.newPasswordTitle} fontSize={styles.screenLine.fontSize} />
         </Text>
         <Text style={styles.line} maxFontSizeMultiplier={MAX_FONT_SCALE}>{AUTH_COPY.newPasswordIntro}</Text>
 

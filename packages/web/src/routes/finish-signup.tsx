@@ -190,7 +190,7 @@ function FinishForm({ payload, next, discord }: { payload: ProviderSignupPayload
 
         {expired ? (
           // This sign-up cannot go on, so the way out takes the place of the button.
-          <Link id="finish-expired-link" to="/login" className={buttonClasses({ fullWidth: true })}>
+          <Link id="finish-expired-link" to="/login" className={buttonClasses({ size: 'lg', fullWidth: true, className: 'text-center' })}>
             {AUTH_COPY.backToSignIn}
           </Link>
         ) : (
@@ -201,7 +201,7 @@ function FinishForm({ payload, next, discord }: { payload: ProviderSignupPayload
       </form>
 
       {!expired && (
-        <Link to="/login" className={buttonClasses({ variant: 'quiet', size: 'lg', fullWidth: true, className: 'mt-4' })}>
+        <Link to="/login" className={buttonClasses({ variant: 'quiet', size: 'lg', fullWidth: true, className: 'mt-4 text-center' })}>
           {AUTH_COPY.cancel}
         </Link>
       )}

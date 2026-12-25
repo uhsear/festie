@@ -15,7 +15,8 @@ export default function AuthBrand({ subtitle, heading, line }: { subtitle?: stri
         // The mark is 28px in a target of 44px, so 8px of the space above and below belong to the target.
         className="-mt-2 mb-4 flex min-h-11 w-fit min-w-11 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
       >
-        <BrandWordmark />
+        {/* Undoes the clear space inside the drawing, so the F stands on the left edge. */}
+        <BrandWordmark className="-ml-1" />
       </Link>
       {subtitle ? (
         <h1 className="type-heading text-text-primary text-balance wrap-anywhere">{subtitle}</h1>

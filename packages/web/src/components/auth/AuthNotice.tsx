@@ -10,18 +10,18 @@ interface AuthNoticeProps extends Omit<ComponentProps<'div'>, 'children'> {
   text: string;
 }
 
-/** One sentence on a page before the app: a sign in the colour of the tone, then the words. */
+/** One sentence on a page before the app: a sign in the colour of the tone, then the words. Its spaces stay the same at large text, so the words keep the room. */
 // shortcut: the same card as the Notice of the kit, use that one when it is on main.
 export default function AuthNotice({ sign: Sign, tone, text, className, ...rest }: AuthNoticeProps) {
   return (
     <div
       {...rest}
       className={cn(
-        'flex min-h-[60px] items-start gap-3 rounded border border-border-edge bg-bg-card px-4 py-[19px] text-sm leading-snug text-text-primary wrap-anywhere',
+        'flex min-h-[60px] items-start gap-[12px] rounded border border-border-edge bg-bg-card px-[16px] py-[19px] text-sm leading-snug text-text-primary wrap-anywhere',
         className,
       )}
     >
-      <Sign className={cn('h-5 w-5 shrink-0', SIGN_INK[tone])} aria-hidden="true" />
+      <Sign className={cn('size-[20px] shrink-0', SIGN_INK[tone])} aria-hidden="true" />
       <p className="min-w-0 flex-1 text-pretty">{text}</p>
     </div>
   );

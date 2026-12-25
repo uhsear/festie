@@ -215,7 +215,7 @@ function RegisterPageInner() {
         </Button>
       </form>
 
-      <Link to="/cards" className={buttonClasses({ variant: 'quiet', size: 'lg', fullWidth: true, className: 'mt-4' })}>
+      <Link to="/cards" className={buttonClasses({ variant: 'quiet', size: 'lg', fullWidth: true, className: 'mt-4 text-center' })}>
         {AUTH_COPY.browseAsGuest}
       </Link>
     </AuthLayout>

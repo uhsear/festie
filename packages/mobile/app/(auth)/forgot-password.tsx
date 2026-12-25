@@ -21,6 +21,7 @@ import AuthField from '../../components/AuthField';
 import AuthNotice from '../../components/AuthNotice';
 import Button from '../../components/Button';
 import BrandWordmark from '../../components/BrandWordmark';
+import DisplayWords from '../../components/DisplayWords';
 import GuestLegalFooter from '../../components/GuestLegalFooter';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useAuthStyles } from '../../hooks/useAuthStyles';
@@ -127,7 +128,7 @@ export default function ForgotPasswordScreen() {
       >
         <BrandWordmark />
         <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
-          {AUTH_COPY.resetTitle}
+          <DisplayWords text={AUTH_COPY.resetTitle} fontSize={styles.screenLine.fontSize} />
         </Text>
         <Text style={styles.line} maxFontSizeMultiplier={MAX_FONT_SCALE}>{AUTH_COPY.forgotUsernameHint}</Text>
 

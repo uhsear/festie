@@ -109,7 +109,7 @@ function ResetPasswordPageInner() {
         </Button>
       </form>
 
-      <Link to="/login" className={buttonClasses({ variant: 'quiet', size: 'lg', fullWidth: true, className: 'mt-4' })}>
+      <Link to="/login" className={buttonClasses({ variant: 'quiet', size: 'lg', fullWidth: true, className: 'mt-4 text-center' })}>
         {AUTH_COPY.backToSignIn}
       </Link>
     </AuthLayout>

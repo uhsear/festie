@@ -141,7 +141,7 @@ function LoginPageInner() {
           {AUTH_COPY.forgotPasswordLink}
         </Link>
       </div>
-      <Link to="/cards" className={buttonClasses({ variant: 'quiet', size: 'lg', fullWidth: true })}>
+      <Link to="/cards" className={buttonClasses({ variant: 'quiet', size: 'lg', fullWidth: true, className: 'text-center' })}>
         {AUTH_COPY.browseAsGuest}
       </Link>
     </AuthLayout>

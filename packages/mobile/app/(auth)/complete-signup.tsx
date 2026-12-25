@@ -22,6 +22,7 @@ import DobTermsFields, { type DobTermsHandle } from '../../components/DobTermsFi
 import TextField from '../../components/TextField';
 import Button from '../../components/Button';
 import BrandWordmark from '../../components/BrandWordmark';
+import DisplayWords from '../../components/DisplayWords';
 import InviteCard from '../../components/InviteCard';
 import GuestLegalFooter from '../../components/GuestLegalFooter';
 import { isDiscordSignup, takePendingSignup } from '../../components/ProviderButtons';
@@ -154,7 +155,7 @@ export default function CompleteSignupScreen() {
       >
         <BrandWordmark />
         <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
-          {AUTH_COPY.finishTitle}
+          <DisplayWords text={AUTH_COPY.finishTitle} fontSize={styles.screenLine.fontSize} />
         </Text>
         <Text style={styles.line} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {PROVIDER_COPY.finishBody}

@@ -38,10 +38,9 @@ const useStyles = makeStyles((t) => ({
   // Half the space that one line of the words is higher than the sign.
   factSign: { paddingTop: 2 },
   factText: { ...typeStyle('label', 400), color: t.colors.text.secondary, flex: 1 },
-  bigName: {
-    ...typeStyle('display-xl'),
-    color: t.colors.text.primary,
-  },
+  rowOnPage: { marginBottom: 0 },
+  bigName: { ...typeStyle('display-xl'), color: t.colors.text.primary },
+  longName: { ...typeStyle('display-lg'), color: t.colors.text.primary },
   spot: {
     ...typeStyle('body', 600),
     color: t.colors.text.primary,
@@ -120,7 +119,7 @@ function InviteCardBody({
 
   if (status !== 'ready' || !preview) {
     return (
-      <View style={styles.row} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+      <View style={[styles.row, page && styles.rowOnPage]} accessibilityRole="alert" accessibilityLiveRegion="assertive">
         <Text style={styles.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>{statusMessage}</Text>
         {inviteIsDead(status) ? null : <Button label={AUTH_COPY.tryAgain} variant="quiet" onPress={onRetry} maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.action} />}
       </View>
@@ -130,10 +129,13 @@ function InviteCardBody({
   const { title, stateLine, festivalLine, ownerLine } = describeInvitePreview(preview);
   const full = preview.spotsLeft <= 0;
   if (page) {
+    // A word of more than nine letters does not fit a small phone at 48.
+    const fits = title.split(/\s+/).every((word) => word.length <= 9);
+    const nameStyle = fits ? styles.bigName : styles.longName;
     return (
       <View>
-        <Text style={styles.bigName} accessibilityRole="header" maxFontSizeMultiplier={typeScaleCap('display-xl')}>
-          <DisplayWords text={title} fontSize={styles.bigName.fontSize} />
+        <Text style={nameStyle} accessibilityRole="header" maxFontSizeMultiplier={typeScaleCap(fits ? 'display-xl' : 'display-lg')}>
+          <DisplayWords text={title} fontSize={nameStyle.fontSize} />
         </Text>
         {full ? null : <Text style={styles.spot} maxFontSizeMultiplier={MAX_FONT_SCALE}>{AUTH_COPY.inviteSavedSpot}</Text>}
         <InviteFact sign="users" text={stateLine} />
