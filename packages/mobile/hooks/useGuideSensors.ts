@@ -40,6 +40,8 @@ const TURN_DEG = 15;
 const WALK_M_PER_S = 0.5;
 /** This many fixes show how far the clock of the phone is from the GPS time. So a clock that changes is noticed soon. */
 const CLOCK_FIXES = 5;
+/** Fixes that come closer together than this can be old ones that the phone kept. New ones come a second apart. */
+const KEPT_MS = 500;
 /** An older fix says nothing about the way the user walks now. */
 const COURSE_FRESH_MS = 3_000;
 
@@ -203,7 +205,9 @@ function useLocation(running: boolean, power: GuidePower | null) {
   useEffect(() => {
     if (!watching) return;
     let live = true;
-    let first = true;
+    // Infinity: the first fix can be a kept, old one, so it teaches nothing.
+    let lastStamp = Infinity;
+    let lastArrival = 0;
     let sub: Location.LocationSubscription | null = null;
     failedRef.current = false;
     const take = (pos: Location.LocationObject | null) => {
@@ -225,10 +229,13 @@ function useLocation(running: boolean, power: GuidePower | null) {
       // the guide would say "No GPS". No settings dialog: Android would show it again at every start of the watch.
       { accuracy, timeInterval, distanceInterval: 0, mayShowUserSettingsDialog: false },
       (pos) => {
-        heardAtRef.current = Date.now();
-        // A live fix is new, so an age that all of them have is an error of the clock. The first can be a kept, old one.
-        if (!first) agesRef.current = [...agesRef.current, Date.now() - pos.timestamp].slice(-CLOCK_FIXES);
-        first = false;
+        const now = Date.now();
+        heardAtRef.current = now;
+        // A live fix is new, so an age that all of them have is an error of the clock. Kept fixes come at once, one after
+        // the other, and a position that the phone repeats has the same time again. Neither says anything about the clock.
+        if (pos.timestamp > lastStamp && now - lastArrival >= KEPT_MS) agesRef.current = [...agesRef.current, now - pos.timestamp].slice(-CLOCK_FIXES);
+        lastStamp = pos.timestamp;
+        lastArrival = now;
         take(pos);
       },
       fail,

@@ -616,6 +616,29 @@ describe('position', () => {
       expect(ageOf(guide)).toBe(40_000);
     });
 
+    it.each([['two old fixes', 1_000], ['the same old fix twice', 0]])('does not take %s at the start for new ones', async (_, stepMs) => {
+      const guide = await open();
+      const there = { latitude: HERE.latitude + 50 / 111_195 };
+      await sendFix(there, 40_000);
+      await sendFix(there, 40_000 - stepMs);
+      expect(ageOf(guide)).toBe(40_000 - stepMs);
+      // So the first new one is no jump, although the user walked 50 m meanwhile.
+      await live(1, 0);
+      expect(guide.now.fix?.coord).toEqual(HERE);
+    });
+
+    it('lets a position get old that the phone sends again and again', async () => {
+      const guide = await open();
+      await live(2, 0);
+      const pos = gpsFix();
+      for (let i = 0; i < 30; i++) {
+        await wait(1_000);
+        h.gps.forEach((w) => w.onFix(pos));
+      }
+      await wait(0);
+      expect(ageOf(guide)).toBe(30_000);
+    });
+
     it('keeps what it learned when the watch starts again', async () => {
       const guide = await open();
       await live(3, 95_000);
