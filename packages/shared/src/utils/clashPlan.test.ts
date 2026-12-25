@@ -26,6 +26,7 @@ const STAGES = [
 
 const CTX: SplitContext = {
   timeZone: 'UTC',
+  nowMs: 0,
   stageName: (id) => (id === 'main' ? 'Main Stage' : 'Other Stage'),
 };
 

@@ -1,6 +1,6 @@
 import { useMemo, useState, useCallback } from 'react';
 import { FestivalDay, FestivalSet, Priority, Stage } from '@festie/shared/types';
-import { formatTime, artistDisplayName, festivalStartMinutes, buildLeaveAtPlan, leaveAtLine } from '@festie/shared/utils';
+import { formatTime, artistDisplayName, festivalStartMinutes, buildLeaveAtPlan, leaveAtLine, undecidedClashes } from '@festie/shared/utils';
 import { clashPromptCopy, clashesWith } from '@festie/shared/constants';
 import Button from '../ui/Button';
 import { ClashMark } from '../ui/ClashHatch';
@@ -19,8 +19,8 @@ interface Props {
   days?: FestivalDay[];
   timeZone?: string;
   stages?: ReadonlyArray<Pick<Stage, 'id' | 'latitude' | 'longitude'>>;
-  /** The clock: it keeps the leave-at plan out of the past. */
-  nowMs?: number;
+  /** The clock: it keeps the leave-at plan out of the past, and ends the question when one of the two sets ends. */
+  nowMs: number;
   /**
    * Resolve the user's pick priority for a set. When both sides of a clash are
    * `must`, the prompt escalates to an explicit "you have a conflict" — the
@@ -64,7 +64,11 @@ function overlapStartLabel(a: FestivalSet, b: FestivalSet): string {
  * savePick(...,null). Shows once per pair per session; once resolved or
  * dismissed, one quiet "Clashes with" line carries the signal.
  */
-export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days, timeZone, stages, nowMs, getPriority, onClear, readOnly = false }: Props) {
+export default function ClashPrompt({ currentSet, conflicts: allConflicts, b2bSeparator, days, timeZone, stages, nowMs, getPriority, onClear, readOnly = false }: Props) {
+  const conflicts = useMemo(
+    () => undecidedClashes(currentSet, allConflicts, { days, timeZone, nowMs }),
+    [currentSet, allConflicts, days, timeZone, nowMs],
+  );
   // Session-dismissed pairs (resolve or "keep both"). Seeded from sessionStorage
   // so a closed/reopened panel doesn't re-nag the same clash.
   const [dismissed, setDismissed] = useState<Set<string>>(() => {
