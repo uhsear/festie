@@ -30,6 +30,7 @@ import {
   stageVars,
   webFontFaceCss,
 } from '../lib/design-css';
+import { buttonSize } from '../packages/shared/src/tokens/buttons';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import { fontFamily } from '../packages/shared/src/tokens/typography';
@@ -111,6 +112,7 @@ describe('design-css token parity', () => {
     const rule = (css: string, selector: string) => css.split('\n').find((line) => line.startsWith(`${selector} {`)) ?? '';
     const large = rule(ctaCss, '.ds-cta');
     for (const part of ['min-height: 52px', 'padding: 8px 18px', 'font-size: min(1rem, 20.8px)', 'font-weight: 700']) assert.ok(large.includes(part), part);
+    assert.deepEqual([buttonSize.lg.height, buttonSize.lg.side, buttonSize.lg.text], [52, 18, 16]);
     const quiet = rule(ctaQuietCss, '.ds-cta-quiet');
     for (const part of ['min-height: 44px', 'padding: 6px 16px', 'font-size: 0.875rem', 'font-weight: 600']) assert.ok(quiet.includes(part), part);
     assert.equal(rule(buildLegalCss(), '.button'), large.replace('.ds-cta', '.button'));
