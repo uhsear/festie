@@ -8,6 +8,7 @@ import {
   type PressableProps,
   type StyleProp,
   type TextStyle,
+  type ViewInstance,
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -61,7 +62,7 @@ export interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> 
   maxFontSizeMultiplier?: number;
   style?: StyleProp<ViewStyle>;
   /** To move the focus of a screen reader here. */
-  ref?: Ref<View>;
+  ref?: Ref<ViewInstance>;
 }
 
 /** Large words are 16 px already, so they stop growing at 130 %. */

@@ -1,5 +1,5 @@
 import type { ReactElement, Ref } from 'react';
-import type { PressableProps, StyleProp, View, ViewStyle } from 'react-native';
+import type { PressableProps, StyleProp, ViewInstance, ViewStyle } from 'react-native';
 import { elevation, iconButton } from '@festie/shared/tokens';
 import { makeStyles, useTokens } from '../hooks/useTokens';
 import CountBadge from './CountBadge';
@@ -18,7 +18,7 @@ interface IconButtonProps extends Omit<PressableProps, 'style' | 'children' | 'a
   count?: string | number | null;
   style?: StyleProp<ViewStyle>;
   /** To move the focus of a screen reader here. */
-  ref?: Ref<View>;
+  ref?: Ref<ViewInstance>;
 }
 
 /** Icon-only round button, the twin of the web IconButton. */

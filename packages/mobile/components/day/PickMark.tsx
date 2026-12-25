@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, BackHandler, findNodeHandle, Text, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, findNodeHandle, Text, View, type ViewInstance } from 'react-native';
 import Animated, { FadeInLeft } from 'react-native-reanimated';
 import { PRIORITY_SYMBOLS } from '@festie/shared/constants/config';
 import { duration } from '@festie/shared/tokens';
@@ -79,7 +79,7 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
   const reduceMotion = useReduceMotion();
   const isRepeat = useRepeatPress();
   const [open, setOpen] = useState(false);
-  const focusRef = useRef<View>(null);
+  const focusRef = useRef<ViewInstance>(null);
   const moveFocus = useRef(false);
 
   // The control that was tapped is gone, so the focus of a screen reader goes to the one in its place.
