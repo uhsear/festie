@@ -71,7 +71,7 @@ beforeEach(() => {
 
 describe('useClashResolver', () => {
   it('keep removes the other pick, and undo restores its priority', async () => {
-    const { result } = renderHook(() => useClashResolver());
+    const { result } = renderHook(() => useClashResolver(0));
     let resolution!: Awaited<ReturnType<typeof result.current.keep>>;
     await act(async () => {
       resolution = await result.current.keep(GROUP, 'b');
@@ -94,7 +94,7 @@ describe('useClashResolver', () => {
     });
 
     const keepB = async () => {
-      const { result } = renderHook(() => useClashResolver());
+      const { result } = renderHook(() => useClashResolver(0));
       let resolution!: Awaited<ReturnType<typeof result.current.keep>>;
       await act(async () => {
         resolution = await result.current.keep(GROUP, 'b');
@@ -118,7 +118,7 @@ describe('useClashResolver', () => {
   });
 
   it('split writes the plan line, and undo restores the old note', async () => {
-    const { result } = renderHook(() => useClashResolver());
+    const { result } = renderHook(() => useClashResolver(0));
     expect(result.current.splitPlan(GROUP)?.sentence).toBe(
       'See the first 30 min of A, then leave at 9:30 PM for B at Main Stage.',
     );
@@ -174,7 +174,7 @@ describe('useClashResolver', () => {
         updatedAt: '',
       },
     });
-    const { result } = renderHook(() => useClashResolver());
+    const { result } = renderHook(() => useClashResolver(0));
     expect(result.current.plannedSplit(GROUP)).toBe('Go to B.');
     await act(async () => {
       await result.current.clearSplit(GROUP);
@@ -199,7 +199,7 @@ describe('useClashResolver', () => {
       buildPickConflicts({ sets: FUTURE_SETS, myPicks: PICKS, selectedDay: 0, days: FUTURE, timeZone: 'UTC' })[0]!;
 
     it('removes the clashing pick, picks the other slot, and undoes both', async () => {
-      const { result } = renderHook(() => useClashResolver());
+      const { result } = renderHook(() => useClashResolver(0));
       expect(result.current.catchOption(group())).toMatchObject({ fromSetId: 'a', priority: 'want-to-see' });
       let resolution!: Awaited<ReturnType<typeof result.current.catchInstead>>;
       await act(async () => {
@@ -219,20 +219,20 @@ describe('useClashResolver', () => {
 
     it('throws when there is no option', async () => {
       useFestivalStore.setState({ sets: [FUTURE_SETS[0]!, FUTURE_SETS[1]!] } as never);
-      const { result } = renderHook(() => useClashResolver());
+      const { result } = renderHook(() => useClashResolver(0));
       await expect(result.current.catchInstead(group())).rejects.toThrow(COPY.alsoPlays.gone);
     });
 
     it('reads guest picks when there is no profile', () => {
       useFestivalStore.setState({ currentProfile: null, guestPicks: { f1: PICKS } } as never);
-      const { result } = renderHook(() => useClashResolver());
+      const { result } = renderHook(() => useClashResolver(0));
       expect(result.current.catchOption(group())).not.toBeNull();
     });
   });
 
   it('rejects when the store write fails', async () => {
     removePick.mockRejectedValueOnce(new Error('offline queue full'));
-    const { result } = renderHook(() => useClashResolver());
+    const { result } = renderHook(() => useClashResolver(0));
     await expect(result.current.keep(GROUP, 'b')).rejects.toThrow('offline queue full');
   });
 });

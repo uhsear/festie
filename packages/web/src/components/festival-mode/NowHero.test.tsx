@@ -163,7 +163,7 @@ describe('NowHero before the festival', () => {
   it('shows the start clock and the countdown, once each, when set times exist', () => {
     before(true);
     expect(screen.getByText(/^Starts Fri.*\d/)).toBeInTheDocument();
-    expect(screen.getAllByText(/\bin \d+[hm]/)).toHaveLength(1);
+    expect(screen.getAllByText(/\bin \d+ (h|min)\b/)).toHaveLength(1);
   });
 });
 
