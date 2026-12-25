@@ -345,8 +345,9 @@ type RailSection = { id: string; label: string };
  * section near its end to the top.
  */
 function useActiveSection(ids: string[]) {
-  const [active, setActive] = useState<string | null>(null);
-  const jumped = useRef<{ id: string; userInput: boolean } | null>(null);
+  // A page opened by address (/account#help) starts as a jump to that section.
+  const [active, setActive] = useState<string | null>(() => decodeHash(window.location.hash) || null);
+  const jumped = useRef<{ id: string; userInput: boolean } | null>(active ? { id: active, userInput: false } : null);
   const key = ids.join('|');
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
@@ -356,7 +357,7 @@ function useActiveSection(ids: string[]) {
     const first = document.getElementById(sectionIds[0] ?? '');
     const scroller = first && scrollParent(first);
     const update = () => {
-      if (jumped.current) return setActive(jumped.current.id);
+      if (jumped.current && sectionIds.includes(jumped.current.id)) return setActive(jumped.current.id);
       // The last section is short, so at the page bottom it never reaches the top band; pick it then.
       const { scrollTop, clientHeight, scrollHeight } = scroller ?? document.documentElement;
       const atBottom = scrollHeight > clientHeight && scrollTop + clientHeight >= scrollHeight - 2;
@@ -380,8 +381,11 @@ function useActiveSection(ids: string[]) {
       if (el) observer.observe(el);
     });
     // The jump itself scrolls, and so does content that loads after it. Only a scroll after user input ends the jump.
-    const onInput = () => {
-      if (jumped.current) jumped.current.userInput = true;
+    // The pin moves focus to the section itself, which is not the user's input.
+    const onInput = (e: Event) => {
+      if (!jumped.current) return;
+      if (e.type === 'focusin' && e.target === document.getElementById(jumped.current.id)) return;
+      jumped.current.userInput = true;
     };
     const onScroll = () => {
       if (jumped.current?.userInput) jumped.current = null;
