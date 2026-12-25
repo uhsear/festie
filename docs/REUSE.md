@@ -432,6 +432,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `MapDock / MapHeader` | `packages/mobile/components/map/MapDock.tsx, MapHeader.tsx` | The phone's map dock (tiles, one line, card, crew, list) and its header, drawn from a `buildMapDock` model. The owner keeps the view and handles each `DockAction`. | `packages/mobile/__tests__/map-dock.test.tsx` |
 | `buildMapPageHtml / mapPageScript / readMapPageMessage` | `packages/mobile/lib/mapDocument.ts, webviewBridge.ts` | The phone's document around `mountMap`, one typed call into it, and the check of each message from it. After a change to the page run `node packages/mobile/scripts/vendor-map-page.mjs`. | `packages/mobile/lib/mapPageHost.ts` |
 | `MapDock` | `packages/web/src/components/crew/crew-map/MapDock.tsx` | The dock or side panel of the web map: draws a `buildMapDock` model and hands every tap to `onAct`. Its rows, tiles and handle are in `components/ui/DockParts.tsx`. Load it only with the map. | `packages/web/src/components/crew/crew-map/MapDock.stories.tsx` |
+| `FestivalMap` | `packages/web/src/components/crew/crew-map/FestivalMap.tsx` | The festival map of the web. With `renderDock` it is the whole map page: position, camera, saved map and every tap of the dock. Without it, it is the map of the organizer's editor and of the meeting points. Load it lazily. | `packages/web/src/components/crew/crew-map/FestivalMap.test.tsx` |
 
 ## Add a backend integration test
 
