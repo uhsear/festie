@@ -46,7 +46,7 @@ describe('ActionRow as a bar', () => {
         second={{ label: 'Discard', disabled: true }}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Saving…' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: 'Discard' })).toBeDisabled();
   });
 

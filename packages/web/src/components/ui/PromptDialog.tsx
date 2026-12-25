@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
-import { YesNo } from './ActionRow';
 import Button from './Button';
 import Dialog from './Dialog';
+import { YesNo } from './YesNo';
 import { cn } from '../../lib/utils';
 import { inputBase } from '../../lib/styles';
 

@@ -18,7 +18,8 @@ describe('ConfirmDialog busy', () => {
     render(<ConfirmDialog open onOpenChange={vi.fn()} title="Delete" onConfirm={() => {}} busy />);
     const buttons = screen.getAllByRole('button');
     expect(buttons.map((b) => b.textContent)).toEqual(['Cancel', 'Working…']);
-    buttons.forEach((b) => expect(b).toBeDisabled());
+    expect(buttons[0]).toBeDisabled();
+    expect(buttons[1]).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('closes on Escape when idle', async () => {
