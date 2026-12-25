@@ -23,25 +23,32 @@ export default function LockscreenOverlay({
   width,
   height,
   clock,
+  date,
 }: {
   width: number;
   height: number;
   clock: LockscreenClock;
+  /** The day in the picture, e.g. "Saturday, Nov 7", so the sketch never shows another day. */
+  date: string;
 }) {
   const clockTop = LOCK_CHROME.clockTop * height;
   const clockH = (LOCK_CHROME.clockBottom[clock] - LOCK_CHROME.clockTop) * height;
+  // The big clock is as tall as its space only while "9:41" still fits on one line.
+  const clockSize = Math.min(clockH * 0.82, width * 0.4);
   const button = LOCK_CHROME.button.size * width;
   return (
     <View style={[StyleSheet.absoluteFill, styles.root]} pointerEvents="none">
       <Text
         style={[styles.ink, { top: LOCK_CHROME.date.top * height, fontSize: Math.max(6, 0.018 * height) }]}
         allowFontScaling={false}
+        numberOfLines={1}
       >
-        Friday 6
+        {date}
       </Text>
       <Text
-        style={[styles.ink, styles.clock, { top: clockTop, height: clockH, fontSize: clockH * 0.82, lineHeight: clockH }]}
+        style={[styles.ink, styles.clock, { top: clockTop, height: clockH, fontSize: clockSize, lineHeight: clockH }]}
         allowFontScaling={false}
+        numberOfLines={1}
       >
         9:41
       </Text>

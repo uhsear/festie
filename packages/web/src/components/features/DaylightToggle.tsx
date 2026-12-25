@@ -13,7 +13,6 @@ export default function DaylightToggle() {
       label="Light mode"
       aria-pressed={on}
       data-testid="daylight-toggle"
-      className="rounded-full"
       icon={on ? <Moon className="w-5 h-5" aria-hidden="true" /> : <Sun className="w-5 h-5" aria-hidden="true" />}
       onClick={() => setTheme(on ? 'stage' : 'daylight')}
     />

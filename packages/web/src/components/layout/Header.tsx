@@ -10,7 +10,7 @@ import BrandWordmark from '../brand/BrandWordmark';
 import { cn } from '@/lib/utils';
 import UserMenu from './UserMenu';
 import FestivalModeToggle from '../features/FestivalModeToggle';
-import Button from '../ui/Button';
+import Button, { buttonClasses } from '../ui/Button';
 import DaylightToggle from '../features/DaylightToggle';
 import CountBadge from '../ui/CountBadge';
 import { crewTabName } from './crewTabName';
@@ -154,15 +154,14 @@ export default function Header() {
         {/* Only while the browser offers an install: Firefox and Safari never do, and none does after the install. */}
         {installAvailable && (
           <Button
-            variant="ghost"
-            size="sm"
+            variant="quiet"
             type="button"
             aria-label="Install app for Festie"
             title="Install app for Festie"
             data-testid="install-app-btn"
             className="max-md:hidden"
             icon={
-              <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <path d="M7 10l5 5 5-5" />
                 <path d="M12 15V3" />
@@ -213,12 +212,7 @@ export default function Header() {
           <Link
             to="/login"
             search={{ next: location.pathname === '/p' ? '/p' : location.href }}
-            className={cn(
-              'inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap rounded-full border border-accent-aqua/70 px-3 min-[375px]:px-3.5',
-              'text-sm font-semibold text-text-primary no-underline',
-              'transition-[border-color,scale] duration-(--duration-med) ease-(--ease-out) press-scale hover:border-accent-aqua',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
-            )}
+            className={buttonClasses({ variant: 'secondary', className: 'no-underline whitespace-nowrap' })}
           >
             {COPY.auth.signIn}
           </Link>
