@@ -233,7 +233,7 @@ export function buildOngoingNotificationModel(input: OngoingNotificationModelInp
     return {
       active: true,
       title: 'Nothing else picked',
-      body: mpLine ? `Nothing else picked for now.\n${mpLine}` : 'Nothing else picked for now.',
+      body: mpLine ? `Pick a set in the lineup\n${mpLine}` : 'Pick a set in the lineup',
       focusSet: null,
       meetingPointLabel,
       ...NO_CARD,

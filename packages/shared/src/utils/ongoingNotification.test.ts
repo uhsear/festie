@@ -136,7 +136,7 @@ describe('buildOngoingNotificationModel between sets', () => {
     const m = buildOngoingNotificationModel({ sets, days, now: localMs(20, 45) });
     expect(m.active).toBe(true);
     expect(m.title).toBe('Nothing else picked');
-    expect(m.body).toBe('Nothing else picked for now.');
+    expect(m.body).toBe('Pick a set in the lineup');
   });
 });
 

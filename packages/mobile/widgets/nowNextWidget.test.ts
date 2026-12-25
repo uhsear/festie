@@ -68,6 +68,16 @@ describe('Now & Next layouts', () => {
   beforeEach(() => { vi.useFakeTimers({ now: NOW }); });
   afterEach(() => { vi.useRealTimers(); });
 
+  it('draws the bar in the stage colour and the timer on every surface', () => {
+    const bars = (node: unknown) => parts(node).filter((p) => p.type === 'RoundedRectangle').flatMap((p) => modifier(p, 'foregroundStyle'));
+    const layout = activity(next);
+    const { compactLeading: _lead, minimal: _min, ...open } = layout;
+    for (const [name, node] of Object.entries({ banner: layout.banner, open, small: widget(next, 'systemSmall'), medium: widget(next, 'systemMedium') })) {
+      expect(bars(node).length, name).toBeGreaterThan(0);
+      expect(new Set(bars(node)), name).toEqual(new Set(['tomato']));
+    }
+    expect(words(layout.expandedTrailing)).toEqual(['<timer>']);
+  });
   it('says what the number means, then the set, the stage and the time once', () => {
     expect(words(activity(next).banner)).toEqual(['Next, starts in', '<timer>', 'Mau P', 'Kinetic Field', ', 7:15 PM']);
     expect(words(widget(next, 'systemMedium'))).toEqual(['Next, starts in', '<timer>', 'Mau P', 'Kinetic Field', ', 7:15 PM']);
