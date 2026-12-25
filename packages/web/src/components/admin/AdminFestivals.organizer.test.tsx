@@ -169,7 +169,7 @@ describe('AdminFestivals in organizer mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'save form' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Sam at Venue A saved this festival');
-    expect(alert).toHaveTextContent('Your changes are still in the form. Reload, then make your change again.');
+    expect(alert).toHaveTextContent('Your changes are still in the form. Reload loads the saved festival');
     // The typed values are still in the form.
     expect(screen.getByTestId('form-mode')).toHaveTextContent('name=Typed name');
     const loads = mockGet.mock.calls.filter(([p]) => p === '/manage/festivals/f1').length;

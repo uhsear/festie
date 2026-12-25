@@ -24,10 +24,9 @@ export function parseInviteCode(input: string): string | null {
   return CODE_RE.test(code) ? code : null;
 }
 
-/** "Crew of 6 · 2 spots left", or "Crew of 30 · full". */
+/** "Crew of 6, room for 2 more", or "Crew of 30, full". */
 export function inviteStateLine(memberCount: number, spotsLeft: number): string {
-  if (spotsLeft <= 0) return `Crew of ${memberCount} · full`;
-  return `Crew of ${memberCount} · ${spotsLeft} ${spotsLeft === 1 ? 'spot' : 'spots'} left`;
+  return `Crew of ${memberCount}, ${spotsLeft <= 0 ? 'full' : `room for ${spotsLeft} more`}`;
 }
 
 export function describeInvitePreview(p: InvitePreview): {

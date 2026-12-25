@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 
 import { loadInvitePreview, formatInviteDateRange, inviteCountdown } from '../lib/invite-preview';
+import { avatarInk, getAvatarColor } from '../packages/shared/src/utils/colors';
 
 const CREW = {
   id: 'c1',
@@ -51,6 +52,7 @@ describe('loadInvitePreview', () => {
     assert.deepEqual(result, {
       status: 'ok',
       memberInitials: ['D', 'X'],
+      memberColors: ['DJ Dana', 'x'].map((name) => avatarInk(getAvatarColor(name)).background),
       festivalTimeZone: null,
       preview: {
         crewName: 'Bass Gang',
@@ -128,6 +130,7 @@ describe('loadInvitePreview', () => {
     const result = await loadInvitePreview(makeDeps({ crew: CREW, members }).deps, 'ABC123');
     assert.equal(result.status === 'ok' && result.preview.spotsLeft, 0);
     assert.equal(result.status === 'ok' && result.memberInitials.length, 5, 'faces stop at five');
+    assert.equal(result.status === 'ok' && result.memberColors.length, 5, 'and so do their colours');
   });
 });
 
@@ -151,9 +154,9 @@ describe('formatInviteDateRange', () => {
 describe('inviteCountdown', () => {
   const NY = 'America/New_York';
   const at = (day: string) => new Date(`${day}T15:30:00Z`);
-  it('counts days to the first day with its weekday', () => {
-    assert.equal(inviteCountdown('2026-11-06', '2026-11-08', at('2026-10-28'), NY), 'Fri in 9 days');
-    assert.equal(inviteCountdown('2026-11-06', '2026-11-08', at('2026-11-05'), NY), 'Fri tomorrow');
+  it('counts days to the first day', () => {
+    assert.equal(inviteCountdown('2026-11-06', '2026-11-08', at('2026-10-28'), NY), 'In 9 days');
+    assert.equal(inviteCountdown('2026-11-06', '2026-11-08', at('2026-11-05'), NY), 'Starts tomorrow');
   });
   it('says Happening now from the first day, including a festival already running', () => {
     assert.equal(inviteCountdown('2026-11-06', '2026-11-08', at('2026-11-06'), NY), 'Happening now');
@@ -166,12 +169,12 @@ describe('inviteCountdown', () => {
   });
   it('places now in the festival zone, not in UTC', () => {
     // 03:00 UTC on Nov 6 is 22:00 on Nov 5 in New York: the festival has not started.
-    assert.equal(inviteCountdown('2026-11-06', '2026-11-08', new Date('2026-11-06T03:00:00Z'), NY), 'Fri tomorrow');
+    assert.equal(inviteCountdown('2026-11-06', '2026-11-08', new Date('2026-11-06T03:00:00Z'), NY), 'Starts tomorrow');
     assert.equal(inviteCountdown('2026-11-06', '2026-11-08', new Date('2026-11-06T06:00:00Z'), NY), 'Happening now');
     // One instant, two zones on different days.
     const night = new Date('2026-11-05T03:00:00Z');
-    assert.equal(inviteCountdown('2026-11-06', '2026-11-08', night, NY), 'Fri in 2 days');
-    assert.equal(inviteCountdown('2026-11-06', '2026-11-08', night, 'UTC'), 'Fri tomorrow');
+    assert.equal(inviteCountdown('2026-11-06', '2026-11-08', night, NY), 'In 2 days');
+    assert.equal(inviteCountdown('2026-11-06', '2026-11-08', night, 'UTC'), 'Starts tomorrow');
   });
   it('returns null without usable dates', () => {
     assert.equal(inviteCountdown(null, '2026-11-08'), null);
