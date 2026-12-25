@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, mock } from 'node:test';
 import { NOTIFICATION_TYPE_ROWS } from '../packages/shared/src/utils/notificationSettings.js';
 import { emailColors, emailColorsDark } from '../lib/design-css.js';
-import { MARKETING_EMAIL_TYPES, unsubscribeSecret, unsubscribeToken, verifyUnsubscribeToken, sendEmail, sendPasswordResetEmail, sendVerificationEmail, sendWrapReadyEmail, sendLineupDropEmail, sendCrewReformEmail, sendEmailChangeConfirmEmail, sendEmailChangeNoticeEmail, sendEmailChangedEmail, sendSetTimesOutEmail, sendDaysOutEmail, sendPublishDecisionEmail, verifyEmailUrl } from '../lib/email.js';
+import { MARKETING_EMAIL_TYPES, unsubscribeSecret, unsubscribeToken, verifyUnsubscribeToken, sendEmail, sendPasswordResetEmail, sendVerificationEmail, sendWrapReadyEmail, sendLineupDropEmail, sendCrewReformEmail, sendEmailChangeConfirmEmail, sendEmailChangeNoticeEmail, sendEmailChangedEmail, sendSetTimesOutEmail, sendDaysOutEmail, sendPublishDecisionEmail, sendOrganizationMemberEmail, sendOrganizationStatusEmail, sendPolicyNoticeEmail, verifyEmailUrl } from '../lib/email.js';
+import { buildReportNoticeHtml } from '../lib/moderation-email.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -365,7 +366,7 @@ describe('email: sendVerificationEmail', () => {
     assert.equal(capturedArgs.subject, 'Verify your Festie email');
     assert.ok(capturedArgs.html.includes('bob'), 'HTML should contain username');
     assert.ok(capturedArgs.html.includes('https://festie.us/verify/token456'), 'HTML should contain verify URL');
-    assert.ok(capturedArgs.html.includes('Verify email'), 'HTML should contain button label');
+    assert.ok(capturedArgs.html.includes('>Confirm email</a>'), 'HTML should contain button label');
     assert.ok(capturedArgs.html.includes('24 hours'), 'HTML should mention expiry');
     assert.ok(capturedArgs.text.includes('bob'), 'Plain text should contain username');
     assert.ok(capturedArgs.text.includes('https://festie.us/verify/token456'), 'Plain text should contain verify URL');
@@ -458,7 +459,7 @@ describe('email: layout and copy', () => {
     const { html } = (send.mock.calls as any[])[0].arguments[0];
     assert.doesNotMatch(html, /width="480"/);
     assert.match(html, /max-width:480px/);
-    assert.match(html, /<title>Festie: Verify your email<\/title>/);
+    assert.match(html, /<title>Festie: Confirm your email<\/title>/);
   });
 
   it('the crew re-form fallback link lands on the crew screen', async () => {
@@ -468,7 +469,8 @@ describe('email: layout and copy', () => {
     const msg = (send.mock.calls as any[])[0].arguments[0];
     assert.ok(msg.text.includes('Join the crew: https://festie.test/crew\n'));
     assert.ok(msg.text.includes('Crew is back together. Jump in.'));
-    assert.ok(msg.html.includes('is back together. Jump in.'));
+    assert.match(msg.html, /<h1 [^>]*>Crew is back together<\/h1>/);
+    assert.ok(msg.html.includes('>Jump in.</p>'));
   });
 
   it('a declined publish note reads as one sentence with a single period', async () => {
@@ -631,8 +633,8 @@ describe('email: verification expiry text', () => {
       _client,
     });
     const msg = sent()[0];
-    assert.ok(msg.html.includes('expires in 1 hour.'));
-    assert.ok(msg.text.includes('expires in 1 hour.'));
+    assert.ok(msg.html.includes('works for 1 hour.'));
+    assert.ok(msg.text.includes('works for 1 hour.'));
     assert.ok(!msg.html.includes('24 hours'));
   });
 });
@@ -648,17 +650,17 @@ describe('email: sendEmailChangeNoticeEmail', () => {
     assert.ok(msg.html.includes(NOT_ME));
     assert.ok(msg.html.includes(resetUrl));
     assert.ok(msg.html.includes('That cancels the change and signs out every device.'));
-    assert.ok(msg.text.includes(`open this link to set a new password: ${resetUrl}`));
+    assert.ok(msg.text.includes(`Not you? Set a new password: ${resetUrl}\nThat cancels the change and signs out every device.`));
     assert.ok(!msg.text.includes('button'));
     assert.ok(msg.html.includes('>Someone asked to change the email on your Festie account.&zwnj;&nbsp;'));
-    assert.ok(!msg.html.includes('change your password immediately'));
+    assert.ok(!msg.html.includes('change your password now'));
   });
 
   it('without resetUrl: keeps the old advice and has no button', async () => {
     const { _client, sent } = captureClient();
     await sendEmailChangeNoticeEmail({ to: 'old2@example.com', config: createMockConfig(), log: createMockLog(), _client });
     const msg = sent()[0];
-    assert.ok(msg.html.includes('change your password immediately'));
+    assert.ok(msg.html.includes('change your password now'));
     assert.ok(!msg.html.includes(NOT_ME));
     assert.ok(!msg.html.includes('<a href'));
   });
@@ -673,7 +675,7 @@ describe('email: sendEmailChangedEmail', () => {
     assert.equal(send.mock.callCount(), 2);
     const msg = sent()[0];
     assert.equal(msg.subject, 'Your Festie email was changed');
-    assert.ok(msg.html.includes('Every device was signed out.'));
+    assert.ok(msg.html.includes('Every device is signed out.'));
     assert.ok(msg.html.includes('support@festie.us'));
   });
 });
@@ -708,8 +710,8 @@ describe('email: readable footer and fallback text', () => {
       _client,
     });
     const { html } = sent()[0];
-    assert.ok(html.includes(`color:${emailColors.textMuted};font-size:13px;line-height:1.5;margin:0">`), 'footer');
-    assert.ok(html.includes(`color:${emailColors.textMuted};font-size:13px;line-height:1.5;margin:24px 0 0">`), 'link fallback line');
+    assert.ok(html.includes(`color:${emailColors.textMuted};font-size:14px;line-height:1.5;margin:0">`), 'footer');
+    assert.ok(html.includes(`color:${emailColors.textMuted};font-size:14px;line-height:1.5;margin:24px 0 0">`), 'link fallback line');
     assert.ok(!html.includes('rgba(255,255,255,0.3)'));
     assert.ok(!html.includes('rgba(255,255,255,0.4)'));
   });
@@ -731,14 +733,14 @@ describe('email: sendSetTimesOutEmail', () => {
     assert.equal(ok, true);
     const msg = (send.mock.calls as any[])[0].arguments[0];
     assert.equal(msg.subject, 'EDC <Las Vegas> set times are out');
-    assert.ok(msg.html.includes(`The set times for <strong style="color:${emailColors.text}">EDC &lt;Las Vegas&gt;</strong> are out.`));
+    assert.ok(msg.html.includes(`<strong style="color:${emailColors.text}">EDC &lt;Las Vegas&gt;</strong> has its set times.`));
     assert.ok(msg.html.includes('Pick your sets and spot clashes.'));
     assert.ok(!/weekend/.test(msg.html + msg.text));
     assert.ok(msg.text.includes('Pick your sets and spot clashes.'));
     assert.ok(msg.html.includes('See the schedule'));
     assert.ok(msg.html.includes('https://festie.test/?festival=edc%2027'));
     assert.ok(!msg.html.includes('<b>u</b>'));
-    assert.ok(msg.text.includes('The set times for EDC <Las Vegas> are out.'));
+    assert.ok(msg.text.includes('Set times are out. EDC <Las Vegas> has its set times.'));
   });
 
   it('names the released days in the subject and body, and adds the admin note escaped', async () => {
@@ -757,9 +759,9 @@ describe('email: sendSetTimesOutEmail', () => {
     });
     const msg = (send.mock.calls as any[])[0].arguments[0];
     assert.equal(msg.subject, 'Wasteland: Friday and Saturday set times are out');
-    assert.ok(msg.html.includes(`The Friday and Saturday set times for <strong style="color:${emailColors.text}">Wasteland</strong> are out.`));
+    assert.ok(msg.html.includes(`Friday and Saturday at <strong style="color:${emailColors.text}">Wasteland</strong> have their times.`));
     assert.ok(msg.html.includes('Gates at &lt;noon&gt;.'));
-    assert.ok(msg.text.includes('The Friday and Saturday set times for Wasteland are out.'));
+    assert.ok(msg.text.includes('Friday and Saturday at Wasteland have their times.'));
     assert.ok(msg.text.includes('Gates at <noon>.'));
   });
 });
@@ -780,33 +782,34 @@ describe('email: sendDaysOutEmail', () => {
     assert.equal(ok, true);
     const msg = (send.mock.calls as any[])[0].arguments[0];
     assert.equal(msg.subject, 'Wasteland <2027> days are out');
-    assert.ok(msg.html.includes(`The days for <strong style="color:${emailColors.text}">Wasteland &lt;2027&gt;</strong> are out. See who plays which day. Set times come later.`));
+    assert.ok(msg.html.includes(`See who plays which day at <strong style="color:${emailColors.text}">Wasteland &lt;2027&gt;</strong>. Set times come later.`));
     assert.ok(msg.html.includes('https://festie.test/?festival=wl%2027'));
     assert.ok(!msg.html.includes('<b>u</b>'));
-    assert.ok(msg.text.includes('The days for Wasteland <2027> are out. See who plays which day. Set times come later.'));
+    assert.ok(msg.text.includes('The days are out. See who plays which day at Wasteland <2027>. Set times come later.'));
   });
 });
 
 describe('email: sendLineupDropEmail copy', () => {
   const send = async (hasTimes?: boolean) => {
     const fn = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
-    await sendLineupDropEmail({ to: 'lu@example.com', userId: 'u1', username: 'u', festivalName: 'Fest', festivalId: 'f1', ...(hasTimes === undefined ? {} : { hasTimes }), config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 's', EMAIL_POSTAL_ADDRESS: 'PO Box 1' }), log: createMockLog(), _client: createMockClient(fn) });
+    // Both cases have one subject, so each has its own address: the guard against double mails would drop the second.
+    await sendLineupDropEmail({ to: `lu-${hasTimes}@example.com`, userId: 'u1', username: 'u', festivalName: 'Fest', festivalId: 'f1', ...(hasTimes === undefined ? {} : { hasTimes }), config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 's', EMAIL_POSTAL_ADDRESS: 'PO Box 1' }), log: createMockLog(), _client: createMockClient(fn) });
     return (fn.mock.calls as any[])[0].arguments[0];
   };
 
   it('with no timed set, neither body says picking and both promise a later alert', async () => {
     const msg = await send(false);
-    assert.ok(!/picking/i.test(msg.html + msg.text + msg.subject));
-    assert.ok(msg.html.includes('is out. See who is playing. We&#39;ll tell you when set times are out.') || msg.html.includes("is out. See who is playing. We'll tell you when set times are out."));
-    assert.ok(msg.text.includes("The lineup for Fest is out. See who is playing. We'll tell you when set times are out."));
+    assert.ok(!/\bpick/i.test(msg.html + msg.text + msg.subject));
+    assert.ok(msg.html.includes(`See who plays at <strong style="color:${emailColors.text}">Fest</strong>. We tell you when set times are out.`));
+    assert.ok(msg.text.includes('The lineup is out. See who plays at Fest. We tell you when set times are out.'));
     assert.ok(msg.html.includes('See the lineup'));
   });
 
-  it('with timed sets, keeps today\'s copy', async () => {
+  it('with timed sets, both bodies ask for picks', async () => {
     const msg = await send();
-    assert.ok(msg.html.includes('Start picking your sets.'));
-    assert.ok(msg.text.includes('The lineup for Fest is out. Start picking your sets.'));
-    assert.equal(msg.subject, 'Fest lineup just dropped');
+    assert.ok(msg.html.includes('</strong> has its lineup. Pick your sets.'));
+    assert.ok(msg.text.includes('The lineup is out. Fest has its lineup. Pick your sets.'));
+    assert.equal(msg.subject, 'Fest lineup is out');
   });
 });
 
@@ -873,7 +876,7 @@ describe('email: brand shell', () => {
 
   it('writes sentence-case button labels', async () => {
     const html = (await sendAll()).map((m) => m.html).join(' ');
-    for (const label of ['Reset password', 'Verify email', 'Confirm new email', "This wasn't me"]) assert.ok(html.includes(`>${label}</a>`), label);
+    for (const label of ['Reset password', 'Confirm email', 'Confirm new email', "This wasn't me"]) assert.ok(html.includes(`>${label}</a>`), label);
   });
 
   it('is light inline and turns dark only through the dark-scheme block, which reaches every coloured piece', async () => {
@@ -888,18 +891,19 @@ describe('email: brand shell', () => {
       ]) assert.ok(dark.includes(rule), rule);
       assert.ok(html.includes(`<body class="fg" bgcolor="${emailColors.ground}"`));
       assert.ok(html.includes(`<table role="presentation" class="fc" width="100%" cellpadding="0" cellspacing="0" bgcolor="${emailColors.card}"`));
-      assert.ok(html.includes(`<h1 class="ft" style="margin:0;color:${emailColors.text};font-size:28px`), 'heading');
+      assert.ok(html.includes(`<h1 class="ft" style="margin:0;color:${emailColors.text};font-size:32px`), 'heading');
       assert.ok(html.includes(`<td class="fb" style="`), 'body text');
       assert.ok(html.includes(`<td class="fr" style="`), 'divider');
-      assert.ok(html.includes(`<p class="fm" style="color:${emailColors.textMuted};font-size:13px;line-height:1.5;margin:0">`), 'footer');
+      assert.ok(html.includes(`<p class="fm" style="color:${emailColors.textMuted};font-size:14px;line-height:1.5;margin:0">`), 'footer');
       // With the style block dropped, no dark-scheme text or surface colour is left in the mail.
       const inline = html.replace(/<style>.*<\/style>/, '');
       for (const value of [c.card, c.text, c.textSecondary, c.textMuted]) assert.ok(!inline.includes(value), value);
     }
     const reset = messages[0].html;
-    assert.ok(reset.includes(`<p class="fm" style="color:${emailColors.textMuted};font-size:13px;line-height:1.5;margin:24px 0 0">`), 'fallback line');
+    assert.ok(reset.includes(`<p class="fm" style="color:${emailColors.textMuted};font-size:14px;line-height:1.5;margin:24px 0 0">`), 'fallback line');
     assert.ok(reset.includes(`<p class="fl" style="color:${emailColors.link};`), 'fallback link');
-    assert.ok(reset.includes(`color:${emailColors.accentInk};text-decoration:none;font-size:17px;font-weight:700;padding:15px 34px`), 'button');
+    assert.ok(reset.includes(`color:${emailColors.accentInk};text-decoration:none;font-size:16px;line-height:20px;font-weight:700;padding:16px 34px`), 'button, 52 high');
+    assert.match(reset, /<h1 class="ft" style="[^"]*font-family:'Clash Display','Arial Black','Segoe UI',Roboto,sans-serif">/);
   });
 
   it('ships the hosted header at 1200x264, aqua with a clear foot, under 10 KB, and keeps the one sent mails load', async () => {
@@ -968,7 +972,7 @@ describe('email: copy, accessibility and reply path', () => {
     });
     const { html, text } = sent()[0];
     assert.equal((html.match(/<table\b/g) || []).length, (html.match(/<table role="presentation"/g) || []).length);
-    assert.match(html, /display:none[^>]*>Thanks for creating your Festie account\./);
+    assert.match(html, /display:none[^>]*>Thanks for making a Festie account\./);
     assert.ok(html.includes("If you didn't create this account"));
     assert.ok(!html.includes('signing up') && !text.includes('signing up'));
   });
@@ -989,11 +993,125 @@ describe('email: copy, accessibility and reply path', () => {
     assert.equal(sent().length, 2);
     assert.equal(named.subject, 'EDC: your Wrap is ready');
     assert.ok(named.html.includes('Open your Wrap'));
-    assert.ok(named.html.includes('<strong style="color:#') && named.html.includes('>EDC</strong> wrapped up.'));
-    assert.ok(named.text.includes('Your Wrap is ready: top sets, crew superlatives and your numbers.'));
+    assert.ok(named.html.includes('<strong style="color:#') && named.html.includes('>EDC</strong> is over.'));
+    assert.ok(named.text.includes('Your Wrap is ready. EDC is over. See your top sets, the crew highlights and your numbers.'));
     assert.ok(!/Festival Wrap/.test(named.html + named.text));
     assert.ok(!/wrap-up|recap/i.test(named.html + named.text));
     assert.equal(unnamed.subject, 'Your Wrap is ready');
+  });
+});
+
+describe('email: every mail has the answer as its title', () => {
+  const HI = 'Hey riley,';
+  // Sends all 18 mails with one set of names. `sent()` keeps the order of ANSWERS.
+  const sendAll = async (over: { username?: string; festivalName?: string; crewName?: string; organizationName?: string } = {}) => {
+    const { _client, sent } = captureClient();
+    const { username = 'riley', festivalName = 'Moonlit Orchard Fest 2027', crewName = 'Night Owls', organizationName = 'Demo Grounds' } = over;
+    const config = createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 's', EMAIL_POSTAL_ADDRESS: 'PO Box 1' });
+    // The mails share one address, and two share a subject, so this store never reports a double.
+    const redis = { exists: async () => 0, set: async () => 'OK' };
+    const base = { to: 'answers@example.com', userId: 'u1', username, festivalName, crewName, organizationName, festivalId: 'f1', config, log: createMockLog(), _client, redis };
+    const link = 'https://festie.test/verify-email?token=t';
+    await sendVerificationEmail({ ...base, verifyUrl: link });
+    await sendPasswordResetEmail({ ...base, resetUrl: link });
+    await sendEmailChangeConfirmEmail({ ...base, verifyUrl: link });
+    await sendEmailChangeNoticeEmail({ ...base, resetUrl: link });
+    await sendEmailChangeNoticeEmail(base);
+    await sendEmailChangedEmail(base);
+    await sendLineupDropEmail(base);
+    await sendLineupDropEmail({ ...base, hasTimes: false });
+    await sendDaysOutEmail(base);
+    await sendSetTimesOutEmail({ ...base, dayLabels: ['Saturday', 'Sunday'], note: 'Gates open at 2 PM on both days.' });
+    await sendCrewReformEmail(base);
+    await sendWrapReadyEmail(base);
+    await sendOrganizationMemberEmail({ ...base, role: 'editor' });
+    await sendOrganizationStatusEmail({ ...base, status: 'active' });
+    await sendOrganizationStatusEmail({ ...base, status: 'suspended', reason: 'Payment details missing' });
+    await sendPublishDecisionEmail({ ...base, decision: 'approved' });
+    await sendPublishDecisionEmail({ ...base, decision: 'declined', note: 'Add the second day' });
+    await sendPolicyNoticeEmail({ ...base, subject: 'Changes to the Festie Privacy Policy and Terms', text: 'One.\n\nTwo.' });
+    return sent();
+  };
+  const plain = (html: string) => html.split('<').map((part, i) => (i === 0 ? part : part.slice(part.indexOf('>') + 1))).join('').replaceAll('&#39;', "'").replaceAll('&quot;', '"');
+
+  // Subject, title and the paragraphs that both versions of the mail hold.
+  const F = 'Moonlit Orchard Fest 2027';
+  const ANSWERS: Array<[string, string, string[]]> = [
+    ['Verify your Festie email', 'Confirm your email', [HI, 'Thanks for making a Festie account. This link works for 24 hours.']],
+    ['Reset your Festie password', 'Reset your password', ['Your username is riley.', 'We got a request to reset your password. This link works for 60 minutes.', 'Not you? Ignore this email.']],
+    ['Confirm your new Festie email', 'Confirm your new email', [HI, 'You asked to use this address for Festie. Your sign-in email changes when you confirm. This link works for 24 hours.']],
+    ['Security alert: Festie email change requested', 'Someone asked to change your email', ['Nothing changes until the new address is confirmed.', 'Not you? Set a new password', 'That cancels the change and signs out every device. This link works for 24 hours.']],
+    ['Security alert: Festie email change requested', 'Someone asked to change your email', ['Nothing changes until the new address is confirmed.', 'Not you? Open Festie and change your password now. That cancels the change and signs out every device.']],
+    ['Your Festie email was changed', 'Your email was changed', ['Every device is signed out. Sign in with the new address from now on.', 'Not you? Write to support@festie.us right away.']],
+    [`${F} lineup is out`, 'The lineup is out', [HI, `${F} has its lineup. Pick your sets.`]],
+    [`${F} lineup is out`, 'The lineup is out', [HI, `See who plays at ${F}. We tell you when set times are out.`]],
+    [`${F} days are out`, 'The days are out', [HI, `See who plays which day at ${F}. Set times come later.`]],
+    [`${F}: Saturday and Sunday set times are out`, 'Set times are out', [HI, `Saturday and Sunday at ${F} have their times. Pick your sets and spot clashes.`, 'Gates open at 2 PM on both days.']],
+    [`Night Owls reformed for ${F}`, 'Night Owls is back together', [HI, `Your crew is going to ${F}.`]],
+    [`${F}: your Wrap is ready`, 'Your Wrap is ready', [HI, `${F} is over. See your top sets, the crew highlights and your numbers.`]],
+    ['You were added to Demo Grounds on Festie', 'You are on the team', ['Demo Grounds added you on Festie as an editor.', 'Sign in with this email address, or make an account with it and confirm it. Then open Manage to see the festivals of your team.']],
+    ['Your Festie organization is active again', 'Demo Grounds is active again', ['You can edit its festivals now.']],
+    ['Your Festie organization is paused', 'Festie paused Demo Grounds', ["You can't edit its festivals until it is active again. Live festivals stay visible.", 'Reason: Payment details missing.']],
+    [`${F} is live on Festie`, `${F} is live`, ['People can find it now. Open your festivals to copy the public link.']],
+    [`Festie asked for changes to ${F}`, `${F} needs changes`, ['Note from Festie: Add the second day.', 'Edit your festival, then send it again.']],
+    ['Changes to the Festie Privacy Policy and Terms', 'Policy update', ['One.', 'Two.']],
+  ];
+
+  it('has the approved subject, title and words, the same in HTML and in plain text, and never speaks of its button', async () => {
+    const messages = await sendAll();
+    assert.equal(messages.length, ANSWERS.length);
+    messages.forEach(({ subject, html, text }, i) => {
+      const [wantSubject, title, words] = ANSWERS[i]!;
+      assert.equal(subject, wantSubject);
+      assert.ok(html.includes(`>${title}</h1>`), title);
+      const body = plain(html.slice(html.indexOf('</h1>')));
+      for (const line of words) {
+        assert.ok(body.includes(line), `HTML: ${line}`);
+        assert.ok(text.includes(line), `text: ${line}`);
+      }
+      // The policy notice sends the text that staff wrote, and its subject names it.
+      if (title !== 'Policy update') assert.ok(text.includes(title), `text holds the answer: ${title}`);
+      assert.doesNotMatch(html + text, /button/i);
+      // Every link in the HTML version stands as an address too, for a mail app that shows no links.
+      const button = /<a href="([^"]+)" style="display:inline-block/.exec(html)?.[1];
+      if (button) assert.ok(html.includes(`Or open this link:</p>`) && html.includes(`margin:4px 0 0">${button}</p>`) && text.includes(button), `${title}: address`);
+    });
+  });
+
+  it('greets a person with no name as "there", and leaves no hole in a sentence', async () => {
+    for (const { html, text } of await sendAll({ username: '', festivalName: '', crewName: '' })) {
+      const all = plain(html.slice(html.indexOf('</h1>'))) + text;
+      assert.doesNotMatch(all, /undefined|null|Hey ,|username is|(?:\bat|\bto) \.|\s\./);
+    }
+    const [verify, reset] = await sendAll({ username: '' });
+    assert.ok(verify.text.startsWith('Hey there,\n\nThanks'));
+    assert.ok(reset.text.startsWith('We got a request'));
+  });
+
+  it('escapes a name in the title, in the head and in the body, and lets a long word break', async () => {
+    const evil = '</title><i>x</i>';
+    for (const { html } of await sendAll({ username: evil, festivalName: evil, crewName: evil, organizationName: evil })) {
+      assert.ok(!html.includes('<i>'), 'escaped');
+      assert.equal(html.split('</title>').length, 2);
+      assert.match(html, /max-width:480px;[^"]*word-break:break-word"/);
+    }
+  });
+
+  it('two releases give two subjects, so the guard against double mails keeps both', async () => {
+    const { _client, sent } = captureClient();
+    const base = { to: 'two-releases@example.com', userId: 'u1', username: 'riley', festivalName: F, festivalId: 'f1', config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 's', EMAIL_POSTAL_ADDRESS: 'PO Box 1' }), log: createMockLog(), _client };
+    await sendSetTimesOutEmail({ ...base, dayLabels: ['Friday'] });
+    await sendSetTimesOutEmail({ ...base, dayLabels: ['Saturday'] });
+    await sendSetTimesOutEmail({ ...base, dayLabels: ['Saturday'] });
+    assert.deepEqual(sent().map((m) => m.subject), [`${F}: Friday set times are out`, `${F}: Saturday set times are out`]);
+    assert.ok(sent()[0].text.includes(`Friday at ${F} has its times.`));
+  });
+
+  it('the staff mail about a report has the same frame and still names no person', () => {
+    const report = { id: 'rep-1', reason: 'spam', reporterUsername: 'ann-b', reportedUsername: 'bob-c', details: 'he keeps texting me' };
+    const html = buildReportNoticeHtml(report, 'https://festie.test/');
+    assert.ok(html.includes('>A member was reported</h1>') && html.includes('>Report rep-1: spam.</p>') && html.includes('href="https://festie.test/admin"'));
+    for (const kept of ['ann-b', 'bob-c', 'texting']) assert.ok(!html.includes(kept), kept);
   });
 });
 
@@ -1003,7 +1121,7 @@ describe('email: space above the button', () => {
     const config = createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 'test-secret', EMAIL_POSTAL_ADDRESS: 'PO Box 1, Orlando, FL 32801' });
     const base = { config, log: createMockLog(), _client };
     await sendPasswordResetEmail({ ...base, to: 'gap-reset@example.com', username: 'u', resetUrl: 'https://festie.test/r' });
-    await sendPublishDecisionEmail({ ...base, to: 'gap-publish@example.com', organizationName: 'Org', festivalName: 'Fest', decision: 'approved' });
+    await sendPublishDecisionEmail({ ...base, to: 'gap-publish@example.com', organizationName: 'Org', festivalName: 'Fest', decision: 'declined', note: 'Add the second day' });
     await sendSetTimesOutEmail({ ...base, to: 'gap-times@example.com', userId: 'u1', username: 'u', festivalName: 'EDC', festivalId: 'f1', note: 'Gates open at noon.' });
     assert.equal(sent().length, 3);
     for (const { html } of sent()) {
