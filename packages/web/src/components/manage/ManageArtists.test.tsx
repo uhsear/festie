@@ -1,5 +1,6 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ManageOrganization } from '@festie/shared/services/organizer';
@@ -188,6 +189,24 @@ describe('ManageArtists', () => {
     mockPatch.mockResolvedValue({ status: 'saved', festivalsUpdated: 1 });
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockPatch).toHaveBeenLastCalledWith('/manage/artists/a1', expect.objectContaining({ expectedUpdatedAt: '2026-12-05T00:00:00.000Z' })));
+  });
+
+  it('edits the same artist again with the version of the last save when the list cannot refresh without signal', async () => {
+    onTestFinished(() => onlineManager.setOnline(true));
+    const savedAt = '2026-12-05T00:00:00.000Z';
+    mockPatch.mockImplementation(async () => {
+      onlineManager.setOnline(false);
+      return { status: 'saved', artist: { ...artist, label: 'NL', updatedAt: savedAt }, festivalsUpdated: 1 };
+    });
+    render(org());
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello' }));
+    await userEvent.type(screen.getByLabelText('Note that tells same-name artists apart'), 'NL');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello (NL)' }));
+    await userEvent.type(screen.getByLabelText('Add a link'), 'https://x.example');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mockPatch).toHaveBeenCalledTimes(2));
+    expect(mockPatch.mock.calls[1]![1]).toMatchObject({ expectedUpdatedAt: savedAt, changes: { addLink: 'https://x.example' } });
   });
 
   it('leaves a field the other person changed out of the retry when this draft never touched it', async () => {
