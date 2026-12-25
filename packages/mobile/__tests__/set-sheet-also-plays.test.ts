@@ -125,7 +125,7 @@ describe('set sheet order and same-time cap (DP-36)', () => {
   it('offers no dead pick or compass control on a read-only festival', () => {
     expect(sheet).toContain('canPick && (!readOnly || myPick)');
     expect(sheet).toContain('myPick && !readOnly ?');
-    expect(sheet).toMatch(/\{readOnly \? null : \(\s*<Button[^>]*icon="compass-outline"/);
+    expect(sheet).toContain('{readOnly ? null : <GuideToSet set={set} />}');
   });
 
   it('caps the same-time list at three rows with a See all row', () => {
