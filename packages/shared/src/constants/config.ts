@@ -419,7 +419,7 @@ export const FIND_FRIEND_COPY = {
   emptyTitle: 'Nothing to point at yet',
   emptyBody: 'Save a meeting point with a map pin, or ask a crewmate to share their live location.',
   openCompassButton: 'Open the compass',
-  nudge: "I'm looking for you",
+  nudge: 'Looking for you',
   nudgeA11y: (name: string) => `Tell ${name} you are looking for them`,
   nudgeHint: (name: string) => `Sends ${name} a push. It never shares where you are.`,
   nudgeSent: (name: string) => `Sent. ${name} gets a push if their crew notifications are on.`,
