@@ -708,8 +708,8 @@ describe('full-day grid on every EDC day', () => {
       }
     }
   });
-  it('a long day label with a long festival name keeps every word of the head and the same smallest name', () => {
-    const name = 'Moonlit Orchard Music & Arts Festival';
+  // The name of medium length fits on one line under the day; the long one does not.
+  it.each(['Forbidden Kingdom 2027', 'Moonlit Orchard Music & Arts Festival'])('a long day label with a long festival name keeps every word of the head and the same smallest name (%s)', (name) => {
     const label = 'Day 1 - Opening Night';
     const longDays = days.map((d) => ({ ...d, label }));
     for (const { width, height } of LOCKSCREEN_PRESETS) {

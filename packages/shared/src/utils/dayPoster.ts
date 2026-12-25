@@ -632,9 +632,10 @@ function drawHead(input: PosterInput, spec: Spec, page: { n: number; of: number 
       }
     }
     // A line that is too long gives its end to the line of the day, and the day label gets smaller to make room for it.
+    // In a low head a day label with a line under it is always small: the names in the grid need the height.
     const besideTail = (room - widthOf(tail, 3.3, 'strong') - 3) / em(input.day, 'title');
     const isTailUp = !isBeside && !!tail && widthOf(sub, 3.15, 'strong') > room && besideTail >= GRID_DAY_MIN;
-    const underDay = Math.min(daySize(few ? 11 : 7.4), isTailUp ? (input.lowHead ? GRID_DAY_MIN : besideTail) : Infinity);
+    const underDay = Math.min(daySize(few ? 11 : 7.4), input.lowHead ? GRID_DAY_MIN : isTailUp ? besideTail : Infinity);
     const s = isBeside ? Math.min(input.lowHead ? 7 : 8, beside) : underDay;
     const y = block(input.day, top + s * 0.68, s, s, 'title', 1.05, spec.left - s * 0.03);
     if (isBeside) {

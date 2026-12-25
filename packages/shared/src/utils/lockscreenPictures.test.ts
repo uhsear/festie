@@ -198,7 +198,7 @@ describe('lock screen, grids', () => {
       const { grid } = build({ ...c, mode: 'full' }).pages[0]!;
       for (const column of grid!.columns) {
         const blocks = grid!.blocks.filter((b) => b.stageId === column.stageId).sort((a, b) => a.y - b.y);
-        blocks.slice(1).forEach((b, i) => expect(b.y, at).toBeGreaterThanOrEqual(blocks[i]!.y + blocks[i]!.height - 1e-6));
+        blocks.slice(1).forEach((b, i) => expect(b.y - blocks[i]!.y - blocks[i]!.height, at).toBeGreaterThanOrEqual(0.2 - 1e-6));
       }
       for (const b of grid!.blocks) {
         expect(b.artistLines.length * b.artistSizeU * 1.12 + 2 * Math.min(b.textPadU, 0.6), `${at} ${b.artist}`).toBeLessThanOrEqual(b.height + 1e-6);
