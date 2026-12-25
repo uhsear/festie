@@ -68,6 +68,7 @@ describe('ManageFestivalList', () => {
     const names = screen.getAllByRole('listitem').map((li) => within(li).getAllByRole('button')[0]?.textContent);
     expect(names).toEqual(['Live Fest', 'Review Fest', 'Draft Fest']);
     expect(screen.queryByText(/^Live at /)).toBeNull();
+    expect(screen.queryByText(/Public page:/)).toBeNull();
     expect(screen.queryByText(/Waiting for review\./)).toBeNull();
     expect(screen.getAllByText(/Edited/)).toHaveLength(3);
   });
@@ -93,7 +94,7 @@ describe('ManageFestivalList', () => {
     expect(screen.getByText('Waiting for review')).toBeInTheDocument();
     expect(screen.getByText('Changes requested')).toBeInTheDocument();
     expect(screen.getByText('Festie asked for changes: Add a stage.')).toBeInTheDocument();
-    expect(screen.getByText('Live')).toBeInTheDocument();
+    expect(screen.getByText('Published')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /\/f\/live-fest/ })).toBeInTheDocument();
   });
 

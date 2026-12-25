@@ -384,6 +384,16 @@ describe('festival access: the guard', () => {
       assert.equal((await call({ memberships: member('owner', 'pending') }, 'festival.view', 'live')).nexted, true);
     });
 
+    test('the refusals of a paused and a waiting organization call its festivals published', async () => {
+      const paused = await call({ memberships: member('owner', 'suspended') }, 'festival.edit', 'live');
+      assert.equal(paused.res.body.message, "Your organization's access is paused. Your published festivals stay visible to attendees.");
+      const waiting = await call({ memberships: member('owner', 'pending') }, 'festival.edit', 'live');
+      assert.equal(
+        waiting.res.body.message,
+        'Festie is checking your organization. You can edit drafts now. Published festivals and uploads unlock when we approve you.',
+      );
+    });
+
     test('a per-route allow rule can refuse, and it is not asked of an admin', async () => {
       const deny = () => ({ status: 403, code: 'FORBIDDEN' as const, message: 'Not this one.' });
       const refused = await call({ memberships: member('owner') }, 'festival.edit', 'draft', { allow: deny });
@@ -742,7 +752,7 @@ describe('festival access: organization cells', { skip }, () => {
     await o.reauth(server, users.ownerA.token);
     const live = await o.as(server, users.ownerA.token).delete(`${MANAGE}/f-a-live`);
     assert.equal(live.status, 403);
-    assert.match(live.body.error.message, /live/);
+    assert.match(live.body.error.message, /published festival/);
     const hard = await o.as(server, users.ownerA.token).delete(`${MANAGE}/f-a?hard=true`);
     assert.equal(hard.status, 403);
     assert.match(hard.body.error.message, /permanently/);

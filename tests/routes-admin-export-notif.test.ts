@@ -437,7 +437,7 @@ describe('routes/admin-status.js', () => {
 
     const res = await request(app).get('/admin/status').expect(200);
     assert.ok(res.headers['content-type']!.includes('text/html'));
-    assert.ok(res.text.includes('Festie Admin Status'));
+    assert.ok(res.text.includes('<h1>Server status</h1>'));
     assert.ok(res.text.includes('Healthy'));
   });
 

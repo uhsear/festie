@@ -48,7 +48,7 @@ describe('festival editor fields section, identity lock', () => {
   });
 
   it('keeps the copy in the shared constants', () => {
-    expect(MANAGE_EDIT_COPY.identityLockedHint).toBe('Ask Festie to change the name or location of a live festival.');
+    expect(MANAGE_EDIT_COPY.identityLockedHint).toBe('Ask Festie to change the name or location of a published festival.');
     expect(MANAGE_EDIT_COPY.contactFestie).toBe('Contact Festie');
   });
 });
