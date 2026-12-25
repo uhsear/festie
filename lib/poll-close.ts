@@ -13,6 +13,7 @@
 
 import { MAX_MEETING_POINTS_PER_CREW } from './constants.js';
 import { meetingPointExpiry } from './meeting-point-expiry.js';
+import { MAX_BODY_LENGTH, truncate } from './notifications/payload.js';
 
 function joinNames(names: string[]) {
   if (names.length <= 1) return names[0] ?? '';
@@ -24,11 +25,12 @@ function decide(question: string, options: string[], counts: number[]) {
   const perOption = options.map((_, i) => counts[i] ?? 0);
   const top = Math.max(0, ...perOption);
   const leaders = top > 0 ? perOption.flatMap((n, i) => (n === top ? [i] : [])) : [];
-  const q = `"${String(question).slice(0, 80)}"`;
   let result = 'Ended with no votes';
   if (leaders.length === 1) result = `Decided: ${options[leaders[0]!]}`;
   else if (leaders.length > 1) result = `Tie: ${joinNames(leaders.map((i) => options[i]!))}`;
-  return { text: `${q} — ${result}`.slice(0, 200), winnerIndex: leaders.length === 1 ? leaders[0]! : null };
+  const q = ` · "${truncate(question, 80)}"`;
+  // The option names take the cut, so a long one never pushes the question out.
+  return { text: truncate(result, MAX_BODY_LENGTH - q.length) + q, winnerIndex: leaders.length === 1 ? leaders[0]! : null };
 }
 
 export function pollDecisionText(question: string, options: string[], counts: number[]) {
