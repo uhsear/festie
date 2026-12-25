@@ -18,6 +18,15 @@ describe('AuthLayout', () => {
     expect(screen.queryByTestId('auth-sample-row')).toBeNull();
   });
 
+  it('draws the times in the text face, because Clash has no tabular figures and the names would not line up', () => {
+    render(<AuthLayout><span /></AuthLayout>);
+    for (const time of ['21:30', '22:45', '23:50']) {
+      expect(screen.getByText(time)).toHaveClass('tabular-nums');
+      expect(screen.getByText(time)).not.toHaveClass('font-display');
+    }
+    expect(screen.getByText('Aurora Lane')).toHaveClass('font-display');
+  });
+
   it('adds the single phone sample row only when asked', () => {
     render(
       <AuthLayout phoneSample>

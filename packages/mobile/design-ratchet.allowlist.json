@@ -621,7 +621,7 @@
     {
       "file": "app/set/[setId].tsx",
       "rule": "raw-press",
-      "max": 10,
+      "max": 11,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
@@ -2665,6 +2665,12 @@
       "reason": "Offender today. A label is 14/600 in sentence case, then the entry is deleted."
     },
     {
+      "file": "components/set-detail/styles.ts",
+      "rule": "radius",
+      "max": 2,
+      "reason": "Offender today. radii.default, radii.lg or radii.pill replaces it, then the entry is deleted."
+    },
+    {
       "file": "components/SetCardMobile.tsx",
       "rule": "ionicons",
       "max": 8,
@@ -2673,7 +2679,7 @@
     {
       "file": "components/SetCardMobile.tsx",
       "rule": "raw-press",
-      "max": 4,
+      "max": 5,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {

@@ -1591,6 +1591,12 @@
       "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
     },
     {
+      "file": "src/components/features/TimelineGrid.tsx",
+      "rule": "loop",
+      "max": 1,
+      "reason": "Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted."
+    },
+    {
       "file": "src/components/features/TimelineGridCell.tsx",
       "rule": "radius",
       "max": 1,
@@ -2240,9 +2246,21 @@
     },
     {
       "file": "src/styles/animations.css",
+      "rule": "radius",
+      "max": 1,
+      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
+    },
+    {
+      "file": "src/styles/animations.css",
       "rule": "rgb",
       "max": 3,
       "reason": "Alpha applied to the --accent-coral-rgb channel variable, so Daylight darkens the SOS glow."
+    },
+    {
+      "file": "src/styles/base.css",
+      "rule": "radius",
+      "max": 1,
+      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/styles/components.css",
@@ -2264,6 +2282,12 @@
     },
     {
       "file": "src/styles/components.css",
+      "rule": "radius",
+      "max": 5,
+      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
+    },
+    {
+      "file": "src/styles/components.css",
       "rule": "rgb",
       "max": 8,
       "reason": "Shadow alpha, the --accent-coral-rgb channel variable for marker glow, and the zone outline fallback: shadows are not theme colours."
@@ -2281,10 +2305,22 @@
       "reason": "Print sheet paper and ink, and CSS mask alpha stops. A mask reads only alpha, never a theme colour."
     },
     {
+      "file": "src/styles/pages.css",
+      "rule": "radius",
+      "max": 1,
+      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
+    },
+    {
       "file": "src/styles/theme.css",
       "rule": "loop",
       "max": 1,
       "reason": "Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted."
+    },
+    {
+      "file": "src/styles/theme.css",
+      "rule": "radius",
+      "max": 2,
+      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/styles/theme.css",

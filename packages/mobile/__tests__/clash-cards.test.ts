@@ -2,6 +2,7 @@
 // file directly, and the Keep test runs the list as a plain function with a small useState.
 import fs from 'node:fs';
 import path from 'node:path';
+import { durationSpatial } from '@festie/shared/tokens';
 import type { ConflictGroup } from '@festie/shared/utils';
 import ClashCards from '../components/ClashCards';
 import { holdGroup, returnedPick } from '../lib/settle';
@@ -182,6 +183,12 @@ describe('row motion on the picks list', () => {
     expect(footer).toMatch(/const picksFooter = \([\s\S]*?<Animated\.View\s+style=\{styles\.footer\}/);
     expect(footer).toContain(`layout=${slide}`);
     expect(picks).not.toContain('ListFooterComponentStyle=');
+  });
+
+  it('ends the move at least 100 ms after the slide, which starts a frame or more after the timer', () => {
+    const ms = (code: RegExp) => durationSpatial[code.exec(picks)![1] as keyof typeof durationSpatial];
+    const slide = ms(/itemLayoutAnimation=.*LinearTransition\.duration\(durationSpatial\.(\w+)\)/);
+    expect(ms(/setTimeout\(settleRows, durationSpatial\.(\w+)\)/)).toBeGreaterThanOrEqual(slide + 100);
   });
 });
 

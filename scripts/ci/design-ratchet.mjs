@@ -43,14 +43,16 @@ export const TARGETS = {
         codeOnly: true,
         seed: 'Offender today. A part of src/components/ui replaces it, then the entry is deleted.',
       },
-      // `=>` is matched first, so an arrow function before className does not end the tag.
+      // `=>` is matched first, so an arrow function before className does not end the tag, and `{...}` is matched whole,
+      // so a template literal or an object does not end className. Heights start at 9: an icon in the tag is smaller.
       'button-class': {
-        re: /<Button\b(?:=>|[^>])*?className=(?:"[^"]*|\{[^}]*?)(?:\btext-(?:xs|sm|base|lg|\[)|\bborder|\brounded|!?\bp[xy]-|min-h-)/gs,
+        re: /<Button\b(?:=>|[^>])*?className=(?:"[^"]*|\{(?:\{[^{}]*\}|[^}])*?)(?:\btext-(?:xs|sm|base|lg|[2-9]?xl|\[)|\bborder|\brounded|!?\bp[xy]-|min-h-|\bh-(?:9|1\d|\[))/gs,
         codeOnly: true,
         seed: 'Offender today. The size and variant of Button replace the class, then the entry is deleted.',
       },
+      // A class with a side or a corner counts too. In CSS every value counts that is not 0, 12, 20, a circle or a pill.
       radius: {
-        re: /\brounded(?:-[trbl]{1,2})?-(?:xs|sm|md|lg|2xl|3xl|\[)/g,
+        re: /\brounded(?:-[trblse]{1,2})?-(?:xs|sm|md|lg|2xl|3xl|\[|\()|\bborder(?:-[a-z]+)*-radius:(?!\s*(?:(?:0|12px|20px|50%|9999px|inherit)\s*)+[;}!'"`])/g,
         codeOnly: true,
         seed: 'Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted.',
       },
@@ -65,7 +67,7 @@ export const TARGETS = {
         seed: 'Offender today. Button, CountBadge or bg-bg-chosen replaces the fill, then the entry is deleted.',
       },
       loop: {
-        re: /\binfinite\b|animate-(?:pulse|ping|bounce|spin)\b/g,
+        re: /(?:\b|_)infinite\b|animate-(?:pulse|ping|bounce|spin)\b/g,
         codeOnly: true,
         seed: 'Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted.',
       },
@@ -132,7 +134,7 @@ export const TARGETS = {
       'animated-true': { re: /\banimated:\s*true/g, seed: 'Offender today. DP-49 honours reduced motion, then the entry is deleted.' },
       // The common look, the same rules as on the web.
       'raw-press': {
-        re: /<(?:AppPressable|Pressable|TouchableOpacity)\b/g,
+        re: /<[\w.]*(?:Pressable|Touchable(?:Opacity|Highlight|WithoutFeedback))\b/g,
         codeOnly: true,
         seed: 'Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted.',
       },
@@ -152,7 +154,7 @@ export const TARGETS = {
         seed: 'Offender today. Button, CountBadge or bg.chosen replaces the fill, then the entry is deleted.',
       },
       radius: {
-        re: /borderRadius:\s*(?:\d+|[\w.]*radii\.(?:xs|sm|md)\b)/g,
+        re: /border(?:Top|Bottom|Left|Right|Start|End)*Radius:\s*(?:\d+|[\w.]*radii\.(?:xs|sm|md)\b)/g,
         codeOnly: true,
         seed: 'Offender today. radii.default, radii.lg or radii.pill replaces it, then the entry is deleted.',
       },
@@ -162,7 +164,7 @@ export const TARGETS = {
         seed: 'Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted.',
       },
       title: {
-        re: /typeStyle\('title'/g,
+        re: /typeStyle\(\s*['"]title['"]/g,
         codeOnly: true,
         seed: "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted.",
       },
