@@ -3,7 +3,7 @@
  * places come from guideTargets() and your own position comes in as one sample, so nothing here reads a sensor or a store.
  */
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
-import { AccessibilityInfo, ScrollView, Text, View, findNodeHandle } from 'react-native';
+import { AccessibilityInfo, ScrollView, Text, View, findNodeHandle, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LIVE_LOCATION } from '@festie/shared/constants';
 import { durationSpatial } from '@festie/shared/tokens';
@@ -20,7 +20,6 @@ import Avatar from '../Avatar';
 import DisplayWords from '../DisplayWords';
 import EndFade, { useScrollMore } from '../EndFade';
 import FestieIcon from '../FestieIcon';
-import SectionLabel from '../SectionLabel';
 import SheetShell from '../SheetShell';
 import GuideRowArrow, { INSIDE_LABEL, type GuideWay } from './GuideRowArrow';
 
@@ -124,6 +123,8 @@ function WhereToList({ onPick, places, currentKey, lastKey, self, units, setLine
   const t = useTokens();
   const styles = useStyles();
   const largeText = useLargeText();
+  // Beside its distance, a long name would break inside a word there.
+  const wayBelow = useWindowDimensions().width < NARROW_SCREEN && largeText;
   const strip = useScrollMore();
   const insets = useSafeAreaInsets();
   const titleRef = useRef<ComponentRef<typeof Text>>(null);
@@ -153,17 +154,24 @@ function WhereToList({ onPick, places, currentKey, lastKey, self, units, setLine
       },
     };
   };
-  const tile = (place: GuidePlace, type?: string) => {
-    const { way, press } = pickable(place, type ? `the nearest ${type}` : place.name, null);
+  /** `name` stands on the tile, `spoken` follows "Guide me to". */
+  const tile = (place: GuidePlace, { name = place.name, spoken = name }: { name?: string; spoken?: string } = {}) => {
+    const { way, press } = pickable(place, spoken, null);
     return (
-      <AppPressable key={place.key} style={[styles.tile, !type && styles.crewTile]} {...press}>
+      <AppPressable key={place.key} style={[styles.tile, !place.amenityType && styles.crewTile]} {...press}>
         <PlaceSign place={place} stageColors={stageColors} />
         <Text style={styles.tileName} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {type ?? place.name}
+          {name}
         </Text>
         {way}
       </AppPressable>
     );
+  };
+  const nearestTile = (place: GuidePlace) => {
+    const type = humanizeAmenityType(place.amenityType!);
+    // The nearest one is left out while you go there, so this is the one after it. Useful when that one is closed or full.
+    const isNext = nearestOfType(places, place.amenityType!, known!.coord)?.key !== place.key;
+    return tile(place, isNext ? { name: `Next ${type}`, spoken: `the next ${type}` } : { name: type, spoken: `the nearest ${type}` });
   };
   const rows = (group: GuidePlace[], subOf: (place: GuidePlace) => string | null, alarm = false) => (
     <View style={[styles.group, alarm && styles.alarm]}>
@@ -182,8 +190,9 @@ function WhereToList({ onPick, places, currentKey, lastKey, self, units, setLine
                   {sub}
                 </Text>
               ) : null}
+              {wayBelow ? way : null}
             </View>
-            {way}
+            {wayBelow ? null : way}
           </AppPressable>
         );
       })}
@@ -219,7 +228,7 @@ function WhereToList({ onPick, places, currentKey, lastKey, self, units, setLine
             <View style={styles.grid}>
               {groups.nearest.map((place) => (
                 <View key={place.amenityType} style={largeText ? styles.half : styles.third}>
-                  {tile(place, humanizeAmenityType(place.amenityType!))}
+                  {nearestTile(place)}
                 </View>
               ))}
             </View>
@@ -244,7 +253,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   const styles = useStyles();
   return (
     <View>
-      <SectionLabel style={styles.section}>{title}</SectionLabel>
+      <Text style={styles.section} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {title}
+      </Text>
       {children}
     </View>
   );
@@ -286,6 +297,8 @@ function PlaceSign({ place, stageColors }: { place: GuidePlace; stageColors: Whe
 /** Display text is large already, so it grows less than the rest. */
 const DISPLAY_SCALE = 1.2;
 const FACE = 32;
+/** The panel uses the same limit. */
+const NARROW_SCREEN = 350;
 
 const useStyles = makeStyles((t) => ({
   // The list runs to the lower edge of the sheet and keeps its last row clear of it.
@@ -311,8 +324,7 @@ const useStyles = makeStyles((t) => ({
   },
   section: {
     ...typeStyle('label', 600, { brandFace: true }),
-    textTransform: 'none',
-    marginTop: 0,
+    color: t.colors.text.secondary,
     marginBottom: t.spacing[2],
     paddingHorizontal: t.spacing[1],
   },
