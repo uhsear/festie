@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import * as services from '@festie/shared/services';
 import * as sharedUtils from '@festie/shared/utils';
 import * as festivalAdmin from '@festie/shared/utils/festivalAdmin';
+import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
+import { ApiClientError } from '@festie/shared/services/api';
 import * as editState from '../app/admin/festivalEditState';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,12 +28,15 @@ type Handlers = {
   load: () => Promise<boolean>;
   handleSave: () => Promise<void>;
   doPublish: () => Promise<void>;
+  reloadAfterStale: () => Promise<void>;
+  restoreEdits: () => void;
 };
 
 const js = ts.transpileModule(
   [
     between('const updateForm = useCallback(', 'const changes = useMemo('),
     between('const load = useCallback(', 'const loadOrg = useCallback('),
+    between('const offerKeptEdits = useCallback(', 'const dropKeptEdits = '),
     between('const handleSave = async', '// ── Submit for review'),
   ].join('\n'),
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
@@ -51,10 +56,16 @@ const festival = (over: Row = {}): Row => ({
   ...over,
 });
 
-async function editor() {
+/** `device` is what AsyncStorage holds. The edits a refused save kept there outlive the screen. */
+async function editor({ manage = false, device = new Map<string, string>() } = {}) {
   let saved = festival();
   let uids = 0;
-  const state: Row = { form: { stages: [], days: [] }, original: null, touched: false, updatedAt: null, expandedDays: new Set(), banner: null };
+  let mounting = false;
+  const backupCache = { current: new Map<string, string>() };
+  const state: Row = {
+    form: { stages: [], days: [] }, original: null, touched: false, updatedAt: null, expandedDays: new Set(), banner: null,
+    keptKind: null, theirVersion: null,
+  };
   const set = (key: string) => (next: unknown) => {
     state[key] = typeof next === 'function' ? next(state[key]) : next;
   };
@@ -80,16 +91,28 @@ async function editor() {
       isValidDate: () => true,
       isValidTime: () => true,
       changes: sharedUtils.countFestivalChanges(state.original as never, state.form as never),
-      editingId: 'f1', scope: 'admin', manage: false, org: null, notifyPickers: true, userId: 'me', NO_ISSUES: [], backupStorage: null,
-      clearEditBackup: vi.fn(), getSetEngagement: vi.fn(async () => ({})), scrollToField: vi.fn(),
+      editingId: 'f1', scope: manage ? 'manage' : 'admin', manage, org: null, orgRole: 'editor', notifyPickers: true, userId: 'me', NO_ISSUES: [],
+      ApiClientError, MANAGE_EDIT_COPY, backupCache,
+      backupStorage: {
+        getItem: (k: string) => backupCache.current.get(k) ?? null,
+        setItem: (k: string, v: string) => (backupCache.current.set(k, v), device.set(k, v)),
+        removeItem: (k: string) => (backupCache.current.delete(k), device.delete(k)),
+      },
+      AsyncStorage: { getItem: async (k: string) => device.get(k) ?? null },
+      useEffect: (effect: () => void) => { if (mounting) effect(); },
+      setKeptKind: set('keptKind'), setTheirVersion: set('theirVersion'),
+      getSetEngagement: vi.fn(async () => ({})), scrollToField: vi.fn(),
       setForm: set('form'), setOriginal: set('original'), setTouched: set('touched'), setUpdatedAt: set('updatedAt'),
       setExpandedDays: set('expandedDays'), setBanner: set('banner'), setFormError: (text: string | null) => set('banner')(text && { text }),
     };
     for (const name of new Set(js.match(/\bset[A-Z]\w*(?=\()/g))) scope[name] ??= vi.fn();
-    const run = new Function(...Object.keys(scope), `${js}; return { updateForm, load, handleSave, doPublish };`);
+    const run = new Function(...Object.keys(scope), `${js}; return { updateForm, load, handleSave, doPublish, reloadAfterStale, restoreEdits };`);
     return run(...Object.values(scope)) as Handlers;
   };
-  await screen().load();
+  mounting = true;
+  const first = screen();
+  mounting = false;
+  await first.load();
   const type = (patch: Partial<Form>) => screen().updateForm((f) => ({ ...f, ...patch }));
   return {
     state, screen, type, updateAdminFestival, fetchAdminFestival, publishFestival,
@@ -202,5 +225,80 @@ describe('text typed while the phone festival editor saves', () => {
     await e.screen().handleSave();
     expect(e.form().name).toBe('Fest 2');
     expect(e.state).toMatchObject({ touched: false, updatedAt: 'v2', original: e.form() });
+  });
+
+  it('takes the values the server cleaned when the loaded version is the one this save wrote', async () => {
+    const e = await editor();
+    const day = e.form().days[0]!.id;
+    const typeArtist = (name: string) => e.screen().updateForm((f) => editState.setSetArtistNames(f, day, 's1', undefined, [name]));
+    e.type({ location: 'there' });
+    typeArtist('New Act');
+    e.updateAdminFestival.mockImplementationOnce(async () => {
+      typeArtist('New Act Live');
+      const cleaned = festival({ location: 'There', updatedAt: 'v2' }) as { days: { sets: Row[] }[] };
+      Object.assign(cleaned.days[0]!.sets[0]!, { artist: 'New Act', artists: [{ id: 'art-1', name: 'New Act', links: {} }] });
+      e.serve(cleaned as unknown as Row);
+      return { updatedAt: 'v2' };
+    });
+    await e.screen().handleSave();
+    expect(e.form()).toMatchObject({ location: 'There', days: [{ sets: [{ artist: 'New Act Live' }] }] });
+    expect(e.state).toMatchObject({ updatedAt: 'v2', original: { location: 'There' } });
+  });
+
+  it('names the version of the save when only the refresh after it failed', async () => {
+    const e = await editor();
+    e.type({ name: 'Fest 2' });
+    e.updateAdminFestival.mockResolvedValueOnce({ updatedAt: 'v2' });
+    e.fetchAdminFestival.mockRejectedValueOnce(new Error('no signal'));
+    await e.screen().handleSave();
+    expect(e.state.banner).toEqual({ text: "Saved 1 change. Couldn't refresh. What you see may be out of date.", error: true });
+    e.type({ location: 'There' });
+    await e.screen().handleSave();
+    expect(e.updateAdminFestival.mock.calls[1]![1]).toMatchObject({ name: 'Fest 2', location: 'There', expectedUpdatedAt: 'v2' });
+  });
+});
+
+describe('a phone save that the server refuses because someone else saved first', () => {
+  const refuse = async () => {
+    throw new ApiClientError('changed', 409, 'FESTIVAL_CHANGED');
+  };
+
+  it.each([['an admin', false], ['an organizer', true]])('offers %s Reload, and the typed edits after it', async (_, manage) => {
+    const e = await editor({ manage });
+    e.type({ location: 'There' });
+    e.updateAdminFestival.mockImplementationOnce(refuse);
+    e.serve(festival({ name: 'Fest by a teammate', updatedAt: 'v2' }));
+    await e.screen().handleSave();
+    expect(e.state.keptKind).toBe('stale');
+    expect((e.state.banner as { text: string }).text).toBe(
+      `Someone saved this festival. Your changes are still in the form. Reload, then make your change again. ${MANAGE_EDIT_COPY.staleHint}`,
+    );
+    expect(e.form().location).toBe('There');
+
+    await e.screen().reloadAfterStale();
+    expect(e.form()).toMatchObject({ name: 'Fest by a teammate', location: 'Here' });
+    expect(e.state.keptKind).toBe('restore');
+    expect((e.state.banner as { text: string }).text).toContain(MANAGE_EDIT_COPY.restoreHint);
+
+    e.screen().restoreEdits();
+    await e.screen().handleSave();
+    expect(e.updateAdminFestival.mock.calls[1]![1]).toMatchObject({ name: 'Fest by a teammate', location: 'There', expectedUpdatedAt: 'v2' });
+  });
+
+  it.each([['an admin', false], ['an organizer', true]])('offers %s the kept edits when the screen opens again', async (_, manage) => {
+    const device = new Map<string, string>();
+    const closed = await editor({ manage, device });
+    closed.type({ location: 'There' });
+    closed.updateAdminFestival.mockImplementationOnce(refuse);
+    await closed.screen().handleSave();
+    // The time of the kept edits decides nothing: they are offered also when it is the time of the saved version.
+    const [key, raw] = [...device][0]!;
+    device.set(key, JSON.stringify({ ...JSON.parse(raw), savedAt: 'v1' }));
+
+    const open = await editor({ manage, device });
+    await vi.waitFor(() => expect(open.state.keptKind).toBe('restore'));
+    open.screen().restoreEdits();
+    expect(open.form().location).toBe('There');
+    expect(device.size).toBe(0);
   });
 });
