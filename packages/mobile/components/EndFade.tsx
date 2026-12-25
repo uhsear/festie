@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { makeStyles, useTokens } from '../hooks/useTokens';
+import { makeStyles, useLargeText, useTokens } from '../hooks/useTokens';
 
 /**
  * Scroll-hint state for a horizontal ScrollView: `more` is true while content
@@ -58,6 +58,8 @@ export default function EndFade({
 }) {
   const t = useTokens();
   const styles = useStyles();
+  // Large text leaves fewer letters in the row, so the fade covers less of them.
+  const largeText = useLargeText();
   if (!visible) return null;
   const right = side === 'right';
   const down = side === 'bottom';
@@ -68,7 +70,7 @@ export default function EndFade({
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={down ? [styles.bottom, { height: t.spacing[6] }] : [styles.fade, right ? styles.right : styles.left, { width: t.spacing[8], bottom }]}
+      style={down ? [styles.bottom, { height: t.spacing[6] }] : [styles.fade, right ? styles.right : styles.left, { width: largeText ? 28 : t.spacing[8], bottom }]}
     >
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>

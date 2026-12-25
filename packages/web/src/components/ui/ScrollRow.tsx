@@ -1,10 +1,11 @@
 import React, { useLayoutEffect } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useScrollFade } from '../../hooks/useScrollFade';
+import { revealInRow } from '../../lib/revealInRow';
 import { cn } from '../../lib/utils';
 
-/** Room the edge fade and chevron take, so a chip scrolled into view is not hidden under them. */
-const EDGE = 32;
+/** The chosen state of the three kinds of ChoiceChip. */
+const CHOSEN_CHIP = '[aria-pressed="true"], [aria-checked="true"], [aria-current="page"]';
 
 interface ScrollRowProps {
   /** The group's accessible name. */
@@ -13,7 +14,7 @@ interface ScrollRowProps {
   className?: string;
   /** Classes for the scroller, which carries role="group". */
   trackClassName?: string;
-  /** Change it to scroll the `aria-pressed="true"` chip fully into view. */
+  /** Change it to scroll the chosen chip fully into view. */
   selectedKey?: string | number;
   children: React.ReactNode;
 }
@@ -28,14 +29,7 @@ export default function ScrollRow({ label, className, trackClassName, selectedKe
   const overflows = canScrollLeft || canScrollRight;
 
   useLayoutEffect(() => {
-    if (!el || selectedKey === undefined || el.scrollWidth <= el.clientWidth) return;
-    const chip = el.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!chip) return;
-    // Not scrollIntoView: that also scrolls the page vertically.
-    const box = el.getBoundingClientRect();
-    const r = chip.getBoundingClientRect();
-    if (r.left < box.left + EDGE) el.scrollBy({ left: r.left - box.left - EDGE });
-    else if (r.right > box.right - EDGE) el.scrollBy({ left: r.right - box.right + EDGE });
+    if (el && selectedKey !== undefined) revealInRow(el, el.querySelector<HTMLElement>(CHOSEN_CHIP));
   }, [el, selectedKey, overflows]);
 
   const chevron = 'pointer-events-none absolute top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary';

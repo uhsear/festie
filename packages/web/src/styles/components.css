@@ -196,11 +196,11 @@ a:focus-visible,
     gap: 6px;
     min-height: 44px;
     padding: 0 12px;
-    border: 1px solid var(--color-border-light);
+    border: 1px solid transparent;
     border-radius: 9999px;
-    background: var(--color-overlay-3);
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-12);
+    background: var(--color-overlay-5);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-14);
     font-weight: 600;
   }
 }
