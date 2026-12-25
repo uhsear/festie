@@ -7,6 +7,7 @@ import { getDiscordSharing, setDiscordSharing } from '@festie/shared/services/di
 import AppSwitch from './AppSwitch';
 import Button from './Button';
 import DiscordFailure from './DiscordFailure';
+import Sign from './Sign';
 import { notifyDiscordSharingChanged, useDiscordSharingVersion } from '../lib/discordConsent';
 import { makeStyles, typeStyle, useLargeText } from '../hooks/useTokens';
 
@@ -76,7 +77,7 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
           <Text style={styles.help}>{DISCORD_MOBILE_COPY.sharingShort}</Text>
           <Button
             variant="quiet"
-            icon="information-circle-outline"
+            icon={(size, color) => <Sign name="info" size={size} color={color} />}
             style={styles.textButton}
             label={DISCORD_MOBILE_COPY.sharingDetails}
             onPress={() => setDetailsOpen((o) => !o)}

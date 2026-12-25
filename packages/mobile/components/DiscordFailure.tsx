@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import LiveText from './LiveText';
+import Sign from './Sign';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 
 /**
@@ -13,13 +13,7 @@ export default function DiscordFailure({ text, children }: { text: string; child
   const styles = useStyles();
   return (
     <View style={styles.row}>
-      <Ionicons
-        name="alert-circle-outline"
-        size={t.iconSize.action}
-        color={t.colors.accent.amber}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      />
+      <Sign name="circle-alert" size={t.iconSize.md} color={t.colors.accent.amber} />
       <LiveText style={styles.words}>{text}</LiveText>
       {children}
     </View>

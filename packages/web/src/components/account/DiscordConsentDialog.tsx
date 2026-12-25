@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { AlertCircle } from 'lucide-react';
 import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { useDiscordSharing } from '../../hooks/useDiscordSharing';
+import { FailedSign } from '../../lib/conceptIcons';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 
@@ -43,7 +43,7 @@ export default function DiscordConsentDialog({ open, onDone }: Props) {
         <>
           {failed && (
             <p role="alert" className="mb-3 flex items-start gap-2 text-sm text-text-primary">
-              <AlertCircle className="size-5 shrink-0 text-accent-amber" aria-hidden="true" />
+              <FailedSign className="size-5 shrink-0 text-accent-amber" aria-hidden="true" />
               {failed}
             </p>
           )}
