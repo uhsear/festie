@@ -121,9 +121,9 @@ describe('server pages carry the shared mark inline', () => {
   });
 
   for (const file of ['terms.html', 'privacy.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html']) {
-    it(`public/${file} holds the mark and loads no image`, () => {
+    it(`public/${file} holds the one-line name and loads no image`, () => {
       const html = read('public', file);
-      assertSharedBrand(html, 'mark', file);
+      assertSharedBrand(html, 'name', file);
       assert.doesNotMatch(html, /<picture/);
     });
   }
