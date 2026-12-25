@@ -509,6 +509,16 @@ describe('ExpensesTab', () => {
       expect(filterTab).toHaveFocus();
     });
 
+    it('returns to the row on Cancel after the sheet with Remove has left', async () => {
+      mockApi([mine('e1', 'Gas')]);
+      setup();
+      await userEvent.click(await screen.findByRole('button', { name: /^Gas/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'Remove expense: Gas' }));
+      await waitFor(() => expect(screen.queryByText('Remove expense: Gas')).not.toBeInTheDocument());
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(row('Gas')).toHaveFocus());
+    });
+
     it('returns to the opener after a failed removal is cancelled', async () => {
       mockApi([mine('e1', 'Gas'), mine('e2', 'Ice')]);
       const del = vi.spyOn(api, 'delete').mockRejectedValue(new Error('boom'));

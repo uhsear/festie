@@ -838,6 +838,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
 
   return (
     <View style={styles.container}>
+      <CrewColumns left={summary} right={list} />
       {readOnly ? null : (
         <CrewFormSheet
           visible={showForm}
@@ -1104,7 +1105,6 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
           </AppPressable>
         </CrewFormSheet>
       )}
-      <CrewColumns left={summary} right={list} />
     </View>
   );
 }
