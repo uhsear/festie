@@ -141,9 +141,17 @@ describe('PromptDialog', () => {
     expect(input).toHaveAttribute('maxLength', '10');
   });
 
-  it('renders Close button', () => {
-    render(<PromptDialog {...defaultProps} />);
-    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+  it('closes from Cancel, and has no Close button beside it', async () => {
+    const onOpenChange = vi.fn();
+    render(<PromptDialog {...defaultProps} onOpenChange={onOpenChange} />);
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('shows fieldLabel above the field', () => {
+    render(<PromptDialog {...defaultProps} fieldLabel="Crew name" />);
+    expect(screen.getByText('Crew name').tagName).toBe('LABEL');
   });
 
   it('does not render when closed', () => {

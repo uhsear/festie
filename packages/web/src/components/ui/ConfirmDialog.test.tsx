@@ -14,9 +14,12 @@ describe('ConfirmDialog busy', () => {
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 
-  it('disables the header Close button while busy', () => {
+  it('is a question: Cancel and the act are its only buttons, and both are off while busy', () => {
     render(<ConfirmDialog open onOpenChange={vi.fn()} title="Delete" onConfirm={() => {}} busy />);
-    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Cancel', 'Working…']);
+    expect(buttons[0]).toBeDisabled();
+    expect(buttons[1]).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('closes on Escape when idle', async () => {

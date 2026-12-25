@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, onTestFinished, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Dialog from './Dialog';
@@ -61,6 +61,16 @@ describe('Dialog', () => {
     renderDialog();
     const header = screen.getByRole('button', { name: 'Close' }).parentElement!;
     expect(header).toHaveClass('sticky', '-top-5');
+  });
+
+  it('keeps the last row at the bottom edge while the body scrolls, and a question has no X', () => {
+    render(
+      <Dialog question open onOpenChange={vi.fn()} title="Send SOS?" footer={<button type="button">Send</button>}>
+        <span />
+      </Dialog>,
+    );
+    expect(screen.getByRole('button', { name: 'Send' }).parentElement).toHaveClass('sticky', '-bottom-5', '-mb-5');
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
   });
 
   it('calls onOpenChange(false) on Escape', async () => {
@@ -142,5 +152,25 @@ describe('Dialog', () => {
     unmount();
     renderDialog();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
+  });
+
+  it('focuses the card of a question when Cancel starts below its edge, so the focus is never out of view', async () => {
+    const box = vi.spyOn(HTMLButtonElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 353, 100, 66));
+    onTestFinished(() => box.mockRestore());
+    render(
+      <Dialog question open onOpenChange={vi.fn()} title="Send SOS?" footer={<button type="button">Cancel</button>}>
+        <textarea aria-label="Message" />
+      </Dialog>,
+    );
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+  });
+
+  it('focuses Cancel in a question, so an unmarked field does not open the keyboard over the last row', async () => {
+    render(
+      <Dialog question open onOpenChange={vi.fn()} title="Send SOS?" footer={<button type="button">Cancel</button>}>
+        <textarea aria-label="Message" />
+      </Dialog>,
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus());
   });
 });
