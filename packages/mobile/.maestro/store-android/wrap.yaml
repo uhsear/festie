@@ -16,5 +16,7 @@ appId: us.festie.app
     notVisible: "Loading your wrap"
     timeout: 40000
 - assertNotVisible: "Couldn.t load.*"
+# Android draws the spaces of a state title as U+2005, so only this form matches there.
+- assertNotVisible: "Couldn.t.load.*"
 - waitForAnimationToEnd:
     timeout: 6000
