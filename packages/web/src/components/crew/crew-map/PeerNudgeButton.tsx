@@ -2,20 +2,44 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useId } from 'react';
+import { BellRing } from 'lucide-react';
 import { FIND_FRIEND_COPY } from '@festie/shared/constants';
 import { useNudge } from '@festie/shared/hooks';
+import { DockRow } from '../../ui/DockParts';
 
 interface PeerNudgeButtonProps {
   crewId: string;
   userId: string;
   name: string;
+  /** A row of the map dock. Without it, the button of the pursue bar. */
+  row?: boolean;
 }
 
-/** "Looking for you" in the pursue bar. Sends one push and never a location. */
-export default function PeerNudgeButton({ crewId, userId, name }: PeerNudgeButtonProps) {
+/** "Looking for you" on a friend's card and in the pursue bar. Sends one push and never a location. */
+export default function PeerNudgeButton({ crewId, userId, name, row = false }: PeerNudgeButtonProps) {
   const { send, status, message } = useNudge(crewId, userId, name);
   const hintId = useId();
   const disabled = status === 'sending' || status === 'sent';
+  const live = { role: status === 'error' ? 'alert' : 'status', 'aria-live': status === 'error' ? 'assertive' : 'polite' } as const;
+  if (row) {
+    return (
+      <>
+        <DockRow
+          sign={<BellRing className="mx-1 h-5 w-5 shrink-0 text-accent-aqua" aria-hidden="true" />}
+          name={FIND_FRIEND_COPY.nudge}
+          second={message ?? FIND_FRIEND_COPY.nudgeHint(name)}
+          onClick={() => void send()}
+          disabled={disabled}
+        />
+        {/* The row shows the answer. A live region inside a button is not read, so it stands here as well. */}
+        {message && (
+          <span {...live} className="sr-only">
+            {message}
+          </span>
+        )}
+      </>
+    );
+  }
   return (
     <>
       <button
@@ -34,12 +58,8 @@ export default function PeerNudgeButton({ crewId, userId, name }: PeerNudgeButto
         {FIND_FRIEND_COPY.nudgeHint(name)}
       </p>
       {message && (
-        <p
-          role={status === 'error' ? 'alert' : 'status'}
-          aria-live={status === 'error' ? 'assertive' : 'polite'}
-          // The pursue bar wraps; order-last + basis-full put this line under the whole row.
-          className="order-last basis-full text-xs text-text-secondary"
-        >
+        // The pursue bar wraps; order-last + basis-full put this line under the whole row.
+        <p {...live} className="order-last basis-full text-xs text-text-secondary">
           {message}
         </p>
       )}

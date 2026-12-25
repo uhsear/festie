@@ -425,6 +425,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `buildMapDock / viewForPick / dockShape` | `packages/shared/src/utils/mapDock.ts` | Store data to all that the festival map shows: marks, tiles, line, card, crew view, list, camera. Pure, with the clock as `nowMs`. Import it by its own path, never through a barrel. | `packages/shared/src/utils/mapDock.test.ts` |
 | `layout / groupUp / pick` | `packages/shared/src/utils/mapLayout.ts` | Where marks, friends and names stand on the map, friends in one row, and one answer for each tap. Pure screen px. Import it by its own path. | `packages/shared/src/utils/mapLayout.test.ts` |
 | `mountMap` | `packages/shared/src/map/mapPage.ts` | The festival map in one element, the same for the web and the phone's WebView: marks, names, friends, SOS, zones, camera, taps, missing streets. The caller passes MapLibre. Import it by its own path, only from lazy map code. | `packages/shared/src/map/mapPage.test.ts` |
+| `MapDock` | `packages/web/src/components/crew/crew-map/MapDock.tsx` | The dock or side panel of the web map: draws a `buildMapDock` model and hands every tap to `onAct`. Its rows, tiles and handle are in `components/ui/DockParts.tsx`. Load it only with the map. | `packages/web/src/components/crew/crew-map/MapDock.stories.tsx` |
 
 ## Add a backend integration test
 
