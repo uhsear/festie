@@ -10,6 +10,8 @@
 
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
+import { duration, easing, pressScale } from '../packages/shared/src/tokens/motion';
+import { radii } from '../packages/shared/src/tokens/radii';
 import { fontFamily, letterSpacing, wordSpacing } from '../packages/shared/src/tokens/typography';
 
 type Palette = typeof colors | typeof colorsDaylight;
@@ -20,12 +22,15 @@ function themeVars(c: Palette): Record<string, string> {
     '--ds-bg': c.bg.primary,
     '--ds-card': c.bg.card,
     '--ds-border': c.border.default,
+    '--ds-edge': c.border.edge,
+    '--ds-quiet': c.overlay[5],
     '--ds-text': c.text.primary,
     '--ds-text-secondary': c.text.secondary,
     '--ds-text-muted': c.text.muted,
     '--ds-name-flag': c.brand.nameFlag,
     '--ds-danger': c.text.danger,
     '--ds-accent': c.accent.aqua,
+    '--ds-accent-hover': c.hover.aqua,
     '--ds-accent-ink': c.text.onLightAccent,
   };
 }
@@ -55,7 +60,7 @@ export const chosenThemeCss = `:root[data-theme="stage"] { color-scheme: dark; $
 // The Roboto faces come last: they apply only where local('Arial') misses (Android).
 const FONT_BODY = "'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', system-ui, sans-serif";
 // Built here so the shared token (the SPA stylesheet and DESIGN.md) stays as it is.
-const FONT_DISPLAY = fontFamily.displayWeb.replace(/, sans-serif$/, ", 'Clash Display Fallback Roboto', sans-serif");
+export const FONT_DISPLAY = fontFamily.displayWeb.replace(/, sans-serif$/, ", 'Clash Display Fallback Roboto', sans-serif");
 
 // Clash Display 700 carries headings and the wordmark. Space Grotesk is one variable file per
 // script subset covering 400 to 700; the unicode-range lists match
@@ -99,15 +104,53 @@ h1 { font-family: ${FONT_DISPLAY}; font-weight: 700; letter-spacing: ${letterSpa
 p, li { text-wrap: pretty; }
 time, .ds-time { font-variant-numeric: tabular-nums; }`;
 
-// The aqua pill is the one pressable thing. 44 px is the touch-target minimum.
-export const ctaCss = `.ds-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 24px; border-radius: 999px; background: var(--ds-accent); color: var(--ds-accent-ink); font-family: inherit; font-size: 1rem; font-weight: 600; text-decoration: none; }
-.ds-cta:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 3px; }`;
+/** The value of `transition` for these properties: the small step of the kit, on its one curve. */
+const moves = (...properties: string[]) => properties.map((property) => `${property} ${duration.fast}ms ${easing.out.css}`).join(', ');
+
+// The large button of the app (52 high, 18 at the sides, 16/700), for a link and for a form button. The 8px above and
+// below show only when a long label wraps. The words grow to 130 percent, as in the app. Reduce Motion keeps the fade.
+export const ctaCss = `.ds-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; min-height: 52px; padding: 8px 18px; border: 0; border-radius: ${radii.pill}px; background: var(--ds-accent); color: var(--ds-accent-ink); font-family: inherit; font-size: min(1rem, 20.8px); font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; transition: ${moves('background-color', 'border-color', 'scale')}; }
+@media (hover: hover) { .ds-cta:hover { background: var(--ds-accent-hover); } }
+.ds-cta:active { scale: ${pressScale}; }
+.ds-cta:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .ds-cta:active { scale: 1; } }`;
 
 /**
- * The demoted CTA, used as `class="ds-cta ds-cta-outline"`, with the 70% aqua border of the app's secondary button.
+ * The second button, used as `class="ds-cta ds-cta-outline"`, with the 70% aqua border of the app's secondary button.
  * Only pages that show one add it, after `designCss`. Without color-mix() the border falls back to the text colour.
  */
-export const ctaOutlineCss = `.ds-cta-outline { background: transparent; color: var(--ds-text); border: 1px solid; border-color: color-mix(in srgb, var(--ds-accent) 70%, transparent); }`;
+export const ctaOutlineCss = `.ds-cta-outline { background: transparent; color: var(--ds-text); border: 1px solid; border-color: color-mix(in srgb, var(--ds-accent) 70%, transparent); font-weight: 600; }
+@media (hover: hover) { .ds-cta-outline:hover { background: transparent; border-color: var(--ds-accent); } }`;
+
+/** The quiet button, used as `class="ds-cta ds-cta-quiet"`, in the app's standard size (44 high, 14/600). A page adds it as it adds the outline. */
+export const ctaQuietCss = `.ds-cta-quiet { min-height: 44px; padding: 6px 16px; background: var(--ds-quiet); color: var(--ds-text); font-size: 0.875rem; font-weight: 600; }
+@media (hover: hover) { .ds-cta-quiet:hover { background: color-mix(in srgb, var(--ds-text) 16%, transparent); } }`;
+
+/** The legal row: 6 between the links and 3 inside, and at least 44 wide, so a short word is still easy to touch. */
+export const linksCss = `.ds-links { display: flex; flex-wrap: wrap; gap: 0 6px; margin-inline: -3px; }
+.ds-links a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 3px; color: var(--ds-text-secondary); font-size: 0.875rem; text-decoration: none; }
+.ds-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ds-links a:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }`;
+
+/**
+ * The parts that only inform. `.ds-stage` takes the stage colour as `--stage` in its style attribute; `.ds-face` takes
+ * the person's `background` and ink `color` there. Its rim is white in both themes, so a faint line keeps the edge on a light page.
+ */
+export const partsCss = `.ds-label { color: var(--ds-text-secondary); font-size: 0.875rem; font-weight: 600; }
+.ds-stage { display: inline-flex; gap: 8px; min-width: 0; max-width: 100%; font-size: 0.875rem; line-height: 1.3; overflow-wrap: anywhere; }
+.ds-stage::before { content: ""; flex: none; width: 4px; margin-block: 0.15em; border-radius: 2px; background: var(--stage, var(--ds-text-secondary)); print-color-adjust: exact; }
+.ds-face { display: inline-grid; place-items: center; flex: none; width: 2rem; height: 2rem; overflow: hidden; border: 2px solid ${colors.text.onAccent}; border-radius: 50%; background: var(--ds-card); color: var(--ds-text); font-size: 0.75rem; font-weight: 700; line-height: 1; box-shadow: 0 0 0 1px ${colors.shade[6]}; }
+.ds-face + .ds-face { margin-left: -8px; }
+.ds-card { padding: 16px; border: 1px solid var(--ds-edge); border-radius: ${radii.lg}px; background: var(--ds-card); }
+.ds-tile { padding: 12px; border-radius: ${radii.default}px; background: var(--ds-quiet); }`;
+
+const warningVar = (c: Palette) => `--ds-warning: ${c.accent.amber};`;
+
+/** The amber of the offline picture, in the same four scheme blocks as `designCss`. */
+export const warningCss = `:root { ${warningVar(colors)} }
+@media (prefers-color-scheme: light) { :root { ${warningVar(colorsDaylight)} } }
+:root[data-theme="stage"] { ${warningVar(colors)} }
+:root[data-theme="daylight"] { ${warningVar(colorsDaylight)} }`;
 
 /** Everything a server page needs inside one `<style>`: tokens, fonts, base rules and CTA. */
 export const designCss = [stageRootCss, daylightCss, chosenThemeCss, fontFaceCss, baseCss, ctaCss].join('\n');
@@ -125,7 +168,8 @@ export const headSnippet = [
 /**
  * Email clients drop CSS variables and rgba, so email takes solid hex. `emailColors` (Daylight) goes inline,
  * so a client that drops the style block shows a light mail; `emailColorsDark` (Stage) is its dark-scheme
- * override. The button is Stage aqua with dark ink in both. The 4.5:1 pairs are tested.
+ * override. The button is Stage aqua with dark ink in both, not the deep green of Daylight: at 12:1 it is the one
+ * pair that survives a mail app that changes colours by itself. That pair and the 4.5:1 pairs are tested.
  */
 export const emailColors = {
   ground: colorsDaylight.bg.primary,
