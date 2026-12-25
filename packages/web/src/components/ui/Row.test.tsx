@@ -54,6 +54,26 @@ describe('Row', () => {
     expect(screen.getByRole('checkbox', { name: 'Ana' })).toBeDisabled();
   });
 
+  it('tints the whole row while it is selected', () => {
+    const { container, rerender } = render(<Row name="Ana" selected onPress={vi.fn()} />);
+    expect(container.firstElementChild).toHaveClass('bg-bg-chosen');
+    rerender(<Row name="Ana" selected={false} onPress={vi.fn()} />);
+    expect(container.firstElementChild).not.toHaveClass('bg-bg-chosen');
+  });
+
+  it('turns the arrow down only while its details are open', () => {
+    const { rerender } = render(<Row name="Dates" expanded onPress={vi.fn()} />);
+    expect(arrow(screen.getByRole('button'))).toHaveClass('rotate-90');
+    rerender(<Row name="Dates" expanded={false} onPress={vi.fn()} />);
+    expect(arrow(screen.getByRole('button'))).not.toHaveClass('rotate-90');
+  });
+
+  it('has a check sign only when it is the chosen one', () => {
+    const check = (row: ReactElement) => render(row).container.querySelector('.lucide-check');
+    expect(check(<Row name="English" chosen onPress={vi.fn()} />)).not.toBeNull();
+    expect(check(<Row name="Spanish" onPress={vi.fn()} />)).toBeNull();
+  });
+
   it('says expanded, chosen, not sent and danger without colour alone', () => {
     render(
       <>
@@ -66,6 +86,8 @@ describe('Row', () => {
     expect(screen.getByRole('button', { name: 'Dates' })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-current', 'true');
     expect(screen.getByText('Not sent yet')).toBeInTheDocument();
+    // jsdom has no stylesheet, so a word that a class hides still counts as there.
+    expect(screen.getByText('Not sent yet').closest('.hidden, .sr-only, .invisible, .opacity-0')).toBeNull();
     expect(screen.getByText('Leave')).toHaveClass('text-text-danger');
   });
 
