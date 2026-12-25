@@ -7,6 +7,7 @@ import {
   useWindowDimensions,
   type HostInstance,
   type LayoutChangeEvent,
+  type ViewProps,
 } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { MAP_NOTE } from '@festie/shared/constants/mapCopy';
@@ -62,7 +63,7 @@ export default function MapDock({ model, crewId, sos, room, bottomInset, onAct, 
   const { onLayout, heightStyle } = useDockHeight(onHeight);
   const { act, home } = useFocusReturn(card?.key ?? null, onAct);
   const open = () => onAct({ do: 'view', view: { kind: 'list' } });
-  const swipe = useSwipe({ up: list ? undefined : open, down: card || list ? onClose : undefined });
+  const { swipe, body } = useSwipe({ up: list ? undefined : open, down: card || list ? onClose : undefined });
 
   // At large text the title and the last row alone fill half a small phone, so the card takes more of the map.
   const maxCard = panel ? room * 0.92 : Math.max(CARD_MIN, room * (shape.large ? 0.8 : 0.54));
@@ -94,12 +95,13 @@ export default function MapDock({ model, crewId, sos, room, bottomInset, onAct, 
               names={new Map(model.marks.friends.map((f) => [f.id, f.name]))}
               crewId={crewId}
               sos={besideSos}
+              body={body}
               onAct={act}
               onClose={onClose}
             />
           ) : list ? (
             // The list has a row for every tile. With two rows of tiles, or only two tiles, it starts at once.
-            <MapList sections={sections} tiles={shape.large || model.tiles.length < 3 ? null : tiles} onAct={act}>
+            <MapList sections={sections} tiles={shape.large || model.tiles.length < 3 ? null : tiles} body={body} onAct={act}>
               {lastLine}
             </MapList>
           ) : (
@@ -170,16 +172,26 @@ function useFocusReturn(cardKey: string | null, onAct: OnAct) {
   return { act, home };
 }
 
-/** Swipes on the dock do what the handle does. A list or a card body that can scroll keeps its own swipes. */
+/** Swipes on the dock do what the handle does. A touch that starts on `body`, the part that scrolls, never moves the dock. */
 function useSwipe({ up, down }: { up?: () => void; down?: () => void }) {
   const [release, setRelease] = useState<{ dy: number; vy: number } | null>(null);
   // Made once, so a new render cannot drop a swipe. It only records the release.
-  const [pan] = useState(() =>
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => isSheetDrag(g.dx, Math.abs(g.dy)),
+  const [areas] = useState(() => {
+    let onBody = false;
+    const pan = PanResponder.create({
+      // Capture goes from the outside in, so `body` answers after this for every new touch.
+      onStartShouldSetPanResponderCapture: () => (onBody = false),
+      onMoveShouldSetPanResponder: (_, g) => !onBody && isSheetDrag(g.dx, Math.abs(g.dy)),
       onPanResponderRelease: (_, g) => setRelease({ dy: g.dy, vy: g.vy }),
-    }),
-  );
+    });
+    const body: ViewProps = {
+      onStartShouldSetResponderCapture: () => {
+        onBody = true;
+        return false;
+      },
+    };
+    return { swipe: pan.panHandlers, body };
+  });
   const settle = useEffectEvent(({ dy, vy }: { dy: number; vy: number }) => {
     if (releaseClosesSheet(dy, vy)) down?.();
     else if (releaseClosesSheet(-dy, -vy)) up?.();
@@ -187,7 +199,7 @@ function useSwipe({ up, down }: { up?: () => void; down?: () => void }) {
   useEffect(() => {
     if (release) settle(release);
   }, [release]);
-  return pan.panHandlers;
+  return areas;
 }
 
 const BORDER = 1;

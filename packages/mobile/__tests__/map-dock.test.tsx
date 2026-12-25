@@ -26,8 +26,11 @@ interface Props {
   /** What the stubs below add. */
   tag?: string;
   pan?: boolean;
+  onStartShouldSetResponderCapture?: () => boolean;
 }
 interface Pan {
+  onStartShouldSetPanResponderCapture: () => boolean;
+  onMoveShouldSetPanResponder: (event: null, gesture: { dx: number; dy: number }) => boolean;
   onPanResponderRelease: (event: null, gesture: { dy: number; vy: number }) => void;
 }
 
@@ -390,6 +393,108 @@ describe('a swipe on the dock', () => {
       settle(open);
       expect(onClose).toHaveBeenCalledOnce();
     }
+  });
+});
+
+describe('where a swipe on the dock may start', () => {
+  /** A new touch on the control or words that `part` names: every area round it answers, from the outside in. */
+  const touch = (part: string) => {
+    const areas = (m.views as Props[]).filter((v) => v.onStartShouldSetResponderCapture);
+    const round = areas.filter((v) => (renderToStaticMarkup(<>{v.children}</>) as string).includes(part));
+    const pan = m.pan as Pan;
+    expect(pan.onStartShouldSetPanResponderCapture()).toBe(false);
+    for (const area of round) expect(area.onStartShouldSetResponderCapture!()).toBe(false);
+  };
+  const claims = (dx: number, dy: number) => (m.pan as Pan).onMoveShouldSetPanResponder(null, { dx, dy });
+  const LIST: MapView = { kind: 'list' };
+  const CARD: MapView = { kind: 'stage', id: 'forest' };
+  const CREW: MapView = { kind: 'crew' };
+  const REST: MapView = { kind: 'rest' };
+
+  it.each<[string, MapView, string, number]>([
+    ['the handle at rest', REST, 'Open the list', 1],
+    ['a tile at rest', REST, 'Restrooms, ', 1],
+    ['the line at rest', REST, 'Neon Pulse', 1],
+    ['the handle at rest, at large text', REST, 'Open the list', 2],
+    ['the handle of the list', LIST, 'Show less', 1],
+    ['the tiles over the list', LIST, 'Restrooms, ', 1],
+    ['the handle of the list, at large text', LIST, 'Show less', 2],
+    ['the handle of a card', CARD, 'Open the list', 1],
+    ['the head of a card', CARD, 'aria-label="Forest Stage"', 1],
+    ['the handle of a card, at large text', CARD, 'Open the list', 2],
+    ['the handle of "Your crew"', CREW, 'Open the list', 1],
+  ])('takes a drag up or down from %s, and no tap or sideways move', (_, view, part, scale) => {
+    m.scale = scale;
+    expect(draw(model(view))).toContain(part);
+    touch(part);
+    expect(claims(0, -7)).toBe(true);
+    expect(claims(0, 7)).toBe(true);
+    expect(claims(0, -6)).toBe(false);
+    expect(claims(0, 6)).toBe(false);
+    expect(claims(20, 7)).toBe(false);
+    expect(claims(-20, -7)).toBe(false);
+  });
+
+  it.each<[string, MapView, string, number, object?]>([
+    ['a row of the list', LIST, 'Main Stage', 1],
+    ['a row of the list, at large text', LIST, 'Main Stage', 2],
+    ['a call for help in the list', LIST, 'Maya Cruz sent an SOS', 1, { sos: [call] }],
+    ['the tiles that scroll under a call for help', LIST, 'Restrooms, ', 1, { sos: [call] }],
+    ['a row of a card', CARD, 'Neon Pulse', 1],
+    ['a row of a card, at large text', CARD, 'Neon Pulse', 2],
+    ['a person in "Your crew"', CREW, 'Maya Cruz', 1],
+    ['a person in "Your crew", at large text', CREW, 'Maya Cruz', 2],
+  ])('leaves every drag from %s to the scroller', (_, view, part, scale, more) => {
+    m.scale = scale;
+    expect(draw(model(view, more))).toContain(part);
+    touch(part);
+    for (const [dx, dy] of [[0, -7], [0, 7], [0, -200], [0, 200], [20, 7]] as const) expect(claims(dx, dy)).toBe(false);
+    // The next touch on the handle works again.
+    touch(view.kind === 'list' ? 'Show less' : 'Open the list');
+    expect(claims(0, 7)).toBe(true);
+  });
+
+  it.each<[string, MapView, number, string]>([
+    ['up at rest', REST, -120, 'Open the list'],
+    ['down on the list', LIST, 120, 'Show less'],
+    ['up on a card', CARD, -120, 'Open the list'],
+    ['down on a card', CARD, 120, 'Close'],
+  ])('has a tap that does the same as a swipe %s', (_, view, dy, button) => {
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    const dock = model(view);
+    const done = () => [onAct.mock.calls.splice(0), onClose.mock.calls.splice(0).length];
+    draw(dock);
+    (m.pan as Pan).onPanResponderRelease(null, { dy, vy: 0 });
+    redraw(dock);
+    m.effects.forEach((run) => run());
+    const swiped = done();
+    expect(swiped).toEqual(dy < 0 ? [[[{ do: 'view', view: LIST }]], 0] : [[], 1]);
+    named(button).onPress!();
+    expect(done()).toEqual(swiped);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('the words of the one line', () => {
+  const NO_SPOTS = { picks: {}, stages: [{ ...stage('a', 'Dune Stage', 0), latitude: null, longitude: null }] };
+  const rowsOf = (text: string) => (m.views as Props[]).find((v) => v.tag === 'span' && v.children === text)?.numberOfLines;
+
+  it.each([['a normal phone', {}], ['the smallest phone', { width: 320, height: 568 }]])('take two rows on %s when the app wrote them', (_, screen) => {
+    draw(model({ kind: 'rest' }, NO_SPOTS, screen));
+    expect(rowsOf('Stage spots are not out yet')).toBe(2);
+    draw(model({ kind: 'rest' }, { picks: {}, save: { bytes: 38e6 } }, screen));
+    expect(rowsOf('Save the map for offline')).toBe(2);
+    draw(model({ kind: 'rest' }, {}, screen));
+    expect(rowsOf('Neon Pulse')).toBe(1);
+  });
+
+  it('stay under the handle on the smallest phone when they can take two rows', () => {
+    const lifted = (more: object) => {
+      draw(model({ kind: 'rest' }, more, { width: 320, height: 568 }));
+      return (m.views as Props[]).some((v) => Number(flat(v.style).marginTop) < 0);
+    };
+    expect(lifted({})).toBe(true);
+    expect(lifted(NO_SPOTS)).toBe(false);
   });
 });
 

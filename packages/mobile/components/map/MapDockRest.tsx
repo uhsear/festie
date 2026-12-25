@@ -1,5 +1,7 @@
 import type { Ref } from 'react';
 import { Text, View, type HostInstance } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { SIGN_STROKE } from '@festie/shared/brand/signs';
 import { TILE_VALUE } from '@festie/shared/constants/mapCopy';
 import { useUIStore } from '@festie/shared/stores';
 import { amenityGlyph } from '@festie/shared/utils';
@@ -8,7 +10,8 @@ import { makeStyles, typeStyle, useLargeText, useTokens } from '../../hooks/useT
 import AmenityIcon from '../AmenityIcon';
 import FestieIcon from '../FestieIcon';
 import PressableScale from '../PressableScale';
-import { Rail, SOS_ROOM, Sign, useStageInk, type OnAct } from './MapParts';
+import Sign from '../Sign';
+import { Rail, SOS_ROOM, useStageInk, type OnAct } from './MapParts';
 
 /** The tiles stop growing here, so the words of five or six keep their place. */
 const TILE_CAP = 1.3;
@@ -107,9 +110,26 @@ function TileIcon({ tile, few }: { tile: DockTile; few: boolean }) {
   const t = useTokens();
   const theme = useUIStore((st) => st.theme);
   if (tile.type) return <AmenityIcon type={tile.type} size={TILE_ICON} color={amenityGlyph(tile.type, theme).color} />;
-  if (tile.key === 'list') return <Sign name={few ? 'stage' : 'list'} size={TILE_ICON} color={t.colors.text.primary} />;
+  if (tile.key === 'list') return few ? <StageSign /> : <Sign name="list" size={TILE_ICON} color={t.colors.text.primary} />;
   const sharing = tile.value === TILE_VALUE.sharing;
   return <FestieIcon name="crew" size={TILE_ICON} color={sharing ? t.colors.live.text : t.colors.accent.aqua} />;
+}
+
+/** The arch of a stage. The shared signs have none. */
+function StageSign() {
+  const t = useTokens();
+  return (
+    <Svg width={TILE_ICON} height={TILE_ICON} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Path
+        d="M3 20V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v13M3 17h18"
+        fill="none"
+        stroke={t.colors.text.primary}
+        strokeWidth={SIGN_STROKE}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
 }
 
 interface MapLineProps {
@@ -129,6 +149,9 @@ function useLineRail(line: DockLine): string | null {
 
 const spoken = ({ cap, lead, title, sub }: DockLine) => [cap, lead, title, sub].filter(Boolean).join(', ');
 
+/** Lines about a set or a meeting. A long name may be cut, but words that the app wrote take a second row. */
+const NAMED = new Set<DockLine['kind']>(['next', 'meeting']);
+
 /** The one line under the tiles: the first thing that is true, in three short rows. */
 export function MapLine({ ref, line, besideSos, onAct }: MapLineProps & { ref?: Ref<HostInstance> }) {
   const t = useTokens();
@@ -136,6 +159,7 @@ export function MapLine({ ref, line, besideSos, onAct }: MapLineProps & { ref?: 
   const large = useLargeText();
   const rail = useLineRail(line);
   const { act, cap, lead, title, sub, urgent } = line;
+  const rows = large || !NAMED.has(line.kind) ? 2 : 1;
   return (
     <View style={besideSos && s.besideSos}>
       <PressableScale
@@ -150,23 +174,23 @@ export function MapLine({ ref, line, besideSos, onAct }: MapLineProps & { ref?: 
       >
         {rail ? <Rail color={rail} /> : null}
         <View style={s.lineWords}>
-          <Text style={s.small} numberOfLines={large ? 2 : 1} maxFontSizeMultiplier={LINE_CAP}>
+          <Text style={s.small} numberOfLines={2} maxFontSizeMultiplier={LINE_CAP}>
             {cap && lead ? `${cap}, ` : cap}
             {lead ? <Text style={[s.lead, urgent && s.urgent]}>{lead}</Text> : null}
           </Text>
-          <Text style={s.lineTitle} numberOfLines={large || line.kind === 'sos' ? 2 : 1} maxFontSizeMultiplier={LINE_CAP}>
+          <Text style={s.lineTitle} numberOfLines={rows} maxFontSizeMultiplier={LINE_CAP}>
             {title}
           </Text>
           {sub ? (
-            <Text style={s.small} numberOfLines={large ? 2 : 1} maxFontSizeMultiplier={LINE_CAP}>
+            <Text style={s.small} numberOfLines={rows} maxFontSizeMultiplier={LINE_CAP}>
               {sub}
             </Text>
           ) : null}
         </View>
         {line.kind === 'save' ? (
-          <Sign name="save" size={t.iconSize.md} color={t.colors.accent.aqua} />
+          <Sign name="download" size={t.iconSize.md} color={t.colors.accent.aqua} />
         ) : act ? (
-          <Sign name="open" size={t.iconSize.sm} color={t.colors.text.muted} />
+          <Sign name="chevron-right" size={t.iconSize.sm} color={t.colors.text.muted} />
         ) : null}
       </PressableScale>
     </View>
@@ -186,8 +210,11 @@ export function MapSlimLine({ line, besideSos, last = false, onAct }: MapLinePro
   const { act, lead, title, urgent } = line;
   const two = TWO_ROWS.has(line.kind);
   const note = lead ?? (two ? line.cap : null);
+  const rows = NAMED.has(line.kind) ? 1 : 2;
+  // Only words that stay in one row fit into the strip of the handle.
+  const strip = rows === 1 || line.kind === 'now';
   return (
-    <View style={[besideSos && s.besideSos, last ? s.slimLast : !two && s.slimFirst]}>
+    <View style={[besideSos && s.besideSos, last ? s.slimLast : strip && s.slimFirst]}>
       <PressableScale
         testID="map-line"
         style={s.slim}
@@ -199,11 +226,11 @@ export function MapSlimLine({ line, besideSos, last = false, onAct }: MapLinePro
       >
         {rail ? <Rail color={rail} short /> : null}
         <View style={two ? s.slimTwo : s.slimWords}>
-          <Text style={s.slimTitle} numberOfLines={1} maxFontSizeMultiplier={SLIM_CAP}>
+          <Text style={s.slimTitle} numberOfLines={rows} maxFontSizeMultiplier={SLIM_CAP}>
             {title}
           </Text>
           {note ? (
-            <Text style={[s.small, s.slimNote, urgent && s.urgent]} numberOfLines={1} maxFontSizeMultiplier={SLIM_CAP}>
+            <Text style={[s.small, s.slimNote, urgent && s.urgent]} numberOfLines={rows} maxFontSizeMultiplier={SLIM_CAP}>
               {note}
             </Text>
           ) : null}
