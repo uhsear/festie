@@ -69,7 +69,7 @@ import {
 } from '../types';
 
 import { PRIORITY_WEIGHT } from '../utils/priorityOrder';
-import { logicalDayIndexAt } from '../utils/dayOf';
+import { logicalDayIndexAt } from '../utils/nowNext';
 import {
   guestInterestIdsToMerge,
   mergeGuestPickMaps,

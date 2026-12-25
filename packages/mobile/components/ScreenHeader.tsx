@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHeaderTopInset } from '../contexts/TopBannerContext';
 import DisplayWords from './DisplayWords';
 import AppPressable from './AppPressable';
@@ -22,8 +22,10 @@ interface ScreenHeaderProps {
   onTitlePress?: () => void;
   /** Spoken name of the title button; used only with `onTitlePress`. */
   titleAccessibilityLabel?: string;
-  /** Max lines of a title button before the name is cut; 1 unless a screen opts in. A fixed title may always take 2. */
+  /** Max lines of a title button before the name is cut. A fixed title may always take 2. */
   titleLines?: number;
+  /** The one larger title: the name of the crew on the Crew tab. */
+  largeTitle?: boolean;
   /** Puts `right` and the bell on their own line, so the title gets the full width. */
   actionsBelow?: boolean;
 }
@@ -58,16 +60,18 @@ export default function ScreenHeader({
   hideBell = false,
   onTitlePress,
   titleAccessibilityLabel,
-  titleLines = 1,
+  titleLines = 2,
+  largeTitle = false,
   actionsBelow = false,
 }: ScreenHeaderProps) {
   const t = useTokens();
   const styles = useStyles();
   const topInset = useHeaderTopInset();
   const wraps = titleLines > 1;
+  const titleStyle = largeTitle ? styles.largeTitle : styles.title;
   const titleText = (
     <Text
-      style={styles.title}
+      style={titleStyle}
       // A fixed page title is never cut: it takes a second line when large text needs one.
       numberOfLines={onTitlePress ? titleLines : 2}
       maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -75,7 +79,7 @@ export default function ScreenHeader({
       accessibilityRole={onTitlePress ? undefined : 'header'}
     >
       {/* The NBSP does the same work as in the subtitle below; the wrapped title has its own before the chevron. */}
-      <DisplayWords text={onTitlePress && !wraps ? title + '\u00A0' : title} fontSize={styles.title.fontSize} />
+      <DisplayWords text={onTitlePress && !wraps ? title + '\u00A0' : title} fontSize={titleStyle.fontSize} />
       {/* A wrapped text box is as wide as the row, so a chevron beside it would float away from the words. */}
       {onTitlePress && wraps ? <>{'\u00A0'}<TitleChevron /></> : null}
     </Text>
@@ -91,8 +95,8 @@ export default function ScreenHeader({
       <View style={styles.titleBlock}>
         {/* A long festival or crew name is cut with "…" at the normal size.
             Shrink-to-fit is no option: React Native ignores minimumFontScale,
-            so a long name would shrink until nobody can read it. Multi-line is
-            opt-in via titleLines.
+            so a long name would shrink until nobody can read it. It takes a
+            second line first, unless a screen sets titleLines to 1.
             maxFontSizeMultiplier caps Dynamic Type at 1.4× so the heading
             doesn't overflow the header row at AX sizes; body/notes text in
             the screen body is left uncapped to scale fully (F12). */}
@@ -127,7 +131,9 @@ export default function ScreenHeader({
 
 function TitleChevron() {
   const t = useTokens();
-  return <Ionicons name="chevron-down" size={t.iconSize.action} color={t.colors.text.secondary} />;
+  // Smaller in large text, so it stays behind the last word.
+  const size = useLargeText() ? t.iconSize.sm : t.iconSize.action;
+  return <Ionicons name="chevron-down" size={size} color={t.colors.text.secondary} />;
 }
 
 const useStyles = makeStyles((t) => ({
@@ -151,8 +157,13 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
   },
   title: {
-    ...typeStyle('heading'),
+    ...typeStyle('display-sm'),
     // The face's own line height, not the role's: a fixed one would move the words in the 44pt title line.
+    lineHeight: undefined,
+    color: t.colors.text.primary,
+  },
+  largeTitle: {
+    ...typeStyle('heading'),
     lineHeight: undefined,
     color: t.colors.text.primary,
   },
@@ -168,6 +179,8 @@ const useStyles = makeStyles((t) => ({
   },
   titleButtonText: {
     flexShrink: 1,
+    // Two lines fill the 44pt row, so without this the subtitle's pull would reach the letters.
+    paddingVertical: t.spacing[1],
   },
   subtitle: {
     ...typeStyle('caption'),

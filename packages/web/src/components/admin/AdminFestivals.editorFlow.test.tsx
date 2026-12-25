@@ -27,7 +27,9 @@ vi.mock('../../hooks/useUnsavedChangesGuard', () => ({
     return { confirmLeave: (fn: () => void) => leaveAnswer && fn(), guardDialog: null };
   },
 }));
-vi.mock('./FestivalStatusPanel', () => ({ default: () => null }));
+vi.mock('./FestivalStatusPanel', () => ({
+  default: ({ onPublished }: { onPublished: () => void }) => <button onClick={onPublished}>status changed</button>,
+}));
 vi.mock('./FestivalMapEditor', () => ({
   default: ({ onSaved }: { onSaved?: () => void }) => <button onClick={onSaved}>map saved</button>,
 }));
@@ -354,7 +356,7 @@ describe('AdminFestivals with the real edit form', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
     const reload = await screen.findByRole('button', { name: 'Reload' });
     expect(reload.closest('[role="alert"]')).toHaveTextContent(
-      `Someone saved this festival. Your changes are still in the form. Reload, then make your change again. ${MANAGE_EDIT_COPY.staleHint}`,
+      `Someone saved this festival. Your changes are still in the form. ${MANAGE_EDIT_COPY.staleHint}`,
     );
     expect(screen.getByRole('button', { name: 'Show their version' })).toBeInTheDocument();
     expect(screen.getByLabelText('Location')).toHaveValue('There');
@@ -418,6 +420,63 @@ describe('AdminFestivals with the real edit form', () => {
       expect(window.localStorage.getItem(KEPT)).toBe(kept);
       fireEvent.click(screen.getByRole('button', { name: 'Restore my edits' }));
       await waitFor(() => expect(nameInput().value).toBe('Fest mine'));
+    });
+
+    it('asks again, with the new list, when a field typed since would be replaced too', async () => {
+      await typeAgain();
+      const location = screen.getByLabelText('Location');
+      fireEvent.change(location, { target: { value: 'Typed' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Restore my edits' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('Location: theirs "Typed", yours "There".');
+      // A new value in a field that is already on the list.
+      fireEvent.change(location, { target: { value: 'Typed later' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Replace with my edits' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('Location: theirs "Typed later", yours "There".');
+      expect(location).toHaveValue('Typed later');
+      // A field that was not on the list.
+      fireEvent.change(nameInput(), { target: { value: 'Fest typed' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Replace with my edits' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('Name: theirs "Fest typed", yours "Fest mine".');
+      expect(nameInput()).toHaveValue('Fest typed');
+      // A field that the kept edits do not hold stays, so it is no reason to ask again.
+      fireEvent.change(artistInput(), { target: { value: 'Kai' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Replace with my edits' }));
+      await waitFor(() => expect(nameInput()).toHaveValue('Fest mine'));
+      expect(screen.getByLabelText('Location')).toHaveValue('There');
+      expect(artistInput()).toHaveValue('Kai');
+      expect(window.localStorage.getItem(KEPT)).toBeNull();
+    });
+  });
+
+  it('keeps what was typed while a publish, a submit or a withdraw ran, and saves it with the new version', async () => {
+    render();
+    const location = await screen.findByLabelText('Location');
+    let release = () => {};
+    mockGet.mockImplementation(async (path: string) => {
+      if (path === '/manage/festivals') return [{ id: 'f1', name: 'Fest', location: 'Here', organizationId: 'org-a' }];
+      await new Promise<void>((resolve) => (release = resolve));
+      return saved;
+    });
+    serve(festival({ name: 'Fest renamed', publishRequestedAt: NEWER.updatedAt, updatedAt: NEWER.updatedAt }));
+    // Typed while the request runs, and while the festival loads after it.
+    fireEvent.change(location, { target: { value: 'There' } });
+    fireEvent.click(screen.getByText('status changed'));
+    fireEvent.change(artistInput(), { target: { value: 'Kai' } });
+    await waitFor(() => {
+      release();
+      expect(nameInput().value).toBe('Fest renamed');
+    });
+    expect(screen.getByLabelText('Location')).toHaveValue('There');
+    expect(artistInput()).toHaveValue('Kai');
+    expect(guardOn).toBe(true);
+    mockPut.mockResolvedValueOnce(undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Save 2 changes' }));
+    await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(1));
+    expect(mockPut.mock.calls[0]![1]).toMatchObject({
+      name: 'Fest renamed',
+      location: 'There',
+      expectedUpdatedAt: NEWER.updatedAt,
+      days: [{ sets: [{ artists: [{ name: 'Kai' }] }] }],
     });
   });
 

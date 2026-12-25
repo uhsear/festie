@@ -59,16 +59,16 @@ describe('describeInvitePreview', () => {
   it('describes a full preview', () => {
     expect(describeInvitePreview(preview)).toEqual({
       title: 'Tent 9',
-      stateLine: 'Crew of 6 · 24 spots left',
+      stateLine: 'Crew of 6, room for 24 more',
       festivalLine: 'EDC Orlando · Nov 6–8, 2026',
       ownerLine: 'Led by asir',
     });
   });
 
-  it('uses singular for one spot and "full" for none', () => {
-    expect(describeInvitePreview({ ...preview, spotsLeft: 1 }).stateLine).toBe('Crew of 6 · 1 spot left');
-    expect(describeInvitePreview({ ...preview, spotsLeft: 0 }).stateLine).toBe('Crew of 6 · full');
-    expect(describeInvitePreview({ ...preview, spotsLeft: -1 }).stateLine).toBe('Crew of 6 · full');
+  it('says room for one more, and "full" for none', () => {
+    expect(describeInvitePreview({ ...preview, spotsLeft: 1 }).stateLine).toBe('Crew of 6, room for 1 more');
+    expect(describeInvitePreview({ ...preview, spotsLeft: 0 }).stateLine).toBe('Crew of 6, full');
+    expect(describeInvitePreview({ ...preview, spotsLeft: -1 }).stateLine).toBe('Crew of 6, full');
   });
 
   it('leaves out missing festival and owner', () => {
