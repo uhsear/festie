@@ -33,7 +33,7 @@ const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..',
 
 const LEGAL_CSS = `
 /* Legal pages. The values above come from the shared tokens; the rules below only place them. */
-body { max-width: 44rem; margin: 0 auto; padding: 0 16px 64px; font-size: 1rem; line-height: 1.5; overflow-wrap: break-word; }
+body { padding: 0 max(16px, calc(50% - 22rem)) 64px; font-size: 1rem; line-height: 1.5; overflow-wrap: break-word; }
 h1, h2 { font-family: ${FONT_DISPLAY}; font-weight: 700; line-height: 1.15; letter-spacing: 0; word-spacing: ${wordSpacing.display}em; }
 h1 { font-size: min(2rem, 41.6px); margin: 12px 0 8px; }
 h2 { font-size: min(1.25rem, 28px); margin: 40px 0 8px; }
@@ -79,7 +79,7 @@ ${linksCss.replaceAll('.ds-links', 'footer')}
 footer { margin-top: 40px; }
 footer p { flex: 1 0 100%; margin: 0; padding: 0 3px; color: var(--ds-text-secondary); font-size: 0.875rem; }
 p a[href^="mailto:"] { display: inline; padding: 0.75rem 0; margin: -0.75rem 0; }
-@media (min-width: 700px) { body { padding-inline: 24px; } }
+@media (min-width: 700px) { body { padding-inline: max(24px, calc(50% - 22rem)); } }
 @media (min-width: 1024px) { .legal-nav { min-height: 72px; } .legal-nav svg.ds-brand-name { width: 6.625rem; } }
 /* Paper is white: a chosen Stage theme must not print light text on it. The name prints too, in black. */
 @media print {
