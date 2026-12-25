@@ -36,12 +36,12 @@ describe('pictures', () => {
     });
   });
 
-  it('draws the picks picture as a flag alone, so no bar beside it looks like content that has not loaded', () => {
-    expect(Object.keys(PICTURES.picks)).toEqual(['flag']);
+  it('draws the picks picture as three pick signs, with no quiet bar beside them that looks like content that has not loaded', () => {
+    expect(Object.keys(PICTURES.picks)).toEqual(['ink', 'flag']);
   });
 
-  it('draws the offline picture for a failed load, and is amber for that picture only', () => {
-    expect(pictureFor('loadError')).toBe('offline');
+  it('has no picture for a failed load, and is amber for the offline picture only', () => {
+    expect(pictureFor('loadError')).toBeNull();
     for (const name of NAMES) {
       expect(pictureFor(name)).toBe(name);
       expect(pictureAccent(name)).toBe(name === 'offline' ? 'amber' : 'aqua');

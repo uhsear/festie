@@ -1801,18 +1801,6 @@
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
-      "file": "components/EmptyState.tsx",
-      "rule": "ionicons",
-      "max": 1,
-      "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/EmptyState.tsx",
-      "rule": "title",
-      "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
-    },
-    {
       "file": "components/EndFade.tsx",
       "rule": "ionicons",
       "max": 1,
@@ -2861,24 +2849,6 @@
       "rule": "raw-press",
       "max": 2,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/wrap/PosterDominant.tsx",
-      "rule": "fontSize",
-      "max": 2,
-      "reason": "Poster size path: fixed-artboard sizes from POSTER tokens; only the face comes from posterFont() in hooks/useTokens.ts."
-    },
-    {
-      "file": "components/wrap/PosterFrame.tsx",
-      "rule": "fontSize",
-      "max": 1,
-      "reason": "Poster size path: fixed-artboard sizes from POSTER tokens; only the face comes from posterFont() in hooks/useTokens.ts."
-    },
-    {
-      "file": "components/wrap/WrapCardPoster.tsx",
-      "rule": "ionicons",
-      "max": 1,
-      "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
     },
     {
       "file": "hooks/useOtaUpdatePrompt.ts",

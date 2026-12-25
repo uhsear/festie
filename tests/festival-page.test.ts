@@ -12,6 +12,8 @@ import { buildFestivalPageDays, buildFestivalPageLineup, dayHeadingDate, festiva
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image';
 import { PAGE_THEME_CSP_HASH, PAGE_THEME_SCRIPT, pageThemeInlineTag } from '../lib/page-theme-script';
 import { FESTIE_NAME_FLAG_PATH } from '../packages/shared/src/brand/festieMark';
+import { colors } from '../packages/shared/src/tokens/colors';
+import { posterBand } from '../packages/shared/src/utils/festivalTint';
 import { expectLayout, inkOf, partsOf, words } from './_og-card';
 
 // Public festival page /f/:slug and its preview image (T50). No DB: the routes are
@@ -147,7 +149,7 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(html.includes('<title>EDC Orlando lineup and set times · Festie</title>'));
     assert.ok(html.includes('og:title" content="EDC Orlando lineup and set times"'));
     assert.ok(html.includes('og:image" content="https://festie.us/f/edc-orlando-2026/og.png"'));
-    assert.ok(html.includes('og:image:alt" content="EDC Orlando, Nov 6–7, 2026, 4 sets, 2 stages"'));
+    assert.ok(html.includes('og:image:alt" content="EDC Orlando, Nov 6–7, 2026, Tinker Field"'));
     assert.ok(html.includes('<link rel="canonical" href="https://festie.us/f/edc-orlando-2026">'));
     assert.ok(html.includes('application/ld+json'));
     assert.ok(
@@ -156,9 +158,9 @@ describe('festival page: GET /f/:slug', () => {
       ),
     );
     assert.ok(html.includes('href="/?festival=fest%201%2Fx&amp;ref=festival-page"'));
-    assert.ok(html.includes('Plan your days in Festie'));
+    assert.ok(html.includes('>Plan your days</a>'));
     assert.ok(html.includes('Times are local to the festival (EST).'));
-    assert.ok(html.includes('<h2>Stages</h2>'));
+    assert.ok(html.includes('<span class="fp-set-stage">Kinetic Field</span>') && !html.includes('<h2>Stages</h2>'), 'a stage stands on its rows, with no list of its own');
     assert.ok(html.includes('Unofficial guide. Festie is a planning app.'));
     assert.ok(html.includes('<h2>Day 2 <span class="fp-date">Sat, Nov 7</span></h2>'));
     assert.ok(html.includes('Set times to come.'));
@@ -167,10 +169,11 @@ describe('festival page: GET /f/:slug', () => {
 
   it('message pages keep the container side padding and link the support address', () => {
     for (const html of [renderFestivalNotFoundPage('x'), renderFestivalErrorPage('x')]) {
-      assert.ok(!/\.fp-error \{ padding: /.test(html) && !/\.fp-footer \{[^}]*padding: /.test(html), 'no padding shorthand overrides the inline padding');
+      assert.match(html, /body \{[^}]*padding: 0 max\(16px,/);
+      assert.ok(!/footer \{[^}]*padding: /.test(html), 'no padding shorthand overrides the inline padding');
     }
     assert.ok(renderFestivalErrorPage('x').includes('href="mailto:support@festie.us"'));
-    assert.match(renderFestivalErrorPage('x'), /\.fp-error p \.fp-link \{ display: inline;/);
+    assert.match(renderFestivalErrorPage('x'), /\.help a \{ padding-block: 0\.75rem;/, 'the address stays easy to touch');
   });
 
   it('runs the theme script after the stylesheet, so it finds the fallback faces', () => {
@@ -203,14 +206,14 @@ describe('festival page: GET /f/:slug', () => {
     assert.doesNotThrow(() => run({}));
   });
 
-  it('uses the brand shell: token CTA, inline mark, folded lineup, no legacy crimson or coral', async () => {
+  it('uses the brand shell: token CTA, inline mark, open lineup, no legacy crimson or coral', async () => {
     const html = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent as string;
     assert.ok(html.includes('class="ds-cta"') && html.includes('class="ds-lockup"'));
     assert.ok(html.includes('ds-brand-name') && html.includes(`d="${FESTIE_NAME_FLAG_PATH}"`), 'inline name from the shared path');
-    assert.ok(html.includes('<details class="fp-full" id="lineup" open><summary>Full lineup</summary>'), 'short lineups start open');
-    const longDays = Array.from({ length: 4 }, (_, i) => ({ label: `D${i}`, date: `2026-11-0${i + 1}`, sets: [] }));
+    assert.ok(html.includes('<div class="fp-days" id="lineup">') && !html.includes('<details'), 'short lineups are open');
+    const longDays = Array.from({ length: 4 }, (_, i) => ({ label: `D${i}`, date: `2026-11-0${i + 1}`, sets: FESTIVAL.days[0]!.sets }));
     const long = (await getPage(buildDeps({ festival: { ...FESTIVAL, days: longDays } }).deps, 'edc-orlando-2026'))._sent as string;
-    assert.ok(long.includes('<details class="fp-full" id="lineup" open><summary>Full lineup</summary>'), 'long lineups stay open too');
+    assert.ok(long.includes('<div class="fp-days" id="lineup">') && !long.includes('<details'), 'long lineups stay open too');
     assert.ok(html.includes('rel="apple-touch-icon"'));
     assert.ok(!/d6154f|ff5c85|border-top: 4px/i.test(html), 'no legacy colours');
     assert.ok(!html.includes('fp-eyebrow'));
@@ -221,7 +224,7 @@ describe('festival page: GET /f/:slug', () => {
   it('links each day from a jump nav when there are two or more days', async () => {
     const html: string = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent;
     const dayCount = (html.match(/<section id="day-\d+"/g) ?? []).length;
-    const links = html.match(/<a class="fp-link" href="#day-\d+">/g) ?? [];
+    const links = html.match(/<a class="ds-cta ds-cta-quiet" href="#day-\d+">/g) ?? [];
     assert.ok(dayCount >= 2 && links.length === dayCount);
   });
 
@@ -246,24 +249,24 @@ describe('festival page: GET /f/:slug', () => {
     }
   });
 
-  it('links "Get alerts (free account)" to the app, carrying a share tag or festival-page-follow', async () => {
+  it('links "Get alerts" to the app, carrying a share tag or festival-page-follow', async () => {
     const follow = async (query: Record<string, unknown>) => {
       const html: string = (await getPage(buildDeps().deps, 'edc-orlando-2026', query))._sent;
-      const [, href, label] = /<a class="fp-link" href="([^"]*)">([^<]*)<\/a>/.exec(html) ?? [];
+      const [, href, label] = /<a class="ds-cta ds-cta-outline" href="([^"]*)">([^<]*)<\/a>/.exec(html) ?? [];
       return { href, label };
     };
     const tagged = await follow({ ref: 'share-festival' });
-    assert.equal(tagged.label, 'Get alerts (free account)');
+    assert.equal(tagged.label, 'Get alerts');
     assert.equal(tagged.href, '/?festival=fest%201%2Fx&amp;ref=share-festival');
     for (const ref of ['evil', 'festival-page', '"><script>', undefined]) {
       assert.equal((await follow({ ref })).href, '/?festival=fest%201%2Fx&amp;ref=festival-page-follow');
     }
   });
 
-  it('keeps "You can start without an account." next to the planning button only', async () => {
+  it('says once, right under the buttons, that alerts need an account and planning does not', async () => {
     const html: string = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent;
-    assert.equal(html.split('You can start without an account.').length - 1, 1);
-    assert.ok(!/Get alerts[^<]*without an account/.test(html));
+    assert.equal(html.split("Alerts need a free account. Planning doesn't.").length - 1, 1);
+    assert.match(html, />Get alerts<\/a><\/div>\s*<p class="ds-hint">Alerts need a free account\. Planning doesn't\.<\/p>/);
   });
 
   it('shows the billed name on a set row, ahead of the joined artists', async () => {
@@ -364,7 +367,7 @@ describe('festival page: GET /f/:slug', () => {
     for (const archivedAt of [undefined, '2026-12-14T20:27:12.441Z']) {
       const html: string = (await getPage(buildDeps({ festival: { ...FESTIVAL, archivedAt } }).deps, 'edc-orlando-2026'))._sent;
       assert.ok(html.includes('<meta name="apple-itunes-app" content="app-id=6776245156, app-argument=https://festie.us/f/edc-orlando-2026">'));
-      assert.ok(html.includes('<a class="fp-link" href="festie://f/edc-orlando-2026">Open in app</a>'));
+      assert.ok(html.includes('<a class="ds-cta ds-cta-quiet ds-open-app" href="festie://f/edc-orlando-2026">Open in app</a>'));
     }
   });
 
@@ -373,14 +376,14 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(html.includes('This festival has ended. The lineup stays here as a record.'));
     assert.ok(html.includes('<title>EDC Orlando lineup · Festie</title>'));
     assert.ok(html.includes('og:title" content="EDC Orlando lineup"'));
-    assert.ok(html.includes('>See it in Festie</a>'));
-    assert.ok(!html.includes('Plan your days in Festie</a>'));
+    assert.ok(html.includes('>Open Festie</a>'));
+    assert.ok(!html.includes('Plan your days</a>'));
     assert.ok(!html.includes('Get alerts'));
-    assert.ok(!html.includes('You can start without an account.'));
-    assert.ok(html.includes('<h2>Stages</h2>'));
+    assert.ok(!html.includes('Alerts need a free account.'));
+    assert.ok(html.includes('<span class="fp-set-stage">Kinetic Field</span>'), 'the record keeps the stages');
     const live: string = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent;
     assert.ok(!live.includes('This festival has ended.'));
-    assert.ok(live.includes('Plan your days in Festie</a>'));
+    assert.ok(live.includes('Plan your days</a>'));
   });
 
   it('treats a festival past its last day as ended even before archivedAt is set', () => {
@@ -411,9 +414,9 @@ describe('festival page: GET /f/:slug', () => {
     const festival = { id: 'f2', name: 'Soon Fest', location: '', stages: [], days: [] };
     const html: string = (await getPage(buildDeps({ festival }).deps, 'soon-fest'))._sent;
     assert.ok(html.includes("The lineup isn't out yet."));
-    assert.ok(!html.includes('<h2>Stages</h2>'));
-    assert.ok(!html.includes('class="fp-line"'));
-    assert.ok(html.includes('Times are local to the festival.'));
+    assert.ok(html.includes('<h1>Soon Fest</h1></div>'), 'no empty line on the cloth');
+    assert.ok(!html.includes('class="ds-fact"'), 'no countdown without dates');
+    assert.ok(!html.includes('Times are local'), 'no time zone without one time');
     assert.ok(!html.includes('"startDate"'));
     assert.ok(html.includes('content="Lineup for Soon Fest. Plan your days with Festie."'));
   });
@@ -422,7 +425,7 @@ describe('festival page: GET /f/:slug', () => {
     const festival = { id: 'f3', name: 'No Stages', stages: [], days: [{ date: '2026-11-06', sets: [{ artist: 'Solo', startTime: '20:00' }] }] };
     const html: string = renderFestivalPage({ festival, origin: 'https://x.test', slug: 'no-stages' });
     assert.ok(html.includes('class="fp-set-artist">Solo'));
-    assert.ok(!html.includes('<div class="fp-set-stage">'));
+    assert.ok(!html.includes('class="fp-set-stage"') && !html.includes('class="fp-set-line"'));
     assert.ok(!html.includes('TBD'));
   });
 });
@@ -477,8 +480,9 @@ describe('festival page: helpers', () => {
   it('hides Open in app where a mouse says there is no phone app to open', async () => {
     for (const archivedAt of [undefined, '2026-12-14T20:27:12.441Z']) {
       const html: string = (await getPage(buildDeps({ festival: { ...FESTIVAL, archivedAt } }).deps, 'edc-orlando-2026'))._sent;
-      assert.match(html, /@media \(hover: hover\) and \(pointer: fine\) \{\s*\.fp-app \{ display: none; \}/);
-      assert.match(html, /<p class="fp-hint fp-app"><a [^>]*>Open in app<\/a><\/p>/);
+      assert.match(html, /@media \(hover: hover\) and \(pointer: fine\) \{ \.ds-head \.ds-open-app \{ display: none; \} \}/);
+      assert.equal(html.match(/\.ds-open-app/g)?.length, 1, 'nothing else hides it');
+      assert.match(html, /<a class="[^"]*ds-open-app" [^>]*>Open in app<\/a><\/header>/);
     }
   });
 
@@ -490,8 +494,8 @@ describe('festival page: helpers', () => {
     assert.equal(day.label, 'Day 1');
     assert.equal(day.date, '');
     assert.deepEqual(day.sets, [
-      { dateTime: '', timeText: 'Time TBA', artist: 'Artist TBA', stage: '&lt;Main&gt;', stageColor: '#abc' },
-      { dateTime: '', timeText: 'Time TBA', artist: 'A&amp;B', stage: '', stageColor: '#666' },
+      { dateTime: '', timeText: 'TBA', artist: 'Artist TBA', stage: '&lt;Main&gt;', stageColor: '#abc' },
+      { dateTime: '', timeText: 'TBA', artist: 'A&amp;B', stage: '', stageColor: colors.stage.fallback },
     ]);
   });
 });
@@ -506,6 +510,13 @@ describe('festival page: GET /f/:slug/og.png', () => {
     assert.equal(meta.format, 'png');
     assert.equal(meta.width, 1200);
     assert.equal(meta.height, 630);
+  });
+
+  it('draws the place of the festival into the picture', async () => {
+    const png = async (location: string | null) => (await getOg(buildDeps({ festival: { ...FESTIVAL, location } }).deps, 'edc-orlando-2026'))._sent as Buffer;
+    const placed = await png('Tinker Field');
+    assert.ok(placed.equals(await png('Tinker Field')), 'the same festival draws the same picture');
+    assert.ok(!placed.equals(await png(null)), 'the place shows');
   });
 
   it('serves a second request inside 10 minutes from the cache and renders again after', async (t) => {
@@ -564,29 +575,26 @@ describe('festival page: GET /f/:slug/og.png', () => {
     assert.equal(log.error.mock.calls[0]!.arguments[0], 'festival og render failed');
   });
 
-  it('buildFestivalOgSvg reads "42 acts announced" when there are no sets', async () => {
-    const base = { festivalName: 'Wasteland', dateRange: null, setCount: 0, stageCount: 0 };
-    assert.ok((await buildFestivalOgSvg({ ...base, announcedCount: 42 })).includes('>42 acts announced<'));
-    assert.ok((await buildFestivalOgSvg({ ...base, announcedCount: 1 })).includes('>1 act announced<'));
-    assert.ok((await buildFestivalOgSvg({ ...base, announcedCount: 42, stageCount: 2 })).includes('>42 acts announced · 2 stages<'));
-    // No announced acts keeps the old line; sets win over announced acts.
-    assert.ok((await buildFestivalOgSvg(base)).includes('>Lineup to come<'));
-    assert.ok((await buildFestivalOgSvg({ ...base, setCount: 3, announcedCount: 42 })).includes('>3 sets<'));
-    assert.ok((await buildFestivalOgSvg({ ...base, setCount: 1, stageCount: 1 })).includes('>1 set · 1 stage<'));
+  it('buildFestivalOgSvg shows the name, the dates and the place, and no count', async () => {
+    const base = { festivalName: 'Wasteland', dateRange: 'Jan 23–24, 2027', location: 'Orlando, FL' };
+    assert.deepEqual(words(await buildFestivalOgSvg(base)), ['Wasteland', 'Jan 23–24, 2027', 'Orlando, FL']);
+    assert.deepEqual(words(await buildFestivalOgSvg({ ...base, location: null })), ['Wasteland', 'Jan 23–24, 2027'], 'no place, no second line');
+    assert.deepEqual(words(await buildFestivalOgSvg({ ...base, dateRange: null })), ['Wasteland', 'Orlando, FL']);
+    assert.deepEqual(words(await buildFestivalOgSvg({ ...base, dateRange: null, location: null })), ['Wasteland']);
   });
 
-  it('buildFestivalOgSvg counts in the singular, drops an empty date line and escapes text', async () => {
-    const svg = await buildFestivalOgSvg({ festivalName: '<x>', dateRange: null, setCount: 1, stageCount: 1 });
-    assert.ok(svg.includes('>1 set · 1 stage<'));
+  it('buildFestivalOgSvg drops an empty date line and escapes text', async () => {
+    const svg = await buildFestivalOgSvg({ festivalName: '<x>', dateRange: null, location: '<y>' });
+    assert.ok(svg.includes('&lt;y&gt;'));
     assert.ok(svg.includes('&lt;x&gt;'));
-    assert.ok(!svg.includes('<x>'));
+    assert.ok(!svg.includes('<x>') && !svg.includes('<y>'));
     assert.equal((svg.match(/<text /g) || []).length, 2);
-    const rest = { dateRange: 'Nov 6 – Nov 8, 2026', setCount: 12, stageCount: 3 };
+    const rest = { dateRange: 'Nov 6 – Nov 8, 2026', location: 'Tinker Field' };
     const full = await buildFestivalOgSvg({ ...rest, festivalName: 'N'.repeat(40) });
-    // These are all the words on the card: the location is not one of them.
-    assert.deepEqual(words(full), ['N'.repeat(20), 'N'.repeat(20), 'Nov 6 – Nov 8, 2026', '12 sets · 3 stages']);
+    // These are all the words on the card.
+    assert.deepEqual(words(full), ['N'.repeat(20), 'N'.repeat(20), 'Nov 6 – Nov 8, 2026', 'Tinker Field']);
     const cut = await buildFestivalOgSvg({ ...rest, festivalName: 'N'.repeat(300) });
-    assert.deepEqual(words(cut), ['N'.repeat(20), `${'N'.repeat(19)}…`, 'Nov 6 – Nov 8, 2026', '12 sets · 3 stages']);
+    assert.deepEqual(words(cut), ['N'.repeat(20), `${'N'.repeat(19)}…`, 'Nov 6 – Nov 8, 2026', 'Tinker Field']);
   });
 });
 
@@ -688,9 +696,20 @@ describe('festival page: announced lineup', () => {
     assert.ok(!html.includes('javascript:alert(1)'));
   });
 
-  it("keeps the empty-lineup line only when there are no days and no entries", () => {
+  it("keeps the empty-lineup line only when there are no sets and no entries", () => {
     assert.ok(render(base([], [])).includes("The lineup isn't out yet."));
     assert.ok(!render(base([entry('lu-1', ['Solo'])], [])).includes("The lineup isn't out yet."));
+  });
+
+  it('asks a visitor to get alerts while only the dates are out, and counts the days', () => {
+    const html = render(base([], noSets));
+    assert.ok(html.includes("<h2>The lineup isn't out yet.</h2><p>Get alerts and we tell you when it is.</p>"));
+    assert.ok(!html.includes('Set times to come.') && !html.includes('#day-1'), 'no list of empty days');
+    assert.ok(html.includes('<p class="ds-fact">In 36 days</p>'), 'no full stop after the countdown alone, and no time zone');
+    assert.match(html, /<a class="ds-cta" href="[^"]*ref=festival-page-follow">Get alerts<\/a><a class="ds-cta ds-cta-outline" href="[^"]*">Open Festie<\/a>/);
+    assert.ok(!html.includes('ds-picture'), 'the cloth is the picture');
+    const over = renderFestivalPage({ festival: { ...base([], noSets), archivedAt: '2026-12-14T00:00:00Z' }, origin: 'https://festie.us', slug: 'names-fest' });
+    assert.ok(over.includes('No lineup was recorded for this festival.') && !over.includes('Get alerts'));
   });
 });
 
@@ -705,11 +724,27 @@ describe('festival page: round 4 server-page fixes', () => {
     assert.ok(html.indexOf('</main>') < html.indexOf('<footer'));
   });
 
-  it('keeps long stage names inside the pill and names an unnamed stage "Stage TBA"', () => {
-    const html = renderFestivalPage({ festival: { ...FESTIVAL, stages: [{ id: 's1', name: '', color: '#fff' }] }, origin: 'https://festie.us', slug: 'x' });
-    assert.ok(html.includes('<span>Stage TBA</span>'));
+  it('keeps long stage names inside the row and names an unnamed stage "Stage TBA"', () => {
+    const html = renderFestivalPage({ festival: { ...FESTIVAL, stages: [{ id: 'main', name: '', color: '#fff' }] }, origin: 'https://festie.us', slug: 'x' });
+    assert.ok(html.includes('<span class="fp-set-stage">Stage TBA</span>'));
     assert.ok(!html.includes('TBD'));
-    assert.match(html, /\.fp-stages li \{[^}]*min-width: 0; overflow-wrap: anywhere/);
+    assert.match(html, /\.fp-set-time \+ div \{[^}]*min-width: 0; overflow-wrap: anywhere/);
+  });
+
+  it('puts the name, the dates and the place on a cloth in the festival colour, and one fact under it', () => {
+    const html = renderFestivalPage({ festival: FESTIVAL, origin: 'https://festie.us', slug: 'x' });
+    assert.ok(html.includes(`style="--cloth: ${posterBand('EDC Orlando').colour}; `));
+    assert.ok(html.includes('<h1>EDC Orlando</h1><p>Nov 6–7, 2026 · Tinker Field</p></div>'));
+    assert.ok(html.includes('<p class="ds-fact">In 37 days. Times are local to the festival (EST).</p>'));
+    const over = renderFestivalPage({ festival: FESTIVAL, origin: 'https://festie.us', slug: 'x', now: Date.parse('2027-01-01T00:00:00Z') });
+    assert.ok(over.includes('<p class="ds-fact">This festival has ended. The lineup stays here as a record.</p>'));
+  });
+
+  it('gives a set its start, its end and its stage colour in one row, and TBA without a time', () => {
+    const html = renderFestivalPage({ festival: FESTIVAL, origin: 'https://festie.us', slug: 'x' });
+    assert.ok(html.includes('<time class="fp-set-time" datetime="23:00">11:00 PM <span>to 12:30 AM</span></time><div class="fp-set-body" style="--stage: #ff3366">'));
+    assert.ok(html.includes('<time class="fp-set-time" datetime="20:00">8:00 PM</time>'), 'no end, no "to"');
+    assert.ok(html.includes('<time class="fp-set-time">TBA</time>'));
   });
 
   it('drops a set below its time when large text leaves no room beside it, and lets the logo shrink', () => {
@@ -729,7 +764,7 @@ describe('festival page: round 4 server-page fixes', () => {
     const firstLines: string[] = [];
     const inks: Buffer[] = [];
     for (const festivalName of names) {
-      const svg = await buildFestivalOgSvg({ festivalName, dateRange: festivalName, setCount: 1, stageCount: 1 });
+      const svg = await buildFestivalOgSvg({ festivalName, dateRange: festivalName, location: 'Field' });
       // The flag runs off the right edge by design, so the check reads the pixels of each text line.
       await expectLayout(svg, 2);
       firstLines.push(words(svg)[0]!);
@@ -742,23 +777,22 @@ describe('festival page: round 4 server-page fixes', () => {
     assert.ok(!cjkA!.equals(emoji!), 'a CJK and an emoji name draw the same pixels');
   });
 
-  it('draws the ended state on the OG card and never "Lineup to come" for it', async () => {
-    const base = { festivalName: 'Wasteland', dateRange: 'Jul 18 – Jul 20, 2026', setCount: 0, stageCount: 2 };
+  it('draws the ended state on the OG card, with quiet dates', async () => {
+    const base = { festivalName: 'Wasteland', dateRange: 'Jul 18 – Jul 20, 2026', location: 'Field' };
     const live = await buildFestivalOgSvg(base);
     const ended = await buildFestivalOgSvg({ ...base, ended: true });
-    assert.ok(live.includes('>Lineup to come · 2 stages<'));
-    assert.ok(ended.includes('>Ended · No lineup recorded · 2 stages<'));
-    assert.ok(!ended.includes('Lineup to come'));
-    assert.notEqual(live, ended);
-    assert.ok((await buildFestivalOgSvg({ ...base, setCount: 5, ended: true })).includes('>Ended · 5 sets · 2 stages<'));
+    assert.ok(live.includes(`fill="${colors.text.primary}">Jul 18 – Jul 20, 2026<`));
+    assert.ok(ended.includes(`fill="${colors.text.secondary}">Ended, Jul 18 – Jul 20, 2026<`));
+    assert.ok(!live.includes('Ended'));
+    assert.ok((await buildFestivalOgSvg({ ...base, dateRange: null, ended: true })).includes('>Ended<'));
   });
 
   it('breaks a wide name over two lines at 70 px and truncates a long date line', async () => {
-    const svg = await buildFestivalOgSvg({ festivalName: 'W'.repeat(32), dateRange: 'D'.repeat(60), setCount: 1, stageCount: 1 });
+    const svg = await buildFestivalOgSvg({ festivalName: 'W'.repeat(32), dateRange: 'D'.repeat(60), location: null });
     assert.match(svg, /font-size="70"[^>]*>W{15}<\/text><text [^>]*font-size="70"[^>]*>W{14}…</);
     assert.ok(!svg.includes('textLength'));
-    assert.match(svg, /font-size="48"[^>]*>D{29}…</);
-    const short = await buildFestivalOgSvg({ festivalName: 'Wasteland', dateRange: null, setCount: 1, stageCount: 1 });
+    assert.match(svg, /font-size="40"[^>]*>D{36}…</);
+    const short = await buildFestivalOgSvg({ festivalName: 'Wasteland', dateRange: null, location: null });
     assert.match(short, /font-size="132"[^>]*>Wasteland</);
   });
 });
