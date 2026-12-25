@@ -32,7 +32,7 @@ import {
   applyFestivalDeleted,
   applySessionRevoked,
 } from '../realtime/revocationHandlers';
-import { crewNoticeText, festivalNoticeText } from '../utils/crewActivity';
+import { crewNoticeText, festivalNoticeText } from '../utils/crewNotices';
 
 interface UseRevocationRealtimeOptions {
   /** The shared socket. Null while disconnected — the hook then does nothing. */

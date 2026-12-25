@@ -144,7 +144,8 @@ const OFFLINE_ELIGIBLE_PATTERNS: RegExp[] = [
   // fix would replay a stale position hours later). An SOS must be ONLINE-ONLY, and so
   // must a check-in timer. Queuing it would let a "rescue" replay hours later when signal
   // returns — dangerous and misleading. The safe failure here is to TELL the
-  // user ("No signal — SOS not sent, use phone/radio"), not to silently queue.
+  // user ("No signal — we cannot tell if your SOS was sent. Use your phone or radio…"),
+  // not to silently queue. Never say "not sent" here: only the answer may be lost.
   // These paths match none of the patterns above, so they already fall through
   // to a normal fetch that fails fast offline; this note guards against a future
   // dev "helpfully" adding them.

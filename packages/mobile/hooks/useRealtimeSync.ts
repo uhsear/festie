@@ -62,7 +62,15 @@ export function useRealtimeSync(): void {
   // crew:activity and the reconnect resync reload the feed only while it is open. The feed
   // fetches when it opens, so events that arrive while it is closed show on the next open.
   const crewSink = useMemo(() => createStoreSink(useCrewStore, useLiveLocationStore, isActivityFeedMounted), []);
-  useCrewRealtime({ socket: liveSocket, getActiveCrewId, sink: crewSink, joinRoom: true });
+  useCrewRealtime({
+    socket: liveSocket,
+    getActiveCrewId,
+    sink: crewSink,
+    joinRoom: true,
+    onSosNotice: (message, title = 'Your SOS was marked resolved') => {
+      if (message) Alert.alert(title, message);
+    },
+  });
 
   // ── Authorization revocation ────────────────────────────────────────────
   // session:revoked / crew:access-revoked / crew:member-kicked / festival:deleted / festival:access-revoked. State teardown

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { describeCrewActivity, visibleCrewActivity, crewNoticeText } from './crewActivity';
+import { describeCrewActivity, visibleCrewActivity } from './crewActivity';
+import { crewNoticeText } from './crewNotices';
 
 const at = '2026-06-06T23:40:00.000Z';
 

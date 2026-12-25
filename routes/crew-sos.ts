@@ -242,6 +242,7 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
             crewId,
             userId: raiserId,
             clearedBy: username,
+            clearedById: userId,
             activityId: activityId || undefined,
             clearedAt,
           }, blockedIds);

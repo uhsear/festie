@@ -14,13 +14,12 @@ vi.mock('@festie/shared', () => ({
   // Same copy as services/sos.ts for the two cases under test.
   sosErrorMessage: (err: { status?: number }) =>
     err.status === 429
-      ? 'Your SOS is already active. Your crew can see it.'
-      : 'No signal — your SOS was NOT sent. Use your phone or radio to reach your crew directly.',
-  isApiClientError: (err: unknown) => typeof err === 'object' && err !== null && 'status' in err,
+      ? 'This SOS was NOT sent. Wait 10 seconds, then send it again.'
+      : 'No signal — we cannot tell if your SOS was sent. Use your phone or radio to reach your crew directly.',
 }));
 
-const { toastSpy } = vi.hoisted(() => ({ toastSpy: vi.fn() }));
-vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: toastSpy }) }));
+const { toastSpy, removeToastSpy } = vi.hoisted(() => ({ toastSpy: vi.fn(), removeToastSpy: vi.fn() }));
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: toastSpy, removeToast: removeToastSpy }) }));
 
 import { SOS_CONTROL } from '@festie/shared/constants';
 import SosRaiseButton from './SosRaiseButton';
@@ -215,16 +214,47 @@ describe('SosRaiseButton', () => {
     await waitFor(() => expect(raiseSosSpy).toHaveBeenCalledWith('c1', {}));
   });
 
-  it('on 429 shows the already-active line and closes the dialog', async () => {
+  it('on 429 without an active SOS says it was not sent and keeps the dialog and the text', async () => {
     const user = userEvent.setup();
     raiseSosSpy.mockRejectedValueOnce({ status: 429 });
     render(<SosRaiseButton crewId="c1" />);
 
     await openWithKeyboard(user);
+    await user.type(screen.getByLabelText(/message \(optional\)/i), 'I fell');
     await user.click(screen.getByRole('button', { name: 'Send SOS' }));
 
-    expect(toastSpy).toHaveBeenCalledWith('Your SOS is already active. Your crew can see it.', 'error');
+    expect(toastSpy).toHaveBeenCalledWith('This SOS was NOT sent. Wait 10 seconds, then send it again.', 'error');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByLabelText(/message \(optional\)/i)).toHaveValue('I fell');
+  });
+
+  it('takes the notice of a failed try away when the user sends again', async () => {
+    const user = userEvent.setup();
+    raiseSosSpy.mockRejectedValueOnce({ status: 0 }).mockResolvedValueOnce('sent');
+    toastSpy.mockReturnValueOnce('failed-try');
+    render(<SosRaiseButton crewId="c1" />);
+
+    await openWithKeyboard(user);
+    await user.click(screen.getByRole('button', { name: 'Send SOS' }));
+    expect(removeToastSpy).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Send SOS' }));
+
+    expect(removeToastSpy).toHaveBeenCalledWith('failed-try');
+    expect(toastSpy).toHaveBeenCalledWith('SOS sent. Adding your location…', 'success');
+  });
+
+  it('with an SOS already active shows the already-active line, closes the dialog and still adds the location', async () => {
+    const user = userEvent.setup();
+    raiseSosSpy.mockResolvedValueOnce('active');
+    render(<SosRaiseButton crewId="c1" />);
+
+    await openWithKeyboard(user);
+    await user.click(screen.getByRole('button', { name: 'Send SOS' }));
+
+    expect(toastSpy).toHaveBeenCalledWith('You just sent an SOS. Wait a moment before sending another.', 'warning');
+    expect(toastSpy).not.toHaveBeenCalledWith(expect.stringMatching(/^SOS sent\. /), 'success');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(navigator.geolocation.getCurrentPosition).toHaveBeenCalled();
   });
 
   it('on a network error shows the no-signal line and keeps the dialog open', async () => {
