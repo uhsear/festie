@@ -267,6 +267,7 @@ describe('PicksView', () => {
     });
 
     it('filters the plan for #clashes when every clash is over', async () => {
+      Element.prototype.scrollIntoView = vi.fn();
       mockHash = 'clashes';
       setStoreState({
         sets: [...yesterday, makeSet('s5', 'Four Tet', { startTime: '10:00', endTime: '11:00' })],
@@ -275,6 +276,7 @@ describe('PicksView', () => {
       render(<PicksView />);
       expect(screen.getByTestId('pick-conflicts')).toHaveTextContent('0');
       await waitFor(() => expect(screen.getAllByTestId('plan-row').map((r) => r.textContent)).toEqual(['Daft Punk', 'Odesza']));
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/picks', hash: undefined, replace: true }));
     });
   });
 
