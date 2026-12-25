@@ -81,7 +81,7 @@ export function renderInviteJoinPage({
   // tags and the calendar file, which other apps read, carry the configured public origin.
   const joinUrl = escapeHtml(`/?joinCrew=${code}&ref=crew-invite`);
   const isFull = spotsLeft <= 0;
-  const saveLink = dates && !isFull
+  const saveLink = dates && !isFull && countdown !== 'Ended'
     ? `      <a href="${escapeHtml(`/join/${code}/save.ics`)}" class="iv-link" download>Save for later</a>
       <p class="iv-small">Adds the festival dates and this invite to your calendar.</p>
 `
