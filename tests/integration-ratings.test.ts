@@ -970,6 +970,21 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
     }
   });
 
+  test('a person who never joined can mark a set after the join that the app sends, and the wrap lists it', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const { token } = await registerUser(server, 'first-mark-' + Date.now());
+    const mark = () => server.request.put('/api/v1/ratings/set-a/caught').set('x-user-token', token).send({ caught: true });
+
+    await mark().expect(404);
+    const located = await server.request.get('/api/v1/festivals/locate-set/set-a').set('x-user-token', token).expect(200);
+    await joinFestivalProfile(server, token, located.body.data.festivalId);
+    await mark().expect(200);
+
+    const wrap = await server.request.get('/api/v1/ratings/wrap/fest-1').set('x-user-token', token).expect(200);
+    assert.deepEqual(wrap.body.data.caughtExtra.map((s: { setId: string }) => s.setId), ['set-a']);
+  });
+
   test('lifetime hours, stages and days follow caught marks per festival, like the wrap', async () => {
     const server = await startServer();
     servers.push(server);

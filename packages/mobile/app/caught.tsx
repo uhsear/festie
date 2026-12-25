@@ -160,12 +160,13 @@ function CaughtBody() {
   }, []);
 
   const mark = useCallback(
-    (setId: string, next: boolean | null, announce: string, added?: WrapCaughtSet) => {
+    (setId: string, next: boolean | null, announce: string, added?: WrapCaughtSet, onSaved?: () => void) => {
       if (!userId) return;
       setData((w) => (w ? applyCaughtMark(w, setId, next, added) : w));
       // Add and Remove show a toast that announces itself, so they pass '' to avoid a double announcement.
       if (announce) AccessibilityInfo.announceForAccessibility(announce);
-      markCaught(setId, next, userId).catch((e) => {
+      // They show it from onSaved, so a refused mark says only that it was not saved.
+      markCaught(setId, next, userId).then(onSaved).catch((e) => {
         haptics.warning();
         showError(e);
         setReload((n) => n + 1);
@@ -230,8 +231,7 @@ function CaughtBody() {
               variant="ghost"
               accessibilityLabel={`Remove ${artist}`}
               onPress={() => {
-                mark(item.setId, null, '');
-                useUIStore.getState().showToast(`Removed ${artist}`, { kind: 'success' });
+                mark(item.setId, null, '', undefined, () => useUIStore.getState().showToast(`Removed ${artist}`, { kind: 'success' }));
                 focusNode(dayHeaderRefs.current.get(dayKeyOf(item.dayIndex)) ?? subtitleRef.current);
               }}
             />
@@ -449,7 +449,7 @@ function AddPanel({
   festivalId: string;
   data: WrapResponse;
   onlyAction: boolean;
-  mark: (setId: string, next: boolean | null, announce: string, added?: WrapCaughtSet) => void;
+  mark: (setId: string, next: boolean | null, announce: string, added?: WrapCaughtSet, onSaved?: () => void) => void;
   focusNode: (node: HostInstance | null) => void;
 }) {
   const styles = useStyles();
@@ -607,8 +607,9 @@ function AddPanel({
                   size="sm"
                   accessibilityLabel={`Add ${artist}`}
                   onPress={() => {
-                    mark(set.id, true, '', caughtSetFromLineup(set, stageName(set.stageId), b2bSeparator));
-                    useUIStore.getState().showToast(`Added ${artist} to ${dayLabel}`, { kind: 'success' });
+                    mark(set.id, true, '', caughtSetFromLineup(set, stageName(set.stageId), b2bSeparator), () =>
+                      useUIStore.getState().showToast(`Added ${artist} to ${dayLabel}`, { kind: 'success' }),
+                    );
                     setQuery('');
                     focusNode(inputRef.current);
                   }}

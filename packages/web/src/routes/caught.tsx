@@ -110,12 +110,13 @@ function CaughtList({ festivalId }: { festivalId: string }) {
   );
 
   const apply = useCallback(
-    (setId: string, next: boolean | null, message: string, added?: ReturnType<typeof caughtSetFromLineup>) => {
+    (setId: string, next: boolean | null, message: string, added?: ReturnType<typeof caughtSetFromLineup>, onSaved?: () => void) => {
       if (!userId) return;
       qc.setQueryData<WrapResponse>(['wrap', festivalId], (w) => w && applyCaughtMark(w, setId, next, added));
       // Add and Remove show a toast with its own live region, so they pass '' to avoid a double announcement.
       if (message) setAnnouncement(message);
-      markCaught(setId, next, userId).catch((e) => {
+      // They show it from onSaved, so a refused mark says only that it was not saved.
+      markCaught(setId, next, userId).then(onSaved).catch((e) => {
         void qc.invalidateQueries({ queryKey: ['wrap', festivalId] });
         toastError(e, "Couldn't save that. Try again.");
       });
@@ -256,8 +257,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                             size="sm"
                             aria-label={`Remove ${name}`}
                             onClick={() => {
-                              apply(row.setId, null, '');
-                              toast(`Removed ${name}`, 'success');
+                              apply(row.setId, null, '', undefined, () => toast(`Removed ${name}`, 'success'));
                               focusAfterRemove(dayKey);
                             }}
                           >
@@ -333,6 +333,7 @@ function AddSet({
     next: boolean | null,
     message: string,
     added: ReturnType<typeof caughtSetFromLineup>,
+    onSaved: () => void,
   ) => void;
 }) {
   const currentFestival = useFestivalStore((s) => s.currentFestival);
@@ -470,8 +471,7 @@ function AddSet({
                       size="sm"
                       aria-label={`Add ${name}`}
                       onClick={() => {
-                        onAdd(set.id, true, '', label);
-                        toast(`Added ${name} to ${dayLabel(set)}`, 'success');
+                        onAdd(set.id, true, '', label, () => toast(`Added ${name} to ${dayLabel(set)}`, 'success'));
                         setQuery('');
                         inputRef.current?.focus();
                       }}
