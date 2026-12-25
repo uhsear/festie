@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { durationEffects, durationSpatial, elevation, spacing } from '@festie/shared/tokens';
@@ -133,8 +133,8 @@ function Bar({ at, note, failed, selected, onClear, children }: Omit<BarProps, '
     : [wide ? styles.wideFloat : styles.float, { bottom: tabBar + (wide ? 0 : spacing[2]) }];
   return (
     <Animated.View
-      entering={reduceMotion ? FadeIn.duration(durationEffects.fast) : SlideInDown.duration(durationSpatial.med)}
-      exiting={reduceMotion ? FadeOut.duration(durationEffects.fast) : SlideOutDown.duration(durationEffects.med)}
+      entering={reduceMotion ? undefined : SlideInDown.duration(durationSpatial.med)}
+      exiting={reduceMotion ? undefined : SlideOutDown.duration(durationEffects.med)}
       onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
       style={[styles.bar, place, wide && styles.wide]}
     >
