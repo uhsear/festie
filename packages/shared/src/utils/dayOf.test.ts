@@ -418,6 +418,29 @@ describe('festivalStartCopy', () => {
     expect(festivalStartCopy(SUNDAY, false, SUNDAY - 3_600_000, TZ)).toEqual({ title: 'Starts Sun' });
   });
 
+  it('counts calendar days in the festival zone, also over a clock change', () => {
+    const lead = (start: string, now: string, timed = false) => festivalStartCopy(Date.parse(start), timed, Date.parse(now), TZ).lead;
+    // The clocks go back on Nov 7: 00:30 and 01:30 on Oct 31, then 23:30 the evening before.
+    expect(lead('2027-11-12T05:00:00Z', '2027-10-31T04:30:00Z')).toBe('12 days');
+    expect(lead('2027-11-12T05:00:00Z', '2027-10-31T05:30:00Z')).toBe('12 days');
+    expect(lead('2027-11-12T05:00:00Z', '2027-10-31T03:30:00Z')).toBe('13 days');
+    // They go forward on Mar 14: 23:30 on Mar 9.
+    expect(lead('2027-03-20T04:00:00Z', '2027-03-10T04:30:00Z')).toBe('11 days');
+    // Sydney, clocks back on Apr 4: 00:30 on Apr 1 there, still Mar 31 in New York and in UTC.
+    expect(festivalStartCopy(Date.parse('2027-04-09T14:00:00Z'), false, Date.parse('2027-03-31T13:30:00Z'), 'Australia/Sydney').lead).toBe('9 days');
+    // Cairo, clocks forward at midnight on Apr 30, so that day starts at 01:00: 00:00 and 01:30 on Apr 29.
+    const cairo = (now: string) => festivalStartCopy(Date.parse('2027-04-29T22:00:00Z'), false, Date.parse(now), 'Africa/Cairo').lead;
+    expect(cairo('2027-04-28T22:00:00Z')).toBe('1 day');
+    expect(cairo('2027-04-28T23:30:00Z')).toBe('1 day');
+    expect(cairo('2027-04-28T21:30:00Z')).toBe('2 days');
+    // With a set time a part of a day still counts as a day: 35 hours, then 14.
+    expect(lead('2026-12-28T01:00:00Z', '2026-12-26T14:00:00Z', true)).toBe('2 days');
+    expect(lead('2026-12-28T01:00:00Z', '2026-12-27T11:00:00Z', true)).toBe('1 day');
+    // Without a zone it counts in the days of the device.
+    expect(festivalStartCopy(new Date(2027, 10, 12).getTime(), false, new Date(2027, 9, 31, 0, 30).getTime()).lead).toBe('12 days');
+    expect(festivalStartCopy(new Date(2027, 10, 12).getTime(), false, new Date(2027, 9, 30, 23, 30).getTime()).lead).toBe('13 days');
+  });
+
   it('falls back when no start is known', () => {
     expect(festivalStartCopy(null, false, now30, TZ)).toEqual({ title: 'Not started yet' });
   });

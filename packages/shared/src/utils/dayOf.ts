@@ -10,7 +10,7 @@ import type {
   SosEntry,
 } from '../types/domain';
 import { MISSED_CHECKIN_MESSAGE } from '../constants/config';
-import { FESTIVAL_DAY_START_HOUR, getSetTimeBounds, wallMs } from './setStatus';
+import { FESTIVAL_DAY_START_HOUR, getSetTimeBounds, wallMs, zoneOffsetMsAt } from './setStatus';
 import { formatClock } from './format';
 import { nextMeetingOccurrence } from './meetingTime';
 import { isPeerStale } from './liveLocation';
@@ -257,7 +257,11 @@ export function festivalStartCopy(
     if (!startsAtTimed) return { title: `Starts ${fmtZonedWeekday(startsAt, timeZone)}` };
     return { lead: fmtStartsIn(startsAt, nowMs, timeZone), title: `Starts ${fmtZonedDayClock(startsAt, timeZone)}` };
   }
-  const days = Math.ceil((startsAt - nowMs) / DAY_MS);
+  // On the clock of the festival, because a day has 23 or 25 hours when the clocks change. Without set times this counts
+  // calendar days, from the date alone: a day whose midnight the clocks skip starts at 01:00.
+  const wall = (ms: number) => ms + (timeZone ? zoneOffsetMsAt(ms, timeZone) : new Date(ms).getTimezoneOffset() * -60_000);
+  const start = startsAtTimed ? wall(startsAt) : Math.floor(wall(startsAt) / DAY_MS) * DAY_MS;
+  const days = Math.ceil((start - wall(nowMs)) / DAY_MS);
   return {
     lead: `${days} day${days === 1 ? '' : 's'}`,
     title: fmtZonedDate(startsAt, timeZone),
