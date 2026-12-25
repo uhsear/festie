@@ -1,4 +1,6 @@
 // Source-level guards for Sign in with Discord on mobile (mobile tests run without an RN renderer).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { availableProviders } from '@festie/shared/services';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
@@ -80,12 +82,14 @@ describe('Discord on mobile', () => {
     const src = read('components/DiscordConsentHost.tsx');
     const buttons = src.match(/<Button\b[\s\S]*?\/>/g) ?? [];
     expect(buttons).toHaveLength(2);
-    expect(buttons[0]).toContain('label={DISCORD_MOBILE_COPY.consentAllow}');
-    expect(buttons[1]).toContain('label={DISCORD_MOBILE_COPY.consentDeny}');
+    expect(buttons[0]).toContain('label={DISCORD_MOBILE_COPY.consentDeny}');
+    expect(buttons[1]).toContain('label={DISCORD_MOBILE_COPY.consentAllow}');
     for (const b of buttons) {
-      expect(b).toContain('variant="secondary"');
-      expect(b).not.toContain('size=');
+      expect(b).toContain('variant="secondary" size="lg" style={!stacked && styles.half}');
     }
+    // Only the words scroll, so both answers are always in view.
+    expect(src.indexOf('</ScrollView>')).toBeLessThan(src.indexOf('<Button'));
+    expect(src.indexOf('DISCORD_MOBILE_COPY.roleNotice')).toBeLessThan(src.indexOf('</ScrollView>'));
     expect(src).not.toContain('AppPressable');
     expect(src).toContain('DISCORD_MOBILE_COPY.roleNotice');
     expect(DISCORD_MOBILE_COPY.roleNotice).toBe('Linking gives you the festie role in party favors.');
@@ -139,10 +143,48 @@ describe('Discord on mobile', () => {
     expect(read('components/ProviderButtons.tsx')).toContain('afterSignedIn(result.reactivated');
   });
 
-  it('/discord/[action] checks that Discord is offered before it opens the browser, and its error button goes home', () => {
+  it('/discord/[action] checks that Discord is offered before it opens the browser, and a failure offers Try again and Back to sign in', () => {
     const src = read('app/discord/[action].tsx');
+    expect(src.indexOf('await discordStartBlock(')).toBeGreaterThan(-1);
     expect(src.indexOf('await discordStartBlock(')).toBeLessThan(src.indexOf('await discordLogin()'));
-    expect(src).not.toContain('PROVIDER_COPY.tryAgain');
+    expect(src.match(/await discordStartBlock\(/g)).toHaveLength(1);
+    // Try again runs the whole effect once more, so that check comes first again.
+    expect(src).toMatch(/const retry = \(\) => \{\s*started\.current = false;\s*setStop\(null\);\s*setAttempt\(\(n\) => n \+ 1\);\s*\};/);
+    expect(src).toContain('label={PROVIDER_COPY.tryAgain} onPress={retry}');
+    expect(src).toContain("router.replace('/(auth)/login')");
+    expect(src).toContain('DISCORD_COPY.backToSignIn');
+  });
+
+  it('web and mobile read the same words for each state', () => {
+    const web = readFileSync(join(__dirname, '../../web/src/routes/discord-entry.tsx'), 'utf8');
+    const mobile = read('app/discord/[action].tsx');
+    for (const words of [
+      'DISCORD_COPY.connecting',
+      'DISCORD_COPY.openFestie',
+      'DISCORD_COPY.failedTitle',
+      'DISCORD_COPY.failedLine',
+      'DISCORD_COPY.unavailableTitle',
+      'DISCORD_COPY.alreadyLinked',
+      'DISCORD_COPY.roleNotice',
+      'DISCORD_COPY.notNow',
+      'DISCORD_COPY.backToSignIn',
+      'PROVIDER_COPY.loadFailedTitle',
+      'PROVIDER_COPY.loadFailedLine',
+    ]) {
+      expect(web, words).toContain(words);
+      expect(mobile, words).toContain(words);
+    }
+    for (const src of [readFileSync(join(__dirname, '../../web/src/routes/login-discord.tsx'), 'utf8'), read('app/oauth/discord.tsx')]) {
+      expect(src).toContain('DISCORD_COPY.signingIn');
+    }
+    expect(DISCORD_MOBILE_COPY.signedIn).toBe(DISCORD_COPY.alreadySignedIn);
+    expect(DISCORD_MOBILE_COPY.unavailable).toBe(DISCORD_COPY.unavailable);
+  });
+
+  it('the consent modal keeps the reason of a failed save on screen instead of closing', () => {
+    const src = read('components/DiscordConsentHost.tsx');
+    expect(src).toMatch(/\} catch \(err\) \{[^}]*setFailed\(mapErrorToUserMessage\(err, DISCORD_MOBILE_COPY\.sharingFailed\)\);\s*\} finally/);
+    expect(src).toContain('{failed ? <DiscordFailure text={failed} /> : null}');
   });
 
   it('the sharing row reads nothing while disabled, reads again when enabled, and offers a retry', () => {

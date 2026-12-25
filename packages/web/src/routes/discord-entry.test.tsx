@@ -95,7 +95,7 @@ describe('/discord/signin', () => {
     signedIn = true;
     renderWithQueryClient(<DiscordSigninPage />);
     expect(await screen.findByText("You're signed in")).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to Festie' })).toHaveAttribute('href', '/cards');
+    expect(screen.getByRole('link', { name: 'Open Festie' })).toHaveAttribute('href', '/cards');
     expect(mockGo).not.toHaveBeenCalled();
   });
 });
@@ -175,6 +175,22 @@ describe('/discord/link', () => {
     await waitFor(() => expect(mockStartLink).toHaveBeenCalledTimes(1));
     await userEvent.click(await screen.findByRole('button', { name: 'Link Discord' }));
     expect(mockStartLink).toHaveBeenCalledTimes(2);
+  });
+
+  it('says why the link failed, tries again with the same button, and leaves a way out', async () => {
+    mockIdentities.mockReturnValue({ data: { hasPassword: true, identities: [] } });
+    mockStartLink.mockRejectedValueOnce(new Error());
+    renderWithQueryClient(<DiscordLinkPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: "Discord sign-in didn't finish" })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Try again in a moment.');
+    expect(screen.getByRole('link', { name: 'Not now' })).toHaveAttribute('href', '/account');
+    mockStartLink.mockResolvedValue(false);
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    await userEvent.click(retry);
+    expect(mockStartLink).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Link Discord' })).toBe(retry);
+    expect(retry).toHaveFocus();
   });
 
   it('does not start when Discord is already linked', async () => {

@@ -12,14 +12,16 @@ import { useToast } from '../lib/toastContext';
 import { DISCORD_POPUP_MESSAGE, handOffReauthCode, hasFreshPendingReauth } from '../lib/discord';
 import { startSignedInHandoff } from '../hooks/useFestivalLoader';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import AuthLayout from '../components/auth/AuthLayout';
+import MessagePage from '../components/auth/MessagePage';
+import { buttonClasses } from '../components/ui/Button';
 import DiscordConsentDialog from '../components/account/DiscordConsentDialog';
 import { authReady, isAuthenticated } from './auth-guard';
 
 type View =
   | { kind: 'working' }
   | { kind: 'popup' }
-  | { kind: 'error'; message: string }
+  /** `linking`: a signed-in user came to link Discord, so the ways on differ. */
+  | { kind: 'error'; message: string; linking: boolean }
   | { kind: 'consent'; to: string };
 
 export default function LoginDiscordPage() {
@@ -58,8 +60,10 @@ function LoginDiscordInner() {
     url.searchParams.delete('code');
     window.history.replaceState(window.history.state, '', url);
 
+    const fail = (message: string) => setView({ kind: 'error', message, linking: isAuthenticated() });
+
     if (!code) {
-      setView({ kind: 'error', message: DISCORD_COPY.missingCode });
+      fail(DISCORD_COPY.missingCode);
       return;
     }
 
@@ -108,26 +112,32 @@ function LoginDiscordInner() {
         if (result.reactivated) toast(ACCOUNT_REACTIVATED_MESSAGE, 'success');
         await (next ? navigate({ href: next }) : navigate({ to: '/cards' }));
       } catch (err) {
-        setView({ kind: 'error', message: mapErrorToUserMessage(err, DISCORD_COPY.signInFailed) });
+        fail(mapErrorToUserMessage(err, DISCORD_COPY.failedLine));
       }
     })();
   }, [code, rawNext, reauthPopup, navigate, queryClient, toast]);
 
   return (
-    <AuthLayout subtitle="Discord">
-      <div className="relative z-[1] w-full max-w-[360px] text-left" aria-live="polite">
-        {view.kind === 'working' && <p role="status" className="text-text-secondary">{DISCORD_COPY.signingIn}</p>}
-        {view.kind === 'popup' && <p role="status" className="text-text-secondary">{DISCORD_COPY.popupDone}</p>}
-        {view.kind === 'error' && (
-          <>
-            <p role="alert" className="text-[var(--color-text-danger)] text-[length:var(--font-size-14)]">{view.message}</p>
-            <Link to="/login" className="mt-3 inline-flex min-h-11 items-center text-accent-aqua underline underline-offset-2">
-              {DISCORD_COPY.backToSignIn}
-            </Link>
-          </>
-        )}
-      </div>
-      {view.kind === 'consent' && <DiscordConsentDialog open onDone={() => void navigate({ href: view.to })} />}
-    </AuthLayout>
+    <>
+      {view.kind === 'working' && <MessagePage title={PROVIDER_COPY.providerLabel.discord} waiting={DISCORD_COPY.signingIn} />}
+      {view.kind === 'popup' && <MessagePage role="status" title={DISCORD_COPY.popupDone} line={DISCORD_COPY.popupDoneLine} />}
+      {view.kind === 'error' && (
+        <MessagePage role="alert" title={DISCORD_COPY.failedTitle} line={view.message}>
+          {/* Both pages ask first whether Discord is on: its start address answers bare JSON while it is off. */}
+          <Link to={view.linking ? '/discord/link' : '/discord/signin'} className={buttonClasses({ size: 'lg' })}>
+            {PROVIDER_COPY.tryAgain}
+          </Link>
+          <Link to={view.linking ? '/account' : '/login'} className={buttonClasses({ variant: 'secondary', size: 'lg' })}>
+            {view.linking ? DISCORD_COPY.notNow : DISCORD_COPY.backToSignIn}
+          </Link>
+        </MessagePage>
+      )}
+      {view.kind === 'consent' && (
+        <>
+          <MessagePage picture="done" title={PROVIDER_COPY.linked(PROVIDER_COPY.providerLabel.discord)} />
+          <DiscordConsentDialog open onDone={() => void navigate({ href: view.to })} />
+        </>
+      )}
+    </>
   );
 }

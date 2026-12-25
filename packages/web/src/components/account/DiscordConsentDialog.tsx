@@ -1,26 +1,32 @@
+import { useState } from 'react';
+import { AlertCircle } from 'lucide-react';
 import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import { useToast } from '../../lib/toastContext';
 import { useDiscordSharing } from '../../hooks/useDiscordSharing';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 
 interface Props {
   open: boolean;
-  /** Called after either button, and after a failed save, so the caller can carry on. */
+  /** Called after an answer, so the caller can carry on. A failed save keeps the dialog open with the reason. */
   onDone: () => void;
 }
 
+// Halves of one row. When a half gets narrower than 124px they stack, in the same order.
+const half = 'min-w-[min(100%,7.75rem)] flex-[1_1_calc(50%-4px)]';
+
 /** Asks right after a Discord link or sign-up whether people in the Discord server may compare picks. Off unless the user taps Allow. */
 export default function DiscordConsentDialog({ open, onDone }: Props) {
-  const { toast } = useToast();
   const { setEnabled, saving } = useDiscordSharing(false);
+  const [failed, setFailed] = useState('');
 
   const allow = async () => {
+    setFailed('');
     try {
       await setEnabled(true);
     } catch (err) {
-      toast(mapErrorToUserMessage(err, DISCORD_COPY.shareSaveFailed), 'error');
+      setFailed(mapErrorToUserMessage(err, DISCORD_COPY.shareSaveFailed));
+      return;
     }
     onDone();
   };
@@ -32,17 +38,28 @@ export default function DiscordConsentDialog({ open, onDone }: Props) {
       title={DISCORD_COPY.consentTitle}
       description={DISCORD_COPY.consentBody}
       closeDisabled={saving}
+      question
+      footer={
+        <>
+          {failed && (
+            <p role="alert" className="mb-3 flex items-start gap-2 text-sm text-text-primary">
+              <AlertCircle className="size-5 shrink-0 text-accent-amber" aria-hidden="true" />
+              {failed}
+            </p>
+          )}
+          {/* Both choices are the same Button at the same size and variant, so neither one is pushed. */}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="lg" className={half} disabled={saving} onClick={onDone}>
+              {DISCORD_COPY.deny}
+            </Button>
+            <Button variant="secondary" size="lg" className={half} isLoading={saving} onClick={() => void allow()}>
+              {DISCORD_COPY.allow}
+            </Button>
+          </div>
+        </>
+      }
     >
-      <p className="mb-4 text-sm text-text-secondary">{DISCORD_COPY.roleNotice}</p>
-      {/* Both choices are the same Button at the same size and variant, so neither one is pushed. */}
-      <div className="flex gap-2">
-        <Button variant="secondary" className="flex-1 min-h-11" disabled={saving} onClick={onDone}>
-          {DISCORD_COPY.deny}
-        </Button>
-        <Button variant="secondary" className="flex-1 min-h-11" isLoading={saving} onClick={() => void allow()}>
-          {DISCORD_COPY.allow}
-        </Button>
-      </div>
+      <p className="text-sm text-text-secondary">{DISCORD_COPY.roleNotice}</p>
     </Dialog>
   );
 }

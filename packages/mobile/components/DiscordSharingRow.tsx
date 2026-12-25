@@ -4,9 +4,9 @@ import { PROVIDER_COPY } from '@festie/shared/constants';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { getDiscordSharing, setDiscordSharing } from '@festie/shared/services/discordSharing';
-import AppPressable from './AppPressable';
 import AppSwitch from './AppSwitch';
-import LiveText from './LiveText';
+import Button from './Button';
+import DiscordFailure from './DiscordFailure';
 import { notifyDiscordSharingChanged, useDiscordSharingVersion } from '../lib/discordConsent';
 import { makeStyles, typeStyle, useLargeText } from '../hooks/useTokens';
 
@@ -17,7 +17,8 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
   // null while the first read is in flight or failed: the switch stays disabled rather than showing a guess.
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // A save that failed, with the answer that "Try again" sends once more.
+  const [failed, setFailed] = useState<{ reason: string; next: boolean } | null>(null);
   const version = useDiscordSharingVersion();
   const [loadFailed, setLoadFailed] = useState(false);
   // Bumping this re-runs the read after a failure.
@@ -47,12 +48,12 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
 
   const change = async (next: boolean) => {
     setSaving(true);
-    setError(null);
+    setFailed(null);
     try {
       setEnabled(await setDiscordSharing(next));
       notifyDiscordSharingChanged();
     } catch (err) {
-      setError(mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.sharingFailed));
+      setFailed({ reason: mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.sharingFailed), next });
     } finally {
       setSaving(false);
     }
@@ -73,31 +74,26 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
       {sharingOn ? (
         <>
           <Text style={styles.help}>{DISCORD_MOBILE_COPY.sharingShort}</Text>
-          <AppPressable
+          <Button
+            variant="quiet"
+            icon="information-circle-outline"
             style={styles.textButton}
+            label={DISCORD_MOBILE_COPY.sharingDetails}
             onPress={() => setDetailsOpen((o) => !o)}
-            accessibilityRole="button"
-            accessibilityLabel={DISCORD_MOBILE_COPY.sharingDetails}
             accessibilityState={{ expanded: detailsOpen }}
-          >
-            <Text style={styles.textButtonLabel}>{DISCORD_MOBILE_COPY.sharingDetails}</Text>
-          </AppPressable>
+          />
         </>
       ) : null}
       {!sharingOn || detailsOpen ? <Text style={styles.help}>{DISCORD_MOBILE_COPY.sharingHelp}</Text> : null}
-      {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
+      {failed ? (
+        <DiscordFailure text={failed.reason}>
+          <Button variant="quiet" label={PROVIDER_COPY.tryAgain} disabled={disabled} onPress={() => void change(failed.next)} />
+        </DiscordFailure>
+      ) : null}
       {loadFailed && !disabled ? (
-        <>
-          <LiveText style={styles.error}>{DISCORD_MOBILE_COPY.sharingLoadFailed}</LiveText>
-          <AppPressable
-            style={styles.textButton}
-            onPress={() => setAttempt((n) => n + 1)}
-            accessibilityRole="button"
-            accessibilityLabel={PROVIDER_COPY.tryAgain}
-          >
-            <Text style={styles.textButtonLabel}>{PROVIDER_COPY.tryAgain}</Text>
-          </AppPressable>
-        </>
+        <DiscordFailure text={DISCORD_MOBILE_COPY.sharingLoadFailed}>
+          <Button variant="quiet" label={PROVIDER_COPY.tryAgain} onPress={() => setAttempt((n) => n + 1)} />
+        </DiscordFailure>
       ) : null}
     </View>
   );
@@ -114,9 +110,7 @@ const useStyles = makeStyles((t) => ({
   // The logo is hidden at large text, so the names start at the card padding.
   blockLarge: { paddingLeft: t.spacing[4] },
   row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[3], minHeight: 48 },
-  title: { ...typeStyle('body'), color: t.colors.text.primary, flex: 1 },
-  help: { ...typeStyle('caption'), color: t.colors.text.secondary },
-  error: { ...typeStyle('caption'), color: t.colors.text.danger },
-  textButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  textButtonLabel: { ...typeStyle('label', 600), color: t.colors.accent.aqua },
+  title: { ...typeStyle('body', 600), color: t.colors.text.primary, flex: 1 },
+  help: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary },
+  textButton: { minHeight: 44, alignSelf: 'flex-start', marginTop: t.spacing[1] },
 }));

@@ -133,6 +133,20 @@ describe('/login/discord', () => {
     expect(redeemDiscordCode).not.toHaveBeenCalled();
   });
 
+  it('tries again through the page that asks whether Discord is on, and a signed-in user goes on to link', async () => {
+    redeemDiscord.mockRejectedValue(new ApiClientError('Nope', 400, 'X'));
+    const first = visit({ code: CODE });
+    expect(await screen.findByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/discord/signin');
+    expect(screen.getByRole('heading', { level: 1, name: "Discord sign-in didn't finish" })).toBeInTheDocument();
+    first.unmount();
+    signedIn = true;
+    redeemDiscordCode.mockRejectedValue(new ApiClientError('Nope', 409, 'X'));
+    visit({ code: CODE });
+    expect(await screen.findByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/discord/link');
+    expect(screen.getByRole('link', { name: 'Not now' })).toHaveAttribute('href', '/account');
+    expect(screen.queryByRole('link', { name: 'Back to sign in' })).not.toBeInTheDocument();
+  });
+
   it('in a reauth popup, posts the code to the opener at its own origin and closes without redeeming', async () => {
     const postMessage = vi.fn();
     Object.defineProperty(window, 'opener', { value: { postMessage, location: { origin: window.location.origin } }, configurable: true });

@@ -5,6 +5,9 @@ export const PROVIDER_COPY = {
   linkApple: 'Link Apple',
   divider: 'or',
   loadFailed: 'Social sign-in did not load. Check your connection.',
+  /** The two sentences of loadFailed, for a page with a title and a line. */
+  loadFailedTitle: 'Social sign-in did not load',
+  loadFailedLine: 'Check your connection.',
   tryAgain: 'Try again',
   finishTitle: 'Finish creating your account',
   finishBody: 'Pick a username. It is permanent. Your crew sees your display name, which you can change later.',
