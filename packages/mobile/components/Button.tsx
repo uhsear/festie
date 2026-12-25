@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, Ref } from 'react';
 import {
   ActivityIndicator,
   Text,
@@ -60,6 +60,8 @@ export interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> 
   /** Caps the label's Dynamic Type scaling, e.g. `MAX_FONT_SCALE` to keep a label on one line. */
   maxFontSizeMultiplier?: number;
   style?: StyleProp<ViewStyle>;
+  /** To move the focus of a screen reader here. */
+  ref?: Ref<View>;
 }
 
 /** Large words are 16 px already, so they stop growing at 130 %. */
