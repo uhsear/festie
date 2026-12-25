@@ -422,7 +422,7 @@ function PicksViewInner() {
             >
               <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
               {filterCount > 0 && (
-                <CountBadge tone="solid" className="absolute right-0 top-0" aria-hidden="true">
+                <CountBadge className="absolute right-0 top-0" aria-hidden="true">
                   {filterCount}
                 </CountBadge>
               )}

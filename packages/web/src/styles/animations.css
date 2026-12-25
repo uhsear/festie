@@ -33,21 +33,22 @@
   }
 }
 
+/* What comes in takes 320 ms, what leaves takes 160 ms, on one curve. A sheet or side panel takes 320 ms both ways. */
 .toast-enter {
-  animation: toast-in var(--duration-med) var(--ease-out);
+  animation: toast-in var(--duration-spatial-med) var(--ease-out);
 }
 
 /* Kept in step with TOAST_EXIT_MS in lib/toastContext.tsx: the provider unmounts the toast after it. */
 .toast-leave {
   pointer-events: none;
-  animation: toast-out var(--duration-fast) var(--ease-in) both;
+  animation: toast-out var(--duration-fast) var(--ease-out) both;
 }
 
 /* Dialog motion. Radix keeps the node mounted until the closed-state animation ends, so the exit plays. */
 @keyframes dialog-in {
   from {
     opacity: 0;
-    transform: scale(0.97);
+    transform: scale(0.9);
   }
   to {
     opacity: 1;
@@ -79,16 +80,16 @@
 }
 
 .dialog-content[data-state='open'] {
-  animation: dialog-in var(--duration-med) var(--ease-out) both;
+  animation: dialog-in var(--duration-spatial-med) var(--ease-out) both;
 }
 .dialog-content[data-state='closed'] {
-  animation: dialog-out var(--duration-fast) var(--ease-in) both;
+  animation: dialog-out var(--duration-fast) var(--ease-out) both;
 }
 .dialog-overlay[data-state='open'] {
   animation: overlay-in var(--duration-med) var(--ease-out) both;
 }
 .dialog-overlay[data-state='closed'] {
-  animation: overlay-out var(--duration-fast) var(--ease-in) both;
+  animation: overlay-out var(--duration-fast) var(--ease-out) both;
 }
 
 /* Sheets. A leaving sheet must not take the next tap; Radix writes pointer-events inline, so only !important wins. */
@@ -116,33 +117,33 @@
     animation: overlay-in var(--duration-med) var(--ease-out);
   }
   [data-sheet-overlay][data-state='closed'] {
-    animation: overlay-out var(--duration-med) var(--ease-in) forwards;
+    animation: overlay-out var(--duration-med) var(--ease-out) forwards;
   }
   [data-sheet='card'][data-state='open'] {
-    animation: dialog-in var(--duration-med) var(--ease-out);
+    animation: dialog-in var(--duration-spatial-med) var(--ease-out);
   }
   [data-sheet='card'][data-state='closed'] {
-    animation: overlay-out var(--duration-fast) var(--ease-in) forwards;
+    animation: overlay-out var(--duration-fast) var(--ease-out) forwards;
   }
   [data-sheet='side'][data-state='open'] {
-    animation: side-panel-in var(--duration-med) var(--ease-out);
+    animation: side-panel-in var(--duration-spatial-med) var(--ease-out);
   }
   [data-sheet='side'][data-state='closed'] {
-    animation: side-panel-out var(--duration-med) var(--ease-in) forwards;
+    animation: side-panel-out var(--duration-spatial-med) var(--ease-out) forwards;
   }
 }
 
 /* Non-Radix panels that appear in place (forgot-password success). */
 .dialog-enter {
-  animation: dialog-in var(--duration-med) var(--ease-out) both;
+  animation: dialog-in var(--duration-spatial-med) var(--ease-out) both;
 }
 
 /* Anchored menus, kept mounted by useExit. Set the origin to the trigger's side. */
 .menu-pop[data-state='open'] {
-  animation: dialog-in var(--duration-fast) var(--ease-out) both;
+  animation: dialog-in var(--duration-spatial-med) var(--ease-out) both;
 }
 .menu-pop[data-state='closed'] {
-  animation: dialog-out var(--duration-fast) var(--ease-in) both;
+  animation: dialog-out var(--duration-fast) var(--ease-out) both;
   pointer-events: none;
 }
 
@@ -165,7 +166,7 @@
   }
 }
 
-/* A live number changed: one 200 ms background pulse instead of a count-up. */
+/* A live number changed: one short background pulse instead of a count-up. */
 @keyframes value-flash {
   from {
     background-color: var(--color-aqua-a12);
@@ -277,8 +278,8 @@
   }
 }
 
-/* Page enter and live-dot pulses. CSS instead of motion/react so first paint does not load the
-   motion runtime. The reduced-motion block below collapses them, and LiveBadge also parks the dots in JS. */
+/* Page enter. CSS instead of motion/react so first paint does not load the motion runtime. The reduced-motion
+   block below collapses it. */
 @keyframes page-fade-in {
   from {
     opacity: 0;
@@ -289,7 +290,7 @@
 }
 
 .page-fade-in {
-  animation: page-fade-in var(--duration-fast) cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: page-fade-in var(--duration-fast) var(--ease-out) both;
 }
 
 /* Day change on the Lineup and the Grid: one short move from the side of the new day. `backwards` leaves no transform
@@ -312,50 +313,6 @@
 
 .day-enter-prev {
   --day-shift: -12px;
-}
-
-@keyframes live-dot-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.5);
-    opacity: 0.5;
-  }
-}
-
-@keyframes soon-dot-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.3);
-  }
-}
-
-.live-dot-pulse {
-  animation: live-dot-pulse 2s ease-in-out infinite;
-}
-
-.soon-dot-pulse {
-  animation: soon-dot-pulse 1.5s ease-in-out infinite;
-}
-
-/* Legacy keyframes */
-
-@keyframes breathe {
-  0%,
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 0.8;
-  }
-  50% {
-    transform: translate(-50%, -50%) scale(1.1);
-    opacity: 1;
-  }
 }
 
 /* R11 — Scroll-driven timeline beam. A 2px aqua beam in the timeline's left
@@ -416,6 +373,7 @@
     animation-iteration-count: 1 !important;
     /* Staggered entrances hold at opacity 0 until their delay passes; skip the wait. */
     animation-delay: 0s !important;
+    transition-delay: 0s !important;
     /* Reduced motion removes movement, not feedback: transforms and layout snap,
        but colour and opacity changes still fade so state changes stay visible. */
     transition-property: color, background-color, border-color, outline-color, opacity, box-shadow, fill, stroke !important;

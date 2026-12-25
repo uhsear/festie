@@ -90,17 +90,17 @@ describe('server pages carry the shared mark inline', () => {
     startDate: '2026-11-06', endDate: '2026-11-08', inviteCode: 'ABC123', origin: 'https://example.test',
   };
   const share = {
-    username: 'dana', avatarUrl: '', festivalName: 'Example Fest', festivalLocation: '', days: [],
+    username: 'dana', avatarUrl: '', festivalName: 'Example Fest', dates: '', days: [],
     totalPicks: 0, mustCount: 0, wantCount: 0, maybeCount: 0, origin: 'https://example.test',
     shareUrl: 'https://example.test/s/x', ogUrl: 'https://example.test/s/x/og.png', ogAlt: 'alt', jsonLd: '{}',
     compareUrl: 'https://example.test/c', addUrl: 'https://example.test/c#add', appUrl: 'festie://x',
   };
 
-  it('invite join and error pages use the display name', () => {
+  it('invite join and error pages use the one-line name', () => {
     for (const html of [renderInviteJoinPage(invite), renderInviteErrorPage('No.')]) {
-      assertSharedBrand(html, 'display', 'invite');
-      assert.ok(html.includes('class="ds-brand ds-brand-display"'));
-      assert.ok(html.includes('.ds-brand-display'), 'the page carries brandCss');
+      assertSharedBrand(html, 'name', 'invite');
+      assert.ok(html.includes('class="ds-brand ds-brand-name"'));
+      assert.ok(html.includes('.ds-brand-name'), 'the page carries brandCss');
     }
   });
 
@@ -121,9 +121,9 @@ describe('server pages carry the shared mark inline', () => {
   });
 
   for (const file of ['terms.html', 'privacy.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html']) {
-    it(`public/${file} holds the mark and loads no image`, () => {
+    it(`public/${file} holds the one-line name and loads no image`, () => {
       const html = read('public', file);
-      assertSharedBrand(html, 'mark', file);
+      assertSharedBrand(html, 'name', file);
       assert.doesNotMatch(html, /<picture/);
     });
   }

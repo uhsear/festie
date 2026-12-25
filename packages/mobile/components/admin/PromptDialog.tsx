@@ -3,6 +3,7 @@ import { View, Text, ScrollView } from 'react-native';
 import AppPressable from '../AppPressable';
 import DialogShell from '../DialogShell';
 import { LabeledTextInput } from './AdminFields';
+import DialogTitle from './DialogTitle';
 import { makeStyles } from '../../hooks/useTokens';
 import { dialogStyles } from './dialogStyles';
 
@@ -52,9 +53,7 @@ export default function PromptDialog({
   return (
     <DialogShell visible={visible} onClose={onCancel} cardStyle={styles.card}>
       <ScrollView contentContainerStyle={styles.cardContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false}>
-        <Text style={styles.title} accessibilityRole="header">
-          {title}
-        </Text>
+        <DialogTitle text={title} />
         {message ? <Text style={styles.message}>{message}</Text> : null}
         <LabeledTextInput label={label} value={value} onChangeText={setValue} placeholder={placeholder} maxLength={maxLength} error={error} multiline />
         <View style={styles.actions}>

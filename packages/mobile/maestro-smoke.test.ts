@@ -53,3 +53,15 @@ describe('shared smoke routes', () => {
     expect(section(routes, 'crew-compare')).not.toMatch(/No crew yet|Joining when/);
   });
 });
+
+describe('guards on a state title', () => {
+  // DisplayWords draws U+2005 between the words on Android. A guard with a plain space never matches there and always passes.
+  it.each([
+    ['android-smoke.yaml', 'Admins only'],
+    ['store-android/map.yaml', "This festival isn't mapped yet."],
+    ['store-android/wrap.yaml', "Couldn't load your Festival Wrap"],
+  ])('%s fails on "%s" on both platforms', (flow, title) => {
+    const guards = [...read(flow).matchAll(/^- assertNotVisible: "(.+)"$/gm)].map(([, text]) => new RegExp(`^(?:${text})$`));
+    for (const drawn of [title, title.replace(/ /g, '\u2005')]) expect(guards.some((guard) => guard.test(drawn))).toBe(true);
+  });
+});

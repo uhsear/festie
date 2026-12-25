@@ -5,6 +5,7 @@
 // the server-rendered /join/:code page so both describe an invite the same way.
 
 import { FESTIVAL_STATUS_LABEL } from '../packages/shared/src/constants/copy';
+import { avatarInk, getAvatarColor } from '../packages/shared/src/utils/colors';
 import { festivalStatus, resolveFestivalTimeZone } from '../packages/shared/src/utils/festivalTime';
 
 export interface InvitePreview {
@@ -21,19 +22,20 @@ export interface InvitePreview {
 }
 
 type InvitePreviewResult =
-  | { status: 'ok'; preview: InvitePreview; memberInitials: string[]; festivalTimeZone: string | null }
+  | { status: 'ok'; preview: InvitePreview; memberInitials: string[]; memberColors: string[]; festivalTimeZone: string | null }
   | { status: 'expired' }
   | { status: 'invalid' }
   | { status: 'locked' };
 
-const MAX_INITIALS = 5;
+const MAX_FACES = 5;
 
-/** One upper-case letter per member for the invite page faces, in join order. No names leave this function. */
-function initialsOf(members: any[]): string[] {
+/** One upper-case letter and the app's colour per member for the invite page faces, in join order. No names, ids or photos leave this function. */
+function facesOf(members: any[]): { initial: string; color: string }[] {
   return members
-    .map((m) => Array.from(String(m.name || m.username || '').trim())[0]?.toUpperCase())
-    .filter((initial): initial is string => Boolean(initial))
-    .slice(0, MAX_INITIALS);
+    .map((m) => String(m.name || m.username || '').trim())
+    .filter(Boolean)
+    .slice(0, MAX_FACES)
+    .map((name) => ({ initial: Array.from(name)[0]!.toUpperCase(), color: avatarInk(getAvatarColor(name)).background }));
 }
 
 const INVITE_CODE_PATTERN = /^[A-Z0-9]{4,12}$/;
@@ -67,10 +69,12 @@ export async function loadInvitePreview(
     .filter(Boolean)
     .sort();
   const maxMembers = crew.maxMembers || 30;
+  const faces = facesOf(members);
 
   return {
     status: 'ok',
-    memberInitials: initialsOf(members),
+    memberInitials: faces.map((face) => face.initial),
+    memberColors: faces.map((face) => face.color),
     // Not part of the public preview contract: the invite page needs it to place "now" in the festival's day.
     festivalTimeZone: festival?.timeZone || null,
     preview: {
@@ -94,7 +98,6 @@ const MS_PER_DAY = 86_400_000;
 
 // Building an Intl formatter is slow, so each is built once. The zones come from resolveFestivalTimeZone,
 // which only returns valid ones.
-const weekdayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' });
 const dayKeyFormats = new Map<string, Intl.DateTimeFormat>();
 
 /** `YYYY-MM-DD` of `now` in the zone. */
@@ -108,7 +111,7 @@ function dayKeyIn(now: Date, timeZone: string): string {
 }
 
 /**
- * "Fri in 9 days", "Fri tomorrow", "Happening now" or "Ended"; null without dates. The phase
+ * "In 9 days", "Starts tomorrow", "Happening now" or "Ended"; null without dates. The phase
  * comes from the shared festivalStatus, so this page agrees with the festival pill in the app:
  * a festival is live from 00:00 on its first day in the festival's own zone. "Starts today" is
  * what remains when the festival has no zone and the server clock is a day behind its UTC date.
@@ -131,6 +134,5 @@ export function inviteCountdown(
   const today = Date.parse(`${dayKeyIn(now, zone ?? 'UTC')}T00:00:00Z`);
   const days = Math.round((start.getTime() - today) / MS_PER_DAY);
   if (days <= 0) return 'Starts today';
-  const weekday = weekdayFormat.format(start);
-  return days === 1 ? `${weekday} tomorrow` : `${weekday} in ${days} days`;
+  return days === 1 ? 'Starts tomorrow' : `In ${days} days`;
 }

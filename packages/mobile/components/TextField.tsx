@@ -30,6 +30,7 @@ const useStyles = makeStyles((t) => ({
   },
   rowInput: {
     flex: 1,
+    minWidth: 0,
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
     ...typeStyle('body'),

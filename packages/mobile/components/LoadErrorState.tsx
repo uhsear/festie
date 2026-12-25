@@ -5,10 +5,9 @@ const OFFLINE_MESSAGE = "You're offline. Check your connection and try again.";
 const FALLBACK_MESSAGE = 'Check your connection and try again.';
 
 /**
- * The one "couldn't load" / offline block: the shared load-error illustration over an EmptyState.
- * Pass `action` for the retry. While the app is offline the art and the fallback message say so, unless
- * the caller sets `illustration` itself. Every screen's load error goes through here so the art, spacing
- * and large-text fallback stay in one place.
+ * The one "couldn't load" / offline block. A failure on our side shows words and a button. While the app is
+ * offline the offline picture and the fallback message say so, unless the caller sets `illustration` itself.
+ * Pass `action` for the retry. Every screen's load error goes through here so the look stays in one place.
  */
 export default function LoadErrorState({
   illustration,

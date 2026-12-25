@@ -30,7 +30,7 @@ export default function PullRefreshControl({ onRefresh, ...rest }: Props) {
       onRefresh={onPull}
       tintColor={t.colors.accent.aqua}
       colors={[t.colors.accent.aqua]}
-      progressBackgroundColor={t.colors.bg.secondary}
+      progressBackgroundColor={t.colors.bg.card}
     />
   );
 }
