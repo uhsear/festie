@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import { buildAll, buildLegalCss, INLINE_LEGAL_PAGES } from '../scripts/build-legal-css';
-import { pictureHtml } from '../lib/brand-html';
+import { brandSvg, pictureHtml } from '../lib/brand-html';
 import { PAGE_THEME_CSP_HASH, PAGE_THEME_SCRIPT } from '../lib/page-theme-script';
 import { headSnippet } from '../lib/design-css';
 import { LEGAL_PAGES } from '../lib/legal-pages';
@@ -132,6 +133,42 @@ describe('tab titles', () => {
   });
 });
 
+/** SHA-256 of `legalText` per page. Only an approved change of the legal text may change a value here. */
+const LEGAL_TEXT_SHA256: Record<string, string> = {
+  'terms.html': '4f00f5c07cec8391ceed08638eb5c9285ae0cde99db8c69770f86c19388f98bc',
+  'privacy.html': 'd5e5ed2dcf6dc087fe9ecdc87fc916ac7f098f2a6c026dc86ecdd54805f2a3cf',
+  'privacy-previous.html': '415dfb057b7e89337caf3d25309c29179108bbbfcab844628b3145159f645cbb',
+  'privacy-2026-11-18.html': '0c445725f73ab2b9a0ea538eb8e39bad5cc0d1bf65568a4b58801804786bc05b',
+  'support.html': '41dd3c690b616f1e63920d63974b3a8592bd27b9e125ff8a5a4da785284382bb',
+  'dmca.html': 'c5dbe118a3335f6f94e0b917b466265f62e8914393649236434f8c211f8ba7f4',
+  'delete-account.html': '85f5c826608dd98d2fdfca612297a760cc4bcdff8532214edcdb2789915e9f28',
+  'security-whitepaper.html': '0b4af9b9b1105e170367ec4cb37fcf30089bb732610fd23a7dcdec1125ab9219',
+};
+
+/** What a legal page says: the words, links, anchors and labels of its body, without classes, comments and the drawn name. */
+const legalText = (html: string) =>
+  html
+    .slice(html.indexOf('<body'))
+    .split(/<svg[\s\S]*?<\/svg>|<!--[\s\S]*?-->| class="[^"]*"/)
+    .join('')
+    .replace(/\s+/g, ' ');
+
+describe('legal text', () => {
+  for (const file of LEGAL_PAGES) {
+    it(`${file} keeps every word, link and anchor, footer included`, () => {
+      const hash = createHash('sha256').update(legalText(read(file))).digest('hex');
+      assert.equal(hash, LEGAL_TEXT_SHA256[file], `The text of ${file} changed. If the new legal text is approved, set its hash to ${hash}`);
+    });
+  }
+
+  it('every legal page starts with the drawn FESTIE name, on paper too', () => {
+    for (const file of LEGAL_PAGES) assert.ok(read(file).includes(`<!-- design-mark:begin -->\n${brandSvg('name')}\n`), file);
+    const print = read('legal.css').split('@media print')[1] ?? '';
+    assert.match(print, /--ds-name-flag: #000/);
+    assert.doesNotMatch(print, /legal-nav[^}]*display: none/);
+  });
+});
+
 describe('legal page structure, targets and meta', () => {
   for (const file of LEGAL_PAGES) {
     const inline = INLINE_LEGAL_PAGES.includes(file);
@@ -189,7 +226,7 @@ describe('legal page structure, targets and meta', () => {
     const css = read('legal.css');
     assert.match(css, /footer a \{[^}]*min-height: 44px/);
     assert.match(css, /\.legal-nav \.ds-lockup \{[^}]*min-width: 44px; min-height: 44px/);
-    assert.match(css, /div\.highlight \{ padding: 1rem 1\.25rem/);
+    assert.match(css, /div\.highlight \{ padding: 16px/);
     assert.match(css, /\.skip-link:not\(:focus\)/);
   });
 
