@@ -74,8 +74,8 @@ function cellsWithSpecialLetters(text: string): string[] {
   const seen = new Set<string>();
   return parseLineupTable(text)
     .rows.flat()
-    .filter((cell) => {
-      const fresh = (cell.match(/[^ -~\s]/g) ?? []).filter((letter) => !seen.has(letter));
+    .filter((value) => {
+      const fresh = (value.match(/[^ -~\s]/g) ?? []).filter((letter) => !seen.has(letter));
       fresh.forEach((letter) => seen.add(letter));
       return fresh.length > 0;
     });
