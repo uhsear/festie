@@ -68,7 +68,7 @@ describe('web chunking config', () => {
     expect(wrong).toEqual([]);
   });
 
-  // The same rule for the day-of, location and account code. In each pair the first file is all the first load needs, and the
+  // The same rule for the day-of, location and crew code. In each pair the first file is all the first load needs, and the
   // second re-exports it and adds what only pages use.
   const splitPairs = [
     ['utils/nowNext', 'utils/dayOf'],
@@ -110,7 +110,7 @@ describe('web chunking config', () => {
 
   // A first-load file re-exports these. If one imported first-load code, rolldown would split the entry into more files.
   it('keeps the page-only copy files free of imports', () => {
-    for (const leaf of ['pageCopy', 'planCopy', 'accountMessages']) {
+    for (const leaf of ['pageCopy', 'planCopy']) {
       expect(importsOf(path.join(sharedSrc, `constants/${leaf}.ts`)), leaf).toEqual([]);
     }
   });
