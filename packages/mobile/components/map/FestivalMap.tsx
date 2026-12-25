@@ -355,8 +355,8 @@ function usePlacing(on: boolean, onMapPress: FestivalMapProps['onMapPress'], sel
     [close, onMapPress],
   );
   useEffect(() => {
-    if (waiting && on && self) here(self);
-  }, [waiting, on, self, here]);
+    if (waiting && self) here(self);
+  }, [waiting, self, here]);
   return { here, mySpot: () => setWaiting(true) };
 }
 
