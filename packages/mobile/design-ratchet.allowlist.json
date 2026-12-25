@@ -1497,7 +1497,7 @@
     {
       "file": "components/CrewExpenses.tsx",
       "rule": "raw-press",
-      "max": 9,
+      "max": 7,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {

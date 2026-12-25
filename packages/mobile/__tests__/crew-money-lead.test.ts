@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CrewExpense, CrewMember, CrewSettlement } from '@festie/shared/types';
 import CrewExpenses from '../components/CrewExpenses';
+import { MODAL_LEAVE_MS } from '../lib/ask';
 
 const h = vi.hoisted(() => {
   const state: Record<string, unknown> = {};
@@ -12,6 +13,7 @@ const h = vi.hoisted(() => {
     state,
     tokens: token('t'),
     readOnly: false,
+    os: 'ios',
     picked: null as string | null,
     canOpenURL: vi.fn(async (_url: string) => true),
     openURL: vi.fn(async (_url: string) => undefined),
@@ -31,7 +33,11 @@ vi.mock('react', async (original) => ({
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: () => {} },
   Linking: { canOpenURL: h.canOpenURL, openURL: h.openURL },
-  Platform: { OS: 'ios' },
+  Platform: {
+    get OS() {
+      return h.os;
+    },
+  },
   ScrollView: 'ScrollView',
   Text: 'Text',
   View: 'View',
@@ -49,9 +55,9 @@ vi.mock('../hooks/useTokens', () => ({
   useLargeText: () => false,
   useTokens: () => h.tokens,
 }));
-vi.mock('../hooks/useHaptics', () => ({ useHaptics: () => ({}) }));
+vi.mock('../hooks/useHaptics', () => ({ useHaptics: () => ({ warning: () => {} }) }));
 vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => true }));
-vi.mock('../lib/ask', () => ({ ask: h.ask, MODAL_LEAVE_MS: 0 }));
+vi.mock('../lib/ask', async (original) => ({ ...(await original<typeof import('../lib/ask')>()), ask: h.ask }));
 vi.mock('../components/AppPressable', () => ({ default: 'AppPressable' }));
 vi.mock('../components/Avatar', () => ({ default: 'Avatar' }));
 vi.mock('../components/Button', () => ({ default: 'Button' }));
@@ -60,6 +66,7 @@ vi.mock('../components/CrewSyncMarker', () => ({ default: 'CrewSyncMarker' }));
 vi.mock('../components/QuietFact', () => ({ default: 'QuietFact' }));
 vi.mock('../components/Row', () => ({ default: 'Row' }));
 vi.mock('../components/SectionLabel', () => ({ default: 'SectionLabel' }));
+vi.mock('../components/SegmentedControl', () => ({ default: 'SegmentedControl' }));
 vi.mock('../components/SheetShell', () => ({ default: 'SheetShell' }));
 vi.mock('../components/Sign', () => ({ default: 'Sign' }));
 vi.mock('../components/StatusWord', () => ({ default: 'StatusWord' }));
@@ -71,15 +78,16 @@ vi.mock('../components/crew/styles', () => ({ useStyles: () => h.tokens }));
 
 type Element = ReactElement<Record<string, unknown>>;
 
-/** Every host element that the node draws, in order. The form of a closed sheet does not count. */
-function drawn(node: unknown): Element[] {
-  if (Array.isArray(node)) return node.flatMap(drawn);
+/** Every host element that the node draws, in order. What a closed sheet holds counts only with `sheets`. */
+function drawn(node: unknown, sheets = false): Element[] {
+  if (Array.isArray(node)) return node.flatMap((n) => drawn(n, sheets));
   if (!node || typeof node !== 'object' || !('props' in node)) return [];
   const element = node as Element;
-  if (typeof element.type === 'function') return drawn((element.type as (props: unknown) => unknown)(element.props));
-  if (element.type === 'CrewFormSheet' || element.type === 'SheetShell') return [];
-  return [element, ...Object.values(element.props).flatMap(drawn)];
+  if (typeof element.type === 'function') return drawn((element.type as (props: unknown) => unknown)(element.props), sheets);
+  if (!sheets && (element.type === 'CrewFormSheet' || element.type === 'SheetShell')) return [];
+  return [element, ...Object.values(element.props).flatMap((n) => drawn(n, sheets))];
 }
+const typed = (all: Element[], type: string) => all.filter((e) => String(e.type) === type).map(({ props }) => props);
 const words = (node: unknown): string =>
   typeof node === 'string' || typeof node === 'number'
     ? String(node)
@@ -127,6 +135,7 @@ const press = (props: Record<string, unknown> | undefined) => (props!.onPress as
 
 beforeEach(() => {
   h.readOnly = false;
+  h.os = 'ios';
   h.picked = null;
   for (const mock of [h.canOpenURL, h.openURL, h.ask]) mock.mockClear();
   Object.assign(h.state, {
@@ -143,6 +152,8 @@ beforeEach(() => {
 
 describe('what leads Money on the phone', () => {
   it('pays one person with their first pay link, and draws the other ways quieter', async () => {
+    // The list opens on the balances. The rows that could repeat the buttons stand in the other view.
+    h.picked = 'fewest';
     const { lead, leadButtons, buttons } = tab(owe('sam', 'Sam', 2000, { venmo: 'sam-pays', cashapp: 'sampays' }));
     expect([lead.title, lead.figure]).toEqual(['You owe Sam', '$20.00']);
     const names = leadButtons().map((b) => b.accessibilityLabel);
@@ -236,5 +247,93 @@ describe('what leads Money on the phone', () => {
     Object.assign(h.state, { expenses: [], sectionStatus: { expenses: 'loading' } });
     const all = drawn(CrewExpenses({ crewId: 'c1', members, currentUserId: 'me' }));
     expect(all.some(({ type }) => String(type) === 'CrewLead')).toBe(false);
+  });
+});
+
+describe('the switches of Money on the phone', () => {
+  const switches = () => typed(tab(owe('sam', 'Sam', 2000)).all, 'SegmentedControl');
+  const names = (props: Record<string, unknown>) =>
+    (props.options as { value: string; label: string; a11yLabel?: string }[]).map((o) => [o.value, o.label, o.a11yLabel ?? o.label]);
+
+  it('are the control of the kit, with the words of the web', () => {
+    h.state.expenses = [row({}), row({ id: 'e2', planned: true })];
+    const [settle, filter, ...more] = switches();
+    expect(more).toEqual([]);
+    expect([settle!.accessibilityLabel, settle!.value]).toEqual(['Settle-up view', 'everyone']);
+    expect(names(settle!)).toEqual([
+      ['fewest', 'Fewest payments', 'Fewest payments'],
+      ['everyone', 'Everyone', "Everyone's balance"],
+    ]);
+    expect([filter!.accessibilityLabel, filter!.value]).toEqual(['Filter expenses', 'actual']);
+    expect(names(filter!).map(([, label]) => label)).toEqual(['Spent', 'Planned', 'All']);
+    // Words that do not fit beside each other wrap, and no heading stands twice.
+    for (const one of [settle!, filter!]) expect([one.wrap, one.showHeading]).toEqual([true, false]);
+  });
+
+  it('leave the filter out while nothing is planned', () => {
+    expect(switches().map((s) => s.accessibilityLabel)).toEqual(['Settle-up view']);
+  });
+});
+
+describe('the expenses on the phone', () => {
+  const everything = (over: Partial<CrewExpense> = {}) => {
+    h.state.expenses = [row(over)];
+    h.state.settlements = [];
+    h.state.expenseBalances = [];
+    return drawn(CrewExpenses({ crewId: 'c1', members, currentUserId: 'me' }), true);
+  };
+  const acts = (over?: Partial<CrewExpense>) =>
+    typed(everything(over), 'Row').filter(({ name }) => name === 'Edit' || name === 'Remove');
+
+  it('draws an expense that waits for signal as waiting, and it does not open', () => {
+    const [gas] = typed(everything({ _optimistic: true } as Partial<CrewExpense>), 'Row').filter(({ name }) => name === 'Gas');
+    expect([gas!.waiting, gas!.onPress]).toEqual([true, undefined]);
+    expect(drawn(gas!.second).map(words)).toContain('Goes out when you have a signal');
+    const [sent] = typed(everything(), 'Row').filter(({ name }) => name === 'Gas');
+    expect([sent!.waiting, typeof sent!.onPress]).toEqual([false, 'function']);
+  });
+
+  it('offers Remove to the payer, the adder and the owner only', () => {
+    const names = (over?: Partial<CrewExpense>) => acts(over).map(({ name }) => name);
+    expect(names()).toEqual(['Edit']);
+    expect(names({ paid_by: 'me' })).toEqual(['Edit', 'Remove']);
+    expect(names({ created_by: 'me' })).toEqual(['Edit', 'Remove']);
+    h.state.activeCrew = { name: 'Night Owls', owner: 'me' };
+    expect(names()).toEqual(['Edit', 'Remove']);
+  });
+
+  it('lets only the owner change an old currency, and says to the rest what it is', () => {
+    h.state.expenseCurrency = 'EUR';
+    const change = (all: Element[]) => typed(all, 'Button').filter((b) => String(b.accessibilityLabel).startsWith('Change currency'));
+    const seen = everything();
+    expect(change(seen)).toEqual([]);
+    expect(typed(seen, 'Text').map(({ children }) => words(children))).toContain('Amounts in EUR');
+    h.state.activeCrew = { name: 'Night Owls', owner: 'me' };
+    expect(change(everything())).toHaveLength(1);
+  });
+
+  it.each([
+    ['ios', 'waits until the sheet has left, because iOS shows no second one meanwhile'],
+    ['android', 'answers at once'],
+  ])('a tap on Remove in the sheet on %s %s', (os) => {
+    vi.useFakeTimers();
+    try {
+      h.os = os;
+      press(acts({ paid_by: 'me' }).find(({ name }) => name === 'Remove'));
+      expect(h.ask).toHaveBeenCalledTimes(os === 'ios' ? 0 : 1);
+      vi.advanceTimersByTime(MODAL_LEAVE_MS - 1);
+      expect(h.ask).toHaveBeenCalledTimes(os === 'ios' ? 0 : 1);
+      vi.advanceTimersByTime(1);
+      expect(h.ask).toHaveBeenCalledWith('Remove expense', expect.stringContaining('Gas'), expect.anything(), expect.anything());
+      expect(h.ask).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks in the form in the same order as the web: who paid stands before the kind', () => {
+    const asked = ['Amount (USD)', 'Description', 'Paid by you', 'Kind', 'Split between everyone (3)', 'Planned expense'];
+    const texts = typed(everything(), 'Text').map(({ children }) => words(children));
+    expect(texts.filter((text) => asked.includes(text))).toEqual(asked);
   });
 });

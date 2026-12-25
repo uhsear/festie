@@ -91,7 +91,12 @@ const EXPENSE_VIEWS = (['actual', 'planned', 'all'] as const).map((v) => ({ valu
 const expenseRowButton = (id?: string) => document.getElementById(`expense-${id}`)?.querySelector('button') ?? null;
 const addExpenseButton = () => document.getElementById('add-expense-new');
 
-export default function ExpensesTab({ crewId, members, currentUserId, readOnly = false }: Props) {
+/** Each crew has its own money page, so no draft, open question or running save of one crew reaches the next. */
+export default function ExpensesTab(props: Props) {
+  return <CrewMoney key={props.crewId} {...props} />;
+}
+
+function CrewMoney({ crewId, members, currentUserId, readOnly = false }: Props) {
   const { toast, toastError } = useToast();
   const qc = useQueryClient();
   const settleExpense = useCrewStore((s) => s.settleExpense);
@@ -632,7 +637,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
 
       {!readOnly && adding.id > 0 && (
         <ExpenseForm
-          key={`${crewId} ${adding.id}`}
+          key={adding.id}
           open={adding.open}
           members={members}
           currentUserId={currentUserId}

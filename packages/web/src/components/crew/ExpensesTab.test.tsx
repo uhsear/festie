@@ -108,6 +108,13 @@ describe('ExpensesTab', () => {
     expect(setExpenseCurrency).toHaveBeenCalledWith('crew-1', 'USD');
   });
 
+  it('shows the old currency to a member who is not the owner, without a way to change it', async () => {
+    mockApi([], { currency: 'EUR', balances: [], settlements: [] });
+    setup();
+    expect(await screen.findByText('Amounts in EUR')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Change currency/ })).not.toBeInTheDocument();
+  });
+
   it('hides add, edit and remove on an archived festival and says why', async () => {
     mockApi([expense({})]);
     setup(true);
@@ -232,6 +239,18 @@ describe('ExpensesTab', () => {
       expect(lead.getByText('Goes out when you have a signal')).toBeInTheDocument();
       expect(lead.queryByText(/You said you paid/)).not.toBeInTheDocument();
       expect(lead.queryAllByRole('button')).toEqual([]);
+    });
+
+    it('counts a waiting payment once when the list holds the sent one already', async () => {
+      const payment = expense({ id: 'pay-2', paid_by: 'me', amount: 20, split_with: ['sam'], category: 'settlement' });
+      rememberKey('pay-2', 'q2');
+      useCrewStore.setState({ unsentPayments: [{ ...payment, id: 'q2', created_at: '2999-01-01T00:00:00Z', _optimistic: true }] } as never);
+      useUIStore.setState({ pendingSync: 1 });
+      mockApi([payment], { ...plan, balances: [{ userId: 'sam', username: 'Sam', balance: 0 }], settlements: [] });
+      setup();
+      const lead = await leadOf('You owe Sam');
+      expect(lead.getByText('$20.00')).toBeInTheDocument();
+      expect(useCrewStore.getState().unsentPayments).toHaveLength(1);
     });
 
     it('draws no amount in a colour that says good or bad', async () => {
@@ -609,6 +628,45 @@ describe('ExpensesTab', () => {
     expect(screen.getByLabelText('Description')).toHaveValue('');
     expect(screen.getByLabelText(/^Amount/)).toHaveValue(null);
     expect(screen.getByLabelText(/^Amount/)).toHaveFocus();
+  });
+
+  describe('a change of crew', () => {
+    const tab = (crewId: string) => <ExpensesTab crewId={crewId} members={members} currentUserId="me" />;
+    const send = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+      await userEvent.type(screen.getByLabelText('Description'), 'Gas');
+      await userEvent.type(screen.getByLabelText(/^Amount/), '60');
+      await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    };
+
+    it('keeps an expense that failed in one crew out of the form of the next', async () => {
+      mockApi([], { currency: 'USD', balances: [], settlements: [] });
+      const post = vi.spyOn(api, 'post').mockRejectedValue(new Error('boom'));
+      const { rerender } = renderWithQueryClient(tab('crew-1'));
+      await send();
+      await waitFor(() => expect(post).toHaveBeenCalled());
+      await waitFor(() => expect(screen.getByLabelText('Description')).toHaveValue('Gas'));
+      await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+      rerender(tab('crew-2'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await userEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+      expect(screen.getByLabelText('Description')).toHaveValue('');
+      expect(screen.getByLabelText(/^Amount/)).toHaveValue(null);
+    });
+
+    it('writes a late answer into the list of the crew that it was sent for', async () => {
+      mockApi([], { currency: 'USD', balances: [], settlements: [] });
+      let answer!: (row: unknown) => void;
+      vi.spyOn(api, 'post').mockReturnValue(new Promise((resolve) => (answer = resolve)) as never);
+      const client = createTestQueryClient();
+      const { rerender } = renderWithQueryClient(tab('crew-1'), client);
+      await send();
+      rerender(tab('crew-2'));
+      await waitFor(() => expect(client.getQueryData(['expenses', 'crew-2'])).toEqual([]));
+      await act(async () => answer(expense({ id: 'e9', description: 'Gas' })));
+      const names = (crewId: string) => client.getQueryData<{ id: string }[]>(['expenses', crewId])!.map((e) => e.id);
+      expect([names('crew-1'), names('crew-2')]).toEqual([['e9'], []]);
+    });
   });
 
   it('filters the ledger between actual and planned and tracks aria-selected', async () => {

@@ -78,6 +78,7 @@ import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import SectionLabel from './SectionLabel';
+import SegmentedControl from './SegmentedControl';
 import Sign from './Sign';
 import TextField from './TextField';
 import CrewColumns from './crew/CrewColumns';
@@ -96,6 +97,12 @@ interface CrewExpensesProps {
   /** The label over the expenses. It stands here so the add button can share its row. */
   heading?: ReactNode;
 }
+
+const EXPENSE_VIEWS = (['actual', 'planned', 'all'] as const).map((value) => ({ value, label: EXPENSE_VIEW_LABELS[value] }));
+const SETTLE_VIEWS = [
+  { value: 'fewest', label: 'Fewest payments' },
+  { value: 'everyone', label: 'Everyone', a11yLabel: "Everyone's balance" },
+] as const;
 
 /** Why there is no pay button for this person. */
 const noPayLinkLine = (s: CrewSettlement, currency: string) =>
@@ -522,32 +529,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
 
   const filterRow = hasPlanned ? (
     <View style={styles.filterRow}>
-      {(['actual', 'planned', 'all'] as const).map((v) => {
-        const active = shownView === v;
-        return (
-          <AppPressable
-            key={v}
-            style={[styles.filterTab, active && styles.switchOn]}
-            onPress={() => {
-              if (!active) haptics.select();
-              setView(v);
-            }}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={`${EXPENSE_VIEW_LABELS[v]}, show ${EXPENSE_VIEW_LABELS[v].toLowerCase()} expenses`}
-          >
-            <Text
-              style={[styles.switchText, active && styles.switchTextOn]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-            >
-              {EXPENSE_VIEW_LABELS[v]}
-            </Text>
-          </AppPressable>
-        );
-      })}
+      <SegmentedControl options={EXPENSE_VIEWS} value={shownView} onChange={setView} accessibilityLabel="Filter expenses" showHeading={false} wrap />
     </View>
   ) : null;
 
@@ -555,25 +537,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
     <View style={styles.ledgerHeader}>
       <SectionLabel style={styles.labelFlush}>Settle up</SectionLabel>
       <View style={[styles.settleToggle, largeText && styles.settleToggleLarge]}>
-        {(['fewest', 'everyone'] as const).map((v) => {
-          const active = settleView === v;
-          return (
-            <AppPressable
-              key={v}
-              style={[styles.settleToggleTab, active && styles.switchOn]}
-              onPress={() => {
-                if (!active) haptics.select();
-                setSettleView(v);
-              }}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={v === 'fewest' ? 'Fewest payments, show fewest payments' : "Everyone's balance, show everyone's balance"}
-            >
-              <Text style={[styles.switchText, active && styles.switchTextOn]}>{v === 'fewest' ? 'Fewest payments' : 'Everyone'}</Text>
-            </AppPressable>
-          );
-        })}
+        <SegmentedControl options={SETTLE_VIEWS} value={settleView} onChange={setSettleView} accessibilityLabel="Settle-up view" showHeading={false} wrap />
       </View>
     </View>
   );
@@ -897,32 +861,6 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
               accessibilityLabel="Expense description"
             />
           </View>
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel} accessibilityRole="header">Kind</Text>
-            <View style={styles.chipGrid}>
-              {EXPENSE_CATEGORIES.map((c) => {
-                const active = category === c.id;
-                return (
-                  <AppPressable
-                    key={c.id}
-                    style={[styles.chip, active && styles.chipActive]}
-                    onPress={() => setCategory(c.id)}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={`Category ${c.label}`}
-                  >
-                    <Sign
-                      name={EXPENSE_SIGN[c.icon]}
-                      size={t.iconSize.sm}
-                      color={active ? t.colors.text.chosen : t.colors.text.primary}
-                    />
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{c.label} </Text>
-                  </AppPressable>
-                );
-              })}
-            </View>
-          </View>
           {solo ? null : (
             <>
               <AppPressable
@@ -978,6 +916,36 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
                   Only the payer, the person who added this, or the crew owner can change who paid.
                 </Text>
               ) : null}
+            </>
+          )}
+          <View style={styles.field}>
+            <Text style={styles.fieldLabel} accessibilityRole="header">Kind</Text>
+            <View style={styles.chipGrid}>
+              {EXPENSE_CATEGORIES.map((c) => {
+                const active = category === c.id;
+                return (
+                  <AppPressable
+                    key={c.id}
+                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => setCategory(c.id)}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Category ${c.label}`}
+                  >
+                    <Sign
+                      name={EXPENSE_SIGN[c.icon]}
+                      size={t.iconSize.sm}
+                      color={active ? t.colors.text.chosen : t.colors.text.primary}
+                    />
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{c.label} </Text>
+                  </AppPressable>
+                );
+              })}
+            </View>
+          </View>
+          {solo ? null : (
+            <>
               <AppPressable
                 style={styles.formRow}
                 onPress={() => setSplitOpened(!splitOpen)}
@@ -1119,35 +1087,9 @@ const useStyles = makeStyles((t) => ({
     marginTop: 0,
     marginBottom: 0,
   },
-  // The two switches of the page have the look of SegmentedControl.
   filterRow: {
-    flexDirection: 'row',
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.edge,
-  },
-  filterTab: {
-    flexShrink: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: t.minTarget,
-    minWidth: t.minTarget,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[1],
-    borderRadius: t.radii.pill,
-  },
-  switchOn: {
-    backgroundColor: t.colors.bg.chosen,
-  },
-  switchText: {
-    ...typeStyle('label'),
-    textAlign: 'center',
-    color: t.colors.text.secondary,
-  },
-  switchTextOn: {
-    color: t.colors.text.chosen,
+    width: '100%',
+    maxWidth: 288,
   },
   // Wraps so the toggle drops under the label when large text makes the two
   // options too wide for one line; the toggle then fills the row.
@@ -1163,29 +1105,12 @@ const useStyles = makeStyles((t) => ({
   settleToggle: {
     flexGrow: 1,
     flexShrink: 1,
-    flexDirection: 'row',
     maxWidth: 320,
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.edge,
   },
-  // A row of its own, and options that stack where they do not fit side by side: a shrunk option breaks inside a word.
+  // A row of its own, so the options have all the room there is before they become chips that wrap.
   settleToggleLarge: {
     flexBasis: '100%',
-    flexWrap: 'wrap',
     maxWidth: '100%',
-    borderRadius: t.radii.default,
-  },
-  // flexShrink lets a long option wrap onto two lines instead of running off the page.
-  settleToggleTab: {
-    flexGrow: 1,
-    flexShrink: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: t.minTarget,
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[1],
-    borderRadius: t.radii.pill,
   },
   tabularNums: {
     fontVariant: ['tabular-nums'],
