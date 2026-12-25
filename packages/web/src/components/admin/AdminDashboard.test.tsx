@@ -108,7 +108,7 @@ describe('AdminDashboard', () => {
     const users = await screen.findByRole('button', { name: /^11 Users/ });
     expect(users).toHaveAccessibleName('11 Users Accounts that are not deleted');
     expect(users).toHaveAccessibleDescription('Open users.');
-    expect(screen.getByRole('button', { name: /^140 Total picks/ })).toHaveAccessibleDescription('Open analytics.');
+    expect(screen.getByRole('button', { name: /^140 Picks/ })).toHaveAccessibleDescription('Open analytics.');
   });
 
   it('Festival plans opens the Analytics tab', async () => {
