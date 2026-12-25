@@ -642,6 +642,49 @@ describe('AppShell', () => {
     expect(screen.queryByTestId('live-location')).not.toBeInTheDocument();
   });
 
+  it('keeps the offline row and the SOS above the page area, so they never scroll away', () => {
+    mockUser = { id: 'u1', username: 'asir' };
+    render(<AppShell />);
+    const [offline, sos, notices, page] = [
+      screen.getByTestId('offline-banner'),
+      screen.getByTestId('sos-banner'),
+      document.querySelector('.notices')!,
+      document.getElementById('main-content')!,
+    ];
+    expect(page).not.toContainElement(sos);
+    expect(page).not.toContainElement(offline);
+    for (const [first, second] of [[offline, sos], [sos, notices], [notices, page]] as const) {
+      expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  describe('two notices at most', () => {
+    /** Which of the notices the shell hides. An empty string is a closed one: an empty live region. */
+    const hidden = (notices: string[], outside = '') => {
+      const { container, unmount } = render(<AppShell />);
+      const rules = [...document.querySelector('.notices')!.className.matchAll(/(?:^|\s)\[(\S+)\]:hidden/g)].map(([, rule]) => rule!.replace('&', '.notices'));
+      unmount();
+      expect(rules).toHaveLength(3);
+      container.innerHTML = `<div ${outside}></div><div class="notices">${notices.map((n) => `<div>${n}</div>`).join('')}</div>`;
+      return notices.filter((_, i) => rules.some((rule) => container.querySelector('.notices')!.children[i]!.matches(rule)));
+    };
+
+    it('shows the first two and hides the rest', () => {
+      expect(hidden(['news', 'email', 'day', 'ended'])).toEqual(['day', 'ended']);
+    });
+
+    it.each([
+      [['', 'email', '', 'ended'], []],
+      [['', 'email', 'day', 'ended'], ['ended']],
+    ])('does not count a closed notice: %j', (notices, gone) => {
+      expect(hidden(notices)).toEqual(gone);
+    });
+
+    it.each(['data-failed', 'data-update'])('leaves one place beside %s', (outside) => {
+      expect(hidden(['news', '', 'day', 'ended'], outside)).toEqual(['day', 'ended']);
+    });
+  });
+
   it('opens the artist sheet on the next tap after its chunk failed to load', async () => {
     // Earlier tests cached the chunk, so this one loads its own copy of the shell and of the sheet's store.
     vi.resetModules();

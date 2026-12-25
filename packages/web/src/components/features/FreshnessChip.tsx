@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Circle } from 'lucide-react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
@@ -20,9 +21,9 @@ interface FreshnessChipProps {
 }
 
 /**
- * Offline-honest freshness chip. Renders "Updated N ago" when online or
+ * Offline-honest freshness fact, a dot and words with no ground. Renders "Updated N ago" when online or
  * "Showing offline data · updated N ago" when `uiStore.offlineMode` is set,
- * with a small "N queued" badge driven by `uiStore.pendingSync`.
+ * with "N queued" behind a hollow amber dot, driven by `uiStore.pendingSync`.
  *
  * The relative-time label comes from the SHARED `formatFreshnessLabel` util (single source
  * of truth across web + mobile) and the cache timestamp from the relevant
@@ -53,15 +54,8 @@ export default function FreshnessChip({ surface, className }: FreshnessChipProps
   const signal = signalStateFor(cachedAt, offlineMode);
 
   return (
-    <div className={cn('flex items-center gap-2 text-xs tabular-nums', className)}>
-      <span
-        className={cn(
-          'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-medium',
-          offlineMode
-            ? 'bg-accent-amber/15 text-accent-amber ring-1 ring-accent-amber/30'
-            : 'bg-text-secondary/10 text-text-secondary',
-        )}
-      >
+    <div className={cn('flex flex-wrap items-center gap-x-3 text-sm tabular-nums text-text-secondary', className)}>
+      <span className="inline-flex items-center gap-1.5">
         <SignalDot state={signal} className="w-2.5 h-2.5" />
         {label}
         {signal === 'stale' && <span className="sr-only">, may be out of date</span>}
@@ -70,7 +64,8 @@ export default function FreshnessChip({ surface, className }: FreshnessChipProps
       {/* Only the queued count is live. The freshness label changes every minute and must not be announced. */}
       <span role="status">
         {pendingSync > 0 && (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-accent-aqua/15 text-accent-aqua font-semibold">
+          <span className="inline-flex items-center gap-1.5">
+            <Circle className="h-2.5 w-2.5 shrink-0 text-accent-amber" strokeWidth={5} aria-hidden="true" />
             {pendingSync} queued
           </span>
         )}

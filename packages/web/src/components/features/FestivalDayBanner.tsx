@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { X } from 'lucide-react';
+import { Zap } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
 import { useUrgentBannerShowing } from '@festie/shared/hooks';
 import { useHaptics } from '../../hooks/useHaptics';
 import { buttonClasses } from '../ui/Button';
-import IconButton from '../ui/IconButton';
+import Notice from '../ui/Notice';
 import { useNowNextToday } from './NowNextStrip';
 
 /**
@@ -51,29 +51,23 @@ export default function FestivalDayBanner() {
   return (
     <div role="status">
       {!hidden && (
-        <div
-          className="flex items-center justify-between gap-2.5 bg-[linear-gradient(90deg,var(--color-aqua-a15),var(--color-aqua-a06))] border border-[var(--color-aqua-a3)] rounded-lg py-1 px-4 ml-[max(0.75rem,env(safe-area-inset-left))] mr-3 my-1 text-sm text-text-primary animate-[fm-day-banner-slide_0.3s_ease-out]"
+        <Notice
+          sign={Zap}
+          title="It's a festival day."
+          action={
+            <Link
+              to="/festival-mode"
+              className={buttonClasses({ variant: 'utility' })}
+              onClick={enter}
+              data-testid="festival-day-banner-enter"
+            >
+              {COPY.nowNext.open}
+            </Link>
+          }
+          onClose={dismiss}
+          closeProps={{ label: 'Dismiss festival day reminder', 'data-testid': 'festival-day-banner-close' }}
           data-testid="festival-day-banner"
-        >
-          <span className="flex-1">
-            It&apos;s a festival day.
-          </span>
-          <Link
-            to="/festival-mode"
-            className={buttonClasses({ className: 'shrink-0' })}
-            onClick={enter}
-            data-testid="festival-day-banner-enter"
-          >
-            {COPY.nowNext.open}
-          </Link>
-          <IconButton
-            label="Dismiss festival day reminder"
-            icon={<X className="h-5 w-5" aria-hidden="true" />}
-            onClick={dismiss}
-            className="shrink-0"
-            data-testid="festival-day-banner-close"
-          />
-        </div>
+        />
       )}
     </div>
   );

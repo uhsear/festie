@@ -28,10 +28,10 @@ describe('ArchivedBanner collapse', () => {
     expect(src).toMatch(/wrapLink: \{[^}]*minHeight: 44/);
   });
 
-  it('is one caption line without an icon or padding, and overlaps the status bar only when it is the top bar', () => {
+  it('is one line of 14 without an icon or padding, and overlaps the status bar only when it is the top bar', () => {
     expect(src).not.toContain('archive-outline');
     expect(src.match(/<Ionicons/g)).toHaveLength(1);
-    expect(src).toMatch(/title: \{[^}]*typeStyle\('caption', 600\)/);
+    expect(src).toMatch(/title: \{[^}]*typeStyle\('label', 600\)/);
     expect(src).toContain('{ paddingTop: padTop ? insets.top : 0 }');
     const banner = src.match(/\n {2}banner: \{([^}]*)\}/)![1]!;
     expect(banner).not.toMatch(/padding(Top|Bottom|Vertical)/);
