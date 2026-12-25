@@ -9,8 +9,8 @@
  *   node --import tsx/esm scripts/build-legal-css.ts --check   fail when a committed file is stale
  *
  * Generated: public/legal.css (the archived privacy pages still link it), the inline mark, legal css and
- * theme script in each current legal page, the token block, the inline picture and the theme script in
- * public/offline.html, the token block and the inline mark in public/export-template.html, and
+ * theme script in each current legal page, all of public/offline.html, the token block and the inline
+ * mark in public/export-template.html, and
  * public/page-theme.js. The legal pages inline their css and the theme script so the first paint waits for
  * no second request; the CSP covers both through the hashes lib/helpers.ts takes from these files. The
  * offline page and the export must stay self-contained (the offline page is shown with no network, the
@@ -21,58 +21,59 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { brandCss, brandSvg, pictureCss, pictureHtml } from '../lib/brand-html';
-import { designCss, stageVars, webFontFaceCss } from '../lib/design-css';
+import { brandCss, brandSvg } from '../lib/brand-html';
+import { ctaCss, designCss, FONT_DISPLAY, stageVars, webFontFaceCss } from '../lib/design-css';
+import { messagePage } from '../lib/helpers/public-page';
 import { LEGAL_PAGES } from '../lib/legal-pages';
 import { PAGE_THEME_SCRIPT } from '../lib/page-theme-script';
-import { colors } from '../packages/shared/src/tokens/colors';
-import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
+import { radii } from '../packages/shared/src/tokens/radii';
+import { wordSpacing } from '../packages/shared/src/tokens/typography';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
 const LEGAL_CSS = `
 /* Legal pages. The values above come from the shared tokens; the rules below only place them. */
-body { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1.5rem 4rem; font-size: 1rem; line-height: 1.6; overflow-wrap: break-word; }
-h1 { font-size: 2rem; line-height: 1.15; margin: 1.5rem 0 0.5rem; color: var(--ds-text); }
-h2 { font-size: 1.3rem; line-height: 1.25; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--ds-border); color: var(--ds-text); }
-h3 { font-size: 1.1rem; line-height: 1.3; margin: 1.5rem 0 0.75rem; color: var(--ds-text); }
+body { max-width: 44rem; margin: 0 auto; padding: 16px 16px 64px; font-size: 1rem; line-height: 1.5; overflow-wrap: break-word; }
+h1 { font-size: min(2rem, 41.6px); letter-spacing: 0; line-height: 1.15; margin: 1.5rem 0 0.5rem; color: var(--ds-text); }
+h2 { font: 700 min(1.25rem, 28px)/1.15 ${FONT_DISPLAY}; word-spacing: ${wordSpacing.display}em; margin: 2.5rem 0 0.5rem; color: var(--ds-text); }
+h3 { font-size: 1rem; margin: 1.5rem 0 0.5rem; color: var(--ds-text); }
 p, li { max-width: 65ch; }
 ul, ol { margin: 1rem 0 1rem 1.5rem; padding: 0; }
 li { margin-bottom: 0.5rem; }
 a { color: var(--ds-accent); text-underline-offset: 3px; }
-a:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
 strong { color: var(--ds-text); }
 .legal-nav { display: flex; align-items: center; min-height: 44px; margin-bottom: 1.5rem; }
 .legal-nav .ds-lockup { min-width: 44px; min-height: 44px; }
 .skip-link:not(:focus) { position: absolute; left: -9999px; }
-.skip-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; margin-bottom: 0.5rem; background: var(--ds-card); border: 1px solid var(--ds-border); border-radius: 8px; }
+.skip-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; margin-bottom: 0.5rem; border-radius: 999px; background: var(--ds-accent); color: var(--ds-accent-ink); font-size: 0.875rem; font-weight: 700; text-decoration: none; }
 .effective-date a { display: inline-block; padding: 0.75rem 0; margin: -0.75rem 0; }
-.effective-date, .document-meta { color: var(--ds-text-muted); font-size: 0.9rem; margin: 0 0 2rem; }
+.effective-date, .document-meta { color: var(--ds-text-secondary); font-size: 0.875rem; margin: 0 0 1.5rem; }
 .document-meta { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
 .document-meta span { display: flex; align-items: center; gap: 0.5rem; }
 .section { margin-bottom: 1.5rem; }
-.summary, .toc, .contact-info, .security-feature, .info-box, .highlight { border: 1px solid var(--ds-border); border-radius: 8px; background: var(--ds-card); }
-.summary { padding: 0.5rem 1.25rem; margin: 2rem 0; }
-.summary h2 { border-bottom: none; margin-top: 1rem; }
-.toc, .contact-info { padding: 1.5rem; margin: 2rem 0; }
-.toc h3 { margin-top: 0; }
+.summary, .toc, .contact-info, .security-feature, .info-box, div.highlight { padding: 16px; border: 1px solid var(--ds-border); border-radius: ${radii.lg}px; background: var(--ds-card); }
+:is(.summary, .toc, .contact-info, .info-box, div.highlight) > :first-child { margin-top: 0; }
+:is(.summary, .toc, .contact-info, .info-box, div.highlight) > :last-child { margin-bottom: 0; }
+.summary, .toc, .contact-info { margin: 2rem 0; }
 .toc p { margin: 0 0 0.5rem; }
 .toc ol { margin: 0; list-style: none; }
 .toc li { margin-bottom: 0; }
 .toc li a { display: inline-flex; align-items: center; min-height: 44px; padding-block: 8px; }
 .contact-info p { margin: 0.5rem 0; }
-.security-feature { padding: 1rem; margin: 1rem 0; }
-.info-box { padding: 1.25rem; margin: 1.5rem 0; border-left: 4px solid var(--ds-accent); }
-.highlight { padding: 0.1rem 0.3rem; }
+.security-feature { margin: 1rem 0; }
+.info-box { margin: 1.5rem 0; }
 div.highlight { padding: 1rem 1.25rem; margin: 1.5rem 0; }
-.button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 1.5rem; border-radius: 999px; background: var(--ds-accent); color: var(--ds-accent-ink); font-weight: 600; text-decoration: none; }
-code { padding: 0.15rem 0.45rem; border: 1px solid var(--ds-border); border-radius: 4px; background: var(--ds-card); font-size: 0.9rem; overflow-wrap: anywhere; }
+span.highlight { color: var(--ds-text); font-weight: 600; }
+${ctaCss.replaceAll('.ds-cta', '.button')}
+code { padding: 0.15rem 0.45rem; border: 1px solid var(--ds-border); border-radius: 8px; background: var(--ds-card); font-size: 0.9rem; overflow-wrap: anywhere; }
 .table-scroll { max-width: 100%; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 0.95rem; }
 th { padding: 0.75rem; text-align: left; font-weight: 600; color: var(--ds-text); border-bottom: 2px solid var(--ds-border); }
 td { padding: 0.75rem; border-bottom: 1px solid var(--ds-border); }
-footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--ds-border); color: var(--ds-text-muted); font-size: 0.9rem; }
-footer a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 0.5rem; padding: 0 0.5rem; }
+footer { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--ds-border); color: var(--ds-text-secondary); font-size: 0.875rem; }
+footer a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; margin-right: 12px; color: var(--ds-text-secondary); text-decoration: none; }
+footer a:hover { text-decoration: underline; }
 p a[href^="mailto:"] { display: inline; padding: 0.75rem 0; margin: -0.75rem 0; }
 /* Paper is white: a chosen Stage theme must not print light text on it. */
 @media print {
@@ -113,18 +114,21 @@ const stageDeclarations = Object.entries(stageVars)
 const exportTokens = `:root{color-scheme:dark;${stageDeclarations}}
 ${webFontFaceCss}\n${brandCss}`;
 
-const warningVar = (c: typeof colors | typeof colorsDaylight) => `--ds-warning: ${c.accent.amber};`;
+/**
+ * The whole of public/offline.html: the message page of the server. The service worker serves it in place of the page
+ * the visitor wanted, so the empty href of the button loads that page again. It is a link, because the CSP
+ * (script-src-attr none) blocks an inline onclick handler.
+ */
+const offlinePage = messagePage({
+  title: "You're offline",
+  line: "We couldn't reach Festie. Try again when you have signal.",
+  picture: 'offline',
+  button: { label: 'Try again', href: '' },
+  pageTitle: 'Offline',
+  extraHead: '<link rel="manifest" href="/manifest.webmanifest">',
+});
 
-/** The amber of the offline picture, in the same four scheme blocks as `designCss`. */
-const warningCss = `:root { ${warningVar(colors)} }
-@media (prefers-color-scheme: light) { :root { ${warningVar(colorsDaylight)} } }
-:root[data-theme="stage"] { ${warningVar(colors)} }
-:root[data-theme="daylight"] { ${warningVar(colorsDaylight)} }`;
-
-/** The offline page needs both schemes, the fonts, the base rules and the CTA pill, inline. */
-const offlineTokens = `${designCss}\n${warningCss}\n${pictureCss}`;
-
-type Block = 'design-css' | 'legal-css' | 'design-mark' | 'design-picture' | 'page-theme';
+type Block = 'design-css' | 'legal-css' | 'design-mark' | 'page-theme';
 
 const isCssBlock = (name: Block) => name === 'design-css' || name === 'legal-css';
 const begin = (name: Block) => (isCssBlock(name) ? `/* ${name}:begin */` : `<!-- ${name}:begin -->`);
@@ -158,7 +162,7 @@ export function buildAll(read: (file: string) => string): Record<string, string>
         return [file, replaceBlock(replaceBlock(html, 'legal-css', legalPageCss), 'page-theme', inlineThemeScript)];
       }),
     ),
-    'offline.html': replaceBlock(replaceBlock(replaceBlock(read('offline.html'), 'design-css', offlineTokens), 'design-picture', pictureHtml('offline')), 'page-theme', inlineThemeScript),
+    'offline.html': offlinePage,
     'export-template.html': replaceBlock(replaceBlock(read('export-template.html'), 'design-css', exportTokens), 'design-mark', mark),
   };
 }

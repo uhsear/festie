@@ -172,7 +172,9 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `formatSetTimeRange / spokenSetTimeRange` | `packages/shared/src/utils/scheduleFormat.ts` | The one start to end text of a set, on every row, tile and sheet ("1–2:25 PM"), and the same times for a spoken label ("1:00 PM to 2:25 PM"). | `packages/mobile/components/SetCardMobile.tsx` |
 | `formatClock12 (backend)` | `lib/time-zone.ts` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts` |
 | `scheduleFormat helpers` | `packages/shared/src/utils/scheduleFormat.ts` | Formats countdowns, durations and start-time order for schedule views and images. | `packages/shared/src/utils/myDay.ts` |
-| `formatSpan` | `packages/shared/src/utils/formatSpan.ts` | A length of time from whole minutes ("1 h 20 min"), or short for a narrow tile ("1h 20m"). | None yet; new screens start here. |
+| `formatSpan` | `packages/shared/src/utils/formatSpan.ts` | A length of time from whole minutes ("1 h 20 min"), or short for a narrow tile ("1h 20m"). | `packages/shared/src/utils/dayOf.ts` |
+| `fmtStartsIn / fmtTimeLeft` | `packages/shared/src/utils/dayOf.ts` | "in 25 min" or "Sat 8:00 PM" until a set starts, and "12 min left" while it plays. | `packages/web/src/components/festival-mode/NowHero.tsx` |
+| `DAY_COPY` | `packages/shared/src/constants/dayCopy.ts` | The words of the lineup and the festival day: lead, clash, split, reminder. Import it by path. | `packages/shared/src/utils/nextLead.ts` |
 | `meetAtFromWallInput / meetAtToWallInput / meetingTimeDisplay` | `packages/shared/src/utils/meetingTime.ts` | Converts between festival wall time inputs and stored ISO meet-at times. | `packages/web/src/components/crew/MeetingPointsTab.tsx` |
 
 ## Work with festival time zones and days
@@ -202,6 +204,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `archivedMark / archivedCountLine` | `packages/shared/src/utils/caught.ts` | Read-only mark text for a caught row and the count line on an archived festival. A missed mark wins over a rating; a rated set without a mark counts as seen. | `packages/mobile/app/caught.tsx`, `packages/web/src/routes/caught.tsx` |
 | `useNow` | `packages/mobile/hooks/useNow.ts` | One shared interval clock that snaps to real time on app foreground. Use it instead of per-component setInterval. | `packages/mobile/hooks/useSetStatus.ts` |
 | `selectNowNext` | `packages/shared/src/utils/dayOf.ts` | Current and upcoming picked sets plus the festival phase. Pass `picks ?? {}` for a signed-in viewer, because no picks means the whole lineup. | `packages/mobile/components/NowNextStrip.tsx` |
+| `nextLead` | `packages/shared/src/utils/nextLead.ts` | What is next for me today: the pick that leads, its label and its big answer. Import it by path. | None yet; the lead of the new screens starts here. |
 | `useWrapUpBalance / refreshDayOf` | `packages/shared/src/hooks/useDayOf.ts` | The crew wrap-up balance with its load state, and the pull-to-refresh of the Now & Next page. | `packages/web/src/routes/festival-mode.tsx` |
 | `signalStateFor / signalAgeNumeral / FreshnessChip` | `packages/shared/src/utils/signalState.ts` | Maps cache age and offline mode to the signal state (live, aging, stale, offline; 5 and 60 minute thresholds) and the age numeral. Web draws it with `SignalDot`. | `packages/mobile/components/FreshnessChip.tsx` |
 | `shared time and set maths` | `packages/shared/src/utils/festivalTime.ts` | getSetTimeBounds, getSetStatus, resolveFestivalTimeZone, timeAgo and related helpers. The one place for time rules. | `packages/mobile/components/CrewPolls.tsx` |
@@ -284,6 +287,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `TanStack route table` | `packages/web/src/router.tsx` | createRoute entries with validateSearch (festivalSearch), beforeLoad redirects, RouteErrorBoundary. | `packages/web/src/router.tsx` |
+| `messagePage / headRowHtml / LEGAL_LINKS_HTML` | `lib/helpers/public-page.ts` | A whole server page that says one thing (name, picture or none, title, line, one or two buttons, help line, legal row), and the first and last row of any public page. Buttons, labels, stage, face, card and tile classes stand in `lib/design-css.ts`, `iconHtml` in `lib/brand-html.ts`. | `scripts/build-legal-css.ts` |
 | `authReady` | `packages/web/src/routes/auth-guard.ts` | Awaits auth hydration before a guarded route renders. | `packages/web/src/router.tsx` |
 | `useFestivalLoader` | `packages/web/src/hooks/useFestivalLoader.ts` | App-shell loader: session check, festival load, ?joinCrew= and ?ref= capture, profile refetch on login. Not a per-route loader. | `packages/web/src/components/layout/AppShell.tsx` |
 | `festivalLoadState` | `packages/shared/src/utils/festivalTime.ts` | Derives loading/error/empty state from the festival store for skeleton/error/empty branching. | `packages/web/src/routes/picks.tsx` |

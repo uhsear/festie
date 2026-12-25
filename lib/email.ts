@@ -143,6 +143,9 @@ function _darkCss() {
   return `@media (prefers-color-scheme:dark){.fg{background:${c.ground}!important}.fc{background:${c.card}!important}.ft,.fb strong{color:${c.text}!important}.fb,.fb p{color:${c.textSecondary}!important}.fm,.fm a,.fb .fm{color:${c.textMuted}!important}.fb .fl{color:${c.link}!important}.fb a{color:${c.link}}.fr{border-top-color:${c.ground}!important}}`;
 }
 
+// A mail loads no font, so the title falls back to the nearest wide, heavy face of the reader's system.
+const TITLE_FONT = "'Clash Display','Arial Black','Segoe UI',Roboto,sans-serif";
+
 // `footer` is overridable because a security alert must not close with "you can
 // safely ignore this email" directly under "change your password immediately".
 function _wrapTemplate(title: any, bodyHtml: any, footer = "If you didn't request this, you can safely ignore this email.", preheaderText?: string) {
@@ -160,7 +163,7 @@ function _wrapTemplate(title: any, bodyHtml: any, footer = "If you didn't reques
     <img class="ft" src="${EMAIL_HEADER_URL}" width="400" height="88" alt="Festie" style="display:block;border:0;border-radius:16px 16px 0 0;color:${c.text};font-size:20px;font-weight:700;width:100%;max-width:480px;height:auto">
   </td></tr>
   <tr><td style="padding:14px 24px 0;text-align:left">
-    <h1 class="ft" style="margin:0;color:${c.text};font-size:28px;font-weight:700;line-height:1.15">${title}</h1>
+    <h1 class="ft" style="margin:0;color:${c.text};font-size:28px;font-weight:700;line-height:1.15;font-family:${TITLE_FONT}">${title}</h1>
   </td></tr>
   <tr><td class="fb" style="padding:14px 24px 24px;text-align:left;color:${c.textSecondary};font-size:16px;line-height:1.6">${bodyHtml}</td></tr>
   <tr><td class="fr" style="padding:16px 24px 20px;border-top:1px solid ${c.ground}">
@@ -187,10 +190,11 @@ function _preheader(bodyHtml: string): string {
 const BODY_P = `color:${emailColors.textSecondary};font-size:16px;line-height:1.6;margin:0 0 16px`;
 
 // The space above the pill sits in an outer cell: padding on the pill's own td would grow the pill.
+// 16 + 20 + 16 makes the pill 52 high, as in the app. Its aqua stays in light mail too: see emailColors.
 function _buttonHtml(url: any, label: any) {
   return `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-top:8px">
     <table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${emailColors.accent}" style="border-radius:999px;background:${emailColors.accent}">
-      <a href="${escapeHtml(url)}" style="display:inline-block;color:${emailColors.accentInk};text-decoration:none;font-size:17px;font-weight:700;padding:15px 34px;border-radius:999px">${label}</a>
+      <a href="${escapeHtml(url)}" style="display:inline-block;color:${emailColors.accentInk};text-decoration:none;font-size:16px;line-height:20px;font-weight:700;padding:16px 34px;border-radius:999px">${label}</a>
     </td></tr></table>
   </td></tr></table>`;
 }
