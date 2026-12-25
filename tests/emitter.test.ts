@@ -565,6 +565,35 @@ describe('emitter: profileUpdated', () => {
   });
 });
 
+describe('emitter: notes stay private', () => {
+  it("sends a changed note to the author's devices only, and only when a note changed", async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const io = makeIo();
+    const stores = { crews: { listByUserAndFestival: async () => [{ id: 'crew-1' }], getMembersForCrews: async () => new Map() } };
+    const emitter = createSocketEmitter(defaultDeps({ io, stores }));
+    const profile = { id: 'prof-1', festivalId: 'fest-1', userId: 'user-1', name: 'Alice', picks: { s1: 'must' }, notes: { s1: 'the tent key' } };
+    const pickChange = { set: { s1: 'must' }, remove: [] };
+
+    // A pick write inside the same batch must not hide the note change, on either crew frame.
+    emitter.profileUpdated({ profile, user: {}, pickChange: { set: {}, remove: [] }, changedFields: { notes: true } });
+    emitter.profileUpdated({ profile, user: {}, pickChange, changedFields: { picks: true } });
+    emitter.profileUpdated({ profile, user: {}, changedFields: { notes: true } });
+    await advance(t, 200);
+    await advance(t, 200);
+    assert.deepEqual(io._rooms['user:user-1'].map((args: any) => args[1].notes), [{ s1: 'the tent key' }]);
+
+    emitter.profileUpdated({ profile, user: {}, pickChange, changedFields: { picks: true } });
+    await advance(t, 200);
+    assert.equal(io._rooms['user:user-1'].length, 2);
+    assert.equal('notes' in JSON.parse(JSON.stringify(io._rooms['user:user-1'][1][1])), false);
+
+    const others = Object.entries(io._rooms).filter(([room]) => room !== 'user:user-1');
+    assert.ok(others.some(([, emits]: any) => emits.length > 0), 'the crew got its frames');
+    assert.ok(!JSON.stringify(others).includes('tent key'));
+    assert.ok(!JSON.stringify(others).includes('notes'));
+  });
+});
+
 describe('emitter: profileDeleted', () => {
   it('emits profile:deleted and cancels pending batch', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });

@@ -254,6 +254,12 @@ describe('useRealtimeStoreSync: event handlers', () => {
     expect(loadProfiles).not.toHaveBeenCalled();
   });
 
+  it("hands on the person's own notes, which only their own devices receive", () => {
+    mount();
+    socket.fire('profile:updated', { profileId: 'p1', picks: {}, notes: { s1: 'tent key' } });
+    expect(applyProfilePatch).toHaveBeenCalledWith(expect.objectContaining({ profileId: 'p1', notes: { s1: 'tent key' } }));
+  });
+
   it('hands a delta payload to the store, which decides whether it applies', () => {
     mount();
     const delta = { profileId: 'p1', picksDelta: { set: { s2: 'maybe' }, remove: ['s1'] }, prevUpdatedAt: 'u1', picksCount: 1, updatedAt: 'u2', interestsChanged: false };

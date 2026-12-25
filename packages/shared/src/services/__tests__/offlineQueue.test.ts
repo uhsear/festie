@@ -215,6 +215,17 @@ describe('offlineQueue', () => {
       expect((q[0]!.body as { v: number }).v).toBe(2);
     });
 
+    it('keeps the texts that a queued note was typed over when a newer one takes its place', async () => {
+      const note = (text: string, base: string) =>
+        enqueueMutation({ clientId: 'set-note-p1-a', url: '/profiles/p1', method: 'PUT', body: { noteDeltas: { a: text }, noteBases: { a: [base] } } });
+      await note('one two', 'one');
+      await note('one two three', 'one two');
+      expect(readPersisted().map((m) => m.body)).toEqual([{ noteDeltas: { a: 'one two three' }, noteBases: { a: ['one', 'one two'] } }]);
+      for (let i = 0; i < 30; i++) await note(`t${i + 1}`, `t${i}`);
+      const { a: bases } = (readPersisted()[0]!.body as { noteBases: { a: string[] } }).noteBases;
+      expect([bases.length, bases[0], bases.at(-1)]).toEqual([20, 'one', 't29']);
+    });
+
     it('keeps a queued rating note when the stars change, and drops it with a delete', async () => {
       const rate = { clientId: 'rate-s1', url: '/ratings/s1' };
       await enqueueMutation({ ...rate, method: 'POST', body: { rating: 4, note: 'best drop' } });

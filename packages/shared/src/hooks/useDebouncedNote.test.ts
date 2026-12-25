@@ -8,7 +8,7 @@ vi.mock('../services/api', () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }));
 
-const saveNote = vi.fn<(req: { festivalId: string; setId: string; note: string }) => Promise<void>>();
+const saveNote = vi.fn<(req: { festivalId: string; setId: string; note: string; bases?: string[] }) => Promise<void | 'joined'>>();
 
 const base: UseDebouncedNoteArgs = {
   festivalId: 'f1',
@@ -170,6 +170,71 @@ describe('useDebouncedNote', () => {
     await act(async () => resolve());
     rerender({ ...base, initialValue: 'a' });
     expect(result.current.value).toBe('ab');
+  });
+
+  describe('when the note also changed on another device', () => {
+    const storeNote = (note: string) =>
+      useFestivalDataStore.setState({ currentProfile: { id: 'p1', notes: { 'set-1': note } } } as never);
+    const mount = () =>
+      renderHook((props: UseDebouncedNoteArgs) => useDebouncedNote(props), { initialProps: base });
+    const type = async (result: { current: { setValue: (v: string) => void } }, text: string) => {
+      act(() => result.current.setValue(text));
+      await act(async () => void vi.advanceTimersByTime(500));
+    };
+    const lastSave = () => saveNote.mock.calls.at(-1)![0];
+
+    beforeEach(() => storeNote('old'));
+    afterEach(() => useFestivalDataStore.setState({ currentProfile: null }));
+
+    it('names the text it was typed over when a newer note arrived while typing', async () => {
+      const { result, rerender } = mount();
+      act(() => result.current.setValue('old plus'));
+      storeNote('from the phone');
+      rerender({ ...base, initialValue: 'from the phone' });
+      expect(result.current.value).toBe('old plus');
+      await act(async () => void vi.advanceTimersByTime(500));
+      expect(lastSave()).toEqual({ festivalId: 'f1', setId: 'set-1', note: 'old plus', bases: ['old'] });
+    });
+
+    it('shows both texts after a save that kept both, and types on from there', async () => {
+      saveNote.mockImplementationOnce(async () => {
+        storeNote('from the phone\n\nold plus');
+        return 'joined';
+      });
+      const { result, rerender } = mount();
+      await type(result, 'old plus');
+      expect(result.current.status).toBe('joined');
+      expect(result.current.value).toBe('from the phone\n\nold plus');
+
+      rerender({ ...base, initialValue: 'from the phone\n\nold plus' });
+      await type(result, 'from the phone\n\nold plus more');
+      expect(lastSave()).toEqual({ festivalId: 'f1', setId: 'set-1', note: 'from the phone\n\nold plus more' });
+      expect(result.current.status).toBe('saved');
+    });
+
+    it('keeps typing that went on during that save', async () => {
+      let resolve!: (outcome: 'joined') => void;
+      saveNote.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+      const { result } = mount();
+      await type(result, 'old plus');
+      act(() => result.current.setValue('old plus more'));
+      storeNote('from the phone\n\nold plus');
+      await act(async () => resolve('joined'));
+      expect(result.current.value).toBe('old plus more');
+      await act(async () => void vi.advanceTimersByTime(500));
+      expect(lastSave()).toMatchObject({ note: 'old plus more', bases: ['old plus'] });
+    });
+
+    it('keeps a text that is too long with the other one, and names it when a shorter one is saved', async () => {
+      saveNote.mockRejectedValueOnce(Object.assign(new Error('409'), { code: 'NOTE_TOO_LONG' }));
+      const { result } = mount();
+      await type(result, 'a very long text');
+      expect(result.current.status).toBe('tooLong');
+      expect(result.current.value).toBe('a very long text');
+      await type(result, 'short');
+      expect(lastSave()).toMatchObject({ note: 'short', bases: ['old', 'a very long text'] });
+      expect(result.current.status).toBe('saved');
+    });
   });
 
   it('re-seeds on a new note key and saves the pending text under the old key', () => {

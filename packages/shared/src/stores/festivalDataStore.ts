@@ -4,8 +4,8 @@ import { api } from '../services/api';
 import { mapErrorToUserMessage } from '../services/errors';
 import { festivalArchivedError, onFestivalArchivedConflict } from '../services/festivalArchive';
 import { isFestivalArchived } from '../utils/festivalArchive';
-import { extractRealId, isOffline, registerCreateReconciler } from '../services/offlineQueue';
-import { bulkPickClientId, changedPickDeltas, pickDeltaBody, registerLocalPicks } from '../services/pickDeltas';
+import { extractRealId, failedSyncReason, isOffline, recordFailed, registerCreateReconciler } from '../services/offlineQueue';
+import { NOTE_TOO_LONG_CODE, bulkPickClientId, changedPickDeltas, joinNoteBases, pickDeltaBody, registerLocalPicks } from '../services/pickDeltas';
 import { getStorage } from '../platform/storage';
 import { useAuthStore } from './authStore';
 import { reuseUnchanged, skipSameState } from './persistUnchanged';
@@ -134,6 +134,11 @@ export interface FestivalDataState {
   pickSync: Record<string, PickSyncEntry>;
   /** Profile writes (picks/notes/reminders) currently awaiting their PUT. */
   savesInFlight: number;
+  /**
+   * Per set, the texts the last note save was typed over, then its own. While a write is unsent the server may hold
+   * any of them, so the next save names them all. Not persisted: the offline queue keeps those of a queued save.
+   */
+  noteBases: Record<string, string[]>;
   /** Epoch-ms of the last profile write the server acknowledged. */
   lastSavedAt: number | null;
   /**
@@ -181,6 +186,7 @@ export interface FestivalDataActions {
    * A `picksDelta` patch (crew sockets that opted in) applies to the loaded picks. It returns false, so the caller
    * reloads, when the profile is unloaded or is the own profile, when `prevUpdatedAt` names another version
    * than the loaded one (a cache-restored profile has none), or when the result does not have `picksCount` picks.
+   * `notes` apply to the own profile only, and not while a write of this device is unsent: the server joins those.
    */
   applyProfilePatch: (patch: {
     profileId: string;
@@ -188,6 +194,7 @@ export interface FestivalDataActions {
     picksDelta?: { set: Record<string, Priority>; remove: string[] };
     prevUpdatedAt?: string;
     picksCount?: number;
+    notes?: Record<string, string>;
     updatedAt?: string;
     interestsChanged?: boolean;
   }) => boolean;
@@ -229,7 +236,8 @@ export interface FestivalDataActions {
    */
   bulkSavePicks: (setIds: string[], priority: Priority) => Promise<number>;
   removePick: (festivalId: string, setId: string) => Promise<void>;
-  saveNote: (request: SaveNoteRequest) => Promise<void>;
+  /** Resolves to 'joined' when the note also changed on another device: the server kept both texts, and so does the store. */
+  saveNote: (request: SaveNoteRequest) => Promise<void | 'joined'>;
   saveReminder: (request: SaveReminderRequest) => Promise<void>;
   /** Re-send a failed pick write. No-op when the set has no failed entry. */
   retryPick: (setId: string) => Promise<void>;
@@ -513,9 +521,16 @@ function canJoin(get: () => FestivalDataStore, festivalId: string | null): festi
   return !!useAuthStore.getState().user && !!festivalId && festivalId === get().currentFestivalId;
 }
 
+/** Every text the server may hold for this note without another device having written it, the oldest first. */
+function noteBasesOf(state: FestivalDataStore, setId: string, typedOver: string[]): string[] {
+  const unsent = useUIStore.getState().pendingSync > 0 || state.savesInFlight > 0;
+  return joinNoteBases(unsent ? (state.noteBases[setId] ?? []) : [], typedOver);
+}
+
 /**
  * Send one profile write and track it for the save-state chip: counts it in
  * `savesInFlight` while the PUT runs and stamps `lastSavedAt` on a server ack.
+ * `onSent` gets the server's answer, not the synthetic one of a queued write.
  */
 async function trackedPut(
   get: () => FestivalDataStore,
@@ -523,11 +538,16 @@ async function trackedPut(
   url: string,
   body: unknown,
   clientId: string,
+  onSent?: (answer: unknown) => void,
 ): Promise<WriteOutcome> {
   set({ savesInFlight: get().savesInFlight + 1 });
   try {
-    const outcome = writeOutcomeOf(await offlinePut(url, body, clientId));
-    if (outcome === 'sent') set({ lastSavedAt: Date.now() });
+    const answer = await offlinePut(url, body, clientId);
+    const outcome = writeOutcomeOf(answer);
+    if (outcome === 'sent') {
+      set({ lastSavedAt: Date.now() });
+      onSent?.(answer);
+    }
     return outcome;
   } finally {
     set({ savesInFlight: Math.max(0, get().savesInFlight - 1) });
@@ -644,6 +664,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   _cachedFestivalId: null,
   pickSync: {},
   savesInFlight: 0,
+  noteBases: {},
   lastSavedAt: null,
   guestPicks: {},
   guestInterests: {},
@@ -950,7 +971,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     set({ currentProfile: profile });
   },
 
-  applyProfilePatch: ({ profileId, picks: fullPicks, picksDelta, prevUpdatedAt, picksCount, updatedAt, interestsChanged }) => {
+  applyProfilePatch: ({ profileId, picks: fullPicks, picksDelta, prevUpdatedAt, picksCount, notes, updatedAt, interestsChanged }) => {
     // Marks never travel in the payload (it also reaches crew rooms), so the caller reloads to read them.
     if (interestsChanged || (!fullPicks && !picksDelta)) return false;
     const { allProfiles, currentProfile } = get();
@@ -970,11 +991,18 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     const updated = { ...allProfiles[idx]!, picks: picks!, ...(updatedAt ? { updatedAt } : {}) };
     const next = allProfiles.slice();
     next[idx] = updated;
+    const ownNotes = (own: Profile): Record<string, string> => {
+      if (!notes || get().savesInFlight > 0 || useUIStore.getState().pendingSync > 0) return own.notes;
+      // The server trims a note. Its echo of this device's own save must not eat the space the person types after.
+      return Object.fromEntries(
+        Object.entries(notes).map(([setId, note]) => [setId, own.notes[setId]?.trim() === note ? own.notes[setId]! : note]),
+      );
+    };
     set({
       allProfiles: next,
       // Patch the live profile in place: the allProfiles copy lacks (or has stale) notes and
       // reminders, so swapping it in reverted an optimistic reminder when the echo arrived.
-      currentProfile: currentProfile && currentProfile.id === profileId ? { ...currentProfile, picks: picks! } : currentProfile,
+      currentProfile: currentProfile && currentProfile.id === profileId ? { ...currentProfile, picks: picks!, notes: ownNotes(currentProfile) } : currentProfile,
     });
     return true;
   },
@@ -1145,9 +1173,11 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
 
   removePick: (festivalId: string, setId: string) => get().savePick({ festivalId, setId, priority: null }),
 
-  // PUT /profiles/:profileId with a note delta for this one set, so another device's notes stay.
+  // PUT /profiles/:profileId with a note delta for this one set, so another device's notes stay. `noteBases` tells
+  // the server which stored texts this one replaces; it keeps any other text beside it.
   saveNote: async (request: SaveNoteRequest) => {
     refuseIfArchived(get);
+    let joined = false;
     // Snapshot only this set's note, not the whole profile (see rollbackKeys).
     const prevNote = get().currentProfile?.notes[request.setId];
     set({ error: null });
@@ -1165,21 +1195,41 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         ...currentProfile.notes,
         [request.setId]: request.note,
       };
+      const bases = noteBasesOf(get(), request.setId, request.bases ?? [prevNote ?? '']);
 
       set({
         currentProfile: {
           ...currentProfile,
           notes: mergedNotes,
         },
+        noteBases: { ...get().noteBases, [request.setId]: [...bases, request.note] },
       });
 
-      await trackedPut(
-        get,
-        set,
-        `/profiles/${currentProfile.id}`,
-        { noteDeltas: { [request.setId]: request.note } },
-        `set-note-${currentProfile.id}-${request.setId}`,
-      );
+      const write = {
+        clientId: `set-note-${currentProfile.id}-${request.setId}`,
+        url: `/profiles/${currentProfile.id}`,
+        body: { noteDeltas: { [request.setId]: request.note }, noteBases: { [request.setId]: bases } },
+      };
+      try {
+        await trackedPut(get, set, write.url, write.body, write.clientId, (answer) => {
+          // This was the only unsent write, so the server holds what the store shows.
+          if (get().savesInFlight === 1 && useUIStore.getState().pendingSync === 0) set({ noteBases: {} });
+          const saved = (answer as Profile | undefined)?.notes?.[request.setId] ?? '';
+          const sent = request.note.trim();
+          joined = saved.length > sent.length && saved.endsWith(sent);
+          const own = get().currentProfile;
+          // A newer edit of this note is on its way. Its own answer brings both texts.
+          if (!joined || own?.id !== currentProfile.id || own.notes[request.setId] !== request.note) return;
+          set({ currentProfile: { ...own, notes: { ...own.notes, [request.setId]: saved } } });
+        });
+      } catch (err) {
+        // The other text is stored and this one is not, so keep it where the person can send it again.
+        if ((err as { code?: string } | null)?.code === NOTE_TOO_LONG_CODE) {
+          recordFailed({ ...write, method: 'PUT', createdAt: Date.now(), label: `Note: ${request.note}` }, failedSyncReason(err));
+        }
+        throw err;
+      }
+      return joined ? 'joined' : undefined;
     } catch (err) {
       const message = errorText(err, 'Failed to save note');
       // Roll back only this set's note against the latest state.

@@ -881,6 +881,8 @@ describe('a newer write of something in the failed list', () => {
     ['a pick of another set', 'PUT', 'pick-p1-s1', '/profiles/p1', pickOf('s1'), 'pick-p1-s2', '/profiles/p1', pickOf('s2'), true],
     ['a note of another set', 'PUT', 'set-note-p1-a', '/profiles/p1', { noteDeltas: { a: 'x' } }, 'set-note-p1-b', '/profiles/p1', { noteDeltas: { b: 'y' } }, true],
     ['a note of the same set', 'PUT', 'set-note-p1-a', '/profiles/p1', { noteDeltas: { a: 'x' } }, 'set-note-p1-a', '/profiles/p1', { noteDeltas: { a: 'y' } }, false],
+    ['a note typed over the failed text', 'PUT', 'set-note-p1-a', '/profiles/p1', { noteDeltas: { a: 'x' }, noteBases: { a: [''] } }, 'set-note-p1-a', '/profiles/p1', { noteDeltas: { a: 'y' }, noteBases: { a: ['', 'x'] } }, false],
+    ['a note typed over another text, which never held the failed one', 'PUT', 'set-note-p1-a', '/profiles/p1', { noteDeltas: { a: 'x' }, noteBases: { a: [''] } }, 'set-note-p1-a', '/profiles/p1', { noteDeltas: { a: 'y' }, noteBases: { a: ['phone'] } }, true],
     ['a reminder of another set', 'PUT', 'set-reminder-p1-a', '/profiles/p1', { reminderDeltas: { a: 5 } }, 'set-reminder-p1-b', '/profiles/p1', { reminderDeltas: { b: 5 } }, true],
     ['a whole note map from an older app version', 'PUT', 'note-p1-a', '/profiles/p1', { notes: { a: 'x', b: 'y' } }, 'set-note-p1-a', '/profiles/p1', { noteDeltas: { a: 'z' } }, true],
   ] as const)('that is %s, under its own id, decides whether the failed row stays', async (_n, method, failedId, failedPath, failedBody, clientId, path, body, listed) => {

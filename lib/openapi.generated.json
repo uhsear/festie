@@ -4142,6 +4142,17 @@
                       "maxLength": 1000
                     }
                   },
+                  "noteBases": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    }
+                  },
                   "reminders": {
                     "type": "object",
                     "additionalProperties": {
@@ -4280,7 +4291,7 @@
             "description": "Profile not found"
           },
           "409": {
-            "description": "VERSION_MISMATCH: the profile changed since the If-Match version"
+            "description": "VERSION_MISMATCH: the profile changed since the If-Match version. NOTE_TOO_LONG: the note also changed on another device, and both texts do not fit in one note"
           }
         }
       },
@@ -4348,6 +4359,17 @@
                       "maxLength": 1000
                     }
                   },
+                  "noteBases": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    }
+                  },
                   "reminders": {
                     "type": "object",
                     "additionalProperties": {
@@ -4486,7 +4508,7 @@
             "description": "Profile not found"
           },
           "409": {
-            "description": "VERSION_MISMATCH: the profile changed since the If-Match version"
+            "description": "VERSION_MISMATCH: the profile changed since the If-Match version. NOTE_TOO_LONG: the note also changed on another device, and both texts do not fit in one note"
           }
         }
       }

@@ -182,6 +182,7 @@ export function useRealtimeStoreSync({
         picksDelta: data?.picksDelta,
         prevUpdatedAt: data?.prevUpdatedAt,
         picksCount: data?.picksCount,
+        notes: data?.notes,
         updatedAt: data?.updatedAt,
         interestsChanged: data?.interestsChanged,
       });

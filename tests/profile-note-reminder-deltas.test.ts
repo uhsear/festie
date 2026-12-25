@@ -172,6 +172,45 @@ describe('Note and reminder deltas', { concurrency: 1 }, () => {
     assert.deepEqual(await stored(), { notes: { 'set-a': 'x', 'set-c': 'z' }, reminders: { 'set-a': 15 } });
   });
 
+  // `noteBases` names the texts a note was typed over. A stored note that is none of them came from another device.
+  const mine = (note: string | null, ...bases: string[]) => ({ noteDeltas: { 'set-a': note }, noteBases: { 'set-a': bases } });
+
+  test('a note typed over an older text keeps the newer text of another device', async () => {
+    const { put, stored } = await setup('nrd-both');
+    const noteAfter = async (body: any) => {
+      const res = await put(body).expect(200);
+      assert.deepEqual((await stored()).notes, res.body.data.notes);
+      return res.body.data.notes['set-a'];
+    };
+    assert.equal(await noteAfter(mine('one', '')), 'one');
+    assert.equal(await noteAfter(mine('one. Meet Sam at 7:45', 'one')), 'one. Meet Sam at 7:45');
+    // The computer still shows "one".
+    assert.equal(await noteAfter(mine('one two', 'one')), 'one. Meet Sam at 7:45\n\none two');
+    // The same write replayed adds nothing, and more typing changes only its own part.
+    assert.equal(await noteAfter(mine('one two', 'one')), 'one. Meet Sam at 7:45\n\none two');
+    assert.equal(await noteAfter(mine('one two three ', 'one', 'one two')), 'one. Meet Sam at 7:45\n\none two three');
+    // Clearing the field takes back its own part only, and never a text it has not seen.
+    assert.equal(await noteAfter(mine('', 'one', 'one two three')), 'one. Meet Sam at 7:45');
+    assert.equal(await noteAfter(mine(null, 'one')), 'one. Meet Sam at 7:45');
+    // Typed over the stored text, a note is replaced or removed as before.
+    assert.equal(await noteAfter(mine('new', ' one. Meet Sam at 7:45 ')), 'new');
+    assert.equal(await noteAfter(mine(null, 'new')), undefined);
+    assert.equal(await noteAfter(mine('back', 'new')), 'back');
+    // App builds from before noteBases still replace the note.
+    assert.equal(await noteAfter({ noteDeltas: { 'set-a': 'old app' } }), 'old app');
+  });
+
+  test('two texts that do not fit in one note are refused, and nothing is lost', async () => {
+    const { put, stored } = await setup('nrd-long');
+    await put(mine('a'.repeat(600), '')).expect(200);
+    const res = await put({ ...mine('b'.repeat(600), ''), reminderDeltas: { 'set-a': 15 } }).expect(409);
+    assert.equal(res.body.error.code, 'NOTE_TOO_LONG');
+    assert.deepEqual(await stored(), { notes: { 'set-a': 'a'.repeat(600) }, reminders: {} });
+    await put(mine('b'.repeat(398), '', 'b'.repeat(600))).expect(200);
+    assert.equal((await stored()).notes['set-a'], `${'a'.repeat(600)}\n\n${'b'.repeat(398)}`);
+    await put({ noteBases: { 'set-a': ['x'] } }).expect(400);
+  });
+
   test('a full map still replaces the whole map', async () => {
     const { put, stored } = await setup('nrd-full');
     await put({ noteDeltas: { 'set-a': 'x' }, reminderDeltas: { 'set-a': 15 } }).expect(200);

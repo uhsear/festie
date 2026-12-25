@@ -6,7 +6,7 @@ import { RETRY_LABEL } from '../constants/retryCopy';
 import { getStorage } from '../platform/storage';
 import { OFFLINE_QUEUE_KEY, OFFLINE_FAILED_KEY, OFFLINE_QUEUE_CORRUPT_KEY } from './offlineQueueKeys';
 import { getOfflineQueue, type PendingEntry, type RewriteEntry } from './offlineQueueRegistry';
-import { withoutNewerPicks } from './pickDeltas';
+import { holdsOtherNote, withQueuedNoteBases, withoutNewerPicks } from './pickDeltas';
 import { CREW_STATUS_URL, mergeWithQueued } from './ratingQueueMerge';
 import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
 import { describeMutation } from '../utils/mutationLabel';
@@ -430,7 +430,7 @@ export function enqueueMutation(
       createdAt: mutation.createdAt ?? createdAtBeforeChildren(queue, mutation.clientId) ?? Date.now(),
     };
     const idx = queue.findIndex((m) => m.clientId === entry.clientId);
-    if (idx >= 0) queue[idx] = mergeWithQueued(entry, queue[idx]);
+    if (idx >= 0) queue[idx] = mergeWithQueued(withQueuedNoteBases(entry, queue[idx]), queue[idx]);
     else queue.push(entry);
     await writeQueue(queue);
     return true;
@@ -549,7 +549,7 @@ export async function forgetReplacedFailure(write: WriteTarget & { method: strin
   if (MERGED_PICKS.test(write.clientId)) return;
   const replaced = useUIStore.getState().failedSync.filter((f) =>
     f.clientId === write.clientId
-      ? write.wholeValue || setsSameFields(write, f)
+      ? (write.wholeValue || setsSameFields(write, f)) && !holdsOtherNote(write, f)
       : replacesQueued(write, f) || replacesPatch(write, f),
   );
   for (const f of replaced) {
