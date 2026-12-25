@@ -50,9 +50,11 @@ export default function SetRow({
     <div className={cn('relative flex gap-2', className)}>
       {onOpen && <RowOpenButton label={rowLabel({ spoken, pick: pick?.current, clash, childrenSpoken })} onClick={onOpen} />}
       {time && (
-        <div aria-hidden={onOpen ? true : undefined} className="pointer-events-none relative min-w-11 shrink-0 py-2.5 text-sm leading-[1.35] tabular-nums">
-          {/* The line height of the name, so the two stand on one line. */}
-          <span className="block font-semibold leading-[1.35rem] text-text-primary">{time.time}</span>
+        <div aria-hidden={onOpen ? true : undefined} className="pointer-events-none relative min-w-11 shrink-0 py-2.5 leading-[1.35] tabular-nums">
+          {/* The line box of the name around smaller figures, so the two stand on one line. */}
+          <span className="block text-base leading-[1.35]">
+            <span className="text-sm font-semibold leading-[1.35] text-text-primary">{time.time}</span>
+          </span>
           {time.period && <span className="block text-xs text-text-secondary">{time.period}</span>}
         </div>
       )}
@@ -71,10 +73,10 @@ export default function SetRow({
         />
         {/* The button of the row says all of this. */}
         <div aria-hidden={onOpen ? true : undefined} className="min-w-[min(8rem,100%)] flex-1 [overflow-wrap:anywhere]">
-          <div className="flex items-start gap-2">
-            <p className={cn('line-clamp-3 min-w-0 text-base leading-[1.35] text-text-primary', strong ? 'font-bold' : 'font-semibold')}>{name}</p>
+          <div className="flex items-start gap-2 text-base leading-[1.35]">
+            <p className={cn('line-clamp-3 min-w-0 text-text-primary', strong ? 'font-bold' : 'font-semibold')}>{name}</p>
             {end !== undefined && pick?.current && (
-              <span className="flex h-[1.35rem] items-center">
+              <span className="flex h-lh items-center">
                 <PickSign priority={pick.current} />
               </span>
             )}
@@ -82,7 +84,7 @@ export default function SetRow({
           {line && <p className="text-sm leading-[1.35] text-text-secondary">{line}</p>}
           {clash && (
             <p className="mt-1 flex items-start gap-2 text-sm font-medium leading-[1.35] text-text-primary">
-              <span className="flex h-[1.35em] shrink-0 items-center">
+              <span className="flex h-lh shrink-0 items-center">
                 <ClashMark />
               </span>
               {clashLine(clash)}

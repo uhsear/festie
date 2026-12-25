@@ -71,7 +71,7 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
           onPick(next);
         }}
         // A literal scale: WebKit drops the variable-based scale-x-* inside @starting-style.
-        className="w-80 max-w-full origin-left transition-[opacity,scale] duration-(--duration-fast) ease-(--ease-out) starting:opacity-0 starting:[scale:.96_1]"
+        className="w-80 max-w-full origin-left transition duration-(--duration-fast) ease-(--ease-out) starting:opacity-0 starting:[scale:.96_1]"
       />
     );
   }
@@ -91,14 +91,14 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
         }
       />
       {sync === 'failed' ? (
-        <CircleAlert aria-hidden="true" className="pointer-events-none absolute right-0.5 top-1 size-4 rounded-full bg-bg-primary text-text-danger" />
+        <CircleAlert aria-hidden="true" className="pointer-events-none absolute right-0 top-1 h-4 w-4 rounded-full bg-bg-primary text-text-danger" />
       ) : (
         sync && (
           <span
             aria-hidden="true"
             data-testid="pick-waiting"
             className={cn(
-              'pointer-events-none absolute right-1 top-1.5 size-2.5 rounded-full border-2 border-accent-amber',
+              'pointer-events-none absolute right-1 top-1.5 h-2.5 w-2.5 rounded-full border-2 border-accent-amber',
               // A save that ends at once never shows it.
               sync === 'saving' && 'transition-opacity delay-400 duration-(--duration-fast) starting:opacity-0',
             )}

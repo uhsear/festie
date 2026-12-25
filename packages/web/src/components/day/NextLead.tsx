@@ -31,10 +31,10 @@ export interface NextLeadProps extends LeadWords {
 
 function Stage({ name, color }: { name: string; color?: string | null }) {
   return (
-    <span className="inline-flex min-w-0 items-start gap-2 text-sm leading-[1.3] text-text-primary [overflow-wrap:anywhere]">
+    <span className="inline-flex min-w-0 items-start gap-2 text-sm leading-[1.35] text-text-primary [overflow-wrap:anywhere]">
       <span
         aria-hidden="true"
-        className="mt-[0.15em] h-[1em] w-1 shrink-0 rounded-full"
+        className="mt-0.5 h-3.5 w-1 shrink-0 rounded-full"
         style={{ backgroundColor: resolveStageColor(color, 'var(--color-text-muted)') }}
       />
       {name}
@@ -47,7 +47,7 @@ export default function NextLead({ size, label, big, name, stageName, stageColor
   const page = size === 'page';
   const leave = leaveNow && (
     <p aria-hidden="true" className="flex basis-full items-center gap-2 text-base font-semibold leading-[1.35] text-accent-amber">
-      <Footprints className="size-5 shrink-0" />
+      <Footprints className="h-5 w-5 shrink-0" />
       {DAY_COPY.leaveNow}
     </p>
   );
@@ -62,7 +62,7 @@ export default function NextLead({ size, label, big, name, stageName, stageColor
     return (
       <div className="relative pt-3">
         <RowOpenButton label={spoken} onClick={onOpen} />
-        <div aria-hidden="true" className="pointer-events-none grid gap-0.5 pr-9">
+        <div aria-hidden="true" className="pointer-events-none grid gap-0.5 pr-8">
           <p className="text-sm leading-[1.35] text-text-secondary">{label}</p>
           <p className="type-display-sm line-clamp-2 text-text-primary [overflow-wrap:anywhere]">{name}</p>
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
@@ -80,7 +80,7 @@ export default function NextLead({ size, label, big, name, stageName, stageColor
   return (
     <section aria-label={label} className="grid max-w-[30rem] gap-1.5 pt-5 max-[359px]:gap-1 max-[359px]:pt-3">
       <p className="text-sm leading-[1.35] text-text-secondary">{label}</p>
-      <h2 aria-label={name} className="type-heading relative -my-2.5 py-2.5 text-text-primary [overflow-wrap:anywhere]">
+      <h2 aria-label={name} className="type-heading relative -my-3 py-3 text-text-primary [overflow-wrap:anywhere]">
         <RowOpenButton label={name} onClick={onOpen} />
         <span aria-hidden="true" className="pointer-events-none line-clamp-3">
           {name}
@@ -92,7 +92,7 @@ export default function NextLead({ size, label, big, name, stageName, stageColor
       {stageName && (
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <Stage name={stageName} color={stageColor} />
-          {walk && <span className="text-sm leading-[1.3] text-text-secondary">{walk}</span>}
+          {walk && <span className="text-sm leading-[1.35] text-text-secondary">{walk}</span>}
         </p>
       )}
       {crewLine && (
