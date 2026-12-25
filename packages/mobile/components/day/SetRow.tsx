@@ -61,7 +61,8 @@ export default function SetRow({
   const hasEnd = end !== undefined;
   const failed = pick?.onPick && pick.sync === 'failed';
   return (
-    <View style={[s.row, style]} onTouchStart={closeOpenPick}>
+    // On release, not when the finger lands: the rows must not move under a press. A scroll ends without a release.
+    <View style={[s.row, style]} onTouchEnd={closeOpenPick}>
       {onOpen ? (
         <RowOpenButton
           style={StyleSheet.absoluteFill}
@@ -115,12 +116,14 @@ export default function SetRow({
           {children ? <View style={s.extra}>{children}</View> : null}
         </View>
         {typeof end === 'string' ? (
-          <View pointerEvents="none">
+          <View style={s.end} pointerEvents="none">
             <Text style={s.endWords}>{end}</Text>
           </View>
-        ) : hasEnd ? (
-          end
-        ) : pick ? (
+        ) : end ? (
+          <View style={s.end} pointerEvents="box-none">
+            {end}
+          </View>
+        ) : pick && !hasEnd ? (
           <PickMark name={name} {...pick} />
         ) : null}
         {failed ? (
@@ -198,6 +201,10 @@ const useStyles = makeStyles((t) => ({
   },
   extra: {
     marginTop: t.spacing[1],
+  },
+  // At the edge like the pick sign, also when it goes under the words.
+  end: {
+    marginLeft: 'auto',
   },
   endWords: {
     ...typeStyle('label', 600, { brandFace: true }),

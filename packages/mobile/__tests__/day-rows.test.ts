@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   effects: [] as (() => void | (() => void))[],
   buttons: [] as { spoken: string; press: () => void; selected?: boolean }[],
   views: [] as Record<string, unknown>[],
+  pills: undefined as Record<string, unknown> | undefined,
   texts: [] as { words: ReactNode; style: { fontFamily?: string } }[],
   fontScale: 1,
   width: 390,
@@ -56,7 +57,11 @@ vi.mock('react-native', async () => {
 vi.mock('react-native-reanimated', async () => {
   const { createElement: el } = await import('react');
   const entering = { duration: () => entering, withInitialValues: () => entering };
-  return { default: { View: ({ children }: Props) => el('div', { 'data-pills': 'yes' }, children) }, FadeInLeft: entering };
+  const pills = ({ children, ...rest }: Props) => {
+    h.pills = rest;
+    return el('div', { 'data-pills': 'yes' }, children);
+  };
+  return { default: { View: pills }, FadeInLeft: entering };
 });
 vi.mock('../components/AppPressable', () => ({ default: (p: Props) => press(p.accessibilityLabel!, p) }));
 vi.mock('../components/Button', () => ({ default: (p: Props) => press(p.accessibilityLabel ?? p.label!, p) }));
@@ -154,15 +159,63 @@ describe('SetRow', () => {
     expect(above(failed, 'Pick not saved.')).toContain('data-touch="none"');
   });
 
-  it('closes an open choice when a finger lands on it', () => {
+  it('puts any end at the edge, on the side of the pick signs', () => {
+    const atEdge = () => h.views.some((v) => (v.style as { marginLeft?: string }).marginLeft === 'auto');
+    for (const end of ['15 min left', createElement('i', null, 'flag')]) {
+      render(SetRow, { words, end });
+      expect(atEdge()).toBe(true);
+    }
+    render(SetRow, { words, pick: { current: null, onPick: vi.fn() } });
+    expect(atEdge()).toBe(true);
+    render(SetRow, { words, end: null });
+    expect(atEdge()).toBe(false);
+  });
+
+  it('closes an open choice when the finger leaves it, not when it lands', () => {
     h.open = true;
     render(PickMark, { name: 'Papa', current: null, onPick: vi.fn() });
     runEffects();
     later(400);
     h.open = false;
     render(SetRow, { words, onOpen: vi.fn() });
-    (h.views.find((v) => v.onTouchStart)!.onTouchStart as () => void)();
+    // The rows would move under the finger. A scroll ends without onTouchEnd, so it keeps the choice.
+    expect(h.views.filter((v) => v.onTouchStart || v.onTouchMove || v.onTouchCancel)).toEqual([]);
+    (h.views.find((v) => v.onTouchEnd)!.onTouchEnd as () => void)();
     expect(h.setOpen.mock.calls).toEqual([[false]]);
+  });
+
+  it('acts on the row that was pressed and closes the open choice of another', () => {
+    h.open = true;
+    render(PickMark, { name: 'Papa', current: null, onPick: vi.fn() });
+    runEffects();
+    later(400);
+    h.open = false;
+    const onOpen = vi.fn();
+    render(SetRow, { words, onOpen, pick: { current: null, onPick: vi.fn() } });
+    const release = h.views.find((v) => v.onTouchEnd)!.onTouchEnd as () => void;
+    h.buttons[0]!.press();
+    release();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(h.setOpen.mock.calls).toEqual([[false]]);
+    // The sign: it opens its own choice, and the release does not close that again.
+    h.setOpen.mockClear();
+    tap('Pick Kilo');
+    release();
+    expect(h.setOpen.mock.calls).toEqual([[true], [false]]);
+    h.open = true;
+    render(PickMark, { name: 'Kilo', current: null, onPick: vi.fn() });
+    runEffects();
+    h.setOpen.mockClear();
+    release();
+    expect(h.setOpen).not.toHaveBeenCalled();
+  });
+
+  it('keeps a touch on the open pills from the row, which would close them', () => {
+    h.open = true;
+    render(PickMark, { name: 'Kilo', current: null, onPick: vi.fn() });
+    const stopPropagation = vi.fn();
+    (h.pills!.onTouchEnd as (e: object) => void)({ stopPropagation });
+    expect(stopPropagation).toHaveBeenCalledTimes(1);
   });
 
   it('does not open the set with the second half of a double tap on its sign', () => {

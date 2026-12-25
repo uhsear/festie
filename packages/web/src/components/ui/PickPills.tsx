@@ -30,7 +30,8 @@ export default function PickPills({ name, current, onPick, className, ref }: Pic
             aria-label={`${PRIORITY_SYMBOLS[p].label}: ${name}`}
             onClick={() => onPick(chosen ? null : p)}
             className={cn(
-              'inline-flex min-h-11 min-w-fit flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-2 text-sm font-semibold text-text-primary press-scale',
+              // The space at the sides does not grow with the text: at 320px and 200% "Maybe" needs that room.
+              'inline-flex min-h-11 min-w-fit flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-[min(0.5rem,8px)] text-sm font-semibold text-text-primary press-scale',
               'transition-[background-color,border-color,scale] duration-(--duration-fast) ease-(--ease-out)',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
               !chosen && 'border-border-edge hover:bg-[var(--color-overlay-5)]',

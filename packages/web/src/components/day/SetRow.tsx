@@ -97,8 +97,8 @@ export default function SetRow({
               'flex min-w-0 max-w-full items-center',
               CONTROLS_ONLY,
               typeof end === 'string' && 'text-sm font-semibold leading-[1.35] text-text-primary',
-              // The pick sign keeps its place at the edge when it goes under the words. The open pills start with the words.
-              !hasEnd && 'ml-auto has-[[role=group]]:ml-0',
+              // The end keeps its place at the edge when it goes under the words. The open pills start with the words.
+              'ml-auto has-[[role=group]]:ml-0',
             )}
           >
             {rowEnd}

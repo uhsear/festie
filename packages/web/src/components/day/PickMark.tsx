@@ -23,6 +23,11 @@ export function PickSign({ priority, word = false }: { priority: Priority; word?
 /** The pills open where the sign was. A press this soon after was aimed at the sign (a double click), so it picks nothing. */
 const REVEAL_READ_MS = 300;
 
+/** The browser clicks again for each repeat of a held Enter: without this it opens, picks and opens again. */
+const ignoreHeldEnter = (e: Pick<KeyboardEvent, 'key' | 'repeat' | 'preventDefault'>) => {
+  if (e.key === 'Enter' && e.repeat) e.preventDefault();
+};
+
 /**
  * The pick at the end of a row, as a sign alone. A tap opens Must, Want and Maybe in the same place, the next tap picks
  * and closes. Escape, a tap elsewhere and the focus elsewhere close it. Without `onPick` it is only the sign, to read.
@@ -41,37 +46,49 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
     }
     const pills = pillsRef.current;
     (pills?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? pills?.querySelector('button'))?.focus({ preventScroll: true });
+    // A press moves the focus before its click. Closing then would move the rows under it.
+    let pressing = false;
     const onKey = (e: KeyboardEvent) => {
+      pressing = false;
+      ignoreHeldEnter(e);
       if (e.key !== 'Escape') return;
       // A sheet around the row listens on the document. This runs first, so one Escape closes the pills and not the sheet.
       e.stopPropagation();
       focusMark.current = true;
       setOpen(false);
     };
-    // A tap or the focus elsewhere closes the pills and leaves the focus there.
+    // A tap or the focus elsewhere closes the pills and leaves the focus there. The tap closes on its click, like
+    // SetPickControl: a finger that scrolls keeps the pills, and the rows do not move under a tap on another row.
     const onAway = (e: Event) => {
       if (!pills?.contains(e.target as Node)) setOpen(false);
+    };
+    const onFocus = (e: FocusEvent) => {
+      if (!pressing) onAway(e);
     };
     const shownAt = performance.now();
     let early = false;
     const onDown = (e: PointerEvent) => {
+      pressing = true;
       early = e.timeStamp - shownAt < REVEAL_READ_MS;
-      if (!early) onAway(e);
     };
     // The rest of an early press, on a pill or on the row behind it, moves no focus and does nothing. A key press has detail 0.
     const onPress = (e: MouseEvent) => {
-      if (!early || e.detail === 0) return;
-      e.preventDefault();
-      e.stopPropagation();
+      if (early && e.detail > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+      } else if (e.type === 'click') {
+        pressing = false;
+        onAway(e);
+      }
     };
     window.addEventListener('keydown', onKey, true);
-    document.addEventListener('focusin', onAway);
+    document.addEventListener('focusin', onFocus);
     document.addEventListener('pointerdown', onDown, true);
     document.addEventListener('mousedown', onPress, true);
     document.addEventListener('click', onPress, true);
     return () => {
       window.removeEventListener('keydown', onKey, true);
-      document.removeEventListener('focusin', onAway);
+      document.removeEventListener('focusin', onFocus);
       document.removeEventListener('pointerdown', onDown, true);
       document.removeEventListener('mousedown', onPress, true);
       document.removeEventListener('click', onPress, true);
@@ -104,6 +121,7 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
         ref={markRef}
         label={pickMarkLabel(name, { current, sync })}
         aria-expanded={false}
+        onKeyDown={ignoreHeldEnter}
         onClick={() => setOpen(true)}
         icon={
           <span className="inline-flex" style={current ? { color: PRIORITY_COLOR[current] } : undefined}>

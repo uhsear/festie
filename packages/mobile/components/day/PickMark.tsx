@@ -28,7 +28,7 @@ let openedAt = 0;
 /** True for the second half of a double tap on a sign. Below the words the pills leave their place to the row, so the row asks too. */
 export const pickJustOpened = (): boolean => Date.now() - openedAt < REVEAL_READ_MS;
 
-/** Closes the open choice, if there is one. The rows call it when a finger lands; a list calls it for the ground between them. */
+/** Closes the open choice, if there is one. The rows call it when a finger leaves; a list calls it for the ground between them. */
 export const closeOpenPick = (): void => {
   if (!pickJustOpened()) closeOpen?.();
 };
@@ -47,7 +47,7 @@ export function PickSign({ priority, word = false }: { priority: Priority; word?
 
 /**
  * The pick at the end of a row, as a sign alone. A tap opens Must, Want and Maybe in the same place, the next tap picks
- * and closes. A finger on another row and the Back button close it. Without `onPick` it is only the sign, to read.
+ * and closes. A tap on another row and the Back button close it. Without `onPick` it is only the sign, to read.
  */
 export default function PickMark({ name, current, onPick, sync, word = true }: RowPick & { name: string }) {
   const t = useTokens();
@@ -90,7 +90,7 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
     return (
       <Animated.View
         // Its own touch must not reach the row, which would close it.
-        onTouchStart={(e) => e.stopPropagation()}
+        onTouchEnd={(e) => e.stopPropagation()}
         onAccessibilityEscape={() => {
           moveFocus.current = true;
           setOpen(false);

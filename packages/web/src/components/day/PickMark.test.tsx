@@ -142,8 +142,55 @@ describe('PickMark', () => {
   it('stays open when the tap is on the ground between the three', async () => {
     render(<PickMark name="Kilo" current="must" onPick={vi.fn()} />);
     await userEvent.click(screen.getByRole('button'));
-    fireEvent.pointerDown(screen.getByRole('group'));
+    await userEvent.click(screen.getByRole('group'));
     expect(screen.getByRole('group')).toBeInTheDocument();
+  });
+
+  it('closes on the click of a press elsewhere, not while the press is down', async () => {
+    render(
+      <>
+        <PickMark name="Kilo" current="must" onPick={vi.fn()} />
+        <PickMark name="Papa" current={null} onPick={vi.fn()} />
+      </>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Kilo/ }));
+    const papa = screen.getByRole('button', { name: 'Pick Papa' });
+    // One pointer for both halves of the press. The clock of jsdom is past the first 300 ms.
+    const user = userEvent.setup();
+    await user.pointer({ keys: '[MouseLeft>]', target: papa });
+    expect(papa).toHaveFocus();
+    expect(screen.getByRole('group', { name: 'Pick for Kilo' })).toBeInTheDocument();
+    await user.pointer({ keys: '[/MouseLeft]', target: papa });
+    expect(screen.getAllByRole('group')).toHaveLength(1);
+    expect(screen.getByRole('group', { name: 'Pick for Papa' })).toBeInTheDocument();
+  });
+
+  it('stays open while a finger that lands elsewhere scrolls, and a key still closes it after that', async () => {
+    render(
+      <>
+        <PickMark name="Kilo" current="maybe" onPick={vi.fn()} />
+        <button type="button">Other</button>
+      </>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Kilo/ }));
+    const other = screen.getByRole('button', { name: 'Other' });
+    fireEvent.pointerDown(other, { pointerType: 'touch' });
+    fireEvent.pointerCancel(other, { pointerType: 'touch' });
+    expect(screen.getByRole('group')).toBeInTheDocument();
+    await userEvent.tab();
+    expect(other).toHaveFocus();
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+  });
+
+  it('ignores the repeats of a held Enter, on the sign and on the pills', async () => {
+    render(<PickMark name="Kilo" current="must" onPick={vi.fn()} />);
+    // fireEvent returns false for an event that was stopped: the browser then sends no click.
+    const enter = (repeat: boolean) => fireEvent.keyDown(document.activeElement!, { key: 'Enter', repeat });
+    screen.getByRole('button').focus();
+    expect([enter(false), enter(true)]).toEqual([true, false]);
+    await userEvent.click(screen.getByRole('button'));
+    expect(screen.getByRole('button', { name: 'Must See: Kilo' })).toHaveFocus();
+    expect([enter(true), enter(false)]).toEqual([false, true]);
   });
 
   it('shows and says that a pick waits for signal, or was not saved', () => {
