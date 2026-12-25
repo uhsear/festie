@@ -108,6 +108,13 @@ describe('SosRaiseButton', () => {
   it('beats three times while a friend needs help, then stands still, and never beats with Reduce Motion', () => {
     const theme = readFileSync(resolve(process.cwd(), 'src/styles/theme.css'), 'utf8');
     expect(theme).toMatch(/@utility sos-fab-alerting \{\s*animation: sos-fab-pulse 700ms var\(--ease-out\) 3;\s*\}/);
+    expect(theme).toMatch(/@utility sos-fab-static-ring \{\s*box-shadow: 0 0 0 3px [^;]+;\s*\}/);
+    // Tailwind writes a rule only for a name that stands whole in the source, between spaces or quotes.
+    const source = readFileSync(resolve(process.cwd(), 'src/components/crew/SosRaiseButton.tsx'), 'utf8');
+    for (const name of ['sos-fab-static-ring', 'sos-fab-alerting']) {
+      expect(source.match(new RegExp(`.?${name}.?`, 'g'))?.filter((hit) => !/^[\s'"].*[\s'"]$/.test(hit)), name).toEqual([]);
+      expect(source).toContain(name);
+    }
 
     const { rerender, unmount } = render(<SosRaiseButton crewId="c1" />);
     const control = () => screen.getByRole('button', { name: 'Send SOS' });

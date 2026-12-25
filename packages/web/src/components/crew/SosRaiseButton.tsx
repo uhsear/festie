@@ -154,8 +154,8 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
     }
   }
 
-  // The three beats run over the still ring, which stays when they end.
-  const ring = alerting ? ` sos-fab-static-ring${reducedMotion ? '' : ' sos-fab-alerting'}` : '';
+  // The three beats run over the still ring, which stays when they end. Whole names: Tailwind finds no class that touches a `${`.
+  const ring = alerting ? (reducedMotion ? ' sos-fab-static-ring' : ' sos-fab-static-ring sos-fab-alerting') : '';
 
   return (
     <>
