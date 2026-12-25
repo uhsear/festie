@@ -9,7 +9,7 @@ import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
-import { SHARED_SIDE_EFFECT_FREE } from './chunking';
+import { LOADED_WITH_ENTRY, SHARED_SIDE_EFFECT_FREE } from './chunking';
 import { adminOnlyUrls } from './swPrecache';
 
 // Build id for the Account version line and the Sentry release. Vitest keeps 'dev'.
@@ -62,7 +62,11 @@ export default defineConfig({
     modulePreload: {
       // The engine imports the shared file by URL, which Vite's preload list cannot see. Without this the browser
       // finds it only after the engine chunk arrives, one round trip later.
-      resolveDependencies: (filename, deps) => (/^assets\/maplibre-gl-[\w-]+\.js$/.test(filename) && !deps.includes(MAPLIBRE_SHARED_FILE) ? [...deps, MAPLIBRE_SHARED_FILE] : deps),
+      resolveDependencies: (filename, allDeps, { hostType }) => {
+        // index.html must list every file of the first load; a script loads after them.
+        const deps = hostType === 'js' ? allDeps.filter((dep) => !LOADED_WITH_ENTRY.test(dep)) : allDeps;
+        return /^assets\/maplibre-gl-[\w-]+\.js$/.test(filename) && !deps.includes(MAPLIBRE_SHARED_FILE) ? [...deps, MAPLIBRE_SHARED_FILE] : deps;
+      },
     },
     cssCodeSplit: true,
     // Hidden maps exist only for the deploy build (scripts/deploy/deploy.py sets FESTIE_WEB_SOURCEMAPS=1),
@@ -84,7 +88,7 @@ export default defineConfig({
         codeSplitting: {
           includeDependenciesRecursively: false,
           // tags: ['$initial'] limits a group to modules the entry reaches by static import. Code that only a dynamic
-          // import reaches (the socket client, Sentry, the motion feature bundle) then stays in its own lazy chunk, and
+          // import reaches (the socket client, Sentry) then stays in its own lazy chunk, and
           // the first-paint groups no longer import back into the entry, which was a festie-shared to data to index cycle.
           groups: [
             // One chunk for @festie/shared instead of ~15 tiny shared chunks: the

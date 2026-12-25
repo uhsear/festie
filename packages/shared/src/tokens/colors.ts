@@ -72,6 +72,8 @@ export const colors = {
   /** Off-state track of a switch: 3:1 on bg.secondary, and the white thumb stays visible on it. */
   control: {
     trackOff: '#66666f',
+    /** Bar of a Meter that shows a number, not your own choice: 3:1 on its overlay[5] track. */
+    meter: '#8d8d98',
     scrollbarThumbHover: 'rgba(255, 255, 255, 0.2)',
   },
   priority: {

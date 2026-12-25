@@ -1,7 +1,6 @@
 import { Text, View } from 'react-native';
 import AppPressable from './AppPressable';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE, useLargeText } from '../hooks/useTokens';
-import { inkOnFill } from '../lib/inkOnFill';
+import { makeStyles, typeStyle, MAX_FONT_SCALE, useLargeText } from '../hooks/useTokens';
 
 interface SeenToggleProps {
   /** The artist, so each button names its row. */
@@ -12,34 +11,32 @@ interface SeenToggleProps {
   onChange: (next: boolean) => void;
 }
 
-/** One joined "Saw it | Missed it" pill, as web's SeenToggle. */
+/** "Saw it" and "Missed it" in one track, in the look of a SegmentedControl. Not that control: a tap on the chosen half clears it. */
 export default function SeenToggle({ name, value, onChange }: SeenToggleProps) {
   const styles = useStyles();
-  const t = useTokens();
   const largeText = useLargeText();
-  // Aqua is dark on Daylight, so the ink on Saw it flips to white there.
-  const sawInk = inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent);
   return (
     <View style={styles.pill}>
+      <View style={styles.edge} pointerEvents="none" />
       <AppPressable
-        style={[styles.half, largeText && styles.halfFill, value === true && styles.saw]}
+        style={[styles.half, largeText && styles.halfFill, value === true && styles.chosen]}
         onPress={() => onChange(true)}
         accessibilityRole="button"
         accessibilityLabel={`Saw it, ${name}`}
         accessibilityState={{ selected: value === true }}
       >
-        <Text style={[styles.label, value === true && { color: sawInk }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        <Text style={[styles.label, value === true && styles.chosenLabel]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {'Saw it\u00A0'}
         </Text>
       </AppPressable>
       <AppPressable
-        style={[styles.half, largeText && styles.halfFill, styles.divider, value === false && styles.missed]}
+        style={[styles.half, largeText && styles.halfFill, value === false && styles.chosen]}
         onPress={() => onChange(false)}
         accessibilityRole="button"
         accessibilityLabel={`Missed it, ${name}`}
         accessibilityState={{ selected: value === false }}
       >
-        <Text style={[styles.label, value === false && styles.missedLabel]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        <Text style={[styles.label, value === false && styles.chosenLabel]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {'Missed it\u00A0'}
         </Text>
       </AppPressable>
@@ -51,36 +48,39 @@ const useStyles = makeStyles((t) => ({
   pill: {
     flexDirection: 'row',
     borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
     overflow: 'hidden',
+  },
+  // An overlay, because a border would take 2 of the 44.
+  edge: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: t.radii.pill,
+    borderWidth: 1,
+    borderColor: t.colors.border.edge,
   },
   half: {
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: t.spacing[3],
+    paddingHorizontal: 14,
+    borderRadius: t.radii.pill,
   },
   // Only when the pill has its own line: growing halves beside a name take the whole row and squeeze the name out.
   halfFill: {
     flexGrow: 1,
   },
-  divider: {
-    borderLeftWidth: 1,
-    borderLeftColor: t.colors.border.default,
-  },
-  saw: {
-    backgroundColor: t.colors.accent.aqua,
-  },
-  missed: {
-    backgroundColor: t.colors.bg.secondary,
+  chosen: {
+    backgroundColor: t.colors.bg.chosen,
   },
   // The trailing NBSP in each label absorbs Android's under-measured centered text.
   label: {
     ...typeStyle('label', 600),
     color: t.colors.text.secondary,
   },
-  missedLabel: {
-    color: t.colors.text.primary,
+  chosenLabel: {
+    color: t.colors.text.chosen,
   },
 }));

@@ -15,7 +15,7 @@ appId: us.festie.app
     timeout: 30000
 - extendedWaitUntil:
     visible:
-      text: "Invite a crewmate to compare|No crew picks yet|Couldn't load crew picks|No picks on this day yet|Day: Saturday.*"
+      text: "Invite.a.crewmate.to.compare|No.crew.picks.yet|Couldn't.load.crew.picks|No.picks.on.this.day.yet|Day: Saturday.*"
     timeout: 30000
 - assertNotVisible:
     text: "^No crew$"
@@ -46,7 +46,7 @@ appId: us.festie.app
 - openLink: "festie://compass"
 - extendedWaitUntil:
     visible:
-      text: "Nothing to point at yet|No saved coordinates|Location permission needed"
+      text: "Nothing.to.point.at.yet|No.saved.coordinates|Location.permission.needed"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 6000
@@ -62,7 +62,7 @@ appId: us.festie.app
     selected: true
 - extendedWaitUntil:
     visible:
-      text: "Texting isn't available|No meeting point to text|Text the meeting point to your crew"
+      text: "Texting.isn't.available|No.meeting.point.to.text|Text the meeting point to your crew"
     timeout: 10000
 - waitForAnimationToEnd:
     timeout: 6000

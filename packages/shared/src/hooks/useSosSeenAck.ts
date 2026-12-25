@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { markSosSeen } from '../services/checkin';
-import { useActiveSos } from './useDayOf';
+import { useActiveSos } from './useActiveSos';
 
 // One ack per SOS per app session. Module-level so remounting the banner never re-acks.
 const acked = new Set<string>();

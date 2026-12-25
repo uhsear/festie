@@ -10,23 +10,33 @@
 import fs from 'node:fs';
 
 import { checkedDayLabel } from '../packages/shared/src/utils/scheduleFormat';
+import { posterBand } from '../packages/shared/src/utils/festivalTint';
 import { shownSetName } from './artist-key.js';
-import { brandCss, brandLinkHtml, pictureHtml, pictureStartCss } from './brand-html.js';
-import { designCss } from './design-css.js';
+import { brandCss } from './brand-html.js';
+import { ctaOutlineCss, ctaQuietCss, designCss, linksCss } from './design-css.js';
 import { festivalEndMs } from './festival-archive.js';
 import {
   buildEventJsonLd,
+  clothCss,
   festivalDates,
   getStageColorById,
   getStageNameById,
+  headerCloth,
+  headRowCss,
+  headRowHtml,
   ISO_DATE_RE,
+  LEGAL_LINKS_HTML,
+  messagePage,
+  pageFrameCss,
   pageHead,
   sanitizeColor,
+  scheduleCss,
+  scheduleRowHtml,
   shareTimeText,
 } from './helpers/public-page.js';
 import { escapeHtml } from './helpers/sanitize.js';
-import { CLOCK_TIME_RE, plural } from './helpers/share-og-image.js';
-import { formatInviteDateRange } from './invite-preview.js';
+import { CLOCK_TIME_RE } from './helpers/share-og-image.js';
+import { formatInviteDateRange, inviteCountdown } from './invite-preview.js';
 import { coverLineup, lineupEntryName } from './lineup.js';
 import { festivalStartMinutes } from './time-zone.js';
 
@@ -72,29 +82,35 @@ export function setArtistName(set: any, separator: string | undefined): string {
   return shownSetName(set, separator);
 }
 
-/** One entry per day in record order; sets in festival time (06:00 day start), TBA last. All text is escaped. */
-export function buildFestivalPageDays(festival: any) {
-  return (festival.days || []).map((day: any, dayIndex: number) => {
-    const sets = (day?.sets || [])
-      .map((set: any) => {
-        const timed = CLOCK_TIME_RE.test(String(set.startTime || ''));
-        return {
-          minutes: timed ? festivalStartMinutes(set.startTime) : Number.MAX_SAFE_INTEGER,
+/** The sets with their schedule rows, in festival time (06:00 day start), TBA last. All text in a row is escaped. */
+export function scheduleRows(festival: any, sets: any[]) {
+  return sets
+    .map((set) => {
+      const timed = CLOCK_TIME_RE.test(String(set.startTime || ''));
+      return {
+        set,
+        minutes: timed ? festivalStartMinutes(set.startTime) : Number.MAX_SAFE_INTEGER,
+        row: {
           dateTime: timed ? String(set.startTime) : '',
           timeText: escapeHtml(shareTimeText(set.startTime, set.endTime)),
           artist: escapeHtml(setArtistName(set, festival.b2bSeparator || undefined)),
-          // '' when the set has no resolvable stage, so renderDay omits the stage line instead of repeating 'TBD'.
+          // '' when the set has no resolvable stage, so the row omits the stage line instead of repeating 'Stage TBA'.
           stage: (festival.stages || []).some((st: any) => st.id === set.stageId) ? escapeHtml(getStageNameById(festival.stages, set.stageId)) : '',
           stageColor: sanitizeColor(getStageColorById(festival.stages, set.stageId)),
-        };
-      })
-      .sort((a: any, b: any) => a.minutes - b.minutes)
-      .map(({ minutes: _minutes, ...row }: any) => row);
+        },
+      };
+    })
+    .sort((a, b) => a.minutes - b.minutes);
+}
+
+/** One entry per day in record order. All text is escaped. */
+export function buildFestivalPageDays(festival: any) {
+  return (festival.days || []).map((day: any, dayIndex: number) => {
     const label = checkedDayLabel(day);
     return {
       label: escapeHtml(label || `Day ${dayIndex + 1}`),
       date: escapeHtml(dayHeadingDate(day?.date, label)),
-      sets,
+      sets: scheduleRows(festival, day?.sets || []).map(({ row }) => row),
     };
   });
 }
@@ -147,84 +163,24 @@ export function festivalTimeZoneLine(festival: any): string {
   }
 }
 
-// Shared with the invite pages, which strangers reach the same way.
-export const LEGAL_NAV_CSS = `    .fp-legal { margin-top: 0.5rem; display: flex; flex-wrap: wrap; column-gap: 1rem; }
-    .fp-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ds-text); font-weight: 600; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 0.25em; }`;
+// What only this page has. The parts it shares with the picks page and the invite come from lib/helpers/public-page.ts.
+const PAGE_STYLE = `body { --half: 30rem; }
+.fp-jump { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.fp-day { scroll-margin-top: 16px; }
+.fp-soon { margin-top: 24px; }
+.fp-soon p, .fp-note, .fp-empty { margin: 8px 0 0; color: var(--ds-text-secondary); }
+.fp-note, .fp-empty { font-size: 0.875rem; }
+.fp-acts { list-style: none; margin: 4px 0 0; padding: 0; }
+.fp-acts li { padding: 10px 0; border-bottom: 1px solid var(--ds-border); overflow-wrap: anywhere; break-inside: avoid; }
+.fp-acts li:last-child { border-bottom: 0; }
+.fp-acts-many { column-width: 14rem; column-gap: 24px; }
+.fp-cancelled li { color: var(--ds-text-secondary); text-decoration: line-through; }
+@media (min-width: 700px) {
+  .fp-days { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; }
+  .fp-wide, .fp-day:only-child { grid-column: 1 / -1; }
+}`;
 
-// Page-specific rules only: colours, fonts and the CTA come from lib/design-css.ts, the lockup from lib/brand-html.ts.
-// @media print: paper is white, so it drops the theme colours and prints the lineup open where the browser supports it.
-// The last @media (min-width: 900px): the lineup is open by default and phones can collapse it with "Full lineup"; wide
-// screens drop the toggle and keep it open where the browser supports this; other browsers keep the toggle.
-const PAGE_STYLE = `
-    h1, h2, p, ul { margin: 0; }
-    ul { padding: 0; }
-    body { min-height: 100vh; }
-    .fp-container { max-width: 75rem; margin: 0 auto; padding: 1.25rem 1rem 2rem; }
-    .fp-header { max-width: 40rem; padding: 1rem 0 1.5rem; }
-    .fp-header .ds-lockup, .fp-error .ds-lockup { margin-bottom: 1.5rem; }
-    h1 { font-size: clamp(2rem, 7vw, 3rem); line-height: 1.05; overflow-wrap: anywhere; }
-    .fp-line { font-size: 1rem; color: var(--ds-text-secondary); margin-top: 0.5rem; }
-    .fp-header .ds-cta { margin-top: 1.25rem; }
-    .fp-hint { font-size: 0.875rem; color: var(--ds-text-secondary); margin-top: 0.5rem; }
-    .fp-ended { font-size: 1rem; font-weight: 600; color: var(--ds-text); margin: 1rem 0; }
-    .fp-section { margin-bottom: 1.5rem; }
-    h2 { font-size: 1.125rem; line-height: 1.3; margin-bottom: 0.75rem; }
-    .fp-date { font-weight: 500; color: var(--ds-text-secondary); font-size: 0.875rem; margin-left: 0.5rem; }
-    .fp-jump { display: flex; flex-wrap: wrap; column-gap: 1rem; margin-bottom: 0.5rem; }
-    .fp-day { scroll-margin-top: 1rem; }
-    .fp-stages { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-    .fp-stages li { display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; min-width: 0; overflow-wrap: anywhere; padding: 0.375rem 0.75rem; border: 1px solid var(--ds-border); border-radius: 999px; background: var(--ds-card); font-size: 0.875rem; }
-    .fp-dot { width: 0.625rem; height: 0.625rem; border-radius: 50%; flex: none; }
-    .fp-full > summary { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; padding: 0 1rem; margin-bottom: 1rem; border: 1px solid var(--ds-border); border-radius: 0.75rem; background: var(--ds-card); font-weight: 600; cursor: pointer; list-style: none; }
-    .fp-full > summary::-webkit-details-marker { display: none; }
-    .fp-full > summary::after { content: "+"; content: "+" / ""; }
-    .fp-full[open] > summary::after { content: "\\2212"; content: "\\2212" / ""; }
-    .fp-days { display: grid; gap: 1rem; }
-    .fp-day { margin: 0; padding: 1rem; border: 1px solid var(--ds-border); border-radius: 0.75rem; background: var(--ds-card); }
-    .fp-sets { list-style: none; }
-    /* The act drops under its time when large text leaves no room beside it. */
-    .fp-set { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.625rem 0; border-top: 1px solid var(--ds-border); }
-    .fp-set-time { min-width: 6.5rem; }
-    .fp-set-time + div { flex: 1 1 6rem; min-width: 0; overflow-wrap: anywhere; }
-    .fp-set:first-child { border-top: 0; }
-    .fp-set-time { font-size: 0.8125rem; color: var(--ds-text-secondary); font-weight: 500; padding-top: 0.125rem; }
-    .fp-set-artist { font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
-    .fp-set-stage { display: flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; color: var(--ds-text-secondary); }
-    .fp-empty { color: var(--ds-text-secondary); font-size: 0.875rem; }
-    .fp-note { color: var(--ds-text-secondary); font-size: 0.875rem; margin: 0.5rem 0 0.25rem; }
-    .fp-acts { list-style: none; font-size: 1rem; font-weight: 600; }
-    .fp-acts li { overflow-wrap: anywhere; padding-block: 0.125rem; break-inside: avoid; }
-    .fp-acts-many { column-width: 14rem; column-gap: 1.5rem; }
-    .fp-cancelled li { color: var(--ds-text-secondary); font-weight: 400; text-decoration: line-through; }
-    .fp-footer { max-width: 40rem; font-size: 0.8125rem; color: var(--ds-text-secondary); padding-block: 1.5rem; border-top: 1px solid var(--ds-border); }
-${LEGAL_NAV_CSS}
-    .fp-error { padding-block: 3rem; max-width: 40rem; }
-    .fp-error main { padding-bottom: 3rem; }
-    .fp-error p { font-size: 0.875rem; color: var(--ds-text-secondary); margin: 0.75rem 0 1.5rem; }
-    .fp-error p .fp-link { display: inline; padding: 0.75rem 0; margin: -0.75rem 0; }
-    /* A computer has no app to open, so the link would do nothing there. */
-    @media (hover: hover) and (pointer: fine) {
-      .fp-app { display: none; }
-    }
-    @media (min-width: 900px) {
-      .fp-container { padding: 2rem 2rem 3rem; }
-      .fp-days { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); align-items: start; }
-      .fp-days .fp-section { margin-bottom: 0; }
-      .fp-days .fp-wide { grid-column: 1 / -1; }
-    }
-    @media print {
-      :root, :root[data-theme] { --ds-bg: #fff; --ds-card: #fff; --ds-text: #000; --ds-text-secondary: #222; --ds-text-muted: #333; --ds-accent: #000; --ds-accent-ink: #fff; --ds-border: #999; }
-      @supports selector(::details-content) {
-        .fp-full > summary { display: none; }
-        .fp-full::details-content { content-visibility: visible; display: block; }
-      }
-    }
-    @media (min-width: 900px) {
-      @supports selector(::details-content) {
-        .fp-full > summary { display: none; }
-        .fp-full::details-content { content-visibility: visible; display: block; }
-      }
-    }`;
+const PAGE_CSS = [designCss, ctaOutlineCss, ctaQuietCss, linksCss, brandCss, headRowCss, pageFrameCss, clothCss, scheduleCss, PAGE_STYLE].join('\n');
 
 // A long list reads in columns, so a festival with a hundred announced acts is not one tall strip.
 const MANY_ACTS = 12;
@@ -241,17 +197,11 @@ function renderDay(day: ReturnType<typeof buildFestivalPageDays>[number], acts: 
   const actsHtml = acts.length > 0 ? `<p class="fp-note">${archived ? 'Stages and times were not recorded.' : 'Stages and times to come.'}</p>\n      ${renderActs(acts)}` : '';
   if (day.sets.length === 0) {
     const empty = `<p class="fp-empty">${archived ? 'No set times were recorded.' : 'Set times to come.'}</p>`;
-    return `<section id="day-${index + 1}" class="fp-section fp-day${acts.length > MANY_ACTS ? ' fp-wide' : ''}">${heading}${actsHtml || empty}</section>`;
+    return `<section id="day-${index + 1}" class="fp-day${acts.length > MANY_ACTS ? ' fp-wide' : ''}">${heading}${actsHtml || empty}</section>`;
   }
-  const rows = day.sets
-    .map(
-      (set: any) =>
-        `<li class="fp-set"><time class="fp-set-time"${set.dateTime ? ` datetime="${set.dateTime}"` : ''}>${set.timeText}</time><div><div class="fp-set-artist">${set.artist}</div>${set.stage ? `<div class="fp-set-stage"><span class="fp-dot" style="background: ${set.stageColor}" aria-hidden="true"></span>${set.stage}</div>` : ''}</div></li>`,
-    )
-    .join('\n        ');
-  return `<section id="day-${index + 1}" class="fp-section fp-day">${heading}
+  return `<section id="day-${index + 1}" class="fp-day">${heading}
       <ul class="fp-sets">
-        ${rows}
+        ${day.sets.map((set: any) => scheduleRowHtml(set)).join('\n        ')}
       </ul>${actsHtml ? `\n      ${actsHtml}` : ''}
     </section>`;
 }
@@ -331,59 +281,63 @@ export function renderFestivalPage({
   // Keeps a share tag so the follow sign-up credits the share; untagged visitors count as festival-page-follow.
   const followUrl = `/?festival=${encodeURIComponent(festival.id)}&ref=${festivalPageRef(ref, 'festival-page-follow')}`;
   const hasSets = (festival.days || []).some((day: any) => (day?.sets || []).length > 0);
-  const stageCount = ((festival.stages || []) as any[]).length;
-  const setCount = (festival.days || []).reduce((n: number, day: any) => n + (day?.sets || []).length, 0);
-  const ogAlt = [name, dateRange, setCount > 0 && plural(setCount, 'set'), stageCount > 0 && plural(stageCount, 'stage')]
-    .filter(Boolean)
-    .join(', ');
+  const ogAlt = [name, dateRange, location].filter(Boolean).join(', ');
   const archived = festivalEnded(festival, now);
   const description = archived
     ? `The lineup for ${name}${dateRange ? ` · ${dateRange}` : ''}${location ? ` · ${location}` : ''}, kept as a record.`
     : `${hasSets ? 'Lineup and set times' : 'Lineup'} for ${name}${dateRange ? ` · ${dateRange}` : ''}${location ? ` · ${location}` : ''}. Plan your days with Festie.`;
   const pageTitle = archived ? `${name} lineup` : `${name} lineup and set times`;
   const placeLine = [dateRange, location].filter(Boolean).join(' · ');
+  const dates = festivalDates(festival);
+  const countdown = inviteCountdown(dates[0] ?? null, dates.at(-1) ?? null, new Date(now), festival.timeZone || null);
+  const hasTimes = (festival.days || []).some((day: any) => (day?.sets || []).some((set: any) => CLOCK_TIME_RE.test(String(set.startTime || ''))));
+  // Without one time in the lineup, nobody needs to know the time zone.
+  const zoneLine = hasTimes ? festivalTimeZoneLine(festival) : '';
+  // Without a time zone the countdown and `festivalEnded` can end the last night at different hours: `festivalEnded` decides.
+  const fact = archived
+    ? 'This festival has ended. The lineup stays here as a record.'
+    : [countdown && countdown !== 'Ended' && (zoneLine ? `${countdown}.` : countdown), zoneLine].filter(Boolean).join(' ');
   const days = buildFestivalPageDays(festival);
-  const stages = (festival.stages || []) as any[];
-  const stagesHtml = stages.length
-    ? `<section class="fp-section">
-      <h2>Stages</h2>
-      <ul class="fp-stages">
-        ${stages.map((stage) => `<li><span class="fp-dot" style="background: ${sanitizeColor(stage?.color)}" aria-hidden="true"></span><span>${escapeHtml(stage?.name || 'Stage TBA')}</span></li>`).join('\n        ')}
-      </ul>
-    </section>`
-    : '';
   const lineup = buildFestivalPageLineup(festival);
   const announcedHtml = lineup.undated.length
-    ? `<section class="fp-section fp-day${lineup.undated.length > MANY_ACTS ? ' fp-wide' : ''}">
+    ? `<section class="fp-day${lineup.undated.length > MANY_ACTS ? ' fp-wide' : ''}">
       <h2>Announced lineup</h2>
       <p class="fp-note">${archived ? 'Days and times were not recorded.' : 'Days and times to come.'}</p>
       ${renderActs(lineup.undated)}
     </section>`
     : '';
   const cancelledHtml = lineup.cancelled.length
-    ? `<section class="fp-section fp-day">
+    ? `<section class="fp-day">
       <h2>Cancelled</h2>
       ${renderActs(lineup.cancelled, 'fp-acts fp-cancelled')}
     </section>`
     : '';
-  const dayCards = [...days.map((day: any, index: number) => renderDay(day, lineup.perDay[index] ?? [], archived, index)), announcedHtml, cancelledHtml].filter(Boolean);
+  // Dates alone are no lineup: a list of days that each say "Set times to come." would hide that.
+  const isOut = hasSets || Boolean(announcedHtml || cancelledHtml) || lineup.perDay.some((acts) => acts.length > 0);
+  const alertsHint = `<p class="ds-hint">Alerts need a free account. Planning doesn't.</p>`;
+  const button = (label: string, href: string, second = false) => `<a class="ds-cta${second ? ' ds-cta-outline' : ''}" href="${escapeHtml(href)}">${label}</a>`;
+  const actions = archived
+    ? `<div class="ds-acts">${button('Open Festie', appUrl)}</div>`
+    : isOut
+      ? `<div class="ds-acts">${button('Plan your days', appUrl)}${button('Get alerts', followUrl, true)}</div>\n    ${alertsHint}`
+      : `<div class="ds-acts">${button('Get alerts', followUrl)}${button('Open Festie', appUrl, true)}</div>\n    ${alertsHint}`;
   // A long lineup is one tall page, so two or more days get links that jump to each day.
   const jumpHtml =
     days.length > 1
-      ? `<nav class="fp-jump" aria-label="Jump to a day">${days.map((day: any, index: number) => `<a class="fp-link" href="#day-${index + 1}">${day.label}</a>`).join('')}</nav>\n    `
+      ? `<nav class="fp-jump" aria-label="Jump to a day">${days.map((day: any, index: number) => `<a class="ds-cta ds-cta-quiet" href="#day-${index + 1}">${day.label}</a>`).join('')}</nav>\n    `
       : '';
-  // Always open: the lineup is the page's content, and closed details hide it from phones and crawlers.
-  const daysHtml = dayCards.length
-    ? `<details class="fp-full" id="lineup" open><summary>Full lineup</summary><div class="fp-days">
-    ${dayCards.join('\n    ')}
-    </div></details>`
-    : `<section class="fp-section"><p class="fp-empty">${archived ? 'No lineup was recorded for this festival.' : "The lineup isn't out yet."}</p></section>`;
+  const sections = [...days.map((day: any, index: number) => renderDay(day, lineup.perDay[index] ?? [], archived, index)), announcedHtml, cancelledHtml].filter(Boolean);
+  const lineupHtml = isOut
+    ? `${jumpHtml}<div class="fp-days" id="lineup">
+    ${sections.join('\n    ')}
+    </div>`
+    : `<section class="fp-soon">${archived ? '<h2>No lineup was recorded for this festival.</h2>' : "<h2>The lineup isn't out yet.</h2><p>Get alerts and we tell you when it is.</p>"}</section>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
 ${pageHead({
     title: escapeHtml(pageTitle),
-    css: `${designCss}\n${brandCss}\n${PAGE_STYLE}`,
+    css: PAGE_CSS,
     extra: `<meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="noindex">
   <meta property="og:site_name" content="Festie">
@@ -402,60 +356,33 @@ ${pageHead({
   <script type="application/ld+json">${buildEventJsonLd(festival, { shareUrl: pageUrl, ogUrl, description })}</script>`,
   })}
 <body>
-  <div class="fp-container">
-    <header class="fp-header">
-      ${brandLinkHtml('name', '/')}
-      <h1>${escapeHtml(name)}</h1>
-${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
-  archived
-    ? `      <p class="fp-ended">This festival has ended. The lineup stays here as a record.</p>
-      <a class="ds-cta" href="${escapeHtml(appUrl)}">See it in Festie</a>
-      <p class="fp-hint fp-app"><a class="fp-link" href="${escapeHtml(openInAppUrl)}">Open in app</a></p>
-`
-    : `      <a class="ds-cta" href="${escapeHtml(appUrl)}">Plan your days in Festie</a>
-      <p class="fp-hint">Pick sets, see clashes and plan with your crew. You can start without an account.</p>
-      <p class="fp-hint"><a class="fp-link" href="${escapeHtml(followUrl)}">Get alerts (free account)</a></p>
-      <p class="fp-hint fp-app"><a class="fp-link" href="${escapeHtml(openInAppUrl)}">Open in app</a></p>
-`}      <p class="fp-hint">${escapeHtml(festivalTimeZoneLine(festival))}</p>
-    </header>
-    <main>
-    ${stagesHtml}
-    ${jumpHtml}${daysHtml}
-    </main>
-    <footer class="fp-footer">${escapeHtml(`Unofficial guide. Festie is a planning app. It isn't run by or connected to ${name}.${archived ? '' : ' Times can change, so check the official schedule too.'}`)}${LEGAL_NAV_HTML}</footer>
-  </div>${warm.length ? `\n  <script defer src="/page-warm.js" data-warm="${escapeHtml(warm.join(' '))}"></script>` : ''}
-</body>
-</html>`;
-}
-
-// Shared by the festival page and its 404 and 500 pages, which strangers reach from a shared link.
-export const LEGAL_NAV_HTML = `<nav class="fp-legal" aria-label="Legal and help"><a class="fp-link" href="/privacy.html">Privacy</a><a class="fp-link" href="/terms.html">Terms</a><a class="fp-link" href="/support.html">Support</a></nav>`;
-
-/** `messageHtml` is an HTML-safe fragment: callers escape any text in it. */
-function renderFestivalMessagePage(title: string, messageHtml: string, linkHref: string, linkLabel: string, deadLink = false) {
-  return `<!DOCTYPE html>
-<html lang="en">
-${pageHead({ title: escapeHtml(title), css: `${designCss}\n${brandCss}\n${PAGE_STYLE}${deadLink ? `\n${pictureStartCss}\n.fp-error .ds-picture { margin-block: 1rem; }` : ''}`, extra: '<meta name="robots" content="noindex">' })}
-<body>
-  <div class="fp-container fp-error">
-    <main>
-      ${brandLinkHtml('name', '/')}${deadLink ? `\n      ${pictureHtml('notFound')}` : ''}
-      <h1>${escapeHtml(title)}</h1>
-      <p>${messageHtml}</p>
-      <a class="ds-cta" href="${escapeHtml(linkHref)}">${escapeHtml(linkLabel)}</a>
-    </main>
-    <footer class="fp-footer">${LEGAL_NAV_HTML}</footer>
-  </div>
+  ${headRowHtml(openInAppUrl)}
+  <main>
+    ${headerCloth({ title: escapeHtml(name), under: [escapeHtml(placeLine)], colour: posterBand(name).colour })}
+    ${fact && `<p class="ds-fact">${escapeHtml(fact)}</p>\n    `}${actions}
+    ${lineupHtml}
+  </main>
+  <footer><p class="ds-hint">${escapeHtml(`Unofficial guide. Festie is a planning app. It isn't run by or connected to ${name}.${archived ? '' : ' Times can change, so check the official schedule too.'}`)}</p>${LEGAL_LINKS_HTML}</footer>${warm.length ? `\n  <script defer src="/page-warm.js" data-warm="${escapeHtml(warm.join(' '))}"></script>` : ''}
 </body>
 </html>`;
 }
 
 /** The one 404 page for drafts, deleted festivals and unknown slugs, so a 404 reveals nothing. */
 export function renderFestivalNotFoundPage(_origin: string) {
-  return renderFestivalMessagePage('Festival not found', escapeHtml("We couldn't find this festival. It may not be published yet, or the link may be wrong."), '/', 'Open Festie', true);
+  return messagePage({
+    title: 'Festival not found',
+    line: 'It may not be out yet, or the link may be wrong.',
+    button: { label: 'Open Festie', href: '/' },
+    picture: 'notFound',
+  });
 }
 
 /** The 500 page: the link may be fine, so it says to try again and offers a retry link to the same page. */
 export function renderFestivalErrorPage(slug: string) {
-  return renderFestivalMessagePage("We couldn't load this festival", 'Try again in a moment. If it keeps happening, email <a class="fp-link" href="mailto:support@festie.us">support@festie.us</a>.', `/f/${encodeURIComponent(slug)}`, 'Try again');
+  return messagePage({
+    title: "We couldn't load this festival",
+    line: 'Try again in a moment.',
+    button: { label: 'Try again', href: `/f/${encodeURIComponent(slug)}` },
+    help: 'If it keeps happening, email support@festie.us.',
+  });
 }

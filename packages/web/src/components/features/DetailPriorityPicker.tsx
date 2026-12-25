@@ -1,11 +1,12 @@
 import { useId } from 'react';
+import { CircleAlert } from 'lucide-react';
 import { useFestivalReadOnly, usePickSync } from '@festie/shared/hooks';
 import { Priority } from '@festie/shared/types';
 import { PRIORITY_SYMBOLS, SET_SHEET_COPY } from '@festie/shared/constants';
 import { popPick } from '../../lib/flip';
 import { cn } from '../../lib/utils';
 import PriorityIcon from '../ui/PriorityIcon';
-import { PendingClock } from './SetPickControl';
+import { PendingClock, PICK_LOOK } from './SetPickControl';
 
 interface Props {
   setId: string;
@@ -23,18 +24,8 @@ const priorityOptions: Array<{ value: Priority; label: string; short: string }> 
   { value: 'maybe', label: PRIORITY_SYMBOLS.maybe.label, short: PRIORITY_SYMBOLS.maybe.short },
 ];
 
-// Selected state mirrors SetPickControl so the same concept reads identically in both places.
-// Filled coral is reserved for SOS: a must pick is a coral outline with a filled coral glyph.
-const activeStyles: Record<Priority, string> = {
-  must: 'border-priority-must text-text-primary shadow-[0_0_0_1px_var(--color-coral-a3)]',
-  'want-to-see':
-    'border-priority-want bg-priority-want text-[var(--text-on-light-accent)] shadow-[var(--shadow-glow-aqua),0_0_0_1px_var(--color-aqua-a3)]',
-  maybe:
-    'border-priority-maybe bg-priority-maybe text-[var(--text-on-light-accent)] shadow-[var(--shadow-glow-amber),0_0_0_1px_var(--color-amber-a3)]',
-};
-
 const baseButtonClass =
-  'relative flex-1 min-w-fit py-3 min-h-[44px] rounded-DEFAULT text-center bg-bg-card border-2 border-border cursor-pointer transition-[background-color,border-color,scale,box-shadow,color] duration-(--duration-med) ease-(--ease-standard) text-text-primary touch-manipulation appearance-none overflow-hidden press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
+  'relative flex flex-1 min-w-fit items-center justify-center gap-2 px-2 min-h-[52px] rounded-full border text-sm font-semibold text-text-primary cursor-pointer transition-[background-color,border-color,scale] duration-(--duration-med) ease-(--ease-out) touch-manipulation press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
 
 export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPriorityClick }: Props) {
   const { sync, retry } = usePickSync(setId);
@@ -49,7 +40,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
     return (
       <div data-testid="pick-controls" className="flex items-center gap-2 text-text-primary">
         <span className="sr-only">Your pick:</span>
-        <PriorityIcon priority={chosen.value} className={cn('w-5 h-5', chosen.value === 'must' && 'text-priority-must')} filled />
+        <PriorityIcon priority={chosen.value} className={cn('size-4', PICK_LOOK[chosen.value].sign)} filled />
         <span>{chosen.label}</span>
       </div>
     );
@@ -59,16 +50,16 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
     <span id={titleId} className="sr-only">
       Your pick
     </span>
-    <div role="group" aria-labelledby={titleId} className="flex flex-wrap gap-4">
+    <div role="group" aria-labelledby={titleId} className="flex flex-wrap gap-2">
       {priorityOptions.map(({ value: p, label, short }) => {
         const active = myPick === p;
         const isThisBusy = priorityBusy === p;
-        // The active chip stays enabled-looking (aria-disabled) so its fill survives a busy save.
+        // The active chip stays enabled-looking (aria-disabled) so its colour survives a busy save.
         const locked = priorityBusy !== null;
         return (
           <button
             key={label}
-            className={cn(baseButtonClass, active ? activeStyles[p] : 'hover:border-text-muted hover:bg-bg-card-hover')}
+            className={cn(baseButtonClass, active ? PICK_LOOK[p].line : 'border-border-edge hover:bg-[var(--color-overlay-3)]')}
             type="button"
             aria-pressed={active ? 'true' : 'false'}
             aria-label={label + (active && pending ? pendingSuffix : '')}
@@ -83,14 +74,9 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
               await onPriorityClick(active ? null : p);
             }}
           >
-            {/* Fill the glyph when active, as SetCard's active priority buttons do. */}
-            <PriorityIcon
-              priority={p}
-              className={cn('w-5 h-5 mx-auto', active && p === 'must' && 'text-priority-must')}
-              filled={active}
-            />
-            <div className="text-[length:var(--font-size-12)] font-bold mt-1 uppercase tracking-[0.5px]">{short}</div>
-            {active && pending && <PendingClock state={pending} className="top-1.5 right-1.5" />}
+            <PriorityIcon priority={p} className={cn('size-4 shrink-0', active ? PICK_LOOK[p].sign : 'text-text-secondary')} filled={active} />
+            {short}
+            {active && pending && <PendingClock state={pending} className="top-1.5 right-3" />}
           </button>
         );
       })}
@@ -107,6 +93,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
     )}
     {sync?.state === 'failed' && (
       <div role="status" className="mt-2 text-xs text-text-danger">
+        <CircleAlert className="inline size-4 mr-1 align-middle" aria-hidden="true" />
         {SET_SHEET_COPY.status.pickNotSaved}{' '}
         <button
           type="button"

@@ -27,7 +27,7 @@ describe('Radio', () => {
 });
 
 describe('Select and Textarea', () => {
-  it('use the 3:1 field border, 44px height and the outline focus pattern', () => {
+  it('use the 3:1 field border, 48px height and the outline focus pattern', () => {
     render(
       <>
         <Select aria-label="Pick" className="w-auto" defaultValue="">
@@ -38,7 +38,7 @@ describe('Select and Textarea', () => {
     );
     for (const el of [screen.getByRole('combobox', { name: 'Pick' }), screen.getByRole('textbox', { name: 'Notes' })]) {
       expect(el.className).toContain('border-border-input');
-      expect(el.className).toContain('min-h-11');
+      expect(el.className).toContain('min-h-12');
       expect(el.className).toContain('focus-visible:outline-2');
       expect(el.className).not.toContain('focus-visible:ring-2');
     }

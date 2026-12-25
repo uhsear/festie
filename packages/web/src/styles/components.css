@@ -50,16 +50,6 @@
   }
 }
 
-/* Password toggle 44x44 touch target (WCAG 2.5.8) */
-.relative > button[aria-label='Show password'],
-.relative > button[aria-label='Hide password'] {
-  min-width: 44px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 /* Coral danger button AA contrast */
 .bg-accent-coral\/20.text-accent-coral {
   color: var(--color-coral-tint-text);
@@ -101,7 +91,7 @@
   }
 }
 
-/* Auth breathing circle. Fixed on the viewport centre, not the box: the box grows when the form and its footer
+/* Soft circle behind the sign-in forms. It stands still. Fixed on the viewport centre, not the box: the box grows when the form and its footer
    render, and a circle centred on it moved with them (CLS 0.18). */
 .auth-screen::before {
   content: '';
@@ -119,7 +109,6 @@
     transparent 70%
   );
   pointer-events: none;
-  animation: breathe 6s ease-in-out infinite;
 }
 
 /* Scrollbar — single global definition (8px, matching base.css). This block
@@ -149,26 +138,16 @@
   scrollbar-width: thin;
   scrollbar-color: var(--color-overlay-5) transparent;
 }
-/* Input focus glow */
+/* A field in use has an aqua line and no glow. The 2px line comes from lib/styles.ts, or from :focus-visible in base.css. */
 input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--color-accent-aqua);
-  box-shadow:
-    0 0 0 3px var(--color-aqua-a12),
-    0 0 16px var(--color-aqua-a06);
-  transition:
-    border-color var(--duration-med) var(--ease-standard),
-    box-shadow var(--duration-slow) var(--ease-out);
 }
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  box-shadow:
-    0 0 0 3px var(--color-aqua-a15),
-    0 0 20px var(--color-aqua-a08);
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
+/* Safari gives a date or time field in use no :focus-visible, so it takes the 2px line here. :where lets the red line of a mistake win. */
+input:where([type='date'], [type='time'], [type='datetime-local']):focus {
+  outline: 2px solid var(--color-accent-aqua);
+  outline-offset: -1px;
 }
 
 /* Reduced motion */
@@ -236,11 +215,11 @@ a:focus-visible,
     gap: 6px;
     min-height: 44px;
     padding: 0 12px;
-    border: 1px solid var(--color-border-light);
+    border: 1px solid transparent;
     border-radius: 9999px;
-    background: var(--color-overlay-3);
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-12);
+    background: var(--color-overlay-5);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-14);
     font-weight: 600;
   }
 }
@@ -253,6 +232,7 @@ a:focus-visible,
   }
   [aria-pressed='true']:not(.day-tab-underline),
   [aria-selected='true']:not(.day-tab-underline),
+  [role='radio'][aria-checked='true'],
   [aria-current='page']:not(.day-tab-underline) {
     /* Without this the browser paints a Canvas plate behind the label, and HighlightText on that plate is invisible. */
     forced-color-adjust: none;
@@ -263,6 +243,7 @@ a:focus-visible,
   /* forced-color-adjust is inherited, so a child with its own colour (a badge, an icon) would keep it on the Highlight plate. */
   [aria-pressed='true']:not(.day-tab-underline) *,
   [aria-selected='true']:not(.day-tab-underline) *,
+  [role='radio'][aria-checked='true'] *,
   [aria-current='page']:not(.day-tab-underline) * {
     color: inherit;
     background-color: transparent;
@@ -271,6 +252,7 @@ a:focus-visible,
   /* An empty child is a dot, not a label, so it keeps a fill that contrasts with the plate. */
   [aria-pressed='true']:not(.day-tab-underline) *:empty,
   [aria-selected='true']:not(.day-tab-underline) *:empty,
+  [role='radio'][aria-checked='true'] *:empty,
   [aria-current='page']:not(.day-tab-underline) *:empty {
     background-color: currentColor;
   }
@@ -342,16 +324,6 @@ select::placeholder {
   opacity: 1;
   color: var(--color-text-placeholder) !important;
 }
-input::-webkit-input-placeholder,
-textarea::-webkit-input-placeholder {
-  opacity: 1;
-  color: var(--color-text-placeholder) !important;
-}
-input::-moz-placeholder,
-textarea::-moz-placeholder {
-  opacity: 1;
-  color: var(--color-text-placeholder) !important;
-}
 
 /* Admin panel */
 .admin-desktop-sidebar {
@@ -383,7 +355,6 @@ button[aria-label='Back to app'] {
   align-items: center;
   justify-content: center;
 }
-.admin-desktop-sidebar + main button[class*='px-6'][class*='py-2'],
 .admin-desktop-sidebar ~ main button[class*='px-6'][class*='py-2'] {
   min-block-size: 44px;
 }
@@ -741,22 +712,16 @@ button[aria-label='Back to app'] {
   border-color: var(--zone-color, var(--color-text-primary));
 }
 
-/* Small pulsing "live" dot used in the sharing-indicator banner. */
+/* Small "live" dot used in the sharing-indicator banner. It stands still: only marks on the map move. */
 .festie-live-dot {
   display: inline-block;
   inline-size: 10px;
   block-size: 10px;
   border-radius: 50%;
   background: var(--color-accent-aqua);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent-aqua) 60%, transparent);
-  animation: festie-live-pulse 1.8s ease-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .festie-live-dot {
-    animation: none;
-  }
 }
 
+/* The ring of a live peer and of an SOS, on the map only. */
 @keyframes festie-live-pulse {
   0% {
     opacity: 0.9;
@@ -820,7 +785,7 @@ button[aria-label='Back to app'] {
     z-index: -1;
     pointer-events: none;
     scroll-snap-align: none !important;
-    transition: transform var(--duration-med) var(--ease-out);
+    transition: transform var(--duration-slow) var(--ease-out);
   }
   [data-glide-ready] > [data-glide-on] {
     border-color: transparent;

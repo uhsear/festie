@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigation } from 'expo-router';
+import { LEAVE_COPY, type UnsavedWork } from '@festie/shared/constants/leaveCopy';
 import ConfirmDialog from './ConfirmDialog';
 
 interface LeaveGuardNavigation {
@@ -12,9 +13,9 @@ interface LeaveGuardNavigation {
 
 /**
  * Holds the header back, the iOS swipe and Android hardware back while `dirty` is true and asks first.
- * Render the returned `leaveDialog` once in the screen.
+ * Render the returned `leaveDialog` once in the screen. Pass `work` so the question names what would be lost.
  */
-export function useUnsavedGuard(dirty: boolean) {
+export function useUnsavedGuard(dirty: boolean, work?: UnsavedWork) {
   // beforeRemove is a documented React Navigation event that expo-router's useNavigation types leave out.
   const navigation = useNavigation() as unknown as LeaveGuardNavigation;
   const dirtyRef = useRef(dirty);
@@ -36,9 +37,11 @@ export function useUnsavedGuard(dirty: boolean) {
   const leaveDialog = (
     <ConfirmDialog
       visible={asking}
-      title="Discard changes?"
-      message="You have edits that are not saved. Leaving now discards them."
-      confirmLabel="Discard"
+      title={LEAVE_COPY.title}
+      message={LEAVE_COPY.body(work)}
+      cancelLabel={LEAVE_COPY.stay}
+      confirmLabel={LEAVE_COPY.discard}
+      destructive
       onCancel={() => setAsking(false)}
       onConfirm={() => {
         setAsking(false);

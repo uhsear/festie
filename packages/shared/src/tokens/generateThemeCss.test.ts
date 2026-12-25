@@ -225,6 +225,17 @@ describe('generateThemeCss — Daylight override block', () => {
     expect(at).toBeGreaterThan(css.indexOf('@theme {'));
     expect(css.slice(at)).toContain(`--color-bg-primary: ${colorsDaylight.bg.primary};`);
   });
+
+  it('holds every colour that differs from the dark theme, and none that is the same', () => {
+    const dark = new Map(themeDeclarations());
+    const css = generateThemeCss();
+    const block = css.slice(css.indexOf(":root[data-theme='daylight'] {"));
+    const same = [...day].filter(([name, value]) => dark.get(name) === value);
+    expect(same.length).toBeGreaterThan(0);
+    for (const [name, value] of day) {
+      expect(block.includes(`\n  ${name}: ${value};`), name).toBe(dark.get(name) !== value);
+    }
+  });
 });
 
 describe('committed theme.generated.css is in sync with the tokens', () => {

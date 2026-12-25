@@ -7,70 +7,69 @@ import {
   Platform,
   Pressable,
   Text,
+  useWindowDimensions,
   View,
   type HostInstance,
   type ScrollViewInstance,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useUIStore } from '@festie/shared/stores';
 import { AUTH_COPY, GUEST_LEGAL_COPY } from '@festie/shared/constants';
 import AppPressable from './AppPressable';
+import Button from './Button';
+import Checkbox from './Checkbox';
+import DisplayWords from './DisplayWords';
+import Sign from './Sign';
+import { FieldError } from './TextField';
 import { openPage } from './GuestLegalFooter';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 
+// Box of 24 and the gap of a Checkbox.
+const WORDS_LEFT = 36;
+// Line height of the terms sentence at 100 % text.
+const TERMS_LINE = 21;
+
 const useStyles = makeStyles((t) => ({
-  label: { ...typeStyle('label', 600), color: t.colors.text.primary, marginBottom: t.spacing[1] },
-  fieldError: { ...typeStyle('caption'), color: t.colors.text.danger, marginTop: -t.spacing[2], marginBottom: t.spacing[2] },
-  hint: { ...typeStyle('caption'), color: t.colors.text.muted, marginTop: -t.spacing[1], marginBottom: t.spacing[3] },
+  label: { ...typeStyle('label', 600, { brandFace: true }), color: t.colors.text.primary, marginBottom: t.spacing[2] },
+  hint: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary, marginBottom: t.spacing[3] },
+  // The look of TextField with the arrow of a select.
   dobPressable: {
-    backgroundColor: t.colors.bg.input,
+    minHeight: 48,
+    backgroundColor: t.colors.bg.card,
     borderWidth: 1,
     borderColor: t.colors.border.input,
     borderRadius: t.radii.default,
     paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    marginBottom: t.spacing[3],
+    paddingVertical: 11,
+    marginBottom: t.spacing[2],
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
   },
-  dobPressablePressed: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.ring.aqua },
+  dobPressablePressed: { borderColor: t.colors.accent.aqua },
   dobPressableError: { borderColor: t.colors.text.danger },
   dobText: { ...typeStyle('body'), color: t.colors.text.primary },
   dobPlaceholder: { ...typeStyle('body'), color: t.colors.text.placeholder },
-  tosRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: t.spacing[2], marginTop: t.spacing[1] },
-  tosCheckbox: {
-    minWidth: t.minTarget,
-    minHeight: t.minTarget,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  tosText: { flex: 1, ...typeStyle('label'), color: t.colors.text.secondary },
-  linkTextAccent: { ...typeStyle('label', 600), color: t.colors.accent.aqua },
-  tosError: { marginTop: t.spacing[2] },
+  tosRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, marginTop: t.spacing[1] },
+  // The box stands on the left edge of the fields. Its target reaches under the first letters, which toggle it too.
+  tosCheckbox: { minWidth: t.minTarget, minHeight: t.minTarget },
+  // The padding puts the first line on the middle of the box, as in Checkbox. At large text the box moves down with the line.
+  tosText: { flex: 1, marginLeft: WORDS_LEFT - t.minTarget, paddingTop: (t.minTarget - TERMS_LINE) / 2, ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary },
+  legalLinkText: { ...typeStyle('label', 400), color: t.colors.text.secondary, textDecorationLine: 'underline' as const },
   iosModalOverlay: { flex: 1, backgroundColor: t.colors.scrim, justifyContent: 'flex-end' as const },
   iosPickerCard: {
-    backgroundColor: t.colors.bg.input,
-    borderTopLeftRadius: t.radii.default,
-    borderTopRightRadius: t.radii.default,
-  },
-  iosPickerHeader: {
-    flexDirection: 'row' as const,
-    justifyContent: 'space-between' as const,
-    alignItems: 'center' as const,
+    backgroundColor: t.colors.bg.card,
+    borderTopLeftRadius: t.radii.lg,
+    borderTopRightRadius: t.radii.lg,
     paddingHorizontal: t.spacing[4],
     paddingTop: t.spacing[4],
-    paddingBottom: t.spacing[2],
   },
-  iosPickerLabel: { ...typeStyle('label', 600), color: t.colors.text.primary },
-  iosPickerDone: { ...typeStyle('label', 600), color: t.colors.accent.aqua },
-  iosPickerDonePending: { color: t.colors.text.muted },
-  legalRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, columnGap: t.spacing[6], paddingLeft: t.spacing[2] },
+  iosPickerLabel: { ...typeStyle('display-sm'), color: t.colors.text.primary },
+  legalRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, columnGap: t.spacing[6], paddingLeft: WORDS_LEFT },
   legalLink: { minHeight: 44, justifyContent: 'center' as const },
-  iosPickerDoneButton: { minHeight: 44, minWidth: 44, alignItems: 'flex-end' as const, justifyContent: 'center' as const },
+  iosPickerDoneButton: { marginTop: t.spacing[3] },
 }));
 
 export type DobTermsHandle = {
@@ -106,6 +105,7 @@ export default function DobTermsFields({
   const styles = useStyles();
   const t = useTokens();
   const reduceMotion = useReduceMotion();
+  const { fontScale } = useWindowDimensions();
   const dobRef = useRef<HostInstance>(null);
   const tosRef = useRef<HostInstance>(null);
   // Content-space y of the DOB and Terms rows, so an error can scroll its control into view.
@@ -171,13 +171,9 @@ export default function DobTermsFields({
         accessibilityHint={dobError ? `${dobError}. Opens a date picker.` : `Opens a date picker. ${AUTH_COPY.dobHint}.`}
       >
         <Text style={dobLabel ? styles.dobText : styles.dobPlaceholder}>{dobLabel ?? AUTH_COPY.dobLabel}</Text>
-        <Ionicons name="calendar-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
+        <Sign name="chevron-down" size={t.iconSize.md} color={t.colors.text.secondary} />
       </Pressable>
-      {dobError ? (
-        <Text style={styles.fieldError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-          {dobError}
-        </Text>
-      ) : null}
+      {dobError ? <FieldError>{dobError}</FieldError> : null}
       <Text style={styles.hint}>{AUTH_COPY.dobHint}</Text>
 
       <View
@@ -186,24 +182,17 @@ export default function DobTermsFields({
           rowY.current.tos = e.nativeEvent.layout.y;
         }}
       >
-        <Pressable
+        <Checkbox
           ref={tosRef}
+          checked={tosAccepted}
+          invalid={!!tosError}
           onPress={onToggleTos}
-          android_ripple={{ color: t.colors.overlay[4], borderless: true }}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: tosAccepted }}
           accessibilityLabel={AUTH_COPY.tosCheckboxLabel}
           accessibilityHint={
             tosError ?? 'Toggles acceptance. The Terms of Service and Privacy Policy links are available separately.'
           }
-          style={styles.tosCheckbox}
-        >
-          <Ionicons
-            name={tosAccepted ? 'checkbox' : 'square-outline'}
-            size={t.iconSize.md}
-            color={tosAccepted ? t.colors.accent.aqua : t.colors.text.secondary}
-          />
-        </Pressable>
+          style={[styles.tosCheckbox, fontScale > 1 && { marginTop: (TERMS_LINE * (fontScale - 1)) / 2 }]}
+        />
         <Text style={styles.tosText} onPress={onToggleTos}>
           {AUTH_COPY.tosAgreePrefix} {AUTH_COPY.tosTerms} {AUTH_COPY.tosAnd} {AUTH_COPY.tosPrivacy}
         </Text>
@@ -215,7 +204,7 @@ export default function DobTermsFields({
           accessibilityRole="link"
           accessibilityLabel={AUTH_COPY.termsLinkLabel}
         >
-          <Text style={styles.linkTextAccent}>{AUTH_COPY.tosTerms}</Text>
+          <Text style={styles.legalLinkText}>{AUTH_COPY.tosTerms}</Text>
         </AppPressable>
         <AppPressable
           style={styles.legalLink}
@@ -223,14 +212,10 @@ export default function DobTermsFields({
           accessibilityRole="link"
           accessibilityLabel={AUTH_COPY.privacyLinkLabel}
         >
-          <Text style={styles.linkTextAccent}>{AUTH_COPY.tosPrivacy}</Text>
+          <Text style={styles.legalLinkText}>{AUTH_COPY.tosPrivacy}</Text>
         </AppPressable>
       </View>
-      {tosError ? (
-        <Text style={[styles.fieldError, styles.tosError]} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-          {tosError}
-        </Text>
-      ) : null}
+      {tosError ? <FieldError>{tosError}</FieldError> : null}
 
       {Platform.OS === 'ios' && (
         <Modal visible={showIosPicker} transparent animationType="slide" onRequestClose={closeIosPicker}>
@@ -243,22 +228,9 @@ export default function DobTermsFields({
               // Prevent overlay tap-through closing when tapping the card itself.
               onPress={(e) => e.stopPropagation()}
             >
-              <View style={styles.iosPickerHeader}>
-                <Text style={styles.iosPickerLabel} accessibilityRole="header">{AUTH_COPY.dobLabel}</Text>
-                {/* Done stays off until the spinner moves: the opening date is a hint, not a choice. */}
-                <AppPressable
-                  style={styles.iosPickerDoneButton}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  onPress={closeIosPicker}
-                  disabled={!dob}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: !dob }}
-                >
-                  <Text style={[styles.iosPickerDone, !dob && styles.iosPickerDonePending]}>
-                    {dob ? AUTH_COPY.done : AUTH_COPY.pickDate}
-                  </Text>
-                </AppPressable>
-              </View>
+              <Text style={styles.iosPickerLabel} accessibilityRole="header">
+                <DisplayWords text={AUTH_COPY.dobLabel} fontSize={t.typeRoles['display-sm'].size} />
+              </Text>
               <DateTimePicker
                 style={{ alignSelf: 'center' }}
                 value={dob ?? pickerStart}
@@ -270,6 +242,14 @@ export default function DobTermsFields({
                 }}
                 themeVariant={pickerTheme}
                 textColor={t.colors.text.primary}
+              />
+              {/* Done stays off until the spinner moves: the opening date is a hint, not a choice. */}
+              <Button
+                label={dob ? AUTH_COPY.done : AUTH_COPY.pickDate}
+                size="lg"
+                style={styles.iosPickerDoneButton}
+                onPress={closeIosPicker}
+                disabled={!dob}
               />
             </Pressable>
           </Pressable>
