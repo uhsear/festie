@@ -15,7 +15,7 @@ interface SectionLabelProps {
   action?: ReactNode;
 }
 
-/** The one label above a group of rows or cards: 14/600 in sentence case, the same as the web SectionLabel. */
+/** The one label above a group of rows or cards: 14/600 in sentence case. */
 export default function SectionLabel({ children, tone = 'secondary', style, action }: SectionLabelProps) {
   const styles = useStyles();
   const words = (

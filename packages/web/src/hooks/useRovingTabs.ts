@@ -9,9 +9,9 @@ import { useLayoutEffect, type RefObject } from 'react';
  * - Selection follows focus (the newly focused tab is `.click()`ed), matching the
  *   common auto-activation tab pattern; each tab's own onClick performs the
  *   selection, so this hook stays decoupled from component state.
- * - Manages `tabIndex` so only the selected tab (`aria-selected="true"`) is in the
- *   Tab order; the rest are reachable via the arrow keys. Re-syncs when selection
- *   changes.
+ * - Manages `tabIndex` so only the selected tab (`aria-selected="true"`), or the
+ *   first one while none is selected, is in the Tab order; the rest are reachable
+ *   via the arrow keys. Re-syncs when selection changes. Disabled items are skipped.
  *
  * Non-invasive: a consumer only needs to attach the ref to the tablist element —
  * no per-tab wiring. Reads the `aria-selected` the consumer already sets.
@@ -23,11 +23,14 @@ export function useRovingTabs(containerRef: RefObject<HTMLElement | null>, verti
     if (!el) return;
 
     const stateAttr = itemRole === 'radio' ? 'aria-checked' : 'aria-selected';
-    const tabs = () => Array.from(el.querySelectorAll<HTMLElement>(`[role="${itemRole}"]`));
+    const tabs = () => Array.from(el.querySelectorAll<HTMLElement>(`[role="${itemRole}"]:not(:disabled)`));
 
     const syncTabIndex = () => {
-      for (const t of tabs()) {
-        const next = t.getAttribute(stateAttr) === 'true' ? '0' : '-1';
+      const list = tabs();
+      // With no answer yet, the first item takes the tab stop. Without one, a keyboard could not reach the group.
+      const stop = list.find((t) => t.getAttribute(stateAttr) === 'true') ?? list[0];
+      for (const t of list) {
+        const next = t === stop ? '0' : '-1';
         // Every write makes the browser redo the tab's style, also when the value stays the same.
         if (t.getAttribute('tabindex') !== next) t.setAttribute('tabindex', next);
       }
@@ -35,7 +38,7 @@ export function useRovingTabs(containerRef: RefObject<HTMLElement | null>, verti
     syncTabIndex();
 
     const observer = new MutationObserver(syncTabIndex);
-    observer.observe(el, { attributes: true, subtree: true, attributeFilter: [stateAttr] });
+    observer.observe(el, { attributes: true, subtree: true, attributeFilter: [stateAttr, 'disabled'] });
 
     const nextKey = vertical ? 'ArrowDown' : 'ArrowRight';
     const prevKey = vertical ? 'ArrowUp' : 'ArrowLeft';
@@ -52,6 +55,8 @@ export function useRovingTabs(containerRef: RefObject<HTMLElement | null>, verti
       if (next === -1) return;
       e.preventDefault();
       const target = list[next];
+      // A click on the item in focus could take its own answer back.
+      if (next === current) return;
       target?.focus();
       target?.click();
     };

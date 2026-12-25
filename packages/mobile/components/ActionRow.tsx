@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { durationEffects, durationSpatial, elevation, spacing } from '@festie/shared/tokens';
@@ -9,6 +9,8 @@ import { useTabBarInset } from '../hooks/useListBottomInset';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { makeStyles, MAX_FONT_SCALE, typeStyle } from '../hooks/useTokens';
 import Button, { type ButtonProps } from './Button';
+import IconButton from './IconButton';
+import Sign from './Sign';
 
 /** One button of a last row. The row sets its kind and width. */
 export interface Act extends Omit<ButtonProps, 'variant' | 'size' | 'style'> {
@@ -31,7 +33,7 @@ function ActButton({ act, ...look }: { act: Act } & Pick<ButtonProps, 'variant' 
   const { width, fontScale } = useWindowDimensions();
   const { short, label, ...button } = act;
   const narrow = width < NARROW_W || fontScale >= MAX_FONT_SCALE;
-  return <Button accessibilityLabel={label} {...button} {...look} label={(narrow && short) || label} />;
+  return <Button size="lg" accessibilityLabel={label} {...button} {...look} label={(narrow && short) || label} />;
 }
 
 interface ActsProps {
@@ -69,7 +71,7 @@ export default function ActionRow({ main, second, quiet, sosRoom, bar, ...words 
     <View style={[styles.row, sosRoom && styles.sosRoom]}>
       <ActButton act={main} variant="primary" style={styles.main} />
       {second ? <ActButton act={second} variant="secondary" style={height < LOW_H ? styles.ownLine : styles.other} /> : null}
-      {quiet ? <ActButton act={quiet} variant="ghost" style={styles.other} /> : null}
+      {quiet ? <ActButton act={quiet} variant="quiet" style={styles.other} /> : null}
     </View>
   );
   return bar ? <Bar at={bar} {...words}>{row}</Bar> : row;
@@ -85,7 +87,7 @@ export function YesNo({ no, yes, danger = false }: { no: Act; yes: Act; danger?:
   const half = [styles.half, { minWidth: HALF_MIN * fontScale }];
   return (
     <View style={styles.row}>
-      <ActButton act={no} variant="ghost" style={half} />
+      <ActButton act={no} variant="quiet" style={half} />
       <ActButton act={yes} variant={danger ? 'danger' : 'primary'} style={half} />
     </View>
   );
@@ -133,8 +135,8 @@ function Bar({ at, note, failed, selected, onClear, children }: Omit<BarProps, '
     : [wide ? styles.wideFloat : styles.float, { bottom: tabBar + (wide ? 0 : spacing[2]) }];
   return (
     <Animated.View
-      entering={reduceMotion ? FadeIn.duration(durationEffects.fast) : SlideInDown.duration(durationSpatial.med)}
-      exiting={reduceMotion ? FadeOut.duration(durationEffects.fast) : SlideOutDown.duration(durationEffects.med)}
+      entering={reduceMotion ? undefined : SlideInDown.duration(durationSpatial.med)}
+      exiting={reduceMotion ? undefined : SlideOutDown.duration(durationEffects.med)}
       onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
       style={[styles.bar, place, wide && styles.wide]}
     >
@@ -143,7 +145,7 @@ function Bar({ at, note, failed, selected, onClear, children }: Omit<BarProps, '
           <Text style={styles.strong} accessibilityLiveRegion="polite">
             {chosen}
           </Text>
-          <Button label="Clear" accessibilityLabel="Clear selection" variant="ghost" size="sm" icon="close" onPress={onClear} />
+          <IconButton label="Clear selection" sign={(size, color) => <Sign name="x" size={size} color={color} />} onPress={onClear} />
         </View>
       ) : null}
       {failed ? (

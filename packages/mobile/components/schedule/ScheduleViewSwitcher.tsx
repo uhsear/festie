@@ -170,7 +170,7 @@ export default function ScheduleViewSwitcher({
     </AppPressable>
     {hasFilterPanel ? (
     <AppPressable
-      style={[styles.toggleButton, timesNotOut && styles.toggleButtonLevel, filtersOpen && styles.toggleButtonActive]}
+      style={[styles.toggleButton, filtersOpen && styles.toggleButtonActive]}
       onPress={() => {
         // An active filter holds the panel open, so there is nothing to toggle: only bring it into view.
         if (filtersActive) {

@@ -83,7 +83,7 @@ function ErrorFallback({ error, onReset, onEscape }: { error: Error; onReset: ()
             ? 'Go back to the schedule to keep using Festie.'
             : `Tap ${RETRY_LABEL} to give it another go.`}
       </Text>
-      <Button label={action} onPress={onPress} style={{ marginTop: t.spacing[5] }} />
+      <Button label={action} onPress={onPress} size="lg" style={{ marginTop: t.spacing[5] }} />
     </ScrollView>
   );
 }

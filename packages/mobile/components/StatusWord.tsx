@@ -3,7 +3,7 @@ import { Text, View, useWindowDimensions } from 'react-native';
 import type { StyleProp, TextStyle } from 'react-native';
 import type { StatusWordKind } from '@festie/shared/utils/facts';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
-import KitSign from './KitSign';
+import Sign from './Sign';
 
 interface StatusWordProps {
   kind: StatusWordKind;
@@ -23,9 +23,9 @@ function StatusSign({ kind }: { kind: StatusWordKind }) {
     case 'draft':
       return <View style={styles.draftRing} />;
     case 'done':
-      return <KitSign name="check" size={t.iconSize.sm} color={t.colors.accent.aqua} />;
+      return <Sign name="check" size={t.iconSize.sm} color={t.colors.accent.aqua} />;
     case 'failed':
-      return <KitSign name="circle-alert" size={t.iconSize.sm} color={t.colors.text.danger} />;
+      return <Sign name="circle-alert" size={t.iconSize.sm} color={t.colors.text.danger} />;
     default:
       return null;
   }

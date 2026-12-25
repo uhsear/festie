@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
-import { surfaceSheet, surfaceSteps, surfaceTitle } from './surface';
+import { surfaceSteps, surfaceTitle } from './surface';
+import { surfaceSheet } from './surfaceSheet';
 import { keepOpenForToast } from '../../lib/toastPress';
 import { cn } from '../../lib/utils';
 import { useBackCloses } from '../../hooks/useBackCloses';
@@ -95,14 +96,14 @@ function SheetBody({
           )}
         >
           {/* Drag handle: visual affordance, the whole sheet drags. Hidden on desktop. */}
-          <div aria-hidden="true" className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-text-muted/60 lg:hidden" />
+          <div aria-hidden="true" className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-text-muted lg:hidden" />
 
           {/* Outside the scroll area, so Close stays in view and the header always drags the sheet. */}
-          <div className="flex flex-shrink-0 items-start justify-between gap-2 pt-6 pr-[max(0.5rem,env(safe-area-inset-right))] pb-1 pl-[max(1.25rem,env(safe-area-inset-left))] lg:pt-3">
-            <div className="flex min-w-0 items-center gap-3 pt-2.5 pb-2">
+          <div className="flex flex-shrink-0 items-start justify-between gap-2 pt-6 pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(1.25rem,env(safe-area-inset-left))] lg:pt-3">
+            <div className="flex min-w-0 items-center gap-3 py-2.5">
               {icon}
               <div className="min-w-0">
-                <RadixDialog.Title className={surfaceTitle}>{title}</RadixDialog.Title>
+                <RadixDialog.Title className={`break-words ${surfaceTitle}`}>{title}</RadixDialog.Title>
                 {description && (
                   <RadixDialog.Description className="mt-1 break-words text-sm text-text-secondary">{description}</RadixDialog.Description>
                 )}

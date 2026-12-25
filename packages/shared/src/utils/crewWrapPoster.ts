@@ -1,39 +1,27 @@
 /**
- * What the crew wrap poster says. Money is opt-in: with it off, no string in
- * the result holds an amount, and the biggest-spender spotlight is replaced by
- * the crew's top set.
+ * What the crew wrap poster says. Money is opt-in: with it off, no string in the result holds an amount or a spender.
  */
-import type { CrewWrapData, CrewWrapOverlapPair, CrewWrapSeenTogether } from '../types/crewWrap';
-import { wordWidthU } from './lockscreenModel';
+import type { CrewWrapData, CrewWrapOverlapPair } from '../types/crewWrap';
 import { formatAmount } from './money';
 import { artistOf } from './wrap';
 
 interface CrewPosterContent {
   dominant: { value: string; label: string };
-  /** Null when there is no result: the poster leaves the block out rather than print a prompt. */
-  spotlight: { label: string; value: string; sub: string } | null;
-  stats: { label: string; value: string }[];
-  /** Named rows: a set with no artist name reads "Unknown artist", never its id. */
-  seenTogether: (Omit<CrewWrapSeenTogether, 'artist'> & { artist: string })[];
+  /** "$327.35 split", and the name of who paid the most. Both are '' with money off. */
+  split: string;
+  spender: string;
+  /** The first loved sets. A set with no artist name reads "Unknown artist", never its id. */
+  rows: { name: string; end: string }[];
 }
 
-/** With two-line names, the taste pair and the split total, three rows end just above the footer (tested). */
-const SEEN_TOGETHER_ROWS = 3;
-
-/**
- * Text size on both Wrap posters: `big` when the text fits `width` on one line, else `small`, which gets a second line.
- * shortcut: a width table, not measured text; replace it with measuring if a name clips.
- */
-export const posterTextSize = (text: string, width: number, big: number, small: number): number =>
-  wordWidthU(text, big) <= width ? big : small;
+const LOVED_ROWS = 3;
 
 /** The top-rated count of the on-screen list. */
 export const lovedByLabel = (count: number): string =>
   count === 1 ? 'One of you rated it highly' : `${count} of you rated it highly`;
 
-/** The same count on the poster, under the column title LOVED_COLUMN_LABEL. */
+/** The same count on the poster: "4 of 4". */
 export const lovedShareLabel = (count: number, memberCount: number): string => `${count} of ${memberCount}`;
-export const LOVED_COLUMN_LABEL = 'Rated Good or Fire';
 
 /** "Loved" is the data rule: rated 4 or higher by at least two members. */
 export const lovedTogetherLabel = (count: number): string => (count === 1 ? 'set loved together' : 'sets loved together');
@@ -81,34 +69,12 @@ export function crewWrapView(wrap: CrewWrapData, awardRows: readonly unknown[]) 
   };
 }
 
-const namedRows = (rows: CrewWrapSeenTogether[]) => rows.map((r) => ({ ...r, artist: artistOf(r) }));
-
 export function crewPosterContent(wrap: CrewWrapData, { showMoney }: { showMoney: boolean }): CrewPosterContent {
-  const currency = wrap.currency ?? 'USD';
   const count = wrap.setsSeenTogether.length;
-  const dominant = { value: String(count), label: lovedTogetherLabel(count) };
-  if (showMoney) {
-    const spender = wrap.biggestSpender;
-    return {
-      dominant,
-      spotlight: spender
-        ? { label: 'Biggest spender', value: spender.name, sub: `paid ${formatAmount(spender.amount, currency)}` }
-        : null,
-      stats: [{ label: 'Split', value: formatAmount(wrap.totalSplit, currency) }],
-      seenTogether: namedRows(wrap.setsSeenTogether.slice(0, SEEN_TOGETHER_ROWS)),
-    };
-  }
-  const favorite = wrap.setsSeenTogether[0];
   return {
-    dominant,
-    spotlight: favorite
-      ? {
-          label: 'Crew top set',
-          value: favorite.artist ?? 'A set you all loved',
-          sub: lovedShareLabel(favorite.count, wrap.memberCount),
-        }
-      : null,
-    stats: [],
-    seenTogether: namedRows(wrap.setsSeenTogether.slice(1, 1 + SEEN_TOGETHER_ROWS)),
+    dominant: { value: String(count), label: lovedTogetherLabel(count) },
+    split: showMoney && wrap.totalSplit > 0 ? `${formatAmount(wrap.totalSplit, wrap.currency ?? 'USD')} split` : '',
+    spender: (showMoney && wrap.biggestSpender?.name) || '',
+    rows: wrap.setsSeenTogether.slice(0, LOVED_ROWS).map((set) => ({ name: artistOf(set), end: lovedShareLabel(set.count, wrap.memberCount) })),
   };
 }

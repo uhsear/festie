@@ -9,7 +9,7 @@ import { PENDING_ROW_LABEL } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import AppPressable from './AppPressable';
-import KitSign from './KitSign';
+import Sign from './Sign';
 import { StageRail } from './StageName';
 import StatusWord from './StatusWord';
 
@@ -52,7 +52,7 @@ interface RowProps {
 
 /** The words keep this much, times the text scale. Less than that puts the button under them. */
 const MIN_WORDS = 130;
-/** SOS (56), and the space around it. */
+/** SOS (64), and 12 beside it. */
 const SOS_SPACE = 76;
 const FACE = 40;
 
@@ -87,7 +87,7 @@ function Arrow({ expanded }: { expanded?: boolean }) {
   const turned = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 90}deg` }] }));
   return (
     <Animated.View style={turned}>
-      <KitSign name="chevron-right" size={t.iconSize.md} color={t.colors.text.secondary} />
+      <Sign name="chevron-right" size={t.iconSize.md} color={t.colors.text.secondary} />
     </Animated.View>
   );
 }
@@ -139,15 +139,18 @@ export default function Row({
           {lead}
         </View>
       ) : null}
-      <View style={styles.words}>
-        {typeof name === 'string' ? <Text style={[styles.name, danger]}>{name}</Text> : name}
-        {typeof second === 'string' ? <Text style={styles.second}>{second}</Text> : second}
-        {waiting ? <StatusWord kind="waiting">{PENDING_ROW_LABEL}</StatusWord> : null}
+      {/* The end drops under the words when they get too narrow. */}
+      <View style={styles.wordsAndEnd}>
+        <View style={[styles.words, end ? { flexBasis: words } : null]}>
+          {typeof name === 'string' ? <Text style={[styles.name, danger]}>{name}</Text> : name}
+          {typeof second === 'string' ? <Text style={styles.second}>{second}</Text> : second}
+          {waiting ? <StatusWord kind="waiting">{PENDING_ROW_LABEL}</StatusWord> : null}
+        </View>
+        {end ? <View style={styles.end}>{typeof end === 'string' ? <Text style={styles.second}>{end}</Text> : end}</View> : null}
       </View>
-      {end ? <View style={styles.end}>{typeof end === 'string' ? <Text style={styles.second}>{end}</Text> : end}</View> : null}
-      {chosen ? <KitSign name="check" size={t.iconSize.md} color={t.colors.accent.aqua} /> : null}
+      {chosen ? <Sign name="check" size={t.iconSize.md} color={t.colors.accent.aqua} /> : null}
       {opens === 'page' || expanded !== undefined ? <Arrow expanded={expanded} /> : null}
-      {opens === 'web' ? <KitSign name="external-link" size={t.iconSize.md} color={t.colors.text.secondary} /> : null}
+      {opens === 'web' ? <Sign name="external-link" size={t.iconSize.md} color={t.colors.text.secondary} /> : null}
     </>
   );
 
@@ -227,9 +230,11 @@ const useStyles = makeStyles((t) => ({
   waitingSpace: {
     paddingHorizontal: t.spacing[3],
   },
+  // A row of its own, so a StageRail stretches to the height and a face stands in the middle.
   lead: {
     alignSelf: 'stretch',
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   words: {
     flex: 1,
@@ -247,12 +252,19 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label', 400, { brandFace: true }),
     color: t.colors.text.secondary,
   },
+  wordsAndEnd: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: t.spacing[3],
+    rowGap: 2,
+  },
   end: {
-    flexShrink: 0,
-    maxWidth: '45%',
-    alignItems: 'flex-end',
+    maxWidth: '100%',
   },
   action: {
+    maxWidth: '100%',
     marginLeft: 'auto',
     paddingLeft: t.spacing[3],
     paddingVertical: 6,

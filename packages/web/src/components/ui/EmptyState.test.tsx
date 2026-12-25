@@ -79,6 +79,14 @@ describe('EmptyState', () => {
     expect(screen.getByRole('button').compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("does not fade in over the caller's own drawing, which moves by itself, and fades in for every other state", () => {
+    const art = <span />;
+    const fade = (props: Partial<Parameters<typeof EmptyState>[0]>) =>
+      (render(<EmptyState title="You're in" {...props} />).container.firstElementChild as HTMLElement).style.animationName;
+    expect(fade({ art })).toBe('none');
+    for (const props of [{}, { illustration: 'crew' as const }, { art, compact: true }, { art, filtered: true }]) expect(fade(props)).toBe('');
+  });
+
   it('titles a page of its own one step larger than a state inside a page', () => {
     const { rerender } = render(<EmptyState title="Link gone" page />);
     expect(screen.getByRole('heading')).toHaveClass('type-display-lg');

@@ -44,6 +44,12 @@ function openFreeMapStyleUrl(theme: ThemePreference = 'stage'): string {
   return `https://${OPENFREEMAP_HOST}/styles/${theme === 'daylight' ? 'positron' : 'dark'}`;
 }
 
+/**
+ * First aid is a green plate with a white cross on every screen. Both greens hold white at 4.5:1.
+ * Red on the map means an SOS or a no-go zone, nothing else.
+ */
+export const MAP_AID = { stage: '#0a7d4b', daylight: '#0a6b40' } as const;
+
 /** Stage-theme map colours, light enough to find your way at night and quieter than every marker. */
 const STAGE_MAP = {
   water: '#1c3a5a',
@@ -253,4 +259,352 @@ export function pmtilesHost(mapConfig: FestivalMapConfig | null | undefined): st
   } catch {
     return null;
   }
+}
+
+/** The colours of the festival's ground, the same for the saved archive and the online tiles. */
+export const MAP_INK = {
+  stage: {
+    beyond: '#0a0a0a',
+    beyondDot: '#33333f',
+    edge: '#8787a8',
+    ground: '#131318',
+    green: '#1a3023',
+    paved: '#262630',
+    water: '#143550',
+    shore: '#4180a8',
+    building: '#2a2a36',
+    wall: '#626279',
+    motorway: '#4c4c5d',
+    main: '#6c6c85',
+    street: '#61617a',
+    lane: '#565669',
+    path: '#7c7c94',
+    rail: '#4a4a58',
+    casing: '#0a0a0a',
+    bigCasing: '#0a0a0a',
+    name: '#c9c9da',
+    waterName: '#9cc8e6',
+    placeName: '#dcdcea',
+    halo: '#0a0a0a',
+  },
+  daylight: {
+    beyond: '#dcdce4',
+    beyondDot: '#a9a9b8',
+    edge: '#45455c',
+    ground: '#ececf1',
+    green: '#cbe0c3',
+    paved: '#e3e0d6',
+    water: '#a3cbe6',
+    shore: '#2f6f9b',
+    building: '#d3d3de',
+    wall: '#7e7e92',
+    motorway: '#f8f8fb',
+    main: '#ffffff',
+    street: '#ffffff',
+    lane: '#ffffff',
+    path: '#76768a',
+    rail: '#9a9aaa',
+    casing: '#7b7b8c',
+    bigCasing: '#a4a4b2',
+    name: '#2e2e44',
+    waterName: '#12496f',
+    placeName: '#0b0b12',
+    halo: '#ffffff',
+  },
+} as const;
+
+/** How the drawn site plan sits on the ground in each theme. The phone and the web read the same numbers. */
+export const SITEPLAN_LOOK = {
+  stage: { bed: 0.08, brightnessMax: 0.78, saturation: -0.2, minOpacity: 0.85 },
+  daylight: { bed: 0.93, brightnessMax: 1, saturation: 0, minOpacity: 0.6 },
+} as const;
+
+/** `archive` is the festival's saved Protomaps file, `online` is OpenFreeMap (OpenMapTiles schema). */
+export type MapBase = 'archive' | 'online';
+
+/** A MapLibre expression: nested arrays of strings, numbers and booleans. */
+type Expr = readonly unknown[];
+type RoadRank = 'motorway' | 'main' | 'street' | 'lane';
+
+const get = (key: string): Expr => ['get', key];
+const isIn = (key: Expr, list: readonly string[]): Expr => ['in', key, ['literal', list]];
+const LINE: Expr = ['==', ['geometry-type'], 'LineString'];
+const POLYGON: Expr = ['==', ['geometry-type'], 'Polygon'];
+
+// Pavements beside a road and crossings double every street, so they stay out.
+const WAYS: Record<MapBase, Record<RoadRank | 'path' | 'rail', Expr>> = {
+  archive: {
+    motorway: ['==', get('kind'), 'highway'],
+    main: ['==', get('kind'), 'major_road'],
+    street: ['all', ['==', get('kind'), 'minor_road'], ['!=', get('kind_detail'), 'service']],
+    lane: ['all', ['==', get('kind'), 'minor_road'], ['==', get('kind_detail'), 'service']],
+    path: [
+      'all',
+      ['==', get('kind'), 'path'],
+      ['!', ['has', 'is_tunnel']],
+      ['!', isIn(get('kind_detail'), ['sidewalk', 'crossing'])],
+    ],
+    rail: ['all', ['==', get('kind'), 'rail'], ['!', ['has', 'is_tunnel']]],
+  },
+  // The online tiles also hold squares and wide walks as areas. Without LINE a line layer traces round them.
+  online: {
+    motorway: ['all', LINE, isIn(get('class'), ['motorway', 'trunk'])],
+    main: ['all', LINE, isIn(get('class'), ['primary', 'secondary', 'tertiary'])],
+    street: ['all', LINE, ['==', get('class'), 'minor']],
+    lane: ['all', LINE, isIn(get('class'), ['service', 'track', 'raceway'])],
+    path: ['all', LINE, ['==', get('class'), 'path'], ['!=', get('brunnel'), 'tunnel'], ['!', ['has', 'indoor']]],
+    rail: ['all', LINE, ['==', get('class'), 'rail'], ['!=', get('brunnel'), 'tunnel']],
+  },
+};
+
+// The online green layers hold the same places, so a festival looks the same with and without a saved map.
+const GREEN = [
+  'park', 'garden', 'grass', 'grassland', 'meadow', 'forest', 'wood', 'scrub', 'golf_course', 'recreation_ground',
+  'village_green', 'nature_reserve', 'national_park', 'pitch', 'playground', 'cemetery', 'farmland', 'orchard', 'stadium',
+];
+
+/** Widths in px at these zooms. They grow, so a road looks like ground and not like a wire. */
+const WIDTH_ZOOMS = [12, 14, 14.8, 15.5, 17, 19];
+const WIDTH = {
+  motorway: [1.2, 2.4, 3.4, 5.5, 13, 36],
+  main: [1.4, 3, 4.2, 6, 13, 36],
+  street: [0.6, 1.6, 2.6, 4, 9, 26],
+  lane: [0, 1.1, 1.7, 2.6, 5, 14],
+  path: [0, 1.2, 1.5, 1.8, 2.6, 5],
+};
+/** `near` px are added from zoom 14.8 on, `far` px before it. */
+const grow = (widths: readonly number[], near = 0, far = 0): Expr => [
+  'interpolate',
+  ['exponential', 1.4],
+  ['zoom'],
+  ...WIDTH_ZOOMS.flatMap((zoom, i) => [zoom, widths[i]! + (zoom >= 14.8 ? near : far)]),
+];
+const linear = (...stops: number[]): Expr => ['interpolate', ['linear'], ['zoom'], ...stops];
+
+export interface GroundLayer {
+  id: string;
+  type: 'background' | 'fill' | 'line' | 'circle' | 'symbol';
+  source?: 'base';
+  'source-layer'?: string;
+  filter?: Expr;
+  minzoom?: number;
+  maxzoom?: number;
+  layout?: Record<string, unknown>;
+  paint?: Record<string, unknown>;
+}
+
+export interface GroundStyle {
+  version: 8;
+  transition: { duration: number; delay: number };
+  sources: { base: { type: 'vector'; url: string; attribution?: string } };
+  layers: GroundLayer[];
+}
+
+export interface GroundOptions {
+  base: MapBase;
+  theme: ThemePreference;
+  /** The source URL: `pmtiles://...` for an archive, a TileJSON URL online. See `groundSource`. */
+  url: string;
+  attribution?: string;
+  /** System text scale (1 to 2). Names grow with it. */
+  textScale?: number;
+  /** The web passes the app's body face, the phone page the system face. */
+  face?: string;
+}
+
+/** Where a festival's ground comes from: its own archive when it has a valid one, else the online tiles. */
+export function groundSource(
+  mapConfig: FestivalMapConfig | null | undefined,
+): Pick<GroundOptions, 'base' | 'url' | 'attribution'> {
+  // The online source credits OpenStreetMap in its own TileJSON; an archive needs the credit from us.
+  if (!hasOfflineBasemap(mapConfig)) return { base: 'online', url: `https://${OPENFREEMAP_HOST}/planet` };
+  const { pmtilesUrl, attribution } = mapConfig.offlineBasemap;
+  return { base: 'archive', url: `pmtiles://${pmtilesUrl}`, attribution: attribution || '© OpenStreetMap' };
+}
+
+type LayerRest = Omit<GroundLayer, 'id' | 'type' | 'source' | 'source-layer'>;
+
+function baseLayer(id: string, type: GroundLayer['type'], sourceLayer: string, rest: LayerRest): GroundLayer {
+  const layer: GroundLayer = { id, type, source: 'base', 'source-layer': sourceLayer, ...rest };
+  // Letters take a slow phone about half a second, so names start hidden and come after the first draw.
+  return type === 'symbol' ? { ...layer, layout: { ...rest.layout, visibility: 'none' } } : layer;
+}
+
+function areaLayers({ base, theme }: GroundOptions): GroundLayer[] {
+  const c = MAP_INK[theme];
+  if (base === 'archive') {
+    const kinds = (list: readonly string[]): Expr => ['all', POLYGON, isIn(get('kind'), list)];
+    return [
+      baseLayer('green', 'fill', 'landuse', { filter: kinds(GREEN), paint: { 'fill-color': c.green } }),
+      baseLayer('paved', 'fill', 'landuse', { filter: kinds(['pedestrian', 'runway']), minzoom: 14, paint: { 'fill-color': c.paved } }),
+    ];
+  }
+  const classes = (list: readonly string[]) => ({ filter: isIn(get('class'), list), paint: { 'fill-color': c.green } });
+  return [
+    baseLayer('green', 'fill', 'park', { filter: POLYGON, paint: { 'fill-color': c.green } }),
+    baseLayer('green-cover', 'fill', 'landcover', classes(['wood', 'grass', 'farmland'])),
+    baseLayer('green-use', 'fill', 'landuse', classes(['pitch', 'playground', 'cemetery', 'stadium'])),
+    baseLayer('paved', 'fill', 'transportation', {
+      filter: ['all', POLYGON, ['!=', get('brunnel'), 'tunnel']],
+      minzoom: 14,
+      paint: { 'fill-color': c.paved },
+    }),
+  ];
+}
+
+function waterAndBuildingLayers({ base, theme }: GroundOptions): GroundLayer[] {
+  const c = MAP_INK[theme];
+  const online = base === 'online';
+  const buildings = online ? 'building' : 'buildings';
+  return [
+    baseLayer('water', 'fill', 'water', { filter: POLYGON, paint: { 'fill-color': c.water } }),
+    baseLayer('stream', 'line', online ? 'waterway' : 'water', {
+      filter: LINE,
+      minzoom: 13,
+      paint: { 'line-color': c.water, 'line-width': linear(13, 1, 17, 4) },
+    }),
+    baseLayer('shore', 'line', 'water', {
+      filter: POLYGON,
+      minzoom: 13,
+      paint: { 'line-color': c.shore, 'line-width': linear(13, 0.6, 17, 1.6) },
+    }),
+    baseLayer('building', 'fill', buildings, {
+      filter: POLYGON,
+      minzoom: 13,
+      paint: { 'fill-color': c.building, 'fill-opacity': linear(13, 0.6, 15, 1) },
+    }),
+    baseLayer('wall', 'line', buildings, {
+      filter: POLYGON,
+      minzoom: 15,
+      paint: { 'line-color': c.wall, 'line-width': linear(15, 0.4, 18, 1.4) },
+    }),
+  ];
+}
+
+function wayLayers({ base, theme }: GroundOptions): GroundLayer[] {
+  const c = MAP_INK[theme];
+  const ways = WAYS[base];
+  const source = base === 'online' ? 'transportation' : 'roads';
+  const layout = { 'line-cap': 'round', 'line-join': 'round' };
+  const light = theme === 'daylight';
+  // One layer and one plain colour per road rank: a theme change is then paint only, with no tile rebuilt.
+  const road = (rank: RoadRank, minzoom: number) => {
+    // From far away a street has no edge, so on the light map its fill must carry it.
+    const small = light && (rank === 'lane' || rank === 'street');
+    const edge = small ? grow(WIDTH[rank], 1.6, 0.9) : grow(WIDTH[rank], light ? 2 : 1.6);
+    return {
+      edge: baseLayer(`${rank}-edge`, 'line', source, {
+        filter: ways[rank],
+        minzoom,
+        layout,
+        paint: { 'line-color': rank === 'motorway' ? c.bigCasing : c.casing, 'line-width': edge },
+      }),
+      fill: baseLayer(rank, 'line', source, {
+        filter: ways[rank],
+        minzoom,
+        layout,
+        paint: { 'line-color': c[rank], 'line-width': grow(WIDTH[rank]) },
+      }),
+    };
+  };
+  const lane = road('lane', 13.5);
+  const street = road('street', 12);
+  const main = road('main', 12);
+  const motorway = road('motorway', 12);
+  const rail = { 'line-color': c.rail, 'line-width': linear(13, 1, 18, 4) };
+  const path = { 'line-color': c.path, 'line-width': grow(WIDTH.path) };
+  return [
+    baseLayer('rail', 'line', source, { filter: ways.rail, minzoom: 13, paint: rail }),
+    motorway.edge,
+    motorway.fill,
+    lane.edge,
+    street.edge,
+    main.edge,
+    // People at a festival walk: paths are full from the opening view on, and above the motorway.
+    baseLayer('path', 'line', source, { filter: ways.path, minzoom: 13.8, layout, paint: path }),
+    lane.fill,
+    street.fill,
+    main.fill,
+  ];
+}
+
+/** Names, from the first to give way to the last. */
+function nameLayers({ base, theme, textScale = 1, face = 'system-ui' }: GroundOptions): GroundLayer[] {
+  const c = MAP_INK[theme];
+  const online = base === 'online';
+  const kind = get(online ? 'class' : 'kind');
+  const named = (filter: Expr): Expr => ['all', ['has', 'name'], filter];
+  const size = (z1: number, px1: number, z2: number, px2: number) =>
+    linear(z1, Math.round(px1 * textScale * 10) / 10, z2, Math.round(px2 * textScale * 10) / 10);
+  const text = (cut: string, textSize: Expr, rest: Record<string, unknown>) => ({
+    ...rest,
+    'text-field': get('name'),
+    'text-font': [cut, face],
+    'text-size': textSize,
+  });
+  const ink = (color: string) => ({
+    'text-color': color,
+    'text-halo-color': c.halo,
+    'text-halo-width': theme === 'daylight' ? 2 : 1.6,
+  });
+  const roads = online ? 'transportation_name' : 'roads';
+  return [
+    baseLayer('name-street', 'symbol', roads, {
+      minzoom: 15.5,
+      filter: named(online ? isIn(kind, ['minor', 'service']) : ['==', kind, 'minor_road']),
+      layout: text('Semibold', size(15.5, 12, 18, 14), { 'symbol-placement': 'line', 'symbol-spacing': 320, 'text-padding': 6, 'text-max-angle': 30 }),
+      paint: ink(c.name),
+    }),
+    baseLayer('name-road', 'symbol', roads, {
+      minzoom: 14.2,
+      filter: named(isIn(kind, online ? ['motorway', 'trunk', 'primary', 'secondary', 'tertiary'] : ['highway', 'major_road'])),
+      layout: text('Semibold', size(14, 12, 18, 15), { 'symbol-placement': 'line', 'symbol-spacing': 380, 'text-padding': 10, 'text-max-angle': 30 }),
+      paint: ink(c.name),
+    }),
+    baseLayer('name-place', 'symbol', online ? 'place' : 'places', {
+      maxzoom: 14,
+      filter: online ? isIn(kind, ['city', 'town', 'village', 'suburb']) : ['==', kind, 'locality'],
+      layout: text('Semibold', size(10, 13, 14, 16), { 'text-padding': 20, 'text-max-width': 8 }),
+      paint: ink(c.placeName),
+    }),
+    baseLayer('name-water', 'symbol', online ? 'water_name' : 'pois', {
+      minzoom: 13.5,
+      filter: named(online ? ['==', ['geometry-type'], 'Point'] : ['==', kind, 'water']),
+      layout: text('Medium Italic', size(13, 12, 17, 15), { 'text-max-width': 7, 'text-padding': 8 }),
+      paint: { 'text-color': c.waterName, 'text-halo-color': c.water, 'text-halo-width': 1.6 },
+    }),
+    baseLayer('name-landmark', 'symbol', online ? 'poi' : 'pois', {
+      minzoom: 14.6,
+      filter: named(isIn(kind, online ? ['stadium', 'park', 'railway'] : ['stadium', 'station', 'park', 'fairground', 'theme_park'])),
+      layout: text('Semibold', size(14, 12, 18, 15), { 'text-max-width': 8, 'text-padding': 8 }),
+      paint: ink(c.name),
+    }),
+  ];
+}
+
+/**
+ * The festival's ground as one MapLibre style, for either tile source. It has no `glyphs` URL: MapLibre then draws
+ * letters with the device's own fonts, so names need no signal. Name layers start with `visibility: 'none'`.
+ */
+export function groundStyle(options: GroundOptions): GroundStyle {
+  const { base, theme, url, attribution } = options;
+  // Empty layers. Past the source's closest zoom MapLibre cuts tiles itself and keeps only what a visible layer
+  // uses, so without them names switched on after the first draw stay missing while the camera stands still.
+  const keep = (base === 'online' ? ['transportation_name', 'water_name', 'poi'] : ['pois']).map((layer) =>
+    baseLayer(`keep-${layer}`, 'circle', layer, { filter: ['==', ['geometry-type'], 'None'] }),
+  );
+  return {
+    version: 8,
+    // Colours change at once: a theme change must not show half of each.
+    transition: { duration: 0, delay: 0 },
+    sources: { base: { type: 'vector', url, ...(attribution ? { attribution } : {}) } },
+    layers: [
+      { id: 'background', type: 'background', paint: { 'background-color': MAP_INK[theme].ground } },
+      ...areaLayers(options),
+      ...waterAndBuildingLayers(options),
+      ...wayLayers(options),
+      ...keep,
+      ...nameLayers(options),
+    ],
+  };
 }

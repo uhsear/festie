@@ -187,6 +187,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `festivalStartMinutes / setMinuteRange` | `packages/shared/src/utils/setStatus.ts` | Minutes from the logical day midnight; starts before 06:00 count as after midnight and ends roll forward. | `packages/web/src/components/features/TimelineGrid.tsx` |
 | `FESTIVAL_DAY_START_HOUR / startsAfterMidnight` | `packages/shared/src/utils/setStatus.ts` | The 06:00 day boundary constant and an after-midnight test for a start time. | `packages/web/src/components/admin/SetEditor.tsx` |
 | `festivalStartMinutes / setMinuteRange (backend)` | `lib/time-zone.ts` | Server re-export of the shared functions. | `lib/festival-page.ts` |
+| `headerCloth / scheduleRowHtml (backend)` | `lib/helpers/public-page.ts` | The page title on a flag in one colour, and one set as a row (time, stage colour, act, stage), for a public server page. Their styles are `clothCss`, `scheduleCss` and `pageFrameCss`. | `lib/festival-page.ts` |
 | `getSetTimeBounds / isSetScheduled / isAfterMidnight` | `packages/shared/src/utils/setStatus.ts` | Epoch bounds for a set from its day and zone; checks the set dayIndex is a real day. | `packages/shared/src/utils/polls.ts` |
 | `logicalDayIndexAt` | `packages/shared/src/utils/nowNext.ts` | Index of the logical festival day that holds a given instant in the festival zone. | `packages/web/src/components/layout/SubHeader.tsx` |
 | `computeSetStartMs (in reminder-scheduler)` | `lib/reminder-scheduler.ts` | Set start epoch for reminders: reads a stored day and time, then calls getSetTimeBounds. | `lib/reminder-scheduler.ts` |
@@ -217,6 +218,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `clashingSets` | `packages/shared/src/utils/conflicts.ts` | The picked sets that overlap one set. The caller chooses the picks: `selectMyPicks` includes a guest's. | `packages/mobile/app/set/[setId].tsx` |
 | `useSetCrew` | `packages/shared/src/hooks/useSetCrew.ts` | Who else picked a set, limited to the open crew and without blocked members. | `packages/web/src/components/features/useDetailPanelData.ts` |
 | `ensureSetFestivalLoaded` | `packages/shared/src/services/setFestival.ts` | Finds the festival of a linked set and selects it unless it is fully loaded. The caller passes the select. | `packages/web/src/routes/set.tsx` |
+| `splitLeaveMs / pickToKeep` | `packages/shared/src/utils/leaveAtPlan.ts, packages/shared/src/utils/pickConflicts.ts` | The one rule for when to leave the first of two clashing picks, and which of the two is seen in full. Picks and the set page both use it. | `packages/shared/src/utils/clashPlan.ts` |
 | `buildPickConflicts / buildCrewSplits` | `packages/shared/src/utils/pickConflicts.ts` | Groups overlapping picks and finds tight changes; crew version lists who splits up. | `packages/web/src/components/features/PickConflicts.tsx` |
 | `buildPollSlots / defaultPickedSets / togglePickedSet / buildSchedulePoll` | `packages/shared/src/utils/polls.ts` | Schedule poll rules: clash slots, the default and capped picks, and the options, set refs and close time to send. `MAX_POLL_OPTIONS` and `SCHEDULE_POLL_REMINDER_LEAD` live beside them. | `packages/web/src/components/crew/SchedulePollComposer.tsx` |
 | `overlappingClashes` | `lib/helpers/pick-clashes.ts` | Backend filter of co-picked pairs that overlap in festival minutes, ranked by people. | `routes/admin-status.ts` |
@@ -271,6 +273,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `buildReminderPlan / DEFAULT_REMINDER_LEAD_MINUTES` | `packages/shared/src/utils/reminderSchedule.ts` | Turns the reminders map into fire times (start minus lead), capped at 64. | `packages/mobile/hooks/useLocalReminders.ts` |
 | `buildPicksIcsExport (client) and ics-builder (server)` | `packages/shared/src/utils/ics.ts` | ICS for picks with reminders; the backend copy in lib/helpers/ics-builder.ts is guarded by tests/ics-parity.test.ts. | `tests/ics-parity.test.ts` |
 | `reminderCanFire` | `packages/shared/src/utils/reminderSchedule.ts` | True while a reminder (start minus lead) is still later than now. An unknown start rules nothing out. | `packages/web/src/components/features/DetailReminderPicker.tsx` |
+| `noticeMailHtml` | `lib/email.ts` | The one Festie mail look for a mail that greets nobody: title, plain lines, one button with its address, footer. It escapes every value. | `lib/moderation-email.ts` |
 
 ## Keep a backend copy of a shared rule in sync
 
@@ -286,6 +289,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `TanStack route table` | `packages/web/src/router.tsx` | createRoute entries with validateSearch (festivalSearch), beforeLoad redirects, RouteErrorBoundary. | `packages/web/src/router.tsx` |
+| `messagePage / headRowHtml / LEGAL_LINKS_HTML` | `lib/helpers/public-page.ts` | A whole server page that says one thing (name, picture or none, title, line, one or two buttons, help line, legal row), and the first and last row of any public page. Buttons, labels, stage, face, card and tile classes stand in `lib/design-css.ts`, `iconHtml` in `lib/brand-html.ts`. | `scripts/build-legal-css.ts` |
 | `authReady` | `packages/web/src/routes/auth-guard.ts` | Awaits auth hydration before a guarded route renders. | `packages/web/src/router.tsx` |
 | `useFestivalLoader` | `packages/web/src/hooks/useFestivalLoader.ts` | App-shell loader: session check, festival load, ?joinCrew= and ?ref= capture, profile refetch on login. Not a per-route loader. | `packages/web/src/components/layout/AppShell.tsx` |
 | `festivalLoadState` | `packages/shared/src/utils/festivalTime.ts` | Derives loading/error/empty state from the festival store for skeleton/error/empty branching. | `packages/web/src/routes/picks.tsx` |
@@ -316,19 +320,21 @@ Import the shared file by relative path when its own imports are type-only or re
 | `adminKeys / ADMIN_QUERY_OPTIONS / useAdminSearch` | `packages/web/src/components/admin/adminQueries.ts, packages/web/src/components/admin/useAdminSearch.ts` | Query-key factory, shared react-query options and URL-backed search state. | `packages/web/src/components/admin/AdminDashboard.tsx` |
 | `AdminFestivals mode='organizer' / FestivalScope` | `packages/web/src/components/admin/AdminFestivals.tsx, packages/shared/src/services/festivalAdmin.ts` | The /manage festival editor. It reuses the admin editor over the organizer API (scope `manage`) and leaves out the admin-only panels. | `packages/web/src/routes/manage.tsx` |
 | `mapSaveBlocker` | `packages/shared/src/utils/adminFestivalTools.ts` | Why the festival map cannot be saved yet (open zone, unapplied site-plan corners or typed coordinates), or null. Both map editors ask it before a save. | `packages/web/src/components/admin/FestivalMapEditor.tsx` |
+| `LEAVE_COPY / useUnsavedChangesGuard / useUnsavedGuard` | `packages/shared/src/constants/leaveCopy.ts, packages/web/src/hooks/useUnsavedChangesGuard.tsx, packages/mobile/components/admin/useUnsavedGuard.tsx` | The one question before an editor with unsaved work closes. Pass `{ count, name }` so it names what would be lost. | `packages/mobile/app/manage/profile.tsx` |
 
 ## Add a form on web
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `Input` | `packages/web/src/components/ui/Input.tsx` | Labelled text input with error/helperText, password toggle, search variant and aria wiring. | `packages/web/src/components/crew/PollsTab.tsx` |
-| `inputBase` | `packages/web/src/lib/styles.ts` | Shared class string for raw input fields when ui/Input, ui/Select or ui/Textarea does not fit. | `packages/web/src/components/crew/CreateCrewDialog.tsx` |
+| `Input` | `packages/web/src/components/ui/Input.tsx` | Labelled 48px text input with error/helperText, password toggle, search variant (`onClear` adds the X), a button inside the `end`, and aria wiring. | `packages/web/src/components/crew/PollsTab.tsx` |
+| `inputBase / inputCompact / inputQuiet` | `packages/web/src/lib/styles.ts` | Shared class strings for raw input fields when ui/Input, ui/Select or ui/Textarea does not fit. Compact is 44px; quiet hides the line of a cell until it is in use. | `packages/web/src/components/crew/CreateCrewDialog.tsx` |
 | `sectionHeading / tableHead / tableCell / tableNumber` | `packages/web/src/lib/styles.ts` | Shared class strings for a small heading above a group and for the head, cells and numbers of a table. | `packages/web/src/components/crew/MeetingPointsTab.tsx` |
 | `Checkbox` | `packages/web/src/components/ui/Checkbox.tsx` | Labelled checkbox: 24px box, 44px target, optional description and trailing content. | `packages/web/src/components/crew/PollsTab.tsx` |
 | `Radio` | `packages/web/src/components/ui/Radio.tsx` | Labelled radio mirroring Checkbox: 24px control, 44px target, aqua focus ring. | `packages/web/src/components/account/ThemeSection.tsx` |
-| `Select` | `packages/web/src/components/ui/Select.tsx` | Native select with the shared field look (border-input, 44px, outline focus). | `packages/web/src/components/admin/AdminAnalytics.tsx` |
+| `Select` | `packages/web/src/components/ui/Select.tsx` | Native select with the shared field look (border-input, 48px, outline focus). | `packages/web/src/components/admin/AdminAnalytics.tsx` |
 | `Textarea` | `packages/web/src/components/ui/Textarea.tsx` | Multi-line field with the shared field look. | `packages/web/src/components/admin/LineupImportSource.tsx` |
 | `Switch` | `packages/web/src/components/ui/Switch.tsx` | Accessible on/off toggle with 44px target. | `packages/web/src/components/crew/LiveLocationControls.tsx` |
+| `Meter` | `packages/web/src/components/ui/Meter.tsx` | 8px bar with its word and number above, aqua or neutral. Mobile has the same `components/Meter.tsx`. | `packages/web/src/components/crew/PollOptionButton.tsx` |
 | `useOfflineControl` | `packages/web/src/components/account/useOfflineControl.ts` | Props for an account control that is off while offline: disabled, and described by the page's offline note. | `packages/web/src/components/account/DangerZone.tsx` |
 | `validatePasswordChange` | `packages/shared/src/utils/authValidation.ts` | UX-only check for a password change: `validateNewPassword`, plus the current password is required and must differ. Mobile uses it too. | `packages/web/src/components/account/PasswordSection.tsx` |
 
@@ -337,6 +343,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `Button / IconButton` | `packages/web/src/components/ui/Button.tsx, packages/web/src/components/ui/IconButton.tsx` | The one button: primary, secondary, quiet or danger, `tone="danger"`, `on` for a toggle, `floating` over a map, md or lg. `buttonClasses` gives a link the same look. IconButton is round and requires a label. Sizes come from `packages/shared/src/tokens/buttons.ts`. | `packages/web/src/components/crew/PollsTab.tsx` |
+| `SegmentedTablist / ChoiceChip / Pager / SideList` | `packages/web/src/components/ui/` | The one chosen look. Views that share a track (`wrap` turns them into chips, `slide` scrolls them), a loose choice (`one`, `many`, `link`), arrows with dots, and the section list beside a page. | `packages/web/src/components/admin/AdminOrganizations.tsx` |
 | `Dialog` | `packages/web/src/components/ui/Dialog.tsx` | Centred modal shell: Radix focus trap, overlay, title/description, close, focus return. | `packages/web/src/components/crew/HandOverDialog.tsx` |
 | `ConfirmDialog` | `packages/web/src/components/ui/ConfirmDialog.tsx` | Styled confirm (replaces window.confirm) built on Dialog. | `packages/web/src/components/crew/CrewInviteBar.tsx` |
 | `ActionRow / YesNo` | `packages/web/src/components/ui/ActionRow.tsx` | Last row of a sheet, dialog or page (`main`, `second`, `quiet`, the save or selection `bar`) and the two equal halves of a question. Put it in `footer` of Dialog or Sheet. | `packages/web/src/components/ui/ConfirmDialog.tsx` |
@@ -347,6 +354,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `usePageBackCloses` | `packages/web/src/hooks/usePageBackCloses.ts` | Closes an overlay that the shell keeps mounted when browser Back or Forward changes the page. | `packages/web/src/components/layout/UserMenu.tsx` |
 | `useKeptPlace / pressTab` | `packages/web/src/hooks/useKeptPlace.ts, packages/web/src/hooks/useScrollReset.ts` | Reopens a long list on the row where it was left (mark rows with `data-place`); holdRow keeps one element in place while the content above it loads; pressTab scrolls a page that is already open to its top. | `packages/web/src/routes/cards.tsx` |
 | `useSheetDrag` | `packages/web/src/hooks/useSheetDrag.ts` | Catch, drag and throw for a Radix bottom sheet. | `packages/web/src/components/ui/Sheet.tsx` |
+| `CountBadge / MenuRow` | `packages/web/src/components/ui/CountBadge.tsx, packages/web/src/components/ui/MenuRow.tsx` | The one count: a solid aqua disc for "this needs you", `kind="plain"` for how many there are (mobile has the same part). MenuRow is one 56px row of a menu: sign, words, and an arrow or a control. | `packages/web/src/components/layout/UserMenuAccountSection.tsx` |
 
 ## Show a toast or undo
 
@@ -402,10 +410,11 @@ Import the shared file by relative path when its own imports are type-only or re
 | `inkOnFill` | `packages/mobile/lib/inkOnFill.ts` | Picks the higher-contrast ink between two colours for a solid fill. | `packages/mobile/components/ClashCards.tsx` |
 | `ensureStageTextContrast` | `packages/mobile/lib/stageTextContrast.ts` | Shifts a server-supplied stage colour to at least 4.6:1 on the sheet background, for use as text. | `packages/mobile/app/set/[setId].tsx` |
 | `shared colour maths` | `packages/shared/src/utils/contrast.ts` | parseHex, toHex, relativeLuminance, srgbToLinear, linearToSrgb and ensureWhiteContrast. The home for WCAG colour maths; contrastRatio still has copies in packages/mobile/lib/inkOnFill.ts and packages/shared/src/utils/lockscreenModel.ts. | `packages/mobile/lib/inkOnFill.ts` |
+| `wrapCardPoster / crewWrapPoster / qrPosterLayout` | `packages/shared/src/utils/sharePoster.ts` | Models of the share pictures: a Wrap card, the Crew Wrap, and the QR poster (`qrPoster.ts`). `ScheduleImagePoster` on web and phone draws any `PosterModel`, so a new picture needs only a model. | `packages/web/src/components/wrap/WrapCardPoster.tsx` |
 | `@festie/shared/tokens` | `packages/shared/src/tokens/index.ts` | colors, colorsDaylight, spacing, radii, typography, motion and buttons tokens, shared by web and mobile. | `packages/mobile/hooks/useTokens.ts` |
-| `CONCEPT_IONICON` | `packages/mobile/lib/conceptIcons.ts` | Ionicons for each shared ConceptIconKey except meetUp, which is drawn as `<FestieIcon name="meet">`. The web twin `CONCEPT_ICON` uses Lucide, with FestieIcon for meetUp. | `packages/mobile/components/CrewMeetingPoints.tsx` |
+| `CONCEPT_SIGN / CONCEPT_IONICON` | `packages/mobile/lib/conceptIcons.ts` | The sign of each shared ConceptIconKey, for `<Sign>`. Picks and meetUp are a `FestieIcon` (`picks`, `meet`), and the Wrap has no sign. The flag is `solid` when its place is set, and a line when it is not set or past. The web twin `CONCEPT_ICON` uses Lucide, with FestieIcon for meetUp and picks, and takes `solid`. `CONCEPT_IONICON` is only for screens that still use Ionicons. | `packages/mobile/components/CrewMeetingPoints.tsx` |
 | `Sign / ProviderMark` | `packages/mobile/components/Sign.tsx, ProviderMark.tsx` | `<Sign name="arrow-up">` draws the Lucide shape that the web shows (`packages/shared/src/brand/signs.ts`, written by `scripts/build-signs.mjs`). Use it in place of Ionicons. The web takes the same meanings from `packages/web/src/lib/conceptIcons.ts`. `ProviderMark` (both apps) draws Google, Apple and Discord. | `packages/mobile/lib/ratingIcon.ts` |
-| `EXPENSE_IONICON / RATING_IONICON` | `packages/mobile/lib/expenseIcon.ts, ratingIcon.ts` | Mobile Ionicons mapping for expense categories and ratings. | `packages/mobile/components/CrewExpenses.tsx` |
+| `EXPENSE_SIGN / RATING_SIGN` | `packages/mobile/lib/expenseIcon.ts, ratingIcon.ts` | The sign of each expense category and rating, for `<Sign>`. `EXPENSE_IONICON` and `RATING_IONICON` are only for screens that still use Ionicons. | `packages/mobile/components/CrewExpenses.tsx` |
 | `PriorityIcon (mobile) / priorityMarkName` | `packages/mobile/components/PriorityIcon.tsx, packages/mobile/lib/prioritySymbol.ts` | The priority mark (star, heart, disc), the same drawing as web. Solid is a pick, outline can be picked. | `packages/mobile/components/SetCardMobile.tsx` |
 | `iconSize` and icon fill | `packages/mobile/hooks/useTokens.ts` | Outline by default. Solid only for selected, your own pick, a finished or alarm state, or at 14 px and smaller. Header actions are `iconSize.md`; only the back arrow is `lg`. | `packages/mobile/components/InboxBell.tsx` |
 
@@ -418,7 +427,9 @@ Import the shared file by relative path when its own imports are type-only or re
 | `AppPressable / PressableScale` | `packages/mobile/components/AppPressable.tsx` | Press feedback: AppPressable tints the ground of a row or card (ripple on Android), PressableScale squishes a small control. | `packages/mobile/components/ScreenHeader.tsx` |
 | `AuthField` | `packages/mobile/components/AuthField.tsx` | Label, input, focus and invalid states, error line and optional show/hide toggle for the mobile auth screens. | `packages/mobile/app/(auth)/login.tsx` |
 | `haptic / useHaptics` | `packages/mobile/hooks/useHaptics.ts` | Fire-and-forget haptic feedback by kind. Call haptic(kind) outside React. | `packages/mobile/components/Toaster.tsx` |
+| `Checkbox / Radio` | `packages/mobile/components/Checkbox.tsx` | Labelled choice of a form: 24px box or disc, 44px row, role and state for the screen reader. | `packages/mobile/components/DobTermsFields.tsx` |
 | `AppSwitch / SegmentedControl` | `packages/mobile/components/AppSwitch.tsx` | House toggle and segmented picker with AA track colours. | `packages/mobile/components/AccountNotificationPrefsSection.tsx` |
+| `ChoiceChip / Pager` | `packages/mobile/components/ChoiceChip.tsx`, `packages/mobile/components/Pager.tsx` | The twins of the web parts: a loose choice (`one`, `many`, `link`) and arrows with dots. Views that share a track are a `SegmentedControl`, with `wrap` for large text. | None yet; new screens start here. |
 | `AdminFields (LabeledTextInput, ModalSelect, TimeField, isValidTime)` | `packages/mobile/components/admin/AdminFields.tsx` | Admin form primitives that are core-RN only so they stay OTA-able. They cover text input, option picker, time and hex fields. | `packages/mobile/app/admin/festival-edit.tsx` |
 | `sanitizeAmountInput / parseHomeBaseTime` | `packages/shared/src/utils/expenseView.ts` | Input sanitising and validation for money and clock text fields. parseHomeBaseTime is in lib/homeBaseTime.ts. | `packages/mobile/components/CrewHomeBase.tsx` |
 | `Sheet pattern (to be BottomSheet)` | `packages/mobile/components/FestivalChoiceSheet.tsx` | The reference bottom sheet: Modal slide, shade[9] backdrop, paddingBottom spacing[5]+insets.bottom. Copy this shape until a shared BottomSheet exists. Prefer `SheetShell` (`packages/mobile/components/SheetShell.tsx`): scrim, grabber as the one named Close, safe-area padding and the toast host; the OfflineBanner review sheet uses it. | `packages/mobile/components/FestivalChoiceSheet.tsx` |
@@ -438,6 +449,9 @@ Import the shared file by relative path when its own imports are type-only or re
 |---|---|---|---|
 | `useCurrentPosition` | `packages/shared/src/hooks/useCurrentPosition.ts` | One-shot geolocation with locating flag and error callback. | `packages/web/src/components/crew/CrewStatus.tsx` |
 | `shared geo` | `packages/shared/src/utils/geo.ts` | haversineDistance, bearing, etaMinutes, formatDistance, compass8, nearestPin. Mobile lib/compass.ts only adds heading smoothing. | `packages/mobile/components/MeetingPointCompass.tsx` |
+| `buildMapDock / viewForPick / dockShape` | `packages/shared/src/utils/mapDock.ts` | Store data to all that the festival map shows: marks, tiles, line, card, crew view, list, camera. Pure, with the clock as `nowMs`. Import it by its own path, never through a barrel. | `packages/shared/src/utils/mapDock.test.ts` |
+| `layout / groupUp / pick` | `packages/shared/src/utils/mapLayout.ts` | Where marks, friends and names stand on the map, friends in one row, and one answer for each tap. Pure screen px. Import it by its own path. | `packages/shared/src/utils/mapLayout.test.ts` |
+| `mountMap` | `packages/shared/src/map/mapPage.ts` | The festival map in one element, the same for the web and the phone's WebView: marks, names, friends, SOS, zones, camera, taps, missing streets. The caller passes MapLibre. Import it by its own path, only from lazy map code. | `packages/shared/src/map/mapPage.test.ts` |
 
 ## Add a backend integration test
 

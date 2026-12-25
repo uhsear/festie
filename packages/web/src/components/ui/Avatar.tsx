@@ -26,12 +26,12 @@ export const FACE_CLASS: Record<16 | FaceSize, string> = {
   24: 'w-6 h-6 text-[length:var(--font-size-10)]',
   32: 'w-8 h-8 text-[length:var(--font-size-12)]',
   40: 'w-10 h-10 text-[length:var(--font-size-14)]',
-  56: 'w-14 h-14 text-[length:var(--font-size-20)]',
+  56: 'w-14 h-14 text-xl',
 };
 
 /** White rim with a thin dark line around it, so a face stands off a photo, the map and a light card alike. */
-export const FACE_RIM = 'border-2 border-white shadow-[0_0_0_1px_var(--color-shade-6)]';
 const RIM_WIDTH: Partial<Record<16 | FaceSize, string>> = { 16: 'border', 24: 'border-[1.5px]' };
+export const faceRim = (px: 16 | FaceSize) => cn(RIM_WIDTH[px] ?? 'border-2', 'border-white ring-1 ring-[var(--color-shade-6)]');
 
 export default function Avatar({
   name = 'User',
@@ -54,7 +54,7 @@ export default function Avatar({
   // Darken the generated background where needed so white initials clear WCAG AA
   // (fixed text-white failed on the lighter hues — axe color-contrast).
   const { background: bgColor, color: textColor } = avatarInk(getAvatarColor(normalizedName));
-  const disc = cn('rounded-full', FACE_CLASS[px], old ? 'border-2 border-dashed border-text-secondary text-text-secondary' : cn(FACE_RIM, RIM_WIDTH[px]));
+  const disc = cn('rounded-full', FACE_CLASS[px], old ? 'border-2 border-dashed border-text-secondary text-text-secondary' : faceRim(px));
 
   return (
     <div className={cn('relative inline-flex flex-shrink-0', className)}>

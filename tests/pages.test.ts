@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 
 import { PAGE_THEME_CSP_HASH } from '../lib/page-theme-script';
 import { sendError, ErrorCodes } from '../lib/response';
+import { avatarInk, getAvatarColor } from '../packages/shared/src/utils/colors';
 import createPageRoutes from '../routes/pages';
 
 // ---------------------------------------------------------------------------
@@ -228,7 +229,7 @@ describe('pages: /join/:code', () => {
     assert.ok(res._sent.includes("<title>We couldn't load this invite · Festie</title>"));
     assert.ok(res._sent.includes("<h1>We couldn't load this invite</h1>"));
     assert.ok(res._sent.includes('<p>Try again in a moment.</p>'));
-    assert.ok(res._sent.includes('<a href="" class="ds-cta">Try again</a>'));
+    assert.ok(res._sent.includes('<a class="ds-cta" href="">Try again</a>'));
     assert.ok(!res._sent.includes("This invite doesn't work"));
   });
 
@@ -249,6 +250,12 @@ describe('pages: /join/:code', () => {
   it('links Save for later on a dated invite page', async () => {
     const res = await get(inviteDeps({ crew: CREW }), 'abc123');
     assert.ok(res._sent.includes('href="/join/ABC123/save.ics"'));
+  });
+
+  it('gives a member the colour of the app on the face', async () => {
+    const res = await get(inviteDeps({ crew: CREW }), 'ABC123');
+    const { background } = avatarInk(getAvatarColor('DJ Dana'));
+    assert.ok(res._sent.includes(`<span class="ds-face" style="background: ${background}; color: #fff">D</span>`));
   });
 });
 
@@ -299,7 +306,7 @@ describe('pages: /join/:code/save.ics', () => {
     assert.equal(res._status, 200);
     assert.equal(res._redirectUrl, null);
     assert.equal(res._headers['Content-Type'], 'text/calendar; charset=utf-8');
-    assert.equal(res._headers['Content-Disposition'], 'attachment; filename="festie-invite.ics"');
+    assert.equal(res._headers['Content-Disposition'], 'attachment; filename="festie-bass-gang-invite.ics"');
     assert.equal(res._headers['Cache-Control'], 'no-store');
     const ics = res._sent.replace(/\r\n /g, '');
     assert.equal(ics.split('BEGIN:VEVENT').length - 1, 1);

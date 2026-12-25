@@ -285,6 +285,16 @@ describe('SubHeader search clear button', () => {
     storeState.searchQuery = '';
   });
 
+  it('gets its room only with a query, so the placeholder shows its last letter in a narrow window', () => {
+    const { unmount } = render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    expect(screen.getByLabelText('Search festival artists')).toHaveClass('pr-1');
+    unmount();
+    storeState.searchQuery = 'foo';
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    expect(screen.getByLabelText('Search festival artists')).toHaveClass('pr-12');
+    expect(screen.getByLabelText('Search festival artists')).not.toHaveClass('pr-1');
+  });
+
   it('appears only with a query and empties it', () => {
     const { unmount } = render(<SubHeader dayOnly={false} festivalOnly={false} />);
     expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();

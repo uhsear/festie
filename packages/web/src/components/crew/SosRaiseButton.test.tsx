@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -70,6 +72,24 @@ describe('SosRaiseButton', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('leaves the crew name off Send on a window of 360px or less, and keeps it in the title', async () => {
+    const crew = { id: 'c1', name: 'The Extremely Long Crew Name That Fills Fifty Sign' };
+    useCrewStore.setState({ activeCrew: crew } as never);
+    onTestFinished(() => void useCrewStore.setState({ activeCrew: null }));
+    const wide = window.matchMedia;
+    const user = userEvent.setup();
+    const { unmount } = render(<SosRaiseButton crewId="c1" />);
+    await openWithKeyboard(user);
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: `Send SOS to ${crew.name}` })).toBeInTheDocument();
+    unmount();
+
+    window.matchMedia = ((q: string) => ({ ...wide(q), matches: q === '(max-width: 22.5rem)' })) as typeof window.matchMedia;
+    render(<SosRaiseButton crewId="c1" />);
+    await openWithKeyboard(user);
+    const dialog = screen.getByRole('dialog', { name: `Send an SOS to ${crew.name}?` });
+    expect(within(dialog).getByRole('button', { name: 'Send SOS' })).toBeInTheDocument();
+  });
+
   it('opens the dialog only after a one second pointer hold', () => {
     vi.useFakeTimers();
     try {
@@ -101,6 +121,47 @@ describe('SosRaiseButton', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     // Above the bottom bar on phones and tablets, below the header from lg: the other side is off the screen.
     expect(screen.getByRole('status')).toHaveClass('bottom-full', 'lg:bottom-auto', 'lg:top-full');
+  });
+
+  it('beats three times while a friend needs help, then stands still, and never beats with Reduce Motion', () => {
+    const theme = readFileSync(resolve(process.cwd(), 'src/styles/theme.css'), 'utf8');
+    expect(theme).toMatch(/@utility sos-fab-alerting \{\s*animation: sos-fab-pulse 700ms var\(--ease-out\) 3;\s*\}/);
+    expect(theme).toMatch(/@utility sos-fab-static-ring \{\s*box-shadow: 0 0 0 3px [^;]+;\s*\}/);
+    // Tailwind writes a rule only for a name that stands whole in the source, between spaces or quotes.
+    const source = readFileSync(resolve(process.cwd(), 'src/components/crew/SosRaiseButton.tsx'), 'utf8');
+    for (const name of ['sos-fab-static-ring', 'sos-fab-alerting']) {
+      expect(source.match(new RegExp(`.?${name}.?`, 'g'))?.filter((hit) => !/^[\s'"].*[\s'"]$/.test(hit)), name).toEqual([]);
+      expect(source).toContain(name);
+    }
+
+    const { rerender, unmount } = render(<SosRaiseButton crewId="c1" />);
+    const control = () => screen.getByRole('button', { name: 'Send SOS' });
+    expect(control()).not.toHaveClass('sos-fab-alerting');
+    expect(control()).not.toHaveClass('sos-fab-static-ring');
+    rerender(<SosRaiseButton crewId="c1" alerting />);
+    expect(control()).toHaveClass('sos-fab-alerting', 'sos-fab-static-ring');
+    unmount();
+
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes('reduce'),
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    render(<SosRaiseButton crewId="c1" alerting />);
+    expect(control()).toHaveClass('sos-fab-static-ring');
+    expect(control()).not.toHaveClass('sos-fab-alerting');
+  });
+
+  it('runs the ring back when the press ends too soon', () => {
+    render(<SosRaiseButton crewId="c1" />);
+    const control = screen.getByRole('button', { name: 'Send SOS' });
+    const ring = control.querySelector('circle')!;
+    fireEvent.pointerDown(control, { button: 0, pointerType: 'touch' });
+    expect(ring.style.transition).toContain(`${SOS_CONTROL.holdMs}ms linear`);
+    fireEvent.pointerUp(control);
+    expect(ring.style.transition).toContain('var(--duration-fast)');
+    expect(ring.getAttribute('stroke-dashoffset')).toBe(ring.getAttribute('stroke-dasharray'));
   });
 
   it('opens the dialog on a short press by a non-mouse, non-touch pointer', () => {

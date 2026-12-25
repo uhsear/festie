@@ -43,6 +43,30 @@ test.describe('set card pick control, touch at 390 by 844', () => {
   });
 });
 
+// A 390px phone at 200% text: the open three wrap to three lines, so closing them moves the page.
+test.describe('set card pick control, touch at 200% text', () => {
+  test.use({ viewport: { width: 195, height: 422 }, hasTouch: true });
+
+  test('a tap on Pick of the next card opens its three, and a tap on the page closes them', async ({ app, page }) => {
+    await openSchedule(page, app);
+    const three = (artist: string) => page.getByRole('group', { name: `Priority for ${artist}` });
+    await page.getByRole('button', { name: 'Pick Alpha' }).tap();
+    await expect(three('Alpha')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Pick Beta' }).tap();
+    await expect(three('Beta')).toBeVisible();
+    await expect(three('Alpha')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Close detail panel' })).toHaveCount(0);
+
+    // The page's edge, beside the cards: nothing there takes a tap itself.
+    const box = (await three('Beta').boundingBox())!;
+    const y = box.y + box.height / 2;
+    expect(await page.evaluate((at) => !document.elementFromPoint(2, at)?.closest('button, a, [data-testid="set-card"]'), y)).toBe(true);
+    await page.touchscreen.tap(2, y);
+    await expect(three('Beta')).toHaveCount(0);
+  });
+});
+
 test.describe('set card pick control, mouse at 1440 by 900', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

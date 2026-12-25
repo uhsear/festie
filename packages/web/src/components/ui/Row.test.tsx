@@ -1,7 +1,10 @@
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import SectionLabel from '../features/SectionLabel';
+import { Card } from './Card';
 import ClashNote from './ClashNote';
+import QuietFact from './QuietFact';
 import Row from './Row';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -51,6 +54,26 @@ describe('Row', () => {
     expect(screen.getByRole('checkbox', { name: 'Ana' })).toBeDisabled();
   });
 
+  it('tints the whole row while it is selected', () => {
+    const { container, rerender } = render(<Row name="Ana" selected onPress={vi.fn()} />);
+    expect(container.firstElementChild).toHaveClass('bg-bg-chosen');
+    rerender(<Row name="Ana" selected={false} onPress={vi.fn()} />);
+    expect(container.firstElementChild).not.toHaveClass('bg-bg-chosen');
+  });
+
+  it('turns the arrow down only while its details are open', () => {
+    const { rerender } = render(<Row name="Dates" expanded onPress={vi.fn()} />);
+    expect(arrow(screen.getByRole('button'))).toHaveClass('rotate-90');
+    rerender(<Row name="Dates" expanded={false} onPress={vi.fn()} />);
+    expect(arrow(screen.getByRole('button'))).not.toHaveClass('rotate-90');
+  });
+
+  it('has a check sign only when it is the chosen one', () => {
+    const check = (row: ReactElement) => render(row).container.querySelector('.lucide-check');
+    expect(check(<Row name="English" chosen onPress={vi.fn()} />)).not.toBeNull();
+    expect(check(<Row name="Spanish" onPress={vi.fn()} />)).toBeNull();
+  });
+
   it('says expanded, chosen, not sent and danger without colour alone', () => {
     render(
       <>
@@ -63,7 +86,54 @@ describe('Row', () => {
     expect(screen.getByRole('button', { name: 'Dates' })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-current', 'true');
     expect(screen.getByText('Not sent yet')).toBeInTheDocument();
+    // jsdom has no stylesheet, so a word that a class hides still counts as there.
+    expect(screen.getByText('Not sent yet').closest('.hidden, .sr-only, .invisible, .opacity-0')).toBeNull();
     expect(screen.getByText('Leave')).toHaveClass('text-text-danger');
+  });
+
+  it('has a red rail for a person who needs help, and for nobody else', () => {
+    const rail = (row: ReactElement) => render(row).container.querySelector('[style*="--color-accent-coral-strong"]');
+    expect(rail(<Row name="Ana" second="Needs help" help />)).not.toBeNull();
+    expect(rail(<Row name="Ben" />)).toBeNull();
+  });
+
+  it('keeps the place of the SOS button free on a phone page', () => {
+    const row = (el: ReactElement) => render(el).container.firstElementChild!;
+    expect(row(<Row name="Ana" sosSpace />)).toHaveClass('max-lg:pr-[76px]');
+    expect(row(<Row name="Ana" />)).not.toHaveClass('max-lg:pr-[76px]');
+  });
+
+  it('reaches the edges of a card of rows, which cuts it at its corners', () => {
+    const { container } = render(
+      <Card rows>
+        <Row name="Ana" />
+      </Card>,
+    );
+    const card = container.firstElementChild as HTMLElement;
+    expect(card).toHaveClass('overflow-hidden', 'px-4');
+    expect(card.style.getPropertyValue('--row-bleed')).toBe('1rem');
+    expect((card.firstElementChild as HTMLElement).style.marginInline).toContain('var(--row-bleed');
+  });
+});
+
+describe('QuietFact', () => {
+  it('says "about" only for an estimate', () => {
+    render(
+      <>
+        <QuietFact about>6 min walk</QuietFact>
+        <QuietFact>12 people</QuietFact>
+      </>,
+    );
+    expect(screen.getByText('about 6 min walk')).toBeInTheDocument();
+    expect(screen.getByText('12 people')).toBeInTheDocument();
+  });
+});
+
+describe('SectionLabel', () => {
+  it('puts its button beside the heading, not in its name', () => {
+    render(<SectionLabel action={<button>See all</button>}>Your crew</SectionLabel>);
+    expect(screen.getByRole('heading', { level: 3, name: 'Your crew' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'See all' }).closest('h3')).toBeNull();
   });
 });
 

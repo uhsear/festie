@@ -445,6 +445,7 @@ describe('links, hosting and live edits', { skip }, () => {
     const refused = await rename(users.ownerA.token);
     assert.equal(refused.status, 403);
     assert.match(refused.body.error.message, /Ask Festie/);
+    assert.match(refused.body.error.message, /name or location of a published festival\.$/);
     const typo = await put(server, users.editorA.token, 'f-a-live', { stages: [{ id: 'main', name: 'Main Stage' }] });
     assert.equal(typo.status, 200, 'stage and artist names stay editable');
     await o.sql(server, "UPDATE organizations SET verified_at = NOW() WHERE id = 'org-a'");

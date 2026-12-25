@@ -5,6 +5,7 @@ import {
   pickShiftTargets,
   shiftSetTimes,
   countFestivalChanges,
+  countMapChanges,
   describeVersionDifferences,
   mergeFestivalEdits,
   withLineupIds,
@@ -144,6 +145,67 @@ describe('festivalStatusLine', () => {
   it('omits the name when unknown', () => {
     const r = festivalStatusLine({ publishedAt: '2026-10-01T00:00:00Z', updatedAt }, now);
     expect(r).toMatchObject({ chip: 'Published', edited: 'Edited 3m ago' });
+  });
+  it('gives the date after one day, with the year when it is another one', () => {
+    const edited = (iso: string) => festivalStatusLine({ updatedAt: iso, updatedByUsername: 'asir' }, now).edited;
+    expect(edited('2026-10-31T12:04:00Z')).toBe('Edited 23h ago by asir');
+    expect(edited('2026-10-29T12:00:00Z')).toBe('Edited Oct 29 by asir');
+    expect(edited('2025-12-24T12:00:00Z')).toBe('Edited Dec 24, 2025 by asir');
+  });
+});
+
+describe('countMapChanges', () => {
+  type MapForm = Parameters<typeof countMapChanges>[0];
+  const zone = (id: string | undefined, label: string) => ({
+    type: 'Feature' as const,
+    geometry: { type: 'Polygon' as const, coordinates: [[[0, 0], [0, 1], [1, 1], [0, 0]]] as [number, number][][] },
+    properties: { ...(id && { id }), label },
+  });
+  const place = (id: string, label = '') => ({
+    type: 'Feature' as const,
+    geometry: { type: 'Point' as const, coordinates: [1, 2] as [number, number] },
+    properties: { id, amenityType: 'water' as const, label },
+  });
+  const zones = (...features: ReturnType<typeof zone>[]) => ({ type: 'FeatureCollection' as const, features });
+  const amenities = (...features: ReturnType<typeof place>[]) => ({ type: 'FeatureCollection' as const, features });
+  const siteplan = { imageUrl: 'https://x.example/p.png', corners: [[0, 0], [1, 0], [1, 1], [0, 1]] as [[number, number], [number, number], [number, number], [number, number]], opacity: 0.6 };
+  const base: MapForm = {
+    stages: [{ id: 'a', latitude: 1, longitude: 2 }, { id: 'b', latitude: null, longitude: null }],
+    venue: { latitude: 1, longitude: 2 },
+    mapConfig: { version: 1, zones: zones(zone('z1', 'Camp'), zone(undefined, 'Old')), amenities: amenities(place('w1')), siteplan, offlineBasemap: { pmtilesUrl: 'https://x.example/m.pmtiles', attribution: 'OSM' } },
+  };
+  const withConfig = (over: Partial<NonNullable<MapForm['mapConfig']>>): MapForm => ({ ...base, mapConfig: { ...base.mapConfig!, ...over } });
+
+  it('is 0 when nothing changed, and when an empty list stands for none', () => {
+    expect(countMapChanges(base, structuredClone(base))).toBe(0);
+    const empty: MapForm = { stages: [], venue: null, mapConfig: null };
+    expect(countMapChanges(empty, { ...empty, mapConfig: { version: 1, zones: zones(), amenities: amenities() } })).toBe(0);
+  });
+
+  it('counts a stage once for a new, another or no spot', () => {
+    const [a, b] = base.stages as [MapForm['stages'][number], MapForm['stages'][number]];
+    expect(countMapChanges(base, { ...base, stages: [{ ...a, latitude: 5, longitude: 6 }, b] })).toBe(1);
+    expect(countMapChanges(base, { ...base, stages: [{ ...a, latitude: null, longitude: null }, { ...b, latitude: 5, longitude: 6 }] })).toBe(2);
+  });
+
+  it('counts each zone and place that was added, changed or removed', () => {
+    expect(countMapChanges(base, withConfig({ zones: zones(zone('z1', 'VIP'), zone(undefined, 'Old'), zone('z2', 'New')) }))).toBe(2);
+    expect(countMapChanges(base, withConfig({ zones: zones(zone('z1', 'Camp')) }))).toBe(1);
+    expect(countMapChanges(base, withConfig({ amenities: amenities(place('w1', 'Tap'), place('w2')) }))).toBe(2);
+  });
+
+  it('keeps two zones without an id apart', () => {
+    const two = withConfig({ zones: zones(zone(undefined, 'Old'), zone(undefined, 'Older')) });
+    expect(countMapChanges(two, structuredClone(two))).toBe(0);
+    expect(countMapChanges(two, withConfig({ zones: zones(zone(undefined, 'Older')) }))).toBe(1);
+    expect(countMapChanges(two, withConfig({ zones: zones() }))).toBe(2);
+  });
+
+  it('counts the venue, the site plan, the offline map file and the credit once each', () => {
+    expect(countMapChanges(base, { ...base, venue: { latitude: 9, longitude: 9 } })).toBe(1);
+    expect(countMapChanges(base, withConfig({ siteplan: { ...siteplan, opacity: 0.3 } }))).toBe(1);
+    expect(countMapChanges(base, withConfig({ offlineBasemap: { pmtilesUrl: 'https://x.example/m.pmtiles' } }))).toBe(1);
+    expect(countMapChanges(base, withConfig({ offlineBasemap: { pmtilesUrl: 'https://x.example/n.pmtiles', attribution: 'Me' } }))).toBe(2);
   });
 });
 
@@ -388,6 +450,28 @@ describe('mergeFestivalEdits', () => {
     );
     expect(form.days![0]!.sets![0]).toEqual(b2b(['A', 'C'], 'vs'));
     expect(conflicts).toEqual([]);
+  });
+
+  it('gives clashes a key that also changes with a value the short list leaves out', () => {
+    const many = (artist: string, last = artist) => [
+      day('day-0', 'Fri', '2027-06-04', Array.from({ length: 8 }, (_, i) => set(`s${i}`, { artist: `${i === 7 ? last : artist} ${i}` }))),
+    ];
+    const old = { ...base, days: many('Old') };
+    const over = (theirs: Partial<Form>) => mergeFestivalEdits<Form>(old, { ...old, days: many('Mine') }, { ...old, ...theirs });
+    const shown = over({ days: many('Theirs') });
+    const typed = over({ days: many('Theirs', 'Typed') });
+    expect(typed.conflicts).toEqual(shown.conflicts);
+    expect(typed.clashKey).not.toBe(shown.clashKey);
+    // An edit that nothing replaces is no new clash.
+    expect(over({ days: many('Theirs'), location: 'Tampa' }).clashKey).toBe(shown.clashKey);
+  });
+
+  it('gives the announced names a key by name, because their line names none', () => {
+    const names = (name: string) => ({ lineup: [{ id: 'l1', artists: [{ name }] }] });
+    const [a, b] = [merge(names('Mine'), names('Theirs')), merge(names('Mine'), names('Typed'))];
+    expect(a.conflicts).toEqual(['The announced names differ.']);
+    expect(b.conflicts).toEqual(a.conflicts);
+    expect(b.clashKey).not.toBe(a.clashKey);
   });
 });
 

@@ -121,7 +121,7 @@ describe('ProviderButtons SDK loading', () => {
   it('sizes the loading placeholder to the expected providers', () => {
     mockGetProviders.mockReturnValue(new Promise(() => {}));
     const { unmount } = renderButtons();
-    expect(screen.getByTestId('provider-buttons-loading')).toHaveStyle({ height: '189px' });
+    expect(screen.getByTestId('provider-buttons-loading')).toHaveStyle({ height: '205px' });
     unmount();
     renderButtons({ only: ['google'] });
     expect(screen.getByTestId('provider-buttons-loading')).toHaveStyle({ height: '77px' });

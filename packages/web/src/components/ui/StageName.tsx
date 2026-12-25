@@ -30,13 +30,15 @@ export default function StageName({ color, name, size = 'sm', className }: Stage
   return (
     <span
       className={cn(
-        'inline-flex min-w-0 max-w-full items-start gap-2 font-normal leading-[1.3] text-text-primary [overflow-wrap:anywhere]',
+        'inline-flex min-w-0 max-w-full items-start gap-2 font-normal leading-[1.35] text-text-primary [overflow-wrap:anywhere]',
         size === 'md' ? 'text-[length:var(--font-size-16)]' : 'text-[length:var(--font-size-14)]',
         className,
       )}
     >
       {/* 1em high on the middle of the first line. */}
-      <StageRail color={color} className="mt-[0.15em] h-[1em] self-start" />
+      <span className="flex h-[1.35em] shrink-0 items-center">
+        <StageRail color={color} className="h-[1em]" />
+      </span>
       {name}
     </span>
   );

@@ -41,6 +41,18 @@ describe('StageBadge', () => {
     render(<StageBadge stageName="Test" stageColor="#000" />);
     expect(screen.getByText('Test').tagName).toBe('SPAN');
   });
+
+  it('draws the rail in the colour of the stage, and in a colour of the theme when the stage has none', () => {
+    const rail = (color: string) => {
+      const { container, unmount } = render(<StageBadge stageName="Main" stageColor={color} />);
+      const found = container.querySelector<HTMLElement>('[style]')!.style.backgroundColor;
+      unmount();
+      return found;
+    };
+    expect(rail('#ff3366')).toBe('rgb(255, 51, 102)');
+    expect(rail('#00e8d0')).toBe('rgb(0, 232, 208)');
+    expect(rail('')).toBe('var(--color-text-muted)');
+  });
 });
 
 describe('getStageBadgeStyle', () => {

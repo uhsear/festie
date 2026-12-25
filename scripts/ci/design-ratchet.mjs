@@ -22,7 +22,7 @@ const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|
 
 // The phone parts that may hold a press area or a filled ground of their own. On the web these are src/components/ui.
 const PHONE_KIT =
-  /^components\/(AppPressable|Button|Checkbox|ChoiceChip|DialogShell|IconButton|Notice|PressableScale|Radio|Row|SegmentedControl|SheetShell|SosControl|Toaster)\.tsx$/;
+  /^components\/(AppPressable|Button|Checkbox|ChoiceChip|CountBadge|DialogShell|IconButton|Notice|PressableScale|Radio|Row|SegmentedControl|SheetShell|SosControl|Toaster)\.tsx$/;
 
 export const TARGETS = {
   web: {
@@ -112,6 +112,8 @@ export const TARGETS = {
     exempt: (file, rule) =>
       (['hex', 'rgb'].includes(rule) && (file === 'hooks/useTokens.ts' || file === 'components/ScheduleImagePoster.tsx')) ||
       (['fontSize', 'fontFamily'].includes(rule) && (file === 'hooks/useTokens.ts' || /Poster\.tsx$/.test(file))) ||
+      // `ask` hands a question to the system when no host is there to draw it.
+      (rule === 'alert' && file === 'lib/ask.ts') ||
       (['raw-press', 'fill'].includes(rule) && PHONE_KIT.test(file)),
     rules: {
       // codeOnly: a colour quoted in a comment is not an offender.

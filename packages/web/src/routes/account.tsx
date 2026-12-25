@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Building2, ChevronDown, Gauge, LogOut, Sparkles, WifiOff } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { ACCOUNT_COPY, ACCOUNT_SECTIONS, COPY } from '@festie/shared/constants';
@@ -28,16 +28,6 @@ import OfflineReadinessCard from '../components/features/OfflineReadinessCard';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { unregisterPushOnSignOut } from '../hooks/usePushNotifications';
-
-/** The id a URL hash names. A malformed escape such as #%E0%A4%A keeps the raw hash; no element matches it. */
-function decodeHash(hash: string): string {
-  const raw = hash.slice(1);
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return raw;
-  }
-}
 
 /** Input that can start a scroll. Assistive tech raises focusin, not wheel or keys. */
 const USER_INPUT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin'];
@@ -98,11 +88,12 @@ function AccountPageInner() {
   // The public /delete-account page links to /account#danger and the inbox to /account#notifications. useScrollReset
   // leaves a hash target alone.
   const hasUser = !!user;
+  // The section that the URL names. From the router, so a menu row pressed on this page moves to its section too.
+  const hashTarget = useLocation({ select: (l) => l.hash });
   useEffect(() => {
-    const targetId = decodeHash(window.location.hash);
-    if (!hasUser || !targetId) return;
-    return pinSection(targetId);
-  }, [hasUser]);
+    if (!hasUser || !hashTarget) return;
+    return pinSection(hashTarget);
+  }, [hasUser, hashTarget]);
   if (!user) return null;
 
   const handleSignOut = async () => {
@@ -117,8 +108,6 @@ function AccountPageInner() {
   };
 
   const visibleSections = ACCOUNT_SECTIONS.filter((s) => !('adminOnly' in s) || isAdmin);
-  // The deep-link target mounts with the first screen, so the pin above scrolls to a mounted section.
-  const hashTarget = decodeHash(window.location.hash);
   // The rail lists every labelled section, so it cannot drift from the page.
   const railSections = visibleSections.filter((s) => s.label);
 
@@ -345,9 +334,16 @@ type RailSection = { id: string; label: string };
  * section near its end to the top.
  */
 function useActiveSection(ids: string[]) {
-  // A page opened by address (/account#help) starts as a jump to that section.
-  const [active, setActive] = useState<string | null>(() => decodeHash(window.location.hash) || null);
-  const jumped = useRef<{ id: string; userInput: boolean } | null>(active ? { id: active, userInput: false } : null);
+  const [active, setActive] = useState<string | null>(null);
+  const jumped = useRef<{ id: string; userInput: boolean } | null>(null);
+  // An address with a section (/account#help) is a jump to it, also when only the hash changes on this page.
+  const hash = useLocation({ select: (l) => l.hash });
+  useEffect(() => {
+    if (!hash) return;
+    jumped.current = { id: hash, userInput: false };
+    // An unknown name keeps the mark of now: nothing moves, so nothing would set it again before a scroll.
+    if (document.getElementById(hash)) setActive(hash);
+  }, [hash]);
   const key = ids.join('|');
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;

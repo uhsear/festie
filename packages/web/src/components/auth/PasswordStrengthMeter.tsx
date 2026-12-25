@@ -1,9 +1,5 @@
 import { passwordStrength } from '@festie/shared/utils';
 
-// Index is score - 1: weak to strong, matching the mobile meter.
-const SEGMENT_COLORS = ['bg-accent-coral', 'bg-accent-amber', 'bg-accent-aqua', 'bg-accent-green'];
-const LABEL_COLORS = ['text-accent-coral', 'text-accent-amber', 'text-accent-aqua', 'text-accent-green'];
-
 /** Strength guidance while typing. The shared password policy stays authoritative. */
 export default function PasswordStrengthMeter({
   password,
@@ -19,21 +15,23 @@ export default function PasswordStrengthMeter({
   return (
     <div role="status">
       {score > 0 && (
-        <div className="mt-2 flex items-center gap-2">
-          <div className="flex flex-1 gap-1" aria-hidden="true">
-            {[0, 1, 2, 3].map((i) => (
+        <div className="mt-2">
+          <p className="text-sm text-text-primary">
+            <span aria-hidden="true">Password: {label.toLowerCase()}</span>
+            <span className="sr-only">Password strength: {label}</span>
+          </p>
+          {/* Four quarters without gaps: one bar with the look of ui/Meter. */}
+          <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-[var(--color-overlay-5)]" aria-hidden="true">
+            {[1, 2, 3, 4].map((i) => (
               <div
                 key={i}
                 data-testid="strength-segment"
-                data-filled={i < score}
-                className={`h-1.5 flex-1 rounded-full ${i < score ? SEGMENT_COLORS[score - 1] : 'bg-border'}`}
+                data-filled={i <= score}
+                // The pixel to the left covers the seam that a fractional width leaves between two quarters.
+                className={`flex-1 ${i <= score ? '-ml-px bg-accent-aqua forced-colors:bg-[Highlight]' : ''} ${i === score ? 'rounded-r-full' : ''}`}
               />
             ))}
           </div>
-          <span className={`text-xs font-medium ${LABEL_COLORS[score - 1]}`}>
-            <span className="sr-only">Password strength: </span>
-            {label}
-          </span>
         </div>
       )}
     </div>

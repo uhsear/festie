@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { YesNo } from './ActionRow';
 import Dialog from './Dialog';
+import { YesNo } from './YesNo';
 import { useReauthPromptOpen } from '../../hooks/reauthPromptOpen';
 
 interface Props {

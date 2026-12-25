@@ -32,7 +32,6 @@ interface EmptyStateProps {
   page?: boolean;
   /** Heading level of the title. Defaults to 2; a page with no other content passes 1. */
   headingLevel?: 1 | 2 | 3 | 4;
-  'aria-label'?: string;
 }
 
 export default function EmptyState({
@@ -48,18 +47,16 @@ export default function EmptyState({
   filtered = false,
   page = false,
   headingLevel = 2,
-  'aria-label': ariaLabel,
 }: EmptyStateProps) {
   const Heading = `h${headingLevel}` as const;
   const picture = illustration ? pictureFor(illustration) : null;
   const drawing = compact || filtered ? null : (art ?? (picture && <Picture name={picture} />));
   const quiet = compact || filtered;
-  const size = compact ? 'sm' : filtered ? 'md' : 'lg';
+  const size = quiet ? 'md' : 'lg';
   return (
     <div
       // A load error appears when a tab finishes loading; announce it.
       role={illustration === 'loadError' ? 'alert' : undefined}
-      aria-label={ariaLabel}
       className={cn(
         // className can still override (e.g. festival-mode's compact slot). Safe: words that outgrow a low
         // window at large text start at its top, so a scroll reaches them all.
@@ -67,13 +64,16 @@ export default function EmptyState({
         compact ? 'min-h-0 gap-2' : 'min-h-[200px] gap-3',
         className,
       )}
+      // The flag that plants itself needs its first 160 ms: a state with a drawing of the caller does not fade in.
+      style={art && !quiet ? { animationName: 'none' } : undefined}
     >
       {drawing && <div className="mb-2 flex max-w-full justify-center">{drawing}</div>}
 
       <Heading
         className={cn(
           'max-w-full text-text-primary text-balance',
-          compact ? 'text-sm font-semibold' : page ? 'type-display-lg' : 'type-heading',
+          // The caps keep a word whole at 200 % text in a narrow window: 32 px grows to 130 %, 24 px to 140 %.
+          compact ? 'text-sm font-semibold' : page ? 'type-display-lg text-[length:min(2rem,41.6px)]' : 'type-heading text-[length:min(1.5rem,33.6px)]',
         )}
       >
         {title}
@@ -86,12 +86,12 @@ export default function EmptyState({
       {(cta || secondaryCta) && (
         <div className={cn('flex flex-wrap items-center justify-center gap-3', !compact && 'mt-2')}>
           {cta && (
-            <Button variant={quiet ? 'utility' : 'primary'} size={size} onClick={cta.onClick}>
+            <Button variant={quiet ? 'quiet' : 'primary'} size={size} onClick={cta.onClick}>
               {cta.label}
             </Button>
           )}
           {secondaryCta && (
-            <Button variant={quiet ? 'utility' : 'secondary'} size={size} onClick={secondaryCta.onClick}>
+            <Button variant={quiet ? 'quiet' : 'secondary'} size={size} onClick={secondaryCta.onClick}>
               {secondaryCta.label}
             </Button>
           )}

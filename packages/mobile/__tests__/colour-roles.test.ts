@@ -49,10 +49,11 @@ describe('colour roles (DP-29)', () => {
   });
 
   it('live sites read the live group, not coral', () => {
-    for (const file of ['components/LiveBadge.tsx', 'components/LiveDot.tsx', 'components/NowNextStrip.tsx', 'components/SetCardMobile.tsx']) {
+    for (const file of ['components/LiveBadge.tsx', 'components/StatusWord.tsx', 'components/LiveDot.tsx', 'components/NowNextStrip.tsx', 'components/SetCardMobile.tsx']) {
       expect(read(file), file).not.toContain('accent.coral');
     }
-    expect(read('components/LiveBadge.tsx')).toContain('colors.live.fill');
+    expect(read('components/LiveBadge.tsx')).toContain('<StatusWord ');
+    expect(read('components/StatusWord.tsx')).toContain('colors.live.fill');
     expect(read('components/SetCardMobile.tsx')).toMatch(/cardLive: \{[^}]*colors\.live\.fill/);
   });
 
@@ -66,11 +67,12 @@ describe('colour roles (DP-29)', () => {
     expect(src).toContain('active && !outline && { backgroundColor: accent }');
   });
 
-  it('the picks poster takes its priority colours from the shared layout', () => {
+  it('the picks poster takes every colour from the shared model', () => {
     const src = read('components/ScheduleImagePoster.tsx');
-    expect(src).toContain('schedulePosterLayout(');
-    expect(src).toContain('color: row.priorityColor');
-    expect(src).not.toMatch(/ffaa00|9999bb/i);
+    for (const colour of ['color: t.fill', 'stroke={i.color}', 'i.solid ? i.color', 'backgroundColor: b.color', 'backgroundColor: sheet.color', 'backgroundColor: model.ground']) {
+      expect(src).toContain(colour);
+    }
+    expect(src).not.toMatch(/['"]#[0-9a-f]{3,8}['"]|rgba?\(/i);
   });
 
   it('crew activity colours only SOS coral and battery-low amber', () => {
