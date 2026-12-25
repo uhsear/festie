@@ -35,9 +35,9 @@ export default function InviteQRDialog({ open, onOpenChange, crewName, code }: I
         />
       </div>
       {/* The gap is a box, not a space, so a copied code stays valid. */}
-      <p aria-hidden="true" className="text-center text-[length:var(--font-size-24)] leading-tight font-semibold tracking-wider text-text-primary">
+      <p aria-hidden="true" className="text-center text-[length:var(--font-size-24)] leading-tight font-semibold text-text-primary">
         {code.slice(0, CODE_GROUP)}
-        <span className="inline-block w-[0.4em]" />
+        <span className="inline-block w-2.5" />
         {code.slice(CODE_GROUP)}
       </p>
       <p className="sr-only">Invite code {[...code].join(' ')}</p>

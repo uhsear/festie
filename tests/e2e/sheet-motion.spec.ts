@@ -8,7 +8,7 @@ import { test, expect } from './fixtures.js';
 
 const SHEET = '[data-sheet]';
 const WINDOW = { width: 390, height: 844 };
-const EXIT_MS = 200;
+const EXIT_MS = 320;
 
 const topOf = (page: Page) => page.locator(SHEET).evaluate((el) => Math.round(el.getBoundingClientRect().top));
 

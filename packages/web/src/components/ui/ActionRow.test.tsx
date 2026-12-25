@@ -10,7 +10,7 @@ describe('ActionRow', () => {
     render(<ActionRow quiet={{ label: 'Skip' }} second={{ label: 'Copy code' }} main={{ label: 'Share link' }} />);
     expect(names()).toEqual(['Share link', 'Copy code', 'Skip']);
     expect(screen.getByRole('button', { name: 'Share link' })).toHaveClass('flex-[4_1_auto]');
-    expect(screen.getByRole('button', { name: 'Copy code' })).toHaveClass('flex-[1_1_auto]');
+    expect(screen.getByRole('button', { name: 'Copy code' })).toHaveClass('flex-auto');
   });
 
   // jsdom has no layout: wrap-reverse puts what does not fit above the first button.
