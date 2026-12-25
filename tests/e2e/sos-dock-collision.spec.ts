@@ -87,6 +87,9 @@ for (const viewport of [
     });
 
     test('the dock of the map, its place card and the guide keep out of SOS', async ({ app, page }) => {
+      // "Guide me" needs a position.
+      await page.context().grantPermissions(['geolocation']);
+      await page.context().setGeolocation({ latitude: 41.8801, longitude: -87.62, accuracy: 8 });
       await signedInWithCrew(page, app, 'sosmap');
       await page.goto(`${app.baseUrl}/map`);
       const map = page.getByRole('region', { name: /map with/i });

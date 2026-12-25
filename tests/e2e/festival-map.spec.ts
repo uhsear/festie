@@ -1,5 +1,6 @@
 /** The festival map as one page: the shared map, its header, its one dock and the guide, with a crew, an SOS and no signal. */
 import type { BrowserContext, Page } from '@playwright/test';
+import pg from 'pg';
 
 import { test, expect, FIXTURE_NOW, createCrewViaApi, registerViaApi, signIn } from './fixtures.js';
 
@@ -105,7 +106,7 @@ test('thirty friends: the dock counts them, the crew lists them, and whoever sto
   await expect.poll(names).toBe(29);
 });
 
-test('an SOS comes first, opens with 911, stays clear of the SOS button and goes when it is over', async ({ app, page }) => {
+test('an SOS comes first, says who sent it and when, stays clear of the SOS button and goes when it is over', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { emit } = await crewOnMap(page, app, 'sos');
   const raisedAt = new Date(await now(page)).toISOString();
@@ -117,7 +118,9 @@ test('an SOS comes first, opens with 911, stays clear of the SOS button and goes
 
   await dock(page).getByRole('button', { name: /Maya/ }).click();
   await expect(dock(page).getByRole('heading', { name: 'Maya' })).toBeFocused();
-  await expect(dock(page).getByRole('link', { name: 'Call 911' })).toHaveAttribute('href', 'tel:911');
+  await expect(dock(page).getByText('Sent an SOS just now')).toBeVisible();
+  await expect(dock(page).getByText('by Forest Stage')).toBeVisible();
+  await expect(dock(page).getByRole('button', { name: /^Looking for you/ })).toBeEnabled();
   const card = (await dock(page).boundingBox())!;
   const button = (await page.getByTestId('sos-control').boundingBox())!;
   expect(card.y + card.height).toBeLessThanOrEqual(button.y + button.height);
@@ -139,9 +142,9 @@ test('a meeting point starts with a tap on the map, and is on the map once it is
   const box = (await mapBox(page).boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + 200);
   await expect(page).toHaveURL(/\/crew\?.*tab=find/);
-  const form = page.getByRole('dialog').or(page.locator('form')).first();
-  await form.getByLabel(/^(Name|Label)/).fill('Tall flag');
-  await form.getByRole('button', { name: /meeting point/i }).last().click();
+  await page.getByRole('textbox', { name: 'Label' }).fill('Tall flag');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'New meeting point' })).toHaveCount(0);
   await expect(page.getByText('Tall flag').first()).toBeVisible();
 
   await page.getByRole('link', { name: /Map/ }).first().click();
@@ -168,7 +171,7 @@ test('"Guide me" takes the place of the dock, and End brings the dock back with 
   await dock(page).getByRole('button', { name: 'Guide me' }).click();
   await expect(dock(page)).toHaveCount(0);
   const guide = page.getByTestId('guide-dock');
-  await expect(guide.getByRole('heading', { name: /Forest Stage/ })).toBeFocused();
+  await expect(guide.getByRole('region', { name: 'Guiding you to Forest Stage' }).getByRole('heading')).toBeFocused();
   await guide.getByRole('button', { name: 'End' }).click();
   await expect(dock(page)).toBeVisible();
   await expect(guide).toHaveCount(0);
@@ -230,18 +233,25 @@ function worldOfWater(): number[] {
 test.describe('no signal', () => {
   // These need the app's service worker, which the other specs block.
   test('a saved map opens with its ground and its marks', async ({ app, browser }) => {
-    const archive = 'https://festie.us/tiles/test.pmtiles';
+    const archive = 'https://tiles.example.test/fest.pmtiles';
+    // The festival has a map to download, and this device has it.
+    const pool = new pg.Pool({ connectionString: app.databaseUrl });
+    try {
+      await pool.query("UPDATE festivals SET map_config = map_config || $1::jsonb WHERE id = 'fest-1'", [
+        JSON.stringify({ offlineBasemap: { pmtilesUrl: archive } }),
+      ]);
+    } finally {
+      await pool.end();
+    }
     const context = await browser.newContext({ serviceWorkers: 'allow', reducedMotion: 'reduce' });
     try {
       await context.clock.setSystemTime(FIXTURE_NOW);
       await context.addInitScript(() => localStorage.setItem('festie_onboarding_completed', 'true'));
       const page = await context.newPage();
-      // The festival has a map to download, and this device has it.
-      await page.route('**/api/v1/festivals*', async (route) => {
-        const answer = await route.fetch();
-        const body = JSON.stringify(await answer.json()).replaceAll('"version":1', `"offlineBasemap":{"pmtilesUrl":"${archive}"},"version":1`);
-        await route.fulfill({ response: answer, body });
-      });
+      // The server can still hold the festival from before.
+      await expect
+        .poll(async () => (await context.request.get(`${app.baseUrl}/api/v1/festivals`)).text(), { timeout: 45_000 })
+        .toContain(archive);
       await page.goto(`${app.baseUrl}/map`);
       await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller));
       await page.evaluate(
