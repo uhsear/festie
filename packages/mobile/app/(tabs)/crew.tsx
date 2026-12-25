@@ -929,7 +929,6 @@ function CrewScreen() {
             crew={crew}
             crewRefreshControl={crewRefreshControl}
             staleNote={staleNote}
-            hasUnsettledBalance={unsettled}
             members={members}
             sectionPlaces={sectionPlaces}
             tabBodyStyle={styles.flex1}

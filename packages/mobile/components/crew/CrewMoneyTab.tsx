@@ -17,7 +17,6 @@ interface CrewMoneyTabProps {
   crew: Crew;
   crewRefreshControl: ReactElement;
   staleNote?: ReactNode;
-  hasUnsettledBalance: boolean;
   members: CrewMember[];
   sectionPlaces: RefObject<SectionPlaces>;
   tabBodyStyle: StyleProp<ViewStyle>;
@@ -29,7 +28,6 @@ export default function CrewMoneyTab({
   crew,
   crewRefreshControl,
   staleNote,
-  hasUnsettledBalance,
   members,
   sectionPlaces,
   tabBodyStyle,
@@ -59,9 +57,6 @@ export default function CrewMoneyTab({
           heading={
             <View style={styles.sectionHeadTitle}>
               <SectionLabel style={styles.sectionLabelFlush}>Expenses</SectionLabel>
-              {hasUnsettledBalance ? (
-                <View style={styles.unsettledDot} accessible accessibilityLabel="You have an unsettled balance" />
-              ) : null}
             </View>
           }
         />

@@ -301,12 +301,6 @@ export const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 700),
     color: t.colors.accent.aqua,
   },
-  unsettledDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: t.colors.accent.aqua,
-  },
   memberRow: {
     flexDirection: 'row',
     alignItems: 'center',

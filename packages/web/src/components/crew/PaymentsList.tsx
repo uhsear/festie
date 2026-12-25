@@ -1,11 +1,15 @@
-import type { CrewExpense } from '@festie/shared/types';
-import { describePayment, paymentStatusLine } from '@festie/shared/utils';
+import { useUIStore } from '@festie/shared/stores/uiStore';
+import type { CrewExpense, CrewMember } from '@festie/shared/types';
+import { describePayment, formatAmount, paymentStatusLine, rowSyncState } from '@festie/shared/utils';
+import { GOES_OUT_LINE } from '@festie/shared/utils/moneyWords';
 import Button from '../ui/Button';
+import SectionLabel from '../features/SectionLabel';
+import MoneyRow from './MoneyRow';
 import SyncMarker from './SyncMarker';
 
 interface PaymentsListProps {
   payments: CrewExpense[];
-  members: { userId: string; username?: string; name?: string }[];
+  members: CrewMember[];
   currentUserId: string;
   currency: string;
   nameOf: (userId: string) => string | undefined;
@@ -14,8 +18,24 @@ interface PaymentsListProps {
   readOnly?: boolean;
 }
 
-export default function PaymentsList({
-  payments,
+/** The settle-up payments. They are not part of what the crew has spent. */
+export default function PaymentsList({ payments, ...list }: PaymentsListProps) {
+  return (
+    <div>
+      <SectionLabel className="mb-0">Paid already</SectionLabel>
+      <ul>
+        {payments.map((p) => (
+          <li key={p.id}>
+            <PaymentRow payment={p} {...list} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function PaymentRow({
+  payment: p,
   members,
   currentUserId,
   currency,
@@ -23,41 +43,29 @@ export default function PaymentsList({
   undoPending,
   onUndo,
   readOnly = false,
-}: PaymentsListProps) {
+}: Omit<PaymentsListProps, 'payments'> & { payment: CrewExpense }) {
+  const failedIds = useUIStore((s) => s.failedSync).map((f) => f.clientId);
+  const state = rowSyncState(p, failedIds);
+  const sentence = describePayment(p, currentUserId, nameOf, currency);
+  const second = {
+    failed: <SyncMarker item={p} />,
+    pending: GOES_OUT_LINE,
+    sent: paymentStatusLine(p, members, currentUserId),
+  }[state ?? 'sent'];
   return (
-  <div className="space-y-2">
-    <div>
-      <h3 className="text-xs text-text-muted uppercase tracking-wide">Payments</h3>
-      <p className="text-xs text-text-secondary">Settle-up payments. Not counted in Total spent.</p>
-    </div>
-    <ul className="space-y-2">
-    {payments.map((p) => (
-      <li
-        key={p.id}
-        className="p-3 rounded-xl bg-bg-card border border-glass-border flex items-center justify-between gap-3"
-      >
-        <div className="min-w-0">
-          <div className="text-sm text-text-primary">{describePayment(p, currentUserId, nameOf, currency)}</div>
-          {paymentStatusLine(p, members, currentUserId) && (
-            <div className="text-xs text-text-secondary">{paymentStatusLine(p, members, currentUserId)}</div>
-          )}
-          <SyncMarker item={p} />
-        </div>
-        {!readOnly && p.paid_by === currentUserId && !p._optimistic && (
-          <Button
-            id={`undo-payment-${p.id}`}
-            variant="ghost"
-            onClick={() => onUndo(p)}
-            aria-label={`Undo payment: ${describePayment(p, currentUserId, nameOf, currency)}`}
-            disabled={undoPending}
-            className="!py-1 !px-3 text-xs min-h-11"
-          >
-            Undo payment
-          </Button>
-        )}
-      </li>
-    ))}
-    </ul>
-  </div>
+    <MoneyRow
+      sentence={sentence}
+      amount={formatAmount(p.amount, currency)}
+      member={members.find((m) => m.userId === p.paid_by)}
+      name={nameOf(p.paid_by) ?? p.paid_by_name ?? 'A crewmate'}
+      second={second}
+      waiting={state === 'pending'}
+    >
+      {!readOnly && p.paid_by === currentUserId && !p._optimistic && (
+        <Button id={`undo-payment-${p.id}`} variant="quiet" onClick={() => onUndo(p)} aria-label={`Undo payment: ${sentence}`} disabled={undoPending}>
+          Undo payment
+        </Button>
+      )}
+    </MoneyRow>
   );
 }
