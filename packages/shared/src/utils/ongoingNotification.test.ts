@@ -84,6 +84,12 @@ describe('buildOngoingNotificationModel', () => {
     expect(m.body).not.toContain('in now');
   });
 
+  it('counts whole minutes as "in N min" on Now & Next does', () => {
+    const sets = [set('s1', '20:00', '21:00', 'Anyma')];
+    const m = buildOngoingNotificationModel({ sets, days, now: localMs(19, 40) + 1000 });
+    expect(m.title).toBe('Next: Anyma in 19m');
+  });
+
   it('shows the NOW set while it is playing, with until-clock', () => {
     const sets = [set('s1', '20:00', '21:00', 'Anyma')];
     const m = buildOngoingNotificationModel({ sets, days, now: localMs(20, 30) });
