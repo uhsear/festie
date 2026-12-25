@@ -24,7 +24,7 @@ import { isSchedulePath } from '../layout/ScheduleViewSwitcher';
 import AlsoPickedSection from './AlsoPickedSection';
 import { useDetailPanelData } from './useDetailPanelData';
 import { useHaptics } from '../../hooks/useHaptics';
-import { useSetStatus } from '../../hooks/useSetStatus';
+import { useNow, useSetStatus } from '../../hooks/useSetStatus';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { whenIdle } from '../../hooks/useMountLimit';
 import { mainRegion, useReturnFocus } from '../../hooks/useReturnFocus';
@@ -161,6 +161,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
   const [reminderBusy, setReminderBusy] = useState<number | null | 'clear'>(null);
 
   const status = useSetStatus(set);
+  const nowMs = useNow();
   const { status: spotifyStatus, preview: spotifyPreview } = useSpotifyPreview(set.id);
   const spotifyArtist = primarySpotifyArtist(set);
   const spotifyAttribution = spotifyAttributionFor(set.artists);
@@ -410,6 +411,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
                 days={festivalDays}
                 timeZone={resolveFestivalTimeZone(currentFestival)}
                 stages={stages}
+                nowMs={nowMs}
                 getPriority={getMyPick}
                 onClear={handleClashClear}
               />
