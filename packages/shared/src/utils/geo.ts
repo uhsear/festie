@@ -82,10 +82,10 @@ export function bearing(from: Coord | null | undefined, to: Coord | null | undef
  * slow + non-direct; 1.25 m/s (~4.5 km/h) is a deliberately conservative
  * pedestrian pace so the ETA reads as a floor, not an over-promise.
  */
-const WALK_SPEED_M_PER_S = 1.25;
+export const WALK_SPEED_M_PER_S = 1.25;
 
 /** Beyond this straight-line distance (metres) no walking ETA is shown: a multi-hour walk estimate is noise. */
-const MAX_WALK_ETA_M = 10_000;
+export const MAX_WALK_ETA_M = 10_000;
 
 /**
  * Rough ETA in whole MINUTES to walk from one coord to another, via straight-line
@@ -149,8 +149,8 @@ export function relativeArrowAngle(bearingDeg: number, deviceHeadingDeg: number)
 
 // Regex, not Intl.Locale: Hermes support is not certain.
 const MILES_RE = /-(US|PR|GU|VI|AS|MP)\b/i;
-const FEET_PER_METER = 3.28084;
-const METERS_PER_MILE = 1609.344;
+export const FEET_PER_METER = 3.28084;
+export const METERS_PER_MILE = 1609.344;
 
 /**
  * Human-readable distance label from metres. Sub-1 km reads in metres rounded
