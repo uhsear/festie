@@ -322,6 +322,26 @@ describe('Integration — Live Location (ephemeral sockets)', { concurrency: 1 }
     bobSocket.close();
   });
 
+  test('a dropped line while sharing reaches peers as lost, and the server keeps no position', async () => {
+    const { server, alice, bob, crewId } = await setupCrew();
+    const aliceSocket = await joinedCrewSocket(server, server.baseUrl, alice.token, crewId);
+    const bobSocket = await joinedCrewSocket(server, server.baseUrl, bob.token, crewId);
+
+    await emitWithAck(aliceSocket, 'location:share', { crewId, position: VALID_FIX });
+
+    const stopped = waitForEvent(bobSocket, 'location:peer-stopped', (p: any) => p.userId === alice.user.id);
+    aliceSocket.io.reconnection(false);
+    aliceSocket.io.engine.close();
+
+    const payload: any = await stopped;
+    assert.equal(payload.crewId, crewId);
+    assert.equal(payload.reason, 'lost');
+    const snapshot: any = await emitWithAck(bobSocket, 'location:sync', { crewId });
+    assert.deepEqual(snapshot.peers, []);
+
+    bobSocket.close();
+  });
+
   // ── Ephemerality: NO Postgres write ─────────────────────────────────
   test('no crew_activity row is written for any location event (ephemeral invariant)', async () => {
     const { server, alice, bob, crewId } = await setupCrew();

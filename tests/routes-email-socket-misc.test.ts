@@ -1007,6 +1007,9 @@ describe('routes/socket', () => {
     { name: 'location:stop while only joined', event: 'location:stop', arg: { crewId: 'crew-1' }, data: joined, reason: 'stop', unregisters: 0 },
     // disconnectSocket clears userId before the disconnect event and leaves the sharer's id in sharingUserId.
     { name: 'disconnect after the session was cleared', event: 'disconnect', arg: 'server namespace disconnect', data: { ...sharing, userId: null, sharingUserId: 'user-1' }, reason: 'disconnect', unregisters: 1 },
+    { name: 'disconnect by the person', event: 'disconnect', arg: 'client namespace disconnect', data: sharing, reason: 'disconnect', unregisters: 1 },
+    { name: 'disconnect after a dead line', event: 'disconnect', arg: 'ping timeout', data: sharing, reason: 'lost', unregisters: 1 },
+    { name: 'disconnect after a closed line', event: 'disconnect', arg: 'transport close', data: sharing, reason: 'lost', unregisters: 1 },
   ];
   for (const { name, event, arg, data, reason, unregisters } of shareEndings) {
     test(`${name} — ends the live share once, before the crew room is left`, async () => {

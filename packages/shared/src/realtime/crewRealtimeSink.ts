@@ -54,7 +54,7 @@ interface CrewStoreSinkApi {
 interface LiveLocationStoreSinkApi {
   getState: () => {
     applyPeerUpdate: (peer: PeerLocation) => void;
-    removePeer: (userId: string) => void;
+    removePeer: (userId: string, reason?: LocationPeerStoppedReason) => void;
     applySos: (entry: SosEntry) => void;
     clearSos: (raiserId?: string) => void;
     loadActiveSos: (crewId: string) => Promise<void>;
@@ -201,8 +201,8 @@ export function createStoreSink(
     onLocationPeerUpdate: (_crewId, peer) => {
       liveLocationApi?.getState().applyPeerUpdate(peer);
     },
-    onLocationPeerStopped: (_crewId, userId) => {
-      liveLocationApi?.getState().removePeer(userId);
+    onLocationPeerStopped: (_crewId, userId, reason) => {
+      liveLocationApi?.getState().removePeer(userId, reason);
     },
     onSosRaised: (_crewId, sos) => {
       liveLocationApi?.getState().applySos(sos);
