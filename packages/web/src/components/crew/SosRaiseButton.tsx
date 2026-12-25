@@ -2,7 +2,6 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
-import * as RadixDialog from '@radix-ui/react-dialog';
 import { AlertCircle } from 'lucide-react';
 import { raiseSos, updateSosLocation, sosErrorMessage } from '@festie/shared';
 import { toSosPosition } from '@festie/shared/services';
@@ -10,7 +9,7 @@ import { SOS_CONTROL } from '@festie/shared/constants';
 import type { SosPosition } from '@festie/shared/services';
 import { useSosCrew } from '@festie/shared/hooks/useSosCrew';
 import { useToast } from '../../lib/toastContext';
-import Button from '../ui/Button';
+import { YesNo } from '../ui/ActionRow';
 import Dialog from '../ui/Dialog';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import Textarea from '../ui/Textarea';
@@ -206,12 +205,21 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
       </span>
 
       <Dialog
+        question
         open={open}
         onOpenChange={(o) => !busy && setOpen(o)}
         icon={<AlertCircle className="w-5 h-5 shrink-0 text-accent-coral" aria-hidden="true" />}
         title={SOS_CONTROL.confirmTitle(crew)}
         description={SOS_CONTROL.confirmBody}
         closeDisabled={busy}
+        // The last row stays in view: a long crew name must not push Send below the fold.
+        footer={
+          <YesNo
+            danger
+            no={{ label: 'Cancel', disabled: busy, onClick: () => setOpen(false) }}
+            yes={{ label: SOS_CONTROL.confirmSend(crew), isLoading: busy, loadingLabel: 'Sending…', onClick: send }}
+          />
+        }
       >
         <label htmlFor={messageId} className="block text-sm font-medium text-text-primary">
           Message (optional)
@@ -230,18 +238,6 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
         <p id={messageCountId} className="-mt-1 text-xs text-text-muted">
           {SOS_MESSAGE_MAX - message.length} characters left
         </p>
-
-        {/* A long crew name puts Send on its own row. */}
-        <div className="flex flex-wrap gap-2">
-          <RadixDialog.Close asChild>
-            <Button variant="secondary" type="button" className="flex-auto min-h-11" disabled={busy}>
-              Cancel
-            </Button>
-          </RadixDialog.Close>
-          <Button type="button" variant="danger" onClick={send} isLoading={busy} className="flex-auto min-w-0 min-h-11 wrap-anywhere">
-            {busy ? 'Sending…' : <span className="min-w-0">{SOS_CONTROL.confirmSend(crew)}</span>}
-          </Button>
-        </div>
       </Dialog>
     </>
   );

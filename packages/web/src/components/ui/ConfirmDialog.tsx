@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import * as RadixDialog from '@radix-ui/react-dialog';
-import Button from './Button';
+import { YesNo } from './ActionRow';
 import Dialog from './Dialog';
 import { useReauthPromptOpen } from '../../hooks/reauthPromptOpen';
 
@@ -44,29 +43,26 @@ export default function ConfirmDialog({
   if (open && promptOpen && !yielded) setYielded(true);
   if (yielded && !promptOpen && (!open || !busy)) setYielded(false);
   return (
-    <Dialog open={open && !yielded} closeDisabled={busy} onOpenChange={(o) => { if (o || !busy) onOpenChange(o); }} title={title} description={description}>
+    <Dialog
+      question
+      open={open && !yielded}
+      closeDisabled={busy}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+      footer={
+        <YesNo
+          no={{ label: cancelLabel, disabled: busy, onClick: () => onOpenChange(false) }}
+          yes={{ label: confirmLabel, isLoading: busy, loadingLabel: 'Working…', onClick: () => onConfirm() }}
+          danger={destructive}
+        />
+      }
+    >
       {error && (
-        <p role="alert" className="mb-3 text-sm text-[var(--color-text-danger)] field-error-enter">
+        <p role="alert" className="text-sm text-[var(--color-text-danger)] field-error-enter">
           {error}
         </p>
       )}
-      <div className="flex gap-2">
-        <RadixDialog.Close asChild>
-          <Button variant="secondary" type="button" disabled={busy} className="flex-1 min-h-11">
-            {cancelLabel}
-          </Button>
-        </RadixDialog.Close>
-        <Button
-          type="button"
-          variant={destructive ? 'danger' : 'primary'}
-          isLoading={busy}
-          loadingLabel="Working…"
-          onClick={() => onConfirm()}
-          className="flex-1 min-h-11"
-        >
-          {confirmLabel}
-        </Button>
-      </div>
     </Dialog>
   );
 }

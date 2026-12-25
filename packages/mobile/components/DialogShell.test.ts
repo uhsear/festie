@@ -9,6 +9,14 @@ describe('DialogShell scrolling', () => {
     expect(src).toContain('bounces={false}');
   });
 
+  it('draws its own card over cardStyle, and a question draws no second host in its window', () => {
+    const src = read('components/DialogShell.tsx');
+    expect(src).toContain('style={[styles.cap, cardStyle, styles.card]}');
+    // A host inside the window of a question would take the question over and close that window.
+    expect(src.match(/<AskHost \/>/g)).toHaveLength(1);
+    expect(src.slice(src.indexOf('export function AskHost'))).toContain('<DialogWindow');
+  });
+
   it('ReauthDialog and the provider variant both scroll', () => {
     const src = read('components/admin/ReauthDialog.tsx');
     expect(src.match(/contentStyle=\{styles\.content\} scroll>/g)).toHaveLength(2);

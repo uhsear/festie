@@ -2,8 +2,10 @@ import { useRef, type ReactNode } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
+import { surfaceCard, surfaceSteps, surfaceTitle } from './surface';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
 import { keepOpenForToast } from '../../lib/toastPress';
+import { cn } from '../../lib/utils';
 
 interface DialogProps {
   open: boolean;
@@ -18,11 +20,26 @@ interface DialogProps {
   icon?: ReactNode;
   /** Block the close button, Escape and outside click while an action is in flight. */
   closeDisabled?: boolean;
+  /** A yes or no, or a field to fill in. Its Cancel closes it, so it has no X. Put YesNo in `footer`. */
+  question?: boolean;
+  /** The last row. It stays in view while the rest scrolls. */
+  footer?: ReactNode;
+  /** One height for all steps of a dialog, so the last row does not move. */
+  steps?: boolean;
   /** A two-pane dialog: wide from md up, still full width on a phone. */
   wide?: boolean;
   /** Where focus lands on close when the opener is gone. */
   returnFocusTo?: () => HTMLElement | null;
-  children: ReactNode;
+  children?: ReactNode;
+}
+
+/** The card grows out of the control that opened it. Both ends are measured from the middle of the window. */
+function growFrom(opener: Element | null, card: HTMLElement | null) {
+  if (!card || !opener || opener === document.body) return;
+  const { left, top, width, height } = opener.getBoundingClientRect();
+  const x = left + width / 2 - window.innerWidth / 2;
+  const y = top + height / 2 - window.innerHeight / 2;
+  card.style.transformOrigin = `calc(50% + ${Math.round(x)}px) calc(50% + ${Math.round(y)}px)`;
 }
 
 /**
@@ -41,6 +58,9 @@ export default function Dialog({
   hideDescription = false,
   icon,
   closeDisabled = false,
+  question = false,
+  footer,
+  steps = false,
   wide = false,
   returnFocusTo,
   children,
@@ -57,6 +77,7 @@ export default function Dialog({
           onPointerDownOutside={keepOpenForToast}
           // Radix focuses the first tabbable (Close); a form field marked data-autofocus wins instead.
           onOpenAutoFocus={(e) => {
+            growFrom(document.activeElement, contentRef.current);
             returnFocus.onOpenAutoFocus();
             const field = contentRef.current?.querySelector<HTMLElement>('[data-autofocus]');
             if (!field) return;
@@ -64,15 +85,21 @@ export default function Dialog({
             field.focus();
           }}
           {...(description ? {} : { 'aria-describedby': undefined })}
-          className={`fixed left-1/2 top-1/2 z-[var(--z-modal)] w-[92vw] ${wide ? 'max-w-sm md:max-w-3xl' : 'max-w-sm'} max-h-[90dvh] overflow-y-auto -translate-x-1/2 -translate-y-1/2
-                     rounded-2xl bg-bg-secondary [:root[data-theme=daylight]_&]:bg-bg-card border border-border-light shadow-2xl p-5 space-y-4 dialog-content`}
+          className={cn(
+            surfaceCard,
+            // The same colour as bg-card in both themes.
+            'bg-bg-secondary [:root[data-theme=daylight]_&]:bg-bg-card',
+            'z-[var(--z-modal)] space-y-4 p-5 dialog-content',
+            wide && 'md:max-w-3xl',
+            steps && [surfaceSteps, 'flex flex-col *:shrink-0'],
+            // A focused field scrolls clear of the last row.
+            !!footer && 'scroll-pb-24',
+          )}
         >
           {/* Sticky so Close stays in view when the body scrolls (long lists, 200% zoom, landscape phones). */}
-          <div className="sticky -top-5 z-10 -mx-5 -mt-5 flex items-start justify-between gap-3 bg-inherit px-5 pb-2 pt-5">
-            <div className="min-w-0">
-              <RadixDialog.Title
-                className={`wrap-anywhere text-base font-bold text-text-primary${icon ? ' flex items-center gap-2' : ''}`}
-              >
+          <div className={question ? undefined : 'sticky -top-5 z-10 -mx-5 -mt-5 flex items-start justify-between gap-2 bg-inherit pt-3 pr-2 pb-1 pl-5'}>
+            <div className={question ? undefined : 'min-w-0 pt-2.5 pb-1'}>
+              <RadixDialog.Title className={cn(surfaceTitle, 'wrap-anywhere', !!icon && 'flex items-center gap-2')}>
                 {icon}
                 {title}
               </RadixDialog.Title>
@@ -82,11 +109,14 @@ export default function Dialog({
                 </RadixDialog.Description>
               )}
             </div>
-            <RadixDialog.Close asChild>
-              <IconButton label="Close" icon={<X className="w-5 h-5" />} disabled={closeDisabled} className="shrink-0" />
-            </RadixDialog.Close>
+            {!question && (
+              <RadixDialog.Close asChild>
+                <IconButton label="Close" icon={<X className="w-5 h-5" />} disabled={closeDisabled} className="shrink-0" />
+              </RadixDialog.Close>
+            )}
           </div>
           {children}
+          {footer && <div className="sticky -bottom-5 z-10 -mx-5 mt-auto -mb-5 bg-inherit px-5 pt-3 pb-5">{footer}</div>}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
