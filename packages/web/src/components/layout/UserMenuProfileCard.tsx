@@ -25,7 +25,7 @@ export default function UserMenuProfileCard({ user }: UserMenuProfileCardProps) 
       <Avatar name={name} image={user.avatarUrl} size="lg" decorative />
       <div className="min-w-0">
         <p className="type-display-sm line-clamp-2 wrap-anywhere">{name}</p>
-        <p className="mt-0.5 line-clamp-2 text-sm text-text-secondary wrap-anywhere">{line}</p>
+        <p className="mt-0.5 line-clamp-3 text-sm text-text-secondary wrap-anywhere">{line}</p>
       </div>
     </div>
   );

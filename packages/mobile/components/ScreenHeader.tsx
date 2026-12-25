@@ -22,7 +22,7 @@ interface ScreenHeaderProps {
   onTitlePress?: () => void;
   /** Spoken name of the title button; used only with `onTitlePress`. */
   titleAccessibilityLabel?: string;
-  /** Max lines of a title button before the name is cut: 1, and 2 in large text, unless a screen asks for more. A fixed title may always take 2. */
+  /** Max lines of a title button before the name is cut. A fixed title may always take 2. */
   titleLines?: number;
   /** The one larger title: the name of the crew on the Crew tab. */
   largeTitle?: boolean;
@@ -60,15 +60,13 @@ export default function ScreenHeader({
   hideBell = false,
   onTitlePress,
   titleAccessibilityLabel,
-  titleLines: askedLines,
+  titleLines = 2,
   largeTitle = false,
   actionsBelow = false,
 }: ScreenHeaderProps) {
   const t = useTokens();
   const styles = useStyles();
   const topInset = useHeaderTopInset();
-  const largeText = useLargeText();
-  const titleLines = askedLines ?? (largeText ? 2 : 1);
   const wraps = titleLines > 1;
   const titleStyle = largeTitle ? styles.largeTitle : styles.title;
   const titleText = (
@@ -97,8 +95,8 @@ export default function ScreenHeader({
       <View style={styles.titleBlock}>
         {/* A long festival or crew name is cut with "…" at the normal size.
             Shrink-to-fit is no option: React Native ignores minimumFontScale,
-            so a long name would shrink until nobody can read it. In large text
-            it takes a second line; a screen can ask for one with titleLines.
+            so a long name would shrink until nobody can read it. It takes a
+            second line first, unless a screen sets titleLines to 1.
             maxFontSizeMultiplier caps Dynamic Type at 1.4× so the heading
             doesn't overflow the header row at AX sizes; body/notes text in
             the screen body is left uncapped to scale fully (F12). */}
@@ -181,6 +179,8 @@ const useStyles = makeStyles((t) => ({
   },
   titleButtonText: {
     flexShrink: 1,
+    // Two lines fill the 44pt row, so without this the subtitle's pull would reach the letters.
+    paddingVertical: t.spacing[1],
   },
   subtitle: {
     ...typeStyle('caption'),

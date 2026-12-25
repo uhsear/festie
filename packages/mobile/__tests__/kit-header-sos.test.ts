@@ -25,7 +25,7 @@ describe('one header, one count and one SOS on the phone', () => {
     expect(read('app/(tabs)/crew.tsx')).toMatch(/title=\{crew\.name\}\s*largeTitle/);
   });
 
-  it('lets a title button take a second line in large text', () => {
-    expect(read('components/ScreenHeader.tsx')).toContain('const titleLines = askedLines ?? (largeText ? 2 : 1);');
+  it('gives a title button a second line before the name is cut', () => {
+    expect(read('components/ScreenHeader.tsx')).toContain('titleLines = 2,');
   });
 });
