@@ -51,7 +51,7 @@ export default function GuideToSet({ set, named = false }: { set: FestivalSet; n
       {timing && bounds ? (
         <Note
           text={timingLine({ artist: artistDisplayName(set, festival?.b2bSeparator), ...bounds }, timing, (ms) => formatClock(ms, timeZone))}
-          icon={timing.state === 'tight' || timing.state === 'late' ? 'warning-outline' : 'time-outline'}
+          icon={timing.state === 'tight' || timing.state === 'late' ? 'triangle-alert' : 'clock'}
         />
       ) : null}
     </View>

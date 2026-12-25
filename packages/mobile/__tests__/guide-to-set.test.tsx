@@ -48,10 +48,10 @@ describe('Guide me to a set', () => {
   });
 
   it('says when you will be there, and warns when that is late', () => {
-    expect(draw()).toMatch(/<p class="time-outline">There by about [^<]*Kestrel starts [^<]*<\/p>/);
+    expect(draw()).toMatch(/<p class="clock">There by about [^<]*Kestrel starts [^<]*<\/p>/);
     h.now = NOW + 44 * 60_000;
     h.fix.at = h.now;
-    expect(draw()).toMatch(/<p class="warning-outline">About \d+ min late\. Kestrel starts /);
+    expect(draw()).toMatch(/<p class="triangle-alert">About \d+ min late\. Kestrel starts /);
   });
 
   it('leaves the line out without a recent position', () => {

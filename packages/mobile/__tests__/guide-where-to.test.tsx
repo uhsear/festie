@@ -23,12 +23,15 @@ vi.mock('../hooks/useTokens', () => ({
   useLargeText: () => false,
   useTokens: () => ({ colors: { accent: {}, bg: { secondary: '#1a1a1a' }, stage: { fallback: '#888888' }, text: {} }, iconSize: {}, spacing: {} }),
 }));
-vi.mock('../components/AmenityIcon', () => ({ default: () => null }));
-vi.mock('../components/AppPressable', () => ({ default: ({ children, accessibilityLabel }: Box) => <button aria-label={accessibilityLabel}>{children}</button> }));
-vi.mock('../components/Avatar', () => ({ default: () => null }));
+vi.mock('../components/PressableScale', () => ({ default: ({ children, accessibilityLabel }: Box) => <button aria-label={accessibilityLabel}>{children}</button> }));
+vi.mock('../components/Row', () => ({
+  default: ({ lead, name, second, end, label }: Record<'lead' | 'name' | 'second' | 'end', ReactNode> & { label: string }) => <button aria-label={label}>{lead}{name}{second}{end}</button>,
+}));
+vi.mock('../components/StageName', () => ({ StageRail: ({ color }: { color: string }) => <u>{`rail ${color}`}</u> }));
+vi.mock('../components/guide/GuidePictures', () => ({ GuideDisc: ({ mark }: { mark: GuidePlace }) => <u>{`disc ${mark.kind} ${mark.amenityType ?? ''}`}</u> }));
+vi.mock('../components/Avatar', () => ({ default: ({ old }: { old: boolean }) => <u>{old ? 'old face' : 'face'}</u> }));
 vi.mock('../components/DisplayWords', () => ({ default: ({ text }: { text: string }) => text }));
 vi.mock('../components/EndFade', () => ({ default: () => null, useScrollMore: () => ({ more: false, less: false, scrollProps: {} }) }));
-vi.mock('../components/FestieIcon', () => ({ default: () => null }));
 vi.mock('../components/SheetShell', () => ({ default: ({ visible, children }: Box & { visible: boolean }) => (visible ? children : null) }));
 
 /** Metres east and north of the start. */
@@ -119,6 +122,13 @@ describe('the sheet', () => {
     expect(all).toContain('Guide me to Mesa, Kestrel starts 9:45, 1,550 feet, bear right');
     expect(all).toContain('Guide me to Jonas, was here 1 min ago, 1,250 feet, straight ahead');
     expect(all).toContain('Guide me to Vendors, To the nearest edge, You’re in it');
+  });
+  it('shows the filled disc of the map before a place, a face before a friend and the colour of a stage', () => {
+    const html = draw({ currentKey: null, stageColors: { 'stage:hollow': '#6fd98a' } });
+    const signOf = (label: string) => new RegExp(`aria-label="Guide me to ${label}[^"]*"><u>([^<]*)`).exec(html)?.[1]?.trim();
+    expect(['Theo', 'The big cactus', 'the nearest Water', 'the nearest Entrance', 'Maya', 'Jonas', 'Hollow'].map(signOf)).toEqual([
+      'disc sos', 'disc meeting-point', 'disc amenity water', 'disc gate entrance', 'face', 'old face', 'rail #6fd98a',
+    ]);
   });
   it('works without a position, and with one that is too old to be true', () => {
     for (const self of [null, { ...SELF, ageMs: 95_000 }]) {

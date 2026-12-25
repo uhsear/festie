@@ -24,17 +24,20 @@ vi.mock('react-native-reanimated', () => ({
   withTiming: (value: number) => value,
 }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-vi.mock('@expo/vector-icons', () => ({ Ionicons: ({ name }: { name: string }) => <i>{name}</i> }));
 vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => screen.reduce }));
 vi.mock('../hooks/useAnnounce', () => ({ useAnnounceIos: () => {} }));
 vi.mock('../hooks/useTokens', () => ({
   MAX_FONT_SCALE: 1.4,
+  bigNumberType: () => ({}),
   makeStyles: () => () => new Proxy({}, { get: () => ({}) }),
   typeStyle: () => ({}),
   useLargeText: () => screen.large,
-  useTokens: () => ({ colors: { accent: {}, text: {} }, iconSize: {}, spacing: {} }),
+  useTokens: () => ({ colors: { accent: {}, text: {} }, iconSize: {}, spacing: { 4: 16 } }),
 }));
-vi.mock('../components/AppPressable', () => ({ default: ({ children, accessibilityLabel }: Box) => <section aria-label={accessibilityLabel}>{children}</section> }));
+vi.mock('../components/PressableScale', () => ({ default: ({ children, accessibilityLabel }: Box) => <section aria-label={accessibilityLabel}>{children}</section> }));
+vi.mock('../components/IconButton', () => ({ default: () => null }));
+vi.mock('../components/FestieIcon', () => ({ default: () => null }));
+vi.mock('../components/Sign', () => ({ default: ({ name }: { name: string }) => <i>{name}</i> }));
 vi.mock('../components/Button', () => ({
   default: ({ label, variant, loading, disabled, accessibilityHint }: { label: string; variant: string; loading?: boolean; disabled?: boolean; accessibilityHint?: string }) => (
     <button className={variant} disabled={disabled} aria-busy={loading} title={accessibilityHint}>{label}</button>
@@ -84,9 +87,9 @@ describe('the words of each state', () => {
 
   it('marks trouble, and only trouble, with the triangle', () => {
     const icons = (view: GuidePanelView) => panelText(view, ALL).notes.map((n) => n.icon);
-    expect(icons(go({ trust: 'rough', trouble: 'gps-wide' }))).toEqual(['walk-outline', 'warning-outline']);
-    expect(icons(go(MAYA))).toEqual(['time-outline']);
-    expect(icons(go({ timing: 'About 4 min late', timingWarn: true }))).toEqual(['warning-outline']);
+    expect(icons(go({ trust: 'rough', trouble: 'gps-wide' }))).toEqual(['footprints', 'triangle-alert']);
+    expect(icons(go(MAYA))).toEqual(['clock']);
+    expect(icons(go({ timing: 'About 4 min late', timingWarn: true }))).toEqual(['triangle-alert']);
   });
 
   it('drops only the plain walking time when large text needs the room', () => {
@@ -199,10 +202,10 @@ describe('the panel', () => {
     expect(draw(view)).not.toContain('aria-live');
     expect(draw(view, { nudge: { status: 'sending', message: null } })).toContain('aria-busy="true"');
     const sent = draw(view, { nudge: { status: 'sent', message: 'Sent.' } });
-    expect(sent).toMatch(/aria-live="polite">.*checkmark.*Sent\./);
+    expect(sent).toMatch(/aria-live="polite">.*check.*Sent\./);
     expect(sent).toMatch(/<button[^>]*disabled=""[^>]*>Looking for you/);
     const failed = draw(view, { nudge: { status: 'error', message: 'No signal.' } });
-    expect(failed).toMatch(/warning-outline.*No signal\./);
+    expect(failed).toMatch(/triangle-alert.*No signal\./);
     expect(failed).not.toContain('disabled=""');
     expect(draw(go(MAYA), { nudge: { status: 'sent', message: 'Sent.' } })).not.toContain('Sent.');
   });

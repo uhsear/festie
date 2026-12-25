@@ -4,7 +4,6 @@
  */
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, Text, View, findNodeHandle, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FIND_FRIEND_COPY } from '@festie/shared/constants';
@@ -14,10 +13,13 @@ import type { GuideKind } from '@festie/shared/utils/guide';
 import { guideWords, hereWords, isPerson, nearWords, spokenLine, type GuideFacts, type GuideWords, type Units } from '@festie/shared/utils/guideWords';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
-import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
-import AppPressable from '../AppPressable';
+import { bigNumberType, makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import Button from '../Button';
 import DisplayWords from '../DisplayWords';
+import FestieIcon from '../FestieIcon';
+import IconButton from '../IconButton';
+import PressableScale from '../PressableScale';
+import Sign from '../Sign';
 import SosControl, { SOS_CLEARANCE, SOS_CONTROL_SIZE } from '../SosControl';
 
 /** What the guide knows now. `go` has a direction or a dial, `near` the circle, and the rest is a message. */
@@ -58,7 +60,7 @@ interface PanelButton {
 
 interface PanelNote {
   text: string;
-  icon: 'walk-outline' | 'time-outline' | 'warning-outline';
+  icon: 'footprints' | 'clock' | 'triangle-alert';
 }
 
 export interface PanelText {
@@ -114,8 +116,8 @@ function goText(facts: GuideFacts, { northUp, tight }: PanelOptions): PanelText 
     title: words.word,
     body: null,
     notes: [
-      ...note(dropsInfo ? null : info?.text, info?.warn ? 'warning-outline' : timed ? 'time-outline' : 'walk-outline'),
-      ...note(trouble, 'warning-outline'),
+      ...note(dropsInfo ? null : info?.text, info?.warn ? 'triangle-alert' : timed ? 'clock' : 'footprints'),
+      ...note(trouble, 'triangle-alert'),
     ],
     buttons: [CHANGE, END],
     spoken: spokenLine(northUp ? compass : facts, words),
@@ -127,7 +129,7 @@ function hereText(facts: GuideFacts, setLine: string | null | undefined, canNudg
     facts.kind === 'sos' ? [CALL, DONE]
     : facts.kind === 'peer' && canNudge ? [NUDGE, DONE]
     : [{ ...DONE, look: 'main' as const }, CHANGE];
-  return plain({ ...hereWords(facts), button: '' }, buttons, note(setLine, 'time-outline'));
+  return plain({ ...hereWords(facts), button: '' }, buttons, note(setLine, 'clock'));
 }
 
 /** The words and the buttons of one state. Pure, so each row of the design has a test. */
@@ -137,7 +139,7 @@ export function panelText(view: GuidePanelView, options: PanelOptions): PanelTex
       return goText(view.facts, options);
     case 'near': {
       const info = isPerson(view.facts.kind) ? guideWords(view.facts).info : null;
-      return plain({ ...nearWords(view.facts), button: '' }, [CHANGE, END], note(info?.text, info?.warn ? 'warning-outline' : 'time-outline'));
+      return plain({ ...nearWords(view.facts), button: '' }, [CHANGE, END], note(info?.text, info?.warn ? 'triangle-alert' : 'clock'));
     }
     case 'here':
       return hereText(view.facts, view.setLine, options.canNudge);
@@ -190,6 +192,18 @@ const GAP = '\u2004';
 
 const SHORT_SCREEN = 700;
 const NARROW_SCREEN = 350;
+
+/** The unit and "about" beside the number. */
+const UNIT_SCALE = 0.4;
+/** Width in em, a little more than Clash Display Bold needs. All digits count the same, so the size holds still while they change. */
+const emOf = (text: string) => Array.from(text).reduce((sum, c) => sum + (/[.,\u2004]/.test(c) ? 0.34 : /[a-z]/.test(c) ? (c === 'm' ? 1.01 : 0.6) : 0.74), 0);
+
+/** As large as the line allows: 88, 64 on a short screen, 52 there with large text. */
+export function numberSize({ about, value, unit }: Pick<GuideWords, 'about' | 'value' | 'unit'>, room: number, short: boolean, largeText: boolean): number {
+  const most = short ? (largeText ? 52 : 64) : 88;
+  const beside = (about ? `about${GAP}` : '') + (unit ? GAP + unit : '');
+  return Math.min(most, Math.floor(room / (emOf(value) + emOf(beside) * UNIT_SCALE)));
+}
 
 /**
  * `view` one step late when its state changes: the old words fade out, then the new ones fade in, so two texts never
@@ -280,7 +294,7 @@ export default function GuidePanel({
   const answer = shown.state === 'gone' || shown.state === 'here' ? (nudge?.message ?? null) : null;
   useAnnounceIos(answer);
 
-  // AppPressable and Button hand a ref on to their Pressable, but their prop types do not name it: hence the spreads below.
+  // PressableScale and Button hand a ref on to their Pressable, but their prop types do not name it: hence the spreads below.
   const wordsRef = useRef<ComponentRef<typeof View>>(null);
   const changeRef = useRef<ComponentRef<typeof View>>(null);
   /** The place when "Where to?" opened. Null once the screen reader is back on the panel. */
@@ -323,26 +337,34 @@ export default function GuidePanel({
         </Animated.View>
         <Animated.View style={[styles.body, { paddingBottom: insets.bottom + t.spacing[2] }, fade]}>
           {/* One stop for the screen reader: a number alone says nothing. */}
-          <AppPressable
+          <PressableScale
             {...{ ref: wordsRef }}
             onPress={() => onSay(spoken)}
-            activeOpacity={1}
-            rippleColor="transparent"
+            // It is text, not a button: a tap only says it again.
+            pressedScale={1}
+            android_ripple={undefined}
             accessible
             accessibilityLabel={spoken}
           >
             {text.go ? (
-              <GoWords words={text.go} name={'facts' in shown ? shown.facts.name : ''} narrow={narrow} besideButton={!!face} nameLines={tight && text.go.trouble ? 1 : 2} />
+              <GoWords
+                words={text.go}
+                size={numberSize(text.go, width - insets.left - insets.right - 2 * t.spacing[4], short, largeText)}
+                name={'facts' in shown ? shown.facts.name : ''}
+                narrow={narrow}
+                besideButton={!!face}
+                nameLines={tight && text.go.trouble ? 1 : 2}
+              />
             ) : (
               <MessageWords title={text.title} body={text.body} />
             )}
             {text.notes.map((n) => (
               <Note key={n.text} {...n} />
             ))}
-          </AppPressable>
+          </PressableScale>
           {answer ? (
             <View accessible accessibilityLabel={answer} accessibilityLiveRegion="polite" accessibilityRole={nudge?.status === 'error' ? 'alert' : undefined}>
-              <Note text={answer} icon={nudge?.status === 'error' ? 'warning-outline' : 'checkmark'} />
+              <Note text={answer} icon={nudge?.status === 'error' ? 'triangle-alert' : 'check'} />
             </View>
           ) : null}
           {face && text.go ? <FaceButton face={face} narrow={narrow} onPress={() => onAction('face')} /> : null}
@@ -380,8 +402,20 @@ export default function GuidePanel({
 
 const VARIANT = { main: 'primary', second: 'secondary', quiet: 'utility', danger: 'danger' } as const;
 
-function GoWords({ words, name, narrow, besideButton, nameLines }: { words: GuideWords; name: string; narrow: boolean; besideButton: boolean; nameLines: number }) {
+interface GoWordsProps {
+  words: GuideWords;
+  /** Of the number: numberSize(). */
+  size: number;
+  name: string;
+  narrow: boolean;
+  besideButton: boolean;
+  nameLines: number;
+}
+
+function GoWords({ words, size, name, narrow, besideButton, nameLines }: GoWordsProps) {
   const styles = useStyles();
+  // It takes the line height of the number, or the line would jump with "about".
+  const unit = bigNumberType(size * UNIT_SCALE);
   return (
     <>
       <View style={besideButton && [styles.wordRow, narrow ? styles.besideIcon : styles.besideFace]}>
@@ -389,11 +423,11 @@ function GoWords({ words, name, narrow, besideButton, nameLines }: { words: Guid
           <DisplayWords text={words.word} fontSize={styles.word.fontSize} />
         </Text>
       </View>
-      {/* "about 2,450 ft" fills a 320 dp screen at this size, so it does not grow there. */}
-      <Text style={styles.number} numberOfLines={1} maxFontSizeMultiplier={narrow ? 1 : DISPLAY_SCALE}>
-        {words.about ? <Text style={styles.unit}>{`about${GAP}`}</Text> : null}
+      {/* It is as large as its line allows, so it does not grow with the text setting. */}
+      <Text style={[bigNumberType(size), styles.number]} numberOfLines={1} maxFontSizeMultiplier={1}>
+        {words.about ? <Text style={[unit, styles.unit]}>{`about${GAP}`}</Text> : null}
         {words.value}
-        {words.unit ? <Text style={styles.unit}>{GAP + words.unit}</Text> : null}
+        {words.unit ? <Text style={[unit, styles.unit]}>{GAP + words.unit}</Text> : null}
       </Text>
       <Text style={styles.name} numberOfLines={nameLines} maxFontSizeMultiplier={1.25}>
         <DisplayWords text={name} fontSize={styles.name.fontSize} />
@@ -420,15 +454,15 @@ function MessageWords({ title, body }: { title: string; body: string | null }) {
   );
 }
 
-export function Note({ text, icon }: { text: string; icon: PanelNote['icon'] | 'checkmark' }) {
+export function Note({ text, icon }: { text: string; icon: PanelNote['icon'] | 'check' }) {
   const t = useTokens();
   const styles = useStyles();
   const { fontScale } = useWindowDimensions();
-  const warn = icon === 'warning-outline';
+  const warn = icon === 'triangle-alert';
   return (
     <View style={styles.note}>
       <View style={[styles.noteIcon, { height: NOTE_LINE * Math.min(fontScale, MAX_FONT_SCALE) }]}>
-        <Ionicons name={icon} size={t.iconSize.sm} color={warn ? t.colors.accent.amber : t.colors.text.secondary} />
+        <Sign name={icon} size={t.iconSize.sm} color={warn ? t.colors.accent.amber : t.colors.text.secondary} />
       </View>
       <Text style={[styles.noteText, warn && styles.noteWarn]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {text}
@@ -438,21 +472,16 @@ export function Note({ text, icon }: { text: string; icon: PanelNote['icon'] | '
 }
 
 function FaceButton({ face, narrow, onPress }: { face: 'arrow' | 'map'; narrow: boolean; onPress: () => void }) {
-  const t = useTokens();
   const styles = useStyles();
   const label = face === 'arrow' ? GUIDE_BUTTON.map : GUIDE_BUTTON.arrow;
-  const icon = face === 'arrow' ? 'map-outline' : 'arrow-up';
+  const icon = (size: number, color: string) => (face === 'arrow' ? <FestieIcon name="map" size={size} color={color} /> : <Sign name="arrow-up" size={size} color={color} />);
   const spoken = face === 'arrow' ? 'Show the map' : 'Show the big arrow';
   if (!narrow) {
     return (
       <Button label={label} accessibilityLabel={spoken} variant="utility" size="sm" icon={icon} onPress={onPress} maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.faceButton, styles.quiet]} />
     );
   }
-  return (
-    <AppPressable style={[styles.faceButton, styles.faceIcon, styles.quiet]} onPress={onPress} accessibilityRole="button" accessibilityLabel={spoken}>
-      <Ionicons name={icon} size={t.iconSize.md} color={t.colors.text.primary} />
-    </AppPressable>
-  );
+  return <IconButton style={[styles.faceButton, styles.quiet]} onPress={onPress} label={spoken} sign={icon} />;
 }
 
 /** Display text is large already, so it grows less than the rest. */
@@ -502,25 +531,14 @@ const useStyles = makeStyles((t) => ({
     top: PAD_TOP,
     right: t.spacing[4],
   },
-  faceIcon: {
-    width: FACE_BUTTON,
-    height: FACE_BUTTON,
-    borderRadius: t.radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
   word: {
     ...typeStyle('heading'),
     color: t.colors.text.primary,
   },
   number: {
-    ...typeStyle('display-xl'),
     color: t.colors.text.primary,
   },
-  // Half the size of the number. It takes the line height of the number, or the line would jump with "about".
   unit: {
-    ...typeStyle('heading'),
     lineHeight: undefined,
   },
   name: {

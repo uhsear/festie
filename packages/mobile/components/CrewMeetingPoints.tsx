@@ -44,6 +44,7 @@ import FestieIcon from './FestieIcon';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
 import RowActions from './RowActions';
+import Sign from './Sign';
 import CrewFormSheet from './crew/CrewFormSheet';
 import { useStyles as useCrewStyles } from './crew/styles';
 import { crewFormStyles } from './crew/formStyles';
@@ -593,7 +594,7 @@ export default function CrewMeetingPoints({
               accessibilityRole="button"
               accessibilityLabel={`${GUIDE_BUTTON.guide} to ${point.label}`}
             >
-              <Ionicons name="compass-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
+              <Sign name="arrow-up" size={t.iconSize.action} color={t.colors.accent.aqua} />
             </AppPressable>
           ) : null}
           {isPast && !point.recurs_daily ? null : (

@@ -38,7 +38,9 @@ describe('meeting point sign', () => {
   });
   it('draws the meeting flag in the map rows, the empty state, the add button and the "Where to?" list', () => {
     expect(read('components/OfflineMap.tsx').match(/<FestieIcon\s+name="meet"/g)).toHaveLength(4);
-    expect(read('components/guide/WhereToSheet.tsx')).toContain('<FestieIcon name="meet"');
+    // The list draws the disc of the guide, and guide-where-to.test.tsx holds that a meeting point gets it.
+    expect(read('components/guide/WhereToSheet.tsx')).toContain('<GuideDisc mark={place}');
+    expect(read('components/guide/GuidePictures.tsx')).toContain("if (kind === 'meeting-point') return { paths: FESTIE_ICONS.meet.line");
   });
   it('draws added and changed events solid, and removed events as a muted line', () => {
     const feed = read('components/CrewActivity.tsx');

@@ -46,6 +46,8 @@ interface RowProps {
   divider?: boolean;
   /** The row brings the side space of its card, so a pressed or selected ground reaches the edges. */
   inCard?: boolean;
+  /** Spoken in place of the words of the row, when a sign or an arrow on it says something too. */
+  label?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }
@@ -112,6 +114,7 @@ export default function Row({
   disabled = false,
   divider = false,
   inCard = false,
+  label,
   testID,
   style,
 }: RowProps) {
@@ -172,6 +175,7 @@ export default function Row({
           onPress={press}
           disabled={disabled}
           accessibilityRole={selected !== undefined ? 'checkbox' : opens === 'web' ? 'link' : 'button'}
+          accessibilityLabel={label}
           accessibilityState={{ disabled, selected: chosen, checked: selected, expanded }}
           testID={testID}
           // A row changes its ground. Android has its ripple for that.

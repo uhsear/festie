@@ -3,11 +3,11 @@
  * places come from guideTargets() and your own position comes in as one sample, so nothing here reads a sensor or a store.
  */
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
-import { AccessibilityInfo, ScrollView, Text, View, findNodeHandle, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, ScrollView, Text, View, findNodeHandle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LIVE_LOCATION } from '@festie/shared/constants';
 import { durationSpatial } from '@festie/shared/tokens';
-import { amenityGlyph, MAP_AMENITY_CATEGORIES, type Coord } from '@festie/shared/utils';
+import { MAP_AMENITY_CATEGORIES, type Coord } from '@festie/shared/utils';
 import { aimAt, arrowTrust, DEAD_FIX_MS, positionErrorM, type GuideKind } from '@festie/shared/utils/guide';
 import { nearestOfType, type GuidePlace } from '@festie/shared/utils/guideTargets';
 import { agoWords, distanceSpoken, turnFor, turnWord, type GuideSet, type Units } from '@festie/shared/utils/guideWords';
@@ -15,13 +15,14 @@ import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '
 import { placeTypeName } from '../../lib/guidePlaces';
 import { ensureStageTextContrast } from '../../lib/stageTextContrast';
 import { safeStageColor } from '../../lib/stageColor';
-import AmenityIcon from '../AmenityIcon';
-import AppPressable from '../AppPressable';
 import Avatar from '../Avatar';
 import DisplayWords from '../DisplayWords';
 import EndFade, { useScrollMore } from '../EndFade';
-import FestieIcon from '../FestieIcon';
+import PressableScale from '../PressableScale';
+import Row from '../Row';
 import SheetShell from '../SheetShell';
+import { StageRail } from '../StageName';
+import { GuideDisc } from './GuidePictures';
 import GuideRowArrow, { INSIDE_LABEL, type GuideWay } from './GuideRowArrow';
 
 const COPY = {
@@ -124,8 +125,6 @@ function WhereToList({ onPick, places, currentKey, lastKey, self, units, setLine
   const t = useTokens();
   const styles = useStyles();
   const largeText = useLargeText();
-  // Beside its distance, a long name would break inside a word there.
-  const wayBelow = useWindowDimensions().width < NARROW_SCREEN && largeText;
   const strip = useScrollMore();
   const insets = useSafeAreaInsets();
   const titleRef = useRef<ComponentRef<typeof Text>>(null);
@@ -148,24 +147,21 @@ function WhereToList({ onPick, places, currentKey, lastKey, self, units, setLine
     const age = isOld(place) ? [`was here ${agoWords(place.ageMs!)}`] : [];
     return {
       way: way ? <GuideRowArrow way={way} units={units} /> : null,
-      press: {
-        onPress: () => onPick(place.key),
-        accessibilityRole: 'button' as const,
-        accessibilityLabel: [`Guide me to ${name}`, ...(sub ? [sub] : []), ...age, ...(way ? spokenWay(way, units) : [])].join(', '),
-      },
+      onPress: () => onPick(place.key),
+      label: [`Guide me to ${name}`, ...(sub ? [sub] : []), ...age, ...(way ? spokenWay(way, units) : [])].join(', '),
     };
   };
   /** `name` stands on the tile, `spoken` follows "Guide me to". */
   const tile = (place: GuidePlace, { name = place.name, spoken = name }: { name?: string; spoken?: string } = {}) => {
-    const { way, press } = pickable(place, spoken, null);
+    const { way, onPress, label } = pickable(place, spoken, null);
     return (
-      <AppPressable key={place.key} style={[styles.tile, !place.amenityType && styles.crewTile]} {...press}>
+      <PressableScale key={place.key} style={[styles.tile, !place.amenityType && styles.crewTile]} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
         <PlaceSign place={place} stageColors={stageColors} />
         <Text style={styles.tileName} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {name}
         </Text>
         {way}
-      </AppPressable>
+      </PressableScale>
     );
   };
   const nearestTile = (place: GuidePlace) => {
@@ -178,24 +174,8 @@ function WhereToList({ onPick, places, currentKey, lastKey, self, units, setLine
     <View style={[styles.group, alarm && styles.alarm]}>
       {group.map((place, i) => {
         const sub = subOf(place);
-        const { way, press } = pickable(place, place.name, sub);
-        return (
-          <AppPressable key={place.key} style={[styles.row, i > 0 && styles.rowLine]} {...press}>
-            <PlaceSign place={place} stageColors={stageColors} />
-            <View style={styles.rowWords}>
-              <Text style={styles.rowName} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {place.name}
-              </Text>
-              {sub ? (
-                <Text style={styles.rowSub} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  {sub}
-                </Text>
-              ) : null}
-              {wayBelow ? way : null}
-            </View>
-            {wayBelow ? null : way}
-          </AppPressable>
-        );
+        const { way, onPress, label } = pickable(place, place.name, sub);
+        return <Row key={place.key} lead={<PlaceSign place={place} stageColors={stageColors} />} name={place.name} second={sub} end={way} label={label} onPress={onPress} divider={i > 0} inCard />;
       })}
     </View>
   );
@@ -262,44 +242,24 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** What stands before the name: the face, the flag, the sign of a place in its colour, or the colour of a stage. */
+/** What stands before the name: the face, the disc that the map and the guide show too, or the colour of a stage. */
 function PlaceSign({ place, stageColors }: { place: GuidePlace; stageColors: WhereToSheetProps['stageColors'] }) {
   const t = useTokens();
-  const styles = useStyles();
-  // The colours are made for a dark ground. This darkens them on a light one until they can be seen.
-  const onSheet = (color: string) => ensureStageTextContrast(color, t.colors.bg.secondary);
   switch (place.kind) {
-    case 'sos':
-      return (
-        <View style={styles.sos}>
-          <Text style={styles.sosMark} maxFontSizeMultiplier={1}>
-            !
-          </Text>
-        </View>
-      );
     case 'peer':
-      return isOld(place) ? (
-        <View style={styles.oldFace}>
-          <Avatar name={place.name} size="xs" borderColor={t.colors.bg.secondary} decorative />
-        </View>
-      ) : (
-        <Avatar name={place.name} size="sm" borderColor={t.colors.text.onAccent} decorative />
-      );
-    case 'meeting-point':
-      return <FestieIcon name="meet" size={t.iconSize.lg} color={t.colors.accent.aqua} />;
-    case 'amenity':
-    case 'gate':
-      return <AmenityIcon type={place.amenityType ?? 'info'} size={t.iconSize.lg} color={onSheet(amenityGlyph(place.amenityType).color)} />;
+      return <Avatar name={place.name} size={FACE} old={isOld(place)} decorative />;
+    case 'stage':
+    case 'zone':
+      // The colours are made for a dark ground. This darkens them on a light one until they can be seen.
+      return <StageRail color={ensureStageTextContrast(safeStageColor(stageColors?.[place.key], t.colors.stage.fallback), t.colors.bg.secondary)} />;
     default:
-      return <View style={[styles.rail, { backgroundColor: onSheet(safeStageColor(stageColors?.[place.key], t.colors.stage.fallback)) }]} />;
+      return <GuideDisc mark={place} size={FACE} />;
   }
 }
 
 /** Display text is large already, so it grows less than the rest. */
 const DISPLAY_SCALE = 1.2;
 const FACE = 32;
-/** The panel uses the same limit. */
-const NARROW_SCREEN = 350;
 
 const useStyles = makeStyles((t) => ({
   // The list runs to the lower edge of the sheet and keeps its last row clear of it.
@@ -381,58 +341,5 @@ const useStyles = makeStyles((t) => ({
   alarm: {
     borderWidth: 2,
     borderColor: t.colors.accent.coral,
-  },
-  row: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[2],
-  },
-  rowLine: {
-    borderTopWidth: 1,
-    borderTopColor: t.colors.border.default,
-  },
-  rowWords: {
-    flex: 1,
-  },
-  rowName: {
-    ...typeStyle('body', 600),
-    lineHeight: 20,
-    color: t.colors.text.primary,
-    textAlign: 'left',
-  },
-  rowSub: {
-    ...typeStyle('label', 400, { brandFace: true }),
-    lineHeight: 18,
-    color: t.colors.text.secondary,
-  },
-  sos: {
-    width: FACE,
-    height: FACE,
-    borderRadius: t.radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: t.colors.accent.coralStrong,
-  },
-  sosMark: {
-    ...typeStyle('body', 700),
-    color: t.colors.text.onAccent,
-  },
-  oldFace: {
-    width: FACE,
-    height: FACE,
-    borderRadius: t.radii.pill,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: t.colors.text.secondary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rail: {
-    width: t.spacing[1],
-    height: FACE,
-    borderRadius: t.radii.pill,
   },
 }));

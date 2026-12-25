@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { durationEffects, durationSpatial } from '@festie/shared/tokens';
 import type { GuidePlace } from '@festie/shared/utils/guideTargets';
 import type { GuideFacts } from '@festie/shared/utils/guideWords';
-import GuidePanel, { type GuidePanelProps, type GuidePanelView } from '../components/guide/GuidePanel';
+import GuidePanel, { numberSize, type GuidePanelProps, type GuidePanelView } from '../components/guide/GuidePanel';
 import GuideRowArrow from '../components/guide/GuideRowArrow';
 import WhereToSheet, { type GuideSelf, type WhereToSheetProps } from '../components/guide/WhereToSheet';
 
@@ -77,23 +77,31 @@ vi.mock('react-native-reanimated', () => ({
 }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 vi.mock('react-native-svg', () => ({ default: h.part('Svg'), Path: () => null }));
-vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => h.screen.reduce }));
 vi.mock('../hooks/useAnnounce', () => ({ useAnnounceIos: h.announce }));
 vi.mock('../hooks/useTokens', () => ({
   MAX_FONT_SCALE: 1.4,
+  bigNumberType: (size: number) => ({ size }),
   makeStyles: () => () => new Proxy({}, { get: () => ({}) }),
   typeStyle: () => ({}),
   useLargeText: () => h.screen.large,
-  useTokens: () => ({ colors: { accent: {}, bg: { secondary: '#1a1a1a' }, stage: { fallback: '#888888' }, text: {} }, iconSize: {}, spacing: {} }),
+  useTokens: () => ({ colors: { accent: {}, bg: { secondary: '#1a1a1a' }, stage: { fallback: '#888888' }, text: {} }, iconSize: {}, spacing: { 4: 16 } }),
 }));
-vi.mock('../components/AmenityIcon', () => ({ default: () => null }));
-vi.mock('../components/AppPressable', () => ({ default: h.part('AppPressable') }));
+// The parts that a finger presses. A row shows its words, and the distance as its end.
+vi.mock('../components/PressableScale', () => ({ default: h.part('AppPressable') }));
+vi.mock('../components/Row', () => {
+  const Press = h.part('AppPressable');
+  return { default: ({ name, second, end, label, onPress }: { name: string; second: ReactNode; end: ReactNode; label: string; onPress: () => void }) => <Press accessibilityLabel={label} onPress={onPress}>{name}{second}{end}</Press> };
+});
+vi.mock('../components/StageName', () => ({ StageRail: () => null }));
+vi.mock('../components/guide/GuidePictures', () => ({ GuideDisc: () => null }));
+vi.mock('../components/Sign', () => ({ default: () => null }));
 vi.mock('../components/Avatar', () => ({ default: () => null }));
 vi.mock('../components/Button', () => ({ default: h.part('Button') }));
 vi.mock('../components/DisplayWords', () => ({ default: ({ text }: { text: string }) => text }));
 vi.mock('../components/EndFade', () => ({ default: () => null, useScrollMore: () => ({ more: false, less: false, scrollProps: {} }) }));
 vi.mock('../components/FestieIcon', () => ({ default: () => null }));
+vi.mock('../components/CountBadge', () => ({ default: () => null }));
 vi.mock('../components/SheetShell', () => ({ default: h.part('SheetShell') }));
 vi.mock('../components/SosControl', () => ({ default: () => null, SOS_CLEARANCE: 72, SOS_CONTROL_SIZE: 64 }));
 
@@ -174,6 +182,26 @@ describe('a tap in the panel', () => {
     const button = all('Button').find((b) => b.label!.includes('Face it'))!;
     expect(button.label).toBe('See Kaleidoscop…? Face it and tap');
     expect(button.accessibilityLabel).toBe('See Kaleidoscope Amphitheatre? Face it and tap');
+  });
+});
+
+describe('the distance', () => {
+  /** The unit beside it is smaller. */
+  const size = () => Math.max(...all('Text').flatMap((p) => (p.style as { size?: number }[])[0]?.size ?? []));
+  it.each([[390, 844, false, 88], [390, 844, true, 88], [390, 667, false, 64], [320, 568, false, 64], [320, 568, true, 52]])('is as large as the design says on %i x %i, large text %s', (width, height, large, most) => {
+    Object.assign(h.screen, { width, height, large });
+    render(panel(GO));
+    expect(size()).toBe(most);
+  });
+  it('shrinks so that the longest line fits', () => {
+    h.screen.width = 320;
+    render(panel({ state: 'go', facts: { ...CACTUS, trust: 'rough', distanceM: 740 } }));
+    expect(size()).toBeGreaterThan(45);
+    expect(size()).toBeLessThan(60);
+  });
+  it('keeps its size while only the digits change', () => {
+    const of = (value: string) => numberSize({ about: true, value, unit: 'ft' }, 288, false, false);
+    expect(of('1,100')).toBe(of('2,450'));
   });
 });
 
@@ -335,14 +363,15 @@ describe('"Where to?"', () => {
     render(sheet({ currentKey: 'amenity:far' }));
     expect(choices()).toContain('Guide me to the nearest Water');
   });
-  it('puts the distance under the name only with large text on a narrow screen', () => {
+  // The end of a Row drops under a name that gets too narrow (kit-row-faces.test.tsx).
+  it('gives each place its distance, as the end of a row', () => {
     const beside = () => all('AppPressable').filter((p) => Children.toArray(p.children).some((c) => isValidElement(c) && c.type === GuideRowArrow)).length;
     const shown = () => all('Text').filter((p) => /\d ft$/.test(String(p.children))).length;
-    for (const [width, large, expected] of [[390, true, 4], [320, false, 4], [320, true, 2]] as const) {
+    for (const [width, large] of [[390, true], [320, false], [320, true]] as const) {
       Object.assign(h.screen, { width, large });
       render(sheet());
       expect(shown()).toBe(4);
-      expect(beside(), `${width} ${large}`).toBe(expected);
+      expect(beside(), `${width} ${large}`).toBe(4);
     }
   });
 });
