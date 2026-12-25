@@ -629,7 +629,7 @@ export function createReengagementTriggers({
     if (!festival.publishedAt) return { sent: 0, reason: 'draft' };
 
     // The days and the note come from the claimed rows of this key, never from the request that made them.
-    const labelOf = (date: string) => (festival.days || []).find((d: any) => d.date === date)?.label || date;
+    const labelOf = (date: string) => checkedDayLabel((festival.days || []).find((d: any) => d.date === date)) || date;
     const dayLabels: string[] = releases.map((r: any) => labelOf(r.date));
     const note: string | null = releases[0].note ?? null;
     const festivalName = festival.name || 'Your festival';

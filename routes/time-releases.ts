@@ -18,6 +18,7 @@ import crypto from 'crypto';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
 import { isFestivalOver, timeReleaseCopy } from '../lib/notifications/reengagement.js';
+import { checkedDayLabel } from '../packages/shared/src/utils/scheduleFormat';
 import type { RouteDeps } from '../lib/types';
 
 type DayCount = { date: string; label: string; timed: number; total: number };
@@ -27,7 +28,7 @@ function countByDate(festival: any): DayCount[] {
   const byDate = new Map<string, DayCount>();
   for (const day of festival.days || []) {
     if (!day?.date) continue;
-    const entry = byDate.get(day.date) ?? { date: day.date, label: day.label || day.date, timed: 0, total: 0 };
+    const entry = byDate.get(day.date) ?? { date: day.date, label: checkedDayLabel(day) || day.date, timed: 0, total: 0 };
     for (const set of day.sets || []) {
       entry.total += 1;
       if (set.startTime) entry.timed += 1;
