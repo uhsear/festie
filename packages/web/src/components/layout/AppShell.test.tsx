@@ -121,6 +121,11 @@ vi.mock('../features/OfflineBanner', async () => {
   };
 });
 vi.mock('../features/UpdatePrompt', () => ({ default: () => <div data-testid="update-prompt" /> }));
+const verifyEmail = vi.hoisted(() => ({ loads: 0 }));
+vi.mock('../features/VerifyEmailBanner', () => {
+  verifyEmail.loads += 1;
+  return { default: () => <div data-testid="verify-email" /> };
+});
 let mockIosShouldShow = false;
 vi.mock('../features/IOSInstallDrawer', () => ({ default: ({ open }: { open: boolean }) => <div data-testid="ios-install" data-open={String(open)} /> }));
 vi.mock('../../hooks/useIOSInstall', () => ({ useIOSInstall: () => ({ shouldShow: mockIosShouldShow, dismiss: vi.fn() }) }));
@@ -558,6 +563,17 @@ describe('AppShell', () => {
       expect(source).not.toMatch(new RegExp(`import ${name} from`));
       expect(source).toContain(`import('`);
     }
+  });
+
+  it('loads the confirm-email notice only for a person whose email is not confirmed', async () => {
+    mockUser = { id: 'u1', username: 'asir', email: 'a@b.co', emailVerified: true } as never;
+    const confirmed = render(<AppShell />);
+    await act(async () => {});
+    expect(verifyEmail.loads).toBe(0);
+    confirmed.unmount();
+    mockUser = { id: 'u1', username: 'asir', email: 'a@b.co', emailVerified: false } as never;
+    render(<AppShell />);
+    expect((await screen.findByTestId('verify-email')).parentElement).toHaveClass('notices');
   });
 
   it('does not load the walkthrough for a returning visitor, and shows it to a first visit', async () => {

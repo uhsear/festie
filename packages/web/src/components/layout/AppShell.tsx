@@ -7,6 +7,7 @@ import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { useOffline } from '@festie/shared/hooks';
+import { shouldShowVerifyEmailBanner } from '@festie/shared/utils';
 import Header from './Header';
 import BottomNav from './BottomNav';
 import SubHeader from './SubHeader';
@@ -21,7 +22,6 @@ import FestivalDayBanner from '../features/FestivalDayBanner';
 import SosBanner from '../features/SosBanner';
 import SosDock from './SosDock';
 import AnnouncementBanner from '../features/AnnouncementBanner';
-import VerifyEmailBanner from '../features/VerifyEmailBanner';
 import ArchivedBanner from '../features/ArchivedBanner';
 import LiveLocationSharing from '../crew/LiveLocationSharing';
 import { isOnboardingCompleted, markOnboardingCompleted } from '../features/onboardingStorage';
@@ -51,6 +51,8 @@ const lazyIosInstall = createLazyMount(() => import('../features/IOSInstallDrawe
 const lazyOnboarding = createLazyMount(() => import('../features/Onboarding'));
 const lazyJoinCrew = createLazyMount(() => import('../crew/JoinCrewSheet'));
 const lazyArtistSheet = createLazyMount(() => import('../features/ArtistSheetHost'));
+// Only a person whose email is not confirmed ever sees this notice.
+const lazyVerifyEmail = createLazyMount(() => import('../features/VerifyEmailBanner'));
 
 // An invite link is the one overlay that must open with no visible wait, so start its chunk before the code is staged.
 if (typeof window !== 'undefined' && readPendingInviteCode()) lazyJoinCrew.prefetch();
@@ -171,6 +173,8 @@ export default function AppShell() {
   // Runs on every route, including sign-in pages that render no Header, so a first visit follows the OS theme.
   useThemeSync();
   const isGuest = useAuthStore((s) => !s.user);
+
+  const VerifyEmailBanner = lazyVerifyEmail.useLazyMount(useAuthStore((s) => shouldShowVerifyEmailBanner(s.user, false)));
 
   const isAuthRoute = authRoutes.includes(location.pathname);
   const subHeaderMode = SUB_HEADER_MODE[location.pathname];
@@ -334,7 +338,7 @@ export default function AppShell() {
         {/* Most important first. Two show at most: .notices in components.css counts them. */}
         <div className="notices">
           <AnnouncementBanner />
-          <VerifyEmailBanner />
+          {VerifyEmailBanner && <VerifyEmailBanner />}
           {showDayBanner && <FestivalDayBanner />}
           <ArchivedBanner />
         </div>
