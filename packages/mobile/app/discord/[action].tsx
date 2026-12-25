@@ -151,8 +151,13 @@ export default function DiscordActionScreen() {
           {line}
         </LiveText>
         <View style={styles.actions}>
-          {stop.kind === 'failed' || stop.kind === 'providers' ? <Button size="lg" label={PROVIDER_COPY.tryAgain} onPress={retry} /> : null}
-          {stop.kind === 'failed' ? <Button size="lg" variant="secondary" label={backLabel} onPress={back} /> : null}
+          {stop.kind === 'failed' || stop.kind === 'providers' ? (
+            <>
+              <Button size="lg" label={PROVIDER_COPY.tryAgain} onPress={retry} />
+              {/* A link can open this screen first, and iOS then has no other way out of it. */}
+              <Button size="lg" variant="secondary" label={backLabel} onPress={back} />
+            </>
+          ) : null}
           {stop.kind === 'linked' || (stop.kind === 'off' && action === 'link') ? <Button size="lg" label={DISCORD_COPY.openFestie} onPress={home} /> : null}
           {stop.kind === 'off' && action !== 'link' ? <Button size="lg" label={backLabel} onPress={back} /> : null}
         </View>

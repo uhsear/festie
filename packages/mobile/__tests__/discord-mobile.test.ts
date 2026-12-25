@@ -153,6 +153,11 @@ describe('Discord on mobile', () => {
     expect(src).toContain('label={PROVIDER_COPY.tryAgain} onPress={retry}');
     expect(src).toContain("router.replace('/(auth)/login')");
     expect(src).toContain('DISCORD_COPY.backToSignIn');
+    // Both ways on stand together, also when the sign-in ways did not load: iOS has no Back when a link opened this screen.
+    expect(src).toMatch(
+      /\{stop\.kind === 'failed' \|\| stop\.kind === 'providers' \? \(\s*<>\s*<Button size="lg" label=\{PROVIDER_COPY\.tryAgain\} onPress=\{retry\} \/>[\s\S]{0,140}?<Button size="lg" variant="secondary" label=\{backLabel\} onPress=\{back\} \/>\s*<\/>\s*\) : null\}/,
+    );
+    expect(src).toContain("const back = action === 'link' ? home : () => router.replace('/(auth)/login');");
   });
 
   it('web and mobile read the same words for each state', () => {
@@ -185,6 +190,19 @@ describe('Discord on mobile', () => {
     const src = read('components/DiscordConsentHost.tsx');
     expect(src).toMatch(/\} catch \(err\) \{[^}]*setFailed\(mapErrorToUserMessage\(err, DISCORD_MOBILE_COPY\.sharingFailed\)\);\s*\} finally/);
     expect(src).toContain('{failed ? <DiscordFailure text={failed} /> : null}');
+  });
+
+  it('the reason of a failed save scrolls with the consent words and comes into view, so it never takes their room', () => {
+    const src = read('components/DiscordConsentHost.tsx');
+    const reason = src.indexOf('<DiscordFailure');
+    expect(reason).toBeGreaterThan(src.indexOf('{DISCORD_MOBILE_COPY.roleNotice}'));
+    expect(reason).toBeLessThan(src.indexOf('</ScrollView>'));
+    expect(src).toContain('if (failed) words.current?.scrollToEnd(');
+    expect(src).toMatch(/<ScrollView ref=\{words\}[^>]*onContentSizeChange=\{showReason\}>/);
+  });
+
+  it('the backdrop and Back do not close the consent modal while a save runs', () => {
+    expect(read('components/DiscordConsentHost.tsx')).toContain('onClose={() => { if (!busy) close(); }}');
   });
 
   it('the sharing row reads nothing while disabled, reads again when enabled, and offers a retry', () => {

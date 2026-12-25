@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ScrollView, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { setDiscordSharing } from '@festie/shared/services/discordSharing';
@@ -8,6 +8,7 @@ import DialogShell from './DialogShell';
 import DiscordFailure from './DiscordFailure';
 import DisplayWords from './DisplayWords';
 import { closeDiscordConsent, notifyDiscordSharingChanged, useDiscordConsentOpen } from '../lib/discordConsent';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { makeStyles, MAX_FONT_SCALE, typeStyle, useLargeText } from '../hooks/useTokens';
 
 /** Asks once, right after a Discord link or signup, whether people in party favors may compare this user's picks. Sharing stays off until Allow. After a failed save it stays open with the reason. */
@@ -16,12 +17,19 @@ export default function DiscordConsentHost() {
   const open = useDiscordConsentOpen();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const words = useRef<ScrollViewInstance>(null);
+  const reduceMotion = useReduceMotion();
   const large = useLargeText();
   const stacked = useWindowDimensions().width < 360 || large;
 
   const close = () => {
     setFailed(null);
     closeDiscordConsent();
+  };
+
+  /** The reason stands after the words, so scroll them to their end when it comes. */
+  const showReason = () => {
+    if (failed) words.current?.scrollToEnd({ animated: !reduceMotion });
   };
 
   const allow = async () => {
@@ -40,16 +48,18 @@ export default function DiscordConsentHost() {
   };
 
   return (
-    <DialogShell visible={open} onClose={close} cardStyle={styles.card}>
+    // While a save runs the question stays open, so its reason cannot wait for the next one.
+    <DialogShell visible={open} onClose={() => { if (!busy) close(); }} cardStyle={styles.card}>
       <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
         <DisplayWords text={DISCORD_MOBILE_COPY.consentTitle} fontSize={styles.title.fontSize} />
       </Text>
       {/* Only the words scroll: both answers stay in view. */}
-      <ScrollView bounces={false} style={styles.words} contentContainerStyle={styles.content}>
+      <ScrollView ref={words} bounces={false} style={styles.words} contentContainerStyle={styles.content} onContentSizeChange={showReason}>
         <Text style={styles.body}>{DISCORD_MOBILE_COPY.consentBody}</Text>
         <Text style={styles.body}>{DISCORD_MOBILE_COPY.roleNotice}</Text>
+        {/* With the words, not above the answers: at large text it would leave the words no room. */}
+        {failed ? <DiscordFailure text={failed} /> : null}
       </ScrollView>
-      {failed ? <DiscordFailure text={failed} /> : null}
       {/* Both choices are the same Button at the same size and variant, so neither one is pushed. */}
       <View style={[styles.answers, !stacked && styles.sideBySide]}>
         <Button variant="secondary" size="lg" style={!stacked && styles.half} label={DISCORD_MOBILE_COPY.consentDeny} disabled={busy} onPress={close} />
