@@ -1,5 +1,6 @@
 // @ts-expect-error -- @types/react-dom is not a mobile dependency; the call below is typed by usage
 import { renderToStaticMarkup } from 'react-dom/server';
+import { StackRouter } from 'expo-router/build/react-navigation/routers/StackRouter';
 import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GuidePlace } from '@festie/shared/utils/guideTargets';
@@ -9,7 +10,15 @@ import type { GuidePanelView } from '../components/guide/GuidePanel';
 import type { Guide } from '../hooks/useGuide';
 import { read } from './read-source';
 
-const h = vi.hoisted(() => ({ guide: {} as Record<string, unknown>, asked: [] as unknown[], start: undefined as unknown, params: {} as Record<string, string>, back: true, went: [] as string[] }));
+interface GuideStack {
+  type: 'stack';
+  stale: false;
+  key: string;
+  routeNames: string[];
+  index: number;
+  routes: { key: string; name: string }[];
+}
+const h = vi.hoisted(() => ({ guide: {} as Record<string, unknown>, asked: [] as unknown[], params: {} as Record<string, string>, focused: true, ownTop: 47, stack: null! as GuideStack }));
 /** Draws a part as its name and the props that matter here. */
 const part = vi.hoisted(() => (name: string, ...props: string[]) => function Part(given: Record<string, unknown>) {
   return createElement('i', null, `${[name, ...props.filter((p) => given[p] !== undefined).map((p) => `${p}=${JSON.stringify(given[p])}`)].join(' ')};`);
@@ -19,12 +28,21 @@ vi.mock('react', async (original) => ({
   // There is no layout in this node harness, so the free space is known from the start.
   useState: (first: unknown) => [first === null ? { width: 390, height: 460 } : typeof first === 'function' ? (first as () => unknown)() : first, () => {}],
 }));
-vi.mock('react-native', () => ({ View: ({ children }: { children?: ReactNode }) => createElement('div', null, children), useWindowDimensions: () => ({ width: 390, height: 844 }) }));
+vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
+  View: ({ style, children }: { style?: unknown; children?: ReactNode }) => createElement('div', { title: JSON.stringify(style) }, children),
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
+}));
 vi.mock('react-native-reanimated', () => ({
   default: { View: ({ children }: { children?: ReactNode }) => createElement('div', null, children) },
   Easing: { bezier: () => undefined }, useAnimatedStyle: () => ({}), useSharedValue: () => ({ get: () => 0, set: () => {} }), withTiming: (v: number) => v,
 }));
-vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
+vi.mock('react-native-safe-area-context', async () => {
+  const { createContext, useContext } = await import('react');
+  const Insets = createContext({ top: 47, bottom: 34 });
+  // A provider measures the room of its own view, whatever the root says.
+  return { useSafeAreaInsets: () => useContext(Insets), SafeAreaProvider: ({ children }: { children?: ReactNode }) => createElement(Insets, { value: { top: h.ownTop, bottom: 34 } }, children) };
+});
 vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => false }));
 vi.mock('../hooks/useTokens', () => ({ makeStyles: () => () => ({}) }));
 vi.mock('../hooks/useGuide', () => ({ useGuide: (input: unknown) => { h.asked.push(input); return h.guide; } }));
@@ -41,10 +59,25 @@ vi.mock('../components/guide/GuidePanel', () => ({ default: part('panel', 'view'
 vi.mock('../components/guide/WhereToSheet', () => ({ default: part('sheet', 'visible') }));
 vi.mock('expo-router', () => ({
   Stack: { Screen: part('screen', 'options') },
-  useIsFocused: () => true,
+  useIsFocused: () => h.focused,
   useLocalSearchParams: () => h.params,
-  useRouter: () => ({ canGoBack: () => h.back, back: () => h.went.push('back'), replace: (to: string) => h.went.push(to) }),
+  useRoute: () => h.stack.routes.find((r) => r.name === 'compass'),
+  useNavigation: () => ({ getState: () => h.stack, dispatch: (action: object) => navigate(action) }),
 }));
+
+/** The real router of the app, so an action without the right source closes the wrong screen here too. */
+const router = StackRouter({}) as unknown as { getStateForAction: (stack: GuideStack, action: object, screens: object) => { state: GuideStack } | string | null };
+const ROUTE_NAMES = ['(tabs)', 'compass', 'set/[setId]'];
+function navigate(action: object) {
+  const next = router.getStateForAction(h.stack, action, { routeNames: ROUTE_NAMES, routeParamList: {}, routeGetIdList: {} });
+  if (next === null || typeof next === 'string') throw new Error(`The stack does not know ${JSON.stringify(action)}`);
+  h.stack = next.state;
+}
+function openStack(first: string, ...above: string[]) {
+  h.stack = { type: 'stack', stale: false, key: 'root', routeNames: ROUTE_NAMES, index: 0, routes: [{ key: 'first', name: first }] };
+  for (const name of above) navigate({ type: 'PUSH', payload: { name } });
+}
+const screens = () => h.stack.routes.map((r) => r.name);
 
 const SELF = { latitude: 35, longitude: -86 };
 const north = (m: number) => ({ latitude: 35 + m / 111_195, longitude: -86 });
@@ -64,7 +97,10 @@ const draw = (now: Guide) => {
 };
 const picture = (now: Guide) => draw(now).split('panel')[0]!;
 
-beforeEach(() => Object.assign(h, { asked: [], params: {}, back: true, went: [] }));
+beforeEach(() => {
+  Object.assign(h, { asked: [], params: {}, focused: true, ownTop: 47 });
+  openStack('(tabs)', 'compass');
+});
 
 describe('the picture of each state', () => {
   const person = place({ key: 'peer:u2', kind: 'peer', name: 'Maya' });
@@ -151,8 +187,8 @@ describe('the route', () => {
   const visit = async () => {
     const { default: GuideScreen } = await import('../app/compass');
     h.guide = guide(go()) as unknown as Record<string, unknown>;
-    renderToStaticMarkup(<GuideScreen />);
-    return h.asked.at(-1) as { start: unknown; focused: boolean; onClose: () => void };
+    const html: string = renderToStaticMarkup(<GuideScreen />);
+    return { ...(h.asked.at(-1) as { start: unknown; focused: boolean; onClose: () => void }), html };
   };
 
   it.each<[string, Record<string, string>, unknown]>([
@@ -165,11 +201,40 @@ describe('the route', () => {
     expect(await visit()).toMatchObject({ start, focused: true });
   });
 
-  it('goes back, or to the map when it was opened from a link', async () => {
+  it('tells the guide when another screen covers it, so the sensors rest', async () => {
+    h.focused = false;
+    expect(await visit()).toMatchObject({ focused: false });
+  });
+
+  it('goes back to the screen that opened it', async () => {
+    openStack('(tabs)', 'set/[setId]', 'compass');
     (await visit()).onClose();
-    h.back = false;
+    expect(screens()).toEqual(['(tabs)', 'set/[setId]']);
+  });
+
+  it('closes only itself under another screen, and that screen stays', async () => {
+    openStack('(tabs)', 'compass', '(tabs)', 'set/[setId]');
+    const above = h.stack.routes.slice(2);
     (await visit()).onClose();
-    expect(h.went).toEqual(['back', '/(tabs)/map']);
+    expect(screens()).toEqual(['(tabs)', '(tabs)', 'set/[setId]']);
+    expect(h.stack.routes.slice(1)).toEqual(above);
+    expect(h.stack.index).toBe(2);
+  });
+
+  it('leaves the Lineup in its place when a link opened it first, also under another screen', async () => {
+    openStack('compass');
+    (await visit()).onClose();
+    expect(screens()).toEqual(['(tabs)']);
+    openStack('compass', 'set/[setId]');
+    (await visit()).onClose();
+    expect(screens()).toEqual(['(tabs)', 'set/[setId]']);
+  });
+
+  it('keeps clear of the status bar by its own place on the screen, so a page sheet has no empty band', async () => {
+    const free = async () => /marginTop&quot;:(\d+)/.exec((await visit()).html)?.[1];
+    expect(await free()).toBe('47');
+    h.ownTop = 0;
+    expect(await free()).toBe('0');
   });
 });
 

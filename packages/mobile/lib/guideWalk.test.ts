@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { LIVE_LOCATION } from '@festie/shared/constants';
+import { positionErrorM } from '@festie/shared/utils/guide';
 import type { GuidePlace } from '@festie/shared/utils/guideTargets';
 import { placeAt, startWalk, stepGuide, type GuideInput, type GuideWalk } from './guideWalk';
 
@@ -70,6 +72,20 @@ describe('the way', () => {
     };
     expect(cues(0)).toContain('beat');
     expect(cues(90)).toEqual([]);
+  });
+
+  it('is never sure of the way to a person whose position is old, however good the compass is', () => {
+    const to = (driftMs: number) => ({ ...THEO, coord: north(2_000), driftMs });
+    const trust = (driftMs: number) => stepGuide(startWalk(to(driftMs)), now(to(driftMs), 0)).trust;
+    expect(trust(LIVE_LOCATION.STALE_MS)).toBe('sure');
+    expect(trust(LIVE_LOCATION.STALE_MS + 1)).toBe('rough');
+  });
+
+  it('draws the circle as wide as its words: with the walk of a friend, then round the last known spot', () => {
+    const circle = (driftMs: number) => stepGuide(startWalk(MAYA), now({ ...MAYA, driftMs }, 0)).circleM;
+    expect(circle(LIVE_LOCATION.FRESH_MS)).toBe(positionErrorM(5, 0, 5, LIVE_LOCATION.FRESH_MS));
+    expect(circle(LIVE_LOCATION.FRESH_MS + 1)).toBe(positionErrorM(5, 0, 5));
+    expect(circle(LIVE_LOCATION.FRESH_MS)).toBeGreaterThan(circle(LIVE_LOCATION.FRESH_MS + 1));
   });
 
   it('loses its trust when no new fix comes', () => {

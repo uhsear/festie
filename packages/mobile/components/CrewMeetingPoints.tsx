@@ -585,7 +585,7 @@ export default function CrewMeetingPoints({
           ) : null}
         </View>
         <View style={[styles.rowActions, stackActions && styles.rowActionsStacked]}>
-          {!isPast && hasCoords(point) ? (
+          {!readOnly && !isPast && hasCoords(point) ? (
             <AppPressable
               onPress={() => router.push(guideHref(`mp:${point.id}`))}
               style={styles.iconButton}

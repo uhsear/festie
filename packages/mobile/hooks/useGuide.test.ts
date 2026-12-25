@@ -256,6 +256,22 @@ describe('the way on the screen', () => {
     expect(guide.renders).toBe(before);
   });
 
+  it('changes a number at most three times a second', async () => {
+    const guide = open({ key: 'stage:dune' });
+    face(0);
+    await walk(guide, [0]);
+    const before = guide.renders;
+    // A train, so that each step has a new number.
+    for (let i = 1; i <= 20; i++) {
+      stand(i * 25);
+      guide.update({});
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    const byTheGuide = guide.renders - before - 20;
+    expect(byTheGuide).toBeGreaterThanOrEqual(4);
+    expect(byTheGuide).toBeLessThanOrEqual(6);
+  });
+
   it('shows a new direction at once', async () => {
     const guide = open({ key: 'stage:mesa' });
     face(0);
@@ -329,6 +345,26 @@ describe('the hand and the voice', () => {
     expect(h.said.join(' ')).toMatch(/Straight ahead/);
     expect(h.said.length).toBeLessThan(3);
   });
+
+  it('does not say the first words a second time while they stay', async () => {
+    open({ key: 'stage:mesa' });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(h.said).toEqual([]);
+  });
+
+  it('pulses twice, 140 ms apart, when you lose the way', async () => {
+    const guide = open({ key: 'stage:dune' });
+    face(0);
+    await walk(guide, [0, 1, 2, 3]);
+    h.felt = [];
+    face(120);
+    for (let ms = 0; h.felt.length === 0 && ms < 3_000; ms += 100) await vi.advanceTimersByTimeAsync(100);
+    expect(h.felt).toEqual(['light']);
+    await vi.advanceTimersByTimeAsync(139);
+    expect(h.felt).toEqual(['light']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(h.felt).toEqual(['light', 'light']);
+  });
 });
 
 describe('another place', () => {
@@ -387,6 +423,33 @@ describe('a target that changes on the way', () => {
     guide.update({});
     await vi.advanceTimersByTimeAsync(100);
     expect(title(guide)).toBe('go');
+  });
+
+  it('offers the push only for a friend', async () => {
+    const guide = open({ key: 'stage:mesa' });
+    await walk(guide, [0]);
+    expect(guide.now.crewId).toBe('c1');
+    expect(guide.now.nudge).toBeNull();
+  });
+
+  it('shows a guest nothing of the crew that the phone still holds', async () => {
+    h.stores.auth = { user: null };
+    h.stores.live = { peers: { ben: peer() }, lostContact: {} };
+    const guide = open(null);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(guide.now.places.map((p) => p.key).sort()).toEqual(['stage:dune', 'stage:mesa']);
+  });
+
+  it('asks to close one time also when another screen covers it', async () => {
+    const guide = open({ key: 'stage:mesa' });
+    await walk(guide, [0]);
+    guide.update({ focused: false });
+    // A tapped push for another crew: the crew goes to null first, then the new one comes.
+    h.stores.crew = { ...h.stores.crew, activeCrew: null };
+    guide.update({});
+    h.stores.crew = { ...h.stores.crew, activeCrew: { id: 'c2' } };
+    guide.update({});
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('closes when the crew, the festival or the account changes, but not when they load', async () => {

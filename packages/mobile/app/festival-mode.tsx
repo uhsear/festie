@@ -112,8 +112,9 @@ export default function FestivalModeScreen() {
       ? walkToStage(fix.coord, stageCoord(stages, next.set.stageId), next.start, nowMs)
       : null;
   const { crew, whereabouts, meet, crewStatus, retryCrews } = useCrewDayOf(nowMs, days, timeZone);
-  const meetTo = meetHref(meet, meetingPoints);
   const readOnly = useFestivalReadOnly();
+  // On a past festival a meeting point is history, so nothing leads there.
+  const meetTo = readOnly ? CREW_MEET_HREF : meetHref(meet, meetingPoints);
   const after = selection.phase === 'after';
   // A festival with no dates, or dates but no set times yet, has no schedule to download.
   const hasScheduleToSave = selection.phase !== 'none' && (selection.phase !== 'before' || selection.startsAtTimed);
