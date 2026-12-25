@@ -737,6 +737,11 @@ describe('full-day grid on every EDC day', () => {
       expect(posterFaults(m.pages[0]!.poster, 3.15), clock).toEqual([]);
     }
   });
+  it('keeps the day large when only a few picks are drawn', () => {
+    const size = (label: string, n: number) => texts(build({ days: days.map((d) => ({ ...d, label })), picks: pick(friday, n) })).find((t) => t.face === 'title')!.s;
+    expect(size('Friday', 1)).toBeGreaterThanOrEqual(10);
+    expect(size('Day 1 - Opening Night', 9)).toBeGreaterThanOrEqual(7);
+  });
   it('keeps the smallest name of a day where every set is rated the same', () => {
     // Want and Maybe have a mark in the corner, which takes width from the name.
     const smallest = { normal: { must: 1.6, 'want-to-see': 1.4, maybe: 1.4 }, big: { must: 1.6, 'want-to-see': 1.4, maybe: 1.4 }, widgets: { must: 1.4, 'want-to-see': 1.2, maybe: 1.2 } };
