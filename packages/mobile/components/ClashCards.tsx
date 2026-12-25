@@ -79,7 +79,8 @@ export default function ClashCards({ groups: allGroups, days }: { groups: Confli
   const styles = useStyles();
   const haptics = useHaptics();
   const reduceMotion = useReduceMotion();
-  const resolver = useClashResolver();
+  const now = useNow();
+  const resolver = useClashResolver(now);
   const [bar, setBar] = useState<{ message: string; undo: (() => Promise<void>) | null; at?: number } | null>(null);
   const [solved, setSolved] = useState<SolvedClash | null>(null);
   const groups = holdGroup(allGroups, solved);
@@ -88,7 +89,6 @@ export default function ClashCards({ groups: allGroups, days }: { groups: Confli
   const readOnly = useFestivalReadOnly();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const screenReaderOn = useRef(false);
-  const now = useNow();
   const [open, setOpen] = useState(false);
   // The clash chip asks for all of them. Picks clears the parameter, so the state keeps the answer.
   const { show } = useLocalSearchParams<{ show?: string }>();
