@@ -40,7 +40,7 @@ export default function VerifyEmailBanner() {
         tone={error ? 'failed' : sent ? 'done' : 'wait'}
         title={
           // One paragraph for the three states, so the live region is there before its words change.
-          <p className={cn('min-w-[8rem]', (error || sent) && 'font-normal')} role={error ? 'alert' : 'status'}>
+          <p className={cn('min-w-[8rem] max-[359px]:min-w-0', (error || sent) && 'font-normal')} role={error ? 'alert' : 'status'}>
             {error || (sent ? COPY.verifyBannerSent(user.email) : <>{ask.slice(0, cut)}<wbr />{ask.slice(cut)}</>)}
           </p>
         }
