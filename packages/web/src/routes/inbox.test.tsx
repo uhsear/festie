@@ -124,6 +124,20 @@ describe('InboxView', () => {
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2);
   });
 
+  it('keeps the focus on a row when newer news arrives above it on the same day', () => {
+    // Local parts, so both rows are on one day of the device in every time zone.
+    const at = (hour: number) => new Date(2026, 9, 9, hour).toISOString();
+    const row = { ...items[0]!, createdAt: at(10) };
+    setState({ items: [row] });
+    const { rerender } = render(<InboxView />);
+    const focused = screen.getByRole('button', { name: /^Set soon\./ });
+    focused.focus();
+    setState({ items: [{ ...row, id: 'new', title: 'Newer', createdAt: at(11) }, row] });
+    rerender(<InboxView />);
+    expect(screen.getByRole('button', { name: /^Newer\./ })).toBeTruthy();
+    expect(document.activeElement).toBe(focused);
+  });
+
   it('says "Urgent, from Festie" in the row and to a screen reader, and keeps the message', () => {
     useAnnouncementStore.setState({
       items: [{ id: 'n1', festivalId: 'f1', severity: 'urgent', title: 'Gates open late', body: 'One hour.', screen: 'home', sentAt: '' }],

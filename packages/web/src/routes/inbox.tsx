@@ -192,7 +192,7 @@ export default function InboxView() {
       )}
 
       {groupActivityByDay(items).map((day) => (
-        <section key={day.items[0]!.entry.id}>
+        <section key={day.heading}>
           <SectionLabel as="h2" className="mb-1">
             {day.heading}
           </SectionLabel>
