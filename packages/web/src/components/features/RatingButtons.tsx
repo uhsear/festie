@@ -187,10 +187,10 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
                 aria-label="Memory"
               />
               <div className="flex justify-center gap-2">
-                <Button size="sm" disabled={busy} onClick={saveMemory}>
+                <Button disabled={busy} onClick={saveMemory}>
                   Save
                 </Button>
-                <Button type="button" variant="utility" onClick={() => setEditing(false)}>
+                <Button type="button" variant="quiet" onClick={() => setEditing(false)}>
                   Cancel
                 </Button>
               </div>
@@ -200,7 +200,7 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
               {savedNote && <span className="text-text-primary italic">“{savedNote}”</span>}
               <Button
                 type="button"
-                variant="utility"
+                variant="quiet"
                 onClick={() => {
                   setDraft(savedNote);
                   setEditing(true);

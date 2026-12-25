@@ -269,11 +269,10 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
                 onSubmitEditing={saveMemory}
               />
               <View style={styles.memoryActions}>
-                <Button label="Save" size="sm" onPress={saveMemory} disabled={memoryBusy} style={styles.memoryAction} />
+                <Button label="Save" onPress={saveMemory} disabled={memoryBusy} style={styles.memoryAction} />
                 <Button
                   label="Cancel"
-                  variant="utility"
-                  size="sm"
+                  variant="quiet"
                   onPress={() => {
                     setEditing(false);
                     setMemoryError(null);
@@ -291,8 +290,7 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
               ) : null}
               <Button
                 label={note ? 'Edit' : 'Add a memory'}
-                variant="utility"
-                size="sm"
+                variant="quiet"
                 onPress={() => {
                   setDraft(note);
                   setEditing(true);

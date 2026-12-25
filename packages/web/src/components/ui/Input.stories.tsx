@@ -161,11 +161,7 @@ export const WithEndButton: Story = {
   args: {
     label: 'Invite link',
     placeholder: 'Paste a link',
-    end: (
-      <Button variant="ghost" size="sm" className="min-h-11">
-        Paste
-      </Button>
-    ),
+    end: <Button variant="quiet">Paste</Button>,
   },
 };
 

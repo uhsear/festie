@@ -66,7 +66,7 @@ const useStyles = makeStyles((t) => ({
   iosPickerLabel: { ...typeStyle('display-sm'), color: t.colors.text.primary },
   legalRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, columnGap: t.spacing[6], paddingLeft: WORDS_LEFT },
   legalLink: { minHeight: 44, justifyContent: 'center' as const },
-  iosPickerDoneButton: { minHeight: 52, marginTop: t.spacing[3] },
+  iosPickerDoneButton: { marginTop: t.spacing[3] },
 }));
 
 export type DobTermsHandle = {
@@ -242,6 +242,7 @@ export default function DobTermsFields({
               {/* Done stays off until the spinner moves: the opening date is a hint, not a choice. */}
               <Button
                 label={dob ? AUTH_COPY.done : AUTH_COPY.pickDate}
+                size="lg"
                 style={styles.iosPickerDoneButton}
                 onPress={closeIosPicker}
                 disabled={!dob}

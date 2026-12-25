@@ -366,7 +366,6 @@ export default function ProviderButtons({ mode, onCredential, only, name }: Prop
             <Button
               label={PROVIDER_COPY.link}
               variant="secondary"
-              size="sm"
               loading={busyProvider === 'google'}
               disabled={busy}
               onPress={() => void run('google')}
