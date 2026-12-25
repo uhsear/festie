@@ -122,9 +122,8 @@ describe('FriendPicksView', () => {
     });
     const { container } = renderView();
     await screen.findByText('1 in common · 2 only alice · 0 only you');
-    // A CSS variable cannot be darkened for white text, so the badge resolves it to a hex.
-    const badge = screen.getAllByText('Main').find((el) => el.style.background)!;
-    expect(badge.style.background).not.toContain('var(');
+    const rail = screen.getAllByText('Main')[0]!.querySelector<HTMLElement>('[aria-hidden="true"]')!;
+    expect(rail.style.backgroundColor).toBe('var(--color-stage-fallback)');
     expect(container.innerHTML).not.toContain('var(--text-muted)');
   });
 
