@@ -5,7 +5,8 @@ import { useRovingTabs } from '@/hooks/useRovingTabs';
 import { useScrollFade } from '@/hooks/useScrollFade';
 import { revealInRow } from '@/lib/revealInRow';
 import { cn } from '@/lib/utils';
-import { CHIP, CHIP_CHOSEN, CHIP_REST, CHOSEN, SEGMENT, SEGMENT_REST, SEGMENT_THUMB, SEGMENT_TRACK } from './choiceLook';
+import { CHIP, CHIP_CHOSEN, CHIP_REST } from './chipLook';
+import { CHOSEN, SEGMENT, SEGMENT_REST, SEGMENT_THUMB, SEGMENT_TRACK } from './choiceLook';
 
 interface SegmentedTablistProps<T extends string> {
   label: string;

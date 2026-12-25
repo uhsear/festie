@@ -16,7 +16,6 @@ export const Default: Story = {
     label: 'Account sections',
     current: 'notifications',
     onSelect: fn(),
-    className: 'w-80',
     items: [
       { id: 'profile', label: 'Profile' },
       { id: 'notifications', label: 'Notifications' },
