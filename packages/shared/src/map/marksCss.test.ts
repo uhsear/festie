@@ -46,6 +46,10 @@ describe('the sheet', () => {
     for (const selector of rules.flatMap((r) => r.split(/,(?![^(]*\))/))) expect(selector.trim()).toMatch(/^\.fm(?![\w-])/);
   });
 
+  it('an age reads from left to right beside a name in any script', () => {
+    expect(MARKS_CSS).toMatch(/\.fm \.fm-age\{[^}]*direction:ltr;unicode-bidi:isolate\}/);
+  });
+
   it('has no motion that never ends', () => {
     expect(MARKS_CSS).not.toMatch(/@keyframes|animation|infinite/);
   });

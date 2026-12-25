@@ -9,6 +9,13 @@
 
 import type { AmenityType } from '../types/domain';
 
+const RIGHT_TO_LEFT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+/**
+ * A name inside a longer line. A right-to-left name else pulls the number after it to its other side, and "3 min walk"
+ * reads "min walk 3". Not for words that are saved or shared: it adds two invisible characters.
+ */
+export const isolate = (name: string) => (RIGHT_TO_LEFT.test(name) ? `\u2068${name}\u2069` : name);
+
 export type TileKey = 'crew' | 'water' | 'toilet' | 'medical' | 'exit' | 'food' | 'charging' | 'info' | 'atm' | 'list';
 
 export const TILE_LABEL: Record<TileKey, string> = {

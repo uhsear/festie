@@ -6,7 +6,7 @@
  * Pure: no clock, no store, no React. `mapDock.ts` feeds it. Import it by its own path; it is not in the barrel.
  */
 
-import { LINE_COPY, TILE_LABEL, TILE_VALUE, type TileKey } from '../constants/mapCopy';
+import { LINE_COPY, TILE_LABEL, TILE_VALUE, isolate, type TileKey } from '../constants/mapCopy';
 import type { Coord } from './geo';
 import { formatCountdown } from './liveLocation';
 
@@ -117,7 +117,7 @@ function meetingLine(m: NonNullable<LineInput['meeting']>): Line {
 }
 
 function nextLine(n: NonNullable<LineInput['next']>): Line {
-  const line = { kind: 'next' as const, title: n.artist, sub: `${n.stage} · ${n.walk ? `${n.walk} walk` : n.clock}` };
+  const line = { kind: 'next' as const, title: n.artist, sub: `${isolate(n.stage)} · ${n.walk ? `${n.walk} walk` : n.clock}` };
   const slack = n.walkMin === null ? null : n.inMin - n.walkMin;
   if (slack !== null && slack <= 0) return { ...line, cap: '', lead: LINE_COPY.leaveNow, urgent: true };
   if (slack !== null && slack <= 10) return { ...line, cap: LINE_COPY.next, lead: LINE_COPY.leaveIn(slack), urgent: true };

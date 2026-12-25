@@ -80,7 +80,7 @@ export const MARKS_CSS = `
 .fm .fm-now{color:var(--lv);font-weight:700}
 .fm .fm-when{color:var(--aq);font-weight:700}
 .fm .fm-next{font-weight:700}
-.fm .fm-age{color:var(--t2);font-weight:500}
+.fm .fm-age{color:var(--t2);font-weight:500;direction:ltr;unicode-bidi:isolate}
 .fm .fm-zone,.fm .fm-self{pointer-events:none}
 
 .fm .fm-stage svg{position:absolute;left:-20px;top:-14px;overflow:visible}

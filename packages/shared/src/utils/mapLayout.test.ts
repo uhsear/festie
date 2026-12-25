@@ -3,7 +3,9 @@
 
 import { describe, expect, it } from 'vitest';
 import narrow from '../test-fixtures/busyMap360.json';
+import phone375 from '../test-fixtures/busyMap375.json';
 import busy from '../test-fixtures/busyMap390.json';
+import phone393 from '../test-fixtures/busyMap393.json';
 import {
   FACE_JOIN,
   FACE_SPLIT,
@@ -110,6 +112,39 @@ describe('who stands where', () => {
     for (const [id, p] of out) expect([again.get(id)!.stand, again.get(id)!.side], id).toEqual([p.stand, p.side]);
   });
 
+  it.each([['375 x 812', phone375], ['393 x 852', phone393]])('every name shows on a real busy screen of %s, and friends keep off an SOS', (_, screen) => {
+    const { items, view: v } = screen as unknown as { items: Item[]; view: View };
+    const out = layout(items, v);
+    expect(items.filter((i) => (i.kind === 'stage' || i.kind === 'meet') && !out.get(i.id)!.name).map((i) => i.id)).toEqual([]);
+    const [faces, stages] = [items.filter((i) => i.kind === 'face'), items.filter((i) => i.kind === 'stage')];
+    expect(faces.length).toBeGreaterThan(5);
+    expectTruth(faces, stages, out);
+    // A call right where the crowd is: names may give way, the disc may not.
+    for (const { x, y } of stages) {
+      const call: Item = { id: 'sos:a', kind: 'sos', x: x + 4, y: y + 4, rank: 0, stands: nearStands(23, 23), names: [{ w: 90, h: 22 }], must: true };
+      const withCall = layout([...items, call], v);
+      expectTruth([call], stages, withCall);
+      for (const f of faces) expect(crosses(withCall.get(f.id)!.box, withCall.get('sos:a')!.box), f.id).toBe(false);
+    }
+  });
+
+  it.each([['beside', [52, 0]], ['above', [0, -52]]] as const)('an SOS between two close stages, one %s the other, stands where the caller is', (_, [gapX, gapY]) => {
+    const stages = [stage('stage:a', 180, 380), stage('stage:b', 180 + gapX, 380 + gapY)];
+    for (let dx = -14; dx <= 14; dx += 4) {
+      for (let dy = -14; dy <= 14; dy += 4) {
+        const call: Item = { id: 'sos:a', kind: 'sos', x: 180 + dx, y: 380 + dy, rank: 0, stands: nearStands(23, 23), names: [{ w: 90, h: 22 }], must: true };
+        const first = layout([...stages, call], view(390, 844));
+        expectTruth([call], stages, first);
+        // The caller walks over to the other stage: the disc does not stay behind.
+        const there = { ...call, x: call.x + gapX * 0.73, y: call.y + gapY * 0.73 };
+        const { l, r, t, b } = layout([...stages, there], view(390, 844), first, true).get('sos:a')!.box;
+        const far = (s: Item) => Math.hypot(s.x - (l + r) / 2, s.y - (t + b) / 2);
+        const own = stages.find((s) => s.id === nearest(there.x, there.y, stages))!;
+        expect(far(own) - Math.min(...stages.map(far)), `${dx} ${dy}`).toBeLessThanOrEqual(8);
+      }
+    }
+  });
+
   it('a crowd steps aside for a long stage name (boxes from a real screen)', () => {
     const named = (id: string, x: number, y: number, w: number, h = 16) => ({ ...stage(id, x, y, w), names: [{ w, h }] });
     const items: Item[] = [
@@ -206,6 +241,45 @@ describe('a picture that stays calm', () => {
         expect(unnamed(busyItems, layout(busyItems, busyView, there)), `${k.toFixed(1)} ${dy}`).toEqual([]);
       }
     }
+  });
+
+  describe('a slow walk of small steps', () => {
+    const DOCK: View = { w: 390, h: 844, covers: [box(0, 0, 390, 100), box(8, 620, 382, 844)] };
+    /** The picture after each step of `dx`, `dy` from the start. */
+    const walk = (items: Item[], who: string, [dx, dy]: [number, number], steps: number, v = DOCK) => {
+      let last = layout(items, v);
+      return Array.from({ length: steps }, (_, n) => {
+        const now = items.map((i) => (i.id === who ? { ...i, x: i.x + dx * (n + 1), y: i.y + dy * (n + 1) } : i));
+        last = layout(now, v, last, true);
+        return last;
+      });
+    };
+    const shared = (a: Box, b: Box) =>
+      Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
+
+    it('never takes a face under the dock', () => {
+      // Beside its point, because a stage is right above.
+      const items = [stage('stage:a', 195, 545), face('peer:a', 195, 578)];
+      const dock = DOCK.covers[1]!;
+      expect(shared(layout(items, DOCK).get('peer:a')!.box, dock)).toBe(0);
+      for (const out of walk(items, 'peer:a', [0, 2], 18)) expect(shared(out.get('peer:a')!.box, dock)).toBeLessThan(300);
+    });
+
+    it('never takes a face onto a mark', () => {
+      const items = [stage('stage:a', 195, 380), face('peer:a', 195, 358)];
+      expect(shared(layout(items, DOCK).get('peer:a')!.box, layout(items, DOCK).get('stage:a')!.box)).toBe(0);
+      for (const out of walk(items, 'peer:a', [0, 2], 19)) expect(shared(out.get('peer:a')!.box, out.get('stage:a')!.box)).toBeLessThan(300);
+    });
+
+    it('never takes a name under the dock', () => {
+      const items = [stage('stage:a', 60, 300), { ...face('peer:a', 195, 585), sides: ['below' as const, 'right' as const, 'left' as const] }];
+      const first = layout(items, DOCK).get('peer:a')!;
+      expect(first.name).not.toBeNull();
+      for (const out of walk(items, 'peer:a', [0, 2], 17)) {
+        const { name } = out.get('peer:a')!;
+        if (name) expect(DOCK.covers.some((c) => crosses(name, { ...c, t: c.t + 3 }))).toBe(false);
+      }
+    });
   });
 
   it('a long walk or a new friend lays out again, and the face still stands at the right stage', () => {

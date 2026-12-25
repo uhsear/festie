@@ -15,6 +15,9 @@ const HOME_MAX_ZOOM = 17;
 const AROUND_ZOOM = 14.8;
 const FIT_MAX_ZOOM = 16.8;
 
+/** The dock of a wide screen is a panel at the left, 320 or 360 px wide. With a short list it is low, but still there. */
+const PANEL_MIN_WIDTH = 300;
+
 /** What covers leave free, as padding: full-width ones at the top and the bottom, a panel at the left. */
 export function freePadding(size: Size, covers: readonly Box[], extra = { x: 0, top: 0, bottom: 0 }): Padding {
   const p = { top: 12, bottom: 12, left: 16, right: 16 };
@@ -22,7 +25,7 @@ export function freePadding(size: Size, covers: readonly Box[], extra = { x: 0, 
     if (c.r - c.l >= size.w * 0.7) {
       if (c.t <= 4) p.top = Math.max(p.top, c.b);
       else p.bottom = Math.max(p.bottom, size.h - c.t);
-    } else if (c.b - c.t >= size.h * 0.3 && c.l < 40) {
+    } else if (c.r - c.l >= PANEL_MIN_WIDTH && c.l < 40) {
       p.left = Math.max(p.left, c.r + 8);
     }
   }

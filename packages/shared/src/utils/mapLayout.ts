@@ -82,6 +82,8 @@ export function markScale(metersPerPx: number, textScale: number): { mark: numbe
 /** Friends join in one row under 30 px and part again over 40. The gap stops flicker. Multiply by both scales. */
 export const FACE_JOIN = 30;
 export const FACE_SPLIT = 40;
+/** GPS noise is in metres, so zoomed in 10 px are not enough: the gap is at least 10 m of ground. */
+export const faceSplit = (metersPerPx: number) => Math.max(FACE_SPLIT, FACE_JOIN + 10 / metersPerPx);
 export const PLACE_JOIN = 26;
 export const SOS_JOIN = 44;
 export const SOS_SPLIT = 52;
@@ -192,9 +194,13 @@ interface Taken extends Box {
 }
 
 const HEAVY: Record<Kind, number> = {
-  sos: 18, aid: 16, stage: 5, meet: 5, you: 5, face: 4, place: 2, quiet: 1, zone: 0, venue: 5,
+  sos: 80, aid: 16, stage: 5, meet: 5, you: 5, face: 4, place: 2, quiet: 1, zone: 0, venue: 5,
 };
 const NAME_HEAVY = 6;
+/** For ground reserved for a name that would else be lost: people leave it, but never for the disc of an SOS. */
+const LOST_NAME_HEAVY = 18;
+/** Stands beside its point, so it must not stand at another stage. */
+const standsBeside = (i: Item) => i.kind === 'face' || i.kind === 'sos';
 const STAND_ORDER: Kind[] = ['stage', 'venue', 'you', 'meet', 'sos', 'aid', 'place', 'face'];
 
 /** One layout run in progress. */
@@ -204,6 +210,9 @@ interface Run {
   last: Memory;
   out: Map<string, Placed>;
   taken: Taken[];
+  /** Ground that people keep off, for names that found none. */
+  reserve: ReadonlyMap<string, Box>;
+  reserveHeavy: number;
 }
 
 const seen = (i: Item, view: View) =>
@@ -215,7 +224,7 @@ function cheapestStand(i: Item, run: Run, stages: readonly Item[]): Stand {
   let best = i.stands[0]!;
   if (i.stands.length === 1) return best;
   const was = run.last?.get(i.id);
-  const home = i.kind === 'face' ? stageAt(i.x, i.y, stages) : null;
+  const home = standsBeside(i) ? stageAt(i.x, i.y, stages) : null;
   const visible = seen(i, view);
   const outside = (b: Box) =>
     Math.max(0, EDGE - b.l) + Math.max(0, b.r - view.w + EDGE) + Math.max(0, EDGE - b.t) + Math.max(0, b.b - view.h + EDGE);
@@ -238,11 +247,11 @@ function cheapestStand(i: Item, run: Run, stages: readonly Item[]): Stand {
 }
 
 /** Marks and people. Each takes the cheapest of its stands; the first stand is its exact point. */
-function placeMarks(run: Run, reserve: ReadonlyMap<string, Box>): void {
-  const { items, out, taken } = run;
+function placeMarks(run: Run): void {
+  const { items, out, taken, reserve, reserveHeavy } = run;
   const stages = items.filter((i) => i.kind === 'stage');
   for (const kind of STAND_ORDER) {
-    if (kind === 'face') for (const [id, b] of reserve) taken.push({ ...b, id, name: true, heavy: NAME_HEAVY });
+    if (kind === 'face') for (const [id, b] of reserve) taken.push({ ...b, id, name: true, heavy: reserveHeavy });
     for (const i of items.filter((item) => item.kind === kind).sort(byRank)) {
       const stand = cheapestStand(i, run, stages);
       const box = move(stand.box, i.x, i.y);
@@ -336,9 +345,15 @@ function forceName(i: Item, { view, taken, out }: Run): void {
   if (name) taken.push({ ...name, id: i.id, name: true, heavy: NAME_HEAVY });
 }
 
-function once(items: readonly Item[], view: View, last: Memory, reserve: ReadonlyMap<string, Box>): Map<string, Placed> {
-  const run: Run = { items, view, last, out: new Map(), taken: [] };
-  placeMarks(run, reserve);
+function once(
+  items: readonly Item[],
+  view: View,
+  last: Memory,
+  reserve: ReadonlyMap<string, Box>,
+  reserveHeavy = NAME_HEAVY,
+): Map<string, Placed> {
+  const run: Run = { items, view, last, out: new Map(), taken: [], reserve, reserveHeavy };
+  placeMarks(run);
   // The reserved ground was only for people to keep off; the names now claim it for real.
   run.taken = run.taken.filter((t) => !(t.name && reserve.has(t.id)));
   const ranked = items.filter((i) => i.names.length).sort(byRank);
@@ -361,6 +376,8 @@ const lostNames = (items: readonly Item[], view: View, placed: ReadonlyMap<strin
 
 /** A friend who walks this far in px has earned a fresh look at the whole picture. */
 const WALKED = 40;
+/** So much of a face in px² may slide onto a mark or under the dock before the picture is laid out again. */
+const SLIDE = 150;
 /** Six px over: about what 5 m of GPS noise does on the opening view. Letters are 16 px high, so it still reads. */
 const NOISE = -6;
 
@@ -373,8 +390,8 @@ function carry(i: Item, was: Placed, stages: readonly Item[]): Placed | null {
   const box = move(stand.box, i.x, i.y);
   const size = i.names[was.form];
   if (was.name && (!size || Math.abs(size.w - (was.name.r - was.name.l)) > 1)) return null;
-  if (i.kind === 'face') {
-    // Halfway between two stages noise changes which one is nearer; only a face clearly at the other one is wrong.
+  if (standsBeside(i)) {
+    // Halfway between two stages noise changes which one is nearer; only one clearly at the other stage is wrong.
     const x = (box.l + box.r) / 2;
     const y = (box.t + box.b) / 2;
     const far = (id: string | null) => {
@@ -386,9 +403,16 @@ function carry(i: Item, was: Placed, stages: readonly Item[]): Placed | null {
   return { ...was, box, name: was.name && move(was.name, box.l - was.box.l, box.t - was.box.t) };
 }
 
+/** Where it stood when it was last laid out in full. */
+function firstBox(i: Item, was: Placed): Box {
+  const stand = i.stands.find((s) => s.id === was.stand);
+  return stand && was.from ? move(stand.box, ...was.from) : was.box;
+}
+
 /**
  * The last picture, moved along with its points, when it still holds: no name on a mark or another name, no face
- * further over a mark than before, and every face still at its own stage. Null when it does not hold.
+ * further over a mark or under a cover than when it was laid out, and every face still at its own stage. Null when it
+ * does not hold.
  */
 function keep(items: readonly Item[], view: View, last: ReadonlyMap<string, Placed>): Map<string, Placed> | null {
   const out = new Map<string, Placed>();
@@ -401,7 +425,10 @@ function keep(items: readonly Item[], view: View, last: ReadonlyMap<string, Plac
   }
   const all = items
     .filter((i) => out.get(i.id)!.show)
-    .map((i) => ({ zone: i.kind === 'zone', face: i.kind === 'face', now: out.get(i.id)!, was: last.get(i.id)! }));
+    .map((i) => {
+      const was = last.get(i.id)!;
+      return { i, zone: i.kind === 'zone', now: out.get(i.id)!, was, first: firstBox(i, was) };
+    });
   /** True when this name now lies on something it did not lie on before. */
   const newlyOn = (name: Box, old: Box, now: Box | null, was: Box | null) =>
     !!now && !!was && hit(name, now, NOISE) && !hit(old, was, NOISE);
@@ -414,8 +441,12 @@ function keep(items: readonly Item[], view: View, last: ReadonlyMap<string, Plac
         (!b.zone && newlyOn(name, old, b.now.box, b.was.box)) || newlyOn(name, old, b.now.name, b.was.name);
       if (all.some((b) => b !== a && covers(b))) return null;
     }
-    const crowds = (b: (typeof all)[number]) => area(a.now.box, b.now.box) > area(a.was.box, b.was.box) + 150;
-    if (a.face && all.some((b) => b !== a && !b.zone && crowds(b))) return null;
+    if (a.i.kind !== 'face') continue;
+    // Against the first picture, not the last one: a slow walk is only a few px in each.
+    const slides = (now: Box, first: Box) => area(a.now.box, now) > area(a.first, first) + SLIDE;
+    if (all.some((b) => b !== a && !b.zone && slides(b.now.box, b.first))) return null;
+    // Who walks under the dock with their point is out of sight anyway.
+    if (seen(a.i, view) && view.covers.some((c) => slides(c, c))) return null;
   }
   return out;
 }
@@ -443,9 +474,13 @@ export function layout(items: readonly Item[], view: View, last: Memory = null, 
 }
 
 function search(items: readonly Item[], view: View, last: Memory): Map<string, Placed> {
-  const best = tryRuns(items, view, last);
-  const lost = lostNames(items, view, best).length;
+  let best = tryRuns(items, view, last);
+  let lost = lostNames(items, view, best).length;
   if (!lost) return best;
+  const consider = (next: Map<string, Placed>) => {
+    const count = lostNames(items, view, next).length;
+    if (count < lost) [best, lost] = [next, count];
+  };
   // Friends took the ground: write the names as if nobody were there, then people stand around them.
   const marks = items.filter((i) => i.kind !== 'face').map((i) => ({ ...i, names: i.names.slice(0, 1) }));
   const empty = tryRuns(marks, view, last);
@@ -454,17 +489,21 @@ function search(items: readonly Item[], view: View, last: Memory): Map<string, P
     const { name } = empty.get(i.id)!;
     if (name && mustRead(i)) names.set(i.id, name);
   }
-  const beside = once(items, view, new Map([...(last ?? []), ...empty]), names);
-  return lostNames(items, view, beside).length < lost ? beside : best;
+  const settled = new Map([...(last ?? []), ...empty]);
+  consider(once(items, view, settled, names));
+  // Still lost: people now keep off that ground more strictly than off each other.
+  if (lost) consider(tryRuns(items, view, last, LOST_NAME_HEAVY));
+  if (lost) consider(once(items, view, settled, names, LOST_NAME_HEAVY));
+  return best;
 }
 
-function tryRuns(items: readonly Item[], view: View, last: Memory): Map<string, Placed> {
+function tryRuns(items: readonly Item[], view: View, last: Memory, reserveHeavy?: number): Map<string, Placed> {
   const reserve = new Map<string, Box>();
   let best = new Map<string, Placed>();
   let low = Infinity;
   let work = items;
   for (let n = 0; n < 5; n++) {
-    const run = once(work, view, last, reserve);
+    const run = once(work, view, last, reserve, reserveHeavy);
     const lost = lostNames(work, view, run);
     let score = lost.reduce((sum, i) => sum + (i.kind === 'meet' ? 12 : 30), 0);
     for (const [id, p] of run) {

@@ -9,7 +9,7 @@
  */
 
 import { FESTIE_ICONS } from '../brand/icons';
-import { MARK_COPY, PLACE_WORDS } from '../constants/mapCopy';
+import { MARK_COPY, PLACE_WORDS, isolate } from '../constants/mapCopy';
 import type { ThemePreference } from '../stores/uiStore';
 import { AMENITY_ICON_STROKE, amenityIconPath } from '../utils/amenityIcons';
 import { avatarInk, getAvatarColor, getInitials } from '../utils/colors';
@@ -17,12 +17,12 @@ import type { MapMarks, SosMark } from '../utils/mapDock';
 import type { Coord } from '../utils/geo';
 import {
   FACE_JOIN,
-  FACE_SPLIT,
   NEAR_M_PER_PX,
   PLACE_JOIN,
   SOS_JOIN,
   SOS_SPLIT,
   exactStand,
+  faceSplit,
   faceStands,
   flagStands,
   groupUp,
@@ -73,7 +73,7 @@ export interface Scene {
   size: Size;
   metersPerPx: number;
   project(at: LngLatPair): XY;
-  /** The group of each friend in the last picture. */
+  /** The group of each friend and of each SOS (`sos:` and the id) in the last picture. */
   groups: ReadonlyMap<string, string> | null;
 }
 
@@ -256,23 +256,31 @@ class Collector {
   private lead = <T extends XY>(g: XY & { members: T[] }): T =>
     g.members.find((m) => m.x === g.x && m.y === g.y) ?? g.members[0]!;
 
-  /** People who call from the same spot share one disc, and each name is on it. */
+  /**
+   * People who call from the same spot share one disc. Its plate names the open call first and then the newest one, as
+   * the dock does, because it has room for two names.
+   */
   sos(): void {
-    const calls = this.scene.marks.sos.map((s: SosMark) => this.point(s)).sort(byName);
-    for (const g of groupUp(calls, SOS_JOIN, SOS_SPLIT, null)) {
+    const { marks, groups } = this.scene;
+    const calls = marks.sos.map((s: SosMark, order) => ({ ...this.point(s), id: `sos:${s.id}`, order })).sort(byName);
+    for (const g of groupUp(calls, SOS_JOIN, SOS_SPLIT, groups)) {
+      const first = g.members[0]!.id;
+      for (const m of g.members) this.groups.set(m.id, first);
+      const isOpen = (m: { id: string }) => Number(m.id === marks.selected);
+      const plate = [...g.members].sort((a, b) => isOpen(b) - isOpen(a) || a.order - b.order).map((m) => m.name);
       const names = g.members.map((m) => m.name);
       this.add({
         kind: 'sos',
-        id: `sos:${g.members[0]!.id}`,
+        id: first,
         at: this.lead(g),
         z: 9,
         rank: 0,
         stands: nearStands(23, 23),
-        forms: [[row('fm-n fm-solid', [MARK_COPY.sosPlate(names)])]],
+        forms: [[row('fm-n fm-solid', [MARK_COPY.sosPlate(plate.map(isolate))])]],
         aria: MARK_COPY.sosName(names),
         paint: paintSos(names.length),
         look: names,
-        ids: g.members.map((m) => `sos:${m.id}`),
+        ids: g.members.map((m) => m.id),
         must: true,
       });
     }
@@ -328,11 +336,12 @@ class Collector {
       .filter((p) => !calling.has(p.id))
       .map((p) => ({ ...this.point(p), alone: exact || marks.selected === `peer:${p.id}` }))
       .sort((a, b) => Number(b.alone) - Number(a.alone) || byName(a, b));
-    for (const g of groupUp(people, FACE_JOIN * k, FACE_SPLIT * k, this.scene.groups)) {
+    const split = faceSplit(this.scene.metersPerPx) * k;
+    for (const g of groupUp(people, FACE_JOIN * k, split, this.scene.groups)) {
       const first = g.members[0]!;
       const count = g.members.length;
       for (const m of g.members) this.groups.set(m.id, first.id);
-      const age: LabelRow['parts'] = first.age ? [[` ${first.age}`, 'fm-age']] : [];
+      const age: LabelRow['parts'] = first.age ? [[' '], [first.age, 'fm-age']] : [];
       this.add({
         kind: 'face',
         id: count === 1 ? `peer:${first.id}` : `crew:${first.id}`,

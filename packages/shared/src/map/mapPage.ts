@@ -376,6 +376,7 @@ export class FestivalMapPage {
 
   /** Where the map credit stands, from the left and the bottom. Null hides it, while the list covers the map. */
   credit(at: { x: number; y: number } | null): void {
+    if (this.dead) return;
     this.root.classList.toggle('fm-nocredit', !at);
     if (!at) return;
     this.root.style.setProperty('--credit-x', `${at.x}px`);

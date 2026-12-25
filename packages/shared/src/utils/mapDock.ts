@@ -21,6 +21,7 @@ import {
   LIST_COPY,
   MAP_NOTE,
   PLACE_WORDS,
+  isolate,
 } from '../constants/mapCopy';
 import { OFFLINE_MAP_COPY } from '../constants/offlineMapCopy';
 import type {
@@ -530,7 +531,7 @@ const walkTo = (f: Facts, coord: Coord | null): string | null =>
   f.me && coord ? walkValue(etaMinutes(f.me, coord), f.i.fix?.accuracyM ?? null, true) : null;
 const byStage = (f: Facts, coord: Coord | null): string => {
   const stage = nearStageName(coord, f.spots);
-  return stage ? CARD_COPY.by(stage) : '';
+  return stage ? CARD_COPY.by(isolate(stage)) : '';
 };
 const closestFirst = <T>(f: Facts, list: readonly T[], coord: (item: T) => Coord | null): T[] => {
   const { me } = f;
@@ -550,7 +551,9 @@ const typeOf = (f: Facts, key: PlaceTileKey): AmenityType =>
 function placeTitle(f: Facts, p: PlaceFact): string {
   const name = p.own ?? PLACE_WORDS[p.type].type;
   const alone = p.own && !f.places.some((o) => o.id !== p.id && o.type === p.type && o.own?.toLowerCase() === p.own?.toLowerCase());
-  return alone ? name : [name, byStage(f, p)].filter(Boolean).join(' ');
+  // This title is also shared and saved, so the stage stays exactly as it was typed.
+  const stage = nearStageName(p, f.spots);
+  return alone || !stage ? name : `${name} ${CARD_COPY.by(stage)}`;
 }
 
 /** When a set starts, for a list or a card: "10:30" within half a day, else "Sat 3:00 PM". */

@@ -214,6 +214,15 @@ describe('the line', () => {
     expect(dock({ sos: ['Ana', 'Ben', 'Cy'].map((n, i) => call(n, n, [0, 0], i)) }).line.title).toBe('Ana and 2 more');
   });
 
+  it('a right-to-left stage name keeps the walk time in order, and a shared title holds the plain name', () => {
+    const name = 'مسرح النجوم';
+    const more = { stages: STAGES.map((s) => (s.id === 'main' ? { ...s, name } : s)) };
+    expect(dock({ ...more, sos: [call('u1', 'Maya Cruz', [20, 0])] }).line.sub).toBe(`by \u2068${name}\u2069 · 3 min walk`);
+    expect(dock({ ...more, picks: { pulse: 'must' } }).line.sub).toBe(`\u2068${name}\u2069 · 3 min walk`);
+    const water = card({ kind: 'place', id: 'w1' }, more);
+    expect([water.title, water.share!.name]).toEqual([`Water by ${name}`, `Water by ${name}`]);
+  });
+
   it('my own SOS is not "from your crew", and a call without a position says so', () => {
     expect(dock({ sos: [call('me', 'Me', [0, 0])] }).line.kind).toBe('now');
     expect(dock({ sos: [call('u1', 'Maya', null)] }).line.sub).toBe('Location not sent yet');

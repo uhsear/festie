@@ -262,6 +262,20 @@ describe('SOS', () => {
     expect(beats()).toHaveLength(3);
   });
 
+  it('two callers 44 px apart keep one disc while their positions shake', () => {
+    open();
+    const px = 360 / (512 * 2 ** map().zoom);
+    const shake = (i: number) => Math.sin(i * 7) * 3 * px;
+    const discs = new Set<number>();
+    for (let i = 0; i < 60; i++) {
+      const second = { id: 'u2', name: 'Finn Moore', latitude: call.latitude + shake(i + 1), longitude: call.longitude + 44 * px + shake(i) };
+      page.set({ sos: [{ ...call, longitude: call.longitude - shake(i) }, second] });
+      vi.advanceTimersByTime(1000);
+      if (i > 5) discs.add(names().filter((name) => name?.startsWith('SOS')).length);
+    }
+    expect([...discs]).toEqual([1]);
+  });
+
   it('stands still with Reduce Motion, and shows under a moving finger', () => {
     calm.matches = true;
     open();
@@ -505,11 +519,14 @@ describe('the map credit', () => {
 describe('the end', () => {
   it('leaves nothing behind, and a new map can start', () => {
     const removed = vi.spyOn(window, 'removeEventListener');
+    const [fontsOn, fontsOff] = [vi.spyOn(document.fonts, 'addEventListener'), vi.spyOn(document.fonts, 'removeEventListener')];
     open({ marks: { ...MARKS, self: { ...at(0, 0), accuracy: 200 }, sos: [{ id: 'u1', name: 'Maya', ...at(1, 1) }] } });
     const old = map();
     page.destroy();
     expect([root.childElementCount, root.className, root.style.length, old.markers.size, old.removed]).toEqual([0, '', 0, 0, true]);
     expect(removed).toHaveBeenCalledWith('online', page.retry);
+    expect(fontsOn).toHaveBeenCalledExactlyOnceWith('loadingdone', expect.any(Function));
+    expect(fontsOff.mock.calls).toEqual(fontsOn.mock.calls);
     expect(vi.getTimerCount()).toBe(0);
     open();
     expect(names()).toHaveLength(6);
@@ -533,11 +550,13 @@ describe('the end', () => {
     page.back();
     page.retry();
     page.heading(90);
+    page.credit({ x: 1, y: 2 });
     page.credit(null);
     page.destroy();
     vi.advanceTimersByTime(20_000);
     expect(spy).not.toHaveBeenCalled();
     expect(root.childElementCount).toBe(0);
+    expect([root.className, root.getAttribute('style') ?? '']).toEqual(['', '']);
     expect(on.onStreets).not.toHaveBeenCalled();
   });
 
