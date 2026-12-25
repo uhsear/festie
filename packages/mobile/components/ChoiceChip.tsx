@@ -68,7 +68,7 @@ export default function ChoiceChip({
       accessibilityLabel={accessibilityLabel ?? (second ? `${label}, ${second}` : label)}
     >
       {/* A sibling, not the parent of the words: Android clips a Text inside a rounded, bordered View. */}
-      <View style={[styles.pill, chosen && styles.pillChosen, disabled && styles.pillDisabled]} pointerEvents="none" />
+      <View style={[styles.pill, chosen && styles.pillChosen, disabled && [styles.pillDisabled, chosen && styles.pillChosenDisabled]]} pointerEvents="none" />
       {kind === 'many' && chosen ? (
         <Svg width={SIGN} height={SIGN} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round">
           <Path d="M4.5 12.5L9.5 17.5L19.5 7" />
@@ -115,7 +115,9 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.edge,
   },
   pillChosen: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.bg.chosen },
-  pillDisabled: { borderColor: t.colors.border.edge, backgroundColor: t.colors.bg.disabled },
+  pillDisabled: { borderColor: 'transparent', backgroundColor: t.colors.bg.disabled },
+  // Switched off, the line is what still tells the chosen one from the rest.
+  pillChosenDisabled: { borderColor: t.colors.text.disabled },
   rail: { width: 4, height: 16, borderRadius: t.radii.pill },
   patch: { width: 16, height: 16, borderRadius: t.radii.pill, borderWidth: 1, borderColor: t.colors.border.edge },
   words: { flexShrink: 1, alignItems: 'center' },

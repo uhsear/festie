@@ -12,7 +12,7 @@ const meta = {
 } satisfies Meta<typeof ChoiceChip>;
 
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<typeof ChoiceChip>;
 
 export const OneAnswer: Story = {
   render: () => {

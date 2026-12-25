@@ -32,6 +32,8 @@ export default function Pager({ noun, count, index, onGo, pageLabel, style }: Pa
       <IconButton
         label={label}
         disabled={atEnd}
+        // The end of the row, not a switched-off button: no grey disc.
+        style={atEnd && styles.atEnd}
         onPress={() => onGo(to)}
         sign={(size, color) => (
           <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -71,6 +73,7 @@ export default function Pager({ noun, count, index, onGo, pageLabel, style }: Pa
 
 const useStyles = makeStyles((t) => ({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  atEnd: { backgroundColor: 'transparent' },
   dotTarget: { width: 24, height: 44, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 8, height: 8, borderRadius: t.radii.pill },
   count: { ...typeStyle('label', 600, { tabular: true }), minWidth: 80, textAlign: 'center', color: t.colors.text.secondary },

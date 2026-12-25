@@ -98,7 +98,7 @@ function Segment<T extends string>({ option, active, chip = false, onPress }: Se
   return (
     <PressableScale
       testID={`segment-${option.value}`}
-      style={[s.segment, chip && s.chip]}
+      style={[s.segment, chip ? s.chip : s.fillSlot]}
       onPress={onPress}
       disabled={option.disabled}
       accessibilityRole={TAB_ROLE}
@@ -107,7 +107,7 @@ function Segment<T extends string>({ option, active, chip = false, onPress }: Se
     >
       {chip ? <View pointerEvents="none" style={[s.edge, active && s.edgeChosen]} /> : null}
       <Text
-        style={[s.label, active && { color: t.colors.text.chosen }, option.disabled && { color: t.colors.text.disabled }]}
+        style={[s.label, chip && s.chipLabel, active && { color: t.colors.text.chosen }, option.disabled && { color: t.colors.text.disabled }]}
         // A capped scale, not shrink-to-fit: on iOS shrink-to-fit made "Timeline" about 8 pt at XL text.
         maxFontSizeMultiplier={width < NARROW_W ? SEGMENT_FONT_SCALE_NARROW : SEGMENT_FONT_SCALE}
         textBreakStrategy="simple"
@@ -273,8 +273,11 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   chip: {
-    flex: undefined,
+    maxWidth: '100%',
     paddingHorizontal: 14,
+  },
+  chipLabel: {
+    color: t.colors.text.primary,
   },
   ruler: {
     position: 'absolute',
@@ -306,8 +309,11 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
     flexBasis: 'auto',
   },
-  segment: {
+  // Not on a chip: there it would share out the row, and cut each word, in place of wrapping.
+  fillSlot: {
     flex: 1,
+  },
+  segment: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: t.spacing[2],

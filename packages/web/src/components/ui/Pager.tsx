@@ -41,7 +41,9 @@ export default function Pager({ noun, count, index, onGo, pageLabel, className }
       {count > MAX_DOTS ? (
         <span className="min-w-20 text-center text-sm font-semibold tabular-nums text-text-secondary">{`${index + 1} of ${count}`}</span>
       ) : (
-        Array.from({ length: count }, (_, i) => (
+        // Wraps when a reader's zoom leaves no room for one line of 24px targets.
+        <div className="flex min-w-0 flex-wrap justify-center">
+          {Array.from({ length: count }, (_, i) => (
           <button
             key={i}
             type="button"
@@ -59,7 +61,8 @@ export default function Pager({ noun, count, index, onGo, pageLabel, className }
               )}
             />
           </button>
-        ))
+        ))}
+        </div>
       )}
       {arrow(1, `Next ${noun}`, <ChevronRight aria-hidden="true" />)}
     </div>

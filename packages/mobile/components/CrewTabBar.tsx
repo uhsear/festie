@@ -47,11 +47,12 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
   const xs = useRef<Record<string, number>>({});
   const { more, less, scrollProps } = useScrollMore();
 
-  // Keep the active tab in view, clear of the left edge fade, when it changes (narrow phones / large text).
+  // Keep the active tab in view, clear of the left edge fade (narrow phones / large text).
+  const reveal = (x: number, animated: boolean) => scrollRef.current?.scrollTo({ x: Math.max(0, x - t.spacing[8]), animated });
   useEffect(() => {
     const x = xs.current[activeTab];
-    if (x != null) scrollRef.current?.scrollTo({ x: Math.max(0, x - t.spacing[8]), animated: !reduceMotion });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reduceMotion only sets animation, not when to scroll
+    if (x != null) reveal(x, !reduceMotion);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the rest only sets how to scroll, not when
   }, [activeTab]);
 
   // Light selection tick when switching to a different tab — the segmented bar
@@ -80,6 +81,8 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
               key={tab.key}
               onLayout={(e) => {
                 xs.current[tab.key] = e.nativeEvent.layout.x;
+                // Crew can open on a later tab, from a link or a notification.
+                if (active) reveal(e.nativeEvent.layout.x, false);
               }}
               testID={`crew-tab-${tab.key}`}
               style={[styles.tab, width < 390 && styles.tabNarrow, active && styles.tabActive]}

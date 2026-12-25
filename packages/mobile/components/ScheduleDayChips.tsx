@@ -257,6 +257,8 @@ const useStyles = makeStyles((t: Tokens) => ({
   dayDate: {
     ...typeStyle('caption', 500),
     fontFamily: Platform.OS === 'android' ? undefined : typeStyle('caption', 500).fontFamily,
+    // Over the 600 of dayText, which would thicken this lighter face.
+    fontWeight: '500',
   },
   dayTextActive: {
     color: t.colors.text.chosen,
