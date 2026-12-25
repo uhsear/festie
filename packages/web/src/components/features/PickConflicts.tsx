@@ -148,9 +148,9 @@ export default function PickConflicts({ groups, nowMs }: { groups: ConflictGroup
                     )}
                   >
                     {/* Fixed layout, the same for every row: the title (may wrap) with the details
-                        chevron, one time-and-stage line (the stage truncates, never wraps), then one badge line.
+                        chevron, one time-and-stage line (a long stage name wraps beside the time), then one badge line.
                         The duration rides the badge line, so the stage keeps the room a long duration would take.
-                        Only with large text on a phone (below 18rem) does the stage drop under the time and wrap. */}
+                        Only with large text on a phone (below 18rem) does the stage drop under the time. */}
                     <div className="flex items-start gap-2">
                       <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-left text-sm font-bold text-text-primary">
                         <ArtistName set={pick.set} separator={b2bSeparator} />
@@ -168,11 +168,11 @@ export default function PickConflicts({ groups, nowMs }: { groups: ConflictGroup
                       </button>
                     </div>
 
-                    <div data-testid="clash-row-time" className="-mt-1 flex flex-nowrap items-center gap-x-2 max-[18rem]:flex-col max-[18rem]:items-start max-[18rem]:gap-y-1 text-xs text-text-muted">
+                    <div data-testid="clash-row-time" className="flex flex-nowrap items-center gap-x-2 max-[18rem]:flex-col max-[18rem]:items-start max-[18rem]:gap-y-1 text-xs text-text-muted">
                       <CalendarClock className="h-4 w-4 shrink-0 max-[18rem]:hidden" aria-hidden="true" />
                       <span aria-hidden="true" className="shrink-0 tabular-nums whitespace-nowrap">{formatSetTimeRange(pick.set) || 'TBA'}</span>
                       <span className="sr-only">{spokenSetTimeRange(pick.set) || 'TBA'}</span>
-                      {stageName && <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} className="min-w-0 max-[18rem]:whitespace-normal max-[18rem]:rounded-lg" />}
+                      {stageName && <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} className="min-w-0" />}
                     </div>
 
                     <div data-testid="clash-row-badges" className="mt-1 flex flex-wrap items-center gap-1">

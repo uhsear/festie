@@ -15,7 +15,7 @@ interface SectionLabelProps {
   action?: ReactNode;
 }
 
-/** The one label above a group of rows or cards: 14/600 in sentence case, the same as the web SectionLabel. */
+/** The one label above a group of rows or cards: a caption in sentence case. */
 export default function SectionLabel({ children, tone = 'secondary', style, action }: SectionLabelProps) {
   const styles = useStyles();
   const words = (
@@ -35,8 +35,7 @@ export default function SectionLabel({ children, tone = 'secondary', style, acti
 const useStyles = makeStyles((t) => ({
   // The screens put a gap of 12 to 16 between their blocks. With it, the space above comes to 24 or more.
   label: {
-    ...typeStyle('label', 600, { brandFace: true }),
-    color: t.colors.text.secondary,
+    ...typeStyle('caption'),    color: t.colors.text.secondary,
     marginTop: t.spacing[3],
     marginBottom: t.spacing[1],
   },

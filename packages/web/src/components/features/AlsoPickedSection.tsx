@@ -19,7 +19,7 @@ export default function AlsoPickedSection({ set }: { set: FestivalSet }) {
   if (status !== 'ready' || sets.length === 0) return null;
   return (
     <section aria-labelledby="also-picked-heading">
-      <SectionLabel id="also-picked-heading">
+      <SectionLabel id="also-picked-heading" className="mt-2">
         {DISCOVER_COPY.alsoPicked.heading}
       </SectionLabel>
       <ul className="space-y-1">
