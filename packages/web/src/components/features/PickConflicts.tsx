@@ -30,15 +30,15 @@ const PRIORITY_CHIP: Record<Priority, { className: string }> = {
  * note of the set you leave) and Clear plan, all through `useClashResolver`, with
  * Undo in a toast. The artist name opens the set's detail panel.
  *
- * Renders nothing when there are no clashes.
+ * Renders nothing when there are no clashes. `nowMs` is the clock: it keeps the split plan out of the past.
  */
-export default function PickConflicts({ groups }: { groups: ConflictGroup[] }) {
+export default function PickConflicts({ groups, nowMs }: { groups: ConflictGroup[]; nowMs?: number }) {
   const sets = useFestivalStore((state) => state.sets);
   const days = useFestivalStore((state) => state.days);
   const currentFestival = useFestivalStore((state) => state.currentFestival);
 
   const setDetailSet = useUIStore((state) => state.setDetailSet);
-  const { splitPlan, plannedSplit, keep, split, clearSplit, catchOption, catchInstead } = useClashResolver();
+  const { splitPlan, plannedSplit, keep, split, clearSplit, catchOption, catchInstead } = useClashResolver(nowMs);
   const { toast, toastUndo, toastError } = useToast();
   const [busy, setBusy] = useState(false);
   // Archived festivals are read-only: the resolution buttons stay visible but disabled.

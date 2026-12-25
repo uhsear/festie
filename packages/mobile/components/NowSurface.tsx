@@ -655,7 +655,8 @@ const useStyles = makeStyles((t) => ({
   },
   walk: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[1], flexShrink: 1 },
   walkText: { ...typeStyle('label'), color: t.colors.text.primary, flexShrink: 1 },
-  countdownRow: { flexDirection: 'row', alignItems: 'baseline', gap: t.spacing[2] },
+  // Wraps, or 'in 11 h 59 min' pushes the clock beside it out of the card on a phone.
+  countdownRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: t.spacing[2] },
   countdown: { ...typeStyle('display-xl', undefined, { tabular: true }), color: t.colors.accent.aqua },
   countdownImminent: { color: t.colors.accent.amber },
   countdownEndingSoon: { color: t.colors.text.danger },

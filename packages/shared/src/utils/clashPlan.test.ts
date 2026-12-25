@@ -9,6 +9,7 @@ import {
   planClearSplit,
   planKeep,
   planSplit,
+  savedSplitPlan,
   type ClashChange,
   type SplitContext,
 } from './clashPlan';
@@ -175,5 +176,88 @@ describe('invertChange', () => {
       { setId: 'a', from: SPLIT_PLAN_PREFIX + SPLIT_SENTENCE, to: undefined },
     ]);
     expect(invertChange(invertChange(split))).toEqual(split);
+  });
+});
+
+describe('a split plan never lies in the past', () => {
+  const at = (h: number, m: number, sec = 0) => Date.UTC(2026, 5, 13, h, m, sec);
+  const ctxAt = (nowMs: number): SplitContext => ({ ...CTX, nowMs });
+  /** A is kept, so the plan is to leave when A ends at 22:30. */
+  const keepFirst = () =>
+    group([makeSet('a', '21:00', '22:30'), makeSet('b', '21:30', '23:00', 'main')], { a: 'must', b: 'maybe' });
+
+  it('keeps the sentence while its leaving time is still to come', () => {
+    expect(buildSplitPlan(splitGroup(), ctxAt(at(21, 23, 59)))).toEqual(buildSplitPlan(splitGroup(), CTX));
+  });
+
+  it('says leave now from the leaving time on', () => {
+    expect(buildSplitPlan(splitGroup(), ctxAt(at(21, 24)))?.sentence).toBe('Leave now and you catch the last 1 h 30 min of B.');
+    expect(buildSplitPlan(splitGroup(), ctxAt(at(21, 40)))).toMatchObject({
+      leaveAtMs: at(21, 40),
+      sentence: 'Leave now and you catch the last 1 h 14 min of B.',
+    });
+    expect(buildSplitPlan(keepFirst(), ctxAt(at(22, 29)))?.sentence).toBe('See all of A, then walk 6 min to Main Stage for the last 24 min of B.');
+    expect(buildSplitPlan(keepFirst(), ctxAt(at(22, 35)))?.sentence).toBe('Leave now and you catch the last 19 min of B.');
+  });
+
+  it('has no plan once less than 10 minutes of the later set remain after the walk', () => {
+    expect(buildSplitPlan(splitGroup(), ctxAt(at(22, 44)))?.sentence).toBe('Leave now and you catch the last 10 min of B.');
+    expect(buildSplitPlan(splitGroup(), ctxAt(at(22, 45)))).toBeNull();
+    expect(buildSplitPlan(splitGroup(), ctxAt(at(23, 30)))).toBeNull();
+    expect(planSplit(splitGroup(), undefined, ctxAt(at(22, 45)))).toEqual({ error: 'These sets cannot be split.' });
+  });
+
+  it('counts no walk when the walk is not known', () => {
+    const g = group([makeSet('a', '21:00', '22:30'), makeSet('b', '21:30', '23:00', 'main')], { a: 'maybe', b: 'must' }, false);
+    expect(buildSplitPlan(g, ctxAt(at(22, 0)))?.sentence).toBe('Leave now and you catch the last 1 h of B.');
+  });
+
+  it('offers no split now that was not worth it before', () => {
+    const g = group([makeSet('a', '21:00', '22:00'), makeSet('b', '21:15', '22:30', 'main')], { a: 'maybe', b: 'must' });
+    expect(buildSplitPlan(g, ctxAt(at(21, 30)))).toBeNull();
+  });
+
+  it('has no split for the same start or for three sets', () => {
+    const same = group([makeSet('a', '21:00', '22:00'), makeSet('b', '21:00', '22:30', 'main')], { a: 'maybe', b: 'must' });
+    const three = group([makeSet('a', '21:00', '22:00'), makeSet('b', '21:30', '22:30'), makeSet('c', '22:15', '23:00')], { a: 'must', b: 'must', c: 'must' });
+    for (const g of [same, three]) expect(buildSplitPlan(g, ctxAt(at(21, 40)))).toBeNull();
+  });
+
+  it('saves the clock time in the note, never "now"', () => {
+    const change = planSplit(splitGroup(), undefined, ctxAt(at(21, 40))) as ClashChange;
+    expect(change.notes[0]!.to).toBe(`${SPLIT_PLAN_PREFIX}See the first 40 min of A, leave at 9:40 PM and walk 6 min to Main Stage for B.`);
+    // The saved line is found again, so the plan can be read and cleared.
+    const notes = { a: change.notes[0]!.to! };
+    expect(savedSplitPlan(splitGroup(), notes, ctxAt(at(21, 41)))).toBe('Leave now and you catch the last 1 h 13 min of B.');
+    expect(planClearSplit(splitGroup(), notes)?.notes[0]!.to).toBe('');
+  });
+
+  describe('a saved plan', () => {
+    const notes = { a: `Bring earplugs\n${SPLIT_PLAN_PREFIX}${SPLIT_SENTENCE}` };
+
+    it('reads as it was saved until its leaving time, then as the plan of this minute, then not at all', () => {
+      expect(savedSplitPlan(splitGroup(), notes, CTX)).toBe(SPLIT_SENTENCE);
+      expect(savedSplitPlan(splitGroup(), notes, ctxAt(at(12, 0)))).toBe(SPLIT_SENTENCE);
+      expect(savedSplitPlan(splitGroup(), notes, ctxAt(at(21, 23, 59)))).toBe(SPLIT_SENTENCE);
+      expect(savedSplitPlan(splitGroup(), notes, ctxAt(at(21, 30)))).toBe('Leave now and you catch the last 1 h 24 min of B.');
+      expect(savedSplitPlan(splitGroup(), notes, ctxAt(at(22, 50)))).toBeNull();
+    });
+
+    it('follows a set that moved', () => {
+      const moved = group([makeSet('a', '21:00', '22:30'), makeSet('b', '22:00', '23:30', 'main')], { a: 'want-to-see', b: 'must' });
+      expect(savedSplitPlan(moved, notes, ctxAt(at(21, 40)))).toBe('See the first 54 min of A, leave at 9:54 PM and walk 6 min to Main Stage for B.');
+    });
+
+    it('keeps "See all of" until the first set ends', () => {
+      const sentence = buildSplitPlan(keepFirst(), CTX)!.sentence;
+      const saved = { a: SPLIT_PLAN_PREFIX + sentence };
+      expect(savedSplitPlan(keepFirst(), saved, ctxAt(at(22, 0)))).toBe(sentence);
+      expect(savedSplitPlan(keepFirst(), saved, ctxAt(at(22, 30)))).toBe('Leave now and you catch the last 24 min of B.');
+    });
+
+    it('is null without a saved line', () => {
+      expect(savedSplitPlan(splitGroup(), { a: 'Bring earplugs' }, ctxAt(at(21, 30)))).toBeNull();
+      expect(savedSplitPlan(splitGroup(), undefined, ctxAt(at(21, 30)))).toBeNull();
+    });
   });
 });

@@ -19,6 +19,8 @@ interface Props {
   days?: FestivalDay[];
   timeZone?: string;
   stages?: ReadonlyArray<Pick<Stage, 'id' | 'latitude' | 'longitude'>>;
+  /** The clock: it keeps the leave-at plan out of the past. */
+  nowMs?: number;
   /**
    * Resolve the user's pick priority for a set. When both sides of a clash are
    * `must`, the prompt escalates to an explicit "you have a conflict" — the
@@ -62,7 +64,7 @@ function overlapStartLabel(a: FestivalSet, b: FestivalSet): string {
  * savePick(...,null). Shows once per pair per session; once resolved or
  * dismissed, one quiet "Clashes with" line carries the signal.
  */
-export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days, timeZone, stages, getPriority, onClear, readOnly = false }: Props) {
+export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days, timeZone, stages, nowMs, getPriority, onClear, readOnly = false }: Props) {
   // Session-dismissed pairs (resolve or "keep both"). Seeded from sessionStorage
   // so a closed/reopened panel doesn't re-nag the same clash.
   const [dismissed, setDismissed] = useState<Set<string>>(() => {
@@ -111,7 +113,7 @@ export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days,
         const { title, body } = clashPromptCopy({ hard, at, currentName, otherName });
         const plan = days
           ? buildLeaveAtPlan({
-              a: currentSet, b: c, days, timeZone, stages,
+              a: currentSet, b: c, days, timeZone, stages, nowMs,
               priorityA: getPriority?.(currentSet.id), priorityB: getPriority?.(c.id),
             })
           : null;

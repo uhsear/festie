@@ -137,6 +137,32 @@ describe('useClashResolver', () => {
     expect(saveNote).toHaveBeenLastCalledWith({ festivalId: 'f1', setId: 'a', note: 'Bring earplugs' });
   });
 
+  describe('with a clock', () => {
+    const at = (h: number, m: number) => Date.UTC(2026, 5, 13, h, m);
+
+    it('moves the plan on as time passes', () => {
+      const { result, rerender } = renderHook(({ now }) => useClashResolver(now), { initialProps: { now: at(21, 29) } });
+      expect(result.current.splitPlan(GROUP)?.sentence).toContain('leave at 9:30 PM');
+      rerender({ now: at(21, 40) });
+      expect(result.current.splitPlan(GROUP)?.sentence).toBe('Leave now and you catch the last 1 h 20 min of B.');
+      rerender({ now: at(22, 51) });
+      expect(result.current.splitPlan(GROUP)).toBeNull();
+    });
+
+    it('reads a saved plan at the time it is now', async () => {
+      const note = 'Split plan: See the first 30 min of A, then leave at 9:30 PM for B at Main Stage.';
+      useFestivalStore.setState({ currentProfile: { ...useFestivalStore.getState().currentProfile!, notes: { a: note } } });
+      const { result, rerender } = renderHook(({ now }) => useClashResolver(now), { initialProps: { now: at(21, 0) } });
+      expect(result.current.plannedSplit(GROUP)).toBe(note.slice('Split plan: '.length));
+      rerender({ now: at(21, 40) });
+      expect(result.current.plannedSplit(GROUP)).toBe('Leave now and you catch the last 1 h 20 min of B.');
+      await act(async () => {
+        await result.current.clearSplit(GROUP);
+      });
+      expect(saveNote).toHaveBeenLastCalledWith({ festivalId: 'f1', setId: 'a', note: '' });
+    });
+  });
+
   it('reads and clears a saved plan', async () => {
     useFestivalStore.setState({
       currentProfile: {

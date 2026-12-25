@@ -101,4 +101,23 @@ describe('ClashPrompt', () => {
     expect(screen.getByText(/Stay at Headliner until 10:00 PM, head over, catch the last 1h of DJ Snake\./))
       .toBeInTheDocument();
   });
+
+  it('never shows a leaving time that has passed: it says leave now, then no plan, and Keep stays', () => {
+    const days = [{ id: 'd0', festivalId: 'fest-1', date: '2026-05-01', createdAt: '', updatedAt: '' }];
+    const a = makeSet({ id: 'a', artist: 'Headliner', dayIndex: 0, startTime: '21:00', endTime: '22:30' });
+    const b = makeSet({ id: 'b', artist: 'DJ Snake', dayIndex: 0, startTime: '21:30', endTime: '23:00' });
+    // Chicago is UTC-5 in May; the plan is to leave at 10:00 PM.
+    const at = (h: number, m: number) => Date.UTC(2026, 4, 1, h + 5, m);
+    const prompt = (nowMs: number) => (
+      <ClashPrompt currentSet={a} conflicts={[b]} days={days} timeZone="America/Chicago" nowMs={nowMs} onClear={vi.fn()} />
+    );
+    const { rerender } = render(prompt(at(21, 59)));
+    expect(screen.getByText(/Stay at Headliner until 10:00 PM/)).toBeInTheDocument();
+    rerender(prompt(at(22, 10)));
+    expect(screen.queryByText(/until 10:00 PM/)).toBeNull();
+    expect(screen.getByText('Leave now and you catch the last 50 min of DJ Snake.')).toBeInTheDocument();
+    rerender(prompt(at(22, 55)));
+    expect(screen.queryByText(/Stay at|Leave now/)).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Keep / })).toHaveLength(3);
+  });
 });

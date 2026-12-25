@@ -438,3 +438,22 @@ describe('whereaboutLine', () => {
     expect(whereaboutLine(base)).toBe('Ari · Location shared');
   });
 });
+
+describe('time words in whole minutes', () => {
+  const now = Date.parse('2026-12-23T08:20:00Z');
+  it.each([
+    [0, 'starting now', '0 min left'],
+    [1, 'in 1 min', '1 min left'],
+    [59, 'in 59 min', '59 min left'],
+    [60, 'in 1 h', '1 h left'],
+    [61, 'in 1 h 1 min', '1 h 1 min left'],
+    [120, 'in 2 h', '2 h left'],
+    [190, 'in 3 h 10 min', '3 h 10 min left'],
+  ])('%i minutes', (min, startsIn, left) => {
+    expect(fmtStartsIn(now + min * 60_000, now, TZ)).toBe(startsIn);
+    expect(fmtTimeLeft(now + min * 60_000, now)).toBe(left);
+  });
+  it('never goes below zero for a set that is over', () => {
+    expect(fmtTimeLeft(now - 60_000, now)).toBe('0 min left');
+  });
+});
