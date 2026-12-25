@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Priority } from '@festie/shared/types';
 import PickMark from './PickMark';
@@ -131,6 +131,13 @@ describe('PickMark', () => {
       expect(screen.queryByRole('group')).not.toBeInTheDocument();
     });
 
+    it('ends with its click: a click without a press of its own, from a screen reader, acts', () => {
+      const { onPick, before } = setup();
+      press(maybe(), before + 100);
+      fireEvent.click(maybe(), { detail: 1 });
+      expect(onPick).toHaveBeenCalledExactlyOnceWith('maybe');
+    });
+
     it('does not hold up a key press', () => {
       const { onPick, before } = setup();
       press(maybe(), before + 100);
@@ -144,6 +151,20 @@ describe('PickMark', () => {
     await userEvent.click(screen.getByRole('button'));
     await userEvent.click(screen.getByRole('group'));
     expect(screen.getByRole('group')).toBeInTheDocument();
+  });
+
+  it('closes when a screen reader moves the focus away after a tap that left the three open', async () => {
+    render(
+      <>
+        <PickMark name="Kilo" current="must" onPick={vi.fn()} />
+        <button type="button">Other</button>
+      </>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Kilo/ }));
+    await userEvent.click(screen.getByRole('group'));
+    // No key and no press comes with it, so only the click before can have ended the press.
+    act(() => screen.getByRole('button', { name: 'Other' }).focus());
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
   });
 
   it('closes on the click of a press elsewhere, not while the press is down', async () => {

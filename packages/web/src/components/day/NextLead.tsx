@@ -3,7 +3,6 @@ import { ArrowUp, ChevronRight, Footprints } from 'lucide-react';
 import { DAY_COPY } from '@festie/shared/constants/dayCopy';
 import { GUIDE_BUTTON } from '@festie/shared/constants/guideCopy';
 import type { LeadWords } from '@festie/shared/utils/dayRows';
-import { cn } from '../../lib/utils';
 import { RowOpenButton } from '../features/ArtistName';
 import Button from '../ui/Button';
 import StageName from '../ui/StageName';
@@ -65,7 +64,7 @@ export default function NextLead({ size, label, big, name, stageName, stageColor
   }
 
   return (
-    <section aria-label={label} className="grid max-w-[30rem] gap-1.5 pt-5 max-[359px]:gap-1 max-[359px]:pt-3">
+    <section aria-label={label} className="grid max-w-[30rem] gap-1.5 pt-5 max-[360px]:gap-1 max-[360px]:pt-3">
       <p className="text-sm leading-[1.35] text-text-secondary">{label}</p>
       <h2 aria-label={name} className="type-heading relative -my-3 py-3 text-text-primary [overflow-wrap:anywhere]">
         <RowOpenButton label={name} onClick={onOpen} />
@@ -73,7 +72,7 @@ export default function NextLead({ size, label, big, name, stageName, stageColor
           {name}
         </span>
       </h2>
-      <p className={cn('type-display-xl tabular-nums text-text-primary', 'max-[359px]:text-[length:2.5rem]')}>{big}</p>
+      <p className="type-display-xl tabular-nums text-text-primary max-[360px]:type-display-lg">{big}</p>
       {leave}
       {leaveSpoken}
       {stageName && (

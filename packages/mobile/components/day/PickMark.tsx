@@ -24,13 +24,36 @@ const REVEAL_READ_MS = 400;
 
 let closeOpen: (() => void) | null = null;
 let openedAt = 0;
+let closedAt = 0;
 
 /** True for the second half of a double tap on a sign. Below the words the pills leave their place to the row, so the row asks too. */
 export const pickJustOpened = (): boolean => Date.now() - openedAt < REVEAL_READ_MS;
 
+/**
+ * True for a finger that lands this soon after the pills opened, or after a finger closed them: the rows moved, and it was
+ * aimed at what stood there before. The row then takes the touch from all that is in it. A key and TalkBack press without a touch.
+ */
+export const rowsJustMoved = (): boolean => pickJustOpened() || Date.now() - closedAt < REVEAL_READ_MS;
+
+/**
+ * VoiceOver presses with a touch of its own, always on what it has just read, so with a screen reader no touch is ignored.
+ * If the phone cannot tell, there may be one.
+ */
+const allowScreenReader = async (): Promise<void> => {
+  const on = await AccessibilityInfo.isScreenReaderEnabled().catch(() => true);
+  if (on) openedAt = closedAt = 0;
+};
+
+const closedByFinger = (): void => {
+  closedAt = Date.now();
+  void allowScreenReader();
+};
+
 /** Closes the open choice, if there is one. The rows call it when a finger leaves; a list calls it for the ground between them. */
 export const closeOpenPick = (): void => {
-  if (!pickJustOpened()) closeOpen?.();
+  if (!closeOpen || pickJustOpened()) return;
+  closeOpen();
+  closedByFinger();
 };
 
 /** The sign of a pick, to read. With `word` it says Must, Want or Maybe beside it. The label of the row speaks it. */
@@ -73,6 +96,7 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
     closeOpen?.();
     closeOpen = close;
     openedAt = Date.now();
+    void allowScreenReader();
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       moveFocus.current = true;
       close();
@@ -118,6 +142,7 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
                 haptics.select();
                 moveFocus.current = true;
                 setOpen(false);
+                closedByFinger();
                 onPick(chosen ? null : value);
               }}
             />

@@ -8,7 +8,7 @@ import Button from '../Button';
 import ClashNote from '../ClashNote';
 import LiveText from '../LiveText';
 import { StageRail } from '../StageName';
-import PickMark, { closeOpenPick, pickJustOpened, PickSign } from './PickMark';
+import PickMark, { closeOpenPick, pickJustOpened, PickSign, rowsJustMoved } from './PickMark';
 
 export interface SetRowProps {
   /** setRowWords() or timeRowWords(). */
@@ -62,7 +62,7 @@ export default function SetRow({
   const failed = pick?.onPick && pick.sync === 'failed';
   return (
     // On release, not when the finger lands: the rows must not move under a press. A scroll ends without a release.
-    <View style={[s.row, style]} onTouchEnd={closeOpenPick}>
+    <View style={[s.row, style]} onTouchEnd={closeOpenPick} onStartShouldSetResponderCapture={rowsJustMoved}>
       {onOpen ? (
         <RowOpenButton
           style={StyleSheet.absoluteFill}

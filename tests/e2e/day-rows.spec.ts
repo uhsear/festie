@@ -14,10 +14,16 @@ const ORIGIN = 'http://localhost:6006';
 const WIDTHS = [320, 390, 1280];
 /** Past the time in which a press is still the second half of a double click. */
 const SETTLED_MS = 400;
+/** The guard of PickMark. A second press must begin within it, or the test proves nothing. */
+const GUARD_MS = 300;
 
 declare global {
   interface Window {
     clicked: string[];
+    /** The clicks that went through to their target: a press that the guard stops is not here. */
+    acted: string[];
+    /** From the click of the first press to the start of the second. */
+    gap: number;
   }
 }
 
@@ -27,7 +33,7 @@ test.beforeAll(() => {
   }
 });
 
-async function openStory(page: Page, story: 'set-rows' | 'time-rows', width: number, textPercent = 100) {
+async function openStory(page: Page, story: 'set-rows' | 'time-rows' | 'leads', width: number, textPercent = 100) {
   await page.route(`${ORIGIN}/**`, (route) => {
     const file = path.join(STORIES, decodeURIComponent(new URL(route.request().url()).pathname));
     return existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
@@ -172,6 +178,97 @@ for (const width of WIDTHS) {
     });
   });
 }
+
+type Spot = readonly [x: number, y: number];
+type Tap = (page: Page, ...at: Spot) => Promise<void>;
+const TAPS: Record<string, Tap> = {
+  mouse: (page, x, y) => page.mouse.click(x, y),
+  touch: (page, x, y) => page.touchscreen.tap(x, y),
+};
+
+/**
+ * Opens the pills of a row, presses twice at one spot and returns what acted. A slow machine can send the second press
+ * after the guard: that run says nothing, so it starts again.
+ */
+async function pressTwice(page: Page, story: 'set-rows' | 'time-rows', width: number, sign: string, gapMs: number, tap: Tap, spot: () => Promise<Spot>) {
+  for (let run = 1; run <= 5; run += 1) {
+    await openStory(page, story, width);
+    await page.getByRole('button', { name: sign }).click();
+    await expect(page.getByRole('group')).toHaveCount(1);
+    await page.waitForTimeout(SETTLED_MS);
+    const at = await spot();
+    await page.evaluate(() => {
+      let first = 0;
+      window.acted = [];
+      window.gap = 0;
+      document.addEventListener('click', (e) => void (first ||= e.timeStamp), true);
+      document.addEventListener('pointerdown', (e) => void (first && (window.gap ||= e.timeStamp - first)), true);
+      window.addEventListener('click', (e) => {
+        window.acted.push((e.target as Element).closest('button')?.getAttribute('aria-label') ?? 'no button');
+      });
+    });
+    const start = Date.now();
+    await tap(page, ...at);
+    await expect(page.getByRole('group')).toHaveCount(0);
+    // What the second press would reach.
+    const below = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label') ?? null, at);
+    await page.waitForTimeout(Math.max(0, gapMs - (Date.now() - start)));
+    await tap(page, ...at);
+    await page.waitForTimeout(80);
+    const { acted, gap } = await page.evaluate(() => ({ acted: window.acted, gap: window.gap }));
+    expect(gap, 'the second press began').toBeGreaterThan(0);
+    if (gap < GUARD_MS) return { acted, at, below };
+  }
+  throw new Error(`The second press never began within ${GUARD_MS} ms. This machine is too slow for the test.`);
+}
+
+for (const width of [320, 390]) {
+  for (const [kind, tap] of Object.entries(TAPS)) {
+    test.describe(`two quick presses at one spot with ${kind} at ${width}px`, () => {
+      test.use({ hasTouch: kind === 'touch' });
+
+      for (const [story, sign, name] of [
+        ['set-rows', 'Pick Papa', 'Papa'],
+        ['time-rows', 'Alpha, your pick: Must. Change', 'Alpha'],
+      ] as const) {
+        test(`on a pill of ${story} only pick`, async ({ page }) => {
+          for (const gapMs of [60, 120, 250]) {
+            const pill = `Maybe: ${name}`;
+            const { acted, at, below } = await pressTwice(page, story, width, sign, gapMs, tap, async () => {
+              const box = (await page.getByRole('button', { name: pill }).boundingBox())!;
+              return [box.x + box.width / 2, box.y + box.height / 2];
+            });
+            expect(below, 'another set lies there now').not.toContain(name);
+            expect(acted, `after ${gapMs} ms`).toEqual([pill]);
+            await expect(page.getByRole('group')).toHaveCount(0);
+            // One press after that time means it.
+            await page.waitForTimeout(SETTLED_MS);
+            await tap(page, ...at);
+            await expect.poll(() => page.evaluate(() => window.acted)).toEqual([pill, below]);
+          }
+        });
+      }
+
+      test('on a time row below open pills open that set alone', async ({ page }) => {
+        for (const gapMs of [60, 120, 250]) {
+          const { acted, below } = await pressTwice(page, 'time-rows', width, 'Pick Mike', gapMs, tap, async () => {
+            const box = (await page.getByRole('button', { name: /^Echo, \d/ }).boundingBox())!;
+            return [box.x + 70, box.y + box.height - 8];
+          });
+          expect(below, 'the next set lies there now').not.toMatch(/^Echo/);
+          expect(acted, `after ${gapMs} ms`).toEqual([expect.stringMatching(/^Echo/)]);
+        }
+      });
+    });
+  }
+}
+
+test('the answer of the lead is 32px under 360px and 48px from there', async ({ page }) => {
+  for (const [width, size] of [[320, '32px'], [359, '32px'], [360, '48px']] as const) {
+    await openStory(page, 'leads', width);
+    await expect(page.getByText('in 40 min').last()).toHaveCSS('font-size', size, { timeout: 2000 });
+  }
+});
 
 test('a held Enter acts once, and a new press acts at once', async ({ page }) => {
   await openStory(page, 'set-rows', 390);

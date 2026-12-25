@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import { setRowWords } from '@festie/shared/utils/dayRows';
@@ -35,6 +35,66 @@ describe('SetRow', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Must See: Kilo' }));
     expect(onPick).toHaveBeenCalledWith('must');
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  describe('right after the pills of another row closed', () => {
+    // jsdom stamps events with the wall clock and a browser with performance.now(), so the test stamps them itself.
+    const press = (el: Element, ms: number, detail = 1) => {
+      const down = createEvent.pointerDown(el);
+      Object.defineProperty(down, 'timeStamp', { value: ms });
+      fireEvent(el, down);
+      const mayFocus = fireEvent.mouseDown(el, { detail });
+      fireEvent.click(el, { detail });
+      return mayFocus;
+    };
+    const papa = setRowWords(makeFestivalSet({ artist: 'Papa', artists: [{ name: 'Papa' }] }));
+    const row = () => screen.getByRole('button', { name: /^Papa/ });
+    const setup = async () => {
+      const act = { open: vi.fn(), pick: vi.fn(), end: vi.fn() };
+      render(
+        <>
+          <SetRow words={words} onOpen={act.open} pick={{ current: null, onPick: act.pick }} />
+          <SetRow words={papa} onOpen={act.open} end={<button type="button" onClick={act.end}>Saw it</button>} />
+        </>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Pick Kilo' }));
+      return act;
+    };
+
+    it('ignores the second half of a double tap on a pill, on the row and on its end', async () => {
+      const { open, pick, end } = await setup();
+      const before = performance.now();
+      press(screen.getByRole('button', { name: 'Maybe: Kilo' }), before + 1000);
+      const after = performance.now();
+      expect(pick).toHaveBeenCalledExactlyOnceWith('maybe');
+      expect(press(row(), before + 299)).toBe(false);
+      press(screen.getByRole('button', { name: 'Saw it' }), before + 299);
+      expect(open).not.toHaveBeenCalled();
+      expect(end).not.toHaveBeenCalled();
+      press(row(), after + 300);
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens one set for a double click on a row', async () => {
+      const { open } = await setup();
+      const before = performance.now();
+      press(row(), before + 1000);
+      expect(open).toHaveBeenCalledTimes(1);
+      press(row(), before + 299);
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('never holds up a key, and no press after a key closed them', async () => {
+      const { open } = await setup();
+      press(screen.getByRole('button', { name: 'Maybe: Kilo' }), performance.now() + 1000);
+      press(row(), performance.now(), 0);
+      expect(open).toHaveBeenCalledTimes(1);
+      await userEvent.click(screen.getByRole('button', { name: 'Pick Kilo' }));
+      await userEvent.keyboard('{Enter}');
+      expect(screen.queryByRole('group')).not.toBeInTheDocument();
+      press(row(), performance.now());
+      expect(open).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('does not nest a control in the button of the row', () => {

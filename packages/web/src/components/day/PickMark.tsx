@@ -20,8 +20,28 @@ export function PickSign({ priority, word = false }: { priority: Priority; word?
   );
 }
 
-/** The pills open where the sign was. A press this soon after was aimed at the sign (a double click), so it picks nothing. */
+/**
+ * The pills open where the sign was, and the rows below move when they close. A press that begins this soon after was
+ * aimed at what stood there before (a double click), so it does nothing.
+ */
 const REVEAL_READ_MS = 300;
+
+let movedAt = -Infinity;
+let early = false;
+const beginPress = (e: Pick<PointerEvent, 'timeStamp'>) => {
+  early = e.timeStamp - movedAt < REVEAL_READ_MS;
+};
+/** True for the rest of an early press, which then moves no focus and reaches nothing. A key press has detail 0. */
+const dropEarlyPress = (e: Pick<MouseEvent, 'type' | 'detail' | 'preventDefault' | 'stopPropagation'>) => {
+  if (!early || e.detail === 0) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.type === 'click') early = false;
+  return true;
+};
+
+/** For the root of a row. While pills are open the whole page has this guard, after that only the rows: nothing else moved. */
+export const rowPressGuard = { onPointerDownCapture: beginPress, onMouseDownCapture: dropEarlyPress, onClickCapture: dropEarlyPress };
 
 /** The browser clicks again for each repeat of a held Enter: without this it opens, picks and opens again. */
 const ignoreHeldEnter = (e: Pick<KeyboardEvent, 'key' | 'repeat' | 'preventDefault'>) => {
@@ -48,8 +68,10 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
     (pills?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? pills?.querySelector('button'))?.focus({ preventScroll: true });
     // A press moves the focus before its click. Closing then would move the rows under it.
     let pressing = false;
+    let byPointer = false;
     const onKey = (e: KeyboardEvent) => {
       pressing = false;
+      byPointer = false;
       ignoreHeldEnter(e);
       if (e.key !== 'Escape') return;
       // A sheet around the row listens on the document. This runs first, so one Escape closes the pills and not the sheet.
@@ -65,21 +87,16 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
     const onFocus = (e: FocusEvent) => {
       if (!pressing) onAway(e);
     };
-    const shownAt = performance.now();
-    let early = false;
+    movedAt = performance.now();
     const onDown = (e: PointerEvent) => {
       pressing = true;
-      early = e.timeStamp - shownAt < REVEAL_READ_MS;
+      beginPress(e);
     };
-    // The rest of an early press, on a pill or on the row behind it, moves no focus and does nothing. A key press has detail 0.
     const onPress = (e: MouseEvent) => {
-      if (early && e.detail > 0) {
-        e.preventDefault();
-        e.stopPropagation();
-      } else if (e.type === 'click') {
-        pressing = false;
-        onAway(e);
-      }
+      if (dropEarlyPress(e) || e.type !== 'click') return;
+      pressing = false;
+      byPointer = e.detail > 0;
+      onAway(e);
     };
     window.addEventListener('keydown', onKey, true);
     document.addEventListener('focusin', onFocus);
@@ -87,6 +104,8 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
     document.addEventListener('mousedown', onPress, true);
     document.addEventListener('click', onPress, true);
     return () => {
+      // After a key nobody presses the old place again.
+      movedAt = byPointer ? performance.now() : -Infinity;
       window.removeEventListener('keydown', onKey, true);
       document.removeEventListener('focusin', onFocus);
       document.removeEventListener('pointerdown', onDown, true);

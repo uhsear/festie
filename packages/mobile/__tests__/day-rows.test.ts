@@ -8,6 +8,7 @@ import PickMark, { closeOpenPick } from '../components/day/PickMark';
 import ProgressLine from '../components/day/ProgressLine';
 import SetRow from '../components/day/SetRow';
 import TimeRow from '../components/day/TimeRow';
+import { typeScaleCap } from '../hooks/useTokens';
 
 type Props = Record<string, unknown> & { children?: ReactNode; label?: string; accessibilityLabel?: string; onPress?: () => void };
 
@@ -18,7 +19,8 @@ const h = vi.hoisted(() => ({
   buttons: [] as { spoken: string; press: () => void; selected?: boolean }[],
   views: [] as Record<string, unknown>[],
   pills: undefined as Record<string, unknown> | undefined,
-  texts: [] as { words: ReactNode; style: { fontFamily?: string } }[],
+  texts: [] as { words: ReactNode; style: { fontFamily?: string }; cap?: unknown }[],
+  screenReader: false,
   fontScale: 1,
   width: 390,
   back: undefined as (() => boolean) | undefined,
@@ -33,7 +35,7 @@ vi.mock('react-native', async () => {
   const { createElement: el } = await import('react');
   const flat = (style: unknown): object => Object.assign({}, ...[style].flat(5).filter(Boolean));
   return {
-    AccessibilityInfo: { setAccessibilityFocus: vi.fn() },
+    AccessibilityInfo: { setAccessibilityFocus: vi.fn(), isScreenReaderEnabled: () => Promise.resolve(h.screenReader) },
     BackHandler: {
       addEventListener: (_: string, fn: () => boolean) => {
         h.back = fn;
@@ -48,8 +50,8 @@ vi.mock('react-native', async () => {
       h.views.push({ ...rest, style: flat(style) });
       return el('div', { 'data-hidden': rest.accessibilityElementsHidden ? 'yes' : undefined, 'data-label': rest.accessibilityLabel, 'data-touch': rest.pointerEvents }, children);
     },
-    Text: ({ children, style }: Props) => {
-      h.texts.push({ words: children, style: flat(style) });
+    Text: ({ children, style, maxFontSizeMultiplier }: Props) => {
+      h.texts.push({ words: children, style: flat(style), cap: maxFontSizeMultiplier });
       return el('span', null, children);
     },
   };
@@ -94,7 +96,7 @@ let clock = Date.now();
 const later = (ms: number) => void vi.spyOn(Date, 'now').mockReturnValue((clock += ms));
 
 beforeEach(() => {
-  Object.assign(h, { open: false, fontScale: 1, width: 390, back: undefined });
+  Object.assign(h, { open: false, fontScale: 1, width: 390, back: undefined, screenReader: false });
   vi.clearAllMocks();
   later(10_000);
 });
@@ -231,6 +233,64 @@ describe('SetRow', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
+  describe('takes a touch from all that is in it while the rows have just moved', () => {
+    const openKilo = () => {
+      h.open = true;
+      render(PickMark, { name: 'Kilo', current: null, onPick: vi.fn() });
+      runEffects();
+    };
+    /** Whether the row keeps a finger that lands now from its button, its sign and its end. */
+    const takes = () => {
+      h.open = false;
+      render(SetRow, { words, onOpen: vi.fn() });
+      return (h.views.find((v) => v.onTouchEnd)!.onStartShouldSetResponderCapture as () => boolean)();
+    };
+    const release = () => (h.views.find((v) => v.onTouchEnd)!.onTouchEnd as () => void)();
+    const settled = () => new Promise((done) => setTimeout(done));
+
+    it('after a pill was tapped', () => {
+      openKilo();
+      later(400);
+      expect(takes()).toBe(false);
+      openKilo();
+      later(400);
+      tap('Maybe: Kilo');
+      expect(takes()).toBe(true);
+      later(399);
+      expect(takes()).toBe(true);
+      later(1);
+      expect(takes()).toBe(false);
+    });
+
+    it('after a tap on a row closed the pills, and not after a tap with none open', () => {
+      expect(takes()).toBe(false);
+      release();
+      expect(takes()).toBe(false);
+      openKilo();
+      later(400);
+      expect(takes()).toBe(false);
+      release();
+      expect(takes()).toBe(true);
+      later(400);
+      expect(takes()).toBe(false);
+    });
+
+    it('not after the Back button, and never with a screen reader', async () => {
+      openKilo();
+      later(400);
+      h.back!();
+      expect(takes()).toBe(false);
+      h.screenReader = true;
+      openKilo();
+      await settled();
+      expect(takes()).toBe(false);
+      openKilo();
+      tap('Maybe: Kilo');
+      await settled();
+      expect(takes()).toBe(false);
+    });
+  });
+
   it('keeps more room for the words at a large text size, so the end goes under them', () => {
     const minWidth = () => Math.max(...h.views.map((v) => Number((v.style as { minWidth?: number }).minWidth ?? 0)));
     render(SetRow, { words });
@@ -328,6 +388,19 @@ describe('PickMark', () => {
     expect(h.setOpen.mock.calls).toEqual([[false]]);
   });
 
+  it('keeps the newer choice closable when the older one goes away after it', () => {
+    h.open = true;
+    render(PickMark, { name: 'Kilo', current: 'must', onPick: vi.fn() });
+    const older = h.effects.map((run) => run());
+    render(PickMark, { name: 'Papa', current: null, onPick: vi.fn() });
+    runEffects();
+    older.forEach((clean) => clean?.());
+    h.setOpen.mockClear();
+    later(400);
+    closeOpenPick();
+    expect(h.setOpen.mock.calls).toEqual([[false]]);
+  });
+
   it('draws the dot of a pick that waits and the sign of one that failed, and neither once it is saved', () => {
     const marks = (sync: 'queued' | 'failed' | null) => {
       const html = render(PickMark, { name: 'Kilo', current: 'must', onPick: vi.fn(), sync });
@@ -386,6 +459,17 @@ describe('NextLead', () => {
     expect(largest()).toBe(48);
     h.width = 320;
     expect(largest()).toBe(32);
+  });
+
+  it('caps the answer at the text size of its own role, on every phone', () => {
+    const cap = () => {
+      render(NextLead, { ...base, size: 'page' });
+      return h.texts.find((t) => [32, 48].includes((t.style as { fontSize?: number }).fontSize ?? 0))!.cap;
+    };
+    expect(typeScaleCap('display-lg')).toBeGreaterThan(1);
+    expect(cap()).toBe(typeScaleCap('display-xl'));
+    h.width = 320;
+    expect(cap()).toBe(typeScaleCap('display-lg'));
   });
 });
 
