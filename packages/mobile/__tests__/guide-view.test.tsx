@@ -93,7 +93,7 @@ function guide(view: GuidePanelView, walk: object = {}, at: GuidePlace = place()
 }
 const draw = (now: Guide) => {
   h.guide = now as unknown as Record<string, unknown>;
-  return renderToStaticMarkup(<GuideView start={{ key: 'mp:1' }} focused onClose={() => {}} />).replace(/<[^>]*>/g, '').replace(/&quot;/g, '"') as string;
+  return renderToStaticMarkup(<GuideView start={{ key: 'mp:1' }} focused onClose={() => {}} />).split(/<[^>]*>/).join('').replace(/&quot;/g, '"') as string;
 };
 const picture = (now: Guide) => draw(now).split('panel')[0]!;
 
