@@ -55,10 +55,10 @@ interface Box {
 }
 
 const TITLE: Box = { weight: 700, room: 968, max: 132, min: 100, steps: [116, 108, 100, 92, 84, 76, 70], maxLines: 2 };
-const DATE: Box = { weight: 700, room: 968, max: 64, min: 48 };
+const DATE: Box = { weight: 700, room: 968, max: 54, min: 40 };
 const USER: Box = { weight: 700, room: 968, max: 104, min: 40 };
-const ACT: Box = { weight: 700, room: 920, max: 60, min: 52 };
-const NOTE: Box = { weight: 500, room: 730, max: 44, min: 40, maxLines: 2 };
+const ACT: Box = { weight: 700, room: 904, max: 60, min: 52 };
+const NOTE: Box = { weight: 500, room: 730, max: 48, min: 40, maxLines: 2 };
 
 /** Checks that `lines` print `value` inside the box, that no larger size could, and that a cut keeps all that fits. */
 async function expectLargest(lines: Line[], value: string, { weight, room, max, min, steps = [min], maxLines = 1 }: Box) {
@@ -122,15 +122,17 @@ const SAMPLES = [
 ];
 
 describe('OG text fitting matches the fixed-canvas measure', () => {
-  test('festival card: the name, the date and the count fit their boxes at the largest type', async () => {
+  test('festival card: the name, the date and the place fit their boxes at the largest type', async () => {
     for (const sample of SAMPLES) {
-      const lines = linesOf(await buildFestivalOgSvg({ festivalName: sample, dateRange: sample, setCount: 2, stageCount: 1 }));
+      const lines = linesOf(await buildFestivalOgSvg({ festivalName: sample, dateRange: sample, location: 'Field' }));
       const [note] = lines.splice(-1);
       const [date] = lines.splice(-1);
-      assert.equal(note!.value, '2 sets · 1 stage');
-      assert.equal(note!.size, 44);
+      assert.equal(note!.value, 'Field');
+      assert.equal(note!.size, 48);
       await expectLargest(lines, sample, TITLE);
       await expectLargest([date!], sample, DATE);
+      // The place takes two lines at most, like the festival name on a plan card.
+      await expectLargest(linesOf(await buildFestivalOgSvg({ festivalName: 'Fest', dateRange: null, location: sample })).slice(1), sample, NOTE);
     }
   });
 
@@ -145,16 +147,16 @@ describe('OG text fitting matches the fixed-canvas measure', () => {
   });
 
   test('a real name of 37 characters prints in full, 300 characters are cut and short text keeps its size', async () => {
-    const card = (festivalName: string) => buildFestivalOgSvg({ festivalName, dateRange: null, setCount: 1, stageCount: 1 });
+    const card = (festivalName: string) => buildFestivalOgSvg({ festivalName, dateRange: null, location: 'Field' });
     const real = linesOf(await card('Moonlit Orchard Music & Arts Festival')).slice(0, -1);
     assert.deepEqual(real.map((l) => l.value), ['Moonlit Orchard', 'Music & Arts Festival']);
     const long = linesOf(await card('Harbour Lights '.repeat(20).trim())).slice(0, -1);
     assert.equal(long.length, 2);
     assert.equal(long[0]!.size, 70);
     assert.ok(long[1]!.value.endsWith('…'));
-    const short = await buildFestivalOgSvg({ festivalName: 'EDC', dateRange: 'Nov 6–8, 2026', setCount: 1, stageCount: 1 });
-    assert.deepEqual(linesOf(short).map((l) => l.size), [132, 64, 44]);
+    const short = await buildFestivalOgSvg({ festivalName: 'EDC', dateRange: 'Nov 6–8, 2026', location: 'Field' });
+    assert.deepEqual(linesOf(short).map((l) => l.size), [132, 54, 48]);
     const plan = await buildShareOgSvg({ username: 'sam', festivalName: 'Fest', artists: ['Kaskade'], total: 2, must: 1 });
-    assert.deepEqual(linesOf(plan).map((l) => l.size), [104, 60, 44]);
+    assert.deepEqual(linesOf(plan).map((l) => l.size), [104, 60, 48]);
   });
 });

@@ -19,7 +19,6 @@ import {
   selectNowNext,
   showsFestivalWeather,
   sosHeadline,
-  sosPillText,
   sosWhen,
 } from './dayOf';
 import { MISSED_CHECKIN_MESSAGE } from '../constants/config';
@@ -195,16 +194,6 @@ describe('SOS', () => {
     expect(rows.map(whereaboutLine)).toEqual(['Ben · Missed their check-in']);
     expect(sosHeadline([ben, sos('a', 'Ana', '2026-09-04T20:00:00Z')], 'me')).toBe('Ben and 1 other need help');
     expect(sosWhen([ben])).toBe('SOS 4m ago');
-  });
-
-  it('names the raiser and the minutes in the pill', () => {
-    const ben = sos('b', 'Ben', new Date(Date.now() - 4.5 * 60_000).toISOString());
-    const ana = sos('a', 'Ana', '2026-09-04T20:00:00Z');
-    expect(sosPillText([], 'me')).toBe('');
-    expect(sosPillText([ben], 'me')).toBe('Ben, 4 min');
-    expect(sosPillText([ben], 'b')).toBe('Your SOS, 4 min');
-    expect(sosPillText([ben, ana], 'me')).toBe('Ben and 1 other, 4 min');
-    expect(sosPillText([{ ...ben, raisedAt: new Date().toISOString() }], 'me')).toBe('Ben, now');
   });
 });
 

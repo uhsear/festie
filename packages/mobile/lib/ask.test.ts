@@ -74,21 +74,50 @@ describe('ask: one at a time', () => {
     lib.ask('First');
     lib.ask('Second');
     expect(lib.questionFor(host)?.title).toBe('First');
-    lib.answer();
+    lib.answer(lib.questionFor(host)!);
+    vi.advanceTimersByTime(lib.MODAL_LEAVE_MS);
     expect(lib.questionFor(host)?.title).toBe('Second');
-    lib.answer();
+    lib.answer(lib.questionFor(host)!);
     expect(lib.questionFor(host)).toBeNull();
+  });
+
+  it('answers once when the button is tapped twice while the card fades out', () => {
+    lib.addHost(host);
+    const act = vi.fn();
+    lib.ask('Delete?', undefined, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: act }]);
+    const question = lib.questionFor(host)!;
+    const tap = () => lib.answer(question, question.buttons[1]!.onPress);
+    tap();
+    tap();
+    vi.advanceTimersByTime(lib.MODAL_LEAVE_MS);
+    tap();
+    vi.advanceTimersByTime(lib.MODAL_LEAVE_MS);
+    expect(act).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the next question off the screen until the card has left, so a second tap cannot answer it unread', () => {
+    lib.addHost(host);
+    lib.ask('First');
+    lib.ask('Second');
+    const first = lib.questionFor(host)!;
+    lib.answer(first);
+    expect(lib.questionFor(host)).toBeNull();
+    lib.answer(first);
+    vi.advanceTimersByTime(lib.MODAL_LEAVE_MS);
+    expect(lib.questionFor(host)?.title).toBe('Second');
   });
 
   it('runs the act once the card has left on iOS, and at once on Android', () => {
     lib.addHost(host);
     const act = vi.fn();
-    lib.answer(act);
+    lib.ask('Leave?');
+    lib.answer(lib.questionFor(host)!, act);
     expect(act).not.toHaveBeenCalled();
     vi.advanceTimersByTime(lib.MODAL_LEAVE_MS);
     expect(act).toHaveBeenCalledOnce();
     h.platform.OS = 'android';
-    lib.answer(act);
+    lib.ask('Leave?');
+    lib.answer(lib.questionFor(host)!, act);
     expect(act).toHaveBeenCalledTimes(2);
   });
 });

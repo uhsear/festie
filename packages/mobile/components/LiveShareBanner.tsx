@@ -14,7 +14,7 @@ import { formatCountdown, fmtZonedClock, resolveFestivalTimeZone } from '@festie
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useNow } from '../hooks/useNow';
-import Button from './Button';
+import AppPressable from './AppPressable';
 
 export default function LiveShareBanner() {
   const styles = useStyles();
@@ -56,22 +56,26 @@ export default function LiveShareBanner() {
           {shareIntent.background ? LIVE_SHARE_COPY.lockedOnSub : LIVE_SHARE_COPY.lockedOffSub}
         </Text>
       </View>
-      <Button
-        label={paused ? LIVE_SHARE_COPY.resume : LIVE_SHARE_COPY.pause}
-        variant="utility"
-        size="sm"
-        maxFontSizeMultiplier={MAX_FONT_SCALE}
+      <AppPressable
         onPress={togglePause}
+        style={styles.stopButton}
+        activeOpacity={0.8}
+        accessibilityRole="button"
         accessibilityLabel={paused ? LIVE_SHARE_COPY.resumeA11y : LIVE_SHARE_COPY.pauseA11y}
-      />
-      <Button
-        label={LIVE_SHARE_COPY.stop}
-        variant="utility"
-        size="sm"
-        maxFontSizeMultiplier={MAX_FONT_SCALE}
+      >
+        <Text style={styles.stopButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {paused ? LIVE_SHARE_COPY.resume : LIVE_SHARE_COPY.pause}
+        </Text>
+      </AppPressable>
+      <AppPressable
         onPress={stop}
+        style={styles.stopButton}
+        activeOpacity={0.8}
+        accessibilityRole="button"
         accessibilityLabel={LIVE_SHARE_COPY.stopA11y}
-      />
+      >
+        <Text style={styles.stopButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{LIVE_SHARE_COPY.stop}</Text>
+      </AppPressable>
     </View>
   );
 }
@@ -87,20 +91,17 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[3],
     borderRadius: t.radii.default,
     borderWidth: 1,
-    borderColor: t.colors.border.edge,
-    backgroundColor: t.colors.bg.card,
+    borderColor: t.colors.accent.aqua,
+    backgroundColor: t.colors.aquaAlpha[12],
   },
-  // Live is green and stands still.
   bannerDot: {
     width: 10,
     height: 10,
     borderRadius: t.radii.pill,
-    backgroundColor: t.colors.accent.green,
+    backgroundColor: t.colors.accent.aqua,
   },
   bannerDotPaused: {
-    backgroundColor: 'transparent',
-    borderWidth: 2,
-    borderColor: t.colors.text.muted,
+    backgroundColor: t.colors.text.muted,
   },
   bannerBody: {
     flexGrow: 1,
@@ -109,11 +110,26 @@ const useStyles = makeStyles((t) => ({
     gap: 2,
   },
   bannerText: {
-    ...typeStyle('label', 600),
+    ...typeStyle('label'),
     color: t.colors.text.primary,
   },
   bannerSub: {
-    ...typeStyle('label', 400, { tabular: true }),
+    ...typeStyle('caption', undefined, { tabular: true }),
     color: t.colors.text.secondary,
+  },
+  stopButton: {
+    paddingHorizontal: t.spacing[3],
+    paddingVertical: t.spacing[2],
+    minHeight: 44,
+    minWidth: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.accent.aqua,
+  },
+  stopButtonText: {
+    ...typeStyle('label'),
+    color: t.colors.accent.aqua,
   },
 }));

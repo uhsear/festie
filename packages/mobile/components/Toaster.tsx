@@ -2,16 +2,15 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useSegments } from 'expo-router';
 import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
+import { Ionicons } from '@expo/vector-icons';
 import { FullWindowOverlay } from 'react-native-screens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUIStore, type Toast } from '@festie/shared/stores';
-import { durationEffects, durationSpatial, elevation, spacing } from '@festie/shared/tokens';
+import { durationEffects, durationSpatial, spacing } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { haptic } from '../hooks/useHaptics';
-import { Ionicons } from '@expo/vector-icons';
-import Notice from './Notice';
 import { SOS_CLEARANCE } from './SosControl';
 
 const TOAST_ICON = {
@@ -21,7 +20,7 @@ const TOAST_ICON = {
   error: 'alert-circle',
 } as const;
 // Clears the tab bar (Android's is 80 tall). Pushed screens have none, so they get the plain list cushion.
-const TAB_BAR_CLEARANCE = Platform.OS === 'android' ? 92 : 72;
+const TAB_BAR_CLEARANCE = Platform.OS === 'android' ? 88 : 72;
 // Screens with the SOS button at the bottom right. Tapping it shows "Hold to send SOS", which must not cover it.
 const SOS_SCREENS = ['(tabs)/crew', '(tabs)/map', 'festival-mode'];
 // A toast stays card-sized on a tablet instead of spanning the screen.
@@ -38,13 +37,13 @@ const subscribeModalHosts = (listener: () => void) => {
 };
 const getOpenModalHosts = () => openModalHosts;
 
-function ToastCard({ toast, newest, reduceMotion, passive = false }: { toast: Toast; newest: boolean; reduceMotion: boolean; passive?: boolean }) {
+function ToastCard({ toast, reduceMotion, passive = false }: { toast: Toast; reduceMotion: boolean; passive?: boolean }) {
   const t = useTokens();
   const styles = useStyles();
   const dismissToast = useUIStore((s) => s.dismissToast);
   const accent = {
     info: t.colors.accent.aqua,
-    success: t.colors.accent.aqua,
+    success: t.colors.accent.green,
     warning: t.colors.accent.amber,
     // Coral for a failed action, amber for pending and offline (owner decision 2026-12-15).
     error: t.colors.accent.coral,
@@ -115,42 +114,35 @@ function ToastCard({ toast, newest, reduceMotion, passive = false }: { toast: To
       exiting={reduceMotion ? undefined : FadeOut.duration(durationEffects.fast)}
       // The other toasts glide to their new place when one arrives or leaves.
       layout={reduceMotion ? undefined : LinearTransition.duration(durationSpatial.fast)}
-      style={[styles.card, !newest && styles.waiting]}
+      style={[styles.card, { borderLeftColor: accent }]}
       accessibilityRole={toast.kind === 'error' || toast.kind === 'warning' ? 'alert' : undefined}
     >
-      <Notice
-        sign={(size) => <Ionicons name={TOAST_ICON[toast.kind]} size={size} color={accent} />}
-        style={styles.notice}
-        action={
-          onUndo ? (
-            <Pressable
-              onPress={() => {
-                onUndo();
-                dismissToast(toast.id);
-              }}
-              android_ripple={{ color: t.colors.overlay[4], borderless: true }}
-              style={styles.undo}
-              accessibilityRole="button"
-              accessibilityLabel={`Undo: ${toast.message}`}
-            >
-              <Text style={styles.undoText}>Undo</Text>
-            </Pressable>
-          ) : null
-        }
-        onClose={() => dismissToast(toast.id)}
+      <Ionicons name={TOAST_ICON[toast.kind]} size={t.iconSize.action} color={accent} />
+      <Pressable
+        onPress={() => dismissToast(toast.id)}
+        onPressIn={holdToast}
+        onPressOut={releaseToast}
+        android_ripple={{ color: t.colors.overlay[4] }}
+        style={styles.messageHit}
+        accessibilityRole="button"
+        accessibilityLabel={`${toast.message}. Dismiss`}
       >
+        <Text style={styles.message}>{toast.message}</Text>
+      </Pressable>
+      {onUndo ? (
         <Pressable
-          onPress={() => dismissToast(toast.id)}
-          onPressIn={holdToast}
-          onPressOut={releaseToast}
-          android_ripple={{ color: t.colors.overlay[4] }}
-          style={styles.messageHit}
+          onPress={() => {
+            onUndo();
+            dismissToast(toast.id);
+          }}
+          android_ripple={{ color: t.colors.overlay[4], borderless: true }}
+          style={styles.undo}
           accessibilityRole="button"
-          accessibilityLabel={`${toast.message}. Dismiss`}
+          accessibilityLabel={`Undo: ${toast.message}`}
         >
-          <Text style={styles.message}>{toast.message}</Text>
+          <Text style={styles.undoText}>Undo</Text>
         </Pressable>
-      </Notice>
+      ) : null}
     </Animated.View>
   );
 }
@@ -172,9 +164,8 @@ function ToastHost({ modal }: { modal: boolean }) {
       // In a modal the bottom holds the sheet's actions, so the toast sits at the top.
       style={[styles.container, modal ? { top: insets.top + t.spacing[2] } : { bottom }]}
     >
-      {/* All stay mounted, so an older Undo keeps its timer and comes back when the newest goes. */}
       {visible.map((toast) => (
-        <ToastCard key={toast.id} toast={toast} newest={toast === visible.at(-1)} reduceMotion={reduceMotion} passive={modal} />
+        <ToastCard key={toast.id} toast={toast} reduceMotion={reduceMotion} passive={modal} />
       ))}
     </View>
   );
@@ -211,43 +202,45 @@ export function ModalToastHost() {
 const useStyles = makeStyles((t) => ({
   container: {
     position: 'absolute',
-    left: t.spacing[3],
-    right: t.spacing[3],
+    left: t.spacing[4],
+    right: t.spacing[4],
     alignItems: 'center',
+    gap: t.spacing[2],
   },
   card: {
     width: '100%',
     maxWidth: TOAST_MAX_WIDTH,
-  },
-  // One at a time: the newest stands, the older ones wait behind it without a place.
-  waiting: {
-    display: 'none',
-  },
-  notice: {
-    borderColor: t.colors.border.input,
-    ...elevation.high,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[3],
+    paddingLeft: t.spacing[3],
+    paddingRight: t.spacing[2],
+    paddingVertical: t.spacing[2],
+    minHeight: 48,
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderColor: t.colors.border.light,
+    backgroundColor: t.colors.bg.secondary,
   },
   messageHit: {
+    flex: 1,
     minHeight: 44,
-    // Over the padding of the words, so one line keeps the toast at 60.
-    marginVertical: -3,
     justifyContent: 'center',
   },
   message: {
-    ...typeStyle('label', 600),
+    ...typeStyle('body'),
     color: t.colors.text.primary,
   },
   undo: {
     minWidth: 44,
     minHeight: 44,
-    paddingHorizontal: t.spacing[4],
+    paddingHorizontal: t.spacing[2],
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: t.radii.pill,
-    backgroundColor: t.colors.overlay[5],
   },
   undoText: {
     ...typeStyle('label', 600),
-    color: t.colors.text.primary,
+    color: t.colors.accent.aqua,
   },
 }));

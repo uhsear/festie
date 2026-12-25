@@ -6,10 +6,10 @@ import { setDiscordSharing } from '@festie/shared/services/discordSharing';
 import Button from './Button';
 import DialogShell from './DialogShell';
 import DiscordFailure from './DiscordFailure';
-import DisplayWords from './DisplayWords';
+import SheetTitle from './SheetTitle';
 import { closeDiscordConsent, notifyDiscordSharingChanged, useDiscordConsentOpen } from '../lib/discordConsent';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { makeStyles, MAX_FONT_SCALE, typeStyle, useLargeText } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText } from '../hooks/useTokens';
 
 /** Asks once, right after a Discord link or signup, whether people in party favors may compare this user's picks. Sharing stays off until Allow. After a failed save it stays open with the reason. */
 export default function DiscordConsentHost() {
@@ -49,12 +49,10 @@ export default function DiscordConsentHost() {
 
   return (
     // While a save runs the question stays open, so its reason cannot wait for the next one.
-    <DialogShell visible={open} onClose={() => { if (!busy) close(); }} cardStyle={styles.card}>
-      <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
-        <DisplayWords text={DISCORD_MOBILE_COPY.consentTitle} fontSize={styles.title.fontSize} />
-      </Text>
-      {/* Only the words scroll: both answers stay in view. */}
+    <DialogShell visible={open} onClose={() => { if (!busy) close(); }} cardStyle={styles.question}>
+      {/* Only the words scroll, as in AskHost: both answers stay in view. */}
       <ScrollView ref={words} bounces={false} style={styles.words} contentContainerStyle={styles.content} onContentSizeChange={showReason}>
+        <SheetTitle>{DISCORD_MOBILE_COPY.consentTitle}</SheetTitle>
         <Text style={styles.body}>{DISCORD_MOBILE_COPY.consentBody}</Text>
         <Text style={styles.body}>{DISCORD_MOBILE_COPY.roleNotice}</Text>
         {/* With the words, not above the answers: at large text it would leave the words no room. */}
@@ -70,21 +68,11 @@ export default function DiscordConsentHost() {
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
-    width: '100%',
-    maxWidth: 420,
-    backgroundColor: t.colors.bg.card,
-    borderRadius: t.radii.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border.edge,
-    padding: t.spacing[5],
-  },
-  title: { ...typeStyle('display-sm'), color: t.colors.text.primary, marginBottom: t.spacing[3] },
-  // Takes the room that the title and the answers leave.
-  words: { flexGrow: 0, flexShrink: 1 },
-  content: { gap: t.spacing[3] },
+  question: { gap: t.spacing[5] },
+  words: { flexGrow: 0 },
+  content: { gap: t.spacing[2] },
   body: { ...typeStyle('body'), color: t.colors.text.secondary },
-  answers: { gap: t.spacing[2], borderTopWidth: 1, borderTopColor: t.colors.border.edge, marginTop: t.spacing[3], paddingTop: t.spacing[4] },
+  answers: { gap: t.spacing[2] },
   sideBySide: { flexDirection: 'row' },
   half: { flex: 1 },
 }));

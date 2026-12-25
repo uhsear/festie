@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
-import type { SosEntry, Stage } from '@festie/shared/types';
+import type { SosEntry } from '@festie/shared/types';
 
 const mockNavigate = vi.fn();
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mockNavigate }));
@@ -83,22 +82,6 @@ describe('SosBanner', () => {
     entries = [{ ...dani, position: { lat: 1, lng: 2, capturedAt: '2026-06-12T21:00:00Z' } }];
     rerender(<SosBanner />);
     expect(screen.getByRole('button')).toHaveAccessibleName(/Open the map to find them$/);
-  });
-
-  it('says which stage they are by, and offers Guide me only with a position', () => {
-    const dani = { crewId: 'c1', userId: 'dani', username: 'Dani', raisedAt: '2026-06-12T21:00:00Z' };
-    useFestivalDataStore.setState({ stages: [{ id: 's1', name: 'Forest Stage', latitude: 28, longitude: -81 } as Stage] });
-    entries = [{ ...dani, position: { lat: 28.0005, lng: -81, capturedAt: '2026-06-12T21:00:00Z' } }];
-    const { rerender } = render(<SosBanner />);
-    expect(screen.getByText('SOS 4m ago, by Forest Stage')).toBeInTheDocument();
-    expect(screen.getByText('Guide me')).toBeInTheDocument();
-    // The visible word is part of the spoken name, so voice control finds it.
-    expect(screen.getByRole('button')).toHaveAccessibleName(/, by Forest Stage\. Guide me\./);
-    entries = [dani];
-    rerender(<SosBanner />);
-    expect(screen.queryByText('Guide me')).toBeNull();
-    expect(screen.getByText('Open Crew')).toBeInTheDocument();
-    useFestivalDataStore.setState({ stages: [] });
   });
 
   it("shows no seen text on someone else's SOS", () => {

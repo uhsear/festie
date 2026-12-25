@@ -42,8 +42,7 @@ export default function MessagePage({ title, line, picture, role, waiting, child
             </>
           ) : (
             // The key makes a new element of a new state, so a screen reader hears it.
-            // The title stops growing where its longest word fills a narrow window.
-            <div key={role ?? 'page'} role={role} className="[--font-size-32:min(2rem,15vw)]">
+            <div key={role ?? 'page'} role={role}>
               <EmptyState page headingLevel={1} title={title} description={line} illustration={picture} className="min-h-0 px-0 py-0 sm:py-0" />
             </div>
           )}

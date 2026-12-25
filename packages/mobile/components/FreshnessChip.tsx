@@ -22,7 +22,7 @@ interface FreshnessChipProps {
 
 /**
  * Offline-honest freshness chip. Renders "Updated N ago" when online or
- * "Showing offline data, updated N ago" when `uiStore.offlineMode` is set,
+ * "Showing offline data · updated N ago" when `uiStore.offlineMode` is set,
  * with a small "N queued" badge driven by `uiStore.pendingSync`.
  *
  * The relative-time label comes from the SHARED `formatFreshnessLabel` util (single source
@@ -82,13 +82,15 @@ export default function FreshnessChip({ surface, onlyWhenNotable = false, frozen
     <View style={styles.row} accessible accessibilityRole="text" accessibilityLabel={a11yLabel}>
       {showAge ? (
         <View style={styles.chip}>
+          <View style={styles.chipBg} pointerEvents="none" />
           <View style={styles.dotSlot} accessible={false}>
             {/* The glow: a soft halo behind the dot, live only. A shadow would need elevation on Android. */}
             {signalGlows(signal) ? <View style={[styles.halo, { backgroundColor: confidenceColor }]} /> : null}
             <View style={[styles.dot, dotShape]} />
           </View>
           <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {/* Trailing NBSP absorbs Fabric's single-line self-under-measure, so "…just now"
+            {/* Trailing NBSP absorbs Fabric's single-line self-under-measure (the
+                bg-sibling already prevents the rounded-pill clip) so "…just now"
                 doesn't drop its last glyph. */}
             {label + '\u00A0'}
           </Text>
@@ -96,9 +98,9 @@ export default function FreshnessChip({ surface, onlyWhenNotable = false, frozen
       ) : null}
 
       {pendingSync > 0 ? (
-        <View style={styles.chip} accessible={false}>
-          <View style={[styles.dot, styles.queuedDot]} />
-          <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{pendingSync} queued</Text>
+        <View style={styles.queuedBadge} accessible={false}>
+          <View style={styles.queuedBadgeBg} pointerEvents="none" />
+          <Text style={styles.queuedText}>{pendingSync} queued</Text>
         </View>
       ) : null}
     </View>
@@ -116,8 +118,20 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
-    maxWidth: '100%',
+    paddingHorizontal: t.spacing[2],
     paddingVertical: t.spacing[1],
+  },
+  // Bg/border + radius live on this absolutely-positioned sibling, painted
+  // behind the dot + label — not on chip itself — so the Text child is never
+  // clipped to the rounded bounds on Android (see dayChipBg for the pattern).
+  chipBg: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: t.radii.pill,
+    backgroundColor: t.colors.bg.secondary,
   },
   dotSlot: {
     width: 14,
@@ -140,13 +154,27 @@ const useStyles = makeStyles((t) => ({
     borderRadius: 4,
   },
   chipText: {
-    ...typeStyle('label', 400, { tabular: true }),
-    color: t.colors.text.secondary,
+    ...typeStyle('caption', undefined, { tabular: true }),
+    color: t.colors.text.muted,
     flexShrink: 1,
   },
-  // Hollow: the changes wait.
-  queuedDot: {
-    borderWidth: 2,
-    borderColor: t.colors.text.secondary,
+  queuedBadge: {
+    paddingHorizontal: t.spacing[2],
+    paddingVertical: t.spacing[1],
+  },
+  // Same pattern as chipBg: the "N queued" Text is a sibling of its rounded
+  // fill, not a child of it, so Android can't clip the trailing glyph.
+  queuedBadgeBg: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: t.radii.pill,
+    backgroundColor: t.colors.aquaAlpha[15],
+  },
+  queuedText: {
+    ...typeStyle('caption', 700),
+    color: t.colors.accent.aqua,
   },
 }));

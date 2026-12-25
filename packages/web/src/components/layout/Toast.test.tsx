@@ -445,7 +445,7 @@ describe('Toast', () => {
     const { container } = render(<Toast />);
     expect(container).not.toContainElement(screen.getByText('Hello'));
     expect(screen.getByRole('region', { name: 'Notifications' }).parentElement).toBe(document.body);
-    expect(screen.getByText('Hello').closest('[data-toast-host] > div')).toHaveClass('bg-bg-card', 'rounded', 'border-border-input');
+    expect(screen.getByText('Hello').closest('[class*="rounded-xl"]')?.className).toContain('bg-bg-secondary');
   });
 
   it('hides the close icon from assistive tech and drops the solid-white hover', () => {
@@ -456,22 +456,10 @@ describe('Toast', () => {
     expect(close.className).not.toContain('bg-opacity');
   });
 
-  it('colours the error sign with the danger token', () => {
+  it('colours error text with the danger token', () => {
     setupMockToast([{ id: '1', message: 'Failed', type: 'error' }]);
     render(<Toast />);
-    expect(screen.getByText('Failed').closest('[data-toast-host] > div')!.querySelector('svg')).toHaveClass('text-text-danger');
-  });
-
-  it('shows the newest toast alone, and keeps an older one that holds the focus', () => {
-    setupMockToast([
-      { id: '1', message: 'Removed', type: 'info', onUndo: vi.fn() },
-      { id: '2', message: 'Saved', type: 'success' },
-    ]);
-    render(<Toast />);
-    // The rule is CSS on every card: hidden, unless it is the last or holds the focus. Undo of a hidden one still answers Ctrl+Z.
-    for (const message of ['Removed', 'Saved']) {
-      expect(screen.getByText(message).closest('[data-toast-host] > div')).toHaveClass('not-last:not-focus-within:hidden');
-    }
+    expect(screen.getByText('Failed').closest('[class*="rounded-xl"]')?.className).toContain('text-[var(--color-text-danger)]');
   });
 });
 

@@ -330,14 +330,12 @@ export default function AppShell() {
         <OfflineBanner />
         {/* Guests have no crew, so no SOS or live share exists for them. A signed-in user gets both on the first render. */}
         {!isGuest && <SosBanner />}
+        <AnnouncementBanner />
+        <ArchivedBanner />
+        <VerifyEmailBanner />
         {!isGuest && <LiveLocationSharing />}
-        {/* Most important first. Two show at most: .notices in components.css counts them. */}
-        <div className="notices">
-          <AnnouncementBanner />
-          <VerifyEmailBanner />
-          {showDayBanner && <FestivalDayBanner />}
-          <ArchivedBanner />
-        </div>
+
+        {showDayBanner && <FestivalDayBanner />}
 
         <div className="main-content flex flex-1 overflow-hidden flex-col">
           {(subHeaderMode || location.pathname === FESTIVAL_MODE_PATH) && (

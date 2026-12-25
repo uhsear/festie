@@ -128,7 +128,7 @@ describe('OfflineStatusChip', () => {
   it('shows a neutral download button when steps are only unsaved', () => {
     setHook('partial', { hasError: false, savedCount: 2, totalCount: 5 });
     render(<OfflineStatusChip />);
-    fireEvent.click(screen.getByRole('button', { name: 'Download for offline, 2 of 5 saved' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download for offline · 2 of 5 saved' }));
     expect(h.download).toHaveBeenCalledTimes(1);
   });
 
@@ -150,7 +150,7 @@ describe('OfflineStatusChip', () => {
   it('shows a non-interactive pill when ready, outside any live region', () => {
     setHook('ready');
     render(<OfflineStatusChip />);
-    expect(screen.getByText(/Available offline, saved/)).toBeInTheDocument();
+    expect(screen.getByText(/Available offline · saved/)).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
@@ -189,11 +189,11 @@ describe('OfflineStatusChip', () => {
       vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
       render(<OfflineStatusChip />);
       act(() => void vi.advanceTimersByTime(10 * 60_000));
-      expect(screen.getByText(/Available offline, saved just now/)).toBeInTheDocument();
+      expect(screen.getByText(/Available offline · saved just now/)).toBeInTheDocument();
 
       vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
       act(() => void document.dispatchEvent(new Event('visibilitychange')));
-      expect(screen.getByText(/Available offline, saved 10m ago/)).toBeInTheDocument();
+      expect(screen.getByText(/Available offline · saved 10m ago/)).toBeInTheDocument();
     });
   });
 });

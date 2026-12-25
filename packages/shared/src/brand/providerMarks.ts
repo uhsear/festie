@@ -6,6 +6,15 @@ interface ProviderMarkDrawing {
   parts: readonly { d: string; fill?: string }[];
 }
 
+/**
+ * The "Continue with" buttons of Google and Discord. The brand rules of the companies fix these colours on both themes,
+ * so they are not design tokens. Height, corner and type of the button are ours.
+ */
+export const PROVIDER_COLORS = {
+  google: { ground: '#ffffff', ink: '#1f1f1f', line: '#747775' },
+  discord: { ground: '#5865F2', ink: '#ffffff', line: 'transparent' },
+} as const;
+
 /** The marks belong to the companies: never redraw, tint or outline them. Google allows its G only in its four colours. */
 export const PROVIDER_MARKS: Record<ProviderName, ProviderMarkDrawing> = {
   google: {

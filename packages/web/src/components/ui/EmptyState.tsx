@@ -64,6 +64,8 @@ export default function EmptyState({
         compact ? 'min-h-0 gap-2' : 'min-h-[200px] gap-3',
         className,
       )}
+      // The flag that plants itself needs its first 160 ms: a state with a drawing of the caller does not fade in.
+      style={art && !quiet ? { animationName: 'none' } : undefined}
     >
       {drawing && <div className="mb-2 flex max-w-full justify-center">{drawing}</div>}
 

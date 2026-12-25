@@ -157,6 +157,17 @@
   }
 }
 
+@keyframes fm-day-banner-slide {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @utility timeline-now-label {
   &::before {
     content: 'NOW';
@@ -382,10 +393,10 @@
 @theme {
   /* ── Focus ring tokens (2026-06-04) ─────────────────────────────────────
      Single source of truth for the accent-aqua focus affordance. base.css
-     :focus-visible, components.css inputs/buttons, and component-level
-     focus-visible:* utilities all reference these so a tuning pass touches
-     one place. Never the sole affordance — always paired with a ring shadow
-     for the 3:1 non-text-contrast floor (see :focus-visible rules). */
+     :focus-visible and components.css buttons and links reference these so a
+     tuning pass touches one place. Those pair it with a ring shadow for the
+     3:1 non-text-contrast floor; a field has one 2px line and no shadow
+     (lib/styles.ts). */
   --focus-ring-width: 2px;
   --focus-ring-color: var(--color-accent-aqua);
   --focus-ring-offset: 2px;

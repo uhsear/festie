@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+import { festieNameArt } from '@festie/shared/brand';
 import { AUTH_COPY } from '@festie/shared/constants';
 import GuestLegalFooter from './GuestLegalFooter';
-import PosterLockup from './wrap/PosterLockup';
 import { makeStyles, useTokens } from '../hooks/useTokens';
 
 const NAME_HEIGHT = 28;
@@ -13,13 +14,18 @@ export default function MessagePage({ children }: { children: ReactNode }) {
   const t = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const name = festieNameArt(t.colors);
   return (
     <ScrollView
       style={styles.page}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + t.spacing[4], paddingBottom: insets.bottom }]}
     >
       <View accessible accessibilityRole="image" accessibilityLabel={AUTH_COPY.wordmark} style={styles.name}>
-        <PosterLockup height={NAME_HEIGHT} palette={t.colors} />
+        <Svg width={NAME_HEIGHT * name.aspect} height={NAME_HEIGHT} viewBox={name.viewBox}>
+          {name.parts.map((part) => (
+            <Path key={part.d} fill={part.fill} d={part.d} />
+          ))}
+        </Svg>
       </View>
       <View style={styles.body}>{children}</View>
       <GuestLegalFooter />

@@ -5,7 +5,6 @@ import { useDiscordSharing } from '../../hooks/useDiscordSharing';
 import { FailedSign } from '../../lib/conceptIcons';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
-import Notice from '../ui/Notice';
 
 interface Props {
   open: boolean;
@@ -13,8 +12,8 @@ interface Props {
   onDone: () => void;
 }
 
-// Halves of one row. When a half gets narrower than 124px they stack, in the same order.
-const half = 'min-w-[min(100%,7.75rem)] flex-[1_1_calc(50%-4px)]';
+// The halves of YesNo. When they get too narrow they stack, in the same order.
+const half = 'min-w-0 flex-[1_1_7.75rem] wrap-anywhere';
 
 /** The reason stands after the words, so scroll them to their end when it comes. */
 const showEnd = (reason: HTMLElement | null) => {
@@ -59,8 +58,14 @@ export default function DiscordConsentDialog({ open, onDone }: Props) {
       }
     >
       <p className="text-sm text-text-secondary">{DISCORD_COPY.roleNotice}</p>
-      {/* With the words, not in the footer: at large text it would push the footer past the window. */}
-      {failed && <Notice flat ref={showEnd} tone="wait" role="alert" sign={FailedSign} title={failed} />}
+      {/* With the words, not in the footer: at large text it would push the footer past the window.
+          shortcut: a stand-in for a flat `Notice`, use that part once both apps have it. */}
+      {failed && (
+        <p ref={showEnd} role="alert" className="flex items-start gap-2 text-sm text-text-primary">
+          <FailedSign className="size-5 shrink-0 text-accent-amber" aria-hidden="true" />
+          {failed}
+        </p>
+      )}
     </Dialog>
   );
 }

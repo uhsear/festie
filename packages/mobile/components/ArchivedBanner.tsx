@@ -78,7 +78,7 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     backgroundColor: t.colors.bg.secondary,
     borderBottomWidth: 1,
-    borderColor: t.colors.border.edge,
+    borderColor: t.colors.border.default,
   },
   toggle: {
     flexDirection: 'row',
@@ -88,11 +88,11 @@ const useStyles = makeStyles((t) => ({
   },
   title: {
     flex: 1,
-    ...typeStyle('label', 600),
+    ...typeStyle('caption', 600),
     color: t.colors.text.primary,
   },
   detail: {
-    ...typeStyle('label', 400),
+    ...typeStyle('label'),
     color: t.colors.text.secondary,
     paddingBottom: t.spacing[2],
   },

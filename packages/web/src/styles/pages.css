@@ -12,7 +12,6 @@
 #main-content {
   overflow-anchor: none;
   overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
 }
 /* The page area runs down to the tab bar (or the window edge from lg): SOS sits in the tab row, so nothing is
    reserved for it. #main-content must stay free to shrink to what the .main-content wrapper leaves: a min-height
@@ -37,9 +36,6 @@
     padding-inline: 0;
   }
 }
-.overflow-x-auto {
-  -webkit-overflow-scrolling: touch;
-}
 /* Every scroll area, #main-content first, is the containing block of what it scrolls. Screen-reader-only spans are
    absolute: with a static scroll area they stretched the box outside it, and /account#notifications then scrolled #app
    and pushed the header off the screen. :where keeps the utilities (fixed, sticky, absolute) stronger. */
@@ -53,7 +49,6 @@
 [role='tablist'][aria-label='Schedule tabs'] {
   scroll-snap-type: x proximity;
   scroll-padding-inline-start: 8px;
-  -webkit-overflow-scrolling: touch;
   overscroll-behavior-inline: contain;
 }
 .day-tabs > *,
@@ -123,7 +118,6 @@
 .main-content:has(#main-content .cards-page),
 .main-content:has(#main-content .card-grid) {
   overflow-y: auto !important;
-  -webkit-overflow-scrolling: touch;
 }
 .main-content:has(#main-content .cards-page) > #main-content,
 .main-content:has(#main-content .card-grid) > #main-content {
@@ -321,7 +315,6 @@
      Symmetric vertical padding (was an ad-hoc 4px top / 6px bottom). */
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
-  -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
   overscroll-behavior-x: contain;
   scrollbar-width: none;

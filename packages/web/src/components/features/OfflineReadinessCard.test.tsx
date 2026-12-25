@@ -99,7 +99,7 @@ describe('OfflineReadinessCard', () => {
   it('reads Available offline and Update when everything is ready', () => {
     setState({ schedule: ready, picks: ready, crew: ready, weather: ready, art: ready });
     render(<OfflineReadinessCard festivalId="fest-1" />);
-    expect(screen.getByText(/Available offline, saved/)).toBeInTheDocument();
+    expect(screen.getByText(/Available offline · saved/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Update' })).toBeInTheDocument();
   });
 

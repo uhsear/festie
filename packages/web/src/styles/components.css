@@ -10,55 +10,6 @@
   justify-content: space-between;
 }
 
-/* The notices of the shell. Two show at most, and the next one comes when one is closed. A closed notice leaves nothing
-   or an empty live region, so only the filled ones count. Failed changes (OfflineBanner) and a new version (UpdatePrompt)
-   stand outside this box and take one of the two places. */
-.notices {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  padding: 0 12px 0 max(12px, env(safe-area-inset-left));
-}
-.notices:has(> :not(:empty)) {
-  padding-block: 0.25rem;
-}
-.notices > :not(:empty) {
-  margin-block: 0.25rem;
-}
-.notices > :not(:empty) ~ :not(:empty) ~ :not(:empty),
-[data-failed] ~ .notices > :not(:empty) ~ :not(:empty),
-[data-update] ~ .notices > :not(:empty) ~ :not(:empty) {
-  display: none;
-}
-
-/* The bar of a new version floats above the tab bar. Its place is written here to keep it out of the first script. */
-.update-bar {
-  position: fixed;
-  z-index: var(--z-toast);
-  left: max(0.75rem, env(safe-area-inset-left));
-  right: calc(0.75rem + var(--nav-rail-w, 0px));
-  bottom: calc(var(--bottom-nav-h, 0px) + var(--sticky-bar-h, 0px) + 12px + env(safe-area-inset-bottom, 0px));
-}
-@media (min-width: 40rem) {
-  .update-bar {
-    left: calc(50% - var(--nav-rail-w, 0px) / 2);
-    right: auto;
-    width: 100%;
-    max-width: 28rem;
-    translate: -50% 0;
-  }
-}
-
-/* Password toggle 44x44 touch target (WCAG 2.5.8) */
-.relative > button[aria-label='Show password'],
-.relative > button[aria-label='Hide password'] {
-  min-width: 44px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 /* Coral danger button AA contrast */
 .bg-accent-coral\/20.text-accent-coral {
   color: var(--color-coral-tint-text);
@@ -147,26 +98,16 @@
   scrollbar-width: thin;
   scrollbar-color: var(--color-overlay-5) transparent;
 }
-/* Input focus glow */
+/* A field in use has an aqua line and no glow. The 2px line comes from lib/styles.ts, or from :focus-visible in base.css. */
 input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--color-accent-aqua);
-  box-shadow:
-    0 0 0 3px var(--color-aqua-a12),
-    0 0 16px var(--color-aqua-a06);
-  transition:
-    border-color var(--duration-med) var(--ease-standard),
-    box-shadow var(--duration-slow) var(--ease-out);
 }
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  box-shadow:
-    0 0 0 3px var(--color-aqua-a15),
-    0 0 20px var(--color-aqua-a08);
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
+/* Safari gives a date or time field in use no :focus-visible, so it takes the 2px line here. :where lets the red line of a mistake win. */
+input:where([type='date'], [type='time'], [type='datetime-local']):focus {
+  outline: 2px solid var(--color-accent-aqua);
+  outline-offset: -1px;
 }
 
 /* Reduced motion */
@@ -234,11 +175,11 @@ a:focus-visible,
     gap: 6px;
     min-height: 44px;
     padding: 0 12px;
-    border: 1px solid var(--color-border-light);
+    border: 1px solid transparent;
     border-radius: 9999px;
-    background: var(--color-overlay-3);
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-12);
+    background: var(--color-overlay-5);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-14);
     font-weight: 600;
   }
 }
@@ -251,6 +192,7 @@ a:focus-visible,
   }
   [aria-pressed='true']:not(.day-tab-underline),
   [aria-selected='true']:not(.day-tab-underline),
+  [role='radio'][aria-checked='true'],
   [aria-current='page']:not(.day-tab-underline) {
     /* Without this the browser paints a Canvas plate behind the label, and HighlightText on that plate is invisible. */
     forced-color-adjust: none;
@@ -261,6 +203,7 @@ a:focus-visible,
   /* forced-color-adjust is inherited, so a child with its own colour (a badge, an icon) would keep it on the Highlight plate. */
   [aria-pressed='true']:not(.day-tab-underline) *,
   [aria-selected='true']:not(.day-tab-underline) *,
+  [role='radio'][aria-checked='true'] *,
   [aria-current='page']:not(.day-tab-underline) * {
     color: inherit;
     background-color: transparent;
@@ -269,6 +212,7 @@ a:focus-visible,
   /* An empty child is a dot, not a label, so it keeps a fill that contrasts with the plate. */
   [aria-pressed='true']:not(.day-tab-underline) *:empty,
   [aria-selected='true']:not(.day-tab-underline) *:empty,
+  [role='radio'][aria-checked='true'] *:empty,
   [aria-current='page']:not(.day-tab-underline) *:empty {
     background-color: currentColor;
   }
@@ -340,16 +284,6 @@ select::placeholder {
   opacity: 1;
   color: var(--color-text-placeholder) !important;
 }
-input::-webkit-input-placeholder,
-textarea::-webkit-input-placeholder {
-  opacity: 1;
-  color: var(--color-text-placeholder) !important;
-}
-input::-moz-placeholder,
-textarea::-moz-placeholder {
-  opacity: 1;
-  color: var(--color-text-placeholder) !important;
-}
 
 /* Admin panel */
 .admin-desktop-sidebar {
@@ -381,7 +315,6 @@ button[aria-label='Back to app'] {
   align-items: center;
   justify-content: center;
 }
-.admin-desktop-sidebar + main button[class*='px-6'][class*='py-2'],
 .admin-desktop-sidebar ~ main button[class*='px-6'][class*='py-2'] {
   min-block-size: 44px;
 }
@@ -812,7 +745,7 @@ button[aria-label='Back to app'] {
     z-index: -1;
     pointer-events: none;
     scroll-snap-align: none !important;
-    transition: transform var(--duration-med) var(--ease-out);
+    transition: transform var(--duration-slow) var(--ease-out);
   }
   [data-glide-ready] > [data-glide-on] {
     border-color: transparent;

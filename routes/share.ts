@@ -24,23 +24,29 @@ import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import type { Priority } from '../packages/shared/src/types/domain';
 import { checkedDayLabel } from '../packages/shared/src/utils/scheduleFormat';
-import { brandCss, brandLinkHtml, pictureHtml, pictureStartCss } from '../lib/brand-html.js';
-import { ctaOutlineCss, designCss } from '../lib/design-css.js';
-import { dayHeadingDate, festivalEnded, setArtistName } from '../lib/festival-page.js';
+import { brandCss, iconCss, iconHtml } from '../lib/brand-html.js';
+import { ctaOutlineCss, ctaQuietCss, designCss, linksCss } from '../lib/design-css.js';
+import { dayHeadingDate, festivalDateRange, festivalEnded, scheduleRows } from '../lib/festival-page.js';
 import { escapeHtml } from '../lib/helpers/sanitize.js';
 import { PAGE_THEME_CSP_HASH } from '../lib/page-theme-script.js';
 import { SUPPORT_INBOX } from '../lib/moderation-email.js';
 import {
   buildEventJsonLd,
-  getStageColorById,
-  getStageNameById,
+  clothCss,
+  datesBeside,
+  faceCss,
+  headerCloth,
+  headRowCss,
+  headRowHtml,
+  LEGAL_LINKS_HTML,
+  messagePage,
+  pageFrameCss,
   pageHead,
-  sanitizeColor,
-  shareTimeText,
+  scheduleCss,
+  scheduleRowHtml,
 } from '../lib/helpers/public-page.js';
 import { validateUsername } from '../lib/helpers/validation.js';
 import { buildShareOgSvg, pickOgArtists, plural } from '../lib/helpers/share-og-image.js';
-import { festivalStartMinutes } from '../lib/time-zone.js';
 
 export default function createShareRoutes(deps: RouteDeps) {
   const {
@@ -55,11 +61,11 @@ export default function createShareRoutes(deps: RouteDeps) {
   // Envelope exception (see lib/response.ts): the HTML pages (/u/:username, /:profileId) and
   // the og.png handlers serve browsers and link-preview crawlers, so they send their own bodies,
   // not sendSuccess. The two /json routes are API routes and do use sendSuccess.
-  function sendShareError(res: Response, status: any, title: any, message: any) {
+  function sendShareError(res: Response, status: any, title: any, message: any, deadLink = status < 500) {
     res.status(status);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Content-Security-Policy', SHARE_CSP);
-    return res.send(renderShareErrorPage(title, message, config.PUBLIC_ORIGIN || '/', status < 500));
+    return res.send(renderShareErrorPage(title, message, config.PUBLIC_ORIGIN || '/', deadLink, status >= 500));
   }
 
   // Express already URL-decodes the param. Accepts what validateUsername accepts
@@ -139,7 +145,8 @@ export default function createShareRoutes(deps: RouteDeps) {
         return sendShareError(res, 404, 'We cannot find that user', 'No account with this username exists.');
       }
       if (!found.profileId) {
-        return sendShareError(res, 404, 'No schedule yet', 'This user hasn\'t joined a festival yet.');
+        // The link works, so this page has no dead-link picture.
+        return sendShareError(res, 404, 'No schedule yet', 'This user hasn\'t joined a festival yet.', false);
       }
       return await renderProfileShare(req, res, found.profileId, `u/${username}`);
     } catch (error) {
@@ -151,21 +158,8 @@ export default function createShareRoutes(deps: RouteDeps) {
   function buildShareDays(festival: any, picks: any) {
     const pickedSetIds = new Set(Object.keys(picks));
     return (festival.days || []).map((day: any, dayIndex: any) => {
-      const daySets = (day.sets || [])
-        .filter((set: any) => pickedSetIds.has(set.id))
-        .map((set: any) => ({
-          artist: escapeHtml(setArtistName(set, festival.b2bSeparator || undefined)),
-          timeText: escapeHtml(shareTimeText(set.startTime, set.endTime)),
-          stage: escapeHtml(getStageNameById(festival.stages, set.stageId)),
-          stageColor: sanitizeColor(getStageColorById(festival.stages, set.stageId)),
-          startTime: escapeHtml(set.startTime || ''),
-          priority: picks[set.id] || 'want-to-see',
-        }))
-        .sort(
-          (a: any, b: any) =>
-            (a.startTime ? festivalStartMinutes(a.startTime) : Number.MAX_SAFE_INTEGER) -
-            (b.startTime ? festivalStartMinutes(b.startTime) : Number.MAX_SAFE_INTEGER),
-        );
+      const daySets = scheduleRows(festival, (day.sets || []).filter((set: any) => pickedSetIds.has(set.id)))
+        .map(({ set, row }) => ({ ...row, priority: picks[set.id] || 'want-to-see' }));
       const label = checkedDayLabel(day);
       return { label: escapeHtml(label || `Day ${dayIndex + 1}`), date: escapeHtml(dayHeadingDate(day.date, label)), sets: daySets };
     }).filter((day: any) => day.sets.length > 0);
@@ -232,7 +226,7 @@ export default function createShareRoutes(deps: RouteDeps) {
       username: escapeHtml(username),
       avatarUrl: escapeHtml(buildAvatarUrl(user) || ''),
       festivalName: escapeHtml(festival.name),
-      festivalLocation: escapeHtml(festival.location || ''),
+      dates: escapeHtml(datesBeside(String(festival.name), festivalDateRange(festival)) || ''),
       days: buildShareDays(festival, picks),
       ...stats,
       origin: escapeHtml(origin),
@@ -361,76 +355,49 @@ export const sharePriorityCss = `:root { ${priorityVars(colors.priority)} }
 const SHARE_CSP = `default-src 'none'; script-src 'self' ${PAGE_THEME_CSP_HASH}; style-src 'unsafe-inline'; img-src 'self' https:; font-src 'self'; frame-ancestors 'none'`;
 
 const SHARE_STYLE = `
-.share-container { max-width: 37.5rem; margin: 0 auto; padding: 1.25rem 1rem 2rem; }
-.share-header { padding: 1.5rem 0; border-bottom: 1px solid var(--ds-border); margin-bottom: 1.25rem; }
-.share-container > .ds-lockup { margin-bottom: 0.5rem; }
-.share-avatar { width: 4rem; height: 4rem; border-radius: 50%; margin-bottom: 0.75rem; overflow: hidden; background: var(--ds-border); }
-.share-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; outline: 1px solid var(--ds-border); outline-offset: -1px; }
-h1.share-username { margin: 0 0 0.25rem; font-size: 2rem; line-height: 1.1; overflow-wrap: anywhere; }
-.share-festival { font-size: 1rem; font-weight: 600; }
-.share-location { font-size: 0.875rem; color: var(--ds-text-secondary); }
-.share-stats { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; font-size: 0.875rem; }
-.share-stat { display: flex; align-items: center; gap: 0.375rem; }
-.share-stat-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; display: inline-block; }
-.share-day { margin-bottom: 1.5rem; }
-.share-day h2 { margin: 0 0 0.5rem; padding: 0.5rem 0; font-size: 1.125rem; border-bottom: 1px solid var(--ds-border); }
-.share-date { font-weight: 400; color: var(--ds-text-secondary); font-size: 0.875rem; }
-.share-sets { display: flex; flex-direction: column; gap: 0.375rem; }
-.share-set { background: var(--ds-card); border: 1px solid var(--ds-border); border-radius: 0.5rem; padding: 0.625rem 0.75rem; }
-.share-set-time { font-size: 0.8125rem; color: var(--ds-text-secondary); font-weight: 500; font-variant-numeric: tabular-nums; }
-.share-set-artist { font-size: 1rem; font-weight: 600; margin: 0.125rem 0; overflow-wrap: anywhere; }
-.share-set-meta { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.8125rem; }
-.share-stage { color: var(--ds-text-secondary); }
-.share-priority { font-weight: 600; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.04em; }
-.share-cta { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; padding: 1.5rem 0; margin-top: 1rem; border-top: 1px solid var(--ds-border); text-align: center; }
-.share-cta p { margin: 0; font-size: 0.875rem; color: var(--ds-text-secondary); }
-.share-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ds-text); font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
-/* A computer has no app to open, so the link would do nothing there. */
-@media (hover: hover) and (pointer: fine) { .share-app { display: none; } }
-.share-empty { padding: 2.5rem 0; color: var(--ds-text-secondary); }
-.error-box { max-width: 26rem; margin: 0 auto; padding: 3rem 1.5rem; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1rem; }
-.error-box h1 { margin: 0; font-size: 2rem; line-height: 1.1; }
-.error-msg { margin: 0; color: var(--ds-text-secondary); }`;
+.share-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
+.share-stat, .share-priority { display: inline-flex; align-items: center; gap: 6px; }
+.share-stat { color: var(--ds-text-secondary); }
+.share-stat b, .share-priority { color: var(--ds-text); font-weight: 600; }
+.share-sign { display: inline-flex; }
+.share-stat .ds-icon { width: 1.25rem; height: 1.25rem; }
+.share-end { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.share-empty { margin: 24px 0 16px; }
+.share-empty p { margin: 8px 0 0; color: var(--ds-text-secondary); overflow-wrap: anywhere; }`;
 
-export function renderShareErrorPage(title: string, message: string, origin: string, deadLink = false) {
-  return `<!DOCTYPE html>
-<html lang="en">
-${pageHead({ title: escapeHtml(title), css: `${designCss}\n${brandCss}\n${SHARE_STYLE}${deadLink ? `\n${pictureStartCss}` : ''}`, extra: '<meta name="robots" content="noindex">' })}
-<body>
-  <main class="error-box">
-    ${brandLinkHtml('name', origin)}${deadLink ? `\n    ${pictureHtml('notFound')}` : ''}
-    <h1>${escapeHtml(title)}</h1>
-    <p class="error-msg">${escapeHtml(message)}</p>
-    <a class="ds-cta" href="${escapeHtml(origin)}">Open Festie</a>
-  </main>
-</body>
-</html>`;
+const SHARE_CSS = [designCss, ctaOutlineCss, ctaQuietCss, linksCss, faceCss, brandCss, iconCss, headRowCss, pageFrameCss, clothCss, scheduleCss, sharePriorityCss, SHARE_STYLE].join('\n');
+
+/** `failed` is our own failure: the link may be fine, so the page offers the same address again. */
+export function renderShareErrorPage(title: string, message: string, origin: string, deadLink = false, failed = false) {
+  return messagePage({
+    title,
+    line: message,
+    button: failed ? { label: 'Try again', href: '' } : { label: 'Open Festie', href: origin },
+    help: failed ? 'If it keeps happening, email support@festie.us.' : undefined,
+    picture: deadLink ? 'notFound' : undefined,
+  });
 }
 
-export function renderSharePage({ username, avatarUrl, festivalName, festivalLocation, days, totalPicks, mustCount, wantCount, maybeCount, origin, shareUrl, ogUrl, ogAlt, jsonLd, compareUrl, addUrl, appUrl, reportUrl }: any) {
+export function renderSharePage({ username, avatarUrl, festivalName, dates, days, totalPicks, mustCount, wantCount, maybeCount, origin, shareUrl, ogUrl, ogAlt, jsonLd, compareUrl, addUrl, appUrl, reportUrl }: any) {
+  const sign = (priority: Priority) => `<span class="share-sign" style="color: ${priorityColor(priority)}">${iconHtml(PRIORITY_KEYS[priority] ?? 'maybe', true)}</span>`;
+  const stat = (count: number, priority: Priority) => `<span class="share-stat">${sign(priority)}<span><b>${count}</b> ${PRIORITY_LABEL[priority]}</span></span>`;
+  const rowSign = (priority: Priority) => `<span class="share-priority">${sign(priority)}${PRIORITY_LABEL[priority] || priority}</span>`;
   const dayHtml = days.map((day: any) => `
-    <section class="share-day">
-      <h2>${day.label}${day.date ? ` <span class="share-date">${day.date}</span>` : ''}</h2>
-      <div class="share-sets">
-        ${day.sets.map((set: any) => `
-          <div class="share-set" style="border-left: 3px solid ${set.stageColor}">
-            <div class="share-set-time">${set.timeText}</div>
-            <div class="share-set-artist">${set.artist}</div>
-            <div class="share-set-meta">
-              <span class="share-stage">${set.stage}</span>
-              <span class="share-priority" style="color: ${priorityColor(set.priority)}">${PRIORITY_LABELS[set.priority as Priority] || set.priority}</span>
-            </div>
-          </div>
-        `).join('')}
-      </div>
-    </section>
-  `).join('');
+      <section>
+        <h2>${day.label}${day.date ? ` <span class="share-date">${day.date}</span>` : ''}</h2>
+        <ul class="fp-sets">
+          ${day.sets.map((set: any) => scheduleRowHtml(set, rowSign(set.priority))).join('\n          ')}
+        </ul>
+      </section>`).join('');
+  const ownUrl = `${origin}/?ref=share-picks`;
+  const reportLink = reportUrl ? `<a class="ds-cta ds-cta-quiet" href="${reportUrl}">Report this page</a>` : '';
+  const facts = `${avatarUrl ? `<img class="ds-face" src="${avatarUrl}" alt="">` : ''}${totalPicks === 0 ? '' : stat(mustCount, 'must') + stat(wantCount, 'want-to-see') + stat(maybeCount, 'maybe')}`;
 
   return `<!DOCTYPE html>
 <html lang="en">
 ${pageHead({
     title: `${username}'s ${festivalName} picks`,
-    css: `${designCss}\n${ctaOutlineCss}\n${brandCss}\n${sharePriorityCss}\n${SHARE_STYLE}`,
+    css: SHARE_CSS,
     extra: `<meta name="description" content="${totalPicks === 0 ? shareDescription({ username, festivalName, totalPicks }) : `${username}'s picks for ${festivalName} - ${plural(totalPicks, 'set')} selected`}">
   <meta property="og:title" content="${username}'s ${festivalName} picks">
   <meta property="og:description" content="${shareDescription({ username, festivalName, mustCount, wantCount, maybeCount, totalPicks })}">
@@ -446,34 +413,19 @@ ${pageHead({
   <script type="application/ld+json">${jsonLd}</script>`,
   })}
 <body>
-  <main class="share-container">
-    ${brandLinkHtml('name', origin)}
-    <header class="share-header">
-      ${avatarUrl ? `<div class="share-avatar"><img src="${avatarUrl}" alt="" loading="lazy"></div>` : ''}
-      <h1 class="share-username">${username}</h1>
-      <div class="share-festival">${festivalName}</div>
-      ${festivalLocation ? `<div class="share-location">${festivalLocation}</div>` : ''}
-      ${totalPicks === 0 ? '' : `<div class="share-stats">
-        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('must')}"></span> ${mustCount} ${PRIORITY_LABEL.must}</span>
-        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('want-to-see')}"></span> ${wantCount} ${PRIORITY_LABEL['want-to-see']}</span>
-        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('maybe')}"></span> ${maybeCount} ${PRIORITY_LABEL.maybe}</span>
-      </div>`}
-    </header>
-
-    ${totalPicks === 0
-      ? '<div class="share-empty"><p>No picks saved yet.</p></div>'
-      : dayHtml
-    }
-
-    <div class="share-cta">
-      ${totalPicks === 0 ? `<p>New to Festie?</p>
-      <a class="ds-cta" href="${origin}/?ref=share-picks">Plan your own schedule</a>` : `<a class="ds-cta" href="${compareUrl}">Compare with my picks</a>${addUrl ? `
-      <a class="ds-cta ds-cta-outline" href="${addUrl}">Add their picks to my plan</a>` : ''}`}
-      <p class="share-app">Have the Festie app? <a class="share-link" href="${appUrl}">Open in the app</a></p>
-      ${totalPicks === 0 ? '' : `<p><a class="share-link" href="${origin}/?ref=share-picks">New to Festie? Plan your own schedule</a></p>`}
-      ${reportUrl ? `<p><a class="share-link" href="${reportUrl}">Report this page</a></p>` : ''}
+  ${headRowHtml(appUrl)}
+  <main>
+    ${headerCloth({ title: `${username}'s picks`, under: [[festivalName, dates].filter(Boolean).join(' · ')], colour: colors.accent.aqua })}
+    ${facts && `<div class="share-stats">${facts}</div>\n    `}${totalPicks === 0
+      ? `<div class="share-empty"><h2>No picks yet</h2><p>${username} hasn't saved a set at this festival.</p></div>
+    <div class="ds-acts"><a class="ds-cta" href="${ownUrl}">Plan your own days</a></div>
+    <div class="share-end">${reportLink}</div>`
+      : `<div class="ds-acts"><a class="ds-cta" href="${compareUrl}">Compare picks</a>${addUrl ? `<a class="ds-cta ds-cta-outline" href="${addUrl}">Add to my picks</a>` : ''}</div>
+    <div class="fp-days">${dayHtml}
     </div>
+    <div class="share-end"><a class="ds-cta ds-cta-quiet" href="${ownUrl}">Plan your own days</a>${reportLink}</div>`}
   </main>
+  <footer>${LEGAL_LINKS_HTML}</footer>
 </body>
 </html>`;
 }

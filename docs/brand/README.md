@@ -103,9 +103,9 @@ The mark carries no exception to the product rule that the danger colour means d
 
 ## Where each form goes
 
-1. **Name** in the web header, on server pages, on the share images and posters (`PosterLockup`) and in the
+1. **Name** in the web header, on server pages, on the share images and posters (`ScheduleImagePoster`) and in the
    email header. The web header's cap height is 14 to 16 px.
-   Below 390 px the Now & Next button drops its label, so the signed-in header keeps the whole name.
+   Now & Next drops its label below 360 px, and below 390 px beside "Sign in", so the header keeps the whole name.
 2. **Display name** on the sign-in screens and the invite pages. At large text, the mobile sign-in screens
    show the one-line name, so the form keeps its room.
 3. **Mark alone** where no name is shown: an error state, a square slot, a loading screen and the app icons.
@@ -133,12 +133,12 @@ are the only exceptions to the rule against a mark and a name together.
 
 A banner flag is one cloth on one pole that carries a title. It is a separate drawing, not the mark, so it can
 stand in a graphic with the name. `clothPath()` in `packages/shared/src/brand/cloth.ts` draws it with the lean, the
-wave and the corners of the mark. The link pictures and the QR poster use it. `clothStrips.ts` beside it draws
-the strips of the day poster: the exported schedule and its printable page.
+wave and the corners of the mark. The link pictures use it. `clothStrips.ts` beside it draws the strips of the
+shared pictures: the exported schedule and its printable page, the Wrap cards, the Crew Wrap and the QR poster.
 
 - One graphic holds one banner flag. The cloth flies out of the right edge.
 - The fill is one flat colour: the festival's own colour, a stage colour, or `accent.aqua` for a person's picks.
-- The day poster is the one banner flag with several strips. The first is the festival's colour, the next are
+- The shared pictures are the banner flags with several strips. The first is the festival's colour, the next are
   darker tones of it, and the last is `accent.aqua` with the name in one ink.
 - The title sits on the cloth in `inkOn(fill)`.
 - Never use a banner flag as a logo or an icon.

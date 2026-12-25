@@ -45,7 +45,7 @@ describe('formatFreshnessLabel', () => {
     const now = new Date('2026-06-14T12:00:00Z').getTime();
     vi.setSystemTime(now);
     expect(formatFreshnessLabel(now - 4 * 60_000, false)).toBe('Updated 4m ago');
-    expect(formatFreshnessLabel(now - 4 * 60_000, true)).toBe('Showing offline data, updated 4m ago');
+    expect(formatFreshnessLabel(now - 4 * 60_000, true)).toBe('Showing offline data · updated 4m ago');
   });
 
   it('returns null without a timestamp', () => {

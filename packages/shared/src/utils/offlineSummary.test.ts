@@ -25,7 +25,7 @@ describe('summarizeOffline', () => {
     const s = summarizeOffline(steps(all('ready')), 'live');
     expect(s.overall).toBe('ready');
     expect(offlineActionLabel(s)).toBe('Update');
-    expect(offlineStatusLabel(s, 1000)).toContain('Available offline, saved');
+    expect(offlineStatusLabel(s, 1000)).toContain('Available offline · saved');
   });
   it('offline, the action asks for a connection unless a download is already running', () => {
     expect(offlineActionLabel(summarizeOffline(steps(all('ready')), 'live'), true)).toBe('Connect to download');
@@ -46,7 +46,7 @@ describe('summarizeOffline', () => {
     expect(s.overall).toBe('partial');
     expect(s.hasError).toBe(false);
     expect(s.pending).toEqual(['Crew plan', 'Weather', 'Artist art']);
-    expect(offlineStatusLabel(s)).toBe('Download for offline, 2 of 5 saved');
+    expect(offlineStatusLabel(s)).toBe('Download for offline · 2 of 5 saved');
     expect(offlineActionLabel(s)).toBe('Download');
   });
   it('names the save as the schedule, not a download, when the festival has no map', () => {
@@ -54,7 +54,7 @@ describe('summarizeOffline', () => {
     expect(offlineStatusLabel(none, undefined, false)).toBe('Save schedule offline');
     expect(offlineStatusLabel(none, undefined, true)).toBe('Download for offline');
     const some = summarizeOffline(steps({ ...all('idle'), schedule: r('ready'), picks: r('ready') }), 'live');
-    expect(offlineStatusLabel(some, undefined, false)).toBe('Save schedule offline, 2 of 5 saved');
+    expect(offlineStatusLabel(some, undefined, false)).toBe('Save schedule offline · 2 of 5 saved');
   });
   it('partial with an error keeps the incomplete wording and Retry', () => {
     const s = summarizeOffline(steps({ ...all('idle'), schedule: r('ready'), art: r('error') }), 'live');
@@ -99,12 +99,12 @@ describe('offlineCardTitle', () => {
     offlineCardTitle(summarizeOffline(buildOfflineSteps(rd, { hasCrew: true, map: null }), 'live'));
   it('says what is saved instead of offering a download the button already offers', () => {
     expect(title(undefined)).toBe('Not saved for offline');
-    expect(title({ ...all('idle'), schedule: r('ready') })).toBe('Offline, 1 of 5 saved');
+    expect(title({ ...all('idle'), schedule: r('ready') })).toBe('Offline · 1 of 5 saved');
   });
   it('keeps the status wording while downloading, after a failure and once saved', () => {
     expect(title({ ...all('idle'), art: r('syncing') })).toBe('Downloading for offline…');
     expect(title({ ...all('idle'), schedule: r('ready'), art: r('error') })).toBe('Offline download incomplete');
-    expect(title(all('ready'))).toMatch(/^Available offline, saved /);
+    expect(title(all('ready'))).toMatch(/^Available offline · saved /);
   });
 });
 
@@ -119,7 +119,7 @@ describe('offlineChipState', () => {
   it('a saved pack stays available while offline', () => {
     const state = chip(all('ready'), { offline: true });
     expect(state).toMatchObject({ busy: false, blocked: false });
-    expect(state.label).toMatch(/^Available offline, saved /);
+    expect(state.label).toMatch(/^Available offline · saved /);
   });
   it('an unsaved or failed pack is blocked while offline', () => {
     const blocked = { label: 'Connect to download', busy: false, blocked: true };
@@ -135,7 +135,7 @@ describe('offlineChipState', () => {
     expect(chip(some, { offline: true, isDownloading: true })).toEqual(busy);
   });
   it('words the offer by whether the festival has a map', () => {
-    expect(chip(some)).toEqual({ label: 'Download for offline, 1 of 5 saved', busy: false, blocked: false });
+    expect(chip(some)).toEqual({ label: 'Download for offline · 1 of 5 saved', busy: false, blocked: false });
     expect(chip(all('idle'), { hasMap: false }).label).toBe('Save schedule offline');
   });
 });

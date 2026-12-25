@@ -499,12 +499,6 @@
       "reason": "Offender today. Button, CountBadge or bg-bg-chosen replaces the fill, then the entry is deleted."
     },
     {
-      "file": "src/components/admin/SelectionBar.tsx",
-      "rule": "button-class",
-      "max": 2,
-      "reason": "Offender today. The size and variant of Button replace the class, then the entry is deleted."
-    },
-    {
       "file": "src/components/admin/SetEditor.tsx",
       "rule": "raw-button",
       "max": 1,
@@ -569,12 +563,6 @@
       "rule": "fill",
       "max": 1,
       "reason": "Offender today. Button, CountBadge or bg-bg-chosen replaces the fill, then the entry is deleted."
-    },
-    {
-      "file": "src/components/auth/ProviderButtons.tsx",
-      "rule": "hex",
-      "max": 1,
-      "reason": "Discord brand blurple: the Discord brand guidelines fix it on both themes."
     },
     {
       "file": "src/components/auth/ProviderButtons.tsx",
@@ -704,12 +692,6 @@
     },
     {
       "file": "src/components/crew/CrewTabBar.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
-      "file": "src/components/crew/CrewTabBar.tsx",
       "rule": "raw-button",
       "max": 1,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
@@ -773,12 +755,6 @@
       "rule": "raw-button",
       "max": 1,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
-    },
-    {
-      "file": "src/components/crew/InviteQRDialog.tsx",
-      "rule": "capitals",
-      "max": 1,
-      "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
     },
     {
       "file": "src/components/crew/InviteQRDialog.tsx",
@@ -992,12 +968,6 @@
     },
     {
       "file": "src/components/crew/SosRaiseButton.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
-      "file": "src/components/crew/SosRaiseButton.tsx",
       "rule": "raw-button",
       "max": 1,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
@@ -1049,6 +1019,24 @@
       "rule": "raw-button",
       "max": 3,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
+    },
+    {
+      "file": "src/components/features/AnnouncementBanner.tsx",
+      "rule": "radius",
+      "max": 1,
+      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
+    },
+    {
+      "file": "src/components/features/AnnouncementBanner.tsx",
+      "rule": "raw-button",
+      "max": 1,
+      "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
+    },
+    {
+      "file": "src/components/features/ArchivedBanner.tsx",
+      "rule": "radius",
+      "max": 1,
+      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/components/features/ArchivedBanner.tsx",
@@ -1166,12 +1154,6 @@
     },
     {
       "file": "src/components/features/DetailPriorityPicker.tsx",
-      "rule": "capitals",
-      "max": 1,
-      "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
-    },
-    {
-      "file": "src/components/features/DetailPriorityPicker.tsx",
       "rule": "raw-button",
       "max": 3,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
@@ -1195,10 +1177,10 @@
       "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
-      "file": "src/components/features/FestivalModeToggle.tsx",
-      "rule": "fill",
+      "file": "src/components/features/FestivalDayBanner.tsx",
+      "rule": "radius",
       "max": 1,
-      "reason": "Offender today. Button, CountBadge or bg-bg-chosen replaces the fill, then the entry is deleted."
+      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/components/features/FestivalReadyCard.tsx",
@@ -1213,6 +1195,12 @@
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
+      "file": "src/components/features/GuestPicksBanner.tsx",
+      "rule": "radius",
+      "max": 1,
+      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
+    },
+    {
       "file": "src/components/features/IntroLineup.tsx",
       "rule": "radius",
       "max": 1,
@@ -1247,18 +1235,6 @@
       "rule": "radius",
       "max": 1,
       "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
-      "file": "src/components/features/LiveBadge.tsx",
-      "rule": "capitals",
-      "max": 1,
-      "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
-    },
-    {
-      "file": "src/components/features/LiveBadge.tsx",
-      "rule": "fill",
-      "max": 1,
-      "reason": "Offender today. Button, CountBadge or bg-bg-chosen replaces the fill, then the entry is deleted."
     },
     {
       "file": "src/components/features/LockscreenPanel.tsx",
@@ -1297,6 +1273,18 @@
       "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
     },
     {
+      "file": "src/components/features/OfflineBanner.tsx",
+      "rule": "loop",
+      "max": 1,
+      "reason": "Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted."
+    },
+    {
+      "file": "src/components/features/OfflineBanner.tsx",
+      "rule": "raw-button",
+      "max": 2,
+      "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
+    },
+    {
       "file": "src/components/features/OfflineReadinessCard.tsx",
       "rule": "loop",
       "max": 2,
@@ -1313,6 +1301,12 @@
       "rule": "raw-button",
       "max": 3,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
+    },
+    {
+      "file": "src/components/features/OfflineStatusChip.tsx",
+      "rule": "radius",
+      "max": 2,
+      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/components/features/OfflineStatusChip.tsx",
@@ -1359,7 +1353,7 @@
     {
       "file": "src/components/features/PickConflicts.tsx",
       "rule": "radius",
-      "max": 3,
+      "max": 2,
       "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
@@ -1407,7 +1401,7 @@
     {
       "file": "src/components/features/RatingButtons.tsx",
       "rule": "raw-button",
-      "max": 3,
+      "max": 1,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
@@ -1537,6 +1531,12 @@
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
+      "file": "src/components/features/UpdatePrompt.tsx",
+      "rule": "radius",
+      "max": 1,
+      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
+    },
+    {
       "file": "src/components/festival-mode/CaughtNowCard.tsx",
       "rule": "radius",
       "max": 1,
@@ -1609,12 +1609,6 @@
       "reason": "Offender today. Button, CountBadge or bg-bg-chosen replaces the fill, then the entry is deleted."
     },
     {
-      "file": "src/components/layout/BottomNav.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
       "file": "src/components/layout/FestivalPicker.tsx",
       "rule": "raw-button",
       "max": 1,
@@ -1657,12 +1651,6 @@
       "reason": "Offender today. Button, CountBadge or bg-bg-chosen replaces the fill, then the entry is deleted."
     },
     {
-      "file": "src/components/layout/Header.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
       "file": "src/components/layout/ScheduleResultsRow.tsx",
       "rule": "raw-button",
       "max": 1,
@@ -1670,12 +1658,6 @@
     },
     {
       "file": "src/components/layout/ScheduleViewSwitcher.tsx",
-      "rule": "fill",
-      "max": 2,
-      "reason": "Offender today. Button, CountBadge or bg-bg-chosen replaces the fill, then the entry is deleted."
-    },
-    {
-      "file": "src/components/layout/ScheduleViewSwitcher.tsx",
       "rule": "raw-button",
       "max": 1,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
@@ -1689,26 +1671,20 @@
     {
       "file": "src/components/layout/SubHeader.tsx",
       "rule": "raw-button",
-      "max": 11,
+      "max": 10,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
-      "file": "src/components/layout/UserMenu.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
+      "file": "src/components/layout/Toast.tsx",
+      "rule": "raw-button",
+      "max": 2,
+      "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
       "file": "src/components/layout/UserMenu.tsx",
       "rule": "raw-button",
       "max": 1,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
-    },
-    {
-      "file": "src/components/layout/UserMenuProfileCard.tsx",
-      "rule": "capitals",
-      "max": 5,
-      "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
     },
     {
       "file": "src/components/manage/FestivalLinkQRDialog.tsx",
@@ -1801,28 +1777,10 @@
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
-      "file": "src/components/ui/Badge.tsx",
-      "rule": "capitals",
-      "max": 1,
-      "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
-    },
-    {
       "file": "src/components/ui/Button.tsx",
       "rule": "loop",
       "max": 1,
       "reason": "Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted."
-    },
-    {
-      "file": "src/components/ui/Card.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
-      "file": "src/components/ui/SegmentedTablist.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/components/ui/skeletons/AccountSkeleton.tsx",
@@ -1877,18 +1835,6 @@
       "rule": "radius",
       "max": 1,
       "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
-      "file": "src/components/ui/StageBadge.tsx",
-      "rule": "hex",
-      "max": 1,
-      "reason": "Contrast maths: pure black is where darkening a stage colour ends."
-    },
-    {
-      "file": "src/components/ui/StageBadge.tsx",
-      "rule": "rgb",
-      "max": 1,
-      "reason": "Text shadow alpha on a stage-colour fill."
     },
     {
       "file": "src/components/wrap/PosterPreview.tsx",

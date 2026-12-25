@@ -79,7 +79,7 @@ export const ANNOUNCEMENT_COPY = {
   rowCancel: 'Cancel',
   rowTakeDown: 'Take down banner',
   banner: {
-    kicker: (severity: AnnouncementSeverity) => (severity === 'urgent' ? 'Urgent, from Festie' : 'From Festie'),
+    kicker: (severity: AnnouncementSeverity) => (severity === 'urgent' ? 'Urgent · From Festie' : 'From Festie'),
     open: 'Open',
     dismiss: 'Dismiss announcement',
     readMore: 'Read more',

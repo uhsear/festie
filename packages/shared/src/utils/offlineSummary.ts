@@ -82,12 +82,12 @@ export function offlineStatusLabel(summary: OfflineSummary, nowMs?: number, hasM
     case 'syncing': return DOWNLOADING_LABEL;
     case 'ready': {
       const ago = summary.lastSyncedAt == null ? 'just now' : agoFrom(summary.lastSyncedAt, nowMs);
-      return `Available offline, saved ${ago}`;
+      return `Available offline · saved ${ago}`;
     }
     case 'partial':
       return summary.hasError
         ? 'Offline download incomplete'
-        : `${offer}, ${summary.savedCount} of ${summary.totalCount} saved`;
+        : `${offer} · ${summary.savedCount} of ${summary.totalCount} saved`;
     default: return offer;
   }
 }
@@ -96,7 +96,7 @@ export function offlineStatusLabel(summary: OfflineSummary, nowMs?: number, hasM
 export function offlineCardTitle(summary: OfflineSummary): string {
   if (summary.overall === 'none') return 'Not saved for offline';
   if (summary.overall === 'partial' && !summary.hasError) {
-    return `Offline, ${summary.savedCount} of ${summary.totalCount} saved`;
+    return `Offline · ${summary.savedCount} of ${summary.totalCount} saved`;
   }
   return offlineStatusLabel(summary);
 }

@@ -297,7 +297,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
   const ratingBlock =
     currentProfile && currentFestival && !readOnly && hasSetStarted(set, currentFestival, festivalDays) ? (
       <div className="mx-0 text-center">
-        <SectionLabel as="h2">Rate this set</SectionLabel>
+        <SectionLabel as="h2" className="mt-2">Rate this set</SectionLabel>
         <RatingButtons setId={set.id} festivalId={currentFestival.id} showCaption={false} />
       </div>
     ) : null;
@@ -502,7 +502,8 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
           </div>
         )}
 
-        <div className="empty:hidden">
+        {/* The labels in here bring their own 24, so the gap of the panel goes. */}
+        <div className="-mt-4 empty:hidden">
           <AlsoPlaysSection set={set} />
           <SetContextSection set={set} />
         </div>

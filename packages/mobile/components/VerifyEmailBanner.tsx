@@ -7,9 +7,8 @@ import { useResendVerification, useVerificationSent } from '@festie/shared/hooks
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { shouldShowVerifyEmailBanner } from '@festie/shared/utils';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
-import Button from './Button';
-import Notice from './Notice';
+import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
+import AppPressable from './AppPressable';
 
 interface VerifyEmailBannerProps {
   /** Pad for the status bar. False when a bar above already does. */
@@ -51,60 +50,64 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
 
   // Idle is the short title on one row; the sent and error messages are long and need the room.
   const idle = !error && !sent;
+  const pad = idle ? 0 : t.spacing[2];
 
   return (
-    <View style={[s.page, { paddingTop: (padTop ? insets.top : 0) + t.spacing[2] }]}>
-      <Notice
-        sign={(size, color) => (
-          <Ionicons
-            name={error ? 'alert-circle-outline' : idle ? 'mail-unread-outline' : 'checkmark-circle-outline'}
-            size={size}
-            color={error ? t.colors.text.danger : color}
-          />
-        )}
-        tone={idle ? 'wait' : 'done'}
-        onClose={dismiss}
-        closeLabel={ACCOUNT_COPY.verifyBannerDismiss}
-      >
-        <View style={s.banner}>
-          <View style={[s.message, idle && s.messageIdle]}>
-            <Text
-              style={[idle ? s.textIdle : s.text, s.ink]}
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-              accessibilityLiveRegion="polite"
-              accessibilityLabel={idle ? ACCOUNT_COPY.verifyBannerBody(user.email) : undefined}
-            >
-              {error || (idle ? ACCOUNT_COPY.verifyBannerTitle : ACCOUNT_COPY.verifyBannerSent(user.email))}
-            </Text>
-          </View>
-          <Button
-            label={busy ? ACCOUNT_COPY.verifySending : error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink}
-            variant="utility"
-            size="sm"
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-            onPress={() => void resend()}
-            disabled={busy || cooldown > 0}
-            accessibilityLabel={busy ? ACCOUNT_COPY.verifySending : error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendA11y : ACCOUNT_COPY.verifySendA11y}
-            accessibilityState={{ disabled: busy, busy }}
-            accessibilityValue={cooldown > 0 ? { text: ACCOUNT_COPY.verifyCooldownA11y(cooldown) } : undefined}
-          />
-        </View>
-      </Notice>
+    <View style={[s.banner, { paddingTop: (padTop ? insets.top : 0) + pad, paddingBottom: pad }]}>
+      <View style={[s.message, idle && s.messageIdle]}>
+        <Ionicons
+          name={error ? 'alert-circle-outline' : 'mail-unread-outline'}
+          size={iconSize.md}
+          color={error ? t.colors.text.danger : t.colors.accent.amber}
+        />
+        <Text
+          style={[idle ? s.textIdle : s.text, error ? { color: t.colors.text.danger } : null]}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={idle ? ACCOUNT_COPY.verifyBannerBody(user.email) : undefined}
+        >
+          {error || (idle ? ACCOUNT_COPY.verifyBannerTitle : ACCOUNT_COPY.verifyBannerSent(user.email))}
+        </Text>
+      </View>
+      <View style={s.actions}>
+        <AppPressable
+          style={s.action}
+          onPress={() => void resend()}
+          // Pressable copies `disabled` into the accessibility state, so the cooldown reads as disabled too.
+          disabled={busy || cooldown > 0}
+          accessibilityRole="button"
+          accessibilityLabel={busy ? ACCOUNT_COPY.verifySending : error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendA11y : ACCOUNT_COPY.verifySendA11y}
+          accessibilityState={{ disabled: busy, busy }}
+          accessibilityValue={cooldown > 0 ? { text: ACCOUNT_COPY.verifyCooldownA11y(cooldown) } : undefined}
+        >
+          <Text style={[s.actionText, (busy || cooldown > 0) && { color: t.colors.text.disabled }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {busy ? ACCOUNT_COPY.verifySending : error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink}
+          </Text>
+        </AppPressable>
+        <AppPressable
+          style={s.action}
+          onPress={dismiss}
+          accessibilityRole="button"
+          accessibilityLabel={ACCOUNT_COPY.verifyBannerDismiss}
+        >
+          <Ionicons name="close" size={iconSize.md} color={t.colors.text.primary} />
+        </AppPressable>
+      </View>
     </View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  // The page ground around the card, up behind the status bar.
-  page: {
-    paddingHorizontal: t.spacing[3],
-    backgroundColor: t.colors.bg.primary,
-  },
   banner: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: t.spacing[2],
+    paddingHorizontal: t.spacing[4],
+    minHeight: 48,
+    backgroundColor: t.colors.bg.secondary,
+    borderBottomWidth: 2,
+    borderColor: t.colors.accent.amber,
   },
   // With less than 200 for the message, the buttons drop to a row under it.
   message: {
@@ -114,18 +117,34 @@ const useStyles = makeStyles((t) => ({
     // The basis alone does not wrap the row: the text shrank to a thin column instead.
     minWidth: 200,
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
   },
-  // The short title shares the row with the button and wraps beside it at large text.
+  // The short title shares the row with the buttons and wraps beside them at large text.
   messageIdle: { flexBasis: 0, minWidth: 0 },
+  actions: {
+    flexDirection: 'row',
+    marginLeft: 'auto',
+    gap: t.spacing[2],
+  },
   text: {
     flex: 1,
     ...typeStyle('label', 400),
+    color: t.colors.text.secondary,
   },
   textIdle: {
     flex: 1,
-    ...typeStyle('label', 600),
+    ...typeStyle('label'),
+    color: t.colors.text.secondary,
   },
-  ink: {
-    color: t.colors.text.primary,
+  action: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionText: {
+    ...typeStyle('label', 600),
+    color: t.colors.accent.aqua,
   },
 }));

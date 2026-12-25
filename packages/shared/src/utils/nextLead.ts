@@ -4,7 +4,7 @@
  * never loads it.
  */
 import { DAY_COPY } from '../constants/dayCopy';
-import { fmtStartsIn, fmtTimeLeft, type DayOfSet, type NowNextSelection } from './dayOf';
+import { fmtStartsIn, fmtTimeLeft, type DayOfSet, type NowNextSelection } from './nowNext';
 import { PRIORITY_RANK } from './priorityOrder';
 
 const SOON_MIN = 30;

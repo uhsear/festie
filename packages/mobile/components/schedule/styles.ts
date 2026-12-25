@@ -21,22 +21,17 @@ export const useStyles = makeStyles((t) => ({
   // gap[1] (4px) instead of gap[2] (8px) recovers ~12px so both "Timeline" and
   // "Cards" labels fit without clipping on ~360dp phones (toggle targets are 44px
   // so they still comfortably meet WCAG 2.5.5 without the extra gap).
-  // The row aligns to the bottom; the buttons' 4px bottom margin then centres their 44px on the 52px track.
   // No vertical padding: the header above and the day row below bring the gaps.
   viewSwitcher: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     gap: t.spacing[1],
     paddingHorizontal: t.spacing[4],
   },
-  // Before set times are out the row holds a search button and the filter icon, with no track to
-  // line up with. It is as high as searchBar, so opening search moves nothing below it.
+  // Before set times are out the row holds a search button and the filter icon, with no track.
+  // It is as high as searchBar, so opening search moves nothing below it.
   viewSwitcherUntimed: {
-    alignItems: 'center',
     gap: t.spacing[2],
-  },
-  toggleButtonLevel: {
-    marginBottom: 0,
   },
   // minWidth:0 prevents the flex child from overflowing its flex allocation when
   // the SegmentedControl's natural content width exceeds the available space.
@@ -106,7 +101,6 @@ export const useStyles = makeStyles((t) => ({
     // WCAG 2.5.5 / 2.5.8 minimum 44px touch target.
     minWidth: 44,
     minHeight: 44,
-    marginBottom: t.spacing[1],
     borderRadius: t.radii.default,
   },
   toggleButtonActive: {
@@ -267,11 +261,6 @@ export const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
-  },
-  stageDotSmall: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
   },
   stageHeader: {
     flexDirection: 'row',

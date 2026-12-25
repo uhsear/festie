@@ -2340,7 +2340,7 @@ describe('routes/share.js', () => {
       });
       const res = await request(app).get('/s/p1');
       assert.equal(res.status, 200);
-      assert.ok(res.text.includes('No picks saved yet'));
+      assert.ok(res.text.includes('No picks yet'));
     });
 
     test('uses profile.name as fallback when user not found', async () => {

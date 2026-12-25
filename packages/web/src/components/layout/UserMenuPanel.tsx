@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useKeyboardTrap } from '../../hooks/useKeyboardTrap';
 import { cn } from '../../lib/utils';
-import { surfaceMenu } from '../ui/surfaceSheet';
+import { surfaceMenu } from '../ui/surfaceMenu';
 
 interface UserMenuPanelProps {
   /** False while the panel plays its exit: it is inert and lets taps through. */
@@ -37,7 +37,7 @@ export default function UserMenuPanel({ open, ariaLabel, onClose, children }: Us
       <div
         className={cn(
           surfaceMenu,
-          'user-menu-panel menu-pop z-[var(--z-modal)] p-5 outline-none max-sm:origin-bottom max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]',
+          'user-menu-panel menu-pop z-[var(--z-modal)] p-5 outline-none origin-bottom pb-[max(1.25rem,env(safe-area-inset-bottom))]',
           'sm:top-[calc(env(safe-area-inset-top)+68px)] sm:right-[max(1rem,env(safe-area-inset-right))] sm:origin-top-right lg:top-20 lg:right-6',
         )}
         ref={panelRef}

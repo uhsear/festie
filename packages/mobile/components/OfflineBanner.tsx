@@ -267,11 +267,11 @@ export default function OfflineBanner({ onActiveChange, onFilledChange }: Offlin
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
-          {showOffline ? (
-            <View style={styles.waitDot} />
-          ) : (
-            <Ionicons name="sync" size={t.iconSize.compact} color={t.colors.accent.amber} />
-          )}
+          <Ionicons
+            name={showOffline ? 'cloud-offline' : 'sync'}
+            size={t.iconSize.compact}
+            color={t.colors.accent.amber}
+          />
           <Text style={styles.statusText}>
             {barText}
           </Text>
@@ -396,24 +396,15 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[2],
     paddingHorizontal: t.spacing[4],
+    paddingBottom: t.spacing[2],
     backgroundColor: t.colors.bg.secondary,
     borderBottomWidth: 1,
-    borderBottomColor: t.colors.border.edge,
-  },
-  // Hollow: the changes wait.
-  waitDot: {
-    width: 8,
-    height: 8,
-    borderRadius: t.radii.pill,
-    borderWidth: 2,
-    borderColor: t.colors.accent.amber,
+    borderBottomColor: t.colors.border.default,
   },
   statusText: {
-    ...typeStyle('label', 400),
+    ...typeStyle('caption', 600),
     color: t.colors.text.secondary,
     flex: 1,
-    // One line makes a row of 36 under the status bar; more lines make it grow.
-    paddingVertical: 7,
   },
   bannerFailed: {
     backgroundColor: t.colors.delivery.failed,
@@ -431,7 +422,6 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     color: t.colors.bg.primary,
     flex: 1,
-    paddingVertical: t.spacing[1],
   },
   reviewCue: {
     ...typeStyle('caption', 700),
@@ -456,10 +446,10 @@ const useStyles = makeStyles((t) => ({
   sheetHeader: {
     paddingBottom: t.spacing[2],
     borderBottomWidth: 1,
-    borderBottomColor: t.colors.border.edge,
+    borderBottomColor: t.colors.border.default,
   },
   sheetTitle: {
-    ...typeStyle('display-sm'),
+    ...typeStyle('label'),
     color: t.colors.text.primary,
     flex: 1,
   },
@@ -473,7 +463,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     paddingVertical: t.spacing[3],
     borderBottomWidth: 1,
-    borderBottomColor: t.colors.border.edge,
+    borderBottomColor: t.colors.border.light,
   },
   failedRowStacked: {
     flexDirection: 'column',
@@ -497,23 +487,23 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
   },
   failedMeta: {
-    ...typeStyle('label', 400),
+    ...typeStyle('caption'),
     color: t.colors.text.secondary,
   },
   failedError: {
     color: t.colors.text.danger,
   },
   retryBtn: {
-    paddingHorizontal: t.spacing[4],
+    paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
     minHeight: 44,
     justifyContent: 'center',
-    borderRadius: t.radii.pill,
-    backgroundColor: t.colors.overlay[5],
+    borderRadius: t.radii.default,
+    backgroundColor: t.colors.aquaAlpha[15],
   },
   retryText: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.primary,
+    ...typeStyle('caption', 700),
+    color: t.colors.accent.aqua,
   },
   dismissBtn: {
     paddingHorizontal: t.spacing[3],
@@ -522,7 +512,7 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
   dismissText: {
-    ...typeStyle('label', 600),
+    ...typeStyle('caption'),
     color: t.colors.text.secondary,
   },
   sheetFooter: {
@@ -532,6 +522,6 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     paddingTop: t.spacing[3],
     borderTopWidth: 1,
-    borderTopColor: t.colors.border.edge,
+    borderTopColor: t.colors.border.default,
   },
 }));

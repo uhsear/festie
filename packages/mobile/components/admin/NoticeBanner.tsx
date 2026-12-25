@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
-import { Text } from 'react-native';
+import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AppPressable from '../AppPressable';
-import Notice, { closeSign } from '../Notice';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -31,35 +30,27 @@ export default function NoticeBanner({ notice, onDismiss }: NoticeBannerProps) {
   }, [notice, error, onDismiss]);
 
   return (
-    <Notice
-      style={styles.banner}
-      tone={error ? 'failed' : 'done'}
-      sign={(size, color) => (
-        <Ionicons name={error ? 'alert-circle-outline' : 'checkmark-circle-outline'} size={size} color={color} />
-      )}
-      action={
-        onDismiss ? (
-          <AppPressable
-            style={styles.close}
-            onPress={onDismiss}
-            activeOpacity={0.7}
-            borderless
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss notice"
-          >
-            {closeSign(t.iconSize.md, t.colors.text.secondary)}
-          </AppPressable>
-        ) : null
-      }
-    >
+    <View style={[styles.banner, error ? styles.bannerError : styles.bannerOk]}>
       <Text
-        style={styles.text}
+        style={[styles.text, error && styles.textError]}
         accessibilityLiveRegion="polite"
         accessibilityRole={error ? 'alert' : undefined}
       >
         {notice.text}
       </Text>
-    </Notice>
+      {onDismiss ? (
+        <AppPressable
+          style={styles.close}
+          onPress={onDismiss}
+          activeOpacity={0.7}
+          borderless
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss notice"
+        >
+          <Ionicons name="close" size={t.iconSize.md} color={t.colors.text.secondary} />
+        </AppPressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -68,9 +59,22 @@ const useStyles = makeStyles((t) => ({
     width: '100%',
     maxWidth: 600,
     alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
     marginTop: t.spacing[2],
     marginBottom: t.spacing[2],
+    paddingLeft: t.spacing[4],
+    paddingRight: t.spacing[2],
+    paddingVertical: t.spacing[1],
+    minHeight: 44,
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    backgroundColor: t.colors.bg.secondary,
   },
-  text: { ...typeStyle('label', 600), color: t.colors.text.primary },
+  bannerOk: { borderColor: t.colors.accent.aqua },
+  bannerError: { borderColor: t.colors.accent.coral },
+  text: { ...typeStyle('body'), color: t.colors.text.primary, flex: 1, paddingVertical: t.spacing[2] },
+  textError: { color: t.colors.text.danger },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 }));

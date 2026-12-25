@@ -1,23 +1,22 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { AlertCircle, ArrowUp } from 'lucide-react';
+import { AlertCircle, ChevronRight } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores';
-import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { useActiveSos, useLiveLocationCrewSync } from '@festie/shared/hooks';
-import { sosHeadline, sosPillText, sosSeenLabel, sosStageName, sosWhen } from '@festie/shared/utils';
+import { sosHeadline, sosSeenLabel, sosWhen } from '@festie/shared/utils';
 import { ACTIVE_SOS_COPY } from '@festie/shared/constants';
 import { duration } from '@festie/shared/tokens';
 import { cn } from '../../lib/utils';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 /**
- * App-wide SOS banner: a card in filled coral (the AA-safe strong fill) under the
+ * App-wide SOS banner: filled coral (the AA-safe strong fill) under the
  * header on every screen while any crew member's SOS is active. It cannot be
- * dismissed; it clears when the SOS does. The whole card is one button to the crew Meet tab
+ * dismissed; it clears when the SOS does. One tap opens the crew Meet tab
  * in Map view, aimed at the newest raiser; your own SOS opens its card. Its slot is 48px tall from the first
  * render, so shrinking to the pill never moves the content below it mid-tap.
  * A new raiser flashes it twice (never under reduced motion). After that it
- * shrinks to a pill with the name and the minutes at the right edge, so the picker and filters under it
+ * shrinks to an icon-only pill at the right edge, so the picker and filters under it
  * stay tappable for as long as the SOS lasts.
  */
 const FULL_WIDTH_MS = duration.slow * 2 + 2_000;
@@ -26,7 +25,6 @@ export default function SosBanner() {
   useLiveLocationCrewSync();
   const entries = useActiveSos();
   const selfId = useAuthStore((s) => s.user?.id);
-  const stages = useFestivalDataStore((s) => s.stages);
   const navigate = useNavigate();
   // Re-render each minute so "SOS 4m ago" stays true.
   const [, tick] = useReducer((n: number) => n + 1, 0);
@@ -57,52 +55,40 @@ export default function SosBanner() {
     return () => clearTimeout(id);
   }, [arrivalKey]);
 
-  if (!newest) return null;
+  if (!active) return null;
   const headline = sosHeadline(entries, selfId);
-  const stage = sosStageName(entries, stages, selfId);
-  const when = sosWhen(entries) + (stage ? `, by ${stage}` : '');
-  const own = newest.userId === selfId;
-  const seen = own ? sosSeenLabel(newest) : null;
+  const when = sosWhen(entries);
+  const own = entries[0]!.userId === selfId;
+  const seen = own ? sosSeenLabel(entries[0]!) : null;
 
   return (
-    // The slot reserves the height of the pill from the first render, so compaction changes no layout. The card of the
-    // first seconds lies over the page.
-    <div className="relative mt-2 h-12 shrink-0 z-[var(--z-sticky)]" data-testid="sos-banner">
+    // The slot reserves its height from the first render, so compaction changes no layout.
+    <div className="relative h-12 shrink-0 z-[var(--z-sticky)]" data-testid="sos-banner">
       {/* Announced once: the text holds no clock, so it changes only when the
           set of SOS raisers changes. */}
       <div role="alert" className="sr-only">
         {headline}
       </div>
-      <div className={cn('absolute top-0', compact ? 'right-2 mr-2 max-w-[calc(100%-2rem)]' : 'inset-x-0 pl-[max(1rem,env(safe-area-inset-left))] pr-4')}>
+      <div className={cn('absolute top-0 shadow-lg', compact ? 'right-2 top-1 rounded-full' : 'inset-x-0')}>
         <button
           type="button"
-          onClick={() => navigate({ to: '/crew', search: { sos: newest.userId } })}
-          aria-label={`${headline}, ${when}${seen ? `. ${seen}` : ''}. ${own ? ACTIVE_SOS_COPY.ownHint : newest.position ? 'Guide me. Open the map to find them' : 'Open crew to find them'}`}
+          onClick={() => navigate({ to: '/crew', search: { sos: entries[0]!.userId } })}
+          aria-label={`${headline}, ${when}${seen ? `, ${seen}` : ''}. ${own ? ACTIVE_SOS_COPY.ownHint : entries[0]!.position ? 'Open the map to find them' : 'Open crew to find them'}`}
           className={cn(
-            'relative overflow-hidden bg-accent-coral-strong text-left text-sm',
-            compact
-              ? 'flex min-h-11 max-w-full items-center gap-2 rounded-full px-4 font-semibold'
-              : 'mx-auto flex w-full max-w-[640px] flex-col gap-2.5 rounded-xl p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4',
+            'relative flex items-center gap-3 w-full pl-[max(1rem,env(safe-area-inset-left))] pr-4 py-2 text-left bg-accent-coral-strong',
+            compact ? 'min-h-11 min-w-11 justify-center rounded-full overflow-hidden px-0 py-0' : 'min-h-12',
             'text-text-on-accent hover:bg-[var(--color-accent-coral-strong-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-text-on-accent',
           )}
         >
-          {compact ? (
-            <>
-              <AlertCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 truncate tabular-nums">{sosPillText(entries, selfId)}</span>
-            </>
-          ) : (
-            <>
-              <span className="min-w-0 [overflow-wrap:anywhere]">
-                <span className="type-display-sm block">{headline}</span>
-                <span className="block tabular-nums">{seen ? `${when}. ${seen}` : when}</span>
-              </span>
-              <span className="flex min-h-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-text-on-accent px-6 text-base font-bold text-black">
-                {!own && newest.position && <ArrowUp className="h-5 w-5" aria-hidden="true" />}
-                <span>{own ? ACTIVE_SOS_COPY.ownAction : newest.position ? 'Guide me' : 'Open Crew'}</span>
-              </span>
-            </>
-          )}
+          <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <span className={cn('min-w-0 flex-1 flex flex-wrap items-baseline gap-x-2', compact && 'sr-only')}>
+            <span className="type-label font-bold">{headline}</span>
+            <span className="type-caption tabular-nums opacity-90">{seen ? `${when} · ${seen}` : when}</span>
+          </span>
+          <span className={cn('flex items-center gap-0.5 type-label font-semibold shrink-0', compact && 'hidden')}>
+            {own ? ACTIVE_SOS_COPY.ownAction : 'Find'}
+            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+          </span>
           <span
             ref={flashRef}
             aria-hidden="true"

@@ -9,20 +9,20 @@ import GuestLegalFooter from './GuestLegalFooter';
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.bg.card,
+    backgroundColor: t.colors.bg.secondary,
     borderWidth: 1,
-    borderColor: t.colors.border.edge,
+    borderColor: t.colors.border.default,
     borderRadius: t.radii.default,
     padding: t.spacing[4],
     marginBottom: t.spacing[4],
     gap: t.spacing[2],
   },
   title: {
-    ...typeStyle('display-sm'),
+    ...typeStyle('heading'),
     color: t.colors.text.primary,
   },
   body: {
-    ...typeStyle('label', 400),
+    ...typeStyle('label'),
     color: t.colors.text.secondary,
   },
   actions: {
