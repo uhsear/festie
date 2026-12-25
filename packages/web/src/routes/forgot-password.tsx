@@ -90,7 +90,7 @@ function ForgotPasswordPageInner() {
           {AUTH_COPY.backToSignIn}
         </Link>
         <Button
-          variant="secondary"
+          variant="quiet"
           size="lg"
           onClick={() => {
             retryEmail.current = true;

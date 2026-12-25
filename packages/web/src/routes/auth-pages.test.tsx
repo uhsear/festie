@@ -39,6 +39,7 @@ import ForgotPasswordPage from './forgot-password';
 import ResetPasswordPage from './reset-password';
 
 const fill = buttonClasses().split(' ').find((name) => /^bg-/.test(name))!;
+const quiet = buttonClasses({ variant: 'quiet' }).split(' ').find((name) => /^bg-/.test(name))!;
 /** The filled buttons; the switch between sign in and create account is a choice, not a button. */
 const filled = () =>
   [...document.querySelectorAll('button, a')].filter((el) => el.classList.contains(fill) && !el.closest('nav')).map((el) => el.textContent);
@@ -81,6 +82,7 @@ describe('pages before the app', () => {
     await waitFor(() => expect(group.querySelector('.empty-state-illustration svg')).not.toBeNull());
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(filled()).toEqual(['Back to sign in']);
+    expect(screen.getByRole('button', { name: 'Use a different email' })).toHaveClass(quiet);
     expect(screen.queryByTestId('auth-lineup-panel')).toBeNull();
   });
 
@@ -89,5 +91,6 @@ describe('pages before the app', () => {
     expect(screen.getByRole('group', { name: /^This link doesn't work\./ })).toHaveFocus();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(filled()).toEqual(['Send a new link']);
+    expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveClass(quiet);
   });
 });

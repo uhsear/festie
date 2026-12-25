@@ -49,6 +49,9 @@ const FALLBACK_ERROR = AUTH_COPY.signInFailed;
 const PROVIDER_DIVIDER_PX = 21;
 const PROVIDER_ROW_PX = 56;
 const ALL_PROVIDERS = 3;
+// Google draws its own button and allows at most 400 px, so Apple and Discord stop there too.
+const GOOGLE_MAX_PX = 400;
+const ONE_WIDTH = 'mx-auto w-full max-w-[400px]';
 
 // The Google GSI script is about 107 KB of the sign-in page's third-party bytes and adds a layout shift, so a
 // sign-in page loads it on the first sign of use, or after this idle delay if the visitor only reads.
@@ -265,7 +268,7 @@ function GoogleButton({
           text: 'continue_with',
           shape: 'pill',
           theme: dark ? 'filled_black' : 'outline',
-          width: Math.min(360, el.clientWidth || 360),
+          width: Math.min(GOOGLE_MAX_PX, el.clientWidth || 360),
         });
       } catch (err) {
         if (cancelled) return;
@@ -286,7 +289,7 @@ function GoogleButton({
       aria-label={label}
       hidden={failed}
       style={{ colorScheme: dark ? 'dark' : 'light' }}
-      className="flex min-h-11 justify-center bg-transparent"
+      className={`${ONE_WIDTH} flex min-h-11 justify-center bg-transparent`}
     />
   );
 }
@@ -350,7 +353,7 @@ function AppleButton({
       disabled={busy}
       aria-busy={busy}
       className={
-        'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border px-4 text-[length:var(--font-size-16)] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua disabled:opacity-60 ' +
+        `${ONE_WIDTH} inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-[length:var(--font-size-16)] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua disabled:opacity-60 ` +
         (dark ? 'border-white bg-black text-white' : 'border-black bg-white text-black')
       }
     >
@@ -380,7 +383,7 @@ function DiscordButton({ label, onClick, onError }: { label: string; onClick: ()
       disabled={busy}
       aria-busy={busy}
       // eslint-disable-next-line no-restricted-syntax -- Discord brand colour, not a Festie CTA
-      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#5865F2] px-4 text-[length:var(--font-size-16)] font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua disabled:opacity-60"
+      className={ONE_WIDTH + ' inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#5865F2] px-4 text-[length:var(--font-size-16)] font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua disabled:opacity-60'}
     >
       <DiscordLogo />
       {busy ? COPY.auth.signingIn : label}

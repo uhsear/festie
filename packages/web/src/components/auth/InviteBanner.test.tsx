@@ -103,6 +103,17 @@ describe('InviteBanner', () => {
     expect(screen.queryByText(/expired/)).not.toBeInTheDocument();
   });
 
+  it('gives a dead invite the failed colour, and one that it cannot check the waiting colour', async () => {
+    sessionStorage.setItem('fk.pendingJoinCrew', 'OLD123');
+    mockGet.mockRejectedValueOnce({ status: 410 });
+    const dead = render(<InviteBanner />);
+    expect((await screen.findByRole('alert')).querySelector('svg')).toHaveClass('text-text-danger');
+    dead.unmount();
+    mockGet.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    render(<InviteBanner />);
+    expect((await screen.findByRole('alert')).querySelector('svg')).toHaveClass('text-accent-amber');
+  });
+
   it('lets a guest look at the lineup first, keeping the staged code', async () => {
     sessionStorage.setItem('fk.pendingJoinCrew', 'ABC123');
     mockGet.mockResolvedValue(preview({ crewName: 'Bass Gang', ownerName: 'DJ Dana', memberCount: 4 }));

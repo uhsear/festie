@@ -63,7 +63,7 @@ function ResetPasswordPageInner() {
         <Link to="/forgot-password" className={buttonClasses({ size: 'lg' })}>
           {AUTH_COPY.sendNewLink}
         </Link>
-        <Link to="/login" className={buttonClasses({ variant: 'secondary', size: 'lg' })}>
+        <Link to="/login" className={buttonClasses({ variant: 'quiet', size: 'lg' })}>
           {AUTH_COPY.backToSignIn}
         </Link>
       </AuthDone>

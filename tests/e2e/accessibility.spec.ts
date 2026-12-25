@@ -102,6 +102,92 @@ test.describe('accessibility (axe) — key routes', () => {
   }
 });
 
+/** Three companies, a stand-in for the button that Google draws itself, and an invite of a crew with long names. */
+async function mockSignInParts(page: Page) {
+  const json = (data: object) => ({ json: { data, error: null } });
+  await page.route('**/auth/providers', (r) =>
+    r.fulfill(json({ google: { webClientId: 'x' }, apple: { servicesId: 'x', redirectUri: 'https://example.com' }, discord: { clientId: 'x' } })),
+  );
+  await page.route('**/auth/oauth/nonce', (r) => r.fulfill(json({ nonce: 'nonce-1234567890abcdef' })));
+  await page.route('**/crews/join-preview/**', (r) =>
+    r.fulfill(
+      json({
+        crewName: 'The Extraordinarily Long Supercalifragilistic Night Owls Of Orlando',
+        ownerName: 'averyveryverylongusername12345',
+        memberCount: 4,
+        maxMembers: 10,
+        spotsLeft: 6,
+        festivalId: 'fest-1',
+        festivalName: 'The Neon Garden Pavilion Festival of Lights and Sound',
+        startDate: '2026-06-05',
+        endDate: '2026-06-07',
+        expiresAt: null,
+      }),
+    ),
+  );
+  await page.route('https://appleid.cdn-apple.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+  await page.route('https://accounts.google.com/gsi/client', (r) =>
+    r.fulfill({
+      contentType: 'text/javascript',
+      body: `window.google = { accounts: { id: { initialize() {}, renderButton(el, { width }) {
+        const button = document.createElement('div');
+        button.textContent = 'Continue with Google';
+        button.dataset.testid = 'google-stand-in';
+        button.style.cssText = 'box-sizing:border-box;height:40px;border:1px solid;border-radius:20px;display:grid;place-items:center;width:' + width + 'px';
+        el.replaceChildren(button);
+      } } } };`,
+    }),
+  );
+}
+
+test.describe('accessibility (text size) — pages before the app', () => {
+  // The server allows Google's script only when Google sign-in is set up, and here it is not.
+  test.use({ bypassCSP: true });
+
+  test.beforeEach(async ({ page }) => {
+    await mockSignInParts(page);
+  });
+
+  for (const route of ['/login', '/register', '/login?joinCrew=ABC123', '/forgot-password', '/reset-password', `/reset-password?token=${'a'.repeat(64)}`]) {
+    test(`at 320 px and 140 % text nothing is cut on ${route.split('?token')[0]}${route.includes('token') ? ' with a token' : ''}`, async ({ app, page }) => {
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.goto(`${app.baseUrl}${route}`);
+      await waitForShell(page);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '140%'));
+      if (route.includes('joinCrew')) await expect(page.getByText(/^The Extraordinarily Long/)).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+      const cut = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('.auth-screen :is(a, button, h1, h2, p, label, li)')]
+            .filter((el) => {
+              const box = el.getBoundingClientRect();
+              if (box.width <= 1 || el.closest('.sr-only')) return false;
+              return box.left < -1 || box.right > innerWidth + 1 || (getComputedStyle(el).display !== 'inline' && el.scrollWidth > el.clientWidth + 1);
+            })
+            .map((el) => el.textContent),
+        );
+      await expect.poll(cut).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  for (const [width, button] of [[390, 358], [1280, 400]] as const) {
+    test(`the three company buttons are equally wide at ${width} px`, async ({ app, page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${app.baseUrl}/login`);
+      await waitForShell(page);
+      await page.mouse.move(5, 5);
+      const google = page.getByTestId('google-stand-in');
+      await expect(google).toBeVisible();
+      const boxes = await Promise.all(
+        [google, page.getByRole('button', { name: 'Continue with Apple' }), page.getByRole('button', { name: 'Continue with Discord' })].map((b) => b.boundingBox()),
+      );
+      expect(boxes.map((b) => Math.round(b!.width))).toEqual([button, button, button]);
+      expect(new Set(boxes.map((b) => Math.round(b!.x))).size).toBe(1);
+    });
+  }
+});
+
 // Signed-in surfaces. The user owns a crew so the crew tabs render their real content, not the empty state.
 const SIGNED_IN_ROUTES = [
   '/crew?tab=find',
