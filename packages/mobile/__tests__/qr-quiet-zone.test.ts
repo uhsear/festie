@@ -7,7 +7,6 @@ vi.mock('react-native', () => ({ StyleSheet: { create: (s: object) => s }, Text:
 vi.mock('react-native-svg', () => ({ default: () => null, Path: () => null }));
 vi.mock('react-native-qrcode-svg', () => ({ default: () => null }));
 vi.mock('../hooks/useTokens', () => ({ posterFont: () => ({}) }));
-vi.mock('../components/wrap/PosterLockup', () => ({ default: () => null }));
 // A 29 module code, and a record of each time one is built.
 vi.mock('react-native-qrcode-svg/src/genMatrix', () => ({
   default: (value: string) => {
