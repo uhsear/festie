@@ -2,7 +2,8 @@
  * The app shell loads its overlays (invite sheet, first-visit walkthrough, artist sheet) only when
  * something asks for them. Each check proves the overlay still appears for the person who needs it.
  */
-import { test, expect, registerViaApi, createCrewViaApi, signIn, DEFAULT_PASSWORD } from './fixtures.js';
+import type { Browser, BrowserContext, BrowserContextOptions } from '@playwright/test';
+import { test, expect, registerViaApi, createCrewViaApi, signIn, DEFAULT_PASSWORD, FIXTURE_NOW } from './fixtures.js';
 
 test.describe('lazy shell overlays', () => {
   test('a first visit shows the welcome walkthrough, and a returning visit loads none of it', async ({
@@ -154,3 +155,125 @@ test.describe('lazy shell overlays', () => {
     await expect(name).toBeFocused();
   });
 });
+
+// Not the set sheet: it loads by itself once the page is idle.
+const LATE_SHELL_PARTS = /\/(SignOutDialog|IOSInstallHost|IOSInstallDrawer|PushRefresh)-/;
+const IPHONE_SAFARI =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+/** A signed-in visit whose service worker has saved the app. Only what /cards loads has been opened. */
+async function openSavedApp(
+  browser: Browser,
+  app: { baseUrl: string },
+  options: BrowserContextOptions = {},
+  prepare?: (context: BrowserContext) => Promise<void>,
+) {
+  const context = await browser.newContext({ ...options, serviceWorkers: 'allow' });
+  await context.clock.setSystemTime(FIXTURE_NOW);
+  await context.addInitScript(() => localStorage.setItem('festie_onboarding_completed', 'true'));
+  await prepare?.(context);
+  await registerViaApi(context, app, `lzlate_${Date.now()}`);
+  const page = await context.newPage();
+  const requested: string[] = [];
+  page.on('request', (r) => requested.push(new URL(r.url()).pathname));
+  await page.goto(`${app.baseUrl}/cards`);
+  await expect(page.getByTestId('profile-badge')).toBeVisible();
+  await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller));
+  return { context, page, requested };
+}
+
+for (const signal of ['with signal', 'with no signal'] as const) {
+  test.describe(`late shell parts, ${signal}`, () => {
+    const cut = (context: BrowserContext) => context.setOffline(signal === 'with no signal');
+
+    test('the set sheet opens on a set and Escape gives focus back', async ({ app, browser }) => {
+      const { context, page } = await openSavedApp(browser, app);
+      try {
+        await cut(context);
+        await page.reload();
+        const opener = page.getByRole('button', { name: /^Open Alpha/ }).first();
+        await opener.click();
+        const sheet = page.getByRole('dialog', { name: 'Alpha' });
+        await expect(sheet).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(sheet).toHaveCount(0);
+        await expect(opener).toBeFocused();
+      } finally {
+        await context.close();
+      }
+    });
+
+    test('the sign-out question loads with the menu, and its yes signs out', async ({ app, browser }) => {
+      const { context, page, requested } = await openSavedApp(browser, app);
+      try {
+        await page.waitForLoadState('networkidle');
+        expect(requested.filter((p) => LATE_SHELL_PARTS.test(p))).toEqual([]);
+        await cut(context);
+        const badge = page.getByTestId('profile-badge');
+        await badge.click();
+        await page.getByRole('button', { name: 'Sign out' }).click();
+        const question = page.getByRole('dialog', { name: 'Sign out' });
+        await expect(question).toBeVisible();
+        await question.getByRole('button', { name: 'Cancel' }).click();
+        await expect(question).toHaveCount(0);
+
+        await badge.click();
+        await page.getByRole('button', { name: 'Sign out' }).click();
+        await question.getByRole('button', { name: 'Sign out' }).click();
+        await expect(page).toHaveURL(/\/login/);
+        await expect(page.getByTestId('profile-badge')).toHaveCount(0);
+      } finally {
+        await context.close();
+      }
+    });
+
+    test('an iPhone gets the install steps on its second visit, and can close them', async ({ app, browser }) => {
+      const { context, page, requested } = await openSavedApp(
+        browser,
+        app,
+        { userAgent: IPHONE_SAFARI, hasTouch: true, viewport: { width: 390, height: 844 } },
+        (ctx) =>
+          ctx.addInitScript(() => {
+            localStorage.setItem('fp:install:ios-sessions', '1');
+            // Every iPhone has this; the desktop engines have it only in some touch set-ups.
+            if (!('ontouchend' in document)) Object.assign(document, { ontouchend: null });
+          }),
+      );
+      try {
+        await expect.poll(() => requested.some((p) => /\/IOSInstallHost-/.test(p))).toBe(true);
+        expect(requested.filter((p) => /\/IOSInstallDrawer-/.test(p))).toEqual([]);
+        await cut(context);
+        await page.locator('#main-content').dispatchEvent('pointerdown');
+        // The sheet waits for ten seconds on the page.
+        const sheet = page.getByRole('dialog', { name: 'Add Festie to Home Screen' });
+        await expect(sheet).toBeVisible({ timeout: 25_000 });
+        await sheet.getByRole('button', { name: 'Maybe later' }).click();
+        await expect(sheet).toHaveCount(0);
+        expect(await page.evaluate(() => localStorage.getItem('fp:install:ios-dismissed-at'))).not.toBeNull();
+      } finally {
+        await context.close();
+      }
+    });
+
+    test('a browser that allows alerts refreshes them', async ({ app, browser }) => {
+      const { context, page, requested } = await openSavedApp(browser, app);
+      try {
+        expect(requested.filter((p) => LATE_SHELL_PARTS.test(p) || p.endsWith('/vapid-key'))).toEqual([]);
+        // Playwright can grant alerts in Chromium only, so the answer is set by hand in every engine.
+        await context.addInitScript(() => {
+          class AllowedNotification {
+            static permission = 'granted';
+          }
+          Object.defineProperty(window, 'Notification', { value: AllowedNotification, configurable: true });
+          if (!('PushManager' in window)) Object.assign(window, { PushManager: class {} });
+        });
+        await cut(context);
+        await page.reload();
+        await expect.poll(() => requested.some((p) => /\/PushRefresh-/.test(p))).toBe(true);
+        await expect.poll(() => requested.some((p) => p.endsWith('/vapid-key'))).toBe(true);
+      } finally {
+        await context.close();
+      }
+    });
+  });
+}
