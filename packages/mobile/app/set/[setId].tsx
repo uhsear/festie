@@ -116,7 +116,8 @@ import SetReportSheet from '../../components/SetReportSheet';
 import Avatar from '../../components/Avatar';
 import AppPressable from '../../components/AppPressable';
 import { undoNotifier } from '../../lib/undoNotifier';
-import { compassHref, stageMapHref } from '../../lib/dayOfRoutes';
+import GuideToSet from '../../components/guide/GuideToSet';
+import { stageMapHref } from '../../lib/dayOfRoutes';
 import { PICK_FONT_SCALE, useStyles } from '../../components/set-detail/styles';
 import NoteStatus from '../../components/set-detail/NoteStatus';
 import CloseButton from '../../components/set-detail/CloseButton';
@@ -938,6 +939,7 @@ export default function SetDetailScreen() {
         <Animated.View style={styles.belowPick} layout={reduceMotion ? undefined : LinearTransition.duration(motionDuration.med)}>
         {!ended ? ratingBlock : null}
 
+        {readOnly ? null : <GuideToSet set={set} />}
         {coord ? (
           <View style={styles.stageActions}>
             <Button
@@ -948,16 +950,6 @@ export default function SetDetailScreen() {
               maxFontSizeMultiplier={MAX_FONT_SCALE}
               onPress={() => router.navigate(stageMapHref(set.stageId))}
             />
-            {readOnly ? null : (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="compass-outline"
-                label={MAP_COPY.pointMeThere}
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
-                onPress={() => router.push(compassHref(stageName, coord))}
-              />
-            )}
           </View>
         ) : null}
 

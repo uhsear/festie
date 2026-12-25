@@ -578,13 +578,13 @@ const useStyles = makeStyles((t) => ({
     gap: LABEL_GAP,
     paddingHorizontal: LABEL_PAD,
     paddingVertical: LABEL_PAD,
-    borderRadius: 11,
+    borderRadius: t.radii.default,
     backgroundColor: t.colors.bg.primary,
   },
   bar: {
     width: BAR_WIDTH,
     alignSelf: 'stretch',
-    borderRadius: 2,
+    borderRadius: t.radii.pill,
   },
   name: {
     ...typeStyle('caption', 600),

@@ -5,9 +5,9 @@ import { read } from './read-source';
 
 
 describe('T49 mobile set sheet and Now & Next', () => {
-  it('the set sheet links to the stage on the map and the compass', () => {
+  it('the set sheet links to the stage on the map and to Guide me', () => {
     const src = read('app/set/[setId].tsx');
-    for (const needle of ['stageCoord(', 'stageMapHref(', 'compassHref(', 'showStageOnMap']) {
+    for (const needle of ['stageCoord(', 'stageMapHref(', '{readOnly ? null : <GuideToSet set={set} />}', 'showStageOnMap']) {
       expect(src).toContain(needle);
     }
   });

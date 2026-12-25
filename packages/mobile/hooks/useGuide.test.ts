@@ -1,0 +1,485 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GuideStart } from '../lib/guideRoute';
+import { deviceUnits, useGuide, type UseGuideInput } from './useGuide';
+
+/** There is no renderer in this node harness, so a small one runs the hooks in the order of React. */
+const react = vi.hoisted(() => {
+  type Fn = (...args: unknown[]) => unknown;
+  interface Cell { v: unknown; deps?: unknown[]; cleanup?: unknown }
+  interface Root { cells: Cell[]; i: number; dirty: boolean; effects: (() => void)[]; dead: boolean; renders: number; flush: () => void }
+  let root: Root;
+  let ids = 0;
+  const cell = (first: () => unknown): Cell => (root.cells[root.i++] ??= { v: first() });
+  const changed = (a?: unknown[], b?: unknown[]) => !a || !b || a.some((x, i) => !Object.is(x, b[i]));
+  const useRef = (v: unknown) => cell(() => ({ current: v })).v as { current: unknown };
+  const useState = (first: unknown) => {
+    const c = cell(() => (typeof first === 'function' ? (first as Fn)() : first));
+    const own = root;
+    const set = useRef(null);
+    set.current ??= (v: unknown) => {
+      const next = typeof v === 'function' ? (v as Fn)(c.v) : v;
+      if (Object.is(next, c.v) || own.dead) return;
+      c.v = next;
+      own.dirty = true;
+      queueMicrotask(own.flush);
+    };
+    return [c.v, set.current];
+  };
+  const memo = (make: Fn, deps: unknown[]) => {
+    const c = cell(() => undefined);
+    if (changed(c.deps, deps)) Object.assign(c, { v: make(), deps });
+    return c.v;
+  };
+  const effect = (run: Fn, deps?: unknown[]) => {
+    const c = cell(() => undefined);
+    if (!changed(c.deps, deps)) return;
+    root.effects.push(() => {
+      (c.cleanup as Fn | undefined)?.();
+      Object.assign(c, { deps, cleanup: run() });
+    });
+  };
+  const useEffectEvent = (fn: Fn) => {
+    const latest = useRef(fn);
+    latest.current = fn;
+    return (...args: unknown[]) => (latest.current as Fn)(...args);
+  };
+  const useSyncExternalStore = (subscribe: (tell: () => void) => Fn, get: () => unknown) => {
+    const [, again] = useState(0) as [number, Fn];
+    effect(() => subscribe(() => again((n: unknown) => (n as number) + 1)), []);
+    return get();
+  };
+  const api = {
+    useRef, useState, useEffectEvent, useSyncExternalStore, useMemo: memo, useEffect: effect,
+    useCallback: (fn: Fn, deps: unknown[]) => memo(() => fn, deps),
+    useId: () => cell(() => `:r${++ids}:`).v,
+  };
+  const mount = <P, R>(hook: (p: P) => R, first: P) => {
+    let props = first;
+    let result!: R;
+    const own: Root = { cells: [], i: 0, dirty: true, effects: [], dead: false, renders: 0, flush: () => {} };
+    let busy = false;
+    own.flush = () => {
+      if (busy || own.dead) return;
+      busy = true;
+      for (let n = 0; own.dirty; n++) {
+        if (n > 50) throw new Error('The hook renders for ever');
+        Object.assign(own, { dirty: false, i: 0, effects: [] });
+        root = own;
+        result = hook(props);
+        own.renders += 1;
+        for (const run of own.effects) run();
+      }
+      busy = false;
+    };
+    const render = () => {
+      own.dirty = true;
+      own.flush();
+    };
+    render();
+    return {
+      get now() { return result; },
+      get renders() { return own.renders; },
+      update: (next: Partial<P>) => {
+        props = { ...props, ...next };
+        render();
+      },
+      unmount: () => {
+        own.dead = true;
+        for (const c of own.cells) (c.cleanup as Fn | undefined)?.();
+      },
+    };
+  };
+  return { api, mount };
+});
+
+const h = vi.hoisted(() => {
+  const state = {
+    os: 'ios',
+    appState: 'active',
+    permission: 'granted',
+    opened: [] as string[],
+    openFails: false,
+    said: [] as string[],
+    felt: [] as string[],
+    toasts: [] as string[],
+    settings: 0,
+    network: 0,
+    faced: [] as number[],
+    retries: 0,
+    nudge: { send: vi.fn(), status: 'idle', message: null as string | null },
+    sos: [] as unknown[],
+    readOnly: false,
+    enabled: [] as boolean[],
+    sensors: {} as Record<string, unknown>,
+    heading: { value: null as { deg: number; errDeg: number } | null },
+    /** The reactions of the UI thread. The test runs them, as a new value would. */
+    reactions: [] as (() => void)[],
+    stores: {} as Record<'auth' | 'crew' | 'festival' | 'live' | 'moderation', Record<string, unknown>>,
+  };
+  return state;
+});
+
+vi.mock('react', () => react.api);
+vi.mock('react-native', () => ({
+  AccessibilityInfo: { announceForAccessibility: (line: string) => h.said.push(line) },
+  AppState: { get currentState() { return h.appState; } },
+  Linking: {
+    openURL: (url: string) => {
+      h.opened.push(url);
+      return h.openFails ? Promise.reject(new Error('no app')) : Promise.resolve();
+    },
+    openSettings: async () => { h.settings += 1; },
+  },
+  Platform: { get OS() { return h.os; } },
+}));
+vi.mock('expo-location', () => ({
+  getForegroundPermissionsAsync: async () => ({ status: h.permission }),
+  enableNetworkProviderAsync: async () => { h.network += 1; },
+}));
+vi.mock('react-native-worklets', () => ({ scheduleOnRN: (fn: (...a: unknown[]) => void, ...args: unknown[]) => fn(...args) }));
+vi.mock('react-native-reanimated', () => ({
+  Easing: { bezier: () => undefined },
+  ReduceMotion: { Never: 'never' },
+  withTiming: (to: number) => to,
+  useSharedValue: (first: unknown) => {
+    const made = { value: first, get: () => made.value, set: (v: unknown) => { made.value = v; } };
+    return react.api.useRef(made).current;
+  },
+  useDerivedValue: (get: () => unknown) => ({ get value() { return get(); } }),
+  useAnimatedReaction: (prepare: () => unknown, react_: (now: unknown) => void) => { h.reactions = [() => react_(prepare())]; },
+}));
+vi.mock('@festie/shared/hooks', () => ({ useActiveSos: () => h.sos, useFestivalReadOnly: () => h.readOnly, useNudge: () => h.nudge }));
+vi.mock('@festie/shared/stores', () => {
+  const store = (name: keyof typeof h.stores) => (select: (s: Record<string, unknown>) => unknown) => select(h.stores[name]);
+  return {
+    useAuthStore: store('auth'), useCrewStore: store('crew'), useFestivalDataStore: store('festival'), useLiveLocationStore: store('live'), useModerationStore: store('moderation'),
+    useUIStore: { getState: () => ({ showToast: (line: string) => h.toasts.push(line) }) },
+  };
+});
+vi.mock('./useHaptics', () => ({ haptic: (kind: string) => h.felt.push(kind) }));
+vi.mock('./useGuideSensors', () => ({
+  positionAt: (fix: { coord: object }) => fix.coord,
+  useGuideSensors: ({ enabled }: { enabled: boolean }) => {
+    h.enabled.push(enabled);
+    return { ...h.sensors, heading: h.heading, retry: () => { h.retries += 1; }, faceIt: (deg: number) => h.faced.push(deg) };
+  },
+}));
+// panelText() is real. What the panel draws is not needed here.
+vi.mock('react-native-safe-area-context', () => ({}));
+vi.mock('@expo/vector-icons', () => ({}));
+vi.mock('./useAnnounce', () => ({}));
+vi.mock('./useReduceMotion', () => ({}));
+vi.mock('./useTokens', () => ({ makeStyles: () => () => ({}) }));
+vi.mock('../components/AppPressable', () => ({ default: () => null }));
+vi.mock('../components/Button', () => ({ default: () => null }));
+vi.mock('../components/DisplayWords', () => ({ default: () => null }));
+vi.mock('../components/SosControl', () => ({ default: () => null }));
+
+const T0 = Date.UTC(2027, 2, 6, 20);
+const north = (m: number) => ({ latitude: 35 + m / 111_195, longitude: -86 });
+const FACING = { usable: true, source: 'compass', hasCompass: true, level: 3, errDeg: 5 };
+const iso = (ms: number) => new Date(ms).toISOString();
+
+/** You stand so many metres north of the start, with a new fix. */
+function stand(m: number) {
+  h.sensors = { ...h.sensors, location: 'ok', fix: { coord: north(m), accuracyM: 5, t: Date.now(), speed: 1, course: 0 } };
+}
+function face(deg: number) {
+  h.heading.value = { deg, errDeg: 5 };
+  h.reactions[0]!();
+}
+const peer = (m = 200) => ({ userId: 'ben', username: 'ben', lat: north(m).latitude, lng: -86, accuracy: 5, capturedAt: iso(Date.now()), serverAt: iso(Date.now()) });
+
+const mounted: { unmount: () => void }[] = [];
+const onClose = vi.fn();
+function open(start: GuideStart, over: Partial<UseGuideInput> = {}) {
+  const guide = react.mount(useGuide, { start, focused: true, onClose, ...over });
+  mounted.push(guide);
+  return guide;
+}
+type Mounted = ReturnType<typeof open>;
+/** Walks on with a new fix each second. */
+async function walk(guide: Mounted, spots: number[]) {
+  for (const m of spots) {
+    stand(m);
+    guide.update({});
+    await vi.advanceTimersByTimeAsync(1_000);
+  }
+}
+const title = (guide: Mounted) => guide.now.walk?.view.state;
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: T0 });
+  onClose.mockClear();
+  Object.assign(h, {
+    os: 'ios', appState: 'active', permission: 'granted', opened: [], openFails: false, said: [], felt: [], toasts: [], settings: 0, network: 0, faced: [], retries: 0,
+    sos: [], readOnly: false, enabled: [], nudge: { send: vi.fn(), status: 'idle', message: null }, heading: { value: null }, reactions: [],
+    sensors: { facing: FACING, location: 'finding', fix: null, lowPower: false },
+    stores: {
+      auth: { user: { id: 'me' } },
+      crew: {
+        activeCrew: { id: 'c1' }, crewMembers: [{ userId: 'ben', name: 'Ben' }],
+        meetingPoints: [{ id: 'm1', crew_id: 'c1', label: 'The big cactus', latitude: north(320).latitude, longitude: -86 }],
+      },
+      festival: {
+        currentFestival: { id: 'f1', name: 'Fest', mapConfig: null }, sets: [], days: [],
+        stages: [{ id: 'mesa', name: 'Mesa', color: '#ff0000', ...north(100) }, { id: 'dune', name: 'Dune', ...north(900) }],
+      },
+      live: { peers: {}, lostContact: {} },
+      moderation: { blockedUserIds: [] },
+    },
+  });
+});
+afterEach(() => {
+  while (mounted.length) mounted.pop()!.unmount();
+  vi.useRealTimers();
+});
+
+describe('the way on the screen', () => {
+  it('looks for you first, then leads you', async () => {
+    const guide = open({ key: 'stage:mesa' });
+    expect(guide.now.place?.name).toBe('Mesa');
+    expect(title(guide)).toBe('finding');
+    face(0);
+    await walk(guide, [0]);
+    expect(guide.now.walk).toMatchObject({ view: { state: 'go' }, trust: 'sure', onCourse: true });
+    expect(guide.now.aims.distanceM.value).toBeCloseTo(100, 0);
+    expect(guide.now.colors['stage:mesa']).toBe('#ff0000');
+  });
+
+  it('draws nothing new while nothing changed', async () => {
+    const guide = open({ key: 'stage:mesa' });
+    face(0);
+    await walk(guide, [0]);
+    const before = guide.renders;
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(guide.renders).toBe(before);
+  });
+
+  it('shows a new direction at once', async () => {
+    const guide = open({ key: 'stage:mesa' });
+    face(0);
+    await walk(guide, [0]);
+    face(120);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(guide.now.walk?.onCourse).toBe(false);
+  });
+
+  it('turns the bearing the short way when the place changes sides of north', async () => {
+    const guide = open({ name: 'Tent', coord: { latitude: 35.002, longitude: -86.0002 } });
+    await walk(guide, [0]);
+    const before = guide.now.aims.bearing.value;
+    h.sensors = { ...h.sensors, fix: { coord: { latitude: 35, longitude: -86.0004 }, accuracyM: 5, t: Date.now(), speed: 1, course: 0 } };
+    guide.update({});
+    await vi.advanceTimersByTimeAsync(100);
+    expect(Math.abs(guide.now.aims.bearing.value - before)).toBeLessThan(30);
+  });
+
+  it('takes no step in the background', async () => {
+    const guide = open({ key: 'stage:mesa' });
+    face(0);
+    h.appState = 'background';
+    await walk(guide, [0, 50, 95]);
+    expect(title(guide)).toBe('finding');
+    expect(h.felt).toEqual([]);
+    h.appState = 'active';
+    await vi.advanceTimersByTimeAsync(100);
+    expect(title(guide)).not.toBe('finding');
+  });
+
+  it('stops its clock when it closes', () => {
+    open({ key: 'stage:mesa' });
+    mounted.pop()!.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('the hand and the voice', () => {
+  const ALL_THE_WAY = [...Array.from({ length: 12 }, (_, i) => 40 + i * 5), ...Array<number>(12).fill(100)];
+
+  it('feels the way, and the flag gives its pulse when it lands', async () => {
+    const guide = open({ key: 'stage:mesa' });
+    face(0);
+    await walk(guide, ALL_THE_WAY);
+    expect(guide.now.beats).toBeGreaterThan(2);
+    expect(guide.now.walk?.arrived?.walkedIn).toBe(true);
+    expect(h.felt).not.toContain('success');
+    guide.now.onLand();
+    expect(h.felt).toContain('success');
+  });
+
+  it('is still under the open list, and the voice too', async () => {
+    const guide = open({ key: 'stage:mesa' });
+    face(0);
+    await walk(guide, [0]);
+    guide.now.act('change');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(guide.now.sheetOpen).toBe(true);
+    Object.assign(h, { felt: [], said: [] });
+    await walk(guide, ALL_THE_WAY);
+    expect(h.felt).toEqual([]);
+    expect(h.said).toEqual([]);
+  });
+
+  it('leaves the first words to the panel, then says a new state', async () => {
+    const guide = open({ key: 'stage:mesa' });
+    face(0);
+    expect(h.said).toEqual([]);
+    await walk(guide, [0, 1, 2, 3]);
+    expect(h.said.join(' ')).toMatch(/Straight ahead/);
+    expect(h.said.length).toBeLessThan(3);
+  });
+});
+
+describe('another place', () => {
+  it('says the new place, starts a new guide and can go back', async () => {
+    const guide = open({ key: 'stage:mesa' });
+    await walk(guide, [0]);
+    guide.now.act('change');
+    guide.now.pick('mp:m1');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(h.said).toContain('Guiding you to The big cactus');
+    expect(guide.now).toMatchObject({ place: { key: 'mp:m1' }, lastKey: 'stage:mesa', sheetOpen: false });
+  });
+
+  it('opens the list for an unknown place, and the place when it loads', async () => {
+    const guide = open({ key: 'stage:late' });
+    expect(guide.now).toMatchObject({ place: null, sheetOpen: true });
+    h.stores.festival = { ...h.stores.festival, stages: [{ id: 'late', name: 'Late', ...north(300) }] };
+    guide.update({});
+    await vi.advanceTimersByTimeAsync(100);
+    expect(guide.now).toMatchObject({ place: { name: 'Late' }, sheetOpen: false });
+  });
+
+  it('closes the guide when the list closes without a place', () => {
+    open(null).now.closeSheet();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for no location before there is a place', async () => {
+    h.permission = 'undetermined';
+    open(null);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(h.enabled).not.toContain(true);
+  });
+
+  it('measures the list for someone who allowed the location before', async () => {
+    const guide = open(null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.enabled.at(-1)).toBe(true);
+    await walk(guide, [0]);
+    expect(guide.now.self).toMatchObject({ coord: north(0), accuracyM: 5 });
+  });
+});
+
+describe('a target that changes on the way', () => {
+  it('says that a friend stopped, and leads again when they are back', async () => {
+    h.stores.live = { peers: { ben: peer() }, lostContact: {} };
+    const guide = open({ key: 'peer:ben' });
+    await walk(guide, [0]);
+    expect(title(guide)).toBe('go');
+    expect(guide.now.nudge).toEqual({ status: 'idle', message: null });
+    h.stores.live = { peers: {}, lostContact: {} };
+    guide.update({});
+    await vi.advanceTimersByTimeAsync(100);
+    expect(guide.now.walk?.view).toMatchObject({ state: 'gone', name: 'Ben', onlyPosition: false });
+    h.stores.live = { peers: { ben: peer() }, lostContact: {} };
+    guide.update({});
+    await vi.advanceTimersByTimeAsync(100);
+    expect(title(guide)).toBe('go');
+  });
+
+  it('closes when the crew, the festival or the account changes, but not when they load', async () => {
+    h.stores.crew = { ...h.stores.crew, activeCrew: null };
+    const guide = open({ key: 'stage:mesa' });
+    h.stores.crew = { ...h.stores.crew, activeCrew: { id: 'c1' } };
+    guide.update({});
+    expect(onClose).not.toHaveBeenCalled();
+    h.stores.crew = { ...h.stores.crew, activeCrew: { id: 'c2' } };
+    guide.update({});
+    h.stores.auth = { user: null };
+    guide.update({});
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('two guides', () => {
+  it('gives the sensors to the newest, and back to the other one', async () => {
+    const first = open({ key: 'stage:mesa' });
+    expect(h.enabled.at(-1)).toBe(true);
+    const second = open({ key: 'stage:dune' });
+    h.enabled = [];
+    first.update({});
+    expect(h.enabled).toEqual([false]);
+    second.update({ focused: false });
+    h.enabled = [];
+    first.update({});
+    expect(h.enabled).toEqual([true]);
+  });
+});
+
+describe('the buttons', () => {
+  const ready = async () => {
+    const guide = open({ key: 'stage:mesa' });
+    await walk(guide, [0]);
+    return guide;
+  };
+
+  it('opens the maps app, and says when that fails', async () => {
+    const guide = await ready();
+    h.openFails = true;
+    guide.now.act('directions');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.opened[0]).toMatch(/^https:\/\/maps\.google\.com\/\?q=35\.0/);
+    expect(h.toasts).toEqual(["Couldn't open directions. Try again."]);
+  });
+
+  it('calls 911, and says how when the phone cannot', async () => {
+    const guide = await ready();
+    h.openFails = true;
+    guide.now.act('call-911');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.opened).toEqual(['tel:911']);
+    expect(h.toasts[0]).toMatch(/Dial 911/);
+  });
+
+  it('mends the location: settings on an iPhone, the switch and a new try on Android', async () => {
+    const guide = await ready();
+    guide.now.act('settings');
+    guide.now.act('turn-on-location');
+    expect([h.settings, h.network]).toEqual([2, 0]);
+    h.os = 'android';
+    guide.now.act('turn-on-location');
+    await vi.advanceTimersByTimeAsync(0);
+    expect([h.settings, h.network, h.retries]).toEqual([2, 1, 1]);
+    guide.now.act('retry');
+    expect(h.retries).toBe(2);
+  });
+
+  it('gives the compass the bearing of the place that you face', async () => {
+    const guide = await ready();
+    guide.now.act('face-it');
+    expect(Math.abs(h.faced[0]! % 360)).toBeLessThan(0.1);
+  });
+
+  it('nudges a friend, and pulses when it was sent', async () => {
+    h.stores.live = { peers: { ben: peer() }, lostContact: {} };
+    const guide = open({ key: 'peer:ben' });
+    guide.now.act('nudge');
+    expect(h.nudge.send).toHaveBeenCalledTimes(1);
+    h.nudge = { ...h.nudge, status: 'sent' };
+    guide.update({});
+    expect(h.felt).toContain('success');
+  });
+
+  it('ends one time', async () => {
+    const guide = await ready();
+    guide.now.act('end');
+    guide.now.act('end');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+it.each([['en-US', 'imperial'], ['de-DE', 'metric'], ['sr-Latn-RS', 'metric'], ['en', 'metric']])('measures for %s in %s units', (locale, units) => {
+  expect(deviceUnits(locale)).toBe(units);
+});

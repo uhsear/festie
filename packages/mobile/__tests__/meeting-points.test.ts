@@ -33,12 +33,12 @@ describe('T26 mobile meeting points', () => {
 });
 
 describe('meeting point sign', () => {
-  it.each(['components/OfflineMap.tsx', 'app/compass.tsx', 'components/SmsHandoff.tsx'])('%s draws no pin for a meeting point', (file) => {
+  it.each(['components/OfflineMap.tsx', 'app/compass.tsx', 'components/guide/WhereToSheet.tsx', 'components/guide/GuidePictures.tsx', 'components/SmsHandoff.tsx'])('%s draws no pin for a meeting point', (file) => {
     expect(read(file)).not.toMatch(/['"]location(-outline)?['"]/);
   });
-  it('draws the meeting flag in the map rows, the empty state, the add button and the compass chip', () => {
+  it('draws the meeting flag in the map rows, the empty state, the add button and the "Where to?" list', () => {
     expect(read('components/OfflineMap.tsx').match(/<FestieIcon\s+name="meet"/g)).toHaveLength(4);
-    expect(read('app/compass.tsx')).toContain('<FestieIcon name="meet"');
+    expect(read('components/guide/WhereToSheet.tsx')).toContain('<FestieIcon name="meet"');
   });
   it('draws added and changed events solid, and removed events as a muted line', () => {
     const feed = read('components/CrewActivity.tsx');

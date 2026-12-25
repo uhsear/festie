@@ -3,8 +3,9 @@ import { View, Text, ScrollView, BackHandler, RefreshControl } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, Stack } from 'expo-router';
 import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
-import { refreshDayOf, useCrewDayOf, useCrewPickLine, useFestival, useWrapUpBalance } from '@festie/shared/hooks';
+import { refreshDayOf, useCrewDayOf, useCrewPickLine, useFestival, useFestivalReadOnly, useWrapUpBalance } from '@festie/shared/hooks';
 import { COPY } from '@festie/shared/constants';
+import { GUIDE_BUTTON } from '@festie/shared/constants/guideCopy';
 import type { FestivalSet } from '@festie/shared/types';
 import {
   festivalLoadState,
@@ -32,6 +33,9 @@ import WeatherStrip from '../components/WeatherStrip';
 import CaughtNowCard from '../components/CaughtNowCard';
 import { DaylightToggle, LowPowerIndicator } from '../components/LowPowerControls';
 import { CrewNow, CrewPrompt, CrewWrapUp, MeetNow, NowHero, UpNext } from '../components/NowSurface';
+import Button from '../components/Button';
+import GuideToSet from '../components/guide/GuideToSet';
+import { GUIDE_PATH } from '../lib/guideRoute';
 import { CREW_MEET_HREF, CREW_MEMBERS_HREF, SCHEDULE_HREF, meetHref } from '../lib/dayOfRoutes';
 
 /** Placeholder for the hero, Up Next and crew cards while the festival loads; the label is the progressbar's name. */
@@ -108,6 +112,8 @@ export default function FestivalModeScreen() {
       ? walkToStage(fix.coord, stageCoord(stages, next.set.stageId), next.start, nowMs)
       : null;
   const { crew, whereabouts, meet, crewStatus, retryCrews } = useCrewDayOf(nowMs, days, timeZone);
+  const meetTo = meetHref(meet, meetingPoints);
+  const readOnly = useFestivalReadOnly();
   const after = selection.phase === 'after';
   // A festival with no dates, or dates but no set times yet, has no schedule to download.
   const hasScheduleToSave = selection.phase !== 'none' && (selection.phase !== 'before' || selection.startsAtTimed);
@@ -230,6 +236,7 @@ export default function FestivalModeScreen() {
           />
 
           {liveNow ? upNext : null}
+          {next && selection.phase === 'during' && !readOnly ? <GuideToSet set={next.set} named /> : null}
 
           {showsFestivalWeather(selection, nowMs) ? <WeatherStrip festivalId={currentFestival.id} nowMs={nowMs} /> : null}
 
@@ -270,8 +277,17 @@ export default function FestivalModeScreen() {
                 meet={meet}
                 nowMs={nowMs}
                 timeZone={timeZone}
-                onOpen={() => router.push(meetHref(meet, meetingPoints))}
+                onOpen={() => router.push(meetTo)}
               />
+              {meet && typeof meetTo !== 'string' && meetTo.pathname === GUIDE_PATH ? (
+                <Button
+                  variant="secondary"
+                  icon="arrow-up"
+                  label={GUIDE_BUTTON.guide}
+                  accessibilityLabel={`${GUIDE_BUTTON.guide} to ${meet.label}`}
+                  onPress={() => router.push(meetTo)}
+                />
+              ) : null}
             </>
           ) : after ? null : crewStatus === 'loading' ? (
             <CrewPrompt title="Finding your crew" body="Checking which crews you are in." live="polite" />

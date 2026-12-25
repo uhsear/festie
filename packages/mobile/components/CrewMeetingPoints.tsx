@@ -27,9 +27,11 @@ import {
 } from '@festie/shared/utils';
 import { fetchPastMeetingPoints } from '@festie/shared/services';
 import type { CrewMeetingPoint, Festival, FestivalDay } from '@festie/shared/types';
+import { GUIDE_BUTTON } from '@festie/shared/constants/guideCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
+import { guideHref } from '../lib/guideRoute';
 import { useHaptics } from '../hooks/useHaptics';
 import { useUndoableRemove } from '../hooks/useUndoableRemove';
 import { useNow } from '../hooks/useNow';
@@ -585,11 +587,11 @@ export default function CrewMeetingPoints({
         <View style={[styles.rowActions, stackActions && styles.rowActionsStacked]}>
           {!isPast && hasCoords(point) ? (
             <AppPressable
-              onPress={() => router.push({ pathname: '/compass', params: { mpId: point.id } })}
+              onPress={() => router.push(guideHref(`mp:${point.id}`))}
               style={styles.iconButton}
               activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityLabel={`Point the compass to ${point.label}`}
+              accessibilityLabel={`${GUIDE_BUTTON.guide} to ${point.label}`}
             >
               <Ionicons name="compass-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
             </AppPressable>

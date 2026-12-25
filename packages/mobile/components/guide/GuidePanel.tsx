@@ -336,7 +336,7 @@ export default function GuidePanel({
             ))}
           </AppPressable>
           {answer ? (
-            <View accessibilityLiveRegion="polite" accessibilityRole={nudge?.status === 'error' ? 'alert' : undefined}>
+            <View accessible accessibilityLiveRegion="polite" accessibilityRole={nudge?.status === 'error' ? 'alert' : undefined}>
               <Note text={answer} icon={nudge?.status === 'error' ? 'warning-outline' : 'checkmark'} />
             </View>
           ) : null}
@@ -415,7 +415,7 @@ function MessageWords({ title, body }: { title: string; body: string | null }) {
   );
 }
 
-function Note({ text, icon }: { text: string; icon: PanelNote['icon'] | 'checkmark' }) {
+export function Note({ text, icon }: { text: string; icon: PanelNote['icon'] | 'checkmark' }) {
   const t = useTokens();
   const styles = useStyles();
   const { fontScale } = useWindowDimensions();
@@ -527,7 +527,7 @@ const useStyles = makeStyles((t) => ({
     lineHeight: undefined,
   },
   name: {
-    ...typeStyle('title'),
+    ...typeStyle('body', 600),
     color: t.colors.text.primary,
     marginTop: t.spacing[1],
     // An Arabic name would go to the other edge, away from its distance.
