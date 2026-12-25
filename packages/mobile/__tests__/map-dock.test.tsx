@@ -113,7 +113,7 @@ vi.mock('../hooks/useAnnounce', () => ({ useAnnounce: () => {} }));
 vi.mock('../hooks/useHaptics', () => ({ useHaptics: () => ({ tap: m.tap, success: () => {} }) }));
 vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => true }));
 vi.mock('../contexts/TopBannerContext', () => ({ useHeaderTopInset: () => 54 }));
-vi.mock('../components/Avatar', () => ({ default: () => null }));
+vi.mock('../components/Avatar', () => ({ default: (props: object) => (m.views.push({ tag: 'Avatar', ...props }), null) }));
 vi.mock('../components/EndFade', () => ({ default: () => null, useScrollMore: () => ({ more: false, scrollProps: {} }) }));
 vi.mock('../components/FestieIcon', () => ({ default: () => null }));
 vi.mock('../components/InboxBell', () => ({ default: () => 'bell' }));
@@ -298,6 +298,14 @@ describe('a card', () => {
     m.nudge = { status: 'sent', message: 'Sent' };
     draw(model({ kind: 'friend', id: 'u1' }));
     expect(nudge().disabled).toBe(true);
+  });
+
+  it('draws a person 40 wide in a row, live, old or calling for help', () => {
+    const discs = () => (m.views as Props[]).map((v) => flat(v.style)).filter((v) => v.borderRadius === 999 && v.width === v.height && Number(v.width) > 30);
+    draw(model({ kind: 'crew' }));
+    expect(m.views.filter((v) => v.tag === 'Avatar').map((v) => v.size)).toEqual(['md']);
+    draw(model({ kind: 'crew' }, { peers: [friend('u2', 'Finn Moss', 70_000)], sos: [call] }));
+    expect(discs().map((v) => v.width)).toEqual([40, 40]);
   });
 
   it('stops a share from "Your crew"', () => {
