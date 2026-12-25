@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useLiveLocationPublisher, type GeoFix, type GeoWatcher } from './useLiveLocationPublisher';
+import { LIVE_LOCATION } from '../constants/config';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import type { Socket } from '../services/socket';
 
@@ -345,6 +346,25 @@ describe('useLiveLocationPublisher', () => {
       acceptShare(s.emit);
       expect(updates(s.emit)).toHaveLength(2);
       expect(updates(s.emit)[1]).toMatchObject({ lat: 40, lng: -74 });
+    });
+
+    it('after a reconnect waits for a new fix when the stored one is older than STALE_MS', () => {
+      const s = start();
+      acceptShare(s.emit);
+      s.w.push({ lat: 40, lng: -74 });
+      s.fire('disconnect');
+      vi.setSystemTime(LIVE_LOCATION.STALE_MS);
+      reconnect(s);
+      acceptShare(s.emit);
+      expect(updates(s.emit)).toHaveLength(2);
+
+      s.fire('disconnect');
+      vi.setSystemTime(LIVE_LOCATION.STALE_MS + 1);
+      reconnect(s);
+      acceptShare(s.emit);
+      expect(updates(s.emit)).toHaveLength(2);
+      s.w.push({ lat: 41, lng: -75 });
+      expect(updates(s.emit).at(-1)).toMatchObject({ lat: 41, lng: -75 });
     });
 
     it('emits no update while disconnected, because socket.io would send it before the new share', () => {

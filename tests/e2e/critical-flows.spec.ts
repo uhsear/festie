@@ -115,7 +115,7 @@ test.describe('critical flows', () => {
     const panel = page.getByRole('tabpanel');
     // The one persistent control: Enter opens the confirm dialog, no press-and-hold needed.
     await page.getByRole('button', { name: 'Send SOS', exact: true }).press('Enter');
-    await page.getByRole('dialog').getByRole('button', { name: 'Send SOS', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Send SOS to / }).click();
 
     await expect(panel.getByText('You sent an SOS')).toBeVisible();
 
@@ -144,7 +144,7 @@ test.describe('critical flows', () => {
 
       await page.goto(`${app.baseUrl}/crew?tab=find`);
       await page.getByRole('button', { name: 'Send SOS', exact: true }).press('Enter');
-      await page.getByRole('dialog').getByRole('button', { name: 'Send SOS', exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /^Send SOS to / }).click();
       await expect(page.getByRole('tabpanel').getByText('You sent an SOS')).toBeVisible();
 
       const alert = watcherPage.getByTestId('sos-banner').filter({ hasText: `${raiser} sent an SOS` });
