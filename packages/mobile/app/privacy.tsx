@@ -3,7 +3,6 @@ import {
   View,
   Text,
   ScrollView,
-  StyleSheet,
   Linking,
   Alert,
   AccessibilityInfo,
@@ -635,6 +634,8 @@ interface PolicyRowProps {
   sign?: SignName;
   name: string;
   second?: string;
+  /** The row leaves the app: the outside sign stands at its end. */
+  web?: boolean;
   /** A line above, for every row but the first of a group. */
   line?: boolean;
   onPress?: () => void;
@@ -644,7 +645,7 @@ interface PolicyRowProps {
 }
 
 /** A row of the page: a link, a jump to a section, or a plain fact without `onPress`. */
-function PolicyRow({ sign, name, second, line, onPress, ...spoken }: PolicyRowProps) {
+function PolicyRow({ sign, name, second, web, line, onPress, ...spoken }: PolicyRowProps) {
   const t = useTokens();
   const styles = useStyles();
   const style = [styles.row, line && styles.rowLine];
@@ -655,6 +656,7 @@ function PolicyRow({ sign, name, second, line, onPress, ...spoken }: PolicyRowPr
         <Text style={styles.rowName}>{name}</Text>
         {second ? <Text style={styles.rowSecond}>{second}</Text> : null}
       </View>
+      {web ? <Sign name="external-link" size={t.iconSize.md} color={t.colors.text.secondary} /> : null}
     </>
   );
   if (!onPress) {
@@ -687,7 +689,8 @@ function ContactRows() {
       />
       <PolicyRow
         line
-        sign="external-link"
+        sign="globe"
+        web
         name={SERVICE_URL}
         second="Service"
         onPress={openService}
@@ -743,7 +746,7 @@ export default function PrivacyScreen() {
           This policy takes effect {EFFECTIVE_DATE}. Until then the previous policy applies.
         </Text>
         <PolicyRow
-          sign="external-link"
+          web
           name="Read the previous policy"
           onPress={() => void openPage(PREVIOUS_POLICY_PATH)}
           accessibilityRole="link"
@@ -826,7 +829,7 @@ export default function PrivacyScreen() {
             {section.title === 'Other documents' ? (
               <View>
                 <PolicyRow
-                  sign="external-link"
+                  web
                   name="Terms of Service"
                   onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
                   accessibilityRole="link"
@@ -835,7 +838,7 @@ export default function PrivacyScreen() {
                 />
                 <PolicyRow
                   line
-                  sign="external-link"
+                  web
                   name="Delete your account"
                   onPress={() => void openPage(DELETE_ACCOUNT_PATH)}
                   accessibilityRole="link"
@@ -848,7 +851,7 @@ export default function PrivacyScreen() {
             {/* Web links the account page named in the App stores text. */}
             {section.title === 'App stores' ? (
               <PolicyRow
-                sign="external-link"
+                web
                 name="festie.us/account"
                 onPress={() => void openPage(ACCOUNT_PATH)}
                 accessibilityRole="link"
@@ -940,8 +943,8 @@ const useStyles = makeStyles((t) => ({
     minHeight: 56,
   },
   rowLine: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: t.colors.border.edge,
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.default,
   },
   rowText: {
     flex: 1,
@@ -951,7 +954,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
   },
   rowSecond: {
-    ...typeStyle('label', 400),
+    ...typeStyle('label', 400, { brandFace: true }),
     color: t.colors.text.secondary,
   },
   back: {

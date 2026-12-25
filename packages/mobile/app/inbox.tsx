@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { SectionList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SectionList, Text, useWindowDimensions, View } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,6 +25,7 @@ import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import FestieIcon from '../components/FestieIcon';
 import LoadErrorState from '../components/LoadErrorState';
+import { SignDisc } from '../components/Row';
 import ArtistName from '../components/ArtistName';
 import SectionLabel from '../components/SectionLabel';
 import Sign from '../components/Sign';
@@ -45,15 +46,17 @@ function InboxLead({ item, urgent, unread }: { item: InboxItem; urgent: boolean;
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {person ? (
         <Avatar name={crewMemberName(person)} image={memberAvatarUrl(person)} size="md" decorative />
+      ) : sign ? (
+        <SignDisc>
+          {sign.name === 'flag' ? (
+            <FestieIcon name="meet" size={t.iconSize.md} color={ink} />
+          ) : (
+            <Sign name={sign.name} size={t.iconSize.md} color={ink} />
+          )}
+        </SignDisc>
       ) : (
         // News of a kind this version does not know: drawn unsure.
-        <View style={[styles.disc, !sign && styles.discUnsure]}>
-          {sign?.name === 'flag' ? (
-            <FestieIcon name="meet" size={t.iconSize.md} color={ink} />
-          ) : sign ? (
-            <Sign name={sign.name} size={t.iconSize.md} color={ink} />
-          ) : null}
-        </View>
+        <View style={styles.discUnsure} />
       )}
       {unread ? <View style={styles.dot} /> : null}
     </View>
@@ -140,7 +143,7 @@ export default function InboxScreen() {
         <View style={styles.rowEnd}>
           {ageBelow ? null : ageText}
           {tappable ? (
-            <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} style={styles.chevron} />
+            <Ionicons name="chevron-forward" size={t.iconSize.md} color={t.colors.text.secondary} style={styles.chevron} />
           ) : null}
         </View>
       </>
@@ -234,31 +237,23 @@ export default function InboxScreen() {
 
 const useStyles = makeStyles((t) => {
   const title = typeStyle('body', 600);
-  const underText = t.spacing[4] + LEAD + t.spacing[4];
+  const underText = t.spacing[4] + LEAD + t.spacing[3];
   return {
     screen: { flex: 1, backgroundColor: t.colors.bg.primary },
     column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
     emptyGrow: { flexGrow: 1 },
     skeletonList: { paddingTop: t.spacing[4] },
     skeletonText: { flex: 1, gap: t.spacing[2] },
-    dayLabel: { marginHorizontal: t.spacing[4] },
+    dayLabel: { marginHorizontal: t.spacing[4], marginTop: t.spacing[6] },
     row: {
       minHeight: 56,
       flexDirection: 'row',
       alignItems: 'flex-start',
-      gap: t.spacing[4],
+      gap: t.spacing[3],
       paddingHorizontal: t.spacing[4],
       paddingVertical: t.spacing[3],
     },
-    disc: {
-      width: LEAD,
-      height: LEAD,
-      borderRadius: t.radii.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: t.colors.overlay[5],
-    },
-    discUnsure: { backgroundColor: 'transparent', borderWidth: 2, borderStyle: 'dashed', borderColor: t.colors.text.secondary },
+    discUnsure: { width: LEAD, height: LEAD, borderRadius: t.radii.pill, borderWidth: 2, borderStyle: 'dashed', borderColor: t.colors.text.secondary },
     dot: {
       position: 'absolute',
       top: -4,
@@ -283,7 +278,7 @@ const useStyles = makeStyles((t) => {
     artistPrefix: { ...typeStyle('label', 400), color: t.colors.text.secondary },
     artistName: { flexShrink: 1 },
     artistLink: { ...typeStyle('label', 600), color: t.colors.text.primary },
-    separator: { height: StyleSheet.hairlineWidth, marginHorizontal: t.spacing[4], backgroundColor: t.colors.border.edge },
+    separator: { height: 1, marginHorizontal: t.spacing[4], backgroundColor: t.colors.border.default },
     message: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -292,7 +287,7 @@ const useStyles = makeStyles((t) => {
       paddingHorizontal: t.spacing[4],
       paddingTop: t.spacing[3],
     },
-    errorText: { ...typeStyle('label', 400), color: t.colors.text.secondary, flexShrink: 1 },
+    errorText: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary, flexShrink: 1 },
     headerButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   };
 });

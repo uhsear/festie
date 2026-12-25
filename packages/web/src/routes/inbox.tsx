@@ -25,6 +25,7 @@ import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
 import FestieIcon from '../components/ui/FestieIcon';
 import IconButton from '../components/ui/IconButton';
+import { SignDisc } from '../components/ui/Row';
 import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 
 const SIGN_ICON: Record<Exclude<InboxSignName, 'flag'>, LucideIcon> = {
@@ -50,17 +51,11 @@ function InboxLead({ item, urgent, unread }: { item: InboxItem; urgent: boolean;
     <span aria-hidden="true" className="relative flex shrink-0">
       {person ? (
         <Avatar name={crewMemberName(person)} image={memberAvatarUrl(person)} size="md" decorative />
+      ) : sign ? (
+        <SignDisc>{Icon ? <Icon className={sign.tone && TONE_INK[sign.tone]} /> : <FestieIcon name="meet" />}</SignDisc>
       ) : (
-        <span
-          className={cn(
-            'flex-center size-10 rounded-full bg-[var(--color-overlay-5)] text-text-primary',
-            sign?.tone && TONE_INK[sign.tone],
-            // News of a kind this version does not know: drawn unsure.
-            !sign && 'border-2 border-dashed border-text-secondary bg-transparent',
-          )}
-        >
-          {Icon ? <Icon className="size-5" /> : sign && <FestieIcon name="meet" className="size-5" />}
-        </span>
+        // News of a kind this version does not know: drawn unsure.
+        <span className="size-10 rounded-full border-2 border-dashed border-text-secondary" />
       )}
       {unread && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-accent-aqua ring-2 ring-bg-primary" />}
     </span>
@@ -73,7 +68,7 @@ function InboxArtist({ setId }: { setId?: string }) {
   const separator = useFestivalStore((s) => s.currentFestival?.b2bSeparator);
   if (!set) return null;
   return (
-    <div className="pb-3 pl-14 text-sm text-text-secondary [overflow-wrap:anywhere]">
+    <div className="pb-3 pl-13 text-sm text-text-secondary [overflow-wrap:anywhere]">
       Artist: <ArtistName set={set} separator={separator} className="font-medium text-text-primary" />
     </div>
   );
@@ -84,7 +79,7 @@ function InboxRow({ item, ms, unread, urgent, onOpen }: { item: InboxItem; ms: n
   const tappable = inboxItemHasTarget(item);
   const line = inboxRowLine(item, urgent);
   const label = inboxRowLabel({ title: item.title, body: line }, inboxAgo(age), unread);
-  const row = 'flex min-h-14 items-start gap-x-4 py-3 @max-[14rem]:flex-wrap';
+  const row = 'flex min-h-14 items-start gap-x-3 py-3 @max-[14rem]:flex-wrap';
   const rowBody = (
     <>
       <InboxLead item={item} urgent={urgent} unread={unread} />
@@ -94,9 +89,9 @@ function InboxRow({ item, ms, unread, urgent, onOpen }: { item: InboxItem; ms: n
         <span className="block text-sm text-text-secondary [overflow-wrap:anywhere]">{line}</span>{' '}
       </span>
       {/* As high as the first line of the title, so the age stands beside it. With large text it goes under the words. */}
-      <span className="flex h-6 shrink-0 items-center gap-1 text-xs tabular-nums text-text-secondary @max-[14rem]:basis-full @max-[14rem]:pl-14">
+      <span className="flex h-6 shrink-0 items-center gap-1 text-xs tabular-nums text-text-secondary @max-[14rem]:basis-full @max-[14rem]:pl-13">
         {age}
-        {tappable && <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
+        {tappable && <ChevronRight className="size-5 shrink-0" aria-hidden="true" />}
       </span>
     </>
   );
@@ -158,7 +153,7 @@ export default function InboxView() {
       {!loaded && loading && items.length === 0 && (
         <SkeletonGroup className="mt-6 space-y-6">
           {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="flex gap-4">
+            <div key={i} className="flex gap-3">
               <Skeleton variant="circle" className="shrink-0" />
               <div className="min-w-0 flex-1 space-y-2">
                 <Skeleton className="w-2/3" />
@@ -198,10 +193,10 @@ export default function InboxView() {
 
       {groupActivityByDay(items).map((day) => (
         <section key={day.items[0]!.entry.id}>
-          <SectionLabel as="h2" className="mb-1 mt-6 text-sm">
+          <SectionLabel as="h2" className="mb-1">
             {day.heading}
           </SectionLabel>
-          <ul className="m-0 list-none divide-y divide-border-edge p-0">
+          <ul className="m-0 list-none divide-y divide-border p-0">
             {day.items.map(({ entry, ms }) => (
               <InboxRow
                 key={entry.id}
