@@ -225,6 +225,12 @@ export default function TimelineScreen() {
   // would otherwise re-fire this effect forever. The picker retries by hand.
   const reloadTriedRef = useRef<string | null>(null);
   const revalidatedRef = useRef(false);
+  // A load that began with a sign-in the server refused is dropped, so a guest gets the tries again.
+  useEffect(() => {
+    if (user) return;
+    reloadTriedRef.current = null;
+    revalidatedRef.current = false;
+  }, [user]);
   useEffect(() => {
     if (!currentFestivalId || currentFestival || isLoading || reloadTriedRef.current === currentFestivalId) return;
     reloadTriedRef.current = currentFestivalId;
