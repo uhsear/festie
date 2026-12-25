@@ -36,7 +36,7 @@ vi.mock('react-native', () => ({
   useWindowDimensions: () => ({ fontScale: 1 }),
 }));
 vi.mock('react-native-svg', () => ({ default: host('Svg'), Path: host('Path') }));
-vi.mock('../components/Sign', () => ({ default: host('Sign') }));
+vi.mock('@expo/vector-icons', () => ({ Ionicons: host('Ionicons') }));
 vi.mock('../components/AppPressable', () => ({ default: host('Pressable') }));
 vi.mock('../hooks/useTokens', () => {
   const t = { colors, radii, spacing, iconSize: { sm: 16, md: 20 }, minTarget: 44 };

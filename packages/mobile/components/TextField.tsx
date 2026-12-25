@@ -1,10 +1,9 @@
 import { useState, type ReactNode, type Ref } from 'react';
 import { StyleSheet, Text, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
-import type { SignName } from '@festie/shared/brand/signs';
+import { Ionicons } from '@expo/vector-icons';
 import { AUTH_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import AppPressable from './AppPressable';
-import Sign from './Sign';
 
 const useStyles = makeStyles((t) => ({
   label: { ...typeStyle('label', 600, { brandFace: true }), color: t.colors.text.primary, marginBottom: t.spacing[2] },
@@ -64,8 +63,8 @@ export function FieldError({ children }: { children: string }) {
   const t = useTokens();
   return (
     <View style={styles.errorRow}>
-      <View style={styles.errorSign}>
-        <Sign name="circle-alert" size={t.iconSize.sm} color={t.colors.text.danger} />
+      <View style={styles.errorSign} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Ionicons name="alert-circle-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
       </View>
       <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
         {children}
@@ -144,10 +143,12 @@ export default function TextField({
       {icon}
     </AppPressable>
   );
-  const sign = (name: SignName) => <Sign name={name} size={t.iconSize.md} color={t.colors.text.secondary} />;
+  const sign = (name: 'search' | 'close' | 'eye-outline' | 'eye-off-outline') => (
+    <Ionicons name={name} size={t.iconSize.md} color={t.colors.text.secondary} />
+  );
   const leading = ownLeading ?? (search ? sign('search') : null);
   const trailing =
-    ownTrailing ?? (search && rest.value ? endButton('Clear search', () => rest.onChangeText?.(''), sign('x')) : null);
+    ownTrailing ?? (search && rest.value ? endButton('Clear search', () => rest.onChangeText?.(''), sign('close')) : null);
   const inRow = !!(reveal || leading || trailing);
   const disabled = editable === false;
   const inUse = focused && !disabled;
@@ -200,7 +201,7 @@ export default function TextField({
             ? endButton(
                 showPw ? AUTH_COPY.hidePassword : AUTH_COPY.showPassword,
                 () => setShowPw((v) => !v),
-                sign(showPw ? 'eye-off' : 'eye'),
+                sign(showPw ? 'eye-off-outline' : 'eye-outline'),
                 toggleTestID,
               )
             : null}

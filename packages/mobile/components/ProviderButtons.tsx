@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { AUTH_COPY, COPY, PROVIDER_COPY } from '@festie/shared/constants';
@@ -122,7 +123,7 @@ export function ProviderIcon({ provider }: { provider: ProviderName }) {
   if (large) return null;
   return (
     <View style={styles.linkIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <ProviderMark provider={provider} size={t.iconSize.md} color={t.colors.text.secondary} />
+      <Ionicons name={`logo-${provider}`} size={t.iconSize.md} color={t.colors.text.secondary} />
     </View>
   );
 }
