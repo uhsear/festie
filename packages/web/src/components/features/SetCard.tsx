@@ -220,7 +220,7 @@ function SetCard({
         'transition-[background-color,box-shadow,translate] duration-(--duration-med) ease-(--ease-out)',
         'motion-reduce:transition-none motion-reduce:hover:translate-y-0',
         // Hover — gentle lift + surface shift + light glow (no heavy drop shadow).
-        // R12: Aqua spotlight effect with 200ms ease-out transition.
+        // R12: Aqua spotlight effect with a 160ms ease-out transition.
         'hover:bg-bg-card-hover hover:-translate-y-0.5',
         'hover:shadow-[0_0_12px_var(--color-aqua-a25),0_0_1px_var(--color-aqua-a4)]',
         // R12: Radial spotlight gradient via ::after pseudo-element.

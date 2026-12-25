@@ -25,7 +25,7 @@ describe('toast timing', () => {
     act(() => { id = result.current.toast('stay', 'warning', 0); });
     act(() => { vi.advanceTimersByTime(60_000); });
     expect(result.current.toasts).toHaveLength(1);
-    act(() => { result.current.removeToast(id as string); vi.advanceTimersByTime(120); });
+    act(() => { result.current.removeToast(id as string); vi.advanceTimersByTime(160); });
     expect(result.current.toasts).toHaveLength(0);
   });
 
@@ -39,7 +39,7 @@ describe('toast timing', () => {
     expect(result.current.toasts).toHaveLength(1);
     act(() => { result.current.resumeToast(id, 'focus'); vi.advanceTimersByTime(1999); });
     expect(result.current.toasts[0]!.leaving).toBeUndefined();
-    act(() => { vi.advanceTimersByTime(1 + 120); });
+    act(() => { vi.advanceTimersByTime(1 + 160); });
     expect(result.current.toasts).toHaveLength(0);
   });
 });
@@ -62,7 +62,7 @@ describe('useToast', () => {
     const before = renders;
     act(() => raise());
     act(() => { vi.advanceTimersByTime(1000); });
-    act(() => { vi.advanceTimersByTime(120); });
+    act(() => { vi.advanceTimersByTime(160); });
     expect(renders - before).toBe(0);
   });
 });

@@ -152,7 +152,7 @@ describe('Keep on a clash card', () => {
 
   it('fades the bar in, but not under reduced motion', async () => {
     await draw([one]).cards[0]!.run(async () => ({ message: 'Kept A.', undo: async () => {} }), { group: one, keepId: 'a' });
-    expect(draw([]).bars[0]!.entering).toBe('in 200');
+    expect(draw([]).bars[0]!.entering).toBe('in 160');
     h.reduceMotion = true;
     expect(draw([]).bars[0]!.entering).toBeUndefined();
   });
