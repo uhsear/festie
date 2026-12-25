@@ -2851,12 +2851,6 @@
       "reason": "Offender today. A question on DialogShell replaces the system alert, then the entry is deleted."
     },
     {
-      "file": "lib/ask.ts",
-      "rule": "alert",
-      "max": 1,
-      "reason": "Offender today. A question on DialogShell replaces the system alert, then the entry is deleted."
-    },
-    {
       "file": "lib/backgroundShare.ts",
       "rule": "hex",
       "max": 1,
