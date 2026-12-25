@@ -12,6 +12,7 @@ import type {
 import { MISSED_CHECKIN_MESSAGE } from '../constants/config';
 import { FESTIVAL_DAY_START_HOUR, getSetTimeBounds, wallMs, zoneOffsetMsAt } from './setStatus';
 import { formatClock } from './format';
+import { formatSpan } from './formatSpan';
 import { nextMeetingOccurrence } from './meetingTime';
 import { isPeerStale } from './liveLocation';
 import { timeAgo } from './timeAgo';
@@ -222,7 +223,7 @@ function fmtZonedDate(ms: number, timeZone?: string): string {
   }).format(new Date(ms));
 }
 
-/** When a crew meets: `8:00 PM · in 2h`, `8:00 PM · now`, or `Wed 8:00 PM` while it is too far off for a countdown. */
+/** When a crew meets: `8:00 PM · in 2 h`, `8:00 PM · now`, or `Wed 8:00 PM` while it is too far off for a countdown. */
 export function fmtMeetingWhen(atMs: number, nowMs: number, timeZone?: string): string {
   const clock = fmtZonedClock(atMs, timeZone);
   if (atMs <= nowMs) return `${clock} · now`;
@@ -271,34 +272,25 @@ export function festivalStartCopy(
 
 const RELATIVE_START_MINS = 12 * 60;
 
-/** True while `fmtStartsIn` still counts down (`in 3h 10m`); false once it shows a weekday and clock. */
+/** True while `fmtStartsIn` still counts down (`in 3 h 10 min`); false once it shows a weekday and clock. */
 export function startsInIsRelative(startMs: number, nowMs: number): boolean {
   return Math.floor((startMs - nowMs) / 60_000) < RELATIVE_START_MINS;
 }
 
 /**
- * When a set starts, relative to now: `starting now`, `in 25m`, `in 3h 10m`,
+ * When a set starts, relative to now: `starting now`, `in 25 min`, `in 3 h 10 min`,
  * then a weekday and clock (`Sat 20:00`) once it is 12 hours or more away.
  */
 export function fmtStartsIn(startMs: number, nowMs: number, timeZone?: string): string {
   const mins = Math.floor((startMs - nowMs) / 60_000);
   if (mins < 1) return 'starting now';
-  if (mins < 60) return `in ${mins}m`;
-  if (startsInIsRelative(startMs, nowMs)) {
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return m ? `in ${h}h ${m}m` : `in ${h}h`;
-  }
+  if (startsInIsRelative(startMs, nowMs)) return `in ${formatSpan(mins)}`;
   return fmtZonedDayClock(startMs, timeZone);
 }
 
-/** Minutes left in a live set, as `12m left` or `1h 5m left`. */
+/** Minutes left in a live set, as `12 min left` or `1 h 5 min left`. */
 export function fmtTimeLeft(endMs: number, nowMs: number): string {
-  const mins = Math.max(0, Math.round((endMs - nowMs) / 60_000));
-  if (mins < 60) return `${mins}m left`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m ? `${h}h ${m}m left` : `${h}h left`;
+  return `${formatSpan((endMs - nowMs) / 60_000)} left`;
 }
 
 // ── SOS ──────────────────────────────────────────────────────────────────────
