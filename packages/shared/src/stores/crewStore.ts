@@ -2106,9 +2106,9 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
 
   // ── Activity feed ──────────────────────────────────────────────
   // GET /crews/:crewId/activity -> { items, nextCursor }. Merge the first page
-  // into the list so a periodic refresh keeps older pages already loaded.
+  // into the list so a periodic refresh keeps older pages already loaded. The feed tells a failure itself, so neither
+  // activity load touches `error`.
   loadActivity: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     try {
       const res = await api.get<unknown>(`/crews/${crewId}/activity`);
       if (!isOpenCrew(crewId)) return;
@@ -2121,8 +2121,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       }));
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load activity');
-      set({ error: message });
       throw err;
     }
   },
@@ -2131,7 +2129,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   loadOlderActivity: async (crewId: string) => {
     const cursor = useCrewStore.getState().activityNextCursor;
     if (!cursor) return;
-    setForCrew(crewId, { error: null });
     try {
       const res = await api.get<unknown>(`/crews/${crewId}/activity?cursor=${encodeURIComponent(cursor)}`);
       if (!isOpenCrew(crewId)) return;
@@ -2142,8 +2139,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       }));
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load activity');
-      set({ error: message });
       throw err;
     }
   },

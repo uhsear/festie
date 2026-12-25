@@ -1122,6 +1122,16 @@ describe('crewStore', () => {
       expect(useCrewStore.getState().error).toBe('nope');
     });
 
+    it.each(['loadActivity', 'loadOlderActivity'] as const)('%s leaves the message of an action alone when it fails or loads', async (load) => {
+      useCrewStore.setState({ error: 'The vote failed', activityNextCursor: 'c1' });
+      vi.mocked(api.get).mockRejectedValueOnce(new Error('down'));
+      await expect(useCrewStore.getState()[load]('crew-1')).rejects.toThrow('down');
+      expect(useCrewStore.getState().error).toBe('The vote failed');
+      vi.mocked(api.get).mockResolvedValueOnce([]);
+      await useCrewStore.getState()[load]('crew-1');
+      expect(useCrewStore.getState().error).toBe('The vote failed');
+    });
+
     it('loadOlderActivity appends page 2 and a later loadActivity keeps it', async () => {
       const row = (id: string, at: string) => ({ id, created_at: at });
       const page1 = [row('a3', '2026-01-03T00:00:00Z'), row('a2', '2026-01-02T00:00:00Z')];
