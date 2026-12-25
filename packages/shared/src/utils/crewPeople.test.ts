@@ -150,6 +150,63 @@ describe('crewPeople: the words of a row', () => {
   });
 });
 
+describe('crewPeople: "Lost, come find me" is a call for help', () => {
+  const LOST = 'Lost — come find me';
+  const lost = (userId: string, ageMs: number, over: Partial<CrewMemberStatus> = {}) => status(userId, ageMs, { status: 'lost', ...over });
+  it('stands after every SOS, newest first, before you and the live people', () => {
+    const over = {
+      members: ['near', 'me', 'ann', 'zoe', 'help'].map(member),
+      peers: peers(peer('near', 28.002), peer('ann', 28.0005)),
+      statuses: [lost('ann', 9 * MIN), lost('zoe', 2 * MIN)],
+    };
+    expect(ids({ ...over, sos: [sos('help', MIN)] })).toEqual(['help', 'zoe', 'ann', 'me', 'near']);
+    expect(ids({ ...over, sos: [sos('help', MIN), sos('me', 0)] })).toEqual(['help', 'me', 'zoe', 'ann', 'near']);
+  });
+  it('stays in view on top of the five', () => {
+    const live = Array.from({ length: 8 }, (_, k) => peer(`u0${k + 1}`, 28.002));
+    const out = list({ members: many(30), peers: peers(...live), statuses: ['u20', 'u21', 'u22', 'u23', 'u24', 'u25'].map((id, k) => lost(id, k * MIN)) });
+    expect(out.rows.map((r) => r.userId)).toEqual(['u20', 'u21', 'u22', 'u23', 'u24', 'u25', 'me', 'u01', 'u02', 'u03', 'u04']);
+    expect(out.more).toBe(30);
+  });
+  it('shows the words of a live person with the stage and the walk', () => {
+    const at = (lat: number) => row('casey', { peers: peers(peer('casey', lat)), statuses: [lost('casey', 9 * MIN, { note: 'by the gate' })] });
+    expect(at(28.0005)).toMatchObject({ line: `${LOST}, by the gate, 9 min ago, Forest Stage`, stageId: 'forest', walkMin: 3, live: true, old: false });
+    expect(at(28.01)).toMatchObject({ line: `${LOST}, by the gate, 9 min ago`, stageId: null, live: true });
+  });
+  it('gives the last stage with its age when the person is no longer live', () => {
+    // The position may be newer or older than the status: a place to start the search is better than none.
+    for (const ageMs of [9 * MIN, MIN]) {
+      const over = { peers: peers(peer('casey', 28, 2 * MIN)), statuses: [lost('casey', ageMs)] };
+      const words = `${LOST}, ${ageMs / MIN} min ago`;
+      expect(row('casey', over)).toMatchObject({ line: `${words}. Seen 2 min ago, by Forest Stage`, stageId: 'forest', walkMin: null, live: false, old: true });
+      expect(row('casey', { ...over, offline: true })).toMatchObject({ line: `${words}. Forest Stage, 2 min ago`, old: true });
+    }
+    // Seen after the status, but nobody knows where.
+    expect(row('casey', { lostContact: { casey: ago(MIN) }, statuses: [lost('casey', 9 * MIN)] })).toMatchObject({ line: `${LOST}, 9 min ago`, old: false });
+  });
+  it('does nothing once the status is four hours old', () => {
+    const over = { peers: peers(peer('casey', 28)), statuses: [lost('sam', 4 * 60 * MIN), lost('casey', 4 * 60 * MIN)] };
+    expect(list(over).rows.map((r) => [r.userId, r.line])).toEqual([
+      ['me', 'Say where you are'], ['casey', 'Forest Stage'], ['jordan', 'No signal yet'], ['sam', 'No signal yet'],
+    ]);
+    expect(ids({ ...over, statuses: [lost('sam', 4 * 60 * MIN - 1)] })[0]).toBe('sam');
+  });
+  it('keeps your own row in its place', () => {
+    expect(ids({ statuses: [lost('me', 0), lost('sam', 9 * MIN)] })).toEqual(['sam', 'me', 'casey', 'jordan']);
+  });
+  it('gives no row to a blocked person, and an SOS goes before the status', () => {
+    const statuses = [lost('casey', MIN)];
+    expect(ids({ statuses, blockedUserIds: ['casey'] })).toEqual(['me', 'jordan', 'sam']);
+    expect(row('casey', { statuses, sos: [sos('casey', MIN)] })!.line).toBe('1 min ago, 3 min walk');
+  });
+  it('keeps the list after the festival, but not for a blocked person or for you', () => {
+    const over = { ended: true, statuses: [lost('casey', MIN)] };
+    expect(ids(over)).toEqual(['casey', 'me', 'jordan', 'sam']);
+    expect(ids({ ...over, blockedUserIds: ['casey'] })).toEqual([]);
+    expect(ids({ ...over, statuses: [lost('me', MIN)] })).toEqual([]);
+  });
+});
+
 describe('crewPeople: no signal on this device', () => {
   const offline = { offline: true, statuses: [status('sam', 9 * MIN), status('me', MIN)], sos: [sos('jordan', 2 * MIN)] };
   it('makes everybody but you old and gives no walk', () => {

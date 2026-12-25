@@ -9,7 +9,7 @@ import type {
   Priority,
   SosEntry,
 } from '../types/domain';
-import { FESTIVAL_DAY_START_HOUR, getSetTimeBounds, wallMs } from './setStatus';
+import { FESTIVAL_DAY_START_HOUR, getSetTimeBounds, wallMs, zoneOffsetMsAt } from './setStatus';
 import { formatClock } from './format';
 import { nextMeetingOccurrence } from './meetingTime';
 import { isPeerStale } from './liveLocation';
@@ -256,7 +256,10 @@ export function festivalStartCopy(
     if (!startsAtTimed) return { title: `Starts ${fmtZonedWeekday(startsAt, timeZone)}` };
     return { lead: fmtStartsIn(startsAt, nowMs, timeZone), title: `Starts ${fmtZonedDayClock(startsAt, timeZone)}` };
   }
-  const days = Math.ceil((startsAt - nowMs) / DAY_MS);
+  // On the clock of the festival, because a day has 23 or 25 hours when the clocks change. From a start at midnight
+  // this counts calendar days.
+  const wall = (ms: number) => ms + (timeZone ? zoneOffsetMsAt(ms, timeZone) : new Date(ms).getTimezoneOffset() * -60_000);
+  const days = Math.ceil((wall(startsAt) - wall(nowMs)) / DAY_MS);
   return {
     lead: `${days} day${days === 1 ? '' : 's'}`,
     title: fmtZonedDate(startsAt, timeZone),

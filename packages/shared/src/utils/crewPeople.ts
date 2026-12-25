@@ -9,16 +9,16 @@
  */
 import { ACTIVE_SOS_COPY, LIVE_LOCATION } from '../constants/config';
 import type { CrewMeetingPoint, CrewMember, CrewMemberStatus, PeerLocation, SosEntry, Stage } from '../types/domain';
-import { selectCrewFaces } from './crewFaces';
+import { nearestStageId, newestFact } from './crewFaces';
 import { sosOrder, walkMinutesTo, walkWords, type Viewer } from './crewLead';
-import { statusNoteLine } from './crewStatus';
+import { isStatusFresh, statusNoteLine } from './crewStatus';
 import { selectCrewWhereabouts, type CrewWhereabout } from './dayOf';
 import { isRoughSpot } from './guide';
 import { guideTargets, type GuidePlace } from './guideTargets';
 import { agoWords } from './guideWords';
 import { sosSeenLabel } from './liveLocation';
 
-/** Rows shown before "Show all 30". People who need help come on top of these. */
+/** Rows shown before "Show all 30". People who need help (an SOS, or a fresh "Lost" status) come on top of these. */
 export const PEOPLE_ROWS = 5;
 
 export interface CrewPeopleInput {
@@ -78,15 +78,9 @@ function shownPeers({ peers, nowMs }: CrewPeopleInput): Record<string, PeerLocat
   );
 }
 
-/**
- * The newer fact about a person who is not live: a status set after their last position takes its place. The store keeps
- * `lostContact` without a time limit, so an old position would else hide every later status.
- */
-function newestFact(w: CrewWhereabout, offline: boolean): CrewWhereabout {
-  const seenAt = w.liveAt ?? w.lostAt;
-  if ((w.live === 'live' && !offline) || seenAt === null || w.statusAt === null || seenAt >= w.statusAt) return w;
-  return { ...w, live: null, liveAt: null, battery: null, lostAt: null };
-}
+/** They asked to be found: the status "Lost — come find me", while it still counts. */
+const isLost = (userId: string, { statuses, nowMs }: CrewPeopleInput): boolean =>
+  statuses.some((s) => s.user_id === userId && s.status === 'lost' && isStatusFresh(s, nowMs));
 
 /** `Taking a break, 9 min ago`, `On my way, Ferris wheel, by the gate, 2 min ago`. Null without a fresh status. */
 function statusLine(w: CrewWhereabout, i: CrewPeopleInput): string | null {
@@ -120,28 +114,34 @@ function sosRow(entry: SosEntry, place: GuidePlace | undefined, i: CrewPeopleInp
 
 function friendRow(w: CrewWhereabout, stageName: string | undefined, i: CrewPeopleInput): RowFacts {
   const row = { walkMin: null, old: i.offline, live: false, sos: null };
+  const status = statusLine(w, i);
+  // A call to be found is never hidden behind a position. The place stands after it.
+  const lost = isLost(w.userId, i) ? status : null;
   if (w.live === 'live' && !i.offline) {
     const p = i.peers[w.userId]!;
     const walkMin = walkMinutesTo(i.viewer, { latitude: p.lat, longitude: p.lng }, i.nowMs);
-    return { ...row, line: stageName ?? 'Live now', walkMin, live: true };
+    return { ...row, line: [lost, stageName].filter(Boolean).join(', ') || 'Live now', walkMin, live: true };
   }
   const seenAt = w.liveAt ?? w.lostAt;
-  if (seenAt !== null) {
+  if (seenAt !== null && (!lost || stageName)) {
     const when = ago(seenAt, i.nowMs);
     const seen = i.offline && stageName ? `${stageName}, ${when}` : `Seen ${when}${stageName ? `, by ${stageName}` : ''}`;
-    return { ...row, line: seen, old: true };
+    return { ...row, line: lost ? `${lost}. ${seen}` : seen, old: true };
   }
-  const status = statusLine(w, i);
   return { ...row, line: status ?? 'No signal yet', old: i.offline || status === null };
 }
 
-/** SOS of friends, you, live, old position, status, no signal. */
-function rank(p: CrewPerson, w: CrewWhereabout, selfUserId: string): number {
-  if (p.userId === selfUserId) return 1;
+/** The last rank that asks for help. Rows up to here are always in view. */
+const HELP_RANK = 2;
+
+/** SOS of friends, your SOS, lost, you, live, old position, status, no signal. */
+function rank(p: CrewPerson, w: CrewWhereabout, i: CrewPeopleInput): number {
+  if (p.userId === i.selfUserId) return p.sos ? 1 : 3;
   if (p.sos) return 0;
-  if (p.live) return 2;
-  if (w.liveAt !== null || w.lostAt !== null) return 3;
-  return w.statusLabel ? 4 : 5;
+  if (isLost(p.userId, i)) return HELP_RANK;
+  if (p.live) return 4;
+  if (w.liveAt !== null || w.lostAt !== null) return 5;
+  return w.statusLabel ? 6 : 7;
 }
 
 interface Ranked {
@@ -152,13 +152,16 @@ interface Ranked {
 }
 
 function ranked(w: CrewWhereabout, person: CrewPerson, i: CrewPeopleInput): Ranked {
+  const at = rank(person, w, i);
   // The walk time, not the metres: rows must not change places with every new GPS position.
   const by = person.sos
     ? -Date.parse(person.sos.raisedAt)
-    : person.live
-      ? (person.walkMin ?? Number.MAX_VALUE)
-      : -(w.liveAt ?? w.lostAt ?? w.statusAt ?? 0);
-  return { person, rank: rank(person, w, i.selfUserId), by };
+    : at === HELP_RANK
+      ? -(w.statusAt ?? 0)
+      : person.live
+        ? (person.walkMin ?? Number.MAX_VALUE)
+        : -(w.liveAt ?? w.lostAt ?? w.statusAt ?? 0);
+  return { person, rank: at, by };
 }
 
 /** One entry for each person of the list, in no order yet. */
@@ -172,21 +175,22 @@ function people(i: CrewPeopleInput): Ranked[] {
 
   const reported = selectCrewWhereabouts({ ...i, members, peers, selfUserId: null });
   const others = reported.filter((w) => w.userId !== i.selfUserId);
-  if (i.ended && calls.size === 0 && !others.some((w) => w.live)) return [];
-  const whereabouts = reported.map((w) => newestFact(w, i.offline));
+  if (i.ended && calls.size === 0 && !others.some((w) => w.live || isLost(w.userId, i))) return [];
+  // A lost person keeps both facts: the last place is where to start looking.
+  const whereabouts = reported.map((w) => (isLost(w.userId, i) ? w : newestFact(w, i.offline)));
 
   // An SOS stands where it was sent from, never at a live position beside it.
   const spots: Record<string, { lat: number; lng: number }> = { ...peers };
   for (const e of calls.values()) spots[e.userId] = e.position ?? { lat: NaN, lng: NaN };
-  const faces = selectCrewFaces({ whereabouts, peers: spots, stages: i.stages, viewer: i.viewer, nowMs: i.nowMs });
   const places = new Map(sosPlaces(i).map((p) => [p.key, p]));
 
-  return whereabouts.map((w, n) => {
+  return whereabouts.map((w) => {
     const { userId } = w;
     const call = calls.get(userId);
     const self = userId === i.selfUserId;
+    const spot = spots[userId];
     // Without a position in the row there is no stage either: the rail must not show where an older fix was.
-    const stageId = self || (!call && w.liveAt === null) ? null : faces[n]!.stageId;
+    const stageId = self || !spot || (!call && w.liveAt === null) ? null : nearestStageId({ latitude: spot.lat, longitude: spot.lng }, i.stages);
     const stageName = i.stages.find((s) => s.id === stageId)?.name;
     const rest = call
       ? sosRow(call, places.get(`sos:${userId}`), i)
@@ -209,10 +213,8 @@ function sosPlaces({ sos, members, selfUserId, blockedUserIds, nowMs }: CrewPeop
  * so the button can become "Show fewer".
  */
 export function crewPeople(i: CrewPeopleInput): { rows: CrewPerson[]; more: number } {
-  const everyone = people(i)
-    .sort((a, b) => a.rank - b.rank || a.by - b.by || a.person.name.localeCompare(b.person.name))
-    .map((r) => r.person);
+  const everyone = people(i).sort((a, b) => a.rank - b.rank || a.by - b.by || a.person.name.localeCompare(b.person.name));
   let left = PEOPLE_ROWS;
-  const first = everyone.filter((p) => p.sos !== null || left-- > 0);
-  return { rows: i.all ? everyone : first, more: first.length < everyone.length ? everyone.length : 0 };
+  const first = everyone.filter((r) => r.rank <= HELP_RANK || left-- > 0);
+  return { rows: (i.all ? everyone : first).map((r) => r.person), more: first.length < everyone.length ? everyone.length : 0 };
 }
