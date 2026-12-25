@@ -1,0 +1,206 @@
+// Runs the load and save code of the phone festival editor over one bag of state (no RN renderer in mobile vitest).
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+import { describe, expect, it, vi } from 'vitest';
+import * as services from '@festie/shared/services';
+import * as sharedUtils from '@festie/shared/utils';
+import * as festivalAdmin from '@festie/shared/utils/festivalAdmin';
+import * as editState from '../app/admin/festivalEditState';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const src = readFileSync(join(root, 'app/admin/festival-edit.tsx'), 'utf8');
+const between = (from: string, to: string) => {
+  const start = src.indexOf(from);
+  const end = src.indexOf(to, start);
+  expect(start, `marker not found: ${from}`).toBeGreaterThanOrEqual(0);
+  expect(end, `marker not found: ${to}`).toBeGreaterThan(start);
+  return src.slice(start, end);
+};
+
+type Row = Record<string, unknown>;
+type Form = editState.FormState;
+type Handlers = {
+  updateForm: (updater: (f: Form) => Form) => void;
+  load: () => Promise<boolean>;
+  handleSave: () => Promise<void>;
+  doPublish: () => Promise<void>;
+};
+
+const js = ts.transpileModule(
+  [
+    between('const updateForm = useCallback(', 'const changes = useMemo('),
+    between('const load = useCallback(', 'const loadOrg = useCallback('),
+    between('const handleSave = async', '// ── Submit for review'),
+  ].join('\n'),
+  { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
+).outputText;
+
+const festival = (over: Row = {}): Row => ({
+  id: 'f1',
+  name: 'Fest',
+  location: 'Here',
+  timeZone: 'UTC',
+  updatedAt: 'v1',
+  stages: [{ id: 'st1', name: 'Main', color: '#ffffff' }],
+  // The server sends no day id.
+  days: [{ label: 'Friday', date: '2027-01-01', sets: [{ id: 's1', artist: 'Ana', stageId: 'st1', startTime: '20:00', endTime: '21:00' }] }],
+  publishedAt: null,
+  checklist: [],
+  ...over,
+});
+
+async function editor() {
+  let saved = festival();
+  let uids = 0;
+  const state: Row = { form: { stages: [], days: [] }, original: null, touched: false, updatedAt: null, expandedDays: new Set(), banner: null };
+  const set = (key: string) => (next: unknown) => {
+    state[key] = typeof next === 'function' ? next(state[key]) : next;
+  };
+  const fetchAdminFestival = vi.fn(async () => structuredClone(saved));
+  const updateAdminFestival = vi.fn(async (_id: string, _body: Row): Promise<Row> => ({}));
+  const publishFestival = vi.fn(async (): Promise<void> => {});
+  const refs = {
+    formRef: { get current() { return state.form; } },
+    sentForm: { current: null },
+    hasLoaded: { current: false },
+    resetExpandedDays: { current: true },
+    artistOrigins: { current: {} },
+    allowLeave: { current: false },
+  };
+  /** One call is one render: the handlers it returns close over the state of that moment. */
+  const screen = () => {
+    const scope: Row = {
+      ...sharedUtils, ...festivalAdmin, ...services, ...editState, ...state, ...refs,
+      fetchAdminFestival, updateAdminFestival, publishFestival,
+      useCallback: (fn: unknown) => fn,
+      uid: (prefix: string) => `${prefix}-${++uids}`,
+      setLink: () => '',
+      isValidDate: () => true,
+      isValidTime: () => true,
+      changes: sharedUtils.countFestivalChanges(state.original as never, state.form as never),
+      editingId: 'f1', scope: 'admin', manage: false, org: null, notifyPickers: true, userId: 'me', NO_ISSUES: [], backupStorage: null,
+      clearEditBackup: vi.fn(), getSetEngagement: vi.fn(async () => ({})), scrollToField: vi.fn(),
+      setForm: set('form'), setOriginal: set('original'), setTouched: set('touched'), setUpdatedAt: set('updatedAt'),
+      setExpandedDays: set('expandedDays'), setBanner: set('banner'), setFormError: (text: string | null) => set('banner')(text && { text }),
+    };
+    for (const name of new Set(js.match(/\bset[A-Z]\w*(?=\()/g))) scope[name] ??= vi.fn();
+    const run = new Function(...Object.keys(scope), `${js}; return { updateForm, load, handleSave, doPublish };`);
+    return run(...Object.values(scope)) as Handlers;
+  };
+  await screen().load();
+  const type = (patch: Partial<Form>) => screen().updateForm((f) => ({ ...f, ...patch }));
+  return {
+    state, screen, type, updateAdminFestival, fetchAdminFestival, publishFestival,
+    form: () => state.form as Form,
+    serve: (next: Row) => { saved = next; },
+  };
+}
+
+describe('text typed while the phone festival editor saves', () => {
+  it.each(['updateAdminFestival', 'fetchAdminFestival'] as const)('survives when it lands during %s, and the next save sends it', async (step) => {
+    const e = await editor();
+    const day = e.form().days[0]!.id;
+    e.type({ name: 'Fest 2' });
+    e.serve(festival({ name: 'Fest 2', updatedAt: 'v2' }));
+    e[step].mockImplementationOnce(async () => {
+      e.type({ location: 'Typed while saving' });
+      e.screen().updateForm((f) => editState.setSetField(f, day, 's1', 'startTime', '20:30'));
+      return festival({ name: 'Fest 2', updatedAt: 'v2' });
+    });
+    await e.screen().handleSave();
+    expect(e.form()).toMatchObject({ name: 'Fest 2', location: 'Typed while saving', days: [{ id: day, sets: [{ startTime: '20:30' }] }] });
+    // The leave guard asks, the save button counts the typed fields, and the open day stays open.
+    expect(e.state.touched).toBe(true);
+    expect(e.state.original).toMatchObject({ name: 'Fest 2', location: 'Here' });
+    expect(e.state.expandedDays).toEqual(new Set([day]));
+
+    await e.screen().handleSave();
+    expect(e.updateAdminFestival.mock.calls[1]![1]).toMatchObject({ location: 'Typed while saving', expectedUpdatedAt: 'v2' });
+    expect(e.state.touched).toBe(false);
+  });
+
+  it('a new announced name renamed during its save stays one entry', async () => {
+    const e = await editor();
+    e.serve(festival({ lineup: [] }));
+    await e.screen().load();
+    e.type({ lineup: [{ artists: [{ name: 'Ana', links: {} }] }] as never });
+    e.updateAdminFestival.mockImplementationOnce(async (_id, body) => {
+      // The server gives an entry that comes without an id a new one.
+      e.serve(festival({ lineup: (body.lineup as object[]).map((n) =>({ id: 'lu-server', ...n })), updatedAt: 'v2' }));
+      e.type({ lineup: e.form().lineup!.map((n) => ({ ...n, artists: [{ name: 'Anna', links: {} }] })) as never });
+      return {};
+    });
+    await e.screen().handleSave();
+    expect(e.form().lineup!.map((n) => n.artists.map((a) => a.name))).toEqual([['Anna']]);
+  });
+
+  it('survives when the refresh after the save fails', async () => {
+    const e = await editor();
+    e.type({ name: 'Fest 2' });
+    e.updateAdminFestival.mockImplementationOnce(async () => (e.type({ location: 'Typed' }), {}));
+    e.fetchAdminFestival.mockRejectedValueOnce(new Error('down'));
+    await e.screen().handleSave();
+    expect(e.form()).toMatchObject({ name: 'Fest 2', location: 'Typed' });
+    expect(e.state).toMatchObject({ touched: true, original: { name: 'Fest 2', location: 'Here' } });
+  });
+
+  it('keeps the old version token when a teammate saved the same field, so the next save asks', async () => {
+    const e = await editor();
+    e.type({ name: 'Fest 2' });
+    e.updateAdminFestival.mockImplementationOnce(async () => {
+      e.type({ location: 'Mine' });
+      e.serve(festival({ name: 'Fest 2', location: 'Theirs', updatedAt: 'v3' }));
+      return {};
+    });
+    await e.screen().handleSave();
+    expect(e.form().location).toBe('Mine');
+    await e.screen().handleSave();
+    expect(e.updateAdminFestival.mock.calls[1]![1]).toMatchObject({ location: 'Mine', expectedUpdatedAt: 'v1' });
+  });
+
+  it.each([
+    ['only this save moved the version', 'v2'],
+    // The server refuses only a version older than the last form edit, so the version of this save stays good.
+    ['a venue lookup moved the version after this save', 'v3'],
+  ])('saves a name that was typed on while its own save gave it an artist id: %s', async (_, reloadedAt) => {
+    const e = await editor();
+    const day = e.form().days[0]!.id;
+    const typeArtist = (name: string) => e.screen().updateForm((f) => editState.setSetArtistNames(f, day, 's1', undefined, [name]));
+    typeArtist('New Act');
+    e.updateAdminFestival.mockImplementationOnce(async () => {
+      typeArtist('New Act Live');
+      const mine = festival({ updatedAt: reloadedAt }) as { days: { sets: Row[] }[] };
+      Object.assign(mine.days[0]!.sets[0]!, { artist: 'New Act', artists: [{ id: 'art-1', name: 'New Act', links: {} }] });
+      e.serve(mine as unknown as Row);
+      return { updatedAt: 'v2' };
+    });
+    await e.screen().handleSave();
+    expect(e.form().days[0]!.sets[0]!.artist).toBe('New Act Live');
+    expect(e.state.touched).toBe(true);
+    await e.screen().handleSave();
+    expect(e.updateAdminFestival.mock.calls[1]![1]).toMatchObject({
+      expectedUpdatedAt: 'v2',
+      days: [{ sets: [{ artist: 'New Act Live' }] }],
+    });
+  });
+
+  it('survives a publish', async () => {
+    const e = await editor();
+    e.publishFestival.mockImplementationOnce(async () => e.type({ location: 'Typed' }));
+    e.serve(festival({ publishedAt: '2026-10-01', updatedAt: 'v2' }));
+    await e.screen().doPublish();
+    expect(e.form().location).toBe('Typed');
+    expect(e.state).toMatchObject({ touched: true, updatedAt: 'v2' });
+  });
+
+  it('a save with nothing typed takes the festival the server returns', async () => {
+    const e = await editor();
+    e.type({ name: 'fest 2' });
+    e.serve(festival({ name: 'Fest 2', updatedAt: 'v2' }));
+    await e.screen().handleSave();
+    expect(e.form().name).toBe('Fest 2');
+    expect(e.state).toMatchObject({ touched: false, updatedAt: 'v2', original: e.form() });
+  });
+});

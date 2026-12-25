@@ -50,21 +50,29 @@ const POLL = {
 
 describe('pollDecisionText', () => {
   test('winner', () => {
-    assert.equal(pollDecisionText('Dinner?', ['Tacos', 'Pizza'], [3, 1]), '"Dinner?" — Decided: Tacos');
+    assert.equal(pollDecisionText('Dinner?', ['Tacos', 'Pizza'], [3, 1]), 'Decided: Tacos · "Dinner?"');
   });
   test('tie of two', () => {
-    assert.equal(pollDecisionText('Dinner?', ['Tacos', 'Pizza', 'Sushi'], [2, 2, 1]), '"Dinner?" — Tie: Tacos and Pizza');
+    assert.equal(pollDecisionText('Dinner?', ['Tacos', 'Pizza', 'Sushi'], [2, 2, 1]), 'Tie: Tacos and Pizza · "Dinner?"');
   });
   test('tie of three', () => {
-    assert.equal(pollDecisionText('Dinner?', ['A', 'B', 'C'], [1, 1, 1]), '"Dinner?" — Tie: A, B and C');
+    assert.equal(pollDecisionText('Dinner?', ['A', 'B', 'C'], [1, 1, 1]), 'Tie: A, B and C · "Dinner?"');
   });
   test('no votes, including a short counts array', () => {
-    assert.equal(pollDecisionText('Dinner?', ['A', 'B'], []), '"Dinner?" — Ended with no votes');
+    assert.equal(pollDecisionText('Dinner?', ['A', 'B'], []), 'Ended with no votes · "Dinner?"');
   });
   test('cuts the question to 80 and the text to 200', () => {
     const text = pollDecisionText('Q'.repeat(300), ['O'.repeat(200), 'B'], [1, 0]);
-    assert.ok(text.startsWith(`"${'Q'.repeat(80)}"`));
+    assert.equal(text, `Decided: ${'O'.repeat(105)}… · "${'Q'.repeat(79)}…"`);
     assert.equal(text.length, 200);
+  });
+  test('a very long option never pushes the question out', () => {
+    const long = ['A', 'B', 'C', 'D'].map((c) => c.repeat(200));
+    for (const counts of [[1], [1, 1], [1, 1, 1, 1]]) {
+      const text = pollDecisionText('Where to eat?', long, counts);
+      assert.ok(text.endsWith('A… · "Where to eat?"'), text);
+      assert.ok(text.length <= 200, String(text.length));
+    }
   });
 });
 
@@ -90,7 +98,7 @@ describe('createPollCloser — announce', () => {
     const { closer, stores, emitter, crewNotify } = makeCloser({ counts: [0, 1] });
     await closer.announce(POLL, null);
     const row = (stores.activity.log.mock.calls as any[])[0].arguments[0];
-    assert.deepEqual(row, { crewId: 'crew-1', userId: 'creator', type: 'poll-closed', detail: '"Dinner?" — Decided: Pizza' });
+    assert.deepEqual(row, { crewId: 'crew-1', userId: 'creator', type: 'poll-closed', detail: 'Decided: Pizza · "Dinner?"' });
     assert.deepEqual((emitter.crewActivityLogged.mock.calls as any[])[0].arguments[0], {
       crewId: 'crew-1',
       item: { id: 'act-1', ...row },
@@ -100,7 +108,7 @@ describe('createPollCloser — announce', () => {
       actorId: null,
       authorId: 'creator',
       kind: 'poll',
-      text: '"Dinner?" — Decided: Pizza',
+      text: 'Decided: Pizza · "Dinner?"',
     });
     const mp = (stores.crews.meetingPoints.create.mock.calls as any[])[0].arguments[0];
     assert.equal(mp.createdBy, 'creator');

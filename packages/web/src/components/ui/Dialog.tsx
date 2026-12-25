@@ -71,7 +71,7 @@ export default function Dialog({
           <div className="sticky -top-5 z-10 -mx-5 -mt-5 flex items-start justify-between gap-3 bg-inherit px-5 pb-2 pt-5">
             <div className="min-w-0">
               <RadixDialog.Title
-                className={`break-words text-base font-bold text-text-primary${icon ? ' flex items-center gap-2' : ''}`}
+                className={`wrap-anywhere text-base font-bold text-text-primary${icon ? ' flex items-center gap-2' : ''}`}
               >
                 {icon}
                 {title}

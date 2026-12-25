@@ -1,4 +1,4 @@
-import { CREW_ACTIVITY_LABELS, FIND_FRIEND_COPY } from '../constants/config';
+import { CREW_ACTIVITY_LABELS, FIND_FRIEND_COPY, MISSED_CHECKIN_MESSAGE } from '../constants/config';
 import type { CrewMember } from '../types/domain';
 import { fmtZonedClock } from './dayOf';
 import { crewMemberName } from './polls';
@@ -14,7 +14,8 @@ export function describeCrewActivity(
     // The server appends "@lat,lng" to the message; coordinates never show in the feed.
     const text = (item.detail ?? '').replace(/\s*@-?\d+(\.\d+)?,-?\d+(\.\d+)?\s*$/, '').trim();
     const action = item.user_id && opts?.activeSosUserIds?.has(item.user_id) ? 'show-sos' : null;
-    return { verb: 'raised an SOS', detail: text || null, action };
+    if (text === MISSED_CHECKIN_MESSAGE) return { verb: 'missed their check-in', detail: null, action };
+    return { verb: 'sent an SOS', detail: text || null, action };
   }
   if (item.type === 'sos_cleared') {
     const clock = fmtZonedClock(Date.parse(item.created_at), timeZone);

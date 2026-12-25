@@ -2,7 +2,7 @@ import type { Crew, CrewMeetingPoint, CrewMember, CrewMemberStatus, FestivalDay,
 import { wallMs } from './setStatus';
 import { nextMeetingOccurrence } from './meetingTime';
 import { isPeerStale } from './liveLocation';
-import { fmtStartsIn, fmtZonedClock, fmtZonedDayClock, type NowNextSelection } from './nowNext';
+import { fmtStartsIn, fmtZonedClock, fmtZonedDayClock, isMissedCheckin, type NowNextSelection } from './nowNext';
 import { timeAgo } from './timeAgo';
 import { crewStatusLabel, isStatusFresh } from './crewStatus';
 
@@ -117,11 +117,13 @@ export interface CrewWhereabout {
   /** When a swept peer's last fix reached the server (epoch ms), while they are not sharing; else null. */
   lostAt: number | null;
   sos: boolean;
+  /** True when a check-in timer raised the SOS. */
+  missedCheckin?: boolean;
 }
 
 /** One line per crewmate for the plan cards: `Sam · Sharing live location · 2m ago`. Reads Date.now() via `timeAgo`. */
 export function whereaboutLine(w: CrewWhereabout): string {
-  const detail = w.sos ? 'Sent an SOS' : w.live === 'live' ? 'Sharing live location' : (w.statusLabel ?? 'Location shared');
+  const detail = w.sos ? (w.missedCheckin ? 'Missed their check-in' : 'Sent an SOS') : w.live === 'live' ? 'Sharing live location' : (w.statusLabel ?? 'Location shared');
   const at = w.liveAt ?? w.statusAt;
   return [w.name, detail, at != null ? timeAgo(at) : null].filter(Boolean).join(' · ');
 }
@@ -161,11 +163,12 @@ export function selectCrewWhereabouts({
 }: SelectCrewWhereaboutsInput): CrewWhereabout[] {
   const statusByUser = new Map(statuses.map((s) => [s.user_id, s]));
   const pointLabel = new Map(meetingPoints.map((p) => [p.id, p.label]));
-  const sosUsers = new Set(sos.map((e) => e.userId));
+  const sosByUser = new Map(sos.map((e) => [e.userId, e]));
 
   const rows = members
     .filter((m) => m.userId !== selfUserId)
     .map((m): CrewWhereabout => {
+      const raised = sosByUser.get(m.userId);
       const st = statusByUser.get(m.userId);
       const peer = peers[m.userId];
       let statusLabel: string | null = null;
@@ -187,7 +190,8 @@ export function selectCrewWhereabouts({
         liveAt: peer ? toMs(peer.serverAt) : null,
         battery: peer && !isPeerStale(peer.serverAt, nowMs) ? (peer.battery ?? null) : null,
         lostAt: peer ? null : toMs(lostContact[m.userId]),
-        sos: sosUsers.has(m.userId),
+        sos: !!raised,
+        missedCheckin: raised && isMissedCheckin(raised) ? true : undefined,
       };
     });
 
