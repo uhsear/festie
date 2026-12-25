@@ -34,8 +34,8 @@ interface DialogProps {
 }
 
 /** The card grows out of the control that opened it. Both ends are measured from the middle of the window. */
-function growFrom(opener: Element | null, card: HTMLElement | null) {
-  if (!card || !opener || opener === document.body) return;
+function growFrom(opener: Element | null, card: HTMLElement) {
+  if (!opener || opener === document.body) return;
   const { x, y, width, height } = opener.getBoundingClientRect();
   card.style.transformOrigin = `calc(50% + ${x + (width - innerWidth) / 2}px) calc(50% + ${y + (height - innerHeight) / 2}px)`;
 }
@@ -75,7 +75,7 @@ export default function Dialog({
           onPointerDownOutside={keepOpenForToast}
           // Radix focuses the first tabbable (Close); a form field marked data-autofocus wins instead.
           onOpenAutoFocus={(e) => {
-            growFrom(document.activeElement, contentRef.current);
+            growFrom(document.activeElement, e.currentTarget as HTMLElement);
             returnFocus.onOpenAutoFocus();
             const field = contentRef.current?.querySelector<HTMLElement>('[data-autofocus]');
             if (!field) return;
@@ -114,7 +114,8 @@ export default function Dialog({
             )}
           </div>
           {children}
-          {footer && <div className="sticky -bottom-5 z-10 -mx-5 mt-auto -mb-5 bg-inherit px-5 pt-3 pb-5">{footer}</div>}
+          {/* On a phone held sideways the row scrolls: pinned, it would hide the card and stand under a toast. */}
+          {footer && <div className="short:static sticky -bottom-5 z-10 -mx-5 mt-auto -mb-5 bg-inherit px-5 pt-3 pb-5">{footer}</div>}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

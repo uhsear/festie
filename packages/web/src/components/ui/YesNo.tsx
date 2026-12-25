@@ -19,7 +19,7 @@ export function ActButton({ act, variant, className }: { act: Act; variant: Comp
       // A busy button speaks its loadingLabel.
       aria-label={short && !button.isLoading ? label : undefined}
       {...button}
-      className={cn('min-w-0 max-w-full wrap-anywhere', className)}
+      className={cn('max-w-full wrap-anywhere', className)}
     >
       {short ? (
         <>

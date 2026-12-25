@@ -746,12 +746,6 @@
     },
     {
       "file": "src/components/crew/InviteQRDialog.tsx",
-      "rule": "capitals",
-      "max": 1,
-      "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
-    },
-    {
-      "file": "src/components/crew/InviteQRDialog.tsx",
       "rule": "hex",
       "max": 1,
       "reason": "QR quiet zone: scanners need a white background in both themes."
