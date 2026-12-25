@@ -34,6 +34,8 @@ export default function VerifyEmailBanner() {
         role="region"
         aria-label={COPY.verifyBannerTitle}
         data-testid="verify-email-banner"
+        // Keeps the button beside the words down to 320 px.
+        className="max-[359px]:[&>div>div:first-child]:basis-28"
         sign={error ? AlertCircle : sent ? MailCheck : MailWarning}
         // A phone gives the room to the address.
         signClassName={error ? undefined : 'max-sm:hidden'}
@@ -41,7 +43,13 @@ export default function VerifyEmailBanner() {
         title={
           // One paragraph for the three states, so the live region is there before its words change.
           <p className={cn('min-w-[8rem] max-[359px]:min-w-0', (error || sent) && 'font-normal')} role={error ? 'alert' : 'status'}>
-            {error || (sent ? COPY.verifyBannerSent(user.email) : <>{ask.slice(0, cut)}<wbr />{ask.slice(cut)}</>)}
+            {error || (sent ? COPY.verifyBannerSent(user.email) : (
+              // Under 360 px an address takes four lines and pushes the map card under the SOS button, so the words of the phone app stand there.
+              <>
+                <span className="max-[359px]:hidden">{ask.slice(0, cut)}<wbr />{ask.slice(cut)}</span>
+                <span className="min-[360px]:hidden">{COPY.verifyBannerTitle}</span>
+              </>
+            ))}
           </p>
         }
         action={
