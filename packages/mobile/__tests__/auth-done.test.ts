@@ -44,12 +44,21 @@ describe('screens before the app', () => {
     for (const b of buttons(verify)) expect(b).toContain('size="lg"');
   });
 
+  it('the sent screen speaks its words, because it has no live region', () => {
+    expect(forgot).toContain('useAnnounce(submitted ? `${AUTH_COPY.checkYourEmail}. ${AUTH_COPY.forgotSent(sentTo)}` : null);');
+  });
+
+  it('"Use a different email" gives the focus back to the email field', () => {
+    const button = buttons(forgot).find((b) => b.includes('label={AUTH_COPY.useDifferentEmail}'))!;
+    expect(button).toMatch(/setSubmitted\(false\);[^]*requestAnimationFrame\(\(\) => emailRef\.current\?\.focus\(\)\);/);
+  });
+
   it('the second button of an ending screen is quiet', () => {
     expect(buttons(part(reset, 'if (expired || !token) {', '<KeyboardAvoidingView'))[1]).toContain('variant="quiet"');
     expect(buttons(norm('app/join/[code].tsx')).find((b) => b.includes('label="Not now" size="lg"'))).toContain('variant="quiet"');
   });
 
-  it('a dead invite is the same page,with the server words and no word of "ended" without its answer', () => {
+  it('a dead invite is the same page, with the server words and no word of "ended" without its answer', () => {
     const join = norm('app/join/[code].tsx');
     expect(join).toContain('<AuthDone picture="notFound" title={deadTitle} line={deadLine}>');
     expect(join).toContain("inviteStatus === 'expired' ? AUTH_COPY.inviteExpiredTitle : AUTH_COPY.inviteDeadTitle");

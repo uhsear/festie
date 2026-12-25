@@ -5,7 +5,6 @@ import {
   ScrollView,
   Text,
   View,
-  type ScrollViewInstance,
   type TextInputInstance,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -29,12 +28,12 @@ import { isDiscordSignup, takePendingSignup } from '../../components/ProviderBut
 import { requestDiscordConsent } from '../../lib/discordConsent';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { makeStyles, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useAuthStyles } from '../../hooks/useAuthStyles';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
+import { useWordsInView } from '../../hooks/useWordsInView';
 
 const useStyles = makeStyles((t) => ({
-  label: { ...typeStyle('label', 600), color: t.colors.text.primary, marginBottom: t.spacing[1] },
   inputReadOnly: { backgroundColor: t.colors.bg.secondary, color: t.colors.text.muted },
 }));
 
@@ -63,8 +62,8 @@ export default function CompleteSignupScreen() {
   // Changes on every submit so VoiceOver repeats a message that did not change.
   const [attempt, setAttempt] = useState(0);
   const usernameRef = useRef<TextInputInstance>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
   const dobTermsRef = useRef<DobTermsHandle>(null);
+  const { scrollRef, wordsRef, show } = useWordsInView();
   // Read once: the invite that led here shows on the screen that completes the join.
   const [inviteCode] = useState(getPendingInvite);
 
@@ -146,6 +145,7 @@ export default function CompleteSignupScreen() {
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView
         ref={scrollRef}
+        onLayout={show}
         contentContainerStyle={[
           styles.inner,
           { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[6] },
@@ -164,15 +164,12 @@ export default function CompleteSignupScreen() {
         <View style={styles.body} />
         <InviteCard code={inviteCode} />
 
-        <Text style={own.label} accessible={false} importantForAccessibility="no">
-          {AUTH_COPY.emailLabel}
-        </Text>
         <TextField
+          label={AUTH_COPY.emailLabel}
           style={own.inputReadOnly}
           // Discord sends no email when it is unverified or absent; "Hidden by Apple" would be wrong there.
           value={payload.email ?? (isDiscordSignup(payload) ? '' : PROVIDER_COPY.privateRelay)}
           editable={false}
-          accessibilityLabel={AUTH_COPY.emailLabel}
           accessibilityState={{ disabled: true }}
         />
         {payload.email ? (
@@ -187,6 +184,7 @@ export default function CompleteSignupScreen() {
 
         <AuthField
           inputRef={usernameRef}
+          wordsRef={wordsRef}
           label={AUTH_COPY.usernameLabel}
           error={errors.username}
           maxLength={30}
@@ -221,7 +219,7 @@ export default function CompleteSignupScreen() {
 
         <View style={styles.gap} />
         {formError ? (
-          <AuthNotice text={formError} />
+          <AuthNotice text={formError} wordsRef={wordsRef} />
         ) : null}
 
         <Button

@@ -6,7 +6,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
-  type ScrollViewInstance,
   type TextInputInstance,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -39,6 +38,7 @@ import { setReturnTo } from '../../lib/returnTo';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useAuthStyles } from '../../hooks/useAuthStyles';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
+import { useWordsInView } from '../../hooks/useWordsInView';
 
 // Screen order; the first invalid field in this order takes focus.
 const FIELD_ORDER: RegisterField[] = ['username', 'email', 'password', 'dateOfBirth', 'tosAccepted'];
@@ -75,8 +75,8 @@ export default function RegisterScreen() {
   const usernameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
   const dobTermsRef = useRef<DobTermsHandle>(null);
+  const { scrollRef, wordsRef, show } = useWordsInView();
 
   // Clears one field's error as soon as the user edits it.
   const clearError = (field: RegisterField) => setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -157,6 +157,7 @@ export default function RegisterScreen() {
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView
         ref={scrollRef}
+        onLayout={show}
         contentContainerStyle={[
           styles.inner,
           { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[6] },
@@ -183,6 +184,7 @@ export default function RegisterScreen() {
         <View style={styles.gap} />
         <AuthField
           inputRef={usernameRef}
+          wordsRef={wordsRef}
           label={AUTH_COPY.usernameLabel}
           error={errors.username}
           maxLength={30}
@@ -209,6 +211,7 @@ export default function RegisterScreen() {
 
         <AuthField
           inputRef={emailRef}
+          wordsRef={wordsRef}
           label={AUTH_COPY.emailLabel}
           accessibilityLabel={AUTH_COPY.emailRequiredLabel}
           error={errors.email}
@@ -231,6 +234,7 @@ export default function RegisterScreen() {
 
         <AuthField
           inputRef={passwordRef}
+          wordsRef={wordsRef}
           label={AUTH_COPY.passwordLabel}
           reveal
           error={errors.password}
@@ -260,7 +264,7 @@ export default function RegisterScreen() {
         />
 
         <View style={styles.gap} />
-        {error ? <AuthNotice text={error} /> : null}
+        {error ? <AuthNotice text={error} wordsRef={wordsRef} /> : null}
 
         <Button
           label={AUTH_COPY.createAccount}

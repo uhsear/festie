@@ -76,7 +76,8 @@ env:
     text: "Not Now"
     optional: true
 - extendedWaitUntil:
-    notVisible: "Sign in to your account"
+    notVisible:
+      id: "login-username-input"
     timeout: 30000
 
 # Exercise the real native tab controls before using deep links for secondary

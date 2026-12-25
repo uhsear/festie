@@ -92,10 +92,10 @@ env:
 - tapOn:
     id: "login-username-input"
 - inputText: "${TEST_USERNAME}"
-# Dismiss the keyboard by tapping the subtitle: hideKeyboard fails at large
-# Dynamic Type sizes, where the keyboard covers the password field.
+# Dismiss the keyboard by tapping the plain "or" above the fields: hideKeyboard fails at
+# large Dynamic Type sizes, where the keyboard covers the password field.
 - tapOn:
-    text: "Sign in to your account"
+    text: "or"
 # The visible "Password" label is still in XCUITest's tree (accessible={false}
 # hides it from VoiceOver only), and it comes first, so aim below it.
 - tapOn:
@@ -104,14 +104,15 @@ env:
       text: "Password"
 - inputText: "${TEST_PASSWORD}"
 - tapOn:
-    text: "Sign in to your account"
+    text: "or"
 - tapOn:
     id: "login-submit-button"
 - tapOn:
     text: "Not Now"
     optional: true
 - extendedWaitUntil:
-    notVisible: "Sign in to your account"
+    notVisible:
+      id: "login-username-input"
     timeout: 30000
 
 - runFlow:

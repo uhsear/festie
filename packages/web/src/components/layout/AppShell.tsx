@@ -274,6 +274,8 @@ export default function AppShell() {
           'px-4 relative',
           '[padding-top:max(1.5rem,env(safe-area-inset-top,0px))]',
           'pb-10',
+          /* Space between the offline line and the name under it. The empty bar takes none. */
+          '[&>[role=status]:not(:empty)]:mb-4',
           /* The sample acts of AuthLayout take the left half, so the form and the footer stand in the right one. */
           'lg:has-[>aside]:pl-[50%] lg:has-[>aside]:pr-0',
           /* On tall desktop viewports the card left ~55% dead space below when

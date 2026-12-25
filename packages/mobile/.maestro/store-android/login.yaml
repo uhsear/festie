@@ -46,5 +46,6 @@ appId: us.festie.app
     text: "Not Now"
     optional: true
 - extendedWaitUntil:
-    notVisible: "Sign in to your account"
+    notVisible:
+      id: "login-username-input"
     timeout: 30000

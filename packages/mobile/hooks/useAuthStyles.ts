@@ -20,7 +20,8 @@ export const useAuthStyles = makeStyles((t) => ({
   line: { ...typeStyle('body'), color: t.colors.text.secondary, marginTop: t.spacing[2] },
   /** Starts the part under the title. */
   body: { marginTop: t.spacing[6] },
-  hint: { ...typeStyle('label', 400), color: t.colors.text.secondary, marginTop: -t.spacing[1], marginBottom: t.spacing[4] },
+  /** Words under a field that stay while a mistake shows (`help` of TextField gives way to it). */
+  hint: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary, marginTop: -t.spacing[1], marginBottom: t.spacing[4] },
   linkText: { ...typeStyle('label', 600), color: t.colors.accent.aqua, textDecorationLine: 'underline' },
   gap: { marginTop: t.spacing[4] },
 }));

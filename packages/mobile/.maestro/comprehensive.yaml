@@ -34,7 +34,8 @@ env:
 - tapOn:
     id: "login-submit-button"
 - extendedWaitUntil:
-    notVisible: "Sign in to your account"
+    notVisible:
+      id: "login-username-input"
     timeout: 30000
 - runFlow:
     when:

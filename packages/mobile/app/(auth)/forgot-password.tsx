@@ -26,6 +26,7 @@ import GuestLegalFooter from '../../components/GuestLegalFooter';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useAuthStyles } from '../../hooks/useAuthStyles';
 import { useAnnounce, useAnnounceIos } from '../../hooks/useAnnounce';
+import { useWordsInView } from '../../hooks/useWordsInView';
 
 /**
  * Forgot-password screen — mobile mirror of the web /forgot-password page.
@@ -57,6 +58,7 @@ export default function ForgotPasswordScreen() {
   const error = useAuthStore((s) => s.error);
   const setError = useAuthStore((s) => s.setError);
   const emailRef = useRef<TextInputInstance>(null);
+  const { scrollRef, wordsRef, show } = useWordsInView();
   // The address the link went to; later edits to the field must not re-announce.
   const [sentTo, setSentTo] = useState('');
 
@@ -101,7 +103,7 @@ export default function ForgotPasswordScreen() {
           <AuthDone picture="done" title={AUTH_COPY.checkYourEmail} line={`${AUTH_COPY.forgotSent(sentTo)} ${AUTH_COPY.forgotSentHint}`}>
             <Button label={AUTH_COPY.backToSignIn} size="lg" onPress={() => router.replace('/(auth)/login')} />
             <Button
-              variant="secondary"
+              variant="quiet"
               size="lg"
               label={AUTH_COPY.useDifferentEmail}
               onPress={() => {
@@ -119,6 +121,8 @@ export default function ForgotPasswordScreen() {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView
+        ref={scrollRef}
+        onLayout={show}
         contentContainerStyle={[
           styles.inner,
           { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[6] },
@@ -135,6 +139,7 @@ export default function ForgotPasswordScreen() {
         <View style={styles.body} />
         <AuthField
           inputRef={emailRef}
+          wordsRef={wordsRef}
           label={AUTH_COPY.emailLabel}
           placeholder="you@example.com"
           accessibilityLabel="Email address"
@@ -153,7 +158,7 @@ export default function ForgotPasswordScreen() {
           onSubmitEditing={handleSubmit}
         />
 
-        {error ? <AuthNotice text={error} /> : null}
+        {error ? <AuthNotice text={error} wordsRef={wordsRef} /> : null}
 
         <Button
           label={AUTH_COPY.sendResetLink}

@@ -186,6 +186,23 @@ test.describe('accessibility (text size) — pages before the app', () => {
       expect(new Set(boxes.map((b) => Math.round(b!.x))).size).toBe(1);
     });
   }
+
+  for (const width of [390, 1024, 1440]) {
+    test(`the name keeps clear of the offline line at ${width} px`, async ({ app, page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${app.baseUrl}/login`);
+      await waitForShell(page);
+      await page.context().setOffline(true);
+      const line = page.getByRole('status').filter({ hasText: 'Offline' });
+      await expect(line).toBeVisible();
+      const gap = async () => {
+        const [name, bar] = [await page.getByTestId('brand-wordmark').boundingBox(), await line.boundingBox()];
+        return name!.y - (bar!.y + bar!.height);
+      };
+      // The drawing is 28 px in a target of 44, so 8 of the space belong to the target.
+      await expect.poll(gap).toBeGreaterThanOrEqual(15);
+    });
+  }
 });
 
 // Signed-in surfaces. The user owns a crew so the crew tabs render their real content, not the empty state.

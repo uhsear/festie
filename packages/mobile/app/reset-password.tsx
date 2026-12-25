@@ -24,6 +24,7 @@ import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
 import { useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useAuthStyles } from '../hooks/useAuthStyles';
 import { useAnnounce, useAnnounceIos } from '../hooks/useAnnounce';
+import { useWordsInView } from '../hooks/useWordsInView';
 
 /**
  * Reset-password screen reached via the deep link festie.us/reset-password?token=…
@@ -51,6 +52,7 @@ export default function ResetPasswordScreen() {
   const [expired, setExpired] = useState(false);
   const confirmRef = useRef<TextInputInstance>(null);
   const newRef = useRef<TextInputInstance>(null);
+  const { scrollRef, wordsRef, show } = useWordsInView();
 
   // accessibilityLiveRegion is Android-only, so tell VoiceOver about errors directly. The done
   // screen has no live region, so its message is announced on both platforms.
@@ -124,6 +126,8 @@ export default function ResetPasswordScreen() {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView
+        ref={scrollRef}
+        onLayout={show}
         contentContainerStyle={[
           styles.inner,
           { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[6] },
@@ -140,6 +144,7 @@ export default function ResetPasswordScreen() {
         <View style={styles.body} />
         <AuthField
           inputRef={newRef}
+          wordsRef={wordsRef}
           label={AUTH_COPY.newPasswordLabel}
           reveal
           error={fieldError?.field === 'new' ? fieldError.message : undefined}
@@ -159,6 +164,7 @@ export default function ResetPasswordScreen() {
 
         <AuthField
           inputRef={confirmRef}
+          wordsRef={wordsRef}
           label={AUTH_COPY.confirmNewPasswordLabel}
           reveal
           error={fieldError?.field === 'confirm' ? fieldError.message : undefined}
@@ -173,7 +179,7 @@ export default function ResetPasswordScreen() {
           onSubmitEditing={handleSubmit}
         />
 
-        {error ? <AuthNotice text={error} /> : null}
+        {error ? <AuthNotice text={error} wordsRef={wordsRef} /> : null}
 
         <Button
           label={AUTH_COPY.resetPasswordButton}

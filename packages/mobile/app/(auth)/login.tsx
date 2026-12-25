@@ -6,7 +6,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
-  type ScrollViewInstance,
   type TextInputInstance,
 } from 'react-native';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
@@ -29,6 +28,7 @@ import { makeStyles, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useAuthStyles } from '../../hooks/useAuthStyles';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
+import { useWordsInView } from '../../hooks/useWordsInView';
 
 const useStyles = makeStyles(() => ({
   forgotButton: { alignSelf: 'flex-start' as const, minHeight: 44, justifyContent: 'center' as const },
@@ -63,17 +63,20 @@ export default function LoginScreen() {
 
   const usernameRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
   const reduceMotion = useReduceMotion();
+
+  const { scrollRef, wordsRef, show, goHome } = useWordsInView();
 
   // The keyboard scrolls the focused field into view. Once it closes the offset stays, and the
   // form (taller by the error line) can leave the logo under the status bar, so return to the top.
+  // While an error shows, only if its words are in view there too.
   useEffect(() => {
-    const sub = Keyboard.addListener('keyboardDidHide', () =>
-      scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion }),
-    );
+    const sub = Keyboard.addListener('keyboardDidHide', () => {
+      if (error) goHome();
+      else scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
+    });
     return () => sub.remove();
-  }, [reduceMotion]);
+  }, [error, goHome, reduceMotion, scrollRef]);
 
   // The empty field the error names, so it gets a danger border and an invalid state.
   const [invalidField, setInvalidField] = useState<'username' | 'password' | null>(null);
@@ -120,6 +123,7 @@ export default function LoginScreen() {
           Insets ride on the content so nothing hides under the status bar / home indicator. */}
       <ScrollView
         ref={scrollRef}
+        onLayout={show}
         contentContainerStyle={[
           styles.inner,
           { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[6] },
@@ -148,10 +152,10 @@ export default function LoginScreen() {
         <AuthField
           testID="login-username-input"
           inputRef={usernameRef}
+          wordsRef={wordsRef}
           label={AUTH_COPY.loginIdentifierLabel}
           invalid={invalidField === 'username'}
           error={fieldError?.field === 'username' ? fieldError.message : undefined}
-          accessibilityHint={invalidField === 'username' ? (error ?? undefined) : undefined}
           value={username}
           onChangeText={(v) => {
             setUsername(v);
@@ -171,11 +175,12 @@ export default function LoginScreen() {
           testID="login-password-input"
           toggleTestID="login-toggle-password"
           inputRef={passwordRef}
+          wordsRef={wordsRef}
           label={AUTH_COPY.passwordLabel}
           reveal
+          // No hint with the words of the notice: the notice speaks them, and the focus comes here at the same time.
           invalid={invalidField === 'password'}
           error={fieldError?.field === 'password' ? fieldError.message : undefined}
-          accessibilityHint={invalidField === 'password' ? (error ?? undefined) : undefined}
           value={password}
           onChangeText={(v) => {
             setPassword(v);
@@ -188,7 +193,7 @@ export default function LoginScreen() {
           onSubmitEditing={handleLogin}
         />
 
-        {error ? <AuthNotice text={error} /> : null}
+        {error ? <AuthNotice text={error} wordsRef={wordsRef} /> : null}
         <Button
           label={AUTH_COPY.signIn}
           testID="login-submit-button"

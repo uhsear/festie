@@ -2,7 +2,7 @@
 // the controls that catch a broken session, and iOS must check what Android checks.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AUTH_COPY } from '@festie/shared/constants';
+import { AUTH_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 
 const read = (name: string): string => readFileSync(join(__dirname, '.maestro', name), 'utf8');
 const flows = [
@@ -51,6 +51,22 @@ describe('sign-in and join steps', () => {
   it.each(signIns)('$name taps the sign-in button by its id', ({ form }) => {
     expect(form).toContain('id: "login-submit-button"');
     expect(form).not.toMatch(/(?:tapOn|text): ["']\^?Sign in\$?["']/i);
+  });
+
+  // The title can be scrolled away while the keyboard is up. "or" stands above the fields.
+  it.each(signIns)('$name never taps the title to close the keyboard', ({ form }) => {
+    expect(form).not.toMatch(/tapOn:\s*(?:text: )?["']Sign in to your account/);
+  });
+
+  // After a failed sign-in the title can be out of view as well, so only a field that goes proves the sign-in.
+  it('every flow waits for the username field to go, not for the title', () => {
+    for (const { name } of signIns) expect(read(name), name).not.toMatch(/extendedWaitUntil:\s+notVisible: ["']Sign in to your account/);
+  });
+
+  it('the iOS flows close the keyboard with a tap on the plain "or", twice each', () => {
+    for (const name of ['ios-smoke.yaml', 'qa/ios-design-sweep.yaml', 'store-shots-login.yaml']) {
+      expect(read(name).match(new RegExp(`- tapOn:\\s+text: "${PROVIDER_COPY.divider}"\\n`, 'g')), name).toHaveLength(2);
+    }
   });
 
   it('the ids are on the buttons, and the crew name in the join button does not matter', () => {

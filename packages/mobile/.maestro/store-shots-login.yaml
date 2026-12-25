@@ -45,20 +45,22 @@ onFlowComplete:
 - tapOn:
     id: "login-username-input"
 - inputText: "${SHOTS_USERNAME}"
+# A tap on the plain "or" above the fields closes the keyboard.
 - tapOn:
-    text: "Sign in to your account"
+    text: "or"
 - tapOn:
     text: "Password"
     below:
       text: "Password"
 - inputText: "${SHOTS_PASSWORD}"
 - tapOn:
-    text: "Sign in to your account"
+    text: "or"
 - tapOn:
     id: "login-submit-button"
 - tapOn:
     text: "Not Now"
     optional: true
 - extendedWaitUntil:
-    notVisible: "Sign in to your account"
+    notVisible:
+      id: "login-username-input"
     timeout: 30000

@@ -1,14 +1,15 @@
-import { Text, View } from 'react-native';
+import type { Ref } from 'react';
+import { Text, View, type HostInstance } from 'react-native';
 import Sign from './Sign';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 
 /** What went wrong with a whole form, above its button. TalkBack says it at once; the screen tells VoiceOver with useAnnounceIos. */
 // shortcut: the same card as the Notice of the kit, use that one when it is on main.
-export default function AuthNotice({ text }: { text: string }) {
+export default function AuthNotice({ text, wordsRef }: { text: string; wordsRef: Ref<HostInstance> }) {
   const t = useTokens();
   const styles = useStyles();
   return (
-    <View style={styles.card} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">
+    <View ref={wordsRef} style={styles.card} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">
       <Sign name="circle-alert" size={t.iconSize.md} color={t.colors.text.danger} />
       <Text style={styles.words}>{text}</Text>
     </View>
