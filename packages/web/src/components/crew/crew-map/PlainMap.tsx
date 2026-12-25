@@ -255,7 +255,8 @@ export default function PlainMap({
         {!authoring && status === 'ready' && (
           <Floating className="left-2 top-2">
             <IconButton
-              icon={<LocateFixed className="size-5" aria-hidden="true" />}
+              floating
+              icon={<LocateFixed aria-hidden="true" />}
               label={MAP_COPY.showMyLocation}
               aria-busy={waiting.current && geoState === 'locating'}
               onClick={() => {
