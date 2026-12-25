@@ -63,6 +63,16 @@ describe('Dialog', () => {
     expect(header).toHaveClass('sticky', '-top-5');
   });
 
+  it('keeps the last row at the bottom edge while the body scrolls, and a question has no X', () => {
+    render(
+      <Dialog question open onOpenChange={vi.fn()} title="Send SOS?" footer={<button type="button">Send</button>}>
+        <span />
+      </Dialog>,
+    );
+    expect(screen.getByRole('button', { name: 'Send' }).parentElement).toHaveClass('sticky', '-bottom-5', '-mb-5');
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+  });
+
   it('calls onOpenChange(false) on Escape', async () => {
     const onOpenChange = vi.fn();
     renderDialog(onOpenChange);

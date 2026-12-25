@@ -79,7 +79,7 @@ export default function CrewFormSheet({ visible, title, onClose, footer, childre
       </ScrollView>
       {footer ? (
         <View style={styles.footer}>
-          <EndFade side="bottom" visible={more} color={t.colors.bg.secondary} />
+          <EndFade side="bottom" visible={more} color={t.colors.bg.card} />
           {footer}
         </View>
       ) : null}

@@ -1,6 +1,8 @@
 import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useKeyboardTrap } from '../../hooks/useKeyboardTrap';
+import { cn } from '../../lib/utils';
+import { surfaceMenu } from '../ui/surface';
 
 interface UserMenuPanelProps {
   /** False while the panel plays its exit: it is inert and lets taps through. */
@@ -13,7 +15,7 @@ interface UserMenuPanelProps {
 }
 
 /**
- * Overlay + panel for the user-menu dropdown only. Provides backdrop
+ * Overlay + panel for the user menu only: 8px under the header from sm up, at the bottom on a phone. Provides backdrop
  * dismiss, ARIA `dialog` role, and keyboard focus trapping. The change
  * email and password modals use the shared ui/Dialog shell instead.
  */
@@ -31,13 +33,13 @@ export default function UserMenuPanel({ open, ariaLabel, onClose, children }: Us
   return createPortal(
     <>
       {/* Backdrop is a plain sibling: a role=button parent would flatten the dialog's children for screen readers. Escape and the trap cover keyboard dismissal. */}
-      <div className={`fixed inset-0 z-[var(--z-overlay)]${open ? '' : ' pointer-events-none'}`} aria-hidden="true" onClick={onClose} />
+      <div className={cn('fixed inset-0 z-[var(--z-overlay)] max-sm:bg-[var(--color-scrim)]', !open && 'pointer-events-none max-sm:opacity-0')} aria-hidden="true" onClick={onClose} />
       <div
-        // right/padding previously pointed at var(--space-9)/var(--space-7),
-        // which have never existed in the scale — the invalid `right` made the
-        // panel fall to the LEFT edge. Use real utilities (right 24px or the
-        // notch, p-6 = 24px) and the neutral surface (old value was blue-tinted).
-        className="user-menu-panel menu-pop origin-top-right fixed top-[max(68px,calc(env(safe-area-inset-top)+60px))] right-[max(1.5rem,env(safe-area-inset-right))] outline-none z-[var(--z-modal)] w-[min(360px,calc(100vw-48px))] max-h-[min(calc(100dvh-92px-env(safe-area-inset-bottom)),760px)] overflow-y-auto rounded-DEFAULT border border-border-light bg-[var(--menu-panel-bg)] p-6 shadow-[0_18px_48px_rgba(0,0,0,.55),inset_0_1px_0_var(--color-overlay-2)] backdrop-saturate-[180%] backdrop-blur-[24px] pb-6 overscroll-contain"
+        className={cn(
+          surfaceMenu,
+          'user-menu-panel menu-pop z-[var(--z-modal)] p-5 outline-none max-sm:origin-bottom max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]',
+          'sm:top-[calc(env(safe-area-inset-top)+68px)] sm:right-[max(1rem,env(safe-area-inset-right))] sm:origin-top-right lg:top-20 lg:right-6',
+        )}
         ref={panelRef}
         tabIndex={-1}
         role="dialog"

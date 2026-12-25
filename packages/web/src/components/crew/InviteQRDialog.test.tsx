@@ -13,6 +13,14 @@ describe('InviteQRDialog', () => {
     expect(screen.getByText('AB12CD')).toBeInTheDocument();
   });
 
+  it('has the code spoken sign by sign, and copied without the gap', () => {
+    render(<InviteQRDialog open onOpenChange={vi.fn()} crewName="Night Owls" code="AB12CD" />);
+    expect(screen.getByText('Invite code A B 1 2 C D')).toBeInTheDocument();
+    const shown = screen.getByText('AB12CD');
+    expect(shown).toHaveAttribute('aria-hidden', 'true');
+    expect(shown.textContent).toBe('AB12CD');
+  });
+
   it('encodes the join URL for the code and current origin', () => {
     const spy = vi.spyOn(sharedUtils, 'buildJoinUrl');
     render(<InviteQRDialog open onOpenChange={vi.fn()} crewName="Night Owls" code="AB12CD" />);

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import Dialog from './Dialog';
+import { YesNo } from './ActionRow';
 import Button from './Button';
 
 const meta = {
@@ -49,6 +50,35 @@ export const CloseDisabled: Story = {
     closeDisabled: true,
     children: <p className="text-sm text-text-secondary">Keep this open until the save finishes.</p>,
   },
+};
+
+const question = {
+  open: true,
+  onOpenChange: fn(),
+  question: true,
+  title: 'Leave Night Owls?',
+  description: 'You can rejoin with the invite code.',
+  footer: <YesNo danger no={{ label: 'Cancel' }} yes={{ label: 'Leave' }} />,
+};
+
+export const Question: Story = { args: question };
+
+/** A phone of 320px. */
+export const Question320: Story = { args: question, globals: { viewport: { value: 'mobile1' } } };
+
+/** 320px with text at 140 %. Not in the docs page, where the text size would reach every story. */
+export const QuestionLargeText: Story = {
+  args: question,
+  tags: ['!autodocs'],
+  globals: { viewport: { value: 'mobile1' } },
+  decorators: [
+    (Story) => (
+      <>
+        <style>{':root { font-size: 140%; }'}</style>
+        <Story />
+      </>
+    ),
+  ],
 };
 
 export const Interactive: Story = {
