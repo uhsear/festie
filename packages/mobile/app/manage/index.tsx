@@ -7,6 +7,7 @@ import {
   canEditOrgFestival,
   fetchManageFestivals,
   fetchManageMe,
+  isOrgOwner,
   organizerFestivalDates,
   organizerFestivalStatus,
   organizerPublicLink,
@@ -30,9 +31,10 @@ import { TAB_ROLE } from '../../lib/tabRole';
 
 /**
  * Organizer home on mobile: the screen behind Account > Manage your festivals. It mirrors the web /manage
- * states. GET /manage/me first claims every pending membership that matches the confirmed email. Edit and
- * Announcements open the admin screens in `manage` scope. Team, Artists, Organization profile and (owner only)
- * Activity open their own manage screens for the current organization. A long festival list gets a search field.
+ * states. GET /manage/me first claims every pending membership that matches the confirmed email. Edit
+ * (View for a viewer or a paused organization) and Announcements open the admin screens in `manage` scope.
+ * Team, Artists, Organization profile and (owner only) Activity open their own manage screens for the current
+ * organization. A long festival list gets a search field.
  */
 
 /** Web ManageFestivalList.tsx SEARCH_FROM: the search field shows once the organization has more festivals than this. */
@@ -151,7 +153,9 @@ export default function ManageScreen() {
 
   const organizations = me.organizations;
   const current = organizations.find((o) => o.id === orgId) ?? organizations[0];
-  const canCreate = !!current && canEditOrgFestival(current.role) && current.status !== 'suspended';
+  const canEdit = !!current && canEditOrgFestival(current.role) && current.status !== 'suspended';
+  // The server lets only an owner create a festival, as on the web.
+  const canCreate = canEdit && isOrgOwner(current.role);
   const mine = (festivals ?? []).filter((f) => !f.deleted && f.organizationId === current?.id);
   // A carried-over query keeps the field visible so it can always be edited or cleared.
   const searchable = mine.length > SEARCH_FROM || query.trim() !== '';
@@ -213,10 +217,10 @@ export default function ManageScreen() {
           <Text style={styles.meta}>{organizerFestivalDates(festival)}</Text>
           <View style={styles.actions}>
             <Button
-              label={COPY.edit}
+              label={canEdit ? COPY.edit : COPY.view}
               variant="secondary"
               size="sm"
-              accessibilityLabel={COPY.editA11y(festival.name)}
+              accessibilityLabel={canEdit ? COPY.editA11y(festival.name) : COPY.viewA11y(festival.name)}
               onPress={() => router.push({ pathname: '/admin/festival-edit', params: { id: festival.id, scope: 'manage', orgId: current.id } })}
             />
             {announcementsOpen ? (

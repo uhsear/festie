@@ -35,6 +35,7 @@ describe('festival editor, organizer scope', () => {
     expect(screen).toContain("org?.status !== 'suspended'");
     expect(screen).not.toContain('pointerEvents');
     expect(screen).toContain('{readOnly ? null : <View');
+    expect(screen).toContain("roleUnknown ? 'Festival' : readOnly ? 'View festival' : 'Edit festival'");
   });
 
   it('shows a clear EmptyState when the server refuses', () => {
