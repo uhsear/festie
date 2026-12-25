@@ -5,8 +5,10 @@ import type { MapDockModel } from '@festie/shared/utils/mapDock';
 import { useHeaderTopInset } from '../../contexts/TopBannerContext';
 import { makeStyles, typeScaleCap, typeStyle, useTokens } from '../../hooks/useTokens';
 import DisplayWords from '../DisplayWords';
+import IconButton from '../IconButton';
 import InboxBell from '../InboxBell';
-import { LiveSpot, RoundPress } from './MapParts';
+import Sign from '../Sign';
+import { LiveSpot } from './MapParts';
 
 interface MapHeaderProps {
   /** The festival. */
@@ -50,7 +52,12 @@ export default function MapHeader({ name, status, shape, listOpen, onList, onHei
         ) : null}
       </View>
       {panel ? null : (
-        <RoundPress sign="list" label={listOpen ? MAP_NOTE.showLess : MAP_NOTE.openList} expanded={listOpen} onPress={onList} />
+        <IconButton
+          sign={(size, color) => <Sign name="list" size={size} color={color} />}
+          label={listOpen ? MAP_NOTE.showLess : MAP_NOTE.openList}
+          accessibilityState={{ expanded: listOpen }}
+          onPress={onList}
+        />
       )}
       <InboxBell />
     </View>

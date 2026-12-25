@@ -10,7 +10,7 @@ const DRAG_CALLS = ['Gesture.Pan(', 'usePanGesture(', 'PanResponder.create('];
 // Files allowed to make a drag call. Add a file here only with its button alternative.
 const PAN_ALLOWED: string[] = [
   'components/SheetShell.tsx', // the X at the top right
-  'components/map/MapDock.tsx', // a tap on the handle, and the X of the card
+  'components/map/MapDock.tsx', // a tap on the handle, and the X of a card
 ];
 
 function sourceFiles(dir: string): string[] {

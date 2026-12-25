@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { AccessibilityInfo, ScrollView, Share, Text, View, findNodeHandle, type HostInstance } from 'react-native';
+import { AccessibilityInfo, ScrollView, Share, Text, View, findNodeHandle, type HostInstance, type ViewProps } from 'react-native';
 import type { Ionicons } from '@expo/vector-icons';
 import { FIND_FRIEND_COPY } from '@festie/shared/constants';
 import { useNudge } from '@festie/shared/hooks';
@@ -11,8 +11,10 @@ import { makeStyles, typeScaleCap, typeStyle, useLargeText, useTokens } from '..
 import Button from '../Button';
 import EndFade, { useScrollMore } from '../EndFade';
 import FestieIcon from '../FestieIcon';
+import IconButton from '../IconButton';
 import PressableScale from '../PressableScale';
-import { Mark, MapRow, RoundPress, RowGround, SOS_ROOM, type OnAct } from './MapParts';
+import Sign from '../Sign';
+import { Mark, MapRow, RowGround, SOS_ROOM, type OnAct } from './MapParts';
 import { MapShareStrip } from './MapCrew';
 
 interface MapDockCardProps {
@@ -25,6 +27,8 @@ interface MapDockCardProps {
   sos: boolean;
   /** "Your crew" and a tapped group: every row opens a person, and no button is the one main action. */
   crew?: boolean;
+  /** Touch handlers for the part that scrolls. */
+  body: ViewProps;
   onAct: OnAct;
   onClose: () => void;
 }
@@ -33,7 +37,7 @@ interface MapDockCardProps {
  * The one card of the map: what it is, how far, a body that scrolls, and a last row that stays in place.
  * It fills the dock, so it returns its three parts side by side for the dock to lay out.
  */
-export default function MapDockCard({ card, names, crewId, sos, crew = false, onAct, onClose }: MapDockCardProps) {
+export default function MapDockCard({ card, names, crewId, sos, crew = false, body, onAct, onClose }: MapDockCardProps) {
   const t = useTokens();
   const s = useStyles();
   const { more, scrollProps } = useScrollMore(true);
@@ -42,18 +46,20 @@ export default function MapDockCard({ card, names, crewId, sos, crew = false, on
   return (
     <>
       <CardHead card={card} onClose={onClose}>{large ? null : <CardSub card={card} />}</CardHead>
-      <ScrollView style={s.body} bounces={false} {...scrollProps}>
-        {large ? (
-          <View style={s.bodySub}>
-            <CardSub card={card} />
-          </View>
-        ) : null}
-        {card.rows.map((row) => {
-          if (row.button) return <MapShareStrip key={row.key} row={row} onAct={onAct} />;
-          if (row.act?.do === 'nudge') return <NudgeRow key={row.key} row={row} act={row.act} crewId={crewId} />;
-          return <MapRow key={row.key} row={row} onAct={onAct} arrow={opensView(row)} roomy={crew} faces={facesOf(row, names)} />;
-        })}
-      </ScrollView>
+      <View style={s.body} {...body}>
+        <ScrollView style={s.body} bounces={false} {...scrollProps}>
+          {large ? (
+            <View style={s.bodySub}>
+              <CardSub card={card} />
+            </View>
+          ) : null}
+          {card.rows.map((row) => {
+            if (row.button) return <MapShareStrip key={row.key} row={row} onAct={onAct} />;
+            if (row.act?.do === 'nudge') return <NudgeRow key={row.key} row={row} act={row.act} crewId={crewId} />;
+            return <MapRow key={row.key} row={row} onAct={onAct} arrow={opensView(row)} roomy={crew} faces={facesOf(row, names)} />;
+          })}
+        </ScrollView>
+      </View>
       <View style={[s.foot, sos && s.besideSos, !card.main && !sos && s.footEmpty]}>
         <EndFade visible={more} side="bottom" color={t.colors.bg.card} />
         {card.main ? <MainButton button={card.main} onAct={onAct} /> : null}
@@ -90,6 +96,9 @@ function CardSub({ card: { walk, sub } }: Pick<MapDockCardProps, 'card'>) {
     </Text>
   );
 }
+
+const shareSign = (size: number, color: string) => <Sign name="share-2" size={size} color={color} />;
+const closeSign = (size: number, color: string) => <Sign name="x" size={size} color={color} />;
 
 function CardHead({ card, onClose, children }: Pick<MapDockCardProps, 'card' | 'onClose'> & { children: ReactNode }) {
   const s = useStyles();
@@ -129,8 +138,8 @@ function CardHead({ card, onClose, children }: Pick<MapDockCardProps, 'card' | '
         </Text>
         {children}
       </View>
-      {place ? <RoundPress sign="share" label={MAP_COPY.share} onPress={() => share(place)} /> : null}
-      <RoundPress sign="close" label={MAP_COPY.close} onPress={onClose} />
+      {place ? <IconButton sign={shareSign} label={MAP_COPY.share} onPress={() => share(place)} /> : null}
+      <IconButton sign={closeSign} label={MAP_COPY.close} onPress={onClose} />
     </View>
   );
 }

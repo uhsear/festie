@@ -7,7 +7,7 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import Button from '../Button';
 import FestieIcon from '../FestieIcon';
 import IconButton from '../IconButton';
-import { Sign } from './MapParts';
+import Sign from '../Sign';
 
 interface MapStateProps {
   phase: 'loading' | 'ready' | 'failed';
@@ -58,7 +58,7 @@ export function LocateButton({ located, onPress }: { located: boolean; onPress: 
       testID="map-locate"
       label={located ? MAP_COPY.showMyLocation : MAP_NOTE.whereAmI}
       onPress={onPress}
-      sign={(size) => <Sign name="locate" size={size} color={located ? t.colors.accent.aqua : t.colors.text.primary} />}
+      sign={(size) => <Sign name="locate-fixed" size={size} color={located ? t.colors.accent.aqua : t.colors.text.primary} />}
     />
   );
 }

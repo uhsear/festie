@@ -29,11 +29,11 @@ import { makeStyles } from '../../hooks/useTokens';
 import { CREW_MEET_HREF, compassHref, peerCompassHref } from '../../lib/dayOfRoutes';
 import Button from '../Button';
 import EmptyState from '../EmptyState';
+import Sign from '../Sign';
 import { SOS_CLEARANCE, SOS_CONTROL_SIZE, useScreenReaderEnabled } from '../SosControl';
 import MapDock from './MapDock';
 import MapHeader from './MapHeader';
 import { LocateButton, MapNote, MapState } from './MapOverlay';
-import { Sign } from './MapParts';
 
 interface FestivalMapProps {
   festival: Festival & { stages: Stage[] };
@@ -207,7 +207,7 @@ export default function FestivalMap(props: FestivalMapProps) {
               testID="map-locate"
               variant="quiet"
               floating
-              icon={(size, color) => <Sign name="locate" size={size} color={color} />}
+              icon={(size, color) => <Sign name="locate-fixed" size={size} color={color} />}
               label={MAP_NOTE.whereAmI}
               loading={showSelf.waiting && location.geoState === 'locating'}
               onPress={() => { showSelf.soon(); ask(); }}

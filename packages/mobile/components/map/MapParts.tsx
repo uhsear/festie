@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Text, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useUIStore } from '@festie/shared/stores';
 import { amenityGlyph, avatarInk, getAvatarColor, getInitials, shadeForDaylight } from '@festie/shared/utils';
@@ -9,56 +9,13 @@ import AmenityIcon from '../AmenityIcon';
 import Avatar from '../Avatar';
 import FestieIcon from '../FestieIcon';
 import PressableScale from '../PressableScale';
+import Sign from '../Sign';
 
 /** Everything a tap in the dock can ask for. The owner of the map has one switch over `do`. */
 export type OnAct = (action: DockAction) => void;
 
 /** What the round SOS button takes from the end of the dock's last row, with the air beside it. */
 export const SOS_ROOM = 76;
-
-const SIGNS = {
-  close: 'M6 6l12 12M18 6L6 18',
-  open: 'M9 5l7 7-7 7',
-  list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
-  locate: 'M2 12h3M19 12h3M12 2v3M12 19v3M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
-  save: 'M12 3v12M7 10l5 5 5-5M4 20h16',
-  stage: 'M3 20V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v13M3 17h18',
-  share:
-    'M15 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M15 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0M8.6 13.5l6.8 4M15.4 6.5l-6.8 4',
-} as const;
-
-/** The line signs of the dock. Decorative: the control or the words beside it carry the name. */
-export function Sign({ name, size, color }: { name: keyof typeof SIGNS; size: number; color: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false} importantForAccessibility="no">
-      <Path d={SIGNS[name]} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-interface RoundPressProps {
-  sign: keyof typeof SIGNS;
-  label: string;
-  onPress: (event: GestureResponderEvent) => void;
-  expanded?: boolean;
-}
-
-/** A sign that is a button, 44 round. */
-export function RoundPress({ sign, label, onPress, expanded }: RoundPressProps) {
-  const t = useTokens();
-  const s = useStyles();
-  return (
-    <PressableScale
-      style={s.round}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={expanded === undefined ? undefined : { expanded }}
-    >
-      <Sign name={sign} size={t.iconSize.md} color={t.colors.text.secondary} />
-    </PressableScale>
-  );
-}
 
 /** The upright bar of a stage, an SOS or a meeting. As high as its row. */
 export function Rail({ color, short = false }: { color: string; short?: boolean }) {
@@ -197,7 +154,7 @@ export function MapRow({ row, onAct, arrow = false, roomy = false, faces }: MapR
         {row.detail ? <Text style={s.small}>{row.detail}</Text> : null}
       </View>
       {row.value ? <Text style={s.value}>{row.value}</Text> : null}
-      {arrow && act ? <Sign name="open" size={t.iconSize.compact} color={t.colors.text.muted} /> : null}
+      {arrow && act ? <Sign name="chevron-right" size={t.iconSize.compact} color={t.colors.text.muted} /> : null}
     </>
   );
   const tall = row.lead || row.detail || mark;
@@ -264,13 +221,6 @@ function SetLine({ row, onAct }: { row: DockRow; onAct: OnAct }) {
 const LEAD_WIDTH = 38;
 
 const useStyles = makeStyles((t) => ({
-  round: {
-    width: 44,
-    height: 44,
-    borderRadius: t.radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   rail: {
     width: 4,
     minHeight: 32,
