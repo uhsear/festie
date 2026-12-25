@@ -3,7 +3,7 @@ import type { ConflictGroup } from './pickConflicts';
 import { escapeRe } from './alsoPlays';
 import { artistDisplayName } from './format';
 import { fmtDurationMinutes } from './scheduleFormat';
-import { fmtZonedClock } from './dayOf';
+import { fmtZonedClock } from './nowNext';
 import { formatSpan } from './formatSpan';
 import { minutesLeftAfterWalk, splitLeaveMs } from './leaveAtPlan';
 import { leaveNowCopy } from '../constants/copy';

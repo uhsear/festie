@@ -51,15 +51,26 @@ describe('InviteBanner', () => {
     expect(mockGet).not.toHaveBeenCalled();
   });
 
-  it('shows crew, festival, inviter and spots left for a staged code', async () => {
+  it('shows crew, festival, owner and spots left for a staged code, and does not say who invites', async () => {
     sessionStorage.setItem('fk.pendingJoinCrew', 'ABC123');
     mockGet.mockResolvedValue(preview({ crewName: 'Bass Gang', ownerName: 'DJ Dana', memberCount: 4 }));
     render(<InviteBanner />);
     expect(await screen.findByText('Bass Gang')).toBeInTheDocument();
+    expect(screen.getByText('saved you a spot')).toBeInTheDocument();
     expect(screen.getByText('Led by DJ Dana')).toBeInTheDocument();
-    expect(screen.getByText('Crew of 4 · 26 spots left')).toBeInTheDocument();
+    expect(screen.getByText('Crew of 4, room for 26 more')).toBeInTheDocument();
     expect(screen.getByText(/EDC Orlando/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/invites you/i);
     expect(mockGet).toHaveBeenCalledWith('/crews/join-preview/ABC123');
+  });
+
+  it('says that a full crew is full and saves no spot', async () => {
+    sessionStorage.setItem('fk.pendingJoinCrew', 'ABC123');
+    mockGet.mockResolvedValue(preview({ crewName: 'Bass Gang', ownerName: 'DJ Dana', memberCount: 30 }));
+    render(<InviteBanner />);
+    expect(await screen.findByText('Crew of 30, full')).toBeInTheDocument();
+    expect(screen.getByText('This crew is full. Ask the owner to make room, or plan on your own.')).toBeInTheDocument();
+    expect(screen.queryByText('saved you a spot')).not.toBeInTheDocument();
   });
 
   it('reserves space while the preview loads', async () => {
@@ -74,7 +85,7 @@ describe('InviteBanner', () => {
     mockGet.mockResolvedValue(preview({ crewName: 'Solo', ownerName: null, memberCount: 1 }));
     render(<InviteBanner />);
     expect(await screen.findByText('Solo')).toBeInTheDocument();
-    expect(screen.getByText('Crew of 1 · 29 spots left')).toBeInTheDocument();
+    expect(screen.getByText('Crew of 1, room for 29 more')).toBeInTheDocument();
   });
 
   it('explains an expired invite', async () => {
@@ -90,6 +101,17 @@ describe('InviteBanner', () => {
     render(<InviteBanner />);
     expect(await screen.findByText(/Can't check this invite right now/)).toBeInTheDocument();
     expect(screen.queryByText(/expired/)).not.toBeInTheDocument();
+  });
+
+  it('gives a dead invite the failed colour, and one that it cannot check the waiting colour', async () => {
+    sessionStorage.setItem('fk.pendingJoinCrew', 'OLD123');
+    mockGet.mockRejectedValueOnce({ status: 410 });
+    const dead = render(<InviteBanner />);
+    expect((await screen.findByRole('alert')).querySelector('svg')).toHaveClass('text-text-danger');
+    dead.unmount();
+    mockGet.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    render(<InviteBanner />);
+    expect((await screen.findByRole('alert')).querySelector('svg')).toHaveClass('text-accent-amber');
   });
 
   it('lets a guest look at the lineup first, keeping the staged code', async () => {

@@ -314,6 +314,16 @@ describe('Now card ending-soon countdown', () => {
   });
 });
 
+describe('neutral meter', () => {
+  for (const [name, p] of [['Stage', colors], ['Daylight', colorsDaylight]] as const) {
+    it(`${name} control.meter reaches 3:1 on its track, on the page and on a card`, () => {
+      for (const ground of [p.bg.primary, p.bg.card]) {
+        expect(contrast(p.control.meter, over(p.overlay[5], over(ground, p.bg.primary)))).toBeGreaterThanOrEqual(LARGE);
+      }
+    });
+  }
+});
+
 describe('switch off-track', () => {
   for (const [name, p] of [['Stage', colors], ['Daylight', colorsDaylight]] as const) {
     it(`${name} control.trackOff reaches 3:1 on bg.secondary and against the white thumb`, () => {

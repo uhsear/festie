@@ -56,6 +56,7 @@ export const colorsDaylight = {
   },
   control: {
     trackOff: '#767684',
+    meter: '#7b7b86',
     scrollbarThumbHover: 'rgba(0, 0, 0, 0.3)',
   },
   priority: {

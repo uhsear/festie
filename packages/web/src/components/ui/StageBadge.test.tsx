@@ -17,16 +17,16 @@ describe('StageBadge', () => {
   it('applies default variant class', () => {
     render(<StageBadge stageName="Main" stageColor="#ff0000" />);
     const badge = screen.getByText('Main');
-    expect(badge.className).toContain('rounded-full');
-    // uppercase/tracking/weight come from the type-micro utility (theme.css)
-    expect(badge.className).toContain('type-micro');
+    expect(badge.className).not.toContain('rounded-full');
+    // A StageName: the colour is the rail, the name is text ink.
+    expect(badge.className).toContain('text-text-primary');
   });
 
   it('applies pick variant class', () => {
     render(<StageBadge stageName="Main" stageColor="#ff0000" variant="pick" />);
     const badge = screen.getByText('Main');
-    expect(badge.className).toContain('rounded-full');
-    expect(badge.className).toContain('type-micro');
+    expect(badge.className).not.toContain('rounded-full');
+    expect(badge.className).toContain('text-text-primary');
     // A pick row's stage is 12px, not the 10px micro size.
     expect(badge.className).toContain('font-size-12');
   });
@@ -40,6 +40,18 @@ describe('StageBadge', () => {
   it('renders as a span element', () => {
     render(<StageBadge stageName="Test" stageColor="#000" />);
     expect(screen.getByText('Test').tagName).toBe('SPAN');
+  });
+
+  it('draws the rail in the colour of the stage, and in a colour of the theme when the stage has none', () => {
+    const rail = (color: string) => {
+      const { container, unmount } = render(<StageBadge stageName="Main" stageColor={color} />);
+      const found = container.querySelector<HTMLElement>('[style]')!.style.backgroundColor;
+      unmount();
+      return found;
+    };
+    expect(rail('#ff3366')).toBe('rgb(255, 51, 102)');
+    expect(rail('#00e8d0')).toBe('rgb(0, 232, 208)');
+    expect(rail('')).toBe('var(--color-text-muted)');
   });
 });
 

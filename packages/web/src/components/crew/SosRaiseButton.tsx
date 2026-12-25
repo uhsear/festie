@@ -2,7 +2,6 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
-import * as RadixDialog from '@radix-ui/react-dialog';
 import { AlertCircle } from 'lucide-react';
 import { raiseSos, updateSosLocation, sosErrorMessage } from '@festie/shared';
 import { toSosPosition } from '@festie/shared/services';
@@ -10,19 +9,21 @@ import { SOS_CONTROL } from '@festie/shared/constants';
 import type { SosPosition } from '@festie/shared/services';
 import { useSosCrew } from '@festie/shared/hooks/useSosCrew';
 import { useToast } from '../../lib/toastContext';
-import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
+import { YesNo } from '../ui/YesNo';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import Textarea from '../ui/Textarea';
 
 interface Props {
   crewId: string;
-  /** Pulse ring while a crew SOS is active (a static ring under reduced motion). */
+  /** A friend needs help: a red ring beats three times, then stands still (a static ring under reduced motion). */
   alerting?: boolean;
 }
 
 const HINT_MS = 2500;
-const RING_R = 29;
+// The ring is drawn on a 64 grid inside the 56px button: this stroke is 4px on screen.
+const RING_STROKE = (4 * 64) / 56;
+const RING_R = 32 - RING_STROKE / 2;
 const RING_LENGTH = 2 * Math.PI * RING_R;
 
 // Best-effort one-shot fix so the crew can actually find the person. The SOS is sent
@@ -66,6 +67,8 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
   // Reactively track prefers-reduced-motion so the ring class stays in sync
   // even if the OS setting changes while the button is mounted.
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  // 360px, and more at large text: the crew name would push Send off a small phone. The title still says it.
+  const narrow = useMediaQuery('(max-width: 22.5rem)');
   const [holding, setHolding] = useState(false);
   const [hint, setHint] = useState(false);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -152,7 +155,8 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
     }
   }
 
-  const ring = alerting ? (reducedMotion ? ' sos-fab-static-ring' : ' sos-fab-alerting') : '';
+  // The three beats run over the still ring, which stays when they end. Whole names: Tailwind finds no class that touches a `${`.
+  const ring = alerting ? (reducedMotion ? ' sos-fab-static-ring' : ' sos-fab-static-ring sos-fab-alerting') : '';
 
   return (
     <>
@@ -162,7 +166,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
           role="status"
           className={
             hint
-              ? 'absolute bottom-full right-0 mb-2 lg:bottom-auto lg:top-full lg:mb-0 lg:mt-2 whitespace-nowrap rounded-lg bg-bg-elevated px-3 py-1.5 type-caption text-text-primary shadow-lg'
+              ? 'absolute bottom-full right-0 mb-2 lg:bottom-auto lg:top-full lg:mb-0 lg:mt-2 whitespace-nowrap rounded border border-border-edge bg-bg-card px-3 py-2 text-sm font-semibold text-text-primary'
               : 'sr-only'
           }
         >
@@ -173,13 +177,14 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
           data-testid="sos-control"
           aria-label={SOS_CONTROL.name}
           aria-describedby={describedBy}
+          aria-busy={busy || undefined}
           onPointerDown={startHold}
           onPointerUp={cancelHold}
           onPointerCancel={cancelHold}
           onPointerLeave={cancelHold}
           onContextMenu={(e) => e.preventDefault()}
           onClick={onTriggerClick}
-          className={`relative flex size-14 select-none touch-none flex-col items-center justify-center rounded-full bg-accent-coral-strong text-text-on-accent shadow-lg hover:bg-[var(--color-accent-coral-strong-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary${ring}`}
+          className={`relative flex size-14 select-none touch-none flex-col items-center justify-center rounded-full bg-accent-coral-strong text-text-on-accent hover:bg-[var(--color-accent-coral-strong-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary${ring}`}
         >
           <svg className="pointer-events-none absolute inset-0 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
             <circle
@@ -188,11 +193,15 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
               r={RING_R}
               fill="none"
               stroke="currentColor"
-              strokeWidth="3"
-              strokeLinecap="round"
+              strokeWidth={RING_STROKE}
               strokeDasharray={RING_LENGTH}
               strokeDashoffset={holding ? 0 : RING_LENGTH}
-              style={{ transition: holding && !reducedMotion ? `stroke-dashoffset ${SOS_CONTROL.holdMs}ms linear` : 'none' }}
+              // Fills with the hold. Let go too soon and it runs back at once.
+              style={{
+                transition: reducedMotion
+                  ? 'none'
+                  : `stroke-dashoffset ${holding ? `${SOS_CONTROL.holdMs}ms linear` : 'var(--duration-fast) var(--ease-out)'}`,
+              }}
             />
           </svg>
           <AlertCircle className="h-5 w-5" aria-hidden="true" />
@@ -206,12 +215,21 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
       </span>
 
       <Dialog
+        question
         open={open}
         onOpenChange={(o) => !busy && setOpen(o)}
         icon={<AlertCircle className="w-5 h-5 shrink-0 text-accent-coral" aria-hidden="true" />}
         title={SOS_CONTROL.confirmTitle(crew)}
         description={SOS_CONTROL.confirmBody}
         closeDisabled={busy}
+        // The last row stays in view: a long crew name must not push Send below the fold.
+        footer={
+          <YesNo
+            danger
+            no={{ label: 'Cancel', disabled: busy, onClick: () => setOpen(false) }}
+            yes={{ label: SOS_CONTROL.confirmSend(narrow ? undefined : crew), isLoading: busy, loadingLabel: 'Sending…', onClick: send }}
+          />
+        }
       >
         <label htmlFor={messageId} className="block text-sm font-medium text-text-primary">
           Message (optional)
@@ -230,18 +248,6 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
         <p id={messageCountId} className="-mt-1 text-xs text-text-muted">
           {SOS_MESSAGE_MAX - message.length} characters left
         </p>
-
-        {/* A long crew name puts Send on its own row. */}
-        <div className="flex flex-wrap gap-2">
-          <RadixDialog.Close asChild>
-            <Button variant="secondary" type="button" className="flex-auto min-h-11" disabled={busy}>
-              Cancel
-            </Button>
-          </RadixDialog.Close>
-          <Button type="button" variant="danger" onClick={send} isLoading={busy} className="flex-auto min-w-0 min-h-11 wrap-anywhere">
-            {busy ? 'Sending…' : <span className="min-w-0">{SOS_CONTROL.confirmSend(crew)}</span>}
-          </Button>
-        </div>
       </Dialog>
     </>
   );

@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { APP_SECTION_ICON } from '@festie/shared/brand';
+import { APP_SECTION_ICON, FESTIE_ICON_TAB_STROKE } from '@festie/shared/brand';
 import { spacing } from '@festie/shared/tokens';
 import { APP_SECTIONS, type AppSectionKey } from '@festie/shared/utils';
 import { useAuthStore } from '@festie/shared/stores';
@@ -28,23 +28,23 @@ export default function TabLayoutWeb() {
   const user = useAuthStore((s) => s.user);
   const { colors } = useTokens();
   const insets = useSafeAreaInsets();
-  const tabBarBottomInset = Math.max(insets.bottom, spacing[1]);
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        // The same bar as BottomNav in @festie/web: 64 high above the home indicator, signs of 22, words 10/600.
         tabBarStyle: {
-          backgroundColor: colors.bg.secondary,
+          backgroundColor: colors.bg.primary,
           borderTopColor: colors.border.default,
           borderTopWidth: 1,
           paddingTop: spacing[1],
-          paddingBottom: tabBarBottomInset,
-          height: 56 + spacing[2] + tabBarBottomInset,
+          paddingBottom: insets.bottom + spacing[1],
+          height: 64 + insets.bottom,
         },
         tabBarActiveTintColor: colors.accent.aqua,
-        tabBarInactiveTintColor: colors.text.muted,
-        tabBarLabelStyle: typeStyle('caption', 600),
+        tabBarInactiveTintColor: colors.text.secondary,
+        tabBarLabelStyle: typeStyle('micro'),
       }}
     >
       {APP_SECTIONS.map(({ key, label }) => (
@@ -53,8 +53,8 @@ export default function TabLayoutWeb() {
           name={TAB_ROUTES[key]}
           options={{
             title: key === 'more' && !user ? GUEST_PROMPT_COPY.signIn : label,
-            tabBarIcon: ({ color, size, focused }) => (
-              <FestieIcon name={APP_SECTION_ICON[key]} size={size} color={color} solid={focused} />
+            tabBarIcon: ({ color, focused }) => (
+              <FestieIcon name={APP_SECTION_ICON[key]} size={22} color={color} solid={focused} strokeWidth={FESTIE_ICON_TAB_STROKE} />
             ),
           }}
         />

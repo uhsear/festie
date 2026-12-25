@@ -6,10 +6,10 @@ import { PixelRatio, Platform, ScrollView, Share, Text, useWindowDimensions, Vie
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import QRCode from 'react-native-qrcode-svg';
-import { qrPosterLayout } from '@festie/shared/brand';
 import { ORGANIZER_COPY as COPY } from '@festie/shared/constants/organizerCopy';
 import { colors } from '@festie/shared/tokens';
 import { nativeSharePayload } from '@festie/shared/utils';
+import { qrPosterLayout } from '@festie/shared/utils/qrPoster';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import Button from '../Button';
 import SheetShell from '../SheetShell';

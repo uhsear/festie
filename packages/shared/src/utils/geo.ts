@@ -12,54 +12,18 @@
  */
 
 import type { Stage } from '../types/domain';
+import { haversineDistance, isValidCoord, toRad, type Coord } from './haversine';
 
-/** A latitude/longitude pair in decimal degrees. */
-export interface Coord {
-  latitude: number;
-  longitude: number;
-}
+export { haversineDistance, type Coord };
 
 /**
  * A fix is recent when it is 5 minutes old or less.
- * It lives here, not in mapPlace.ts, because every web page loads this file and only the map needs that one.
+ * It lives here, not in mapPlace.ts, because the crew screens load this file and only the map needs that one.
  */
 export const RECENT_FIX_MS = 300_000;
 
-const EARTH_RADIUS_M = 6_371_000; // mean Earth radius in metres
-
-function toRad(deg: number): number {
-  return (deg * Math.PI) / 180;
-}
-
 function toDeg(rad: number): number {
   return (rad * 180) / Math.PI;
-}
-
-/** True only when both fields are finite numbers (guards null coords / NaN). */
-function isValidCoord(c: Coord | null | undefined): c is Coord {
-  return (
-    !!c &&
-    typeof c.latitude === 'number' &&
-    typeof c.longitude === 'number' &&
-    Number.isFinite(c.latitude) &&
-    Number.isFinite(c.longitude)
-  );
-}
-
-/**
- * Great-circle distance between two coords in METRES (haversine). Returns NaN if
- * either coord is invalid so callers can branch instead of rendering a bogus 0.
- */
-export function haversineDistance(from: Coord | null | undefined, to: Coord | null | undefined): number {
-  if (!isValidCoord(from) || !isValidCoord(to)) return NaN;
-  const dLat = toRad(to.latitude - from.latitude);
-  const dLng = toRad(to.longitude - from.longitude);
-  const lat1 = toRad(from.latitude);
-  const lat2 = toRad(to.latitude);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.sin(dLng / 2) * Math.sin(dLng / 2) * Math.cos(lat1) * Math.cos(lat2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return EARTH_RADIUS_M * c;
 }
 
 /**

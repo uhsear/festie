@@ -8,7 +8,7 @@
  *   node --import tsx/esm scripts/build-legal-css.ts           write the files
  *   node --import tsx/esm scripts/build-legal-css.ts --check   fail when a committed file is stale
  *
- * Generated: public/legal.css (the archived privacy pages still link it), the inline mark, legal css and
+ * Generated: public/legal.css (the archived privacy pages still link it), the inline name, legal css and
  * theme script in each current legal page, all of public/offline.html, the token block and the inline
  * name in public/export-template.html, and
  * public/page-theme.js. The legal pages inline their css and the theme script so the first paint waits for
@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { brandCss, brandSvg } from '../lib/brand-html';
-import { ctaCss, designCss, FONT_DISPLAY, stageVars, webFontFaceCss } from '../lib/design-css';
+import { ctaCss, designCss, FONT_DISPLAY, linksCss, stageVars, webFontFaceCss } from '../lib/design-css';
 import { messagePage } from '../lib/helpers/public-page';
 import { LEGAL_PAGES } from '../lib/legal-pages';
 import { PAGE_THEME_SCRIPT } from '../lib/page-theme-script';
@@ -33,52 +33,58 @@ const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..',
 
 const LEGAL_CSS = `
 /* Legal pages. The values above come from the shared tokens; the rules below only place them. */
-body { max-width: 44rem; margin: 0 auto; padding: 16px 16px 64px; font-size: 1rem; line-height: 1.5; overflow-wrap: break-word; }
-h1 { font-size: min(2rem, 41.6px); letter-spacing: 0; line-height: 1.15; margin: 1.5rem 0 0.5rem; color: var(--ds-text); }
-h2 { font: 700 min(1.25rem, 28px)/1.15 ${FONT_DISPLAY}; word-spacing: ${wordSpacing.display}em; margin: 2.5rem 0 0.5rem; color: var(--ds-text); }
-h3 { font-size: 1rem; margin: 1.5rem 0 0.5rem; color: var(--ds-text); }
+body { padding: 0 max(16px, calc(50% - 22rem)) 64px; font-size: 1rem; line-height: 1.5; overflow-wrap: break-word; }
+h1, h2 { font-family: ${FONT_DISPLAY}; font-weight: 700; line-height: 1.15; letter-spacing: 0; word-spacing: ${wordSpacing.display}em; }
+h1 { font-size: min(2rem, 41.6px); margin: 12px 0 8px; }
+h2 { font-size: min(1.25rem, 28px); margin: 40px 0 8px; }
+h3 { font-size: 1rem; line-height: 1.3; margin: 24px 0 8px; }
 p, li { max-width: 65ch; }
 ul, ol { margin: 1rem 0 1rem 1.5rem; padding: 0; }
 li { margin-bottom: 0.5rem; }
 a { color: var(--ds-accent); text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
 strong { color: var(--ds-text); }
-.legal-nav { display: flex; align-items: center; min-height: 44px; margin-bottom: 1.5rem; }
+/* The FESTIE name stands where it stands on the other public pages. The side margins put its ink on the text edge. */
+.legal-nav { display: flex; align-items: center; min-height: 60px; }
 .legal-nav .ds-lockup { min-width: 44px; min-height: 44px; }
+.legal-nav svg.ds-brand-name { width: 5.915rem; max-width: none; margin-inline: -0.3125rem; }
 .skip-link:not(:focus) { position: absolute; left: -9999px; }
-.skip-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; margin-bottom: 0.5rem; border-radius: 999px; background: var(--ds-accent); color: var(--ds-accent-ink); font-size: 0.875rem; font-weight: 700; text-decoration: none; }
+.skip-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; padding: 0 18px; border-radius: 999px; background: var(--ds-accent); color: var(--ds-accent-ink); font-size: 0.875rem; font-weight: 700; text-decoration: none; }
 .effective-date a { display: inline-block; padding: 0.75rem 0; margin: -0.75rem 0; }
-.effective-date, .document-meta { color: var(--ds-text-secondary); font-size: 0.875rem; margin: 0 0 1.5rem; }
-.document-meta { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
+.effective-date, .document-meta { color: var(--ds-text-secondary); font-size: 0.875rem; margin: 0 0 24px; }
+.document-meta { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .document-meta span { display: flex; align-items: center; gap: 0.5rem; }
-.section { margin-bottom: 1.5rem; }
-.summary, .toc, .contact-info, .security-feature, .info-box, div.highlight { padding: 16px; border: 1px solid var(--ds-border); border-radius: ${radii.lg}px; background: var(--ds-card); }
-:is(.summary, .toc, .contact-info, .info-box, div.highlight) > :first-child { margin-top: 0; }
-:is(.summary, .toc, .contact-info, .info-box, div.highlight) > :last-child { margin-bottom: 0; }
-.summary, .toc, .contact-info { margin: 2rem 0; }
-.toc p { margin: 0 0 0.5rem; }
+.section { margin-bottom: 24px; }
+.summary, .toc, .contact-info, .info-box, div.highlight { border: 1px solid var(--ds-border); border-radius: ${radii.lg}px; background: var(--ds-card); }
+.summary, .toc, .contact-info, .info-box { padding: 16px; margin: 24px 0; }
+div.highlight { padding: 16px; margin: 24px 0; }
+span.highlight { font-weight: 600; }
+.toc p { margin: 0 0 8px; }
 .toc ol { margin: 0; list-style: none; }
 .toc li { margin-bottom: 0; }
-.toc li a { display: inline-flex; align-items: center; min-height: 44px; padding-block: 8px; }
-.contact-info p { margin: 0.5rem 0; }
-.security-feature { margin: 1rem 0; }
-.info-box { margin: 1.5rem 0; }
-div.highlight { padding: 1rem 1.25rem; margin: 1.5rem 0; }
-span.highlight { color: var(--ds-text); font-weight: 600; }
+.toc li a { display: flex; align-items: center; min-height: 44px; padding-block: 8px; }
+.contact-info p { margin: 8px 0; }
+:is(.summary, .toc, .contact-info, .info-box, div.highlight) > :first-child { margin-top: 0; }
+:is(.summary, .toc, .contact-info, .info-box, div.highlight) > :last-child { margin-bottom: 0; }
+.security-feature { max-width: 65ch; margin: 16px 0; }
+.security-feature + .security-feature { padding-top: 16px; border-top: 1px solid var(--ds-border); }
 ${ctaCss.replaceAll('.ds-cta', '.button')}
 code { padding: 0.15rem 0.45rem; border: 1px solid var(--ds-border); border-radius: 8px; background: var(--ds-card); font-size: 0.9rem; overflow-wrap: anywhere; }
 .table-scroll { max-width: 100%; overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 0.95rem; }
-th { padding: 0.75rem; text-align: left; font-weight: 600; color: var(--ds-text); border-bottom: 2px solid var(--ds-border); }
-td { padding: 0.75rem; border-bottom: 1px solid var(--ds-border); }
-footer { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--ds-border); color: var(--ds-text-secondary); font-size: 0.875rem; }
-footer a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; margin-right: 12px; color: var(--ds-text-secondary); text-decoration: none; }
-footer a:hover { text-decoration: underline; }
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 0.95rem; }
+th, td { padding: 0.75rem; border-bottom: 1px solid var(--ds-border); }
+th { text-align: left; font-weight: 600; }
+/* The look of the legal row on the public pages. Each legal page keeps its own words and links in it. */
+${linksCss.replaceAll('.ds-links', 'footer')}
+footer { margin-top: 40px; }
+footer p { flex: 1 0 100%; margin: 0; padding: 0 3px; color: var(--ds-text-secondary); font-size: 0.875rem; }
 p a[href^="mailto:"] { display: inline; padding: 0.75rem 0; margin: -0.75rem 0; }
-/* Paper is white: a chosen Stage theme must not print light text on it. */
+@media (min-width: 700px) { body { padding-inline: max(24px, calc(50% - 22rem)); } }
+@media (min-width: 1024px) { .legal-nav { min-height: 72px; } .legal-nav svg.ds-brand-name { width: 6.625rem; } }
+/* Paper is white: a chosen Stage theme must not print light text on it. The name prints too, in black. */
 @media print {
-  :root, :root[data-theme] { --ds-bg: #fff; --ds-card: #fff; --ds-text: #000; --ds-text-secondary: #222; --ds-text-muted: #333; --ds-accent: #000; --ds-accent-ink: #fff; --ds-border: #999; }
-  .skip-link, .legal-nav { display: none; }
+  :root, :root[data-theme] { --ds-bg: #fff; --ds-card: #fff; --ds-text: #000; --ds-text-secondary: #222; --ds-text-muted: #333; --ds-name-flag: #000; --ds-accent: #000; --ds-accent-ink: #fff; --ds-border: #999; }
+  .skip-link { display: none; }
   a[href^="http"]::after { content: " (" attr(href) ")"; }
 }
 `;
@@ -151,19 +157,19 @@ const inlineThemeScript = `<script>${PAGE_THEME_SCRIPT}</script>`;
 
 /** Expected full text of every generated file, keyed by file name under public/. */
 export function buildAll(read: (file: string) => string): Record<string, string> {
-  const mark = brandSvg('mark');
+  const name = brandSvg('name');
   return {
     'legal.css': buildLegalCss(),
     'page-theme.js': buildPageThemeJs(),
     ...Object.fromEntries(
       LEGAL_PAGES.map((file) => {
-        const html = replaceBlock(read(file), 'design-mark', mark);
+        const html = replaceBlock(read(file), 'design-mark', name);
         if (!INLINE_LEGAL_PAGES.includes(file)) return [file, html];
         return [file, replaceBlock(replaceBlock(html, 'legal-css', legalPageCss), 'page-theme', inlineThemeScript)];
       }),
     ),
     'offline.html': offlinePage,
-    'export-template.html': replaceBlock(replaceBlock(read('export-template.html'), 'design-css', exportTokens), 'design-name', brandSvg('name')),
+    'export-template.html': replaceBlock(replaceBlock(read('export-template.html'), 'design-css', exportTokens), 'design-name', name),
   };
 }
 

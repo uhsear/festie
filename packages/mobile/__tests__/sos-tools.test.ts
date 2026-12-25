@@ -50,9 +50,10 @@ describe('T28 mobile SOS tools', () => {
     expect(tag).toContain('importantForAccessibility="no-hide-descendants"');
   });
 
-  it('CrewSos walk sheet adds no status-bar inset on iOS, where pageSheet starts below it', () => {
-    const src = read('components/CrewSos.tsx');
-    expect(src).toContain("paddingTop: Platform.OS === 'ios' ? 0 : insets.top,");
+  it('CrewSos has no walk sheet of its own, and the guide adds no status-bar inset in an iOS page sheet', () => {
+    expect(read('components/CrewSos.tsx')).not.toMatch(/<Modal|insets/);
+    expect(read('components/guide/GuideView.tsx').match(/insets\.top/g)).toHaveLength(1);
+    expect(read('app/compass.tsx')).toContain("Platform.OS === 'ios' ? SafeAreaProvider : Fragment");
   });
 
   it('CrewSos and SosBanner show who has seen the SOS', () => {

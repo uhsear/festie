@@ -21,7 +21,7 @@ import {
   SCHEDULE_GROUP_BYS,
   setTimesPending,
 } from '@festie/shared/utils';
-import { getStageBadgeStyle } from '../ui/StageBadge';
+import { getStageBadgeStyle } from '../../lib/stageBadgeStyle';
 import { useAnswerFirst } from '../../hooks/useAnswerFirst';
 import { useGlide } from '../../hooks/useGlide';
 import { useHaptics } from '../../hooks/useHaptics';
@@ -29,7 +29,7 @@ import { useListQuery } from '../../hooks/useListQuery';
 import { useRevealShift } from '../../hooks/useRevealShift';
 import { useNow } from '../../hooks/useSetStatus';
 import { useStageColor } from '../../hooks/useStageColor';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, genreChipLabel } from '@festie/shared/constants';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import { cn } from '../../lib/utils';
@@ -107,7 +107,6 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   // Set by the press, not read from the route: Grid and Lineup share this panel, and a class added on the switch would fade an open panel again.
   const [filtersFade, setFiltersFade] = useState(false);
   const shiftBelow = useRevealShift(filtersOpen);
-  const searchBoxRef = useRef<HTMLDivElement>(null);
 
   const { pathname } = useLocation();
   const onSchedulePath = isSchedulePath(pathname);
@@ -289,7 +288,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
               <span className="max-sm:hidden md:hidden short:hidden" aria-hidden="true">Filters</span>
               {filterCount > 0 && (
-                <CountBadge tone="solid" aria-hidden="true">
+                <CountBadge aria-hidden="true">
                   {filterCount}
                 </CountBadge>
               )}
@@ -460,7 +459,6 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
         {showSearch && (
           <div
             id="subheader-search"
-            ref={searchBoxRef}
             className={cn(
               // From md up a fixed width of at least 15rem, which shows the whole placeholder; below md it folds behind Filters.
               'search-box w-full min-w-0 sm:w-auto sm:min-w-56 sm:flex-1 md:order-2 md:flex-none md:w-[clamp(15rem,18vw,16.25rem)]',
@@ -468,32 +466,16 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
             role="search"
           >
             {/* Sized so the full placeholder fits from 640px up. */}
-            <div className="relative w-full sm:max-w-[clamp(100px,34vw,240px)] md:max-w-none">
+            <div className="w-full sm:max-w-[clamp(100px,34vw,240px)] md:max-w-none">
               <Input
                 variant="search"
-                className={cn('min-h-[44px] w-full text-[length:var(--font-size-14)]', searchQuery !== '' && 'pr-11')}
+                className={cn('min-h-[44px] w-full text-[length:var(--font-size-14)]', searchQuery === '' && 'pr-1')}
                 placeholder="Search artists or stages"
                 value={searchQuery}
                 aria-label="Search festival artists"
                 onChange={(e) => setSearchQuery(e.target.value)}
+                onClear={() => setSearchQuery('')}
               />
-              {searchQuery !== '' && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    setSearchQuery('');
-                    searchBoxRef.current?.querySelector('input')?.focus();
-                  }}
-                  className={cn(
-                    'absolute right-0 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-h-11 min-w-11',
-                    'text-text-muted hover:text-text-secondary cursor-pointer',
-                    'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
-                  )}
-                >
-                  <X className="w-4 h-4" aria-hidden="true" />
-                </button>
-              )}
             </div>
           </div>
         )}

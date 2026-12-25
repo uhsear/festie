@@ -121,19 +121,23 @@ describe('Compass states', () => {
     expect(noSensor).toContain('{subNote}');
   });
 
-  it('explicit-coordinate targets get the neutral note, not "a point you saved"', () => {
-    expect(read('app/compass.tsx')).toContain('hasExplicit ? FIND_FRIEND_COPY.explicitNote');
+  it('explicit-coordinate targets keep the name of the link, and nothing calls them "a point you saved"', () => {
+    expect(read('lib/guidePlaces.ts')).toContain("{ key: POINT_KEY, kind: 'meeting-point', name: start.name, coord: start.coord }");
+    for (const file of ['app/compass.tsx', 'components/guide/GuideView.tsx', 'components/guide/GuidePanel.tsx', 'hooks/useGuide.ts']) {
+      expect(read(file)).not.toMatch(/you saved|defaultNote/);
+    }
   });
 });
 
 describe('SOS surfaces', () => {
   const map = read('app/(tabs)/map.tsx');
-  it('CrewSos derives the compass entry from the live list and closes when it clears', () => {
-    const src = read('components/CrewSos.tsx');
-    expect(src).toContain('sosList.find((s) => s.userId === navUserId)');
-    expect(src).toContain('setNavUserId(null)');
-    expect(src).toContain('FIND_FRIEND_COPY.sosNote(navEntry.username)');
-    expect(src).toContain('subNote={sosWhen([navEntry])}');
+  it('CrewSos opens the guide by person, so it follows the live list and says when the SOS ended', () => {
+    expect(read('components/CrewSos.tsx')).toContain('router.push(guideHref(`sos:${sos.userId}`))');
+    expect(read('hooks/useGuide.ts')).toContain('const sos = useActiveSos();');
+    const places = read('lib/guidePlaces.ts');
+    expect(places).toContain("key.startsWith('sos:') && world.sos.some((s) => s.userId === id)");
+    expect(places).toContain("return stillThere ? 'no-position' : 'ended';");
+    expect(read('lib/guideWalk.ts')).toContain("{ state: 'gone', kind, name, onlyPosition: lost === 'no-position' }");
   });
 
   it('SosBanner routes through sosBannerHref and labels the destination', () => {

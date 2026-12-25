@@ -3,8 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { RouterProvider } from '@tanstack/react-router';
-import { buildPersistOptions, manageSavedCrewData } from './lib/queryPersist';
-import { LazyMotion } from 'motion/react';
+import { buildPersistOptions, manageSavedCrewData } from './lib/savedCrewData';
 import { router } from './router';
 import { startSentry } from './lib/sentry';
 import { ToastProvider } from './lib/toastContext';
@@ -146,20 +145,18 @@ const root = ReactDOM.createRoot(document.getElementById('root')!);
 root.render(
   <React.StrictMode>
     <GlobalErrorBoundary>
-      <LazyMotion features={() => import('./lib/motionFeatures').then((m) => m.default)} strict>
-        <PersistQueryClientProvider
-          client={queryClient}
-          persistOptions={buildPersistOptions()}
-          // The snapshot is for offline reads. It can predate the last write (the persister
-          // throttles) and still look fresh, so refetch it once restored; offline the refetch waits.
-          onSuccess={() => void queryClient.invalidateQueries()}
-        >
-          <ToastProvider>
-            <RouterProvider router={router} />
-            <ToastHost />
-          </ToastProvider>
-        </PersistQueryClientProvider>
-      </LazyMotion>
+      <PersistQueryClientProvider
+        client={queryClient}
+        persistOptions={buildPersistOptions()}
+        // The snapshot is for offline reads. It can predate the last write (the persister
+        // throttles) and still look fresh, so refetch it once restored; offline the refetch waits.
+        onSuccess={() => void queryClient.invalidateQueries()}
+      >
+        <ToastProvider>
+          <RouterProvider router={router} />
+          <ToastHost />
+        </ToastProvider>
+      </PersistQueryClientProvider>
     </GlobalErrorBoundary>
   </React.StrictMode>,
 );

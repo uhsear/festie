@@ -110,7 +110,8 @@ function VerifyEmailPageInner() {
         aria-label="Festie home"
         className="inline-flex min-h-11 items-center self-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
       >
-        <BrandWordmark />
+        {/* Undoes the clear space inside the drawing, as AuthBrand does, so the F stands over the legal links. */}
+        <BrandWordmark className="-ml-[4px]" />
       </Link>
       <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6">{page}</div>
       {hasSession && <GuestFooter />}

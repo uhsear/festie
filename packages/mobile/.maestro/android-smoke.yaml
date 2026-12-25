@@ -53,7 +53,7 @@ env:
 - takeScreenshot: 04-register
 - openLink: "festie://forgot-password"
 - extendedWaitUntil:
-    visible: "Reset your password|Forgot password"
+    visible: "Reset.your.password"
     timeout: 30000
 - takeScreenshot: 05-forgot-password
 - openLink: "festie://login"
@@ -70,12 +70,14 @@ env:
     id: "login-password-input"
 - inputText: "${TEST_PASSWORD}"
 - hideKeyboard
-- tapOn: "Sign in"
+- tapOn:
+    id: "login-submit-button"
 - tapOn:
     text: "Not Now"
     optional: true
 - extendedWaitUntil:
-    notVisible: "Sign in to your account"
+    notVisible:
+      id: "login-username-input"
     timeout: 30000
 
 # Exercise the real native tab controls before using deep links for secondary
@@ -209,9 +211,11 @@ env:
     timeout: 30000
 - extendedWaitUntil:
     visible:
-      text: "Find|Couldn't load admin data"
+      text: "Find|Couldn't.load.admin.data"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 6000
 - assertNotVisible: "Admins only"
+# Android draws the spaces of a state title as U+2005, so only this form matches there.
+- assertNotVisible: "Admins.only"
 - takeScreenshot: 21-admin

@@ -76,6 +76,15 @@ const CASES = {
   ],
 };
 
+test('only lib/ask.ts may call the system alert', () => {
+  const repo = fakeRepo('mobile', { 'lib/ask.ts': 'Alert.alert(title);', 'lib/other.ts': 'Alert.alert(title);' });
+  try {
+    assert.deepEqual([...scan('mobile', repo).keys()], ['lib/other.ts|alert']);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test('the kit files may draw their own button, press area and fill, and nothing else', () => {
   const web = fakeRepo('web', { 'src/components/ui/A.tsx': '<button className="bg-accent-aqua rounded-lg" />' });
   const mobile = fakeRepo('mobile', {

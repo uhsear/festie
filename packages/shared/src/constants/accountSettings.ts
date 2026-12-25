@@ -19,6 +19,25 @@ export const ACCOUNT_SECTIONS = [
 ] as const;
 export type AccountSectionId = (typeof ACCOUNT_SECTIONS)[number]['id'];
 
+/** The second line of a row of the More list, from the state of its section. Null: the row has its name alone. */
+export const ACCOUNT_ROW_LINE = {
+  account: (needsEmailConfirm: boolean): string | null =>
+    needsEmailConfirm ? ACCOUNT_FIRST_LOAD_COPY.verifyBannerTitle : null,
+  /** `leadMinutes`: how long before a set the reminder comes. Null while reminders are off. */
+  notifications: (on: boolean, leadMinutes: number | null): string => {
+    if (!on) return 'Off on this device';
+    return leadMinutes === null ? 'On' : `On, ${leadMinutes} min before a set`;
+  },
+  /** While you share your location, else null. `until` is a clock time. */
+  privacy: (share: { crew: string; until: string } | null): string | null =>
+    share && `${share.crew} sees where you are until ${share.until}`,
+  /** `savedAgo`: "5 min ago", "just now". */
+  offline: (savedAgo: string | null): string => (savedAgo ? `Saved ${savedAgo}` : 'Not saved for offline'),
+  appearance: (mode: (typeof THEME_MODE_OPTIONS)[number]['value']): string =>
+    THEME_MODE_OPTIONS.find((o) => o.value === mode)!.label,
+  festivals: (seen: number): string | null => (seen > 0 ? `${seen} so far` : null),
+} as const;
+
 export const ACCOUNT_COPY = {
   ...ACCOUNT_FIRST_LOAD_COPY,
   adminTitle: 'Admin',
