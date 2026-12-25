@@ -77,7 +77,7 @@ describe('YesNo', () => {
   it('has Cancel first and the act second, in equal halves', () => {
     render(<YesNo no={{ label: 'Cancel' }} yes={{ label: 'Leave crew' }} danger />);
     expect(names()).toEqual(['Cancel', 'Leave crew']);
-    screen.getAllByRole('button').forEach((b) => expect(b).toHaveClass('flex-[1_1_calc(50%-4px)]'));
+    screen.getAllByRole('button').forEach((b) => expect(b).toHaveClass('flex-[1_1_7.75rem]'));
   });
 
   it('runs one act on each button', async () => {

@@ -65,6 +65,8 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
   // Reactively track prefers-reduced-motion so the ring class stays in sync
   // even if the OS setting changes while the button is mounted.
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  // 360px, and more at large text: the crew name would push Send off a small phone. The title still says it.
+  const narrow = useMediaQuery('(max-width: 22.5rem)');
   const [holding, setHolding] = useState(false);
   const [hint, setHint] = useState(false);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -217,7 +219,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
           <YesNo
             danger
             no={{ label: 'Cancel', disabled: busy, onClick: () => setOpen(false) }}
-            yes={{ label: SOS_CONTROL.confirmSend(crew), short: SOS_CONTROL.confirmSend(), isLoading: busy, loadingLabel: 'Sending…', onClick: send }}
+            yes={{ label: SOS_CONTROL.confirmSend(narrow ? undefined : crew), isLoading: busy, loadingLabel: 'Sending…', onClick: send }}
           />
         }
       >

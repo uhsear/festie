@@ -33,13 +33,6 @@ interface DialogProps {
   children?: ReactNode;
 }
 
-/** The card grows out of the control that opened it. Both ends are measured from the middle of the window. */
-function growFrom(opener: Element | null, card: HTMLElement) {
-  if (!opener || opener === document.body) return;
-  const { x, y, width, height } = opener.getBoundingClientRect();
-  card.style.transformOrigin = `calc(50% + ${x + (width - innerWidth) / 2}px) calc(50% + ${y + (height - innerHeight) / 2}px)`;
-}
-
 /**
  * The one centred modal shell. Radix supplies the focus trap, Escape,
  * aria-modal and portal; useReturnFocus restores focus. ConfirmDialog, PromptDialog and the
@@ -65,6 +58,7 @@ export default function Dialog({
 }: DialogProps) {
   const returnFocus = useReturnFocus(returnFocusTo);
   const contentRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={(o) => { if (o || !closeDisabled) onOpenChange(o); }}>
       <RadixDialog.Portal>
@@ -74,13 +68,17 @@ export default function Dialog({
           {...returnFocus}
           onPointerDownOutside={keepOpenForToast}
           // Radix focuses the first tabbable (Close); a form field marked data-autofocus wins instead.
+          // A question has no Close, so Cancel takes its place: a field would open the keyboard over the last row.
           onOpenAutoFocus={(e) => {
-            growFrom(document.activeElement, e.currentTarget as HTMLElement);
+            const card = contentRef.current;
+            const opener = document.activeElement?.getBoundingClientRect();
+            // The card grows (.dialog-content) out of the control that opened it, measured from the middle of the window.
+            if (card && opener?.width) card.style.transformOrigin = `calc(50% + ${opener.x + (opener.width - innerWidth) / 2}px) calc(50% + ${opener.y + (opener.height - innerHeight) / 2}px)`;
             returnFocus.onOpenAutoFocus();
-            const field = contentRef.current?.querySelector<HTMLElement>('[data-autofocus]');
-            if (!field) return;
+            const first = card?.querySelector<HTMLElement>('[data-autofocus]') ?? (question && footerRef.current?.querySelector('button'));
+            if (!first) return;
             e.preventDefault();
-            field.focus();
+            first.focus({ preventScroll: first.tagName === 'BUTTON' });
           }}
           {...(description ? {} : { 'aria-describedby': undefined })}
           className={cn(
@@ -95,8 +93,8 @@ export default function Dialog({
           )}
         >
           {/* Sticky so Close stays in view when the body scrolls (long lists, 200% zoom, landscape phones). */}
-          <div className={question ? undefined : 'sticky -top-5 z-10 -mx-5 -mt-5 flex items-start justify-between gap-2 bg-inherit pt-3 pr-2 pb-1 pl-5'}>
-            <div className={question ? undefined : 'min-w-0 pt-2.5 pb-1'}>
+          <div className={question ? undefined : 'sticky -top-5 z-10 -mx-5 -mt-5 flex items-start justify-between gap-2 bg-inherit pt-3 pr-2 pl-5'}>
+            <div className={question ? undefined : 'min-w-0 py-2.5'}>
               <RadixDialog.Title className={cn(surfaceTitle, 'wrap-anywhere', !!icon && 'flex items-center gap-2')}>
                 {icon}
                 {title}
@@ -115,7 +113,7 @@ export default function Dialog({
           </div>
           {children}
           {/* On a phone held sideways the row scrolls: pinned, it would hide the card and stand under a toast. */}
-          {footer && <div className="short:static sticky -bottom-5 z-10 -mx-5 mt-auto -mb-5 bg-inherit px-5 pt-3 pb-5">{footer}</div>}
+          {footer && <div ref={footerRef} className="short:static sticky -bottom-5 z-10 -mx-5 mt-auto -mb-5 bg-inherit px-5 pt-3 pb-5">{footer}</div>}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

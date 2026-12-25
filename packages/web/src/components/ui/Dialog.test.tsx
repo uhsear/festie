@@ -153,4 +153,13 @@ describe('Dialog', () => {
     renderDialog();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
   });
+
+  it('focuses Cancel in a question, so an unmarked field does not open the keyboard over the last row', async () => {
+    render(
+      <Dialog question open onOpenChange={vi.fn()} title="Send SOS?" footer={<button type="button">Cancel</button>}>
+        <textarea aria-label="Message" />
+      </Dialog>,
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus());
+  });
 });
