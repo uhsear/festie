@@ -4,6 +4,7 @@ import {
   aimAt, acceptFix, ARRIVE_M, arrowTrust, beatEveryMs, courseDoor, CUE_HAPTICS, guidePower, nextCue, onCourse, plantsFlag, positionErrorM, settle,
   stepArrival, START_ARRIVAL, START_CUES, type Arrival, type Cue, type CueState, type GuideKind, type GuideTarget, type Phase, type Trust,
 } from './guide';
+import { guideTargets } from './guideTargets';
 
 const HERE = { latitude: 28.5, longitude: -81.4 };
 const K = Math.cos((28.5 * Math.PI) / 180);
@@ -401,7 +402,7 @@ function noisyWalk(seed: number, o: Noisy) {
     }
     const facing = 270 + 12 * Math.sin(t / 900);
     const off = ((aim.bearingDeg - facing + 540) % 360) - 180;
-    const q = arrowTrust(trust, 12, aim.distanceM, errorM);
+    const q = arrowTrust(trust, 12, aim.distanceM, errorM, 0, 0, o.accuracyM);
     trust = q.trust;
     on = trust !== 'none' && onCourse(on, off, courseDoor(q.errDeg, aim.distanceM, o.kind));
     const step = nextCue(cues, { t, onCourse: on, distanceM: aim.distanceM, errorM, kind: o.kind, trust, phase: arrival.phase });
@@ -418,8 +419,20 @@ function noisyWalk(seed: number, o: Noisy) {
 const noisyWalks = (o: Noisy, count = 40) => Array.from({ length: count }, (_, seed) => noisyWalk(seed, o));
 
 const turnOf = (deg: number) => ((deg + 540) % 360) - 180;
-/** A friend walks on at 1.3 m/s, sends one position after 10 s and then no more. You walk to it, GPS 8 m, compass 10 degrees. */
-function silentFriend(seed: number, from: number) {
+/** The drift that guideTargets() gives for an SOS whose position is `ms` older than the call. */
+function sosDriftMs(ms: number) {
+  const nowMs = Date.parse('2027-04-11T01:00:00Z');
+  const position = { lat: 28.5, lng: -81.4, accuracy: 8, capturedAt: new Date(nowMs - ms).toISOString() };
+  return guideTargets({
+    stagePins: [], amenityPins: [], zones: [], meetingPoints: [], peers: {}, members: [], selfUserId: 'me', blockedUserIds: [], sets: [], days: [], nowMs,
+    sos: [{ crewId: 'c1', userId: 'theo', username: 'Theo', raisedAt: new Date(nowMs).toISOString(), position }],
+  })[0]!.driftMs;
+}
+/**
+ * A friend walks on at 1.3 m/s, sends one position after 10 s and then no more. You walk to it, GPS 8 m, compass 10 degrees.
+ * With `sosMs` it is an SOS instead: the person walked that long after the position, then called and stays there.
+ */
+function silentPerson(seed: number, from: number, sosMs?: number) {
   const { random, normal } = noise(seed + 1);
   const way = random() * 2 * Math.PI;
   const friendAt = (t: number): [number, number] => [Math.cos(way) * 1.3 * (t / 1000), Math.sin(way) * 1.3 * (t / 1000)];
@@ -431,16 +444,17 @@ function silentFriend(seed: number, from: number) {
   let sure = 0;
   let wrong = 0;
   for (let t = 0; t <= 130_000; t += 1000) {
-    const sentAt = t < 10_000 ? 0 : 10_000;
+    const sentAt = t < 10_000 || sosMs !== undefined ? 0 : 10_000;
+    const driftMs = sosMs === undefined ? t - sentAt : sosDriftMs(sosMs);
     const spot = friendAt(sentAt);
     gps = gps.map((g) => g * 0.97 + normal() * 1.36);
     compass = compass * 0.95 + normal() * 2.2;
     const fix = at(me[0] + gps[0]!, me[1] + gps[1]!);
     const aim = aimAt({ kind: 'peer', coord: at(...spot) }, fix);
-    trust = arrowTrust(trust, 10, aim.distanceM, positionErrorM(8, 0, 8, t - sentAt), 0, t - sentAt).trust;
+    trust = arrowTrust(trust, 10, aim.distanceM, positionErrorM(8, 0, 8, driftMs), 0, driftMs).trust;
     if (trust === 'sure') {
       sure++;
-      if (Math.abs(turnOf(aim.bearingDeg + compass - degTo(at(...me), friendAt(t)))) > 45) wrong++;
+      if (Math.abs(turnOf(aim.bearingDeg + compass - degTo(at(...me), friendAt(sosMs ?? t)))) > 45) wrong++;
     }
     const left = Math.hypot(spot[0] - me[0], spot[1] - me[1]);
     const step = Math.min(1, 1.3 / left);
@@ -481,10 +495,16 @@ describe('a noisy walk at 20 steps a second', () => {
     expect(walks.filter((w) => has(w, 'arrive')).length).toBeLessThanOrEqual(most);
   });
   it.each([150, 300])('gives no sure arrow that is far off to a friend who went silent while walking, from %d m', (from) => {
-    const walks = Array.from({ length: 60 }, (_, seed) => silentFriend(seed, from));
+    const walks = Array.from({ length: 60 }, (_, seed) => silentPerson(seed, from));
     const sure = walks.reduce((n, w) => n + w.sure, 0);
     expect(sure).toBeGreaterThan(1000);
     // What is left is the rare fix and compass that are both far worse than they report.
+    expect(walks.reduce((n, w) => n + w.wrong, 0) / sure).toBeLessThan(0.001);
+  });
+  it.each([15, 29, 31])('gives no sure arrow that is far off to a person who walked for %d s between their last position and the SOS', (seconds) => {
+    const walks = Array.from({ length: 60 }, (_, seed) => silentPerson(seed, 150, seconds * 1000));
+    const sure = walks.reduce((n, w) => n + w.sure, 0);
+    expect(sure).toBeGreaterThan(1000);
     expect(walks.reduce((n, w) => n + w.wrong, 0) / sure).toBeLessThan(0.001);
   });
   it('shows no sure arrow to a friend whose phone sent no accuracy', () => {
@@ -492,6 +512,20 @@ describe('a noisy walk at 20 steps a second', () => {
     expect(noisyWalks({ ...friend, accuracyM: null }).reduce((n, w) => n + w.sure, 0)).toBe(0);
     // The fault that this guards against: 0 says that the position is perfect.
     expect(noisyWalks({ ...friend, accuracyM: 0 }).reduce((n, w) => n + w.wrong, 0)).toBeGreaterThan(1000);
+    // From far away too: without a number the position can be off by kilometres.
+    expect(noisyWalks({ kind: 'sos', from: 1500, gps: 8, targetOffM: 2000, accuracyM: null }, 5).reduce((n, w) => n + w.sure, 0)).toBe(0);
+  });
+  it.each([[95, 25], [98, 15], [105, 8]])('keeps the word when their accuracy is %d m and your own GPS of %d m changes by a quarter each second', (accuracyM, gps) => {
+    const { normal } = noise(1);
+    let arrival = stepArrival(START_ARRIVAL, 'sos', aimM(50), 100, 0);
+    let changes = 0;
+    for (let s = 1; s <= 400; s++) {
+      const next = stepArrival(arrival, 'sos', aimM(50), positionErrorM(gps * (1 + 0.25 * normal()), 0, accuracyM), s * 1000);
+      if (next.phase !== arrival.phase) changes++;
+      arrival = next;
+    }
+    expect(arrival.phase).toBe('near');
+    expect(changes).toBe(0);
   });
 });
 
@@ -509,8 +543,8 @@ describe('the numbers of the design', () => {
     expect([10_000, 10_001, 90_000, 90_001].map((age) => trustOf('sure', 5, age))).toEqual(['sure', 'rough', 'rough', 'none']);
     expect([120_000, 120_001].map((drift) => arrowTrust('sure', 5, 5000, 10, 0, drift).trust)).toEqual(['sure', 'rough']);
   });
-  it('trust: a person whose position is off by more than 100 m gets no sure arrow, from any distance', () => {
-    expect([null, 0, 100, 101, 2000].map((m) => arrowTrust('sure', 5, 100_000, m ?? 100, 0, 0, m).trust)).toEqual(['sure', 'sure', 'sure', 'rough', 'rough']);
+  it('trust: a person whose position is off by more than 100 m, or by nobody knows how much, gets no sure arrow, from any distance', () => {
+    expect([undefined, 0, 100, 101, 2000, null].map((m) => arrowTrust('sure', 5, 100_000, m ?? 100, 0, 0, m).trust)).toEqual(['sure', 'sure', 'sure', 'rough', 'rough', 'rough']);
   });
   it('course: a door of 12 to 16 degrees when sure, up to 30 when rough, and 6 more to leave', () => {
     expect([[10, 100_000], [10, 1], [24, 100_000], [25, 100_000], [59, 1], [60, 1]].map(([errDeg, d]) => courseDoor(errDeg!, d!, 'meeting-point'))).toEqual([12, 16, 12, 12.5, 29.5, 30]);
@@ -535,12 +569,13 @@ describe('the numbers of the design', () => {
     expect([left('stage', 71.9, 8), left('stage', 72.1, 8)]).toEqual([false, true]);
     expect([left('meeting-point', 54.9, 90), left('meeting-point', 55.1, 90)]).toEqual([false, true]);
   });
-  it('near: only between 12 and 100 m of error, and 1.3 times as far to leave', () => {
+  it('near: only between 12 and 100 m of error, kept from 10 to 115 m, and 1.3 times as far to leave', () => {
     const last = (d: number, err: number, start?: Arrival) => walk('peer', stay(d, err, 1), start)[0];
     expect([12, 12.1, 100, 100.1].map((err) => last(14.5, err))).toEqual(['far', 'near', 'near', 'far']);
     expect([[99.9, 100], [100.1, 100]].map(([d, err]) => last(d!, err!))).toEqual(['near', 'far']);
     const near: Arrival = { ...START_ARRIVAL, phase: 'near' };
-    expect([last(129, 100, near), last(131, 100, near), last(50, 101, near)]).toEqual(['near', 'far', 'far']);
+    expect([last(129, 100, near), last(131, 100, near)]).toEqual(['near', 'far']);
+    expect([10, 10.1, 115, 115.1].map((err) => last(16, err, near))).toEqual(['far', 'near', 'near', 'far']);
   });
   it('pulses: held for 2 s, lost for 1.5 s, the two beats of a drift 140 ms apart', () => {
     expect(run([{ ms: 2000, on: true }, { ms: 5000 }]).names).toEqual(['face']);

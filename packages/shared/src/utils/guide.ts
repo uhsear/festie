@@ -121,6 +121,10 @@ export function positionErrorM(selfAccuracyM: number | null, selfAgeMs: number, 
 /** A position that is off by more than this is an area, not a spot. Nobody is "close" to it. */
 export const MAX_CLOSE_ERROR_M = 100;
 
+/** A person whose position is only an area, or can be one because their phone sent no accuracy. A place has none: undefined or 0. */
+export const isRoughSpot = (targetAccuracyM: number | null | undefined): boolean =>
+  targetAccuracyM === null || (targetAccuracyM ?? 0) > MAX_CLOSE_ERROR_M;
+
 /** sure: a solid arrow. rough: a hollow arrow in a wide fan. none: no direction at all, only words and the distance. */
 export type Trust = 'sure' | 'rough' | 'none';
 
@@ -155,7 +159,7 @@ export function arrowTrust(
   if (headingErrDeg === null) return { trust: 'none', errDeg: 180, cause: 'compass' };
   // The app drops a friend who is silent for this long. An SOS keeps its old position, but no arrow to it is sure.
   // The same for a person whose position is only an area, however far away: the words must say so.
-  const neverSure = selfAgeMs > OLD_FIX_MS || targetDriftMs > LIVE_LOCATION.STALE_MS || (targetAccuracyM ?? 0) > MAX_CLOSE_ERROR_M;
+  const neverSure = selfAgeMs > OLD_FIX_MS || targetDriftMs > LIVE_LOCATION.STALE_MS || isRoughSpot(targetAccuracyM);
   const gpsDeg = Math.atan2(errorM, distanceM) * DEG;
   const errDeg = Math.hypot(headingErrDeg, gpsDeg);
   const cause = gpsDeg > headingErrDeg || neverSure ? 'gps' : 'compass';
@@ -180,6 +184,8 @@ export const START_ARRIVAL: Arrival = { phase: 'far', insideSince: null, outside
 
 const DWELL_MS = 2_000;
 const LEAVE_MS = 4_000;
+/** A circle that already shows stays up to this error. */
+const KEEP_CLOSE_ERROR_M = 115;
 
 /**
  * One step per fix. In: inside the radius for 2 s, with a fix that is good enough to know it.
@@ -205,8 +211,11 @@ export function stepArrival(prev: Arrival, kind: GuideKind, aim: Aim, errorM: nu
   }
   // With a good fix the arrow leads all the way in, so there is no circle. An SOS from a phone with approximate location
   // is off by kilometres: that circle would say "You’re close" to someone who is far away.
-  const nearM = errorM > 12 && errorM <= MAX_CLOSE_ERROR_M ? Math.max(radius, errorM) : 0;
-  return { phase: d <= (prev.phase === 'near' ? nearM * 1.3 : nearM) ? 'near' : 'far', insideSince: null, outsideSince: null };
+  // Once it shows, every limit is wider: the accuracy that a phone reports changes with each fix, and the word must not.
+  const was = prev.phase === 'near';
+  const circle = errorM > (was ? 10 : 12) && errorM <= (was ? KEEP_CLOSE_ERROR_M : MAX_CLOSE_ERROR_M);
+  const nearM = circle ? Math.max(radius, errorM) * (was ? 1.3 : 1) : 0;
+  return { phase: d <= nearM ? 'near' : 'far', insideSince: null, outsideSince: null };
 }
 
 /**

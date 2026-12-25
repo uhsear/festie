@@ -77,18 +77,25 @@ export const GUIDE_MESSAGE = {
 } as const;
 
 /**
- * The target went away while you walked. `lostContact` is true when a friend's position only got too old
- * (liveLocationStore.lostContact): then nobody chose to stop, so the words may not say so.
+ * The target went away while you walked. `onlyPosition` is true when nobody ended it and only the position is missing. It
+ * has no default, because the wrong words can stop a person who is on the way to help. Read it from the live store:
+ * - a friend: `lostContact` has them, so their position only got too old.
+ * - an SOS: `activeSosList` still has it. A second raise or a missed check-in can come without a position.
+ * - a place: false.
  */
-export function goneMessage(kind: GuideKind, name: string, lostContact = false): GuideMessage {
+export function goneMessage(kind: GuideKind, name: string, onlyPosition: boolean): GuideMessage {
   if (kind === 'peer') {
     return {
-      title: lostContact ? `Lost contact with ${name}` : `${name} stopped sharing`,
+      title: onlyPosition ? `Lost contact with ${name}` : `${name} stopped sharing`,
       body: 'You can still tell them you are looking.',
       button: GUIDE_BUTTON.lookingForYou,
     };
   }
-  return kind === 'sos'
-    ? { title: 'SOS cleared', body: `The SOS from ${name} is no longer active.`, button: GUIDE_BUTTON.change }
-    : { title: `${name} is gone from the map`, body: 'Someone removed it. Pick another place.', button: GUIDE_BUTTON.change };
+  if (kind === 'sos') {
+    return onlyPosition
+      ? { title: `No position for ${name} now`, body: 'The SOS is still active. Keep looking and call them.', button: GUIDE_BUTTON.change }
+      // An SOS also ends by itself after an hour, so the words name nobody who ended it.
+      : { title: 'SOS ended', body: `The SOS from ${name} is no longer active.`, button: GUIDE_BUTTON.change };
+  }
+  return { title: `${name} is gone from the map`, body: 'Someone removed it. Pick another place.', button: GUIDE_BUTTON.change };
 }

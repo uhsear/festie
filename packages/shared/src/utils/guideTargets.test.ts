@@ -110,8 +110,13 @@ describe('guideTargets', () => {
       expect(old).toMatchObject({ ageMs: 60_000, driftMs: 3_540_000, accuracyM: 9 });
       expect(hereWords({ ...old, targetAgeMs: old.ageMs, targetDriftMs: old.driftMs }).body).toBe('Last known spot of theo, 1 h old.');
       expect(arrowTrust('sure', 8, 1000, positionErrorM(8, 0, old.accuracyM, old.driftMs), 0, old.driftMs).trust).toBe('rough');
-      // Up to 30 s before the call, or a fresh one after it, is the place of the call.
-      expect([90_000, 91_000, 60_000, 5000].map((ms) => from(ms).driftMs)).toEqual([undefined, 31_000, undefined, undefined]);
+      // Every second before the call counts for the arrow. A fix from the call itself or after it has no drift.
+      expect([60_001, 64_000, 90_000, 91_000, 60_000, 5000].map((ms) => from(ms).driftMs)).toEqual([1, 4000, 30_000, 31_000, undefined, undefined]);
+      // The words call it old only after 30 s.
+      const said = (ms: number) => { const p = from(ms); return hereWords({ ...p, targetAgeMs: p.ageMs, targetDriftMs: p.driftMs }).body; };
+      expect([64_000, 90_000, 91_000].map(said)).toEqual([
+        'theo sent the SOS from here 1 min ago.', 'theo sent the SOS from here 1 min ago.', 'Last known spot of theo, 1 min old.',
+      ]);
     });
     it('stays a target when nobody can say how old it is', () => {
       expect(list({ sos: [sos('u3', 'theo', { raisedAt: '' })] })[0]).toMatchObject({ key: 'sos:u3', ageMs: undefined });

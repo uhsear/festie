@@ -225,6 +225,29 @@ describe('every state with an arrow or a direction', () => {
     expect(panel({ ...rough, targetAgeMs: 110_000, targetDriftMs: 110_000, targetAccuracyM: 101, distanceM: 300 }).trouble).toBe(`${name}’s position is rough, off by about 330 ft`);
     expect(panel({ ...rough, targetAccuracyM: null, distanceM: 80 })).toMatchObject({ trust: 'rough', trouble: `${name}’s position is rough` });
   });
+  it.each([
+    ['no compass', { hasCompass: false, level: 0, headingErrDeg: null, source: 'none' }, 'No compass yet. Walk a little for an arrow'],
+    ['the screen down', { headingErrDeg: null, usable: false }, 'Hold the phone flat, screen up'],
+    ['a compass that needs the figure 8', { headingErrDeg: null, source: 'none', level: 0 }, 'Direction unsure. Move the phone in a figure 8'],
+    ['an own fix of 30 s', { fixAgeMs: 30_000 }, 'No GPS for 30 s. This is from your last spot'],
+  ] as const)('says that an SOS is off by 2 km and still gives the cure, with %s', (_name, now, trouble) => {
+    const theo = { kind: 'sos', name: 'Theo', targetAgeMs: 60_000, targetAccuracyM: 2000, distanceM: 500, ...now } as const;
+    const off = { text: 'Sent the SOS from here 1 min ago, off by about 1.2 mi', warn: true };
+    expect(panel(theo)).toMatchObject({ trust: 'none', trouble, info: off });
+    expect(panel({ ...theo, targetAccuracyM: null }).info?.text).toBe('Sent the SOS from here 1 min ago, exact spot unknown');
+    expect(panel({ ...theo, targetAccuracyM: 100 }).info).toEqual({ text: 'Sent the SOS from here 1 min ago', warn: false });
+    expect(panel({ ...theo, targetDriftMs: 3_540_000 }).info).toEqual({ text: 'Last known spot, 1 h old, off by about 1.2 mi', warn: true });
+    expect(panel({ ...theo, kind: 'peer', name: 'Maya', targetAgeMs: 4000 }).info).toEqual({ text: 'Was here 4 s ago, off by about 1.2 mi', warn: true });
+  });
+  it('says how rough a position is only one time', () => {
+    expect(panel({ kind: 'sos', name: 'Theo', targetAgeMs: 60_000, targetAccuracyM: 2000, distanceM: 500 })).toMatchObject({
+      trouble: 'Theo’s position is rough, off by about 1.2 mi', info: { text: 'Sent the SOS from here 1 min ago', warn: false },
+    });
+  });
+  it('is never sure about a person whose phone sent no accuracy, and says so', () => {
+    expect(panel({ kind: 'sos', name: 'Theo', targetAgeMs: 4000, targetAccuracyM: null, distanceM: 1500 })).toMatchObject({ trust: 'rough', trouble: 'Theo’s position is rough' });
+    expect(panel({ kind: 'peer', name: 'Maya', targetAgeMs: 110_000, targetAccuracyM: null, distanceM: 1500 })).toMatchObject({ trust: 'rough', trouble: 'Maya’s position is rough' });
+  });
   it('blames the wider of the two phones, with its own number', () => {
     const maya = { kind: 'peer', name: 'Maya', targetAgeMs: 0, distanceM: 60 } as const;
     expect(panel({ ...maya, accuracyM: 21, targetAccuracyM: 20 }).trouble).toBe('GPS is off by about 70 ft here');
@@ -295,6 +318,11 @@ describe('every state with an arrow or a direction', () => {
       trust: 'rough', about: true, info: { text: 'Last known spot, 1 h old', warn: true }, trouble: 'Theo may have moved since then',
     });
     expect(hereWords(old)).toEqual({ title: 'Look for them', body: 'Last known spot of Theo, 1 h old.' });
+  });
+  it('calls the position of an SOS old only when it is more than 30 s from before the call', () => {
+    const said = (targetDriftMs: number) => [panel({ kind: 'sos', name: 'Theo', targetAgeMs: 60_000, targetDriftMs }).info?.text, hereWords({ kind: 'sos', name: 'Theo', targetAgeMs: 60_000, targetDriftMs }).body];
+    for (const drift of [4000, 30_000]) expect(said(drift)).toEqual(['Sent the SOS from here 1 min ago', 'Theo sent the SOS from here 1 min ago.']);
+    expect(said(30_001)).toEqual(['Last known spot, 1 min old', 'Last known spot of Theo, 1 min old.']);
   });
   it('gives no age that it does not know', () => {
     expect(guideWords({ ...FACTS, kind: 'sos', name: 'Theo' }).info).toEqual({ text: 'Sent the SOS from here', warn: false });

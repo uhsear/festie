@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { useLiveLocationStore } from '../stores/liveLocationStore';
+import type { SosEntry } from '../types/domain';
+import { guideTargets } from '../utils/guideTargets';
 import { goneMessage, GUIDE_BUTTON, GUIDE_MESSAGE } from './guideCopy';
 
 /** One row of the state table for each case. The states with a direction are in utils/guideWords.test.ts. */
@@ -37,10 +40,28 @@ describe('every state without an arrow', () => {
     });
   });
   it('a target that goes away while you walk', () => {
-    expect(goneMessage('peer', 'Maya')).toEqual({ title: 'Maya stopped sharing', body: 'You can still tell them you are looking.', button: 'Looking for you' });
+    expect(goneMessage('peer', 'Maya', false)).toEqual({ title: 'Maya stopped sharing', body: 'You can still tell them you are looking.', button: 'Looking for you' });
     expect(goneMessage('peer', 'Maya', true).title).toBe('Lost contact with Maya');
-    expect(goneMessage('sos', 'Theo')).toEqual({ title: 'SOS cleared', body: 'The SOS from Theo is no longer active.', button: 'Change place' });
-    expect(goneMessage('meeting-point', 'The big cactus').title).toBe('The big cactus is gone from the map');
+    expect(goneMessage('meeting-point', 'The big cactus', false).title).toBe('The big cactus is gone from the map');
+  });
+  it('an SOS that loses its position while it is active, and one that ends', () => {
+    const store = useLiveLocationStore.getState;
+    const raise = (over: Partial<SosEntry>) => store().applySos({ crewId: 'c1', userId: 'theo', username: 'Theo', raisedAt: '2027-04-11T01:00:00Z', ...over });
+    const targets = () => guideTargets({
+      stagePins: [], amenityPins: [], zones: [], meetingPoints: [], peers: {}, sos: store().activeSosList, members: [], selfUserId: 'me', blockedUserIds: [],
+      sets: [], days: [], nowMs: Date.parse('2027-04-11T01:02:00Z'),
+    });
+    const gone = () => goneMessage('sos', 'Theo', store().activeSosList.some((s) => s.userId === 'theo'));
+    store().reset();
+    raise({ position: { lat: 28.5, lng: -81.4, accuracy: 8, capturedAt: '2027-04-11T01:00:00Z' } });
+    expect(targets()).toHaveLength(1);
+    // The server takes a second raise, and a missed check-in raises one too, both without a position.
+    raise({ raisedAt: '2027-04-11T01:01:00Z' });
+    expect(targets()).toEqual([]);
+    expect(gone()).toEqual({ title: 'No position for Theo now', body: 'The SOS is still active. Keep looking and call them.', button: 'Change place' });
+    store().clearSos('theo');
+    // It also ends by itself after an hour, so the words name nobody who ended it.
+    expect(gone()).toEqual({ title: 'SOS ended', body: 'The SOS from Theo is no longer active.', button: 'Change place' });
   });
   it('has the other buttons of the table', () => {
     expect(GUIDE_BUTTON).toMatchObject({ guide: 'Guide me', end: 'End', done: 'Done', map: 'Map', arrow: 'Arrow', call911: 'Call 911' });

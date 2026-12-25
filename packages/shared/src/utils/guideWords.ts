@@ -5,7 +5,7 @@
  */
 import { LIVE_LOCATION } from '../constants/config';
 import { FEET_PER_METER, MAX_WALK_ETA_M, METERS_PER_MILE, WALK_SPEED_M_PER_S } from './geo';
-import { MAX_CLOSE_ERROR_M, OLD_FIX_MS, positionErrorM, type GuideKind, type Trust } from './guide';
+import { isRoughSpot, OLD_FIX_MS, positionErrorM, type GuideKind, type Trust } from './guide';
 
 export type Units = 'imperial' | 'metric';
 
@@ -189,8 +189,8 @@ export function troubleFor(f: TroubleFacts): Trouble {
   if (f.source === 'none') return f.hasCompass ? 'calibrate' : 'no-compass';
   if (f.trust === 'sure') return null;
   if (f.cause === 'gps') {
+    if (isRoughSpot(f.targetAccuracyM)) return 'target-rough';
     const { ownM, theirsM } = errorParts(f.selfErrorM, f.targetAccuracyM);
-    if (theirsM > MAX_CLOSE_ERROR_M) return 'target-rough';
     if (f.targetErrorM > f.selfErrorM * 1.5) return 'moved';
     return theirsM > ownM ? 'target-rough' : 'gps-wide';
   }
@@ -237,9 +237,14 @@ export const FINDING_YOU = 'Finding you';
 export const isPerson = (kind: GuideKind) => kind === 'peer' || kind === 'sos';
 const within = (errorM: number, units: Units) => distanceLabel(Math.max(15, errorM), units);
 const spot = (what: string, ageMs: number | undefined) => (ageMs === undefined ? what : `${what} ${agoWords(ageMs)}`);
-/** An SOS can go out with a position from long before it. Then nobody may say that it came from there. Null otherwise. */
-const oldSosSpot = (what: string, f: Pick<GuideFacts, 'targetAgeMs' | 'targetDriftMs'>) =>
-  f.targetDriftMs ? `${what}, ${ageWords((f.targetAgeMs ?? 0) + f.targetDriftMs)} old` : null;
+/**
+ * An SOS can go out with a position from long before it. Then nobody may say that it came from there. Null otherwise: a
+ * position from seconds before the call is the place of the call.
+ */
+const oldSosSpot = (what: string, { targetAgeMs = 0, targetDriftMs = 0 }: Pick<GuideFacts, 'targetAgeMs' | 'targetDriftMs'>) =>
+  targetDriftMs > LIVE_LOCATION.FRESH_MS ? `${what}, ${ageWords(targetAgeMs + targetDriftMs)} old` : null;
+/** Empty when their phone sent no number. */
+const offBy = (f: Pick<GuideFacts, 'targetAccuracyM' | 'units'>) => (f.targetAccuracyM ? `, off by about ${within(f.targetAccuracyM, f.units)}` : '');
 
 export function troubleLine(trouble: Trouble, f: Pick<GuideFacts, 'fixAgeMs' | 'errorM' | 'targetAccuracyM' | 'units' | 'name'>): string | null {
   switch (trouble) {
@@ -251,18 +256,20 @@ export function troubleLine(trouble: Trouble, f: Pick<GuideFacts, 'fixAgeMs' | '
     case 'calibrate': return 'Direction unsure. Move the phone in a figure 8';
     case 'compass-unsure': return 'Direction unsure. Keep walking, it gets better';
     case 'gps-wide': return `GPS is off by about ${within(errorParts(f.errorM, f.targetAccuracyM).ownM, f.units)} here`;
-    // No number when their phone sent none.
-    case 'target-rough': return `${f.name}’s position is rough${f.targetAccuracyM ? `, off by about ${within(f.targetAccuracyM, f.units)}` : ''}`;
+    case 'target-rough': return `${f.name}’s position is rough${offBy(f)}`;
     default: return null;
   }
 }
 
 function infoLine(f: GuideFacts): GuideWords['info'] {
+  // The trouble line names one cause, and the cure for the compass or your own GPS goes first. Then this line must say
+  // that the spot is rough, or "from here" would be off by kilometres without a word.
+  const rough = isRoughSpot(f.targetAccuracyM) && f.trouble !== 'target-rough' ? offBy(f) || ', exact spot unknown' : '';
   if (f.kind === 'sos') {
     const old = oldSosSpot('Last known spot', f);
-    return { text: old ?? spot('Sent the SOS from here', f.targetAgeMs), warn: old !== null };
+    return { text: (old ?? spot('Sent the SOS from here', f.targetAgeMs)) + rough, warn: old !== null || rough !== '' };
   }
-  if (f.kind === 'peer') return { text: spot('Was here', f.targetAgeMs), warn: (f.targetAgeMs ?? 0) > LIVE_LOCATION.FRESH_MS };
+  if (f.kind === 'peer') return { text: spot('Was here', f.targetAgeMs) + rough, warn: (f.targetAgeMs ?? 0) > LIVE_LOCATION.FRESH_MS || rough !== '' };
   // An arrival time from an old spot would be a guess, so it goes away with the fix.
   if (f.trouble === 'old-fix') return null;
   if (f.timing) return { text: f.timing, warn: !!f.timingWarn };

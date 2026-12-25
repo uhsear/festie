@@ -31,7 +31,7 @@ export interface GuidePlace extends GuideTarget {
   accuracyM?: number | null;
   /**
    * How long the person can have walked on since the position was taken: give it to positionErrorM(), arrowTrust() and the
-   * words. For a friend that is the age. An SOS has it only when its position is clearly older than the call.
+   * words. For a friend that is the age. An SOS has it only when its position is older than the call.
    */
   driftMs?: number;
   /** The set on a stage now, else the next one of this festival day. */
@@ -80,10 +80,13 @@ function ageOf(iso: string | undefined, nowMs: number): number | undefined {
   return Number.isFinite(ms) ? Math.max(0, nowMs - ms) : undefined;
 }
 
-/** The phone sends the SOS at once with its last known position, which can be hours old (useSosRaise). */
+/**
+ * The phone sends the SOS at once with its last known position, which can be hours old (useSosRaise). A person who walked
+ * for only 15 s since then is already off the line of a sure arrow, so every second counts.
+ */
 function sosDrift(s: SosEntry): number | undefined {
   const drift = Date.parse(s.raisedAt) - Date.parse(s.position?.capturedAt ?? '');
-  return drift > LIVE_LOCATION.FRESH_MS ? drift : undefined;
+  return drift > 0 ? drift : undefined;
 }
 
 /** Other people's calls, newest first. A block never hides an SOS (useCrewRealtime keeps the same rule). */
