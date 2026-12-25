@@ -130,7 +130,7 @@ function Bar({ at, note, failed, selected, onClear, children }: Omit<BarProps, '
   );
   const place = edge
     ? [styles.edge, { paddingBottom: Math.max(spacing[3], insets.bottom || (initialWindowMetrics?.insets.bottom ?? 0)) }]
-    : [styles.float, { bottom: tabBar + (wide ? 0 : spacing[2]) }, wide && styles.wideFloat];
+    : [wide ? styles.wideFloat : styles.float, { bottom: tabBar + (wide ? 0 : spacing[2]) }];
   return (
     <Animated.View
       entering={reduceMotion ? FadeIn.duration(durationEffects.fast) : SlideInDown.duration(durationSpatial.med)}
@@ -218,9 +218,8 @@ const useStyles = makeStyles((t) => ({
   wideFloat: {
     left: 0,
     right: 0,
-    borderWidth: 0,
+    padding: t.spacing[2],
     borderTopWidth: 1,
-    borderRadius: 0,
   },
   selection: {
     flexDirection: 'row',
