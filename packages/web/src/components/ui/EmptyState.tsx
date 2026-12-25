@@ -73,7 +73,8 @@ export default function EmptyState({
       <Heading
         className={cn(
           'max-w-full text-text-primary text-balance',
-          compact ? 'text-sm font-semibold' : page ? 'type-display-lg' : 'type-heading',
+          // The caps keep a word whole at 200 % text in a narrow window: 32 px grows to 130 %, 24 px to 140 %.
+          compact ? 'text-sm font-semibold' : page ? 'type-display-lg text-[length:min(2rem,41.6px)]' : 'type-heading text-[length:min(1.5rem,33.6px)]',
         )}
       >
         {title}
