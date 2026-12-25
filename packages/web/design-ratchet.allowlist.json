@@ -535,30 +535,6 @@
       "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
-      "file": "src/components/auth/AuthLayout.tsx",
-      "rule": "capitals",
-      "max": 2,
-      "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
-    },
-    {
-      "file": "src/components/auth/AuthLayout.tsx",
-      "rule": "radius",
-      "max": 2,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
-      "file": "src/components/auth/InviteBanner.tsx",
-      "rule": "capitals",
-      "max": 2,
-      "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
-    },
-    {
-      "file": "src/components/auth/InviteBanner.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
       "file": "src/components/auth/linkClass.ts",
       "rule": "radius",
       "max": 1,
@@ -1933,12 +1909,6 @@
       "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
     },
     {
-      "file": "src/routes/forgot-password.tsx",
-      "rule": "radius",
-      "max": 2,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
       "file": "src/routes/friend-picks.tsx",
       "rule": "hex",
       "max": 1,
@@ -1981,12 +1951,6 @@
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
-      "file": "src/routes/login.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
       "file": "src/routes/map.tsx",
       "rule": "raw-button",
       "max": 1,
@@ -2024,12 +1988,6 @@
     },
     {
       "file": "src/routes/rate.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
-      "file": "src/routes/reset-password.tsx",
       "rule": "radius",
       "max": 1,
       "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
