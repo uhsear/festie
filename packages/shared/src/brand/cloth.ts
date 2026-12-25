@@ -11,9 +11,9 @@ import { inkOn } from '../utils/lockscreenModel';
 type Point = [x: number, y: number];
 
 /** Sideways shift of the pole per unit of height, from the mark. */
-const LEAN = 0.13;
+export const LEAN = 0.13;
 /** The top edge of the mark's upper strip as three cubics: x over its length, y over its wave height. */
-const WAVE: Point[] = [
+export const WAVE: Point[] = [
   [0, 0], [0.11, -0.41], [0.179, -0.494], [0.288, -0.494], [0.445, -0.494],
   [0.523, 0.506], [0.681, 0.506], [0.779, 0.506], [0.847, 0.312], [1, -0.2],
 ];

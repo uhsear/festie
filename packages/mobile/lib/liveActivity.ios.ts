@@ -1,8 +1,7 @@
 import Constants from 'expo-constants';
+import type { OngoingCard } from '@festie/shared/utils';
 
-export interface LiveActivityContent {
-  title: string;
-  body: string;
+export interface LiveActivityContent extends OngoingCard {
   endsAt?: string | null;
 }
 
@@ -15,16 +14,23 @@ export interface LiveActivityContent {
 const enabled = () => Constants.expoConfig?.extra?.liveActivity === true;
 const loadWidgets = () => import('../widgets/NowNextActivity.ios');
 
+/** Anyone can read a lock screen, so only these fields leave the app, whatever else the content carries. */
+const cardProps = ({ kind, name, stage, stageColor, time, note, endsAt }: LiveActivityContent) => ({
+  kind,
+  name,
+  stage,
+  stageColor,
+  time,
+  note,
+  endsAt: endsAt ?? null,
+});
+
 /** Start one Live Activity, or update the surviving instance after relaunch. */
 export async function startOrUpdateLiveActivity(content: LiveActivityContent): Promise<void> {
   if (!enabled()) return;
   try {
     const { NowNextActivityFactory } = await loadWidgets();
-    const props = {
-      title: content.title,
-      subtitle: content.body,
-      endsAt: content.endsAt ?? null,
-    };
+    const props = cardProps(content);
     const existing = NowNextActivityFactory.getInstances();
     if (existing.length > 0) {
       // Recover one survivor after relaunch and self-heal any duplicates left
@@ -58,7 +64,7 @@ export async function updateWidgetSnapshot(content: LiveActivityContent): Promis
 async function pushWidgetSnapshot(content: LiveActivityContent): Promise<void> {
   try {
     const { NowNextWidgetInstance } = await loadWidgets();
-    NowNextWidgetInstance.updateSnapshot({ title: content.title, subtitle: content.body, endsAt: content.endsAt ?? null });
+    NowNextWidgetInstance.updateSnapshot(cardProps(content));
   } catch {
     // Never let a widget-timeline failure surface to the user.
   }
@@ -67,6 +73,7 @@ async function pushWidgetSnapshot(content: LiveActivityContent): Promise<void> {
 // expo-widgets has no clearSnapshot/reset API (Widget only exposes
 // updateSnapshot/updateTimeline/reload) — the least-surprise way to un-stick a
 // stale "Now: X" on the home-screen widget is to push a neutral placeholder.
-export function clearWidgetSnapshot(): Promise<void> {
-  return pushWidgetSnapshot({ title: 'Festie', body: 'Open the app to plan your sets' });
+export function clearWidgetSnapshot(signedOut = false): Promise<void> {
+  const name = signedOut ? 'Sign in to see your next set' : 'Open the app to plan your sets';
+  return pushWidgetSnapshot({ kind: 'none', name, stage: '', stageColor: '', time: '', note: '' });
 }

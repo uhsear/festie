@@ -197,6 +197,7 @@ describe('session: userAuth', () => {
     await helpers.userAuth(req, res, () => { nextCalled = true; });
     assert.equal(nextCalled, false);
     assert.equal(res._error.code, 'AUTH_REQUIRED');
+    assert.equal(res._error.msg, 'Sign in to continue.');
   });
 
   it('calls next and sets req.user when session is valid', async () => {

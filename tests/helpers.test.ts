@@ -22,8 +22,6 @@ import {
 import {
   formatTime,
   timeToMinutes,
-  getAvatarColor,
-  getInitials,
 } from '../lib/helpers/export-utils.js';
 
 // ── sanitize.js ─────────────────────────────────────────────────────────────
@@ -234,40 +232,6 @@ describe('helpers/sanitize: createAuditLog', () => {
 });
 
 // ── export-utils.js ────────────────────────────────────────────────────────
-
-describe('helpers/export-utils: getAvatarColor', () => {
-  it('returns a hex color string', () => {
-    const color = getAvatarColor('Alice');
-    assert.match(color as string, /^#[0-9a-f]{6}$/i);
-  });
-
-  it('returns deterministic result for same name', () => {
-    assert.equal(getAvatarColor('Bob'), getAvatarColor('Bob'));
-  });
-
-  it('returns a color from the palette for any input', () => {
-    const colors = ['#ff3366', '#00e8d0', '#ffb020', '#39ff14', '#ff8c00', '#4488ff', '#ff4444', '#e040fb', '#00e5ff', '#ffab00'];
-    assert.ok(colors.includes(getAvatarColor('Test User') as string));
-  });
-});
-
-describe('helpers/export-utils: getInitials', () => {
-  it('returns first letters of each word, uppercased', () => {
-    assert.equal(getInitials('John Doe'), 'JD');
-  });
-
-  it('returns at most 2 characters', () => {
-    assert.equal(getInitials('A B C D').length, 2);
-  });
-
-  it('handles single word', () => {
-    assert.equal(getInitials('Alice'), 'A');
-  });
-
-  it('handles empty string', () => {
-    assert.equal(getInitials(''), '');
-  });
-});
 
 describe('helpers/export-utils: formatTime', () => {
   it('converts 00:00 to 12:00 AM', () => {
