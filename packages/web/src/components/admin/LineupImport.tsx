@@ -66,19 +66,20 @@ const STEP_TITLE: Record<Step, string> = {
 };
 
 const SAVE_AS_CSV = 'Open your sheet in Excel, choose File, then Save As, and pick CSV UTF-8. Then choose that file here.';
-/** Long enough to read and follow the steps. */
-const FILE_HELP_MS = 15_000;
 
 /** The cells to check by eye: one for each letter outside plain English, so a short list shows every such letter. */
 function cellsWithSpecialLetters(text: string): string[] {
   const seen = new Set<string>();
-  return parseLineupTable(text)
+  // A no-break space counts too: Excel's "CSV (MS-DOS)" writes á as that byte. The parser trims it, so U+FFFD stands in.
+  return parseLineupTable(text.replaceAll('\u00a0', '\ufffd'))
     .rows.flat()
     .filter((value) => {
+      if (/^[\s\ufffd]*$/.test(value)) return false;
       const fresh = (value.match(/[^ -~\s]/g) ?? []).filter((letter) => !seen.has(letter));
       fresh.forEach((letter) => seen.add(letter));
       return fresh.length > 0;
-    });
+    })
+    .map((value) => value.replaceAll('\ufffd', ' ').trim());
 }
 
 /**
@@ -112,6 +113,8 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
   const checkedWithSetId = useRef<boolean | null>(null);
   // A chosen file whose letters are a guess waits for a yes to its names. They stay while the question fades out.
   const [unsure, setUnsure] = useState({ open: false, text: '', names: '' });
+  // Why the last chosen file was not added. It stays in the page, because the steps are too long for a toast.
+  const [fileProblem, setFileProblem] = useState('');
   const { toast, toastError } = useToast();
   const { guardDialog } = useUnsavedChangesGuard(step !== 'result' && text.trim() !== '', { name: festivalName });
   // Each step change moves focus to the step heading, so a screen reader hears it and the page shows it.
@@ -137,14 +140,21 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
     setMapping(defaultMapping(data, header));
   };
 
+  const changeText = (value: string) => {
+    setText(value);
+    setFileProblem('');
+  };
+
   const handleChooseFile = async (file: File | undefined) => {
     if (!file) return;
+    setFileProblem('');
     if (refused(lineupSizeProblem(file.size))) return;
     const read = await readTextFile(file);
-    if (read.kind === 'workbook') return toast(`This is a spreadsheet file, not a CSV. ${SAVE_AS_CSV}`, 'error', FILE_HELP_MS);
-    if (read.kind === 'unreadable') return toast(`Couldn't read the letters in this file. ${SAVE_AS_CSV}`, 'error', FILE_HELP_MS);
-    if (!read.sure) return setUnsure({ open: true, text: read.text, names: cellsWithSpecialLetters(read.text).join(', ') });
-    setText(read.text);
+    if (read.kind === 'workbook') return setFileProblem(`This is a spreadsheet file, not a CSV. ${SAVE_AS_CSV}`);
+    if (read.kind === 'unreadable') return setFileProblem(`Couldn't read the letters in this file. ${SAVE_AS_CSV}`);
+    const names = read.sure ? '' : cellsWithSpecialLetters(read.text).join(', ');
+    if (names) return setUnsure({ open: true, text: read.text, names });
+    changeText(read.text);
   };
 
   const handleNext = () => {
@@ -290,7 +300,7 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
   };
 
   const reset = () => {
-    setText('');
+    changeText('');
     setTable([]);
     setLines([]);
     setRows([]);
@@ -581,8 +591,9 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
         {step === 'source' && (
           <LineupImportSource
             text={text}
-            onTextChange={setText}
+            onTextChange={changeText}
             onChooseFile={(file) => void handleChooseFile(file)}
+            fileProblem={fileProblem}
             onExport={() => void handleExport()}
             onNext={handleNext}
             onCheckList={handleCheckList}
@@ -635,14 +646,14 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
         onOpenChange={(open) => {
           if (open) return;
           setUnsure((prev) => ({ ...prev, open: false }));
-          toast(`The file was not added. ${SAVE_AS_CSV}`, 'info', FILE_HELP_MS);
+          setFileProblem(`The file was not added. ${SAVE_AS_CSV}`);
         }}
         title="Are these names right?"
         description={`This file does not say how it stores letters like ö. Festie reads: ${unsure.names}.`}
         confirmLabel="Yes, use them"
         cancelLabel="No"
         onConfirm={() => {
-          setText(unsure.text);
+          changeText(unsure.text);
           setUnsure((prev) => ({ ...prev, open: false }));
         }}
       />

@@ -55,6 +55,12 @@ describe('lineup import for organizers (scope manage)', () => {
     expect(screen).toContain('LEAVE_COPY.body({ name: festivalName })');
     expect(screen).toContain("const hasWork = step !== 'result' && importText.trim().length > 0;");
     expect(screen).toContain('gestureEnabled: !hasWork');
+    expect(screen).toMatch(/hasWorkRef\.current = hasWork;\s*\}, \[hasWork\]\);/);
+    expect(screen.match(/hasWorkRef\.current = /g)).toHaveLength(1);
+    // Only these two let it leave with no question. Everything else is held back and asked about.
+    expect(screen).toMatch(
+      /addListener\('beforeRemove', \(e\) => \{\s*if \(allowLeave\.current \|\| !hasWorkRef\.current\) return;\s*e\.preventDefault\(\);[^}]*setDiscardVisible\(true\);\s*\}\)/,
+    );
   });
 
   it('shares CSV files with the mark that makes Excel read UTF-8', () => {

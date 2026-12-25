@@ -216,6 +216,12 @@ describe('planLineupImport: spreadsheet dates', () => {
     ]);
   });
 
+  it('never moves a date with another year onto a festival day', () => {
+    const [r] = rowsOf([act(2, { date: '6/4/2026' })]);
+    assert.equal(r!.dayLabel, undefined);
+    assert.match(r!.errors[0]!.message, /^Date "6\/4\/2026" can mean 2026-06-04 or 2026-04-06\. /);
+  });
+
   it('asks when neither reading is a festival day, and one typed date settles the same date in every row', () => {
     const asked = plan([act(2, { date: '6/11/2027' }), act(3, { day: '6/11/2027' })], {}, june());
     assert.deepEqual(asked.plan.rows.map((r) => r.errors), [
