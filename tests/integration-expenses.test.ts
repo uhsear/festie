@@ -244,6 +244,33 @@ describe('Integration — crew money', { concurrency: 1 }, () => {
     assert.deepEqual((await plan(server, crew.id, alice.token)).balances, before);
   });
 
+  test('a purge does not credit the member who wrote down what the purged person paid', async () => {
+    const { server, crew, alice, bob, charlie } = await crewOfThree();
+    await server.request
+      .post(`/api/v1/crews/${crew.id}/expenses`)
+      .set('x-user-token', charlie.token)
+      .send({
+        description: 'Cabin',
+        amount: 90,
+        paidBy: bob.user.id,
+        splitWith: [alice, bob, charlie].map((u) => u.user.id),
+      })
+      .expect(201);
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      await pool.query(
+        "INSERT INTO users (id, username, created_at, deleted_at) VALUES ('deleted-user', '[deleted user]', NOW(), '9999-12-31T00:00:00Z') ON CONFLICT (id) DO NOTHING",
+      );
+      await createStores(pool).users.hardDelete(bob.user.id);
+    } finally {
+      await pool.end();
+    }
+    const { balances, left } = await plan(server, crew.id, alice.token);
+    const byId = Object.fromEntries(balances.map((b: any) => [b.userId, Math.round(b.balance * 100)]));
+    assert.deepEqual(byId, { [alice.user.id]: 0, [charlie.user.id]: 0 });
+    assert.deepEqual(left.map((l: any) => [l.userId, l.balance]), [['deleted-user', 90]]);
+  });
+
   test('the owner can set USD, a member gets 403, and any other currency is refused', async () => {
     const { server, crew, alice, bob } = await crewOfThree();
 

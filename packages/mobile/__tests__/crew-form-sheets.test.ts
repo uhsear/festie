@@ -486,9 +486,10 @@ describe('money of a person who left', () => {
   it('says why it still counts, also when nobody owes anything', () => {
     h.state.expenses = [{ id: 'e1', description: 'Ice', amount: 3, category: 'other', paid_by: 'u1', split_with: ['u1'] }];
     h.state.leftBalances = [{ userId: 'ben', username: 'Ben', balance: -1 }];
+    h.state.expenseCurrency = 'EUR';
     const all = elements(CrewExpenses({ crewId: 'c1', currentUserId: 'u1', members: [] }));
     expect(all.map(({ props }) => props.children)).toContain(
-      'Ben left and still owed $1.00. The people who shared those costs now share it.',
+      'Ben left and still owed €1.00. The people who shared those costs now share it.',
     );
   });
 });

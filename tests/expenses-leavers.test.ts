@@ -123,6 +123,13 @@ describe('expenses ledger: a member leaves with an open balance', () => {
     assert.deepEqual(await balances(purged(trip, 'ben'), ['ana', 'cleo']), before);
   });
 
+  it('does not credit a member who only wrote down what a purged person paid', async () => {
+    const cabin = { ...spent('ben', 9000, ['ana', 'ben', 'cleo']), created_by: 'cleo' };
+    const after = await ledger(purged([cabin], 'ben'), ['ana', 'cleo']);
+    assert.deepEqual(cents(after.balances), { ana: 0, cleo: 0 });
+    assert.deepEqual(after.left, [{ userId: 'deleted-user', balanceCents: 9000 }]);
+  });
+
   it('counts a leaver in an old row for the whole crew only when they were still there', async () => {
     const wholeCrew = (total: number) => row('ana', total, {});
     const early = [spent('ana', 9000, ['ana', 'ben', 'cleo']), wholeCrew(3000)];

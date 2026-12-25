@@ -183,7 +183,8 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
         }
 
         // Two people can remove the ride at the same moment: only one of them tells the riders.
-        if (!(await stores.crewRides.delete(itemId))) {
+        const passengers: string[] | null = await stores.crewRides.delete(itemId);
+        if (!passengers) {
           return sendError(res, 404, 'Ride offer not found', ErrorCodes.NOT_FOUND);
         }
         emitter.toCrew(crewId, 'crew:ride-deleted', { crewId, itemId });
@@ -191,7 +192,7 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
         const detail = rideLabel(userId === existing.created_by ? existing : { depart_from: existing.depart_from });
         await logCrewActivity(deps, { crewId, userId, type: 'ride-removed', detail });
         // Only the riders lose something: neither the driver nor whoever removed the ride gets a message.
-        const riders = (existing.passenger_ids ?? []).filter((id: string) => id !== userId && id !== existing.created_by);
+        const riders = passengers.filter((id) => id !== userId && id !== existing.created_by);
         if (riders.length > 0) {
           const from = existing.depart_from ? ` (from ${existing.depart_from})` : '';
           void crewNotify?.toUsers({

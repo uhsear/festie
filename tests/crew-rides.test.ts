@@ -58,7 +58,7 @@ function makeRidesDeps(overrides: any = {}) {
       })),
       getById: mock.fn(async () => null),
       update: mock.fn(async () => ({ ...DEFAULT_OFFER })),
-      delete: mock.fn(async () => true),
+      delete: mock.fn(async () => []),
       takeSeat: mock.fn(async () => ({ ...DEFAULT_OFFER, passenger_ids: ['user-1'] })),
       leaveSeat: mock.fn(async () => ({ ...DEFAULT_OFFER, passenger_ids: [] })),
     },
@@ -713,7 +713,7 @@ describe('routes/crew-rides.js — DELETE /:crewId/rides/:itemId', () => {
 
   // ── Happy path: creator removes own offer ─────────────────────────
   test('creator can remove their own offer', async () => {
-    const deleteFn = mock.fn(async () => true);
+    const deleteFn = mock.fn(async () => []);
     const { app } = await buildRidesApp({
       stores: {
         crews: {
@@ -737,7 +737,7 @@ describe('routes/crew-rides.js — DELETE /:crewId/rides/:itemId', () => {
 
   // ── Happy path: owner removes any offer ────────────────────────────
   test('crew owner can remove any offer regardless of creator', async () => {
-    const deleteFn = mock.fn(async () => true);
+    const deleteFn = mock.fn(async () => []);
     const { app } = await buildRidesApp({
       stores: {
         crews: {
@@ -768,7 +768,7 @@ describe('routes/crew-rides.js — DELETE /:crewId/rides/:itemId', () => {
         },
         crewRides: {
           getById: mock.fn(async () => ({ ...DEFAULT_OFFER })),
-          delete: mock.fn(async () => true),
+          delete: mock.fn(async () => []),
         },
       },
     });
@@ -784,12 +784,13 @@ describe('routes/crew-rides.js — DELETE /:crewId/rides/:itemId', () => {
   const removal = async (offer: any, role = 'member') => {
     const log = mock.fn(async (_entry: any) => 'act-1');
     const crewNotify = { toUsers: mock.fn(async (_push: any) => {}) };
-    const getById = mock.fn(async () => ({ ...DEFAULT_OFFER, ...offer }));
+    // Nobody had a seat yet when the route read the ride: only the delete itself knows the riders.
+    const getById = mock.fn(async () => ({ ...DEFAULT_OFFER, ...offer, passenger_ids: [] }));
     const { app } = await buildRidesApp({
       crewNotify,
       stores: {
         crews: { getMember: mock.fn(async () => ({ userId: 'user-1', role })) },
-        crewRides: { getById },
+        crewRides: { getById, delete: mock.fn(async () => offer.passenger_ids ?? []) },
         activity: { log },
       },
     });
@@ -840,7 +841,7 @@ describe('routes/crew-rides.js — DELETE /:crewId/rides/:itemId', () => {
         crews: { getMember: mock.fn(async () => ({ userId: 'user-1', role: 'owner' })) },
         crewRides: {
           getById: mock.fn(async () => ({ ...DEFAULT_OFFER, passenger_ids: ['user-2'] })),
-          delete: mock.fn(async () => false),
+          delete: mock.fn(async () => null),
         },
         activity: { log },
       },

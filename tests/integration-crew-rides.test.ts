@@ -89,12 +89,13 @@ describe('Integration — crew ride seats', { concurrency: 1 }, () => {
   });
 
   test('only the removal that deletes the row counts, so two at once tell the riders once', async () => {
-    const { server, crew, alice } = await crewOfThree();
+    const { server, crew, alice, bob } = await crewOfThree();
     const offer = await postRide(server, crew.id, alice.token, 1);
     const pool = new Pool({ connectionString: TEST_DATABASE_URL });
     try {
       const { crewRides } = createStores(pool);
-      assert.deepEqual([await crewRides.delete(offer.id), await crewRides.delete(offer.id)], [true, false]);
+      await crewRides.takeSeat(offer.id, bob.user.id);
+      assert.deepEqual([await crewRides.delete(offer.id), await crewRides.delete(offer.id)], [[bob.user.id], null]);
     } finally {
       await pool.end();
     }

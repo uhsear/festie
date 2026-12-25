@@ -95,10 +95,10 @@ describe('ExpensesTab', () => {
 
   it('says why the money of a person who left still counts, also when nobody owes anything', async () => {
     const left = [{ userId: 'ben', username: 'Ben', balance: -1 }];
-    mockApi([expense({})], { currency: 'USD', balances: [], settlements: [], left });
+    mockApi([expense({})], { currency: 'EUR', balances: [], settlements: [], left });
     setup();
     expect(
-      await screen.findByText('Ben left and still owed $1.00. The people who shared those costs now share it.'),
+      await screen.findByText('Ben left and still owed €1.00. The people who shared those costs now share it.'),
     ).toBeInTheDocument();
   });
 
