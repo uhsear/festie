@@ -10,7 +10,7 @@ import type { ClashChange } from './clashPlan';
 // Pure (RN + web safe). The act key mirrors the server's T15 lineup match key
 // (lib/lineup-import-plan.ts); shared cannot import server code.
 
-const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const normName = (s: string): string => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
 /** T15 match key: artist names, lower case, spaces collapsed, joined with '|'. '' when blank. */

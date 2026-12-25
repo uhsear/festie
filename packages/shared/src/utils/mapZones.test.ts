@@ -8,7 +8,9 @@ import {
   zoneLabels,
   zoneCentroidPins,
   isHexColor,
+  isNoGo,
   ZONE_DEFAULT_COLOR,
+  ZONE_PALETTE,
 } from './mapZones';
 import { buildZoneFeature, appendZone, removeZone, zoneCount } from './mapAuthoring';
 import type { FestivalMapConfig } from '../types/domain';
@@ -235,6 +237,20 @@ describe('appendZone / removeZone / zoneCount', () => {
   it('zoneCount is 0 for null/absent', () => {
     expect(zoneCount(null)).toBe(0);
     expect(zoneCount({ version: 1 })).toBe(0);
+  });
+});
+
+describe('isNoGo', () => {
+  it('knows the preset colour in any case, and names that say so', () => {
+    const preset = ZONE_PALETTE.find((z) => z.label === 'No-go')!.color;
+    expect(isNoGo({ label: '', color: preset })).toBe(true);
+    expect(isNoGo({ label: 'North', color: preset.toUpperCase() })).toBe(true);
+    for (const label of ['No entry', 'NO-GO', 'nogo', 'Keep out', 'Closed']) expect(isNoGo({ label, color: '#fff' }), label).toBe(true);
+  });
+
+  it('is not fooled by other zones', () => {
+    for (const z of ZONE_PALETTE) if (z.label !== 'No-go') expect(isNoGo(z), z.label).toBe(false);
+    expect(isNoGo({ label: 'Enclosed bar', color: '#fff' })).toBe(false);
   });
 });
 
