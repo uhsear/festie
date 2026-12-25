@@ -1755,7 +1755,7 @@
     {
       "file": "src/components/layout/SubHeader.tsx",
       "rule": "raw-button",
-      "max": 11,
+      "max": 10,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {

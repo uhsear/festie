@@ -2787,7 +2787,7 @@
     {
       "file": "components/TextField.tsx",
       "rule": "ionicons",
-      "max": 2,
+      "max": 1,
       "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
     },
     {

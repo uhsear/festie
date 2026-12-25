@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { colors, radii, spacing } from '@festie/shared/tokens';
 import Checkbox from '../components/Checkbox';
+import DobTermsFields from '../components/DobTermsFields';
 import Meter from '../components/Meter';
 import Radio from '../components/Radio';
 import TextField from '../components/TextField';
@@ -28,13 +29,24 @@ const { host, flatten, seen } = vi.hoisted(() => {
   return { host, flatten, seen };
 });
 
+const screen = vi.hoisted(() => ({ fontScale: 1 }));
 vi.mock('react-native', () => ({
+  Modal: host('Modal'),
+  Platform: { OS: 'android' },
+  Pressable: host('RawPressable'),
   Text: host('Text'),
   TextInput: host('TextInput'),
   View: host('View'),
   StyleSheet: { flatten },
-  useWindowDimensions: () => ({ fontScale: 1 }),
+  useWindowDimensions: () => screen,
 }));
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock('@react-native-community/datetimepicker', () => ({ default: host('DateTimePicker'), DateTimePickerAndroid: {} }));
+vi.mock('@festie/shared/stores', () => ({ useUIStore: () => 'stage' }));
+vi.mock('../components/Button', () => ({ default: host('Button') }));
+vi.mock('../components/DisplayWords', () => ({ default: host('DisplayWords') }));
+vi.mock('../components/GuestLegalFooter', () => ({ openPage: () => {} }));
+vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => false }));
 vi.mock('react-native-svg', () => ({ default: host('Svg'), Path: host('Path') }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: host('Ionicons') }));
 vi.mock('../components/AppPressable', () => ({ default: host('Pressable') }));
@@ -74,6 +86,21 @@ describe('Checkbox and Radio', () => {
     const list = parts(<Checkbox checked={false} disabled label="Water" />);
     expect(only(list, 'Pressable').accessibilityState).toEqual({ checked: false, disabled: true });
     expect(only(list, 'Text').style.color).toBe(colors.text.disabled);
+  });
+});
+
+describe('the terms row of sign-up', () => {
+  it.each([1, 1.3, 2, 3.1])('keeps the box on the middle of the first line at text size %s', (fontScale) => {
+    screen.fontScale = fontScale;
+    const list = parts(
+      <DobTermsFields dob={null} onDobChange={() => {}} tosAccepted={false} onToggleTos={() => {}} scrollRef={{ current: null }} />,
+    );
+    screen.fontScale = 1;
+    const box = list.find((p) => p.props.accessibilityRole === 'checkbox')!.props.style;
+    const words = list.find((p) => p.kind === 'Text' && p.props.onPress)!.props.style;
+    // The row lays both out from its top. The box is 24 high inside its padding, and the line is 21 at 100 % text.
+    const boxMiddle = Number(box.marginTop ?? 0) + Number(box.paddingVertical) + 12;
+    expect(Number(words.paddingTop) + (21 * fontScale) / 2).toBeCloseTo(boxMiddle);
   });
 });
 

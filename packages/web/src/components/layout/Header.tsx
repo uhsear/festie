@@ -206,8 +206,6 @@ export default function Header() {
           'lg:max-xl:gap-3',
           'max-md:!gap-1.5 max-md:ml-auto',
           'max-[380px]:gap-3',
-          /* hide ghost sm buttons on extra-small phones */
-          'max-[380px]:[&_.btn-ghost.btn-sm]:hidden',
         )}
       >
         {user && (
