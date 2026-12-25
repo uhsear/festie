@@ -72,6 +72,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { ask } from '../lib/ask';
 import { EXPENSE_SIGN } from '../lib/expenseIcon';
+import { hasMoneyPlan } from '../lib/moneyPlan';
 import AppPressable from './AppPressable';
 import Button from './Button';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
@@ -96,6 +97,8 @@ interface CrewExpensesProps {
   currentUserId: string;
   /** The label over the expenses. It stands here so the add button can share its row. */
   heading?: ReactNode;
+  /** Try again: the crew screen reloads all its sections and clears its own error with them. Without it only this one loads. */
+  onReload?: () => void;
 }
 
 const EXPENSE_VIEWS = (['actual', 'planned', 'all'] as const).map((value) => ({ value, label: EXPENSE_VIEW_LABELS[value] }));
@@ -116,7 +119,7 @@ const noPayLinkLine = (s: CrewSettlement, currency: string) =>
  * crewStore actions (addExpense / removeExpense / settleExpense). The screen
  * owns the initial load.
  */
-export default function CrewExpenses({ crewId, members, currentUserId, heading }: CrewExpensesProps) {
+export default function CrewExpenses({ crewId, members, currentUserId, heading, onReload }:CrewExpensesProps) {
   const t = useTokens();
   const styles = useStyles();
   const crewStyles = useCrewStyles();
@@ -193,6 +196,12 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
   // Settle-up view. 'fewest' = the netted greedy min-cash-flow plan (fewest
   // transfers, never a stranger-to-pay); 'everyone' = every member's net balance. Null until the user picks one.
   const [pickedSettleView, setSettleView] = useState<'fewest' | 'everyone' | null>(null);
+  const known = hasMoneyPlan(status, balances);
+  // The crew whose plan failed. The error stays on screen while the next loads run, so it does not flicker.
+  const [failedCrew, setFailedCrew] = useState('');
+  const failedNow = known ? '' : status === 'error' ? crewId : failedCrew;
+  if (failedNow !== failedCrew) setFailedCrew(failedNow);
+  const blocked = failedNow === crewId;
 
   const reset = () => {
     setDescription('');
@@ -502,21 +511,22 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
     }
   };
 
-  const reload = () => void loadExpenses(crewId).catch(() => {});
+  const reload = onReload ?? (() => void loadExpenses(crewId).catch(() => {}));
 
-  // The crew currency comes with the plan, and the list can come without it. The store says USD until then, so no
-  // amount and no form shows, as on the web. A plan has a balance for every member, also a zero, so a saved one counts.
-  const known = status === 'loaded' || balances.length > 0;
+  // The list can come without the plan. Until a plan is read no amount and no form shows, as on the web.
   if (!known) {
     // With no rows either, the whole load failed.
-    const currencyFailed = status === 'error' && expenses.length > 0;
+    const currencyFailed = blocked && expenses.length > 0;
+    const unsent = unsentPayments.filter((p) => p.crew_id === crewId).length;
     return (
       <View style={styles.container}>
         {heading}
         <CrewSectionPlaceholder
-          status={status}
+          status={blocked ? 'error' : status}
+          busy={blocked && status !== 'error'}
           noun={currencyFailed ? 'the crew currency' : 'expenses'}
           message={currencyFailed ? 'Amounts stay hidden until we know which currency this crew uses.' : undefined}
+          help={unsent > 0 ? `${unsent} ${unsent === 1 ? 'payment is' : 'payments are'} not sent yet.` : undefined}
           onRetry={reload}
         />
       </View>

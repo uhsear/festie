@@ -10,6 +10,10 @@ interface CrewSectionPlaceholderProps {
   noun: string;
   /** What the failed load means for the screen, when that is not only the connection. */
   message?: string;
+  /** One small line under the retry button. */
+  help?: string;
+  /** A new load runs behind a failed one: the retry block stays and its button is busy. */
+  busy?: boolean;
   onRetry: () => void;
 }
 
@@ -22,8 +26,10 @@ export default function CrewSectionPlaceholder({
   status,
   noun,
   message = 'Check your connection and try again.',
+  help,
+  busy,
   onRetry,
-}:CrewSectionPlaceholderProps) {
+}: CrewSectionPlaceholderProps) {
   const styles = useStyles();
   if (status === 'error') {
     return (
@@ -31,7 +37,8 @@ export default function CrewSectionPlaceholder({
         compact
         title={`Couldn't load ${noun}`}
         message={message}
-        action={{ label: 'Try again', onPress: onRetry }}
+        help={help}
+        action={{ label: 'Try again', onPress: onRetry, loading: busy }}
       />
     );
   }

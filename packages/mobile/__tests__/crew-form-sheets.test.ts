@@ -604,6 +604,22 @@ describe('expense form', () => {
     expect(typed(form)).toEqual([true, 'New expense', 'Dinner', '12']);
   });
 
+  it('keeps the error in its place with a busy button while the plan loads again', () => {
+    const form = money();
+    const block = (status: string) => {
+      h.state.sectionStatus = { expenses: status };
+      // A real render runs again after a state change during it.
+      form.find('noun', '');
+      const part = form.find('noun', 'the crew currency');
+      return part && [part.status, part.busy];
+    };
+    expect(block('loading')).toBeUndefined();
+    expect(['error', 'loading', 'error', 'loading'].map(block)).toEqual([['error', false], ['error', true], ['error', false], ['error', true]]);
+    expect(block('loaded')).toBeUndefined();
+    // The next load after a good one is a first load again.
+    expect(block('loading')).toBeUndefined();
+  });
+
   it('splits a draft among the crew again when someone in it left', () => {
     const before = money(people('u1', 'u2', 'u3'));
     add(before, 'Dinner', '12');

@@ -18,7 +18,8 @@ interface CrewMoneyTabProps {
   crewRefreshControl: ReactElement;
   staleNote?: ReactNode;
   members: CrewMember[];
-  sectionPlaces: RefObject<SectionPlaces>;
+  onReload: () => void;
+  sectionPlaces:RefObject<SectionPlaces>;
   tabBodyStyle: StyleProp<ViewStyle>;
   tabScrollStyle: StyleProp<ViewStyle>;
   user: User;
@@ -29,6 +30,7 @@ export default function CrewMoneyTab({
   crewRefreshControl,
   staleNote,
   members,
+  onReload,
   sectionPlaces,
   tabBodyStyle,
   tabScrollStyle,
@@ -54,6 +56,7 @@ export default function CrewMoneyTab({
           crewId={crew.id}
           members={members}
           currentUserId={user.id}
+          onReload={onReload}
           heading={
             <View style={styles.sectionHeadTitle}>
               <SectionLabel style={styles.sectionLabelFlush}>Expenses</SectionLabel>

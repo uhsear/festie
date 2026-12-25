@@ -163,6 +163,9 @@ interface CrewState {
   // Message of the last failed crew load (loadCrews / selectCrew) only. `error` also carries mutation
   // failures; the load-error card and its retry read this one so they never show or redo a mutation.
   loadError: string | null;
+  // True while `error` is the message of a failed expense load, so a page that shows that failure in its
+  // place can leave it out. A flag, not the text: a failed action can have the same words.
+  errorFromExpenses: boolean;
   // ── Offline read-cache bookkeeping (persisted) ──────────────────
   // `_cachedAt` is the epoch-ms when the active crew's data was last loaded;
   // a later UI can render "showing offline data · synced N ago" from it.
@@ -461,6 +464,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   crewLoading: false,
   error: null,
   loadError: null,
+  errorFromExpenses: false,
   _cachedAt: null,
   _cachedCrewId: null,
 
@@ -1853,7 +1857,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       if (!isOpenCrew(crewId)) return;
       const message = mapErrorToUserMessage(err, 'Failed to load expenses');
       markSection(set, 'expenses', 'error');
-      set({ error: message });
+      set({ error: message, errorFromExpenses: true });
       throw err;
     }
   },
@@ -2301,6 +2305,13 @@ export const useCrewStore = create<CrewStore>()(
     },
   }),
 );
+
+// Every action and load clears `error` before it writes its own, so a change ends the claim of the expense load.
+useCrewStore.subscribe((state, prev) => {
+  if (state.errorFromExpenses && prev.errorFromExpenses && state.error !== prev.error) {
+    useCrewStore.setState({ errorFromExpenses: false });
+  }
+});
 
 /**
  * The open crew follows the selected festival. Every crew screen reads `activeCrew`, and
