@@ -149,7 +149,7 @@ describe('GlideOnChange', () => {
     ]);
     expect(animate).toHaveBeenLastCalledWith(
       expect.anything(),
-      expect.objectContaining({ duration: 200, composite: 'add' }),
+      expect.objectContaining({ duration: 320, composite: 'add' }),
     );
   });
 

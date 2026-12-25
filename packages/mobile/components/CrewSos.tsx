@@ -316,7 +316,7 @@ const useStyles = makeStyles((t) => ({
   bannerButtonPrimary: {
     // Deepened coral so the white label text clears WCAG AA (4.5:1). Plain
     // accent.coral behind white only reaches ~3.55:1 and FAILS AA; coralStrong
-    // reaches ~6.04:1. Keeps the urgent red of a safety action while readable.
+    // reaches ~5.8:1. Keeps the urgent red of a safety action while readable.
     backgroundColor: t.colors.accent.coralStrong,
   },
   bannerButtonPrimaryText: {

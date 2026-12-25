@@ -21,8 +21,8 @@ const BASE_RESTRICTED = [
   {
     // priority-must (#ff3366) is the bright brand coral — safe only for
     // borders/glows/large display. As a BACKGROUND FILL behind light text
-    // it is 3.55:1 and fails WCAG AA. Use bg-accent-coral-strong (#c01d3a,
-    // ~6:1) for filled danger/must; keep priority-must for borders/glows.
+    // it is 3.55:1 and fails WCAG AA. Use bg-accent-coral-strong (#c51e3c,
+    // ~5.8:1) for filled danger/must; keep priority-must for borders/glows.
     selector: 'Literal[value=/bg-(\\[var\\(--color-priority-must\\)\\]|priority-must)(?![-\\w/])/]',
     message:
       'priority-must (#ff3366) as a background fill fails WCAG AA behind light text. Use bg-accent-coral-strong for filled danger/must; keep priority-must for borders/glows only.',
@@ -51,8 +51,10 @@ const RATCHET_RESTRICTED = [
   { selector: 'Literal[value=/(^|[^\\w])text-\\[[0-9]/]', message: `Arbitrary text size. ${RATCHET_MESSAGE}` },
   { selector: 'TemplateElement[value.raw=/(^|[^\\w])text-\\[[0-9]/]', message: `Arbitrary text size. ${RATCHET_MESSAGE}` },
 ];
+// Only an entry of a rule above switches these selectors off. An entry of a count-only rule (raw-button, radius) must not.
 const RATCHET_ALLOWLIST = JSON.parse(readFileSync(new URL('./design-ratchet.allowlist.json', import.meta.url), 'utf8'))
-  .entries.map((e) => e.file);
+  .entries.filter((e) => ['hex', 'rgb', 'text-px'].includes(e.rule))
+  .map((e) => e.file);
 
 // Raw form controls and hand-rolled aqua CTAs drift from the shared primitives. Use ui/Select, ui/Textarea,
 // ui/Button or buttonClasses(). Files in UI_PRIMITIVE_ALLOWLIST are today's offenders and may not grow.

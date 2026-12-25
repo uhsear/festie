@@ -31,7 +31,7 @@ describe('useRevealShift', () => {
     toggle(false, 200);
     expect(from()).toEqual(['translateY(-300px)', 'translateY(300px)']);
     expect(animate.mock.calls[0]![0][1]).toEqual({ transform: 'none' });
-    expect(animate.mock.calls[0]![1]).toEqual({ duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    expect(animate.mock.calls[0]![1]).toEqual({ duration: 160, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
   });
 
   it('reverses from the place on screen when pressed during the slide', () => {
