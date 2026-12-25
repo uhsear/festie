@@ -1,8 +1,10 @@
 // What a Row, a StatusWord and a FaceStack of the phone say and do. The looks are in the stories of the web twins.
+import { readFileSync } from 'node:fs';
 // @ts-expect-error -- @types/react-dom is not a mobile dependency; the call below is typed by usage
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { spacing } from '@festie/shared/tokens';
 import FaceStack from '../components/FaceStack';
 import Row from '../components/Row';
 import StatusWord from '../components/StatusWord';
@@ -38,18 +40,20 @@ vi.mock('react-native-svg', () => ({ default: ({ children }: { children?: ReactN
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: h.push }) }));
 vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => true }));
 vi.mock('../hooks/useTokens', () => {
-  const token: object = new Proxy({}, { get: (_, key) => (key === 'lineHeight' ? 18 : token) });
+  const token: object = new Proxy({}, { get: (_, key) => (key === 'lineHeight' ? 18 : key === 'coralStrong' ? 'red' : token) });
   return { makeStyles: () => () => token, typeStyle: () => ({}), useTokens: () => token };
 });
-vi.mock('../components/KitSign', () => ({ default: ({ name }: { name: string }) => `[${name}]` }));
-vi.mock('../components/Avatar', () => ({ default: () => '[face]', FaceCount: ({ children }: { children: string }) => children }));
+vi.mock('../components/Sign', () => ({ default: ({ name }: { name: string }) => `[${name}]` }));
+vi.mock('../components/StageName', () => ({ StageRail: ({ color }: { color: string }) => `[${color} rail]` }));
+vi.mock('../components/Avatar',() => ({ default: () => '[face]', FaceCount: ({ children }: { children: string }) => children }));
 vi.mock('../components/AppPressable', () => ({
-  default: (props: { children: (state: { pressed: boolean }) => ReactNode }) => {
+  default: (props: { children: ReactNode }) => {
     h.presses.push(props);
-    return props.children({ pressed: false });
+    return props.children;
   },
 }));
 
+const source = (file: string) => readFileSync(new URL(`../components/${file}`, import.meta.url), 'utf8');
 const draw = (node: ReactElement) => {
   h.presses.length = 0;
   h.views.length = 0;
@@ -90,6 +94,18 @@ describe('Row', () => {
     expect(row.words).toBe('AnaFind');
     expect(row.presses).toHaveLength(1);
   });
+
+  it('has a red rail for a person who needs help, and for nobody else', () => {
+    expect(draw(<Row name="Ana" second="Needs help" help />).words).toBe('[red rail]AnaNeeds help');
+    expect(draw(<Row name="Ben" />).words).toBe('Ben');
+  });
+
+  it('gives a stage rail at the start the height of the row', () => {
+    // The rail stretches across its parent, so it has a height only inside a row. No layout runs here: read the style.
+    const lead = /\n {2}lead: \{([^}]*)\}/.exec(source('Row.tsx'))?.[1];
+    expect(lead).toContain("alignSelf: 'stretch'");
+    expect(lead).toContain("flexDirection: 'row'");
+  });
 });
 
 describe('StatusWord', () => {
@@ -97,6 +113,21 @@ describe('StatusWord', () => {
     expect(draw(<StatusWord kind="failed">Not sent</StatusWord>).words).toBe('[circle-alert]Not sent');
     expect(draw(<StatusWord kind="done">Sent</StatusWord>).words).toBe('[check]Sent');
     expect(draw(<StatusWord kind="soon">In 25m</StatusWord>).words).toBe('In 25m');
+  });
+
+  it('draws live from the live tokens, never coral', () => {
+    const src = source('StatusWord.tsx');
+    expect(src).toMatch(/liveDot: \{\s*backgroundColor: t\.colors\.live\.fill,/);
+    expect(src).toContain('liveInk: { color: t.colors.live.text }');
+    expect(src).not.toContain('accent.coral');
+  });
+});
+
+describe('Avatar', () => {
+  it('has room for its ring in the crew row, because the scroll view cuts what stands above its content', () => {
+    const ring = Number(/boxShadow: `0 0 0 (\d)px \$\{borderColor\}`/.exec(source('Avatar.tsx'))?.[1]);
+    const space = Number(/\n {2}face: \{[^}]*paddingTop: t\.spacing\[(\d)\]/.exec(source('crew/CrewFacesRow.tsx'))?.[1]);
+    expect(spacing[space as keyof typeof spacing]).toBeGreaterThanOrEqual(ring);
   });
 });
 

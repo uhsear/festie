@@ -25,6 +25,10 @@ describe('one header, one count and one SOS on the phone', () => {
     expect(read('app/(tabs)/crew.tsx')).toMatch(/title=\{crew\.name\}\s*largeTitle/);
   });
 
+  it('says how many rides there are as a plain number, not as a count that needs you', () => {
+    expect(read('components/crew/CrewPlanTab.tsx')).toMatch(/<CountBadge kind="plain" [^>]*\$\{rideCount\}/);
+  });
+
   it('gives a title button a second line before the name is cut', () => {
     expect(read('components/ScreenHeader.tsx')).toContain('titleLines = 2,');
   });

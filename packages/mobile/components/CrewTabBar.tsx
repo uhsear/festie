@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { View, Text, ScrollView, type ScrollViewInstance } from 'react-native';
+import { View, Text, ScrollView, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { CREW_TABS, crewCopy, type CrewTabKey } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import EndFade, { useScrollMore } from './EndFade';
@@ -33,24 +33,26 @@ interface CrewTabBarProps {
  * for narrow phones; each tab is a >=44pt touch target. Coral is reserved for
  * the badges (open polls / unsettled balance), matching the web pattern.
  *
- * The active pill (aqua border + tint) is the only selection cue. The R14
+ * The tint and ink of the active tab are the only selection cue. The R14
  * sliding bar above it was removed on owner feedback (2026-10-29): it doubled
  * the highlight.
  */
 export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBarProps) {
   const t = useTokens();
   const styles = useStyles();
+  const { width } = useWindowDimensions();
   const haptics = useHaptics();
   const reduceMotion = useReduceMotion();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const xs = useRef<Record<string, number>>({});
   const { more, less, scrollProps } = useScrollMore();
 
-  // Keep the active tab in view, clear of the left edge fade, when it changes (narrow phones / large text).
+  // Keep the active tab in view, clear of the left edge fade (narrow phones / large text).
+  const reveal = (x: number, animated: boolean) => scrollRef.current?.scrollTo({ x: Math.max(0, x - t.spacing[8]), animated });
   useEffect(() => {
     const x = xs.current[activeTab];
-    if (x != null) scrollRef.current?.scrollTo({ x: Math.max(0, x - t.spacing[8]), animated: !reduceMotion });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reduceMotion only sets animation, not when to scroll
+    if (x != null) reveal(x, !reduceMotion);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the rest only sets how to scroll, not when
   }, [activeTab]);
 
   // Light selection tick when switching to a different tab — the segmented bar
@@ -70,6 +72,7 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
         accessibilityRole="tablist"
         {...scrollProps}
       >
+        <View style={styles.trackEdge} pointerEvents="none" />
         {CREW_TABS.map((tab) => {
           const active = tab.key === activeTab;
           const badge = badges?.[tab.key];
@@ -78,9 +81,11 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
               key={tab.key}
               onLayout={(e) => {
                 xs.current[tab.key] = e.nativeEvent.layout.x;
+                // Crew can open on a later tab, from a link or a notification.
+                if (active) reveal(e.nativeEvent.layout.x, false);
               }}
               testID={`crew-tab-${tab.key}`}
-              style={[styles.tab, active && styles.tabActive]}
+              style={[styles.tab, width < 390 && styles.tabNarrow, active && styles.tabActive]}
               onPress={() => handlePress(tab.key)}
               accessibilityRole={TAB_ROLE}
               accessibilityState={{ selected: active }}
@@ -125,12 +130,23 @@ const useStyles = makeStyles((t) => ({
   },
   bar: {
     flexDirection: 'row',
-    gap: t.spacing[1],
-    // Room for the count badge above the pill: the scroll view clips what leaves it.
+    // Room for the count badge above the track: the scroll view clips what leaves it.
     paddingVertical: t.spacing[2],
     // Fill the viewport when the four tabs fit (a 360dp phone at normal text) so the
     // bar has no dead horizontal scroll; narrower screens scroll and show EndFade.
     flexGrow: 1,
+  },
+  // One track behind the tabs. It scrolls with them.
+  trackEdge: {
+    position: 'absolute',
+    top: t.spacing[2],
+    right: 0,
+    bottom: t.spacing[2],
+    left: 0,
+    borderRadius: t.radii.pill,
+    borderWidth: 1,
+    borderColor: t.colors.border.edge,
+    backgroundColor: t.colors.bg.card,
   },
   tab: {
     flexGrow: 1,
@@ -143,20 +159,20 @@ const useStyles = makeStyles((t) => ({
     minHeight: 44, // WCAG 2.5.5 / Apple HIG minimum touch target
     minWidth: 44, // keeps a short label such as Find a full touch target
     borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
+  },
+  // The labels are bolder than before, and a 360dp phone still has to show all four.
+  tabNarrow: {
+    paddingHorizontal: 5,
   },
   tabActive: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.aquaAlpha[12],
+    backgroundColor: t.colors.bg.chosen,
   },
   label: {
-    ...typeStyle('label'),
+    ...typeStyle('label', 600),
     color: t.colors.text.secondary,
   },
   labelActive: {
-    color: t.colors.accent.aqua,
+    color: t.colors.text.chosen,
   },
   // The badges lie over the pill, so they add no width.
   countBadge: {

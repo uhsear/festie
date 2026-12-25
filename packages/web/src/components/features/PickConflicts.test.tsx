@@ -222,6 +222,18 @@ describe('PickConflicts', () => {
     });
   });
 
+  it('keeps the time line clear of an artist name on two lines', () => {
+    render(<PickConflicts nowMs={0} groups={[twoPickGroup()]} />);
+    // No layout runs here. The space must come from the line itself: a tall button beside one line of name hides a pull upwards.
+    for (const line of screen.getAllByTestId('clash-row-time')) {
+      expect(line).toHaveClass('mt-1.5');
+      expect(line.className).not.toMatch(/(^|\s)-m[ty]-/);
+      // With large text the stage goes under the time. Beside it, a letter per line would be left.
+      expect(line).toHaveClass('@max-[14rem]:flex-col');
+      expect(line.closest('li')).toHaveClass('@container');
+    }
+  });
+
   it('wraps the clash header as whole items: the meta text never breaks inside', () => {
     render(<PickConflicts nowMs={0} groups={[twoPickGroup()]} />);
     const header = screen.getByRole('heading', { level: 2 }).parentElement!;
@@ -288,7 +300,7 @@ describe('PickConflicts', () => {
   it('shows Split for a staggered pair and no Split for a contained pair', async () => {
     const { buildSplitPlan } = await vi.importActual<typeof import('@festie/shared/utils')>('@festie/shared/utils');
     resolver.splitPlan.mockImplementation(((g: ConflictGroup) =>
-      buildSplitPlan(g, { timeZone: 'UTC', nowMs: 0, stageName: () => 'Main Stage' })) as never);
+      buildSplitPlan(g, { timeZone: 'UTC', nowMs: 0, stageName: () => 'Main Stage', stageNames: [] })) as never);
 
     const { unmount } = render(<PickConflicts nowMs={0} groups={[twoPickGroup()]} />);
     expect(screen.getByRole('button', { name: /^Split: / })).toBeInTheDocument();

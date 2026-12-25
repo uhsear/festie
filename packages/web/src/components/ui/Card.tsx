@@ -1,4 +1,4 @@
-import { type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { cn } from '@/lib/utils';
 
 /* ---------------------------------------------------------------------------
@@ -30,10 +30,17 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   ref?: Ref<HTMLDivElement>;
 }
 
-const ROWS = 'overflow-clip px-4 py-1 [--row-bleed:1rem]';
+const ROWS = 'overflow-hidden px-4 py-1';
 
-function CardRoot({ variant = 'default', padding = variant === 'section' ? 'none' : 'md', rows, className, ref, ...props }: CardProps) {
-  return <div ref={ref} className={cn(variantStyles[variant], rows ? ROWS : paddingStyles[padding], className)} {...props} />;
+function CardRoot({ variant = 'default', padding = variant === 'section' ? 'none' : 'md', rows, className, style, ref, ...props }: CardProps) {
+  return (
+    <div
+      ref={ref}
+      className={cn(variantStyles[variant], rows ? ROWS : paddingStyles[padding], className)}
+      style={rows ? ({ '--row-bleed': '1rem', ...style } as CSSProperties) : style}
+      {...props}
+    />
+  );
 }
 
 /* ---------------------------------------------------------------------------

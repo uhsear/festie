@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { AUTH_COPY, COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
+import { PROVIDER_COLORS } from '@festie/shared/brand/providerMarks';
 import { availableProviders, getNonce, getProviders, mapErrorToUserMessage } from '@festie/shared/services';
 import type {
   ProviderCredentialBody,
@@ -15,6 +16,8 @@ import type {
 } from '@festie/shared/types';
 import AppPressable from './AppPressable';
 import Button from './Button';
+import PressableScale from './PressableScale';
+import ProviderMark from './ProviderMark';
 import { Skeleton } from './Skeleton';
 import {
   appleAvailable,
@@ -53,17 +56,40 @@ export function takePendingSignup(key: string | undefined): ProviderSignupPayloa
 }
 
 const useStyles = makeStyles((t) => ({
-  // Divider line plus one 48pt button row, with the wrap's gap.
-  placeholder: { marginTop: t.spacing[4], height: 20 + t.spacing[3] + 48, justifyContent: 'flex-end' as const },
+  // Divider line plus one button row of 52, with the wrap's gap.
+  placeholder: { marginTop: t.spacing[4], height: 20 + t.spacing[3] + 52, justifyContent: 'flex-end' as const },
   wrap: { marginTop: t.spacing[4], gap: t.spacing[3] },
-  divider: { ...typeStyle('caption'), color: t.colors.text.muted, textAlign: 'center' as const },
-  apple: { height: 48, width: '100%' as const },
+  divider: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary, textAlign: 'center' as const },
+  apple: { height: 52, width: '100%' as const },
   appleBusy: { opacity: 0.6, justifyContent: 'center' as const },
   spinner: { position: 'absolute' as const, alignSelf: 'center' as const },
-  error: { ...typeStyle('label'), color: t.colors.text.danger, textAlign: 'center' as const },
-  unavailable: { ...typeStyle('caption'), color: t.colors.text.muted, textAlign: 'center' as const },
-  retry: { alignItems: 'center' as const, justifyContent: 'center' as const, minHeight: 44 },
-  retryText: { ...typeStyle('label', 600), color: t.colors.accent.aqua },
+  error: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.danger, textAlign: 'center' as const },
+  unavailable: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary, textAlign: 'center' as const },
+  // The quiet button of the kit.
+  retry: {
+    alignSelf: 'center' as const,
+    justifyContent: 'center' as const,
+    minHeight: 44,
+    marginTop: t.spacing[2],
+    paddingHorizontal: t.spacing[4],
+    borderRadius: t.radii.pill,
+    backgroundColor: t.colors.overlay[5],
+  },
+  retryText: { ...typeStyle('label', 600, { brandFace: true }), color: t.colors.text.primary },
+  // The kit form of a provider button: 52 high, pill, 16/600. Ground and ink belong to the company.
+  brand: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    minHeight: 52,
+    paddingHorizontal: t.spacing[4],
+    paddingVertical: t.spacing[2],
+    borderWidth: 1,
+    borderRadius: t.radii.pill,
+  },
+  brandOff: { backgroundColor: t.colors.bg.disabled, borderColor: 'transparent' },
+  brandSign: { marginRight: t.spacing[2] },
+  brandWords: { ...typeStyle('body', 600), textAlign: 'center' as const },
   linkRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: t.spacing[3], minHeight: 56, paddingVertical: t.spacing[3] },
   // The 24pt icon column of the settings rows.
   linkIcon: { width: 24, alignItems: 'center' as const },
@@ -99,6 +125,52 @@ export function ProviderIcon({ provider }: { provider: ProviderName }) {
     <View style={styles.linkIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Ionicons name={`logo-${provider}`} size={t.iconSize.md} color={t.colors.text.secondary} />
     </View>
+  );
+}
+
+/** Google or Discord in the colours and with the mark of the company. Apple's button is native. */
+function BrandButton({
+  brand,
+  label,
+  loading,
+  disabled,
+  onPress,
+}: {
+  brand: 'google' | 'discord';
+  label: string;
+  loading: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const t = useTokens();
+  const styles = useStyles();
+  const company = PROVIDER_COLORS[brand];
+  // The one that works keeps its colours; the others are off.
+  const off = disabled && !loading;
+  const ink = off ? t.colors.text.disabled : company.ink;
+  return (
+    <PressableScale
+      style={[
+        styles.brand,
+        { backgroundColor: company.ground, borderColor: company.line },
+        off && styles.brandOff,
+      ]}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled, busy: loading }}
+    >
+      <View style={styles.brandSign}>
+        {loading ? (
+          <ActivityIndicator size="small" color={ink} />
+        ) : (
+          <ProviderMark provider={brand} size={t.iconSize.md} color={ink} />
+        )}
+      </View>
+      {/* The last space takes the width that Android measures too small beside a sign, as in Button. */}
+      <Text style={[styles.brandWords, { color: ink }]}>{`${label}\u00A0`}</Text>
+    </PressableScale>
   );
 }
 
@@ -261,7 +333,7 @@ export default function ProviderButtons({ mode, onCredential, only, name }: Prop
             buttonStyle={
               daylight ? apple.AppleAuthenticationButtonStyle.BLACK : apple.AppleAuthenticationButtonStyle.WHITE
             }
-            cornerRadius={999}
+            cornerRadius={26}
             style={styles.apple}
             onPress={() => void run('apple')}
           />
@@ -274,15 +346,13 @@ export default function ProviderButtons({ mode, onCredential, only, name }: Prop
           ) : null}
           </View>
         ) : p === 'discord' ? (
-          <Button
+          <BrandButton
             key={p}
+            brand="discord"
             label={DISCORD_MOBILE_COPY.continue}
-            variant="utility"
-            icon="logo-discord"
             loading={busyProvider === 'discord'}
             disabled={busy}
             onPress={() => void runDiscord()}
-            accessibilityLabel={DISCORD_MOBILE_COPY.continue}
           />
         ) : name ? (
           <View key={p} style={styles.linkRow}>
@@ -290,7 +360,6 @@ export default function ProviderButtons({ mode, onCredential, only, name }: Prop
             <Button
               label={PROVIDER_COPY.link}
               variant="secondary"
-              size="sm"
               loading={busyProvider === 'google'}
               disabled={busy}
               onPress={() => void run('google')}
@@ -298,15 +367,13 @@ export default function ProviderButtons({ mode, onCredential, only, name }: Prop
             />
           </View>
         ) : (
-          <Button
+          <BrandButton
             key={p}
+            brand="google"
             label={googleLabel}
-            variant="utility"
-            icon="logo-google"
             loading={busyProvider === 'google'}
             disabled={busy}
             onPress={() => void run('google')}
-            accessibilityLabel={googleLabel}
           />
         ),
       )}

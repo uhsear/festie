@@ -31,7 +31,7 @@ export default function DetailCrewSection({ title, others, total, canViewAs, onV
   const shown = showAll ? others : others.slice(0, COLLAPSED_ROWS);
   return (
     <div className="mb-6">
-      <SectionLabel as="h2">{title}</SectionLabel>
+      <SectionLabel as="h2" className="mt-2">{title}</SectionLabel>
       {emptyLine && (
         // Ends the sheet on a sentence, not a bare heading that reads as a list still loading.
         <p className="m-0 text-[length:var(--font-size-14)] text-text-muted">

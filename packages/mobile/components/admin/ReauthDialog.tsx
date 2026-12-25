@@ -14,6 +14,7 @@ import DialogShell from '../DialogShell';
 import LiveText from '../LiveText';
 import ProviderButtons from '../ProviderButtons';
 import { LabeledTextInput } from './AdminFields';
+import DialogTitle from './DialogTitle';
 import { dialogStyles } from './dialogStyles';
 
 const WEB_ACCOUNT_URL = 'https://festie.us/account';
@@ -129,9 +130,7 @@ function ProviderReauthDialog({
   };
   return (
     <DialogShell visible={linked !== null} onClose={() => onResult(null)} cardStyle={styles.card} contentStyle={styles.content} scroll>
-      <Text style={styles.title} accessibilityRole="header">
-        {REAUTH_COPY.title}
-      </Text>
+      <DialogTitle text={REAUTH_COPY.title} />
       {usable.length > 0 ? (
         <>
           <Text style={styles.message}>{PROVIDER_COPY.reauthProviderBody(label)}</Text>
@@ -166,7 +165,7 @@ function ProviderReauthDialog({
         <>
           <Text style={styles.message}>Confirm on festie.us, or set a password first.</Text>
           <AppPressable
-            style={[styles.button, styles.confirmButton]}
+            style={[styles.button, styles.alone, styles.confirmButton]}
             onPress={() => void Linking.openURL(WEB_ACCOUNT_URL)}
             activeOpacity={0.7}
             accessibilityRole="link"
@@ -177,7 +176,7 @@ function ProviderReauthDialog({
         </>
       )}
       <AppPressable
-        style={[styles.button, styles.cancelButton]}
+        style={[styles.button, styles.alone, styles.cancelButton]}
         onPress={() => onResult(null)}
         activeOpacity={0.7}
         accessibilityRole="button"
@@ -203,9 +202,7 @@ function ReauthDialog({ visible, password, onChangePassword, onConfirm, onCancel
 
   return (
     <DialogShell visible={visible} onClose={onCancel} cardStyle={styles.card} contentStyle={styles.content} scroll>
-      <Text style={styles.title} accessibilityRole="header">
-        {REAUTH_COPY.title}
-      </Text>
+      <DialogTitle text={REAUTH_COPY.title} />
       <Text style={styles.message}>{REAUTH_COPY.body}</Text>
       <LabeledTextInput
         label={REAUTH_COPY.label}
@@ -246,6 +243,8 @@ const useStyles = makeStyles((t) => {
   return {
     ...base,
     content: { gap: t.spacing[3] },
+    // A button outside the pair keeps its own height.
+    alone: { flexGrow: 0, flexBasis: 'auto' },
     error: {
       ...typeStyle('label'),
       color: t.colors.text.danger,

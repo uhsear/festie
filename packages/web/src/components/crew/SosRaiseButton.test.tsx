@@ -72,6 +72,24 @@ describe('SosRaiseButton', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('leaves the crew name off Send on a window of 360px or less, and keeps it in the title', async () => {
+    const crew = { id: 'c1', name: 'The Extremely Long Crew Name That Fills Fifty Sign' };
+    useCrewStore.setState({ activeCrew: crew } as never);
+    onTestFinished(() => void useCrewStore.setState({ activeCrew: null }));
+    const wide = window.matchMedia;
+    const user = userEvent.setup();
+    const { unmount } = render(<SosRaiseButton crewId="c1" />);
+    await openWithKeyboard(user);
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: `Send SOS to ${crew.name}` })).toBeInTheDocument();
+    unmount();
+
+    window.matchMedia = ((q: string) => ({ ...wide(q), matches: q === '(max-width: 22.5rem)' })) as typeof window.matchMedia;
+    render(<SosRaiseButton crewId="c1" />);
+    await openWithKeyboard(user);
+    const dialog = screen.getByRole('dialog', { name: `Send an SOS to ${crew.name}?` });
+    expect(within(dialog).getByRole('button', { name: 'Send SOS' })).toBeInTheDocument();
+  });
+
   it('opens the dialog only after a one second pointer hold', () => {
     vi.useFakeTimers();
     try {
@@ -108,6 +126,13 @@ describe('SosRaiseButton', () => {
   it('beats three times while a friend needs help, then stands still, and never beats with Reduce Motion', () => {
     const theme = readFileSync(resolve(process.cwd(), 'src/styles/theme.css'), 'utf8');
     expect(theme).toMatch(/@utility sos-fab-alerting \{\s*animation: sos-fab-pulse 700ms var\(--ease-out\) 3;\s*\}/);
+    expect(theme).toMatch(/@utility sos-fab-static-ring \{\s*box-shadow: 0 0 0 3px [^;]+;\s*\}/);
+    // Tailwind writes a rule only for a name that stands whole in the source, between spaces or quotes.
+    const source = readFileSync(resolve(process.cwd(), 'src/components/crew/SosRaiseButton.tsx'), 'utf8');
+    for (const name of ['sos-fab-static-ring', 'sos-fab-alerting']) {
+      expect(source.match(new RegExp(`.?${name}.?`, 'g'))?.filter((hit) => !/^[\s'"].*[\s'"]$/.test(hit)), name).toEqual([]);
+      expect(source).toContain(name);
+    }
 
     const { rerender, unmount } = render(<SosRaiseButton crewId="c1" />);
     const control = () => screen.getByRole('button', { name: 'Send SOS' });

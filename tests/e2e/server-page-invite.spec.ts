@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import sharp from 'sharp';
 import { renderInviteErrorPage, renderInviteJoinPage } from '../../lib/invite-pages.js';
 
 // DP-14: the crew invite page and its error page on the brand shell. Rendered from the real
@@ -38,6 +39,32 @@ test('the longest username does not scroll the join page sideways at 200% text',
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+for (const [name, crewName] of [['one word', 'M'.repeat(60)], ['many words', 'The Extremely Coordinated Sunrise Breakfast Burrito Alliance']] as const) {
+  test(`a crew name of 60 characters in ${name} stays on its cloth at 320 px and 200% text`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.setContent(renderInviteJoinPage({ ...joinArgs, crewName }));
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    // With the words hidden, every pixel where they stood must have the colour of the cloth: the flag leans and waves, so its box proves nothing.
+    await page.addStyleTag({ content: '.ds-cloth > :not(.ds-flag) { visibility: hidden; }' });
+    const { clip, cloth } = await page.locator('.ds-cloth').evaluate((el) => {
+      const words = [...el.querySelectorAll('h1, p')].map((line) => line.getBoundingClientRect());
+      const top = words[0]!.top + scrollY;
+      return {
+        clip: { x: words[0]!.left, y: top, width: words[0]!.width, height: words.at(-1)!.bottom + scrollY - top },
+        cloth: getComputedStyle(el).getPropertyValue('--cloth').trim(),
+      };
+    });
+    const { channels } = await sharp(await page.screenshot({ clip, fullPage: true })).stats();
+    const colour = cloth.match(/[0-9a-f]{2}/gi)!.map((part) => parseInt(part, 16));
+    expect(colour).toHaveLength(3);
+    for (const [i, value] of colour.entries()) {
+      expect(Math.abs(channels[i]!.min - value)).toBeLessThanOrEqual(3);
+      expect(Math.abs(channels[i]!.max - value)).toBeLessThanOrEqual(3);
+    }
+  });
+}
+
 for (const scheme of ['dark', 'light'] as const) {
   for (const [label, width, height] of [['phone', 390, 844], ['desktop', 1440, 900]] as const) {
     for (const [page_, html] of [['join', join], ['error', error]] as const) {
@@ -59,7 +86,7 @@ for (const scheme of ['dark', 'light'] as const) {
         const family = await page.locator('h1').evaluate((el) => getComputedStyle(el).fontFamily);
         expect(family.startsWith('"Clash Display"') || family.startsWith("'Clash Display'")).toBe(true);
 
-        const { ink, fill } = await page.locator('.ds-cta').evaluate((el) => {
+        const { ink, fill } = await page.locator('main .ds-cta').first().evaluate((el) => {
           const s = getComputedStyle(el);
           return { ink: s.color, fill: s.backgroundColor };
         });
@@ -67,8 +94,8 @@ for (const scheme of ['dark', 'light'] as const) {
         expect((a + 0.05) / (b + 0.05)).toBeGreaterThanOrEqual(4.5);
 
         if (page_ === 'join') {
-          await expect(page.locator('.iv-face')).toHaveCount(5);
-          await expect(page.locator('.iv-when')).toHaveText('Fri in 9 days');
+          await expect(page.locator('.ds-face')).toHaveText(['D', 'A', '+4']);
+          await expect(page.locator('.iv-crew p')).toContainText('Led by Dana, in 9 days');
         } else {
           await expect(page.locator('svg[aria-label="Festie"]')).toBeVisible();
         }

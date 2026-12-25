@@ -6,6 +6,10 @@
 // and festivalDataStore evaluate; a store that is not loaded has no optimistic rows to reconcile.
 export const SHARED_SIDE_EFFECT_FREE = /[\\/]shared[\\/]src[\\/](?!zodJitless\.ts$)/;
 
+// The entry imports these chunks, so they are loaded before any lazy page. Listing them again to preload with a page only
+// makes the first script longer.
+export const LOADED_WITH_ENTRY = /^assets\/(?:festie-shared|react-core|router|data|ui-motion|icons|rolldown-runtime|preload-helper)-[\w-]+\.js$/;
+
 // Navigations the service worker must leave to the network. Exported so a test can pin it.
 export const NAVIGATE_FALLBACK_DENYLIST = [
   /^\/privacy/,

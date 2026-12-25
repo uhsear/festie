@@ -19,8 +19,8 @@ const press = () => {};
 
 export const InACard: Story = {
   render: () => (
-    <div className="w-[min(24rem,100vw-32px)]">
-      <SectionLabel action={<Button variant="ghost">See all</Button>}>Your crew</SectionLabel>
+    <div style={{ width: 'min(24rem, 100vw - 32px)' }}>
+      <SectionLabel action={<Button variant="quiet">See all</Button>}>Your crew</SectionLabel>
       <Card rows>
         <Row lead={face('Ana Lee')} name="Ana Lee" second="Lake Stage, 6 min walk" onPress={press} />
         <Row lead={<StageRail color="#496ea2" />} name="Gamma" second="22:00 to 23:00" end="Lake Stage" onPress={press} opens="page" />
@@ -35,7 +35,7 @@ export const InACard: Story = {
 
 export const TwoTargets: Story = {
   render: () => (
-    <div className="w-[min(18rem,100vw-32px)]">
+    <div style={{ width: 'min(18rem, 100vw - 32px)' }}>
       <Card rows>
         <Row
           help
@@ -63,7 +63,7 @@ function Select() {
   const [on, setOn] = useState(['Ana Lee']);
   const [open, setOpen] = useState(false);
   return (
-    <div className="w-[min(20rem,100vw-32px)]">
+    <div style={{ width: 'min(20rem, 100vw - 32px)' }}>
       <Card rows>
         {['Ana Lee', 'Ben', 'Cem'].map((name) => (
           <Row

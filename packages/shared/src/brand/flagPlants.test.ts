@@ -90,9 +90,13 @@ describe('the flag that plants itself', () => {
 
   it('keeps the root of each strip inside the pole while the cloth unfolds, so no gap opens', () => {
     const [ox] = FLAG_PLANTS.cloth.origin;
-    for (const scale of [0.1, 0.5, 1, 1.03]) {
-      for (const [x, y] of [[150, 101], [150, 202], [140, 241], [140, 336]] as Pt[]) {
-        expect(covered(pole, [ox + (x - ox) * scale, y])).toBe(true);
+    for (const strip of cloth) {
+      const x = Math.min(...strip.map(([px]) => px));
+      const ys = strip.filter(([px]) => px === x).map(([, y]) => y);
+      expect(ys).toHaveLength(2);
+      // 2 units in from the corners, off the edge lines of the strip.
+      for (const y of [Math.min(...ys) + 2, Math.max(...ys) - 2]) {
+        for (const scale of [0.1, 0.5, 1, 1.03]) expect(covered(pole, [ox + (x - ox) * scale, y])).toBe(true);
       }
     }
   });

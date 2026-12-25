@@ -96,7 +96,7 @@ describe('ScheduleViewSwitcher', () => {
     render(<ScheduleViewSwitcher />);
     const grid = screen.getByRole('link', { name: 'Grid' });
     fireEvent.click(grid);
-    expect(grid).toHaveClass('bg-accent-aqua', 'transition-[scale]', 'motion-reduce:!transition-none');
+    expect(grid).toHaveClass('bg-bg-chosen', 'transition-[scale]', 'motion-reduce:!transition-none');
     expect(grid).toHaveAttribute('data-glide-on');
     expect(screen.getByRole('link', { name: 'Cards' })).not.toHaveAttribute('data-glide-on');
     expect(grid).not.toHaveAttribute('aria-current');

@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { Platform, Text, View, useWindowDimensions } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -9,7 +9,7 @@ import { PENDING_ROW_LABEL } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import AppPressable from './AppPressable';
-import KitSign from './KitSign';
+import Sign from './Sign';
 import { StageRail } from './StageName';
 import StatusWord from './StatusWord';
 
@@ -87,7 +87,7 @@ function Arrow({ expanded }: { expanded?: boolean }) {
   const turned = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 90}deg` }] }));
   return (
     <Animated.View style={turned}>
-      <KitSign name="chevron-right" size={t.iconSize.md} color={t.colors.text.secondary} />
+      <Sign name="chevron-right" size={t.iconSize.md} color={t.colors.text.secondary} />
     </Animated.View>
   );
 }
@@ -148,9 +148,9 @@ export default function Row({
         </View>
         {end ? <View style={styles.end}>{typeof end === 'string' ? <Text style={styles.second}>{end}</Text> : end}</View> : null}
       </View>
-      {chosen ? <KitSign name="check" size={t.iconSize.md} color={t.colors.accent.aqua} /> : null}
+      {chosen ? <Sign name="check" size={t.iconSize.md} color={t.colors.accent.aqua} /> : null}
       {opens === 'page' || expanded !== undefined ? <Arrow expanded={expanded} /> : null}
-      {opens === 'web' ? <KitSign name="external-link" size={t.iconSize.md} color={t.colors.text.secondary} /> : null}
+      {opens === 'web' ? <Sign name="external-link" size={t.iconSize.md} color={t.colors.text.secondary} /> : null}
     </>
   );
 
@@ -174,15 +174,8 @@ export default function Row({
           accessibilityRole={selected !== undefined ? 'checkbox' : opens === 'web' ? 'link' : 'button'}
           accessibilityState={{ disabled, selected: chosen, checked: selected, expanded }}
           testID={testID}
-          // A row changes its ground. Android has its ripple for that.
-          activeOpacity={1}
         >
-          {({ pressed }) => (
-            <>
-              {pressed && Platform.OS !== 'android' ? <View style={styles.pressed} /> : null}
-              {body}
-            </>
-          )}
+          {body}
         </AppPressable>
       ) : (
         <View style={target} testID={testID}>
@@ -231,23 +224,17 @@ const useStyles = makeStyles((t) => ({
     minHeight: 56,
     paddingVertical: t.spacing[2],
   },
-  pressed: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: t.colors.overlay[4],
-  },
   inCard: {
     paddingHorizontal: t.spacing[4],
   },
   waitingSpace: {
     paddingHorizontal: t.spacing[3],
   },
+  // A row of its own, so a StageRail stretches to the height and a face stands in the middle.
   lead: {
     alignSelf: 'stretch',
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   words: {
     flex: 1,

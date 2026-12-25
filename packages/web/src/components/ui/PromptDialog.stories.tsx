@@ -43,8 +43,11 @@ export const Default: Story = {
   args: {
     open: true,
     onOpenChange: fn(),
-    title: 'Rename Crew',
-    placeholder: 'Enter new name',
+    title: 'Rename crew',
+    fieldLabel: 'Crew name',
+    description: 'Everyone in the crew sees the new name.',
+    defaultValue: 'Night Owls',
+    confirmLabel: 'Save',
     onConfirm: fn(),
   },
 };

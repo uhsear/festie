@@ -71,7 +71,7 @@ export default function SettleUpCard({
       options={SETTLE_VIEWS}
       value={settleView}
       onChange={onSettleViewChange}
-      className="grid grid-cols-2 @max-[12rem]:grid-cols-1 gap-1 bg-bg-secondary"
+      className="grid grid-cols-2 @max-[12rem]:grid-cols-1 @max-[12rem]:rounded-xl gap-1 bg-bg-secondary"
       tabClassName="px-2 py-1 text-sm text-center leading-tight break-normal"
     />
 
