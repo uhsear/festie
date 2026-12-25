@@ -17,6 +17,7 @@ import {
   setZoneLabel as renameZone,
   parseLatLng,
   LAT_LNG_ERROR,
+  mapDetailAfterSave,
   mapFormFrom,
   mapFormRequest,
   mapSaveBlocker,
@@ -530,13 +531,19 @@ export default function FestivalMapEditorScreen() {
 
     setSaving(true);
     try {
-      await api.put<void>(`/${scope}/festivals/${editingId}`, payload);
+      const saved = (await api.put<void>(`/${scope}/festivals/${editingId}`, payload)) as { updatedAt?: string } | undefined;
       if (edits.current === editsSent) {
         setTouched(false);
         setVenueDirty(false);
       }
-      // Stay on the map, and let Done be the exit. Only `detail` is refreshed (the next save needs its
-      // updatedAt): loading the server copy into the map would drop edits made since the save started.
+      // Stay on the map, and let Done be the exit. Only `detail` changes (the next save needs its updatedAt):
+      // loading the server copy into the map would drop edits made since the save started. The answer names the
+      // version. Load it only when the answer has none.
+      if (saved?.updatedAt) {
+        setDetail(mapDetailAfterSave(detail, payload, saved.updatedAt));
+        setFormNotice({ text: 'Map saved.', ok: true });
+        return;
+      }
       try {
         setDetail(await api.get<FestivalDetail>(`/${scope}/festivals/${editingId}`));
         setFormNotice({ text: 'Map saved.', ok: true });
