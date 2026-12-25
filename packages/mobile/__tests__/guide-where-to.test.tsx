@@ -138,6 +138,18 @@ describe('the sheet', () => {
       expect(labels(html)).toContain('Guide me to Hollow');
     }
   });
+  it('warns about a no-go area in the words of the guide, on the row and for the screen reader, wherever the place stands', () => {
+    const places = [THEO, CACTUS, MAYA].map((p) => ({ ...p, noGo: true as const }));
+    const button = (html: string, name: string) => new RegExp(`<button aria-label="Guide me to ${name}([^"]*)">(.*?)</button>`).exec(html)!.slice(1);
+    for (const html of [draw({ places, currentKey: null, lastKey: null }), draw({ places, currentKey: null, lastKey: 'mp:cactus', self: null })]) {
+      expect(html.match(/<button/g)!.length).toBe(html.match(/>Inside a no-go area</g)!.length);
+      for (const { name } of places) expect(button(html, name)).toEqual([expect.stringContaining(', Inside a no-go area'), expect.stringContaining('Inside a no-go area')]);
+    }
+    expect(button(draw({ places, currentKey: null }), 'Theo')).toEqual([
+      ', Sent an SOS 1 min ago, Inside a no-go area, 890 feet, turn left', expect.stringContaining('Sent an SOS 1 min ago'),
+    ]);
+    expect(draw()).not.toContain('no-go');
+  });
   it('shows no arrow while the direction is not sure', () => {
     expect(draw()).toContain('<Svg');
     const rough = draw({ self: { ...SELF, headingErrDeg: 40 } });
