@@ -8,6 +8,7 @@
 // change reaches these pages with no second edit. The build bundles the shared
 // sources imported by relative path.
 
+import { buttonSize } from '../packages/shared/src/tokens/buttons';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import { duration, easing, pressScale } from '../packages/shared/src/tokens/motion';
@@ -109,7 +110,7 @@ const moves = (...properties: string[]) => properties.map((property) => `${prope
 
 // The large button of the app (52 high, 18 at the sides, 16/700), for a link and for a form button. The 8px above and
 // below show only when a long label wraps. The words grow to 130 percent, as in the app. Reduce Motion keeps the fade.
-export const ctaCss = `.ds-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; min-height: 52px; padding: 8px 18px; border: 0; border-radius: ${radii.pill}px; background: var(--ds-accent); color: var(--ds-accent-ink); font-family: inherit; font-size: min(1rem, 20.8px); font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; transition: ${moves('background-color', 'border-color', 'scale')}; }
+export const ctaCss = `.ds-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; min-height: ${buttonSize.lg.height}px; padding: 8px ${buttonSize.lg.side}px; border: 0; border-radius: ${radii.pill}px; background: var(--ds-accent); color: var(--ds-accent-ink); font-family: inherit; font-size: min(${buttonSize.lg.text / 16}rem, 20.8px); font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; transition: ${moves('background-color', 'border-color', 'scale')}; }
 @media (hover: hover) { .ds-cta:hover { background: var(--ds-accent-hover); } }
 .ds-cta:active { scale: ${pressScale}; }
 .ds-cta:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
@@ -123,7 +124,7 @@ export const ctaOutlineCss = `.ds-cta-outline { background: transparent; color: 
 @media (hover: hover) { .ds-cta-outline:hover { background: transparent; border-color: var(--ds-accent); } }`;
 
 /** The quiet button, used as `class="ds-cta ds-cta-quiet"`, in the app's standard size (44 high, 14/600). A page adds it as it adds the outline. */
-export const ctaQuietCss = `.ds-cta-quiet { min-height: 44px; padding: 6px 16px; background: var(--ds-quiet); color: var(--ds-text); font-size: 0.875rem; font-weight: 600; }
+export const ctaQuietCss = `.ds-cta-quiet { min-height: ${buttonSize.md.height}px; padding: 6px ${buttonSize.md.side}px; background: var(--ds-quiet); color: var(--ds-text); font-size: ${buttonSize.md.text / 16}rem; font-weight: 600; }
 @media (hover: hover) { .ds-cta-quiet:hover { background: color-mix(in srgb, var(--ds-text) 16%, transparent); } }`;
 
 /** The legal row: 6 between the links and 3 inside, and at least 44 wide, so a short word is still easy to touch. */
