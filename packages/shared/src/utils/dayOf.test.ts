@@ -151,13 +151,13 @@ describe('time labels', () => {
   const now = ny('2026-09-04', '18:00');
   it('formats starts-in and time left', () => {
     expect(fmtStartsIn(now + 30_000, now, TZ)).toBe('starting now');
-    expect(fmtStartsIn(now + 25 * 60_000, now, TZ)).toBe('in 25m');
-    expect(fmtStartsIn(now + 190 * 60_000, now, TZ)).toBe('in 3h 10m');
+    expect(fmtStartsIn(now + 25 * 60_000, now, TZ)).toBe('in 25 min');
+    expect(fmtStartsIn(now + 190 * 60_000, now, TZ)).toBe('in 3 h 10 min');
     expect(fmtStartsIn(ny('2026-09-05', '20:00'), now, TZ)).toBe('Sat 8:00 PM');
     expect(startsInIsRelative(now + 30_000, now)).toBe(true);
     expect(startsInIsRelative(now + 719 * 60_000, now)).toBe(true);
     expect(startsInIsRelative(now + 720 * 60_000, now)).toBe(false);
-    expect(fmtTimeLeft(now + 65 * 60_000, now)).toBe('1h 5m left');
+    expect(fmtTimeLeft(now + 65 * 60_000, now)).toBe('1 h 5 min left');
     expect(fmtZonedClock(ny('2026-09-05', '00:30'), TZ)).toBe('12:30 AM');
   });
 });
@@ -412,10 +412,33 @@ describe('festivalStartCopy', () => {
   it('counts down within half a day, and shows only the weekday while times are missing', () => {
     const soon = SUNDAY + 20 * 3_600_000;
     expect(festivalStartCopy(soon, true, soon - 3 * 3_600_000, TZ)).toEqual({
-      lead: 'in 3h',
+      lead: 'in 3 h',
       title: `Starts Sun ${fmtZonedClock(soon, TZ)}`,
     });
     expect(festivalStartCopy(SUNDAY, false, SUNDAY - 3_600_000, TZ)).toEqual({ title: 'Starts Sun' });
+  });
+
+  it('counts calendar days in the festival zone, also over a clock change', () => {
+    const lead = (start: string, now: string, timed = false) => festivalStartCopy(Date.parse(start), timed, Date.parse(now), TZ).lead;
+    // The clocks go back on Nov 7: 00:30 and 01:30 on Oct 31, then 23:30 the evening before.
+    expect(lead('2027-11-12T05:00:00Z', '2027-10-31T04:30:00Z')).toBe('12 days');
+    expect(lead('2027-11-12T05:00:00Z', '2027-10-31T05:30:00Z')).toBe('12 days');
+    expect(lead('2027-11-12T05:00:00Z', '2027-10-31T03:30:00Z')).toBe('13 days');
+    // They go forward on Mar 14: 23:30 on Mar 9.
+    expect(lead('2027-03-20T04:00:00Z', '2027-03-10T04:30:00Z')).toBe('11 days');
+    // Sydney, clocks back on Apr 4: 00:30 on Apr 1 there, still Mar 31 in New York and in UTC.
+    expect(festivalStartCopy(Date.parse('2027-04-09T14:00:00Z'), false, Date.parse('2027-03-31T13:30:00Z'), 'Australia/Sydney').lead).toBe('9 days');
+    // Cairo, clocks forward at midnight on Apr 30, so that day starts at 01:00: 00:00 and 01:30 on Apr 29.
+    const cairo = (now: string) => festivalStartCopy(Date.parse('2027-04-29T22:00:00Z'), false, Date.parse(now), 'Africa/Cairo').lead;
+    expect(cairo('2027-04-28T22:00:00Z')).toBe('1 day');
+    expect(cairo('2027-04-28T23:30:00Z')).toBe('1 day');
+    expect(cairo('2027-04-28T21:30:00Z')).toBe('2 days');
+    // With a set time a part of a day still counts as a day: 35 hours, then 14.
+    expect(lead('2026-12-28T01:00:00Z', '2026-12-26T14:00:00Z', true)).toBe('2 days');
+    expect(lead('2026-12-28T01:00:00Z', '2026-12-27T11:00:00Z', true)).toBe('1 day');
+    // Without a zone it counts in the days of the device.
+    expect(festivalStartCopy(new Date(2027, 10, 12).getTime(), false, new Date(2027, 9, 31, 0, 30).getTime()).lead).toBe('12 days');
+    expect(festivalStartCopy(new Date(2027, 10, 12).getTime(), false, new Date(2027, 9, 30, 23, 30).getTime()).lead).toBe('13 days');
   });
 
   it('falls back when no start is known', () => {
@@ -429,7 +452,7 @@ describe('fmtMeetingWhen', () => {
   it('says the clock once, however far off the meeting is', () => {
     const near = now + 2 * 3_600_000;
     const far = now + 16 * 3_600_000 + 40 * 60_000;
-    expect(fmtMeetingWhen(near, now, TZ)).toBe(`${fmtZonedClock(near, TZ)} · in 2h`);
+    expect(fmtMeetingWhen(near, now, TZ)).toBe(`${fmtZonedClock(near, TZ)} · in 2 h`);
     expect(fmtMeetingWhen(far, now, TZ)).toBe(`Wed ${fmtZonedClock(far, TZ)}`);
     expect(fmtMeetingWhen(now, now, TZ)).toBe(`${fmtZonedClock(now, TZ)} · now`);
   });
@@ -442,5 +465,24 @@ describe('whereaboutLine', () => {
     expect(whereaboutLine({ ...base, live: 'live' })).toBe('Ari · Sharing live location');
     expect(whereaboutLine({ ...base, statusLabel: "I'm here" })).toBe("Ari · I'm here");
     expect(whereaboutLine(base)).toBe('Ari · Location shared');
+  });
+});
+
+describe('time words in whole minutes', () => {
+  const now = Date.parse('2026-12-23T08:20:00Z');
+  it.each([
+    [0, 'starting now', '0 min left'],
+    [1, 'in 1 min', '1 min left'],
+    [59, 'in 59 min', '59 min left'],
+    [60, 'in 1 h', '1 h left'],
+    [61, 'in 1 h 1 min', '1 h 1 min left'],
+    [120, 'in 2 h', '2 h left'],
+    [190, 'in 3 h 10 min', '3 h 10 min left'],
+  ])('%i minutes', (min, startsIn, left) => {
+    expect(fmtStartsIn(now + min * 60_000, now, TZ)).toBe(startsIn);
+    expect(fmtTimeLeft(now + min * 60_000, now)).toBe(left);
+  });
+  it('never goes below zero for a set that is over', () => {
+    expect(fmtTimeLeft(now - 60_000, now)).toBe('0 min left');
   });
 });
