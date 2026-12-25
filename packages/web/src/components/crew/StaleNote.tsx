@@ -30,9 +30,9 @@ export default function StaleNote({ show, onRetry }: { show: boolean; onRetry: (
   return (
     <div role="status" className="empty:sr-only">
       {show && (
-        <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-muted">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-secondary">
           {STATUS_ROW_COPY.staleRefresh}
-          <Button variant="ghost" size="sm" type="button" className="min-h-11 underline" disabled={refreshing} onClick={retry}>
+          <Button variant="quiet" type="button" disabled={refreshing} onClick={retry}>
             {refreshing ? 'Refreshing…' : RETRY_LABEL}
           </Button>
         </p>

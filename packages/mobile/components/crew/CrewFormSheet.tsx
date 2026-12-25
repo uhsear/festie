@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
-import { Keyboard, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Keyboard, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useCrewStore } from '@festie/shared/stores';
-import { makeStyles, typeScaleCap, typeStyle, useTokens } from '../../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import EndFade, { useScrollMore } from '../EndFade';
 import LiveText from '../LiveText';
@@ -56,10 +56,21 @@ export default function CrewFormSheet({ visible, title, onClose, footer, childre
   }, [visible]);
 
   return (
-    <SheetShell visible={visible} onClose={onClose} backdropLabel="Close" keyboardAvoiding>
-      <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={typeScaleCap('title')}>
-        {title}
-      </Text>
+    <SheetShell
+      visible={visible}
+      onClose={onClose}
+      backdropLabel="Close"
+      keyboardAvoiding
+      title={title}
+      footer={
+        footer ? (
+          <View style={styles.footer}>
+            <EndFade side="bottom" visible={more} color={t.colors.bg.card} />
+            {footer}
+          </View>
+        ) : null
+      }
+    >
       {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
       <ScrollView
         ref={bodyRef}
@@ -77,23 +88,13 @@ export default function CrewFormSheet({ visible, title, onClose, footer, childre
       >
         {children}
       </ScrollView>
-      {footer ? (
-        <View style={styles.footer}>
-          <EndFade side="bottom" visible={more} color={t.colors.bg.card} />
-          {footer}
-        </View>
-      ) : null}
     </SheetShell>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  title: {
-    ...typeStyle('title'),
-    color: t.colors.text.primary,
-  },
   error: {
-    ...typeStyle('caption'),
+    ...typeStyle('label', 400, { brandFace: true }),
     color: t.colors.text.danger,
   },
   body: {
@@ -101,7 +102,9 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
   },
   fields: {
-    gap: t.spacing[3],
+    // The sheet starts its content right under the title, which can take several lines.
+    paddingTop: t.spacing[2],
+    gap: t.spacing[4],
   },
   footer: {
     gap: t.spacing[2],

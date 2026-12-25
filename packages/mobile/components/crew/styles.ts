@@ -41,9 +41,6 @@ export const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
   },
-  inviteCardSpacer: {
-    marginBottom: t.spacing[3],
-  },
   // Header meta row: crew totem + low-power indicator.
   crewMetaRow: {
     flexDirection: 'row',
