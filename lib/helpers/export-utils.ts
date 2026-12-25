@@ -17,6 +17,7 @@ import { getInitials as sharedGetInitials } from '../../packages/shared/src/util
 import { formatTime as sharedFormatTime, timeToMinutes as sharedTimeToMinutes } from '../../packages/shared/src/utils/format';
 import type { Profile } from '../types/contracts';
 import { FESTIVAL_DAY_START_HOUR, festivalStartMinutes } from '../time-zone';
+import { checkedDayLabel } from '../../packages/shared/src/utils/scheduleFormat';
 
 export { toCents } from '../../packages/shared/src/utils/money';
 
@@ -162,7 +163,7 @@ export function buildFestivalSetList(festival: ExportFestival): any[] {
     .flatMap((day, dayIndex) => (day.sets || []).map((set) => ({
       ...set,
       dayIndex,
-      dayLabel: day.label || day.date || 'Day',
+      dayLabel: checkedDayLabel(day) || day.date || 'Day',
       dayDate: day.date || '',
     })))
     .sort(compareExportSets);

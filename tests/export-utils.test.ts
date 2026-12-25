@@ -194,6 +194,19 @@ describe('buildFestivalSetList', () => {
     assert.deepEqual(list.map((s: any) => s.id), ['set-a', 'set-b', 'set-c']);
   });
 
+  test('names a day from its date when the weekday label is wrong, and keeps the other labels', () => {
+    const sets = [{ id: 'a', artist: 'Ann', stageId: 'main' }];
+    const list = exportUtils.buildFestivalSetList({
+      days: [
+        { label: 'Friday', date: '2026-06-06', sets },
+        { label: 'Day 2', date: '2026-06-07', sets },
+        { date: '2026-06-08', sets },
+        { sets },
+      ],
+    });
+    assert.deepEqual(list.map((s: any) => s.dayLabel), ['Saturday', 'Day 2', '2026-06-08', 'Day']);
+  });
+
   test('empty/missing days returns empty array', () => {
     assert.deepEqual(exportUtils.buildFestivalSetList({}), []);
     assert.deepEqual(exportUtils.buildFestivalSetList({ days: [] }), []);
