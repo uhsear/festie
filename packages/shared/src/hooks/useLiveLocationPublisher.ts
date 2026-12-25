@@ -25,7 +25,7 @@ import { useEffect } from 'react';
 import type { Socket } from '../services/socket';
 import { LIVE_LOCATION } from '../constants/config';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
-import { isPeerStale, shouldPublishLocation } from '../utils/liveLocation';
+import { isPeerStale, shouldPublishLocation } from '../utils/liveShare';
 
 /** A single GPS fix as the injected watcher reports it. */
 export interface GeoFix {

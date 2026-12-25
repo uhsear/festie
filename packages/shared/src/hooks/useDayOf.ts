@@ -1,87 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthStore } from '../stores/authStore';
-import { followFestivalCrew, useCrewStore } from '../stores/crewStore';
+import { useCrewStore } from '../stores/crewStore';
 import { useFestivalStore } from '../stores/festivalStore';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
-import { useSosSeenAck } from './useSosSeenAck';
-import type { Crew, FestivalDay, SosEntry } from '../types';
-import { crewForFestival, defaultCrewId } from '../utils/crewPlan';
+import type { Crew, FestivalDay } from '../types';
+import { crewForFestival, defaultCrewId } from '../utils/crewFestival';
 import { useCurrentFestivalCrew } from './useActiveCrew';
-import {
-  selectActiveMeet,
-  selectActiveSos,
-  selectCrewWhereabouts,
-  type ActiveMeet,
-  type CrewWhereabout,
-} from '../utils/dayOf';
+import { useActiveSos } from './useActiveSos';
+import { selectActiveMeet, selectCrewWhereabouts, type ActiveMeet, type CrewWhereabout } from '../utils/dayOf';
 import { selectCrewFaces, type CrewFace, type SelectCrewFacesInput } from '../utils/crewFaces';
 import { isFestivalArchived } from '../utils/festivalArchive';
 import { isFestivalOver } from '../utils/festivalTime';
 
-/** The server stops listing an SOS this long after it was raised (SOS_ACTIVE_TTL_MS in lib/sos-state.ts). */
-const SOS_LIFETIME_MS = 60 * 60_000;
-/** The phone clock only picks the moment to ask, and it can be wrong, so the wait is never longer than this. */
-const SOS_ASK_WITHIN_MS = 5 * 60_000;
-/** The wait after an ask that did not end the SOS: no signal, or a phone clock ahead of the server's. */
-const SOS_ASK_AGAIN_MS = 60_000;
-
-/**
- * Takes an SOS off the screen when its hour is over. The server sends no event then, so this asks for the list at that
- * moment and when a hidden tab returns (on the phone, the socket reconnect asks). Only the server's answer removes a card.
- */
-function useSosExpiry(crewId: string | null): void {
-  const list = useActiveSos();
-  useEffect(() => {
-    if (!crewId || list.length === 0) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const ask = () => {
-      clearTimeout(timer);
-      timer = setTimeout(ask, SOS_ASK_AGAIN_MS);
-      void useLiveLocationStore.getState().loadActiveSos(crewId);
-    };
-    // A second more, so the server's own hour is over too.
-    const left = Math.min(...list.map((entry) => Date.parse(entry.raisedAt))) + SOS_LIFETIME_MS + 1_000 - Date.now();
-    timer = setTimeout(ask, left > 0 ? Math.min(left, SOS_ASK_WITHIN_MS) : SOS_ASK_AGAIN_MS);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') ask();
-    };
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      clearTimeout(timer);
-      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [crewId, list]);
-}
-
-/**
- * Keeps the live-location store scoped to the active crew app-wide, and the active crew
- * on the selected festival (see followFestivalCrew). The store
- * drops SOS and peer events for any other crew, so scoping it only while the
- * crew map is open lost SOS after leaving that screen or switching crews.
- * Mount once, where the app-wide SOS banner lives.
- */
-export function useLiveLocationCrewSync(): void {
-  const crewId = useCrewStore((s) => s.activeCrew?.id ?? null);
-  const festivalId = useFestivalStore((s) => s.currentFestivalId);
-  useEffect(() => {
-    followFestivalCrew();
-  }, [festivalId]);
-  useEffect(() => {
-    const store = useLiveLocationStore.getState();
-    store.setActiveCrew(crewId);
-    if (crewId) void store.loadActiveSos(crewId);
-  }, [crewId]);
-  useSosExpiry(crewId);
-  useSosSeenAck();
-}
-
-/** Active SOS entries for the open crew, newest first. Empty for guests. */
-export function useActiveSos(): SosEntry[] {
-  const user = useAuthStore((s) => s.user);
-  const crewId = useCrewStore((s) => s.activeCrew?.id ?? null);
-  const list = useLiveLocationStore((s) => s.activeSosList);
-  return useMemo(() => (user ? selectActiveSos(list, crewId) : []), [user, list, crewId]);
-}
+export * from './useActiveSos';
+export * from './useWrapUpBalance';
 
 export interface CrewDayOf {
   crew: Crew | null;
@@ -183,36 +115,6 @@ export function useCrewDayOf(
       retryCrews,
     };
   }, [user, crew, crewMembers, statuses, peers, lostContact, sos, meetingPoints, nowMs, days, timeZone, crewStatus, retryCrews]);
-}
-
-/**
- * My balance for the crew wrap-up card, loaded once the festival is over.
- * "All settled up" is only true once this crew's balances loaded, so `balance` stays null until then.
- */
-export function useWrapUpBalance(
-  crewId: string | undefined,
-  after: boolean,
-  userId: string | undefined,
-): { balance: number | null; balanceLoad: 'loading' | 'failed' | 'ready' } {
-  const expenseBalances = useCrewStore((s) => s.expenseBalances);
-  const [loaded, setLoaded] = useState<{ crewId: string; status: 'ready' | 'failed' } | null>(null);
-  const balanceLoad = loaded && loaded.crewId === crewId ? loaded.status : 'loading';
-  const balance = balanceLoad === 'ready' ? (expenseBalances.find((b) => b.userId === userId)?.balance ?? 0) : null;
-
-  useEffect(() => {
-    if (!after || !crewId) return;
-    let cancelled = false;
-    useCrewStore
-      .getState()
-      .loadExpenses(crewId)
-      .then(() => !cancelled && setLoaded({ crewId, status: 'ready' }))
-      .catch(() => !cancelled && setLoaded({ crewId, status: 'failed' }));
-    return () => {
-      cancelled = true;
-    };
-  }, [after, crewId]);
-
-  return { balance, balanceLoad };
 }
 
 /**

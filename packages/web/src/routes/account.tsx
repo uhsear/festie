@@ -336,6 +336,14 @@ type RailSection = { id: string; label: string };
 function useActiveSection(ids: string[]) {
   const [active, setActive] = useState<string | null>(null);
   const jumped = useRef<{ id: string; userInput: boolean } | null>(null);
+  // An address with a section (/account#help) is a jump to it, also when only the hash changes on this page.
+  const hash = useLocation({ select: (l) => l.hash });
+  useEffect(() => {
+    if (!hash) return;
+    jumped.current = { id: hash, userInput: false };
+    // An unknown name keeps the mark of now: nothing moves, so nothing would set it again before a scroll.
+    if (document.getElementById(hash)) setActive(hash);
+  }, [hash]);
   const key = ids.join('|');
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
@@ -345,7 +353,7 @@ function useActiveSection(ids: string[]) {
     const first = document.getElementById(sectionIds[0] ?? '');
     const scroller = first && scrollParent(first);
     const update = () => {
-      if (jumped.current) return setActive(jumped.current.id);
+      if (jumped.current && sectionIds.includes(jumped.current.id)) return setActive(jumped.current.id);
       // The last section is short, so at the page bottom it never reaches the top band; pick it then.
       const { scrollTop, clientHeight, scrollHeight } = scroller ?? document.documentElement;
       const atBottom = scrollHeight > clientHeight && scrollTop + clientHeight >= scrollHeight - 2;
@@ -369,8 +377,11 @@ function useActiveSection(ids: string[]) {
       if (el) observer.observe(el);
     });
     // The jump itself scrolls, and so does content that loads after it. Only a scroll after user input ends the jump.
-    const onInput = () => {
-      if (jumped.current) jumped.current.userInput = true;
+    // The pin moves focus to the section itself, which is not the user's input.
+    const onInput = (e: Event) => {
+      if (!jumped.current) return;
+      if (e.type === 'focusin' && e.target === document.getElementById(jumped.current.id)) return;
+      jumped.current.userInput = true;
     };
     const onScroll = () => {
       if (jumped.current?.userInput) jumped.current = null;
