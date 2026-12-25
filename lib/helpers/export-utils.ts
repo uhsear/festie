@@ -8,10 +8,9 @@
 import { escapeHtml } from './sanitize';
 import { stripPath } from '../../packages/shared/src/brand/clothStrips';
 import { FESTIE_ICON_VIEWBOX, festieIconParts } from '../../packages/shared/src/brand/icons';
-import { PRIORITY_LABEL, PRIORITY_LABELS } from '../../packages/shared/src/constants/config';
+import { PRIORITY_LABEL } from '../../packages/shared/src/constants/config';
 import { COPY } from '../../packages/shared/src/constants/copy';
 import type { Priority, FestivalSet as SharedFestivalSet } from '../../packages/shared/src/types/domain';
-import { getInitials as sharedGetInitials } from '../../packages/shared/src/utils/colors';
 import { detectConflicts } from '../../packages/shared/src/utils/conflicts';
 import { dayAfter } from '../../packages/shared/src/utils/dayPoster';
 import { posterBand } from '../../packages/shared/src/utils/festivalTint';
@@ -88,21 +87,8 @@ interface ProfileRecord extends ExportProfile {
   updatedAt: string;
 }
 
-export function getAvatarColor(name: string) {
-  const colors = ['#ff3366', '#00e8d0', '#ffb020', '#39ff14', '#ff8c00', '#4488ff', '#ff4444', '#e040fb', '#00e5ff', '#ffab00'];
-  let hash = 0;
-  for (let index = 0; index < name.length; index += 1) {
-    hash = name.charCodeAt(index) + ((hash << 5) - hash);
-  }
-  return colors[Math.abs(hash) % colors.length];
-}
-
 function reminderLabel(lead: number) {
   return `Reminder ${reminderLeadLabel(lead)} before`;
-}
-
-export function getInitials(name: unknown) {
-  return sharedGetInitials(String(name));
 }
 
 // The wrappers below take null, because the server passes stored values that can be null.
@@ -183,18 +169,6 @@ export function pickTimedFestivalSet<T extends Pick<ExportSet, 'dayDate' | 'star
   if (next) return { mode: 'Next move', set: next };
 
   return { mode: 'Next move', set: items[0] as T };
-}
-
-export function getExportPickLabel(priority: string | undefined) {
-  return PRIORITY_LABELS[priority as Priority] || 'Saved';
-}
-
-export function getExportPickChipClass(priority: string | undefined) {
-  return ({
-    must: 'chip-must',
-    'want-to-see': 'chip-want',
-    maybe: 'chip-maybe',
-  } as Record<string, string>)[priority as string] || 'chip-accent';
 }
 
 export function formatSetRangeLabel(set: Pick<ExportSet, 'dayLabel' | 'startTime' | 'endTime'>) {
