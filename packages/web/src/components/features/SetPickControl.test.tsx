@@ -58,6 +58,54 @@ describe('SetPickControl accessible names', () => {
   });
 });
 
+describe('SetPickControl on a touch device', () => {
+  beforeEach(() => setPointer(true));
+  afterEach(() => setPointer(false));
+  const trio = () => screen.queryByRole('group', { name: 'Priority for Alpha' });
+  const setup = (myPick: Priority | null) => {
+    const onSelect = vi.fn();
+    render(
+      <>
+        <SetPickControl artistName="Alpha" myPick={myPick} onSelect={onSelect} />
+        <button type="button">Elsewhere</button>
+      </>,
+    );
+    return onSelect;
+  };
+
+  it('a tap opens the three in place, the next tap picks and closes', async () => {
+    const onSelect = setup(null);
+    await userEvent.click(screen.getByRole('button', { name: 'Pick Alpha' }));
+    expect(trio()).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Maybe: Alpha' }));
+    expect(onSelect.mock.calls).toEqual([['maybe', false]]);
+    expect(trio()).toBeNull();
+  });
+
+  it('puts the focus on the chosen one, and a tap on it clears the pick', async () => {
+    const onSelect = setup('maybe');
+    await userEvent.click(screen.getByRole('button', { name: 'Maybe: Alpha. Change priority' }));
+    const maybe = screen.getByRole('button', { name: 'Maybe: Alpha' });
+    expect(maybe).toHaveFocus();
+    await userEvent.click(maybe);
+    expect(onSelect.mock.calls).toEqual([['maybe', true]]);
+    expect(trio()).toBeNull();
+  });
+
+  it('Escape closes it and gives the focus back, a tap elsewhere closes it and picks nothing', async () => {
+    const onSelect = setup(null);
+    await userEvent.click(screen.getByRole('button', { name: 'Pick Alpha' }));
+    await userEvent.keyboard('{Escape}');
+    expect(trio()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pick Alpha' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Pick Alpha' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }));
+    expect(trio()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+});
+
 describe('SetPickControl click right after hover reveals the trio', () => {
   const at = (event: Event, timeStamp: number) => Object.defineProperty(event, 'timeStamp', { value: timeStamp });
   const enter = (timeStamp: number, pointerType = 'mouse') => {

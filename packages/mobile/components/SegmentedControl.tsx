@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { spring } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { TAB_ROLE } from '../lib/tabRole';
+import { wordsFit } from '../lib/wordsFit';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useHaptics } from '../hooks/useHaptics';
 import { useInstantChoice } from '../hooks/useInstantChoice';
@@ -42,7 +43,7 @@ interface SlidingThumbProps {
 }
 
 /**
- * The aqua fill behind the chosen option. Mount it once the option's place is known: it starts there at rest.
+ * The tint behind the chosen option. Mount it once the option's place is known: it starts there at rest.
  * A press handler calls `moveTo`, so the slide starts before React renders; a change from outside comes by props.
  */
 export function SlidingThumb({ ref, choice, x, width, style }: SlidingThumbProps) {
@@ -74,34 +75,39 @@ interface SegmentedControlProps<T extends string> {
   accessibilityLabel?: string;
   /** Set false when the caller already prints visible text that names the group. Default true. */
   showHeading?: boolean;
+  /** When the words do not fit beside each other (large text, a narrow phone), the parts become chips that wrap. */
+  wrap?: boolean;
 }
 
 interface SegmentProps<T extends string> {
   option: SegmentOption<T>;
   active: boolean;
+  /** Stands alone in a row that wraps, so it draws its own pill. */
+  chip?: boolean;
   onPress: () => void;
 }
 
 /**
  * A single tappable segment. The press-squish lives in {@link PressableScale};
- * the active aqua fill is rendered by the parent's sliding thumb, not here.
+ * the tint of the chosen one is rendered by the parent's sliding thumb, not here.
  */
-function Segment<T extends string>({ option, active, onPress }: SegmentProps<T>) {
+function Segment<T extends string>({ option, active, chip = false, onPress }: SegmentProps<T>) {
   const s = useStyles();
   const t = useTokens();
   const { width } = useWindowDimensions();
   return (
     <PressableScale
       testID={`segment-${option.value}`}
-      style={[s.segment, option.disabled && s.segmentDisabled]}
+      style={[s.segment, chip && s.chip]}
       onPress={onPress}
       disabled={option.disabled}
       accessibilityRole={TAB_ROLE}
       accessibilityState={{ selected: active, disabled: !!option.disabled }}
       accessibilityLabel={option.a11yLabel ?? option.label}
     >
+      {chip ? <View pointerEvents="none" style={[s.edge, active && s.edgeChosen]} /> : null}
       <Text
-        style={[s.label, active && { color: t.colors.text.onLightAccent }]}
+        style={[s.label, active && { color: t.colors.text.chosen }, option.disabled && { color: t.colors.text.disabled }]}
         // A capped scale, not shrink-to-fit: on iOS shrink-to-fit made "Timeline" about 8 pt at XL text.
         maxFontSizeMultiplier={width < NARROW_W ? SEGMENT_FONT_SCALE_NARROW : SEGMENT_FONT_SCALE}
         textBreakStrategy="simple"
@@ -121,7 +127,7 @@ function Segment<T extends string>({ option, active, onPress }: SegmentProps<T>)
  * A compact iOS-style segmented control built on the shared tokens. Used by
  * the Timeline tab to switch schedule view modes without adding bottom tabs.
  *
- * The active aqua fill is an absolutely-positioned "thumb" that slides between
+ * The tint of the chosen segment is an absolutely-positioned "thumb" that slides between
  * segments (DC20) — measured from each segment's onLayout. It leaves on the tap,
  * one frame before the screen behind it changes. Under Reduce Motion it jumps.
  */
@@ -131,8 +137,12 @@ export default function SegmentedControl<T extends string>({
   onChange,
   accessibilityLabel,
   showHeading = true,
+  wrap = false,
 }: SegmentedControlProps<T>) {
   const s = useStyles();
+  const [room, setRoom] = useState(0);
+  const [wordsWidth, setWordsWidth] = useState(0);
+  const chips = wrap && !wordsFit(wordsWidth, options.length, room);
   const haptics = useHaptics();
   const { shown, choose } = useInstantChoice(value, onChange);
   const thumbRef = useRef<SlidingThumbHandle>(null);
@@ -163,8 +173,15 @@ export default function SegmentedControl<T extends string>({
   };
 
   // A label on a non-accessible View is never read on iOS, so the group is named by a visible heading instead.
-  const track = (
+  const track = chips ? (
+    <View style={s.chips} accessibilityRole="tablist">
+      {options.map((opt, i) => (
+        <Segment key={opt.value} chip option={opt} active={opt.value === shown} onPress={() => handlePress(opt, i)} />
+      ))}
+    </View>
+  ) : (
     <View style={s.track} accessibilityRole="tablist">
+      <View pointerEvents="none" style={s.edge} />
       {activeFrame ? (
         <SlidingThumb ref={thumbRef} choice={shown} x={activeFrame.x} width={activeFrame.width} style={s.thumb} />
       ) : null}
@@ -178,13 +195,30 @@ export default function SegmentedControl<T extends string>({
       ))}
     </View>
   );
-  if (!showHeading || !accessibilityLabel) return track;
+  const body = wrap ? (
+    <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+      {track}
+      {/* The words once more, unseen and with endless room, because a word on the track may already be cut. */}
+      <View style={s.ruler} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={s.rulerWords} onLayout={(e) => setWordsWidth(e.nativeEvent.layout.width)}>
+          {options.map((opt) => (
+            <Text key={opt.value} style={s.label} maxFontSizeMultiplier={SEGMENT_FONT_SCALE} numberOfLines={1}>
+              {opt.label + '\u00A0'}
+            </Text>
+          ))}
+        </View>
+      </View>
+    </View>
+  ) : (
+    track
+  );
+  if (!showHeading || !accessibilityLabel) return body;
   return (
     <View>
       <Text style={s.heading} accessibilityRole="header" maxFontSizeMultiplier={SEGMENT_FONT_SCALE}>
         {accessibilityLabel}
       </Text>
-      {track}
+      {body}
     </View>
   );
 }
@@ -197,35 +231,61 @@ const useStyles = makeStyles((t) => ({
   },
   track: {
     flexDirection: 'row',
-    backgroundColor: t.colors.bg.secondary,
     borderRadius: t.radii.pill,
-    padding: t.spacing[1],
-    gap: t.spacing[1],
     // Pin the height: on Android (New Arch) the track was measured at ~24dp
     // while its 44dp segments overflowed below it, leaving the thumb floating
-    // above the labels. 44 (WCAG segment min) + the 4px padding each side.
-    minHeight: 44 + t.spacing[1] * 2,
+    // above the labels.
+    minHeight: 44,
     alignItems: 'stretch',
     overflow: 'hidden',
   },
-  // The sliding aqua fill behind the active segment. RN positions absolute
-  // children relative to the parent's border box, but the slots are laid out
-  // inside the track's padding — inset the thumb by the same padding so it
-  // registers exactly over the active slot instead of overhanging 4px on
-  // every edge (the iOS "label half under the pill" misalignment).
-  thumb: {
+  // The line of the track, and of a chip. An overlay, because a border would take 2 of the 44.
+  edge: {
     position: 'absolute',
-    top: t.spacing[1],
-    bottom: t.spacing[1],
-    left: 0,
-    borderRadius: t.radii.pill,
-    backgroundColor: t.colors.accent.aqua,
-  },
-  // Inside the slot, which already sits within the track's padding.
-  thumbUnmeasured: {
     top: 0,
     right: 0,
     bottom: 0,
+    left: 0,
+    borderRadius: t.radii.pill,
+    borderWidth: 1,
+    borderColor: t.colors.border.edge,
+  },
+  edgeChosen: {
+    borderColor: t.colors.accent.aqua,
+    backgroundColor: t.colors.bg.chosen,
+  },
+  // The sliding tint behind the chosen segment.
+  thumb: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: t.radii.pill,
+    backgroundColor: t.colors.bg.chosen,
+  },
+  // Inside the slot, so it takes the width of the slot.
+  thumbUnmeasured: {
+    right: 0,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.spacing[2],
+  },
+  chip: {
+    flex: undefined,
+    paddingHorizontal: 14,
+  },
+  ruler: {
+    position: 'absolute',
+    width: 4000,
+    height: 0,
+    opacity: 0,
+    overflow: 'hidden',
+  },
+  rulerWords: {
+    flexDirection: 'row',
+    alignSelf: 'flex-start',
   },
   // An overlay, so it adds no width and nothing shifts after the first answer.
   segmentEdge: {
@@ -236,8 +296,7 @@ const useStyles = makeStyles((t) => ({
     bottom: 0,
     borderRadius: t.radii.pill,
     borderWidth: 1,
-    borderColor: t.colors.border.light,
-    backgroundColor: t.colors.bg.card,
+    borderColor: t.colors.border.edge,
   },
   // Size to content, then share the leftover equally. Equal flex:1 slots gave the
   // short labels ("Cards", "Grid") room they did not need and cut "Timeline" to
@@ -258,9 +317,6 @@ const useStyles = makeStyles((t) => ({
     minWidth: 44,
     borderRadius: t.radii.pill,
     minHeight: 44, // WCAG 2.5.5 / Apple HIG minimum touch target
-  },
-  segmentDisabled: {
-    opacity: 0.4,
   },
   label: {
     ...typeStyle('label'),

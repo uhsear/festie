@@ -100,7 +100,7 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
           scroll.current.x = e.nativeEvent.contentOffset.x;
         }}
       >
-        {/* Resting pills, then the thumb, then the labels: a pill inside each chip would hide the thumb. */}
+        {/* Resting pills, then the thumb, then the labels: a pill inside each chip would draw its line over the thumb. */}
         {chipWidth ? (
           <View style={styles.pills} pointerEvents="none">
             {visible.map((dayPos, place) => (
@@ -244,32 +244,30 @@ const useStyles = makeStyles((t: Tokens) => ({
     left: 0,
     borderRadius: t.radii.pill,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
+    borderColor: t.colors.border.edge,
   },
   dayChipBgActive: {
-    backgroundColor: t.colors.accent.aqua,
+    backgroundColor: t.colors.bg.chosen,
     borderColor: t.colors.accent.aqua,
   },
   dayText: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
+    ...typeStyle('label', 600),
+    color: t.colors.text.primary,
   },
   dayDate: {
-    ...typeStyle('caption'),
-    fontFamily: Platform.OS === 'android' ? undefined : typeStyle('caption').fontFamily,
-    opacity: 0.75,
+    ...typeStyle('caption', 500),
+    fontFamily: Platform.OS === 'android' ? undefined : typeStyle('caption', 500).fontFamily,
   },
   dayTextActive: {
-    color: t.colors.text.onLightAccent,
+    color: t.colors.text.chosen,
   },
   todayDot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
-    backgroundColor: t.colors.accent.aqua,
+    borderRadius: t.radii.pill,
+    backgroundColor: t.colors.text.primary,
   },
   todayDotActive: {
-    backgroundColor: t.colors.text.onLightAccent,
+    backgroundColor: t.colors.text.chosen,
   },
 }));
