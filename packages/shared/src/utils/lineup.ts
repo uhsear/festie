@@ -6,6 +6,7 @@ import { byStartTime, formatDayChip } from './scheduleFormat';
 import { dayHasTimedSets } from './scheduleFilters';
 import { joinedArtistNames, searchMatcher } from './setSearch';
 import { compareNames } from './collate';
+import { dayOfStart } from './calendarDays';
 
 // Everything the attendee lineup (web today, mobile from phase A5) decides: the badge on a row, the
 // header counts, search, which rows show on which day, and how they group. Web and mobile render
@@ -148,7 +149,7 @@ export function lineupSetWhen(set: FestivalSet, days: readonly FestivalDay[], st
   const day = typeof set.dayIndex === 'number' ? days[set.dayIndex] : undefined;
   const stage = stages.find((s) => s.id === set.stageId)?.name;
   const time = formatTime(set.startTime);
-  return [day ? formatDayChip(day).label : null, ...(time ? [time, stage] : [stage, 'Time TBA'])]
+  return [day ? formatDayChip(dayOfStart(day, set.startTime)).label : null, ...(time ? [time, stage] : [stage, 'Time TBA'])]
     .filter(Boolean)
     .join(' · ');
 }

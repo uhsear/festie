@@ -34,6 +34,7 @@ import {
   lineupFromDays,
 } from '@festie/shared/utils';
 import type { ChecklistRow } from '@festie/shared/utils';
+import { dayOfStart } from '@festie/shared/utils/calendarDays';
 import type { FestivalDay, FestivalSet, Stage, WrapCaughtSet, WrapResponse } from '@festie/shared/types';
 import EmptyState from '../components/EmptyState';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
@@ -583,9 +584,11 @@ function AddPanel({
           </Text>
           {results.map((set) => {
             const artist = artistDisplayName(set, b2bSeparator);
-            const dayLabel =
-              set.dayIndex == null ? COPY.tba.time : caughtDayLabel(lineupDays[set.dayIndex], set.dayIndex);
-            const meta = [stageName(set.stageId), dayLabel, set.startTime ? formatTime(set.startTime) : null]
+            const day = set.dayIndex == null ? undefined : lineupDays[set.dayIndex];
+            const labelOf = (d: typeof day) => (set.dayIndex == null ? COPY.tba.time : caughtDayLabel(d, set.dayIndex));
+            // The list groups by festival day; beside a start time it is the day the set starts on.
+            const dayLabel = labelOf(day);
+            const meta = [stageName(set.stageId), labelOf(day && dayOfStart(day, set.startTime)), set.startTime ? formatTime(set.startTime) : null]
               .filter(Boolean)
               .join(' · ');
             return (

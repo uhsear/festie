@@ -5,6 +5,7 @@
 // the server-rendered /join/:code page so both describe an invite the same way.
 
 import { FESTIVAL_STATUS_LABEL } from '../packages/shared/src/constants/copy';
+import { calendarDaysUntil } from '../packages/shared/src/utils/calendarDays';
 import { avatarInk, getAvatarColor } from '../packages/shared/src/utils/colors';
 import { festivalStatus, resolveFestivalTimeZone } from '../packages/shared/src/utils/festivalTime';
 
@@ -94,22 +95,6 @@ export async function loadInvitePreview(
 
 export { formatFestivalDateRange as formatInviteDateRange } from '../packages/shared/src/utils/format';
 
-const MS_PER_DAY = 86_400_000;
-
-// Building an Intl formatter is slow, so each is built once. The zones come from resolveFestivalTimeZone,
-// which only returns valid ones.
-const dayKeyFormats = new Map<string, Intl.DateTimeFormat>();
-
-/** `YYYY-MM-DD` of `now` in the zone. */
-function dayKeyIn(now: Date, timeZone: string): string {
-  let format = dayKeyFormats.get(timeZone);
-  if (!format) {
-    format = new Intl.DateTimeFormat('en-CA', { timeZone });
-    dayKeyFormats.set(timeZone, format);
-  }
-  return format.format(now);
-}
-
 /**
  * "In 9 days", "Starts tomorrow", "Happening now" or "Ended"; null without dates. The phase
  * comes from the shared festivalStatus, so this page agrees with the festival pill in the app:
@@ -123,16 +108,13 @@ export function inviteCountdown(
   timeZone: string | null = null,
 ): string | null {
   if (!startDate || !endDate) return null;
-  const start = new Date(`${startDate}T00:00:00Z`);
-  if (Number.isNaN(start.getTime())) return null;
+  if (Number.isNaN(Date.parse(`${startDate}T00:00:00Z`))) return null;
   const festival = { startDate, endDate, timeZone: timeZone ?? undefined } as Parameters<typeof festivalStatus>[0];
   const phase = festivalStatus(festival, null, now);
   if (!phase) return null;
   if (phase === 'past') return 'Ended';
   if (phase === 'ongoing') return FESTIVAL_STATUS_LABEL.ongoing;
-  const zone = resolveFestivalTimeZone({ timeZone });
-  const today = Date.parse(`${dayKeyIn(now, zone ?? 'UTC')}T00:00:00Z`);
-  const days = Math.round((start.getTime() - today) / MS_PER_DAY);
+  const days = calendarDaysUntil(startDate, now.getTime(), resolveFestivalTimeZone({ timeZone }) ?? 'UTC');
   if (days <= 0) return 'Starts today';
   return days === 1 ? 'Starts tomorrow' : `In ${days} days`;
 }

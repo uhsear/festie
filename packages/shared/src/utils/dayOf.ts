@@ -1,5 +1,6 @@
 import type { Crew, CrewMeetingPoint, CrewMember, CrewMemberStatus, FestivalDay, PeerLocation, SosEntry } from '../types/domain';
-import { wallMs, zoneOffsetMsAt } from './setStatus';
+import { calendarDaysUntil, dateKeyAt } from './calendarDays';
+import { wallMs } from './setStatus';
 import { nextMeetingOccurrence } from './meetingTime';
 import { isPeerStale } from './liveLocation';
 import { fmtStartsIn, fmtZonedClock, fmtZonedDayClock, isMissedCheckin, type NowNextSelection } from './nowNext';
@@ -68,7 +69,7 @@ export function fmtMeetingWhen(atMs: number, nowMs: number, timeZone?: string): 
 const DAY_MS = 86_400_000;
 
 interface FestivalStartCopy {
-  /** The big figure: a countdown, or a day count once the start is half a day or more away. */
+  /** The big figure: a countdown, or "Today" or a day count while the start is half a day or more away. */
   lead?: string;
   title: string;
   body?: string;
@@ -77,7 +78,7 @@ interface FestivalStartCopy {
 /**
  * What the Now surface says before the festival starts. Each fact appears once:
  * within half a day it is a countdown and the start clock; further out it is a
- * day count, the date, and whether set times exist. A date-only festival never
+ * count of calendar days (as on the invite page), the date, and whether set times exist. A date-only festival never
  * shows a clock.
  */
 export function festivalStartCopy(
@@ -91,13 +92,9 @@ export function festivalStartCopy(
     if (!startsAtTimed) return { title: `Starts ${fmtZonedWeekday(startsAt, timeZone)}` };
     return { lead: fmtStartsIn(startsAt, nowMs, timeZone), title: `Starts ${fmtZonedDayClock(startsAt, timeZone)}` };
   }
-  // On the clock of the festival, because a day has 23 or 25 hours when the clocks change. Without set times this counts
-  // calendar days, from the date alone: a day whose midnight the clocks skip starts at 01:00.
-  const wall = (ms: number) => ms + (timeZone ? zoneOffsetMsAt(ms, timeZone) : new Date(ms).getTimezoneOffset() * -60_000);
-  const start = startsAtTimed ? wall(startsAt) : Math.floor(wall(startsAt) / DAY_MS) * DAY_MS;
-  const days = Math.ceil((start - wall(nowMs)) / DAY_MS);
+  const days = calendarDaysUntil(dateKeyAt(startsAt, timeZone), nowMs, timeZone);
   return {
-    lead: `${days} day${days === 1 ? '' : 's'}`,
+    lead: days === 0 ? 'Today' : `${days} day${days === 1 ? '' : 's'}`,
     title: fmtZonedDate(startsAt, timeZone),
     body: startsAtTimed ? `First set ${fmtZonedDayClock(startsAt, timeZone)}` : "Set times aren't out yet.",
   };

@@ -4,6 +4,7 @@ import { artistDisplayName, formatTime } from './format';
 import { getSetTimeBounds, isSetScheduled } from './setStatus';
 import { buildPickConflicts, conflictSetIds, type ConflictGroup } from './pickConflicts';
 import { dayShortLabel } from './crewDays';
+import { dayOfStart } from './calendarDays';
 import type { ClashChange } from './clashPlan';
 
 // "Also plays": other slots of the same act, and the clash fix that uses one.
@@ -69,7 +70,7 @@ export function alsoPlaysSlots(
     const bounds = getSetTimeBounds(s, o.days, o.timeZone);
     if (bounds && bounds.endMs <= o.nowMs) continue;
     const dayIndex = s.dayIndex as number;
-    const day = dayShortLabel(o.days[dayIndex]!, dayIndex);
+    const day = dayShortLabel(dayOfStart(o.days[dayIndex]!, s.startTime), dayIndex);
     const when = s.startTime ? `${day} ${formatTime(s.startTime)}` : `${day}, time TBA`;
     found.push({ slot: { set: s, when, day }, dayIndex, startMs: bounds?.startMs ?? Infinity });
   }

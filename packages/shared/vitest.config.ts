@@ -8,8 +8,8 @@ const withThresholds = process.env.COVERAGE === '1';
 
 // The suite runs in vmThreads: each file gets a fresh vm context inside a shared worker, which skips
 // the per-file process start and jsdom boot of the default forks pool (about 4x faster).
-// These files stub globals a vm context does not let them redefine, so they keep forks.
-const forksTests = ['src/services/api.test.ts', 'src/utils/format.test.ts'];
+// These files stub globals a vm context does not let them redefine, or change the time zone, so they keep forks.
+const forksTests = ['src/services/api.test.ts', 'src/utils/format.test.ts', 'src/utils/calendarDays.test.ts'];
 
 export default defineConfig({
   test: {

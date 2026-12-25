@@ -18,8 +18,9 @@ import {
   type PlanSnapshot,
   type PlanImportPreview,
 } from '@festie/shared/utils';
+import { dayOfStart } from '@festie/shared/utils/calendarDays';
 import { PRIORITY_LABELS, planBLine } from '@festie/shared/constants';
-import type { FestivalSet, Priority } from '@festie/shared/types';
+import type { FestivalDay, FestivalSet, Priority } from '@festie/shared/types';
 import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import Button from './Button';
@@ -132,14 +133,14 @@ export async function addMeetingPoint(snapshot: PlanSnapshot, crewId: string): P
 /** "Sat · 7:30 PM · Main Stage · Must" style line for one set in the preview list, as on the web snapshot page. */
 function setLine(
   set: FestivalSet | undefined,
-  dayLabels: Map<number, string>,
+  dayByIndex: Map<number, FestivalDay>,
   stageNames: Map<string, string>,
   priority: Priority,
 ): string {
   if (!set) return PRIORITY_LABELS[priority];
-  const day = set.dayIndex != null ? dayLabels.get(set.dayIndex) : undefined;
+  const day = set.dayIndex != null ? dayByIndex.get(set.dayIndex) : undefined;
   const stage = set.stageName || stageNames.get(set.stageId);
-  return [day, formatTime(set.startTime), stage, PRIORITY_LABELS[priority]].filter(Boolean).join(' · ');
+  return [day && dayOfStart(day, set.startTime).label,formatTime(set.startTime), stage, PRIORITY_LABELS[priority]].filter(Boolean).join(' · ');
 }
 
 type Phase = 'scanning' | 'preview' | 'importing' | 'done' | 'error';
@@ -248,9 +249,9 @@ export default function PlanQRScan() {
 
   const setById = useMemo(() => new Map(sets.map((x) => [x.id, x])), [sets]);
   const stageNames = useMemo(() => new Map(stages.map((x) => [x.id, x.name])), [stages]);
-  const dayLabels = useMemo(() => {
-    const m = new Map<number, string>();
-    for (const d of days) if (d.dayIndex != null && d.label) m.set(d.dayIndex, d.label);
+  const dayByIndex = useMemo(() => {
+    const m = new Map<number, FestivalDay>();
+    for (const d of days) if (d.dayIndex != null && d.label) m.set(d.dayIndex, d);
     return m;
   }, [days]);
 
@@ -389,7 +390,7 @@ export default function PlanQRScan() {
                       {set ? <ArtistNameRuns set={set} /> : setId}
                       {wasPicked ? ` (upgrade to ${PRIORITY_LABELS[priority]})` : ''}
                     </Text>
-                    <Text style={[styles.summaryText, styles.summaryMuted]}>{setLine(set, dayLabels, stageNames, priority)}</Text>
+                    <Text style={[styles.summaryText, styles.summaryMuted]}>{setLine(set, dayByIndex,stageNames, priority)}</Text>
                   </View>
                 </View>
               );

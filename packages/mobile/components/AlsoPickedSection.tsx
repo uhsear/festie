@@ -5,6 +5,7 @@ import { useFestivalDataStore } from '@festie/shared/stores';
 import { useAlsoPicked } from '@festie/shared/hooks';
 import { DISCOVER_COPY } from '@festie/shared/constants';
 import { artistDisplayName, dayRowLabel, formatTime } from '@festie/shared/utils';
+import { dayOfStart } from '@festie/shared/utils/calendarDays';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import AppPressable from './AppPressable';
 import { artistOpenActions } from './ArtistName';
@@ -28,7 +29,7 @@ export default function AlsoPickedSection({ setId }: { setId: string }) {
       {sets.map((set) => {
         const day = typeof set.dayIndex === 'number' ? days[set.dayIndex] : undefined;
         const detail = [
-          day ? dayRowLabel(day) : undefined,
+          day ? dayRowLabel(dayOfStart(day, set.startTime)) : undefined,
           set.startTime ? formatTime(set.startTime) : undefined,
           stages.find((st) => st.id === set.stageId)?.name,
         ]

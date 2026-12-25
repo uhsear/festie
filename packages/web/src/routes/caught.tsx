@@ -24,6 +24,7 @@ import {
   isWrapUpcoming,
   lineupFromDays,
 } from '@festie/shared/utils';
+import { dayOfStart } from '@festie/shared/utils/calendarDays';
 import { Music } from 'lucide-react';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
@@ -380,8 +381,12 @@ function AddSet({
   }, [source, data, query]);
 
   const stageName = (set: FestivalSet) => source?.stages.find((s) => s.id === set.stageId)?.name ?? null;
-  const dayLabel = (set: FestivalSet) =>
-    set.dayIndex == null ? COPY.tba.time : caughtDayLabel(data.festival.days[set.dayIndex], set.dayIndex);
+  // The list groups by festival day; beside a start time it is the day the set starts on.
+  const dayLabel = (set: FestivalSet, startTime?: string) => {
+    if (set.dayIndex == null) return COPY.tba.time;
+    const day = data.festival.days[set.dayIndex];
+    return caughtDayLabel(day && dayOfStart(day, startTime), set.dayIndex);
+  };
 
   return (
     <section className="mt-4">
@@ -448,7 +453,7 @@ function AddSet({
               {results.map((set) => {
                 const label = caughtSetFromLineup(set, stageName(set), source?.b2b);
                 const name = label.artist || CAUGHT_COPY.unknownArtist;
-                const meta = [label.stageName, dayLabel(set), set.startTime ? formatTime(set.startTime) : null]
+                const meta = [label.stageName, dayLabel(set, set.startTime), set.startTime ? formatTime(set.startTime) : null]
                   .filter(Boolean)
                   .join(' · ');
                 return (

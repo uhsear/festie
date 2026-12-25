@@ -3,6 +3,7 @@ import { describe, it, mock } from 'node:test';
 
 import { loadInvitePreview, formatInviteDateRange, inviteCountdown } from '../lib/invite-preview';
 import { avatarInk, getAvatarColor } from '../packages/shared/src/utils/colors';
+import { festivalStartCopy } from '../packages/shared/src/utils/dayOf';
 
 const CREW = {
   id: 'c1',
@@ -175,6 +176,24 @@ describe('inviteCountdown', () => {
     const night = new Date('2026-11-05T03:00:00Z');
     assert.equal(inviteCountdown('2026-11-06', '2026-11-08', night, NY), 'In 2 days');
     assert.equal(inviteCountdown('2026-11-06', '2026-11-08', night, 'UTC'), 'Starts tomorrow');
+  });
+  it('counts the same days as Now & Next, at any hour, in any zone and over a clock change', () => {
+    // [first day, 2 PM on it, zone]: New York and Los Angeles turn their clocks back on Nov 1.
+    const starts = [
+      ['2026-12-30', '2026-12-30T14:00:00Z', 'UTC'],
+      ['2026-11-03', '2026-11-03T19:00:00Z', NY],
+      ['2026-11-03', '2026-11-03T22:00:00Z', 'America/Los_Angeles'],
+      ['2026-12-30', '2026-12-30T08:30:00Z', 'Asia/Kolkata'],
+    ] as const;
+    for (const [day, startsAt, zone] of starts) {
+      for (let hours = 13; hours <= 24 * 6; hours++) {
+        const now = new Date(Date.parse(startsAt) - hours * 3_600_000);
+        const invite = inviteCountdown(day, day, now, zone);
+        const lead = festivalStartCopy(Date.parse(startsAt), true, now.getTime(), zone).lead;
+        const expected = { Today: 'Happening now', '1 day': 'Starts tomorrow' }[lead!] ?? `In ${lead}`;
+        assert.equal(invite, expected, `${zone}, ${hours} hours before`);
+      }
+    }
   });
   it('returns null without usable dates', () => {
     assert.equal(inviteCountdown(null, '2026-11-08'), null);

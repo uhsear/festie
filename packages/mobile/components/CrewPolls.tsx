@@ -30,6 +30,7 @@ import {
 } from '@festie/shared/utils';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { useFestivalArchivedById, useFestivalEnded, useFestivalReadOnly } from '@festie/shared/hooks';
+import { dayOfStart } from '@festie/shared/utils/calendarDays';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -148,7 +149,11 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
     [slots, slotKey],
   );
 
-  const dayLabel = (dayIndex: number) => days[dayIndex]?.label || days[dayIndex]?.date || `Day ${dayIndex + 1}`;
+  // A heading names the festival day; beside a start time it is the day the slot starts on.
+  const dayLabel = (dayIndex: number, startTime?: string) => {
+    const day = days[dayIndex] && dayOfStart(days[dayIndex], startTime);
+    return day?.label || day?.date || `Day ${dayIndex + 1}`;
+  };
 
   const selectSlot = (slot: PollSlot) => {
     const key = `${slot.dayIndex}|${slot.startTime}`;
@@ -508,7 +513,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
                           onPress={() => selectSlot(slot)}
                           activeOpacity={0.8}
                           accessibilityRole="button"
-                          accessibilityLabel={`Timeslot ${dayLabel(slot.dayIndex)} ${formatTime(slot.startTime)}, ${slot.sets.length} sets`}
+                          accessibilityLabel={`Timeslot ${dayLabel(slot.dayIndex, slot.startTime)}${formatTime(slot.startTime)}, ${slot.sets.length} sets`}
                         >
                           <Ionicons name="time-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                           <Text style={styles.slotText}>{formatTime(slot.startTime)}</Text>
@@ -535,7 +540,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
               >
                 <Ionicons name="chevron-back" size={t.iconSize.compact} color={t.colors.accent.aqua} />
                 <Text style={styles.changeSlotText}>
-                  {dayLabel(selectedSlot.dayIndex)} · {formatTime(selectedSlot.startTime)} — change
+                  {dayLabel(selectedSlot.dayIndex, selectedSlot.startTime)} ·{formatTime(selectedSlot.startTime)} — change
                 </Text>
               </AppPressable>
               <Text style={styles.fieldLabel}>Question</Text>
