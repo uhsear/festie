@@ -271,6 +271,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `buildReminderPlan / DEFAULT_REMINDER_LEAD_MINUTES` | `packages/shared/src/utils/reminderSchedule.ts` | Turns the reminders map into fire times (start minus lead), capped at 64. | `packages/mobile/hooks/useLocalReminders.ts` |
 | `buildPicksIcsExport (client) and ics-builder (server)` | `packages/shared/src/utils/ics.ts` | ICS for picks with reminders; the backend copy in lib/helpers/ics-builder.ts is guarded by tests/ics-parity.test.ts. | `tests/ics-parity.test.ts` |
 | `reminderCanFire` | `packages/shared/src/utils/reminderSchedule.ts` | True while a reminder (start minus lead) is still later than now. An unknown start rules nothing out. | `packages/web/src/components/features/DetailReminderPicker.tsx` |
+| `noticeMailHtml` | `lib/email.ts` | The one Festie mail look for a mail that greets nobody: title, plain lines, one button with its address, footer. It escapes every value. | `lib/moderation-email.ts` |
 
 ## Keep a backend copy of a shared rule in sync
 
@@ -442,6 +443,9 @@ Import the shared file by relative path when its own imports are type-only or re
 |---|---|---|---|
 | `useCurrentPosition` | `packages/shared/src/hooks/useCurrentPosition.ts` | One-shot geolocation with locating flag and error callback. | `packages/web/src/components/crew/CrewStatus.tsx` |
 | `shared geo` | `packages/shared/src/utils/geo.ts` | haversineDistance, bearing, etaMinutes, formatDistance, compass8, nearestPin. Mobile lib/compass.ts only adds heading smoothing. | `packages/mobile/components/MeetingPointCompass.tsx` |
+| `buildMapDock / viewForPick / dockShape` | `packages/shared/src/utils/mapDock.ts` | Store data to all that the festival map shows: marks, tiles, line, card, crew view, list, camera. Pure, with the clock as `nowMs`. Import it by its own path, never through a barrel. | `packages/shared/src/utils/mapDock.test.ts` |
+| `layout / groupUp / pick` | `packages/shared/src/utils/mapLayout.ts` | Where marks, friends and names stand on the map, friends in one row, and one answer for each tap. Pure screen px. Import it by its own path. | `packages/shared/src/utils/mapLayout.test.ts` |
+| `mountMap` | `packages/shared/src/map/mapPage.ts` | The festival map in one element, the same for the web and the phone's WebView: marks, names, friends, SOS, zones, camera, taps, missing streets. The caller passes MapLibre. Import it by its own path, only from lazy map code. | `packages/shared/src/map/mapPage.test.ts` |
 
 ## Add a backend integration test
 
