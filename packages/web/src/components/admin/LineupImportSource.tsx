@@ -16,8 +16,8 @@ interface LineupImportSourceProps {
   text: string;
   onTextChange: (value: string) => void;
   onChooseFile: (file: File | undefined) => void;
-  /** Why the last chosen file was not added, and what to do. Empty when nothing is wrong. */
-  fileProblem: string;
+  /** Why the last chosen file was not added, and what to do. */
+  fileProblem?: string;
   onExport: () => void;
   onNext: () => void;
   onCheckList: () => void;
