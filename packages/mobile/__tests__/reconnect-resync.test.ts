@@ -10,6 +10,16 @@ const between = (src: string, from: string, to: string) => {
   return src.slice(start, end);
 };
 
+describe('a change that waits after one failed request', () => {
+  // shared useOffline.test.ts runs the probe itself; here only the phone's part of it.
+  it('is retried by the shared probe while the app is in the foreground, and never in the background', () => {
+    const drain = between(read('app/_layout.tsx'), 'function useQueueDrain(', 'const useLastNotificationResponse');
+    expect(drain).toContain("startOfflineProbe(() => AppState.currentState === 'active')");
+    expect(drain).toContain("AppState.addEventListener('change', probe.check)");
+    expect(drain).toContain('probe.stop();');
+  });
+});
+
 describe('t56 mobile reconnect resync', () => {
   const src = read('../shared/src/hooks/useRealtimeSync.ts');
 
