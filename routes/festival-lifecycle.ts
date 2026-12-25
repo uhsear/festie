@@ -284,7 +284,7 @@ export function registerFestivalLifecycleRoutes(
       action: 'festival.delete',
       // A member may delete a draft softly. A live festival and a permanent delete stay with Festie.
       allow: (req, festival) => {
-        if (festival.publishedAt) return refusal('Only Festie can delete a festival that is live. Contact Festie.');
+        if (festival.publishedAt) return refusal('Only Festie can delete a published festival. Contact Festie.');
         if (req.query?.hard === 'true') return refusal('Only Festie can delete a festival permanently.');
         return true;
       },
