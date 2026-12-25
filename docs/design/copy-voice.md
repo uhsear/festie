@@ -38,7 +38,7 @@ Everything else uses sentence case.
 | Offline QR or text handoff | Web: Share by QR. Mobile: Share offline (the screen itself is titled Share) | Share plan, Share plan (QR) | QrCode / qr-code-outline | `COPY.picks` |
 | Post-festival summary | Festival Wrap; tab "Wrap"; Crew Wrap | Festival wrap, wrap-up, recap, Your Festival Wrap | Gift / gift | `COPY.wrap` |
 | Map, compass, live location, meeting points | Find; button "Find your crew" | Find each other | MapPin / location | `COPY.find` |
-| Crew's main meeting spot | Home Base | home base, HQ, camp | Home / home | `COPY.homeBase` |
+| Crew's main meeting point | Home Base | home base, HQ, camp | Home / home | `COPY.homeBase` |
 | Any member's meeting place | Meeting point: Meet-up, Emergency spot | Pre-show, During, Post-show, After, General | Drawn meeting flag (`meet`), AlertTriangle / `meet`, warning | `MEETING_POINT_KINDS` |
 | Two picks overlap | Clash; "Clashes with X" | conflict, time conflict | ClashMark / ClashSwatch (three diagonal bars); ClashHatch (hatch stripe) where its length shows the overlap | `COPY.clash`, `clashCount` |
 | Festival running now | Happening now | Live | n/a | `FESTIVAL_STATUS_LABEL` |

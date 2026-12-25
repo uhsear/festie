@@ -43,7 +43,7 @@ export const COPY = {
   find: { name: 'Find', action: 'Find your crew', icon: 'find' },
   homeBase: {
     name: 'Home Base', set: 'Set Home Base', edit: 'Edit Home Base',
-    hint: "Your crew's main meeting spot. Only the crew owner can change it.", icon: 'homeBase',
+    hint: "Your crew's main meeting point. Only the crew owner can change it.", icon: 'homeBase',
     planBLabel: 'Plan B (optional)', planBPlaceholder: 'Here at the top of each hour',
   },
   crewLock: {
@@ -121,7 +121,7 @@ export const COPY = {
     timesOffBody: "The grid can't draw this day. Cards view lists every set.",
     openCards: 'Open Cards view',
     chooseFestival: 'Choose a festival on the Lineup tab to see the schedule grid.',
-    holdToPick: 'Hold a set to pick', swipeAndHold: 'Swipe for stages · Hold a set to pick',
+    holdToPick: 'Hold a set to pick', swipeAndHold: 'Swipe for stages, hold a set to pick',
     holdHint: 'Hold to change your pick', clearPick: 'Clear pick',
     tbaTitle: "Set times aren't out yet",
     tbaBody: "Here's who plays each stage. Pick sets now. They move onto the grid when times are published.",

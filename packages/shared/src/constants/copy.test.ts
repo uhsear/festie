@@ -11,6 +11,10 @@ describe('meetingPointKind', () => {
   it('labels emergency as Emergency spot', () => {
     expect(meetingPointKind('emergency').label).toBe('Emergency spot');
   });
+  it('warns with its own sign for an emergency spot', () => {
+    expect(meetingPointKind('emergency').icon).toBe('emergencySpot');
+    expect(meetingPointKind('during').icon).toBe('meetUp');
+  });
   it.each(['pre-show', 'during', 'post-show', 'post-event', 'general', 'mystery'])('reads %s as Meet-up', (t) => {
     expect(meetingPointKind(t).label).toBe('Meet-up');
   });
