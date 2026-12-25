@@ -23,7 +23,7 @@ import { useAuthStyles } from '../../hooks/useAuthStyles';
 const INVALID_LINK_MESSAGE = 'This invite link is not valid. Ask the crew owner to share it again.';
 
 const useStyles = makeStyles((t) => ({
-  body: { ...typeStyle('label', 400), color: t.colors.text.secondary, marginTop: t.spacing[1] },
+  body: { ...typeStyle('label', 400), color: t.colors.text.secondary, marginTop: t.spacing[4] },
   full: { ...typeStyle('body'), color: t.colors.text.secondary, marginTop: t.spacing[4] },
   error: { ...typeStyle('label'), color: t.colors.text.danger, marginTop: t.spacing[4] },
   actions: { marginTop: t.spacing[6], gap: t.spacing[3] },

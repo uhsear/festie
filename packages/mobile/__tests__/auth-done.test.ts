@@ -43,6 +43,6 @@ describe('screens before the app', () => {
 
   it('the invite says who leads the crew, and never who sent the link', () => {
     for (const p of ['components/InviteCard.tsx', 'app/join/[code].tsx']) expect(norm(p)).not.toMatch(/ownerName|invites you/);
-    expect(norm('components/InviteCard.tsx')).toContain('[stateLine, festivalLine, ownerLine]');
+    expect(norm('components/InviteCard.tsx')).toContain('<InviteFact sign="crown" text={ownerLine} />');
   });
 });

@@ -1,6 +1,5 @@
 import { Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { FESTIE_ICON_TAB_STROKE, FESTIE_ICON_VIEWBOX } from '@festie/shared/brand';
+import Sign from './Sign';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 
 /** What went wrong with a whole form, above its button. TalkBack says it at once; the screen tells VoiceOver with useAnnounceIos. */
@@ -10,17 +9,7 @@ export default function AuthNotice({ text }: { text: string }) {
   const styles = useStyles();
   return (
     <View style={styles.card} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">
-      <Svg
-        width={t.iconSize.md}
-        height={t.iconSize.md}
-        viewBox={FESTIE_ICON_VIEWBOX}
-        fill="none"
-        stroke={t.colors.text.danger}
-        strokeWidth={FESTIE_ICON_TAB_STROKE}
-        strokeLinecap="round"
-      >
-        <Path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0 -18M12 8v5M12 16h.01" />
-      </Svg>
+      <Sign name="circle-alert" size={t.iconSize.md} color={t.colors.text.danger} />
       <Text style={styles.words}>{text}</Text>
     </View>
   );

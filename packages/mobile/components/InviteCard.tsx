@@ -6,9 +6,11 @@ import { AUTH_COPY } from '@festie/shared/constants';
 import { useInvitePreview } from '@festie/shared/hooks';
 import { describeInvitePreview, inviteIsDead, inviteStatusMessage, type InviteStatus } from '@festie/shared/utils';
 import type { InvitePreview } from '@festie/shared/types';
-import { makeStyles, typeScaleCap, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
+import type { SignName } from '@festie/shared/brand/signs';
+import { makeStyles, typeScaleCap, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import DisplayWords from './DisplayWords';
 import Button from './Button';
+import Sign from './Sign';
 import { useAnnounceIos } from '../hooks/useAnnounce';
 
 const useStyles = makeStyles((t) => ({
@@ -32,6 +34,10 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.secondary,
     marginTop: t.spacing[1],
   },
+  fact: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: t.spacing[2], marginTop: t.spacing[2] },
+  // Half the space that one line of the words is higher than the sign.
+  factSign: { paddingTop: 2 },
+  factText: { ...typeStyle('label', 400), color: t.colors.text.secondary, flex: 1 },
   bigName: {
     ...typeStyle('display-xl'),
     color: t.colors.text.primary,
@@ -43,6 +49,20 @@ const useStyles = makeStyles((t) => ({
     marginBottom: t.spacing[4],
   },
 }));
+
+/** One quiet fact of the join screen: a small sign, then the words. */
+function InviteFact({ sign, text }: { sign: SignName; text: string }) {
+  const t = useTokens();
+  const styles = useStyles();
+  return (
+    <View style={styles.fact}>
+      <View style={styles.factSign}>
+        <Sign name={sign} size={t.iconSize.sm} color={t.colors.text.secondary} />
+      </View>
+      <Text style={styles.factText}>{text}</Text>
+    </View>
+  );
+}
 
 /**
  * Shows what a person joins: the crew leads, then the room, the festival and the owner. The server does not know who sent the link, so no line says so.
@@ -108,7 +128,6 @@ function InviteCardBody({
   }
 
   const { title, stateLine, festivalLine, ownerLine } = describeInvitePreview(preview);
-  const facts = [stateLine, festivalLine, ownerLine].filter((l): l is string => !!l);
   const full = preview.spotsLeft <= 0;
   if (page) {
     return (
@@ -117,16 +136,18 @@ function InviteCardBody({
           <DisplayWords text={title} fontSize={styles.bigName.fontSize} />
         </Text>
         {full ? null : <Text style={styles.spot} maxFontSizeMultiplier={MAX_FONT_SCALE}>{AUTH_COPY.inviteSavedSpot}</Text>}
-        {facts.map((fact) => (
-          <Text key={fact} style={styles.detail}>{fact}</Text>
-        ))}
+        <InviteFact sign="users" text={stateLine} />
+        {festivalLine ? <InviteFact sign="calendar" text={festivalLine} /> : null}
+        {ownerLine ? <InviteFact sign="crown" text={ownerLine} /> : null}
       </View>
     );
   }
 
   const lines = [
     full ? null : AUTH_COPY.inviteSavedSpot,
-    ...facts,
+    stateLine,
+    festivalLine,
+    ownerLine,
     user ? null : full ? AUTH_COPY.inviteFull : AUTH_COPY.inviteNextStep,
   ].filter((l): l is string => !!l);
   // The pending join code stays in memory, so the join resumes after sign-up.
