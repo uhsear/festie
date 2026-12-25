@@ -784,7 +784,7 @@ describe('festival page: round 4 server-page fixes', () => {
     const svg = await buildFestivalOgSvg({ festivalName: 'W'.repeat(32), dateRange: 'D'.repeat(60), location: null });
     assert.match(svg, /font-size="70"[^>]*>W{15}<\/text><text [^>]*font-size="70"[^>]*>W{14}…</);
     assert.ok(!svg.includes('textLength'));
-    assert.match(svg, /font-size="40"[^>]*>D{34,37}…</);
+    assert.match(svg, /font-size="40"[^>]*>D{36}…</);
     const short = await buildFestivalOgSvg({ festivalName: 'Wasteland', dateRange: null, location: null });
     assert.match(short, /font-size="132"[^>]*>Wasteland</);
   });
