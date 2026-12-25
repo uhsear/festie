@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@festie/shared';
@@ -13,17 +13,24 @@ import { useNow } from '../hooks/useSetStatus';
 import EmptyState from '../components/ui/EmptyState';
 import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import FestivalLoadError from '../components/features/FestivalLoadError';
+import MapHeader from '../components/crew/crew-map/MapHeader';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import FreshnessChip from '../components/features/FreshnessChip';
-import OfflineStatusChip from '../components/features/OfflineStatusChip';
 
-// Lazy: CrewMap pulls in maplibre-gl, so it stays out of the main bundle.
-const CrewMap = lazy(() => import('../components/crew/CrewMap'));
+// Lazy: the map engine and the words of the dock stay out of the main bundle, and the name of the festival shows first.
+const FestivalMap = lazy(() => import('../components/crew/crew-map/FestivalMap'));
+const MapDock = lazy(() => import('../components/crew/crew-map/MapDock'));
+const GuideDock = lazy(() => import('../components/crew/crew-map/GuideDock'));
 
 // Same cadence as MeetingPointsTab: sweep stale peers while the map is mounted.
 const SWEEP_INTERVAL_MS = 15_000;
 
 const NO_POINTS: CrewMeetingPoint[] = [];
+
+/**
+ * The map takes the whole page area. Phones have no gutter here (pages.css). From sm up the page runs over the gutter
+ * of the shell, up to the width of the widest pages.
+ */
+const PAGE = 'map-page -my-4 flex min-h-0 flex-1 flex-col short:-mt-2 sm:w-[min(100%_+_3rem,77rem)] sm:self-center';
 
 export default function MapView() {
   return (
@@ -50,7 +57,7 @@ function MapViewInner() {
   // A new meeting point is a plan, and the Crew page takes none once the festival is over.
   const ended = useFestivalEnded(mapCrew);
   const canAddPoint = hasCrew && !ended;
-  // Until the crew answers, the rows that depend on it hold their place so the map does not move when they arrive.
+  // Until the crew answers, the dock must not say that there is none.
   const crewPending = !!user && crewStatus === 'loading';
 
   const peersMap = useLiveLocationStore((s) => s.peers);
@@ -89,11 +96,12 @@ function MapViewInner() {
   // Setting a point reuses the Meet tab form: hand it the place and let it open prefilled.
   const setMeetingPointAt = (place: MapPlace) =>
     navigate({ to: '/crew', search: { tab: 'find', ...meetingPointPrefillSearch(place) } });
+  const onFocusHandled = useCallback(() => void navigate({ to: '/map', search: {}, replace: true }), [navigate]);
 
   const loadState = useFestivalStore((s) => festivalLoadState(s));
-  // Every state shows the page heading, as the mobile Map tab does.
-  const pageHeading = <h1 className="text-xl font-display font-bold text-text-primary">Map</h1>;
   if (!currentFestival) {
+    // Every state shows a page heading; the name of the festival takes its place on the map.
+    const pageHeading = <h1 className="type-heading text-text-primary">Map</h1>;
     if (loadState === 'error') {
       return (
         <div className="px-4 space-y-2 pt-2">
@@ -122,80 +130,67 @@ function MapViewInner() {
     );
   }
 
-  return (
-    // The empty state (an unmapped festival) is centred, so its action centres with it; under a real map the action stays at the left edge.
-    <div className="map-page flex h-full min-h-0 flex-col gap-2 px-4 pt-2 pb-4 [&:has(.empty-state)>a]:self-center">
-      <div className="min-w-0">
-        {pageHeading}
-        <p className="truncate text-sm text-text-secondary">{currentFestival.name}</p>
-      </div>
-      {/* So a user offline can see how stale the shown pins are, as on mobile. Guests get the offline chip too. The crew chip comes last: it arrives late and would push the offline chip aside. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <OfflineStatusChip />
-        {hasCrew && <FreshnessChip surface="crew" />}
-      </div>
-      <Suspense
-        fallback={
-          <div
-            role="status"
-            className="min-h-[320px] flex-1 rounded-xl border border-border bg-bg-secondary flex items-center justify-center text-sm text-text-secondary"
-          >
-            {MAP_COPY.loading}
-          </div>
-        }
-      >
-        <CrewMap
-          meetingPoints={hasCrew ? currentPoints : NO_POINTS}
-          peers={peers}
-          activeSosList={hasCrew ? sosList : []}
-          festival={mapFestival}
-          focusPinId={focusStage ?? null}
-          onFocusHandled={() => navigate({ to: '/map', search: {}, replace: true })}
-          onSetMeetingPoint={canAddPoint ? setMeetingPointAt : undefined}
-          fill
-        />
-      </Suspense>
-      {/* Points are saved on the Meet tab; the full-page map hands over the place and stays read-only. */}
-      {canAddPoint && (
-        <Link
-          to="/crew"
-          search={{ tab: 'find' }}
-          className="inline-flex min-h-11 items-center self-start rounded-full border border-accent-aqua px-4 text-sm font-semibold text-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
-        >
-          Add a meeting point
-        </Link>
-      )}
-      {crewPending && !ended && <div aria-hidden="true" className="min-h-11 shrink-0" />}
+  const crewFacts = (
+    <>
       {hasCrew && pointsFailed && points.length > 0 && (
-        <p className="text-sm text-text-muted">{COPY.meetingPoint.showingSaved}</p>
+        <p className="text-xs text-text-secondary">{COPY.meetingPoint.showingSaved}</p>
       )}
       {hasCrew && pointsFailed && points.length === 0 && (
-        <div className="flex flex-wrap items-center gap-3 text-sm text-text-secondary">
+        <div className="flex flex-wrap items-center gap-x-3 text-xs text-text-secondary">
           <p role="alert">{COPY.meetingPoint.loadFailed}</p>
           <button type="button" className="min-h-11 underline" onClick={() => void refetchPoints()}>
             {COPY.festivalLoad.retry}
           </button>
         </div>
       )}
-      {!hasCrew && !crewPending && (
-        <p className="text-center text-sm text-text-muted">
-          {mapCrewHintCopy(!!user, otherFestivalName)}{' '}
+      {!hasCrew && !crewPending && user && otherFestivalName && (
+        <p className="text-xs text-text-secondary">
+          {mapCrewHintCopy(true, otherFestivalName)}{' '}
           {/* -my-3 keeps the 44px target from opening a 44px line box. */}
-          {!user ? (
-            <Link to="/login" search={{ next: '/map' }} className="-my-3 inline-flex min-h-11 items-center underline">
-              Sign in
-            </Link>
-          ) : otherFestivalName ? (
-            <Link to="/cards" className="-my-3 inline-flex min-h-11 items-center underline">
-              Open Lineup
-            </Link>
-          ) : (
-            <Link to="/crew" className="-my-3 inline-flex min-h-11 items-center underline">
-              Open Crew
-            </Link>
-          )}
+          <Link to="/cards" className="-my-3 inline-flex min-h-11 items-center underline">
+            Open Lineup
+          </Link>
         </p>
       )}
+    </>
+  );
+
+  return (
+    <div className={PAGE}>
+      <Suspense
+        fallback={
+          <>
+            <MapHeader name={currentFestival.name}>{crewFacts}</MapHeader>
+            <div role="status" className="flex flex-1 items-center justify-center bg-bg-secondary text-sm text-text-secondary">
+              {MAP_COPY.loading}
+            </div>
+          </>
+        }
+      >
+        <FestivalMap
+          // Another festival is another map: nothing of the old one stays open.
+          key={currentFestival.id}
+          festival={mapFestival}
+          crewId={crewPending ? undefined : hasCrew ? crewId : null}
+          meetingPoints={hasCrew ? currentPoints : NO_POINTS}
+          peers={peers}
+          activeSosList={sosList}
+          focusPinId={focusStage ?? null}
+          onFocusHandled={onFocusHandled}
+          onSetMeetingPoint={canAddPoint ? setMeetingPointAt : undefined}
+          header={(model, onAct) => (
+            <MapHeader
+              name={currentFestival.name}
+              model={model}
+              onList={() => onAct({ do: 'view', view: { kind: model.view.kind === 'list' ? 'rest' : 'list' } })}
+            >
+              {crewFacts}
+            </MapHeader>
+          )}
+          // The guide takes the place of the dock, so the page never shows two bars.
+          renderDock={(dock, guide) => (guide ? <GuideDock dock={dock} guide={guide} /> : <MapDock {...dock} />)}
+        />
+      </Suspense>
     </div>
   );
 }

@@ -1,0 +1,267 @@
+/** The festival map as one page: the shared map, its header, its one dock and the guide, with a crew, an SOS and no signal. */
+import type { BrowserContext, Page } from '@playwright/test';
+
+import { test, expect, FIXTURE_NOW, createCrewViaApi, registerViaApi, signIn } from './fixtures.js';
+
+type App = { baseUrl: string; planner: { io: unknown } };
+type Emit = (event: string, payload: object) => void;
+
+const MAIN = { lat: 41.8805, lng: -87.6205 };
+const FOREST = { lat: 41.8795, lng: -87.6195 };
+const HOUR = 3_600_000;
+
+/** The street tiles come from another host, so the tests answer for it: here there is no signal to it. */
+async function withoutStreets(context: BrowserContext) {
+  await context.route('https://tiles.openfreemap.org/**', (route) => route.abort('internetdisconnected'));
+}
+
+const dock = (page: Page) => page.getByRole('region', { name: 'Find on the map' });
+const mapBox = (page: Page) => page.getByRole('region', { name: /map with/i });
+const mark = (page: Page, name: RegExp) => mapBox(page).getByRole('button', { name });
+
+async function openMap(page: Page, app: App) {
+  await page.goto(`${app.baseUrl}/map`);
+  await expect(mark(page, /^Main Stage/)).toBeVisible();
+  await expect(dock(page)).toBeVisible();
+}
+
+/** A signed-in person with a crew, and the way to send what the server sends to that crew. */
+async function crewOnMap(page: Page, app: App, prefix: string) {
+  await withoutStreets(page.context());
+  const username = `${prefix}_${Date.now()}`;
+  await registerViaApi(page.context(), app, username);
+  const { id } = await createCrewViaApi(page.context(), app, `${prefix} crew ${Date.now()}`);
+  await signIn(page, app, username);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openMap(page, app);
+  const io = app.planner.io as { to: (room: string) => { emit: Emit } };
+  const emit: Emit = (event, payload) => io.to(`crew:${id}`).emit(event, { crewId: id, ...payload });
+  return { id, emit };
+}
+
+/** The browser runs on the clock of the fixture, so the times of a position count from there. */
+const now = (page: Page) => page.evaluate(() => Date.now());
+const peerAt = (n: number, at: typeof MAIN, nowMs: number) => ({
+  userId: `friend-${n}`,
+  username: `Friend ${n}`,
+  lat: at.lat + (n % 5) * 0.00001,
+  lng: at.lng + (n % 7) * 0.00001,
+  accuracy: 8,
+  capturedAt: new Date(nowMs).toISOString(),
+  serverAt: new Date(nowMs).toISOString(),
+  expiresAt: new Date(nowMs + HOUR).toISOString(),
+});
+
+for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1280, 800], [1600, 900]] as const) {
+  test(`the map fills the page at ${width} by ${height}, and nothing scrolls`, async ({ app, page }) => {
+    await page.setViewportSize({ width, height });
+    await withoutStreets(page.context());
+    await openMap(page, app);
+    const map = (await mapBox(page).boundingBox())!;
+    const area = (await page.locator('#main-content').boundingBox())!;
+    expect(Math.round(map.y + map.height)).toBe(Math.round(area.y + area.height));
+    expect(map.width).toBe(Math.min(area.width, 1232));
+    const bar = (await dock(page).boundingBox())!;
+    expect(bar.x).toBeGreaterThanOrEqual(map.x);
+    expect(bar.y).toBeGreaterThanOrEqual(map.y);
+    expect(bar.x + bar.width).toBeLessThanOrEqual(map.x + map.width);
+    expect(bar.y + bar.height).toBeLessThanOrEqual(map.y + map.height);
+    const scroll = await page.evaluate(() => {
+      const main = document.getElementById('main-content')!;
+      const doc = document.documentElement;
+      return [main.scrollHeight - main.clientHeight, main.scrollWidth - main.clientWidth, doc.scrollWidth - doc.clientWidth];
+    });
+    expect(scroll).toEqual([0, 0, 0]);
+  });
+}
+
+test('thirty friends: the dock counts them, the crew lists them, and whoever stops is gone at once', async ({ app, page }) => {
+  const { emit } = await crewOnMap(page, app, 'friends');
+  const nowMs = await now(page);
+  const send = () => {
+    for (let n = 1; n <= 30; n++) emit('location:peer-update', peerAt(n, n <= 12 ? MAIN : FOREST, nowMs));
+  };
+  await expect(async () => {
+    send();
+    await expect(dock(page).getByRole('button', { name: /30 live/ })).toBeVisible({ timeout: 1000 });
+  }).toPass();
+
+  // Nobody is missing on the map: each friend is in one group or stands alone.
+  const names = async () => {
+    const labels = await mapBox(page).getByRole('button', { name: /Friend \d/ }).evaluateAll((marks) => marks.map((m) => m.getAttribute('aria-label')));
+    return new Set(labels.join(' ').match(/Friend \d+/g)).size;
+  };
+  await expect.poll(names).toBe(30);
+
+  await dock(page).getByRole('button', { name: /30 live/ }).click();
+  const rows = dock(page).getByRole('button', { name: /Friend \d+/ });
+  await expect(rows).toHaveCount(30);
+  await rows.first().click();
+  await expect(dock(page).getByRole('heading', { name: /^Friend \d+$/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  emit('location:peer-stopped', { userId: 'friend-3', reason: 'user' });
+  await expect(dock(page).getByRole('button', { name: /29 live/ })).toBeVisible();
+  await expect.poll(names).toBe(29);
+});
+
+test('an SOS comes first, opens with 911, stays clear of the SOS button and goes when it is over', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { emit } = await crewOnMap(page, app, 'sos');
+  const raisedAt = new Date(await now(page)).toISOString();
+  await expect(async () => {
+    emit('sos:raised', { userId: 'maya', username: 'Maya', raisedAt, position: { ...FOREST, capturedAt: raisedAt } });
+    await expect(dock(page).getByText('SOS from your crew')).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(mark(page, /^SOS from Maya/)).toBeInViewport();
+
+  await dock(page).getByRole('button', { name: /Maya/ }).click();
+  await expect(dock(page).getByRole('heading', { name: 'Maya' })).toBeFocused();
+  await expect(dock(page).getByRole('link', { name: 'Call 911' })).toHaveAttribute('href', 'tel:911');
+  const card = (await dock(page).boundingBox())!;
+  const button = (await page.getByTestId('sos-control').boundingBox())!;
+  expect(card.y + card.height).toBeLessThanOrEqual(button.y + button.height);
+  expect(card.x + card.width <= button.x || card.y + card.height <= button.y, 'the dock covers the SOS button').toBe(true);
+
+  emit('sos:cleared', { userId: 'maya' });
+  await expect(dock(page).getByText('SOS from your crew')).toHaveCount(0);
+  await expect(dock(page).getByRole('heading', { name: 'Maya' })).toHaveCount(0);
+  await expect(mark(page, /^SOS from/)).toHaveCount(0);
+});
+
+test('a meeting point starts with a tap on the map, and is on the map once it is saved', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await crewOnMap(page, app, 'meet');
+  await dock(page).getByRole('button', { name: /^Crew/ }).click();
+  await dock(page).getByRole('button', { name: /New meeting (spot|point)/ }).click();
+  await expect(dock(page).getByText('Tap the map where you want to meet')).toBeVisible();
+
+  const box = (await mapBox(page).boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + 200);
+  await expect(page).toHaveURL(/\/crew\?.*tab=find/);
+  const form = page.getByRole('dialog').or(page.locator('form')).first();
+  await form.getByLabel(/^(Name|Label)/).fill('Tall flag');
+  await form.getByRole('button', { name: /meeting point/i }).last().click();
+  await expect(page.getByText('Tall flag').first()).toBeVisible();
+
+  await page.getByRole('link', { name: /Map/ }).first().click();
+  await expect(mark(page, /Tall flag/)).toBeVisible();
+});
+
+test('the keyboard opens a stage and Escape gives the focus back to its mark', async ({ app, page }) => {
+  await withoutStreets(page.context());
+  await openMap(page, app);
+  const stage = mark(page, /^Main Stage/);
+  await stage.focus();
+  await page.keyboard.press('Enter');
+  await expect(dock(page).getByRole('heading', { name: 'Main Stage' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(stage).toBeFocused();
+});
+
+test('"Guide me" takes the place of the dock, and End brings the dock back with the focus', async ({ app, page }) => {
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation({ latitude: 41.8801, longitude: -87.62, accuracy: 8 });
+  await withoutStreets(page.context());
+  await openMap(page, app);
+  await mark(page, /^Forest Stage/).click();
+  await dock(page).getByRole('button', { name: 'Guide me' }).click();
+  await expect(dock(page)).toHaveCount(0);
+  const guide = page.getByTestId('guide-dock');
+  await expect(guide.getByRole('heading', { name: /Forest Stage/ })).toBeFocused();
+  await guide.getByRole('button', { name: 'End' }).click();
+  await expect(dock(page)).toBeVisible();
+  await expect(guide).toHaveCount(0);
+  await expect(dock(page).locator(':focus')).toHaveCount(1);
+});
+
+test('the map never asks for the position when it opens', async ({ app, page }) => {
+  await page.addInitScript(() => {
+    const state = window as unknown as { asked: number };
+    state.asked = 0;
+    for (const name of ['getCurrentPosition', 'watchPosition'] as const) {
+      navigator.geolocation[name] = () => {
+        state.asked += 1;
+        return 1;
+      };
+    }
+  });
+  await withoutStreets(page.context());
+  await openMap(page, app);
+  const asked = () => page.evaluate(() => (window as unknown as { asked: number }).asked);
+  expect(await asked()).toBe(0);
+  await page.getByRole('button', { name: 'Where am I?' }).click();
+  await expect.poll(asked).toBeGreaterThan(0);
+});
+
+test('without streets the marks stay, and one line says why', async ({ app, page }) => {
+  await withoutStreets(page.context());
+  await openMap(page, app);
+  await expect(page.getByText('Streets need signal').first()).toBeAttached();
+  await expect(mark(page, /^Forest Stage/)).toBeVisible();
+});
+
+/**
+ * The smallest PMTiles archive (version 3) with one vector tile for the whole world: a square of water. It is written
+ * out here, so the test needs no map file.
+ */
+function worldOfWater(): number[] {
+  const zigzag = (n: number) => (n << 1) ^ (n >> 31);
+  const varint = (n: number): number[] => (n > 127 ? [(n & 127) | 128, ...varint(n >>> 7)] : [n]);
+  const field = (id: number, bytes: number[]) => [...varint((id << 3) | 2), ...varint(bytes.length), ...bytes];
+  const text = (s: string) => [...Buffer.from(s)];
+  const square = [9, 0, 0, 26, 4096, 0, 0, 4096, -4096, 0].flatMap((n, i) => varint([0, 3].includes(i) ? n : zigzag(n)));
+  const feature = [...varint(3 << 3), 3, ...field(4, [...square, 15])];
+  const tile = field(3, [...varint(15 << 3), 2, ...field(1, text('water')), ...field(2, feature), ...varint(5 << 3), ...varint(4096)]);
+  const directory = [1, 0, 1, ...varint(tile.length), 1];
+  const meta = text('{"vector_layers":[{"id":"water","fields":{}}]}');
+  const head = Buffer.alloc(127);
+  head.write('PMTiles', 0, 'latin1');
+  head[7] = 3;
+  const metaAt = 127 + directory.length;
+  const tileAt = metaAt + meta.length;
+  [127, directory.length, metaAt, meta.length, tileAt, 0, tileAt, tile.length, 1, 1, 1].forEach((n, i) => head.writeBigUInt64LE(BigInt(n), 8 + i * 8));
+  // Clustered, no compression in the directory or the tile, vector tiles, zoom 0 to 0.
+  head.set([1, 1, 1, 1, 0, 0], 96);
+  [-1_800_000_000, -850_000_000, 1_800_000_000, 850_000_000].forEach((n, i) => head.writeInt32LE(n, 102 + i * 4));
+  return [...head, ...directory, ...meta, ...tile];
+}
+
+test.describe('no signal', () => {
+  // These need the app's service worker, which the other specs block.
+  test('a saved map opens with its ground and its marks', async ({ app, browser }) => {
+    const archive = 'https://festie.us/tiles/test.pmtiles';
+    const context = await browser.newContext({ serviceWorkers: 'allow', reducedMotion: 'reduce' });
+    try {
+      await context.clock.setSystemTime(FIXTURE_NOW);
+      await context.addInitScript(() => localStorage.setItem('festie_onboarding_completed', 'true'));
+      const page = await context.newPage();
+      // The festival has a map to download, and this device has it.
+      await page.route('**/api/v1/festivals*', async (route) => {
+        const answer = await route.fetch();
+        const body = JSON.stringify(await answer.json()).replaceAll('"version":1', `"offlineBasemap":{"pmtilesUrl":"${archive}"},"version":1`);
+        await route.fulfill({ response: answer, body });
+      });
+      await page.goto(`${app.baseUrl}/map`);
+      await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller));
+      await page.evaluate(
+        async ([url, bytes]) => {
+          const cache = await caches.open('offline-map-cache');
+          await cache.put(url as string, new Response(new Uint8Array(bytes as number[]), { headers: { 'content-type': 'application/octet-stream' } }));
+        },
+        [archive, worldOfWater()] as const,
+      );
+      await expect(mark(page, /^Main Stage/)).toBeVisible();
+
+      await context.setOffline(true);
+      await page.reload();
+      await expect(mark(page, /^Main Stage/)).toBeVisible();
+      await expect(dock(page)).toBeVisible();
+      await expect(page.getByText('Streets need signal')).toHaveCount(0);
+      // One worker reads the map: Safari gives only the first one the saved files.
+      expect(page.workers().length).toBeLessThanOrEqual(1);
+    } finally {
+      await context.close();
+    }
+  });
+});

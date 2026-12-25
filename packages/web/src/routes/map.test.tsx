@@ -23,6 +23,10 @@ const h = vi.hoisted(() => ({
   refetch: vi.fn(),
   loadFestivals: vi.fn(),
   selectFestival: vi.fn(),
+  act: vi.fn(),
+  /** What the map gives its header and its dock. */
+  model: {} as Record<string, unknown>,
+  guide: null as unknown,
 }));
 
 vi.mock('@festie/shared', () => ({ api: { get: vi.fn() } }));
@@ -75,16 +79,22 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 
-vi.mock('../components/crew/CrewMap', () => ({
-  default: (props: { meetingPoints: unknown[]; canvasClassName?: string; focusPinId?: string | null; onFocusHandled?: () => void; onSetMeetingPoint?: (place: unknown) => void }) => {
+vi.mock('../components/crew/crew-map/FestivalMap', () => ({
+  default: (props: {
+    header: (model: unknown, onAct: unknown) => React.ReactNode;
+    renderDock: (dock: unknown, guide: unknown) => React.ReactNode;
+  }) => {
     h.crewMapProps(props);
-    return <div data-testid="crew-map" />;
+    return (
+      <div data-testid="crew-map">
+        {props.header(h.model, h.act)}
+        {props.renderDock({ model: h.model }, h.guide)}
+      </div>
+    );
   },
 }));
-
-vi.mock('../components/features/FreshnessChip', () => ({ default: () => <span>freshness-chip</span> }));
-vi.mock('../components/features/OfflineStatusChip', () => ({ default: () => <span>offline-chip</span> }));
-
+vi.mock('../components/crew/crew-map/MapDock', () => ({ default: () => <span>dock</span> }));
+vi.mock('../components/crew/crew-map/GuideDock', () => ({ default: () => <span>guide</span> }));
 
 import MapView from './map';
 
@@ -102,13 +112,27 @@ beforeEach(() => {
   h.queryError = false;
   h.queryData = [{ id: 'mp1', label: 'Gate' }];
   h.sosList = [];
+  h.model = { view: { kind: 'rest' }, shape: { form: 'phone', panelWidth: null }, status: null };
+  h.guide = null;
 });
 
 describe('MapView', () => {
   const lastCrewMapProps = async () => {
     await screen.findByTestId('crew-map');
-    return h.crewMapProps.mock.calls.at(-1)![0] as { onSetMeetingPoint?: (place: unknown) => void };
+    return h.crewMapProps.mock.calls.at(-1)![0] as { onSetMeetingPoint?: (place: unknown) => void; crewId?: string | null };
   };
+
+  // First in this file: the map loads only once, so no later test sees it load.
+  it('names the festival, not the crew, before and after the map loads', async () => {
+    h.user = { id: 'u1' };
+    h.crew = { id: 'c1', name: 'Sundown Town' };
+    render(<MapView />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Fest');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading map');
+    await screen.findByTestId('crew-map');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Fest');
+    expect(screen.queryByText('Sundown Town')).not.toBeInTheDocument();
+  });
 
   it('passes no set-meeting-point handler without a crew', async () => {
     h.user = { id: 'u1' };
@@ -139,31 +163,59 @@ describe('MapView', () => {
     h.ended = true;
     render(<MapView />);
     expect((await lastCrewMapProps()).onSetMeetingPoint).toBeUndefined();
-    expect(screen.queryByRole('link', { name: 'Add a meeting point' })).not.toBeInTheDocument();
   });
 
-  it('names the festival, not the crew, under the heading', () => {
-    h.user = { id: 'u1' };
-    h.crew = { id: 'c1', name: 'Sundown Town' };
-    render(<MapView />);
-    expect(screen.getByRole('heading', { name: 'Map' }).nextElementSibling).toHaveTextContent('Fest');
-    expect(screen.queryByText('Sundown Town')).not.toBeInTheDocument();
-  });
-
-  it('holds the crew rows and hides the join hint while a signed-in user\'s crew loads', () => {
+  it('never tells the dock that there is no crew while a signed-in user\'s crew loads', async () => {
     h.user = { id: 'u1' };
     h.crewStatus = 'loading';
-    const { container } = render(<MapView />);
-    expect(screen.queryByText(/Join a crew/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Add a meeting point' })).not.toBeInTheDocument();
-    expect(container.querySelector('.map-page > div[aria-hidden="true"].min-h-11')).not.toBeNull();
+    render(<MapView />);
+    expect((await lastCrewMapProps()).crewId).toBeUndefined();
   });
 
-  it('shows the join hint once the crew answers with none', () => {
+  it('tells the dock once the crew answers with none', async () => {
     h.user = { id: 'u1' };
     render(<MapView />);
-    expect(screen.getByText(/Join a crew/)).toBeInTheDocument();
-    expect(document.querySelector('.map-page > div[aria-hidden="true"].min-h-11')).toBeNull();
+    expect((await lastCrewMapProps()).crewId).toBeNull();
+  });
+
+  it('opens and closes the list from the header', async () => {
+    const { unmount } = render(<MapView />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open the list', expanded: false }));
+    expect(h.act).toHaveBeenLastCalledWith({ do: 'view', view: { kind: 'list' } });
+    unmount();
+    h.model = { ...h.model, view: { kind: 'list' } };
+    render(<MapView />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show less', expanded: true }));
+    expect(h.act).toHaveBeenLastCalledWith({ do: 'view', view: { kind: 'rest' } });
+  });
+
+  it('needs no list button beside a panel, which always shows the list', async () => {
+    h.model = { ...h.model, shape: { form: 'panel', panelWidth: 360 } };
+    render(<MapView />);
+    await screen.findByTestId('crew-map');
+    expect(screen.queryByRole('button', { name: 'Open the list' })).not.toBeInTheDocument();
+  });
+
+  it('says in the header that you share, and leaves "Offline" to the row of the app', async () => {
+    h.model = { ...h.model, status: { kind: 'sharing', text: 'Sharing your spot, 40 min left' } };
+    const { unmount } = render(<MapView />);
+    expect(await screen.findByText('Sharing your spot, 40 min left')).toBeInTheDocument();
+    unmount();
+    h.model = { ...h.model, status: { kind: 'offline', text: 'Offline' } };
+    render(<MapView />);
+    await screen.findByTestId('crew-map');
+    expect(screen.queryByText('Offline')).not.toBeInTheDocument();
+  });
+
+  it('shows one bar: the dock, or the guide in its place', async () => {
+    const { unmount } = render(<MapView />);
+    expect(await screen.findByText('dock')).toBeInTheDocument();
+    expect(screen.queryByText('guide')).not.toBeInTheDocument();
+    unmount();
+    h.guide = {};
+    render(<MapView />);
+    expect(await screen.findByText('guide')).toBeInTheDocument();
+    expect(screen.queryByText('dock')).not.toBeInTheDocument();
   });
 
   it('shows the empty state when no festival is selected', () => {
@@ -210,11 +262,12 @@ describe('MapView', () => {
     expect(screen.getByText('Showing your saved meeting points.')).toBeInTheDocument();
   });
 
-  it('renders the map for a guest with no meeting points and the guest line', async () => {
+  it('renders the map for a guest with no meeting points and no crew', async () => {
     render(<MapView />);
     expect(await screen.findByTestId('crew-map')).toBeInTheDocument();
     expect(h.crewMapProps.mock.calls[0]![0].meetingPoints).toHaveLength(0);
-    expect(screen.getByText('Sign in and join a crew to see friends and meeting points here.')).toBeInTheDocument();
+    // The crew tile of the dock says "Sign in" (mapDock.test.ts).
+    expect(h.crewMapProps.mock.calls[0]![0].crewId).toBeNull();
     expect(h.setActiveCrew).not.toHaveBeenCalled();
   });
 
@@ -223,14 +276,6 @@ describe('MapView', () => {
     render(<MapView />);
     await screen.findByTestId('crew-map');
     expect(h.useActiveCrew).toHaveBeenCalled();
-  });
-
-  it('links to /crew for a signed-in user without a crew', async () => {
-    h.user = { id: 'u1' };
-    render(<MapView />);
-    await screen.findByTestId('crew-map');
-    expect(screen.getByText(/Join a crew to see friends/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Crew' })).toHaveAttribute('href', '/crew');
   });
 
   it('fetches meeting points under the shared cache key for a crew member', async () => {
@@ -281,27 +326,14 @@ describe('MapView', () => {
     expect(screen.queryByRole('button', { name: /SOS/ })).not.toBeInTheDocument();
   });
 
-  it('centres the add action with the empty state, and keeps it at the left under a real map', async () => {
+  it('gives the whole page area to the map, with nothing under it', async () => {
     h.user = { id: 'u1' };
     h.crew = { id: 'c1' };
     const { container } = render(<MapView />);
-    await screen.findByTestId('crew-map');
+    const map = await screen.findByTestId('crew-map');
     const page = container.querySelector('.map-page')!;
-    // The rule only fires when the page holds an empty state; the link keeps its own self-start.
-    expect(page.className).toContain('[&:has(.empty-state)>a]:self-center');
-    expect(screen.getByRole('link', { name: 'Add a meeting point' }).className).toContain('self-start');
-    expect(screen.getByRole('link', { name: 'Add a meeting point' }).parentElement).toBe(page);
-  });
-
-  it('links a crew member to the Crew tab, where meeting points are added', async () => {
-    h.user = { id: 'u1' };
-    h.crew = { id: 'c1' };
-    render(<MapView />);
-    await screen.findByTestId('crew-map');
-    expect(screen.getByRole('link', { name: 'Add a meeting point' })).toHaveAttribute('href', '/crew');
-    expect(screen.getByRole('link', { name: 'Add a meeting point' })).toHaveAttribute('data-search', '{"tab":"find"}');
-    // A pill, not a bare underlined link, so it reads as the map's one action.
-    expect(screen.getByRole('link', { name: 'Add a meeting point' }).className).toContain('rounded-full');
+    expect(page.className).toContain('flex-1');
+    expect([...page.children]).toEqual([map]);
   });
 
   it('hides crew layers and SOS when the crew belongs to another festival', async () => {
@@ -313,7 +345,8 @@ describe('MapView', () => {
     expect(h.crewMapProps.mock.calls[0]![0].meetingPoints).toHaveLength(0);
     expect(h.useQuery).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }));
     expect(screen.getByText(/Your crew is for Wasteland/)).toBeInTheDocument();
-    expect(screen.queryByText('freshness-chip')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Lineup' })).toHaveAttribute('href', '/cards');
+    expect(h.crewMapProps.mock.calls[0]![0].crewId).toBeNull();
   });
 
   it('keeps crew layers when the crew belongs to the selected festival', async () => {
@@ -324,19 +357,13 @@ describe('MapView', () => {
     expect(h.crewMapProps.mock.calls[0]![0].meetingPoints).toHaveLength(1);
   });
 
-  it('shows the freshness chip for a crew member and the offline chip for everyone, with a visible heading', async () => {
-    h.user = { id: 'u1' };
-    h.crew = { id: 'c1', festivalId: 'f1' };
+  it('has one visible heading of level 1 in every state', async () => {
     const { unmount } = render(<MapView />);
     await screen.findByTestId('crew-map');
-    expect(screen.getByText('freshness-chip')).toBeInTheDocument();
-    expect(screen.getByText('offline-chip')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Fest', level: 1 })).not.toHaveClass('sr-only');
     unmount();
-    h.user = null;
+    h.festival = null;
     render(<MapView />);
-    await screen.findByTestId('crew-map');
-    expect(screen.queryByText('freshness-chip')).not.toBeInTheDocument();
-    expect(screen.getByText('offline-chip')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Map', level: 1 })).not.toHaveClass('sr-only');
   });
 });
