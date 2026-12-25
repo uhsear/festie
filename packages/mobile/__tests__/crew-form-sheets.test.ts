@@ -195,7 +195,7 @@ beforeEach(() => {
   for (const key of Object.keys(h.state)) delete h.state[key];
   Object.assign(h.state, {
     crewMembers: [],
-    sectionStatus: { polls: 'loaded', packing: 'loaded', rides: 'loaded' },
+    sectionStatus: { polls: 'loaded', packing: 'loaded', rides: 'loaded', expenses: 'loaded' },
     expenses: [],
     unsentPayments: [],
     expenseBalances: [],
