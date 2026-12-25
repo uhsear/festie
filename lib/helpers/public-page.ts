@@ -198,7 +198,7 @@ export const clothCss = `.ds-cloth { position: relative; z-index: 0; display: gr
 .ds-flag { position: absolute; z-index: -1; inset: -22px calc(50% - 50vw) -18px -60px; overflow: clip; }
 .ds-flag::before { content: ""; position: absolute; inset: 0 auto 0 59px; width: 12px; border-radius: 2px; background: var(--cloth); transform: skewX(-7.4deg); }
 .ds-flag svg { position: absolute; left: 64px; top: 8px; width: 900px; height: calc(100% - 12px); fill: var(--cloth); transform: skewX(-7.4deg); transform-origin: 0 calc(50% - 2px); }
-.ds-flag::after { content: ""; position: absolute; inset: 38px 0 calc(18px + max(16px, 1.4em)) 76px; border-radius: 12px 0 0 12px; background: var(--cloth); }
+.ds-flag::after { content: ""; position: absolute; inset: 36px 0 calc(16px + max(16px, 1.4em)) 76px; border-radius: 12px 0 0 12px; background: var(--cloth); }
 @media (max-width: 17em) { .ds-cloth { margin-top: 28px; } }
 @media (min-width: 700px) { .ds-cloth { min-height: 96px; margin: 20px 0 28px; padding: 20px 0 24px 24px; } .ds-flag svg { width: 2400px; } }
 @media (prefers-color-scheme: light) { :root:not([data-theme="stage"]) .ds-flag { filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.4)); } }
@@ -232,7 +232,7 @@ h2 span { color: var(--ds-text-secondary); font-family: ${fontFamily.body}; font
 .fp-sets { list-style: none; margin: 0; padding: 0; }
 .fp-set { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--ds-border); }
 .fp-set:first-child { border-top: 0; }
-.fp-set-time { flex: none; width: 5.25rem; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.fp-set-time { flex: none; width: 5.25rem; font-weight: 600; line-height: 1.3; }
 .fp-set-time span { display: block; color: var(--ds-text-secondary); font-size: 0.875rem; font-weight: 400; line-height: 1.4; }
 .fp-set-time + div { flex: 1 1 6rem; min-width: 0; overflow-wrap: anywhere; }
 .fp-set-body { position: relative; padding-left: 16px; }
@@ -240,7 +240,7 @@ h2 span { color: var(--ds-text-secondary); font-family: ${fontFamily.body}; font
 .fp-set-artist, .fp-acts { font-family: ${FONT_DISPLAY}; font-size: 1.125rem; font-weight: 700; line-height: 1.3; word-spacing: ${wordSpacing.display}em; }
 .fp-set-line { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 2px; font-size: 0.875rem; line-height: 1.4; }
 .fp-set-stage { color: var(--ds-text-secondary); }
-@media (max-width: 17em) { .fp-set-time { width: 100%; white-space: normal; } .fp-set-time span { display: inline; } }
+@media (max-width: 17em) { .fp-set-time { width: 100%; } .fp-set-time span { display: inline; } }
 @media print {
   :root, :root[data-theme] { --ds-bg: #fff; --ds-card: #fff; --ds-text: #000; --ds-text-secondary: #222; --ds-text-muted: #333; --ds-accent: #000; --ds-accent-ink: #fff; --ds-border: #999; }
   .fp-set { break-inside: avoid; }

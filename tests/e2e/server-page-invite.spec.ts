@@ -55,11 +55,12 @@ for (const [name, crewName] of [['one word', 'M'.repeat(60)], ['many words', 'Th
         cloth: getComputedStyle(el).getPropertyValue('--cloth').trim(),
       };
     });
-    const { channels } = await sharp(await page.screenshot({ clip, fullPage: true })).removeAlpha().stats();
+    const { channels } = await sharp(await page.screenshot({ clip, fullPage: true })).stats();
     const colour = cloth.match(/[0-9a-f]{2}/gi)!.map((part) => parseInt(part, 16));
-    for (const [i, channel] of channels.entries()) {
-      expect(Math.abs(channel.min - colour[i]!)).toBeLessThanOrEqual(3);
-      expect(Math.abs(channel.max - colour[i]!)).toBeLessThanOrEqual(3);
+    expect(colour).toHaveLength(3);
+    for (const [i, value] of colour.entries()) {
+      expect(Math.abs(channels[i]!.min - value)).toBeLessThanOrEqual(3);
+      expect(Math.abs(channels[i]!.max - value)).toBeLessThanOrEqual(3);
     }
   });
 }

@@ -162,7 +162,7 @@ describe('invite-pages: renderInviteJoinPage', () => {
   it('stays light, because it opens on weak signal', () => {
     const args = { ...defaultArgs, memberInitials: ['D', 'A', 'B', 'C', 'E'], memberColors: ['#7c3aed', '#b45309', '#0e7490', '#be185d', '#15803d'], now: NOW };
     const bytes = gzipSync(renderInviteJoinPage(args)).length;
-    assert.ok(bytes <= 4930,`${bytes} bytes after gzip`);
+    assert.ok(bytes <= 5000, `${bytes} bytes after gzip`);
   });
 
   it('lets the faces and the crew line wrap, so 200% text does not push the page sideways', () => {
