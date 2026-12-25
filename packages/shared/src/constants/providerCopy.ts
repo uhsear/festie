@@ -9,7 +9,6 @@ export const PROVIDER_COPY = {
   loadFailedTitle: 'Social sign-\u2060in did not load',
   loadFailedLine: 'Check your connection.',
   tryAgain: 'Try again',
-  finishTitle: 'Finish creating your account',
   finishBody: 'Pick a username. It is permanent. Your crew sees your display name, which you can change later.',
   finishButton: 'Create account',
   signupExpired: 'Sign-up took too long. Start again.',

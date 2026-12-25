@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, ActivityIndicator } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '@festie/shared/stores';
 import { verifyEmailFailure } from '@festie/shared/services';
 import { AUTH_COPY } from '@festie/shared/constants';
-import BrandMark from '../components/BrandMark';
+import AuthDone from '../components/AuthDone';
 import Button from '../components/Button';
-import { makeStyles, typeStyle } from '../hooks/useTokens';
+import { useAuthStyles } from '../hooks/useAuthStyles';
 import { useAnnounce } from '../hooks/useAnnounce';
 
 /**
@@ -22,17 +22,8 @@ type Outcome =
   | { kind: 'dead'; message?: string }
   | { kind: 'error'; message: string };
 
-const useStyles = makeStyles((t) => ({
-  container: { flex: 1, backgroundColor: t.colors.bg.primary, justifyContent: 'center', paddingHorizontal: t.spacing[6] },
-  // The container paints the whole screen, so the readable width sits on this inner column.
-  column: { width: '100%', maxWidth: 480, alignSelf: 'center' as const },
-  icon: { alignSelf: 'center' as const, marginBottom: t.spacing[3] },
-  title: { ...typeStyle('title'), color: t.colors.text.primary, textAlign: 'center', marginBottom: t.spacing[2] },
-  body: { ...typeStyle('body'), color: t.colors.text.secondary, textAlign: 'center', marginBottom: t.spacing[6] },
-}));
-
 export default function VerifyEmailScreen() {
-  const styles = useStyles();
+  const styles = useAuthStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { token } = useLocalSearchParams<{ token?: string }>();
@@ -87,20 +78,15 @@ export default function VerifyEmailScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <View style={styles.column}>
-        <View style={styles.icon}>
-          <BrandMark />
-        </View>
-        <Text accessibilityRole="header" style={styles.title}>
-          {title}
-        </Text>
-        <Text style={styles.body}>{body}</Text>
-        {outcome.kind === 'busy' ? <ActivityIndicator /> : null}
-        {outcome.kind === 'error' ? <Button label={AUTH_COPY.tryAgain} onPress={retry} /> : null}
-        {action ? (
-          <Button label={action.label} onPress={action.onPress} variant={outcome.kind === 'error' ? 'ghost' : 'primary'} />
-        ) : null}
-      </View>
+      <ScrollView contentContainerStyle={[styles.inner, styles.innerDone]} showsVerticalScrollIndicator={false}>
+        <AuthDone picture={outcome.kind === 'done' ? 'done' : outcome.kind === 'dead' ? 'notFound' : undefined} title={title} line={body}>
+          {outcome.kind === 'busy' ? <ActivityIndicator /> : null}
+          {outcome.kind === 'error' ? <Button label={AUTH_COPY.tryAgain} onPress={retry} size="lg" /> : null}
+          {action ? (
+            <Button label={action.label} onPress={action.onPress} size="lg" variant={outcome.kind === 'error' ? 'secondary' : 'primary'} />
+          ) : null}
+        </AuthDone>
+      </ScrollView>
     </View>
   );
 }

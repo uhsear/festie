@@ -1,14 +1,14 @@
 import { useState, useRef, useCallback } from 'react';
 import {
   Text,
+  View,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   Keyboard,
-  type ScrollViewInstance,
   type TextInputInstance,
 } from 'react-native';
-import { Link, useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { mapErrorToUserMessage } from '@festie/shared/services';
@@ -22,89 +22,29 @@ import {
   type RegisterField,
 } from '@festie/shared/utils';
 import { AUTH_COPY } from '@festie/shared/constants';
-import AppPressable from '../../components/AppPressable';
 import AuthField from '../../components/AuthField';
+import AuthNotice from '../../components/AuthNotice';
+import AuthTabs from '../../components/AuthTabs';
 import DobTermsFields, { type DobTermsHandle } from '../../components/DobTermsFields';
 import Button from '../../components/Button';
 import BrandWordmark from '../../components/BrandWordmark';
+import DisplayWords from '../../components/DisplayWords';
 import GuestLegalFooter from '../../components/GuestLegalFooter';
 import InviteCard from '../../components/InviteCard';
 import ProviderButtons from '../../components/ProviderButtons';
 import PasswordStrengthMeter from '../../components/PasswordStrengthMeter';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useAuthStyles } from '../../hooks/useAuthStyles';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
+import { useWordsInView } from '../../hooks/useWordsInView';
 
 // Screen order; the first invalid field in this order takes focus.
 const FIELD_ORDER: RegisterField[] = ['username', 'email', 'password', 'dateOfBirth', 'tosAccepted'];
 
-const useStyles = makeStyles((t) => ({
-  container: {
-    flex: 1,
-    backgroundColor: t.colors.bg.primary,
-  },
-  inner: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: t.spacing[6],
-    width: '100%',
-    maxWidth: 528,
-    alignSelf: 'center',
-  },
-  subtitle: {
-    ...typeStyle('body'),
-    color: t.colors.text.secondary,
-    textAlign: 'center',
-    marginBottom: t.spacing[2],
-  },
-  screenLine: {
-    ...typeStyle('title'),
-    color: t.colors.text.primary,
-    textAlign: 'center',
-    marginBottom: t.spacing[8],
-  },
-  error: {
-    ...typeStyle('label'),
-    color: t.colors.text.danger,
-    textAlign: 'center',
-    marginBottom: t.spacing[4],
-  },
-  hint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
-    marginTop: -t.spacing[1],
-    marginBottom: t.spacing[3],
-  },
-  guestButton: {
-    alignItems: 'center' as const,
-    minHeight: 44,
-    justifyContent: 'center' as const,
-  },
-  // Create-account CTA layout only — fill/ink/disabled live in components/Button (F8).
-  button: {
-    marginTop: t.spacing[2],
-  },
-  linkButton: {
-    marginTop: t.spacing[2],
-    alignItems: 'center' as const,
-    minHeight: 44,
-    justifyContent: 'center' as const,
-  },
-  linkText: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
-  },
-  linkTextAccent: {
-    // Re-spread at 600 so the SemiBold cut loads (bare fontWeight fake-bolds
-    // on Android over the weighted base family).
-    ...typeStyle('label', 600),
-    color: t.colors.accent.aqua,
-  },
-}));
-
 export default function RegisterScreen() {
-  const styles = useStyles();
+  const styles = useAuthStyles();
   const t = useTokens();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -135,8 +75,8 @@ export default function RegisterScreen() {
   const usernameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
   const dobTermsRef = useRef<DobTermsHandle>(null);
+  const { scrollRef, wordsRef, show } = useWordsInView();
 
   // Clears one field's error as soon as the user edits it.
   const clearError = (field: RegisterField) => setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -217,26 +157,34 @@ export default function RegisterScreen() {
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView
         ref={scrollRef}
+        onLayout={show}
         contentContainerStyle={[
           styles.inner,
-          { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[2] },
+          { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[6] },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Only the name fades in (medium duration, no delay); BrandWordmark gates it on Reduce Motion. */}
-        <BrandWordmark reveal />
-        <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {AUTH_COPY.tagline}
-        </Text>
-        <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
-          {AUTH_COPY.createYourAccount}
+        <BrandWordmark />
+        <Text
+          style={styles.screenLine}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          accessibilityRole="header"
+          accessibilityLabel={AUTH_COPY.createYourAccount}
+        >
+          <DisplayWords text={AUTH_COPY.tagline} fontSize={styles.screenLine.fontSize} />
         </Text>
 
-        <InviteCard code={getPendingInvite()} />
+        <View style={styles.body}>
+          <InviteCard code={getPendingInvite()} />
+          <AuthTabs active="register" />
+        </View>
+        <ProviderButtons mode="signin" />
 
+        <View style={styles.gap} />
         <AuthField
           inputRef={usernameRef}
+          wordsRef={wordsRef}
           label={AUTH_COPY.usernameLabel}
           error={errors.username}
           maxLength={30}
@@ -263,6 +211,7 @@ export default function RegisterScreen() {
 
         <AuthField
           inputRef={emailRef}
+          wordsRef={wordsRef}
           label={AUTH_COPY.emailLabel}
           accessibilityLabel={AUTH_COPY.emailRequiredLabel}
           error={errors.email}
@@ -285,6 +234,7 @@ export default function RegisterScreen() {
 
         <AuthField
           inputRef={passwordRef}
+          wordsRef={wordsRef}
           label={AUTH_COPY.passwordLabel}
           reveal
           error={errors.password}
@@ -313,42 +263,25 @@ export default function RegisterScreen() {
           scrollRef={scrollRef}
         />
 
-        {error ? (
-          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            {error}
-          </Text>
-        ) : null}
+        <View style={styles.gap} />
+        {error ? <AuthNotice text={error} wordsRef={wordsRef} /> : null}
 
         <Button
           label={AUTH_COPY.createAccount}
           onPress={handleRegister}
           loading={isLoading}
           accessibilityState={{ disabled: isLoading, busy: isLoading }}
-          style={styles.button}
+          size="lg"
+          fullWidth
         />
-
-        <ProviderButtons mode="signin" />
-
-        <Link href="/(auth)/login" asChild>
-          <AppPressable
-            style={styles.linkButton}
-            accessibilityRole="link"
-            accessibilityLabel={`${AUTH_COPY.haveAccountPrompt} ${AUTH_COPY.signIn}`}
-          >
-            <Text style={styles.linkText}>
-              {AUTH_COPY.haveAccountPrompt} <Text style={styles.linkTextAccent}>{AUTH_COPY.signIn}</Text>
-            </Text>
-          </AppPressable>
-        </Link>
-
-        <AppPressable
-          style={styles.guestButton}
+        <Button
+          label={AUTH_COPY.browseAsGuest}
           onPress={() => router.replace('/(tabs)')}
-          accessibilityRole="button"
-          accessibilityLabel={AUTH_COPY.browseAsGuest}
-        >
-          <Text style={styles.linkTextAccent}>{AUTH_COPY.browseAsGuest}</Text>
-        </AppPressable>
+          variant="quiet"
+          size="lg"
+          fullWidth
+          style={styles.gap}
+        />
         <GuestLegalFooter />
       </ScrollView>
     </KeyboardAvoidingView>
