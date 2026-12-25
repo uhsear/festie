@@ -15,12 +15,18 @@ export function writeOutcomeOf(result: unknown): WriteOutcome {
     : 'sent';
 }
 
+// Names what the queue takes: account and organizer edits are never queued, so "changes" would promise too much.
+const SENDS_LATER = 'Picks and crew changes send when you reconnect.';
+
 /** Words for the offline status row, with the queued count in the sentence (not a bare number). */
 export function offlineBarText(pending: number): string {
   return pending > 0
     ? `Offline, ${pluralize(pending, 'change')} waiting. They send when you reconnect.`
-    : 'Offline, showing your saved schedule. Changes sync when you reconnect.';
+    : `Offline, showing your saved schedule. ${SENDS_LATER}`;
 }
+
+/** What a screen reader says for that row. Without the count, so each new change is not another announcement. */
+export const OFFLINE_SPOKEN_COPY = `No connection. ${SENDS_LATER}`;
 
 /** Words for the failed bar. While offline it keeps the offline state and the waiting count, so Retry is not misleading. */
 export function failedBarText(failed: number, offline: boolean, pending: number): string {

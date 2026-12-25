@@ -168,6 +168,12 @@ describe('connection banners (design sweep r4)', () => {
     expect(bar).toContain('retryingIds.has(item.clientId)');
     expect(bar).toContain('SYNC_RECOVERED_COPY');
   });
+  // The effect needs a device; the web's OfflineBanner.test.tsx runs the same line.
+  it('claims a sync only after a wait that had changes in the queue', () => {
+    expect(bar).toContain("!waiting ? '' : queued ? offlineQueue.SYNC_RECOVERED_COPY : offlineQueue.BACK_ONLINE_COPY;");
+    expect(bar).toContain('const queued = pendingSync > 0;');
+    expect(bar).not.toContain('Changes send when you reconnect');
+  });
   it('leaves the scrim to SheetShell, which hides it from the screen-reader order, so only one control is named Close', () => {
     expect(bar).toContain('<SheetShell');
     expect(bar).not.toContain('modalDismissArea');

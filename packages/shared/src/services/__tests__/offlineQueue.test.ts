@@ -1143,7 +1143,19 @@ describe('queue core helpers', () => {
     it('gives a next step for conflicts and lost access', () => {
       expect(failedSyncReason(new ApiClientError('Conflict', 409))).toBe('Someone changed this first. Dismiss it, or Try again to send it again.');
       expect(failedSyncReason(new ApiClientError('Forbidden', 403))).toBe('You no longer have access to this. Dismiss it.');
-      expect(failedSyncReason(new ApiClientError('Not found', 404))).toBe('You no longer have access to this. Dismiss it.');
+      expect(failedSyncReason(new ApiClientError('Not found', 404))).toBe('This was removed, or you no longer have access to it. Dismiss it.');
+    });
+
+    it('shows why the server refused, and no internal words', () => {
+      expect(failedSyncReason(new RealApiClientError('This ride is full.', 409, 'CONFLICT'))).toBe(
+        'This ride is full. Dismiss it, or Try again to send it again.',
+      );
+      expect(failedSyncReason(new RealApiClientError('Poll is closed', 409, 'CONFLICT'))).toBe(
+        'Poll is closed. Dismiss it, or Try again to send it again.',
+      );
+      expect(failedSyncReason(new RealApiClientError('Profile was modified since your last fetch', 409, 'VERSION_MISMATCH'))).toBe(
+        'Someone changed this first. Dismiss it, or Try again to send it again.',
+      );
     });
 
     it('ends other messages as a sentence and adds the next step', () => {

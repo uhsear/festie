@@ -50,13 +50,21 @@ export const EXPIRED_REASON = 'Expired before it could sync (offline more than 7
  * 409 or 403 reads the same on web and mobile (copy-voice: say what failed and what to do).
  */
 export function failedSyncReason(err: unknown): string {
-  const status = (err as { status?: number } | null)?.status;
-  if (status === 409) return `Someone changed this first. Dismiss it, or ${RETRY_LABEL} to send it again.`;
-  if (status === 403 || status === 404) return 'You no longer have access to this. Dismiss it.';
-  const message = mapErrorToUserMessage(err, 'Sync failed.').trim();
+  const { status, code } = (err ?? {}) as { status?: number; code?: string };
+  if (status === 403) return 'You no longer have access to this. Dismiss it.';
+  // The route answers 404 for a deleted row and for a crew the person has left.
+  if (status === 404) return 'This was removed, or you no longer have access to it. Dismiss it.';
+  // The server says what is in the way ("This ride is full."). With no code there is only the bare HTTP status text.
+  const unexplained = status === 409 && (!code || code === 'VERSION_MISMATCH');
+  const message = unexplained ? 'Someone changed this first.' : mapErrorToUserMessage(err, 'Sync failed.').trim();
   // Retry can fix network, 408, 429 and 5xx; any other 4xx will fail the same way again.
   const retryable = typeof status !== 'number' || status < 400 || status === 408 || status === 429 || status >= 500;
-  const next = retryable ? 'It stays here until you retry.' : 'Dismiss it and make the change again.';
+  const next =
+    status === 409
+      ? `Dismiss it, or ${RETRY_LABEL} to send it again.`
+      : retryable
+        ? 'It stays here until you retry.'
+        : 'Dismiss it and make the change again.';
   return `${/[.!?]$/.test(message) ? message : `${message}.`} ${next}`;
 }
 
@@ -925,7 +933,10 @@ export interface DrainResult {
   deferredUntil: number | null;
 }
 
+/** Said when the wait ends and changes had waited in the queue. */
 export const SYNC_RECOVERED_COPY = 'Back online. All changes synced.';
+/** Said when nothing had waited: an edit outside the queue (an organizer's) can still be unsaved, so claim no sync. */
+export const BACK_ONLINE_COPY = 'Back online.';
 
 /** The toast for a Sync now tap that left the queue unchanged. One wording for web and mobile. */
 export function syncNowCopy(result: DrainResult | null | undefined, now = Date.now()): string {

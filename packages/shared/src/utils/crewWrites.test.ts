@@ -285,7 +285,7 @@ describe('offline and failed bar copy', () => {
   it('puts the waiting count in the offline sentence', () => {
     expect(offlineBarText(3)).toBe('Offline, 3 changes waiting. They send when you reconnect.');
     expect(offlineBarText(1)).toBe('Offline, 1 change waiting. They send when you reconnect.');
-    expect(offlineBarText(0)).toBe('Offline, showing your saved schedule. Changes sync when you reconnect.');
+    expect(offlineBarText(0)).toBe('Offline, showing your saved schedule. Picks and crew changes send when you reconnect.');
   });
 
   it('keeps the offline state on the failed bar', () => {
