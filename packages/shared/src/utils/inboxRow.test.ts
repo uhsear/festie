@@ -16,6 +16,7 @@ const item = (over: Partial<InboxItem> = {}): InboxItem => ({
   ...over,
 });
 
+const crew = { id: 'c1', festivalId: 'f1' };
 const members = [
   { userId: 'u1', name: 'sam' },
   { userId: 'u2', name: 'sam smith' },
@@ -24,31 +25,45 @@ const members = [
 
 describe('inboxRowPerson', () => {
   it('finds the member the message starts with, by name or username', () => {
-    expect(inboxRowPerson(item(), members, 'c1')?.userId).toBe('u3');
-    expect(inboxRowPerson(item({ body: 'sam joined' }), members, 'c1')?.userId).toBe('u1');
+    expect(inboxRowPerson(item(), members, crew)?.userId).toBe('u3');
+    expect(inboxRowPerson(item({ body: 'sam joined' }), members, crew)?.userId).toBe('u1');
   });
 
   it('takes the longest name, so "sam smith" is not "sam"', () => {
-    expect(inboxRowPerson(item({ body: 'sam smith joined' }), members, 'c1')?.userId).toBe('u2');
+    expect(inboxRowPerson(item({ body: 'sam smith joined' }), members, crew)?.userId).toBe('u2');
   });
 
   it('never matches a part of a word', () => {
-    expect(inboxRowPerson(item({ body: 'samantha joined' }), members, 'c1')).toBeNull();
+    expect(inboxRowPerson(item({ body: 'samantha joined' }), members, crew)).toBeNull();
   });
 
   it('shows nobody when two members share the name', () => {
-    expect(inboxRowPerson(item({ body: 'sam joined' }), [...members, { userId: 'u4', name: 'sam' }], 'c1')).toBeNull();
+    expect(inboxRowPerson(item({ body: 'sam joined' }), [...members, { userId: 'u4', name: 'sam' }], crew)).toBeNull();
   });
 
   it('shows nobody for a row of another crew, or without a crew', () => {
-    expect(inboxRowPerson(item(), members, 'c2')).toBeNull();
+    expect(inboxRowPerson(item(), members, { ...crew, id: 'c2' })).toBeNull();
     expect(inboxRowPerson(item(), members, undefined)).toBeNull();
     expect(inboxRowPerson(item({ data: {} }), members, undefined)).toBeNull();
+    expect(inboxRowPerson(item({ data: {} }), members, { id: 'c1' })).toBeNull();
+  });
+
+  it('finds the member whose picks changed, by the festival of the crew: that news names no crew', () => {
+    const picks = item({ title: 'Crew update', body: 'jordan updated their picks.', data: { festivalId: 'f1' } });
+    expect(inboxRowPerson(picks, members, crew)?.userId).toBe('u3');
+    expect(inboxRowPerson(picks, members, { ...crew, festivalId: 'f2' })).toBeNull();
+    expect(inboxRowPerson({ ...picks, data: { festivalId: 'f1', crewId: 'c2' } }, members, crew)).toBeNull();
+  });
+
+  it('shows nobody for a new poll, also when a member is called "New"', () => {
+    const withNew = [...members, { userId: 'u5', name: 'New' }];
+    expect(inboxRowPerson(item({ body: 'New poll: Where do we eat?' }), withNew, crew)).toBeNull();
+    expect(inboxRowPerson(item({ body: 'New joined' }), withNew, crew)?.userId).toBe('u5');
   });
 
   it('gives an SOS and money their sign, not a face', () => {
-    expect(inboxRowPerson(item({ type: 'crew_sos' }), members, 'c1')).toBeNull();
-    expect(inboxRowPerson(item({ data: { crewId: 'c1', deepLink: 'https://festie.us/crew?tab=money' } }), members, 'c1')).toBeNull();
+    expect(inboxRowPerson(item({ type: 'crew_sos' }), members, crew)).toBeNull();
+    expect(inboxRowPerson(item({ data: { crewId: 'c1', deepLink: 'https://festie.us/crew?tab=money' } }), members, crew)).toBeNull();
   });
 });
 

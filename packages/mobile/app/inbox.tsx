@@ -38,7 +38,7 @@ const LEAD = 40;
 function InboxLead({ item, urgent, unread }: { item: InboxItem; urgent: boolean; unread: boolean }) {
   const t = useTokens();
   const styles = useStyles();
-  const person = useCrewStore((s) => inboxRowPerson(item, s.crewMembers, s.activeCrew?.id));
+  const person = useCrewStore((s) => inboxRowPerson(item, s.crewMembers, s.activeCrew));
   const sign = inboxRowSign(item, urgent);
   const ink =
     sign?.tone === 'danger' ? t.colors.text.danger : sign?.tone === 'warning' ? t.colors.status.warning : t.colors.text.primary;
@@ -269,15 +269,15 @@ const useStyles = makeStyles((t) => {
     rowTitle: { ...title, color: t.colors.text.primary },
     rowTitleRead: { ...typeStyle('body', 500) },
     // 14px like web text-sm: the message is the row's main content.
-    rowBody: { ...typeStyle('label', 400), color: t.colors.text.secondary },
+    rowBody: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary },
     // As high as the first line of the title, so the age stands beside it.
     rowEnd: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[1], minHeight: title.lineHeight },
     rowAge: { ...typeStyle('caption'), color: t.colors.text.secondary, fontVariant: ['tabular-nums'] },
     chevron: { alignSelf: 'center' },
     artistLine: { flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing[1], paddingBottom: t.spacing[3], paddingLeft: underText, paddingRight: t.spacing[4] },
-    artistPrefix: { ...typeStyle('label', 400), color: t.colors.text.secondary },
+    artistPrefix: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary },
     artistName: { flexShrink: 1 },
-    artistLink: { ...typeStyle('label', 600), color: t.colors.text.primary },
+    artistLink: { ...typeStyle('label', 600, { brandFace: true }), color: t.colors.text.primary },
     separator: { height: 1, marginHorizontal: t.spacing[4], backgroundColor: t.colors.border.default },
     message: {
       flexDirection: 'row',

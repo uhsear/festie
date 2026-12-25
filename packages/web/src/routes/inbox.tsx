@@ -44,7 +44,7 @@ const TONE_INK = { danger: 'text-text-danger', warning: 'text-status-warning' };
 
 /** The face of the member a row is about, or the sign of the thing, with the unread dot on it. */
 function InboxLead({ item, urgent, unread }: { item: InboxItem; urgent: boolean; unread: boolean }) {
-  const person = useCrewStore((s) => inboxRowPerson(item, s.crewMembers, s.activeCrew?.id));
+  const person = useCrewStore((s) => inboxRowPerson(item, s.crewMembers, s.activeCrew));
   const sign = inboxRowSign(item, urgent);
   const Icon = sign && sign.name !== 'flag' ? SIGN_ICON[sign.name] : null;
   return (
@@ -55,7 +55,7 @@ function InboxLead({ item, urgent, unread }: { item: InboxItem; urgent: boolean;
         <SignDisc>{Icon ? <Icon className={sign.tone && TONE_INK[sign.tone]} /> : <FestieIcon name="meet" />}</SignDisc>
       ) : (
         // News of a kind this version does not know: drawn unsure.
-        <span className="size-10 rounded-full border-2 border-dashed border-text-secondary" />
+        <span className="h-10 w-10 rounded-full border-2 border-dashed border-text-secondary" />
       )}
       {unread && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-accent-aqua ring-2 ring-bg-primary" />}
     </span>
@@ -96,7 +96,7 @@ function InboxRow({ item, ms, unread, urgent, onOpen }: { item: InboxItem; ms: n
     </>
   );
   return (
-    <li className="@container">
+    <li className="@container flex flex-col">
       {tappable ? (
         <button
           type="button"
@@ -104,8 +104,8 @@ function InboxRow({ item, ms, unread, urgent, onOpen }: { item: InboxItem; ms: n
           aria-label={label}
           className={cn(
             row,
-            '-mx-2 w-[calc(100%+1rem)] rounded px-2 text-left hover:bg-[var(--color-overlay-4)]',
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
+            '-mx-2 cursor-pointer rounded px-2 text-left hover:bg-bg-card-hover active:bg-[var(--color-overlay-4)]',
+            'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua',
           )}
         >
           {rowBody}
@@ -157,7 +157,7 @@ export default function InboxView() {
               <Skeleton variant="circle" className="shrink-0" />
               <div className="min-w-0 flex-1 space-y-2">
                 <Skeleton className="w-2/3" />
-                <Skeleton className="w-5/6" />
+                <Skeleton className="w-3/4" />
               </div>
             </div>
           ))}

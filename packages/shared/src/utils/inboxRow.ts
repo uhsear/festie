@@ -1,7 +1,7 @@
 import type { NOTIFICATION_TYPE_CHANNEL } from '../constants/notificationRouting';
 import type { InboxItem } from '../stores/inboxStore';
 import type { FestivalAnnouncement } from '../types/announcement';
-import type { CrewMember } from '../types/domain';
+import type { Crew, CrewMember } from '../types/domain';
 import { crewMemberName } from './polls';
 import { formatSpan } from './formatSpan';
 
@@ -58,16 +58,22 @@ export function inboxRowSign(item: InboxItem, urgent = false): InboxSign | null 
 
 const PERSON_NEWS = new Set(['crew_update', 'crew_meeting_point', 'crew_nudge', 'crew_poll', 'crew_ride']);
 
+// "New poll: Where?" names nobody, also when a member is called "New".
+const NEW_POLL = 'New poll: ';
+
 /**
  * The member a crew row is about: the one whose name its message starts with. The server sends no id, so the members
- * must be those of the same crew, and two members with one name give nobody.
+ * must be those of the same crew, and two members with one name give nobody. News of a member's picks names only the
+ * festival, because all their crews there get it: then the crew must be of that festival.
  */
 export function inboxRowPerson<M extends Pick<CrewMember, 'name' | 'username'>>(
   item: InboxItem,
   members: readonly M[],
-  crewId: string | null | undefined,
+  crew: Pick<Crew, 'id' | 'festivalId'> | null | undefined,
 ): M | null {
-  if (!crewId || item.data.crewId !== crewId || !PERSON_NEWS.has(item.type) || isMoney(item)) return null;
+  if (!crew || !PERSON_NEWS.has(item.type) || isMoney(item) || item.body.startsWith(NEW_POLL)) return null;
+  const { crewId, festivalId } = item.data;
+  if (crewId ? crewId !== crew.id : !festivalId || festivalId !== crew.festivalId) return null;
   const named = members
     .filter((m) => (m.name || m.username) && item.body.startsWith(`${crewMemberName(m)} `))
     .sort((a, b) => crewMemberName(b).length - crewMemberName(a).length);

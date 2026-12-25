@@ -139,14 +139,17 @@ describe('InboxView', () => {
 
   it('starts a crew row with the face of the member it is about, and other rows with a sign', () => {
     useCrewStore.setState({
-      activeCrew: { id: 'c1', name: 'Night Owls' } as Crew,
+      activeCrew: { id: 'c1', name: 'Night Owls', festivalId: 'f1' } as Crew,
       crewMembers: [{ userId: 'u1', name: 'jordan', avatarKey: 'k', avatarVersion: '2' }],
     });
     const crewRow = { ...items[1]!, type: 'crew_update', title: 'Night Owls', data: { crewId: 'c1', deepLink: 'https://festie.us/crew' } };
-    setState({ items: [{ ...crewRow, id: 'p', body: 'jordan joined' }, { ...crewRow, id: 'q', body: 'New poll: Where?' }] });
+    // The news about picks names the festival and no crew.
+    const picks = { ...crewRow, id: 'r', title: 'Crew update', body: 'jordan updated their picks.', data: { festivalId: 'f1' } };
+    setState({ items: [{ ...crewRow, id: 'p', body: 'jordan joined' }, { ...crewRow, id: 'q', body: 'New poll: Where?' }, picks] });
     const { container } = render(<InboxView />);
-    const [person, thing] = [...container.querySelectorAll('li > button')].map((row) => row.firstElementChild!);
+    const [person, thing, picker] = [...container.querySelectorAll('li > button')].map((row) => row.firstElementChild!);
     expect(person!.querySelector('img')?.getAttribute('src')).toBe('/uploads/avatars/k.webp?v=2');
+    expect(picker!.querySelector('img')?.getAttribute('src')).toBe('/uploads/avatars/k.webp?v=2');
     expect(thing!.querySelector('img')).toBeNull();
     expect(thing!.querySelector('svg')).toBeTruthy();
     useCrewStore.setState({ activeCrew: null, crewMembers: [] });
@@ -204,6 +207,12 @@ describe('InboxView', () => {
     setState({ items: [], loaded: false, loading: true });
     render(<InboxView />);
     expect(screen.getByRole('status', { name: 'Loading' })).toBeTruthy();
+  });
+
+  it('puts the unread dot on the sign of an unread row only', () => {
+    const { container } = render(<InboxView />);
+    const dots = [...container.querySelectorAll('li > button')].map((row) => row.firstElementChild!.querySelectorAll('.bg-accent-aqua').length);
+    expect(dots).toEqual([1, 0]);
   });
 
   it('weights an unread title heavier than a read one', () => {

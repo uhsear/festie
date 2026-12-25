@@ -28,6 +28,20 @@ describe('t47 mobile inbox wiring', () => {
     expect(src).toMatch(/<InboxLead item=\{item\} urgent=\{urgent\} unread=\{unread\} \/>\s*<View style=\{styles\.rowText\}>/);
   });
 
+  it('calls a row urgent by the announcements that still show', () => {
+    const src = read('app/inbox.tsx');
+    expect(src).toContain('const announcements = useAnnouncementStore((s) => s.items);');
+    expect(src).toContain('const urgent = isUrgentInboxItem(item, announcements);');
+    expect(src).toContain('const sign = inboxRowSign(item, urgent);');
+  });
+
+  it('puts the unread dot on the face or sign, by the marker from before this visit', () => {
+    const src = read('app/inbox.tsx');
+    expect(src).toContain('const unread = isInboxItemUnread(item, prevSeenAt.current);');
+    expect(src).toMatch(/\{unread \? <View style=\{styles\.dot\} \/> : null\}\s*<\/View>/);
+    expect(src).toMatch(/\bdot: \{[^}]*position: 'absolute',[^}]*backgroundColor: t\.colors\.accent\.aqua,/);
+  });
+
   it('the artist line carries the same "Artist:" prefix as web', () => {
     expect(read('app/inbox.tsx')).toContain('Artist:');
     expect(read('../web/src/routes/inbox.tsx')).toContain('Artist:');
