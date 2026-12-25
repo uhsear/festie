@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Music, Users, Calendar, Search } from 'lucide-react';
 import { fn } from 'storybook/test';
 import EmptyState from './EmptyState';
 
@@ -33,21 +32,11 @@ export const WithDescription: Story = {
   },
 };
 
-// -- With Icon --
-
-export const WithIcon: Story = {
-  args: {
-    icon: <Music className="w-12 h-12" />,
-    title: 'No picks yet',
-    description: 'Browse the lineup and pick the sets you want to see.',
-  },
-};
-
 // -- With CTA --
 
 export const WithCTA: Story = {
   args: {
-    icon: <Users className="w-12 h-12" />,
+    illustration: 'crew',
     title: 'No crew members',
     description: 'Invite friends to join your festival crew.',
     cta: {
@@ -57,13 +46,49 @@ export const WithCTA: Story = {
   },
 };
 
-// -- Without CTA --
+// -- A search or a filter found nothing --
 
-export const WithoutCTA: Story = {
+export const Filtered: Story = {
   args: {
-    icon: <Search className="w-12 h-12" />,
-    title: 'No results',
-    description: 'Try a different search term or filter.',
+    filtered: true,
+    title: 'No sets match',
+    description: 'Try another word, or clear the filters.',
+    cta: { label: 'Clear filters', onClick: fn() },
+  },
+};
+
+// -- A failed load --
+
+export const FailedLoad: Story = {
+  args: {
+    illustration: 'loadError',
+    title: "Couldn't load festivals",
+    description: 'Check your connection and try again.',
+    cta: { label: 'Try again', onClick: fn() },
+  },
+};
+
+// -- A part of a page --
+
+export const Compact: Story = {
+  args: {
+    compact: true,
+    title: 'No polls yet',
+    description: 'Ask your crew something.',
+    cta: { label: 'New poll', onClick: fn() },
+  },
+};
+
+// -- A page of its own --
+
+export const Page: Story = {
+  args: {
+    page: true,
+    illustration: 'notFound',
+    title: "This link doesn't work",
+    description: 'The person may have stopped sharing it.',
+    cta: { label: 'Open Festie', onClick: fn() },
+    help: 'Ask them to send you a new link.',
   },
 };
 
@@ -71,7 +96,7 @@ export const WithoutCTA: Story = {
 
 export const CalendarEmpty: Story = {
   args: {
-    icon: <Calendar className="w-12 h-12" />,
+    illustration: 'lineup',
     title: 'No events today',
     description: 'Check back later or browse upcoming days.',
     cta: {
