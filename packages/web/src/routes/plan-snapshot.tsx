@@ -18,6 +18,7 @@ import {
 } from '@festie/shared/utils';
 import { useToast } from '../lib/toastContext';
 import { ArtistNameButton } from '../components/features/ArtistName';
+import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
 import Skeleton from '../components/ui/Skeleton';
 
@@ -204,15 +205,9 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
         <p className="text-[length:var(--font-size-14)] text-text-primary">
           You haven&apos;t joined {snapshot.festivalName} yet. Join it to add these picks.
         </p>
-        <button
-          type="button"
-          aria-disabled={joining}
-          aria-busy={joining}
-          className={`${PRIMARY} aria-disabled:opacity-50`}
-          onClick={join}
-        >
-          {joining ? SET_SHEET_COPY.join.busy : SET_SHEET_COPY.join.cta}
-        </button>
+        <Button type="button" isLoading={joining} loadingLabel={SET_SHEET_COPY.join.busy} onClick={join}>
+          {SET_SHEET_COPY.join.cta}
+        </Button>
       </>
     );
   } else if (added > 0) {
