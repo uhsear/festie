@@ -17,7 +17,7 @@ export default function AuthDone({ picture, title, line, children }: Props) {
   const styles = useStyles();
   return (
     <View>
-      <EmptyState illustration={picture} title={title} message={line} align="top" />
+      <EmptyState page illustration={picture} title={title} message={line} align="top" />
       <View style={styles.buttons}>{children}</View>
     </View>
   );

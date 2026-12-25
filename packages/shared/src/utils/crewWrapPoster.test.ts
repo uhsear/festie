@@ -9,9 +9,7 @@ import {
   lovedTogetherLabel,
   othersWithoutTopSetsLabel,
   overlapText,
-  posterTextSize,
 } from './crewWrapPoster';
-import { POSTER } from '../tokens/poster';
 import type { CrewWrapData } from '../types/crewWrap';
 
 const seen = (n: number) =>
@@ -35,26 +33,28 @@ const wrap = (over: Partial<CrewWrapData> = {}): CrewWrapData => ({
 describe('crewPosterContent', () => {
   it('shows money in the wrap currency when on', () => {
     const c = crewPosterContent(wrap(), { showMoney: true });
-    expect(c.spotlight).toEqual({ label: 'Biggest spender', value: 'Sam', sub: 'paid €99.50' });
-    expect(c.stats).toEqual([{ label: 'Split', value: '€123.45' }]);
-    expect(c.seenTogether).toHaveLength(3);
+    expect(c.spender).toBe('Sam');
+    expect(c.split).toBe('€123.45 split');
+    expect(c.rows).toHaveLength(3);
     expect(c.dominant).toEqual({ value: '8', label: 'sets loved together' });
-    expect(crewPosterContent(wrap({ biggestSpender: null }), { showMoney: true }).spotlight).toBeNull();
+    expect(crewPosterContent(wrap({ biggestSpender: null }), { showMoney: true }).spender).toBe('');
   });
 
-  it('shows no amount anywhere when money is off, and does not list the favorite twice', () => {
+  it('shows no amount and no spender anywhere when money is off', () => {
     const c = crewPosterContent(wrap(), { showMoney: false });
-    const strings = JSON.stringify([c.spotlight, c.stats, c.seenTogether.map((s) => s.artist)]);
-    expect(strings).not.toMatch(/[$€£]|\d\.\d/);
-    expect(c.spotlight).toEqual({ label: 'Crew top set', value: 'Artist 0', sub: '3 of 4' });
-    expect(c.stats.map((s) => s.label)).toEqual([]);
-    expect(c.seenTogether.map((s) => s.setId)).toEqual(['s1', 's2', 's3']);
+    expect(JSON.stringify(Object.values(c))).not.toMatch(/[$€£]|\d\.\d|Sam|split|paid/i);
+    expect([c.split, c.spender]).toEqual(['', '']);
+    expect(c.rows).toEqual([
+      { name: 'Artist 0', end: '3 of 4' },
+      { name: 'Unknown artist', end: '3 of 4' },
+      { name: 'Artist 2', end: '3 of 4' },
+    ]);
   });
 
   it('handles an unnamed favorite and no seen-together sets', () => {
     const unnamed = wrap({ setsSeenTogether: [{ setId: 'x', artist: null, count: 2 }] });
-    expect(crewPosterContent(unnamed, { showMoney: false }).spotlight?.value).toBe('A set you all loved');
-    expect(crewPosterContent(wrap({ setsSeenTogether: [] }), { showMoney: false }).spotlight).toBeNull();
+    expect(crewPosterContent(unnamed, { showMoney: false }).rows[0]?.name).toBe('Unknown artist');
+    expect(crewPosterContent(wrap({ setsSeenTogether: [] }), { showMoney: false }).rows).toEqual([]);
   });
 
   it('words the top-rated count once, in US spelling', () => {
@@ -67,8 +67,8 @@ describe('crewPosterContent', () => {
 
   it('names a set with no artist instead of printing its id', () => {
     const c = crewPosterContent(wrap(), { showMoney: true });
-    expect(c.seenTogether.map((r) => r.artist)).toEqual(['Artist 0', 'Unknown artist', 'Artist 2']);
-    expect(JSON.stringify(c.seenTogether)).not.toContain('"artist":null');
+    expect(c.rows.map((r) => r.name)).toEqual(['Artist 0', 'Unknown artist', 'Artist 2']);
+    expect(JSON.stringify(c)).not.toMatch(/null|"s1"/);
   });
 
   it('words the shared counts and the caption, singular and plural', () => {
@@ -82,28 +82,6 @@ describe('crewPosterContent', () => {
     expect(othersWithoutTopSetsLabel(0)).toBeNull();
     expect(othersWithoutTopSetsLabel(1)).toBe('1 other has no set rated Good or Fire');
     expect(othersWithoutTopSetsLabel(9)).toBe('9 others have no set rated Good or Fire');
-  });
-});
-
-describe('Wrap poster fit', () => {
-  it('ends the fullest crew poster above the footer, with money off and on', () => {
-    const { layout, font, line, detailLine, height } = POSTER;
-    const row = Math.max(layout.crewRowMin, 2 * layout.crewRowPad + 2 * font.longCrewName * line);
-    const pair = layout.sectionGap + detailLine + font.pair * line;
-    const money = layout.sectionGap + font.stat * line + detailLine;
-    const rows = (showMoney: boolean) => crewPosterContent(wrap(), { showMoney }).seenTogether.length * row;
-    const start = layout.bodyTop + detailLine;
-    const footerTop = height - layout.footerBottom - layout.footerHeight;
-    expect(start + detailLine + row + rows(false) + pair).toBeLessThan(footerTop);
-    expect(start + rows(true) + pair + money).toBeLessThan(footerTop);
-  });
-
-  it('draws a short name large and a long one small', () => {
-    const { layout, font } = POSTER;
-    const size = (name: string) => posterTextSize(name, layout.nameWidth, font.name, font.longName);
-    expect(size('Kaskade')).toBe(font.name);
-    expect(size('Skull Machine (Black Tiger Sex Machine x Kai Wachi)')).toBe(font.longName);
-    expect(size('SKULL MACHINE X KAI WACHI')).toBe(font.longName);
   });
 });
 

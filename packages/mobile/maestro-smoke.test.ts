@@ -2,6 +2,7 @@
 // the controls that catch a broken session, and iOS must check what Android checks.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { AUTH_COPY } from '@festie/shared/constants';
 
 const read = (name: string): string => readFileSync(join(__dirname, '.maestro', name), 'utf8');
 const flows = [
@@ -75,5 +76,24 @@ describe('shared smoke routes', () => {
     expect(plan).toContain('visible: "Meet up"');
     expect(plan).not.toMatch(/No crew yet|Joining when/);
     expect(section(routes, 'crew-compare')).not.toMatch(/No crew yet|Joining when/);
+  });
+});
+
+describe('waits for a drawn title', () => {
+  it.each(['android-smoke.yaml', 'android-smoke-guest.yaml'])('%s finds the reset screen with the word gap of Android', (flow) => {
+    const wait = new RegExp(`^(?:${section(read(flow), 'forgot-password').match(/visible: "(.+)"/)?.[1]})$`);
+    expect(wait.test(AUTH_COPY.resetTitle.replace(/ /g, '\u2005'))).toBe(true);
+  });
+});
+
+describe('guards on a state title', () => {
+  // DisplayWords draws U+2005 between the words on Android. A guard with a plain space never matches there and always passes.
+  it.each([
+    ['android-smoke.yaml', 'Admins only'],
+    ['store-android/map.yaml', "This festival isn't mapped yet."],
+    ['store-android/wrap.yaml', "Couldn't load your Festival Wrap"],
+  ])('%s fails on "%s" on both platforms', (flow, title) => {
+    const guards = [...read(flow).matchAll(/^- assertNotVisible: "(.+)"$/gm)].map(([, text]) => new RegExp(`^(?:${text})$`));
+    for (const drawn of [title, title.replace(/ /g, '\u2005')]) expect(guards.some((guard) => guard.test(drawn))).toBe(true);
   });
 });

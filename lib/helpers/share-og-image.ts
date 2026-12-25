@@ -17,7 +17,8 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { escapeHtml } from './sanitize.js';
 import { clothPath } from '../../packages/shared/src/brand/cloth';
-import { FESTIE_MARK_PATH, festieNameArt } from '../../packages/shared/src/brand/festieMark';
+import { festieNameArt } from '../../packages/shared/src/brand/festieMark';
+import { festieIconParts } from '../../packages/shared/src/brand/icons';
 import { parseHex, toHex } from '../../packages/shared/src/utils/contrast';
 import { colors } from '../../packages/shared/src/tokens/colors';
 import { posterBand } from '../../packages/shared/src/utils/festivalTint';
@@ -152,7 +153,8 @@ async function fitText(value: string, box: TextBox): Promise<FittedText> {
   const { weight, width, max, min, steps = [min], wrapWidth = width, maxLines = () => 1 } = box;
   // Control characters and lone surrogates are not valid XML, and one of them would fail the whole picture.
   const chars = [...String(value ?? '').replace(/[\p{Cc}\p{Cs}\uFFFE\uFFFF]/gu, ' ')];
-  const clean = chars.slice(0, MAX_CHARS).join('').replace(/\s+/g, ' ').trim();
+  // A no-break space stays, so a caller can keep a date on one line.
+  const clean = chars.slice(0, MAX_CHARS).join('').replace(/[^\S\u00a0]+/g, ' ').trim();
   const em = await emWidth(clean, weight);
   if (em * min <= width) return { size: Math.min(max, Math.floor(width / em)), weight, lines: [clean] };
   const words = clean.split(' ');
@@ -181,8 +183,8 @@ const textLines = (text: FittedText, x: number, y: number, fill: string) =>
     .join('');
 
 /** The one-line Festie name from the shared path data, with capitals 42 px tall. */
-const brandName = (x: number, y: number, palette: Parameters<typeof festieNameArt>[0] = colors) =>
-  `<g transform="translate(${x} ${y}) scale(0.42)">${festieNameArt(palette).parts.map((p) => `<path fill="${p.fill}" d="${p.d}"/>`).join('')}</g>`;
+const brandName = (x: number, y: number) =>
+  `<g transform="translate(${x} ${y}) scale(0.42)">${festieNameArt(colors).parts.map((p) => `<path fill="${p.fill}" d="${p.d}"/>`).join('')}</g>`;
 
 const svgDocument = (ground: string, body: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH}" height="${OG_HEIGHT}" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}"><rect width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="${ground}"/>${body}</svg>`;
@@ -197,17 +199,19 @@ const flag = (fill: string, t: number) =>
   `<path fill="${fill}" d="${clothPath({ x: 102, y: -20, pole: 62, foot: 700, drop: 62, w: 1180, t, a: 50 })}"/>`;
 
 /** The quiet line at the foot of a flag card, beside the Festie name. A long festival name takes two lines. */
-const fitNote = (value: string) => fitText(value, { weight: 500, width: 730, max: 44, min: 40, maxLines: () => 2 });
+const fitNote = (value: string) => fitText(value, { weight: 500, width: 730, max: 48, min: 40, maxLines: () => 2 });
 
 const flagDocument = (body: string, note: FittedText) =>
   svgDocument(colors.bg.primary, `${body}${textLines(note, TEXT_X, 570, colors.text.secondary)}${brandName(934, 524)}`);
 
-/** A title in ink on a large cloth of `fill`, with a large fact and a note below it. */
-async function titleCard(fill: string, title: string, fact: string, factFill: string, note: string): Promise<string> {
+const TITLE_STEPS = [116, 108, 100, 92, 84, 76, 70];
+
+/** A title in ink on a large cloth of `fill`, with a fact and a note of nearly one size below it. */
+async function titleCard(fill: string, title: string, fact: string, factFill: string, note: string, steps = TITLE_STEPS): Promise<string> {
   const name = await fitText(title, {
-    weight: 700, width: TEXT_WIDTH, max: 132, min: 100, steps: [116, 108, 100, 92, 84, 76, 70], maxLines: () => 2,
+    weight: 700, width: TEXT_WIDTH, max: 132, min: 100, steps, maxLines: (size) => (size < 70 ? 3 : 2),
   });
-  const factText = await fitText(fact, { weight: 700, width: TEXT_WIDTH, max: 64, min: 48 });
+  const factText = await fitText(fact, { weight: 700, width: TEXT_WIDTH, max: 54, min: 40 });
   const noteText = await fitNote(note);
   // The lines sit around the middle of the cloth, y 206, where 0.35 em centres the capitals.
   const titleY = 206 + ((name.lines.length - 1) * lineStep(name)) / 2 + name.size * 0.35;
@@ -217,6 +221,10 @@ async function titleCard(fill: string, title: string, fact: string, factFill: st
     noteText,
   );
 }
+
+/** The sign of a priority, 46 px, solid in its own colour. */
+const prioritySign = (key: 'must' | 'want', x: number, y: number) =>
+  `<g data-sign="${key}" transform="translate(${x} ${y}) scale(${46 / 24})" fill="${colors.priority[key]}">${festieIconParts(key, true).map((p) => `<path d="${p.d}"/>`).join('')}</g>`;
 
 interface ShareOgInput {
   username: string;
@@ -237,9 +245,8 @@ export async function buildShareOgSvg(input: ShareOgInput): Promise<string> {
   for (const [i, artist] of shown.entries()) {
     const y = 322 + i * 76;
     // pickOgArtists lists Must See first, so the first `must` rows are the Must picks.
-    const dot = i < input.must ? colors.priority.must : colors.priority.want;
-    const row = await fitText(artist, { weight: 700, width: 920, max: 60, min: 52 });
-    body += `<circle cx="${TEXT_X + 14}" cy="${y - 20}" r="14" fill="${dot}"/>${textLines(row, TEXT_X + 48, y, colors.text.primary)}`;
+    const row = await fitText(artist, { weight: 700, width: 904, max: 60, min: 52 });
+    body += prioritySign(i < input.must ? 'must' : 'want', TEXT_X, y - 43) + textLines(row, TEXT_X + 64, y, colors.text.primary);
   }
   if (input.total === 0) {
     const empty = await fitText('No picks yet', { weight: 700, width: TEXT_WIDTH, max: 60, min: 52 });
@@ -253,32 +260,19 @@ export async function buildShareOgSvg(input: ShareOgInput): Promise<string> {
 interface FestivalOgInput {
   festivalName: string;
   dateRange: string | null;
-  setCount: number;
-  stageCount: number;
-  /** Announced acts with no sets yet. With zero sets the image counts these instead of "0 sets". */
-  announcedCount?: number;
+  /** The place, or null when the festival has none: the card then ends after the dates. */
+  location: string | null;
   /** The festival is archived or past its last day. */
   ended?: boolean;
 }
 
 /**
  * Preview SVG for the public festival page (/f/<slug>/og.png): the festival name on a flag in the festival's own
- * colour, then the dates and a count line. The flag is the one shape in the festival hue.
+ * colour, then the dates and the place. The flag is the one shape in the festival hue.
  */
-export async function buildFestivalOgSvg(input: FestivalOgInput): Promise<string> {
-  const stages = plural(input.stageCount, 'stage');
-  const stagesPart = input.stageCount > 0 ? ` · ${stages}` : '';
-  const announced = input.setCount === 0 ? (input.announcedCount ?? 0) : 0;
-  const counts =
-    announced > 0
-      ? `${plural(announced, 'act')} announced${stagesPart}`
-      : input.setCount === 0
-        ? `${input.ended ? 'No lineup recorded' : 'Lineup to come'}${stagesPart}`
-        : `${plural(input.setCount, 'set')}${stagesPart}`;
-  const summary = input.ended ? `Ended · ${counts}` : counts;
-  // An ended festival's dates read in the secondary colour.
-  const dateFill = input.ended ? colors.text.secondary : colors.text.primary;
-  return titleCard(posterBand(input.festivalName).colour, input.festivalName, input.dateRange ?? '', dateFill, summary);
+export async function buildFestivalOgSvg({ festivalName, dateRange, location, ended }: FestivalOgInput): Promise<string> {
+  const when = [ended && 'Ended', dateRange].filter(Boolean).join(', ');
+  return titleCard(posterBand(festivalName).colour, festivalName, when, ended ? colors.text.secondary : colors.text.primary, location ?? '');
 }
 
 interface SetOgInput {
@@ -305,29 +299,14 @@ interface InviteOgInput {
 }
 
 /**
- * Preview SVG for a crew invite (/join/<code>/og.png): the crew name and "saved you a spot" on aqua, beside one
- * large flag that runs off the right edge. It shows only what the invite page shows.
+ * Preview SVG for a crew invite (/join/<code>/og.png): the crew name on the flag of its festival, or on aqua without
+ * one, then "saved you a spot" and the festival. It shows only what the invite page shows, and every crew name of up
+ * to 60 characters in full.
  */
 export async function buildInviteOgSvg({ crewName, festivalName, dateRange }: InviteOgInput): Promise<string> {
-  const ink = colors.bg.primary;
-  const x = 64;
-  const festival = await fitText(festivalName ?? '', { weight: 700, width: 560, max: 46, min: 46, steps: [46, 42], maxLines: () => 2 });
-  // Keeps "saved you a spot" clear of the festival name, which may take two lines.
-  const crewHeight = festival.lines.length > 1 ? 217 : 290;
-  const crew = await fitText(crewName, {
-    weight: 700, width: 660, max: 132, min: 104, wrapWidth: 630, steps: [104, 96, 88, 80, 72, 64, 56, 50],
-    maxLines: (size) => Math.min(size > 58 ? 3 : 4, Math.floor(crewHeight / (size * LINE_HEIGHT))),
-  });
-  const crewY = 128 + crew.size * 0.78 + (crew.lines.length - 1) * lineStep(crew);
-  const line = (value: string, size: number): FittedText => ({ size, weight: 500, lines: [value] });
-  return svgDocument(colors.accent.aqua, [
-    `<path fill="${ink}" transform="translate(600 -10) scale(1.62)" d="${FESTIE_MARK_PATH}"/>`,
-    brandName(52, 30, { text: { primary: ink }, brand: { nameFlag: ink } }),
-    textLines(crew, x, crewY, ink),
-    textLines(line('saved you a spot', 50), x, crewY + 78, ink),
-    textLines(festival, x, dateRange ? 526 : 582, ink),
-    textLines(line(dateRange ?? '', 46), x, 582, ink),
-  ].join(''));
+  const fill = festivalName ? posterBand(festivalName).colour : colors.accent.aqua;
+  const where = [festivalName, dateRange?.replaceAll(' ', '\u00a0')].filter(Boolean).join(', ');
+  return titleCard(fill, crewName, 'saved you a spot', colors.text.primary, where, [...TITLE_STEPS, 64, 58, 52]);
 }
 
 const OG_RANK: Record<string, number> = { must: 0, 'want-to-see': 1 };

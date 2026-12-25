@@ -20,7 +20,7 @@ export default function AuthDone({ picture, title, line, children }: AuthDonePro
   return (
     <div className="relative z-[1] flex w-full max-w-[420px] flex-1 flex-col items-center justify-center py-6">
       <div ref={words} tabIndex={-1} role="group" aria-label={`${title}. ${line}`} data-focus-sink className="w-full">
-        <EmptyState headingLevel={1} illustration={picture} title={title} description={line} className="min-h-0 px-0 py-0 sm:py-0" />
+        <EmptyState page headingLevel={1} illustration={picture} title={title} description={line} className="min-h-0 px-0 py-0 sm:py-0" />
       </div>
       <div className="mt-5 flex w-full flex-col items-center justify-center gap-2 lg:flex-row lg:flex-wrap">{children}</div>
     </div>
