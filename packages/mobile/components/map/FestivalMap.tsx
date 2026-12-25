@@ -33,6 +33,7 @@ import { SOS_CLEARANCE, SOS_CONTROL_SIZE, useScreenReaderEnabled } from '../SosC
 import MapDock from './MapDock';
 import MapHeader from './MapHeader';
 import { LocateButton, MapNote, MapState } from './MapOverlay';
+import { Sign } from './MapParts';
 
 interface FestivalMapProps {
   festival: Festival & { stages: Stage[] };
@@ -199,13 +200,13 @@ export default function FestivalMap(props: FestivalMapProps) {
       {ready && locateShows ? (
         <View style={[s.locate, { bottom: layout.locateLow }]}>
           {marks.self ? (
-            <LocateButton located busy={false} onPress={() => { showSelf.now(); ask(); }} />
+            <LocateButton onPress={() => { showSelf.now(); ask(); }} />
           ) : (
             <Button
               testID="map-locate"
               variant="quiet"
               floating
-              icon="locate-outline"
+              icon={(size, color) => <Sign name="locate" size={size} color={color} />}
               label={MAP_NOTE.whereAmI}
               loading={showSelf.waiting && location.geoState === 'locating'}
               onPress={() => { showSelf.soon(); ask(); }}

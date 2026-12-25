@@ -96,7 +96,8 @@ vi.mock('../EmptyState', () => ({ default: 'EmptyState' }));
 vi.mock('../SosControl', () => ({ SOS_CLEARANCE: 72, SOS_CONTROL_SIZE: 64, useScreenReaderEnabled: () => h.screenReader }));
 vi.mock('./MapDock', () => ({ default: 'MapDock' }));
 vi.mock('./MapHeader', () => ({ default: 'MapHeader' }));
-vi.mock('./MapOverlay', () => ({ LocateButton: 'LocateButton', MapNote: 'MapNote', MapState: 'MapState' }));
+vi.mock('./MapParts', () => ({ Sign: 'Sign' }));
+vi.mock('./MapOverlay',() => ({ LocateButton: 'LocateButton', MapNote: 'MapNote', MapState: 'MapState' }));
 
 type Props = Parameters<typeof FestivalMap>[0];
 type Element = ReactElement<Record<string, unknown> & { children?: ReactNode }>;

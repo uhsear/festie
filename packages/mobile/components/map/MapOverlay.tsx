@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { MAP_COPY } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import Button from '../Button';
+import FestieIcon from '../FestieIcon';
 import IconButton from '../IconButton';
+import { Sign } from './MapParts';
 
 interface MapStateProps {
   phase: 'loading' | 'ready' | 'failed';
@@ -40,7 +41,7 @@ export function MapState({ phase, onRetry, top = 0, bottom = 0 }: MapStateProps)
   }
   return (
     <View style={[s.over, free]} accessibilityRole="alert">
-      <Ionicons name="warning-outline" size={t.iconSize.lg} color={t.colors.accent.amber} />
+      <FestieIcon name="map" size={t.iconSize.lg} color={t.colors.accent.amber} />
       <Text style={s.words}>{MAP_COPY.loadError}</Text>
       <Button label={RETRY_LABEL} variant="secondary" onPress={onRetry} />
     </View>
@@ -48,22 +49,15 @@ export function MapState({ phase, onRetry, top = 0, bottom = 0 }: MapStateProps)
 }
 
 /** Your own dot, from the round button over the map. */
-export function LocateButton({ located, busy, onPress }: { located: boolean; busy: boolean; onPress: () => void }) {
+export function LocateButton({ onPress }: { onPress: () => void }) {
   const t = useTokens();
   return (
     <IconButton
       floating
       testID="map-locate"
       label={MAP_COPY.showMyLocation}
-      accessibilityState={{ busy }}
       onPress={onPress}
-      sign={(size, color) =>
-        busy ? (
-          <ActivityIndicator size="small" color={t.colors.accent.aqua} />
-        ) : (
-          <Ionicons name={located ? 'locate' : 'locate-outline'} size={size} color={located ? t.colors.accent.aqua : color} />
-        )
-      }
+      sign={(size) => <Sign name="locate" size={size} color={t.colors.accent.aqua} />}
     />
   );
 }
