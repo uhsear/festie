@@ -502,10 +502,28 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
     }
   };
 
-  // Without the plan nobody knows what is owed, so nothing says "All settled up". The list can come without it.
-  // A plan has a balance for every member, also a zero, so a saved one from an earlier start counts.
+  const reload = () => void loadExpenses(crewId).catch(() => {});
+
+  // The crew currency comes with the plan, and the list can come without it. The store says USD until then, so no
+  // amount and no form shows, as on the web. A plan has a balance for every member, also a zero, so a saved one counts.
   const known = status === 'loaded' || balances.length > 0;
-  const leadAdds = known && lead.main === 'add-expense';
+  if (!known) {
+    // With no rows either, the whole load failed.
+    const currencyFailed = status === 'error' && expenses.length > 0;
+    return (
+      <View style={styles.container}>
+        {heading}
+        <CrewSectionPlaceholder
+          status={status}
+          noun={currencyFailed ? 'the crew currency' : 'expenses'}
+          message={currencyFailed ? 'Amounts stay hidden until we know which currency this crew uses.' : undefined}
+          onRetry={reload}
+        />
+      </View>
+    );
+  }
+
+  const leadAdds = lead.main === 'add-expense';
 
   // The button to add stands here unless it leads the page.
   const head = leadAdds ? (
@@ -641,42 +659,33 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
     <Text style={styles.quiet}>Everyone's balance is zero.</Text>
   );
 
-  const reload = () => void loadExpenses(crewId).catch(() => {});
-  // The words of the web for a plan that did not load. With no rows either, the list shows its own error.
-  const planFailed = !known && status === 'error' && expenses.length > 0;
-  const confirms = !readOnly && toConfirm.length > 0;
-
-  // Null when all of it is empty, so a wide screen keeps no empty column.
-  const summary = known || planFailed || confirms ? (
+  const summary = (
     <>
-      {planFailed ? <CrewSectionPlaceholder status={status} noun="the crew currency" onRetry={reload} /> : null}
-      {known ? (
-        <MoneyLead
-          lead={lead}
-          members={members}
-          currentUserId={currentUserId}
-          currency={currency}
-          settling={settling}
-          noLink={lead.settlements[0] && noPayLinkLine(lead.settlements[0], currency)}
-          lockedNote={readOnly ? crewFormCopy.readOnly : undefined}
-          onPay={handleConfirmPaid}
-          onOpenLink={(link) => void openPayLink(link)}
-          add={
-            <Button
-              icon="add"
-              label="Add expense"
-              size="lg"
-              fullWidth
-              onPress={openCreate}
-              // While the form is open, its own button has this name.
-              accessibilityLabel={showForm ? undefined : 'Add expense'}
-            />
-          }
-        />
-      ) : null}
+      <MoneyLead
+        lead={lead}
+        members={members}
+        currentUserId={currentUserId}
+        currency={currency}
+        settling={settling}
+        noLink={lead.settlements[0] && noPayLinkLine(lead.settlements[0], currency)}
+        lockedNote={readOnly ? crewFormCopy.readOnly : undefined}
+        onPay={handleConfirmPaid}
+        onOpenLink={(link) => void openPayLink(link)}
+        add={
+          <Button
+            icon="add"
+            label="Add expense"
+            size="lg"
+            fullWidth
+            onPress={openCreate}
+            // While the form is open, its own button has this name.
+            accessibilityLabel={showForm ? undefined : 'Add expense'}
+          />
+        }
+      />
 
-      {/* Payments that somebody says they sent you: you answer whether the money came. This needs only the list. */}
-      {confirms ? (
+      {/* Payments that somebody says they sent you: you answer whether the money came. */}
+      {!readOnly && toConfirm.length > 0 ? (
         <View>
           <SectionLabel>To confirm</SectionLabel>
           {toConfirm.map((p, i) => {
@@ -716,7 +725,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
         </View>
       ) : null}
     </>
-  ) : null;
+  );
 
   const list = (
     <>

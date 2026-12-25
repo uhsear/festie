@@ -251,49 +251,46 @@ describe('what leads Money on the phone', () => {
     expect(all.some(({ type }) => String(type) === 'CrewLead')).toBe(false);
   });
 
-  it.each(['loading', 'error'])('says nothing about being settled when the list is there and the plan is %s', (status) => {
-    Object.assign(h.state, { sectionStatus: { expenses: status }, settlements: [], expenseBalances: [] });
-    const all = drawn(CrewExpenses({ crewId: 'c1', members, currentUserId: 'me' }));
-    expect(typed(all, 'Row').map(({ name }) => name)).toContain('Gas');
-    expect(typed(all, 'CrewLead')).toEqual([]);
-  });
-
-  describe('with the list there and no plan', () => {
+  describe('in a euro crew with the list there', () => {
+    // Everything on the screen with its closed sheets, as text.
+    const said = (all: Element[]) =>
+      all.flatMap(({ props }) => [words(props.children), ...Object.values(props).filter((v) => typeof v === 'string')]).join('\n');
     const toMe = row({ id: 'p2', amount: 5, split_with: ['me'], category: 'settlement' });
-    const screen = (status: string, expenses = [row({})]) => {
+    const withoutPlan = (status: string, expenses = [row({}), toMe]) => {
+      // The store says USD until it reads a plan.
       Object.assign(h.state, { sectionStatus: { expenses: status }, expenses });
-      return drawn(CrewExpenses({ crewId: 'c1', members, currentUserId: 'me' }));
+      return drawn(CrewExpenses({ crewId: 'c1', members, currentUserId: 'me' }), true);
     };
-    const blocks = (all: Element[]) =>
-      all.flatMap(({ type, props }) =>
-        ['CrewLead', 'CrewSectionPlaceholder'].includes(String(type)) ? [String(type)] : String(type) === 'SectionLabel' ? [words(props.children)] : [],
-      );
+    const parts = (all: Element[]) => typed(all, 'CrewSectionPlaceholder');
 
-    it('says that the plan failed in place of the lead, and Try again starts the same load', () => {
+    it.each(['idle', 'loading', 'error'])('shows no amount and no form while the plan is %s and none is saved', (status) => {
+      const all = withoutPlan(status);
+      expect(said(all)).not.toMatch(/[$€\d]|USD/);
+      for (const type of ['CrewLead', 'Row', 'Button', 'CrewFormSheet']) expect(typed(all, type)).toEqual([]);
+      expect(parts(all).map((p) => p.status)).toEqual([status]);
+    });
+
+    it('says why with the words of the web when the plan failed, and Try again starts the same load', () => {
       const load = vi.fn(async () => {});
       h.state.loadExpenses = load;
-      const all = screen('error');
-      const [failed, ...more] = typed(all, 'CrewSectionPlaceholder');
-      expect([failed!.status, failed!.noun, more]).toEqual(['error', 'the crew currency', []]);
+      const [failed] = parts(withoutPlan('error'));
+      expect([failed!.noun, failed!.message]).toEqual([
+        'the crew currency',
+        'Amounts stay hidden until we know which currency this crew uses.',
+      ]);
       (failed!.onRetry as () => void)();
       expect(load.mock.calls).toEqual([['c1']]);
-      // With no rows the list shows its own error, and one is enough.
-      expect(typed(screen('error', []), 'CrewSectionPlaceholder').map(({ noun }) => noun)).toEqual(['expenses']);
+      // With no rows either, the whole load failed.
+      expect(parts(withoutPlan('error', [])).map(({ noun, message }) => [noun, message])).toEqual([['expenses', undefined]]);
     });
 
-    it('leaves the place empty while the plan loads, also the column on a wide screen', () => {
-      const all = screen('loading');
-      expect(typed(all, 'CrewSectionPlaceholder')).toEqual([]);
-      expect(typed(all, 'CrewColumns')[0]!.left).toBeNull();
-    });
-
-    it('asks about a payment to you whatever the plan does, in the same place', () => {
-      expect(blocks(screen('loading', [row({}), toMe])).slice(0, 1)).toEqual(['To confirm']);
-      const failed = screen('error', [row({}), toMe]);
-      expect(blocks(failed).slice(0, 2)).toEqual(['CrewSectionPlaceholder', 'To confirm']);
-      expect(typed(failed, 'Button').map(({ label }) => label)).toEqual(expect.arrayContaining(['I got paid', 'Not received']));
-      h.state.sectionStatus = { expenses: 'loaded' };
-      expect(blocks(tab(owe('kai', 'Kai', 1250)).all).slice(0, 3)).toEqual(['CrewLead', 'To confirm', 'Settle up']);
+    it.each(['idle', 'loading', 'error'])('shows it all in euros while the plan is %s and an older one is saved', (status) => {
+      Object.assign(h.state, { sectionStatus: { expenses: status }, expenses: [row({}), toMe], expenseCurrency: 'EUR' });
+      const { all, lead } = tab(owe('kai', 'Kai', 1250));
+      expect([lead.title, lead.figure]).toEqual(['You owe Kai', '€12.50']);
+      for (const text of ['€40.00', '€5.00', 'To confirm']) expect(said(all)).toContain(text);
+      expect(said(all)).not.toContain('$');
+      expect(parts(all)).toEqual([]);
     });
   });
 
@@ -352,7 +349,8 @@ describe('the expenses on the phone', () => {
     const [gas] = typed(all, 'Row').filter(({ name }) => name === 'Gas');
     expect([gas!.waiting, gas!.onPress]).toEqual([false, undefined]);
     // Edit stands only in the sheet that a tap on the row opens, and that sheet stays closed.
-    expect(typed(all, 'SheetShell').filter(({ title }) => title === 'Gas').map(({ visible }) => visible)).toEqual([false]);  });
+    expect(typed(all, 'SheetShell').filter(({ title }) => title === 'Gas').map(({ visible }) => visible)).toEqual([false]);
+  });
 
   it('offers Remove to the payer, the adder and the owner only', () => {
     const names = (over?: Partial<CrewExpense>) => acts(over).map(({ name }) => name);

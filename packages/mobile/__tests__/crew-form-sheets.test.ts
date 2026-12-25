@@ -581,6 +581,29 @@ describe('expense form', () => {
     expect(typed(form)).toEqual([true, 'Edit expense', 'Taxi', '35']);
   });
 
+  it('keeps a typed and a failed expense while the crew currency is unknown', async () => {
+    const plan = (known: boolean) => {
+      h.state.sectionStatus = { expenses: known ? 'loaded' : 'error' };
+    };
+    const shown = (form: ReturnType<typeof money>) => [!!form.find('noun', 'the crew currency'), !!form.find('accessibilityLabel', 'Expense amount')];
+    let fail!: (e: Error) => void;
+    h.state.addExpense = () => new Promise((_, reject) => { fail = reject; });
+    plan(true);
+    const form = money();
+    add(form, 'Dinner', '12');
+    plan(false);
+    expect(shown(form)).toEqual([true, false]);
+    plan(true);
+    expect(typed(form)).toEqual([true, 'New expense', 'Dinner', '12']);
+    form.press('Add expense');
+    plan(false);
+    fail(new Error('boom'));
+    await settled();
+    expect(shown(form)).toEqual([true, false]);
+    plan(true);
+    expect(typed(form)).toEqual([true, 'New expense', 'Dinner', '12']);
+  });
+
   it('splits a draft among the crew again when someone in it left', () => {
     const before = money(people('u1', 'u2', 'u3'));
     add(before, 'Dinner', '12');
