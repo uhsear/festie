@@ -51,15 +51,26 @@ describe('InviteBanner', () => {
     expect(mockGet).not.toHaveBeenCalled();
   });
 
-  it('shows crew, festival, inviter and spots left for a staged code', async () => {
+  it('shows crew, festival, owner and spots left for a staged code, and does not say who invites', async () => {
     sessionStorage.setItem('fk.pendingJoinCrew', 'ABC123');
     mockGet.mockResolvedValue(preview({ crewName: 'Bass Gang', ownerName: 'DJ Dana', memberCount: 4 }));
     render(<InviteBanner />);
     expect(await screen.findByText('Bass Gang')).toBeInTheDocument();
+    expect(screen.getByText('saved you a spot')).toBeInTheDocument();
     expect(screen.getByText('Led by DJ Dana')).toBeInTheDocument();
     expect(screen.getByText('Crew of 4 · 26 spots left')).toBeInTheDocument();
     expect(screen.getByText(/EDC Orlando/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/invites you/i);
     expect(mockGet).toHaveBeenCalledWith('/crews/join-preview/ABC123');
+  });
+
+  it('says that a full crew is full and saves no spot', async () => {
+    sessionStorage.setItem('fk.pendingJoinCrew', 'ABC123');
+    mockGet.mockResolvedValue(preview({ crewName: 'Bass Gang', ownerName: 'DJ Dana', memberCount: 30 }));
+    render(<InviteBanner />);
+    expect(await screen.findByText('Crew of 30 · full')).toBeInTheDocument();
+    expect(screen.getByText('This crew is full. Ask the owner to make room, or plan on your own.')).toBeInTheDocument();
+    expect(screen.queryByText('saved you a spot')).not.toBeInTheDocument();
   });
 
   it('reserves space while the preview loads', async () => {

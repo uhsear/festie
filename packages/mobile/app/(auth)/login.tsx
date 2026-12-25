@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import {
   Text,
+  View,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -11,76 +12,31 @@ import {
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useUIStore, ACCOUNT_REACTIVATED_MESSAGE } from '@festie/shared/stores';
-import { AUTH_COPY, COPY } from '@festie/shared/constants';
+import { AUTH_COPY } from '@festie/shared/constants';
 import AuthField from '../../components/AuthField';
+import AuthNotice from '../../components/AuthNotice';
+import AuthTabs from '../../components/AuthTabs';
 import Button from '../../components/Button';
 import AppPressable from '../../components/AppPressable';
 import BrandWordmark from '../../components/BrandWordmark';
+import DisplayWords from '../../components/DisplayWords';
 import InviteCard from '../../components/InviteCard';
 import GuestLegalFooter from '../../components/GuestLegalFooter';
 import ProviderButtons from '../../components/ProviderButtons';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { makeStyles, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useAuthStyles } from '../../hooks/useAuthStyles';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 
-const useStyles = makeStyles((t) => ({
-  container: {
-    flex: 1,
-    backgroundColor: t.colors.bg.primary,
-  },
-  inner: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: t.spacing[6],
-    width: '100%',
-    maxWidth: 528,
-    alignSelf: 'center',
-  },
-  screenLine: {
-    ...typeStyle('title'),
-    color: t.colors.text.primary,
-    textAlign: 'center',
-    marginTop: t.spacing[2],
-    marginBottom: t.spacing[4],
-  },
-  error: {
-    ...typeStyle('label'),
-    color: t.colors.text.danger,
-    textAlign: 'center',
-    marginBottom: t.spacing[4],
-  },
-  guestButton: {
-    alignItems: 'center' as const,
-    minHeight: 44,
-    justifyContent: 'center' as const,
-  },
-  forgotButton: {
-    alignSelf: 'flex-end' as const,
-    minHeight: 44,
-    justifyContent: 'center' as const,
-  },
-  linkButton: {
-    marginTop: t.spacing[2],
-    alignItems: 'center' as const,
-    minHeight: 44,
-    justifyContent: 'center' as const,
-  },
-  linkText: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
-  },
-  linkTextAccent: {
-    // Re-spread at 600 so the SemiBold cut loads (bare fontWeight fake-bolds
-    // on Android over the weighted base family).
-    ...typeStyle('label', 600),
-    color: t.colors.accent.aqua,
-  },
+const useStyles = makeStyles(() => ({
+  forgotButton: { alignSelf: 'flex-start' as const, minHeight: 44, justifyContent: 'center' as const },
 }));
 
 export default function LoginScreen() {
-  const styles = useStyles();
+  const styles = useAuthStyles();
+  const own = useStyles();
   const t = useTokens();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -160,33 +116,35 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      {/* Scroll the form so the top fields stay reachable on small phones and
-          when the keyboard is up; flexGrow:1 keeps it vertically centered when
-          there's room. Insets ride on the content so nothing hides under the
-          status bar / home indicator. */}
+      {/* Scroll the form so the top fields stay reachable on small phones and when the keyboard is up.
+          Insets ride on the content so nothing hides under the status bar / home indicator. */}
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={[
           styles.inner,
-          { paddingTop: insets.top + t.spacing[2], paddingBottom: insets.bottom + t.spacing[2] },
+          { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[6] },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {/* Only the name fades in (medium duration, no delay); BrandWordmark gates it on Reduce Motion. */}
         <BrandWordmark reveal />
-        <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
-          {AUTH_COPY.signInTitle}
+        <Text
+          style={styles.screenLine}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          accessibilityRole="header"
+          accessibilityLabel={AUTH_COPY.signInTitle}
+        >
+          <DisplayWords text={AUTH_COPY.tagline} fontSize={styles.screenLine.fontSize} />
         </Text>
 
-        <InviteCard code={getPendingInvite()} />
+        <View style={styles.body}>
+          <InviteCard code={getPendingInvite()} />
+          <AuthTabs active="login" />
+        </View>
+        <ProviderButtons mode="signin" />
 
-        {error ? (
-          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            {error}
-          </Text>
-        ) : null}
-
+        <View style={styles.gap} />
         <AuthField
           testID="login-username-input"
           inputRef={usernameRef}
@@ -230,41 +188,30 @@ export default function LoginScreen() {
           onSubmitEditing={handleLogin}
         />
 
-        <Link href="/(auth)/forgot-password" asChild>
-          <AppPressable style={styles.forgotButton} accessibilityRole="link" accessibilityLabel={AUTH_COPY.forgotPasswordLink}>
-            <Text style={styles.linkTextAccent}>{AUTH_COPY.forgotPasswordLink}</Text>
-          </AppPressable>
-        </Link>
-
+        {error ? <AuthNotice text={error} /> : null}
         <Button
           label={AUTH_COPY.signIn}
           onPress={handleLogin}
           loading={isLoading}
           accessibilityState={{ disabled: isLoading, busy: isLoading }}
+          size="lg"
+          fullWidth
         />
 
-        <ProviderButtons mode="signin" />
-
-        <Link href="/(auth)/register" asChild>
-          <AppPressable
-            style={styles.linkButton}
-            accessibilityRole="link"
-            accessibilityLabel={`${AUTH_COPY.noAccountPrompt} ${COPY.auth.createAccount}`}
-          >
-            <Text style={styles.linkText}>
-              {AUTH_COPY.noAccountPrompt} <Text style={styles.linkTextAccent}>{COPY.auth.createAccount}</Text>
-            </Text>
+        <Link href="/(auth)/forgot-password" asChild>
+          <AppPressable style={own.forgotButton} accessibilityRole="link" accessibilityLabel={AUTH_COPY.forgotPasswordLink}>
+            <Text style={styles.linkText}>{AUTH_COPY.forgotPasswordLink}</Text>
           </AppPressable>
         </Link>
 
-        <AppPressable
-          style={styles.guestButton}
+        <Button
+          label={AUTH_COPY.browseAsGuest}
           onPress={() => router.replace('/(tabs)')}
-          accessibilityRole="button"
-          accessibilityLabel={AUTH_COPY.browseAsGuest}
-        >
-          <Text style={styles.linkTextAccent}>{AUTH_COPY.browseAsGuest}</Text>
-        </AppPressable>
+          variant="quiet"
+          size="lg"
+          fullWidth
+          style={styles.gap}
+        />
         <GuestLegalFooter />
       </ScrollView>
     </KeyboardAvoidingView>

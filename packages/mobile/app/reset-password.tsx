@@ -8,19 +8,20 @@ import {
   Keyboard,
   type TextInputInstance,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuthStore } from '@festie/shared/stores';
 import { isResetLinkExpired, mapErrorToUserMessage } from '@festie/shared/services';
 import { AUTH_COPY } from '@festie/shared/constants';
 import { validateNewPassword } from '@festie/shared/utils';
-import AppPressable from '../components/AppPressable';
+import AuthDone from '../components/AuthDone';
 import AuthField from '../components/AuthField';
+import AuthNotice from '../components/AuthNotice';
 import BrandWordmark from '../components/BrandWordmark';
 import Button from '../components/Button';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { useAuthStyles } from '../hooks/useAuthStyles';
 import { useAnnounce, useAnnounceIos } from '../hooks/useAnnounce';
 
 /**
@@ -30,47 +31,8 @@ import { useAnnounce, useAnnounceIos } from '../hooks/useAnnounce';
  * /reset-password handles the link as a fallback.
  */
 
-const useStyles = makeStyles((t) => ({
-  container: { flex: 1, backgroundColor: t.colors.bg.primary },
-  inner: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: t.spacing[6], width: '100%', maxWidth: 528, alignSelf: 'center' },
-  icon: { alignSelf: 'center' as const, marginBottom: t.spacing[3] },
-  title: {
-    // Same heading style as the other auth screens; the brand block above carries the wordmark.
-    ...typeStyle('title'),
-    color: t.colors.text.primary,
-    textAlign: 'center',
-    marginBottom: t.spacing[1],
-  },
-  subtitle: {
-    ...typeStyle('body'),
-    color: t.colors.text.secondary,
-    textAlign: 'center',
-    marginBottom: t.spacing[8],
-  },
-  error: {
-    ...typeStyle('label'),
-    color: t.colors.text.danger,
-    textAlign: 'center',
-    marginBottom: t.spacing[4],
-  },
-  hint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
-    marginTop: t.spacing[1],
-    marginBottom: t.spacing[3],
-  },
-  // CTA layout only — fill/ink/disabled live in components/Button (F8).
-  button: { marginTop: t.spacing[2] },
-  linkButton: { marginTop: t.spacing[5], alignItems: 'center' as const, justifyContent: 'center' as const, minHeight: 44 },
-  backLink: { alignItems: 'center' as const, justifyContent: 'center' as const, minHeight: 44 },
-  linkText: {
-    ...typeStyle('label', 600),
-    color: t.colors.accent.aqua,
-  },
-}));
-
 export default function ResetPasswordScreen() {
-  const styles = useStyles();
+  const styles = useAuthStyles();
   const t = useTokens();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -93,8 +55,10 @@ export default function ResetPasswordScreen() {
   // screen has no live region, so its message is announced on both platforms.
   useAnnounceIos(error ?? fieldError?.message, attempt);
   useAnnounce(done ? AUTH_COPY.passwordChanged : null);
-  // The form is swapped for the expired card, so the removed node cannot speak for it.
-  useAnnounce(expired || !token ? AUTH_COPY.expiredTitle : null);
+  // Without a token nobody knows that the link is old, so the title does not say it.
+  const deadTitle = expired ? AUTH_COPY.expiredTitle : AUTH_COPY.brokenLinkTitle;
+  // The form is swapped for the message, so the removed node cannot speak for it.
+  useAnnounce(expired || !token ? deadTitle : null);
   // A ref, not state: the Go key can fire twice before the busy state re-renders.
   const inFlight = useRef(false);
 
@@ -134,18 +98,10 @@ export default function ResetPasswordScreen() {
   if (done) {
     return (
       <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <ScrollView contentContainerStyle={styles.inner} showsVerticalScrollIndicator={false}>
-          <BrandWordmark />
-          <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
-            {AUTH_COPY.passwordResetTitle}
-          </Text>
-          <Ionicons name="checkmark-circle" size={t.iconSize.hero} color={t.colors.accent.aqua} style={styles.icon} />
-          <Text style={styles.subtitle}>{AUTH_COPY.passwordResetBody}</Text>
-          <Button
-            label={AUTH_COPY.signIn}
-            onPress={() => router.replace('/(auth)/login')}
-            style={styles.button}
-          />
+        <ScrollView contentContainerStyle={[styles.inner, styles.innerDone]} showsVerticalScrollIndicator={false}>
+          <AuthDone picture="done" title={AUTH_COPY.passwordResetTitle} line={AUTH_COPY.passwordResetBody}>
+            <Button label={AUTH_COPY.signIn} size="lg" onPress={() => router.replace('/(auth)/login')} />
+          </AuthDone>
         </ScrollView>
       </View>
     );
@@ -154,26 +110,11 @@ export default function ResetPasswordScreen() {
   if (expired || !token) {
     return (
       <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <ScrollView contentContainerStyle={styles.inner} showsVerticalScrollIndicator={false}>
-          <BrandWordmark />
-          <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
-            {AUTH_COPY.expiredTitle}
-          </Text>
-          <Ionicons name="time-outline" size={t.iconSize.hero} color={t.colors.text.muted} style={styles.icon} />
-          <Text style={styles.subtitle}>{AUTH_COPY.expiredBody}</Text>
-          <Button
-            label={AUTH_COPY.sendNewLink}
-            onPress={() => router.replace('/(auth)/forgot-password')}
-            style={styles.button}
-          />
-          <AppPressable
-            style={styles.linkButton}
-            onPress={() => router.replace('/(auth)/login')}
-            accessibilityRole="link"
-            accessibilityLabel={AUTH_COPY.backToSignIn}
-          >
-            <Text style={styles.linkText}>{AUTH_COPY.backToSignIn}</Text>
-          </AppPressable>
+        <ScrollView contentContainerStyle={[styles.inner, styles.innerDone]} showsVerticalScrollIndicator={false}>
+          <AuthDone picture="notFound" title={deadTitle} line={AUTH_COPY.expiredBody}>
+            <Button label={AUTH_COPY.sendNewLink} size="lg" onPress={() => router.replace('/(auth)/forgot-password')} />
+            <Button label={AUTH_COPY.backToSignIn} size="lg" variant="secondary" onPress={() => router.replace('/(auth)/login')} />
+          </AuthDone>
         </ScrollView>
       </View>
     );
@@ -190,17 +131,12 @@ export default function ResetPasswordScreen() {
         showsVerticalScrollIndicator={false}
       >
         <BrandWordmark />
-        <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
+        <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
           {AUTH_COPY.newPasswordTitle}
         </Text>
-        <Text style={styles.subtitle}>{AUTH_COPY.newPasswordIntro}</Text>
+        <Text style={styles.line} maxFontSizeMultiplier={MAX_FONT_SCALE}>{AUTH_COPY.newPasswordIntro}</Text>
 
-        {error ? (
-          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            {error}
-          </Text>
-        ) : null}
-
+        <View style={styles.body} />
         <AuthField
           inputRef={newRef}
           label={AUTH_COPY.newPasswordLabel}
@@ -236,28 +172,24 @@ export default function ResetPasswordScreen() {
           onSubmitEditing={handleSubmit}
         />
 
-        <Button label={AUTH_COPY.resetPasswordButton} onPress={handleSubmit} loading={busy}
+        {error ? <AuthNotice text={error} /> : null}
+
+        <Button
+          label={AUTH_COPY.resetPasswordButton}
+          onPress={handleSubmit}
+          loading={busy}
           accessibilityState={{ disabled: busy, busy }}
-          style={styles.button}
+          size="lg"
+          fullWidth
         />
-
-        <AppPressable
-          style={styles.linkButton}
-          onPress={() => router.replace('/(auth)/forgot-password')}
-          accessibilityRole="link"
-          accessibilityLabel={`${AUTH_COPY.needNewLink} Request a new reset link`}
-        >
-          <Text style={styles.linkText}>{AUTH_COPY.needNewLink}</Text>
-        </AppPressable>
-
-        <AppPressable
-          style={styles.backLink}
+        <Button
+          label={AUTH_COPY.backToSignIn}
           onPress={() => router.replace('/(auth)/login')}
-          accessibilityRole="link"
-          accessibilityLabel={AUTH_COPY.backToSignIn}
-        >
-          <Text style={styles.linkText}>{AUTH_COPY.backToSignIn}</Text>
-        </AppPressable>
+          variant="quiet"
+          size="lg"
+          fullWidth
+          style={styles.gap}
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );

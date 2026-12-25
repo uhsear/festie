@@ -271,9 +271,11 @@ export default function AppShell() {
              so min-h-full collapses to content height and justify-center becomes
              a no-op — dvh sizes against the viewport directly. */
           'flex flex-col items-center min-h-dvh overflow-y-auto text-center',
-          'px-5 relative',
-          '[padding-top:max(2.5rem,env(safe-area-inset-top,0px))]',
+          'px-4 relative',
+          '[padding-top:max(1.5rem,env(safe-area-inset-top,0px))]',
           'pb-10',
+          /* The sample acts of AuthLayout take the left half, so the form and the footer stand in the right one. */
+          'lg:has-[>aside]:pl-[50%] lg:has-[>aside]:pr-0',
           /* On tall desktop viewports the card left ~55% dead space below when
              top-pinned; center it there while keeping the top-pinned safe-area
              behavior on short/mobile heights. */

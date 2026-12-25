@@ -13,16 +13,16 @@ import {
 } from '@festie/shared/utils';
 import { useToast } from '../lib/toastContext';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import Button from '../components/ui/Button';
+import { AlertCircle } from 'lucide-react';
+import Button, { buttonClasses } from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import AuthTabs from '../components/ui/AuthTabs';
 import AuthLayout from '../components/auth/AuthLayout';
+import AuthNotice from '../components/auth/AuthNotice';
 import DobTermsFields from '../components/auth/DobTermsFields';
-import { linkClass } from '../components/auth/linkClass';
 import ProviderButtons from '../components/auth/ProviderButtons';
 import InviteBanner from '../components/auth/InviteBanner';
 import PasswordStrengthMeter from '../components/auth/PasswordStrengthMeter';
-import { cn } from '../lib/utils';
 import { prefetchFestivalList, readSignupRef, startSignedInHandoff } from '../hooks/useFestivalLoader';
 
 export default function RegisterPage() {
@@ -107,82 +107,70 @@ function RegisterPageInner() {
   };
 
   return (
-    <AuthLayout phoneSample heading={AUTH_COPY.createAccount}>
+    <AuthLayout heading={AUTH_COPY.createAccount}>
       <InviteBanner />
 
       <AuthTabs active="register" />
 
+      <ProviderButtons mode="signin" next={next} />
+
       <form
-        className="w-full max-w-[360px] relative z-[1] text-left"
+        className="mt-4 flex flex-col gap-4"
         onSubmit={handleSubmit}
         noValidate
         {...(isLoading ? { 'aria-busy': true } : {})}
       >
-        {formError && (
-          <div
-            className="text-[var(--color-text-danger)] text-[length:var(--font-size-14)] mb-3"
-            role="alert"
-            aria-live="assertive"
-          >
-            {formError}
-          </div>
-        )}
+        <Input
+          id={FIELD_IDS.username}
+          label={AUTH_COPY.usernameLabel}
+          name="username"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-required="true"
+          maxLength={30}
+          // A new account with no remembered festival waits on the festival list after sign-up, so ask for it
+          // as soon as the visitor starts typing. Doing it on load would put a request ahead of the load event.
+          onFocus={prefetchFestivalList}
+          value={username}
+          onChange={(e) => {
+            setUsername(e.target.value);
+            clearError('username');
+          }}
+          readOnly={isLoading}
+          error={errors.username}
+          keepHelper
+          helperText={AUTH_COPY.usernameHint}
+          onBlur={() => {
+            if (username) setErrors((prev) => ({ ...prev, username: usernameError(username) ?? undefined }));
+          }}
+        />
 
-        <div className="mb-3">
-          <Input
-            id={FIELD_IDS.username}
-            label={AUTH_COPY.usernameLabel}
-            name="username"
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            aria-required="true"
-            maxLength={30}
-            // A new account with no remembered festival waits on the festival list after sign-up, so ask for it
-            // as soon as the visitor starts typing. Doing it on load would put a request ahead of the load event.
-            onFocus={prefetchFestivalList}
-            value={username}
-            onChange={(e) => {
-              setUsername(e.target.value);
-              clearError('username');
-            }}
-            readOnly={isLoading}
-            error={errors.username}
-            keepHelper
-            helperText={AUTH_COPY.usernameHint}
-            onBlur={() => {
-              if (username) setErrors((prev) => ({ ...prev, username: usernameError(username) ?? undefined }));
-            }}
-          />
-        </div>
+        <Input
+          id={FIELD_IDS.email}
+          label={AUTH_COPY.emailLabel}
+          type="email"
+          keepHelper
+          helperText={AUTH_COPY.emailHint}
+          name="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-required="true"
+          maxLength={254}
+          onFocus={prefetchFestivalList}
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            clearError('email');
+          }}
+          readOnly={isLoading}
+          error={errors.email}
+        />
 
-        <div className="mb-3">
-          <Input
-            id={FIELD_IDS.email}
-            label={AUTH_COPY.emailLabel}
-            type="email"
-            keepHelper
-            helperText={AUTH_COPY.emailHint}
-            name="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            aria-required="true"
-            maxLength={254}
-            onFocus={prefetchFestivalList}
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              clearError('email');
-            }}
-            readOnly={isLoading}
-            error={errors.email}
-          />
-        </div>
-
-        <div className="mb-3">
+        <div>
           <Input
             id={FIELD_IDS.password}
             label={AUTH_COPY.passwordLabel}
@@ -220,18 +208,16 @@ function RegisterPageInner() {
           disabled={isLoading}
         />
 
-        <Button variant="primary" fullWidth type="submit" isLoading={isLoading}>
+        {formError && <AuthNotice role="alert" aria-live="assertive" sign={AlertCircle} tone="failed" text={formError} />}
+
+        <Button size="lg" fullWidth type="submit" isLoading={isLoading}>
           {isLoading ? COPY.auth.creatingAccount : AUTH_COPY.createAccount}
         </Button>
-
-        <ProviderButtons mode="signin" next={next} />
-
-        <div className="mt-3 flex flex-col items-center">
-          <Link to="/cards" className={cn(linkClass, 'inline-flex items-center min-h-11 text-[length:var(--font-size-14)]')}>
-            {AUTH_COPY.browseAsGuest}
-          </Link>
-        </div>
       </form>
+
+      <Link to="/cards" className={buttonClasses({ variant: 'quiet', size: 'lg', fullWidth: true, className: 'mt-4' })}>
+        {AUTH_COPY.browseAsGuest}
+      </Link>
     </AuthLayout>
   );
 }

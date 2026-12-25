@@ -12,7 +12,7 @@ describe('R2 auth and invite (source-level guards)', () => {
 
   it('the join screen disables Join while checking, clears the invite on leave and offers a way out when full', () => {
     const src = read('app/join/[code].tsx');
-    expect(src).toContain('disabled={full || checking}');
+    expect(src).toMatch(/\{inviteUsable && user && !full \? \(\s*<Button[^>]*label=\{preview \? `Join \$\{preview\.crewName\}` : 'Join crew'\}[^]*?disabled=\{checking\}/);
     expect(src).toContain('if (!keepInvite.current) setPendingInvite(null)');
     expect(src).toContain('(!validCode || inviteDead || full)');
   });

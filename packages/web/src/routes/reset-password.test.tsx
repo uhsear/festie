@@ -88,16 +88,17 @@ describe('ResetPasswordPage', () => {
     const user = userEvent.setup();
     render(<ResetPasswordPage />);
     await fill(user, 'N3wStr0ng!Pw22', 'N3wStr0ng!Pw22');
-    expect(await screen.findByText('This reset link has expired')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'This link has expired' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Send a new link' })).toHaveAttribute('href', '/forgot-password');
   });
 
-  it('shows the expired panel at once when there is no token', () => {
+  it('shows the dead-link page at once when there is no token, and does not call it expired', () => {
     mockSearch = {};
     render(<ResetPasswordPage />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('This reset link has expired');
-    expect(screen.getByText(/Reset links work once/)).toHaveFocus();
-    expect(screen.getByText(/Reset links work once/)).toHaveAttribute('data-focus-sink');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent("This link doesn't work");
+    const words = screen.getByText('A reset link works once, for 1 hour.').closest('[data-focus-sink]');
+    expect(words).toHaveFocus();
+    expect(document.body).not.toHaveTextContent(/expired/i);
     expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
   });
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import AuthLayout from './AuthLayout';
 
@@ -7,6 +7,8 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 describe('AuthLayout', () => {
+  afterEach(() => sessionStorage.clear());
+
   it('renders the sample lineup panel and the form column', () => {
     render(
       <AuthLayout>
@@ -15,24 +17,27 @@ describe('AuthLayout', () => {
     );
     expect(screen.getByTestId('auth-lineup-panel').querySelectorAll('li')).toHaveLength(3);
     expect(screen.getByRole('form', { name: 'sign in' })).toBeInTheDocument();
-    expect(screen.queryByTestId('auth-sample-row')).toBeNull();
   });
 
   it('draws the times in the text face, because Clash has no tabular figures and the names would not line up', () => {
     render(<AuthLayout><span /></AuthLayout>);
-    for (const time of ['21:30', '22:45', '23:50']) {
+    for (const time of ['9:30 PM', '10:45 PM', '11:50 PM']) {
       expect(screen.getByText(time)).toHaveClass('tabular-nums');
       expect(screen.getByText(time)).not.toHaveClass('font-display');
     }
-    expect(screen.getByText('Aurora Lane')).toHaveClass('font-display');
+    expect(screen.getByText('Aurora Lane')).toHaveClass('type-display-lg');
   });
 
-  it('adds the single phone sample row only when asked', () => {
-    render(
-      <AuthLayout phoneSample>
-        <span />
-      </AuthLayout>,
-    );
-    expect(screen.getByTestId('auth-sample-row').querySelectorAll('li')).toHaveLength(1);
+  it('draws no sample act on a phone', () => {
+    render(<AuthLayout><span /></AuthLayout>);
+    const panel = screen.getByTestId('auth-lineup-panel');
+    expect(panel).toHaveClass('hidden', 'lg:grid');
+    expect(document.querySelectorAll('li')).toHaveLength(panel.querySelectorAll('li').length);
+  });
+
+  it('draws no sample lineup for a visitor with an invite', () => {
+    sessionStorage.setItem('fk.pendingJoinCrew', 'ABC123');
+    render(<AuthLayout><span /></AuthLayout>);
+    expect(screen.queryByTestId('auth-lineup-panel')).toBeNull();
   });
 });

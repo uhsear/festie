@@ -53,8 +53,8 @@ export function takePendingSignup(key: string | undefined): ProviderSignupPayloa
 }
 
 const useStyles = makeStyles((t) => ({
-  // Divider line plus one 48pt button row, with the wrap's gap.
-  placeholder: { marginTop: t.spacing[4], height: 20 + t.spacing[3] + 48, justifyContent: 'flex-end' as const },
+  // The padding is the line of the divider and the wrap's gap above it.
+  placeholder: { marginTop: t.spacing[4], paddingBottom: 20 + t.spacing[3], gap: t.spacing[3] },
   wrap: { marginTop: t.spacing[4], gap: t.spacing[3] },
   divider: { ...typeStyle('caption'), color: t.colors.text.muted, textAlign: 'center' as const },
   apple: { height: 48, width: '100%' as const },
@@ -156,11 +156,13 @@ export default function ProviderButtons({ mode, onCredential, only, name }: Prop
     // App Store 4.8: Google on iOS only appears beside a working Apple button.
     return googleAvailable() && (platform !== 'ios' || appleOk);
   });
-  // Reserve the divider and one button row while the providers load, so the links below do not jump.
+  // Reserve the button rows and the divider while the providers load, so the fields below do not jump.
   if (!loaded && !only) {
     return (
       <View style={styles.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Skeleton height={48} radius={999} />
+        {(platform === 'ios' ? ['apple', 'google', 'discord'] : ['google', 'discord']).map((p) => (
+          <Skeleton height={48} radius={999} key={p} />
+        ))}
       </View>
     );
   }
@@ -249,7 +251,6 @@ export default function ProviderButtons({ mode, onCredential, only, name }: Prop
 
   return (
     <View style={name ? undefined : styles.wrap}>
-      {mode === 'signin' ? <Text style={styles.divider}>{PROVIDER_COPY.divider}</Text> : null}
       {/* Apple's button keeps its full width, so the name goes above it. */}
       {providers.includes('apple') ? nameRow : null}
       {providers.map((p) =>
@@ -315,6 +316,8 @@ export default function ProviderButtons({ mode, onCredential, only, name }: Prop
           {error}
         </Text>
       ) : null}
+      {/* The fields follow on both sign-in screens. */}
+      {mode === 'signin' ? <Text style={styles.divider}>{PROVIDER_COPY.divider}</Text> : null}
     </View>
   );
 }

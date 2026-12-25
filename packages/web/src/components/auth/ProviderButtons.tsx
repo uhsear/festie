@@ -148,13 +148,19 @@ export default function ProviderButtons({ mode, onCredential, only, next, onDisc
   }
   if (!cfg || providers.length === 0) return null;
 
+  const divider = (
+    <div className="flex items-center gap-3 text-[length:var(--font-size-14)] text-text-secondary" aria-hidden="true">
+      <span className="h-px flex-1 bg-current opacity-30" />
+      {PROVIDER_COPY.divider}
+      <span className="h-px flex-1 bg-current opacity-30" />
+    </div>
+  );
+  // On sign-in the buttons stand above the form, so "or" comes after them.
+  const first = mode === 'signin';
+
   return (
     <div className="w-full max-w-[360px] relative z-[1] mt-4 flex flex-col gap-3 text-left">
-      <div className="flex items-center gap-3 text-[length:var(--font-size-14)] text-text-secondary" aria-hidden="true">
-        <span className="h-px flex-1 bg-current opacity-30" />
-        {PROVIDER_COPY.divider}
-        <span className="h-px flex-1 bg-current opacity-30" />
-      </div>
+      {!first && divider}
       {/* `providers` is already in display order: Apple, Google, Discord. */}
       {providers.map((provider) => {
         if (provider === 'apple' && cfg.apple) {
@@ -190,6 +196,7 @@ export default function ProviderButtons({ mode, onCredential, only, next, onDisc
           {error}
         </div>
       )}
+      {first && divider}
     </div>
   );
 }
