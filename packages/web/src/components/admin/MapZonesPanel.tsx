@@ -1,6 +1,7 @@
-import { ZONE_PALETTE, type ArmedTarget, type extractZones, type Vertex } from '@festie/shared/utils';
+import { ZONE_PALETTE, type ArmedTarget, type extractZones, type farMapPoints, type Vertex } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
+import FarPointNote from './FarPointNote';
 import MapCoordinateField from './MapCoordinateField';
 import MapNameInput from './MapNameInput';
 import { COMPACT_INPUT_CLASS, PANEL_CLASS } from './adminStyles';
@@ -23,6 +24,9 @@ interface MapZonesPanelProps {
   onArmMove: (id: string) => void;
   onRemove: (id: string) => void;
   onApplyCoordinate: (coord: { latitude: number; longitude: number }) => void;
+  /** The zones, and the first point being drawn, that lie far from the site. */
+  far: Pick<ReturnType<typeof farMapPoints>, 'byId' | 'draft'>;
+  onSwapVertex: (index: number, coord: Vertex) => void;
 }
 
 export default function MapZonesPanel({
@@ -43,6 +47,8 @@ export default function MapZonesPanel({
   onArmMove,
   onRemove,
   onApplyCoordinate,
+  far,
+  onSwapVertex,
 }: MapZonesPanelProps) {
   return (
   <div className={`${PANEL_CLASS} backdrop-blur-xl p-4 space-y-3`}>
@@ -125,6 +131,7 @@ export default function MapZonesPanel({
         Draw a zone
       </button>
     )}
+    {drawing && <FarPointNote far={far.draft} onSwap={(coord) => onSwapVertex(far.draft!.index, coord)} />}
     {drawing && <MapCoordinateField label="Add point by coordinates" onApply={onApplyCoordinate} />}
 
     {/* Placed zones list */}
@@ -159,6 +166,7 @@ export default function MapZonesPanel({
               Remove
             </button>
           </div>
+          <FarPointNote far={far.byId[z.id]} />
           {moving && <MapCoordinateField label={`Move ${zoneName} by coordinates`} onApply={onApplyCoordinate} />}
           </div>
           );

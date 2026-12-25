@@ -108,6 +108,64 @@ describe('FestivalMapEditor', () => {
     expect(savedPayload().stages[0]).toMatchObject({ latitude: 28.5, longitude: -81.3 });
   });
 
+  describe('a point far from the venue', () => {
+    const typeInto = (label: string, value: string, apply: RegExp | string) => {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      fireEvent.click(screen.getByRole('button', { name: apply }));
+    };
+    beforeEach(() => get.mockResolvedValue(festival({ latitude: 28.5383, longitude: -81.3792 })));
+
+    it('warns about swapped stage coordinates, and moves the pin only when the person presses Swap', async () => {
+      await renderEditor();
+      expect(screen.queryByRole('alert')).toBeNull();
+      typeInto('Main coordinates', '-81.3780, 28.5375', 'Use these coordinates for Main');
+      expect(screen.getByRole('alert')).toHaveTextContent(/^This point is \d+ (km|mi) from the venue\. Latitude and longitude look swapped\./);
+      expect(screen.getByText('-81.37800, 28.53750')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Swap to 28.53750, -81.37800' }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByText('28.53750, -81.37800')).toBeTruthy();
+      fireEvent.click(screen.getByText('Save map'));
+      await waitFor(() => expect(put).toHaveBeenCalled());
+      expect(savedPayload().stages[0]).toMatchObject({ latitude: 28.5375, longitude: -81.378 });
+    });
+
+    it('warns about a stored point too, and still lets the person save', async () => {
+      get.mockResolvedValue(
+        festival({ latitude: 28.5383, longitude: -81.3792, stages: [{ id: 'st1', name: 'Main', color: '#fff', latitude: 48.85, longitude: 2.35 }] }),
+      );
+      await renderEditor();
+      expect(screen.getByRole('alert')).toHaveTextContent('Move it, or check its coordinates.');
+      expect(screen.queryByRole('button', { name: /^Swap to/ })).toBeNull();
+      fireEvent.click(screen.getByText('Save map'));
+      await waitFor(() => expect(put).toHaveBeenCalled());
+      expect(savedPayload().stages[0]).toMatchObject({ latitude: 48.85, longitude: 2.35 });
+    });
+
+    it('swaps the venue, an amenity and a zone point the same way', async () => {
+      await renderEditor();
+      typeInto('Venue coordinates', '-81.3792, 28.5383', 'Use');
+      expect(screen.getAllByRole('alert')).toHaveLength(2); // the venue, and the amenity that is now far from it
+      fireEvent.click(screen.getByRole('button', { name: 'Swap to 28.53830, -81.37920' }));
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Move Water' }));
+      typeInto('Move Water by coordinates', '-81.3, 28.5', 'Move Water by coordinates: use these coordinates');
+      fireEvent.click(screen.getByRole('button', { name: 'Swap to 28.50000, -81.30000' }));
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Draw a zone' }));
+      typeInto('Add point by coordinates', '-81.31, 28.51', 'Add point by coordinates: use these coordinates');
+      fireEvent.click(screen.getByRole('button', { name: 'Swap to 28.51000, -81.31000' }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByText('1 point')).toBeTruthy(); // still drawing
+      fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0]!);
+      fireEvent.click(screen.getByText('Save map'));
+      await waitFor(() => expect(put).toHaveBeenCalled());
+      expect(savedPayload()).toMatchObject({ latitude: 28.5383, longitude: -81.3792 });
+      expect(savedPayload().mapConfig.amenities.features[0]!.geometry.coordinates).toEqual([-81.3, 28.5]);
+    });
+  });
+
   it('stays on the map after a save and leaves with Done', async () => {
     const onClose = vi.fn();
     await renderEditor({ onClose });

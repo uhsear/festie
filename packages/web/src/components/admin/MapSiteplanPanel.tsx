@@ -1,6 +1,7 @@
 import { useRef, type ChangeEvent } from 'react';
-import { SITEPLAN_CORNER_COUNT, isHttpsUrl, type Vertex } from '@festie/shared/utils';
+import { SITEPLAN_CORNER_COUNT, isHttpsUrl, type farMapPoints, type Vertex } from '@festie/shared/utils';
 import Button from '../ui/Button';
+import FarPointNote from './FarPointNote';
 import MapCoordinateField from './MapCoordinateField';
 import { COMPACT_INPUT_CLASS, PANEL_CLASS } from './adminStyles';
 
@@ -21,6 +22,9 @@ interface MapSiteplanPanelProps {
   onCancelCorners: () => void;
   onRemoveOverlay: () => void;
   onApplyCoordinate: (coord: { latitude: number; longitude: number }) => void;
+  /** The first corner in progress that lies far from the site. */
+  farCorner: ReturnType<typeof farMapPoints>['draft'];
+  onSwapCorner: (index: number, coord: Vertex) => void;
 }
 
 export default function MapSiteplanPanel({
@@ -40,6 +44,8 @@ export default function MapSiteplanPanel({
   onCancelCorners,
   onRemoveOverlay,
   onApplyCoordinate,
+  farCorner,
+  onSwapCorner,
 }: MapSiteplanPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const urlInvalid = siteplanUrl.trim() !== '' && !isHttpsUrl(siteplanUrl);
@@ -125,6 +131,7 @@ export default function MapSiteplanPanel({
       </button>
     )}
 
+    {placing && <FarPointNote far={farCorner} onSwap={(coord) => onSwapCorner(farCorner!.index, coord)} />}
     {placing && draftCorners.length < SITEPLAN_CORNER_COUNT && (
       <MapCoordinateField label="Add corner by coordinates" onApply={onApplyCoordinate} />
     )}

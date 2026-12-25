@@ -5,7 +5,8 @@ import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
 import { useTokens } from '../../../hooks/useTokens';
 import type { Dispatch, SetStateAction } from 'react';
-import type { ArmedTarget, MapStageRow } from '@festie/shared/utils';
+import type { ArmedTarget, FarPoint, MapStageRow, Vertex } from '@festie/shared/utils';
+import FarPointNote from './FarPointNote';
 import { useStyles } from './styles';
 
 interface StageLocationsSectionProps {
@@ -13,6 +14,9 @@ interface StageLocationsSectionProps {
   armStage: (stageId: string) => void;
   armed: ArmedTarget;
   clearStagePin: (stageId: string) => void;
+  /** The stages whose pin lies far from the site, by id. */
+  far: Record<string, FarPoint>;
+  onSwap: (stageId: string, coord: Vertex) => void;
   goToFestivalEditor: () => void;
   organizer?: boolean;
   setShowLeaveConfirm: Dispatch<SetStateAction<boolean>>;
@@ -28,6 +32,8 @@ export default function StageLocationsSection({
   armStage,
   armed,
   clearStagePin,
+  far,
+  onSwap,
   goToFestivalEditor,
   organizer,
   setShowLeaveConfirm,
@@ -123,6 +129,7 @@ export default function StageLocationsSection({
               >
                 <Text style={styles.armBtnText}>Use</Text>
               </AppPressable>
+              <FarPointNote far={far[stage.id]} onSwap={(coord) => onSwap(stage.id, coord)} />
               </View>
             );
           })

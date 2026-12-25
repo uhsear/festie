@@ -320,6 +320,33 @@ describe('pickFestivalCamera', () => {
   });
 });
 
+describe('pickFestivalCamera with a wild point', () => {
+  const at = (id: string, latitude: number, longitude: number): MapPin => ({ id, kind: 'stage', label: id, latitude, longitude });
+  const lake = at('lake', 28.539, -81.38);
+  const hill = at('hill', 28.541, -81.377);
+  const swapped = at('wood', -81.378, 28.5375); // Wood Stage, typed the wrong way round: Antarctica
+  const orlando = festival({ latitude: 28.5383, longitude: -81.3792 });
+  const site = [[-81.38, 28.539], [-81.377, 28.541]];
+
+  it('frames the points near the venue and leaves the wild one out', () => {
+    expect(pickFestivalCamera(orlando, [lake, swapped, hill]).bounds).toEqual(site);
+    expect(pickFestivalCamera(orlando, [swapped, lake])).toEqual({ center: { latitude: 28.539, longitude: -81.38 }, bounds: null });
+  });
+
+  it('opens at the venue when the only point is swapped', () => {
+    expect(pickFestivalCamera(orlando, [swapped])).toEqual({ center: { latitude: 28.5383, longitude: -81.3792 }, bounds: null });
+  });
+
+  it('frames the larger group when the venue is unknown, or wrong', () => {
+    expect(pickFestivalCamera(festival({}), [swapped, lake, hill]).bounds).toEqual(site);
+    expect(pickFestivalCamera(festival({ latitude: 51.5, longitude: -0.12 }), [swapped, lake, hill]).bounds).toEqual(site);
+  });
+
+  it('never frames two points on two continents', () => {
+    expect(pickFestivalCamera(festival({}), [lake, swapped])).toEqual({ center: { latitude: 28.539, longitude: -81.38 }, bounds: null });
+  });
+});
+
 describe('EDC-shaped camera fit and opening amenities', () => {
   // Stage pins spanning an EDC-sized site (~1.4 km wide), no mapConfig.
   const edcPins: MapPin[] = [

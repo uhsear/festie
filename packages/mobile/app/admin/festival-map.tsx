@@ -16,6 +16,7 @@ import {
   setAmenityLabel as renameAmenity,
   setZoneLabel as renameZone,
   parseLatLng,
+  farMapPoints,
   LAT_LNG_ERROR,
   mapDetailAfterSave,
   mapFormFrom,
@@ -329,20 +330,31 @@ export default function FestivalMapEditorScreen() {
   }, [armed]);
 
   // ── Placement: a map tap landed ─────────────────────────────────────────────
-  const handleMapPress = useCallback(
-    (coord: Vertex) => {
-      const edit = applyMapTap(armed, coord, amenityLabel);
+  const placePoint = useCallback(
+    (target: ArmedTarget, coord: Vertex) => {
+      const edit = applyMapTap(target, coord, amenityLabel);
       if (edit.draftVertices) setDraftVertices(edit.draftVertices);
       if (edit.draftCorners) setDraftCorners(edit.draftCorners);
       if (edit.venue) setVenue(edit.venue);
       if (edit.stages) updateStages(edit.stages);
       if (edit.mapConfig) updateMapConfig(edit.mapConfig);
       if (edit.amenityLabel !== undefined) setAmenityLabel(edit.amenityLabel);
-      // Matches the WebView, which also disarms itself after a one-shot tap.
-      if (edit.done) setArmed(null);
+      return edit.done;
     },
-    [armed, amenityLabel, updateStages, updateMapConfig, setVenue],
+    [amenityLabel, updateStages, updateMapConfig, setVenue],
   );
+  const handleMapPress = useCallback(
+    (coord: Vertex) => {
+      // Matches the WebView, which also disarms itself after a one-shot tap.
+      if (placePoint(armed, coord)) setArmed(null);
+    },
+    [armed, placePoint],
+  );
+
+  // Points that are most likely typing errors. A swap replaces only that point and leaves the armed tool alone.
+  const far = useMemo(() => farMapPoints({ stages, mapConfig, venue }, draftVertices), [stages, mapConfig, venue, draftVertices]);
+  const farCorner = useMemo(() => farMapPoints({ stages, mapConfig, venue }, draftCorners).draft, [stages, mapConfig, venue, draftCorners]);
+  const replaceAt = (index: number, coord: Vertex) => (prev: Vertex[]) => prev.map((p, i) => (i === index ? coord : p));
 
   const armStage = (stageId: string) =>
     setArmed((prev) => (prev?.kind === 'stage' && prev.stageId === stageId ? null : { kind: 'stage', stageId }));
@@ -686,6 +698,8 @@ export default function FestivalMapEditorScreen() {
             applyVenueText={applyVenueText}
             armVenue={armVenue}
             armed={armed}
+            far={far.venue}
+            onSwap={(coord) => placePoint({ kind: 'venue' }, coord)}
             setVenueError={setVenueError}
             setVenueText={setVenueText}
             venue={venue}
@@ -699,6 +713,8 @@ export default function FestivalMapEditorScreen() {
             armStage={armStage}
             armed={armed}
             clearStagePin={clearStagePin}
+            far={far.byId}
+            onSwap={(stageId, coord) => placePoint({ kind: 'stage', stageId }, coord)}
             goToFestivalEditor={goToFestivalEditor}
             organizer={manage}
             setShowLeaveConfirm={setShowLeaveConfirm}
@@ -716,6 +732,8 @@ export default function FestivalMapEditorScreen() {
             armed={armed}
             cancelZone={cancelZone}
             draftVertices={draftVertices}
+            far={far}
+            onSwapVertex={(index, coord) => setDraftVertices(replaceAt(index, coord))}
             finishZone={finishZone}
             isDrawingZone={isDrawingZone}
             mapConfig={mapConfig}
@@ -738,6 +756,8 @@ export default function FestivalMapEditorScreen() {
             cancelSiteplanCorners={cancelSiteplanCorners}
             committedSiteplan={committedSiteplan}
             draftCorners={draftCorners}
+            farCorner={farCorner}
+            onSwapCorner={(index, coord) => setDraftCorners(replaceAt(index, coord))}
             isPlacingSiteplan={isPlacingSiteplan}
             onSiteplanOpacityChange={onSiteplanOpacityChange}
             onSiteplanUrlChange={onSiteplanUrlChange}
@@ -760,6 +780,8 @@ export default function FestivalMapEditorScreen() {
             armAmenity={armAmenity}
             armMoveAmenity={armMoveAmenity}
             armed={armed}
+            far={far.byId}
+            onSwap={(amenityId, coord) => placePoint({ kind: 'move-amenity', id: amenityId }, coord)}
             mapConfig={mapConfig}
             removeAmenityById={removeAmenityById}
             renameAmenityById={renameAmenityById}
