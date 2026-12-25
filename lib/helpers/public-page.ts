@@ -12,7 +12,7 @@ import { clothPath } from '../../packages/shared/src/brand/cloth';
 import { pictureAccent, type PictureName } from '../../packages/shared/src/illustrations';
 import { colors } from '../../packages/shared/src/tokens/colors';
 import { fontFamily, wordSpacing } from '../../packages/shared/src/tokens/typography';
-import { inkOn } from '../../packages/shared/src/utils/lockscreenModel';
+import { contrastRatio, inkOn } from '../../packages/shared/src/utils/lockscreenModel';
 import { brandCss, brandLinkHtml, pictureCss, pictureHtml } from '../brand-html.js';
 import { ctaOutlineCss, designCss, FONT_DISPLAY, headSnippet, linksCss, partsCss, warningCss } from '../design-css.js';
 import { pageThemeInlineTag } from '../page-theme-script.js';
@@ -107,19 +107,21 @@ const linkSupport = (html: string) => html.replace('support@festie.us', '<a href
 
 /** A whole page that says one thing: the name, a picture or none, the title, one line, one or two buttons and the legal row. */
 export function messagePage({ title, line, button, second, help, picture, pageTitle = title, extraHead = '' }: MessagePageArgs) {
-  const css = [designCss, ctaOutlineCss, linksCss, brandCss, headRowCss, pictureCss, MESSAGE_CSS];
+  const css = [designCss, ctaOutlineCss, linksCss, brandCss, headRowCss, pictureCss, MESSAGE_CSS].join('\n').split('\n').filter((rule) => picture || !rule.includes('.ds-picture'));
   if (picture && pictureAccent(picture) === 'amber') css.push(warningCss);
+  // A title stands only between tags, where an apostrophe is safe, so "doesn't" stays as it is written.
+  const titleHtml = (value: string) => escapeHtml(value).replaceAll('&#39;', "'");
   const main =
     'action' in button
       ? `<form method="post" action="${escapeHtml(button.action)}"><button class="ds-cta" type="submit">${escapeHtml(button.label)}</button></form>`
       : `<a class="ds-cta" href="${escapeHtml(button.href)}">${escapeHtml(button.label)}</a>`;
   return `<!DOCTYPE html>
 <html lang="en">
-${pageHead({ title: escapeHtml(pageTitle), css: css.join('\n'), extra: `<meta name="robots" content="noindex">${extraHead && `\n  ${extraHead}`}` })}
+${pageHead({ title: titleHtml(pageTitle), css: css.join('\n'), extra: `<meta name="robots" content="noindex">${extraHead && `\n  ${extraHead}`}` })}
 <body>
   ${headRowHtml()}
   <main>${picture ? `\n    ${pictureHtml(picture)}` : ''}
-    <h1>${escapeHtml(title)}</h1>
+    <h1>${titleHtml(title)}</h1>
     <p>${escapeHtml(line)}</p>
     <div class="actions">${main}${second ? `<a class="ds-cta ds-cta-outline" href="${escapeHtml(second.href)}">${escapeHtml(second.label)}</a>` : ''}</div>${help ? `\n    <p class="help">${linkSupport(escapeHtml(help))}</p>` : ''}
   </main>
@@ -157,7 +159,7 @@ main { flex: 1 0 auto; }
 footer { padding-top: 32px; }
 .ds-fact { margin: 0 0 16px; line-height: 1.45; }
 .ds-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.ds-acts .ds-cta { flex: 1 1 auto; }
+.ds-acts .ds-cta { flex: 1 1 auto; border-radius: 26px; }
 .ds-hint { margin: 12px 0 0; color: var(--ds-text-secondary); font-size: 0.875rem; line-height: 1.4; overflow-wrap: anywhere; }
 @media (min-width: 700px) { body { padding-inline: max(24px, calc(50% - var(--half, 22rem))); } .ds-acts .ds-cta { flex: none; padding-inline: 24px; } }`;
 
@@ -172,7 +174,8 @@ export function datesBeside(name: string, dateRange: string | null): string | nu
 }
 
 // The cloth of the header flag. The pole of this path stands left of the picture: CSS draws the one that shows, so it stays 12px wide.
-const CLOTH_PATH = clothPath({ x: -40, y: -100, pole: 20, foot: 400, drop: 110, w: 1060, t: 100, a: 12 });
+// Whole numbers are exact enough at this size, and they save bytes on each page.
+const CLOTH_PATH = clothPath({ x: -40, y: -100, pole: 20, foot: 400, drop: 110, w: 1060, t: 100, a: 12 }).replace(/\.\d/g, '');
 
 /**
  * The page title on a flag that flies out of the window. `title` and the lines `under` it are already HTML-escaped;
@@ -180,17 +183,23 @@ const CLOTH_PATH = clothPath({ x: -40, y: -100, pole: 20, foot: 400, drop: 110, 
  */
 export function headerCloth({ title, under, colour }: { title: string; under: (string | null)[]; colour: string }) {
   const lines = under.filter(Boolean).map((line) => `<p>${line}</p>`).join('');
-  return `<div class="ds-cloth" style="--cloth: ${colour}; --ink: ${inkOn(colour)}"><div class="ds-flag" aria-hidden="true"><svg viewBox="0 0 1000 120" preserveAspectRatio="none"><path d="${CLOTH_PATH}"/></svg></div><h1>${title}</h1>${lines}</div>`;
+  // `inkOn` stops at 4.45:1 on a middle blue, which is enough for a poster and too little for these 16px lines. Black passes there.
+  const ink = contrastRatio(inkOn(colour), colour) < 4.5 ? '#000000' : inkOn(colour);
+  return `<div class="ds-cloth" style="--cloth: ${colour}; --ink: ${ink}"><div class="ds-flag" aria-hidden="true"><svg viewBox="0 0 1000 120" preserveAspectRatio="none"><path d="${CLOTH_PATH}"/></svg></div><h1>${title}</h1>${lines}</div>`;
 }
 
 // The box is as high as its words, and the flag fills it. The flag clips itself at the right edge of the window, so it
-// never makes a page wider; the 60px at its left hold the lean of a tall pole. On paper and in forced colours only the words stay.
+// never makes a page wider; the 60px at its left hold the lean of a tall pole. The lean and the wave grow with the height, so `::after` keeps colour behind every word
+// of a very tall title; on a cloth of up to four lines it stays inside the flag. The title grows to 130 percent, as in the app.
+// On paper and in forced colours only the words stay.
 export const clothCss = `.ds-cloth { position: relative; z-index: 0; display: grid; gap: 4px; align-content: center; min-height: 72px; margin: 16px 0 24px; padding: 16px 0 max(16px, 1.4em) 24px; color: var(--ink); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .ds-cloth > * { min-width: 0; margin: 0; }
-.ds-cloth h1 { font-size: 2rem; line-height: 1.12; letter-spacing: 0; }
+.ds-cloth h1 { font-size: min(2rem, 41.6px); line-height: 1.12; letter-spacing: 0; }
 .ds-flag { position: absolute; z-index: -1; inset: -22px calc(50% - 50vw) -18px -60px; overflow: clip; }
 .ds-flag::before { content: ""; position: absolute; inset: 0 auto 0 59px; width: 12px; border-radius: 2px; background: var(--cloth); transform: skewX(-7.4deg); }
 .ds-flag svg { position: absolute; left: 64px; top: 8px; width: 900px; height: calc(100% - 12px); fill: var(--cloth); transform: skewX(-7.4deg); transform-origin: 0 calc(50% - 2px); }
+.ds-flag::after { content: ""; position: absolute; inset: 38px 0 calc(18px + max(16px, 1.4em)) 76px; border-radius: 12px 0 0 12px; background: var(--cloth); }
+@media (max-width: 17em) { .ds-cloth { margin-top: 28px; } }
 @media (min-width: 700px) { .ds-cloth { min-height: 96px; margin: 20px 0 28px; padding: 20px 0 24px 24px; } .ds-flag svg { width: 2400px; } }
 @media (prefers-color-scheme: light) { :root:not([data-theme="stage"]) .ds-flag { filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.4)); } }
 :root[data-theme="daylight"] .ds-flag { filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.4)); }

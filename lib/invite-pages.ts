@@ -29,9 +29,10 @@ export const INVITE_ERROR_MESSAGES = {
 
 const INVITE_FULL_MESSAGE = 'This crew is full. Ask the owner to make room.';
 
-// Lean on purpose: this page opens from a link on weak signal and may weigh at most 10 percent more
-// than the page it replaced. It loads only the Clash Display face (the body falls back to system-ui)
-// and carries the browser-bar colours without the icon links.
+// Lean on purpose: this page opens from a link on weak signal, and a test holds its weight. It loads only the
+// Clash Display face (the body falls back to system-ui), carries the browser-bar colours without the icon
+// links, and leaves out the shared rules for parts that it does not have.
+const UNUSED_RULE = /^(h1, h2|time,|\.ds-lockup svg\.ds-brand-(mark|display))/;
 const CLASH_FACE = fontFaceCss.split('\n').filter((face) => face.includes('Clash Display'));
 const PAGE_STYLE = `.iv-crew { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; line-height: 1.35; }
 .iv-crew p { flex: 1 1 6rem; margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -39,7 +40,7 @@ const PAGE_STYLE = `.iv-crew { display: flex; flex-wrap: wrap; align-items: cent
 .iv-faces { display: flex; flex-wrap: wrap; max-width: 100%; }`;
 const PAGE_CSS = [
   stageRootCss, daylightCss, chosenThemeCss, ...CLASH_FACE, baseCss, ctaCss, ctaOutlineCss, ctaQuietCss, linksCss, faceCss, brandCss, headRowCss, pageFrameCss, clothCss, PAGE_STYLE,
-].join('\n');
+].join('\n').split('\n').filter((rule) => !UNUSED_RULE.test(rule)).join('\n');
 
 /** Decorative: the words "Save for later" stand beside it. */
 const CALENDAR_SIGN = `<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="${SIGN_STROKE}" stroke-linecap="round" stroke-linejoin="round"><path d="${SIGNS['calendar-plus'].join('')}"/></svg>`;

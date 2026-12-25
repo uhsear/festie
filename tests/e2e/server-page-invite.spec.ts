@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import sharp from 'sharp';
 import { renderInviteErrorPage, renderInviteJoinPage } from '../../lib/invite-pages.js';
 
 // DP-14: the crew invite page and its error page on the brand shell. Rendered from the real
@@ -44,10 +45,22 @@ for (const [name, crewName] of [['one word', 'M'.repeat(60)], ['many words', 'Th
     await page.setContent(renderInviteJoinPage({ ...joinArgs, crewName }));
     await page.addStyleTag({ content: 'html { font-size: 200%; }' });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-    const flag = (await page.locator('.ds-flag svg').boundingBox())!;
-    const lines = await page.locator('.ds-cloth h1, .ds-cloth p').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })));
-    expect(Math.min(...lines.map((l) => l.top))).toBeGreaterThanOrEqual(flag.y);
-    expect(Math.max(...lines.map((l) => l.bottom))).toBeLessThanOrEqual(flag.y + flag.height);
+    // With the words hidden, every pixel where they stood must have the colour of the cloth: the flag leans and waves, so its box proves nothing.
+    await page.addStyleTag({ content: '.ds-cloth > :not(.ds-flag) { visibility: hidden; }' });
+    const { clip, cloth } = await page.locator('.ds-cloth').evaluate((el) => {
+      const words = [...el.querySelectorAll('h1, p')].map((line) => line.getBoundingClientRect());
+      const top = words[0]!.top + scrollY;
+      return {
+        clip: { x: words[0]!.left, y: top, width: words[0]!.width, height: words.at(-1)!.bottom + scrollY - top },
+        cloth: getComputedStyle(el).getPropertyValue('--cloth').trim(),
+      };
+    });
+    const { channels } = await sharp(await page.screenshot({ clip, fullPage: true })).removeAlpha().stats();
+    const colour = cloth.match(/[0-9a-f]{2}/gi)!.map((part) => parseInt(part, 16));
+    for (const [i, channel] of channels.entries()) {
+      expect(Math.abs(channel.min - colour[i]!)).toBeLessThanOrEqual(3);
+      expect(Math.abs(channel.max - colour[i]!)).toBeLessThanOrEqual(3);
+    }
   });
 }
 

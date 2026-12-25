@@ -105,7 +105,7 @@ export function scheduleRows(festival: any, sets: any[]) {
 
 /** One entry per day in record order. All text is escaped. */
 export function buildFestivalPageDays(festival: any) {
-  return ((festival.days || []) as any[]).map((day, dayIndex) => {
+  return (festival.days || []).map((day: any, dayIndex: number) => {
     const label = checkedDayLabel(day);
     return {
       label: escapeHtml(label || `Day ${dayIndex + 1}`),
@@ -201,7 +201,7 @@ function renderDay(day: ReturnType<typeof buildFestivalPageDays>[number], acts: 
   }
   return `<section id="day-${index + 1}" class="fp-day">${heading}
       <ul class="fp-sets">
-        ${day.sets.map((set) => scheduleRowHtml(set)).join('\n        ')}
+        ${day.sets.map((set: any) => scheduleRowHtml(set)).join('\n        ')}
       </ul>${actsHtml ? `\n      ${actsHtml}` : ''}
     </section>`;
 }
@@ -328,9 +328,9 @@ export function renderFestivalPage({
   // A long lineup is one tall page, so two or more days get links that jump to each day.
   const jumpHtml =
     days.length > 1
-      ? `<nav class="fp-jump" aria-label="Jump to a day">${days.map((day, index) => `<a class="ds-cta ds-cta-quiet" href="#day-${index + 1}">${day.label}</a>`).join('')}</nav>\n    `
+      ? `<nav class="fp-jump" aria-label="Jump to a day">${days.map((day: any, index: number) => `<a class="ds-cta ds-cta-quiet" href="#day-${index + 1}">${day.label}</a>`).join('')}</nav>\n    `
       : '';
-  const sections = [...days.map((day, index) => renderDay(day, lineup.perDay[index] ?? [], archived, index)), announcedHtml, cancelledHtml].filter(Boolean);
+  const sections = [...days.map((day: any, index: number) => renderDay(day, lineup.perDay[index] ?? [], archived, index)), announcedHtml, cancelledHtml].filter(Boolean);
   const lineupHtml = isOut
     ? `${jumpHtml}<div class="fp-days" id="lineup">
     ${sections.join('\n    ')}
