@@ -45,7 +45,7 @@ import {
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
 import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
 import { useAuthStore } from '@festie/shared/stores';
-import { describeVersionDifferences, festivalRequiredErrors, mergeFestivalEdits, type EditableFestival } from '@festie/shared/utils/festivalAdmin';
+import { describeVersionDifferences, festivalRequiredErrors, matchDayIds, mergeFestivalEdits, withLineupIds, type EditableFestival } from '@festie/shared/utils/festivalAdmin';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import AppSwitch from '../../components/AppSwitch';
@@ -354,11 +354,19 @@ export default function FestivalEditScreen() {
   // True once a load has filled the form: a later failed reload keeps the form instead of replacing it.
   const hasLoaded = useRef(false);
   const resetExpandedDays = useRef(true);
-  const load = useCallback(async (): Promise<boolean> => {
+  const formRef = useRef(form);
+  useEffect(() => {
+    formRef.current = form;
+  }, [form]);
+  // The form the last save sent. A confirm dialog can stand between building the payload and sending it.
+  const sentForm = useRef(form);
+  // What was typed since `base` (the form that was saved, else the form as this load starts) stays, as an unsaved change.
+  const load = useCallback(async (base: FormState = formRef.current): Promise<boolean> => {
     if (!editingId) return true;
     setLoadError(false);
     try {
       const full = (await fetchAdminFestival(editingId, scope)) as unknown as FestivalDetail;
+      const typed = formRef.current !== base;
       const stages = stageRowsFrom(full.stages, () => uid('stage'));
       const days: DayRow[] = (full.days || []).map((d) => ({
         id: d.id || uid('day'),
@@ -388,12 +396,19 @@ export default function FestivalEditScreen() {
         timeZone: full.timeZone || '',
         b2bSeparator: full.b2bSeparator || 'b2b',
         stages,
-        days,
+        // A load numbers the days again: keep the ids the open form has.
+        days: typed ? matchDayIds(days, base.days) : days,
         mapConfig: full.mapConfig ?? null,
         ...(Array.isArray(full.lineup) ? { lineup: full.lineup } : {}),
       });
-      setForm(loaded);
-      setOriginal(loaded);
+      const merged = typed ? mergeFestivalEdits(base, formRef.current, loaded) : null;
+      // A teammate saved another value for a typed field: the form keeps the version it was sent from, so the next
+      // save is refused as stale and asks (web AdminFestivals).
+      if (!merged?.conflicts.length) {
+        setForm(merged?.form ?? loaded);
+        setOriginal(loaded);
+        setUpdatedAt(full.updatedAt ?? null);
+      }
       setMeta({
         publishedAt: full.publishedAt ?? null,
         updatedAt: full.updatedAt,
@@ -407,13 +422,12 @@ export default function FestivalEditScreen() {
         getLineupInterest(editingId).then((res) => setInterestCounts(res.counts), () => setInterestCounts(undefined));
       }
       setIssues(NO_ISSUES);
-      setUpdatedAt(full.updatedAt ?? null);
       setArtistDrafts({});
       artistOrigins.current = {};
       // Long lineups scroll forever: open only a single day, the admin opens the rest.
       // Later reloads (a return from Preview, Import or Artists) keep the days the admin opened.
       if (resetExpandedDays.current) {
-        setExpandedDays(new Set(days.length === 1 ? [days[0]!.id] : []));
+        if (!typed) setExpandedDays(new Set(days.length === 1 ? [days[0]!.id] : []));
         resetExpandedDays.current = false;
       }
       hasLoaded.current = true;
@@ -841,6 +855,13 @@ export default function FestivalEditScreen() {
     };
 
     if (editingId && updatedAt) payload.expectedUpdatedAt = updatedAt;
+    // An edit made while the save runs is matched to the saved names by id, so new names get theirs before they go out.
+    const sent = withLineupIds(form, original?.lineup);
+    if (sent !== form) {
+      setForm(sent);
+      payload.lineup = sent.lineup;
+    }
+    sentForm.current = sent;
     await send(payload, false);
   };
 
@@ -886,9 +907,11 @@ export default function FestivalEditScreen() {
         });
         return;
       }
-      setTouched(false);
+      // What was sent is saved, also when the refresh below fails: it must not count as unsaved.
+      setOriginal(sentForm.current);
+      setTouched(formRef.current !== sentForm.current);
       resetExpandedDays.current = true;
-      const refreshed = await load();
+      const refreshed = await load(sentForm.current);
       const savedText = `Saved ${pluralize(savedChanges, 'change')}.${scheduleText ? ` ${scheduleText}` : ''}`;
       setBanner(
         refreshed
@@ -938,7 +961,7 @@ export default function FestivalEditScreen() {
     setFormError(null);
     try {
       await publishFestival(editingId, scope);
-      const refreshed = await load();
+      const refreshed = await load(form);
       setBanner(
         refreshed
           ? { text: `${form.name} is live.` }
@@ -961,7 +984,7 @@ export default function FestivalEditScreen() {
     setFormError(null);
     try {
       await submitForReview(editingId);
-      const refreshed = await load();
+      const refreshed = await load(form);
       setBanner(
         refreshed
           ? { text: MANAGE_EDIT_COPY.submitted }
@@ -982,7 +1005,7 @@ export default function FestivalEditScreen() {
     setFormError(null);
     try {
       await withdrawReview(editingId);
-      const refreshed = await load();
+      const refreshed = await load(form);
       setBanner(
         refreshed
           ? { text: MANAGE_EDIT_COPY.withdrawn }
