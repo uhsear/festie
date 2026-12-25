@@ -534,6 +534,8 @@ export default function FestivalEditScreen() {
   }, [manage, userId, editingId, offerKeptEdits]);
 
   const reloadAfterStale = async () => {
+    // The form stays editable after a refused save, so the kept copy takes what was typed since.
+    if (editingId && changes.total > 0) saveEditBackup(backupStorage, userId, editingId, form, new Date(), original);
     setKeptKind(null);
     setTheirVersion(null);
     setBanner(null);

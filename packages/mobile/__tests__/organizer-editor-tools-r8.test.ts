@@ -108,6 +108,14 @@ describe('stale save', () => {
     expect(loadEditBackup(storage, 'u1', 'f1')).toBeNull();
   });
 
+  it('keeps what was typed after the refused save before Reload replaces the form', () => {
+    const reload = screen.slice(screen.indexOf('const reloadAfterStale = async'), screen.indexOf('const showTheirVersion = async'));
+    const kept = reload.indexOf('saveEditBackup(backupStorage, userId, editingId, form, new Date(), original)');
+    expect(kept).toBeGreaterThan(-1);
+    expect(kept).toBeLessThan(reload.indexOf('setTouched(false)'));
+    expect(kept).toBeLessThan(reload.indexOf('await load()'));
+  });
+
   it('words the kept-edits notice like the web banner', () => {
     expect(MANAGE_EDIT_COPY.keptEdits('3:05 PM')).toBe('Your edits from 3:05 PM were kept on this device when someone else saved first.');
     expect(MANAGE_EDIT_COPY.keptEdits()).toBe('Your edits were kept on this device when someone else saved first.');

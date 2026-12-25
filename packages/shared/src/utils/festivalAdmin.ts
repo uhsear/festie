@@ -295,8 +295,14 @@ export function describeVersionDifferences(theirs: EditableFestival, mine: Edita
   return [...lines, ...items.slice(0, MAX_ITEM_DIFFERENCES), ...(more > 0 ? [`And ${pluralize(more, 'more difference')}.`] : [])];
 }
 
-/** Two values that a save would store alike: null, undefined and '' are one value. */
-export const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
+/** JSON with the keys of each object in one order: the server's jsonb columns return them in another order than they were sent. */
+const orderedJson = (value: unknown) =>
+  JSON.stringify(value ?? '', (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v,
+  );
+
+/** Two values that a save would store alike: null, undefined and '' are one value, and key order does not count. */
+export const sameValue = (a: unknown, b: unknown) => orderedJson(a) === orderedJson(b);
 
 type Row = { id: string };
 type EditableDay = NonNullable<EditableFestival['days']>[number];

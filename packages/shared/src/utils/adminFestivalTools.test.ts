@@ -101,6 +101,20 @@ describe('rebaseMapForm', () => {
     expect(rebaseMapForm({ ...base, mapConfig: null }, { ...base, mapConfig: null }, { ...base, mapConfig: null }).form.mapConfig).toBeNull();
   });
 
+  it('sees no conflict when the server returned the same amenities with their keys in another order', () => {
+    const reordered = (...ids: string[]) => ({
+      features: ids.map((id) => ({ properties: { label: 'Water', amenityType: 'water' as const, id }, geometry: { coordinates: [0, 0] as [number, number], type: 'Point' as const }, type: 'Feature' as const })),
+      type: 'FeatureCollection' as const,
+    });
+    const saved = { ...base, mapConfig: { amenities: reordered('w1'), version: 1 as const } };
+    const mine = { ...base, stages: [pin('a', 'Main', 5), pin('b', 'Pod', 1)] };
+    const theirs = { ...base, mapConfig: { amenities: reordered('w1', 'theirs'), version: 1 as const } };
+    const { form, conflicts } = rebaseMapForm(saved, mine, theirs);
+    expect(conflicts).toEqual([]);
+    expect(form.mapConfig?.amenities).toEqual(amenities('w1', 'theirs'));
+    expect(form.stages[0]).toMatchObject({ latitude: 5 });
+  });
+
   it('names each part both sides changed', () => {
     const mine = { ...base, stages: [pin('a', 'Main', 5), pin('b', 'Pod', 1)], mapConfig: { ...base.mapConfig, amenities: amenities('w1', 'w2') } };
     const theirs = { ...base, stages: [pin('a', 'Main', 6), pin('b', 'Pod', 1)], mapConfig: { ...base.mapConfig, amenities: amenities() } };
