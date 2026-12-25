@@ -314,6 +314,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `adminKeys / ADMIN_QUERY_OPTIONS / useAdminSearch` | `packages/web/src/components/admin/adminQueries.ts, packages/web/src/components/admin/useAdminSearch.ts` | Query-key factory, shared react-query options and URL-backed search state. | `packages/web/src/components/admin/AdminDashboard.tsx` |
 | `AdminFestivals mode='organizer' / FestivalScope` | `packages/web/src/components/admin/AdminFestivals.tsx, packages/shared/src/services/festivalAdmin.ts` | The /manage festival editor. It reuses the admin editor over the organizer API (scope `manage`) and leaves out the admin-only panels. | `packages/web/src/routes/manage.tsx` |
 | `mapSaveBlocker` | `packages/shared/src/utils/adminFestivalTools.ts` | Why the festival map cannot be saved yet (open zone, unapplied site-plan corners or typed coordinates), or null. Both map editors ask it before a save. | `packages/web/src/components/admin/FestivalMapEditor.tsx` |
+| `LEAVE_COPY / useUnsavedChangesGuard / useUnsavedGuard` | `packages/shared/src/constants/leaveCopy.ts, packages/web/src/hooks/useUnsavedChangesGuard.tsx, packages/mobile/components/admin/useUnsavedGuard.tsx` | The one question before an editor with unsaved work closes. Pass `{ count, name }` so it names what would be lost. | `packages/mobile/app/manage/profile.tsx` |
 
 ## Add a form on web
 
