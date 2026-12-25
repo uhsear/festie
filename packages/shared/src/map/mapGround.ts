@@ -54,10 +54,18 @@ export type GroundInput = Pick<GroundOptions, 'base' | 'url' | 'attribution' | '
   saved: boolean;
 };
 
+/** This far in px somebody may walk before their room comes along. */
+const ROOM_WALK = 40;
+const leftRoom = (now: Placed, was: Placed | undefined) =>
+  !was || now.stand !== was.stand || now.side !== was.side || Math.hypot(now.box.l - was.box.l, now.box.t - was.box.t) > ROOM_WALK;
+
 export class FestivalGround {
   private planUrl: string | null = null;
   private readonly baseFilters = new Map<string, unknown>();
   private roomKey = '';
+  /** Who the room for people was made for, and that room. */
+  private people: ReadonlyMap<string, Placed> = new Map();
+  private peopleRoom: Feature[] = [];
 
   constructor(
     private readonly map: GlMap,
@@ -232,12 +240,24 @@ export class FestivalGround {
 
   /**
    * The base map's names step aside for ours: a clear picture of the same size takes the room in MapLibre's own name
-   * layout. People never touch it, because a crew that walks must not make the map draw again.
+   * layout. In a `live` update people keep the room they had until somebody changes sides, comes, leaves or walks away
+   * from it, because a crew that only stands there must not make the map draw again.
    */
-  keepRoom(placed: ReadonlyMap<string, Placed>, kinds: ReadonlyMap<string, Kind>): void {
+  keepRoom(placed: ReadonlyMap<string, Placed>, kinds: ReadonlyMap<string, Kind>, live = false): void {
     const { map } = this;
     const features: Feature[] = [];
-    for (const [id, p] of placed) {
+    // One order, however the layout lists them, or the same room would look like a new one.
+    const all = [...placed].sort(([a], [b]) => (a < b ? -1 : 1));
+    const people = all.filter(([id, p]) => kinds.get(id) === 'sos' || (kinds.get(id) === 'face' && p.name));
+    if (!live || people.length !== this.people.size || people.some(([id, p]) => leftRoom(p, this.people.get(id)))) {
+      this.people = new Map(people);
+      this.peopleRoom = people.flatMap(([id, p]) => {
+        const boxes = kinds.get(id) === 'sos' ? [p.box, p.name] : [p.name];
+        return boxes.flatMap((b) => (b ? [this.clear(b)] : []));
+      });
+    }
+    features.push(...this.peopleRoom);
+    for (const [id, p] of all) {
       const kind = kinds.get(id);
       if (!p.show || !kind || kind === 'face' || kind === 'sos' || kind === 'quiet') continue;
       for (const b of kind === 'zone' ? [p.name] : [p.box, p.name]) if (b) features.push(this.clear(b));
