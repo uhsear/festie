@@ -1,7 +1,7 @@
 import type { FestivalDay, FestivalSet, Priority, Stage } from '../types/domain';
 import { getSetTimeBounds } from './setStatus';
 import { stageWalkMinutes, formatEta } from './geo';
-import { fmtZonedClock } from './dayOf';
+import { fmtZonedClock } from './nowNext';
 import { formatSpan } from './formatSpan';
 import { pickToKeep } from './pickConflicts';
 import { leaveAtCopy, leaveAtHardCopy, leaveNowCopy } from '../constants/copy';
