@@ -47,7 +47,7 @@ export function MapRow({ row, arrow, friends = [], crewId, press }: MapRowProps)
         }
         end={
           <Button
-            variant="utility"
+            variant="quiet"
             aria-label={button.name}
             disabled={!buttonAct}
             onClick={buttonAct ? () => press(buttonAct, row.key) : undefined}
