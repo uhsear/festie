@@ -154,7 +154,7 @@ export default function WrapScreen() {
   // Stage colours come from the loaded festival; another festival's wrap gets neutral rails.
   const stages = useFestivalDataStore((s) => (s.currentFestival?.id === festivalId ? s.stages : undefined));
   const cards = useMemo(() => (data ? buildWrapCards(data, stages) : []), [data, stages]);
-  const toRate = useMemo(() => (data ? selectSetsToRate(data.planned, data.festival).length : 0), [data]);
+  const toRate = useMemo(() => (data ? selectSetsToRate([...data.planned, ...(data.caughtExtra ?? [])], data.festival).length : 0), [data]);
   const allSorted = useMemo(() => sortRatingsForWrap(data?.allRatings ?? []), [data?.allRatings]);
   const unlocked = !!data && isWrapUnlocked(data.festival);
   const festivalName = data?.festival.name ?? '';

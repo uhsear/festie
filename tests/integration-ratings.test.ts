@@ -9,6 +9,7 @@ import {
   joinFestivalProfile,
   TRUSTED_MUTATION_HEADER,
 } from './_integration-helpers';
+import { createReengagementTriggers } from '../lib/notifications/reengagement';
 
 const servers: TestServer[] = [];
 
@@ -983,6 +984,44 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
 
     const wrap = await server.request.get('/api/v1/ratings/wrap/fest-1').set('x-user-token', token).expect(200);
     assert.deepEqual(wrap.body.data.caughtExtra.map((s: { setId: string }) => s.setId), ['set-a']);
+  });
+
+  test('the morning rate push counts no set that was marked as missed', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const stamp = Date.now();
+    const some = await registerUser(server, 'push-some-' + stamp);
+    const none = await registerUser(server, 'push-none-' + stamp);
+    for (const { token } of [some, none]) {
+      const profile = await joinFestivalProfile(server, token);
+      await savePicks(server, token, profile.id, { 'set-a': 'must', 'set-b': 'must' });
+      await markCaught(server, token, 'set-a', false);
+    }
+    await markCaught(server, none.token, 'set-b', false);
+
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      const bodies = new Map<string, string>();
+      const { sendRatePrompt } = createReengagementTriggers({
+        pool,
+        config: { PUBLIC_ORIGIN: 'https://festie.test' },
+        stores: {
+          festivals: { getById: async () => ({ name: 'Test Fest', timeZone: 'UTC', days: [{ label: 'Friday', date: '2026-06-05' }] }) as never },
+          notificationLog: { existsForEvents: async () => new Set<string>() },
+        },
+        notificationService: {
+          send: async ({ userId, body }: { userId: string; body: string }) => {
+            bodies.set(userId, body);
+            return { sent: 1 };
+          },
+        },
+      });
+      await sendRatePrompt('fest-1', Date.parse('2026-06-06T10:30:00Z'));
+      assert.equal(bodies.get(some.user.id), 'Rate the set you picked while you still remember it.');
+      assert.equal(bodies.has(none.user.id), false);
+    } finally {
+      await pool.end();
+    }
   });
 
   test('lifetime hours, stages and days follow caught marks per festival, like the wrap', async () => {

@@ -8,7 +8,7 @@ import { useFestivalArchivedById } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { caughtDayLabel, festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
 import { dayOfStart } from '@festie/shared/utils/calendarDays';
-import type { WrapFestival, WrapPlannedSet } from '@festie/shared/types';
+import type { WrapCaughtSet, WrapFestival } from '@festie/shared/types';
 import EmptyState from '../components/EmptyState';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import LoadErrorState from '../components/LoadErrorState';
@@ -23,16 +23,16 @@ import { ArtistNameInline } from '../components/ArtistName';
 
 const LOAD_ERROR_FALLBACK = 'Something went wrong loading your sets.';
 
-type Loaded = { festival: WrapFestival; sets: WrapPlannedSet[] };
+type Loaded = { festival: WrapFestival; sets: WrapCaughtSet[] };
 
-function metaLine(set: WrapPlannedSet, festival: WrapFestival): string {
+function metaLine(set: WrapCaughtSet,festival: WrapFestival): string {
   const day = set.dayIndex === null ? undefined : festival.days[set.dayIndex];
   const dayLabel = set.dayIndex === null ? null : caughtDayLabel(day && dayOfStart(day, set.startTime), set.dayIndex);
   return [set.stageName, dayLabel,set.startTime ? formatTime(set.startTime) : null].filter(Boolean).join(' · ');
 }
 
 /**
- * "Rate your night" — the picked sets that have ended and are not rated yet,
+ * "Rate your night" — the picked and added sets that have ended and are not rated yet,
  * one at a time. The list is frozen on first load so rated sets do not vanish
  * from under the user mid-flow. The flow is keyed by festival, so a new festival starts from clean state.
  */
@@ -78,7 +78,9 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
     fetchWrap(festivalId)
       .then((res) => {
         if (cancelled) return;
-        setData({ festival: res.festival, sets: selectSetsToRate(res.planned, res.festival) });
+        const sets = selectSetsToRate([...res.planned, ...(res.caughtExtra ?? [])], res.festival);
+        setData({ festival: res.festival, sets });
+        setSeen(Object.fromEntries(sets.filter((s) => s.caught).map((s) => [s.setId, true])));
         setError(false);
       })
       .catch((e: unknown) => {

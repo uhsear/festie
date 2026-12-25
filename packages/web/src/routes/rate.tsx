@@ -5,7 +5,7 @@ import { useReducedMotion } from 'motion/react';
 import { fetchWrap, isApiClientError, markCaught } from '@festie/shared/services';
 import { useFestival, useFestivalArchivedById } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
-import type { WrapPlannedSet, WrapResponse } from '@festie/shared/types';
+import type { WrapCaughtSet, WrapResponse } from '@festie/shared/types';
 import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
 import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
 import { dayOfStart } from '@festie/shared/utils/calendarDays';
@@ -79,7 +79,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   const navigate = useNavigate();
   const archived = useFestivalArchivedById(festivalId);
   const reduceMotion = useReducedMotion();
-  const [queue, setQueue] = useState<WrapPlannedSet[] | null>(null);
+  const [queue, setQueue] = useState<WrapCaughtSet[] | null>(null);
   const [index, setIndex] = useState(0);
   // Per set, so Back to a set already marked shows its saved state and rating buttons.
   const [seen, setSeen] = useState<Record<string, boolean>>({});
@@ -102,7 +102,10 @@ function RateFlow({ festivalId }: { festivalId: string }) {
 
   // Freeze the list on first load so a rated set does not vanish from under the user mid-flow.
   useEffect(() => {
-    if (data && queue === null) setQueue(selectSetsToRate(data.planned, data.festival));
+    if (!data || queue !== null) return;
+    const sets = selectSetsToRate([...data.planned, ...(data.caughtExtra ?? [])], data.festival);
+    setQueue(sets);
+    setSeen(Object.fromEntries(sets.filter((s) => s.caught).map((s) => [s.setId, true])));
   }, [data, queue]);
 
   useEffect(
