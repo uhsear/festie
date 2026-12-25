@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { AccessibilityInfo, ScrollView, Share, Text, View, findNodeHandle, type HostInstance } from 'react-native';
 import type { Ionicons } from '@expo/vector-icons';
 import { FIND_FRIEND_COPY } from '@festie/shared/constants';
@@ -7,7 +7,7 @@ import { MAP_COPY, placeShareText, type MapPlace } from '@festie/shared/utils';
 import type { DockAction, DockButton, DockCard, DockRow } from '@festie/shared/utils/mapDock';
 import { useAnnounce } from '../../hooks/useAnnounce';
 import { useHaptics } from '../../hooks/useHaptics';
-import { makeStyles, typeScaleCap, typeStyle, useTokens } from '../../hooks/useTokens';
+import { makeStyles, typeScaleCap, typeStyle, useLargeText, useTokens } from '../../hooks/useTokens';
 import Button from '../Button';
 import EndFade, { useScrollMore } from '../EndFade';
 import FestieIcon from '../FestieIcon';
@@ -37,10 +37,17 @@ export default function MapDockCard({ card, names, crewId, sos, crew = false, on
   const t = useTokens();
   const s = useStyles();
   const { more, scrollProps } = useScrollMore(true);
+  // At large text the distance scrolls with the rows, so title and distance never push the last row out of the dock.
+  const large = useLargeText();
   return (
     <>
-      <CardHead card={card} onClose={onClose} />
+      <CardHead card={card} onClose={onClose}>{large ? null : <CardSub card={card} />}</CardHead>
       <ScrollView style={s.body} bounces={false} {...scrollProps}>
+        {large ? (
+          <View style={s.bodySub}>
+            <CardSub card={card} />
+          </View>
+        ) : null}
         {card.rows.map((row) => {
           if (row.button) return <MapShareStrip key={row.key} row={row} onAct={onAct} />;
           if (row.act?.do === 'nudge') return <NudgeRow key={row.key} row={row} act={row.act} crewId={crewId} />;
@@ -71,11 +78,24 @@ function share(place: MapPlace) {
   Share.share({ message: placeShareText(place) }).catch((err: unknown) => console.warn('MapDockCard share', err));
 }
 
-function CardHead({ card, onClose }: Pick<MapDockCardProps, 'card' | 'onClose'>) {
+/** "3 min walk, 700 ft NE", or what to do when there is no distance. */
+function CardSub({ card: { walk, sub } }: Pick<MapDockCardProps, 'card'>) {
+  const s = useStyles();
+  if (!walk && !sub) return null;
+  return (
+    <Text style={s.sub}>
+      {walk ? <Text style={s.walk}>{walk}</Text> : null}
+      {walk && sub ? ', ' : null}
+      {sub}
+    </Text>
+  );
+}
+
+function CardHead({ card, onClose, children }: Pick<MapDockCardProps, 'card' | 'onClose'> & { children: ReactNode }) {
   const s = useStyles();
   const haptics = useHaptics();
   const title = useRef<HostInstance>(null);
-  const { key, mark, walk, sub, share: place } = card;
+  const { key, mark, share: place } = card;
 
   // A tap on the map opens the card outside the reader's focus, so focus goes to what was opened. It reads the name.
   useEffect(() => {
@@ -97,16 +117,17 @@ function CardHead({ card, onClose }: Pick<MapDockCardProps, 'card' | 'onClose'>)
         </View>
       ) : null}
       <View style={s.headWords}>
-        <Text ref={title} style={s.title} maxFontSizeMultiplier={typeScaleCap('display-sm')} accessibilityRole="header">
+        <Text
+          ref={title}
+          style={s.title}
+          numberOfLines={2}
+          maxFontSizeMultiplier={typeScaleCap('display-sm')}
+          accessibilityRole="header"
+          accessibilityLabel={card.title}
+        >
           {card.title}
         </Text>
-        {walk || sub ? (
-          <Text style={s.sub}>
-            {walk ? <Text style={s.walk}>{walk}</Text> : null}
-            {walk && sub ? ', ' : null}
-            {sub}
-          </Text>
-        ) : null}
+        {children}
       </View>
       {place ? <RoundPress sign="share" label={MAP_COPY.share} onPress={() => share(place)} /> : null}
       <RoundPress sign="close" label={MAP_COPY.close} onPress={onClose} />
@@ -223,6 +244,9 @@ const useStyles = makeStyles((t) => ({
   body: {
     flexGrow: 0,
     flexShrink: 1,
+  },
+  bodySub: {
+    paddingHorizontal: t.spacing[2],
   },
   foot: {
     minHeight: 64,

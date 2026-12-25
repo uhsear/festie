@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import type { Ref } from 'react';
+import { Text, View, type HostInstance } from 'react-native';
 import { TILE_VALUE } from '@festie/shared/constants/mapCopy';
 import { useUIStore } from '@festie/shared/stores';
 import { amenityGlyph } from '@festie/shared/utils';
@@ -11,17 +12,44 @@ import { Rail, SOS_ROOM, Sign, useStageInk, type OnAct } from './MapParts';
 
 /** The tiles stop growing here, so the words of five or six keep their place. */
 const TILE_CAP = 1.3;
+/** Four tiles need every pixel of a 320 phone, so they come closer to the round button and to the edge than words do. */
+const TILE_SOS_ROOM = SOS_ROOM - 8;
+const TILE_OUTDENT = 4;
+/** Widths at text size 1, from the font of the app. A digit is wider than a letter, and the small value is 12 px, not 14. */
+const LETTER = 7.1;
+const DIGIT_MORE = 1.7;
+const SMALL = 12 / 14;
+/** Growing stops a little early, because a screen may round every letter up. */
+const ROUNDING = 0.97;
+const LABEL = 50;
+const WIDE_LABEL: Partial<Record<DockTile['key'], number>> = { toilet: 63, charging: 53 };
+/** Icon, words and air of one of two wide tiles. */
+const FEW_WIDTH = 112;
+
+/** How much the words of one row can grow, and whether the values need the small size. So no tile pushes the next one out. */
+function fitRow(tiles: readonly DockTile[], room: number, air: number) {
+  const fits = (size: number) => {
+    const words = tiles.map(({ key, value }) =>
+      Math.max(WIDE_LABEL[key] ?? LABEL, size * (value.length * LETTER + value.replace(/\D/g, '').length * DIGIT_MORE)),
+    );
+    return (room - air * tiles.length) / words.reduce((sum, width) => sum + width, 0);
+  };
+  const small = fits(1) < 1;
+  return { small, grow: Math.min(TILE_CAP, Math.max(1, ROUNDING * fits(small ? SMALL : 1))) };
+}
 /** The one slim line of a small phone. */
 const SLIM_CAP = 1.2;
 
 interface MapTilesProps {
   tiles: readonly DockTile[];
+  /** The room inside the dock. */
+  width: number;
   besideSos: boolean;
   onAct: OnAct;
 }
 
 /** Crew, water, restrooms, first aid, way out: one row of up to five, two rows of three, or two wide ones. */
-export function MapTiles({ tiles, besideSos, onAct }: MapTilesProps) {
+export function MapTiles({ tiles, width, besideSos, onAct }: MapTilesProps) {
   const s = useStyles();
   if (!tiles.length) return null;
   const few = tiles.length === 2;
@@ -30,17 +58,23 @@ export function MapTiles({ tiles, besideSos, onAct }: MapTilesProps) {
     // SOS is as high as one row, so the first row keeps the full width.
     return (
       <View style={s.six}>
-        <TileRow tiles={tiles.slice(0, 3)} besideSos={false} form="six" onAct={onAct} />
-        <TileRow tiles={tiles.slice(3)} besideSos={besideSos} form="six" onAct={onAct} />
+        <TileRow tiles={tiles.slice(0, 3)} width={width} besideSos={false} form="six" onAct={onAct} />
+        <TileRow tiles={tiles.slice(3)} width={width} besideSos={besideSos} form="six" onAct={onAct} />
       </View>
     );
   }
-  return <TileRow tiles={tiles} besideSos={besideSos} form={few ? 'few' : 'row'} onAct={onAct} />;
+  return <TileRow tiles={tiles} width={width} besideSos={besideSos} form={few ? 'few' : 'row'} onAct={onAct} />;
 }
 
-function TileRow({ tiles, besideSos, form, onAct }: MapTilesProps & { form: 'row' | 'few' | 'six' }) {
+function TileRow({ tiles, width, besideSos, form, onAct }: MapTilesProps & { form: 'row' | 'few' | 'six' }) {
   const s = useStyles();
   const few = form === 'few';
+  const room = width - (besideSos ? TILE_SOS_ROOM - TILE_OUTDENT : 0);
+  const { small, grow } =
+    form === 'row'
+      ? fitRow(tiles, room, besideSos ? 2 : 4)
+      : { small: false, grow: few ? Math.min(TILE_CAP, Math.max(1, room / 2 / FEW_WIDTH)) : TILE_CAP };
+  const fit = { maxFontSizeMultiplier: grow, numberOfLines: 1 };
   return (
     <View style={[s.tiles, besideSos && s.tilesBesideSos]}>
       {tiles.map((tile) => (
@@ -53,11 +87,11 @@ function TileRow({ tiles, besideSos, form, onAct }: MapTilesProps & { form: 'row
           accessibilityLabel={`${tile.label}, ${tile.value}`}
         >
           <TileIcon tile={tile} few={few} />
-          <View style={few ? null : s.tileWords}>
-            <Text style={[s.tileLabel, few && s.tileLeft]} maxFontSizeMultiplier={TILE_CAP} numberOfLines={1}>
+          <View style={few ? s.tileWordsFew : s.tileWords}>
+            <Text style={[s.tileLabel, few && s.tileLeft]} {...fit}>
               {tile.label}
             </Text>
-            <Text style={[s.tileValue, few && s.tileLeft]} maxFontSizeMultiplier={TILE_CAP} numberOfLines={1}>
+            <Text style={[s.tileValue, small && s.tileValueSmall, few && s.tileLeft]} {...fit}>
               {tile.value}
             </Text>
           </View>
@@ -96,7 +130,7 @@ function useLineRail(line: DockLine): string | null {
 const spoken = ({ cap, lead, title, sub }: DockLine) => [cap, lead, title, sub].filter(Boolean).join(', ');
 
 /** The one line under the tiles: the first thing that is true, in three short rows. */
-export function MapLine({ line, besideSos, onAct }: MapLineProps) {
+export function MapLine({ ref, line, besideSos, onAct }: MapLineProps & { ref?: Ref<HostInstance> }) {
   const t = useTokens();
   const s = useStyles();
   const large = useLargeText();
@@ -105,6 +139,7 @@ export function MapLine({ line, besideSos, onAct }: MapLineProps) {
   return (
     <View style={besideSos && s.besideSos}>
       <PressableScale
+        ref={ref}
         testID="map-line"
         style={s.line}
         pressedScale={0.98}
@@ -186,16 +221,17 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     marginBottom: 2,
   },
-  // Four tiles need every pixel of a 320 phone, so they come closer to the round button than words do.
   tilesBesideSos: {
-    paddingRight: SOS_ROOM - 8,
+    paddingRight: TILE_SOS_ROOM,
+    marginLeft: -TILE_OUTDENT,
   },
   six: {
     gap: 2,
   },
-  // They share the spare width, so a centred word always has more room than it measured.
+  // They share the spare width, so a centred word always has more room than it measured. They never push each other out.
   tile: {
     flexGrow: 1,
+    flexShrink: 1,
     minWidth: 52,
     minHeight: 62,
     alignItems: 'center',
@@ -223,6 +259,9 @@ const useStyles = makeStyles((t) => ({
   tileWords: {
     alignSelf: 'stretch',
   },
+  tileWordsFew: {
+    flexShrink: 1,
+  },
   tileLabel: {
     ...typeStyle('caption', 500),
     color: t.colors.text.secondary,
@@ -233,6 +272,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
     textAlign: 'center',
   },
+  tileValueSmall: typeStyle('caption', 600, { tabular: true }),
   tileLeft: {
     textAlign: 'left',
   },

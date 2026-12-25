@@ -1,7 +1,7 @@
 // @ts-expect-error -- @types/react-dom is not a mobile dependency; the call below is typed by usage
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactElement, ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildMapDock, type MapDockInput, type MapView } from '@festie/shared/utils/mapDock';
 import AmenityIcon from '../components/AmenityIcon';
 import MapDock from '../components/map/MapDock';
@@ -20,11 +20,26 @@ interface Props {
   label?: string;
   loading?: boolean;
   variant?: string;
+  ref?: { current: unknown };
+  maxFontSizeMultiplier?: number;
+  numberOfLines?: number;
+  /** What the stubs below add. */
+  tag?: string;
+  pan?: boolean;
+}
+interface Pan {
+  onPanResponderRelease: (event: null, gesture: { dy: number; vy: number }) => void;
 }
 
 const m = vi.hoisted(() => ({
   theme: 'stage' as string,
   scale: 1,
+  width: 390,
+  pan: null as unknown,
+  /** What the hooks of the dock hold from one drawing to the next. It is the first to call them. */
+  refs: [] as { current: unknown }[],
+  states: [] as unknown[],
+  at: { ref: 0, state: 0 },
   effects: [] as (() => unknown)[],
   presses: [] as Record<string, unknown>[],
   views: [] as Record<string, unknown>[],
@@ -42,6 +57,13 @@ const flat = (style: unknown): Style =>
 vi.mock('react', async (original) => ({
   ...(await original<object>()),
   useEffect: (effect: () => unknown) => void m.effects.push(effect),
+  useEffectEvent: (run: unknown) => run,
+  useRef: (first: unknown) => (m.refs[m.at.ref++] ??= { current: first }),
+  useState: (first: unknown) => {
+    const i = m.at.state++;
+    if (!(i in m.states)) m.states[i] = typeof first === 'function' ? first() : first;
+    return [m.states[i], (next: unknown) => (m.states[i] = next)];
+  },
 }));
 vi.mock('react-native', async () => {
   const { createElement } = await import('react');
@@ -52,7 +74,7 @@ vi.mock('react-native', async () => {
   type Section = { key: string; title: string; data: { key: string }[] };
   return {
     AccessibilityInfo: { setAccessibilityFocus: m.focus },
-    PanResponder: { create: () => ({ panHandlers: {} }) },
+    PanResponder: { create: (pan: unknown) => ((m.pan = pan), { panHandlers: { pan: true } }) },
     Platform: { OS: 'ios', select: (o: { ios?: unknown; default?: unknown }) => o.ios ?? o.default },
     ScrollView: host('main'),
     SectionList: (props: {
@@ -72,7 +94,7 @@ vi.mock('react-native', async () => {
     Text: host('span'),
     View: host('div'),
     findNodeHandle: () => 7,
-    useWindowDimensions: () => ({ width: 390, height: 844, scale: 2, fontScale: m.scale }),
+    useWindowDimensions: () => ({ width: m.width, height: 844, scale: 2, fontScale: m.scale }),
   };
 });
 vi.mock('react-native-reanimated', async () => ({
@@ -158,18 +180,19 @@ const friend = (id: string, username: string, ageMs = 1000) => ({
 });
 const call = { crewId: 'c1', userId: 'u1', username: 'Maya Cruz', raisedAt: new Date(NOW - 12e4).toISOString(), message: 'Feeling dizzy', position: null };
 
+const FESTIVAL = {
+  id: 'f1',
+  name: 'Demo Fest 2027',
+  startDate: '2026-08-01',
+  endDate: '2026-08-02',
+  timeZone: 'America/Chicago',
+  ...at(0),
+  mapConfig: { version: 1, amenities: { type: 'FeatureCollection', features: PLACES }, zones: { type: 'FeatureCollection', features: [] } },
+};
 const model = (view: MapView, more: object = {}, screen: object = {}) =>
   buildMapDock({
     nowMs: NOW,
-    festival: {
-      id: 'f1',
-      name: 'Demo Fest 2027',
-      startDate: '2026-08-01',
-      endDate: '2026-08-02',
-      timeZone: 'America/Chicago',
-      ...at(0),
-      mapConfig: { version: 1, amenities: { type: 'FeatureCollection', features: PLACES }, zones: { type: 'FeatureCollection', features: [] } },
-    },
+    festival: FESTIVAL,
     days: [{ id: 'd', festivalId: 'f1', date: '2026-08-01', dayIndex: 0, createdAt: '', updatedAt: '' }],
     stages: [stage('forest', 'Forest Stage', 60), stage('main', 'Main Stage', -330)],
     sets: [
@@ -197,6 +220,13 @@ const model = (view: MapView, more: object = {}, screen: object = {}) =>
 const onAct = vi.fn();
 const onClose = vi.fn();
 const draw = (dock: ReturnType<typeof model>, sos = true, room = 640): string => {
+  m.refs = [];
+  m.states = [];
+  return redraw(dock, sos, room);
+};
+/** The same dock with a new model: it keeps what its hooks hold. */
+const redraw = (dock: ReturnType<typeof model>, sos = true, room = 640): string => {
+  m.at = { ref: 0, state: 0 };
   m.presses = [];
   m.views = [];
   m.effects = [];
@@ -216,6 +246,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.theme = 'stage';
   m.scale = 1;
+  m.width = 390;
   m.nudge = { status: 'idle', message: null };
 });
 
@@ -245,6 +276,11 @@ describe('the resting dock', () => {
     const html = words(draw(model({ kind: 'rest' }, { sos: [call] }, { width: 320, height: 568 })));
     expect(html).toContain('SOS from your crew');
     expect(html).toContain('Maya Cruz');
+    // The words and the name need a row each there.
+    const row = named('SOS from your crew').children;
+    m.views = [];
+    renderToStaticMarkup(<>{row}</>);
+    expect((m.views as Props[]).some((v) => flat(v.style).flexDirection === 'column-reverse')).toBe(true);
   });
 
   it.each([
@@ -260,6 +296,159 @@ describe('the resting dock', () => {
       expect(flat(style).minWidth).toBeGreaterThanOrEqual(44);
       expect(flat(style).minHeight).toBeGreaterThanOrEqual(44);
     }
+  });
+});
+
+describe('one row of tiles', () => {
+  // The advance widths in the font files of the app, at 12 px for a label and 14 px for a value.
+  const WIDTH: Record<string, number> = {
+    Crew: 28.9, Water: 34.7, Restrooms: 62.4, 'First aid': 46.7, 'Way out': 48.2,
+    'None live': 61.3, '1 spot': 43.5, '2 spots': 50.9, '12 spots': 59.6, 'Ask staff': 61.7,
+  };
+  const phones = [320, 360, 375, 390, 430].map((width) => ({ width, height: width === 320 ? 568 : 844 }));
+  const panels = [{ width: 740, height: 360 }, { width: 820, height: 1100 }];
+  const cases = [...phones, ...panels].flatMap((screen) => [1, 1.15, 1.24, 1.29].map((scale) => ({ ...screen, scale })));
+
+  const times = (n: number) => Array.from({ length: n }, (_, i) => PLACES.map((p) => ({ ...p, properties: { ...p.properties, id: `${p.properties.id}${i}` } }))).flat();
+  const PLACE_SETS = [
+    { places: 'one of each', of: PLACES },
+    { places: 'two of each', of: times(2) },
+    { places: 'twelve of each', of: times(12) },
+    { places: 'two of each and no first aid', of: times(2).filter(({ properties }) => properties.amenityType !== 'medical') },
+  ];
+  it.each(cases.flatMap((c) => PLACE_SETS.map((set) => ({ ...c, ...set }))))('fits $width x $height at text $scale with $places and nobody live', ({ width, height, scale, of }) => {
+    m.scale = scale;
+    m.width = width;
+    const festival = { ...FESTIVAL, mapConfig: { version: 1, amenities: { type: 'FeatureCollection', features: of }, zones: { type: 'FeatureCollection', features: [] } } };
+    const dock = model({ kind: 'rest' }, { fix: null, location: 'denied', peers: [], festival }, { width, height });
+    const compact = dock.shape.form === 'compact';
+    draw(dock);
+    // The dock less its margins, its padding and its border, and less the round SOS button on the smallest phone.
+    const room = (dock.shape.panelWidth ?? width - 16) - 18 - (compact ? 64 : 0);
+    const words = (m.views as Props[]).filter((v) => v.maxFontSizeMultiplier && dock.tiles.some((tile) => [tile.label, tile.value].includes(String(v.children))));
+    expect(words).toHaveLength(2 * dock.tiles.length);
+    const caps = new Set(words.map((v) => v.maxFontSizeMultiplier!));
+    expect(caps.size).toBe(1);
+    const grow = Math.min(scale, ...caps);
+    expect(grow).toBeGreaterThanOrEqual(1);
+    const values = words.filter((v) => dock.tiles.some((tile) => tile.value === v.children));
+    const small = values.every((v) => flat(v.style).role === 'caption');
+    const needed = dock.tiles.reduce((sum, tile) => sum + Math.max(WIDTH[tile.label]!, WIDTH[tile.value]! * (small ? 12 / 14 : 1)) * grow, 0);
+    expect(needed).not.toBeNaN();
+    // Air for each tile: 2 px, and at least 1 beside SOS on the smallest phone.
+    expect(needed + (compact ? 1 : 2) * dock.tiles.length).toBeLessThanOrEqual(room);
+    // A value that is longer still stays inside its own tile.
+    for (const tile of presses().filter((p) => p.testID?.startsWith('map-tile-'))) expect(flat(tile.style).flexShrink).toBe(1);
+  });
+
+  it('keeps short values at full size on the smallest phone', () => {
+    m.width = 320;
+    const peers = Array.from({ length: 4 }, (_, i) => friend(`u${i}`, `Friend ${i}`));
+    const dock = model({ kind: 'rest' }, { peers }, { width: 320, height: 568 });
+    draw(dock);
+    const crew = (m.views as Props[]).find((v) => v.children === '4 live')!;
+    expect(flat(crew.style).role).toBe('numeral');
+  });
+});
+
+describe('a swipe on the dock', () => {
+  const swipe = (dy: number) => {
+    (m.pan as Pan).onPanResponderRelease(null, { dy, vy: 0 });
+  };
+  const settle = (dock: ReturnType<typeof model>) => {
+    redraw(dock);
+    m.effects.forEach((run) => run());
+  };
+  const HANDLE: [string, MapView][] = [['Open the list', { kind: 'rest' }], ['Show less', { kind: 'list' }], ['Open the list', { kind: 'stage', id: 'forest' }]];
+
+  beforeEach(() => void vi.stubGlobal('requestAnimationFrame', () => 1));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(HANDLE)('starts on the handle "%s" too', (label, view) => {
+    draw(model(view));
+    const area = (m.views as Props[]).filter((v) => v.pan);
+    expect(area).toHaveLength(1);
+    const html = renderToStaticMarkup(<>{area[0]!.children}</>) as string;
+    expect(html).toContain(`aria-label="${label}"`);
+    expect(html).toContain('Forest Stage');
+  });
+
+  it('opens the list with a swipe up, and closes a list or a card with a swipe down', () => {
+    const rest = model({ kind: 'rest' });
+    draw(rest);
+    swipe(-40);
+    settle(rest);
+    expect(onAct).not.toHaveBeenCalled();
+    swipe(-120);
+    settle(rest);
+    expect(onAct).toHaveBeenCalledExactlyOnceWith({ do: 'view', view: { kind: 'list' } });
+    for (const view of [{ kind: 'list' }, { kind: 'stage', id: 'forest' }] as MapView[]) {
+      onClose.mockClear();
+      const open = model(view);
+      draw(open);
+      swipe(120);
+      settle(open);
+      expect(onClose).toHaveBeenCalledOnce();
+    }
+  });
+});
+
+describe('the focus of a screen reader', () => {
+  const FOREST: MapView = { kind: 'stage', id: 'forest' };
+  const PANEL = { width: 1280, height: 800 };
+  /** Draws the next view and gives the control that focus should come back to a node of its own. */
+  const next = (view: MapView, home = 'Open the list', screen = {}) => {
+    redraw(model(view, {}, screen));
+    m.focus.mockClear();
+    const { ref } = named(home);
+    if (ref) ref.current = {};
+    m.effects.forEach((run) => run());
+  };
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    m.refs = [];
+    m.states = [];
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('comes back to the handle after a card that the dock opened', () => {
+    next({ kind: 'rest' });
+    named('Next for you').onPress!();
+    next(FOREST);
+    expect(m.focus).not.toHaveBeenCalled();
+    next({ kind: 'rest' });
+    expect(m.focus).toHaveBeenCalledExactlyOnceWith(7);
+    next({ kind: 'rest' });
+    expect(m.focus).not.toHaveBeenCalled();
+  });
+
+  it('stays with the map after a card that a mark opened, also when a tile opened the list before', () => {
+    m.scale = 2; // The "List" tile is there at large text.
+    next({ kind: 'rest' });
+    named('List, ').onPress!();
+    next({ kind: 'list' }, 'Show less');
+    next({ kind: 'rest' });
+    next(FOREST);
+    next({ kind: 'rest' });
+    expect(m.focus).not.toHaveBeenCalled();
+  });
+
+  it('stays with the map when a mark replaced the card of the dock', () => {
+    next({ kind: 'rest' });
+    named('Next for you').onPress!();
+    next(FOREST);
+    next({ kind: 'stage', id: 'main' });
+    next({ kind: 'rest' });
+    expect(m.focus).not.toHaveBeenCalled();
+  });
+
+  it('comes back to the line in a side panel, which has no handle', () => {
+    next({ kind: 'rest' }, 'Next for you', PANEL);
+    named('Next for you').onPress!();
+    redraw(model(FOREST, {}, PANEL));
+    m.effects.forEach((run) => run());
+    next({ kind: 'rest' }, 'Next for you', PANEL);
+    expect(m.focus).toHaveBeenCalledExactlyOnceWith(7);
   });
 });
 
@@ -282,6 +471,34 @@ describe('a card', () => {
     named('Close').onPress!();
     expect(onClose).toHaveBeenCalledOnce();
     vi.unstubAllGlobals();
+  });
+
+  it('keeps a long name to two lines, and a screen reader hears all of it', () => {
+    const name = 'The Extraordinarily Long Neon Garden Pavilion of Dreams and Echoes by the Northern Lake and the Hills';
+    draw(model({ kind: 'stage', id: 'forest' }, { stages: [stage('forest', name, 60)] }));
+    expect((m.views as Props[]).find((v) => v.accessibilityRole === 'header')).toMatchObject({ numberOfLines: 2, accessibilityLabel: name });
+  });
+
+  it('lets the distance scroll with the rows at large text, so the last row stays whole', () => {
+    const scrolls = () => {
+      const body = (m.views as Props[]).find((v) => v.tag === 'main')!;
+      return words(renderToStaticMarkup(<>{body.children}</>) as string).includes('min walk');
+    };
+    expect(words(draw(model({ kind: 'stage', id: 'forest' })))).toContain('min walk');
+    expect(scrolls()).toBe(false);
+    m.scale = 2;
+    expect(words(draw(model({ kind: 'stage', id: 'forest' }))).match(/min walk/g)).toHaveLength(1);
+    expect(scrolls()).toBe(true);
+  });
+
+  it('starts at its top when it replaces another card', () => {
+    const keyOf = (view: MapView) => {
+      draw(model(view));
+      const inside = (m.views as Props[]).find((v) => flat(v.style).maxHeight && flat(v.style).paddingTop)!;
+      return (inside.children as ReactElement).key;
+    };
+    const keys = [keyOf({ kind: 'stage', id: 'forest' }), keyOf({ kind: 'stage', id: 'main' }), keyOf({ kind: 'crew' })];
+    expect(new Set(keys).size).toBe(3);
   });
 
   it('waits for the first position instead of offering a dead button', () => {
