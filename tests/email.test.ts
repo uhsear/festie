@@ -1047,7 +1047,7 @@ describe('email: every mail has the answer as its title', () => {
     [`${F} lineup is out`, 'The lineup is out', [HI, `See who plays at ${F}. We tell you when set times are out.`]],
     [`${F} days are out`, 'The days are out', [HI, `See who plays which day at ${F}. Set times come later.`]],
     [`${F}: Saturday and Sunday set times are out`, 'Set times are out', [HI, `Saturday and Sunday at ${F} have their times. Pick your sets and spot clashes.`, 'Gates open at 2 PM on both days.']],
-    [`Night Owls reformed for ${F}`, 'Night Owls is back together', [HI, `Your crew is going to ${F}.`]],
+    [`Night Owls is back together for ${F}`, 'Night Owls is back together', [HI, `Your crew is going to ${F}.`]],
     [`${F}: your Wrap is ready`, 'Your Wrap is ready', [HI, `${F} is over. See your top sets, the crew highlights and your numbers.`]],
     ['You were added to Demo Grounds on Festie', 'You are on the team', ['Demo Grounds added you on Festie as an editor.', 'Sign in with this email address, or make an account with it and confirm it. Then open Manage to see the festivals of your team.']],
     ['Your Festie organization is active again', 'Demo Grounds is active again', ['You can edit its festivals now.']],
@@ -1071,6 +1071,7 @@ describe('email: every mail has the answer as its title', () => {
       }
       // The policy notice sends the text that staff wrote, and its subject names it.
       if (title !== 'Policy update') assert.ok(text.includes(title), `text holds the answer: ${title}`);
+      if (/email change requested|email was changed/.test(subject)) assert.ok(text.includes('Festie will never ask you for your password by email.'), `${title}: warning in the plain text`);
       assert.doesNotMatch(html + text, /button/i);
       // Every link in the HTML version stands as an address too, for a mail app that shows no links.
       const button = /<a href="([^"]+)" style="display:inline-block/.exec(html)?.[1];

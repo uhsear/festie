@@ -248,7 +248,7 @@ export async function sendPasswordResetEmail({ to, username, resetUrl, config, l
     ${_urlFallback(resetUrl)}`;
 
   // Explicit preheader: the first paragraph holds the username, which must not show in an inbox preview.
-  const html = _wrapTemplate('Reset your password', bodyHtml, undefined, `Choose a new password. This link expires in ${minutes}.`);
+  const html = _wrapTemplate('Reset your password', bodyHtml, undefined, `Choose a new password. This link works for ${minutes}.`);
   const text = `${username ? `Your username is ${username}.\n\n` : ''}${lines.join('\n\n')}\n\nReset your password: ${resetUrl}\n\nIf you didn't request this, you can safely ignore this email.`;
 
   return sendEmail({ to, subject: 'Reset your Festie password', html, text, config, log, _client, type: 'password_reset', dedupe: false });
@@ -280,7 +280,7 @@ export async function sendVerificationEmail({ to, username, verifyUrl, config, l
 
 /**
  * Confirmation link sent to the proposed new address of an email change. A
- * signup verification mail ("Thanks for creating your account") reads wrong here.
+ * signup verification mail ("Thanks for making a Festie account") reads wrong here.
  */
 export async function sendEmailChangeConfirmEmail({ to, username, verifyUrl, config, log, _client }: any) {
   const hey = _greeting(username);
@@ -639,7 +639,7 @@ export async function sendCrewReformEmail({ crewName, festivalName, inviteUrl, .
     type: 'crew_reformed',
     label: 'Crew back together',
     heading: `${crew} is back together`,
-    subject: `${crew} reformed${festivalName ? ` for ${festivalName}` : ''}`,
+    subject: `${crew} is back together${festivalName ? ` for ${festivalName}` : ''}`,
     leadHtml: `<p style="${BODY_P}">${lead(_strong(festivalName))}</p>`,
     leadText: lead(festivalName),
     cta: 'Join the crew',

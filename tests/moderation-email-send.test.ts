@@ -25,6 +25,7 @@ describe('sendReportNoticeEmail', () => {
     assert.deepEqual(body.to, [SUPPORT_INBOX]);
     assert.equal(body.subject, 'Member report rep-42: harassment');
     assert.match(body.text, /^Report rep-42: harassment\./);
+    assert.ok(body.html.includes('A member was reported</h1>'));
     assert.equal(new Headers(init.headers).get('Idempotency-Key'), 'moderation-report:rep-42');
   });
 
