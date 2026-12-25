@@ -3,18 +3,24 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('./api', () => ({ api: {}, ApiClientError: class extends Error {} }));
 
 import {
+  artistChangedText,
   artistDraftChanges,
+  artistDraftClash,
   artistDraftHasChanges,
   artistDraftOn,
+  askedArtistDraft,
   buildMergePick,
   differingMergeFields,
   dropArtistDraft,
   emptyArtistDraft,
+  fieldsToAsk,
   hasArtistEdits,
   keepNewerArtists,
   rebaseArtistDraft,
   replaceArtistRow,
   settleArtistDraft,
+  typedDuringArtistSave,
+  typeInArtistDraft,
 } from './adminArtists';
 import type { AdminArtist, AdminArtistRow } from './adminArtists';
 
@@ -104,6 +110,59 @@ describe('a held artist draft', () => {
     expect(hasArtistEdits({ a1: { ...emptyArtistDraft(v1), base: v1 } }, [])).toBe(false);
     // Untouched fields follow the row, so a teammate's rename is not an edit of this person.
     expect(hasArtistEdits({ a1: { ...emptyArtistDraft(v1), base: v1 } }, [v2])).toBe(false);
+  });
+});
+
+describe('a field that somebody else changed too', () => {
+  const v1 = artist();
+  const v2 = artist({ name: 'Avello NL', label: 'NL', updatedAt: '2026-01-02T00:00:00Z' });
+  const typed = (over: object) => ({ ...emptyArtistDraft(v1), base: v1, ...over });
+
+  it('is a clash only when this person typed another value in it', () => {
+    expect(artistDraftClash(typed({ name: 'AVELLO' }), v1, v2)).toEqual(['name']);
+    expect(artistDraftClash(typed({ name: ' Avello NL ', label: 'DE' }), v1, v2)).toEqual(['label']);
+    expect(artistDraftClash(typed({ addLink: 'https://x.test' }), v1, v2)).toEqual([]);
+    // An empty name is never sent, so it replaces nothing.
+    expect(artistDraftClash(typed({ name: '' }), v1, v2)).toEqual([]);
+  });
+
+  it('is asked about once, also when more was typed after the newer version came in', () => {
+    const held = typeInArtistDraft(v2, typed({ name: 'AVELLO' }), { label: 'NL, live' });
+    expect(fieldsToAsk(v2, held)).toEqual(['name']);
+    expect(fieldsToAsk(v2, { ...held, name: 'Avello NL' })).toEqual([]);
+    const asked = askedArtistDraft({ a1: held }, v2, ['name']);
+    expect(asked.a1).toMatchObject({ name: 'AVELLO', label: 'NL, live', base: v2 });
+    expect(fieldsToAsk(v2, asked.a1)).toEqual([]);
+    // A newer change is a new question. A field that no question named stays one to ask about.
+    expect(fieldsToAsk(artist({ name: 'Third', label: 'NL', updatedAt: '2026-01-03T00:00:00Z' }), asked.a1)).toEqual(['name']);
+    expect(fieldsToAsk(v2, askedArtistDraft({ a1: held }, v2, []).a1)).toEqual(['name']);
+    expect(askedArtistDraft({}, v2, ['name'])).toEqual({});
+  });
+
+  it('is named with the value of the other person', () => {
+    expect(artistChangedText(v2, [])).toBe('Someone changed this artist. Your edits are still here. Save again to apply them.');
+    expect(artistChangedText(v2, ['name', 'label'])).toBe(
+      'Someone changed the name to "Avello NL" and changed the note to "NL". Your text is still here. Save again to use yours instead.',
+    );
+    expect(artistChangedText(v1, ['label'])).toContain('Someone removed the note.');
+  });
+});
+
+describe('typedDuringArtistSave', () => {
+  const row = artist();
+  const sent = { name: ' AVELLO', label: '', addLink: 'https://x.test' };
+  const saved = artist({ name: 'AVELLO', updatedAt: '2026-01-02T00:00:00Z' });
+
+  it('is null when nothing was typed after the save started', () => {
+    expect(typedDuringArtistSave(row, sent, sent, saved)).toBeNull();
+    // A suggestion saves nothing yet, so the form goes back to the row.
+    expect(typedDuringArtistSave(row, sent, sent, row)).toBeNull();
+  });
+
+  it('is what was typed, also a space at the end or a cleared field', () => {
+    expect(typedDuringArtistSave(row, { ...sent, label: 'NL' }, sent, saved)).toEqual({ name: 'AVELLO', label: 'NL', addLink: '' });
+    expect(typedDuringArtistSave(row, { ...sent, name: ' AVELLO ' }, sent, saved)).toEqual({ name: ' AVELLO ', label: '', addLink: '' });
+    expect(typedDuringArtistSave(row, { ...sent, name: '' }, sent, saved)).toEqual({ name: '', label: '', addLink: '' });
   });
 });
 

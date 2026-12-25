@@ -3,7 +3,17 @@ import { View, Text, ScrollView, type ScrollViewInstance } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { artistDraftChanges, artistTitle, changedArtistFrom, rebaseArtistDraft, type AdminArtistRow } from '@festie/shared/services/adminArtists';
+import {
+  artistChangedText,
+  artistDraftChanges,
+  artistDraftClash,
+  artistTitle,
+  changedArtistFrom,
+  rebaseArtistDraft,
+  replaceArtistRow,
+  typedDuringArtistSave,
+  type AdminArtistRow,
+} from '@festie/shared/services/adminArtists';
 import { describeSuggestedChanges } from '@festie/shared/services/adminArtistSuggestions';
 import {
   canEditOrgFestival,
@@ -16,6 +26,7 @@ import {
   type ManageArtistSuggestion,
   type ManageOrganization,
 } from '@festie/shared/services/organizer';
+import { LEAVE_COPY } from '@festie/shared/constants/leaveCopy';
 import { MANAGE_ARTISTS_COPY as COPY } from '@festie/shared/constants/manageArtistsCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { localShortDate, platformLabel } from '@festie/shared/utils';
@@ -23,6 +34,7 @@ import Button from '../../components/Button';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import { LabeledTextInput } from '../../components/admin/AdminFields';
+import ConfirmDialog from '../../components/admin/ConfirmDialog';
 import { useNoticeScroll } from '../../components/admin/useNoticeScroll';
 import { useUnsavedGuard } from '../../components/admin/useUnsavedGuard';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
@@ -40,6 +52,7 @@ const SCREEN_OPTIONS = { title: COPY.title, headerShown: true } as const;
 const SEARCH_DELAY_MS = 300;
 const SEARCH_LIMIT = 20; // the server's default page (routes/manage-artists.ts)
 const SUGGESTIONS_SHOWN = 10;
+const EMPTY_DRAFT = { name: '', label: '', addLink: '' };
 
 type Note = { text: string; error?: boolean };
 
@@ -57,7 +70,11 @@ export default function ManageArtistsScreen() {
   const [suggestionsError, setSuggestionsError] = useState<unknown>(null);
   const [showAll, setShowAll] = useState(false);
   const [editing, setEditing] = useState<AdminArtistRow | null>(null);
-  const [draft, setDraft] = useState({ name: '', label: '', addLink: '' });
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  // The open form and its text now. A save reads it when the answer arrives: `draft` there is the text of the moment it started.
+  const form = useRef<{ typed: typeof EMPTY_DRAFT } | null>(null);
+  // What waits for the discard question: closing the form, or the edit of another artist.
+  const [discarding, setDiscarding] = useState<(() => void) | null>(null);
   const [editTried, setEditTried] = useState(false);
   const [newName, setNewName] = useState('');
   const [newLabel, setNewLabel] = useState('');
@@ -114,18 +131,35 @@ export default function ManageArtistsScreen() {
 
   const refresh = () => Promise.all([search(q.trim()), loadSuggestions()]);
 
+  const editDirty = !!editing && (draft.name.trim() !== editing.name || draft.label.trim() !== editing.label || draft.addLink.trim() !== '');
   const dirty =
-    (!!editing && (draft.name.trim() !== editing.name || draft.label.trim() !== editing.label || draft.addLink.trim() !== '')) ||
+    editDirty ||
     newName.trim() !== '' ||
     newLabel.trim() !== '' ||
     newLink.trim() !== '';
   const { leaveDialog } = useUnsavedGuard(dirty);
 
+  /** Runs `next` at once when the form holds no typed text, and after the discard question when it does. */
+  const orAsk = (next: () => void) => (editDirty ? setDiscarding(() => next) : next());
+
+  const type = (patch: Partial<typeof EMPTY_DRAFT>) => {
+    if (!form.current) return;
+    form.current.typed = { ...form.current.typed, ...patch };
+    setDraft(form.current.typed);
+  };
+
+  const closeForm = () => {
+    form.current = null;
+    setEditing(null);
+    setDiscarding(null);
+  };
+
   const startEdit = (artist: AdminArtistRow) => {
+    form.current = { typed: EMPTY_DRAFT };
+    type({ name: artist.name, label: artist.label });
     setNote(null);
     setEditTried(false);
     setEditing(artist);
-    setDraft({ name: artist.name, label: artist.label, addLink: '' });
   };
 
   const save = async () => {
@@ -136,22 +170,34 @@ export default function ManageArtistsScreen() {
     if (Object.keys(changes).length === 0) return setNote({ text: COPY.nothingChanged });
     setBusy('save');
     setNote(null);
+    const sentForm = form.current;
     try {
       const result = await updateManageArtist(editing.id, editing.updatedAt, changes, organization.id);
-      setNote({ text: result.status === 'suggested' ? result.message : COPY.saved(result.festivalsUpdated) });
-      setEditing(null);
+      const saved = result.status === 'saved' ? { ...editing, ...result.artist } : editing;
+      const stillOpen = form.current === sentForm ? sentForm : null;
+      const more = stillOpen && typedDuringArtistSave(editing, stillOpen.typed, draft, saved);
+      const message = result.status === 'suggested' ? result.message : COPY.saved(result.festivalsUpdated);
+      setNote({ text: more ? `${message} ${COPY.typedDuringSave}` : message });
+      // Until the refresh below answers, the next edit of this row must start from the version just saved.
+      setFound((list) => list && replaceArtistRow(list, saved));
+      if (more) {
+        type(more);
+        setEditing(saved);
+      } else if (stillOpen) closeForm();
       await refresh();
     } catch (error) {
       if ((error as { code?: string })?.code === 'ARTIST_CHANGED') {
         const fresh = changedArtistFrom(error);
-        if (fresh) {
+        const stillOpen = form.current === sentForm ? sentForm : null;
+        if (fresh && stillOpen) {
           // Keep the typed changes and reopen on the current row, so they are not lost.
-          setNote({ text: COPY.changedByOther, error: true });
-          setDraft((current) => rebaseArtistDraft(current, editing, fresh));
+          const current = stillOpen.typed;
+          setNote({ text: artistChangedText(fresh, artistDraftClash(current, editing, fresh)), error: true });
+          type(rebaseArtistDraft(current, editing, fresh));
           setEditing({ ...editing, ...fresh });
         } else {
           setNote({ text: mapErrorToUserMessage(error, COPY.saveReload), error: true });
-          setEditing(null);
+          if (stillOpen) closeForm();
         }
         await refresh();
       } else {
@@ -174,9 +220,10 @@ export default function ManageArtistsScreen() {
         organization.id,
       );
       setNote({ text: COPY.created(artistTitle(artist)) });
-      setNewName('');
-      setNewLabel('');
-      setNewLink('');
+      // Text typed while this ran stays.
+      setNewName((now) => (now === newName ? '' : now));
+      setNewLabel((now) => (now === newLabel ? '' : now));
+      setNewLink((now) => (now === newLink ? '' : now));
       setCreateTried(false);
       await refresh();
     } catch (error) {
@@ -211,6 +258,9 @@ export default function ManageArtistsScreen() {
   const canWrite = canEditOrgFestival(organization.role) && !suspended;
   const nameError = (tried: boolean, value: string) => (tried && !value.trim() ? COPY.nameError : null);
   const linkError = (tried: boolean, value: string) => (tried && value.trim() && !isWebAddress(value.trim()) ? COPY.linkError : null);
+  // The open form stays in view when a search, a rename or a failed load takes its row off the list.
+  const listed = (!foundError && found) || [];
+  const rows = editing && !listed.some((artist) => artist.id === editing.id) ? [editing, ...listed] : listed;
   const visibleSuggestions = showAll ? (suggestions ?? []) : (suggestions ?? []).slice(0, SUGGESTIONS_SHOWN);
 
   return shell(
@@ -235,42 +285,41 @@ export default function ManageArtistsScreen() {
         <Text style={styles.meta}>{COPY.searching}</Text>
       ) : found.length === 0 ? (
         <Text style={styles.meta}>{canWrite ? COPY.noMatchCanCreate : COPY.noMatch}</Text>
-      ) : (
-        found.map((artist) => (
-          <View key={artist.id} style={styles.card}>
-            <Text style={styles.cardTitle}>{artist.name}</Text>
-            {artist.label ? <Text style={styles.meta}>{artist.label}</Text> : null}
-            <Text style={styles.meta}>
-              {artist.verified === false ? COPY.unverified : ''}
-              {artist.linkCount === 0 ? COPY.noLinks : `${Object.keys(artist.links).map(platformLabel).join(', ')}.`}
-            </Text>
-            {canWrite && editing?.id !== artist.id ? (
-              <Button label={COPY.edit} variant="secondary" size="sm" style={styles.start} accessibilityLabel={COPY.editA11y(artistTitle(artist))} onPress={() => startEdit(artist)} />
-            ) : null}
-            {editing?.id === artist.id ? (
-              <View style={styles.form}>
-                <LabeledTextInput label={COPY.nameLabel} value={draft.name} onChangeText={(name) => setDraft({ ...draft, name })} maxLength={300} error={nameError(editTried, draft.name)} />
-                <LabeledTextInput label={COPY.editLabelField} value={draft.label} onChangeText={(label) => setDraft({ ...draft, label })} maxLength={200} />
-                <LabeledTextInput
-                  label={COPY.addLink}
-                  value={draft.addLink}
-                  onChangeText={(addLink) => setDraft({ ...draft, addLink })}
-                  maxLength={500}
-                  keyboardType="url"
-                  autoCapitalize="none"
-                  placeholder={COPY.linkPlaceholder}
-                  error={linkError(editTried, draft.addLink)}
-                />
-                <Text style={styles.meta}>{COPY.reviewNote}</Text>
-                <View style={styles.actions}>
-                  <Button label={COPY.save} loadingLabel={COPY.saving} loading={busy === 'save'} disabled={busy === 'create'} size="sm" onPress={() => void save()} />
-                  <Button label={COPY.cancel} variant="secondary" size="sm" onPress={() => setEditing(null)} />
-                </View>
+      ) : null}
+      {rows.map((artist) => (
+        <View key={artist.id} style={styles.card}>
+          <Text style={styles.cardTitle}>{artist.name}</Text>
+          {artist.label ? <Text style={styles.meta}>{artist.label}</Text> : null}
+          <Text style={styles.meta}>
+            {artist.verified === false ? COPY.unverified : ''}
+            {artist.linkCount === 0 ? COPY.noLinks : `${Object.keys(artist.links).map(platformLabel).join(', ')}.`}
+          </Text>
+          {canWrite && editing?.id !== artist.id ? (
+            <Button label={COPY.edit} variant="secondary" size="sm" style={styles.start} accessibilityLabel={COPY.editA11y(artistTitle(artist))} disabled={busy === 'save' && !!editing} onPress={() => orAsk(() => startEdit(artist))} />
+          ) : null}
+          {editing?.id === artist.id ? (
+            <View style={styles.form}>
+              <LabeledTextInput label={COPY.nameLabel} value={draft.name} onChangeText={(name) => type({ name })} maxLength={300} error={nameError(editTried, draft.name)} />
+              <LabeledTextInput label={COPY.editLabelField} value={draft.label} onChangeText={(label) => type({ label })} maxLength={200} />
+              <LabeledTextInput
+                label={COPY.addLink}
+                value={draft.addLink}
+                onChangeText={(addLink) => type({ addLink })}
+                maxLength={500}
+                keyboardType="url"
+                autoCapitalize="none"
+                placeholder={COPY.linkPlaceholder}
+                error={linkError(editTried, draft.addLink)}
+              />
+              <Text style={styles.meta}>{COPY.reviewNote}</Text>
+              <View style={styles.actions}>
+                <Button label={COPY.save} loadingLabel={COPY.saving} loading={busy === 'save'} disabled={busy === 'create'} size="sm" onPress={() => void save()} />
+                <Button label={COPY.cancel} variant="secondary" size="sm" onPress={() => orAsk(closeForm)} />
               </View>
-            ) : null}
-          </View>
-        ))
-      )}
+            </View>
+          ) : null}
+        </View>
+      ))}
       {found?.length === SEARCH_LIMIT ? <Text style={styles.meta}>{COPY.limit(SEARCH_LIMIT)}</Text> : null}
 
       <Text style={styles.heading} accessibilityRole="header">{COPY.createHeading}</Text>
@@ -317,6 +366,19 @@ export default function ManageArtistsScreen() {
         <Button label={COPY.showMore((suggestions?.length ?? 0) - SUGGESTIONS_SHOWN)} variant="secondary" size="sm" style={styles.start} onPress={() => setShowAll(true)} />
       ) : null}
       {leaveDialog}
+      <ConfirmDialog
+        visible={discarding !== null}
+        title={LEAVE_COPY.title}
+        message={LEAVE_COPY.body({ name: editing ? artistTitle(editing) : '' })}
+        cancelLabel={LEAVE_COPY.stay}
+        confirmLabel={LEAVE_COPY.discard}
+        destructive
+        onCancel={() => setDiscarding(null)}
+        onConfirm={() => {
+          setDiscarding(null);
+          discarding?.();
+        }}
+      />
     </ScrollView>,
   );
 }
