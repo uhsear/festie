@@ -12,7 +12,7 @@ import {
   crewScreenStatus,
   defaultCrewId,
   type CrewScreenStatus,
-} from '../utils/crewPlan';
+} from '../utils/crewFestival';
 
 const LOAD_FAILED = 'Something went wrong. Try again.';
 

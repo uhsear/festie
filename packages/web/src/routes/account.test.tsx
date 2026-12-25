@@ -268,6 +268,55 @@ describe('AccountPage', () => {
     scroller.remove();
   });
 
+  it.each([
+    ['#help', 'Help and legal'],
+    ['#admin', 'Admin'],
+  ])('marks the section that the address names (%s) until the user scrolls', (hash, label) => {
+    autoIntersect = false;
+    setStoreState({ isAdmin: true });
+    const scroller = document.body.appendChild(document.createElement('main'));
+    scroller.style.overflowY = 'auto';
+    // At the page bottom, where the last section is marked without a jump.
+    Object.defineProperties(scroller, { scrollHeight: { value: 2000 }, clientHeight: { value: 800 }, scrollTop: { value: 1200 } });
+    window.location.hash = hash;
+    try {
+      render(<AccountPage />, { container: scroller.appendChild(document.createElement('div')) });
+      const rail = screen.getByRole('navigation', { name: 'Account sections' });
+      const current = () => rail.querySelector('[aria-current]')?.textContent;
+      // The pin has moved focus to the section by now; that is not user input.
+      expect(document.activeElement).toBe(document.getElementById(hash.slice(1)));
+      fireEvent.scroll(scroller);
+      expect(current()).toBe(label);
+      // With the pointer on the section itself: only its focus move is not the user's.
+      fireEvent.wheel(document.getElementById(hash.slice(1))!);
+      fireEvent.scroll(scroller);
+      expect(current()).toBe('Danger zone');
+    } finally {
+      window.location.hash = '';
+      scroller.remove();
+    }
+  });
+
+  it('marks the new section when only the address changes, and keeps it for an unknown name until a scroll', () => {
+    autoIntersect = false;
+    const current = () => screen.getByRole('navigation', { name: 'Account sections' }).querySelector('[aria-current]')?.textContent;
+    window.location.hash = '#help';
+    try {
+      const { rerender } = render(<AccountPage />);
+      expect(current()).toBe('Help and legal');
+      window.location.hash = '#danger';
+      rerender(<AccountPage />);
+      expect(current()).toBe('Danger zone');
+      window.location.hash = '#nonsense';
+      rerender(<AccountPage />);
+      expect(current()).toBe('Danger zone');
+      fireEvent.scroll(window);
+      expect(current()).toBe('Account');
+    } finally {
+      window.location.hash = '';
+    }
+  });
+
   it('holds a rail jump in place while sections above it load, until the user scrolls', () => {
     vi.useFakeTimers();
     const scrollIntoView = vi.fn();
