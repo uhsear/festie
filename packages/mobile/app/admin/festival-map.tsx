@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { api, isApiClientError, mapErrorToUserMessage, uploadSiteplanImage } from '@festie/shared/services';
+import { api, fetchDeletedNotice, isApiClientError, mapErrorToUserMessage, uploadSiteplanImage } from '@festie/shared/services';
 import type { FestivalScope } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import {
@@ -112,6 +112,7 @@ export default function FestivalMapEditorScreen() {
   const [loading, setLoading] = useState(!!editingId);
   const [loadError, setLoadError] = useState(false);
   const [forbidden, setForbidden] = useState(false);
+  const [deletedNotice, setDeletedNotice] = useState<Awaited<ReturnType<typeof fetchDeletedNotice>>>(null);
   const [saving, setSaving] = useState(false);
   // A fresh object per error, so the same message twice still scrolls to the top and is announced.
   const [formNotice, setFormNotice] = useState<{ text: string; ok?: boolean } | null>(null);
@@ -208,8 +209,10 @@ export default function FestivalMapEditorScreen() {
       setSiteplanUrl(form.siteplanUrl);
       setSiteplanOpacity(form.siteplanOpacity);
     } catch (err: unknown) {
-      if (isApiClientError(err) && err.status === 403) setForbidden(true);
-      else setLoadError(true);
+      if (isApiClientError(err) && (err.status === 403 || (scope === 'manage' && err.status === 404))) {
+        if (scope === 'manage') setDeletedNotice(await fetchDeletedNotice(editingId));
+        setForbidden(true);
+      } else setLoadError(true);
     }
   }, [editingId, routeStageId, scope]);
 
@@ -606,7 +609,11 @@ export default function FestivalMapEditorScreen() {
     return (
       <View style={styles.screen}>
         <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
-        <EmptyState icon="lock-closed-outline" title="No access" message="You can't edit the map for this festival." />
+        {deletedNotice ? (
+          <EmptyState icon="lock-closed-outline" title={deletedNotice.title} message={deletedNotice.message} />
+        ) : (
+          <EmptyState icon="lock-closed-outline" title="No access" message="You can't edit the map for this festival." />
+        )}
       </View>
     );
   }
