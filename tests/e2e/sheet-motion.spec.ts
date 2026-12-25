@@ -8,7 +8,8 @@ import { test, expect } from './fixtures.js';
 
 const SHEET = '[data-sheet]';
 const WINDOW = { width: 390, height: 844 };
-const EXIT_MS = 200;
+// `duration.fast` and `duration.med` in packages/shared/src/tokens/motion.ts.
+const EXIT_MS = 160;
 
 const topOf = (page: Page) => page.locator(SHEET).evaluate((el) => Math.round(el.getBoundingClientRect().top));
 
