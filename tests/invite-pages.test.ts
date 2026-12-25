@@ -101,6 +101,8 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(/\.iv-when \{[^}]*letter-spacing: 0em; word-spacing: 0\.1em/.test(html));
     // "Happening" at 200% text is wider than the card on a 360 px phone.
     assert.match(html, /\.iv-when \{[^}]*overflow-wrap: anywhere/);
+    // So is a 24 character username in "Led by ...".
+    assert.match(html, /\.iv p \{[^}]*overflow-wrap: anywhere/);
     assert.ok(/h1 \{[^}]*font-weight: 700[^}]*word-spacing/.test(html), 'the shared h1 rule carries the word spacing');
     assert.ok(html.includes(word));
   });
