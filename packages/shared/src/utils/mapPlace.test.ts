@@ -500,6 +500,11 @@ describe('farNoticeDistanceM', () => {
     expect(farNoticeDistanceM(northBy(4000), camera, 20)).toBeGreaterThan(3900);
     expect(farNoticeDistanceM(northBy(2500), camera, 20)).toBeNull();
   });
+  it('keeps a notice that shows until the fix is clearly nearer', () => {
+    expect(farNoticeDistanceM(northBy(2950), camera, 20)).toBeNull();
+    expect(farNoticeDistanceM(northBy(2950), camera, 20, true)).toBeGreaterThan(2900);
+    expect(farNoticeDistanceM(northBy(2750), camera, 20, true)).toBeNull();
+  });
   it('gives no notice when the error radius exceeds the distance', () => {
     expect(farNoticeDistanceM(northBy(4000), camera, 5000)).toBeNull();
     expect(farNoticeDistanceM(northBy(6000), camera, 5000)).toBeGreaterThan(5900);
