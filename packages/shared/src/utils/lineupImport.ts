@@ -81,7 +81,7 @@ export interface LineupImportPlanRow {
   displayName?: string;
   changes: string[];
   errors: {
-    field: 'artist' | 'day' | 'date' | 'stage' | 'startTime' | 'endTime' | 'link' | 'row';
+    field: 'artist' | 'displayName' | 'day' | 'date' | 'stage' | 'startTime' | 'endTime' | 'link' | 'row';
     message: string;
     code?: 'needs_choice';
   }[];
