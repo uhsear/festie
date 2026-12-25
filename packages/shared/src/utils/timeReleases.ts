@@ -72,21 +72,21 @@ export function timeReleaseState(row: Pick<TimeReleaseDate, 'claimedAt' | 'sentA
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** "5 Feb" from "2027-02-05" or an ISO timestamp, read in UTC so the text never depends on the device. */
+/** "Feb 5" from "2027-02-05" or an ISO timestamp, read in UTC so the text never depends on the device. */
 export function shortDate(value: string): string {
   const d = new Date(value.length === 10 ? `${value}T00:00:00Z` : value);
-  return Number.isNaN(d.getTime()) ? value : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return Number.isNaN(d.getTime()) ? value : `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
-/** "Fri 5 Feb" from "2027-02-05". */
+/** "Fri, Feb 5" from "2027-02-05". */
 export function weekdayDate(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
-  return Number.isNaN(d.getTime()) ? date : `${WEEKDAYS[d.getUTCDay()]} ${shortDate(date)}`;
+  return Number.isNaN(d.getTime()) ? date : `${WEEKDAYS[d.getUTCDay()]}, ${shortDate(date)}`;
 }
 
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
-/** One panel row: "Fri 5 Feb · 44 of 44 timed · Not sent". */
+/** One panel row: "Fri, Feb 5 · 44 of 44 timed · Not sent". */
 export function timeReleaseRowText(row: TimeReleaseDate, nowMs: number): string {
   const head = `${weekdayDate(row.date)} · ${row.timed} of ${row.total} timed`;
   const state = timeReleaseState(row, nowMs);

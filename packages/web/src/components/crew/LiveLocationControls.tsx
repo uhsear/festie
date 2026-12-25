@@ -11,7 +11,7 @@ import { useFestivalModeStore } from '@festie/shared/stores/festivalModeStore';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useShareExplainer } from '@festie/shared/hooks';
 import { ACTIVE_SOS_COPY, LIVE_SHARE_COPY, LOW_POWER_COPY } from '@festie/shared/constants';
-import { formatStaleness, liveShareOptions, resolveFestivalTimeZone, sosSeenLabel } from '@festie/shared/utils';
+import { formatStaleness, isMissedCheckin, liveShareOptions, resolveFestivalTimeZone, sosCardTitle, sosSeenLabel } from '@festie/shared/utils';
 import { useSharedSocket } from '../../lib/socketContext';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
@@ -153,9 +153,9 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
               <AlertCircle className="w-5 h-5 text-accent-coral shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-text-primary">
-                  {isMine ? 'You sent an SOS' : `${entry.username} sent an SOS`}
+                  {sosCardTitle(entry, isMine)}
                 </p>
-                {entry.message && <p className="text-sm text-text-secondary mt-0.5 break-words">{entry.message}</p>}
+                {entry.message && !isMissedCheckin(entry) && <p className="text-sm text-text-secondary mt-0.5 break-words">{entry.message}</p>}
                 {!entry.position && !isMine && (
                   <p className="text-sm text-text-secondary mt-0.5">{ACTIVE_SOS_COPY.noLocation}</p>
                 )}
