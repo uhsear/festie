@@ -46,7 +46,7 @@ appId: us.festie.app
 - openLink: "festie://compass"
 - extendedWaitUntil:
     visible:
-      text: "Nothing.to.point.at.yet|No.saved.coordinates|Location.permission.needed"
+      text: "Where.to\\?"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 6000
