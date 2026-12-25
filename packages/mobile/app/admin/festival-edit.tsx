@@ -299,7 +299,7 @@ export default function FestivalEditScreen() {
   // Errors share the banner slot so a failed Publish or save is scrolled into view too.
   const [banner, setBanner] = useState<{ text: string; error?: boolean } | null>(null);
   const setFormError = useCallback((text: string | null) => setBanner(text ? { text, error: true } : null), []);
-  // Organizer 409: the banner offers Reload and Show their version; 'restore' offers the edits kept on this device (web AdminFestivals).
+  // After a 409 the banner offers Reload and Show their version; 'restore' offers the edits kept on this device (web AdminFestivals).
   const [keptKind, setKeptKind] = useState<'stale' | 'restore' | null>(null);
   const [theirVersion, setTheirVersion] = useState<string[] | null>(null);
   // The shared backup helpers are synchronous: a Map hydrated from AsyncStorage on mount stands in for localStorage, and writes go through to both.
@@ -404,15 +404,13 @@ export default function FestivalEditScreen() {
       });
       const merged = typed ? mergeFestivalEdits(base, formRef.current, loaded) : null;
       // The server also changes what it saves (an artist id, a trimmed name). With the version of this save still in
-      // place nobody else wrote, so such a difference is no conflict (web AdminFestivals).
+      // place nobody else wrote, so such a difference is no conflict (web AdminFestivals). Otherwise a teammate or a
+      // venue lookup wrote after this save: the form still names the version of this save, so the server refuses the
+      // next one as stale only when a teammate saved.
       if (!merged?.conflicts.length || (savedAt && savedAt === full.updatedAt)) {
         setForm(merged?.form ?? loaded);
         setOriginal(loaded);
         setUpdatedAt(full.updatedAt ?? null);
-      } else if (savedAt) {
-        // A teammate or a venue lookup wrote after this save. The form names the version of this save, so the server
-        // refuses the next one as stale only when a teammate saved.
-        setUpdatedAt(savedAt);
       }
       setMeta({
         publishedAt: full.publishedAt ?? null,
@@ -532,12 +530,12 @@ export default function FestivalEditScreen() {
     if (!kept) return;
     const at = new Date(kept.savedAt);
     const when = Number.isNaN(at.getTime()) ? undefined : at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-    setBanner({ text: MANAGE_EDIT_COPY.keptEdits(when) });
+    setBanner({ text: `${MANAGE_EDIT_COPY.keptEdits(when)} ${MANAGE_EDIT_COPY.restoreHint}` });
     setKeptKind('restore');
   }, [userId, editingId, backupStorage]);
 
   useEffect(() => {
-    if (!manage || !editingId) return;
+    if (!editingId) return;
     const key = editBackupKey(userId, editingId);
     let cancelled = false;
     AsyncStorage.getItem(key)
@@ -550,7 +548,7 @@ export default function FestivalEditScreen() {
     return () => {
       cancelled = true;
     };
-  }, [manage, userId, editingId, offerKeptEdits]);
+  }, [userId, editingId, offerKeptEdits]);
 
   const reloadAfterStale = async () => {
     // The form stays editable after a refused save, so the kept copy takes what was typed since.
@@ -561,8 +559,11 @@ export default function FestivalEditScreen() {
     setTouched(false);
     resetExpandedDays.current = true;
     const ok = await load();
-    if (!ok) setFormError("Couldn't refresh. What you see may be out of date.");
-    else offerKeptEdits();
+    if (ok) return offerKeptEdits();
+    // The form still holds the edits: guard them as before, so a return to this screen does not load over them.
+    if (touched) setTouched(true);
+    setKeptKind('stale');
+    setFormError("Couldn't refresh. What you see may be out of date.");
   };
 
   // What differs between the festival as saved now and this copy. It changes nothing.
@@ -612,13 +613,14 @@ export default function FestivalEditScreen() {
   }, [router]);
 
   const discardAndLeave = useCallback(() => {
-    if (editingId) clearEditBackup(backupStorage, userId, editingId);
+    // Kept edits still on offer are not in the form, so this discard is not about them.
+    if (editingId && keptKind !== 'restore') clearEditBackup(backupStorage, userId, editingId);
     allowLeave.current = true;
     const action = blockedAction.current;
     blockedAction.current = null;
     if (action) navigation.dispatch(action as never);
     else goBack();
-  }, [navigation, goBack, userId, editingId, backupStorage]);
+  }, [navigation, goBack, userId, editingId, backupStorage, keptKind]);
 
   // Open the dedicated map editor for this festival. The map screen loads the
   // festival by id and persists stage pins + amenities itself, so geo authoring
@@ -779,6 +781,8 @@ export default function FestivalEditScreen() {
 
   // ── Save ──────────────────────────────────────────────────────────────────
   const handleSave = async () => {
+    // A save would delete or replace the kept edits, so the person first chooses what happens to them.
+    if (keptKind === 'restore') return offerKeptEdits();
     setFormError(null);
     setKeptKind(null);
     setTheirVersion(null);
@@ -914,8 +918,10 @@ export default function FestivalEditScreen() {
         });
         return;
       }
-      // What was sent is saved, also when the refresh below fails: it must not count as unsaved.
+      // What was sent is saved, also when the refresh below fails: it must not count as unsaved, and the next save must
+      // name the version of this one.
       setOriginal(sentForm.current);
+      if (savedAt) setUpdatedAt(savedAt);
       setTouched(formRef.current !== sentForm.current);
       resetExpandedDays.current = true;
       const refreshed = await load(sentForm.current, savedAt);
@@ -923,15 +929,15 @@ export default function FestivalEditScreen() {
       setBanner(
         refreshed
           ? { text: savedText }
-          : { text: `${savedText} Couldn't refresh the form. Close and reopen it before you edit again.`, error: true },
+          : { text: `${savedText} Couldn't refresh. What you see may be out of date.`, error: true },
       );
     } catch (err: unknown) {
       const summary = removalFromError(err);
-      if (manage && editingId && err instanceof ApiClientError && err.code === 'FESTIVAL_CHANGED') {
+      if (editingId && err instanceof ApiClientError && err.code === 'FESTIVAL_CHANGED') {
         // The form keeps its values; the edits go to the device first so a reload cannot lose them (plan-v3 5.9).
         saveEditBackup(backupStorage, userId, editingId, form, new Date(), original);
         setTheirVersion(null);
-        setFormError(describeStaleSave(err.details));
+        setFormError(`${describeStaleSave(err.details)} ${MANAGE_EDIT_COPY.staleHint}`);
         setKeptKind('stale');
       } else if (summary && manage && orgRole !== 'owner' && orgRole !== 'admin') {
         setFormError(MANAGE_EDIT_COPY.ownerMustConfirm(org?.name ?? 'your organization'));

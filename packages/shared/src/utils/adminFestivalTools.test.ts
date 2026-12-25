@@ -4,6 +4,7 @@ import {
   parseLatLng,
   mapSaveBlocker,
   mapFormFrom,
+  mapDetailAfterSave,
   mapFormRequest,
   rebaseMapForm,
   MAP_CONFLICT_COPY,
@@ -82,6 +83,17 @@ describe('mapFormFrom and mapFormRequest', () => {
       expect('latitude' in body).toBe(false);
       expect('longitude' in body).toBe(false);
     }
+  });
+
+  it('makes the saved map the base of the next save, so only a later save by a teammate comes in', () => {
+    const form = { ...mapFormFrom(festival, newId), stages: [{ ...pinned, latitude: 5 }], venue: { latitude: 1, longitude: 2 }, venueDirty: true };
+    const detail = mapDetailAfterSave(festival, mapFormRequest(festival, form), 'v2');
+    expect(detail).toEqual({ ...festival, name: 'Fest', location: 'Orlando', stages: form.stages, latitude: 1, longitude: 2, updatedAt: 'v2' });
+    const theirs = mapFormFrom({ ...detail, stages: [{ ...pinned, name: 'Main 2', latitude: 6 }] }, newId);
+    expect(rebaseMapForm(mapFormFrom(detail, newId), form, theirs)).toEqual({
+      form: { stages: theirs.stages, mapConfig: theirs.mapConfig, venue: theirs.venue },
+      conflicts: [],
+    });
   });
 });
 
