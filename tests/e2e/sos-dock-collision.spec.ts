@@ -108,11 +108,14 @@ for (const [width, height] of [[390, 844], [320, 568], [844, 390], [568, 320]] a
     await page.goto(`${app.baseUrl}/crew`);
     await page.getByTestId('sos-control').press('Enter');
     await page.route('**/api/v1/crews/*/sos', (route) => route.abort());
-    const send = page.getByRole('dialog', { name: 'Send an SOS to your crew?' }).getByRole('button', { name: 'Send SOS' });
+    const send = page.getByRole('dialog', { name: /^Send an SOS to / }).getByRole('button', { name: 'Send SOS' });
     const stack = page.locator('[data-toast-host]');
-    for (const count of [1, 2, 3]) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const failed = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/sos'));
       await send.click();
-      await expect(stack.locator('> div')).toHaveCount(count);
+      await failed;
+      // A new try takes the message of the last failed one away, so one message stands.
+      await expect(stack.locator('> div')).toHaveCount(1);
       const button = await boxOf(send);
       const toasts = await boxOf(stack);
       expect(intersects(button, toasts), `Send SOS ${JSON.stringify(button)} is under the toasts ${JSON.stringify(toasts)}`).toBe(false);
@@ -126,7 +129,7 @@ test('an open SOS dialog and its message survive a resize across the desktop bre
   await page.goto(`${app.baseUrl}/crew`);
   await expect(page.locator('[data-bottom-nav]').getByTestId('sos-control')).toBeVisible();
   await page.getByTestId('sos-control').press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Send an SOS to your crew?' });
+  const dialog = page.getByRole('dialog', { name: /^Send an SOS to / });
   await dialog.getByRole('textbox').fill('By the main gate');
 
   for (const [width, slot] of [[1180, 'header'], [820, '[data-bottom-nav]']] as const) {

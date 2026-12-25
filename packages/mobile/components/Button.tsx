@@ -12,7 +12,7 @@ import AppPressable, { type AppPressableProps } from './AppPressable';
  *
  * Accent rule (packages/shared/src/tokens/colors.ts): aqua = primary/positive
  * with dark ink (onLightAccent); coral is danger only and a FILLED coral button
- * uses coralStrong behind white text to clear WCAG AA (~6.04:1), mirroring the
+ * uses coralStrong behind white text to clear WCAG AA (~5.8:1), mirroring the
  * solved CrewSos pattern.
  *
  * Variants:
@@ -179,7 +179,7 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.aquaAlpha[70],
   },
   ghost: {},
-  // Filled danger: coralStrong clears WCAG AA behind white text (~6.04:1); plain
+  // Filled danger: coralStrong clears WCAG AA behind white text (~5.8:1); plain
   // coral only reaches ~3.55:1. Mirrors the solved CrewSos sosButton pattern.
   danger: {
     backgroundColor: t.colors.accent.coralStrong,

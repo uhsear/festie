@@ -8,33 +8,30 @@
  * Durations are in milliseconds (numbers).
  */
 
+/** The one curve, for everything that is not under a finger. */
+const out = {
+  css: 'cubic-bezier(0.16, 1, 0.3, 1)' as const,
+  bezier: [0.16, 1, 0.3, 1] as const,
+} as const;
+
 export const easing = {
-  out: {
-    css: 'cubic-bezier(0.16, 1, 0.3, 1)' as const,
-    bezier: [0.16, 1, 0.3, 1] as const,
-  },
+  out,
   in: {
     css: 'cubic-bezier(0.4, 0, 1, 1)' as const,
     bezier: [0.4, 0, 1, 1] as const,
   },
-  standard: {
-    css: 'cubic-bezier(0.4, 0, 0.2, 1)' as const,
-    bezier: [0.4, 0, 0.2, 1] as const,
-  },
-  outQuart: {
-    css: 'cubic-bezier(0.25, 1, 0.5, 1)' as const,
-    bezier: [0.25, 1, 0.5, 1] as const,
-  },
-  inQuart: {
-    css: 'cubic-bezier(0.5, 0, 0.75, 0)' as const,
-    bezier: [0.5, 0, 0.75, 0] as const,
-  },
+  /** Old names of `out`. New code uses `out`. */
+  standard: out,
+  outQuart: out,
+  inQuart: out,
 } as const;
 
 export const duration = {
-  fast: 120,
-  med: 200,
+  fast: 160,
+  med: 160,
   slow: 320,
+  /** The flag plants itself. Nothing waits for it. */
+  flag: 500,
   /** Half-period of the breathing loops (presence dot, live pulse). */
   pulse: 750,
 } as const;
@@ -57,8 +54,8 @@ export function staggerDelay(index: number): number {
 }
 
 /**
- * Duration, split by WHAT IS MOVING. `duration` above is unchanged and stays
- * the general-purpose scale; these two groups are additive and name the axis.
+ * Duration, split by WHAT IS MOVING. `duration` above is the general-purpose
+ * scale; these two groups name the axis.
  *
  * Published guidance (Material 3 motion, and the same split in Apple's HIG
  * "reduce motion" notes) is that SPATIAL motion — anything changing position
@@ -70,16 +67,9 @@ export function staggerDelay(index: number): number {
  *   effects — opacity, colour, shadow. NO overshoot, ease only.
  *   spatial — position, size, translation. MAY overshoot (see `spring`).
  *
- * WHERE THE NUMBERS CAME FROM — nothing was imported from outside this repo:
- *   - `effects` IS the existing `duration` scale, aliased. Those three values
- *     were tuned on fades and transitions in the deployed web SPA, so they are
- *     already the effects scale; naming them costs nothing and moves nothing.
- *   - `spatial` is that same scale shifted one rung up (fast 120→200,
- *     med 200→320), which makes spatial slower than effects at every step by
- *     construction. The new top rung continues the ramp's own ratio: the
- *     existing scale steps by ~1.6x (120→200→320), and 320 x 1.5 = 480.
- * Result: only ONE new number (480) enters the system, and no existing value
- * moves. Anything importing `duration` is untouched.
+ * There are three times: 160 ms for small things, 320 ms for what moves and
+ * 500 ms for the largest travel. `effects` is the `duration` scale; `spatial`
+ * is slower at every step.
  */
 export const durationEffects = {
   fast: duration.fast,
@@ -88,9 +78,9 @@ export const durationEffects = {
 } as const;
 
 export const durationSpatial = {
-  fast: duration.med,
-  med: duration.slow,
-  slow: 480,
+  fast: 320,
+  med: 320,
+  slow: 500,
 } as const;
 
 /** Rare moments a person worked for. Nothing may wait for one to finish. */

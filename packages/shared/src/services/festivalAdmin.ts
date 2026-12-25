@@ -97,6 +97,8 @@ export function checklistFromError(err: unknown): ChecklistItem[] | null {
 }
 
 interface FestivalSaveResult {
+  /** The version this save wrote. The reloaded festival has the same one while nothing else was written. */
+  updatedAt?: string;
   scheduleNotice?: ScheduleNotice;
   venueGuessed?: boolean;
   /** True for a save sent with `dryRun`: nothing was written. */

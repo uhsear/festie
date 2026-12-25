@@ -24,7 +24,7 @@ describe('useExit', () => {
     act(() => vi.advanceTimersByTime(500));
     expect(result.current).toEqual({ mounted: true, state: 'open' });
     rerender({ open: false });
-    act(() => vi.advanceTimersByTime(119));
+    act(() => vi.advanceTimersByTime(159));
     expect(result.current.mounted).toBe(true);
     act(() => vi.advanceTimersByTime(1));
     expect(result.current.mounted).toBe(false);

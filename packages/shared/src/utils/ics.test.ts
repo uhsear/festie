@@ -98,6 +98,23 @@ describe('buildPicksIcsExport', () => {
     expect(r.ics).toContain('UID:a-f1@x.test');
   });
 
+  it('names the calendar, the place and the file in one form, and keeps the UID', () => {
+    const sets = [mk({ id: 'a', date: '2026-06-01', startTime: '20:00', endTime: '21:00' })];
+    const r = run(sets, { festival: { id: 'f1', name: 'Moonlit Orchard Fest 2027', location: 'Orlando' } });
+    expect(r.ics).toContain('X-WR-CALNAME:Moonlit Orchard Fest 2027 · My picks\r\n');
+    expect(r.ics).toContain('LOCATION:Main\\, Orlando\r\n');
+    expect(r.ics).toContain('UID:a-f1@festie.us\r\n');
+    expect(r.fileName).toBe('festie-moonlit-orchard-fest-2027-picks.ics');
+  });
+
+  it('keeps a safe file name for accented, right-to-left, long and missing festival names', () => {
+    const fileName = (name?: string) => run([], { festival: { id: 'f1', name } }).fileName;
+    expect(fileName('Été Électro!')).toBe('festie-ete-electro-picks.ics');
+    expect(fileName('פסטיבל הירח')).toBe('festie-picks.ics');
+    expect(fileName('A'.repeat(200))).toBe(`festie-${'a'.repeat(60)}-picks.ics`);
+    expect(fileName(undefined)).toBe('festie-picks.ics');
+  });
+
   it('names the priority alone when the festival has no name', () => {
     const sets = [mk({ id: 'a', date: '2026-06-01', startTime: '20:00', endTime: '21:00' })];
     const opts = { festival: { id: 'f1' }, sets, stages, picks: { a: 'maybe' as const } };

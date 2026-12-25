@@ -12,6 +12,13 @@ describe('Schedule tab audit fixes', () => {
     expect(src).toMatch(/reloadTriedRef\.current === currentFestivalId\) return;/);
     expect(src).toMatch(/reloadTriedRef\.current = currentFestivalId;/);
   });
+  // The store drops a load that began with a sign-in the server refused, so without this the guest's load never ran.
+  it('gives a guest the festival tries again once the sign-in has ended, before the tries are read', () => {
+    const src = index();
+    const reset = src.search(/if \(user\) return;\s*reloadTriedRef\.current = null;\s*revalidatedRef\.current = false;\s*\}, \[user\]\);/);
+    expect(reset).toBeGreaterThan(-1);
+    expect(reset).toBeLessThan(src.indexOf('reloadTriedRef.current === currentFestivalId) return;'));
+  });
   it('keeps one page ScrollView for timeline and fallback so the search input is not remounted', () => {
     const src = index();
     expect(src).toMatch(/const hasTimeline = timeBounds !== null && visibleStages\.length > 0 && !timesOff;/);

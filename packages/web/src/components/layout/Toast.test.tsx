@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { duration } from '@festie/shared/tokens';
 import Toast from './Toast';
 import Dialog from '../ui/Dialog';
 import Sheet from '../ui/Sheet';
@@ -622,6 +624,40 @@ describe('toast exit', () => {
     await user.click(screen.getByText('remove'));
     expect(screen.getByText('Gone soon', { selector: 'p' }).closest('.toast-leave')).not.toBeNull();
     await waitFor(() => expect(screen.queryByText('Gone soon', { selector: 'p' })).not.toBeInTheDocument());
+  });
+
+  it('keeps the toast until its .toast-leave animation has ended, and no longer', () => {
+    const css = readFileSync('src/styles/animations.css', 'utf8');
+    expect(css).toMatch(/\.toast-leave \{[^}]*animation: toast-out var\(--duration-fast\)/);
+    mockUseToast.mockImplementation(realUseToast);
+    mockUseToasts.mockImplementation(realUseToasts);
+    function Caller() {
+      const toasts = realUseToasts();
+      const { toast, removeToast } = realUseToast();
+      return (
+        <div>
+          <button onClick={() => toast('Gone soon', 'info', 0)}>add</button>
+          <button onClick={() => removeToast(toasts[0]?.id ?? '')}>remove</button>
+        </div>
+      );
+    }
+    vi.useFakeTimers();
+    try {
+      render(
+        <ToastProvider>
+          <Caller />
+          <Toast />
+        </ToastProvider>,
+      );
+      fireEvent.click(screen.getByText('add'));
+      fireEvent.click(screen.getByText('remove'));
+      act(() => void vi.advanceTimersByTime(duration.fast - 1));
+      expect(screen.getByText('Gone soon', { selector: 'p' })).toBeInTheDocument();
+      act(() => void vi.advanceTimersByTime(1));
+      expect(screen.queryByText('Gone soon', { selector: 'p' })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

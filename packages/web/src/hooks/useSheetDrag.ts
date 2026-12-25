@@ -17,7 +17,7 @@ const COAST_MS = 150;
 /** Above its top resting place the sheet follows the finger at this share of the distance. */
 const RESISTANCE = 0.2;
 /** Start speed of a close without a throw, per px of the way: spring.touch then clears the screen in duration.med. */
-const PUSH_PER_MS = 0.013;
+const PUSH_PER_MS = 0.015;
 /** A smaller change of the visible height is a browser toolbar, not the software keyboard. */
 const KEYBOARD_MIN_PX = 60;
 const KEYBOARD_TOP_GAP_PX = 32;
@@ -149,7 +149,7 @@ function attachSheet(sheet: HTMLElement, scrim: () => HTMLElement | null, latest
     else draw(goal());
   };
 
-  const glideTo = (to: number, speed: number) => {
+  const glideTo = (to: number, speed: number, ms?: number) => {
     stop();
     const from = y;
     const closing = to >= closedY();
@@ -162,7 +162,7 @@ function attachSheet(sheet: HTMLElement, scrim: () => HTMLElement | null, latest
       let path = springPath(from, to, speed);
       if (closing) path = [...path.slice(0, path.findIndex((at) => at >= to)), to];
       // The path starts one frame in, or the first frame after the finger leaves would stand still.
-      const timing = { ...HOLD_END, duration: (path.length - 1) * FRAME_MS };
+      const timing = { ...HOLD_END, duration: ms ?? (path.length - 1) * FRAME_MS };
       glides = [sheet.animate({ translate: path.map((at) => `0px ${at}px`) }, timing)];
       if (el) glides.push(el.animate({ opacity: path.map(dim) }, timing));
     }
@@ -172,7 +172,8 @@ function attachSheet(sheet: HTMLElement, scrim: () => HTMLElement | null, latest
 
   /** Takes a still sheet to its place. A closed one goes even when it is there already, because the end of the glide unmounts it. */
   const settle = () => {
-    if (goal() !== y || !latest.current.open) glideTo(goal(), latest.current.open ? 0 : PUSH_PER_MS * (goal() - y));
+    if (!latest.current.open) glideTo(goal(), PUSH_PER_MS * (goal() - y), duration.med);
+    else if (goal() !== y) glideTo(goal(), 0);
   };
 
   /** The parent changed `open` or `snap`. */

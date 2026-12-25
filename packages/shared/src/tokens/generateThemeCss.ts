@@ -64,9 +64,11 @@ function paletteGroups(c: Palette) {
   core.push(['--color-bg-card', c.bg.card]);
   core.push(['--color-bg-card-hover', c.bg.cardHover]);
   core.push(['--color-bg-input', c.bg.input]);
+  core.push(['--color-bg-chosen', c.bg.chosen]);
   core.push(['--color-text-primary', c.text.primary]);
   core.push(['--color-text-secondary', c.text.secondary]);
   core.push(['--color-text-muted', c.text.muted]);
+  core.push(['--color-text-chosen', c.text.chosen]);
   core.push(['--color-accent-coral', c.accent.coral]);
   core.push(['--color-accent-coral-strong', c.accent.coralStrong]);
   core.push(['--color-accent-aqua', c.accent.aqua]);
@@ -75,6 +77,7 @@ function paletteGroups(c: Palette) {
   core.push(['--color-border', c.border.default]);
   core.push(['--color-border-light', c.border.light]);
   core.push(['--color-border-input', c.border.input]);
+  core.push(['--color-border-edge', c.border.edge]);
   core.push(['--color-control-track-off', c.control.trackOff]);
   core.push(['--color-priority-must', c.priority.must]);
   core.push(['--color-priority-want', c.priority.want]);
@@ -231,12 +234,13 @@ export function themeDeclarations(): Decl[] {
   d.push(['--duration-fast', `${duration.fast}ms`]);
   d.push(['--duration-med', `${duration.med}ms`]);
   d.push(['--duration-slow', `${duration.slow}ms`]);
+  d.push(['--duration-flag', `${duration.flag}ms`]);
   d.push(['--duration-pulse', `${duration.pulse}ms`]);
   d.push(['--press-scale', String(pressScale)]);
   d.push(['--stagger-step', `${stagger.stepMs}ms`]);
   d.push(['--stagger-last', String(stagger.maxItems - 1)]);
-  // Axis-named duration groups. `--duration-fast|med|slow` above is unchanged
-  // and stays the general scale; these name what is moving. `spring` is NOT
+  // Axis-named duration groups. `--duration-fast|med|slow` above is the general
+  // scale; these name what is moving. `spring` is NOT
   // emitted — CSS has no spring primitive, so it stays a React Native token.
   d.push(['--duration-effects-fast', `${durationEffects.fast}ms`]);
   d.push(['--duration-effects-med', `${durationEffects.med}ms`]);
@@ -285,6 +289,8 @@ export function themeDeclarations(): Decl[] {
   d.push(['--radius-xs', `${radii.xs}px`]);
   d.push(['--radius-sm', `${radii.sm}px`]);
   d.push(['--radius-md', `${radii.md}px`]);
+  // The bare `rounded` class reads --radius. Without this line it is Tailwind's own 4px.
+  d.push(['--radius', `${radii.default}px`]);
   d.push(['--radius-DEFAULT', `${radii.default}px`]);
   // Tailwind names grow with size: rounded-lg is 12px, rounded-xl is 20px. radii.ts keys stay: mobile reads them.
   d.push(['--radius-lg', `${radii.default}px`]);

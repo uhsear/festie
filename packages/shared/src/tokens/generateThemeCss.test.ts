@@ -59,6 +59,18 @@ describe('generateThemeCss — emits TS token literals', () => {
     expect(m.get('--color-map-self')).toBe(colors.map.self);
   });
 
+  it('the chosen look, the hairline and the flag time are emitted, the colours in both themes', () => {
+    const day = new Map(daylightDeclarations());
+    for (const [name, night, light] of [
+      ['--color-bg-chosen', colors.bg.chosen, colorsDaylight.bg.chosen],
+      ['--color-text-chosen', colors.text.chosen, colorsDaylight.text.chosen],
+      ['--color-border-edge', colors.border.edge, colorsDaylight.border.edge],
+    ] as const) {
+      expect([m.get(name), day.get(name)], name).toEqual([night, light]);
+    }
+    expect(m.get('--duration-flag')).toBe(`${duration.flag}ms`);
+  });
+
   it('px ramps convert to the expected rem values', () => {
     // 16px base: 10/16 = 0.625rem, 48/16 = 3rem.
     expect(m.get('--font-size-10')).toBe('0.625rem');
@@ -97,6 +109,10 @@ describe('generateThemeCss — emits TS token literals', () => {
     expect(m.get('--radius-xs')).toBe(`${radii.xs}px`);
     expect(m.get('--radius-DEFAULT')).toBe(`${radii.default}px`);
     expect(m.get('--radius-pill')).toBe('999px');
+  });
+
+  it('the bare rounded class is the 12px corner, not the 4px of Tailwind', () => {
+    expect(m.get('--radius')).toBe('12px');
   });
 
   it('Tailwind radius names grow with size (rounded-xl larger than rounded-lg)', () => {
