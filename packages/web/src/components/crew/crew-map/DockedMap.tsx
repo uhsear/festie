@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LocateFixed, MapPin } from 'lucide-react';
+import { goneMessage } from '@festie/shared/constants/guideCopy';
 import { MAP_NOTE } from '@festie/shared/constants/mapCopy';
 import { useFestivalEnded } from '@festie/shared/hooks';
 import { freePadding } from '@festie/shared/map/mapCamera';
@@ -13,6 +14,7 @@ import { viewForPick, type MapView } from '@festie/shared/utils/mapDock';
 import type { Box } from '@festie/shared/utils/mapLayout';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { useVisibleInterval } from '../../../hooks/useVisibleInterval';
+import { useToast } from '../../../lib/toastContext';
 import Button from '../../ui/Button';
 import EmptyState from '../../ui/EmptyState';
 import IconButton from '../../ui/IconButton';
@@ -109,9 +111,9 @@ export default function DockedMap({
   /** How often the person asked for their position in this visit. */
   const [asks, setAsks] = useState(0);
   const [precise, setPrecise] = useState(false);
-  const [away, setAway] = useState(false);
   const [dockTop, setDockTop] = useState(0);
   const { tap } = useHaptics();
+  const { toast } = useToast();
   const { boxRef, headRef, layout } = useLayout();
 
   const over = useFestivalEnded();
@@ -127,7 +129,16 @@ export default function DockedMap({
   const open = model.view.kind !== 'rest' && model.view.kind !== 'list';
   const panel = shape.panelWidth !== null;
   const listOver = model.view.kind === 'list' && !panel;
-  const guide = useMapGuide(guideTo, input);
+  const guide = useMapGuide(guideTo, input, marks.sos);
+  const guideName = useRef('');
+
+  // The place went away just before the tap on "Guide me". Without this the map would stay in a guide that nobody sees.
+  useEffect(() => {
+    if (!guideTo || guide) return;
+    const kind = guideTo.startsWith('peer:') ? 'peer' : guideTo.startsWith('sos:') ? 'sos' : 'amenity';
+    toast(goneMessage(kind, guideName.current, kind !== 'amenity').title, 'info', 5000);
+    setGuideTo(null);
+  }, [guideTo, guide, toast]);
 
   // What was open is gone: a friend stopped sharing, an SOS ended, another festival.
   useEffect(() => {
@@ -162,14 +173,14 @@ export default function DockedMap({
   };
 
   const home = homeOf(model);
-  const { rootRef, page, status, streets, retry } = useMapPage({
+  const { rootRef, page, status, streets, away, goHome, retry } = useMapPage({
     festivalId: `${input.festival.id}${home ? '' : ':nowhere'}`,
     mapConfig: festival?.mapConfig,
     marks,
     home: home ?? model.home,
+    follows: model.view.kind === 'rest' && !guideTo && home === model.home,
     exact: false,
     covers,
-    onAway: setAway,
     onTap: (at) => {
       if (model.view.kind !== 'placing') return false;
       placeAt(at);
@@ -177,7 +188,9 @@ export default function DockedMap({
     },
     onPick: (ids, kind) => {
       const next = viewForPick(ids, kind);
-      if (!next || guideTo) return;
+      // While you are guided, only an SOS takes a tap. It is more urgent than any place, unless it is the place itself.
+      if (!next || (guideTo && (kind !== 'sos' || ids.join() === guideTo))) return;
+      setGuideTo(null);
       if (kind === 'face' || kind === 'sos') tap();
       setView(next);
     },
@@ -251,13 +264,18 @@ export default function DockedMap({
   }, [focusPinId, festival, onFocusHandled]);
   const sosHere = activeSosList.some((s) => s.userId === focusSosUserId);
   useEffect(() => {
-    if (focusSosUserId && sosHere) setView({ kind: 'friend', id: focusSosUserId });
+    if (!focusSosUserId || !sosHere) return;
+    setGuideTo((to) => (to === `sos:${focusSosUserId}` ? to : null));
+    setView({ kind: 'friend', id: focusSosUserId });
   }, [focusSosUserId, sosArrival, sosHere]);
 
   const act = useDockActions({
     sets: input.sets,
     open: setView,
-    guide: (target) => setGuideTo(guideKey(target.id)),
+    guide: (target) => {
+      guideName.current = target.label;
+      setGuideTo(guideKey(target.id));
+    },
     ask,
     placeAt: () => geo.selfCoord && placeAt(geo.selfCoord),
     meetHere: (place) => onSetMeetingPoint?.(place),
@@ -322,7 +340,7 @@ export default function DockedMap({
       )}
       {note === 'home' && !guiding && (
         <Floating ref={noteRef} style={{ ...overDock, left: noteLeft }}>
-          <Button variant="quiet" floating onClick={() => page?.goHome()}>
+          <Button variant="quiet" floating onClick={goHome}>
             {MAP_NOTE.showFestival}
           </Button>
         </Floating>

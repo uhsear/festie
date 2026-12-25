@@ -5,7 +5,9 @@ import { useLayoutEffect } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { GlEvent } from '@festie/shared/map/mapGl';
+import { FestivalMapPage } from '@festie/shared/map/mapPage';
 import { useAuthStore } from '@festie/shared/stores/authStore';
+import { useFestivalModeStore } from '@festie/shared/stores/festivalModeStore';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -203,9 +205,66 @@ describe('the map page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Where am I?' }));
     expect(watchPosition).toHaveBeenCalledTimes(1);
     map().eases.length = 0;
-    fix(0, 0.5);
+    // Beside the stages, so it is not "far", and well away from the middle of the opening view.
+    fix(-3, 4);
     expect(screen.getByRole('button', { name: 'Show my location' })).toBeInTheDocument();
-    expect(map().getCenter().lng).toBeCloseTo(LNG + 0.0005, 3);
+    expect(map().eases).toHaveLength(1);
+    expect(map().getCenter().lng).toBeCloseTo(LNG + 0.004, 3);
+    fix(-3, 4.2);
+    expect(map().eases).toHaveLength(1);
+  });
+
+  it('goes along with a festival that gets its stages later, until the person moves the map or opens a card', async () => {
+    const far = { ...FESTIVAL, mapConfig: null, stages: [], latitude: LAT + 0.02, longitude: LNG + 0.02 } as MapFestivalWithStages;
+    const mapped = { ...far, stages: FESTIVAL.stages } as MapFestivalWithStages;
+    const alone = { peers: [], meetingPoints: [] };
+    const first = await show(docked({ festival: far, ...alone }));
+    first.rerender(docked({ festival: mapped, ...alone }));
+    await settled();
+    expect(map().getCenter().lat).toBeCloseTo(LAT, 2);
+    expect(maps).toHaveLength(1);
+    first.unmount();
+
+    const second = await show(docked({ festival: far, ...alone }));
+    act(() => map().fire('movestart', { originalEvent: new MouseEvent('mousedown') }));
+    map().eases.length = 0;
+    second.rerender(docked({ festival: mapped, ...alone }));
+    await settled();
+    expect(map().eases).toHaveLength(0);
+    // The way back leads to the festival as it is now.
+    act(() => map().jumpTo({ center: { lng: LNG + 0.1, lat: LAT + 0.1 }, zoom: 15 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show festival' }));
+    expect(map().getCenter().lat).toBeCloseTo(LAT, 2);
+    second.unmount();
+
+    const third = await show(docked({ festival: far, ...alone, peers: [MAYA] }));
+    fireEvent.click(mark(/^Maya, /));
+    await settled();
+    map().eases.length = 0;
+    third.rerender(docked({ festival: mapped, ...alone, peers: [MAYA] }));
+    await settled();
+    expect(map().eases).toHaveLength(0);
+    act(() => slot.onAct({ do: 'view', view: { kind: 'rest' } }));
+    await settled();
+    expect(map().getCenter().lat).toBeCloseTo(LAT, 2);
+  });
+
+  it('does not follow a friend who stands in for a festival without an address', async () => {
+    const bare = { festival: { ...FESTIVAL, mapConfig: null, stages: [] } as MapFestivalWithStages, meetingPoints: [] };
+    const { rerender } = await show(docked({ ...bare, peers: [MAYA] }));
+    map().eases.length = 0;
+    rerender(docked({ ...bare, peers: [peer('u1', 'Maya', 4, -2.5)] }));
+    await settled();
+    expect(map().eases).toHaveLength(0);
+  });
+
+  it('tells the map about low power', async () => {
+    const lowPower = vi.spyOn(FestivalMapPage.prototype, 'lowPower');
+    await show(docked());
+    expect(lowPower).toHaveBeenLastCalledWith(false);
+    act(() => useFestivalModeStore.setState({ lowPowerMode: true }));
+    expect(lowPower).toHaveBeenLastCalledWith(true);
+    act(() => useFestivalModeStore.setState({ lowPowerMode: false }));
   });
 
   it('makes "Where am I?" a round button while a note stands beside it', async () => {
@@ -258,6 +317,69 @@ describe('the map page', () => {
     expect(guide).toMatchObject({ place: { name: 'Maya' }, lost: 'ended' });
     act(() => guide!.onEnd());
     expect(guide).toBeNull();
+  });
+
+  it.each([
+    ['without a position', undefined],
+    ['with a position from before', { lat: LAT - 0.004, lng: LNG + 0.004, capturedAt: new Date(Date.now() - 600_000).toISOString() }],
+  ])('guides to where the caller of an SOS is now: a call %s', async (_, position) => {
+    allow('granted');
+    const activeSosList = [{ ...sosOf(MAYA), position }];
+    const { rerender } = await show(docked({ activeSosList }));
+    await waitFor(() => expect(watchPosition).toHaveBeenCalled());
+    fix(0, 0.5);
+    fireEvent.click(mark(/^SOS from Maya/));
+    const { main } = slot.model.card!;
+    expect(main?.act).toMatchObject({ do: 'guide', target: { coord: at(1.5, -2.5) } });
+    act(() => slot.onAct(main!.act!));
+    expect(guide).toMatchObject({ place: { key: 'sos:u1', coord: at(1.5, -2.5) }, lost: null });
+    rerender(docked({ activeSosList, peers: [peer('u1', 'Maya', 1.8, -2.5)] }));
+    expect(guide?.place.coord).toEqual(at(1.8, -2.5));
+    // The share ends: the call falls back to its own position, or to the words for none.
+    rerender(docked({ activeSosList, peers: [] }));
+    expect(guide?.lost).toBe(position ? null : 'no-position');
+    if (position) expect(guide?.place.coord).toEqual(at(-4, 4));
+  });
+
+  it('keeps the position of the call when it is newer than the live one', async () => {
+    const old = { ...MAYA, capturedAt: new Date(Date.now() - 60_000).toISOString() };
+    const call = sosOf(peer('u1', 'Maya', 2, 2));
+    await show(docked({ peers: [old], activeSosList: [call] }));
+    act(() => slot.onAct({ do: 'guide', target: { id: 'sos:u1', label: 'Maya', coord: at(2, 2) } }));
+    expect(guide?.place.coord).toEqual(at(2, 2));
+  });
+
+  it('says so and stays usable when the place is gone at the tap on "Guide me"', async () => {
+    await show(docked());
+    act(() => slot.onAct({ do: 'guide', target: { id: 'peer:gone', label: 'Zoe', coord: at(0, 0) } }));
+    expect(guide).toBeNull();
+    expect(toast).toHaveBeenCalledWith('Lost contact with Zoe', 'info', 5000);
+    expect(screen.getByRole('button', { name: 'Where am I?' })).toBeInTheDocument();
+    fireEvent.click(mark(/^Main Stage/));
+    expect(slot.model.card?.title).toBe('Main Stage');
+  });
+
+  it('lets only an SOS end the guide, from its mark and from its banner', async () => {
+    const calls = [sosOf(MAYA)];
+    const toMain = () => act(() => slot.onAct({ do: 'guide', target: { id: 'place:stage:main', label: 'Main Stage', coord: at(0, 0) } }));
+    const { rerender } = await show(docked());
+    toMain();
+    fireEvent.click(mark(/^Sub/));
+    expect(guide?.place.name).toBe('Main Stage');
+    rerender(docked({ activeSosList: calls }));
+    expect(guide?.place.name).toBe('Main Stage');
+    fireEvent.click(mark(/^SOS from Maya/));
+    expect(guide).toBeNull();
+    expect(slot.model.card?.title).toBe('Maya');
+    toMain();
+    rerender(docked({ activeSosList: calls, focusSosUserId: 'u1', sosArrival: 1 }));
+    expect(guide).toBeNull();
+    expect(slot.model.card?.title).toBe('Maya');
+    // On the way to that same call, neither ends it.
+    act(() => slot.onAct({ do: 'guide', target: { id: 'sos:u1', label: 'Maya', coord: at(1.5, -2.5) } }));
+    fireEvent.click(mark(/^SOS from Maya/));
+    rerender(docked({ activeSosList: calls, focusSosUserId: 'u1', sosArrival: 2 }));
+    expect(guide?.place.key).toBe('sos:u1');
   });
 
   it.each([
@@ -389,6 +511,18 @@ describe('the map without a dock', () => {
     expect(map().eases).toHaveLength(0);
     rerender(small({ activeSosList: [sosOf(MAYA)], focusSosUserId: 'u1', sosArrival: 2 }));
     expect(map().eases).toHaveLength(1);
+  });
+
+  it('shows the way to a live friend whose SOS has no position of its own, from the mark and from the banner', async () => {
+    const calls = [{ ...sosOf(MAYA), position: undefined }];
+    const { rerender } = await show(small({ activeSosList: calls }));
+    fireEvent.click(mark(/^SOS from Maya/));
+    expect(screen.getByTestId('map-announcer')).toHaveTextContent('Showing the way to Maya');
+    expect(screen.getByRole('link', { name: /^Get directions/ })).toHaveAttribute('href', `https://maps.google.com/?q=${MAYA.lat},${MAYA.lng}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop showing the way' }));
+    rerender(small({ activeSosList: calls, focusSosUserId: 'u1', sosArrival: 1 }));
+    expect(screen.getByRole('button', { name: 'Stop showing the way' })).toBeInTheDocument();
+    expect(map().getCenter().lat).toBeCloseTo(MAYA.lat, 2);
   });
 
   it('says so when a friend stops sharing while the bar shows the way', async () => {

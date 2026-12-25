@@ -23,15 +23,16 @@ export interface MapPageInput extends Pick<MapPageOptions, 'onTap' | 'onPick'> {
   mapConfig: FestivalMapConfig | null | undefined;
   marks: MapMarks;
   home: MapHome;
+  /** Nothing is open and `home` is the festival's own: a view that nobody moved goes along when `home` changes. */
+  follows: boolean;
   /** Every mark on its exact point, and no groups. */
   exact: boolean;
   /** What lies over the map now, in px of it. It is read after each render. */
   covers: () => Box[];
   onEmpty?: () => void;
-  onAway?: (away: boolean) => void;
 }
 
-async function openPage(root: HTMLElement, latest: { current: MapPageInput }, on: Pick<MapPageOptions, 'onStreets' | 'onDrawn'>, live: () => boolean) {
+async function openPage(root: HTMLElement, latest: { current: MapPageInput }, on: Pick<MapPageOptions, 'onStreets' | 'onDrawn' | 'onAway'>, live: () => boolean) {
   const { mapConfig, exact } = latest.current;
   const archive = hasOfflineBasemap(mapConfig) ? mapConfig.offlineBasemap.pmtilesUrl : null;
   const [gl, saved] = await Promise.all([
@@ -53,10 +54,9 @@ async function openPage(root: HTMLElement, latest: { current: MapPageInput }, on
     onTap: (at) => latest.current.onTap?.(at) ?? false,
     onPick: (ids, kind) => latest.current.onPick(ids, kind),
     onEmpty: () => latest.current.onEmpty?.(),
-    onAway: (away) => latest.current.onAway?.(away),
     ...on,
   });
-  return { page, gl };
+  return { page, gl, home };
 }
 
 /** Puts the shared map page into `rootRef` and keeps it in step with the props, the theme and the text size. */
@@ -68,7 +68,10 @@ export function useMapPage(input: MapPageInput) {
   const [page, setPage] = useState<FestivalMapPage | null>(null);
   const [status, setStatus] = useState<MapStatus>('pending');
   const [streets, setStreets] = useState(true);
+  const [away, setAway] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  /** The home that the camera knows, and whether the person moved the map since it went there. */
+  const framed = useRef({ home: '', moved: false });
   // For the hooks that draw their own markers on the map.
   const mapRef = useRef<GlMap | null>(null);
   const glRef = useRef<MapLibre | null>(null);
@@ -79,11 +82,18 @@ export function useMapPage(input: MapPageInput) {
     if (!root) return;
     let live = true;
     let opened: FestivalMapPage | null = null;
-    const on = { onStreets: setStreets, onDrawn: () => setStatus('ready') };
+    const on = { onStreets: setStreets, onAway: setAway, onDrawn: () => setStatus('ready') };
     openPage(root, latest, on, () => live).then(
       (result) => {
         if (!result) return;
         opened = result.page;
+        framed.current = { home: JSON.stringify(result.home), moved: false };
+        const touched = () => {
+          framed.current.moved = true;
+        };
+        opened.map.on('movestart', (e) => e.originalEvent && touched());
+        // A wheel zoom has no original event on its move.
+        opened.map.on('wheel', touched);
         glRef.current = result.gl;
         mapRef.current = result.page.map as unknown as GlMap;
         setPage(result.page);
@@ -104,8 +114,23 @@ export function useMapPage(input: MapPageInput) {
       setPage(null);
       setStatus('pending');
       setStreets(true);
+      setAway(false);
     };
   }, [festivalId, groundUrl, exact, attempt]);
+
+  const goHome = useCallback(() => {
+    const { home } = latest.current;
+    framed.current = { home: JSON.stringify(home), moved: false };
+    page?.goHome(home);
+  }, [page]);
+  const homeKey = JSON.stringify(input.home);
+  const follows = input.follows && status === 'ready' && !away;
+  useEffect(() => {
+    if (!follows || framed.current.moved || framed.current.home === homeKey) return;
+    // A frame later: a card that closes first gives back the view from before it.
+    const id = requestAnimationFrame(goHome);
+    return () => cancelAnimationFrame(id);
+  }, [follows, homeKey, goHome]);
 
   const theme = useUIStore((s) => s.theme);
   const lowPower = useFestivalModeStore((s) => s.lowPowerMode);
@@ -127,5 +152,5 @@ export function useMapPage(input: MapPageInput) {
     setStatus('pending');
     setAttempt((n) => n + 1);
   }, []);
-  return { rootRef, page, status, streets, retry, mapRef, glRef };
+  return { rootRef, page, status, streets, away, goHome, retry, mapRef, glRef };
 }

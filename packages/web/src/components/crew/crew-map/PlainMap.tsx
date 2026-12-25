@@ -37,6 +37,7 @@ import PlaceCard from './PlaceCard';
 import WayBar from './WayBar';
 import { useDraftMarkers } from './useDraftMarkers';
 import { useGeolocationWatch } from './useGeolocationWatch';
+import { callsAtMarks } from './useMapGuide';
 import { homeOf, useMapModel } from './useMapModel';
 import { useMapPage } from './useMapPage';
 import type { GlMarker } from './mapDom';
@@ -121,11 +122,12 @@ export default function PlainMap({
       return { l: b.left - from.left, t: b.top - from.top, r: b.right - from.left, b: b.bottom - from.top };
     });
   };
-  const { rootRef, page, status, retry, mapRef, glRef } = useMapPage({
+  const { rootRef, page, status, goHome, retry, mapRef, glRef } = useMapPage({
     festivalId: `${festival?.id ?? 'none'}${home || authoring ? '' : ':nowhere'}`,
     mapConfig: festival?.mapConfig,
     marks,
     home: home ?? model.home,
+    follows: !authoring && !selected && home === model.home,
     exact: true,
     covers,
     onTap: onMapClick && ((at) => {
@@ -160,9 +162,12 @@ export default function PlainMap({
     return pin && placeFromPin(pin);
   }, [kind, id, festival, meetPins]);
   const isPerson = kind === 'peer' || kind === 'sos';
+  const { sos: sosMarks } = model.marks;
   const person = useMemo(
-    () => (isPerson ? resolvePursueTarget({ id: `${kind}:${id}`, label: '', coord: { latitude: 0, longitude: 0 } }, peers, activeSosList) : null),
-    [isPerson, kind, id, peers, activeSosList],
+    () => (isPerson
+      ? resolvePursueTarget({ id: `${kind}:${id}`, label: '', coord: { latitude: 0, longitude: 0 } }, peers, callsAtMarks(activeSosList, sosMarks, peers))
+      : null),
+    [isPerson, kind, id, peers, activeSosList, sosMarks],
   );
   const target = person ?? (way && place ? placeTarget(place) : null);
   const friend = kind === 'peer' ? peers.find((p) => p.userId === id) : undefined;
@@ -213,7 +218,7 @@ export default function PlainMap({
     const farM = farNoticeDistanceM(selfCoord, home ?? model.home, accuracyM);
     if (farM === null) return page?.show({ points: [selfCoord], maxZoom: 16 });
     toast(farFromFestivalCopy(farM, festival?.name), 'info', 6000);
-    page?.goHome();
+    goHome();
   };
   const onFix = useRef(showSelf);
   onFix.current = showSelf;

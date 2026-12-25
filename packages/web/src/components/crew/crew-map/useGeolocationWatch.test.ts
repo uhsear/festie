@@ -47,6 +47,27 @@ describe('useGeolocationWatch', () => {
     expect(result.current.accuracyM).toBe(5);
   });
 
+  it('keeps a held fix under 60 s old when a new watch gets a cached one, and takes it after that', () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useGeolocationWatch());
+    act(() => result.current.enableLocation());
+    act(() => watchPosition.mock.lastCall![0]({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 5 }, timestamp: Date.now() }));
+    const cached = { coords: { latitude: 1, longitude: 2, accuracy: 900 } };
+    const comeBack = () => {
+      act(() => setVisibility('hidden'));
+      act(() => setVisibility('visible'));
+      act(() => getCurrentPosition.mock.lastCall![0]({ ...cached, timestamp: Date.now() }));
+    };
+    act(() => vi.advanceTimersByTime(59_000));
+    comeBack();
+    expect(getCurrentPosition).toHaveBeenCalledTimes(2);
+    expect(result.current.selfCoord).toEqual({ latitude: 28.5, longitude: -81.4 });
+    expect(result.current.accuracyM).toBe(5);
+    act(() => vi.advanceTimersByTime(2_000));
+    comeBack();
+    expect(result.current.selfCoord).toEqual({ latitude: 1, longitude: 2 });
+  });
+
   it('gives up on Finding you after 15 s, and a later fix still wins', () => {
     vi.useFakeTimers();
     const { result } = renderHook(() => useGeolocationWatch());
