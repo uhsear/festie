@@ -28,8 +28,8 @@ describe('map entry routes', () => {
     });
   });
 
-  it('builds the peer compass href', () => {
-    expect(peerCompassHref('u1')).toEqual({ pathname: '/compass', params: { peer: 'u1' } });
+  it('guides to a sharing friend', () => {
+    expect(peerCompassHref('u1')).toEqual({ pathname: '/compass', params: { to: 'peer:u1' } });
   });
 
   it('builds the meeting-point prefill href, with an empty stage reference for an amenity', () => {
@@ -54,11 +54,11 @@ describe('day-of routes', () => {
     expect(SCHEDULE_HREF).toBe('/(tabs)');
   });
 
-  it('opens the compass for a meeting point with coordinates', () => {
+  it('guides to a meeting point with coordinates', () => {
     const points = [{ id: 'mp1', latitude: 35.1, longitude: -86.2 }];
     expect(meetHref({ kind: 'meeting-point', id: 'mp1' }, points)).toEqual({
       pathname: '/compass',
-      params: { mpId: 'mp1' },
+      params: { to: 'mp:mp1' },
     });
   });
 
@@ -71,10 +71,10 @@ describe('day-of routes', () => {
     expect(meetHref(null, [])).toBe(CREW_MEET_HREF);
   });
 
-  it('points the SOS banner at the compass only for a lone SOS from someone else with a position', () => {
+  it('guides from the SOS banner only for a lone SOS from someone else with a position', () => {
     const base = { crewId: 'c1', userId: 'u2', username: 'Ben', raisedAt: '2026-01-01T00:00:00Z' };
     const withPos = { ...base, position: { lat: 35.5, lng: -86.25, capturedAt: '2026-01-01T00:00:00Z' } };
-    expect(sosBannerHref([withPos] as never, 'u1')).toEqual(compassHref('Ben', { latitude: 35.5, longitude: -86.25 }));
+    expect(sosBannerHref([withPos] as never, 'u1')).toEqual({ pathname: '/compass', params: { to: 'sos:u2' } });
     expect(sosBannerHref([withPos] as never, 'u2')).toBe(CREW_MEET_HREF);
     expect(sosBannerHref([base] as never, 'u1')).toBe(CREW_MEET_HREF);
     expect(sosBannerHref([withPos, withPos] as never, 'u1')).toBe(CREW_MEET_HREF);

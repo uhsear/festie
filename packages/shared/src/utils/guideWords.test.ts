@@ -402,7 +402,23 @@ describe('the panel', () => {
     const near = (kind: GuideKind, targetDriftMs?: number) => nearWords({ kind, name: 'Theo', errorM: 30, units: 'metric', targetDriftMs }).body;
     expect(near('sos', 3_540_000)).toBe('The last known spot of Theo is somewhere in this circle, within 30 m. Look up and call out.');
     expect(near('peer', 30_001)).toContain('The last known spot of Theo');
-    expect([near('peer', 30_000), near('sos')]).toEqual(Array(2).fill('Theo is somewhere in this circle, within 30 m. Look up and call out.'));
+    expect(near('sos')).toBe('Theo is somewhere in this circle, within 30 m. Look up and call out.');
+    expect(near('peer', 30_000)).toContain('Theo is somewhere in this circle');
+  });
+  it('grows the circle by what the person can have walked, until it names only the spot', () => {
+    // The review case: their accuracy 10 m, your GPS 12 m, 1.25 m each second.
+    const errorM = positionErrorM(12, 0, 10);
+    const metres = (targetDriftMs?: number, kind: GuideKind = 'sos', targetAccuracyM: number | null = 10) =>
+      Number(/within ([\d,]+) m/.exec(nearWords({ kind, name: 'Theo', errorM, units: 'metric', targetAccuracyM, targetDriftMs }).body)![1]);
+    expect([metres(), metres(0), metres(15_000), metres(30_000)]).toEqual([20, 20, 30, 50]);
+    expect(metres(30_000, 'peer')).toBe(50);
+    // From 30 s on the words name the spot, and a spot does not walk.
+    expect(metres(30_001)).toBe(20);
+    // The same number as the arrow uses, so the panel and a drawn circle agree.
+    for (const ms of [0, 5_000, 15_000, 30_000]) {
+      const body = (m: number, targetDriftMs?: number) => nearWords({ kind: 'sos', name: 'Theo', errorM: m, units: 'metric', targetAccuracyM: 10, targetDriftMs }).body;
+      expect(body(errorM, ms)).toBe(body(positionErrorM(12, 0, 10, ms)));
+    }
   });
   it('has the words for each arrival and for the circle', () => {
     expect(nearWords({ kind: 'amenity', name: 'Water', errorM: 30, units: 'imperial' })).toEqual({ title: 'You’re close', body: 'Water is somewhere in this circle, within 100 ft. Look around.' });
@@ -428,6 +444,22 @@ describe('the voice', () => {
   };
   it('says a new word after exactly 1 s, and the next line after exactly 3 s', () => {
     expect(talk(10, (t) => ({ key: t < 1500 ? 'a' : 'b', distanceM: 260 }))).toEqual([[1000, 'full'], [4000, 'full']]);
+  });
+  it('goes on 3 s after the phone clock was set back an hour', () => {
+    let s = START_VOICE;
+    const said: [number, string][] = [];
+    for (let i = 0; i < 200; i++) {
+      const t = (i < 100 ? 3_600_000 : 0) + i * 100;
+      const r = nextLine(s, { t, key: i < 105 ? 'a' : 'b', full: 'full', short: 'short', distanceM: i < 150 ? 260 : 190 });
+      s = r.state;
+      if (r.say) said.push([i, r.say]);
+    }
+    expect(said).toEqual([[10, 'full'], [130, 'full'], [160, 'short']]);
+    // Also a word that was waiting at that moment.
+    const waiting = nextLine({ ...START_VOICE, said: 'a' }, { t: 3_600_000, key: 'b', full: 'full', short: 'short', distanceM: 260 }).state;
+    const back = nextLine(waiting, { t: 0, key: 'b', full: 'full', short: 'short', distanceM: 260 });
+    expect(back.say).toBeNull();
+    expect(nextLine(back.state, { t: 1_000, key: 'b', full: 'full', short: 'short', distanceM: 260 }).say).toBe('full');
   });
   it('does not repeat a distance point that a full line already told', () => {
     // The 200 m point is passed inside the 3 s of silence, and the new word that ends them tells it.
