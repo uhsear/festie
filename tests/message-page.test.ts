@@ -26,7 +26,7 @@ describe('messagePage', () => {
   it('escapes every text and address, because a name of a crew or festival can stand in them', () => {
     const evil = '"><script>x</script>';
     const html = page({ title: evil, line: evil, help: evil, button: { label: evil, href: evil }, second: { label: evil, href: evil } });
-    assert.equal(html.match(/<script>/g)?.length, 1, 'only the theme script');
+    assert.equal(html.toLowerCase().split('<script').length - 1, 1, 'only the theme script');
     assert.ok(html.includes(`<script>${PAGE_THEME_SCRIPT}</script>`));
     assert.ok(!page({ button: { label: evil, action: evil } }).includes('<script>x'));
   });
