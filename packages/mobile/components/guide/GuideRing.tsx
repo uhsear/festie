@@ -14,6 +14,7 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg';
 import { ARRIVE_M, settle, type GuideKind, type Trust } from '@festie/shared/utils/guide';
 import { shadeForDaylight } from '@festie/shared/utils';
+import { ARROW_PATH, ARROW_ROUND } from '@festie/shared/brand/arrowFlag';
 import { duration, easing } from '@festie/shared/tokens';
 import { makeStyles, tokensForTheme, typeStyle, useTokens, type Tokens } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
@@ -30,6 +31,8 @@ const RAD = Math.PI / 180;
 const GAP_DEG = 15;
 /** Free room round the ring for its posts and the head of the turning arc. */
 const RING_ROOM = 22;
+/** From the middle of the ring to the tip of the arrow, as a part of the ring. */
+export const ARROW_OF_RING = 0.86;
 /** The place comes in at true scale: this many dp for a metre. */
 export const DP_PER_M = 4.2;
 /** From this far outside the "here" circle the place begins to show. Give GuideSpot an `outline` from here on. */
@@ -401,19 +404,55 @@ export interface LabelRoom {
   height: number;
 }
 
-/** The middle of a label at `deg` on the ring, pushed in from the edge of a screen that is `free` dp wider than it. */
-function labelAt(deg: number, radius: number, free: number): [x: number, y: number] {
+/** A name fades over this many dp before it touches another name or the arrow. */
+const NAME_FADE = 6;
+/** Names never move out further than this from the middle: the edge of a phone stops them there anyway. */
+const NAME_FAR = 150;
+
+const ofRing = (at?: string): number => (Number(at) / 256 - 1) * ARROW_OF_RING;
+/** The arrow as it points up: its corners, how far its round edge goes past them, and its reach. The ring has radius 1. */
+const ARROW_CORNERS = [...ARROW_PATH.matchAll(/([\d.]+) ([\d.]+)/g)].map(([, x, y]) => [ofRing(x), ofRing(y)] as const);
+const ARROW_EDGE = (ARROW_ROUND / 512) * ARROW_OF_RING;
+const ARROW_REACH = Math.max(...ARROW_CORNERS.map(([x, y]) => Math.hypot(x, y))) + ARROW_EDGE;
+
+/**
+ * The middle of a label at `deg`, pushed in from the edge of a screen that is `free` dp wider than it. It stands on the
+ * ring. On a small ring it moves out in its own direction until the arrow can turn past its text.
+ */
+function labelAt(deg: number, { radius, width, height }: LabelRoom, free: number): [x: number, y: number] {
   'worklet';
-  const [x, y] = polar(deg, radius + 2);
+  const [dx, dy] = polar(deg, 1);
+  const past = radius * ARROW_REACH + NAME_FADE + (width / 2 - LABEL_PAD) * Math.abs(dx) + (height / 2 - LABEL_PAD) * Math.abs(dy);
+  const r = Math.max(radius + 2, Math.min(NAME_FAR, past));
   const most = Math.max(0, free / 2 - 3);
-  return [Math.min(most, Math.max(-most, x)), y];
+  return [Math.min(most, Math.max(-most, dx * r)), dy * r];
 }
 
 /**
- * How strongly each stage name shows. The gap, the tip of the arrow and the fan stay clear, two names never touch, and
- * at most three show. Labels lie flat, so below and above the ring the angle between two names says too little: their
- * boxes must be apart too. A name fades over its last 4 degrees to the gap, the tip and the fan, and over its last 6 dp
- * to an earlier name. The first stage in the list wins, so a later name goes at once when an earlier one takes its place.
+ * The free dp between a flat box and an outline of straight edges, 0 or less when they touch. An edge and the box are
+ * apart when one of three lines parts them: upright, level, or along the edge. It never says more than the real distance.
+ */
+function boxGap(outline: readonly (readonly [x: number, y: number])[], x: number, y: number, halfW: number, halfH: number): number {
+  'worklet';
+  return Math.min(
+    ...outline.map(([fromX, fromY], i) => {
+      const [toX, toY] = outline[(i + 1) % outline.length]!;
+      const dx = Math.abs(toX - fromX);
+      const dy = Math.abs(toY - fromY);
+      const midX = (fromX + toX) / 2 - x;
+      const midY = (fromY + toY) / 2 - y;
+      const across = Math.abs(midX * (toY - fromY) - midY * (toX - fromX)) - halfW * dy - halfH * dx;
+      return Math.max(Math.abs(midX) - dx / 2 - halfW, Math.abs(midY) - dy / 2 - halfH, across / Math.hypot(dx, dy));
+    }),
+  );
+}
+
+/**
+ * How strongly each stage name shows. The gap, the tip of the arrow and the fan stay clear, two names never touch, the
+ * arrow never lies over a name, and at most three show. Labels lie flat, so below and above the ring the angle between
+ * two names says too little: their boxes must be apart too. A name fades over its last 4 degrees to the gap, the tip and
+ * the fan, and over its last 6 dp to the arrow and to an earlier name. The first stage in the list wins, so a later name
+ * goes at once when an earlier one takes its place. `drawn` is the angle at which the arrow stands. NaN: no arrow.
  */
 export function landmarkAlphas(
   bearings: readonly number[],
@@ -421,23 +460,29 @@ export function landmarkAlphas(
   off: number,
   clear: number,
   fanHalf: number,
-  { radius, screen, width, height }: LabelRoom,
+  label: LabelRoom,
+  drawn = NaN,
 ): number[] {
   'worklet';
+  const { radius, screen, width, height } = label;
+  const [tipX, tipY] = polar(drawn, radius);
+  const arrow = Number.isFinite(drawn) ? ARROW_CORNERS.map(([x, y]) => [-x * tipY - y * tipX, x * tipX - y * tipY] as const) : [];
   const put: [deg: number, x: number, y: number][] = [];
   return bearings.map((bearing) => {
     const at = wrap180(bearing - heading);
     const room = Math.min(Math.abs(at) - clear - 2, Math.abs(wrap180(at - off)) - Math.max(clear, fanHalf > 0 ? fanHalf + clear - 6 : 0));
     // NaN fails this test too: without a direction no name shows.
     if (!(room > 0) || put.length === MARKS_MAX) return 0;
-    const [x, y] = labelAt(at, radius, screen - width);
-    // The free dp to the closest name before it. Infinity for the first one.
+    const [x, y] = labelAt(at, label, screen - width);
+    // The free dp from the bar and the text to the arrow, and from the whole label to the closest name before it.
+    const beside = boxGap(arrow, x, y, width / 2 - LABEL_PAD, height / 2 - LABEL_PAD) - radius * ARROW_EDGE;
     const apart = Math.min(
+      beside,
       ...put.map(([deg, u, v]) => (Math.abs(wrap180(at - deg)) < 26 ? 0 : Math.max(Math.abs(x - u) - width, Math.abs(y - v) - height))),
     );
     if (apart <= 0) return 0;
     put.push([at, x, y]);
-    return Math.min(1, room / 4, apart / 6);
+    return Math.min(1, room / 4, apart / NAME_FADE);
   });
 }
 
@@ -456,11 +501,13 @@ interface GuideLandmarksProps {
   stages: readonly GuideLandmark[];
   aim: GuideAim;
   turn: GuideTurn;
+  /** courseDoor() in degrees. */
+  door: SharedValue<number>;
   spread: SharedValue<number>;
 }
 
 /** Up to three stages at their true direction on the rim. People see the stage lights, so this proves the arrow right. */
-export function GuideLandmarks({ width, radius, stages, aim, turn, spread }: GuideLandmarksProps) {
+export function GuideLandmarks({ width, radius, stages, aim, turn, door, spread }: GuideLandmarksProps) {
   const { fontScale } = useWindowDimensions();
   const fade = useFade(!aim.onCourse);
   const s = useStyles();
@@ -477,14 +524,14 @@ export function GuideLandmarks({ width, radius, stages, aim, turn, spread }: Gui
   const rough = aim.trust === 'rough';
   const { off, heading } = turn;
   const alphas = useDerivedValue(() =>
-    landmarkAlphas(bearings, heading.value, off.value, clear, rough ? Math.min(80, spread.value) : 0, label),
+    landmarkAlphas(bearings, heading.value, off.value, clear, rough ? Math.min(80, spread.value) : 0, label, settle(off.value, door.value)),
   );
   const all = useAnimatedStyle(() => ({ opacity: fade.value }));
   return (
     <GuideLayer>
       <Animated.View style={[layer.fill, all]}>
         {stages.map((stage, index) => (
-          <Landmark key={stage.id} {...{ stage, index, alphas, heading, radius, width, nameWidth }} />
+          <Landmark key={stage.id} {...{ stage, index, alphas, heading, label, nameWidth }} />
         ))}
       </Animated.View>
     </GuideLayer>
@@ -496,21 +543,20 @@ interface LandmarkProps {
   index: number;
   alphas: SharedValue<number[]>;
   heading: SharedValue<number>;
-  radius: number;
-  width: number;
+  label: LabelRoom;
   nameWidth: number;
 }
 
-function Landmark({ stage, index, alphas, heading, radius, width, nameWidth }: LandmarkProps) {
+function Landmark({ stage, index, alphas, heading, label, nameWidth }: LandmarkProps) {
   const t = useTokens();
   const s = useStyles();
   const own = useSharedValue(nameWidth);
   const { bearingDeg } = stage;
   const place = useAnimatedStyle(() => {
-    const opacity = alphas.value[index] ?? 0;
-    if (opacity === 0) return { opacity, transform: [{ translateX: 0 }, { translateY: 0 }] };
-    const [x, y] = labelAt(bearingDeg - heading.value, radius, width - own.value);
-    return { opacity, transform: [{ translateX: x }, { translateY: y }] };
+    const at = bearingDeg - heading.value;
+    // Without a direction the name is hidden, and its place must still be a number.
+    const [x, y] = labelAt(Number.isFinite(at) ? at : 0, label, label.screen - own.value);
+    return { opacity: alphas.value[index] ?? 0, transform: [{ translateX: x }, { translateY: y }] };
   });
   const base = safeStageColor(stage.color, t.colors.stage.fallback);
   const color = t === tokensForTheme('daylight') ? shadeForDaylight(base) : base;

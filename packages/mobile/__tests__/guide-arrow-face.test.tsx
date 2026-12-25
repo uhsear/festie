@@ -3,10 +3,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 import { FESTIE_MARK_PATH } from '@festie/shared/brand';
-import { ARROW_PATH, foldFrame } from '@festie/shared/brand/arrowFlag';
+import { ARROW_PATH, ARROW_ROUND, foldFrame } from '@festie/shared/brand/arrowFlag';
 import { colors, colorsDaylight, duration, durationCelebration } from '@festie/shared/tokens';
 import { shadeForDaylight } from '@festie/shared/utils';
+import { settle } from '@festie/shared/utils/guide';
 import GuideRing, {
+  ARROW_OF_RING,
   GuideLandmarks,
   GuideLayer,
   GuideSpot,
@@ -25,7 +27,7 @@ import GuideRing, {
   type GuideTurn,
   type LabelRoom,
 } from '../components/guide/GuideRing';
-import GuideArrow, { ARROW_OF_RING } from '../components/guide/GuideArrow';
+import GuideArrow from '../components/guide/GuideArrow';
 import GuideArrival, { LAND_MS, arrivalFrame } from '../components/guide/GuideArrival';
 import { GuideDial, GuideEight, GuideNear, GuidePerson, GuideSearch, eightAt, type GuideMark } from '../components/guide/GuidePictures';
 
@@ -46,6 +48,8 @@ const h = vi.hoisted(() => ({
   deps: [] as (unknown[] | undefined)[],
   layouts: [] as ((e: object) => void)[],
   timings: [] as Timing[],
+  /** Every shared value at the moment an animation starts, one entry for each of the timings. */
+  starts: [] as unknown[][],
   reactions: [] as (() => void)[],
   shared: [] as { value: unknown }[],
   states: [] as unknown[],
@@ -125,6 +129,7 @@ vi.mock('react-native-reanimated', () => ({
   withSequence: (...steps: unknown[]) => steps[0],
   withTiming: (to: number, config: { duration: number; reduceMotion?: string }, done?: Timing['done']) => {
     h.timings.push({ to, ms: config.duration, reduceMotion: config.reduceMotion, done });
+    h.starts.push(h.shared.map((shared) => shared.value));
     return h.running ?? to;
   },
 }));
@@ -172,7 +177,7 @@ const drawings = (html: string, tag: string): Record<string, unknown>[] =>
   [...html.matchAll(new RegExp(`<${tag} data-p='?"(\\{.*?\\})"[ >]`, 'g'))].map((m) => JSON.parse(m[1]!) as Record<string, unknown>);
 
 /** Forgets every render, so one test can mount more than one thing. */
-const fresh = () => Object.assign(h, { effects: [], due: [], deps: [], layouts: [], timings: [], reactions: [], shared: [], states: [], next: undefined });
+const fresh = () => Object.assign(h, { effects: [], due: [], deps: [], layouts: [], timings: [], starts: [], reactions: [], shared: [], states: [], next: undefined });
 
 beforeEach(() => {
   fresh();
@@ -263,6 +268,40 @@ describe('landmarkAlphas', () => {
     expect(first).toBe(1);
     expect(second).toBeCloseTo(0.5);
   });
+
+  it('hides a name under the arrow, and gives its place to the next stage', () => {
+    // The tail of an arrow at 75 degrees lies over a long name at -90.
+    expect(landmarkAlphas([-90, 0, 160, -150, -40], 0, 75, clear, 0, ROOM)).toEqual([1, 0, 1, 1, 0]);
+    expect(landmarkAlphas([-90, 0, 160, -150, -40], 0, 75, clear, 0, ROOM, 75)).toEqual([0, 0, 1, 1, 1]);
+  });
+
+  it('keeps the names beside the slanted sides of the head', () => {
+    // The arrow points behind the user. Both names are 39 dp from its head, but inside the square round it.
+    expect(landmarkAlphas([130, -130], 0, 180, clear, 0, ROOM, 180)).toEqual([1, 1]);
+  });
+
+  it('fades a name over the last 6 dp to the arrow', () => {
+    // Right behind the user: the two tail corners of the arrow stand level above the name.
+    const tail = ((484 - 256 + ARROW_ROUND / 2) / 256) * ARROW_OF_RING * 157;
+    const at = (gap: number) => landmarkAlphas([180], 0, 0, clear, 0, { ...ROOM, height: 2 * (159 - tail - gap + 6) }, 0)[0];
+    expect([at(9), at(3), at(-1)]).toEqual([1, expect.closeTo(0.5), 0]);
+  });
+
+  it('on a small ring the names move out in their own direction, so the arrow turns past them', () => {
+    let shown = 0;
+    for (const screen of [320, 390]) {
+      for (let at = -180; at < 180; at += 10) {
+        for (let off = -180; off < 180; off += 10) {
+          const small = { ...ROOM, screen, radius: 70 };
+          const [free] = landmarkAlphas([at], 0, off, 55, 0, small);
+          if (!free) continue;
+          shown++;
+          expect({ screen, at, off, shows: landmarkAlphas([at], 0, off, 55, 0, small, off)[0]! > 0 }).toEqual({ screen, at, off, shows: true });
+        }
+      }
+    }
+    expect(shown).toBeGreaterThan(500);
+  });
 });
 
 describe('useGuideTurn', () => {
@@ -350,6 +389,13 @@ describe('the arrow', () => {
     expect(arrow({}).paths.map((p) => p.fill)).toEqual([colorsDaylight.accent.aqua, colorsDaylight.text.onLightAccent, colorsDaylight.bg.primary]);
   });
 
+  it('the outline of a rough arrow is a line in the colour of the arrow', () => {
+    const line = (sos: boolean) => arrow({ trust: 'rough', sos }).paths[2]!;
+    expect([line(false).stroke, line(true).stroke]).toEqual([colors.accent.aqua, colors.accent.coral]);
+    // 4 dp or more on the smallest ring too: half of the line lies outside the shape.
+    expect(line(false).strokeWidth as number).toBeGreaterThan(20);
+  });
+
   it('shows the real angle, rests straight inside the door, and hides without a direction', () => {
     expect(arrow({}, 60).html).toContain('"opacity":1,"transform":[{"rotate":"60deg"}]');
     expect(arrow({}, 5).html).toContain('"rotate":"0deg"');
@@ -396,6 +442,14 @@ describe('the ring and what stands round it', () => {
     // Both corners lie behind the tip, one on each side of the line.
     expect([outX! < 0, inX! < 0]).toEqual([true, true]);
     expect([onRing(outX!, outY!).r, onRing(inX!, inY!).r]).toEqual([167, 133]);
+  });
+
+  it('the closed ring lies on the open one, and the turning arc has the colour of the text', () => {
+    const html = ring({});
+    // The line is 7 wide, so its middle is the radius of 150. The box round it is 344.
+    expect(looks(html).find((look) => look.borderWidth === 7)).toMatchObject({ width: 307, height: 307, left: 18.5, top: 18.5, borderRadius: 153.5, borderColor: colors.text.primary });
+    const [turning, head] = drawings(html, 'path').slice(3);
+    expect([turning!.stroke, head!.fill]).toEqual([colors.text.primary, colors.text.primary]);
   });
 
   it('the fan turns with the arrow and rests with it inside the door', () => {
@@ -502,8 +556,12 @@ describe('the ring and what stands round it', () => {
     const face = (beats: number) => <GuideRing radius={150} aim={AIM} turn={turnOf(0)} door={sv(14)} spread={sv(9)} beats={beats} />;
     const scale = (html: string) => looks(html).find((look) => look.transform?.[0]?.scale)!.transform![0]!.scale;
     expect(scale(mount(face(0)).html)).toBe(1);
+    const rest = h.shared.map((shared) => shared.value);
     h.running = 1; // the first frame of the pulse
     expect(scale(settled(face(1)))).toBeCloseTo(1.035);
+    // The pulse runs from 1 back to 0: its value was set to 1 before the animation started.
+    const from = h.starts[h.timings.findIndex((x) => x.ms === 260)]!;
+    expect(from.filter((value, i) => !Object.is(value, rest[i]))).toEqual([1]);
     h.running = undefined;
     expect(scale(settled(face(2)))).toBe(1);
   });
@@ -513,7 +571,7 @@ describe('the ring and what stands round it', () => {
       <GuideRing key="1" radius={150} aim={AIM} turn={turnOf(0)} door={sv(14)} spread={sv(9)} beats={0} />,
       <GuideArrow key="2" radius={150} aim={AIM} turn={turnOf(0)} door={sv(14)} />,
       <GuideSpot key="3" width={390} height={400} kind="stage" turn={turnOf(0)} distanceM={sv(50)} />,
-      <GuideLandmarks key="4" width={390} radius={150} stages={[]} aim={AIM} turn={turnOf(0)} spread={sv(9)} />,
+      <GuideLandmarks key="4" width={390} radius={150} stages={[]} aim={AIM} turn={turnOf(0)} door={sv(14)} spread={sv(9)} />,
       <GuideArrival key="5" radius={150} walkedIn={false} />,
       <GuideDial key="6" radius={150} mark={{ kind: 'stage', name: 'Mesa' }} bearingDeg={20} />,
       <GuideEight key="7" radius={150} />,
@@ -539,7 +597,7 @@ describe('the ring and what stands round it', () => {
   it('keeps a stage name inside the screen', () => {
     const at = (width: number) => {
       const stages = [{ id: 's', name: 'Mesa', bearingDeg: 90 }];
-      const html = render(<GuideLandmarks width={width} radius={150} stages={stages} aim={AIM} turn={turnOf(-90)} spread={sv(9)} />);
+      const html = render(<GuideLandmarks width={width} radius={150} stages={stages} aim={AIM} turn={turnOf(-90)} door={sv(14)} spread={sv(9)} />);
       return Number(/"translateX":([\d.]+)/.exec(html)![1]);
     };
     expect(at(700)).toBe(152);
@@ -547,16 +605,16 @@ describe('the ring and what stands round it', () => {
   });
 
   it('lets a short name come closer to the edge once its real width is known', () => {
-    const element = <GuideLandmarks width={320} radius={150} stages={[MESA]} aim={AIM} turn={turnOf(-90)} spread={sv(9)} />;
+    const element = <GuideLandmarks width={320} radius={150} stages={[MESA]} aim={AIM} turn={turnOf(-90)} door={sv(14)} spread={sv(9)} />;
     render(element);
     h.layouts[0]!({ nativeEvent: { layout: { width: 50 } } });
     expect(label(again(element)).transform![0]!.translateX).toBe((320 - 50) / 2 - 3);
   });
 
   /** The boxes of the names that show, as wide as the longest name makes them. */
-  const boxes = (stages: GuideLandmark[], screen: number, radius: number, heading: number) => {
+  const boxes = (stages: GuideLandmark[], screen: number, radius: number, heading: number, off = 0) => {
     fresh();
-    const element = <GuideLandmarks width={screen} radius={radius} stages={stages} aim={AIM} turn={turnOf(0, heading)} spread={sv(9)} />;
+    const element = <GuideLandmarks width={screen} radius={radius} stages={stages} aim={AIM} turn={turnOf(off, heading)} door={sv(14)} spread={sv(9)} />;
     const first = render(element);
     const text = JSON.parse(/data-text="(\{.*?\})"/.exec(first)![1]!) as { maxWidth: number; lineHeight: number; maxFontSizeMultiplier: number };
     const { paddingHorizontal, paddingVertical, gap } = label(first) as Record<string, number>;
@@ -599,8 +657,79 @@ describe('the ring and what stands round it', () => {
     expect(both).toBeGreaterThan(20);
   });
 
+  /** Points along the edge of the drawn arrow, 2 dp apart or less, and how far its round line goes past them. */
+  const arrowEdge = (radius: number, deg: number) => {
+    const scale = (radius * ARROW_OF_RING * 2) / 512;
+    const [sin, cos] = [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
+    const flatPath = numbers(ARROW_PATH).map((n) => (n - 256) * scale);
+    const corners = Array.from({ length: flatPath.length / 2 }, (_, i) => [flatPath[2 * i]!, flatPath[2 * i + 1]!] as const);
+    const points = corners.flatMap(([x1, y1], i) => {
+      const [x2, y2] = corners[(i + 1) % corners.length]!;
+      const steps = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 2);
+      return Array.from({ length: steps }, (_, n) => [x1 + ((x2 - x1) * n) / steps, y1 + ((y2 - y1) * n) / steps] as const);
+    });
+    return { line: (ARROW_ROUND / 2) * scale, points: points.map(([x, y]) => [x * cos - y * sin, x * sin + y * cos] as const) };
+  };
+  /** The arrow lies over the bar or the text. The dark edge of 6 dp round them does not count. */
+  const covered = (box: { x: number; y: number; wide: number; high: number }, { line, points }: ReturnType<typeof arrowEdge>) =>
+    points.some(([x, y]) => Math.hypot(Math.max(0, Math.abs(x - box.x) - box.wide / 2 + 6), Math.max(0, Math.abs(y - box.y) - box.high / 2 + 6)) < line - 0.1);
+  const LONG: GuideLandmark[] = [{ id: 'a', name: 'Main Stage North', bearingDeg: 0 }];
+
+  it.each([
+    [390, 157, 1],
+    [390, 157, 2],
+    [320, 122, 1],
+    [320, 122, 2],
+    [320, 101, 1],
+    [320, 101, 2],
+    [390, 70, 1],
+    [390, 70, 2],
+  ])('the arrow never lies over a name: %i wide, ring %i, text %i', (screen, radius, fontScale) => {
+    h.fontScale = fontScale;
+    let shown = 0;
+    for (const off of [0, 5, 12, -12, 30, 45, 75, 100, 120, 150, 180, -45, -75, -120, -150]) {
+      const arrow = arrowEdge(radius, settle(off, 14));
+      for (let heading = 0; heading < 360; heading += 10) {
+        for (const box of boxes(LONG, screen, radius, heading, off)) {
+          shown++;
+          expect({ off, heading, covered: covered(box, arrow) }).toEqual({ off, heading, covered: false });
+        }
+      }
+    }
+    expect(shown).toBeGreaterThan(150);
+  });
+
+  it.each([
+    ['the tail', 75, 90],
+    ['a corner of the head', 178, 90],
+    ['the other corner of the head', 5, 270],
+  ])('hides a long name while %s is over it', (_, off, heading) => {
+    // Before this rule the same name stood here.
+    expect(landmarkAlphas([0], heading, off, 33, 0, { radius: 157, screen: 390, width: 96, height: 28 })).toEqual([1]);
+    for (const [screen, radius] of [[390, 157], [320, 122], [320, 101]] as const) {
+      for (const fontScale of [1, 2]) {
+        h.fontScale = fontScale;
+        expect({ radius, fontScale, shown: boxes(LONG, screen, radius, heading, off).length }).toEqual({ radius, fontScale, shown: 0 });
+      }
+    }
+  });
+
+  it('a name without a direction is hidden and its place is still a number', () => {
+    const html = names({}, turnOf(NaN, NaN));
+    expect(label(html).opacity).toBe(0);
+    expect(html).not.toMatch(/NaN|null/);
+  });
+
+  it('on a small ring a name stands further out, still in its true direction', () => {
+    const [box] = boxes(LONG, 390, 70, 120);
+    expect(onRing(box!.x, box!.y).deg).toBe(-120);
+    // The inner end of the text lies inside the ring, so the name still belongs to it.
+    expect(box!.x + box!.wide / 2 - 6).toBeGreaterThan(-70);
+    expect(onRing(box!.x, box!.y).r).toBeGreaterThan(90);
+  });
+
   it('the bar has the colour of the stage, darker in daylight', () => {
-    const bar = () => looks(render(<GuideLandmarks width={390} radius={150} stages={[{ ...MESA, color: '#ffd23a' }]} aim={AIM} turn={turnOf(0)} spread={sv(9)} />)).find((look) => look.alignSelf === 'stretch')!.backgroundColor;
+    const bar = () => looks(render(<GuideLandmarks width={390} radius={150} stages={[{ ...MESA, color: '#ffd23a' }]} aim={AIM} turn={turnOf(0)} door={sv(14)} spread={sv(9)} />)).find((look) => look.alignSelf === 'stretch')!.backgroundColor;
     expect(bar()).toBe('#ffd23a');
     h.theme = 'daylight';
     expect(bar()).toBe(shadeForDaylight('#ffd23a'));
@@ -609,7 +738,7 @@ describe('the ring and what stands round it', () => {
 
   const MESA = { id: 's', name: 'Mesa', bearingDeg: 90 };
   const names = (aim: Partial<GuideAim>, turn: GuideTurn) =>
-    render(<GuideLandmarks width={700} radius={150} stages={[MESA]} aim={{ ...AIM, ...aim }} turn={turn} spread={sv(40)} />);
+    render(<GuideLandmarks width={700} radius={150} stages={[MESA]} aim={{ ...AIM, ...aim }} turn={turn} door={sv(14)} spread={sv(40)} />);
   const label = (html: string) => looks(html).find((look) => look.paddingHorizontal)!;
 
   it('a stage name stands at its true direction from the top of the phone', () => {
@@ -794,6 +923,13 @@ describe('the pictures', () => {
     const eight = <GuideEight radius={150} />;
     expect(moving(mount(eight).html)[0]).toEqual({ translateX: 0 });
     expect(moving(again(eight))[0]).toEqual({ translateX: 108 });
+  });
+
+  it('the clock stops when the picture goes', () => {
+    const { unmount } = mount(<GuideSearch radius={150} mark={MAYA} searching />);
+    expect(h.cancelAnimation).not.toHaveBeenCalled();
+    unmount();
+    expect(h.cancelAnimation).toHaveBeenCalledTimes(1);
   });
 
   it('grows in one time, and only fades in with Reduce Motion', () => {

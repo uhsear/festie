@@ -4,10 +4,7 @@ import { ARROW_PATH, ARROW_ROUND } from '@festie/shared/brand/arrowFlag';
 import { FESTIE_MARK_VIEWBOX } from '@festie/shared/brand';
 import { settle } from '@festie/shared/utils/guide';
 import { useTokens } from '../../hooks/useTokens';
-import { GuideLayer, discFills, guideColors, useFade, type GuideAim, type GuideTurn } from './GuideRing';
-
-/** From the middle of the ring to the tip, as a part of the ring. */
-export const ARROW_OF_RING = 0.86;
+import { ARROW_OF_RING, GuideLayer, discFills, guideColors, useFade, type GuideAim, type GuideTurn } from './GuideRing';
 
 const over = { position: 'absolute', top: 0, left: 0 } as const;
 

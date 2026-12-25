@@ -16,8 +16,7 @@ import { ARROW_ROUND, foldFrame } from '@festie/shared/brand/arrowFlag';
 import { durationCelebration, easing } from '@festie/shared/tokens';
 import { tokensForTheme, useTokens } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
-import { GuideLayer, guideColors } from './GuideRing';
-import { ARROW_OF_RING } from './GuideArrow';
+import { ARROW_OF_RING, GuideLayer, guideColors } from './GuideRing';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedEllipse = Animated.createAnimatedComponent(Ellipse);
