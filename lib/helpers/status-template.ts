@@ -29,7 +29,7 @@ dl, dd { margin: 0; }
 dl div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; min-height: 44px; border-bottom: 1px solid var(--ds-border); }
 dt { color: var(--ds-text-secondary); }
 dd { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
-.state { display: flex;align-items: center; gap: 6px; font-size: .875rem; }
+.state { display: flex; align-items: center; gap: 6px; font-size: .875rem; }
 .state svg { flex: none; }
 .ok { color: var(--ds-ok); }
 .warn { color: var(--ds-warn); }

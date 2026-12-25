@@ -128,7 +128,7 @@ export default function createAdminStatusRoutes(deps: RouteDeps): { router: Rout
       const days = Math.floor(uptime / 86400);
       const hours = Math.floor((uptime % 86400) / 3600);
       let uptimeStr;
-      if (days > 0) uptimeStr = `${days} d ${hours} h`;
+      if (days > 0) uptimeStr = hours ? `${days} d ${hours} h` : `${days} d`;
       else if (uptime >= 60) uptimeStr = formatSpan(Math.floor(uptime / 60));
       else uptimeStr = `${uptime} s`;
 
