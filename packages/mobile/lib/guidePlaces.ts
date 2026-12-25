@@ -81,6 +81,8 @@ export function locate(world: GuideWorld, places: readonly GuidePlace[], start: 
   if ('coord' in start) {
     // The old links know only the point. The place on it has the right sign, circle and set.
     const place = places.find((p) => p.kind !== 'peer' && samePoint(p.coord, start.coord));
+    // An old link to the middle of an area that nobody may enter.
+    if (!place && world.zones.some((z) => z.centroid && samePoint(z.centroid, start.coord) && world.isNoGo?.(z))) return null;
     return { place: place ?? { key: POINT_KEY, kind: 'meeting-point', name: start.name, coord: start.coord }, lost: null };
   }
   const { key } = start;

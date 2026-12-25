@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LIVE_LOCATION } from '@festie/shared/constants';
 import type { GuideStart } from '../lib/guideRoute';
 import { deviceUnits, useGuide, type UseGuideInput } from './useGuide';
 
@@ -166,11 +167,13 @@ vi.mock('./useGuideSensors', () => ({
 }));
 // panelText() is real. What the panel draws is not needed here.
 vi.mock('react-native-safe-area-context', () => ({}));
-vi.mock('@expo/vector-icons', () => ({}));
 vi.mock('./useAnnounce', () => ({}));
 vi.mock('./useReduceMotion', () => ({}));
 vi.mock('./useTokens', () => ({ makeStyles: () => () => ({}) }));
-vi.mock('../components/AppPressable', () => ({ default: () => null }));
+vi.mock('../components/FestieIcon', () => ({ default: () => null }));
+vi.mock('../components/IconButton', () => ({ default: () => null }));
+vi.mock('../components/PressableScale', () => ({ default: () => null }));
+vi.mock('../components/Sign', () => ({ default: () => null }));
 vi.mock('../components/Button', () => ({ default: () => null }));
 vi.mock('../components/DisplayWords', () => ({ default: () => null }));
 vi.mock('../components/SosControl', () => ({ default: () => null }));
@@ -463,6 +466,122 @@ describe('a target that changes on the way', () => {
     h.stores.auth = { user: null };
     guide.update({});
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('an area that nobody may enter', () => {
+  const RED = '#FF5277';
+  /** 60 m high, from `m` metres north of the start. */
+  const area = (id: string, label: string, color: string, m: number) => ({
+    type: 'Feature', properties: { id, label, color },
+    geometry: { type: 'Polygon', coordinates: [[[-86.0005, north(m).latitude], [-85.9995, north(m).latitude], [-85.9995, north(m + 60).latitude], [-86.0005, north(m + 60).latitude], [-86.0005, north(m).latitude]]] },
+  });
+  const AREAS = [area('camp', 'Camping', '#3ad29f', 200), area('stop', 'No-go', RED, 400), area('unnamed', '', RED, 600), area('words', 'Closed for repairs', '#3ad29f', 800)];
+  const setAreas = (features: object[]) => {
+    h.stores.festival = { ...h.stores.festival, currentFestival: { id: 'f1', name: 'Fest', mapConfig: { version: 1, zones: { type: 'FeatureCollection', features } } } };
+  };
+
+  it('is not in "Where to?", with a name or without one', async () => {
+    setAreas(AREAS);
+    const guide = open(null);
+    await walk(guide, [0]);
+    expect(guide.now.places.filter((p) => p.kind === 'zone').map((p) => p.key)).toEqual(['zone:camp']);
+  });
+
+  it.each(['zone:stop', 'zone:unnamed', 'zone:words'])('opens "Where to?" for a link to %s', async (key) => {
+    setAreas(AREAS);
+    const guide = open({ key });
+    face(0);
+    await walk(guide, [0, 1]);
+    expect(guide.now).toMatchObject({ place: null, walk: null, sheetOpen: true });
+  });
+
+  it('opens "Where to?" for an old link that knows only the point', async () => {
+    setAreas(AREAS);
+    const guide = open({ name: 'No-go', coord: north(430) });
+    await walk(guide, [0]);
+    expect(guide.now).toMatchObject({ place: null, sheetOpen: true });
+    const camp = open({ name: 'Camping', coord: north(230) });
+    await walk(camp, [0]);
+    expect(camp.now.place?.key).toBe('zone:camp');
+  });
+
+  it('stops leading there when the area closes on the way, and does not offer it as the last place', async () => {
+    setAreas([area('camp', 'Camping', '#3ad29f', 200)]);
+    const guide = open({ key: 'zone:camp' });
+    face(0);
+    await walk(guide, [0]);
+    expect(title(guide)).toBe('go');
+    setAreas([area('camp', 'Camping', RED, 200)]);
+    guide.update({});
+    // Also with a fix inside it there is no arrival.
+    await walk(guide, [100, 230, 231, 232, 233]);
+    expect(guide.now.walk).toMatchObject({ view: { state: 'gone' }, arrived: null, cue: null });
+    guide.now.act('change');
+    guide.now.pick('stage:mesa');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(guide.now.lastKey).toBe('zone:camp');
+    expect(guide.now.places.map((p) => p.key)).not.toContain('zone:camp');
+  });
+});
+
+describe('the privacy of friends', () => {
+  it('never shows a friend whom you blocked, and ends the guide to them', async () => {
+    h.stores.live = { peers: { ben: peer() }, lostContact: {} };
+    const guide = open({ key: 'peer:ben' });
+    await walk(guide, [0]);
+    expect(title(guide)).toBe('go');
+    h.stores.moderation = { blockedUserIds: ['ben'] };
+    guide.update({});
+    await vi.advanceTimersByTimeAsync(100);
+    expect(title(guide)).toBe('gone');
+    expect(guide.now.places.map((p) => p.key)).not.toContain('peer:ben');
+  });
+
+  it('tells a friend whose position only got too old from one who stopped', async () => {
+    h.stores.live = { peers: { ben: peer() }, lostContact: {} };
+    const guide = open({ key: 'peer:ben' });
+    await walk(guide, [0]);
+    h.stores.live = { peers: {}, lostContact: { ben: 'Ben' } };
+    guide.update({});
+    await vi.advanceTimersByTimeAsync(100);
+    expect(guide.now.walk?.view).toMatchObject({ state: 'gone', onlyPosition: true });
+  });
+});
+
+describe('time alone', () => {
+  it('ends the way to a friend whose position gets too old, without any new data', async () => {
+    h.stores.live = { peers: { ben: peer() }, lostContact: {} };
+    const guide = open({ key: 'peer:ben' });
+    await walk(guide, [0]);
+    expect(title(guide)).toBe('go');
+    await vi.advanceTimersByTimeAsync(LIVE_LOCATION.STALE_MS + 5_000);
+    expect(title(guide)).toBe('gone');
+    expect(guide.now.places.map((p) => p.key)).not.toContain('peer:ben');
+  });
+
+  it('keeps the ages in the open list going between two reads of the data', async () => {
+    h.stores.live = { peers: { ben: peer() }, lostContact: {} };
+    const guide = open(null);
+    await walk(guide, [0]);
+    const age = () => guide.now.places.find((p) => p.key === 'peer:ben')!.ageMs!;
+    const before = age();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(age() - before).toBeGreaterThanOrEqual(1_500);
+  });
+
+  it('says that the GPS is lost, although the word stays the same', async () => {
+    const guide = open({ key: 'stage:dune' });
+    face(20);
+    // Rough from the start, so a lost GPS changes only the line of trouble.
+    h.sensors = { ...h.sensors, facing: { ...FACING, level: 2, errDeg: 40 } };
+    await walk(guide, [0, 1, 2, 3, 4]);
+    const before = guide.now.walk?.view;
+    expect(before).toMatchObject({ state: 'go', facts: { trust: 'rough', trouble: 'compass-unsure' } });
+    h.said = [];
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(guide.now.walk?.view).toMatchObject({ state: 'go', facts: { trust: 'rough', trouble: 'old-fix' } });
+    expect(h.said.join(' ')).toContain('No GPS for');
   });
 });
 

@@ -133,6 +133,26 @@ describe('the arrival', () => {
     expect(walkOver(CACTUS, standing(200), there, 20).at(-1)!.view.state).toBe('go');
   });
 
+  it('ends by time alone, when your own position gets too old to say that you are close', () => {
+    const fix = { ...now(CACTUS, 310).fix!, accuracyM: 30 };
+    const at = (walk: GuideWalk, s: number) => stepGuide(walk, now(CACTUS, 310, { t: T0 + s * 1000, fix }));
+    let walk = at(startWalk(CACTUS), 0);
+    expect(walk.view.state).toBe('near');
+    for (let s = 1; s <= 120; s++) walk = at(walk, s);
+    expect(walk.view.state).toBe('go');
+    expect(facts(walk).trouble).toBe('old-fix');
+  });
+
+  it('folds a filled disc only after a sure arrow', () => {
+    const arrive = (facing: GuideInput['facing']) => {
+      let walk = startWalk(CACTUS);
+      for (let s = 0; s < 60 && walk.view.state !== 'here'; s++) walk = stepGuide(walk, now(CACTUS, Math.min(290 + s, 320), { t: T0 + s * 1000, facing }));
+      return walk;
+    };
+    expect(arrive(COMPASS).arrived).toMatchObject({ walkedIn: true, wasOnCourse: true });
+    expect(arrive({ ...COMPASS, level: 2, errDeg: 40 }).arrived).toMatchObject({ walkedIn: true, wasOnCourse: false });
+  });
+
   it('starts again when an SOS jumps to a new spot, and arrives there too', () => {
     const there = walkOver(THEO, [...Array.from({ length: 30 }, (_, i) => 290 + i), ...standing(320)]).at(-1)!;
     expect(there.view.state).toBe('here');

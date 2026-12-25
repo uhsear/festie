@@ -12,7 +12,7 @@ import { useActiveSos, useFestivalReadOnly, useNudge } from '@festie/shared/hook
 import { useAuthStore, useCrewStore, useFestivalDataStore, useLiveLocationStore, useModerationStore, useUIStore } from '@festie/shared/stores';
 import { easing } from '@festie/shared/tokens';
 import {
-  extractAmenityPins, extractStagePins, extractZones, formatClock, logicalDayEndAt, meetingPointDirectionsUrl, resolveFestivalTimeZone,
+  extractAmenityPins, extractStagePins, extractZones, formatClock, isNoGo, logicalDayEndAt, meetingPointDirectionsUrl, resolveFestivalTimeZone,
 } from '@festie/shared/utils';
 import { CUE_HAPTICS, plantsFlag, type Cue } from '@festie/shared/utils/guide';
 import type { GuidePlace } from '@festie/shared/utils/guideTargets';
@@ -107,6 +107,7 @@ function useWorld(): { world: GuideWorld; colors: Record<string, string | undefi
       stagePins: map.stagePins,
       amenityPins: map.amenityPins,
       zones: map.zones,
+      isNoGo,
       sets,
       days,
       timeZone: resolveFestivalTimeZone(festival),
