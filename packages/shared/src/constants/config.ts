@@ -94,6 +94,9 @@ export const CREW_ACTIVITY_LABELS: Record<string, string> = {
   'battery-low': 'is low on battery',
 };
 
+/** The message the server (lib/checkin.ts) gives the SOS of a missed check-in timer. Only this text tells it from a pressed SOS. */
+export const MISSED_CHECKIN_MESSAGE = 'Missed a check-in timer.';
+
 // ── Crew money and packing ─────────────────────────────────────────────────
 
 /**

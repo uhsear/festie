@@ -24,7 +24,18 @@ export interface SelectCrewFacesInput {
   nowMs: number;
 }
 
-function nearestStageId(at: Coord, stages: SelectCrewFacesInput['stages']): string | null {
+/**
+ * The newer fact about a person who is not live: a status set after their last position takes its place. The store keeps
+ * `lostContact` without a time limit, so an old position would else hide every later status. Offline, nobody is live.
+ */
+export function newestFact(w: CrewWhereabout, offline = false): CrewWhereabout {
+  const seenAt = w.liveAt ?? w.lostAt;
+  if ((w.live === 'live' && !offline) || seenAt === null || w.statusAt === null || seenAt >= w.statusAt) return w;
+  return { ...w, live: null, liveAt: null, battery: null, lostAt: null };
+}
+
+/** The stage this position is at, or null between stages. */
+export function nearestStageId(at: Coord, stages: SelectCrewFacesInput['stages']): string | null {
   let best: string | null = null;
   let bestM = FACE_STAGE_RADIUS_M;
   for (const s of stages) {
@@ -51,8 +62,10 @@ function captionFor(row: CrewWhereabout, walk: number | null, nowMs: number): st
 /** One face per crewmate, in the order `whereabouts` already ranks them (SOS, live, stale, status). */
 export function selectCrewFaces({ whereabouts, peers, stages, viewer, nowMs }: SelectCrewFacesInput): CrewFace[] {
   const viewerRecent = viewer.coord !== null && viewer.at !== null && nowMs - viewer.at <= RECENT_FIX_MS;
-  return whereabouts.map((row) => {
-    const peer = peers[row.userId];
+  return whereabouts.map((w) => {
+    const row = newestFact(w);
+    // A position that a newer status replaced gives no stage either. An SOS keeps it.
+    const peer = row === w || w.sos ? peers[row.userId] : undefined;
     const coord = peer ? { latitude: peer.lat, longitude: peer.lng } : null;
     const walk = row.live === 'live' && coord && viewerRecent ? etaMinutes(viewer.coord, coord) : null;
     return {

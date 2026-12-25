@@ -15,6 +15,7 @@
  * exception an SOS makes, until the timer ends plus one hour.
  */
 
+import { MISSED_CHECKIN_MESSAGE } from '../packages/shared/src/constants/config.js';
 import { readLivePosition } from './live-location-cache.js';
 import { appLink } from './notifications/links.js';
 import { coarsePosition } from './sos-raise.js';
@@ -163,7 +164,7 @@ export function createCheckinScheduler({
       crewId,
       userId,
       username: stored.username || 'A crew member',
-      message: 'Missed a check-in timer.',
+      message: MISSED_CHECKIN_MESSAGE,
       kind: 'missed-checkin',
       position,
     });
