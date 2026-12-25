@@ -84,6 +84,10 @@ describe('Discord on mobile', () => {
     expect(buttons).toHaveLength(2);
     expect(buttons[0]).toContain('label={DISCORD_MOBILE_COPY.consentDeny}');
     expect(buttons[1]).toContain('label={DISCORD_MOBILE_COPY.consentAllow}');
+    // Refusing only closes. Sharing goes on from Allow and from nothing else.
+    expect(buttons[0]).toContain('onPress={close}');
+    expect(buttons[1]).toContain('onPress={() => void allow()}');
+    expect(src.match(/\ballow\(\)/g)).toHaveLength(1);
     for (const b of buttons) {
       expect(b).toContain('variant="secondary" size="lg" style={!stacked && styles.half}');
     }
@@ -158,6 +162,18 @@ describe('Discord on mobile', () => {
       /\{stop\.kind === 'failed' \|\| stop\.kind === 'providers' \? \(\s*<>\s*<Button size="lg" label=\{PROVIDER_COPY\.tryAgain\} onPress=\{retry\} \/>[\s\S]{0,140}?<Button size="lg" variant="secondary" label=\{backLabel\} onPress=\{back\} \/>\s*<\/>\s*\) : null\}/,
     );
     expect(src).toContain("const back = action === 'link' ? home : () => router.replace('/(auth)/login');");
+  });
+
+  it('"Not now" and Back stop a link that still waits, before the browser opens', () => {
+    const src = read('app/discord/[action].tsx');
+    expect(src).toMatch(/const home = \(\) => \{\s*left\.current = true;\s*router\.replace\('\/'\);\s*\};/);
+    expect(src).toContain('label={DISCORD_COPY.notNow} onPress={home}');
+    // Back unmounts the screen.
+    expect(src).toMatch(/left\.current = false;\s*return \(\) => \{\s*left\.current = true;\s*\};\s*\}, \[\]\);/);
+    // Checked after the first answer, for sign-in and link, and again after the link ticket (lib/discordAuth.test.ts).
+    expect(src).toMatch(/await discordStartBlock\(action, Platform\.OS\);\s*if \(left\.current\) return;/);
+    expect(src).toMatch(/const discordLink = \(\) => startDiscordLink\(\(\) => left\.current\);\s*const done = await withReauth\(discordLink, ask\);/);
+    expect(src).toMatch(/requestDiscordConsent\(\);\s*if \(!left\.current\) router\.replace\('\/'\);/);
   });
 
   it('web and mobile read the same words for each state', () => {

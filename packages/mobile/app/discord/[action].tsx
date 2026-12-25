@@ -13,7 +13,7 @@ import LoadingState from '../../components/LoadingState';
 import MessagePage from '../../components/MessagePage';
 import { stashPendingSignup } from '../../components/ProviderButtons';
 import { useReauthPrompt } from '../../components/admin';
-import { discordLink, discordLogin, discordStartBlock } from '../../lib/discordAuth';
+import { discordLink as startDiscordLink, discordLogin, discordStartBlock } from '../../lib/discordAuth';
 import { afterSignedIn } from '../../lib/afterSignedIn';
 import { onHydrated } from '../../lib/hydrationGate';
 import { requestDiscordConsent } from '../../lib/discordConsent';
@@ -69,6 +69,14 @@ export default function DiscordActionScreen() {
   const [hydrated, setHydrated] = useState(() => useAuthStore.persist.hasHydrated());
   useEffect(() => onHydrated(useAuthStore.persist, () => setHydrated(true)), []);
   const started = useRef(false);
+  // The person tapped "Not now" or went back. A flow that still waits for the server must then not open the browser over the next screen.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!hydrated || started.current) return;
@@ -90,6 +98,7 @@ export default function DiscordActionScreen() {
       try {
         // Discord is hidden elsewhere when the server does not offer it (or iOS lacks Apple); starting anyway would open a raw 404 in the browser session.
         const blocked = await discordStartBlock(action, Platform.OS);
+        if (left.current) return;
         if (blocked) {
           setStop({ kind: 'off', reason: blocked });
           return;
@@ -106,6 +115,7 @@ export default function DiscordActionScreen() {
           else if (outcome.kind === 'cancelled') router.replace('/');
           return;
         }
+        const discordLink = () => startDiscordLink(() => left.current);
         const done = await withReauth(discordLink, ask);
         if (!done) {
           setStop({ kind: 'cancelled' });
@@ -116,7 +126,7 @@ export default function DiscordActionScreen() {
           return;
         }
         requestDiscordConsent();
-        router.replace('/');
+        if (!left.current) router.replace('/');
       } catch (err) {
         setStop(offered ? { kind: 'failed', reason: mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.failed) } : { kind: 'providers' });
       }
@@ -128,7 +138,10 @@ export default function DiscordActionScreen() {
     setStop(null);
     setAttempt((n) => n + 1);
   };
-  const home = () => router.replace('/');
+  const home = () => {
+    left.current = true;
+    router.replace('/');
+  };
 
   let page: ReactNode;
   if (action === 'signin' && hydrated && signedIn) {

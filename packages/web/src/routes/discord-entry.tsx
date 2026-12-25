@@ -93,6 +93,8 @@ export function DiscordLinkPage() {
   const [busy, setBusy] = useState(false);
   const alreadyLinked = identities.some((i) => i.provider === 'discord');
   const started = useRef(false);
+  const attempt = useRef<AbortController | null>(null);
+  useEffect(() => () => attempt.current?.abort(), []);
 
   // The route guard trusts a persisted user; an expired cookie would leave this page failing with 401s, so send that visitor to sign in.
   useEffect(() => {
@@ -110,8 +112,9 @@ export function DiscordLinkPage() {
   const link = async () => {
     setBusy(true);
     setError('');
+    const { signal } = (attempt.current = new AbortController());
     try {
-      await startDiscordLink(ask);
+      await startDiscordLink(ask, signal);
     } catch (err) {
       setError(mapErrorToUserMessage(err, DISCORD_COPY.failedLine));
     } finally {
@@ -149,7 +152,8 @@ export function DiscordLinkPage() {
           <Button size="lg" isLoading={busy} disabled={!verified || discord.state !== 'on'} onClick={() => void link()}>
             {error ? PROVIDER_COPY.tryAgain : DISCORD_COPY.link}
           </Button>
-          <Link to="/account" className={buttonClasses({ variant: 'secondary', size: 'lg' })}>
+          {/* Only a real page load replaces a load of Discord that already started. After a failure none is on its way. */}
+          <Link to="/account" reloadDocument={!error} onClick={() => attempt.current?.abort()} className={buttonClasses({ variant: 'secondary', size: 'lg' })}>
             {DISCORD_COPY.notNow}
           </Link>
         </MessagePage>

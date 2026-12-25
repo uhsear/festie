@@ -227,7 +227,7 @@ describe('/login/discord', () => {
       expect(await screen.findByText('Let people in party favors compare your picks?')).toBeInTheDocument();
       expect(redeemDiscordCode).toHaveBeenCalledWith(CODE);
       expect(redeemDiscord).not.toHaveBeenCalled();
-      expect(mockToast).toHaveBeenCalledWith('Discord linked', 'success');
+      expect(mockToast).not.toHaveBeenCalled();
       expect(mockNavigate).not.toHaveBeenCalled();
     });
 
