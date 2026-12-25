@@ -170,6 +170,32 @@ describe('FestivalMapEditor', () => {
     });
   });
 
+  describe('the version of the next save', () => {
+    const SAVED_AT = '2026-11-02T00:00:00Z';
+    const saveTwice = async () => {
+      await renderEditor();
+      fireEvent.click(screen.getByText('Save map'));
+      await screen.findByText('Saved');
+      fireEvent.click(screen.getByText('Save map'));
+      await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+      return put.mock.calls[1]![1];
+    };
+
+    it('comes from the answer of the last one, so a refresh that fails does not make it stale', async () => {
+      put.mockResolvedValue({ updatedAt: SAVED_AT });
+      get.mockResolvedValueOnce(festival()).mockRejectedValue(new Error('down'));
+      expect(await saveTwice()).toMatchObject({ expectedUpdatedAt: SAVED_AT });
+      expect(toast).not.toHaveBeenCalledWith(expect.anything(), 'error');
+    });
+
+    it('stays the one this editor wrote when a teammate saved right after it, so their stage name is not undone', async () => {
+      put.mockResolvedValue({ updatedAt: SAVED_AT });
+      const theirs = festival({ updatedAt: '2026-11-03T00:00:00Z', stages: [{ id: 'st1', name: 'Main 2', color: '#fff', latitude: null, longitude: null }] });
+      get.mockResolvedValueOnce(festival()).mockResolvedValue(theirs);
+      expect(await saveTwice()).toMatchObject({ expectedUpdatedAt: SAVED_AT });
+    });
+  });
+
   it('names each stage location button by its stage', async () => {
     await renderEditor();
     expect(screen.getByRole('button', { name: 'Set Main location' })).toBeTruthy();
