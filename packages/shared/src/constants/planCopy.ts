@@ -54,8 +54,11 @@ export function leaveAtCopy(o: {
 /** The same plan once its leaving time has come. */
 export const leaveNowCopy = (catchFor: string, thenName: string): string =>
   `Leave now and you catch the last ${catchFor} of ${thenName}.`;
+/** No plan fits. An overlap of an hour or more is not "only", so that line names no number. */
 export const leaveAtHardCopy = (overlapMin: number): string =>
-  `Only ${overlapMin} min of overlap leaves too little for both after the walk. Keep one.`;
+  overlapMin < 60
+    ? `Only ${overlapMin} min of overlap leaves too little for both after the walk. Keep one.`
+    : 'You cannot see enough of both. Keep one.';
 
 /** The two meeting-point kinds users choose from. Stored in the existing server enum. */
 export const MEETING_POINT_KINDS = [
