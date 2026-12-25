@@ -367,6 +367,12 @@ export const BEACON_COPY = {
   a11y: 'Beacon is on. Your screen is flashing so friends can spot you. Tap Done to stop.',
 } as const;
 
+/** Who an SOS reaches, as the confirm names it (useSosCrew). */
+export interface SosCrew {
+  name?: string;
+  festivalName?: string | null;
+}
+
 /**
  * The one SOS control, on web and mobile. A pointer press must last `holdMs` before the confirm
  * opens. Keyboard and screen-reader activation skip the hold and open the same confirm at once.
@@ -376,7 +382,10 @@ export const SOS_CONTROL = {
   name: 'Send SOS',
   hint: 'Opens a confirmation first. Press and hold for one second, or activate it with a screen reader or keyboard.',
   tapHint: 'Hold to send SOS',
-  confirmTitle: 'Send an SOS to your crew?',
+  /** `festivalName` only when the crew belongs to another festival than the selected one. */
+  confirmTitle: ({ name = 'your crew', festivalName }: SosCrew = {}) =>
+    `Send an SOS to ${name}${festivalName ? ` (${festivalName})` : ''}?`,
+  confirmSend: ({ name }: SosCrew = {}) => (name ? `Send SOS to ${name}` : 'Send SOS'),
   confirmBody:
     'Everyone in this crew gets an alert with your last location so they can find you. Use this for emergencies. It alerts your crew only. It does not contact 911 or festival staff.',
   locationAddedToast: 'Location added to your SOS',

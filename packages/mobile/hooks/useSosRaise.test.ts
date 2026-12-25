@@ -78,6 +78,16 @@ describe('useSosRaise', () => {
     expect(h.setRaising.mock.calls).toEqual([[true], [false]]);
   });
 
+  it('names the crew in the question and on the button, with its festival when another one is selected', async () => {
+    useSosRaise('c1', { name: 'Old gang', festivalName: 'Old fest' }).confirmRaise();
+    expect(h.alert.mock.calls[0]![0]).toBe('Send an SOS to Old gang (Old fest)?');
+    const send = (h.alert.mock.calls[0]![2] as Button[]).find((b) => b.style === 'destructive')!;
+    expect(send.text).toBe('Send SOS to Old gang');
+    send.onPress!();
+    await settled();
+    expect(h.raiseSos).toHaveBeenCalledWith('c1', { position: fix });
+  });
+
   it('still raises at once, without a position, when there is no cached fix', async () => {
     h.resolveSeedPosition.mockResolvedValue(undefined);
     h.resolveSosPosition.mockResolvedValue(undefined);

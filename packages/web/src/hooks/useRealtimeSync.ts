@@ -1,10 +1,11 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { Socket } from '@festie/shared/services/socket';
 import { useNavigate } from '@tanstack/react-router';
 import { useSocket } from '@festie/shared/hooks/useSocket';
 import { useCrewRealtime } from '@festie/shared/hooks/useCrewRealtime';
 import { useRealtimeStoreSync } from '@festie/shared/hooks/useRealtimeSync';
 import { useRevocationRealtime } from '@festie/shared/hooks';
+import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useToast } from '../lib/toastContext';
@@ -60,6 +61,16 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
       sosNotice.current = message ? toast(message, 'warning', 0) : undefined;
     },
   });
+
+  // The notice names this account's SOS and crewmate, so it leaves with the account.
+  const userId = useAuthStore((state) => state.user?.id);
+  useEffect(
+    () => () => {
+      if (sosNotice.current) removeToast(sosNotice.current);
+      sosNotice.current = undefined;
+    },
+    [userId, removeToast],
+  );
 
   // ── Authorization revocation ─────────────────────────────────────────────
   // session:revoked / crew:access-revoked / crew:member-kicked / festival:deleted / festival:access-revoked. State teardown

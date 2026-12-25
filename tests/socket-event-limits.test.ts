@@ -183,6 +183,46 @@ describe('socket event limits', () => {
     assert.equal(zrem.mock.callCount(), 1);
   });
 
+  describe('a fix older than STALE_MS', () => {
+    const minutesAgo = (n: number) => ({ lat: 1, lng: 2, capturedAt: new Date(Date.now() - n * 60_000).toISOString() });
+    const sharing = async (clockKnown: boolean) => {
+      const deps: any = buildDeps();
+      const kv = new Map<string, string>();
+      if (clockKnown) kv.set('loc:clock:user-1', '1');
+      deps.redis = { get: async (k: string) => kv.get(k) ?? null, set: async (k: string, v: string) => (kv.set(k, v), 'OK') };
+      const broadcasts: any[] = [];
+      return { broadcasts, handlers: await connectSocket(deps, [], broadcasts) };
+    };
+
+    test('never reaches the crew once the server has seen a current fix from that person', async () => {
+      const { handlers, broadcasts } = await sharing(false);
+      await emit(handlers['location:share'], { crewId: 'crew-1' });
+      await handlers['location:update']({ crewId: 'crew-1', ...minutesAgo(0) });
+      assert.equal(broadcasts.length, 1);
+      await handlers['location:update']({ crewId: 'crew-1', ...minutesAgo(40) });
+      assert.equal(broadcasts.length, 1);
+      const ack = await emit(handlers['location:share'], { crewId: 'crew-1', position: minutesAgo(40) });
+      assert.deepEqual(ack, { ok: true });
+      assert.equal(broadcasts.length, 1);
+      await handlers['location:update']({ crewId: 'crew-1', ...minutesAgo(1) });
+      assert.equal(broadcasts.length, 2);
+    });
+
+    test('still reaches the crew from a phone whose clock is slow', async () => {
+      const { handlers, broadcasts } = await sharing(false);
+      await emit(handlers['location:share'], { crewId: 'crew-1', position: minutesAgo(5) });
+      await handlers['location:update']({ crewId: 'crew-1', ...minutesAgo(5) });
+      assert.equal(broadcasts.length, 2);
+    });
+
+    test('is held back on a new connection too', async () => {
+      const { handlers, broadcasts } = await sharing(true);
+      assert.deepEqual(await emit(handlers['location:share'], { crewId: 'crew-1' }), { ok: true });
+      await handlers['location:update']({ crewId: 'crew-1', ...minutesAgo(40) });
+      assert.deepEqual(broadcasts, []);
+    });
+  });
+
   describe('location:update after location:share', () => {
     const fix = { crewId: 'crew-1', lat: 1, lng: 2, capturedAt: new Date().toISOString() };
 
