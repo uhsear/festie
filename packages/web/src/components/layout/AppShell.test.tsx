@@ -663,7 +663,7 @@ describe('AppShell', () => {
     const hidden = (notices: string[], outside = '') => {
       const css = readFileSync(resolve(process.cwd(), 'src/styles/components.css'), 'utf8');
       const rule = css.match(/\n(\.notices [^{}]*)\{\s*display: none;\s*\}/)![1]!;
-      const { container } = render(<div />);
+      const container = document.createElement('div');
       container.innerHTML = `<div ${outside}></div><div class="notices">${notices.map((n) => `<div>${n}</div>`).join('')}</div>`;
       return notices.filter((_, i) => container.querySelector('.notices')!.children[i]!.matches(rule));
     };
