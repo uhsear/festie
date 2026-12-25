@@ -33,7 +33,7 @@ export default function MapHeader({ name, model, onList, children }: MapHeaderPr
         'flex items-center gap-1',
         panel
           ? 'm-3 min-h-12 rounded-xl border border-border-edge bg-bg-card px-4 py-2'
-          : "relative min-h-12 bg-bg-primary py-1 pr-2 pl-4 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-linear-to-b after:from-bg-primary after:to-transparent after:content-['']",
+          : "relative min-h-12 bg-bg-primary py-1 pr-2 pl-4 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-[linear-gradient(var(--color-bg-primary),transparent)] after:content-['']",
       )}
     >
       <div className="min-w-0 flex-1">
