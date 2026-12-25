@@ -63,8 +63,7 @@ export const leaveAtHardCopy = (overlapMin: number): string =>
 /** The two meeting-point kinds users choose from. Stored in the existing server enum. */
 export const MEETING_POINT_KINDS = [
   { type: 'during', label: 'Meet-up', icon: 'meetUp' },
-  // The same flag as a meet-up: a meeting point is a flag everywhere, and the words tell the two apart.
-  { type: 'emergency', label: 'Emergency spot', icon: 'meetUp' },
+  { type: 'emergency', label: 'Emergency spot', icon: 'emergencySpot' },
 ] as const satisfies readonly { type: string; label: string; icon: ConceptIconKey }[];
 
 /** Legacy types (pre-show, post-show, post-event, general) read as Meet-up. */
