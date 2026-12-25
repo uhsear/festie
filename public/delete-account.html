@@ -30,10 +30,10 @@
     <link rel="preload" as="font" type="font/woff2" href="/fonts/space-grotesk/space-grotesk-latin.woff2" crossorigin>
     <style>
     /* legal-css:begin */
-:root { color-scheme: dark light; --ds-bg: #0a0a0a; --ds-card: #1a1a1a; --ds-border: rgba(255, 255, 255, 0.06); --ds-text: #eaeaf2; --ds-text-secondary: #9999bb; --ds-text-muted: #8787a8; --ds-name-flag: #00e8d0; --ds-danger: #f87171; --ds-accent: #00e8d0; --ds-accent-ink: #0a0a0a; }
-@media (prefers-color-scheme: light) { :root { --ds-bg: #f4f4f7; --ds-card: #ffffff; --ds-border: rgba(0, 0, 0, 0.12); --ds-text: #0b0b12; --ds-text-secondary: #2e2e44; --ds-text-muted: #45455c; --ds-name-flag: #0b0b12; --ds-danger: #a3001f; --ds-accent: #00594f; --ds-accent-ink: #ffffff; } }
-:root[data-theme="stage"] { color-scheme: dark; --ds-bg: #0a0a0a; --ds-card: #1a1a1a; --ds-border: rgba(255, 255, 255, 0.06); --ds-text: #eaeaf2; --ds-text-secondary: #9999bb; --ds-text-muted: #8787a8; --ds-name-flag: #00e8d0; --ds-danger: #f87171; --ds-accent: #00e8d0; --ds-accent-ink: #0a0a0a; }
-:root[data-theme="daylight"] { color-scheme: light; --ds-bg: #f4f4f7; --ds-card: #ffffff; --ds-border: rgba(0, 0, 0, 0.12); --ds-text: #0b0b12; --ds-text-secondary: #2e2e44; --ds-text-muted: #45455c; --ds-name-flag: #0b0b12; --ds-danger: #a3001f; --ds-accent: #00594f; --ds-accent-ink: #ffffff; }
+:root { color-scheme: dark light; --ds-bg: #0a0a0a; --ds-card: #1a1a1a; --ds-border: rgba(255, 255, 255, 0.06); --ds-edge: rgba(255, 255, 255, 0.1); --ds-quiet: rgba(255, 255, 255, 0.1); --ds-text: #eaeaf2; --ds-text-secondary: #9999bb; --ds-text-muted: #8787a8; --ds-name-flag: #00e8d0; --ds-danger: #f87171; --ds-accent: #00e8d0; --ds-accent-hover: #00cfba; --ds-accent-ink: #0a0a0a; }
+@media (prefers-color-scheme: light) { :root { --ds-bg: #f4f4f7; --ds-card: #ffffff; --ds-border: rgba(0, 0, 0, 0.12); --ds-edge: rgba(0, 0, 0, 0.12); --ds-quiet: rgba(0, 0, 0, 0.1); --ds-text: #0b0b12; --ds-text-secondary: #2e2e44; --ds-text-muted: #45455c; --ds-name-flag: #0b0b12; --ds-danger: #a3001f; --ds-accent: #00594f; --ds-accent-hover: #004a41; --ds-accent-ink: #ffffff; } }
+:root[data-theme="stage"] { color-scheme: dark; --ds-bg: #0a0a0a; --ds-card: #1a1a1a; --ds-border: rgba(255, 255, 255, 0.06); --ds-edge: rgba(255, 255, 255, 0.1); --ds-quiet: rgba(255, 255, 255, 0.1); --ds-text: #eaeaf2; --ds-text-secondary: #9999bb; --ds-text-muted: #8787a8; --ds-name-flag: #00e8d0; --ds-danger: #f87171; --ds-accent: #00e8d0; --ds-accent-hover: #00cfba; --ds-accent-ink: #0a0a0a; }
+:root[data-theme="daylight"] { color-scheme: light; --ds-bg: #f4f4f7; --ds-card: #ffffff; --ds-border: rgba(0, 0, 0, 0.12); --ds-edge: rgba(0, 0, 0, 0.12); --ds-quiet: rgba(0, 0, 0, 0.1); --ds-text: #0b0b12; --ds-text-secondary: #2e2e44; --ds-text-muted: #45455c; --ds-name-flag: #0b0b12; --ds-danger: #a3001f; --ds-accent: #00594f; --ds-accent-hover: #004a41; --ds-accent-ink: #ffffff; }
 @font-face { font-family: 'Clash Display'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/clash-display/clash-display-700.woff2') format('woff2'); }
 @font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('/fonts/space-grotesk/space-grotesk-vietnamese.woff2') format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
 @font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('/fonts/space-grotesk/space-grotesk-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
@@ -48,10 +48,13 @@ h1, h2, h3, h4, h5, h6 { font-weight: 600; line-height: 1.2; text-wrap: balance;
 h1 { font-family: 'Clash Display', 'Clash Display Fallback', 'Clash Display Fallback Roboto', sans-serif; font-weight: 700; letter-spacing: -0.02em; word-spacing: 0.1em; }
 p, li { text-wrap: pretty; }
 time, .ds-time { font-variant-numeric: tabular-nums; }
-.ds-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 24px; border-radius: 999px; background: var(--ds-accent); color: var(--ds-accent-ink); font-family: inherit; font-size: 1rem; font-weight: 600; text-decoration: none; }
-.ds-cta:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 3px; }
+.ds-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; min-height: 52px; padding: 8px 18px; border: 0; border-radius: 999px; background: var(--ds-accent); color: var(--ds-accent-ink); font-family: inherit; font-size: min(1rem, 20.8px); font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms cubic-bezier(0.16, 1, 0.3, 1), scale 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+@media (hover: hover) { .ds-cta:hover { background: var(--ds-accent-hover); } }
+.ds-cta:active { scale: 0.96; }
+.ds-cta:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .ds-cta:active { scale: 1; } }
 .ds-lockup { display: inline-flex; align-items: center; max-width: 100%; color: var(--ds-text); text-decoration: none; }
-.ds-lockup:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 3px; }
+.ds-lockup:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
 .ds-lockup svg.ds-brand-mark, svg.ds-brand-mark { width: 2rem; height: 2rem; }
 .ds-lockup svg.ds-brand-name { width: 10.8rem; max-width: calc(100% + 0.8rem); height: auto; aspect-ratio: 541.3 / 143; margin-inline: -0.4rem; }
 .ds-lockup svg.ds-brand-display { width: 14rem; max-width: calc(100% + 1.05rem); height: auto; aspect-ratio: 532.7 / 195.5; margin-inline: -0.525rem; }
@@ -61,7 +64,7 @@ time, .ds-time { font-variant-numeric: tabular-nums; }
 body { max-width: 44rem; margin: 0 auto; padding: 0 16px 64px; font-size: 1rem; line-height: 1.5; overflow-wrap: break-word; }
 h1, h2 { font-family: 'Clash Display', 'Clash Display Fallback', 'Clash Display Fallback Roboto', sans-serif; font-weight: 700; line-height: 1.15; letter-spacing: 0; word-spacing: 0.1em; }
 h1 { font-size: min(2rem, 41.6px); margin: 12px 0 8px; }
-h2 { font-size: 1.25rem; margin: 40px 0 8px; }
+h2 { font-size: min(1.25rem, 28px); margin: 40px 0 8px; }
 h3 { font-size: 1rem; line-height: 1.3; margin: 24px 0 8px; }
 p, li { max-width: 65ch; }
 ul, ol { margin: 1rem 0 1rem 1.5rem; padding: 0; }
@@ -93,16 +96,23 @@ span.highlight { font-weight: 600; }
 :is(.summary, .toc, .contact-info, .info-box, div.highlight) > :last-child { margin-bottom: 0; }
 .security-feature { max-width: 65ch; margin: 16px 0; }
 .security-feature + .security-feature { padding-top: 16px; border-top: 1px solid var(--ds-border); }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; min-height: 52px; padding: 8px 18px; border: 0; border-radius: 999px; background: var(--ds-accent); color: var(--ds-accent-ink); font-family: inherit; font-size: min(1rem, 20.8px); font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms cubic-bezier(0.16, 1, 0.3, 1), scale 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+@media (hover: hover) { .button:hover { background: var(--ds-accent-hover); } }
+.button:active { scale: 0.96; }
+.button:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .button:active { scale: 1; } }
 code { padding: 0.15rem 0.45rem; border: 1px solid var(--ds-border); border-radius: 8px; background: var(--ds-card); font-size: 0.9rem; overflow-wrap: anywhere; }
 .table-scroll { max-width: 100%; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 0.95rem; }
 th, td { padding: 0.75rem; border-bottom: 1px solid var(--ds-border); }
 th { text-align: left; font-weight: 600; }
 /* The look of the legal row on the public pages. Each legal page keeps its own words and links in it. */
-footer { display: flex; flex-wrap: wrap; gap: 0 6px; margin: 40px -3px 0; color: var(--ds-text-secondary); font-size: 0.875rem; }
-footer p { flex: 1 0 100%; margin: 0; padding: 0 3px; }
-footer a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 3px; color: inherit; text-decoration: none; }
-footer a:hover { text-decoration: underline; }
+footer { display: flex; flex-wrap: wrap; gap: 0 6px; margin-inline: -3px; }
+footer a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 3px; color: var(--ds-text-secondary); font-size: 0.875rem; text-decoration: none; }
+footer a:hover { text-decoration: underline; text-underline-offset: 3px; }
+footer a:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+footer { margin-top: 40px; }
+footer p { flex: 1 0 100%; margin: 0; padding: 0 3px; color: var(--ds-text-secondary); font-size: 0.875rem; }
 p a[href^="mailto:"] { display: inline; padding: 0.75rem 0; margin: -0.75rem 0; }
 @media (min-width: 700px) { body { padding-inline: 24px; } }
 @media (min-width: 1024px) { .legal-nav { min-height: 72px; } .legal-nav svg.ds-brand-name { width: 6.625rem; } }
@@ -157,7 +167,7 @@ if (document.fonts) {
                 <li>Your account is hidden at once. We delete it for good 30 days later.</li>
                 <li>If you change your mind, sign in again within those 30 days and your account comes back.</li>
             </ul>
-            <p><a class="ds-cta" href="/account#danger">Go to my account</a></p>
+            <p><a class="button" href="/account#danger">Go to my account</a></p>
             <p>If you are signed out, sign in first. Then open More, scroll to the bottom and choose Delete account.</p>
         </section>
 
