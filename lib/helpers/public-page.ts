@@ -4,11 +4,15 @@
 /**
  * Helpers shared by the server-rendered public pages: the pick share page
  * (routes/share.ts) and the festival page (lib/festival-page.ts). `pageHead`
- * builds the <head> of every server page.
+ * builds the <head> of every server page, `headRowHtml` and `LEGAL_LINKS_HTML`
+ * its first and last row, and `messagePage` a whole page that says one thing.
  */
 
-import { headSnippet } from '../design-css.js';
+import { pictureAccent, type PictureName } from '../../packages/shared/src/illustrations';
+import { brandCss, brandLinkHtml, pictureCss, pictureHtml } from '../brand-html.js';
+import { ctaOutlineCss, designCss, headSnippet, linksCss, warningCss } from '../design-css.js';
 import { pageThemeInlineTag } from '../page-theme-script.js';
+import { escapeHtml } from './sanitize.js';
 import { CLOCK_TIME_RE } from './share-og-image.js';
 import { formatClock12 } from '../time-zone.js';
 
@@ -40,6 +44,85 @@ export function pageHead({ title, css, extra = '', icons = true, nonceAttr = '' 
   </style>
   ${pageThemeInlineTag(nonceAttr)}
 </head>`;
+}
+
+/** The first row of a public page: the FESTIE name at the left and, with `appUrl`, the quiet "Open in app" pill at the right. */
+export function headRowHtml(appUrl?: string) {
+  const openInApp = appUrl ? `<a class="ds-cta ds-cta-quiet ds-open-app" href="${escapeHtml(appUrl)}">Open in app</a>` : '';
+  return `<header class="ds-head">${brandLinkHtml('name')}${openInApp}</header>`;
+}
+
+/** Goes after `designCss` and `brandCss`. A page with the pill also needs `ctaQuietCss`. A computer has no app to open, so the pill hides there. */
+export const headRowCss = `.ds-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; min-height: 60px; }
+.ds-head .ds-lockup { min-height: 44px; }
+.ds-head svg.ds-brand-name { width: 5.915rem; max-width: none; margin-inline: -0.3125rem; }
+@media (min-width: 1024px) { .ds-head { min-height: 72px; } .ds-head svg.ds-brand-name { width: 6.625rem; } }
+@media (hover: hover) and (pointer: fine) { .ds-head .ds-open-app { display: none; } }`;
+
+/** The last row of a public page, in the one order of the web app. The page needs `linksCss`. */
+export const LEGAL_LINKS_HTML = `<nav class="ds-links" aria-label="Legal and help"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="/dmca.html">DMCA</a><a href="/security-whitepaper.html">Security</a></nav>`;
+
+type MessageButton = {
+  label: string;
+  /** An empty string loads the same address again. */
+  href: string;
+};
+
+type MessagePageArgs = {
+  /** The one answer, as the h1. This and every other text here is plain text; the page escapes it. */
+  title: string;
+  line: string;
+  /** The one filled button: a link, or with `action` a form that posts to that address. */
+  button: MessageButton | { label: string; action: string };
+  /** The outline button. */
+  second?: MessageButton;
+  /** A small line under the buttons. A support address in it becomes a mail link. */
+  help?: string;
+  /** Leave it out when the failure is ours, and for a question. */
+  picture?: PictureName;
+  /** The browser tab, when it says something else than the title. */
+  pageTitle?: string;
+  /** More tags for the head. */
+  extraHead?: string;
+};
+
+const MESSAGE_CSS = `body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding: 0 max(16px, calc(50% - 22rem)) 16px; }
+main { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px 8px; text-align: center; }
+.ds-picture { margin-bottom: 8px; }
+h1 { max-width: 100%; margin: 0; font-size: min(2rem, 41.6px); line-height: 1.15; letter-spacing: 0; overflow-wrap: anywhere; }
+p { max-width: min(100%, 32ch); margin: 0; color: var(--ds-text-secondary); line-height: 1.45; overflow-wrap: anywhere; }
+.actions { display: grid; gap: 8px; max-width: 100%; margin-top: 8px; }
+.actions form { display: contents; }
+.help { margin-top: 16px; font-size: 0.875rem; }
+.help a { padding-block: 0.75rem; color: var(--ds-text); text-decoration-color: var(--ds-accent); text-underline-offset: 3px; }
+.help a:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+footer { padding-top: 32px; }
+@media (min-width: 700px) { body { padding-inline: max(24px,calc(50% - 22rem)); } .actions { grid-auto-flow: column; grid-auto-columns: minmax(0, auto); } }`;
+
+const linkSupport = (html: string) => html.replace('support@festie.us', '<a href="mailto:support@festie.us">$&</a>');
+
+/** A whole page that says one thing: the name, a picture or none, the title, one line, one or two buttons and the legal row. */
+export function messagePage({ title, line, button, second, help, picture, pageTitle = title, extraHead = '' }: MessagePageArgs) {
+  const css = [designCss, ctaOutlineCss, linksCss, brandCss, headRowCss, pictureCss, MESSAGE_CSS];
+  if (picture && pictureAccent(picture) === 'amber') css.push(warningCss);
+  const main =
+    'action' in button
+      ? `<form method="post" action="${escapeHtml(button.action)}"><button class="ds-cta" type="submit">${escapeHtml(button.label)}</button></form>`
+      : `<a class="ds-cta" href="${escapeHtml(button.href)}">${escapeHtml(button.label)}</a>`;
+  return `<!DOCTYPE html>
+<html lang="en">
+${pageHead({ title: escapeHtml(pageTitle), css: css.join('\n'), extra: `<meta name="robots" content="noindex">${extraHead && `\n  ${extraHead}`}` })}
+<body>
+  ${headRowHtml()}
+  <main>${picture ? `\n    ${pictureHtml(picture)}` : ''}
+    <h1>${escapeHtml(title)}</h1>
+    <p>${escapeHtml(line)}</p>
+    <div class="actions">${main}${second ? `<a class="ds-cta ds-cta-outline" href="${escapeHtml(second.href)}">${escapeHtml(second.label)}</a>` : ''}</div>${help ? `\n    <p class="help">${linkSupport(escapeHtml(help))}</p>` : ''}
+  </main>
+  <footer>${LEGAL_LINKS_HTML}</footer>
+</body>
+</html>
+`;
 }
 
 export function getStageNameById(stages: any, stageId: any) {

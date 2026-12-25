@@ -899,7 +899,8 @@ describe('email: brand shell', () => {
     const reset = messages[0].html;
     assert.ok(reset.includes(`<p class="fm" style="color:${emailColors.textMuted};font-size:13px;line-height:1.5;margin:24px 0 0">`), 'fallback line');
     assert.ok(reset.includes(`<p class="fl" style="color:${emailColors.link};`), 'fallback link');
-    assert.ok(reset.includes(`color:${emailColors.accentInk};text-decoration:none;font-size:17px;font-weight:700;padding:15px 34px`), 'button');
+    assert.ok(reset.includes(`color:${emailColors.accentInk};text-decoration:none;font-size:16px;line-height:20px;font-weight:700;padding:16px 34px`), 'button, 52 high');
+    assert.match(reset, /<h1 class="ft" style="[^"]*font-family:'Clash Display','Arial Black','Segoe UI',Roboto,sans-serif">/);
   });
 
   it('ships the hosted header at 1200x264, aqua with a clear foot, under 10 KB, and keeps the one sent mails load', async () => {
