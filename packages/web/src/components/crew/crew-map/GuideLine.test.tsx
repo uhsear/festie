@@ -294,6 +294,9 @@ describe('GuideLine, the position', () => {
     const link = screen.getByRole('link', { name: 'Get directions (opens in a new tab)' });
     expect(link).toHaveAttribute('href', expect.stringMatching(/^https:\/\/maps\.google\.com\/\?q=29\.40\d{4},-81\.400000$/));
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    // At 200% text on 320 px the sign shrinks with the usual sides.
+    expect(link).toHaveClass('px-[min(1.125rem,18px)]');
+    expect(link).not.toHaveClass('px-4.5');
   });
 
   it('does not change between far away and the way with each fix at the border', () => {
@@ -466,6 +469,13 @@ describe('GuideLine, the target goes away', () => {
     expect(buttons()).toEqual(rows);
     fireEvent.click(screen.getByRole('button', { name: 'Change place' }));
     expect(props.onChangePlace).toHaveBeenCalledTimes(1);
+  });
+
+  it('breaks a long name in the title and in the line under the button', () => {
+    const name = 'christopher_montgomery_the_third';
+    show({ place: maya({ name }), lost: 'ended' });
+    expect(screen.getByRole('heading', { name: `${name} stopped sharing` })).toHaveClass('text-wrap', 'break-words');
+    expect(screen.getByText(`Sends ${name} a push. It never shares where you are.`)).toHaveClass('break-words');
   });
 
   it('offers no push without a crew', () => {

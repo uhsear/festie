@@ -21,7 +21,7 @@ describe('T38 mobile Save image', () => {
   });
 
   it('draws lock-screen wallpapers from the shared model, one captured image per save', () => {
-    expect(screen).toContain('buildLockscreenModel');
+    expect(screen).toContain('buildLockscreenPictures');
     expect(screen).toContain('useLocalSearchParams');
     expect(screen).toContain('isMode(modeParam)');
     expect(screen).toContain('${verb} image ${visiblePage + 1} of ${pageCount}…');
@@ -37,7 +37,7 @@ describe('T38 mobile Save image', () => {
     expect(screen).toContain("'Save without crew'");
     expect(screen).toContain("const OPTIONS_KEY = 'festie.lockscreen.options.v1';");
     // Mode and phone size are never stored.
-    expect(screen).toContain('JSON.stringify({ theme, lockStyle, priorities, clock, canvas })');
+    expect(screen).toContain('JSON.stringify({ theme, priorities, clock, canvas: gridCanvas })');
     for (const text of [
       'Set it as your wallpaper',
       'Tap Share, then Use as Wallpaper.',
@@ -70,7 +70,7 @@ describe('T38 mobile Save image', () => {
   });
 
   it('never tells Android users to tap Save Image', () => {
-    expect(screen).toContain("IOS ? 'Next: tap Save Image.' : 'Next: pick Photos or Files to keep it.'");
+    expect(screen).toContain("IOS ? 'Then tap Save Image in the share menu.' : 'Then pick Photos or Files to keep it.'");
   });
 
   it('the clock-room switch writes canvas, hides the clock and passes canvas to the model', () => {
@@ -80,7 +80,8 @@ describe('T38 mobile Save image', () => {
     expect(screen).toContain("{canvas === 'lockscreen' ? (");
     expect(screen).toMatch(/canvas,\s+fromMs:/);
     expect(screen).toContain("{canvas === 'lockscreen' ? <LockscreenOverlay");
-    expect(screen).toContain("label: 'Full day'");
+    expect(screen).toContain("label: 'Full lineup'");
+    expect(screen).not.toContain('Full day');
   });
 
   it('shows the whole day on one image unless the user splits it', () => {

@@ -437,7 +437,7 @@ function NudgeRow({ crewId, place, children }: { crewId: string; place: GuidePla
         {children}
       </div>
       {/* One line that is always there, so a screen reader hears the answer. */}
-      <p role="status" className="text-sm text-text-secondary">
+      <p role="status" className="break-words text-sm text-text-secondary">
         {message ?? FIND_FRIEND_COPY.nudgeHint(place.name)}
       </p>
     </>
@@ -511,7 +511,7 @@ function Actions({ view, place, crewId, onRetry, onChangePlace, onEnd }: Actions
           rel="noopener noreferrer"
           aria-label={WEB_COPY.directions}
           // The sides do not grow with the text: at 200% on 320 px the word and its sign need that room.
-          className={buttonClasses({ size: 'lg', className: 'px-[min(1.25rem,20px)]' })}
+          className={buttonClasses({ size: 'lg', className: 'px-[min(1.125rem,18px)]' })}
         >
           {GUIDE_BUTTON.directions}
           <ArrowUpRight className="size-5" aria-hidden="true" />
@@ -574,7 +574,7 @@ function Guiding({ onLocate, onChangePlace, onEnd, map = null, mapPadding = NOTH
         )}
         {flag && <PlantedFlag />}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 ref={titleRef} tabIndex={-1} data-focus-sink className="type-display-sm text-wrapbreak-words text-[min(1.25rem,28px)] text-text-primary">
+          <h2 ref={titleRef} tabIndex={-1} data-focus-sink className="type-display-sm text-wrap break-words text-[min(1.25rem,28px)] text-text-primary">
             {view.title}
           </h2>
           {view.body && <p className="break-words text-sm text-text-secondary">{view.body}</p>}

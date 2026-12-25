@@ -217,6 +217,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `clashingSets` | `packages/shared/src/utils/conflicts.ts` | The picked sets that overlap one set. The caller chooses the picks: `selectMyPicks` includes a guest's. | `packages/mobile/app/set/[setId].tsx` |
 | `useSetCrew` | `packages/shared/src/hooks/useSetCrew.ts` | Who else picked a set, limited to the open crew and without blocked members. | `packages/web/src/components/features/useDetailPanelData.ts` |
 | `ensureSetFestivalLoaded` | `packages/shared/src/services/setFestival.ts` | Finds the festival of a linked set and selects it unless it is fully loaded. The caller passes the select. | `packages/web/src/routes/set.tsx` |
+| `splitLeaveMs / pickToKeep` | `packages/shared/src/utils/leaveAtPlan.ts, packages/shared/src/utils/pickConflicts.ts` | The one rule for when to leave the first of two clashing picks, and which of the two is seen in full. Picks and the set page both use it. | `packages/shared/src/utils/clashPlan.ts` |
 | `buildPickConflicts / buildCrewSplits` | `packages/shared/src/utils/pickConflicts.ts` | Groups overlapping picks and finds tight changes; crew version lists who splits up. | `packages/web/src/components/features/PickConflicts.tsx` |
 | `buildPollSlots / defaultPickedSets / togglePickedSet / buildSchedulePoll` | `packages/shared/src/utils/polls.ts` | Schedule poll rules: clash slots, the default and capped picks, and the options, set refs and close time to send. `MAX_POLL_OPTIONS` and `SCHEDULE_POLL_REMINDER_LEAD` live beside them. | `packages/web/src/components/crew/SchedulePollComposer.tsx` |
 | `overlappingClashes` | `lib/helpers/pick-clashes.ts` | Backend filter of co-picked pairs that overlap in festival minutes, ranked by people. | `routes/admin-status.ts` |
@@ -271,6 +272,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `buildReminderPlan / DEFAULT_REMINDER_LEAD_MINUTES` | `packages/shared/src/utils/reminderSchedule.ts` | Turns the reminders map into fire times (start minus lead), capped at 64. | `packages/mobile/hooks/useLocalReminders.ts` |
 | `buildPicksIcsExport (client) and ics-builder (server)` | `packages/shared/src/utils/ics.ts` | ICS for picks with reminders; the backend copy in lib/helpers/ics-builder.ts is guarded by tests/ics-parity.test.ts. | `tests/ics-parity.test.ts` |
 | `reminderCanFire` | `packages/shared/src/utils/reminderSchedule.ts` | True while a reminder (start minus lead) is still later than now. An unknown start rules nothing out. | `packages/web/src/components/features/DetailReminderPicker.tsx` |
+| `noticeMailHtml` | `lib/email.ts` | The one Festie mail look for a mail that greets nobody: title, plain lines, one button with its address, footer. It escapes every value. | `lib/moderation-email.ts` |
 
 ## Keep a backend copy of a shared rule in sync
 
