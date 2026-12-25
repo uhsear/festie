@@ -71,9 +71,9 @@ describe('Now & Next strip on a festival night', () => {
 
   it('counts down to a pick after midnight, since it belongs to the same festival night', () => {
     h.nowMs = ny(4, 23, 50);
-    expect(stripLabel()).toBe('Up next: Late at Main Stage, in 20m. Open Now & Next.');
+    expect(stripLabel()).toBe('Up next: Late at Main Stage, in 20 min. Open Now & Next.');
     h.nowMs = ny(4, 22);
-    expect(stripLabel()).toContain(', in 2h 10m.');
+    expect(stripLabel()).toContain(', in 2 h 10 min.');
   });
 
   it('names the day and clock for a pick 12 hours or more away', () => {

@@ -31,13 +31,13 @@ export default function Pager({ noun, count, index, onGo, pageLabel, className }
         onClick={() => {
           if (!atEnd) onGo(index + step);
         }}
-        className={cn('rounded-full text-text-primary', atEnd && 'text-text-disabled hover:text-text-disabled hover:bg-transparent cursor-not-allowed active:scale-none')}
+        className={cn('text-text-primary', atEnd && 'text-text-disabled hover:text-text-disabled hover:bg-transparent cursor-not-allowed active:scale-none')}
       />
     );
   };
   return (
     <div className={cn('flex items-center justify-center', className)}>
-      {arrow(-1, `Previous ${noun}`, <ChevronLeft className="size-5" aria-hidden="true" />)}
+      {arrow(-1, `Previous ${noun}`, <ChevronLeft aria-hidden="true" />)}
       {count > MAX_DOTS ? (
         <span className="min-w-20 text-center text-sm font-semibold tabular-nums text-text-secondary">{`${index + 1} of ${count}`}</span>
       ) : (
@@ -61,7 +61,7 @@ export default function Pager({ noun, count, index, onGo, pageLabel, className }
           </button>
         ))
       )}
-      {arrow(1, `Next ${noun}`, <ChevronRight className="size-5" aria-hidden="true" />)}
+      {arrow(1, `Next ${noun}`, <ChevronRight aria-hidden="true" />)}
     </div>
   );
 }

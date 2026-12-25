@@ -1874,12 +1874,6 @@
     },
     {
       "file": "src/components/ui/Button.tsx",
-      "rule": "capitals",
-      "max": 1,
-      "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
-    },
-    {
-      "file": "src/components/ui/Button.tsx",
       "rule": "loop",
       "max": 1,
       "reason": "Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted."
@@ -1898,12 +1892,6 @@
     },
     {
       "file": "src/components/ui/Dialog.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
-      "file": "src/components/ui/IconButton.tsx",
       "rule": "radius",
       "max": 1,
       "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."

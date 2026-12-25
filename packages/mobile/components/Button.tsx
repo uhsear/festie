@@ -1,40 +1,52 @@
-import { ActivityIndicator, Text, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactElement } from 'react';
+import {
+  ActivityIndicator,
+  Text,
+  useWindowDimensions,
+  View,
+  type GestureResponderEvent,
+  type PressableProps,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import type { ButtonVariant as SharedButtonVariant } from '@festie/shared/tokens';
+import { buttonSize, elevation, type ButtonVariant as SharedButtonVariant } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
-import AppPressable, { type AppPressableProps } from './AppPressable';
+import PressableScale from './PressableScale';
 
 /**
- * Canonical button for the mobile app — the single definition of the aqua
- * primary / aqua-outline secondary / coral danger CTA that was previously
- * re-declared ~12 times across the crew components with height/padding/disabled
- * drift (design-hardening F8).
+ * The one button of the mobile app. Kinds and sizes are the table in
+ * packages/shared/src/tokens/buttons.ts, the same as on the web.
  *
  * Accent rule (packages/shared/src/tokens/colors.ts): aqua = primary/positive
  * with dark ink (onLightAccent); coral is danger only and a FILLED coral button
  * uses coralStrong behind white text to clear WCAG AA (~5.8:1), mirroring the
  * solved CrewSos pattern.
  *
- * Variants:
- *   - primary   — aqua fill + dark ink
- *   - secondary — aqua border + primary text (no fill)
- *   - ghost     — borderless muted text
- *   - danger    — coralStrong fill + white text
- *   - utility   — bordered input-bg tonal button (e.g. "Use my location")
- *   - dangerOutline — danger border + danger text, for an action that only opens a confirm
- *     dialog; the filled coral button stays for SOS and the confirm inside the dialog
+ * `ghost` and `utility` are old names and draw quiet. `dangerOutline` is the old
+ * name of a quiet button with `tone="danger"`.
  */
 type ButtonVariant = SharedButtonVariant | 'dangerOutline';
-type ButtonSize = 'md' | 'sm';
 
-export interface ButtonProps extends Omit<AppPressableProps, 'style'> {
+type IoniconName = keyof typeof Ionicons.glyphMap;
+
+export interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> {
   label: string;
   onPress?: (e: GestureResponderEvent) => void;
   variant?: ButtonVariant;
-  size?: ButtonSize;
+  /** Red words on a quiet button, for an act that asks first. */
+  tone?: 'danger';
+  /** `sm` is an old name and draws md. `lg` is for the last row of a sheet or form and the main action of a page. */
+  size?: 'sm' | 'md' | 'lg';
+  /** A button that turns something on and off. When on: chosen tint and a check in place of the icon. */
+  on?: boolean;
+  /** A quiet button over a map or a picture: solid ground, line and shadow. */
+  floating?: boolean;
+  fullWidth?: boolean;
   loading?: boolean;
-  /** Leading Ionicons glyph rendered before the label. */
-  icon?: keyof typeof Ionicons.glyphMap;
+  /** Leading sign before the label: an Ionicons name, or a function that draws one. */
+  icon?: IoniconName | ((size: number, color: string) => ReactElement);
   /** Loading copy substituted for the label while `loading` is true. */
   loadingLabel?: string;
   /**
@@ -50,14 +62,21 @@ export interface ButtonProps extends Omit<AppPressableProps, 'style'> {
   style?: StyleProp<ViewStyle>;
 }
 
+/** Large words are 16 px already, so they stop growing at 130 %. */
+const LARGE_WORDS_CAP = 1.3;
+
 export default function Button({
   label,
   onPress,
-  variant = 'primary',
-  size = 'md',
+  variant: kind = 'primary',
+  tone,
+  size: asked = 'md',
+  on,
+  floating = false,
+  fullWidth = false,
   loading = false,
   disabled = false,
-  icon,
+  icon: ownIcon,
   loadingLabel,
   numberOfLines,
   maxFontSizeMultiplier,
@@ -67,76 +86,100 @@ export default function Button({
 }: ButtonProps) {
   const t = useTokens();
   const styles = useStyles();
+  const { width } = useWindowDimensions();
 
-  const isDisabled = disabled || loading;
-  const iconColor = isDisabled ? t.colors.text.disabled : ICON_COLOR[variant](t);
+  const variant = tone === 'danger' ? 'dangerOutline' : kind;
+  // Here `sm` is md on a phone under 360 px: the same height with 12 px sides.
+  const size = asked === 'lg' ? 'lg' : width < 360 ? 'sm' : 'md';
+  const icon = on ? 'checkmark' : ownIcon;
+  const isDisabled = !!disabled;
+  const chosen = on && !isDisabled;
+  const filled = !on && (variant === 'primary' || variant === 'danger');
+  const signColor = chosen ? t.colors.text.chosen : isDisabled ? t.colors.text.disabled : ICON_COLOR[variant](t);
+  const signSize = buttonSize[size === 'lg' ? 'lg' : 'md'].icon;
 
   return (
-    <AppPressable
+    <PressableScale
       style={[
         styles.base,
         size === 'sm' && styles.sizeSm,
+        size === 'lg' && styles.sizeLg,
         icon && !loading && (size === 'sm' ? styles.iconPadSm : styles.iconPad),
+        icon && !loading && size === 'lg' && styles.iconPadLg,
         VARIANT_CONTAINER[variant](styles),
-        isDisabled && variant !== 'ghost' && (variant === 'dangerOutline' ? styles.disabledOutline : styles.disabled),
+        floating && styles.floating,
+        chosen && styles.chosen,
+        isDisabled && styles.disabled,
+        fullWidth && styles.fullWidth,
         style,
       ]}
       onPress={onPress}
-      disabled={isDisabled}
-      activeOpacity={0.8}
+      aria-selected={on}
       {...rest}
+      disabled={disabled || loading}
       accessibilityRole="button"
       accessibilityLabel={loading ? (loadingLabel ?? label) : (accessibilityLabel ?? label)}
       accessibilityState={{ ...rest.accessibilityState, disabled, busy: loading }}
     >
-      {loading ? <ActivityIndicator size="small" color={iconColor} /> : null}
-      {!loading && icon ? <Ionicons name={icon} size={size === 'sm' ? t.iconSize.sm : t.iconSize.action} color={iconColor} style={styles.icon} /> : null}
+      {loading ? <ActivityIndicator size="small" color={signColor} /> : null}
+      {!loading && icon ? (
+        typeof icon === 'function' ? (
+          <View style={styles.icon}>{icon(signSize, signColor)}</View>
+        ) : (
+          <Ionicons name={icon} size={signSize} color={signColor} style={styles.icon} />
+        )
+      ) : null}
       <Text
         style={[
           styles.label,
+          size === 'lg' ? (filled ? styles.labelLgFilled : styles.labelLg) : filled && styles.labelFilled,
           VARIANT_TEXT[variant](styles),
+          chosen && styles.labelChosen,
           isDisabled && styles.labelDisabled,
           loading && styles.loadingLabel,
         ]}
         numberOfLines={numberOfLines}
-        maxFontSizeMultiplier={maxFontSizeMultiplier}
+        maxFontSizeMultiplier={maxFontSizeMultiplier ?? (size === 'lg' ? LARGE_WORDS_CAP : undefined)}
       >
         {/* Trailing NBSP when a leading icon exists: Android under-measures
             a Text following an icon-font sibling and clips the last glyph;
             the sacrificial space absorbs the shortfall. */}
-        {(loading ? (loadingLabel ?? label) : label) + (icon && !loading ? ' ' : '')}
+        {(loading ? (loadingLabel ?? label) : label) + (icon && !loading ? '\u00A0' : '')}
       </Text>
-    </AppPressable>
+    </PressableScale>
   );
 }
 
 type Styles = ReturnType<typeof useStyles>;
 type Tokens = ReturnType<typeof useTokens>;
 
-const VARIANT_CONTAINER: Record<ButtonVariant, (s: Styles) => Styles[keyof Styles]> = {
+const VARIANT_CONTAINER: Record<ButtonVariant, (s: Styles) => ViewStyle> = {
   primary: (s) => s.primary,
   secondary: (s) => s.secondary,
-  ghost: (s) => s.ghost,
+  quiet: (s) => s.quiet,
   danger: (s) => s.danger,
-  utility: (s) => s.utility,
-  dangerOutline: (s) => s.dangerOutline,
+  ghost: (s) => s.quiet,
+  utility: (s) => s.quiet,
+  dangerOutline: (s) => s.quiet,
 };
 
-const VARIANT_TEXT: Record<ButtonVariant, (s: Styles) => Styles[keyof Styles]> = {
+const VARIANT_TEXT: Record<ButtonVariant, (s: Styles) => TextStyle> = {
   primary: (s) => s.labelPrimary,
   secondary: (s) => s.labelSecondary,
-  ghost: (s) => s.labelGhost,
+  quiet: (s) => s.labelGhost,
   danger: (s) => s.labelDanger,
-  utility: (s) => s.labelUtility,
+  ghost: (s) => s.labelGhost,
+  utility: (s) => s.labelGhost,
   dangerOutline: (s) => s.labelDangerOutline,
 };
 
 const ICON_COLOR: Record<ButtonVariant, (t: Tokens) => string> = {
   primary: (t) => t.colors.text.onLightAccent,
   secondary: (t) => t.colors.text.primary,
-  ghost: (t) => t.colors.text.secondary,
+  quiet: (t) => t.colors.text.primary,
   danger: (t) => t.colors.text.onAccent,
-  utility: (t) => t.colors.accent.aqua,
+  ghost: (t) => t.colors.text.primary,
+  utility: (t) => t.colors.text.primary,
   dangerOutline: (t) => t.colors.text.danger,
 };
 
@@ -148,17 +191,20 @@ const useStyles = makeStyles((t) => ({
     // No `gap` here: Android under-measures a centered Text sibling in a
     // gap-spaced row and clips the last glyph ("Uploa"); the icon carries a
     // marginRight instead.
-    minHeight: 48, // WCAG 2.5.5 / Apple HIG touch target
-    paddingVertical: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    // Pill per the current design language — the recent design pass moved CTAs
-    // to pill (login, EmptyState R21, festival-mode); this is the single source.
+    minWidth: 44,
+    minHeight: buttonSize.md.height,
+    paddingVertical: 6,
+    paddingHorizontal: buttonSize.md.side,
     borderRadius: t.radii.pill,
   },
   sizeSm: {
     minHeight: 44,
-    paddingVertical: t.spacing[2],
     paddingHorizontal: t.spacing[3],
+  },
+  sizeLg: {
+    minHeight: buttonSize.lg.height,
+    paddingVertical: t.spacing[2],
+    paddingHorizontal: buttonSize.lg.side,
   },
   // Optical alignment: the icon side gets 2px less padding than the text side.
   iconPad: {
@@ -167,40 +213,44 @@ const useStyles = makeStyles((t) => ({
   iconPadSm: {
     paddingLeft: t.spacing[3] - 2,
   },
+  iconPadLg: {
+    paddingLeft: buttonSize.lg.side,
+    paddingRight: buttonSize.lg.side + 2,
+  },
+  fullWidth: {
+    alignSelf: 'stretch',
+  },
   // accent rule: aqua primary + dark ink (coral = danger/SOS only; coral-on-white failed AA)
   primary: {
     backgroundColor: t.colors.accent.aqua,
   },
-  // R3 outline-secondary: 1px aqua/70 border + primary text. The single solid
-  // aqua per screen lives on `primary`; demoted CTAs use this. (No hover on
-  // native, so the resting state is authoritative.)
   secondary: {
     borderWidth: 1,
     borderColor: t.colors.aquaAlpha[70],
   },
-  ghost: {},
+  quiet: {
+    backgroundColor: t.colors.overlay[5],
+  },
   // Filled danger: coralStrong clears WCAG AA behind white text (~5.8:1); plain
   // coral only reaches ~3.55:1. Mirrors the solved CrewSos sosButton pattern.
   danger: {
     backgroundColor: t.colors.accent.coralStrong,
   },
-  dangerOutline: {
+  floating: {
+    backgroundColor: t.colors.bg.card,
     borderWidth: 1,
-    borderColor: t.colors.text.danger,
+    borderColor: t.colors.border.edge,
+    ...elevation.low,
   },
-  utility: {
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.input,
+  chosen: {
+    backgroundColor: t.colors.bg.chosen,
+    borderColor: 'transparent',
   },
   // Disabled is a token pair (bg.disabled fill, text.disabled ink), never an opacity,
   // so a dimmed primary does not mint a third teal.
   disabled: {
     backgroundColor: t.colors.bg.disabled,
-    borderColor: t.colors.border.default,
-  },
-  disabledOutline: {
-    borderColor: t.colors.border.default,
+    borderColor: 'transparent',
   },
   labelDisabled: {
     color: t.colors.text.disabled,
@@ -213,6 +263,10 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label', 600, { brandFace: true }),
     textAlign: 'center',
   },
+  // The words of a filled button are 700. The label role is 14 px and the body role is 16 px.
+  labelFilled: typeStyle('label', 700, { brandFace: true }),
+  labelLg: typeStyle('body', 600),
+  labelLgFilled: typeStyle('body', 700),
   loadingLabel: {
     marginLeft: t.spacing[2],
   },
@@ -225,7 +279,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
   },
   labelGhost: {
-    color: t.colors.text.secondary,
+    color: t.colors.text.primary,
   },
   labelDanger: {
     color: t.colors.text.onAccent,
@@ -233,7 +287,7 @@ const useStyles = makeStyles((t) => ({
   labelDangerOutline: {
     color: t.colors.text.danger,
   },
-  labelUtility: {
-    color: t.colors.text.primary,
+  labelChosen: {
+    color: t.colors.text.chosen,
   },
 }));

@@ -2,6 +2,7 @@ import { Text, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import IconButton from './IconButton';
 import PressableScale from './PressableScale';
 
 /** Two arrows and eight 24 dp dots fill a 320 dp phone with its gutters. More pages than that show "3 of 12". */
@@ -28,27 +29,16 @@ export default function Pager({ noun, count, index, onGo, pageLabel, style }: Pa
   const arrow = (to: number, label: string, path: string) => {
     const atEnd = to < 0 || to >= count;
     return (
-      <PressableScale
-        style={styles.arrow}
+      <IconButton
+        label={label}
         disabled={atEnd}
         onPress={() => onGo(to)}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ disabled: atEnd }}
-      >
-        <Svg
-          width={t.iconSize.action}
-          height={t.iconSize.action}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke={atEnd ? t.colors.text.disabled : t.colors.text.primary}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <Path d={path} />
-        </Svg>
-      </PressableScale>
+        sign={(size, color) => (
+          <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <Path d={path} />
+          </Svg>
+        )}
+      />
     );
   };
   return (
@@ -81,7 +71,6 @@ export default function Pager({ noun, count, index, onGo, pageLabel, style }: Pa
 
 const useStyles = makeStyles((t) => ({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: t.radii.pill },
   dotTarget: { width: 24, height: 44, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 8, height: 8, borderRadius: t.radii.pill },
   count: { ...typeStyle('label', 600, { tabular: true }), minWidth: 80, textAlign: 'center', color: t.colors.text.secondary },

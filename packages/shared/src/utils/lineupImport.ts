@@ -272,7 +272,7 @@ export const LINEUP_IMPORT_FIELDS: {
   { field: 'stage', label: 'Stage', required: false, aliases: ['stage', 'stagename', 'venue', 'area'] },
   { field: 'startTime', label: 'Start', required: false, aliases: ['start', 'starttime', 'time', 'from', 'settime'] },
   { field: 'endTime', label: 'End', required: false, aliases: ['end', 'endtime', 'to', 'until', 'finish'] },
-  { field: 'stageColor', label: 'Stage colour', required: false, aliases: ['stagecolor', 'stagecolour', 'color', 'colour'] },
+  { field: 'stageColor', label: 'Stage color', required: false, aliases: ['stagecolor', 'stagecolour', 'color', 'colour'] },
   { field: 'link', label: 'Link (any platform)', required: false, aliases: ['link', 'linkurl', 'url'] },
   { field: 'spotify', label: 'Spotify link', required: false, aliases: ['spotify', 'spotifyurl', 'spotifylink'] },
   { field: 'soundcloud', label: 'SoundCloud link', required: false, aliases: ['soundcloud', 'soundcloudurl'] },
