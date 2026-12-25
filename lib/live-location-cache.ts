@@ -68,6 +68,25 @@ export function clampCapturedAt(capturedAt: any, serverNow: number, serverNowIso
   return new Date(t).toISOString();
 }
 
+/**
+ * Whether a fix was taken more than STALE_MS ago, so relaying it would show an old place as the current one: app
+ * versions still in use send their last fix again after a reconnect. A phone with a slow clock looks the same, so
+ * this needs proof that the user's clock is right: a current fix in the last share window. Without proof, or without
+ * Redis, the fix goes out with the clamped time.
+ * shortcut: the proof is per user, so a second device with a slow clock is held back; key it by session if that shows up.
+ */
+export async function isOldFix(redis: any, userId: string, capturedAt: string, nowMs: number): Promise<boolean> {
+  if (!redis) return false;
+  const key = `loc:clock:${userId}`;
+  try {
+    if (nowMs - Date.parse(capturedAt) > LIVE_LOCATION.STALE_MS) return !!(await redis.get(key));
+    await redis.set(key, '1', 'PX', MAX_SHARE_WINDOW_MS);
+  } catch (err: any) {
+    log.warn('live fix age check failed', { error: err?.message });
+  }
+  return false;
+}
+
 /** The sender-supplied fields of one live fix, as validated by the socket and HTTP schemas. */
 interface PeerUpdateFix {
   lat: number;

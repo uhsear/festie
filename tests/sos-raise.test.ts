@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { enforcePayloadLimits } from '../lib/notifications/payload';
 import { coarse, coarsePosition, createSosRaiser } from '../lib/sos-raise';
 import { ioEmitter } from './_io-emitter';
 
@@ -158,7 +159,7 @@ describe('createSosRaiser.raise', () => {
     await flush();
     assert.deepEqual(sends.map((s) => s.userId), ['m1', 'm2']);
     assert.equal(sends[0].type, 'crew_sos');
-    assert.equal(sends[0].title, 'Rae raised an SOS');
+    assert.equal(sends[0].title, 'Rae sent an SOS');
     assert.equal(sends[0].body, 'Open for directions to their last location.');
     assert.equal(sends[0].threadId, 'sos-c1');
     assert.deepEqual(sends[0].data, {
@@ -180,6 +181,18 @@ describe('createSosRaiser.raise', () => {
     await b.raiser.raise(input);
     await flush();
     assert.equal(b.sends[0].body, 'Open to see their SOS.');
+  });
+
+  it('sends the message word for word, and the longest names keep "sent an SOS" inside the push limits', async () => {
+    const message = 'Twisted my ankle by the "Neon Garden" bar; come quickly, please.\nשער 4 — קרוב לבמה';
+    for (const username of ['W'.repeat(50), 'ש'.repeat(50), 'مريم ٢']) {
+      const { raiser, sends } = setup();
+      await raiser.raise({ ...input, username, message });
+      await flush();
+      const { safeTitle, safeBody } = enforcePayloadLimits(sends[0].title, sends[0].body, sends[0].data);
+      assert.equal(safeTitle, `${username} sent an SOS`);
+      assert.equal(safeBody, message);
+    }
   });
 
   it('logs a warning, not a failure, when the push fan-out rejects', async () => {

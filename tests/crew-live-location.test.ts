@@ -161,6 +161,18 @@ describe('POST /:crewId/live-location', () => {
     assertNoWrites(pool, crews);
   });
 
+  test('a fix older than STALE_MS from a phone with a right clock is accepted but not relayed', async () => {
+    const { app, io, redis } = await buildApp();
+    Object.assign(redis, { get: mock.fn(async () => '1') });
+    const res = await request(app)
+      .post('/crew-1/live-location')
+      .send(fix({ capturedAt: new Date(Date.now() - 10 * 60_000).toISOString() }));
+    // 200: a phone ends the share on a refusal.
+    assert.equal(res.status, 200);
+    assert.equal(io.to.mock.calls.length, 0);
+    assert.equal(redis._hset.mock.calls.length, 0);
+  });
+
   test('non-member gets 403 and nothing is emitted', async () => {
     const { app, io, redis } = await buildApp({ getMember: mock.fn(async () => null) });
     const res = await request(app).post('/crew-1/live-location').send(fix());
