@@ -58,6 +58,11 @@ describe('NextLead on Now & Next', () => {
     expect(screen.queryByText(/There by about/)).not.toBeInTheDocument();
   });
 
+  it('leaves no empty line under Guide me without a timing', () => {
+    render(<NextLead {...page} timing={null} onGuide={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Guide me' }).nextElementSibling).toBeNull();
+  });
+
   it('says leave now once, in the minute it appears', () => {
     const { rerender } = render(<NextLead {...page} onGuide={vi.fn()} />);
     expect(screen.getByRole('status')).toBeEmptyDOMElement();

@@ -56,17 +56,26 @@ export default function NextLead({ size, label, big, name, stageName, stageColor
     return (
       <View style={s.list}>
         <RowOpenButton style={StyleSheet.absoluteFill} onPress={onOpen} accessibilityLabel={spoken} />
-        <View style={s.listWords} pointerEvents="none" {...HIDDEN}>
-          <Text style={s.quiet}>{label}</Text>
-          <Text style={s.nameSm} numberOfLines={2} maxFontSizeMultiplier={typeScaleCap('display-sm')}>
-            <DisplayWords text={name} fontSize={fontSize[20]} />
-          </Text>
-          <View style={s.answer}>
-            <Text style={s.bigLg} maxFontSizeMultiplier={typeScaleCap('display-lg')}>
-              <DisplayWords text={big} fontSize={fontSize[32]} />
+        {/* The button says these words. "Leave now" is not hidden with them, or TalkBack would not say it when it appears. */}
+        <View style={s.listWords} pointerEvents="none">
+          <View style={s.listHead} {...HIDDEN}>
+            <Text style={s.quiet}>{label}</Text>
+            <Text style={s.nameSm} numberOfLines={2} maxFontSizeMultiplier={typeScaleCap('display-sm')}>
+              <DisplayWords text={name} fontSize={fontSize[20]} />
             </Text>
+          </View>
+          <View style={s.answer}>
+            <View style={s.shrink} {...HIDDEN}>
+              <Text style={s.bigLg} maxFontSizeMultiplier={typeScaleCap('display-lg')}>
+                <DisplayWords text={big} fontSize={fontSize[32]} />
+              </Text>
+            </View>
             {leave}
-            {stage}
+            {stage ? (
+              <View style={s.shrink} {...HIDDEN}>
+                {stage}
+              </View>
+            ) : null}
           </View>
         </View>
         <View style={s.chevron} pointerEvents="none">
@@ -125,6 +134,9 @@ const useStyles = makeStyles((t) => ({
   listWords: {
     gap: 2,
     paddingRight: 36,
+  },
+  listHead: {
+    gap: 2,
   },
   chevron: {
     position: 'absolute',

@@ -4,6 +4,8 @@ import type { Priority } from '@festie/shared/types';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import { setRowWords, timeRowWords, type RowPick } from '@festie/shared/utils/dayRows';
 import Button from '../ui/Button';
+import FaceStack from '../ui/FaceStack';
+import FestieIcon from '../ui/FestieIcon';
 import NextLead from './NextLead';
 import ProgressLine from './ProgressLine';
 import SetRow, { type SetRowProps } from './SetRow';
@@ -59,7 +61,8 @@ export const SetRows: Story = {
       <Pickable words={row('Gamma', 'Main Stage', '21:15', '22:45')} stageColor={MAIN} start="maybe" sync="queued" clash={{ otherName: 'Echo', overlapMinutes: 0, more: 0, tight: true }} />
       <Pickable words={row('Lima', 'Sub', '01:00', '02:30')} stageColor="#7c5cff" start="must" sync="failed" />
       <SetRow words={row('Oscar', 'Forest Stage', '15:55', '17:05')} stageColor={FOREST} onOpen={open} end={<Button variant="quiet">Saw it</Button>} />
-      <SetRow words={row('Echo', 'Forest Stage', '20:30', '22:00')} stageColor={FOREST} onOpen={open} pick={{ current: 'must' }} end={<span className="text-sm font-semibold">15 min left</span>} />
+      <SetRow words={row('Echo', 'Forest Stage', '20:30', '22:00')} stageColor={FOREST} onOpen={open} pick={{ current: 'must' }} end="15 min left" />
+      <SetRow words={row('Hotel', 'Main Stage', '20:00', '21:00')} stageColor={MAIN} onOpen={open} pick={{ current: 'maybe' }} end={null} />
       <SetRow words={row('Delta', 'Main Stage', '16:00', '17:00')} stageColor={MAIN} pick={{ current: 'want-to-see' }}>
         Jordan goes too
       </SetRow>
@@ -77,6 +80,9 @@ export const TimeRows: Story = {
       <TimePickable words={time('Mike', 'Forest Stage', '17:15', '18:00')} stageColor={FOREST} clash={{ otherName: 'Papa', overlapMinutes: 15, more: 0, tight: false }} />
       <TimePickable words={time('Echo', 'Forest Stage', '20:30', '22:00', 'de-DE')} stageColor={FOREST} start="maybe" />
       <TimePickable words={time(LONG, 'Sub', '01:00', '02:30')} stageColor="#7c5cff" start="want-to-see" />
+      <TimeRow words={{ name: 'North gate', line: 'Where we meet', spoken: 'North gate, 7:00 PM', time: { time: '7:00', period: 'PM' } }} onOpen={open} end={<FestieIcon name="meet" solid className="size-5" />}>
+        <FaceStack people={[{ name: 'jordan' }, { name: 'sam' }]} size={24} />
+      </TimeRow>
     </div>
   ),
 };

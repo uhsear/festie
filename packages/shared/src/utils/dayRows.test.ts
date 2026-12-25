@@ -58,6 +58,8 @@ describe('the label of the pick sign', () => {
   it('says the pick and its state', () => {
     expect(pickMarkLabel('Kilo', { current: 'want-to-see' })).toBe('Kilo, your pick: Want. Change');
     expect(pickMarkLabel('Kilo', { current: null })).toBe('Pick Kilo');
+    // Taken away without signal.
+    expect(pickMarkLabel('Kilo', { current: null, sync: 'queued' })).toBe('Pick Kilo, waiting to sync');
     expect(pickMarkLabel('Kilo', { current: 'must', sync: 'queued' })).toBe('Kilo, your pick: Must, waiting to sync. Change');
     expect(pickMarkLabel('Kilo', { current: 'must', sync: 'failed' })).toBe('Kilo, your pick: Must, not saved. Change');
   });

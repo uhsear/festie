@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SET_SHEET_COPY } from '@festie/shared/constants/setSheetCopy';
 import { clashLine, rowLabel, type RowClash, type RowPick, type RowTime, type RowWords } from '@festie/shared/utils/dayRows';
@@ -8,7 +8,7 @@ import Button from '../Button';
 import ClashNote from '../ClashNote';
 import LiveText from '../LiveText';
 import { StageRail } from '../StageName';
-import PickMark, { closeOpenPick, PickSign } from './PickMark';
+import PickMark, { closeOpenPick, pickJustOpened, PickSign } from './PickMark';
 
 export interface SetRowProps {
   /** setRowWords() or timeRowWords(). */
@@ -21,8 +21,11 @@ export interface SetRowProps {
   /** The pick at the end. If `end` is there too, the sign stands after the name. */
   pick?: RowPick;
   clash?: RowClash | null;
-  /** Another end: a quiet button, a tick box, "15 min left". */
-  end?: ReactNode;
+  /**
+   * Another end: a quiet button, a tick box, "15 min left". Null: nothing stands at the end, and the sign is after the name.
+   * Words are a string: a finger on them opens the row. A sign that is only to read needs pointerEvents="none" for that.
+   */
+  end?: string | ReactElement | null;
   /** Extra lines under the words, as Text. */
   children?: ReactNode;
   /** The same lines for the label of the row, because the row is one stop for a screen reader. */
@@ -59,7 +62,16 @@ export default function SetRow({
   const failed = pick?.onPick && pick.sync === 'failed';
   return (
     <View style={[s.row, style]} onTouchStart={closeOpenPick}>
-      {onOpen ? <RowOpenButton style={StyleSheet.absoluteFill} onPress={onOpen} accessibilityLabel={label} {...actions} /> : null}
+      {onOpen ? (
+        <RowOpenButton
+          style={StyleSheet.absoluteFill}
+          onPress={() => {
+            if (!pickJustOpened()) onOpen();
+          }}
+          accessibilityLabel={label}
+          {...actions}
+        />
+      ) : null}
       {time ? (
         <View
           pointerEvents="none"
@@ -102,10 +114,20 @@ export default function SetRow({
           ) : null}
           {children ? <View style={s.extra}>{children}</View> : null}
         </View>
-        {hasEnd ? end : pick ? <PickMark name={name} {...pick} /> : null}
+        {typeof end === 'string' ? (
+          <View pointerEvents="none">
+            <Text style={s.endWords}>{end}</Text>
+          </View>
+        ) : hasEnd ? (
+          end
+        ) : pick ? (
+          <PickMark name={name} {...pick} />
+        ) : null}
         {failed ? (
           <View style={s.failed} pointerEvents="box-none">
-            <LiveText style={s.failedText}>{SET_SHEET_COPY.status.pickNotSaved}</LiveText>
+            <View pointerEvents="none">
+              <LiveText style={s.failedText}>{SET_SHEET_COPY.status.pickNotSaved}</LiveText>
+            </View>
             {pick.onRetry ? <Button variant="quiet" label={SET_SHEET_COPY.status.retry} onPress={pick.onRetry} /> : null}
           </View>
         ) : null}
@@ -176,6 +198,10 @@ const useStyles = makeStyles((t) => ({
   },
   extra: {
     marginTop: t.spacing[1],
+  },
+  endWords: {
+    ...typeStyle('label', 600, { brandFace: true }),
+    color: t.colors.text.primary,
   },
   failed: {
     width: '100%',

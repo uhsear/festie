@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   effects: [] as (() => void | (() => void))[],
   buttons: [] as { spoken: string; press: () => void; selected?: boolean }[],
   views: [] as Record<string, unknown>[],
+  texts: [] as { words: ReactNode; style: { fontFamily?: string } }[],
   fontScale: 1,
   width: 390,
   back: undefined as (() => boolean) | undefined,
@@ -44,9 +45,12 @@ vi.mock('react-native', async () => {
     useWindowDimensions: () => ({ fontScale: h.fontScale, width: h.width }),
     View: ({ children, style, ...rest }: Props) => {
       h.views.push({ ...rest, style: flat(style) });
-      return el('div', { 'data-hidden': rest.accessibilityElementsHidden ? 'yes' : undefined, 'data-label': rest.accessibilityLabel }, children);
+      return el('div', { 'data-hidden': rest.accessibilityElementsHidden ? 'yes' : undefined, 'data-label': rest.accessibilityLabel, 'data-touch': rest.pointerEvents }, children);
     },
-    Text: ({ children }: Props) => el('span', null, children),
+    Text: ({ children, style }: Props) => {
+      h.texts.push({ words: children, style: flat(style) });
+      return el('span', null, children);
+    },
   };
 });
 vi.mock('react-native-reanimated', async () => {
@@ -69,7 +73,7 @@ function press(spoken: string, p: Props): ReactElement {
   return createElement('button', { 'aria-label': spoken }, p.children);
 }
 const render = <P extends object>(part: ComponentType<P>, props: P): string => {
-  Object.assign(h, { buttons: [], views: [], effects: [] });
+  Object.assign(h, { buttons: [], views: [], texts: [], effects: [] });
   return renderToStaticMarkup(createElement(part, props)) as string;
 };
 const spoken = () => h.buttons.map((b) => b.spoken);
@@ -80,10 +84,20 @@ const shown = (html: string) => html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|
 const kilo = makeFestivalSet({ artist: 'Kilo', artists: [{ name: 'Kilo' }], startTime: '18:00', endTime: '18:45' });
 const words = setRowWords(kilo, { stageName: 'Main Stage', locale: 'en-US' });
 
+/** The clock of the guard against a double tap. It outlives a test, so every test starts later. */
+let clock = Date.now();
+const later = (ms: number) => void vi.spyOn(Date, 'now').mockReturnValue((clock += ms));
+
 beforeEach(() => {
   Object.assign(h, { open: false, fontScale: 1, width: 390, back: undefined });
   vi.clearAllMocks();
+  later(10_000);
 });
+
+/** What an open choice leaves behind for the next one. Each test ends without one. */
+const cleanups: (void | (() => void))[] = [];
+const runEffects = () => void cleanups.push(...h.effects.map((run) => run()));
+afterEach(() => cleanups.splice(0).forEach((clean) => clean?.()));
 
 describe('SetRow', () => {
   it('opens the set from the row, and the pick at its end does not', () => {
@@ -127,6 +141,43 @@ describe('SetRow', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it('has one sign and nothing at the end for a null end', () => {
+    const html = render(SetRow, { words, onOpen: vi.fn(), pick: { current: 'must', onPick: vi.fn() }, end: null });
+    expect(spoken()).toEqual(['Kilo, 6:00 PM to 6:45 PM, Main Stage, your pick: Must']);
+    expect(html.split('<Svg').length - 1).toBe(1);
+  });
+
+  it('lets a finger on words at the end, or on the failed line, through to the row', () => {
+    const above = (html: string, text: string) => html.slice(0, html.indexOf(text)).match(/<div[^>]*>(?:<span>)?$/)![0];
+    expect(above(render(SetRow, { words, onOpen: vi.fn(), end: '15 min left' }), '15 min left')).toContain('data-touch="none"');
+    const failed = render(SetRow, { words, onOpen: vi.fn(), pick: { current: 'must', onPick: vi.fn(), sync: 'failed', onRetry: vi.fn() } });
+    expect(above(failed, 'Pick not saved.')).toContain('data-touch="none"');
+  });
+
+  it('closes an open choice when a finger lands on it', () => {
+    h.open = true;
+    render(PickMark, { name: 'Papa', current: null, onPick: vi.fn() });
+    runEffects();
+    later(400);
+    h.open = false;
+    render(SetRow, { words, onOpen: vi.fn() });
+    (h.views.find((v) => v.onTouchStart)!.onTouchStart as () => void)();
+    expect(h.setOpen.mock.calls).toEqual([[false]]);
+  });
+
+  it('does not open the set with the second half of a double tap on its sign', () => {
+    h.open = true;
+    const onOpen = vi.fn();
+    render(SetRow, { words, onOpen, pick: { current: null, onPick: vi.fn() } });
+    runEffects();
+    later(250);
+    h.buttons[0]!.press();
+    expect(onOpen).not.toHaveBeenCalled();
+    later(150);
+    h.buttons[0]!.press();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps more room for the words at a large text size, so the end goes under them', () => {
     const minWidth = () => Math.max(...h.views.map((v) => Number((v.style as { minWidth?: number }).minWidth ?? 0)));
     render(SetRow, { words });
@@ -146,6 +197,22 @@ describe('TimeRow', () => {
     expect(row('en-US')).toContain('|2:00|PM|Alpha|Until 3 PM, Main Stage|');
     expect(spoken()).toEqual(['Alpha, 2:00 PM to 3:00 PM, Main Stage', 'Pick Alpha']);
     expect(row('de-DE')).toContain('|14:00|Alpha|Until 15:00, Main Stage|');
+  });
+
+  it('writes a Must name heavier than the others', () => {
+    const face = (current: 'must' | 'maybe') => {
+      render(TimeRow, { words: timeRowWords(alpha), pick: { current } });
+      return h.texts.find((t) => t.words === 'Alpha')!.style.fontFamily;
+    };
+    expect(face('maybe')).toMatch(/600|SemiBold/i);
+    expect(face('must')).toMatch(/700|(?<!Semi)Bold/i);
+  });
+
+  it('gives a meeting point its own sign at the end, and no pick', () => {
+    const flag = createElement('i', null, 'flag');
+    const html = render(TimeRow, { words: timeRowWords(alpha, { locale: 'en-US' }), onOpen: vi.fn(), end: flag, children: 'jordan and sam' });
+    expect(shown(html)).toContain('|Until 3 PM|jordan and sam|flag|');
+    expect(spoken()).toHaveLength(1);
   });
 });
 
@@ -167,6 +234,7 @@ describe('PickMark', () => {
     h.open = true;
     render(PickMark, { name: 'Kilo', current: 'must', onPick: vi.fn() });
     const cleanups = h.effects.map((run) => run());
+    later(400);
     expect(h.back!()).toBe(true);
     expect(h.setOpen).toHaveBeenCalledTimes(1);
     closeOpenPick();
@@ -180,6 +248,42 @@ describe('PickMark', () => {
   it('says that a pick waits for signal', () => {
     render(PickMark, { name: 'Kilo', current: 'must', onPick: vi.fn(), sync: 'queued' });
     expect(spoken()).toEqual(['Kilo, your pick: Must, waiting to sync. Change']);
+  });
+
+  it('does not let the second half of a double tap on the sign pick, or close the three', () => {
+    h.open = true;
+    const onPick = vi.fn();
+    render(PickMark, { name: 'Kilo', current: null, onPick });
+    runEffects();
+    later(399);
+    tap('Maybe: Kilo');
+    closeOpenPick();
+    expect(onPick).not.toHaveBeenCalled();
+    expect(h.setOpen).not.toHaveBeenCalled();
+    later(1);
+    tap('Maybe: Kilo');
+    expect(onPick).toHaveBeenCalledWith('maybe');
+  });
+
+  it('closes the open one when a second one opens', () => {
+    h.open = true;
+    render(PickMark, { name: 'Kilo', current: 'must', onPick: vi.fn() });
+    runEffects();
+    expect(h.setOpen).not.toHaveBeenCalled();
+    render(PickMark, { name: 'Papa', current: null, onPick: vi.fn() });
+    runEffects();
+    expect(h.setOpen.mock.calls).toEqual([[false]]);
+  });
+
+  it('draws the dot of a pick that waits and the sign of one that failed, and neither once it is saved', () => {
+    const marks = (sync: 'queued' | 'failed' | null) => {
+      const html = render(PickMark, { name: 'Kilo', current: 'must', onPick: vi.fn(), sync });
+      const over = h.views.filter((v) => (v.style as { position?: string }).position === 'absolute').length;
+      return [over, html.split('<Svg').length - 1];
+    };
+    expect(marks(null)).toEqual([0, 0]);
+    expect(marks('queued')).toEqual([1, 0]);
+    expect(marks('failed')).toEqual([1, 1]);
   });
 });
 
@@ -198,6 +302,17 @@ describe('NextLead', () => {
   it('is one button over a list', () => {
     render(NextLead, base);
     expect(spoken()).toEqual([base.spoken]);
+  });
+
+  it('leaves only the live "Leave now" to a screen reader beside the button of a list', () => {
+    let hidden = 0;
+    let read = '';
+    for (const [tag, text] of render(NextLead, { ...base, leaveNow: true }).matchAll(/<[^>]+>|([^<]+)/g).map((m) => [m[0], m[1]])) {
+      if (text) read += hidden ? '' : text;
+      else if (tag!.startsWith('</div')) hidden = Math.max(0, hidden - 1);
+      else if (tag!.startsWith('<div') && (hidden || tag!.includes('data-hidden'))) hidden += 1;
+    }
+    expect(read).toBe('Leave now');
   });
 
   it('shows the way on the page, and only with a place for the stage', () => {

@@ -17,7 +17,7 @@ export interface SetRowProps {
   /** The pick at the end. If `end` is there too, the sign stands after the name. */
   pick?: RowPick;
   clash?: RowClash | null;
-  /** Another end: a quiet button, a tick box, "15 min left". */
+  /** Another end: a quiet button, a tick box, words as a string ("15 min left"). Null: nothing stands at the end, and the sign is after the name. */
   end?: ReactNode;
   /** Extra lines under the words. */
   children?: ReactNode;
@@ -27,6 +27,9 @@ export interface SetRowProps {
   first?: boolean;
   className?: string;
 }
+
+/** Only a control, or a group of them, takes a tap. Words beside the button of the row let it through, so they open the set too. */
+const CONTROLS_ONLY = '[&_:is(button,a,input,label,[role=group])]:pointer-events-auto';
 
 /** The one row of a set in a list that is not a time list. `time` and `strong` belong to TimeRow. */
 export default function SetRow({
@@ -44,7 +47,8 @@ export default function SetRow({
   strong = false,
 }: SetRowProps & { time?: RowTime; strong?: boolean }) {
   const { name, line, spoken } = words;
-  const rowEnd = end ?? (pick && <PickMark name={name} {...pick} />);
+  const hasEnd = end !== undefined;
+  const rowEnd = hasEnd ? end : pick && <PickMark name={name} {...pick} />;
   const failed = pick?.onPick && pick.sync === 'failed';
   return (
     <div className={cn('relative flex gap-2', className)}>
@@ -71,7 +75,7 @@ export default function SetRow({
         <div aria-hidden={onOpen ? true : undefined} className="min-w-[min(8rem,100%)] flex-1 [overflow-wrap:anywhere]">
           <div className="flex items-start gap-2 text-base leading-[1.35]">
             <p className={cn('line-clamp-3 min-w-0 text-text-primary', strong ? 'font-bold' : 'font-semibold')}>{name}</p>
-            {end !== undefined && pick?.current && (
+            {hasEnd && pick?.current && (
               <span className="flex h-lh items-center">
                 <PickSign priority={pick.current} />
               </span>
@@ -88,19 +92,20 @@ export default function SetRow({
         {rowEnd && (
           // A sign to read is in the label of the row already.
           <div
-            aria-hidden={onOpen && end === undefined && !pick?.onPick ? true : undefined}
+            aria-hidden={onOpen && !hasEnd && !pick?.onPick ? true : undefined}
             className={cn(
               'flex min-w-0 max-w-full items-center',
-              (end !== undefined || pick?.onPick) && 'pointer-events-auto',
+              CONTROLS_ONLY,
+              typeof end === 'string' && 'text-sm font-semibold leading-[1.35] text-text-primary',
               // The pick sign keeps its place at the edge when it goes under the words. The open pills start with the words.
-              end === undefined && 'ml-auto has-[[role=group]]:ml-0',
+              !hasEnd && 'ml-auto has-[[role=group]]:ml-0',
             )}
           >
             {rowEnd}
           </div>
         )}
         {failed && (
-          <div role="status" className="pointer-events-auto flex basis-full flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-text-danger">
+          <div role="status" className={cn('flex basis-full flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-text-danger', CONTROLS_ONLY)}>
             {SET_SHEET_COPY.status.pickNotSaved}
             {pick.onRetry && (
               <Button variant="quiet" onClick={pick.onRetry}>

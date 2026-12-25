@@ -16,10 +16,22 @@ import IconButton from '../IconButton';
 import PriorityIcon from '../PriorityIcon';
 import Sign from '../Sign';
 
+/**
+ * The pills open where the sign was. A tap this soon after was aimed at the sign (a double tap), so it picks, opens and
+ * closes nothing. Longer than on the web, because a press counts here when the finger leaves.
+ */
+const REVEAL_READ_MS = 400;
+
 let closeOpen: (() => void) | null = null;
+let openedAt = 0;
+
+/** True for the second half of a double tap on a sign. Below the words the pills leave their place to the row, so the row asks too. */
+export const pickJustOpened = (): boolean => Date.now() - openedAt < REVEAL_READ_MS;
 
 /** Closes the open choice, if there is one. The rows call it when a finger lands; a list calls it for the ground between them. */
-export const closeOpenPick = (): void => closeOpen?.();
+export const closeOpenPick = (): void => {
+  if (!pickJustOpened()) closeOpen?.();
+};
 
 /** The sign of a pick, to read. With `word` it says Must, Want or Maybe beside it. The label of the row speaks it. */
 export function PickSign({ priority, word = false }: { priority: Priority; word?: boolean }) {
@@ -60,6 +72,7 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
     const close = () => setOpen(false);
     closeOpen?.();
     closeOpen = close;
+    openedAt = Date.now();
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       moveFocus.current = true;
       close();
@@ -101,8 +114,7 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
               )}
               style={[s.pill, { borderColor: chosen ? priorityColor(t, value) : t.colors.border.edge }]}
               onPress={() => {
-                // A quick double tap on the sign lands here with its second half.
-                if (isRepeat(value)) return;
+                if (pickJustOpened() || isRepeat(value)) return;
                 haptics.select();
                 moveFocus.current = true;
                 setOpen(false);

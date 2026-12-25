@@ -20,9 +20,12 @@ export function PickSign({ priority, word = false }: { priority: Priority; word?
   );
 }
 
+/** The pills open where the sign was. A press this soon after was aimed at the sign (a double click), so it picks nothing. */
+const REVEAL_READ_MS = 300;
+
 /**
  * The pick at the end of a row, as a sign alone. A tap opens Must, Want and Maybe in the same place, the next tap picks
- * and closes. Escape and a tap elsewhere close it. Without `onPick` it is only the sign, to read.
+ * and closes. Escape, a tap elsewhere and the focus elsewhere close it. Without `onPick` it is only the sign, to read.
  */
 export default function PickMark({ name, current, onPick, sync, word = true }: RowPick & { name: string }) {
   const [open, setOpen] = useState(false);
@@ -45,15 +48,33 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
       focusMark.current = true;
       setOpen(false);
     };
-    // A tap elsewhere leaves the focus where the tap put it.
-    const onDown = (e: PointerEvent) => {
+    // A tap or the focus elsewhere closes the pills and leaves the focus there.
+    const onAway = (e: Event) => {
       if (!pills?.contains(e.target as Node)) setOpen(false);
     };
+    const shownAt = performance.now();
+    let early = false;
+    const onDown = (e: PointerEvent) => {
+      early = e.timeStamp - shownAt < REVEAL_READ_MS;
+      if (!early) onAway(e);
+    };
+    // The rest of an early press, on a pill or on the row behind it, moves no focus and does nothing. A key press has detail 0.
+    const onPress = (e: MouseEvent) => {
+      if (!early || e.detail === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
     window.addEventListener('keydown', onKey, true);
+    document.addEventListener('focusin', onAway);
     document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('mousedown', onPress, true);
+    document.addEventListener('click', onPress, true);
     return () => {
       window.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('focusin', onAway);
       document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('mousedown', onPress, true);
+      document.removeEventListener('click', onPress, true);
     };
   }, [open]);
 

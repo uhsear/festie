@@ -47,6 +47,22 @@ describe('TimeRow', () => {
     rerender(<TimeRow words={words('en-US')} pick={{ current: 'maybe' }} />);
     expect(screen.getByText('Alpha')).toHaveClass('font-semibold');
   });
+
+  it('shows a pick that is only to read as the sign without its word', () => {
+    render(<TimeRow words={words('en-US')} pick={{ current: 'must' }} />);
+    expect(screen.getByText('Must')).toHaveClass('sr-only');
+  });
+
+  it('gives a meeting point its own sign at the end, and no pick', () => {
+    render(
+      <TimeRow words={words('en-US')} onOpen={vi.fn()} end={<svg data-testid="flag" />}>
+        jordan and sam
+      </TimeRow>,
+    );
+    expect(screen.getByTestId('flag')).toBeInTheDocument();
+    expect(screen.getByText('jordan and sam')).toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
 });
 
 describe('ProgressLine', () => {

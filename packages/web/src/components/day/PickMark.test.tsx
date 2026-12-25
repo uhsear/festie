@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Priority } from '@festie/shared/types';
 import PickMark from './PickMark';
@@ -66,6 +66,77 @@ describe('PickMark', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Other' }));
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Other' })).toHaveFocus();
+  });
+
+  it('closes when the keyboard moves the focus away, and leaves it there', async () => {
+    render(
+      <>
+        <PickMark name="Kilo" current="maybe" onPick={vi.fn()} />
+        <PickMark name="Papa" current={null} onPick={vi.fn()} />
+      </>,
+    );
+    screen.getByRole('button', { name: /^Kilo/ }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('group', { name: 'Pick for Kilo' })).toBeInTheDocument();
+    await userEvent.tab();
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pick Papa' })).toHaveFocus();
+  });
+
+  describe('the second half of a double click', () => {
+    // jsdom stamps events with the wall clock and a browser with performance.now(), so the test stamps them itself.
+    const stamp = (event: Event, ms: number) => Object.defineProperty(event, 'timeStamp', { value: ms });
+    /** One press of a mouse or a finger. Returns whether its mousedown may move the focus. */
+    const press = (el: Element, ms: number) => {
+      fireEvent(el, stamp(createEvent.pointerDown(el), ms));
+      const mayFocus = fireEvent.mouseDown(el, { detail: 1 });
+      // A long press ends late, but it was aimed when it began.
+      fireEvent(el, stamp(createEvent.click(el, { detail: 1 }), ms + 500));
+      return mayFocus;
+    };
+    const setup = () => {
+      const onPick = vi.fn();
+      const onRow = vi.fn();
+      render(
+        <>
+          <button type="button" onClick={onRow}>
+            Row
+          </button>
+          <PickMark name="Kilo" current="want-to-see" onPick={onPick} />
+        </>,
+      );
+      const before = performance.now();
+      fireEvent.click(screen.getByRole('button', { name: /^Kilo/ }), { detail: 1 });
+      return { onPick, onRow, before, after: performance.now() };
+    };
+    const maybe = () => screen.getByRole('button', { name: 'Maybe: Kilo' });
+
+    it('does not reach the pill that now stands there', () => {
+      const { onPick, before, after } = setup();
+      expect(press(maybe(), before + 250)).toBe(false);
+      expect(onPick).not.toHaveBeenCalled();
+      expect(screen.getByRole('group')).toBeInTheDocument();
+      press(maybe(), after + 300);
+      expect(onPick).toHaveBeenCalledExactlyOnceWith('maybe');
+    });
+
+    it('does not open the row that now lies there, and keeps the pills open', () => {
+      const { onRow, before, after } = setup();
+      const row = screen.getByRole('button', { name: 'Row' });
+      press(row, before + 250);
+      expect(onRow).not.toHaveBeenCalled();
+      expect(screen.getByRole('group')).toBeInTheDocument();
+      press(row, after + 300);
+      expect(onRow).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    });
+
+    it('does not hold up a key press', () => {
+      const { onPick, before } = setup();
+      press(maybe(), before + 100);
+      fireEvent.click(maybe(), { detail: 0 });
+      expect(onPick).toHaveBeenCalledExactlyOnceWith('maybe');
+    });
   });
 
   it('stays open when the tap is on the ground between the three', async () => {
