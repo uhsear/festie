@@ -61,7 +61,7 @@
   }
 }
 
-/* Auth breathing circle. Fixed on the viewport centre, not the box: the box grows when the form and its footer
+/* Soft circle behind the sign-in forms. It stands still. Fixed on the viewport centre, not the box: the box grows when the form and its footer
    render, and a circle centred on it moved with them (CLS 0.18). */
 .auth-screen::before {
   content: '';
@@ -79,7 +79,6 @@
     transparent 70%
   );
   pointer-events: none;
-  animation: breathe 6s ease-in-out infinite;
 }
 
 /* Scrollbar — single global definition (8px, matching base.css). This block
@@ -704,22 +703,16 @@ button[aria-label='Back to app'] {
   border-color: var(--zone-color, var(--color-text-primary));
 }
 
-/* Small pulsing "live" dot used in the sharing-indicator banner. */
+/* Small "live" dot used in the sharing-indicator banner. It stands still: only marks on the map move. */
 .festie-live-dot {
   display: inline-block;
   inline-size: 10px;
   block-size: 10px;
   border-radius: 50%;
   background: var(--color-accent-aqua);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent-aqua) 60%, transparent);
-  animation: festie-live-pulse 1.8s ease-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .festie-live-dot {
-    animation: none;
-  }
 }
 
+/* The ring of a live peer and of an SOS, on the map only. */
 @keyframes festie-live-pulse {
   0% {
     opacity: 0.9;
