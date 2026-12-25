@@ -85,7 +85,7 @@ vi.mock('../hooks/useTokens', () => ({
   makeStyles: () => () => new Proxy({}, { get: () => ({}) }),
   typeStyle: () => ({}),
   useLargeText: () => h.screen.large,
-  useTokens: () => ({ colors: { accent: {}, bg: { secondary: '#1a1a1a' }, stage: { fallback: '#888888' }, text: {} }, iconSize: {}, spacing: { 4: 16 } }),
+  useTokens: () => ({ colors: { accent: {}, bg: { card: '#1a1a1a' }, stage: { fallback: '#888888' }, text: {} }, iconSize: {}, spacing: { 4: 16 } }),
 }));
 // The parts that a finger presses. A row shows its words, and the distance as its end.
 vi.mock('../components/PressableScale', () => ({ default: h.part('AppPressable') }));

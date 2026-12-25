@@ -21,7 +21,7 @@ vi.mock('../hooks/useTokens', () => ({
   makeStyles: () => () => new Proxy({}, { get: () => ({}) }),
   typeStyle: () => ({}),
   useLargeText: () => false,
-  useTokens: () => ({ colors: { accent: {}, bg: { secondary: '#1a1a1a' }, stage: { fallback: '#888888' }, text: {} }, iconSize: {}, spacing: {} }),
+  useTokens: () => ({ colors: { accent: {}, bg: { card: '#1a1a1a' }, stage: { fallback: '#888888' }, text: {} }, iconSize: {}, spacing: {} }),
 }));
 vi.mock('../components/PressableScale', () => ({ default: ({ children, accessibilityLabel }: Box) => <button aria-label={accessibilityLabel}>{children}</button> }));
 vi.mock('../components/Row', () => ({

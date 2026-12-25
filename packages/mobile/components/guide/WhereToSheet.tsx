@@ -199,8 +199,8 @@ function WhereToList({ onPick, places, currentKey, lastKey, self, units, setLine
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripContent} {...strip.scrollProps}>
                 {groups.crew.map((place) => tile(place))}
               </ScrollView>
-              <EndFade side="left" visible={strip.less} color={t.colors.bg.secondary} />
-              <EndFade visible={strip.more} color={t.colors.bg.secondary} />
+              <EndFade side="left" visible={strip.less} color={t.colors.bg.card} />
+              <EndFade visible={strip.more} color={t.colors.bg.card} />
             </View>
           </Section>
         ) : null}
@@ -251,7 +251,7 @@ function PlaceSign({ place, stageColors }: { place: GuidePlace; stageColors: Whe
     case 'stage':
     case 'zone':
       // The colours are made for a dark ground. This darkens them on a light one until they can be seen.
-      return <StageRail color={ensureStageTextContrast(safeStageColor(stageColors?.[place.key], t.colors.stage.fallback), t.colors.bg.secondary)} />;
+      return <StageRail color={ensureStageTextContrast(safeStageColor(stageColors?.[place.key], t.colors.stage.fallback), t.colors.bg.card)} />;
     default:
       return <GuideDisc mark={place} size={FACE} />;
   }
