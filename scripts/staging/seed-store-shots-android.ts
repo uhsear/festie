@@ -121,7 +121,7 @@ export function fitDemoDay(today: [string, string, number, number][]): void {
 /**
  * The numbers the store captions quote (scripts/store-media/check-media.mjs gives the shape), from
  * the same rule the app uses, with the walk measured between the seed's stage pins. `walkEstimated`
- * is true when a stage has no pin: the app then assumes a 5 minute walk, and the plan accepts the
+ * is true when a stage has no pin: the app then counts no walk, and the plan accepts the
  * leave-at caption only for a measured walk.
  */
 export function captionFacts(today: [string, string, number, number][], date: string, timeZone: string) {
@@ -133,7 +133,7 @@ export function captionFacts(today: [string, string, number, number][], date: st
     return { id: slug(artist), stageId: row[0], startTime: hhmm(row[2]), endTime: hhmm(row[3]), dayIndex: 0, from: row[2], to: row[3] };
   });
   const clashMinutes = Math.min(a!.to, b!.to) - Math.max(a!.from, b!.from);
-  const plan = buildLeaveAtPlan({ a: a as never, b: b as never, days: [{ date }] as never, timeZone, stages: STAGES as never, priorityA: 'must', priorityB: 'must' });
+  const plan = buildLeaveAtPlan({ a: a as never, b: b as never, days: [{ date }] as never, timeZone, stages: STAGES as never, priorityA: 'must', priorityB: 'must', nowMs: 0 });
   if (plan?.kind !== 'plan') throw new Error(`"${HERO}" and "${CLASH}" give no leave-at plan. Check their times in the demo seed.`);
   return { clashMinutes, leaveAt: plan.leaveAtLabel, walkEstimated: plan.walkEstimated };
 }

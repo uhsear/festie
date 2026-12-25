@@ -1,10 +1,11 @@
-import type { Priority } from '../types/domain';
+import type { FestivalSet, Priority } from '../types/domain';
 import type { ConflictGroup } from './pickConflicts';
+import { escapeRe } from './alsoPlays';
 import { artistDisplayName } from './format';
 import { fmtDurationMinutes } from './scheduleFormat';
 import { fmtZonedClock } from './dayOf';
 import { formatSpan } from './formatSpan';
-import { minutesLeftAfterWalk } from './leaveAtPlan';
+import { minutesLeftAfterWalk, splitLeaveMs } from './leaveAtPlan';
 import { leaveNowCopy } from '../constants/copy';
 
 // ── Clash fixes: Keep one, or Split between two ─────────────────────────────
@@ -14,8 +15,6 @@ import { leaveNowCopy } from '../constants/copy';
 // leave, so it syncs, exports and lists like any other note.
 
 export const SPLIT_PLAN_PREFIX = 'Split plan: ';
-/** A split that leaves less than this much of a set is not worth offering. */
-const SPLIT_MIN_MINUTES = 10;
 /** Matches the lib/config.ts MAX_NOTE_LENGTH default. */
 export const NOTE_MAX_LENGTH = 1000;
 
@@ -63,8 +62,8 @@ function splitPair(group: ConflictGroup) {
 /**
  * The split plan for a 2-pick group: see the start of the earlier set and
  * walk to the later one (keep the later), or see all of the earlier set and
- * catch the end of the later one (keep the earlier). Null when no split leaves
- * at least SPLIT_MIN_MINUTES of the set you split.
+ * catch the end of the later one (keep the earlier). `splitLeaveMs` says when to
+ * leave; null when it names no time.
  * From the leaving time on (`ctx.nowMs`) the plan is to leave now, or null once too little of the later set remains.
  */
 export function buildSplitPlan(group: ConflictGroup, ctx: SplitContext): SplitPlan | null {
@@ -74,7 +73,8 @@ export function buildSplitPlan(group: ConflictGroup, ctx: SplitContext): SplitPl
   const walk = group.pairs[0]?.walkMinutes ?? null;
   const walkMs = (walk ?? 0) * 60000;
   const keepLater = group.recommendedKeepId === b.set.id;
-  const plannedMs = keepLater ? b.startMs - walkMs : a.endMs;
+  const plannedMs = splitLeaveMs(a, b, keepLater, walk ?? 0);
+  if (plannedMs === null) return null;
   const late = ctx.nowMs >= plannedMs;
   const leaveAtMs = late ? ctx.nowMs : plannedMs;
   const nameA = artistDisplayName(a.set, ctx.b2bSeparator);
@@ -84,7 +84,6 @@ export function buildSplitPlan(group: ConflictGroup, ctx: SplitContext): SplitPl
 
   let sentence: string;
   if (keepLater) {
-    if (Math.round((plannedMs - a.startMs) / 60000) < SPLIT_MIN_MINUTES) return null;
     const seeFirst = Math.round((leaveAtMs - a.startMs) / 60000);
     const at = fmtZonedClock(leaveAtMs, ctx.timeZone);
     sentence = walks
@@ -92,7 +91,6 @@ export function buildSplitPlan(group: ConflictGroup, ctx: SplitContext): SplitPl
       : `See the first ${fmtDurationMinutes(seeFirst)} of ${nameA}, then leave at ${at} for ${nameB} at ${stageB}.`;
   } else {
     const catchLast = Math.round((b.endMs - (leaveAtMs + walkMs)) / 60000);
-    if (catchLast < SPLIT_MIN_MINUTES) return null;
     sentence = walks
       ? `See all of ${nameA}, then walk ${walk} min to ${stageB} for the last ${fmtDurationMinutes(catchLast)} of ${nameB}.`
       : `See all of ${nameA}, then go to ${stageB} for the last ${fmtDurationMinutes(catchLast)} of ${nameB}.`;
@@ -119,8 +117,26 @@ export function findSplitPlanLine(
 }
 
 /**
- * The saved plan (without its prefix) as it reads at `ctx.nowMs`: the saved line while its leaving time is still to
- * come and the sets have not moved, then the plan of this minute. Null when no plan is left.
+ * True when `line` is a sentence of `buildSplitPlan` for these two sets, with any time, minutes or stage. A line that
+ * the person changed is not.
+ */
+function isAppSentence(line: string, nameA: string, nameB: string, stageB: string): boolean {
+  const [a, b] = [escapeRe(nameA), escapeRe(nameB)];
+  const span = String.raw`\d+ (?:h|min)(?: \d+ min)?`;
+  // `fmtZonedClock` follows the phone's language: "9:24 PM", "21:24", "9:24 p. m.", "오후 9:24".
+  const clock = String.raw`(?:\P{ASCII}+ ?)?\p{Nd}{1,2}[:.]\p{Nd}{2}(?: ?(?:[AaPp]\.? ?[Mm]\.?|\P{ASCII}+\.?))?`;
+  // An old stage may have any name. A full stop and a space start the person's own words, unless the stage has them.
+  const stage = String.raw`(?:${escapeRe(stageB)}|(?:(?!\. ).)+)`;
+  return new RegExp(
+    `^(?:See the first ${span} of ${a}, (?:leave at ${clock} and walk \\d+ min to ${stage} for ${b}|then leave at ${clock} for ${b} at ${stage})` +
+      `|See all of ${a}, then (?:walk \\d+ min|go) to ${stage} for the last ${span} of ${b})\\.$`,
+    'u',
+  ).test(line);
+}
+
+/**
+ * The saved plan (without its prefix) as it reads at `ctx.nowMs`. A line that the app wrote gives the plan of this
+ * minute, so an old time, stage or length never shows; null when no plan is left. Words of the person stay as they are.
  */
 export function savedSplitPlan(
   group: ConflictGroup,
@@ -129,9 +145,10 @@ export function savedSplitPlan(
 ): string | null {
   const saved = findSplitPlanLine(group, notes, ctx.b2bSeparator)?.slice(SPLIT_PLAN_PREFIX.length) ?? null;
   if (saved === null) return null;
-  const leaveAtMs = group.picks[1]!.startMs - (group.pairs[0]?.walkMinutes ?? 0) * 60000;
-  const inTime = !saved.includes('leave at ') || saved.includes(`leave at ${fmtZonedClock(leaveAtMs, ctx.timeZone)} `);
-  return ctx.nowMs < leaveAtMs && inTime ? saved : (buildSplitPlan(group, ctx)?.sentence ?? null);
+  const [a, b] = group.picks.map((p) => p.set) as [FestivalSet, FestivalSet];
+  const names = [artistDisplayName(a, ctx.b2bSeparator), artistDisplayName(b, ctx.b2bSeparator)] as const;
+  if (!isAppSentence(saved, ...names, ctx.stageName(b.stageId))) return saved;
+  return buildSplitPlan(group, ctx)?.sentence ?? null;
 }
 
 /** Keep one set: remove every other pick in the group. */

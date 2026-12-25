@@ -1,14 +1,12 @@
 import type { FestivalDay, FestivalSet, Priority, Stage } from '../types/domain';
 import { getSetTimeBounds } from './setStatus';
 import { stageWalkMinutes, formatEta } from './geo';
-import { formatTime } from './format';
-import { PRIORITY_RANK } from './crewNudges';
+import { fmtZonedClock } from './dayOf';
 import { formatSpan } from './formatSpan';
+import { pickToKeep } from './pickConflicts';
 import { leaveAtCopy, leaveAtHardCopy, leaveNowCopy } from '../constants/copy';
 
-/** Walk time assumed when either stage has no pin. Shown as "about". */
-export const DEFAULT_WALK_MIN = 5;
-/** Minimum minutes each set must keep inside the overlap, after the walk. */
+/** Minimum minutes of the set you split; a split that leaves less is not worth offering. */
 const MIN_SET_MIN = 10;
 
 interface LeaveAtPlan {
@@ -18,8 +16,9 @@ interface LeaveAtPlan {
   /** Walk here and catch the rest of it. */
   thenSet: FestivalSet;
   leaveAtMs: number;
+  /** 0 when the walk is not known, as on the Picks cards. */
   walkMin: number;
-  /** True when the walk is the default, not measured from stage pins. */
+  /** True when the walk is not known: a stage has no pin. */
   walkEstimated: boolean;
   /** Minutes of `thenSet` left from arrival to its end. */
   catchMin: number;
@@ -66,28 +65,36 @@ export function undecidedClashes(
   return ended(set) ? [] : clashes.filter((c) => !ended(c));
 }
 
+interface Span {
+  startMs: number;
+  endMs: number;
+}
+
+/**
+ * The one rule for when to leave the first of two clashing picks, for Picks and for the set page. The pick you keep
+ * (`pickToKeep`) is seen in full. Keep the second: leave in time to walk there for its start. Keep the first: leave
+ * when it ends. Null when both start or end together or one contains the other, or when fewer than MIN_SET_MIN
+ * minutes are left of the set you split.
+ */
+export function splitLeaveMs(first: Span, second: Span, keepSecond: boolean, walkMin: number): number | null {
+  if (!(first.startMs < second.startMs && first.endMs < second.endMs)) return null;
+  const walkMs = walkMin * 60000;
+  const leaveAtMs = keepSecond ? second.startMs - walkMs : first.endMs;
+  const splitMs = keepSecond ? leaveAtMs - first.startMs : second.endMs - leaveAtMs - walkMs;
+  return splitMs >= MIN_SET_MIN * 60000 ? leaveAtMs : null;
+}
+
 /** Whole minutes of a set that remain when you leave at `nowMs` and walk there, or null below MIN_SET_MIN. */
 export function minutesLeftAfterWalk(endMs: number, nowMs: number, walkMin: number): number | null {
   const left = Math.floor((endMs - nowMs) / 60000 - walkMin);
   return left >= MIN_SET_MIN ? left : null;
 }
 
-/** Festival-zone "h:mm AM" for an instant; the zone is the festival's, not the device's. */
-function clockLabel(ms: number, timeZone?: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(timeZone ? { timeZone } : {}),
-  }).formatToParts(new Date(ms));
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '00';
-  return formatTime(`${get('hour')}:${get('minute')}`);
-}
-
 /**
  * Split plan for two clashing picks, or null when they do not overlap, or the
  * times or day do not resolve (different dayIndex is no clash, as detectConflicts).
  *
- * Rule: after the walk, the overlap leaves `avail` minutes. The earlier-starting set keeps
- * half of it; a strictly stronger priority on one side takes two thirds. Each side keeps
- * at least MIN_SET_MIN, else it is a hard choice. A set nested inside the other is hard too.
+ * `splitLeaveMs` says when to leave; when it names no time, this is a hard choice.
  *
  * From the leaving time on (`nowMs`) the plan is to leave now, or null once too little of the second
  * set remains. A hard choice is null once one of the two has ended.
@@ -100,42 +107,34 @@ export function buildLeaveAtPlan(input: LeaveAtInput): LeaveAtPlan | LeaveNowPla
   if (!ba || !bb) return null;
 
   const aFirst = ba.startMs !== bb.startMs ? ba.startMs < bb.startMs : input.a.id < input.b.id;
-  const [first, second] = aFirst ? [ba, bb] : [bb, ba];
-  const [firstSet, secondSet] = aFirst ? [input.a, input.b] : [input.b, input.a];
-  const [firstPri, secondPri] = aFirst ? [input.priorityA, input.priorityB] : [input.priorityB, input.priorityA];
+  const pickA = { set: input.a, priority: input.priorityA, ...ba, durationMin: (ba.endMs - ba.startMs) / 60000 };
+  const pickB = { set: input.b, priority: input.priorityB, ...bb, durationMin: (bb.endMs - bb.startMs) / 60000 };
+  const [first, second] = aFirst ? [pickA, pickB] : [pickB, pickA];
 
   const overlapMs = Math.min(first.endMs, second.endMs) - second.startMs;
   if (overlapMs <= 0) return null;
   const overlapMin = Math.round(overlapMs / 60000);
 
-  const measured = stageWalkMinutes(stages, firstSet.stageId, secondSet.stageId);
-  const walkMin = measured ?? DEFAULT_WALK_MIN;
-  const avail = overlapMin - walkMin;
-  // Nested: the later set ends first, so there is no "rest of it" to catch.
-  if (second.endMs < first.endMs || avail < 2 * MIN_SET_MIN) {
+  const measured = stageWalkMinutes(stages, first.set.stageId, second.set.stageId);
+  const walkMin = measured ?? 0;
+  const leaveAtMs = splitLeaveMs(first, second, pickToKeep(first, second) === second, walkMin);
+  if (leaveAtMs === null) {
     return nowMs < Math.min(first.endMs, second.endMs) ? { kind: 'hard', overlapMin } : null;
   }
 
-  let firstShare = Math.floor(avail / 2);
-  const rank = (p?: Priority | null) => (p ? PRIORITY_RANK[p] : Infinity);
-  if (rank(firstPri) < rank(secondPri)) firstShare = Math.ceil((avail * 2) / 3);
-  else if (rank(secondPri) < rank(firstPri)) firstShare = Math.floor(avail / 3);
-  firstShare = Math.min(Math.max(firstShare, MIN_SET_MIN), avail - MIN_SET_MIN);
-
-  const leaveAtMs = second.startMs + firstShare * 60000;
   if (nowMs >= leaveAtMs) {
     const catchMin = minutesLeftAfterWalk(second.endMs, nowMs, walkMin);
-    return catchMin === null ? null : { kind: 'now', thenSet: secondSet, catchMin };
+    return catchMin === null ? null : { kind: 'now', thenSet: second.set, catchMin };
   }
   return {
     kind: 'plan',
-    stayAt: firstSet,
-    thenSet: secondSet,
+    stayAt: first.set,
+    thenSet: second.set,
     leaveAtMs,
     walkMin,
     walkEstimated: measured == null,
     catchMin: Math.round((second.endMs - (leaveAtMs + walkMin * 60000)) / 60000),
-    leaveAtLabel: clockLabel(leaveAtMs, timeZone),
+    leaveAtLabel: fmtZonedClock(leaveAtMs, timeZone),
   };
 }
 

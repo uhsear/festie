@@ -256,6 +256,64 @@ describe('a split plan never lies in the past', () => {
       expect(savedSplitPlan(keepFirst(), saved, ctxAt(at(22, 30)))).toBe('Leave now and you catch the last 24 min of B.');
     });
 
+    it('names the stage and the minutes of now, not the saved ones', () => {
+      const oldStage = { a: `${SPLIT_PLAN_PREFIX}${SPLIT_SENTENCE.replace('Main Stage', 'St. Mary Stage')}` };
+      const renamed = { ...CTX, stageName: () => 'St. Mary Stage' };
+      const oldStageWord = { a: `${SPLIT_PLAN_PREFIX}${SPLIT_SENTENCE.replace('Main Stage', 'Forest')}` };
+      expect(savedSplitPlan(splitGroup(), oldStageWord, CTX)).toBe(SPLIT_SENTENCE);
+      expect(savedSplitPlan(splitGroup(), oldStage, renamed)).toBe(oldStage.a.slice(SPLIT_PLAN_PREFIX.length));
+      expect(savedSplitPlan(splitGroup(), oldStage, { ...renamed, nowMs: at(21, 30) })).toBe('Leave now and you catch the last 1 h 24 min of B.');
+
+      const oldEnd = { a: `${SPLIT_PLAN_PREFIX}See all of A, then walk 6 min to Main Stage for the last 1 h 9 min of B.` };
+      expect(savedSplitPlan(keepFirst(), oldEnd, CTX)).toBe('See all of A, then walk 6 min to Main Stage for the last 24 min of B.');
+      // No walk time: other sentences, the same rule.
+      const noWalk = (a: Priority, b: Priority) =>
+        group([makeSet('a', '21:00', '22:30'), makeSet('b', '21:30', '23:00', 'main')], { a, b }, false);
+      expect(savedSplitPlan(noWalk('maybe', 'must'), { a: `${SPLIT_PLAN_PREFIX}See the first 24 min of A, then leave at 9:24 PM for B at Forest.` }, CTX)).toBe(
+        'See the first 30 min of A, then leave at 9:30 PM for B at Main Stage.',
+      );
+      expect(savedSplitPlan(noWalk('must', 'maybe'), { a: `${SPLIT_PLAN_PREFIX}See all of A, then go to Forest for the last 5 min of B.` }, CTX)).toBe(
+        'See all of A, then go to Main Stage for the last 30 min of B.',
+      );
+    });
+
+    it('follows a changed priority, so it names the time of the set page', () => {
+      expect(savedSplitPlan(keepFirst(), notes, CTX)).toBe('See all of A, then walk 6 min to Main Stage for the last 24 min of B.');
+    });
+
+    it('is the plan of now for a line that a phone with another clock saved', () => {
+      for (const clock of ['21:24', '21.24', '9:24 pm', '9:24 p. m.', '9:24 p.m.', '오후 9:24', '下午9:24', '٩:٢٤ م']) {
+        const line = { a: SPLIT_PLAN_PREFIX + SPLIT_SENTENCE.replace('9:24 PM', clock) };
+        expect([clock, savedSplitPlan(splitGroup(), line, CTX)]).toEqual([clock, SPLIT_SENTENCE]);
+      }
+    });
+
+    it('never changes words that the person wrote, before or after the leaving time', () => {
+      const own = [
+        'Go to B.',
+        'leave at 9:00 PM for B',
+        `${SPLIT_SENTENCE} Meet Sam at the bar.`,
+        SPLIT_SENTENCE.replace('9:24 PM', '9:00 PM or so'),
+        SPLIT_SENTENCE.replace('of A', 'of A (front left)'),
+        'See all of A, then go to Main Stage. Sam is there for the last 5 min of B.',
+      ];
+      for (const words of own) {
+        const mine = { a: `Bring earplugs\n${SPLIT_PLAN_PREFIX}${words}` };
+        for (const nowMs of [0, at(21, 30), at(22, 50)]) {
+          expect(savedSplitPlan(splitGroup(), mine, ctxAt(nowMs))).toBe(words);
+        }
+      }
+    });
+
+    it('reads names with signs of a pattern in them', () => {
+      const g = splitGroup();
+      g.picks[0]!.set = { ...g.picks[0]!.set, artist: 'A$AP (Live) [2.0]' };
+      g.picks[1]!.set = { ...g.picks[1]!.set, artist: 'Who? + *' };
+      const sentence = buildSplitPlan(g, CTX)!.sentence;
+      const line = { a: SPLIT_PLAN_PREFIX + sentence.replace('Main Stage', 'Forest') };
+      expect(savedSplitPlan(g, line, CTX)).toBe(sentence);
+    });
+
     it('is null without a saved line', () => {
       expect(savedSplitPlan(splitGroup(), { a: 'Bring earplugs' }, ctxAt(at(21, 30)))).toBeNull();
       expect(savedSplitPlan(splitGroup(), undefined, ctxAt(at(21, 30)))).toBeNull();
