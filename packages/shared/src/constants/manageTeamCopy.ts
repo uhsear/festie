@@ -33,7 +33,7 @@ export const MANAGE_TEAM_COPY = {
     role === 'owner' ? 'You are an owner.' : role === 'admin' ? 'You are a Festie admin.' : `You are ${role === 'editor' ? 'an editor' : 'a viewer'}.`,
   ownersOnly: (orgName: string, owners: string[]) =>
     `Only an owner of ${orgName} can change the team${owners.length > 0 ? `: ${owners.join(', ')}` : ''}.`,
-  suspended: "Your organization's access is paused. Your live festivals stay visible to attendees.",
+  suspended: "Your organization's access is paused. Your published festivals stay visible to attendees.",
   contactFestie: 'Contact Festie',
   members: (count: number) => `Members (${count})`,
   teammate: 'A teammate',
