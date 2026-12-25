@@ -30,6 +30,8 @@ export function useGridExport(gridRef: RefObject<HTMLDivElement | null>, selecte
         filename: `festie-${daySlug}-grid.png`,
         title: `${dayLabel} Grid`,
         pixelRatio: dpr,
+        // The gaps between sets are transparent, so they take the ground of the theme on screen, not the dark default.
+        backgroundColor: getComputedStyle(document.body).backgroundColor,
       });
     } catch (e: unknown) {
       console.error('Export failed', e);
