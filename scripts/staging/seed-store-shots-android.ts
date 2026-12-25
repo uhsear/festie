@@ -121,7 +121,7 @@ export function fitDemoDay(today: [string, string, number, number][]): void {
 /**
  * The numbers the store captions quote (scripts/store-media/check-media.mjs gives the shape), from
  * the same rule the app uses, with the walk measured between the seed's stage pins. `walkEstimated`
- * is true when a stage has no pin: the app then assumes a 5 minute walk, and the plan accepts the
+ * is true when a stage has no pin: the app then counts no walk, and the plan accepts the
  * leave-at caption only for a measured walk.
  */
 export function captionFacts(today: [string, string, number, number][], date: string, timeZone: string) {

@@ -10,7 +10,8 @@ function fnv1a(s: string): number {
   }
   return h;
 }
-function hslToHex(h: number, s: number, l: number): string {
+/** Hue in degrees, saturation and lightness in percent. */
+export function hslToHex(h: number, s: number, l: number): string {
   s /= 100; l /= 100;
   const c = (1 - Math.abs(2 * l - 1)) * s;
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
