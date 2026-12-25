@@ -88,6 +88,8 @@ describe('useBackCloses', () => {
     render(<DetailPanel set={makeFestivalSet({ artist: 'Daft Punk' })} onClose={onClose} />);
     fireEvent.click(await screen.findByRole('button', { name: MODERATION_COPY.reportSetAction }));
     const report = await screen.findByRole('dialog', { name: MODERATION_COPY.reportSetTitle });
+    // The form loads late, outside act: let Radix register it as the top layer.
+    await act(async () => {});
 
     back();
     expect(report).not.toBeInTheDocument();
