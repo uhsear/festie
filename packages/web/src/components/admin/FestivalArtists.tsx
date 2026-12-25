@@ -8,6 +8,7 @@ import {
   emptyArtistDraft,
   listDuplicateArtists,
   listFestivalArtists,
+  rebaseArtistDraft,
   refreshSpotifyDetails,
   refreshStaleSpotifyDetails,
   searchArtists,
@@ -127,7 +128,9 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
     } catch (err) {
       const current = changedArtistFrom(err);
       if (current) {
-        replaceArtist(artist.id, { ...artist, ...current });
+        // The new version comes in under what was typed, so the edit is not lost.
+        setArtists((list) => list.map((a) => (a.id === artist.id ? { ...artist, ...current } : a)));
+        setDrafts((d) => ({ ...d, [artist.id]: rebaseArtistDraft(d[artist.id] ?? draftOf(artist), artist, current) }));
         setRowStatus(artist.id, {
           kind: 'conflict',
           message: `Someone changed ${current.name} while you were editing. Here is the new version. Apply your change again.`,
