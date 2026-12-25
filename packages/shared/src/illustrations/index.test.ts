@@ -40,8 +40,8 @@ describe('pictures', () => {
     expect(Object.keys(PICTURES.picks)).toEqual(['flag']);
   });
 
-  it('draws the offline picture for a failed load, and is amber for that picture only', () => {
-    expect(pictureFor('loadError')).toBe('offline');
+  it('has no picture for a failed load, and is amber for the offline picture only', () => {
+    expect(pictureFor('loadError')).toBeNull();
     for (const name of NAMES) {
       expect(pictureFor(name)).toBe(name);
       expect(pictureAccent(name)).toBe(name === 'offline' ? 'amber' : 'aqua');
