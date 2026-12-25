@@ -21,7 +21,7 @@ vi.mock('@festie/shared/utils', async (orig) => {
       { id: 'iphone-15', label: 'iPhone 15', width: 1179, height: 2556 },
       { id: 'pixel-9', label: 'Pixel 9', width: 1080, height: 2424 },
     ],
-    buildLockscreenModel: (...a: unknown[]) => mockBuild(...a),
+    buildLockscreenPictures: (...a: unknown[]) => mockBuild(...a),
     defaultScheduleImageDay: () => null,
     formatTime: (t: string) => t,
   };
@@ -42,25 +42,35 @@ vi.mock('../../lib/toastContext', () => ({
 
 import LockscreenPanel from './LockscreenPanel';
 
-const fakePage = (n: number, count: number) => ({
-  header: { day: 'FRIDAY', daySizeU: 7.4, pageChip: count > 1 ? `${n}/${count}` : null, metaTop: 'Fest · Jun 10', metaBottom: 'x', metaSizeU: 2.9, y: 38, height: 11 },
-  footer: { text: 'festie.us', showMark: true, y: 80, x: 26, width: 48, sizeU: 2.4 },
-  body: { kind: 'list', tier: 'M', artistSizeU: 5.6, timeSizeU: 5.4, periodSizeU: 2.27, chipSizeU: 2.6, rows: [], clashSpans: [], divider: null },
+const fakePage = (n: number, width: number, height: number) => ({
+  poster: {
+    width,
+    height,
+    ground: '#0a0a0a',
+    sheet: null,
+    paths: [],
+    windows: [],
+    bars: [],
+    icons: [],
+    texts: [{ t: `Friday ${n}`, x: 8.5, base: 90, s: 8, face: 'title', fill: '#ffffff' }],
+    logo: { x: 32.5, y: 195, width: 35, height: 9.2, ink: 'stage' },
+    over: false,
+    gridTop: 98,
+    setIds: [],
+  },
+  grid: null,
+  day: 'Friday',
   dayIndex: 0,
   setIds: [],
 });
 const fakeModel = (count: number, width = 1290, height = 2796) => ({
   width,
   height,
-  heightU: (height / width) * 100,
   theme: 'dark',
   palette: { text: '#fff', text2: '#ccc', muted: '#999', surface: '#111', border: '#222', must: '#f00', want: '#0ff', maybe: '#fa0', clash: '#fa0' },
-  background: { color: '#0a0a0a', sheet: null, band: { color: '#42f06e', heightU: 2.2 } },
-  contentTopU: 38,
-  contentEndU: 80,
   sideU: 6,
   mode: 'picks',
-  pages: Array.from({ length: count }, (_, i) => fakePage(i + 1, count)),
+  pages: Array.from({ length: count }, (_, i) => fakePage(i + 1, width, height)),
   empty: count === 0,
 });
 
@@ -104,7 +114,7 @@ describe('LockscreenPanel', () => {
 
   it('preselects the initial mode', () => {
     setup({ initialMode: 'full' });
-    expect(screen.getByRole('button', { name: 'Full day' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Full lineup' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'My picks' })).toHaveAttribute('aria-pressed', 'false');
     expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'full', dayIndex: 0 }));
   });
@@ -140,7 +150,7 @@ describe('LockscreenPanel', () => {
   it('offers the split checkbox only for grid modes, and one image is the default', () => {
     setup();
     expect(screen.queryByLabelText('Split long days into 2 images')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Full day' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Full lineup' }));
     expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ onePage: true }));
     fireEvent.click(screen.getByLabelText('Split long days into 2 images'));
     expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ onePage: false }));
@@ -157,10 +167,10 @@ describe('LockscreenPanel', () => {
     setup();
     expect(screen.getByRole('switch', { name: 'Only sets still to come' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.queryByRole('checkbox')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Full day' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Full lineup' }));
     expect(screen.getByRole('switch', { name: 'Split long days into 2 images' })).toBeInTheDocument();
     expect(screen.getByText('Show').className).toContain('uppercase');
-    expect(screen.getByRole('button', { name: 'Full day' }).className).toContain('bg-accent-aqua');
+    expect(screen.getByRole('button', { name: 'Full lineup' }).className).toContain('bg-accent-aqua');
     expect(screen.getByRole('button', { name: 'My picks' }).className).not.toContain('bg-accent-aqua');
   });
 
@@ -169,27 +179,47 @@ describe('LockscreenPanel', () => {
     expect(screen.getByRole('group', { name: 'Include' })).toBeInTheDocument();
     const preview = screen.getByRole('button', { name: /^Save/ }).closest('div.order-1');
     expect(preview).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Full day' }).closest('div.order-2')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Full lineup' }).closest('div.order-2')).not.toBeNull();
   });
 
-  it('the Poster canvas hides Clock and Look and passes canvas to the model', () => {
-    setup();
-    expect(screen.getByRole('group', { name: 'Look' })).toBeTruthy();
+  it('offers the Poster canvas for the grids only, where it hides Clock and reaches the model', () => {
+    setup({ crew: true });
+    for (const name of ['My picks', 'Crew']) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(screen.queryByRole('group', { name: 'Made for' })).toBeNull();
+    }
+    for (const name of ['Stages', 'Full lineup']) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(screen.getByRole('group', { name: 'Made for' })).toBeTruthy();
+    }
     fireEvent.click(screen.getByRole('button', { name: 'Poster' }));
-    expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ canvas: 'poster' }));
+    expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'full', canvas: 'poster' }));
     expect(screen.queryByRole('button', { name: 'Big clock' })).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Look' })).toBeNull();
+    // Picks always stand under a clock, also after a grid was made as a poster.
+    fireEvent.click(screen.getByRole('button', { name: 'My picks' }));
+    expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'picks', canvas: 'lockscreen' }));
+    expect(screen.getByRole('button', { name: 'Big clock' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Full lineup' }));
     fireEvent.click(screen.getByRole('button', { name: 'Wallpaper' }));
     expect(screen.getByRole('button', { name: 'Big clock' })).toBeTruthy();
   });
 
-  it('names the second look Flag and keeps the saved value poster', () => {
+  it('has one look: no Plain or Flag choice, and a look saved by an older version is ignored', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    localStorage.setItem('festie.lockscreen.options.v1', JSON.stringify({ lockStyle: 'poster', theme: 'light' }));
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Flag' }));
-    expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ style: 'poster' }));
-    cleanup();
+    for (const name of ['Plain', 'Flag']) expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Look' })).toBeNull();
+    expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'light' }));
+    expect(mockBuild.mock.lastCall![0]).not.toHaveProperty('style');
+    expect(localStorage.getItem('festie.lockscreen.options.v1')).not.toContain('lockStyle');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('never gives the lock screen a name to show: a phone on a table must not say whose it is', () => {
     setup();
-    expect(screen.getByRole('button', { name: 'Flag' })).toHaveAttribute('aria-pressed', 'true');
+    expect(mockBuild.mock.lastCall![0]).not.toHaveProperty('owner');
   });
 
   it('passes theme, clock and the day choice to the model', () => {
@@ -254,7 +284,7 @@ describe('LockscreenPanel', () => {
     setup({ picks: { s1: 'must' } });
     const sat = screen.getByRole('option', { name: 'Sat' }) as HTMLOptionElement;
     expect(sat.disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Full day' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Full lineup' }));
     expect((screen.getByRole('option', { name: 'Sat' }) as HTMLOptionElement).disabled).toBe(false);
   });
 
@@ -265,6 +295,60 @@ describe('LockscreenPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Image 2 of 3')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save 3 images' })).toBeInTheDocument();
+  });
+
+  it('names the image once, and with all days also its day', () => {
+    mockBuild.mockImplementation(() => ({ ...fakeModel(2), pages: [1, 2].map((n) => ({ ...fakePage(n, 1290, 2796), setIds: ['s1'] })) }));
+    setup();
+    expect(screen.getAllByText(/Image 1 of 2/)).toHaveLength(1);
+    expect(screen.queryByText(/^Friday · /)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: 'all' } });
+    expect(screen.getByText(/^Friday · /)).toBeInTheDocument();
+  });
+
+  it('says that the picks have no set time yet, and does not blame the filters', () => {
+    setup({ picks: { s4: 'must' } });
+    cleanup();
+    (festivalState.sets as unknown[]).push(set('s4', 0, ''));
+    render(<LockscreenPanel initialMode="picks" />);
+    expect(screen.getByText('None of your picks have a set time yet, so there is nothing to draw.')).toBeInTheDocument();
+    expect(screen.queryByText(/with these filters/)).toBeNull();
+    expect(screen.queryByLabelText('Day')).toBeNull();
+  });
+
+  it('shows no page buttons and no hours for one image, which says its own hours', () => {
+    setup();
+    for (const name of ['Previous', 'Next']) expect(screen.queryByRole('button', { name })).toBeNull();
+    mockBuild.mockImplementation(() => ({ ...fakeModel(1), pages: [{ ...fakePage(1, 1290, 2796), setIds: ['s1'] }] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Daylight' }));
+    expect(screen.queryByText(/20:00|8 PM/)).toBeNull();
+  });
+
+  it('shows a choice before it lays out the picture, and keeps Save off until then', () => {
+    setup();
+    const seen: unknown[][] = [];
+    mockBuild.mockImplementation((input: { theme: string }) => {
+      const save = screen.getByRole('button', { name: 'Save image' }) as HTMLButtonElement;
+      seen.push([input.theme, screen.getByRole('button', { name: 'Daylight' }).getAttribute('aria-pressed'), save.disabled]);
+      return fakeModel(1);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Daylight' }));
+    expect(seen).toEqual([['light', 'true', true]]);
+    expect(screen.getByRole('button', { name: 'Save image' })).toBeEnabled();
+  });
+
+  it('does not lay out the picture again when the crew changes its picks, except in crew mode', () => {
+    mockBuild.mockImplementation(() => fakeModel(2));
+    setup({ crew: true });
+    const news = (button: string) => {
+      const before = mockBuild.mock.calls.length;
+      crewState.crewOverlap = { s1: { members: [] } };
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      return mockBuild.mock.calls.length - before;
+    };
+    expect(news('Next')).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Crew' }));
+    expect(news('Next')).toBeGreaterThan(0);
   });
 
   it('saves every page in one call with numbered filenames', async () => {
@@ -281,6 +365,55 @@ describe('LockscreenPanel', () => {
       'festie-fest-friday-picks-3of3.png',
     ]);
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('3 images saved to your downloads.', 'success'));
+  });
+
+  it('with all days, gives each file the name of its own day', async () => {
+    mockBuild.mockImplementation(() => ({ ...fakeModel(2), pages: [fakePage(1, 1290, 2796), { ...fakePage(2, 1290, 2796), day: 'Saturday', dayIndex: 1 }] }));
+    mockCaptureMany.mockResolvedValue('downloaded');
+    setup({ picks: { s1: 'must', s3: 'must' } });
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: 'all' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save 2 images' }));
+    await waitFor(() => expect(mockCaptureMany).toHaveBeenCalledOnce());
+    expect((mockCaptureMany.mock.calls[0]![1] as { filenames: string[] }).filenames).toEqual([
+      'festie-fest-friday-picks-1of2.png',
+      'festie-fest-saturday-picks-2of2.png',
+    ]);
+  });
+
+  it('makes the preview smaller for the rows between it and Save, so Save stays on the first screen of a phone', () => {
+    const width = () => parseFloat((document.querySelector('div[aria-hidden="true"].rounded-lg') as HTMLElement).style.width);
+    const before = window.innerHeight;
+    window.innerHeight = 667;
+    setup();
+    const one = width();
+    cleanup();
+    mockBuild.mockImplementation(() => fakeModel(2));
+    setup();
+    const two = width();
+    cleanup();
+    // A taller window from here, so the smallest preview width does not hide a difference.
+    window.innerHeight = 740;
+    const showing = (id: string) => () => ({ ...fakeModel(2), pages: [1, 2].map((n) => ({ ...fakePage(n, 1290, 2796), setIds: [id] })) });
+    mockBuild.mockImplementation(showing('a set without hours'));
+    setup();
+    const plain = width();
+    cleanup();
+    mockBuild.mockImplementation(showing('s1'));
+    setup();
+    const withHours = width();
+    cleanup();
+    mockBuild.mockImplementation((input: { priorities: string[] }) => fakeModel(input.priorities.includes('maybe') ? 2 : 1));
+    setup({ picks: { s1: 'must', s2: 'maybe' } });
+    expect(screen.getByRole('button', { name: /^Fit on 1 image/ })).toBeInTheDocument();
+    const withLineAndChip = width();
+    // The line takes 32 px, and the chip 60 px. The preview is rounded to whole px of width, about 2 px of height.
+    expect(((plain - withHours) * 2796) / 1290).toBeGreaterThanOrEqual(28);
+    expect(((withHours - withLineAndChip) * 2796) / 1290).toBeGreaterThanOrEqual(56);
+    window.innerHeight = before;
+    expect(one).toBeLessThanOrEqual(151);
+    // The page buttons take 60 px of height.
+    expect(((one - two) * 2796) / 1290).toBeGreaterThanOrEqual(58);
+    expect(two).toBeGreaterThanOrEqual(96);
   });
 
   it('shows the failure toast when capture rejects', async () => {
@@ -310,6 +443,6 @@ describe('LockscreenPanel', () => {
     setup({ picks: {} });
     expect(screen.getByText('You have no picks yet.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show full lineup' }));
-    expect(screen.getByRole('button', { name: 'Full day' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Full lineup' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

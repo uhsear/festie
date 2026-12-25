@@ -66,11 +66,12 @@ describe('colour roles (DP-29)', () => {
     expect(src).toContain('active && !outline && { backgroundColor: accent }');
   });
 
-  it('the picks poster takes its priority colours from the shared layout', () => {
+  it('the picks poster takes every colour from the shared model', () => {
     const src = read('components/ScheduleImagePoster.tsx');
-    expect(src).toContain('schedulePosterLayout(');
-    expect(src).toContain('color: row.priorityColor');
-    expect(src).not.toMatch(/ffaa00|9999bb/i);
+    for (const colour of ['color: t.fill', 'stroke={i.color}', 'i.solid ? i.color', 'backgroundColor: b.color', 'backgroundColor: sheet.color', 'backgroundColor: model.ground']) {
+      expect(src).toContain(colour);
+    }
+    expect(src).not.toMatch(/['"]#[0-9a-f]{3,8}['"]|rgba?\(/i);
   });
 
   it('crew activity colours only SOS coral and battery-low amber', () => {
