@@ -63,101 +63,52 @@ export default function Header() {
   return (
     <header
       className={cn(
-        'flex items-center justify-between shrink-0',
-        'bg-[var(--color-bg-chrome)] backdrop-saturate-[180%] backdrop-blur-[var(--glass-blur-strong)]',
-        'border-b border-border',
-        'shadow-[0_1px_0_var(--color-overlay-1),0_4px_16px_var(--color-shade-7)]',
+        'flex items-center justify-between gap-2 shrink-0 bg-bg-primary border-b border-border',
+        // 60px, and 72px from lg, with the hairline and below the notch.
+        'min-h-[calc(60px+env(safe-area-inset-top,0px))] lg:min-h-[calc(72px+env(safe-area-inset-top,0px))]',
+        'pt-[env(safe-area-inset-top)] pl-[max(16px,env(safe-area-inset-left))] pr-[max(8px,env(safe-area-inset-right))]',
+        'lg:pl-[max(24px,env(safe-area-inset-left))] lg:pr-[max(16px,env(safe-area-inset-right))]',
         // Above the page: the SOS hold hint opens below the header from lg.
         'z-(--z-dropdown)',
-        /* safe-area + responsive padding */
-        '[padding:14px_24px]',
-        '[padding-top:max(14px,env(safe-area-inset-top))]',
-        '[padding-left:max(24px,env(safe-area-inset-left))]',
-        '[padding-right:max(24px,env(safe-area-inset-right))]',
-        /* desktop: the right section is 56px tall for SOS, so 11px keeps the signed-in bar at 79px */
-        'lg:[padding-top:max(11px,env(safe-area-inset-top))] lg:[padding-bottom:11px]',
-        /* mobile: tighter padding + gap */
-        'max-md:![padding:8px_12px] max-md:![padding-top:max(8px,env(safe-area-inset-top))]',
-        'max-md:min-h-0 max-md:gap-4',
         // Pixel spacing, so a large browser font does not grow the buttons over the logo and push the account button off screen.
-        'max-md:[--spacing:4px]',
-        /* extra-small phones */
-        'max-[480px]:![padding:6px_10px]',
-        'max-[380px]:![padding:6px_10px] max-[380px]:!gap-[6px]',
+        'max-lg:[--spacing:4px]',
+        // At the largest text sizes "Sign in" goes to a second row instead of off the screen.
+        !user && 'max-md:flex-wrap',
         /* short landscape phones: trim the bar so the page keeps its height; the tab rail holds the right inset */
-        'short:!py-0.5 rail:[padding-right:24px]',
+        'short:min-h-12 rail:pr-2',
       )}
     >
-      {/* Left section: brand + util strip */}
-      <div className={cn('flex items-center gap-3', 'max-md:min-w-0 max-md:overflow-hidden')}>
-        <div className={cn('flex flex-col gap-2', 'max-md:gap-0', 'lg:flex-row lg:items-center lg:gap-4')}>
-          <div
-            className={cn(
-              'flex items-center gap-2',
-              /* logo link touch target */
-              '[&_a]:inline-flex [&_a]:items-center [&_a]:min-h-11 [&_a]:py-1.5',
-            )}
-          >
-            {/* Always mounted so screen readers announce the text when it fills in. */}
-            <span role="status" className="flex items-center gap-2">
-              {socketDown && (
-                <>
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0 bg-accent-amber shadow-[0_0_8px_var(--color-accent-amber)]"
-                    aria-hidden="true"
-                  />
-                  <span className="type-caption text-accent-amber max-[480px]:sr-only lg:max-[1365px]:sr-only">{SOCKET_DOWN_COPY}</span>
-                  {/* Short visible label at phone widths, and from lg to 1365px beside the tabs, so the cue is not colour alone. */}
-                  <span className="type-caption text-accent-amber min-[481px]:hidden lg:max-[1365px]:inline whitespace-nowrap" aria-hidden="true">Live paused</span>
-                </>
-              )}
-            </span>
-            {/* Cap height 14 px, 76 px wide (docs/brand/README.md). At 390 px the right-hand controls leave 80 px, so the name takes back most of the gap after the status slot. The focus ring is inset where the left section clips its overflow. */}
-            <Link to="/" aria-label="FESTIE home" className="text-[inherit] no-underline max-[480px]:-ml-1.5 max-md:focus-visible:![outline-offset:-2px]">
-              <BrandWordmark height={20} />
-            </Link>
-          </div>
-          <div
-            className={cn(
-              'flex gap-4 items-center',
-              /* hidden on mobile (<768px) — Install app */
-              'max-md:!hidden',
-            )}
-          >
-            {/* Install app button — only rendered when a captured install prompt
-                is available; hidden on Firefox/Safari and after install where it
-                would silently no-op. */}
-            {installAvailable && (
-            <Button
-              variant="utility"
-              type="button"
-              aria-label="Install app for Festie"
-              title="Install app for Festie"
-              data-testid="install-app-btn"
-              icon={
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <path d="M7 10l5 5 5-5" />
-                  <path d="M12 15V3" />
-                </svg>
-              }
-              onClick={async () => {
-                const outcome = await promptInstall();
-                if (outcome) postInstallEvent(outcome);
-              }}
-            >
-              {/* Icon only from lg to xl, where the tabs and SOS share the row. */}
-              <span className="lg:max-xl:hidden">Install app</span>
-            </Button>
-            )}
-          </div>
-        </div>
+      {/* Left section: name, notice, tabs */}
+      {/* The drawing of the name has 3 px of air before the F, so the margin puts the F on the page's edge. */}
+      <div className="-ml-[3px] flex min-w-0 items-center max-md:overflow-hidden">
+        {/* Cap height 15 px (docs/brand/README.md). The focus ring is inset where the left section clips its overflow. */}
+        <Link
+          to="/"
+          aria-label="FESTIE home"
+          className="inline-flex min-h-11 shrink-0 items-center py-1.5 text-[inherit] no-underline max-md:focus-visible:![outline-offset:-2px]"
+        >
+          <BrandWordmark height={22} />
+        </Link>
+        {/* Always mounted so screen readers announce the text when it fills in. */}
+        <span role="status" className="flex min-w-0 items-center gap-1.5 not-empty:ml-2">
+          {socketDown && (
+            <>
+              {/* A hollow dot: the inner disc is the ground of the header. */}
+              <span className="grid size-2.5 shrink-0 place-items-center rounded-full bg-accent-amber" aria-hidden="true">
+                <span className="size-1.5 rounded-full bg-bg-primary" />
+              </span>
+              <span className="type-caption text-accent-amber max-[480px]:sr-only lg:max-[1365px]:sr-only">{SOCKET_DOWN_COPY}</span>
+              {/* Short visible label at phone widths, and from lg to 1365px beside the tabs, so the cue is not colour alone. */}
+              <span className="type-caption text-accent-amber min-[481px]:hidden lg:max-[1365px]:inline" aria-hidden="true">Live paused</span>
+            </>
+          )}
+        </span>
 
         {/* Primary nav tabs — desktop only (lg+). Tablet and mobile use the
             bottom nav (BottomNav is `max-lg:flex`), so the handoff is a clean
             single switch at the lg breakpoint: no double-nav, no gap. */}
-        <nav aria-label="Main navigation" className="max-lg:hidden">
-          <div className="hidden lg:flex gap-1 ml-6">
+        <nav aria-label="Main navigation" className="max-lg:hidden shrink-0">
+          <div className="hidden lg:flex gap-1 ml-8">
             {desktopTabs.map((tab) => {
               const href = tab.key === 'lineup' ? lineupHref : SECTION_HREF[tab.key];
               const badged = tab.key === 'crew' && crewBadge.label !== null;
@@ -172,11 +123,12 @@ export default function Header() {
                   aria-current={current === tab.key ? 'page' : undefined}
                   aria-label={badged ? crewTabName(tab.label, crewBadge.label) : undefined}
                   className={cn(
-                    'relative inline-flex items-center min-h-11 px-4 max-xl:px-3 py-2 no-underline bg-transparent text-text-secondary text-[length:var(--font-size-14)] font-semibold rounded-sm',
-                    'tracking-[0.3px]',
-                    'hover:text-text-primary',
-                    'border border-transparent',
-                    shown === tab.key && 'bg-aqua-a12 text-accent-aqua !border-aqua-a2 !rounded-xl',
+                    'relative inline-flex min-h-11 items-center rounded-full border border-transparent px-3.5 text-sm font-semibold no-underline',
+                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
+                    shown === tab.key
+                      ? // The chosen ink is aqua on the dark ground and near black on the light one.
+                        "border-accent-aqua bg-bg-chosen text-accent-aqua [[data-theme='daylight']_&]:text-text-chosen"
+                      : 'text-text-secondary hover:text-text-primary',
                   )}
                 >
                   {/* The space keeps the visible text "Crew 3", not "Crew3", for Label in Name checks. */}
@@ -184,9 +136,9 @@ export default function Header() {
                   {badged &&
                     // Over the tab's own padding, so a count never widens the pill and shifts Map and More.
                     (crewBadge.label === '' ? (
-                      <span aria-hidden="true" className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-accent-aqua" />
+                      <span aria-hidden="true" className="absolute top-2 right-1.5 size-2 rounded-full bg-accent-aqua" />
                     ) : (
-                      <CountBadge tone="solid" aria-hidden="true" className="absolute -top-1 -right-2 ring-2 ring-[var(--color-bg-primary)]">
+                      <CountBadge aria-hidden="true" className="absolute -top-1 -right-2 ring-2 ring-[var(--color-bg-primary)]">
                         {crewBadge.label}
                       </CountBadge>
                     ))}
@@ -197,32 +149,47 @@ export default function Header() {
         </nav>
       </div>
 
-      {/* Right section: festival mode + admin badge + profile badge + SOS. It never shrinks, so SOS stays on screen. */}
-      <div
-        className={cn(
-          'flex items-center gap-5 shrink-0',
-          // The same height with and without SOS, so the bar never jumps when a crew opens or an SOS goes live. Guests have no SOS.
-          user ? 'lg:min-h-14' : 'lg:min-h-[50px]',
-          'lg:max-xl:gap-3',
-          'max-md:!gap-1.5 max-md:ml-auto',
-          'max-[380px]:gap-3',
+      {/* Right section: bell or sun, Now & Next, face or "Sign in", SOS. It never shrinks, so SOS stays on screen. */}
+      <div className="ml-auto flex shrink-0 items-center gap-1 lg:gap-2">
+        {/* Only while the browser offers an install: Firefox and Safari never do, and none does after the install. */}
+        {installAvailable && (
+          <Button
+            variant="quiet"
+            type="button"
+            aria-label="Install app for Festie"
+            title="Install app for Festie"
+            data-testid="install-app-btn"
+            className="max-md:hidden"
+            icon={
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <path d="M7 10l5 5 5-5" />
+                <path d="M12 15V3" />
+              </svg>
+            }
+            onClick={async () => {
+              const outcome = await promptInstall();
+              if (outcome) postInstallEvent(outcome);
+            }}
+          >
+            {/* Icon only from lg to xl, where the tabs and SOS share the row. */}
+            <span className="lg:max-xl:hidden">Install app</span>
+          </Button>
         )}
-      >
-        {user && (
+        {user ? (
           <Link
             to="/inbox"
             aria-label={unread > 0 ? INBOX_COPY.bellLabelUnread(unread) : INBOX_COPY.bellLabel}
             aria-current={location.pathname === '/inbox' ? 'page' : undefined}
             className={cn(
-              'inline-flex items-center justify-center relative min-h-11 min-w-11 rounded-xl text-text-secondary hover:text-text-primary',
-              'transition-[color,scale] duration-(--duration-med) ease-(--ease-out) press-scale',
+              'relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-text-secondary hover:bg-[var(--color-overlay-5)] hover:text-text-primary',
+              'transition-[color,background-color,scale] duration-(--duration-med) ease-(--ease-out) press-scale',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
             )}
           >
             <Bell size={20} aria-hidden="true" />
             {unreadLabel && (
               <CountBadge
-                tone="solid"
                 aria-hidden="true"
                 className="absolute top-0 right-0 ring-2 ring-[var(--color-bg-primary)] max-md:[--font-size-12:min(0.75rem,12px)]"
               >
@@ -230,14 +197,15 @@ export default function Header() {
               </CountBadge>
             )}
           </Link>
+        ) : (
+          // A member has this switch in the account menu.
+          <DaylightToggle />
         )}
-        <DaylightToggle />
 
-        {/* Festival Mode toggle — flips store flag + navigates to /festival-mode */}
-        <FestivalModeToggle />
+        {/* The notice of the live updates needs the room of the words on a phone. */}
+        <FestivalModeToggle compact={socketDown} />
 
-        {/* User menu / profile badge — guests get an explicit Sign in entry
-            instead (desktop hides BottomNav's Account path). */}
+        {/* Account menu. Guests get an explicit Sign in entry instead (desktop hides BottomNav's Account path). */}
         {user ? (
           <UserMenu user={user} />
         ) : (

@@ -288,7 +288,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
               <span className="max-sm:hidden md:hidden short:hidden" aria-hidden="true">Filters</span>
               {filterCount > 0 && (
-                <CountBadge tone="solid" aria-hidden="true">
+                <CountBadge aria-hidden="true">
                   {filterCount}
                 </CountBadge>
               )}
