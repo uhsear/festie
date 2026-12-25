@@ -17,13 +17,13 @@ describe('ClashPrompt', () => {
   const current = makeSet({ id: 'current', artist: 'Headliner', startTime: '20:00', endTime: '21:00' });
 
   it('renders nothing when there are no conflicts', () => {
-    const { container } = render(<ClashPrompt nowMs={0} currentSet={current}conflicts={[]} onClear={vi.fn()} />);
+    const { container } = render(<ClashPrompt nowMs={0} currentSet={current} conflicts={[]} onClear={vi.fn()} />);
     expect(container.firstChild).toBeNull();
   });
 
   it('names both acts and the overlap start time', () => {
     const conflict = makeSet({ id: 'c1', artist: 'DJ Snake', startTime: '20:30', endTime: '21:30' });
-    render(<ClashPrompt nowMs={0} currentSet={current}conflicts={[conflict]} onClear={vi.fn()} />);
+    render(<ClashPrompt nowMs={0} currentSet={current} conflicts={[conflict]} onClear={vi.fn()} />);
     // Anchors on the later start (20:30 -> 8:30 PM).
     expect(screen.getByText(/2 sets at 8:30 PM: keep one/)).toBeInTheDocument();
     expect(screen.getByText(/Headliner and DJ Snake overlap/)).toBeInTheDocument();
@@ -33,7 +33,7 @@ describe('ClashPrompt', () => {
     const user = userEvent.setup();
     const onClear = vi.fn();
     const conflict = makeSet({ id: 'c1', artist: 'DJ Snake', startTime: '20:30', endTime: '21:30' });
-    render(<ClashPrompt nowMs={0} currentSet={current}conflicts={[conflict]} onClear={onClear} />);
+    render(<ClashPrompt nowMs={0} currentSet={current} conflicts={[conflict]} onClear={onClear} />);
     await user.click(screen.getByLabelText('Keep Headliner, clear DJ Snake'));
     expect(onClear).toHaveBeenCalledWith('c1', 'DJ Snake');
   });
@@ -42,7 +42,7 @@ describe('ClashPrompt', () => {
     const user = userEvent.setup();
     const onClear = vi.fn();
     const conflict = makeSet({ id: 'c1', artist: 'DJ Snake', startTime: '20:30', endTime: '21:30' });
-    render(<ClashPrompt nowMs={0} currentSet={current}conflicts={[conflict]} onClear={onClear} />);
+    render(<ClashPrompt nowMs={0} currentSet={current} conflicts={[conflict]} onClear={onClear} />);
     await user.click(screen.getByLabelText('Keep DJ Snake, clear Headliner'));
     expect(onClear).toHaveBeenCalledWith('current', 'Headliner');
   });
@@ -51,7 +51,7 @@ describe('ClashPrompt', () => {
     const user = userEvent.setup();
     const onClear = vi.fn();
     const conflict = makeSet({ id: 'c1', artist: 'DJ Snake', startTime: '20:30', endTime: '21:30' });
-    render(<ClashPrompt nowMs={0} currentSet={current}conflicts={[conflict]} onClear={onClear} readOnly />);
+    render(<ClashPrompt nowMs={0} currentSet={current} conflicts={[conflict]} onClear={onClear} readOnly />);
     const keepCurrent = screen.getByLabelText('Keep Headliner, clear DJ Snake');
     const keepOther = screen.getByLabelText('Keep DJ Snake, clear Headliner');
     expect(keepCurrent).toBeDisabled();
@@ -65,7 +65,7 @@ describe('ClashPrompt', () => {
   it('dismisses the pair after a choice so it does not re-nag (one-shot)', async () => {
     const user = userEvent.setup();
     const conflict = makeSet({ id: 'c1', artist: 'DJ Snake', startTime: '20:30', endTime: '21:30' });
-    render(<ClashPrompt nowMs={0} currentSet={current}conflicts={[conflict]} onClear={vi.fn()} />);
+    render(<ClashPrompt nowMs={0} currentSet={current} conflicts={[conflict]} onClear={vi.fn()} />);
     await user.click(screen.getByLabelText('Keep both acts'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText('Clashes with DJ Snake')).toBeInTheDocument();
@@ -76,7 +76,7 @@ describe('ClashPrompt', () => {
     const conflict = makeSet({ id: 'c1', artist: 'DJ Snake', startTime: '20:30', endTime: '21:30' });
     // Seed the session-dismissed marker for the pair key (prefix + sorted ids).
     sessionStorage.setItem(`festie-clash:${['c1', 'current'].sort().join(':')}`, '1');
-    render(<ClashPrompt nowMs={0} currentSet={current}conflicts={[conflict]} onClear={vi.fn()} />);
+    render(<ClashPrompt nowMs={0} currentSet={current} conflicts={[conflict]} onClear={vi.fn()} />);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText('Clashes with DJ Snake')).toBeInTheDocument();
   });
@@ -86,7 +86,7 @@ describe('ClashPrompt', () => {
       makeSet({ id: 'c1', artist: 'Artist A', startTime: '20:15', endTime: '21:00' }),
       makeSet({ id: 'c2', artist: 'Artist B', startTime: '20:45', endTime: '21:30' }),
     ];
-    render(<ClashPrompt nowMs={0} currentSet={current}conflicts={conflicts} onClear={vi.fn()} />);
+    render(<ClashPrompt nowMs={0} currentSet={current} conflicts={conflicts} onClear={vi.fn()} />);
     expect(screen.getByLabelText('Keep Headliner, clear Artist A')).toBeInTheDocument();
     expect(screen.getByLabelText('Keep Headliner, clear Artist B')).toBeInTheDocument();
   });
@@ -121,6 +121,21 @@ describe('ClashPrompt', () => {
       rerender(prompt(at(22, 52)));
       expect(screen.queryByText(/Stay at|Leave now/)).toBeNull();
       expect(screen.getAllByRole('button', { name: /^Keep / })).toHaveLength(3);
+    });
+
+    it('speaks the clash once: a tick of the clock changes the plan line, and nothing in a live region', () => {
+      const spoken = () =>
+        [...document.querySelectorAll('[role="alert"], [role="status"], [aria-live]')].map((el) => el.textContent);
+      const { rerender } = render(prompt(at(22, 11)));
+      const first = spoken();
+      expect(first).toEqual([expect.stringMatching(/keep one.*Headliner and DJ Snake overlap/)]);
+      // Before the leaving time, at it, one minute on, and once there is no plan left.
+      for (const [minute, line] of [[12, 'last 48 min'], [13, 'last 47 min'], [52, null]] as const) {
+        rerender(prompt(at(22, minute)));
+        if (line) expect(screen.getByText(new RegExp(line))).toBeInTheDocument();
+        else expect(screen.queryByText(/Leave now/)).toBeNull();
+        expect(spoken()).toEqual(first);
+      }
     });
 
     it('asks nothing once one of the two sets has ended, whichever is open', () => {

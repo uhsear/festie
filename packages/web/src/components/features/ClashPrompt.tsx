@@ -122,16 +122,15 @@ export default function ClashPrompt({ currentSet, conflicts: allConflicts, b2bSe
             })
           : null;
         return (
-          <div
-            key={c.id}
-            role="alert"
-            className="rounded-DEFAULT bg-[var(--color-clash-tint)] p-4"
-          >
-            <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--color-text-danger)]">
-              <ClashMark />
-              <span>{title}</span>
+          <div key={c.id} className="rounded-DEFAULT bg-[var(--color-clash-tint)] p-4">
+            {/* Only words that stay the same: the plan line below changes each minute, and an alert is read out again on every change. */}
+            <div role="alert">
+              <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--color-text-danger)]">
+                <ClashMark />
+                <span>{title}</span>
+              </div>
+              <div className="mt-1 text-[length:var(--font-size-14)] text-text-secondary">{body}</div>
             </div>
-            <div className="mt-1 text-[length:var(--font-size-14)] text-text-secondary">{body}</div>
             <div className="mt-1 text-[length:var(--font-size-14)] font-semibold text-accent-aqua">
               <ArtistName set={c} separator={b2bSeparator} />
             </div>
