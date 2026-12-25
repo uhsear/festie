@@ -109,7 +109,7 @@ function Picker({ existingUserIds = [], fullMessage, onPick }: PickerProps) {
             label="Clear search"
             icon={<X aria-hidden="true" />}
             onClick={clearSearch}
-            className="absolute right-0.5 top-1/2 -translate-y-1/2"
+            className="absolute right-0 top-1/2 -translate-y-1/2"
           />
         )}
       </div>
@@ -132,9 +132,9 @@ function Picker({ existingUserIds = [], fullMessage, onPick }: PickerProps) {
         </div>
       )}
       {firstLoad && (
-        <div aria-hidden="true" className="divide-y divide-border-edge">
+        <div aria-hidden="true">
           {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="flex min-h-14 items-center gap-3 py-2">
+            <div key={i} className="flex min-h-14 items-center gap-3 border-b border-border-edge py-2 last:border-b-0">
               <Skeleton variant="circle" className="shrink-0" />
               <Skeleton className="w-1/2" />
             </div>
@@ -151,13 +151,13 @@ function Picker({ existingUserIds = [], fullMessage, onPick }: PickerProps) {
           )}
         </div>
       )}
-      <ul className="divide-y divide-border-edge">
+      <ul>
         {users.map((u) => (
-          <li key={u.id} className="flex min-h-14 items-center gap-3 py-2">
+          <li key={u.id} className="flex min-h-14 items-center gap-3 border-b border-border-edge py-2 last:border-b-0">
             <Avatar name={u.username} image={u.avatarUrl ?? undefined} decorative />
-            {/* Add goes under the words when they would get less than 130px at the normal text size. */}
+            {/* Add goes under the words when they would get less than 128px at the normal text size. */}
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-              <div className="min-w-0 flex-[1_1_8.125rem]">
+              <div className="min-w-0 grow basis-32">
                 <p className="wrap-anywhere font-semibold text-text-primary">@{u.username}</p>
                 <p className="wrap-anywhere text-sm text-text-secondary">{maskEmail(u.email)}</p>
               </div>

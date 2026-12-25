@@ -22,7 +22,7 @@ interface Props {
  * Bottom bar for bulk actions on the Users and Festivals lists. Under 1024px it floats 8px above the tab bar and
  * 8px from the sides. From there it stands on the bottom edge. The negative margins cancel the gutters of the page
  * and of AdminLayout, but stop at its sidebar. The rem width undocks the bar at large text on a phone, where it
- * would cover the list.
+ * would cover the list. Few classes on purpose: the stylesheet stands close to its size limit.
  */
 export default function SelectionBar({ count, actionLabel, onAction, onAll, onClear, busy = false, tone = 'danger', note }: Props) {
   if (count === 0) return null;
@@ -32,30 +32,30 @@ export default function SelectionBar({ count, actionLabel, onAction, onAll, onCl
       role="region"
       aria-label="Selection"
       className={cn(
-        'sticky -bottom-2 z-10 -mx-6 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-border-edge bg-bg-card p-3 shadow-lg max-[19rem]:static sm:-mx-8 md:-ml-4 md:-mr-10',
-        'lg:-bottom-4 lg:-ml-6 lg:-mr-12 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:px-6 lg:shadow-none',
-        'transition-[translate,opacity] duration-(--duration-slow) ease-out starting:translate-y-full starting:opacity-0 motion-reduce:transition-none',
+        'sticky -bottom-2 z-10 -mx-6 flex flex-col gap-1 rounded-xl border border-border-edge bg-bg-card p-3 max-[19rem]:static',
+        'lg:-bottom-4 lg:-mr-12 lg:flex-row lg:items-center lg:gap-4 lg:rounded-none lg:border-x-0 lg:border-b-0',
+        'transition-[translate] duration-(--duration-slow) ease-out starting:translate-y-full motion-reduce:transition-none',
         STICKY_BAR_CONTROLS,
       )}
     >
-      <div className="flex min-h-11 basis-full flex-col justify-center pl-1 pr-12 text-sm lg:flex-1 lg:basis-0 lg:pr-0">
+      <div className="flex min-h-11 flex-1 flex-col justify-center pl-2 pr-12 text-sm">
         <div className="font-semibold text-text-primary" aria-live="polite">
           {count.toLocaleString('en-US')} selected
         </div>
         {note && <div className="text-text-secondary">{note}</div>}
       </div>
-      <div className="flex basis-full flex-wrap gap-2 lg:basis-auto">
+      <div className="flex flex-wrap gap-2">
         {tone === 'danger' ? (
-          <Button type="button" size="lg" variant="quiet" tone="danger" isLoading={busy} loadingLabel="Working…" onClick={onAction} className="flex-1 lg:flex-none">
+          <Button type="button" size="lg" variant="quiet" tone="danger" isLoading={busy} loadingLabel="Working…" onClick={onAction} className="grow">
             {actionLabel}
           </Button>
         ) : (
-          <Button type="button" size="lg" isLoading={busy} loadingLabel="Working…" onClick={onAction} className="flex-1 lg:flex-none">
+          <Button type="button" size="lg" isLoading={busy} loadingLabel="Working…" onClick={onAction} className="grow">
             {actionLabel}
           </Button>
         )}
         {onAll && (
-          <Button type="button" size="lg" variant="quiet" disabled={busy} onClick={onAll} className="flex-1 lg:flex-none">
+          <Button type="button" size="lg" variant="quiet" disabled={busy} onClick={onAll} className="grow">
             Select all
           </Button>
         )}
@@ -65,7 +65,7 @@ export default function SelectionBar({ count, actionLabel, onAction, onAll, onCl
         icon={<X aria-hidden="true" />}
         disabled={busy}
         onClick={onClear}
-        className="absolute right-2 top-3 lg:static lg:bg-[var(--color-overlay-5)]"
+        className="absolute right-2 top-2 lg:static"
       />
     </div>
   );
