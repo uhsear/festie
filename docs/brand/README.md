@@ -111,6 +111,7 @@ The mark carries no exception to the product rule that the danger colour means d
 3. **Mark alone** where no name is shown: an error state, a square slot, a loading screen and the app icons.
    The offline page is the exception: it shows the offline picture and no mark.
    In the phone's compass it also stands at a crew meeting point when you arrive.
+   In the phone's guide, the arrow folds into the mark when you arrive at a place. The mark never points or turns, and it never stands for a friend or an SOS.
 
 The server OG cards (`lib/helpers/share-og-image.ts`) and the share posters draw the name from
 `festieNameArt()`, so they need no font. The static `packages/web/public/og-image.png` is a 24-bit PNG on
