@@ -6,10 +6,11 @@ import { UNUSED_MAP_PARTS, dropUnusedMapRules } from '../mapCss';
 const library = readFileSync(resolve(process.cwd(), 'node_modules/maplibre-gl/dist/maplibre-gl.css'), 'utf8');
 const kept = dropUnusedMapRules(library);
 
-const sources = readdirSync(resolve(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' })
-  .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
-  .map((name) => readFileSync(resolve(process.cwd(), 'src', name), 'utf8'))
-  .join('\n');
+/** Every match in the app's own source, without tests. */
+const inSource = (pattern: RegExp) =>
+  readdirSync(resolve(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' })
+    .filter((name) => /\.(tsx?|css)$/.test(name) && !/\.test\.tsx?$/.test(name))
+    .flatMap((name) => readFileSync(resolve(process.cwd(), 'src', name), 'utf8').match(pattern) ?? []);
 
 describe('the map stylesheet', () => {
   it.each([
@@ -38,10 +39,10 @@ describe('the map stylesheet', () => {
   });
 
   it('has no use for the dropped parts anywhere in the app', () => {
-    expect(sources).toContain('new maplibregl.NavigationControl({ showCompass: false })');
-    expect(sources.match(/new maplibregl\.\w+Control\(/g)).toEqual(['new maplibregl.NavigationControl(']);
-    expect(sources).not.toMatch(/cooperativeGestures|maplibreLogo/);
-    expect(sources).not.toMatch(UNUSED_MAP_PARTS);
-    expect(sources).not.toMatch(/['"`\s]maplibregl-(?:user-location|ctrl-(?:geolocate|logo|scale))/);
+    // The zoom buttons, without the compass, are the only control the map adds itself.
+    expect(inSource(/new maplibregl\.\w+Control\([^)]*\)/g)).toEqual(['new maplibregl.NavigationControl({ showCompass: false })']);
+    expect(inSource(/cooperativeGestures|maplibreLogo/g)).toEqual([]);
+    // Class names in code have no dot in front.
+    expect(inSource(new RegExp(UNUSED_MAP_PARTS.source.replace(String.raw`\.`, ''), 'g'))).toEqual([]);
   });
 });
