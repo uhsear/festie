@@ -42,7 +42,7 @@ describe('SetTimeReleasePanel', () => {
 
   it('shows the row and the prompt for a fully timed date nobody sent', async () => {
     render(<SetTimeReleasePanel festivalId="f1" />);
-    expect(await screen.findByText('Fri 5 Feb · 44 of 44 timed · Not sent')).toBeInTheDocument();
+    expect(await screen.findByText('Fri, Feb 5 · 44 of 44 timed · Not sent')).toBeInTheDocument();
     expect(screen.getByText('Friday: 44 of 44 sets timed. Alert not sent.')).toBeInTheDocument();
   });
 
@@ -79,7 +79,7 @@ describe('SetTimeReleasePanel', () => {
       data({ dates: [day({ claimedAt: '2027-01-06T10:00:00.000Z', sentAt: '2027-01-06T10:01:00.000Z', recipients: 640 })] }),
     );
     render(<SetTimeReleasePanel festivalId="f1" />);
-    expect(await screen.findByText('Fri 5 Feb · 44 of 44 timed · Sent 6 Jan to 640 people')).toBeInTheDocument();
+    expect(await screen.findByText('Fri, Feb 5 · 44 of 44 timed · Sent Jan 6 to 640 people')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Send alert for / })).not.toBeInTheDocument();
     expect(screen.queryByText(/Alert not sent/)).not.toBeInTheDocument();
   });
@@ -87,7 +87,7 @@ describe('SetTimeReleasePanel', () => {
   it('a stuck claim shows "Not finished" and a Retry button', async () => {
     api.panel.mockResolvedValue(data({ dates: [day({ claimedAt: new Date(Date.now() - 20 * 60_000).toISOString() })] }));
     render(<SetTimeReleasePanel festivalId="f1" />);
-    expect(await screen.findByText('Fri 5 Feb · 44 of 44 timed · Not finished')).toBeInTheDocument();
+    expect(await screen.findByText('Fri, Feb 5 · 44 of 44 timed · Not finished')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Try again for / })).toBeInTheDocument();
   });
 
@@ -110,7 +110,7 @@ describe('SetTimeReleasePanel', () => {
   it('shows a loading status while the panel loads, so the layout does not jump', async () => {
     render(<SetTimeReleasePanel festivalId="f1" />);
     expect(screen.getByRole('status')).toHaveTextContent('Loading set-time alerts');
-    await screen.findByText('Fri 5 Feb · 44 of 44 timed · Not sent');
+    await screen.findByText('Fri, Feb 5 · 44 of 44 timed · Not sent');
   });
 
   it('hands each load to onLoaded, and null when the load fails', async () => {
@@ -120,14 +120,14 @@ describe('SetTimeReleasePanel', () => {
     await screen.findByText("Couldn't load set-time alerts");
     expect(onLoaded).toHaveBeenLastCalledWith(null);
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await screen.findByText('Fri 5 Feb · 44 of 44 timed · Not sent');
+    await screen.findByText('Fri, Feb 5 · 44 of 44 timed · Not sent');
     expect(onLoaded).toHaveBeenLastCalledWith(expect.objectContaining({ recipientsNow: 812 }));
   });
 
   it('when sending is closed it lists the rows read-only, with no button and no prompt', async () => {
     api.panel.mockResolvedValue(data({ canSend: false }));
     render(<SetTimeReleasePanel festivalId="f1" />);
-    expect(await screen.findByText('Fri 5 Feb · 44 of 44 timed · Not sent')).toBeInTheDocument();
+    expect(await screen.findByText('Fri, Feb 5 · 44 of 44 timed · Not sent')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Send alert for / })).not.toBeInTheDocument();
     expect(screen.queryByText(/Alert not sent/)).not.toBeInTheDocument();
     expect(screen.getByText('Alerts send only for a published festival that is not over.')).toBeInTheDocument();
@@ -138,7 +138,7 @@ describe('SetTimeReleasePanel', () => {
       data({ emailOff: 'no_postal_address', orphanDates: [{ date: '2027-02-04', claimedAt: 'x', sentAt: 'y' }] }),
     );
     render(<SetTimeReleasePanel festivalId="f1" />);
-    expect(await screen.findByText('An alert went out for 4 Feb, which no day uses now.')).toBeInTheDocument();
+    expect(await screen.findByText('An alert went out for Feb 4, which no day uses now.')).toBeInTheDocument();
     expect(screen.getByText('Email off: no postal address.')).toBeInTheDocument();
   });
 
@@ -165,6 +165,6 @@ describe('SetTimeReleasePanel', () => {
     render(<SetTimeReleasePanel festivalId="f1" />);
     expect(await screen.findByText("Couldn't load set-time alerts")).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('Fri 5 Feb · 44 of 44 timed · Not sent')).toBeInTheDocument();
+    expect(await screen.findByText('Fri, Feb 5 · 44 of 44 timed · Not sent')).toBeInTheDocument();
   });
 });

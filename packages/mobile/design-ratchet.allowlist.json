@@ -2048,14 +2048,8 @@
     },
     {
       "file": "components/LockscreenPoster.tsx",
-      "rule": "capitals",
-      "max": 1,
-      "reason": "Offender today. A label is 14/600 in sentence case, then the entry is deleted."
-    },
-    {
-      "file": "components/LockscreenPoster.tsx",
       "rule": "radius",
-      "max": 7,
+      "max": 2,
       "reason": "Offender today. radii.default, radii.lg or radii.pill replaces it, then the entry is deleted."
     },
     {
