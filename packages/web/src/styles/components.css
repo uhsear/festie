@@ -31,6 +31,24 @@
   display: none;
 }
 
+/* The bar of a new version floats above the tab bar. Its place is written here to keep it out of the first script. */
+.update-bar {
+  position: fixed;
+  z-index: var(--z-toast);
+  left: max(0.75rem, env(safe-area-inset-left));
+  right: calc(0.75rem + var(--nav-rail-w, 0px));
+  bottom: calc(var(--bottom-nav-h, 0px) + var(--sticky-bar-h, 0px) + 12px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 40rem) {
+  .update-bar {
+    left: calc(50% - var(--nav-rail-w, 0px) / 2);
+    right: auto;
+    width: 100%;
+    max-width: 28rem;
+    translate: -50% 0;
+  }
+}
+
 /* Password toggle 44x44 touch target (WCAG 2.5.8) */
 .relative > button[aria-label='Show password'],
 .relative > button[aria-label='Hide password'] {

@@ -109,7 +109,7 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     columnGap: t.spacing[3],
   },
   // Under this basis the action goes to a row of its own.

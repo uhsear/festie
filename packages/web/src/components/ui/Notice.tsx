@@ -62,7 +62,7 @@ export default function Notice({
       )}
     >
       {Sign && <Sign className={cn('mr-[12px] mt-3 size-[20px] shrink-0', SIGN_INK[tone], signClassName)} aria-hidden="true" />}
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+      <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3">
         {/* The words take the free room. Under 11rem the actions go to a row of their own. */}
         <div className="flex min-h-11 min-w-0 flex-[999_1_11rem] flex-col justify-center py-[3px] leading-snug text-pretty [overflow-wrap:anywhere]">
           {title != null && <div className="font-semibold">{title}</div>}
