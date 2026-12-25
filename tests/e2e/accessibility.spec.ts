@@ -187,6 +187,18 @@ test.describe('accessibility (text size) — pages before the app', () => {
     });
   }
 
+  for (const width of [1024, 1440]) {
+    test(`the form stands in the right half at ${width} px, beside the sample acts`, async ({ app, page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${app.baseUrl}/login`);
+      await waitForShell(page);
+      await expect(page.getByTestId('auth-lineup-panel')).toBeVisible();
+      const form = (await page.locator('.auth-screen form').first().boundingBox())!;
+      expect(form.x).toBeGreaterThanOrEqual(width / 2);
+      expect(Math.abs(form.x + form.width / 2 - width * 0.75)).toBeLessThanOrEqual(8);
+    });
+  }
+
   for (const width of [390, 1024, 1440]) {
     test(`the name keeps clear of the offline line at ${width} px`, async ({ app, page }) => {
       await page.setViewportSize({ width, height: 900 });

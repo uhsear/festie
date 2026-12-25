@@ -22,7 +22,7 @@ interface AuthLayoutProps {
 
 /**
  * The frame of every page before the app: one column of 420px on the page ground. From 1024px it stands in the right
- * half (AppShell keeps the left half free while the `aside` is there) beside three sample acts. A visitor with an
+ * half (components.css keeps the left half free while the `aside` is there) beside three sample acts. A visitor with an
  * invite came for a crew, so that visitor gets no sample and the column stands in the middle.
  */
 export default function AuthLayout({ subtitle, heading, line, children }: AuthLayoutProps) {
