@@ -8,8 +8,8 @@
  * SOS control never moves between screens. This surface only receives:
  *  RECEIVE — when `sos:raised` broadcasts land in the liveLocationStore, a
  *     prominent banner names the raiser (with a warning haptic), lets any crew
- *     member open the MeetingPointCompass pointed at the SOS coordinate to walk
- *     toward them, and lets the raiser (or anyone) clear it ("I'm safe").
+ *     member open "Guide me" to the SOS coordinate to walk toward them, and lets
+ *     the raiser (or anyone) clear it ("I'm safe").
  *
  * MULTIPLE SOS: the store exposes `activeSosList` (newest first); more than one
  * crew member can have an SOS up at once. We render EVERY active SOS as its own
@@ -18,42 +18,30 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  View,
-  Text,
-  Modal,
-  Alert,
-  ActivityIndicator,
-  ScrollView,
-  Platform,
-} from 'react-native';
+import { View, Text, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import type { SosEntry } from '@festie/shared/types';
 import { clearCrewSos, sosErrorMessage } from '@festie/shared/services';
 import { useLiveLocationStore } from '@festie/shared/stores';
 import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
-import { useNow } from '../hooks/useNow';
-import { isMissedCheckin, sosCardTitle, sosSeenLabel, sosWhen } from '@festie/shared/utils';
-import { ACTIVE_SOS_COPY, FIND_FRIEND_COPY } from '@festie/shared/constants';
+import { isMissedCheckin, sosCardTitle, sosSeenLabel } from '@festie/shared/utils';
+import { ACTIVE_SOS_COPY } from '@festie/shared/constants';
+import { guideHref } from '../lib/guideRoute';
 import AppPressable from './AppPressable';
-import MeetingPointCompass, { type MeetingPointTarget } from './MeetingPointCompass';
 
 interface CrewSosProps {
   crewId: string;
   currentUserId: string;
 }
 
-function sosTargetFor(sos: SosEntry): MeetingPointTarget | null {
-  return sos.position && Number.isFinite(sos.position.lat) && Number.isFinite(sos.position.lng)
-    ? { label: `${sos.username} (SOS)`, latitude: sos.position.lat, longitude: sos.position.lng }
-    : null;
-}
+const hasPosition = ({ position }: SosEntry): boolean =>
+  position != null && Number.isFinite(position.lat) && Number.isFinite(position.lng);
 
 export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
   const t = useTokens();
-  const insets = useSafeAreaInsets();
+  const router = useRouter();
   const styles = useStyles();
   const haptics = useHaptics();
 
@@ -71,18 +59,6 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
   // Which raiser's clear is currently in flight (per-SOS, so one clear's spinner
   // doesn't disable every banner's button).
   const [clearingId, setClearingId] = useState<string | null>(null);
-  // The SOS we're currently navigating toward (drives the single compass modal).
-  // Only the raiser's id is kept: the entry is derived from sosList each render, so a
-  // cleared SOS closes the modal and the age line never goes stale.
-  const [navUserId, setNavUserId] = useState<string | null>(null);
-  // Ticks so the compass modal's "SOS 2m ago" note keeps counting while it is open.
-  useNow(60_000);
-  const navEntry = navUserId ? sosList.find((s) => s.userId === navUserId) : undefined;
-  const navTarget = navEntry ? sosTargetFor(navEntry) : null;
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- closes the compass when its SOS target ends
-    if (navUserId && !navTarget) setNavUserId(null);
-  }, [navUserId, navTarget]);
 
   // Warning haptic + screen-reader announcement on each NEW incoming SOS from
   // someone else. Keyed on `userId|raisedAt` so re-renders don't re-buzz and a
@@ -160,7 +136,7 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
     const isMine = sos.userId === currentUserId;
     const missed = isMissedCheckin(sos);
     // Directions to your own position are no use to the raiser.
-    const target = isMine ? null : sosTargetFor(sos);
+    const target = !isMine && hasPosition(sos);
     const clearing = clearingId === sos.userId;
     // Banner View is not `accessible`: an accessible container would merge its buttons into one VoiceOver element.
     return (
@@ -175,7 +151,7 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
             : isMine
               ? 'Your crew has been alerted.'
               : target
-                ? 'Tap “Get directions” to walk toward their last location.'
+                ? 'Tap “Guide me” to walk toward their last location.'
                 : ACTIVE_SOS_COPY.noLocation}
         </Text>
         {!missed && sos.message && !isMine && !target ? <Text style={styles.bannerBody}>{ACTIVE_SOS_COPY.noLocation}</Text> : null}
@@ -184,13 +160,13 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
           {target ? (
             <AppPressable
               style={[styles.bannerButton, styles.bannerButtonPrimary]}
-              onPress={() => setNavUserId(sos.userId)}
+              onPress={() => router.push(guideHref(`sos:${sos.userId}`))}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel={`Get directions to ${sos.username}`}
+              accessibilityLabel={`Guide me to ${sos.username}`}
             >
-              <Ionicons name="navigate" size={t.iconSize.sm} color={t.colors.text.onAccent} />
-              <Text style={styles.bannerButtonPrimaryText}>Get directions </Text>
+              <Ionicons name="arrow-up" size={t.iconSize.sm} color={t.colors.text.onAccent} />
+              <Text style={styles.bannerButtonPrimaryText}>Guide me </Text>
             </AppPressable>
           ) : null}
           <AppPressable
@@ -223,44 +199,6 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
 
       {/* Active SOS banner(s) — whole-crew, newest first. */}
       {sosList.map(renderBanner)}
-
-      {/* Navigate-to-SOS compass modal (reuses the on-device meeting-point compass). */}
-      <Modal
-        visible={!!navTarget}
-        animationType="slide"
-        onRequestClose={() => setNavUserId(null)}
-        presentationStyle="pageSheet"
-        statusBarTranslucent
-        navigationBarTranslucent
-      >
-        {/* The iOS pageSheet already starts below the status bar; Android ignores pageSheet and draws under it. */}
-        <View style={[styles.modal, { paddingTop: Platform.OS === 'ios' ? 0 : insets.top, paddingBottom: insets.bottom }]} accessibilityViewIsModal>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle} numberOfLines={1}>
-              Walk toward {navEntry?.username}
-            </Text>
-            <AppPressable
-              onPress={() => setNavUserId(null)}
-              style={styles.modalClose}
-              borderless
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Close directions"
-            >
-              <Ionicons name="close" size={t.iconSize.lg} color={t.colors.text.primary} />
-            </AppPressable>
-          </View>
-          <ScrollView contentContainerStyle={styles.modalBody}>
-            {navTarget && navEntry ? (
-              <MeetingPointCompass
-                target={navTarget}
-                note={FIND_FRIEND_COPY.sosNote(navEntry.username)}
-                subNote={sosWhen([navEntry])}
-              />
-            ) : null}
-          </ScrollView>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -331,32 +269,5 @@ const useStyles = makeStyles((t) => ({
   bannerButtonOutlineText: {
     ...typeStyle('label'),
     color: t.colors.accent.aqua,
-  },
-  modal: {
-    flex: 1,
-    backgroundColor: t.colors.bg.primary,
-  },
-  modalBody: {
-    flexGrow: 1,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.border.default,
-  },
-  modalTitle: {
-    ...typeStyle('title'),
-    color: t.colors.text.primary,
-    flex: 1,
-  },
-  modalClose: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 }));
