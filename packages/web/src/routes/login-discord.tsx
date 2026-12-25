@@ -92,7 +92,7 @@ function LoginDiscordInner() {
           const result = await redeemDiscordCode(code);
           if (result.status === 'linked') {
             void queryClient.invalidateQueries({ queryKey: ['auth', 'identities'] });
-            toast(PROVIDER_COPY.linked(PROVIDER_COPY.providerLabel.discord), 'success');
+            // No toast: the page says "Discord linked", and a toast covers Allow in large text on a small phone.
             setView({ kind: 'consent', to: next ?? '/account' });
           } else if (result.status === 'needs-signup') {
             await navigate({ to: '/signup/finish', state: { ...result, next, provider: 'discord' } as never, replace: true });

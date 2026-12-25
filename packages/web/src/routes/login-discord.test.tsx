@@ -231,6 +231,14 @@ describe('/login/discord', () => {
       expect(mockNavigate).not.toHaveBeenCalled();
     });
 
+    it('says "Discord linked" on the page behind the question, with no toast over its answers', async () => {
+      visit({ code: CODE });
+      await screen.findByRole('dialog');
+      // The dialog hides the page behind it from the accessibility tree.
+      expect(screen.getByRole('heading', { level: 1, name: 'Discord linked', hidden: true })).toBeInTheDocument();
+      expect(mockToast).not.toHaveBeenCalled();
+    });
+
     it('Allow turns sharing on, then goes to the account page', async () => {
       visit({ code: CODE });
       await userEvent.click(await screen.findByRole('button', { name: 'Allow' }));
