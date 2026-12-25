@@ -26,12 +26,12 @@ export const FACE_CLASS: Record<16 | FaceSize, string> = {
   24: 'w-6 h-6 text-[length:var(--font-size-10)]',
   32: 'w-8 h-8 text-[length:var(--font-size-12)]',
   40: 'w-10 h-10 text-[length:var(--font-size-14)]',
-  56: 'w-14 h-14 text-[length:var(--font-size-20)]',
+  56: 'w-14 h-14 text-xl',
 };
 
 /** White rim with a thin dark line around it, so a face stands off a photo, the map and a light card alike. */
 const RIM_WIDTH: Partial<Record<16 | FaceSize, string>> = { 16: 'border', 24: 'border-[1.5px]' };
-export const faceRim = (px: 16 | FaceSize) => cn(RIM_WIDTH[px] ?? 'border-2', 'border-white shadow-[0_0_0_1px_var(--color-shade-6)]');
+export const faceRim = (px: 16 | FaceSize) => cn(RIM_WIDTH[px] ?? 'border-2', 'border-white ring-1 ring-[var(--color-shade-6)]');
 
 export default function Avatar({
   name = 'User',

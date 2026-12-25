@@ -18,15 +18,15 @@ const INK: Record<StatusWordKind, string> = {
 function signOf(kind: StatusWordKind): ReactNode {
   switch (kind) {
     case 'live':
-      return <span className="size-2 rounded-full bg-live-fill" />;
+      return <span className="w-2 h-2 rounded-full bg-live-fill" />;
     case 'waiting':
-      return <span className="size-2 rounded-full border-2 border-accent-amber" />;
+      return <span className="w-2 h-2 rounded-full border-2 border-accent-amber" />;
     case 'draft':
-      return <span className="size-4 rounded-full border-2 border-dashed border-text-secondary" />;
+      return <span className="w-4 h-4 rounded-full border-2 border-dashed border-text-secondary" />;
     case 'done':
-      return <Check className="size-4 text-accent-aqua" />;
+      return <Check className="w-4 h-4 text-accent-aqua" />;
     case 'failed':
-      return <CircleAlert className="size-4" />;
+      return <CircleAlert className="w-4 h-4" />;
     default:
       return null;
   }
@@ -44,13 +44,13 @@ export default function StatusWord({ kind, children, className }: StatusWordProp
   return (
     <span
       className={cn(
-        'inline-flex max-w-full items-start gap-1.5 text-[length:var(--font-size-14)] font-semibold leading-[1.3]',
+        'inline-flex max-w-full items-start gap-1.5 text-[length:var(--font-size-14)] font-semibold leading-[1.35]',
         INK[kind],
         className,
       )}
     >
       {sign && (
-        <span aria-hidden="true" className="flex h-[1.3em] shrink-0 items-center">
+        <span aria-hidden="true" className="flex h-[1.35em] shrink-0 items-center">
           {sign}
         </span>
       )}

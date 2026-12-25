@@ -1,4 +1,5 @@
 // What a Row, a StatusWord and a FaceStack of the phone say and do. The looks are in the stories of the web twins.
+import { readFileSync } from 'node:fs';
 // @ts-expect-error -- @types/react-dom is not a mobile dependency; the call below is typed by usage
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement, ReactNode } from 'react';
@@ -41,7 +42,7 @@ vi.mock('../hooks/useTokens', () => {
   const token: object = new Proxy({}, { get: (_, key) => (key === 'lineHeight' ? 18 : token) });
   return { makeStyles: () => () => token, typeStyle: () => ({}), useTokens: () => token };
 });
-vi.mock('../components/KitSign', () => ({ default: ({ name }: { name: string }) => `[${name}]` }));
+vi.mock('../components/Sign', () => ({ default: ({ name }: { name: string }) => `[${name}]` }));
 vi.mock('../components/Avatar', () => ({ default: () => '[face]', FaceCount: ({ children }: { children: string }) => children }));
 vi.mock('../components/AppPressable', () => ({
   default: (props: { children: (state: { pressed: boolean }) => ReactNode }) => {
@@ -89,6 +90,13 @@ describe('Row', () => {
     const row = draw(<Row name="Ana" onPress={vi.fn()} action="Find" />);
     expect(row.words).toBe('AnaFind');
     expect(row.presses).toHaveLength(1);
+  });
+
+  it('gives a stage rail at the start the height of the row', () => {
+    // The rail stretches across its parent, so it has a height only inside a row. No layout runs here: read the style.
+    const lead = /\n {2}lead: \{([^}]*)\}/.exec(readFileSync(new URL('../components/Row.tsx', import.meta.url), 'utf8'))?.[1];
+    expect(lead).toContain("alignSelf: 'stretch'");
+    expect(lead).toContain("flexDirection: 'row'");
   });
 });
 

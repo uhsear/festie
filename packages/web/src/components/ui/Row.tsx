@@ -38,21 +38,21 @@ interface RowProps extends Pick<LinkProps, 'to' | 'params' | 'search'> {
 }
 
 const TARGET =
-  'flex min-h-14 min-w-min flex-[1_1_0] items-center gap-[12px] px-[var(--row-bleed,0px)] py-2 text-left transition-[background-color] duration-(--duration-fast)';
+  'flex min-h-14 min-w-min flex-1 items-center gap-[12px] py-2 text-left transition-colors duration-(--duration-fast)';
 // The words keep 130 px times the text scale, or what a narrow window leaves beside a face and an arrow.
 const WORDS_MIN = 'min-w-[min(8.125rem,calc(100vw-7.75rem))]';
 const PRESS =
-  'cursor-pointer hover:bg-[var(--color-overlay-2)] active:bg-[var(--color-overlay-4)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent aria-disabled:pointer-events-none aria-disabled:opacity-50';
-// Between two rows only, also when each row is the one child of a list item. A dashed row has its own line.
+  'cursor-pointer hover:bg-bg-card-hover active:bg-[var(--color-overlay-4)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua';
+// Between two rows only, also when each row is the one child of a list item.
 const HAIRLINE =
-  "before:pointer-events-none before:absolute before:inset-x-[var(--row-bleed,0px)] before:top-0 before:border-border [[data-row]:not([data-waiting])+&]:before:border-t [li:not(:has(>[data-waiting]))+li>&]:before:border-t";
+  'border-border [[data-row]+&,:has(>[data-row])+li>&]:border-t';
 
 /** A sign on a quiet disc, for a row about a thing in place of a person. */
 export function SignDisc({ children }: { children: ReactNode }) {
   return (
     <span
       aria-hidden="true"
-      className="flex-center size-10 shrink-0 rounded-full bg-[var(--color-overlay-5)] text-text-primary [&_svg]:size-5"
+      className="flex-center w-10 h-10 shrink-0 rounded-full bg-[var(--color-overlay-5)] text-text-primary [&_svg]:size-5"
     >
       {children}
     </span>
@@ -61,22 +61,26 @@ export function SignDisc({ children }: { children: ReactNode }) {
 
 function CheckBox({ on, onChange, disabled }: { on: boolean; onChange?: () => void; disabled: boolean }) {
   return (
-    <span className="relative size-6 shrink-0">
+    <span className="relative h-6 w-6 shrink-0">
       <input
         type="checkbox"
         checked={on}
         onChange={onChange}
         disabled={disabled}
         // The one corner of 8 in the kit: 12 on a box of 24 is a disc, which means radio.
-        style={{ borderRadius: 'var(--radius-sm)' }}
-        // base.css asks for the native box, so appearance needs the !. In forced colours the native box comes back.
-        className="peer block size-6 min-w-6 cursor-[inherit] border border-border-input bg-transparent p-0 appearance-none! checked:border-accent-aqua checked:bg-accent-aqua focus:shadow-none focus-visible:outline-none forced-colors:appearance-auto!"
+        style={{ appearance: 'none', borderRadius: 'var(--radius-sm)' }}
+        className={cn(
+          'block h-6 w-6 min-w-6 cursor-pointer border p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
+          on ? 'border-accent-aqua bg-accent-aqua' : 'border-border-input bg-transparent',
+        )}
       />
-      <Check
-        aria-hidden="true"
-        strokeWidth={2.5}
-        className="pointer-events-none absolute inset-1 size-4 text-[var(--text-on-light-accent)] opacity-0 peer-checked:opacity-100 forced-colors:hidden"
-      />
+      {on && (
+        <Check
+          aria-hidden="true"
+          strokeWidth={2.5}
+          className="pointer-events-none absolute inset-0 w-6 h-6 p-1 text-[var(--text-on-light-accent)]"
+        />
+      )}
     </span>
   );
 }
@@ -105,7 +109,12 @@ export default function Row({
 }: RowProps) {
   const danger = tone === 'danger';
   const select = selected !== undefined;
-  const target = cn(TARGET, (to || onPress) && PRESS, waiting && 'px-3');
+  // A Card with `rows` sets --row-bleed: the row reaches the edges of the card, its content keeps the side space.
+  const side = waiting ? 12 : 'var(--row-bleed, 0px)';
+  const target = {
+    className: cn(TARGET, disabled ? 'pointer-events-none opacity-50' : (to || onPress) && PRESS),
+    style: { paddingInline: side },
+  };
   const body = (
     <>
       {help && <StageRail color="var(--color-accent-coral-strong)" />}
@@ -117,10 +126,10 @@ export default function Row({
       )}
       {/* The end drops under the words when they get too narrow. */}
       <span className={cn('flex flex-1 flex-wrap items-center gap-x-3 gap-y-0.5', WORDS_MIN)}>
-        <span className={cn('flex-[1_1_0]', WORDS_MIN)}>
+        <span className={cn('flex-1', WORDS_MIN)}>
           <span
             className={cn(
-              'block text-[length:var(--font-size-16)] font-semibold leading-[1.3] [overflow-wrap:anywhere]',
+              'block text-[length:var(--font-size-16)] font-semibold leading-[1.35] [overflow-wrap:anywhere]',
               danger ? 'text-text-danger' : 'text-text-primary',
             )}
           >
@@ -148,7 +157,7 @@ export default function Row({
         <ChevronRight
           aria-hidden="true"
           className={cn(
-            'size-5 shrink-0 text-text-secondary transition-[rotate] duration-(--duration-fast) ease-out',
+            'size-5 shrink-0 text-text-secondary transition-transform duration-(--duration-fast) ease-out',
             expanded && 'rotate-90',
           )}
         />
@@ -159,13 +168,14 @@ export default function Row({
 
   return (
     <div
-      data-row=""
-      data-waiting={waiting ? '' : undefined}
+      // A dashed row has its own line, so the row after it draws no hairline.
+      data-row={waiting ? undefined : ''}
+      style={waiting ? undefined : { marginInline: 'calc(var(--row-bleed, 0px) * -1)' }}
       className={cn(
-        'relative mx-[calc(var(--row-bleed,0px)*-1)] flex flex-wrap items-center transition-[background-color] duration-(--duration-fast)',
+        'relative flex flex-wrap items-center',
         HAIRLINE,
         selected && 'bg-bg-chosen',
-        waiting && 'mx-0 my-1 overflow-clip rounded border border-dashed border-text-secondary',
+        waiting && 'my-1 overflow-hidden rounded border border-dashed border-text-secondary',
         sosSpace && 'max-lg:pr-[76px]',
         className,
       )}
@@ -173,27 +183,19 @@ export default function Row({
       {to ? (
         <Link
           {...({ to, params, search } as LinkProps)}
-          className={target}
+          {...target}
           aria-current={chosen || undefined}
           disabled={disabled}
         >
           {body}
         </Link>
       ) : select ? (
-        <label
-          className={cn(
-            target,
-            'has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-accent-aqua',
-            disabled && 'pointer-events-none opacity-50',
-          )}
-        >
-          {body}
-        </label>
+        <label {...target}>{body}</label>
       ) : onPress ? (
         <button
           type="button"
           onClick={onPress}
-          className={target}
+          {...target}
           disabled={disabled}
           aria-current={chosen || undefined}
           aria-expanded={expanded}
@@ -201,12 +203,17 @@ export default function Row({
           {body}
         </button>
       ) : (
-        <div className={target} aria-current={chosen || undefined}>
+        <div {...target} aria-current={chosen || undefined}>
           {body}
         </div>
       )}
       {action && (
-        <div className={cn('ml-auto flex min-w-0 max-w-full items-center py-1.5 pl-3 pr-[var(--row-bleed,0px)]', waiting && 'pr-3')}>{action}</div>
+        <div
+          className="ml-auto flex min-w-0 max-w-full items-center py-1.5 pl-3"
+          style={{ paddingRight: side }}
+        >
+          {action}
+        </div>
       )}
     </div>
   );

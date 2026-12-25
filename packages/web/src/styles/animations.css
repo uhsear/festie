@@ -314,36 +314,6 @@
   --day-shift: -12px;
 }
 
-@keyframes live-dot-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.5);
-    opacity: 0.5;
-  }
-}
-
-@keyframes soon-dot-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.3);
-  }
-}
-
-.live-dot-pulse {
-  animation: live-dot-pulse 2s ease-in-out infinite;
-}
-
-.soon-dot-pulse {
-  animation: soon-dot-pulse 1.5s ease-in-out infinite;
-}
-
 /* Legacy keyframes */
 
 @keyframes breathe {
