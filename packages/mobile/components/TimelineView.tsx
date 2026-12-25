@@ -38,6 +38,7 @@ import {
   nextPickFromMenu,
   pickMenuItems,
 } from '@festie/shared/utils';
+import { formatSpan } from '@festie/shared/utils/formatSpan';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { useDayClashes, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -945,10 +946,8 @@ export function TimelineStatus({ allSets, days, picks, b2bSeparator }: TimelineS
 
   const nextPickLabel = useMemo(() => {
     if (!nextPick) return null;
-    const totalMin = Math.max(0, Math.round((nextPick.startMs - nowMs) / 60_000));
-    const h = Math.floor(totalMin / 60);
-    const m = totalMin % 60;
-    const eta = h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+    // Rounds down, as `fmtStartsIn` does. Short, because the clash chip and the name share the line.
+    const eta = formatSpan(Math.max(1, Math.floor((nextPick.startMs - nowMs) / 60_000)), { short: true });
     return { eta, name: artistDisplayName(nextPick.set, b2bSeparator) };
   }, [nextPick, nowMs, b2bSeparator]);
 
