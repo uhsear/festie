@@ -5,7 +5,7 @@ const people = (n: number) => (n === 1 ? '1 person' : `${n} people`);
 export const ANNOUNCEMENT_COPY = {
   heading: 'Announcements',
   intro: (festivalName: string) =>
-    `Send a short notice to everyone who joined ${festivalName}. It arrives as a push and shows as a banner in the app for 24 hours. People see it as from Festie, not from the organiser.`,
+    `Send a short notice to everyone who joined ${festivalName}. It arrives as a push and shows as a banner in the app for 24 hours. People see it as from Festie, not from the organizer.`,
   audience: (n: number) => `${people(n)} joined this festival.`,
   fields: {
     title: 'Title',

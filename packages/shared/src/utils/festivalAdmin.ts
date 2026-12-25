@@ -1,8 +1,9 @@
 import { festivalStartMinutes, startsAfterMidnight } from './setStatus';
 import { timeAgo } from './timeAgo';
-import { formatTime, pluralize } from './format';
+import { formatTime, localDateWithYear, pluralize } from './format';
 import { lineupEntryKey } from './lineupCover';
 import { joinArtistNames } from './setArtists';
+import type { FestivalMapConfig } from '../types/domain';
 
 // FestivalIssueTarget, FestivalIssue and ChecklistItem mirror lib/helpers/validation.ts (server).
 export interface FestivalIssueTarget {
@@ -304,6 +305,38 @@ const orderedJson = (value: unknown) =>
 /** Two values that a save would store alike: null, undefined and '' are one value, and key order does not count. */
 export const sameValue = (a: unknown, b: unknown) => orderedJson(a) === orderedJson(b);
 
+interface MapFormLike {
+  stages: readonly { id: string; latitude?: number | null; longitude?: number | null }[];
+  mapConfig: FestivalMapConfig | null;
+  venue: { latitude: number; longitude: number } | null;
+}
+
+/**
+ * How many things differ between two states of a map editor: each stage with another spot, each zone and place, the
+ * venue, the site plan, the offline map file and its credit. The names and colours of stages belong to the festival form.
+ */
+export function countMapChanges(before: MapFormLike, after: MapFormLike): number {
+  const differing = <T,>(a: ReadonlyMap<string, T>, b: ReadonlyMap<string, T>) =>
+    [...new Set([...a.keys(), ...b.keys()])].filter((key) => !sameValue(a.get(key), b.get(key))).length;
+  const spots = (form: MapFormLike) => new Map(form.stages.map((s) => [s.id, [s.latitude ?? null, s.longitude ?? null]]));
+  // A zone from an older import can lack an id. Its content is its key then.
+  const features = (list: readonly { properties?: { id?: unknown } }[] = []) =>
+    new Map(list.map((f) => [typeof f.properties?.id === 'string' ? f.properties.id : orderedJson(f), f]));
+  const [a, b] = [before.mapConfig, after.mapConfig];
+  const singles: [unknown, unknown][] = [
+    [before.venue, after.venue],
+    [a?.siteplan, b?.siteplan],
+    [a?.offlineBasemap?.pmtilesUrl, b?.offlineBasemap?.pmtilesUrl],
+    [a?.offlineBasemap?.attribution, b?.offlineBasemap?.attribution],
+  ];
+  return (
+    differing(spots(before), spots(after)) +
+    differing(features(a?.zones?.features), features(b?.zones?.features)) +
+    differing(features(a?.amenities?.features), features(b?.amenities?.features)) +
+    singles.filter(([x, y]) => !sameValue(x, y)).length
+  );
+}
+
 type Row = { id: string };
 type EditableDay = NonNullable<EditableFestival['days']>[number];
 
@@ -509,7 +542,7 @@ function describeItemDifferences(theirs: EditableFestival, mine: EditableFestiva
   for (const s of mine.stages ?? []) {
     const old = theirStages.get(s.id);
     if (!old) onlyIn(sameStageCount, `Stage "${norm(s.name)}"`, 'your');
-    else compare(`Stage "${norm(old.name)}"`, [['name', old.name, s.name], ['colour', old.color, s.color]]);
+    else compare(`Stage "${norm(old.name)}"`, [['name', old.name, s.name], ['color', old.color, s.color]]);
     theirStages.delete(s.id);
   }
   for (const s of theirStages.values()) onlyIn(sameStageCount, `Stage "${norm(s.name)}"`, 'their');
@@ -560,8 +593,9 @@ export function festivalStatusLine(
   let edited = '';
   const ms = f.updatedAt ? Date.parse(f.updatedAt) : NaN;
   if (!Number.isNaN(ms)) {
+    // Relative words only for the last day, then the date.
     // timeAgo reads Date.now(); shift the stamp so a caller-supplied `now` gives the same age.
-    const ago = timeAgo(ms + (Date.now() - now));
+    const ago = now - ms < 86_400_000 ? timeAgo(ms + (Date.now() - now)) : localDateWithYear(f.updatedAt!, new Date(now));
     edited = f.updatedByUsername ? `Edited ${ago} by ${f.updatedByUsername}` : `Edited ${ago}`;
   }
   return { state: published ? 'published' : 'draft', chip: published ? 'Published' : 'Draft', edited };

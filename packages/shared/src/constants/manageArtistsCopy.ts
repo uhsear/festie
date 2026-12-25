@@ -30,7 +30,7 @@ export const MANAGE_ARTISTS_COPY = {
   nothingChanged: 'Nothing changed.',
   saved: (n: number) => `Saved. ${n} festival${n === 1 ? '' : 's'} updated.`,
   changedByOther: 'Someone changed this artist. Your edits are still here. Save again to apply them.',
-  saveReload: "Couldn't save the artist. Reload the list and try again.",
+  saveReload: "Couldn't save the artist. Refresh the list and try again.",
   saveFailed: "Couldn't save the artist. Your changes are still here. Try again.",
   createHeading: 'Create an artist',
   createLabelField: 'Note, only if another artist has this name',

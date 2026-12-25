@@ -239,6 +239,20 @@ export function localShortDate(iso: string): string {
   return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+/** Like localShortDate, with the year when it is not this year: "Dec 24", "Dec 24, 2025". */
+export function localDateWithYear(iso: string, now: Date = new Date()): string {
+  const date = new Date(Date.parse(iso));
+  if (Number.isNaN(date.getTime())) return '';
+  const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric';
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year });
+}
+
+/** An ISO timestamp as date and clock time ("Dec 24, 7:58 PM") in the device zone and locale; '' for an invalid date. */
+export function localDateTime(iso: string, now?: Date): string {
+  const date = localDateWithYear(iso, now);
+  return date && `${date}, ${formatClock(Date.parse(iso))}`;
+}
+
 /** Today's date as YYYY-MM-DD in the device's local time zone. `toISOString` gives the UTC date, which is already tomorrow on a US evening. */
 export function localIsoDate(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');

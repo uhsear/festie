@@ -1,3 +1,4 @@
+import { pluralize } from './format';
 import { formatUptime } from './timeAgo';
 
 export interface AdminHealth {
@@ -22,27 +23,71 @@ const WARN_ERROR_RATE = 0.02;
 
 const pct = (n: number, d: number): string => `${d > 0 ? Math.round((n / d) * 100) : 0}%`;
 
-export function describeHealth(health: AdminHealth | null | undefined): { tone: 'ok' | 'warn' | 'unknown'; text: string } {
+interface HealthLine {
+  tone: 'ok' | 'warn' | 'unknown';
+  /** The short name of a health row: "Server errors are up". */
+  name: string;
+  /** The line under the name: "41 in 15 min, 9% of requests". Empty when there are no numbers. */
+  line: string;
+  /** Name and line as one sentence, for a screen that shows a single text. */
+  text: string;
+}
+
+export function describeHealth(health: AdminHealth | null | undefined): HealthLine {
   const recent = health?.recent;
-  if (!health || !recent) return { tone: 'unknown', text: 'Health numbers are not available.' };
+  if (!health || !recent) {
+    return { tone: 'unknown', name: "Can't read the server numbers", line: '', text: 'Health numbers are not available.' };
+  }
   const waiting = health.database?.waitingCount ?? 0;
   if (waiting > 0) {
-    return { tone: 'warn', text: `The database is busy: ${waiting} requests are waiting for a connection.` };
+    const name = 'The database is busy';
+    const line = `${pluralize(waiting, 'request is', 'requests are')} waiting for a connection`;
+    return { tone: 'warn', name, line, text: `${name}: ${line}.` };
   }
   const { serverErrors: e, requests } = recent;
+  const share = `${pct(e, requests)} of requests`;
   if (e >= WARN_MIN_ERRORS && e / requests >= WARN_ERROR_RATE) {
     return {
       tone: 'warn',
-      text: `Server errors are up: ${e} in the last 15 minutes (${pct(e, requests)} of requests). Check the status page.`,
+      name: 'Server errors are up',
+      line: `${e} in 15 min, ${share}`,
+      text: `Server errors are up: ${e} in the last 15 minutes (${share}). Check the status page.`,
     };
   }
+  const name = 'Festie works';
   if (e > 0) {
-    return {
-      tone: 'ok',
-      text: `Working. ${e} server ${e === 1 ? 'error' : 'errors'} in the last 15 minutes (${pct(e, requests)} of requests).`,
-    };
+    const errors = pluralize(e, 'server error');
+    return { tone: 'ok', name, line: `${errors} in the last 15 min, ${share}`, text: `Working. ${errors} in the last 15 minutes (${share}).` };
   }
-  return { tone: 'ok', text: 'All good. No server errors in the last 15 minutes.' };
+  return { tone: 'ok', name, line: 'No server errors in the last 15 min', text: 'All good. No server errors in the last 15 minutes.' };
+}
+
+interface WaitingInput {
+  /** The review queue. Null while it loads, or when the organizer platform is off. */
+  queue?: { requests: readonly unknown[]; held: readonly unknown[] } | null;
+  organizations?: readonly { status: string }[] | null;
+  /** The open reports of the first page. `more` is true when there is a next page. */
+  reports?: { count: number; more: boolean } | null;
+  /** Artist review items that wait. */
+  artists?: number | null;
+  health?: AdminHealth | null;
+}
+
+/** What waits for an admin. `total` is the sum of the rows, and bad health is one of them. Missing numbers are not bad. */
+export function waitingCounts({ queue, organizations, reports, artists, health }: WaitingInput) {
+  const counts = {
+    requests: queue?.requests.length ?? 0,
+    organizations: (organizations ?? []).filter((o) => o.status === 'pending').length,
+    held: queue?.held.length ?? 0,
+    reports: reports?.count ?? 0,
+    artists: artists ?? 0,
+  };
+  const reportsMore = !!reports?.more;
+  const badHealth = describeHealth(health).tone === 'warn';
+  const total = Object.values(counts).reduce((sum, n) => sum + n, badHealth ? 1 : 0);
+  // With a next page of reports the count is only the least there is: "20+".
+  const atLeast = (n: number) => `${n.toLocaleString()}${reportsMore ? '+' : ''}`;
+  return { ...counts, reportsMore, badHealth, total, reportsText: atLeast(counts.reports), totalText: atLeast(total) };
 }
 
 export function healthDetailRows(health: AdminHealth): Array<{ label: string; value: string }> {

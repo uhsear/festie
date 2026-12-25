@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_STAGE_COLORS, defaultStageColor, resolveStageColor, STAGE_COLOR_FALLBACK } from './stageColor';
+import { DEFAULT_STAGE_COLOR_NAMES, DEFAULT_STAGE_COLORS,defaultStageColor, resolveStageColor, STAGE_COLOR_FALLBACK } from './stageColor';
 import { colors } from '../tokens/colors';
 import { contrastRatioRgb, parseHex } from './contrast';
 
@@ -41,6 +41,11 @@ describe('defaultStageColor', () => {
     const first = Array.from({ length: 8 }, (_, i) => defaultStageColor(i));
     expect(new Set(first.slice(0, 4)).size).toBe(4);
     expect(first.slice(4)).toEqual(first.slice(0, 4));
+  });
+
+  it('names each default colour by its hue, in the same order', () => {
+    const hues = DEFAULT_STAGE_COLORS.map((color) => Math.round(hue(parseHex(color)!)));
+    expect(DEFAULT_STAGE_COLOR_NAMES.map((name, i) => [name, hues[i]])).toEqual([['Blue', 215], ['Indigo', 238], ['Olive', 75], ['Plum', 312]]);
   });
 
   it('keeps every default 25 degrees or more from each signal hue', () => {
