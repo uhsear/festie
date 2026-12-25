@@ -890,27 +890,9 @@
     },
     {
       "file": "components/admin/AdminFields.tsx",
-      "rule": "ionicons",
-      "max": 3,
-      "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/admin/AdminFields.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. radii.default, radii.lg or radii.pill replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/admin/AdminFields.tsx",
       "rule": "raw-press",
-      "max": 6,
+      "max": 4,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/admin/AdminFields.tsx",
-      "rule": "title",
-      "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
     },
     {
       "file": "components/admin/ArtistMergePanel.tsx",
@@ -941,12 +923,6 @@
       "rule": "fill",
       "max": 2,
       "reason": "Offender today. Button, CountBadge or bg.chosen replaces the fill, then the entry is deleted."
-    },
-    {
-      "file": "components/admin/dialogStyles.ts",
-      "rule": "title",
-      "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
     },
     {
       "file": "components/admin/festival-edit/AnnouncedNameRowActions.tsx",
@@ -1172,14 +1148,8 @@
     },
     {
       "file": "components/admin/UserPicker.tsx",
-      "rule": "fill",
-      "max": 1,
-      "reason": "Offender today. Button, CountBadge or bg.chosen replaces the fill, then the entry is deleted."
-    },
-    {
-      "file": "components/admin/UserPicker.tsx",
       "rule": "raw-press",
-      "max": 2,
+      "max": 1,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
@@ -2529,26 +2499,14 @@
     {
       "file": "components/schedule/styles.ts",
       "rule": "radius",
-      "max": 3,
-      "reason": "Offender today. radii.default, radii.lg or radii.pill replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/ScheduleDayChips.tsx",
-      "rule": "fill",
       "max": 2,
-      "reason": "Offender today. Button, CountBadge or bg.chosen replaces the fill, then the entry is deleted."
+      "reason": "Offender today. radii.default, radii.lg or radii.pill replaces it, then the entry is deleted."
     },
     {
       "file": "components/ScheduleDayChips.tsx",
       "rule": "fontFamily",
       "max": 1,
       "reason": "Android drops the custom face on the date line to avoid trailing-glyph clipping; other platforms keep the typeStyle() face."
-    },
-    {
-      "file": "components/ScheduleDayChips.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. radii.default, radii.lg or radii.pill replaces it, then the entry is deleted."
     },
     {
       "file": "components/ScheduleDayChips.tsx",
@@ -2591,12 +2549,6 @@
       "rule": "capitals",
       "max": 1,
       "reason": "Offender today. A label is 14/600 in sentence case, then the entry is deleted."
-    },
-    {
-      "file": "components/SeenToggle.tsx",
-      "rule": "fill",
-      "max": 1,
-      "reason": "Offender today. Button, CountBadge or bg.chosen replaces the fill, then the entry is deleted."
     },
     {
       "file": "components/SeenToggle.tsx",

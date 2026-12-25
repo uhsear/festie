@@ -7,6 +7,7 @@ import { useHaptics } from '@/hooks/useHaptics';
 import { useRovingTabs } from '@/hooks/useRovingTabs';
 import { cn } from '@/lib/utils';
 import CountBadge from '@/components/ui/CountBadge';
+import { SEGMENT, SEGMENT_REST, SEGMENT_THUMB, SEGMENT_TRACK } from '@/components/ui/choiceLook';
 
 // The breakpoints are in rem so they follow the reader's text size as well as the screen width.
 const TAB_ICONS: Record<CrewTabKey, React.ReactNode> = {
@@ -33,8 +34,14 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
   useGlide(tablistRef, shown);
   const { select } = useHaptics();
   return (
-    <div ref={tablistRef} className="relative isolate grid grid-cols-4 max-[17rem]:grid-cols-2 gap-1 min-w-0 w-full" role="tablist" aria-label="Crew tabs">
-      <span className="glide-thumb bg-accent-aqua/15 border border-accent-aqua/30" aria-hidden="true" />
+    <div
+      ref={tablistRef}
+      // Two rows of parts do not fit in a pill, so there the track takes the corner of a card.
+      className={cn(SEGMENT_TRACK, 'grid grid-cols-4 max-[17rem]:grid-cols-2 max-[17rem]:rounded-xl min-w-0 w-full')}
+      role="tablist"
+      aria-label="Crew tabs"
+    >
+      <span className={SEGMENT_THUMB} aria-hidden="true" />
       {CREW_TABS.map((t) => (
         <button
           key={t.key}
@@ -48,11 +55,9 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
             answer(t.key, () => onTabChange(t.key));
           }}
           className={cn(
-            'min-w-0 justify-center px-1.5 py-1.5 min-h-11 rounded-md flex items-center gap-1 text-xs font-medium whitespace-nowrap',
-            'transition-[scale] duration-(--duration-med) motion-reduce:!transition-none ease-out press-scale',
-            shown === t.key
-              ? 'bg-accent-aqua/15 text-accent-aqua border border-accent-aqua/30'
-              : 'bg-bg-card text-text-secondary border border-border hover:border-border-light',
+            SEGMENT,
+            'min-w-0 gap-1 px-1 whitespace-nowrap max-[26rem]:text-xs',
+            shown === t.key ? 'bg-bg-chosen text-accent-aqua' : SEGMENT_REST,
           )}
         >
           {TAB_ICONS[t.key]}
@@ -72,7 +77,7 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
             if (badge === true) {
               return (
                 <>
-                  <span className="ml-0.5 w-1.5 h-1.5 shrink-0 rounded-full bg-accent-aqua" aria-hidden="true" />
+                  <span className="ml-0.5 size-2 shrink-0 rounded-full bg-accent-aqua" aria-hidden="true" />
                   <span className="sr-only">{crewCopy.tabBadgeAttention}</span>
                 </>
               );

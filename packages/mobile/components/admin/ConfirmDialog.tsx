@@ -2,6 +2,7 @@ import { View, Text, ScrollView } from 'react-native';
 import AppPressable from '../AppPressable';
 import DialogShell from '../DialogShell';
 import { makeStyles } from '../../hooks/useTokens';
+import DialogTitle from './DialogTitle';
 import { dialogStyles } from './dialogStyles';
 
 /**
@@ -9,10 +10,8 @@ import { dialogStyles } from './dialogStyles';
  *
  * Built on core React Native <Modal> (NO native dep) so it stays OTA-able. Used
  * to gate EVERY admin mutation — delete, grant, reset, bulk op — before the
- * shared api.* call fires. When `destructive`, the confirm button uses the
- * coral danger token (filled coralStrong for AA-passing white label text per
- * the accent rule in shared/tokens/colors.ts); otherwise it uses the aqua
- * primary accent with dark ink.
+ * shared api.* call fires. The way out stands left, the act right. A `destructive`
+ * act is filled red (coralStrong, so white text passes AA); any other is aqua.
  *
  * Pattern: the parent owns the visible/onConfirm/onCancel state, mirroring the
  * inline-edit sections (AccountDisplayNameSection et al.) — this component is
@@ -23,7 +22,9 @@ export interface ConfirmDialogProps {
   title: string;
   message: string;
   confirmLabel: string;
-  /** When true, the confirm button is styled as a danger action (coral). */
+  /** The way out, on the left. */
+  cancelLabel?: string;
+  /** An act that cannot be undone or takes something from people: filled red. */
   destructive?: boolean;
   /** While the action runs: both buttons disable, the confirm label reads "Working…" and a backdrop tap does nothing. */
   busy?: boolean;
@@ -38,6 +39,7 @@ export default function ConfirmDialog({
   title,
   message,
   confirmLabel,
+  cancelLabel = 'Cancel',
   destructive = false,
   busy = false,
   onConfirm,
@@ -52,22 +54,20 @@ export default function ConfirmDialog({
         showsVerticalScrollIndicator={false}
         bounces={false}
       >
-        <Text style={styles.title} accessibilityRole="header">
-          {title}
-        </Text>
+        <DialogTitle text={title} />
         <Text style={styles.message}>{message}</Text>
 
         <View style={styles.actions}>
           <AppPressable
-            style={[styles.button, styles.cancelButton]}
+            style={[styles.button, styles.cancelButton, busy && styles.busy]}
             onPress={onCancel}
             disabled={busy}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel="Cancel"
+            accessibilityLabel={cancelLabel}
             accessibilityState={{ disabled: busy }}
           >
-            <Text style={styles.cancelLabel}>Cancel</Text>
+            <Text style={[styles.cancelLabel, busy && styles.busyLabel]}>{cancelLabel}</Text>
           </AppPressable>
 
           <AppPressable
