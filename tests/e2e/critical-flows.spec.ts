@@ -310,6 +310,56 @@ test.describe('critical flows', () => {
     }
   });
 
+  test('a refused expense stays in Money with its marker until it is dismissed', async ({ app, page, browser }) => {
+    const [ben, cleo] = [`splitben_${Date.now()}`, `splitcleo_${Date.now()}`];
+    await registerViaApi(page.context(), app, cleo);
+    const benContext = await openUserContext(browser);
+    try {
+      await registerViaApi(benContext, app, ben);
+      const crew = await createCrewViaApi(page.context(), app, `Split Crew ${Date.now()}`);
+      const crews = `${app.baseUrl}/api/v1/crews`;
+      const join = await benContext.request.post(`${crews}/join`, { headers: API_HEADERS, data: { inviteCode: crew.inviteCode } });
+      expect(join.ok(), `join failed (${join.status()})`).toBe(true);
+
+      await signIn(page, app, cleo);
+      await page.goto(`${app.baseUrl}/crew?tab=money`);
+      await page.getByRole('button', { name: 'Add expense', exact: true }).click();
+      const description = `Gas ${Date.now()}`;
+      await page.getByLabel('Description').fill(description);
+      await page.getByLabel('Amount').fill('42.50');
+      await page.context().setOffline(true);
+      await page.getByRole('button', { name: 'Add expense', exact: true }).click();
+      await expect(page.getByText('Not sent yet')).toBeVisible();
+
+      // The expense is split with Ben, so the server refuses it once he has left.
+      const leave = await benContext.request.delete(`${crews}/${crew.id}/leave`, { headers: API_HEADERS });
+      expect(leave.ok(), `leave failed (${leave.status()})`).toBe(true);
+      await page.context().setOffline(false);
+
+      const review = page.getByRole('button', { name: "Review changes that couldn't sync" });
+      await expect(review).toBeVisible({ timeout: 30_000 });
+      const row = page.getByText(description);
+      const marker = page.getByText("Couldn't send. Review it in the banner above.");
+      const staysListed = async () => {
+        // Give the list reads that follow time to land.
+        await page.waitForTimeout(4_000);
+        await expect(row).toBeVisible();
+        await expect(marker).toBeVisible();
+      };
+      await staysListed();
+      await page.reload();
+      await expect(review).toBeVisible();
+      await staysListed();
+
+      await review.click();
+      await page.getByRole('button', { name: /^Dismiss (?!all)/ }).click();
+      await page.getByRole('button', { name: 'Dismiss', exact: true }).last().click();
+      await expect(row).toHaveCount(0);
+    } finally {
+      await benContext.close();
+    }
+  });
+
   test('an admin imports a pasted lineup and the sets appear in the schedule', async ({ app, page }) => {
     await loginAdminUi(page, app);
 

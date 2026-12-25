@@ -76,6 +76,25 @@ describe('useOffline: a change waits after one failed request', () => {
     expect(processQueue).not.toHaveBeenCalled();
   });
 
+  it('asks one question at a time on a line where requests hang', async () => {
+    fetchSpy.mockImplementation((_url, init) => new Promise((_, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    }));
+    failOneWrite();
+    await wait(5_000);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    // Other changes keep arriving, and each one makes the probe look again. The request gives up after 15 seconds.
+    act(() => useUIStore.setState({ pendingSync: 2 }));
+    await wait(14_000);
+    act(() => useUIStore.setState({ pendingSync: 3 }));
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    // 15 s for the first one, then the next wait of 10 s.
+    await wait(10_000);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    await wait(1_000);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the longer wait when the check works but the change still cannot be sent', async () => {
     // One write that always gets a 502 would otherwise use up its edge tries within seconds.
     processQueue.mockImplementation(async () => useUIStore.getState().setOfflineMode(true));

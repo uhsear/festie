@@ -11,8 +11,9 @@ const MAX_WAIT_MS = 5 * 60_000;
  * small; the good answer clears the state and drains the queue (api.ts). It asks instead of draining, because each
  * drain against a server that is down uses up one of the MAX_EDGE_RETRIES of a write.
  *
- * Every try waits twice as long as the one before, up to 5 minutes. `isAwake` is false in the background or with no
- * network at all: then no timer runs. The app calls `check` when that changes.
+ * Every try waits twice as long as the one before, up to 5 minutes. While `isAwake` is false no timer runs: in the
+ * background, and on the website also with no network at all. The app calls `check` when that changes. The phone still
+ * asks in airplane mode: its network state can be wrong, and such a request fails at once.
  */
 export function startOfflineProbe(isAwake: () => boolean): { check: () => void; stop: () => void } {
   let timer: ReturnType<typeof setTimeout> | null = null;

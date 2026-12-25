@@ -9,6 +9,7 @@ import { getOfflineQueue, type PendingEntry, type RewriteEntry } from './offline
 import { withoutNewerPicks } from './pickDeltas';
 import { CREW_STATUS_URL, mergeWithQueued } from './ratingQueueMerge';
 import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
+import { isRowOf } from '../utils/inFlightRows';
 import { describeMutation } from '../utils/mutationLabel';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
 
@@ -227,20 +228,31 @@ export async function forgetFailed(clientId: string): Promise<void> {
   await removePersistedFailed(clientId);
 }
 
+type DiscardedRow = (row: { id?: string; _optimistic?: boolean } | null) => boolean;
+const _discardListeners = new Set<(isDiscarded: DiscardedRow) => void>();
+
+/** Tells when discarded creates leave the lists. The website holds crew lists outside the crewStore and drops them there. */
+export function onRowsDiscarded(fn: (isDiscarded: DiscardedRow) => void): void {
+  _discardListeners.add(fn);
+}
+
 /**
- * Drop the optimistic placeholder of a create that was discarded. Its id is the clientId, so a row
+ * Drop the optimistic placeholder of a create that was discarded. Its id comes from the clientId, so a row
  * left behind would show "Not sent yet" for a write that will never sync. Imported lazily because
  * crewStore imports this module.
  */
 async function dropOptimisticRows(clientIds: ReadonlySet<string>): Promise<void> {
   if (clientIds.size === 0) return;
+  const isDiscarded: DiscardedRow = (row) =>
+    row?._optimistic === true && [...clientIds].some((clientId) => isRowOf(row.id ?? '', clientId));
   try {
+    for (const listener of _discardListeners) listener(isDiscarded);
     const { useCrewStore } = await import('../stores/crewStore');
     useCrewStore.setState((state) => {
       const patch: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(state)) {
         if (!Array.isArray(value)) continue;
-        const kept = value.filter((row) => !(row && (row as { _optimistic?: boolean })._optimistic === true && clientIds.has((row as { id?: string }).id ?? '')));
+        const kept = value.filter((row) => !isDiscarded(row));
         if (kept.length !== value.length) patch[key] = kept;
       }
       return patch;
