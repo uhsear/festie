@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
-import { View, Text } from 'react-native';
+import { Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AppPressable from '../AppPressable';
-import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
+import Notice, { CloseSign } from '../Notice';
+import { makeStyles, typeStyle } from '../../hooks/useTokens';
 
 /**
  * Result banner above an admin list. A success notice clears itself after
@@ -19,7 +20,6 @@ export interface NoticeBannerProps {
 export const NOTICE_AUTO_DISMISS_MS = 6000;
 
 export default function NoticeBanner({ notice, onDismiss }: NoticeBannerProps) {
-  const t = useTokens();
   const styles = useStyles();
   const error = !!notice.error;
 
@@ -30,27 +30,35 @@ export default function NoticeBanner({ notice, onDismiss }: NoticeBannerProps) {
   }, [notice, error, onDismiss]);
 
   return (
-    <View style={[styles.banner, error ? styles.bannerError : styles.bannerOk]}>
+    <Notice
+      style={styles.banner}
+      tone={error ? 'failed' : 'done'}
+      sign={(size, color) => (
+        <Ionicons name={error ? 'alert-circle-outline' : 'checkmark-circle-outline'} size={size} color={color} />
+      )}
+      action={
+        onDismiss ? (
+          <AppPressable
+            style={styles.close}
+            onPress={onDismiss}
+            activeOpacity={0.7}
+            borderless
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss notice"
+          >
+            <CloseSign />
+          </AppPressable>
+        ) : null
+      }
+    >
       <Text
-        style={[styles.text, error && styles.textError]}
+        style={styles.text}
         accessibilityLiveRegion="polite"
         accessibilityRole={error ? 'alert' : undefined}
       >
         {notice.text}
       </Text>
-      {onDismiss ? (
-        <AppPressable
-          style={styles.close}
-          onPress={onDismiss}
-          activeOpacity={0.7}
-          borderless
-          accessibilityRole="button"
-          accessibilityLabel="Dismiss notice"
-        >
-          <Ionicons name="close" size={t.iconSize.md} color={t.colors.text.secondary} />
-        </AppPressable>
-      ) : null}
-    </View>
+    </Notice>
   );
 }
 
@@ -59,22 +67,9 @@ const useStyles = makeStyles((t) => ({
     width: '100%',
     maxWidth: 600,
     alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
     marginTop: t.spacing[2],
     marginBottom: t.spacing[2],
-    paddingLeft: t.spacing[4],
-    paddingRight: t.spacing[2],
-    paddingVertical: t.spacing[1],
-    minHeight: 44,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    backgroundColor: t.colors.bg.secondary,
   },
-  bannerOk: { borderColor: t.colors.accent.aqua },
-  bannerError: { borderColor: t.colors.accent.coral },
-  text: { ...typeStyle('body'), color: t.colors.text.primary, flex: 1, paddingVertical: t.spacing[2] },
-  textError: { color: t.colors.text.danger },
+  text: { ...typeStyle('label', 600), color: t.colors.text.primary },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 }));

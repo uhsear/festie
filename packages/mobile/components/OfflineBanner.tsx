@@ -267,11 +267,11 @@ export default function OfflineBanner({ onActiveChange, onFilledChange }: Offlin
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
-          <Ionicons
-            name={showOffline ? 'cloud-offline' : 'sync'}
-            size={t.iconSize.compact}
-            color={t.colors.accent.amber}
-          />
+          {showOffline ? (
+            <View style={styles.waitDot} />
+          ) : (
+            <Ionicons name="sync" size={t.iconSize.compact} color={t.colors.accent.amber} />
+          )}
           <Text style={styles.statusText}>
             {barText}
           </Text>
@@ -396,15 +396,24 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[2],
     paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[2],
     backgroundColor: t.colors.bg.secondary,
     borderBottomWidth: 1,
-    borderBottomColor: t.colors.border.default,
+    borderBottomColor: t.colors.border.edge,
+  },
+  // Hollow: the changes wait.
+  waitDot: {
+    width: 8,
+    height: 8,
+    borderRadius: t.radii.pill,
+    borderWidth: 2,
+    borderColor: t.colors.accent.amber,
   },
   statusText: {
-    ...typeStyle('caption', 600),
+    ...typeStyle('label', 400),
     color: t.colors.text.secondary,
     flex: 1,
+    // One line makes a row of 36 under the status bar; more lines make it grow.
+    paddingVertical: 7,
   },
   bannerFailed: {
     backgroundColor: t.colors.delivery.failed,
@@ -446,10 +455,10 @@ const useStyles = makeStyles((t) => ({
   sheetHeader: {
     paddingBottom: t.spacing[2],
     borderBottomWidth: 1,
-    borderBottomColor: t.colors.border.default,
+    borderBottomColor: t.colors.border.edge,
   },
   sheetTitle: {
-    ...typeStyle('label'),
+    ...typeStyle('display-sm'),
     color: t.colors.text.primary,
     flex: 1,
   },
@@ -463,7 +472,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     paddingVertical: t.spacing[3],
     borderBottomWidth: 1,
-    borderBottomColor: t.colors.border.light,
+    borderBottomColor: t.colors.border.edge,
   },
   failedRowStacked: {
     flexDirection: 'column',
@@ -487,23 +496,23 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
   },
   failedMeta: {
-    ...typeStyle('caption'),
+    ...typeStyle('label', 400),
     color: t.colors.text.secondary,
   },
   failedError: {
     color: t.colors.text.danger,
   },
   retryBtn: {
-    paddingHorizontal: t.spacing[3],
+    paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[2],
     minHeight: 44,
     justifyContent: 'center',
-    borderRadius: t.radii.default,
-    backgroundColor: t.colors.aquaAlpha[15],
+    borderRadius: t.radii.pill,
+    backgroundColor: t.colors.overlay[5],
   },
   retryText: {
-    ...typeStyle('caption', 700),
-    color: t.colors.accent.aqua,
+    ...typeStyle('label', 600),
+    color: t.colors.text.primary,
   },
   dismissBtn: {
     paddingHorizontal: t.spacing[3],
@@ -512,7 +521,7 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
   dismissText: {
-    ...typeStyle('caption'),
+    ...typeStyle('label', 600),
     color: t.colors.text.secondary,
   },
   sheetFooter: {
@@ -522,6 +531,6 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     paddingTop: t.spacing[3],
     borderTopWidth: 1,
-    borderTopColor: t.colors.border.default,
+    borderTopColor: t.colors.border.edge,
   },
 }));

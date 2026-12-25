@@ -46,8 +46,9 @@ function Chip({ festivalId, remind, hidden }: { festivalId: string; remind: bool
 
   const content = (
     <>
-      <View style={styles.chipBg} pointerEvents="none" />
-      <Ionicons name={icon} size={t.iconSize.compact} color={iconColor} />
+      {/* The ground stood here. offline-chip-no-map.test.ts reads the sign and the words as the second and third child. */}
+      {null}
+      <Ionicons name={icon} size={t.iconSize.sm} color={iconColor} />
       {/* Trailing NBSP absorbs Fabric's single-line under-measure (see FreshnessChip). */}
       <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE} textBreakStrategy="simple">
         {label + '\u00A0'}
@@ -91,27 +92,15 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[1],
   },
   // 32 pt like the phase chips beside it on the Lineup; hitSlop restores the 44 pt target.
   chipButton: {
     minHeight: 32,
   },
-  // Bg lives on an absolutely-positioned sibling so the Text is never clipped
-  // to the rounded bounds on Android (same pattern as FreshnessChip).
-  chipBg: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: t.radii.pill,
-    backgroundColor: t.colors.bg.secondary,
-  },
   chipText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.primary,
+    ...typeStyle('label', 400),
+    color: t.colors.text.secondary,
     flexShrink: 1,
   },
 }));

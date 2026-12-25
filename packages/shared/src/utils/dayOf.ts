@@ -345,6 +345,17 @@ export function sosWhen(entries: ReadonlyArray<SosEntry>): string {
   return Number.isFinite(ms) ? `SOS ${timeAgo(ms)}` : 'SOS';
 }
 
+/** The pill after the arrival, from the newest entry: `Maya, 1 min`, `Maya and 1 other, now`, `Your SOS, 4 min`. */
+export function sosPillText(entries: ReadonlyArray<SosEntry>, selfUserId?: string | null): string {
+  const first = entries[0];
+  if (!first) return '';
+  const name = first.userId === selfUserId ? 'Your SOS' : sosRaiserName(first, selfUserId);
+  const others = entries.length - 1;
+  const who = others ? `${name} and ${others} other${others === 1 ? '' : 's'}` : name;
+  const minutes = Math.floor((Date.now() - new Date(first.raisedAt).getTime()) / 60_000);
+  return Number.isNaN(minutes) ? who : `${who}, ${minutes < 1 ? 'now' : `${minutes} min`}`;
+}
+
 // ── Crew whereabouts ─────────────────────────────────────────────────────────
 
 export interface CrewWhereabout {

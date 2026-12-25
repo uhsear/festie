@@ -217,12 +217,20 @@ describe('OfflineBanner', () => {
     expect(screen.queryByText(/Back online/)).not.toBeInTheDocument();
   });
 
-  it('hides the syncing dot from assistive tech and stops its pulse under reduced motion', () => {
+  it('hides the syncing sign from assistive tech, and nothing moves', () => {
     setStoreState({ offlineMode: false, pendingSync: 1 });
     const { container } = render(<OfflineBanner />);
-    const dot = container.querySelector('.animate-pulse');
-    expect(dot).toHaveAttribute('aria-hidden', 'true');
-    expect(dot).toHaveClass('motion-reduce:animate-none');
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('[class*="animate-"]')).toBeNull();
+  });
+
+  it('takes one of the two places for notices only while a change failed', () => {
+    setStoreState({ failedSync: [failedItem()] });
+    const { rerender } = render(<OfflineBanner />);
+    expect(screen.getByRole('status')).toHaveAttribute('data-failed');
+    setStoreState({ offlineMode: true });
+    rerender(<OfflineBanner />);
+    expect(screen.getByRole('status')).not.toHaveAttribute('data-failed');
   });
 
   it('stays quiet after Sync now when the pending count dropped', async () => {

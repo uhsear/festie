@@ -11,7 +11,7 @@ export const ACCOUNT_FIRST_LOAD_COPY = {
   verifySending: 'Sending…',
   verifyCooldownA11y: (seconds: number) => `Available again in ${seconds} seconds`,
   verifyBannerTitle: 'Confirm your email',
-  verifyBannerBody: (email: string) => `Confirm ${email} so you can reset your password.`,
+  verifyBannerBody: (email: string) => `Confirm ${email}`,
   verifyBannerSent: (email: string) => `Link sent to ${email}. Check your inbox and spam.`,
   verifyBannerDismiss: 'Dismiss',
   supportFestie: 'Support Festie',

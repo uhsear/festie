@@ -14,38 +14,38 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAuthStore } from '@festie/shared/stores';
 import { useActiveSos, useLiveLocationCrewSync } from '@festie/shared/hooks';
-import { sosHeadline, sosSeenLabel, sosWhen } from '@festie/shared/utils';
+import { sosHeadline, sosPillText, sosSeenLabel, sosWhen } from '@festie/shared/utils';
 import { ACTIVE_SOS_COPY } from '@festie/shared/constants';
-import { duration, durationEffects, durationSpatial } from '@festie/shared/tokens';
+import { colors as stageColors, duration, durationEffects, durationSpatial } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useNow } from '../hooks/useNow';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { sosBannerHref } from '../lib/dayOfRoutes';
 import AppPressable from './AppPressable';
 
-/** Same hold as the web banner: two flashes, then two seconds, before it shrinks to a one-line strip. */
+/** Same hold as the web banner: two flashes, then two seconds, before the card shrinks to a pill. */
 const FULL_WIDTH_MS = duration.slow * 2 + 2_000;
 
-/** The strip's own line is 16 pt, so it always grows to this: a safety control needs a 44 pt tap target. */
+/** A safety control needs a 44 pt tap target, also as a pill. */
 const MIN_TAP_TARGET = 44;
 
 interface SosBannerProps {
   /** Pad for the status bar. False when a bar above (OfflineBanner) already does. */
   padTop: boolean;
-  /** Reports whether the banner or its strip is showing, so the chrome applies the top inset once. */
+  /** Reports whether the card or its pill is showing, so the chrome applies the top inset once. */
   onActiveChange?: (active: boolean) => void;
 }
 
 /**
  * App-wide SOS banner, mounted at the root under the OfflineBanner. While any
- * crew member's SOS is active it shows on every screen in filled coral
+ * crew member's SOS is active it shows on every screen as a card in filled coral
  * (coralStrong behind white, the AA-safe fill), names who and when, and opens
  * the on-device compass at a lone raiser, else the crew logistics tab, in one tap. It has no
  * dismiss control: it clears when the SOS does. Screen readers hear it once
  * per change in who raised an SOS, not on every minute tick. It slides in at the medium spatial
  * duration and flashes coral twice for each new raiser; Reduce Motion shows it with neither.
  * It sits in flow above the navigator, so its arrival pushes the screen down.
- * After FULL_WIDTH_MS it shrinks to a one-line strip. The strip is always a 44 pt tap target.
+ * After FULL_WIDTH_MS it shrinks to a 44 pt pill with the name and the minutes, in a row of its own.
  */
 export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
   const t = useTokens();
@@ -99,25 +99,31 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
   const when = sosWhen(entries) + (own ? ` · ${sosSeenLabel(newest)}` : '');
 
   return (
-    <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(durationSpatial.med)}>
+    <Animated.View
+      entering={reduceMotion ? undefined : FadeInDown.duration(durationSpatial.med)}
+      style={[s.row, { minHeight: topInset + MIN_TAP_TARGET }]}
+    >
+      {/* Red behind the status bar for as long as the SOS lasts, because the root draws its icons white over an SOS. */}
+      {topInset > 0 ? <View style={[s.statusGround, { height: topInset }]} /> : null}
       <AppPressable
-        style={compact ? [s.strip, { paddingTop: topInset, minHeight: topInset + MIN_TAP_TARGET }] : [s.banner, { paddingTop: topInset + t.spacing[2] }]}
+        style={[s.fill, compact ? s.pill : s.card]}
         onPress={() => router.push(href)}
         accessibilityRole="button"
         accessibilityLabel={`${headline}, ${when}. ${own ? ACTIVE_SOS_COPY.ownHint : toCompass ? 'Open the compass to find them' : 'Open crew to find them'}`}
         rippleColor={t.colors.shade[9]}
       >
-        <Ionicons name="alert-circle" size={compact ? iconSize.compact : iconSize.md} color={t.colors.text.onAccent} />
         {compact ? (
-          <Text style={s.stripText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{headline}</Text>
+          <>
+            <Ionicons name="alert-circle-outline" size={iconSize.md} color={t.colors.text.onAccent} />
+            <Text style={s.pillText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{sosPillText(entries, selfId)}</Text>
+          </>
         ) : (
           <>
-            <View style={s.body}>
-              <Text style={s.headline} maxFontSizeMultiplier={MAX_FONT_SCALE}>{headline}</Text>
-              <Text style={s.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>{when}</Text>
+            <Text style={s.headline} maxFontSizeMultiplier={MAX_FONT_SCALE}>{headline}</Text>
+            <Text style={s.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>{when}</Text>
+            <View style={s.cta}>
+              <Text style={s.ctaText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{own ? ACTIVE_SOS_COPY.ownAction : 'Find'}</Text>
             </View>
-            <Text style={s.cta} maxFontSizeMultiplier={MAX_FONT_SCALE}>{own ? ACTIVE_SOS_COPY.ownAction : 'Find'}</Text>
-            <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.text.onAccent} />
           </>
         )}
         <Animated.View pointerEvents="none" style={[s.flash, flashStyle]} />
@@ -127,41 +133,44 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
 }
 
 const useStyles = makeStyles((t) => ({
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-    paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[2],
-    minHeight: 48,
+  row: {
+    backgroundColor: t.colors.bg.primary,
+  },
+  statusGround: {
     backgroundColor: t.colors.accent.coralStrong,
   },
-  // One caption line below the status bar: it ends where a screen header's own top padding ends.
-  strip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
+  fill: {
+    marginTop: t.spacing[2],
+    marginHorizontal: t.spacing[4],
+    marginBottom: t.spacing[2],
     paddingHorizontal: t.spacing[4],
+    overflow: 'hidden',
     backgroundColor: t.colors.accent.coralStrong,
   },
-  stripText: {
-    ...typeStyle('caption', 700),
+  card: {
+    paddingTop: 14,
+    paddingBottom: t.spacing[4],
+    borderRadius: t.radii.lg,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-end',
+    gap: t.spacing[2],
+    minHeight: MIN_TAP_TARGET,
+    borderRadius: t.radii.pill,
+  },
+  pillText: {
+    ...typeStyle('label', 600),
     color: t.colors.text.onAccent,
-    flex: 1,
+    flexShrink: 1,
   },
   flash: {
     ...StyleSheet.absoluteFill,
     backgroundColor: t.colors.accent.coral,
   },
-  body: {
-    flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    columnGap: t.spacing[2],
-  },
   headline: {
-    ...typeStyle('label', 700),
+    ...typeStyle('display-sm'),
     color: t.colors.text.onAccent,
   },
   when: {
@@ -169,7 +178,17 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.onAccent,
   },
   cta: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.onAccent,
+    minHeight: 52,
+    marginTop: 10,
+    paddingHorizontal: t.spacing[4],
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: t.radii.pill,
+    backgroundColor: t.colors.text.onAccent,
+  },
+  ctaText: {
+    ...typeStyle('body', 700),
+    // White ground in both themes, so the dark ink of the stage theme in both.
+    color: stageColors.text.onLightAccent,
   },
 }));

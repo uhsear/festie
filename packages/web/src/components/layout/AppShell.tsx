@@ -55,6 +55,16 @@ const lazyArtistSheet = createLazyMount(() => import('../features/ArtistSheetHos
 // An invite link is the one overlay that must open with no visible wait, so start its chunk before the code is staged.
 if (typeof window !== 'undefined' && readPendingInviteCode()) lazyJoinCrew.prefetch();
 
+// The notices, most important first. Two show at most, and the next one comes when one is closed. A closed notice leaves
+// nothing or an empty live region, so only the filled ones count. Failed changes (in OfflineBanner) and a new version
+// (UpdatePrompt) stand outside this box and take one of the two places.
+const NOTICES = cn(
+  'notices shrink-0 flex flex-col pl-[max(0.75rem,env(safe-area-inset-left))] pr-3',
+  '[&:has(>:not(:empty))]:py-1 [&>:not(:empty)]:my-1',
+  '[&>:not(:empty)~:not(:empty)~:not(:empty)]:hidden',
+  '[[data-failed]~&>:not(:empty)~:not(:empty)]:hidden [[data-update]~&>:not(:empty)~:not(:empty)]:hidden',
+);
+
 const ROUTE_SLOW_MS = 8000;
 
 // Centered branded loader for lazy-route chunk loads. Replaces the bare
@@ -330,12 +340,13 @@ export default function AppShell() {
         <OfflineBanner />
         {/* Guests have no crew, so no SOS or live share exists for them. A signed-in user gets both on the first render. */}
         {!isGuest && <SosBanner />}
-        <AnnouncementBanner />
-        <ArchivedBanner />
-        <VerifyEmailBanner />
         {!isGuest && <LiveLocationSharing />}
-
-        {showDayBanner && <FestivalDayBanner />}
+        <div className={NOTICES}>
+          <AnnouncementBanner />
+          <VerifyEmailBanner />
+          {showDayBanner && <FestivalDayBanner />}
+          <ArchivedBanner />
+        </div>
 
         <div className="main-content flex flex-1 overflow-hidden flex-col">
           {(subHeaderMode || location.pathname === FESTIVAL_MODE_PATH) && (

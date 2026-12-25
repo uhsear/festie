@@ -34,7 +34,7 @@
 }
 
 .toast-enter {
-  animation: toast-in var(--duration-med) var(--ease-out);
+  animation: toast-in var(--duration-spatial-med) var(--ease-out);
 }
 
 /* Kept in step with TOAST_EXIT_MS in lib/toastContext.tsx: the provider unmounts the toast after it. */
