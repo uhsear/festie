@@ -243,14 +243,15 @@ test.describe('no signal', () => {
     } finally {
       await pool.end();
     }
-    const context = await browser.newContext({ serviceWorkers: 'allow', reducedMotion: 'reduce' });
+    // A real archive is on the app's own https host. This server speaks http, so its policy would refuse the one above.
+    const context = await browser.newContext({ serviceWorkers: 'allow', reducedMotion: 'reduce', bypassCSP: true });
     try {
       await context.clock.setSystemTime(FIXTURE_NOW);
       await context.addInitScript(() => localStorage.setItem('festie_onboarding_completed', 'true'));
       const page = await context.newPage();
       // The server can still hold the festival from before.
       await expect
-        .poll(async () => (await context.request.get(`${app.baseUrl}/api/v1/festivals`)).text(), { timeout: 45_000 })
+        .poll(async () => (await context.request.get(`${app.baseUrl}/api/v1/festivals/fest-1`)).text(), { timeout: 45_000 })
         .toContain(archive);
       await page.goto(`${app.baseUrl}/map`);
       await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller));
