@@ -248,7 +248,7 @@ export async function sendPasswordResetEmail({ to, username, resetUrl, config, l
     ${_urlFallback(resetUrl)}`;
 
   // Explicit preheader: the first paragraph holds the username, which must not show in an inbox preview.
-  const html = _wrapTemplate('Reset your password', bodyHtml, undefined, `Choose a new password. This link works for ${minutes}.`);
+  const html = _wrapTemplate('Reset your password', bodyHtml, undefined, `Choose a new password. This link expires in ${minutes}.`);
   const text = `${username ? `Your username is ${username}.\n\n` : ''}${lines.join('\n\n')}\n\nReset your password: ${resetUrl}\n\nIf you didn't request this, you can safely ignore this email.`;
 
   return sendEmail({ to, subject: 'Reset your Festie password', html, text, config, log, _client, type: 'password_reset', dedupe: false });
