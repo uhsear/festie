@@ -6,6 +6,8 @@ import {
   artistDraftOn,
   changeEverywhereText,
   changedArtistFrom,
+  dropArtistDraft,
+  hasArtistEdits,
   keepNewerArtists,
   listDuplicateArtists,
   listFestivalArtists,
@@ -24,6 +26,7 @@ import Button from '../ui/Button';
 import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { INPUT_CLASS, PANEL_CLASS } from './adminStyles';
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import ArtistMerge from './ArtistMerge';
 import SpotifyCandidates from './SpotifyCandidates';
 
@@ -105,6 +108,8 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
     const timer = setTimeout(() => void refresh(), wait);
     return () => clearTimeout(timer);
   }, [refresh, scope, query]);
+
+  const { confirmLeave, guardDialog } = useUnsavedChangesGuard(hasArtistEdits(drafts, artists));
 
   const draftOf = (artist: AdminArtistRow) => artistDraftOn(artist, drafts[artist.id]);
   const patchDraft = (artist: AdminArtistRow, patch: Partial<ArtistDraft>) =>
@@ -197,7 +202,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
         <div className="flex items-center justify-between gap-2">
           <h2 className="type-label text-text-primary">Artists: {festivalName || 'Untitled'}</h2>
           {onClose && (
-            <Button variant="secondary" size="sm" onClick={onClose}>
+            <Button variant="secondary" size="sm" onClick={() => confirmLeave(onClose)}>
               Back
             </Button>
           )}
@@ -371,7 +376,8 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
                     <ArtistMerge
                       artist={artist}
                       suggested={artists.filter((other) => artist.duplicateOf?.includes(other.id))}
-                      onMerged={() => {
+                      onMerged={(goneId) => {
+                        setDrafts((d) => dropArtistDraft(d, goneId));
                         setOpenId(null);
                         void refresh();
                       }}
@@ -449,6 +455,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
           if (target) void save(target);
         }}
       />
+      {guardDialog}
     </div>
   );
 }

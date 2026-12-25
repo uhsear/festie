@@ -14,6 +14,7 @@ type Handlers = {
   verify: (artist: Artist) => Promise<void>;
   patchDraft: (artist: Artist, patch: Partial<services.ArtistDraft>) => void;
   draftOf: (artist: Artist) => services.ArtistDraft;
+  onMerged: (goneId: string) => void;
 };
 
 const artist = (over: Partial<Artist> = {}) =>
@@ -31,8 +32,9 @@ describe.each([
     expect(end, `marker not found: ${to}`).toBeGreaterThan(start);
     return src.slice(start, end);
   };
+  const onMerged = () => between('onMerged={', 'onStale=').trim().replace(/^onMerged=\{([\s\S]*)\}$/, 'const onMerged = $1;');
   const js = () =>
-    ts.transpileModule([between('const load = useCallback(', 'useEffect('), between('const draftOf = ', endOfHandlers)].join('\n'), {
+    ts.transpileModule([between('const load = useCallback(', 'useEffect('), between('const draftOf = ', endOfHandlers), onMerged()].join('\n'), {
       compilerOptions: { target: ts.ScriptTarget.ES2022 },
     }).outputText;
 
@@ -56,11 +58,12 @@ describe.each([
         setArtists: set('artists'), setDrafts: set('drafts'), setNotice: set('notice'),
       };
       for (const setter of new Set(code.match(/\bset[A-Z]\w*(?=\()/g))) scope[setter] ??= vi.fn();
-      return new Function(...Object.keys(scope), `${code}; return { load, save, verify, patchDraft, draftOf };`)(...Object.values(scope)) as Handlers;
+      return new Function(...Object.keys(scope), `${code}; return { load, save, verify, patchDraft, draftOf, onMerged };`)(...Object.values(scope)) as Handlers;
     };
     const row = () => state.artists[0]!;
     const type = (patch: Partial<services.ArtistDraft>) => screen().patchDraft(row(), patch);
-    return { screen, row, type, list, updateArtist, draft: () => screen().draftOf(row()) };
+    const drafts = () => state.drafts as Record<string, services.HeldArtistDraft>;
+    return { screen, row, type, list, updateArtist, drafts, draft: () => screen().draftOf(row()) };
   };
 
   it('stays when it lands while a save of the row runs, and the next save sends it with the new version', async () => {
@@ -112,4 +115,34 @@ describe.each([
   it('is guarded on leaving also when a search took its row off the list', () => {
     expect(src).toContain('useUnsavedGuard(hasArtistEdits(drafts, artists');
   });
+
+  it('goes with an artist that is merged away, and the text for the artist that stays is kept', () => {
+    const e = open();
+    e.type({ addLink: 'https://x.com/avello' });
+    e.screen().patchDraft(artist({ id: 'a2' }), { name: 'Avello NL' });
+    e.screen().onMerged('a1');
+    expect(Object.keys(e.drafts())).toEqual(['a2']);
+    expect(services.hasArtistEdits(e.drafts(), [])).toBe(true);
+    e.screen().onMerged('a2');
+    expect(services.hasArtistEdits(e.drafts(), [])).toBe(false);
+  });
+});
+
+it.each([
+  ['this', 'a2'],
+  ['other', 'a1'],
+])('the merge panel names the artist that is gone when "%s" stays', async (survivor, goneId) => {
+  const src = readFileSync(join(__dirname, '../components/admin/ArtistMergePanel.tsx'), 'utf8');
+  const code = ts.transpileModule(src.slice(src.indexOf('const winner = '), src.indexOf('const radio = ')), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const use = { festivals: [], counts: { sets: 1, lineupEntries: 0 } };
+  const onMerged = vi.fn();
+  const scope: Row = {
+    ...services, artist: artist(), other: artist({ id: 'a2' }), uses: { this: use, other: use }, survivor, choice: {}, ask: vi.fn(), onMerged,
+    onClose: vi.fn(), mergeArtists: async () => ({}), withReauth: (run: () => unknown) => run(),
+    setConfirming: vi.fn(), setError: vi.fn(), setBusy: vi.fn(),
+  };
+  await (new Function(...Object.keys(scope), `${code}; return merge;`)(...Object.values(scope)) as () => Promise<void>)();
+  expect(onMerged).toHaveBeenCalledWith(goneId);
 });

@@ -10,6 +10,7 @@ import {
   artistTitle,
   changeEverywhereText,
   changedArtistFrom,
+  dropArtistDraft,
   hasArtistEdits,
   keepNewerArtists,
   listDuplicateArtists,
@@ -433,7 +434,8 @@ export default function AdminArtistsScreen() {
                     <ArtistMergePanel
                       artist={artist}
                       suggested={artists.filter((other) => artist.duplicateOf?.includes(other.id))}
-                      onMerged={() => {
+                      onMerged={(goneId) => {
+                        setDrafts((d) => dropArtistDraft(d, goneId));
                         setOpenId(null);
                         setNotice({ text: 'Merged.' });
                         void load();

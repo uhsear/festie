@@ -11,6 +11,7 @@ import {
   artistTitle,
   changeEverywhereText,
   changedArtistFrom,
+  dropArtistDraft,
   hasArtistEdits,
   keepNewerArtists,
   listFestivalArtists,
@@ -385,7 +386,8 @@ export default function FestivalArtistsScreen() {
                     {mergeId === artist.id ? (
                       <ArtistMergePanel
                         artist={artist}
-                        onMerged={() => {
+                        onMerged={(goneId) => {
+                          setDrafts((d) => dropArtistDraft(d, goneId));
                           setOpenId(null);
                           setMergeId(null);
                           setNotice({ text: 'Merged.' });

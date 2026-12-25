@@ -338,7 +338,8 @@ export function artistDraftOn(artist: AdminArtist, held: HeldArtistDraft | undef
 
 /** The held draft after a save sent `sent` for `artist` and got `fresh` back: only what was typed while the save ran. */
 export function settleArtistDraft(artist: AdminArtist, held: HeldArtistDraft, sent: ArtistDraft, fresh: AdminArtist): HeldArtistDraft {
-  const now = rebaseArtistDraft(held, held.base, artist);
+  // A refresh can show this save before its reply. Text typed then is on a newer version than `artist`, so it stays as it is.
+  const now = held.base.updatedAt > artist.updatedAt ? held : rebaseArtistDraft(held, held.base, artist);
   return {
     name: now.name === sent.name ? fresh.name : now.name,
     label: now.label === sent.label ? fresh.label : now.label,
@@ -354,6 +355,10 @@ export const hasArtistEdits = (drafts: Record<string, HeldArtistDraft>, artists:
     const artist = artists.find((a) => a.id === id) ?? held.base;
     return artistDraftHasChanges(artist, artistDraftOn(artist, held));
   });
+
+/** The held drafts without the one of an artist that a merge took away: nobody can find or save it any more. */
+export const dropArtistDraft = (drafts: Record<string, HeldArtistDraft>, goneId: string): Record<string, HeldArtistDraft> =>
+  Object.fromEntries(Object.entries(drafts).filter(([id]) => id !== goneId));
 
 /** `list` from the server. A row saved here after that list was asked for keeps its newer version. */
 export function keepNewerArtists(shown: AdminArtistRow[], list: AdminArtistRow[]): AdminArtistRow[] {

@@ -11,7 +11,17 @@ const verifyArtist = vi.fn();
 const findSpotifyCandidates = vi.fn();
 const refreshSpotifyDetails = vi.fn();
 const refreshStaleSpotifyDetails = vi.fn();
+const getArtistUse = vi.fn();
+const mergeArtists = vi.fn();
+/** What the router asks before it leaves the page. */
+let routerAsks = () => false;
 
+vi.mock('@tanstack/react-router', () => ({
+  useBlocker: (opts: { shouldBlockFn: () => boolean }) => {
+    routerAsks = opts.shouldBlockFn;
+    return { status: 'idle' };
+  },
+}));
 vi.mock('@festie/shared/services', async (orig) => ({
   ...(await orig<typeof import('@festie/shared/services')>()),
   listFestivalArtists: (...a: unknown[]) => listFestivalArtists(...a),
@@ -22,6 +32,8 @@ vi.mock('@festie/shared/services', async (orig) => ({
   findSpotifyCandidates: (...a: unknown[]) => findSpotifyCandidates(...a),
   refreshSpotifyDetails: (...a: unknown[]) => refreshSpotifyDetails(...a),
   refreshStaleSpotifyDetails: (...a: unknown[]) => refreshStaleSpotifyDetails(...a),
+  getArtistUse: (...a: unknown[]) => getArtistUse(...a),
+  mergeArtists: (...a: unknown[]) => mergeArtists(...a),
 }));
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError }) }));
 vi.mock('../../hooks/useReauthPrompt', () => ({ useReauthPrompt: () => ({ askPassword: vi.fn(), reauthDialog: null }) }));
@@ -267,6 +279,61 @@ describe('FestivalArtists', () => {
       expect(link()).toHaveValue('https://x.com/avello');
       saveRow();
       await waitFor(() => expect(updateArtist).toHaveBeenCalledWith('art-1', V2, { addLink: 'https://x.com/avello' }));
+    });
+
+    it('a refresh that shows the save before its reply does not bring the old name back', async () => {
+      await openRow();
+      let answer: (value: unknown) => void = () => {};
+      updateArtist.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      type(name(), 'AVELLO');
+      saveRow();
+      await reload([artist({ name: 'AVELLO', updatedAt: V2 })]);
+      type(link(), 'https://x.com/avello');
+      answer({ artist: artist({ name: 'AVELLO', updatedAt: V2 }), festivalsUpdated: 1 });
+      await screen.findByText('Saved');
+      expect(name()).toHaveValue('AVELLO');
+      updateArtist.mockResolvedValueOnce({ artist: artist({ name: 'AVELLO', updatedAt: V3 }), festivalsUpdated: 1 });
+      saveRow();
+      await waitFor(() => expect(updateArtist).toHaveBeenLastCalledWith('art-1', V2, { addLink: 'https://x.com/avello' }));
+    });
+
+    it('asks before Back and before another page drop it, also when its row is closed', async () => {
+      const onClose = vi.fn();
+      render(<FestivalArtists festivalId="f1" festivalName="Fest" onClose={onClose} />);
+      fireEvent.click(await screen.findByRole('button', { name: /^Avello.*, edit$/ }));
+      expect(routerAsks()).toBe(false);
+      type(link(), 'https://x.com/avello');
+      fireEvent.click(screen.getByRole('button', { name: /^Avello.*, collapse$/ }));
+      expect(routerAsks()).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(await screen.findByText('Discard changes?')).toBeTruthy();
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('Back leaves at once when nothing is typed', async () => {
+      const onClose = vi.fn();
+      render(<FestivalArtists festivalId="f1" festivalName="Fest" onClose={onClose} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes with an artist that is merged away, so leaving does not ask about it', async () => {
+      const other = artist({ id: 'art-7', name: 'Avello', label: 'NL' });
+      searchArtists.mockResolvedValue([other]);
+      // The other artist has more appearances, so it survives and the open row goes.
+      getArtistUse.mockImplementation(async (id: string) => ({ festivals: [], counts: { sets: id === 'art-7' ? 2 : 1, lineupEntries: 0 } }));
+      mergeArtists.mockResolvedValue({ artist: other, loserId: 'art-1', counts: { festivals: 0, sets: 1, lineupEntries: 0 } });
+      await openRow();
+      type(link(), 'https://x.com/avello');
+      expect(routerAsks()).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Merge Avello into another artist' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Merge with Avello (NL)' }));
+      listFestivalArtists.mockResolvedValue([other]);
+      fireEvent.click(await screen.findByRole('button', { name: 'Merge' }));
+      expect(await screen.findByText('(NL)')).toBeTruthy();
+      expect(routerAsks()).toBe(false);
     });
   });
 

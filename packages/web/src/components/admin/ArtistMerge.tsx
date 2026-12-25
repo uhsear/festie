@@ -24,8 +24,8 @@ interface ArtistMergeProps {
   artist: AdminArtistRow;
   /** The artists the list says this one may duplicate. They come first, whatever the search finds. */
   suggested?: AdminArtistRow[];
-  /** Called after a merge: the list behind this panel reloads. */
-  onMerged: () => void;
+  /** Called after a merge with the id of the artist that is gone: the list behind this panel reloads. */
+  onMerged: (goneId: string) => void;
   /** Called when the server says an artist changed: the list reloads and the panel stays open. */
   onStale?: () => void;
   onClose: () => void;
@@ -110,7 +110,7 @@ export default function ArtistMerge({ artist, suggested = [], onMerged, onStale,
       });
       if (done === null) return;
       toast('Merged.', 'success');
-      onMerged();
+      onMerged(loser.id);
       onClose();
     } catch (err) {
       setError(mapErrorToUserMessage(err, "Couldn't merge these artists. Try again."));

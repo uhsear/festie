@@ -8,6 +8,7 @@ import {
   artistDraftOn,
   buildMergePick,
   differingMergeFields,
+  dropArtistDraft,
   emptyArtistDraft,
   hasArtistEdits,
   keepNewerArtists,
@@ -77,6 +78,25 @@ describe('a held artist draft', () => {
     expect(artistDraftHasChanges(v2, settleArtistDraft(v1, typed, sent, v2))).toBe(false);
     const during = { ...typed, name: 'Avello Live', label: 'NL', addLink: 'https://x.test/2', removed: [...typed.removed, 'x'] };
     expect(settleArtistDraft(v1, during, sent, v2)).toEqual({ name: 'Avello Live', label: 'NL', addLink: 'https://x.test/2', removed: ['x'], base: v2 });
+  });
+
+  it('keeps the saved name when a refresh showed the save before its reply, and a link was typed in between', () => {
+    const saved = artist({ name: 'AVELLO', updatedAt: '2026-01-02T00:00:00Z' });
+    const sent = { ...emptyArtistDraft(v1), name: 'AVELLO' };
+    const during = { ...artistDraftOn(saved, { ...sent, base: v1 }), addLink: 'https://x.test', base: saved };
+    expect(artistDraftChanges(saved, artistDraftOn(saved, settleArtistDraft(v1, during, sent, saved)))).toEqual({ addLink: 'https://x.test' });
+  });
+
+  it('sends no old name back after a save on a newer version than the text was typed on', () => {
+    const held = { ...emptyArtistDraft(v1), addLink: 'https://x.test', base: v1 };
+    const v3 = { ...v2, updatedAt: '2026-01-03T00:00:00Z' };
+    expect(artistDraftChanges(v3, artistDraftOn(v3, settleArtistDraft(v2, held, artistDraftOn(v2, held), v3)))).toEqual({});
+  });
+
+  it('goes with the artist that a merge took away, and only that one', () => {
+    const other = { ...typed, base: { ...v1, id: 'a2' } };
+    expect(dropArtistDraft({ a1: typed, a2: other }, 'a1')).toEqual({ a2: other });
+    expect(hasArtistEdits(dropArtistDraft({ a1: typed }, 'a1'), [])).toBe(false);
   });
 
   it('counts as unsaved also when a search took its row off the list', () => {
