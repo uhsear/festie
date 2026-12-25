@@ -1,15 +1,18 @@
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { View, Text, TextInput, ScrollView, Platform, type HostInstance } from 'react-native';
+import { Keyboard, View, Text, TextInput, ScrollView, Platform, type HostInstance, type StyleProp, type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { colors } from '@festie/shared/tokens';
 import { useUIStore } from '@festie/shared/stores';
+import { DEFAULT_STAGE_COLORS } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { inkOnFill } from '../../lib/inkOnFill';
-import DialogShell from '../DialogShell';
 import AppPressable from '../AppPressable';
+import Button from '../Button';
+import SheetShell from '../SheetShell';
 import TextField from '../TextField';
+import DialogTitle from './DialogTitle';
 import {
   HEX_RE,
   isValidDate,
@@ -25,12 +28,55 @@ import {
 export { HEX_RE, isValidDate, isValidTime };
 
 /**
- * Form primitives for the admin edit surfaces. Every picker is a core <Modal>,
+ * Form primitives for the admin edit surfaces. Every list to choose from is a sheet,
  * every field a token-styled <TextInput>. The one native piece is the DateField /
  * TimeField picker (Android dialog, iOS spinner), which uses the datetimepicker
- * module already in the binary, so the admin write surface stays OTA-able. All inputs follow the focus affordance from the Account inline
- * sections (accent border + subtle aqua ring on focus).
+ * module already in the binary, so the admin write surface stays OTA-able. Every field has the ground, line and corner
+ * of TextField.
  */
+
+// ---------------------------------------------------------------------------
+// The signs of these fields, the X that clears one, and the search field.
+// ---------------------------------------------------------------------------
+
+function Sign({ name, size, color, style }: { name: keyof typeof Ionicons.glyphMap; size: number; color: string; style?: StyleProp<TextStyle> }) {
+  return <Ionicons name={name} size={size} color={color} style={style} accessibilityElementsHidden importantForAccessibility="no" />;
+}
+
+/** A bare X with a full touch target. `label` says what it clears. */
+export function ClearButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const t = useTokens();
+  const styles = useStyles();
+  return (
+    <AppPressable onPress={onPress} disabled={disabled} style={styles.clearButton} borderless accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}>
+      <Sign name="close" size={t.iconSize.md} color={disabled ? t.colors.text.disabled : t.colors.text.secondary} />
+    </AppPressable>
+  );
+}
+
+/** "Start time for Alpha" becomes "Clear the start time for Alpha". */
+const clearLabel = (spoken: string) => `Clear the ${spoken.charAt(0).toLowerCase()}${spoken.slice(1)}`;
+
+/** Search above a list: a magnifier, an X, and no visible label. */
+export function SearchField({ label, placeholder, value, onChangeText }: { label: string; placeholder: string; value: string; onChangeText: (text: string) => void }) {
+  const t = useTokens();
+  const styles = useStyles();
+  return (
+    <TextField
+      leading={<Sign name="search" size={t.iconSize.md} color={t.colors.text.secondary} />}
+      // Always drawn inside the row: a field that changes its shape while someone types loses the focus.
+      trailing={value ? <ClearButton label="Clear search" onPress={() => onChangeText('')} /> : <></>}
+      rowStyle={styles.rowField}
+      value={value}
+      onChangeText={onChangeText}
+      placeholder={placeholder}
+      autoCapitalize="none"
+      autoCorrect={false}
+      returnKeyType="search"
+      accessibilityLabel={label}
+    />
+  );
+}
 
 // ---------------------------------------------------------------------------
 // FieldError — the one error line for every field. accessibilityLiveRegion is
@@ -38,12 +84,16 @@ export { HEX_RE, isValidDate, isValidTime };
 // ---------------------------------------------------------------------------
 
 export function FieldError({ message }: { message: string }) {
+  const t = useTokens();
   const styles = useStyles();
   useAnnounceIos(message);
   return (
-    <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
-      {message}
-    </Text>
+    <View style={styles.errorRow}>
+      <Sign name="alert-circle-outline" size={t.iconSize.sm} color={t.colors.text.danger} style={styles.errorSign} />
+      <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+        {message}
+      </Text>
+    </View>
   );
 }
 
@@ -126,7 +176,7 @@ export function LabeledTextInput({
 }
 
 // ---------------------------------------------------------------------------
-// ModalSelect — tap to open a RN <Modal> list of options (stage / timezone etc).
+// ModalSelect — tap to open a sheet with the options (stage / timezone etc).
 // ---------------------------------------------------------------------------
 
 export interface SelectOption {
@@ -142,7 +192,7 @@ export interface ModalSelectProps {
   placeholder?: string;
   hint?: string;
   editable?: boolean;
-  /** Read-only: the select does not open, is dimmed and is announced as disabled. */
+  /** Read-only: the select does not open, looks off and is announced as disabled. */
   disabled?: boolean;
   /** Spoken name of the button when several selects share one visible label. */
   accessibilityLabel?: string;
@@ -195,36 +245,27 @@ export function ModalSelect({
         accessibilityState={{ expanded: open, disabled: !editable }}
       >
         {isRow ? <Text style={styles.settingsRowLabel}>{label}</Text> : null}
-        <Text style={isRow ? styles.settingsRowValue : selected ? styles.selectValue : styles.selectPlaceholder} numberOfLines={isRow ? undefined : 1}>
+        <Text
+          style={[isRow ? styles.settingsRowValue : selected ? styles.selectValue : styles.selectPlaceholder, !editable && styles.textDisabled]}
+          numberOfLines={isRow ? undefined : 1}
+        >
           {selected?.label ?? placeholder}
         </Text>
-        <Ionicons name={isRow ? 'chevron-forward' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.placeholder} />
+        <Sign name={isRow ? 'chevron-forward' : 'chevron-down'} size={t.iconSize.md} color={editable ? t.colors.text.secondary : t.colors.text.disabled} />
       </AppPressable>
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
 
-      <DialogShell visible={open} onClose={() => setOpen(false)} cardStyle={styles.sheet}>
-        <Text style={styles.sheetTitle} accessibilityRole="header">
-          {label}
-        </Text>
-        {searchable ? (
-          <TextField
-            style={styles.fieldInput}
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search"
-            autoCapitalize="none"
-            autoCorrect={false}
-            accessibilityLabel={`Search ${label}`}
-          />
-        ) : null}
+      <SheetShell visible={open} onClose={() => setOpen(false)} backdropLabel="Close" keyboardAvoiding={searchable}>
+        <DialogTitle text={label} />
+        {searchable ? <SearchField label={`Search ${label}`} placeholder="Search" value={query} onChangeText={setQuery} /> : null}
         <ScrollView style={styles.sheetList} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {visibleOptions.length === 0 ? <Text style={styles.hint}>No matches</Text> : null}
-          {visibleOptions.map((opt) => {
+          {visibleOptions.map((opt, i) => {
             const isActive = opt.value === value;
             return (
               <AppPressable
                 key={opt.value}
-                style={styles.optionRow}
+                style={[styles.optionRow, i > 0 && styles.optionLine]}
                 onPress={() => {
                   onSelect(opt.value);
                   setOpen(false);
@@ -234,17 +275,13 @@ export function ModalSelect({
                 accessibilityLabel={opt.label}
                 accessibilityState={{ selected: isActive }}
               >
-                <Text style={[styles.optionLabel, isActive && styles.optionLabelActive]} numberOfLines={2}>
-                  {opt.label}
-                </Text>
-                {isActive ? (
-                  <Ionicons name="checkmark" size={t.iconSize.md} color={t.colors.accent.aqua} />
-                ) : null}
+                <Text style={styles.optionLabel}>{opt.label}</Text>
+                {isActive ? <Sign name="checkmark" size={t.iconSize.md} color={t.colors.accent.aqua} /> : null}
               </AppPressable>
             );
           })}
         </ScrollView>
-      </DialogShell>
+      </SheetShell>
     </View>
   );
 }
@@ -255,14 +292,15 @@ export function ModalSelect({
 // ---------------------------------------------------------------------------
 
 /**
- * The stage-color preset palette. The web admin uses a free color input with no
- * fixed presets, so these presets are assembled from the app's own documented
- * token hues (brand aqua/coral, the priority + status functional colors, and
- * the accessible stage purple) plus a few evenly-spread spectrum stops so a
- * festival's stages can be told apart at a glance. A free hex entry remains
- * available via the TextInput for anything off-palette.
+ * The stage-color preset palette. The muted colours a new stage starts with come first, because
+ * they are none of the signal colours, so a stage rail never reads as a state. The app's own token
+ * hues follow for more variety. A free hex entry remains available for anything off-palette.
  */
 export const STAGE_COLOR_PRESETS: readonly string[] = [
+  DEFAULT_STAGE_COLORS[0],
+  DEFAULT_STAGE_COLORS[1],
+  DEFAULT_STAGE_COLORS[2],
+  DEFAULT_STAGE_COLORS[3],
   colors.accent.aqua,
   colors.accent.coral,
   colors.accent.amber,
@@ -279,6 +317,10 @@ export const STAGE_COLOR_PRESETS: readonly string[] = [
 
 /** Spoken names for STAGE_COLOR_PRESETS, in the same order. */
 export const STAGE_COLOR_NAMES: readonly string[] = [
+  'Blue',
+  'Indigo',
+  'Olive',
+  'Plum',
   'Aqua',
   'Coral',
   'Amber',
@@ -348,7 +390,7 @@ export function HexColorField({ label, accessibilityLabel, value, onChangeText, 
               accessibilityState={{ selected: isActive, disabled: !editable }}
             >
               {isActive ? (
-                <Ionicons name="checkmark" size={t.iconSize.sm} color={inkOnFill(hex, t.colors.text.onLightAccent, t.colors.text.onDark)} />
+                <Sign name="checkmark" size={t.iconSize.sm} color={inkOnFill(hex, t.colors.text.onLightAccent, t.colors.text.onDark)} />
               ) : null}
             </AppPressable>
           );
@@ -365,9 +407,10 @@ export function HexColorField({ label, accessibilityLabel, value, onChangeText, 
 }
 
 // ---------------------------------------------------------------------------
-// DateField / TimeField — validated text inputs (YYYY-MM-DD, HH:MM) on iOS and
-// web, plus a Pick button on iOS that opens the spinner picker. Android opens the
-// system picker (DateTimePickerAndroid). Both modules are already in the binary. Empty/"TBA" is a permitted fallback (returns '').
+// DateField / TimeField — the whole field opens the picker of the system, and an X inside it
+// clears the value. Android shows the system dialog (DateTimePickerAndroid). On iOS the field is a
+// validated text input (YYYY-MM-DD, HH:MM) and the spinner opens below it. Both modules are already
+// in the binary. Empty/"TBA" is a permitted fallback (returns '').
 // ---------------------------------------------------------------------------
 
 const DATE_ERROR = 'Use YYYY-MM-DD, or leave blank / “TBA”.';
@@ -417,9 +460,9 @@ function AndroidPickerField({
   return (
     <View ref={fieldRef} style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <View style={styles.pickerRow}>
+      <View style={[styles.input, styles.selectRow, styles.pickerField, !editable && styles.inputDisabled, error && styles.inputError]}>
         <AppPressable
-          style={[styles.input, styles.selectRow, styles.pickerBox, error && styles.inputError, !editable && styles.inputDisabled]}
+          style={styles.pickerHit}
           onPress={open}
           activeOpacity={0.7}
           disabled={!editable}
@@ -428,27 +471,19 @@ function AndroidPickerField({
           accessibilityHint={`Opens the ${noun} picker`}
           accessibilityState={{ disabled: !editable }}
         >
-          <Text style={isBlank ? styles.selectPlaceholder : styles.selectValue} numberOfLines={1}>
-            {isBlank ? `Tap to pick a ${noun}` : value}
+          <Text style={[isBlank ? styles.selectPlaceholder : styles.selectValue, !editable && styles.textDisabled]} numberOfLines={1}>
+            {isBlank ? `Choose a ${noun}` : value}
           </Text>
         </AppPressable>
-        {!isBlank && editable ? (
-          <AppPressable
-            onPress={() => onChangeText('')}
-            style={styles.clearButton}
-            accessibilityRole="button"
-            accessibilityLabel={`Clear ${spoken}`}
-          >
-            <Text style={styles.clearText}>Clear</Text>
-          </AppPressable>
-        ) : null}
+        {!isBlank && editable ? <ClearButton label={clearLabel(spoken)} onPress={() => onChangeText('')} /> : null}
       </View>
       {error ? <FieldError message={error} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
 }
 
-// iOS: the typed value stays (paste, hardware keyboard, VoiceOver) and a Pick button opens the native spinner.
+// iOS: a tap anywhere in the field opens the native spinner in place of the keyboard. The field stays a text input, so
+// paste, a hardware keyboard and VoiceOver still reach the value. Web has no spinner, so typing is the way there.
 function IosPickerField({
   kind,
   label,
@@ -466,51 +501,47 @@ function IosPickerField({
   const pickerTheme = useUIStore((s) => s.theme) === 'daylight' ? 'light' : 'dark';
   const isDate = kind === 'date';
   const spoken = accessibilityLabel ?? label;
+  const hasSpinner = Platform.OS === 'ios';
 
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <View style={styles.pickerRow}>
-        <TextField
-          inputRef={fieldRef as Ref<ComponentRef<typeof TextInput>>}
-          style={[styles.fieldInput, styles.pickerBox]}
-          invalid={!!error}
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={isDate ? 'YYYY-MM-DD' : 'HH:MM'}
-          autoCapitalize="characters"
-          autoCorrect={false}
-          keyboardType="numbers-and-punctuation"
-          maxLength={isDate ? 10 : 5}
-          editable={editable}
-          accessibilityLabel={`${spoken}, ${isDate ? 'format year month day' : 'format hours minutes 24 hour'}`}
-          accessibilityHint={error ?? undefined}
-        />
-        {editable ? (
-          <AppPressable
-            onPress={() => setPicking((v) => !v)}
-            style={styles.clearButton}
-            accessibilityRole="button"
-            accessibilityLabel={`${picking ? 'Close' : 'Pick'} ${isDate ? 'date' : 'time'} for ${spoken}`}
-            accessibilityState={{ expanded: picking }}
-          >
-            <Text style={styles.clearText}>{picking ? 'Done' : 'Pick'}</Text>
-          </AppPressable>
-        ) : null}
-      </View>
+      <TextField
+        inputRef={fieldRef as Ref<ComponentRef<typeof TextInput>>}
+        // Always drawn inside the row: a field that changes its shape while someone types loses the focus.
+        trailing={value.trim() !== '' && editable ? <ClearButton label={clearLabel(spoken)} onPress={() => onChangeText('')} /> : <></>}
+        rowStyle={styles.rowField}
+        invalid={!!error}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={isDate ? 'YYYY-MM-DD' : 'HH:MM'}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        keyboardType="numbers-and-punctuation"
+        maxLength={isDate ? 10 : 5}
+        editable={editable}
+        showSoftInputOnFocus={!hasSpinner}
+        onFocus={() => setPicking(hasSpinner)}
+        onBlur={() => setPicking(false)}
+        accessibilityLabel={`${spoken}, ${isDate ? 'format year month day' : 'format hours minutes 24 hour'}`}
+        accessibilityHint={error ?? (hasSpinner ? `Opens the ${kind} picker` : undefined)}
+      />
       {picking && editable ? (
-        <DateTimePicker
-          style={{ alignSelf: 'center' }}
-          value={pickerDateFromValue(kind, value)}
-          mode={kind}
-          display="spinner"
-          is24Hour
-          onChange={(_evt, d) => {
-            if (d) onChangeText(valueFromPickerDate(kind, d));
-          }}
-          themeVariant={pickerTheme}
-          textColor={t.colors.text.primary}
-        />
+        <>
+          <DateTimePicker
+            style={{ alignSelf: 'center' }}
+            value={pickerDateFromValue(kind, value)}
+            mode={kind}
+            display="spinner"
+            is24Hour
+            onChange={(_evt, d) => {
+              if (d) onChangeText(valueFromPickerDate(kind, d));
+            }}
+            themeVariant={pickerTheme}
+            textColor={t.colors.text.primary}
+          />
+          <Button label="Done" variant="utility" onPress={() => Keyboard.dismiss()} accessibilityLabel={`Done, ${spoken}`} />
+        </>
       ) : null}
       {error ? <FieldError message={error} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
@@ -584,24 +615,37 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.input,
-    paddingHorizontal: t.spacing[3],
+    paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
     minHeight: 48,
   },
   fieldInput: { marginBottom: 0 },
+  // A field with an X at its end: the X brings its own room.
+  rowField: { marginBottom: 0, paddingRight: 0 },
   inputError: {
-    borderColor: t.colors.accent.coral,
+    borderColor: t.colors.text.danger,
   },
+  // The same disabled look as TextField: a faint line and disabled ink, never a fade.
   inputDisabled: {
-    opacity: 0.5,
+    borderColor: t.colors.border.light,
+  },
+  textDisabled: {
+    color: t.colors.text.disabled,
   },
   hint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
+    ...typeStyle('label', 400),
+    color: t.colors.text.secondary,
   },
+  errorRow: {
+    flexDirection: 'row',
+    gap: t.spacing[2],
+  },
+  // Centres the sign on the first line of the words.
+  errorSign: { marginTop: 2 },
   error: {
-    ...typeStyle('caption'),
+    ...typeStyle('label', 400),
     color: t.colors.text.danger,
+    flex: 1,
   },
   // ModalSelect ------------------------------------------------------------
   selectRow: {
@@ -643,61 +687,45 @@ const useStyles = makeStyles((t) => ({
     maxWidth: '45%',
     textAlign: 'right',
   },
-  sheet: {
-    width: '100%',
-    maxWidth: 400,
-    maxHeight: '70%',
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-    padding: t.spacing[4],
-    gap: t.spacing[2],
-  },
-  sheetTitle: {
-    ...typeStyle('title'),
-    color: t.colors.text.primary,
-    paddingHorizontal: t.spacing[2],
-    paddingBottom: t.spacing[2],
-  },
   sheetList: {
     flexGrow: 0,
+    flexShrink: 1,
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: t.spacing[3],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    minHeight: 48,
-    borderRadius: t.radii.default,
+    paddingVertical: t.spacing[2],
+    minHeight: 56,
+  },
+  optionLine: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.edge,
   },
   optionLabel: {
-    ...typeStyle('body'),
+    ...typeStyle('body', 600),
     color: t.colors.text.primary,
     flex: 1,
   },
-  optionLabelActive: {
-    color: t.colors.accent.aqua,
+  // Date and time ------------------------------------------------------------
+  pickerField: {
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    gap: 0,
   },
-  // Android date/time picker ------------------------------------------------
-  pickerRow: {
+  pickerHit: {
+    flex: 1,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: t.spacing[3],
-  },
-  pickerBox: {
-    flex: 1,
+    paddingHorizontal: t.spacing[4],
   },
   clearButton: {
-    minHeight: 48,
+    width: t.minTarget,
+    height: t.minTarget,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: t.spacing[2],
-  },
-  clearText: {
-    ...typeStyle('label', 600),
-    color: t.colors.accent.aqua,
   },
   // HexColorField ----------------------------------------------------------
   hexRow: {
@@ -724,7 +752,7 @@ const useStyles = makeStyles((t) => ({
   swatch: {
     width: 44,
     height: 44,
-    borderRadius: t.radii.sm,
+    borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.light,
     alignItems: 'center',

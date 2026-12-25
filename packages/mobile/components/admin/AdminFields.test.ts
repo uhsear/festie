@@ -184,3 +184,39 @@ describe('ModalSelect disabled (source scan, no RN renderer)', () => {
     expect(select).toContain('!editable && styles.inputDisabled');
   });
 });
+
+describe('DateField and TimeField (source scan, no RN renderer)', () => {
+  const src = readFileSync(join(__dirname, 'AdminFields.tsx'), 'utf8');
+  const android = src.slice(src.indexOf('function AndroidPickerField'), src.indexOf('function IosPickerField'));
+  const ios = src.slice(src.indexOf('function IosPickerField'), src.indexOf('export function DateField'));
+
+  it('the whole field opens the picker, with no Pick button beside it', () => {
+    expect(android).toMatch(/style=\{styles\.pickerHit\}\s*onPress=\{open\}/);
+    expect(src).toMatch(/pickerHit: \{\s*flex: 1,\s*minHeight: 48,/);
+    expect(ios).toContain('onFocus={() => setPicking(hasSpinner)}');
+    // The spinner takes the place of the keyboard only where there is a spinner.
+    expect(ios).toContain('showSoftInputOnFocus={!hasSpinner}');
+    expect(src).not.toContain("'Pick'");
+  });
+
+  it('the X stands inside the field, names what it clears and is a full target', () => {
+    for (const field of [android, ios]) {
+      expect(field).toContain("<ClearButton label={clearLabel(spoken)} onPress={() => onChangeText('')} />");
+    }
+    expect(src).toContain('`Clear the ${spoken.charAt(0).toLowerCase()}${spoken.slice(1)}`');
+    expect(src).toMatch(/clearButton: \{\s*width: t\.minTarget,\s*height: t\.minTarget,/);
+  });
+
+  it('the iOS field never changes its shape while someone types, which would drop the focus', () => {
+    expect(ios).toMatch(/trailing=\{[^\n]* : <><\/>\}/);
+  });
+});
+
+describe('useUnsavedGuard (source scan)', () => {
+  it('asks with the shared words, the way back on the left and a red Discard', () => {
+    const src = readFileSync(join(__dirname, 'useUnsavedGuard.tsx'), 'utf8');
+    for (const part of ['title={LEAVE_COPY.title}', 'message={LEAVE_COPY.body(work)}', 'cancelLabel={LEAVE_COPY.stay}', 'confirmLabel={LEAVE_COPY.discard}', 'destructive']) {
+      expect(src).toContain(part);
+    }
+  });
+});

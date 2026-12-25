@@ -1,36 +1,73 @@
 import React from 'react';
+import { X } from 'lucide-react';
 import Button from '../ui/Button';
+import IconButton from '../ui/IconButton';
+import { STICKY_BAR_CONTROLS, stickyBarRef } from '../../lib/stickyBar';
+import { cn } from '../../lib/utils';
 
 interface Props {
   count: number;
   actionLabel: string;
   onAction: () => void;
+  /** Selects every row. Without it the act stands alone. */
+  onAll?: () => void;
   onClear: () => void;
   busy?: boolean;
+  /** An act that takes something away is red and quiet here, because it still asks first. Any other act is the filled one. */
+  tone?: 'danger' | 'plain';
   note?: string;
 }
 
-/** Sticky bottom bar for bulk actions on the Users and Festivals lists. */
-export default function SelectionBar({ count, actionLabel, onAction, onClear, busy = false, note }: Props) {
+const QUIET = 'flex-1 bg-[var(--color-overlay-5)] hover:bg-text-primary/16 lg:flex-none';
+
+/**
+ * Bottom bar for bulk actions on the Users and Festivals lists. Under 1024px it floats 8px above the tab bar and
+ * 8px from the sides (the negative margins cancel the gutters of the page and of AdminLayout). From there it stands
+ * on the bottom edge. The rem width undocks it at large text on a phone, where it would cover the list.
+ */
+export default function SelectionBar({ count, actionLabel, onAction, onAll, onClear, busy = false, tone = 'danger', note }: Props) {
   if (count === 0) return null;
   return (
     <div
+      ref={stickyBarRef}
       role="region"
       aria-label="Selection"
-      className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-glass-border bg-bg-card/95 px-4 py-2 backdrop-blur-xl"
+      className={cn(
+        'sticky -bottom-2 z-10 -mx-6 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-border-edge bg-bg-card p-3 shadow-lg max-[19rem]:static sm:-mx-8 md:-mx-10',
+        'lg:-bottom-4 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:px-6 lg:shadow-none',
+        'transition-[translate,opacity] duration-(--duration-slow) ease-out starting:translate-y-full starting:opacity-0 motion-reduce:transition-none',
+        STICKY_BAR_CONTROLS,
+      )}
     >
-      <div className="flex-1">
-        <div className="text-sm text-text-primary" aria-live="polite">
+      <div className="flex min-h-11 basis-full flex-col justify-center pl-1 pr-12 text-sm lg:flex-1 lg:basis-0 lg:pr-0">
+        <div className="font-semibold text-text-primary" aria-live="polite">
           {count} selected
         </div>
-        {note && <div className="text-xs text-text-muted">{note}</div>}
+        {note && <div className="text-text-secondary">{note}</div>}
       </div>
-      <Button type="button" variant="danger" isLoading={busy} loadingLabel="Working…" onClick={onAction} className="min-h-11">
-        {actionLabel}
-      </Button>
-      <Button type="button" variant="secondary" disabled={busy} onClick={onClear} className="min-h-11">
-        Clear
-      </Button>
+      <div className="flex basis-full flex-wrap gap-2 lg:basis-auto">
+        {tone === 'danger' ? (
+          <Button type="button" size="lg" variant="ghost" isLoading={busy} loadingLabel="Working…" onClick={onAction} className={cn(QUIET, 'text-text-danger hover:text-text-danger')}>
+            {actionLabel}
+          </Button>
+        ) : (
+          <Button type="button" size="lg" isLoading={busy} loadingLabel="Working…" onClick={onAction} className="flex-1 lg:flex-none">
+            {actionLabel}
+          </Button>
+        )}
+        {onAll && (
+          <Button type="button" size="lg" variant="ghost" disabled={busy} onClick={onAll} className={cn(QUIET, 'text-text-primary')}>
+            Select all
+          </Button>
+        )}
+      </div>
+      <IconButton
+        label="Clear the selection"
+        icon={<X className="h-5 w-5" aria-hidden="true" />}
+        disabled={busy}
+        onClick={onClear}
+        className="absolute right-2 top-3 rounded-full lg:static lg:bg-[var(--color-overlay-5)]"
+      />
     </div>
   );
 }
