@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest';
+import {
+  alignHeading, attitudeFacing, chase, headingSource, initHeading, readHeading, readTrueHeading, stepCompass, stepCourse, stepFacing, stepField, stepWalk,
+  wrap180, wrap360, type HeadingState,
+} from './heading';
+
+const rad = (d: number) => (d * Math.PI) / 180;
+const near = (a: number, b: number, tol = 0.01) => expect(Math.abs(wrap180(a - b))).toBeLessThan(tol);
+
+describe('readTrueHeading', () => {
+  it('reads a negative Android true heading as true north, not as unknown', () => {
+    // Orlando, west declination: mag 3 gives (3 - 7) % 360 = -4 in Kotlin.
+    expect(readTrueHeading({ trueHeading: -4, magHeading: 3, accuracy: 3 }, null)).toEqual({ deg: 356, declination: -7 });
+  });
+  it('uses the known declination while true north is unknown', () => {
+    expect(readTrueHeading({ trueHeading: -1, magHeading: 10, accuracy: 3 }, -7).deg).toBe(3);
+    expect(readTrueHeading({ trueHeading: -1, magHeading: 10, accuracy: 3 }, null).deg).toBe(10);
+  });
+  it('has no jump anywhere on the circle', () => {
+    let last: number | null = null;
+    for (let mag = 0; mag < 720; mag += 1) {
+      const m = mag % 360;
+      const { deg } = readTrueHeading({ magHeading: m, trueHeading: (m - 7.3) % 360, accuracy: 3 }, null);
+      if (last !== null) expect(Math.abs(wrap180(deg - last))).toBeLessThan(1.5);
+      last = deg;
+    }
+  });
+});
+
+describe('attitudeFacing', () => {
+  it('keeps one direction from flat to upright and a little beyond', () => {
+    for (let p = -30; p <= 90; p += 5) {
+      const f = attitudeFacing({ yaw: rad(-40), pitch: rad(p), roll: 0 });
+      near(f.deg, 40);
+      expect(f.usable).toBe(true);
+    }
+    // 105 degrees up, as the ZXY angles write it.
+    near(attitudeFacing({ yaw: rad(-40 + 180), pitch: rad(75), roll: rad(180) }).deg, 40);
+  });
+  it('turns with the body when the phone is upright', () => {
+    near(attitudeFacing({ yaw: rad(-40), pitch: rad(89), roll: rad(-30) }).deg, 70, 1);
+  });
+  it('ignores a hand that rolls a flat phone', () => {
+    near(attitudeFacing({ yaw: rad(-40), pitch: rad(10), roll: rad(25) }).deg, 40);
+  });
+  it('has no arrow face down or on its side', () => {
+    expect(attitudeFacing({ yaw: 0, pitch: 0, roll: rad(180) }).usable).toBe(false);
+    expect(attitudeFacing({ yaw: 0, pitch: rad(5), roll: rad(80) }).usable).toBe(false);
+  });
+});
+
+/** Phone at rest or turning, compass at 10 Hz, rotation sensor at 50 Hz. */
+function run(s: HeadingState, from: number, to: number, facing: (t: number) => number, compass?: (t: number) => number, level = 3): HeadingState {
+  for (let t = from; t <= to; t += 20) {
+    s = stepFacing(s, { deg: wrap360(facing(t)), usable: true }, t);
+    if (compass && t % 100 === 0) s = stepCompass(s, { trueHeading: wrap360(compass(t)), magHeading: 0, accuracy: level }, t);
+  }
+  return s;
+}
+
+describe('fused heading', () => {
+  it('has no heading before a compass or a course gave north', () => {
+    expect(readHeading(run(initHeading(false), 1000, 3000, () => 10), 3000)).toBeNull();
+  });
+  it('gives no confident heading when the compass level is 0', () => {
+    const s = run(initHeading(false), 1000, 3000, () => 10, () => 100, 0);
+    expect(readHeading(s, 3000)!.errDeg).toBeGreaterThan(60);
+  });
+  it('learns north again after a gap, because the iOS frame can start at a new zero', () => {
+    let s = run(initHeading(false), 1000, 6000, () => 10, () => 100);
+    near(readHeading(s, 6000)!.deg, 100);
+    s = stepFacing(s, { deg: 200, usable: true }, 9000);
+    expect(readHeading(s, 9000)).toBeNull();
+    s = run(s, 9020, 9200, () => 200, () => 100);
+    near(readHeading(s, 9200)!.deg, 100);
+  });
+  it('holds north while the user passes a speaker that bends the field 50 degrees', () => {
+    const bend = (t: number) => 50 * Math.exp(-(((t - 20_000) / 3000) ** 2));
+    let s = initHeading(false);
+    let worst = 0;
+    for (let t = 1000; t <= 30_000; t += 100) {
+      s = run(s, t, t + 80, () => 0, (x) => 90 + bend(x));
+      worst = Math.max(worst, Math.abs(wrap180(readHeading(s, t)!.deg - 90)));
+    }
+    expect(worst).toBeLessThan(15);
+  });
+  it('widens the error during the bend', () => {
+    let s = run(initHeading(false), 1000, 10_000, () => 0, () => 90);
+    expect(readHeading(s, 10_000)!.errDeg).toBeLessThan(14);
+    s = run(s, 10_020, 13_000, () => 0, () => 140);
+    expect(readHeading(s, 13_000)!.errDeg).toBeGreaterThan(30);
+  });
+  it('drops a poor first reading as soon as the compass gets better', () => {
+    let s = run(initHeading(false), 1000, 5000, () => 0, () => 150, 1);
+    s = run(s, 5020, 5500, () => 0, () => 90, 3);
+    near(readHeading(s, 5500)!.deg, 90, 1);
+  });
+  it('gives a heading on Android before any compass event, but not a sure one', () => {
+    const h = readHeading(run(initHeading(true), 1000, 2000, () => 1), 2000)!;
+    near(h.deg, 1);
+    expect(h.errDeg).toBeGreaterThanOrEqual(25);
+  });
+  it('stays in doubt for a while after a new north', () => {
+    let s = run(initHeading(false), 1000, 10_000, () => 0, () => 150);
+    s = run(s, 10_020, 23_000, () => 0, () => 90);
+    expect(readHeading(s, 23_000)!.errDeg).toBeGreaterThan(30);
+    expect(readHeading(run(s, 23_020, 45_000, () => 0, () => 90), 45_000)!.errDeg).toBeLessThan(20);
+  });
+  it('accepts a new north that stays: the user started next to a speaker', () => {
+    let s = run(initHeading(false), 1000, 10_000, () => 0, () => 150);
+    s = run(s, 10_020, 26_000, () => 0, () => 90);
+    near(readHeading(s, 26_000)!.deg, 90, 2);
+  });
+  it('lets the walking course pull a bad compass, and hardly moves a good one', () => {
+    const walk = (level: number, compass: number) => {
+      let s = initHeading(false);
+      for (let t = 1000; t <= 20_000; t += 1000) {
+        s = run(s, t, t + 980, () => 0, () => compass, level);
+        s = stepCourse(s, { course: 90, speed: 1.3, accuracyM: 8 }, t + 990);
+      }
+      return readHeading(s, 21_000)!;
+    };
+    expect(Math.abs(wrap180(walk(0, 150).deg - 90))).toBeLessThan(10);
+    expect(Math.abs(wrap180(walk(3, 100).deg - 100))).toBeLessThan(5);
+    // Good level, but 60 degrees apart: somebody is wrong, so it may not look sure.
+    expect(walk(3, 150).errDeg).toBeGreaterThan(25);
+    expect(walk(3, 95).errDeg).toBeLessThan(12);
+  });
+  it('takes no course from a phone that stands still, on Android or on iOS', () => {
+    const s = run(initHeading(false), 1000, 3000, () => 0, () => 90);
+    expect(stepCourse(s, { course: 0, speed: 0, accuracyM: 5 }, 3000)).toBe(s);
+    expect(stepCourse(s, { course: -1, speed: -1, accuracyM: 5 }, 3000)).toBe(s);
+    expect(stepCourse(s, { course: null, speed: null, accuracyM: 5 }, 3000)).toBe(s);
+  });
+  it('uses only the declination of the compass when the sensor is absolute', () => {
+    let s = run(initHeading(true), 1000, 2000, () => 40);
+    s = stepCompass(s, { trueHeading: 200, magHeading: 207, accuracy: 3 }, 2000);
+    near(readHeading(s, 2000)!.deg, 33);
+  });
+  it('distrusts a field that the Earth cannot have', () => {
+    let s = run(initHeading(true), 1000, 2000, () => 40, () => 353);
+    const good = readHeading(s, 2000)!.errDeg;
+    s = stepField(s, 80, 40, 30);
+    expect(readHeading(s, 2000)!.errDeg).toBeGreaterThan(50);
+    expect(readHeading(stepField(s, 20, 10, 35), 2000)!.errDeg).toBe(good);
+  });
+});
+
+describe('a phone without a compass', () => {
+  const walkEast = { course: 90, speed: 1.3, accuracyM: 8 };
+
+  it('takes four fixes of a straight walk before the course is a direction', () => {
+    let s = initHeading(false);
+    for (let i = 1; i <= 4; i++) {
+      s = run(s, i * 1000, i * 1000 + 980, () => 10);
+      s = stepCourse(s, walkEast, i * 1000 + 990);
+      expect(headingSource(s, i * 1000 + 990)).toBe(i < 4 ? 'none' : 'walk');
+    }
+    near(readHeading(s, 5000)!.deg, 90, 1);
+  });
+
+  it('follows the last course when no sensor sees a turn, and is never sure', () => {
+    let s = stepWalk(initHeading(true), walkEast, 1000);
+    near(readHeading(s, 1000)!.deg, 90);
+    s = stepWalk(s, { ...walkEast, course: 180 }, 2000);
+    near(readHeading(s, 2000)!.deg, 180);
+    expect(readHeading(s, 2000)!.errDeg).toBeGreaterThanOrEqual(25);
+    expect(headingSource(s, 2000)).toBe('walk');
+  });
+
+  it('has no direction from a phone that stands, and none after a minute of standing', () => {
+    const still = initHeading(true);
+    expect(stepWalk(still, { course: 0, speed: 0, accuracyM: 8 }, 1000)).toBe(still);
+    const s = stepWalk(still, walkEast, 1000);
+    expect(readHeading(s, 62_000)).toBeNull();
+    expect(headingSource(s, 62_000)).toBe('none');
+  });
+});
+
+describe('"Face it and tap"', () => {
+  it('sets the direction, turns with the phone, and ends after three minutes', () => {
+    let s = alignHeading(run(initHeading(false), 1000, 2000, () => 10), 200, 2000);
+    near(readHeading(s, 2000)!.deg, 200);
+    expect(headingSource(s, 2000)).toBe('compass');
+    s = stepFacing(s, { deg: 40, usable: true }, 2020);
+    near(readHeading(s, 2020)!.deg, 230);
+    expect(readHeading(run(s, 2040, 182_100, () => 40), 182_100)).toBeNull();
+  });
+
+  it('does nothing while the phone faces down', () => {
+    const s = stepFacing(run(initHeading(false), 1000, 2000, () => 10), { deg: 10, usable: false }, 2020);
+    expect(alignHeading(s, 200, 2020)).toBe(s);
+  });
+});
+
+describe('chase', () => {
+  it('arrives without a new target, and goes the short way over north', () => {
+    let v: number | null = 350;
+    for (let i = 0; i < 200; i++) v = chase(v, 20, 16);
+    near(v, 20, 0.1);
+    expect(wrap180(chase(350, 20, 16) - 350)).toBeGreaterThan(0);
+  });
+});
