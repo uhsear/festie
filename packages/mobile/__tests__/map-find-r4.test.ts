@@ -7,7 +7,7 @@ const find = read('components/crew/CrewFindTab.tsx');
 const live = read('components/CrewLiveLocation.tsx');
 const banner = read('components/LiveShareBanner.tsx');
 const compass = read('components/MeetingPointCompass.tsx');
-const compassScreen = read('app/compass.tsx');
+const guide = read('hooks/useGuide.ts');
 const doc = read('lib/mapDocument.ts');
 
 describe('R4 map and find-friend', () => {
@@ -87,6 +87,6 @@ describe('R4 map and find-friend', () => {
   it('caps the compass display text and announces a target change', () => {
     expect(compass).toContain("maxFontSizeMultiplier={typeScaleCap('display-lg')}");
     expect(compass).toContain('accessibilityRole="progressbar"');
-    expect(compassScreen).toContain('COMPASS_COPY.pointingTo(c.label)');
+    expect(guide).toContain('say(`Guiding you to ${name}`)');
   });
 });
