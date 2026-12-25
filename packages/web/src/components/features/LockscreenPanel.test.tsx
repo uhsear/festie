@@ -21,7 +21,7 @@ vi.mock('@festie/shared/utils', async (orig) => {
       { id: 'iphone-15', label: 'iPhone 15', width: 1179, height: 2556 },
       { id: 'pixel-9', label: 'Pixel 9', width: 1080, height: 2424 },
     ],
-    buildLockscreenModel: (...a: unknown[]) => mockBuild(...a),
+    buildLockscreenPictures: (...a: unknown[]) => mockBuild(...a),
     defaultScheduleImageDay: () => null,
     formatTime: (t: string) => t,
   };
@@ -41,25 +41,35 @@ vi.mock('../../lib/toastContext', () => ({
 
 import LockscreenPanel from './LockscreenPanel';
 
-const fakePage = (n: number, count: number) => ({
-  header: { day: 'FRIDAY', daySizeU: 7.4, pageChip: count > 1 ? `${n}/${count}` : null, metaTop: 'Fest · Jun 10', metaBottom: 'x', metaSizeU: 2.9, y: 38, height: 11 },
-  footer: { text: 'festie.us', showMark: true, y: 80, x: 26, width: 48, sizeU: 2.4 },
-  body: { kind: 'list', tier: 'M', artistSizeU: 5.6, timeSizeU: 5.4, periodSizeU: 2.27, chipSizeU: 2.6, rows: [], clashSpans: [], divider: null },
+const fakePage = (n: number, width: number, height: number) => ({
+  poster: {
+    width,
+    height,
+    ground: '#0a0a0a',
+    sheet: null,
+    paths: [],
+    windows: [],
+    bars: [],
+    icons: [],
+    texts: [{ t: `Friday ${n}`, x: 8.5, base: 90, s: 8, face: 'title', fill: '#ffffff' }],
+    logo: { x: 32.5, y: 195, width: 35, height: 9.2, ink: 'stage' },
+    over: false,
+    gridTop: 98,
+    setIds: [],
+  },
+  grid: null,
+  day: 'Friday',
   dayIndex: 0,
   setIds: [],
 });
 const fakeModel = (count: number, width = 1290, height = 2796) => ({
   width,
   height,
-  heightU: (height / width) * 100,
   theme: 'dark',
   palette: { text: '#fff', text2: '#ccc', muted: '#999', surface: '#111', border: '#222', must: '#f00', want: '#0ff', maybe: '#fa0', clash: '#fa0' },
-  background: { color: '#0a0a0a', sheet: null, band: { color: '#42f06e', heightU: 2.2 } },
-  contentTopU: 38,
-  contentEndU: 80,
   sideU: 6,
   mode: 'picks',
-  pages: Array.from({ length: count }, (_, i) => fakePage(i + 1, count)),
+  pages: Array.from({ length: count }, (_, i) => fakePage(i + 1, width, height)),
   empty: count === 0,
 });
 
@@ -164,24 +174,44 @@ describe('LockscreenPanel', () => {
     expect(screen.getByRole('button', { name: 'Full day' }).closest('div.order-2')).not.toBeNull();
   });
 
-  it('the Poster canvas hides Clock and Look and passes canvas to the model', () => {
-    setup();
-    expect(screen.getByRole('group', { name: 'Look' })).toBeTruthy();
+  it('offers the Poster canvas for the grids only, where it hides Clock and reaches the model', () => {
+    setup({ crew: true });
+    for (const name of ['My picks', 'Crew']) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(screen.queryByRole('group', { name: 'Made for' })).toBeNull();
+    }
+    for (const name of ['Stages', 'Full day']) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(screen.getByRole('group', { name: 'Made for' })).toBeTruthy();
+    }
     fireEvent.click(screen.getByRole('button', { name: 'Poster' }));
-    expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ canvas: 'poster' }));
+    expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'full', canvas: 'poster' }));
     expect(screen.queryByRole('button', { name: 'Big clock' })).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Look' })).toBeNull();
+    // Picks always stand under a clock, also after a grid was made as a poster.
+    fireEvent.click(screen.getByRole('button', { name: 'My picks' }));
+    expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'picks', canvas: 'lockscreen' }));
+    expect(screen.getByRole('button', { name: 'Big clock' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Full day' }));
     fireEvent.click(screen.getByRole('button', { name: 'Wallpaper' }));
     expect(screen.getByRole('button', { name: 'Big clock' })).toBeTruthy();
   });
 
-  it('names the second look Flag and keeps the saved value poster', () => {
+  it('has one look: no Plain or Flag choice, and a look saved by an older version is ignored', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    localStorage.setItem('festie.lockscreen.options.v1', JSON.stringify({ lockStyle: 'poster', theme: 'light' }));
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Flag' }));
-    expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ style: 'poster' }));
-    cleanup();
+    for (const name of ['Plain', 'Flag']) expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Look' })).toBeNull();
+    expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'light' }));
+    expect(mockBuild.mock.lastCall![0]).not.toHaveProperty('style');
+    expect(localStorage.getItem('festie.lockscreen.options.v1')).not.toContain('lockStyle');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('never gives the lock screen a name to show: a phone on a table must not say whose it is', () => {
     setup();
-    expect(screen.getByRole('button', { name: 'Flag' })).toHaveAttribute('aria-pressed', 'true');
+    expect(mockBuild.mock.lastCall![0]).not.toHaveProperty('owner');
   });
 
   it('passes theme, clock and the day choice to the model', () => {
@@ -257,6 +287,41 @@ describe('LockscreenPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Image 2 of 3')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save 3 images' })).toBeInTheDocument();
+  });
+
+  it('shows no page buttons and no hours for one image, which says its own hours', () => {
+    setup();
+    for (const name of ['Previous', 'Next']) expect(screen.queryByRole('button', { name })).toBeNull();
+    mockBuild.mockImplementation(() => ({ ...fakeModel(1), pages: [{ ...fakePage(1, 1290, 2796), setIds: ['s1'] }] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Daylight' }));
+    expect(screen.queryByText(/20:00|8 PM/)).toBeNull();
+  });
+
+  it('shows a choice before it lays out the picture, and keeps Save off until then', () => {
+    setup();
+    const seen: unknown[][] = [];
+    mockBuild.mockImplementation((input: { theme: string }) => {
+      const save = screen.getByRole('button', { name: 'Save image' }) as HTMLButtonElement;
+      seen.push([input.theme, screen.getByRole('button', { name: 'Daylight' }).getAttribute('aria-pressed'), save.disabled]);
+      return fakeModel(1);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Daylight' }));
+    expect(seen).toEqual([['light', 'true', true]]);
+    expect(screen.getByRole('button', { name: 'Save image' })).toBeEnabled();
+  });
+
+  it('does not lay out the picture again when the crew changes its picks, except in crew mode', () => {
+    mockBuild.mockImplementation(() => fakeModel(2));
+    setup({ crew: true });
+    const news = (button: string) => {
+      const before = mockBuild.mock.calls.length;
+      crewState.crewOverlap = { s1: { members: [] } };
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      return mockBuild.mock.calls.length - before;
+    };
+    expect(news('Next')).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Crew' }));
+    expect(news('Next')).toBeGreaterThan(0);
   });
 
   it('saves every page in one call with numbered filenames', async () => {

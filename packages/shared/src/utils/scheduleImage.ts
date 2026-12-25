@@ -5,6 +5,7 @@ import { colors } from '../tokens/colors';
 import { colorsDaylight } from '../tokens/colorsDaylight';
 import { POSTER } from '../tokens/poster';
 import { PRIORITY_WEIGHT } from './crewNudges';
+import { dayPosterInput, type PosterInput } from './dayPoster';
 import { posterBand } from './festivalTint';
 import { artistDisplayName, formatTime } from './format';
 import type { LockscreenMode } from './lockscreen';
@@ -43,6 +44,8 @@ export interface ScheduleImageModel {
   hiddenCount: number;
   tbaCount: number;
   footer: string;
+  /** The whole day for `onePoster` (dayPoster.ts), which draws the picture and drops rows only when they do not fit. */
+  poster: PosterInput;
 }
 
 const HHMM = /^\d{1,2}:\d{2}$/;
@@ -66,12 +69,14 @@ export function buildScheduleImageModel(args: {
   picks: Record<string, Priority> | undefined;
   dayIndex: number;
   format: ScheduleImageFormat;
+  /** Display name for "Maya’s picks"; without one the picture says "My picks". */
+  owner?: string | null;
 }): ScheduleImageModel {
-  const { festival, sets, stages, days, picks, dayIndex, format } = args;
+  const { festival, sets, stages, days, picks, dayIndex, format, owner } = args;
   const picked = sets.filter((s) => picks?.[s.id] && s.dayIndex === dayIndex);
   const timed = picked.filter(hasStart);
   const tbaCount = picked.length - timed.length;
-  const { maxRows } = SCHEDULE_IMAGE_LAYOUT[format];
+  const { width, height, maxRows } = SCHEDULE_IMAGE_LAYOUT[format];
   const kept = [...timed]
     .sort((a, b) => PRIORITY_WEIGHT[picks![b.id]!] - PRIORITY_WEIGHT[picks![a.id]!] || byStartTime(a, b))
     .slice(0, maxRows)
@@ -105,6 +110,7 @@ export function buildScheduleImageModel(args: {
     hiddenCount,
     tbaCount,
     footer: footerText(hiddenCount, tbaCount),
+    poster: dayPosterInput({ format, width, height, festival, stages, day, dayIndex, sets: timed, picks, owner, untimed: tbaCount }),
   };
 }
 

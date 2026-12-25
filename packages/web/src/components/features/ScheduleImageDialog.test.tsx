@@ -2,12 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const festivalState: Record<string, unknown> = {};
+const authState: { user: { username: string; name: string | null } | null } = { user: null };
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) => sel(festivalState)),
   selectMyPicks: (s: { currentProfile?: { picks?: unknown }; guestPicks?: Record<string, unknown> }) =>
     s.currentProfile?.picks ?? s.guestPicks?.f1 ?? null,
   useCrewStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ activeCrew: null, crewOverlap: {} }),
-  useAuthStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ user: null }),
+  useAuthStore: (sel: (s: Record<string, unknown>) => unknown) => sel(authState),
 }));
 
 const mockFetchPrintable = vi.fn();
@@ -26,6 +27,18 @@ const mockToastError = vi.fn();
 vi.mock('../../lib/toastContext', () => ({
   useToast: () => ({ toast: mockToast, toastError: mockToastError }),
 }));
+
+const onDraw = vi.fn();
+vi.mock('@festie/shared/utils/dayPoster', async (orig) => {
+  const real = await orig<typeof import('@festie/shared/utils/dayPoster')>();
+  return {
+    ...real,
+    onePoster: (input: Parameters<typeof real.onePoster>[0]) => {
+      onDraw(input);
+      return real.onePoster(input);
+    },
+  };
+});
 
 import ScheduleImageDialog from './ScheduleImageDialog';
 
@@ -58,7 +71,29 @@ function setup(sets: unknown[], picks: Record<string, string>, story = true) {
 }
 
 describe('ScheduleImageDialog', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authState.user = null;
+  });
+
+  it('names the owner on Story and Print by display name, and never on the lock screen', () => {
+    authState.user = { username: 'maya_login', name: 'Maya' };
+    setup([set('s1', 0, '20:00')], { s1: 'must' });
+    expect(screen.getByText('Maya’s picks')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Print' }));
+    // The preview and the copy that goes to the printer.
+    expect(screen.getAllByText('Maya’s picks')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Lock screen' }));
+    expect(screen.getAllByText(/^Saved /).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(/maya/i);
+  });
+
+  it('says My picks when there is no display name, and does not fall back to the login name', () => {
+    authState.user = { username: 'maya_login', name: null };
+    setup([set('s1', 0, '20:00')], { s1: 'must' });
+    expect(screen.getByText('My picks')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/maya/i);
+  });
 
   it('renders the spec copy and the shape and day controls', () => {
     setup([set('s1', 0, '20:00')], { s1: 'must' }, false);
@@ -90,6 +125,20 @@ describe('ScheduleImageDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Story' }));
     expect(screen.getByRole('button', { name: 'Save image' })).toBeInTheDocument();
     expect(screen.queryByText("A web page with your picks and your crew's schedules, ready to print.")).toBeNull();
+  });
+
+  it('shows a choice before it lays out the picture, and keeps Save and Print off until then', () => {
+    setup([set('s1', 0, '20:00'), set('s2', 1, '21:00')], { s1: 'must', s2: 'must' });
+    const seen: unknown[][] = [];
+    onDraw.mockImplementation((input: { day: string; format: string }) => {
+      const action = screen.getAllByRole('button', { name: input.format === 'print' ? 'Print' : 'Save image' }).at(-1) as HTMLButtonElement;
+      seen.push([input.format, input.day, (screen.getByLabelText('Day') as HTMLSelectElement).value, action.disabled]);
+    });
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Print' }));
+    expect(seen).toEqual([['story', 'Day 2', '1', true], ['print', 'Day 2', '1', true]]);
+    for (const button of screen.getAllByRole('button', { name: 'Print' })) expect(button).toBeEnabled();
+    onDraw.mockReset();
   });
 
   it('swaps in the lock-screen options when Lock screen is selected', () => {

@@ -704,16 +704,34 @@ describe('full-day grid on every EDC day', () => {
       }
     });
   });
-  it('breaks a name at a hyphen only when no size shows its words whole', () => {
-    eachCase((m, _day, canvas) => {
+  it('breaks a word at a hyphen only when it does not fit whole at 1.8u, on both canvases', () => {
+    let broken = 0;
+    eachCase((m) => {
       for (const b of blocksOf(m)) {
-        if (b.note !== null || !b.artistLines.some((l) => l.endsWith('-'))) continue;
+        if (b.note !== null) continue;
         const words = artistDisplayName(sets.find((s) => s.id === b.setId)!, 'B2B').split(/\s+/);
-        const floor = canvas === 'poster' ? 2.0 : 2.2;
-        expect(words.every((w) => wordWidthU(w, floor) <= b.textWidth)).toBe(false);
+        const drawn = new Set(b.artistLines.flatMap((l) => l.split(' ')));
+        for (const w of words.filter((word) => !drawn.has(word))) {
+          broken += 1;
+          expect(wordWidthU(w, 1.8)).toBeGreaterThan(b.textWidth);
+        }
       }
     });
+    expect(broken).toBeGreaterThan(0);
     expect(fitBlockText('Afrojack', 4, 2.2, 14.2, 9)!.lines).toEqual(['Afrojack']);
+  });
+  it('shrinks a long name to 1.8u before it breaks a word', () => {
+    // 14.16u is the text width of a block in a five-column day. At 2.2u, the old floor, none of the three fits.
+    for (const name of ['Allnightkev', 'ALLEYCVT', 'Alison Wonderland']) {
+      const fit = fitBlockText(name, 4, 2.2, 14.16, 20)!;
+      expect(fit.lines).toEqual(name.split(' '));
+      expect(fit.sizeU).toBeGreaterThanOrEqual(1.8);
+      expect(fit.sizeU).toBeLessThan(2.2);
+    }
+    // Only the word that is too long even then may break.
+    const { lines } = fitBlockText('Interplanetary Criminal', 4, 2.0, 14.16, 25)!;
+    expect(lines.at(-1)).toBe('Criminal');
+    expect(lines.slice(0, -1).map((l) => l.replace(/-$/, '')).join('')).toBe('Interplanetary');
   });
   it('sizes the footnote marker to its block', () => {
     eachCase((m) => {

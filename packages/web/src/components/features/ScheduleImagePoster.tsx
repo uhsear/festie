@@ -1,95 +1,98 @@
-import { schedulePosterLayout } from '@festie/shared/utils';
-import type { ScheduleImageModel, SchedulePosterFormat } from '@festie/shared/utils';
-import { POSTER } from '@festie/shared/tokens';
-import PosterLockup from '../wrap/PosterLockup';
+import type { ReactNode } from 'react';
+import { FESTIE_ICON_VIEWBOX, festieIconParts, festieNameArt } from '@festie/shared/brand';
+import { colors, colorsDaylight } from '@festie/shared/tokens';
+import type { PosterModel, PosterText } from '@festie/shared/utils/dayPoster';
+import { POSTER_FACES, POSTER_LINE, baselineEm, spaced } from '@festie/shared/utils/posterType';
 
-const CLASH = "'Clash Display', system-ui, sans-serif";
-const GROTESK = "'Space Grotesk', system-ui, sans-serif";
-const ONE_LINE = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
-const type = ({ size, line }: { size: number; line: number }) => ({ fontSize: size, lineHeight: `${line}px` });
+const FAMILY = { clash: "'Clash Display', system-ui, sans-serif", grotesk: "'Space Grotesk', system-ui, sans-serif" };
+/** Stroke of the pick and clash icons that carry no width of their own. */
+const ICON_STROKE = 2.4;
+/** Where `x` of a text is on its line: the left edge, the right edge or the centre. */
+const alignAt = (px: (u: number) => string, { x, align }: PosterText) => ({
+  ...(align === 'right' ? { right: px(100 - x) } : { left: px(x) }),
+  ...(align === 'center' && { transform: 'translateX(-50%)' }),
+});
 
 /**
- * Sizes, colours and positions come from schedulePosterLayout, shared with the mobile poster. They are
- * literal values because html-to-image does not resolve CSS custom properties reliably.
+ * Draws one exported picture from the shared model: lock screen, Story or print. The model decides every position,
+ * so nothing here does. `children` go on top, for the grid of a full day. Colours are literal values because
+ * html-to-image does not resolve CSS custom properties reliably.
  */
-export default function ScheduleImagePoster({ model, format }: { model: ScheduleImageModel; format: SchedulePosterFormat }) {
-  const p = schedulePosterLayout(model, format);
+export default function ScheduleImagePoster({ model, children }: { model: PosterModel; children?: ReactNode }) {
+  const { width, height, sheet, logo } = model;
+  const U = width / 100;
+  const px = (u: number) => `${u * U}px`;
+  const name = festieNameArt(logo.ink === 'daylight' ? colorsDaylight : colors);
   return (
-    <div
-      style={{
-        width: p.width,
-        height: p.height,
-        position: 'relative',
-        backgroundColor: p.ground,
-        color: p.ink,
-        fontFamily: GROTESK,
-        overflow: 'hidden',
-      }}
-    >
-      <svg data-poster="cloth" width={p.width} height={p.cloth.height} style={{ position: 'absolute', top: 0, left: 0 }} aria-hidden="true">
-        <path fill={p.cloth.color} d={p.cloth.path} />
+    // The model measured its lines without the page's own letter and word spacing.
+    <div style={{ position: 'relative', overflow: 'hidden', width, height, backgroundColor: model.ground, letterSpacing: 0, wordSpacing: 0 }}>
+      {sheet && <div style={{ position: 'absolute', left: 0, right: 0, top: px(sheet.y), bottom: 0, backgroundColor: sheet.color }} />}
+      {/* One piece, not `model.windows`: those are for Android, and their cuts show as lines in the scaled preview. */}
+      <svg data-poster="cloth" width={width} height={height} viewBox={`0 0 100 ${height / U}`} style={{ position: 'absolute', left: 0, top: 0 }} aria-hidden="true">
+        {model.paths.map((p) => (
+          <path key={p.d} fill={p.fill} d={p.d} />
+        ))}
       </svg>
-      <div style={{ position: 'absolute', top: p.title.top, left: p.left, width: p.rowWidth, color: p.cloth.ink }}>
-        <div style={{ ...type(p.title), fontFamily: CLASH, fontWeight: POSTER.weight, ...ONE_LINE }}>{model.title}</div>
-        <div style={{ ...type(p.subtitle), fontWeight: 700, ...ONE_LINE }}>{model.subtitle}</div>
-      </div>
-      {p.rows.map((row) => {
-        const detail = (
-          <span style={{ ...type(row.detailText), fontWeight: 400, color: p.muted }}>
-            {row.stage}
-            <span style={{ fontWeight: 700, color: row.priorityColor }}>{row.priority}</span>
-          </span>
-        );
-        return (
-          <div
-            key={row.setId}
-            data-poster="row"
-            style={{
-              position: 'absolute',
-              top: row.top,
-              left: p.left,
-              width: p.rowWidth,
-              height: row.height,
-              boxSizing: 'border-box',
-              borderBottom: p.rule ? `1px solid ${p.rule}` : undefined,
-              display: 'flex',
-              alignItems: 'center',
-              gap: p.columnGap,
-            }}
-          >
-            <div
-              style={{ width: p.barWidth, height: row.barHeight, borderRadius: p.barWidth / 2, backgroundColor: row.barColor, flexShrink: 0 }}
-            />
-            <div
-              style={{ ...type(p.time), width: p.time.width, fontWeight: 700, fontVariantNumeric: 'tabular-nums', flexShrink: 0, whiteSpace: 'nowrap' }}
-            >
-              {row.time}
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ ...type(row.nameText), fontWeight: 700, whiteSpace: 'pre-line' }}>
-                {row.name}
-                {row.inline && <> {detail}</>}
-              </div>
-              {!row.inline && <div style={type(row.detailText)}>{detail}</div>}
-            </div>
-          </div>
-        );
-      })}
-      <div
-        style={{
-          position: 'absolute',
-          left: p.left,
-          bottom: p.footer.bottom,
-          width: p.rowWidth,
-          height: p.footer.height,
-          display: 'flex',
-          alignItems: 'center',
-          gap: p.footer.gap,
-        }}
+      {model.bars.map((b) => (
+        <div
+          key={b.y}
+          style={{ position: 'absolute', left: px(b.x), top: px(b.y), width: px(b.w), height: px(b.h), borderRadius: px(b.w), backgroundColor: b.color }}
+        />
+      ))}
+      {model.icons.map((i) => (
+        <svg
+          key={`${i.x} ${i.y}`}
+          data-poster={i.icon}
+          width={i.s * U}
+          height={i.s * U}
+          viewBox={FESTIE_ICON_VIEWBOX}
+          fill={i.solid ? i.color : 'none'}
+          stroke={i.color}
+          strokeWidth={ICON_STROKE}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          style={{ position: 'absolute', left: px(i.x), top: px(i.y) }}
+          aria-hidden="true"
+        >
+          {festieIconParts(i.icon).map((part) => (
+            <path key={part.d} {...part} />
+          ))}
+        </svg>
+      ))}
+      {model.texts.map((t) => (
+        <div
+          key={`${t.x} ${t.base} ${t.t}`}
+          data-face={t.face}
+          style={{
+            position: 'absolute',
+            top: px(t.base - baselineEm(t.face) * t.s),
+            ...alignAt(px, t),
+            whiteSpace: 'pre',
+            fontFamily: FAMILY[POSTER_FACES[t.face].family],
+            fontWeight: POSTER_FACES[t.face].weight,
+            fontSize: px(t.s),
+            lineHeight: POSTER_LINE,
+            fontVariantNumeric: t.face === 'time' ? 'tabular-nums' : undefined,
+            color: t.fill,
+          }}
+        >
+          {spaced(t.t, t.face)}
+        </div>
+      ))}
+      <svg
+        data-poster="lockup"
+        width={logo.width * U}
+        height={logo.height * U}
+        viewBox={name.viewBox}
+        style={{ position: 'absolute', left: px(logo.x), top: px(logo.y) }}
+        role="img"
+        aria-label="Festie"
       >
-        <div style={{ ...type(p.footer), flex: 1, minWidth: 0, color: p.muted }}>{model.footer}</div>
-        <PosterLockup height={p.footer.nameHeight} palette={p.palette} />
-      </div>
+        {name.parts.map((part) => (
+          <path key={part.d} fill={logo.ink === 'one' ? colors.text.onLightAccent : part.fill} d={part.d} />
+        ))}
+      </svg>
+      {children}
     </div>
   );
 }

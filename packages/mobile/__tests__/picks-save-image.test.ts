@@ -21,7 +21,7 @@ describe('T38 mobile Save image', () => {
   });
 
   it('draws lock-screen wallpapers from the shared model, one captured image per save', () => {
-    expect(screen).toContain('buildLockscreenModel');
+    expect(screen).toContain('buildLockscreenPictures');
     expect(screen).toContain('useLocalSearchParams');
     expect(screen).toContain('isMode(modeParam)');
     expect(screen).toContain('${verb} image ${visiblePage + 1} of ${pageCount}…');

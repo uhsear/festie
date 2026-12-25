@@ -132,10 +132,13 @@ are the only exceptions to the rule against a mark and a name together.
 
 A banner flag is one cloth on one pole that carries a title. It is a separate drawing, not the mark, so it can
 stand in a graphic with the name. `clothPath()` in `packages/shared/src/brand/cloth.ts` draws it with the lean, the
-wave and the corners of the mark. The link pictures, the schedule picture and the QR poster use it.
+wave and the corners of the mark. The link pictures and the QR poster use it. `clothStrips.ts` beside it draws
+the strips of the day poster: the exported schedule and its printable page.
 
 - One graphic holds one banner flag. The cloth flies out of the right edge.
 - The fill is one flat colour: the festival's own colour, a stage colour, or `accent.aqua` for a person's picks.
+- The day poster is the one banner flag with several strips. The first is the festival's colour, the next are
+  darker tones of it, and the last is `accent.aqua` with the name in one ink.
 - The title sits on the cloth in `inkOn(fill)`.
 - Never use a banner flag as a logo or an icon.
 

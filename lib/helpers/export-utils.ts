@@ -6,15 +6,20 @@
  */
 
 import { escapeHtml } from './sanitize';
-import { sanitizeColor } from './public-page';
+import { stripPath } from '../../packages/shared/src/brand/clothStrips';
+import { FESTIE_ICON_VIEWBOX, festieIconParts } from '../../packages/shared/src/brand/icons';
 import { PRIORITY_LABEL, PRIORITY_LABELS } from '../../packages/shared/src/constants/config';
 import { COPY } from '../../packages/shared/src/constants/copy';
-import { colors as tokenColors } from '../../packages/shared/src/tokens/colors';
-import type { Priority } from '../../packages/shared/src/types/domain';
-import { reminderLeadLabel } from '../../packages/shared/src/utils/picksPlan';
-import { contrastRatioRgb, parseHex } from '../../packages/shared/src/utils/contrast';
+import type { Priority, FestivalSet as SharedFestivalSet } from '../../packages/shared/src/types/domain';
 import { getInitials as sharedGetInitials } from '../../packages/shared/src/utils/colors';
+import { detectConflicts } from '../../packages/shared/src/utils/conflicts';
+import { dayAfter } from '../../packages/shared/src/utils/dayPoster';
+import { posterBand } from '../../packages/shared/src/utils/festivalTint';
 import { formatTime as sharedFormatTime, timeToMinutes as sharedTimeToMinutes } from '../../packages/shared/src/utils/format';
+import { inkOn } from '../../packages/shared/src/utils/lockscreenModel';
+import { reminderLeadLabel } from '../../packages/shared/src/utils/picksPlan';
+import { fmtDurationMinutes, formatDayChip } from '../../packages/shared/src/utils/scheduleFormat';
+import { startsAfterMidnight } from '../../packages/shared/src/utils/setStatus';
 import type { Profile } from '../types/contracts';
 import { FESTIVAL_DAY_START_HOUR, festivalStartMinutes } from '../time-zone';
 
@@ -91,20 +96,7 @@ export function getAvatarColor(name: string) {
   return colors[Math.abs(hash) % colors.length];
 }
 
-// Dark or white initials, whichever clears the higher contrast on the avatar colour.
-function getAvatarInk(background: string) {
-  const bg = parseHex(background);
-  if (!bg) return '#fff';
-  return contrastRatioRgb(bg, [10, 10, 10]) >= contrastRatioRgb(bg, [255, 255, 255]) ? '#0a0a0a' : '#fff';
-}
-
-// Neutral chip with a coloured dot: the organiser colour never carries text. No stage, no chip.
-function renderStageChip(stage: { name: string; color?: string } | undefined) {
-  if (!stage) return '';
-  return `<span class="stage"><span class="stage-dot" style="background:${escapeHtml(sanitizeColor(stage.color))}" aria-hidden="true"></span>${escapeHtml(stage.name)}</span>`;
-}
-
-function reminderChipLabel(lead: number) {
+function reminderLabel(lead: number) {
   return `Reminder ${reminderLeadLabel(lead)} before`;
 }
 
@@ -317,6 +309,88 @@ export function serializeProfileForViewer(profile: Omit<ProfileRecord, 'userId'>
   return result;
 }
 
+// ── The printable page ───────────────────────────────────────────────
+// public/export-template.html holds the head, the Festie name and the styles; the functions below fill it.
+
+const PICK_ICON = { must: 'must', 'want-to-see': 'want', maybe: 'maybe' } as const satisfies Record<Priority, string>;
+const pickWord = (priority: string | undefined) => PRIORITY_LABEL[priority as Priority] ?? PRIORITY_LABEL.maybe;
+
+/** The strip of cloth behind the name of a day, in a 100 x 24 box that stretches to the text. */
+const DAY_STRIP = stripPath(() => 0, { top: 3, bottom: 21, w: 98, a: 3, cut: true });
+
+/** An icon in the colour of its text. A Must is filled, as in the app. */
+function renderIcon(name: 'must' | 'want' | 'maybe' | 'clash') {
+  const paths = festieIconParts(name).map((part) =>
+    `<path fill="${name === 'must' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${part.strokeWidth ?? 2.4}" stroke-linejoin="round" stroke-linecap="round" d="${part.d}"/>`);
+  return `<svg class="ico" viewBox="${FESTIE_ICON_VIEWBOX}" aria-hidden="true">${paths.join('')}</svg>`;
+}
+
+interface RowDetails {
+  stageName: string | undefined;
+  /** Plain text after the rating: who else goes, a reminder. */
+  facts: string[];
+  clashes?: string[];
+  note?: string;
+}
+
+/** `priority` is undefined for a set that is not picked: its row shows no rating. */
+function renderSetRow(set: ExportSet, priority: string | undefined, { stageName, facts, clashes = [], note }: RowDetails) {
+  const icon = PICK_ICON[priority as Priority] ?? 'maybe';
+  const parts = [
+    ...(stageName ? [escapeHtml(stageName)] : []),
+    ...(priority ? [`<span class="rate">${renderIcon(icon)}${escapeHtml(pickWord(priority))}</span>`] : []),
+    ...facts.map((fact) => escapeHtml(fact)),
+    ...clashes.map((clash) => `<b>${renderIcon('clash')}${escapeHtml(clash)}</b>`),
+  ];
+  const end = set.startTime && set.endTime ? `<small>to ${escapeHtml(formatTime(set.endTime))}</small>` : '';
+  const time = `<div class="time">${set.startTime ? escapeHtml(formatTime(set.startTime)) : 'TBA'}${end}</div>`;
+  const noteMarkup = note ? `<div class="note"><span class="vh">Note: </span>${escapeHtml(note)}</div>` : '';
+  return `<div class="set-row ${icon}">${time}<div><div class="artist">${escapeHtml(set.artist)}</div><div class="facts">${parts.map((part) => `<span>${part}</span>`).join('')}</div>${noteMarkup}</div></div>`;
+}
+
+/** One block per festival day, for sets in the order of buildFestivalSetList. The owner's days stand on a strip of cloth. */
+function renderDays(sets: ExportSet[], renderRow: (set: ExportSet) => string, owner: boolean) {
+  const [dayTag, partTag] = owner ? ['h2', 'h3'] : ['h4', 'h5'];
+  const cloth = owner
+    ? `<svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--cloth)" d="${DAY_STRIP}"/></svg>`
+    : '';
+  const blocks = [...new Set(sets.map((set) => set.dayIndex))].map((dayIndex) => {
+    const day = sets.filter((set) => set.dayIndex === dayIndex);
+    const { dayLabel, dayDate } = day[0]!;
+    const { label, date } = formatDayChip({ label: dayLabel === dayDate ? '' : dayLabel, date: dayDate });
+    const late = day.find((set) => startsAfterMidnight(set.startTime));
+    // Without this line, a set with no time would read as one after midnight.
+    const untimed = late && day.find((set) => !set.startTime);
+    const nextDay = dayAfter(dayDate);
+    const partTitle = (set: ExportSet) => {
+      if (set === late) return `After midnight${nextDay ? ` · ${nextDay}` : ''}`;
+      return set === untimed ? 'No set time yet' : '';
+    };
+    const rows = day.map((set) => {
+      const title = partTitle(set);
+      return `${title ? `<${partTag} class="late">${escapeHtml(title)}</${partTag}>` : ''}${renderRow(set)}`;
+    });
+    const heading = `<span>${escapeHtml(label)}${date ? `<small>${escapeHtml(date)}</small>` : ''}</span>`;
+    return `<section class="section"><${dayTag} class="${owner ? 'day' : 'minor'}">${cloth}${heading}</${dayTag}>${rows.join('')}</section>`;
+  });
+  return blocks.join('');
+}
+
+/** "30 min clash with Fisher", for the later set of each pair of picks that overlap. */
+function clashLabels(sets: ExportSet[], picks: Record<string, string>) {
+  const labels = new Map<string, string[]>();
+  const pairs = detectConflicts(sets as unknown as SharedFestivalSet[], (id) => picks[id] as Priority | undefined);
+  // `sets` is in time order, so setB is the later one.
+  for (const { setA, setB, overlapMinutes } of pairs) {
+    labels.set(setB.id, [...(labels.get(setB.id) ?? []), `${fmtDurationMinutes(overlapMinutes)} clash with ${setA.artist}`]);
+  }
+  return labels;
+}
+
+const renderFact = (count: number, label: string) => `<div><strong>${count}</strong><span>${label}</span></div>`;
+const renderSnapshot = (kicker: string, artist: string, text: string) =>
+  `<div class="snapshot-card"><span>${escapeHtml(kicker)}</span><h3>${escapeHtml(artist)}</h3><p>${escapeHtml(text)}</p></div>`;
+
 export function buildExportHtml(
   template: string,
   festival: ExportFestival,
@@ -325,118 +399,77 @@ export function buildExportHtml(
   exportedAt: string | number | Date | undefined,
 ) {
   const stageMap: StageMap = new Map((festival.stages || []).map((stage) => [stage.id, stage]));
-  const sets = buildFestivalSetList(festival);
-  const reminders = getExportReminderItems(sets, profile);
-  const reminderMap = new Map(reminders.map((entry) => [entry.set.id, entry.lead]));
-  const nextMove = getExportCurrentOrNextPickedSet(sets, profile, exportedAt);
-  const crewOverlap = getExportNextCrewOverlap(sets, profile, allProfiles, exportedAt);
+  const stageNameOf = (set: ExportSet) => stageMap.get(set.stageId as string)?.name;
+  const sets: ExportSet[] = buildFestivalSetList(festival);
   const picks = profile.picks || {};
   const notes = profile.notes || {};
-  const overviewMarkup = `<div class="overview-grid">
-    <div class="overview-card"><span class="overview-label">Total picks</span><strong>${escapeHtml(String(Object.keys(picks).length))}</strong><div class="overview-meta">${escapeHtml(`${festival.days?.length || 0} festival days loaded`)}</div></div>
-    <div class="overview-card"><span class="overview-label">Must see</span><strong>${escapeHtml(String(Object.values(picks).filter((value) => value === 'must').length))}</strong><div class="overview-meta">Highest-priority saves</div></div>
-    <div class="overview-card"><span class="overview-label">Private notes</span><strong>${escapeHtml(String(Object.keys(notes).length))}</strong><div class="overview-meta">Only included in your export</div></div>
-    <div class="overview-card"><span class="overview-label">Reminders</span><strong>${escapeHtml(String(reminders.length))}</strong><div class="overview-meta">Timed alerts on this device</div></div>
-  </div>`;
+  const others = allProfiles.filter((other) => other.id !== profile.id);
+  const reminders = getExportReminderItems(sets, profile);
+  const reminderMap = new Map<string, number>(reminders.map((entry) => [entry.set.id, entry.lead]));
 
-  const nextMoveMarkup = nextMove?.set
-    ? `<div class="snapshot-card"><span class="snapshot-kicker">${escapeHtml(nextMove.mode)}</span><h3>${escapeHtml(nextMove.set.artist)}</h3><p>${escapeHtml(formatSetLocationLabel(nextMove.set, stageMap))}</p><div class="snapshot-chips"><span class="chip ${escapeHtml(getExportPickChipClass(picks[nextMove.set.id]))}">${escapeHtml(getExportPickLabel(picks[nextMove.set.id]))}</span>${reminderMap.has(nextMove.set.id) ? `<span class="chip chip-reminder">${escapeHtml(reminderChipLabel(reminderMap.get(nextMove.set.id) as number))}</span>` : ''}</div></div>`
-    : '<div class="snapshot-card"><span class="snapshot-kicker">Next move</span><h3>Nothing lined up yet</h3><p>Save a few sets in Festie and your next move will appear here.</p></div>';
+  const mine = sets.filter((set) => picks[set.id]);
+  const clashes = clashLabels(mine, picks);
+  const myDays = renderDays(mine, (set) => {
+    const names = others.filter((other) => other.picks?.[set.id]).map((other) => other.name);
+    const lead = reminderMap.get(set.id);
+    return renderSetRow(set, picks[set.id], {
+      stageName: stageNameOf(set),
+      facts: [...(names.length ? [`with ${names.join(', ')}`] : []), ...(lead ? [reminderLabel(lead)] : [])],
+      clashes: clashes.get(set.id),
+      note: notes[set.id],
+    });
+  }, true);
 
-  const overlapMarkup = crewOverlap?.set
-    ? `<div class="snapshot-card"><span class="snapshot-kicker">Crew overlap</span><h3>${escapeHtml(crewOverlap.set.artist)}</h3><p>${escapeHtml(`${formatCrewOverlapLabel(crewOverlap.otherNames)} · ${formatSetLocationLabel(crewOverlap.set, stageMap)}`)}</p><div class="snapshot-meta">${escapeHtml(crewOverlap.mode)}</div></div>`
-    : '<div class="snapshot-card"><span class="snapshot-kicker">Crew overlap</span><h3>No shared set yet</h3><p>When your crew saves the same set, the next overlap will show up here.</p></div>';
+  // A reminder needs no pick, so a set that is only reminded of has no row among the days.
+  const reminderRows = reminders
+    .filter((entry) => !picks[entry.set.id])
+    .map(({ set, lead }) => renderSetRow(set, undefined, {
+      stageName: stageNameOf(set),
+      facts: [set.dayLabel, reminderLabel(lead)],
+      note: notes[set.id],
+    }));
 
-  const liveMarkup = `<section class="section"><h2 class="section-title"><span class="dot" style="background:${escapeHtml('#39ff14')}"></span>Live Snapshot</h2><div class="snapshot-grid">${nextMoveMarkup}${overlapMarkup}</div></section>`;
+  const crewMembers = others.filter((other) => Object.keys(other.picks || {}).length > 0);
+  const crewRows = crewMembers.map((member) => {
+    const theirs = sets.filter((set) => member.picks?.[set.id]);
+    const shared = theirs.filter((set) => picks[set.id]).length;
+    const days = renderDays(theirs, (set) => renderSetRow(set, member.picks?.[set.id], {
+      stageName: stageNameOf(set),
+      facts: picks[set.id] ? ['shared'] : [],
+    }), false);
+    return `<div class="crew-member-section"><h3>${escapeHtml(member.name)}<small>${theirs.length} ${theirs.length === 1 ? 'pick' : 'picks'} &middot; ${shared} shared</small></h3>${days}</div>`;
+  });
 
-  const remindersMarkup = reminders.length > 0
-    ? `<section class="section"><h2 class="section-title"><span class="dot" style="background:${escapeHtml('#ffb020')}"></span>Upcoming reminders</h2><div class="reminder-list">${reminders.slice(0, 4).map((entry) => `<div class="reminder-item"><div class="reminder-copy"><strong>${escapeHtml(entry.set.artist)}</strong><span>${escapeHtml(formatSetLocationLabel(entry.set, stageMap))}</span></div><span class="chip chip-reminder">${escapeHtml(reminderChipLabel(entry.lead))}</span></div>`).join('')}</div></section>`
-    : '';
-
-  const categories: [string, string, string][] = [
-    ['must', PRIORITY_LABELS.must, tokenColors.priority.must],
-    ['want-to-see', PRIORITY_LABELS['want-to-see'], tokenColors.priority.want],
-    ['maybe', PRIORITY_LABELS.maybe, tokenColors.priority.maybe],
+  const nextMove = getExportCurrentOrNextPickedSet(sets, profile, exportedAt);
+  const overlap = getExportNextCrewOverlap(sets, profile, allProfiles, exportedAt);
+  const snapshots = [
+    ...(nextMove?.set
+      ? [renderSnapshot(nextMove.mode, nextMove.set.artist, `${formatSetLocationLabel(nextMove.set, stageMap)} · ${pickWord(picks[nextMove.set.id])}`)]
+      : []),
+    ...(overlap?.set
+      ? [renderSnapshot('Crew overlap', overlap.set.artist, `${formatCrewOverlapLabel(overlap.otherNames)} · ${formatSetLocationLabel(overlap.set, stageMap)}`)]
+      : []),
   ];
 
-  const sections = categories
-    .map(([priority, label, color]) => {
-      const items = sets
-        .filter((set) => profile.picks?.[set.id] === priority)
-        .sort(compareExportSets);
-
-      if (items.length === 0) return '';
-
-      const rows = items
-        .map((set) => {
-          const stage = stageMap.get(set.stageId);
-          const others = allProfiles.filter((otherProfile) => otherProfile.id !== profile.id && otherProfile.picks?.[set.id]);
-          const friendMarkup = others.length > 0
-            ? `<span class="friends">${others
-                .map((otherProfile) => {
-                  const colorValue = getAvatarColor(otherProfile.name);
-                  const initials = getInitials(otherProfile.name);
-                  return `<span class="mini-avatar" style="background:${escapeHtml(colorValue)};color:${getAvatarInk(colorValue || '')}" title="${escapeHtml(otherProfile.name)}" role="img" aria-label="${escapeHtml(otherProfile.name)}">${escapeHtml(initials)}</span>`;
-                })
-                .join('')}</span>`
-            : '<span class="solo">Only you</span>';
-          const note = profile.notes?.[set.id]
-            ? `<div class="note"><span class="vh">Note: </span>${escapeHtml(profile.notes[set.id])}</div>`
-            : '';
-          const reminderChip = reminderMap.has(set.id)
-            ? `<span class="chip chip-reminder">${escapeHtml(reminderChipLabel(reminderMap.get(set.id) as number))}</span>`
-            : '';
-
-          return `<div class="set-row"><span class="time">${escapeHtml(formatSetRangeLabel(set))}</span><span class="artist">${escapeHtml(set.artist)}</span>${renderStageChip(stage)}${reminderChip ? `<span class="set-badges">${reminderChip}</span>` : ''}${friendMarkup}</div>${note}`;
-        })
-        .join('');
-
-      return `<section class="section"><h2 class="section-title"><span class="dot" style="background:${escapeHtml(color)}"></span>${escapeHtml(label)} (${items.length})</h2>${rows}</section>`;
-    })
-    .join('');
-
-  const content = sections || '<div class="empty-state"><p>No sets picked yet.</p></div>';
-
-  const crewMembers = allProfiles.filter((p) => p.id !== profile.id && Object.keys(p.picks || {}).length > 0);
-  let crewMarkup = '';
-  if (crewMembers.length > 0) {
-    const crewRows = crewMembers.map((member) => {
-      const memberPicks = member.picks || {};
-      const memberSets = sets
-        .filter((s) => memberPicks[s.id])
-        .sort(compareExportSets);
-      const myPicks = profile.picks || {};
-      const shared = memberSets.filter((s) => myPicks[s.id]).length;
-      const colorValue = getAvatarColor(member.name);
-      const initials = getInitials(member.name);
-
-      const setRows = memberSets.map((set) => {
-        const stage = stageMap.get(set.stageId);
-        const pri = memberPicks[set.id];
-        const priClass = pri === 'must' ? 'chip-must' : pri === 'want-to-see' ? 'chip-want' : 'chip-maybe';
-        const priLabel = PRIORITY_LABEL[pri as Priority] || PRIORITY_LABEL.maybe;
-        const overlap = myPicks[set.id] ? ' (shared)' : '';
-        return `<div class="set-row"><span class="time">${escapeHtml(formatSetRangeLabel(set))}</span><span class="artist">${escapeHtml(set.artist)}${overlap}</span>${renderStageChip(stage)}<span class="chip ${priClass}">${escapeHtml(priLabel)}</span></div>`;
-      }).join('');
-
-      return `<div class="crew-member-section"><div class="crew-member-header"><span class="mini-avatar" style="background:${escapeHtml(colorValue)};color:${getAvatarInk(colorValue || '')}" aria-hidden="true">${escapeHtml(initials)}</span><strong>${escapeHtml(member.name)}</strong><span class="crew-meta">${memberSets.length} ${memberSets.length === 1 ? 'pick' : 'picks'} &middot; ${shared} shared</span></div>${setRows}</div>`;
-    }).join('');
-
-    crewMarkup = `<section class="section"><h2 class="section-title"><span class="dot" style="background:#a78bfa"></span>Crew schedules (${crewMembers.length})</h2>${crewRows}</section>`;
-  }
-
+  const { colour } = posterBand(festival.name);
   const values: Record<string, string> = {
+    // Two colours from code, never from a user.
+    CLOTH: `--cloth:${colour};--cloth-ink:${inkOn(colour)}`,
     TITLE: escapeHtml(festival.name),
     SUBTITLE: escapeHtml(`${profile.name}'s Schedule${festival.location ? ` - ${festival.location}` : ''}`),
-    OVERVIEW: overviewMarkup,
-    LIVE: liveMarkup,
-    REMINDERS: remindersMarkup,
-    SECTIONS: content + crewMarkup,
-    EXPORTED_AT: escapeHtml(new Date(exportedAt as string).toLocaleString()),
+    OVERVIEW: `<div class="overview-grid">${renderFact(Object.keys(picks).length, 'Total picks')}${renderFact(Object.values(picks).filter((value) => value === 'must').length, 'Must see')}${renderFact(Object.keys(notes).length, 'Private notes')}${renderFact(reminders.length, 'Reminders')}</div>`,
+    LIVE: `<div class="snapshot-grid">${snapshots.join('')}</div>`,
+    // The reminder of a picked set stands in the row of that set.
+    REMINDERS: reminderRows.length
+      ? `<section class="section"><h2 class="crew-title">Reminders for sets you have not picked</h2>${reminderRows.join('')}</section>`
+      : '',
+    SECTIONS: (myDays || '<div class="empty-state"><p>No sets picked yet.</p></div>')
+      + (crewRows.length ? `<section class="crew"><h2 class="crew-title">Crew schedules (${crewRows.length})</h2>${crewRows.join('')}</section>` : ''),
+    EXPORTED_AT: escapeHtml(new Date(exportedAt as string).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })),
   };
   // One pass with a function replacement: `$&` or `$$` in a name stays literal, and a name that spells another
   // placeholder is not substituted a second time.
-  return template.replace(/__(TITLE|SUBTITLE|OVERVIEW|LIVE|REMINDERS|SECTIONS|EXPORTED_AT)__/g, (_match: string, key: string) => values[key]!);
+  return template.replace(/__(CLOTH|TITLE|SUBTITLE|OVERVIEW|LIVE|REMINDERS|SECTIONS|EXPORTED_AT)__/g, (_match: string, key: string) => values[key]!);
 }
 
 export function serializeExportCrewProfile(profile: ExportProfile) {

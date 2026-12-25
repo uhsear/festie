@@ -20,9 +20,12 @@ import {
   type LockscreenModel,
   type LockscreenPageModel,
   type LockscreenPalette,
+  type LockscreenPicture,
+  type LockscreenPictures,
   type LockscreenTheme,
   type LockscreenTier,
 } from './lockscreen';
+import { dayPosterInput, lockscreenPosters, posterModel, type PosterInput } from './dayPoster';
 import { buildPosterArt, mixHex } from './lockscreenPoster';
 import { posterBand } from './festivalTint';
 import { formatDayChip } from './scheduleFormat';
@@ -57,6 +60,8 @@ const NOTE_MIN_U = 2.0;
 const MAX_NOTE_ROWS = 12;
 /** Blocks shorter than this show only the footnote marker. */
 const MIN_TEXT_BLOCK_U = 1.4;
+/** A name keeps its words whole down to this size before a word breaks with a hyphen. */
+const WHOLE_WORD_MIN_U = 1.8;
 /** A name that does not fit at GRID_MIN_U shrinks down to this size, with tight padding, before it becomes a footnote. */
 const TINY_MIN_U = 0.8;
 const BLOCK_PAD_U = 0.8;
@@ -191,7 +196,8 @@ export function wrapArtist(text: string, sizeU: number, widthU: number): string[
 
 /**
  * Largest size from `startU` down to `minU` (steps of 0.2u) whose wrapped lines fit `widthU` and `heightU`; null when
- * none does. A first pass keeps every word whole; hyphen breaks are allowed only when no size shows the words whole.
+ * none does. A first pass keeps every word whole and may go down to WHOLE_WORD_MIN_U. The second pass breaks with a
+ * hyphen only the words that are too long even then; the other words of the name stay whole.
  */
 export function fitBlockText(
   text: string,
@@ -201,9 +207,15 @@ export function fitBlockText(
   heightU: number,
 ): { sizeU: number; lines: string[] } | null {
   const words = text.split(/\s+/).filter(Boolean);
-  for (const whole of [true, false]) {
-    for (let size = startU; size >= minU - 1e-9; size = Math.round((size - 0.2) * 10) / 10) {
-      if (whole && !words.every((w) => wordWidthU(w, size) <= widthU)) continue;
+  const wholeMinU = Math.min(minU, WHOLE_WORD_MIN_U);
+  const breakable = words.filter((w) => wordWidthU(w, wholeMinU) > widthU);
+  const passes: { mayBreak: string[]; floorU: number }[] = [
+    { mayBreak: [], floorU: wholeMinU },
+    { mayBreak: breakable, floorU: minU },
+  ];
+  for (const { mayBreak, floorU } of passes) {
+    for (let size = startU; size >= floorU - 1e-9; size = Math.round((size - 0.2) * 10) / 10) {
+      if (!words.every((w) => mayBreak.includes(w) || wordWidthU(w, size) <= widthU)) continue;
       const lines = wrapArtist(text, size, widthU);
       if (lines.length * size * 1.12 + 1.2 <= heightU && lines.every((l) => wordWidthU(l, size) <= widthU)) return { sizeU: size, lines };
     }
@@ -699,10 +711,12 @@ function buildBlock(
   // Want and maybe draw a corner mark at the top right; keep the name clear of it.
   const markRoom = it.priority === 'want-to-see' || it.priority === 'maybe' ? 2.4 : 0;
   const textWidth = col.width - 1.6 - markRoom;
-  const roomy = height < MIN_TEXT_BLOCK_U ? null : fitBlockText(text, cols <= 2 ? 4.8 : 4, GRID_MIN_U[ctx.canvas], textWidth, height);
-  // fitBlockText allows 1.2u of padding; give that back minus the tight padding so short sets keep their name.
-  const tight = roomy ? null : fitBlockText(text, GRID_MIN_U[ctx.canvas], TINY_MIN_U, textWidth, height + 1.2 - 2 * TIGHT_PAD_U);
-  const fit = roomy ?? tight;
+  const minU = GRID_MIN_U[ctx.canvas];
+  const roomy = height < MIN_TEXT_BLOCK_U ? null : fitBlockText(text, cols <= 2 ? 4.8 : 4, minU, textWidth, height);
+  // fitBlockText allows 1.2u of padding; give that back minus the tight padding so short sets keep their name, and so
+  // a name that had to go below the usual minimum is as large as its block allows. Both keep the words whole there.
+  const tight = roomy && roomy.sizeU >= minU ? null : fitBlockText(text, minU, TINY_MIN_U, textWidth, height + 1.2 - 2 * TIGHT_PAD_U);
+  const fit = tight && tight.sizeU > (roomy?.sizeU ?? 0) ? tight : roomy;
   let note: number | null = null;
   if (!fit) {
     note = notes.length + 1;
@@ -723,7 +737,7 @@ function buildBlock(
     artistSizeU: fit?.sizeU ?? Math.max(0, Math.min(GRID_LABEL_U, (height - 1.2) / 1.12)),
     textX,
     textWidth,
-    textPadU: roomy ? BLOCK_PAD_U : TIGHT_PAD_U,
+    textPadU: roomy && fit === roomy ? BLOCK_PAD_U : TIGHT_PAD_U,
     textMode: fit ? 'full' : 'note',
     artistLines: fit ? fit.lines : [String(note)],
     note,
@@ -782,7 +796,8 @@ function layoutNotes(notes: Array<{ n: number; text: string }>, area: NoteArea) 
   return { sizeU, notes: placed };
 }
 
-function gridPageModels(items: Item[], ctx: Ctx): GridPlan[] {
+/** `headerY` is the top of the stage names, the first line of the grid. */
+function gridPageModels(items: Item[], ctx: Ctx, headerY: number): GridPlan[] {
   const { input } = ctx;
   const stageIds = [...new Set(items.map((i) => i.set.stageId))].sort(
     (a, b) => (ctx.stageOrder.get(a) ?? 1e6) - (ctx.stageOrder.get(b) ?? 1e6),
@@ -802,7 +817,6 @@ function gridPageModels(items: Item[], ctx: Ctx): GridPlan[] {
       mark: colors.mark,
     };
   });
-  const headerY = ctx.contentTopU + HEADER_H + HEADER_GAP;
   const gridY = headerY + STAGE_ROW_H;
   const first = Math.floor(Math.min(...items.map((i) => i.start)) / 60) * 60;
   const last = Math.ceil(Math.max(...items.map((i) => i.end)) / 60) * 60;
@@ -832,6 +846,7 @@ function gridPageModels(items: Item[], ctx: Ctx): GridPlan[] {
         hours,
         blocks,
         legend: LEGEND,
+        showLegend: blocks.some((b) => b.picked),
         notes: [],
         noteSizeU: laid.sizeU,
         noteRowU: NOTE_ROW_U,
@@ -875,24 +890,90 @@ function gridPageModels(items: Item[], ctx: Ctx): GridPlan[] {
 
 // ---- entry point --------------------------------------------------------
 
-export function buildLockscreenModel(input: LockscreenInput): LockscreenModel {
-  const { width, height, theme } = input;
-  const heightU = (height / width) * 100;
+function contextOf(input: LockscreenInput, end: number, cornerSafe: number): Ctx {
+  const heightU = (input.height / input.width) * 100;
   const clock = input.clock ?? (input.tallClock ? 'big' : 'normal');
   const top = { normal: LOCKSCREEN_ZONES.top, big: LOCKSCREEN_ZONES.tallTop, widgets: LOCKSCREEN_ZONES.widgetsTop }[clock];
   const canvas = input.canvas ?? 'lockscreen';
-  const contentTopU = canvas === 'poster' ? POSTER_TOP_U : top * heightU;
-  const ctx: Ctx = {
+  return {
     input,
-    palette: LOCKSCREEN_PALETTES[theme],
+    palette: LOCKSCREEN_PALETTES[input.theme],
     stageById: new Map(input.stages.map((s) => [s.id, s])),
     stageOrder: new Map(input.stages.map((s, i) => [s.id, i])),
-    contentTopU,
-    contentEndU: LOCKSCREEN_ZONES.contentEnd * heightU,
-    cornerSafeU: LOCKSCREEN_ZONES.cornerSafe * heightU,
+    contentTopU: canvas === 'poster' ? POSTER_TOP_U : top * heightU,
+    contentEndU: end * heightU,
+    cornerSafeU: cornerSafe * heightU,
     sideU: LOCKSCREEN_ZONES.sidePadU,
     canvas,
   };
+}
+
+/** The head and the name of each picture come from dayPoster.ts; in the grid modes the grid starts under the head. */
+function gridPictures(items: Item[], ctx: Ctx, head: PosterInput): Pick<LockscreenPicture, 'poster' | 'grid' | 'setIds'>[] {
+  const { input } = ctx;
+  const stageCount = new Set(items.map((i) => i.set.stageId)).size;
+  const label = input.mode === 'full' ? 'Full lineup' : `${stageCount} ${stageCount === 1 ? 'stage' : 'stages'}`;
+  const frames = (of: number) => Array.from({ length: of }, (_, i) => posterModel({ ...head, label, grid: true }, { n: i + 1, of }));
+  const plan = (of: number) => gridPageModels(items, ctx, Math.max(...frames(of).map((f) => f.gridTop)));
+  let plans = plan(1);
+  // "1 of 2" can push the festival to a second line, and then the grid starts lower.
+  if (plans.length > 1) plans = plan(plans.length);
+  const posters = frames(plans.length);
+  return plans.map(({ page, items: drawn }, i) => ({ poster: posters[i]!, grid: page, setIds: drawn.map((it) => it.set.id) }));
+}
+
+/** Who else goes to a set: "with JR, SK, TM +2" or "just you"; undefined until the crew's picks have loaded. */
+function crewText(input: LockscreenInput, setId: string): string | undefined {
+  const members = (input.crewOverlap?.[setId]?.members ?? []).filter((m) => m.userId !== input.selfUserId);
+  if (!members.length) return input.crewLoaded ? 'just you' : undefined;
+  const more = members.length > 3 ? ` +${members.length - 3}` : '';
+  return `with ${members.slice(0, 3).map(initialsOf).join(', ')}${more}`;
+}
+
+const modeLabelOf = (input: LockscreenInput) => {
+  if (input.mode === 'crew') return 'Picks + crew';
+  return input.priorities?.length === 1 && input.priorities[0] === 'must' ? 'Must-sees' : '';
+};
+
+/** False when `buildLockscreenPictures` would draw nothing. Cheap, so a screen can ask it for each day before it draws one. */
+export const lockscreenHasSets = (input: LockscreenInput) =>
+  dayIndexesFor(input).some((dayIndex) => selectItems(input, dayIndex).length > 0);
+
+/**
+ * Every lock-screen image for these options. Picks and crew: one flag per day, split in as few images as show every
+ * name at a readable size; the 'poster' canvas is for the grid modes only. Slow on a phone: call it in a memo.
+ */
+export function buildLockscreenPictures(input: LockscreenInput): LockscreenPictures {
+  const { width, height, theme, mode, festival, stages, picks } = input;
+  const isGrid = mode === 'full' || mode === 'stages';
+  const { pictureEnd, pictureCornerSafe } = LOCKSCREEN_ZONES;
+  const ctx = contextOf(isGrid ? input : { ...input, canvas: 'lockscreen' }, pictureEnd, pictureCornerSafe);
+  const pages = dayIndexesFor(input).flatMap((dayIndex): LockscreenPicture[] => {
+    const items = selectItems(input, dayIndex);
+    if (!items.length) return [];
+    const poster = dayPosterInput({
+      format: 'lockscreen', width, height, theme, festival, stages, picks, dayIndex,
+      day: input.days.find((d, i) => (d.dayIndex ?? i) === dayIndex),
+      sets: isGrid ? [] : items.map((it) => it.set),
+      label: modeLabelOf(input),
+      saved: `Saved ${savedStamp(input.savedAt)}`,
+      top: ctx.contentTopU / ((height / width) * 100),
+      untimed: untimedPickCount(input, dayIndex),
+      crewText: mode === 'crew' ? (id) => crewText(input, id) : undefined,
+    });
+    const pictures = isGrid
+      ? gridPictures(items, ctx, poster)
+      : lockscreenPosters(poster).map((p) => ({ poster: p, grid: null, setIds: p.setIds }));
+    return pictures.map((p) => ({ ...p, day: poster.day, dayIndex }));
+  });
+  return { width, height, theme, palette: ctx.palette, sideU: ctx.sideU, mode, pages, empty: pages.length === 0 };
+}
+
+export function buildLockscreenModel(input: LockscreenInput): LockscreenModel {
+  const { width, height, theme } = input;
+  const heightU = (height / width) * 100;
+  const ctx = contextOf(input, LOCKSCREEN_ZONES.contentEnd, LOCKSCREEN_ZONES.cornerSafe);
+  const { contentTopU, canvas } = ctx;
 
   const series: { dayIndex: number; pages: Omit<LockscreenPageModel, 'footer'>[] }[] = [];
   for (const dayIndex of dayIndexesFor(input)) {
@@ -900,7 +981,7 @@ export function buildLockscreenModel(input: LockscreenInput): LockscreenModel {
     if (!items.length) continue;
     const isGrid = input.mode === 'full' || input.mode === 'stages';
     const bodies = isGrid
-      ? gridPageModels(items, ctx).map((g) => ({ body: g.page as LockscreenPageModel['body'], ids: g.items, tail: g.span }))
+      ? gridPageModels(items, ctx, ctx.contentTopU + HEADER_H + HEADER_GAP).map((g) => ({ body: g.page as LockscreenPageModel['body'], ids: g.items, tail: g.span }))
       : (() => {
           const pages = listPages(items, ctx);
           let at = 0;

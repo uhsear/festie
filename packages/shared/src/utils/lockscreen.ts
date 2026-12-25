@@ -1,5 +1,6 @@
 import type { FestieIconName } from '../brand/icons';
 import type { PrioritySymbolKey } from '../constants/config';
+import type { PosterModel } from './dayPoster';
 import type { CrewOverlap, FestivalDay, FestivalSet, Priority, Stage } from '../types/domain';
 
 /**
@@ -251,6 +252,8 @@ export interface LockscreenGridPage {
   hours: { label: string; y: number; dashed: boolean }[];
   blocks: LockscreenGridBlock[];
   legend: LockscreenLegendItem[];
+  /** False when no set on this image is picked: a key to marks that are not there only confuses. */
+  showLegend: boolean;
   /**
    * Names that did not fit their block, listed in place of the legend from `legendY`. Each note is wrapped
    * into `lines` (one row of `noteRowU` each) inside its own `x`, `y`, `width` box, in one or two columns.
@@ -310,6 +313,33 @@ export interface LockscreenModel {
   empty: boolean;
 }
 
+/** One image of the export: the flag with the head, the rows and the Festie name, and the grid of a full day or of stages. */
+export interface LockscreenPicture {
+  /** Drawn first. In the grid modes it holds the head strip and the name only. */
+  poster: PosterModel;
+  /** Drawn on top of `poster`, in the grid modes. Else null. */
+  grid: LockscreenGridPage | null;
+  /** "Friday", for the file name. */
+  day: string;
+  /** Festival day index this image shows. */
+  dayIndex: number;
+  /** Set ids drawn (not carry-over repeats) on this image. */
+  setIds: string[];
+}
+
+export interface LockscreenPictures {
+  width: number;
+  height: number;
+  theme: LockscreenTheme;
+  /** Colours and side margin of the grid. */
+  palette: LockscreenPalette;
+  sideU: number;
+  mode: LockscreenMode;
+  pages: LockscreenPicture[];
+  /** True when nothing matched the filters. */
+  empty: boolean;
+}
+
 /** Pick mark sizes in u. The corner mark must stay inside the room buildBlock keeps clear of the name. */
 export const LOCKSCREEN_MARK_U = { row: 3.4, time: 2.4, corner: 2.2, legend: 2.4 } as const;
 
@@ -342,6 +372,9 @@ export const LOCKSCREEN_ZONES = {
   footerEnd: 0.96,
   /** List rows: the time line ends above this, clear of the torch and camera buttons (spec 3.1). */
   cornerSafe: 0.875,
+  /** The two ends above for `buildLockscreenPictures`: the last hour label stays above the torch button, over the Festie name. */
+  pictureEnd: 0.885,
+  pictureCornerSafe: 0.86,
   sidePadU: 6,
 } as const;
 

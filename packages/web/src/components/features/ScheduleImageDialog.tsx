@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ImageDown } from 'lucide-react';
-import { selectMyPicks, useFestivalStore } from '@festie/shared/stores';
+import { selectMyPicks, useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { fetchPrintableSchedule } from '@festie/shared/services';
 import { COPY } from '@festie/shared/constants';
 import {
@@ -11,6 +11,7 @@ import {
   scheduleImageFilename,
 } from '@festie/shared/utils';
 import type { ScheduleImageFormat } from '@festie/shared/utils';
+import { onePoster } from '@festie/shared/utils/dayPoster';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 import LockscreenPanel, { GROUP_LABEL, optionClass } from './LockscreenPanel';
@@ -52,6 +53,8 @@ export default function ScheduleImageDialog() {
   const selectedDay = useFestivalStore((s) => s.selectedDay);
   // A guest has no profile: the picks on this device draw the image just the same.
   const picks = useFestivalStore(selectMyPicks) ?? undefined;
+  // The display name, for "Maya's picks". Never the login name: an image travels further than the crew.
+  const owner = useAuthStore((s) => s.user?.name);
 
   const timedDays = useMemo(
     () => new Set(sets.filter((s) => picks?.[s.id] && HAS_TIME.test(s.startTime ?? '')).map((s) => s.dayIndex ?? 0)),
@@ -68,13 +71,22 @@ export default function ScheduleImageDialog() {
   const model = useMemo(
     () =>
       festival && dayIndex !== null
-        ? buildScheduleImageModel({ festival, sets, stages, days, picks, dayIndex, format })
+        ? buildScheduleImageModel({ festival, sets, stages, days, picks, dayIndex, format, owner })
         : null,
-    [festival, sets, stages, days, picks, dayIndex, format],
+    [festival, sets, stages, days, picks, dayIndex, format, owner],
   );
+  // The lock screen has its own panel and picture.
+  const input = model && format !== 'lockscreen' ? model.poster : null;
+  // The layout can take longer than a tap may wait, so the choice shows first, with the last picture beside it.
+  const drawnInput = useDeferredValue(input);
+  const drawn = useMemo(() => (drawnInput ? onePoster(drawnInput) : null), [drawnInput]);
+  /** The picture on screen is not yet the one that was asked for, so it must not be saved or printed. */
+  const drawing = drawnInput !== input;
 
   if (!festival) return null;
   const layout = SCHEDULE_IMAGE_LAYOUT[format];
+  // A picture of the other shape does not fit this preview.
+  const poster = drawnInput?.format === format ? drawn : null;
   const scale = PREVIEW_WIDTH / layout.width;
   const shapeGroup = (
     <div className="space-y-2">
@@ -103,7 +115,7 @@ export default function ScheduleImageDialog() {
   const dayCount = Math.max(days.length, ...[...timedDays].map((d) => d + 1));
 
   const save = async () => {
-    if (!posterRef.current || !model) return;
+    if (!posterRef.current || !model || drawing) return;
     setBusy(true);
     try {
       const result = await captureAndShareImage(posterRef.current, {
@@ -164,7 +176,7 @@ export default function ScheduleImageDialog() {
       >
         {format === 'lockscreen' ? (
           <LockscreenPanel initialMode="picks" lead={shapeGroup} />
-        ) : model && dayIndex !== null ? (
+        ) : input && dayIndex !== null ? (
           // Phones: preview and Save first, options below. From md up: options left, preview right.
           <div className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_240px] md:gap-6">
             <div className="order-2 space-y-4 md:order-1">
@@ -203,27 +215,25 @@ export default function ScheduleImageDialog() {
                   <div
                     style={{ width: layout.width, height: layout.height, transform: `scale(${scale})`, transformOrigin: 'top left' }}
                   >
-                    <div ref={posterRef}>
-                      <ScheduleImagePoster model={model} format={format} />
-                    </div>
+                    <div ref={posterRef}>{poster && <ScheduleImagePoster model={poster} />}</div>
                   </div>
                 </div>
               </div>
               {format === 'print' ? (
                 <>
-                  <Button variant="primary" size="sm" type="button" fullWidth onClick={() => window.print()}>
+                  <Button variant="primary" size="sm" type="button" fullWidth onClick={() => window.print()} disabled={drawing}>
                     Print
                   </Button>
                   <style>{PRINT_CSS}</style>
                   {createPortal(
                     <div className="festie-print-poster" aria-hidden="true">
-                      <ScheduleImagePoster model={model} format="print" />
+                      {poster && <ScheduleImagePoster model={poster} />}
                     </div>,
                     document.body,
                   )}
                 </>
               ) : (
-                <Button variant="primary" size="sm" type="button" fullWidth onClick={save} isLoading={busy} loadingLabel="Making image…">
+                <Button variant="primary" size="sm" type="button" fullWidth onClick={save} disabled={drawing} isLoading={busy} loadingLabel="Making image…">
                   Save image
                 </Button>
               )}
