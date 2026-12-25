@@ -1,18 +1,6 @@
 {
   "entries": [
     {
-      "file": "app/(auth)/complete-signup.tsx",
-      "rule": "raw-press",
-      "max": 1,
-      "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
-      "file": "app/(auth)/complete-signup.tsx",
-      "rule": "title",
-      "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
-    },
-    {
       "file": "app/(auth)/forgot-password.tsx",
       "rule": "alert",
       "max": 1,
@@ -20,45 +8,15 @@
     },
     {
       "file": "app/(auth)/forgot-password.tsx",
-      "rule": "ionicons",
+      "rule": "raw-press",
       "max": 1,
-      "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
-    },
-    {
-      "file": "app/(auth)/forgot-password.tsx",
-      "rule": "raw-press",
-      "max": 2,
-      "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
-      "file": "app/(auth)/forgot-password.tsx",
-      "rule": "title",
-      "max": 2,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
-    },
-    {
-      "file": "app/(auth)/login.tsx",
-      "rule": "raw-press",
-      "max": 3,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
       "file": "app/(auth)/login.tsx",
-      "rule": "title",
-      "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
-    },
-    {
-      "file": "app/(auth)/register.tsx",
       "rule": "raw-press",
-      "max": 2,
-      "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
-      "file": "app/(auth)/register.tsx",
-      "rule": "title",
       "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
+      "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
       "file": "app/(tabs)/account.tsx",
@@ -343,24 +301,6 @@
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
-      "file": "app/compass.tsx",
-      "rule": "ionicons",
-      "max": 2,
-      "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
-    },
-    {
-      "file": "app/compass.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. radii.default, radii.lg or radii.pill replaces it, then the entry is deleted."
-    },
-    {
-      "file": "app/compass.tsx",
-      "rule": "raw-press",
-      "max": 1,
-      "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
       "file": "app/crew-compare.tsx",
       "rule": "ionicons",
       "max": 2,
@@ -583,24 +523,6 @@
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
-      "file": "app/reset-password.tsx",
-      "rule": "ionicons",
-      "max": 2,
-      "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
-    },
-    {
-      "file": "app/reset-password.tsx",
-      "rule": "raw-press",
-      "max": 3,
-      "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
-      "file": "app/reset-password.tsx",
-      "rule": "title",
-      "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
-    },
-    {
       "file": "app/set/[setId].tsx",
       "rule": "alert",
       "max": 1,
@@ -641,12 +563,6 @@
       "rule": "raw-press",
       "max": 1,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
-      "file": "app/verify-email.tsx",
-      "rule": "title",
-      "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
     },
     {
       "file": "app/wrap.tsx",
@@ -1515,7 +1431,7 @@
     {
       "file": "components/CrewMeetingPoints.tsx",
       "rule": "ionicons",
-      "max": 10,
+      "max": 9,
       "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
     },
     {
@@ -1629,20 +1545,14 @@
     {
       "file": "components/CrewSos.tsx",
       "rule": "ionicons",
-      "max": 3,
+      "max": 2,
       "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
     },
     {
       "file": "components/CrewSos.tsx",
       "rule": "raw-press",
-      "max": 3,
+      "max": 2,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/CrewSos.tsx",
-      "rule": "title",
-      "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
     },
     {
       "file": "components/CrewStatus.tsx",
@@ -1907,12 +1817,6 @@
       "rule": "title",
       "max": 1,
       "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
-    },
-    {
-      "file": "components/InviteCard.tsx",
-      "rule": "capitals",
-      "max": 1,
-      "reason": "Offender today. A label is 14/600 in sentence case, then the entry is deleted."
     },
     {
       "file": "components/InviteQRSheet.tsx",
@@ -2643,7 +2547,7 @@
     {
       "file": "components/TextField.tsx",
       "rule": "ionicons",
-      "max": 2,
+      "max": 1,
       "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
     },
     {
@@ -2722,12 +2626,6 @@
       "file": "hooks/useSosRaise.ts",
       "rule": "alert",
       "max": 4,
-      "reason": "Offender today. A question on DialogShell replaces the system alert, then the entry is deleted."
-    },
-    {
-      "file": "lib/ask.ts",
-      "rule": "alert",
-      "max": 1,
       "reason": "Offender today. A question on DialogShell replaces the system alert, then the entry is deleted."
     },
     {

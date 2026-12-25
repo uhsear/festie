@@ -7,6 +7,7 @@ import {
   Platform,
   Pressable,
   Text,
+  useWindowDimensions,
   View,
   type HostInstance,
   type ScrollViewInstance,
@@ -27,6 +28,8 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 
 // Box of 24 and the gap of a Checkbox.
 const WORDS_LEFT = 36;
+// Line height of the terms sentence at 100 % text.
+const TERMS_LINE = 21;
 
 const useStyles = makeStyles((t) => ({
   label: { ...typeStyle('label', 600, { brandFace: true }), color: t.colors.text.primary, marginBottom: t.spacing[2] },
@@ -52,8 +55,8 @@ const useStyles = makeStyles((t) => ({
   tosRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, marginTop: t.spacing[1] },
   // The box stands on the left edge of the fields. Its target reaches under the first letters, which toggle it too.
   tosCheckbox: { minWidth: t.minTarget, minHeight: t.minTarget },
-  // The padding puts the first line (21 high) on the middle of the box, as in Checkbox.
-  tosText: { flex: 1, marginLeft: WORDS_LEFT - t.minTarget, paddingTop: (t.minTarget - 21) / 2, ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary },
+  // The padding puts the first line on the middle of the box, as in Checkbox. At large text the box moves down with the line.
+  tosText: { flex: 1, marginLeft: WORDS_LEFT - t.minTarget, paddingTop: (t.minTarget - TERMS_LINE) / 2, ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary },
   legalLinkText: { ...typeStyle('label', 400), color: t.colors.text.secondary, textDecorationLine: 'underline' as const },
   iosModalOverlay: { flex: 1, backgroundColor: t.colors.scrim, justifyContent: 'flex-end' as const },
   iosPickerCard: {
@@ -102,6 +105,7 @@ export default function DobTermsFields({
   const styles = useStyles();
   const t = useTokens();
   const reduceMotion = useReduceMotion();
+  const { fontScale } = useWindowDimensions();
   const dobRef = useRef<HostInstance>(null);
   const tosRef = useRef<HostInstance>(null);
   // Content-space y of the DOB and Terms rows, so an error can scroll its control into view.
@@ -187,7 +191,7 @@ export default function DobTermsFields({
           accessibilityHint={
             tosError ?? 'Toggles acceptance. The Terms of Service and Privacy Policy links are available separately.'
           }
-          style={styles.tosCheckbox}
+          style={[styles.tosCheckbox, fontScale > 1 && { marginTop: (TERMS_LINE * (fontScale - 1)) / 2 }]}
         />
         <Text style={styles.tosText} onPress={onToggleTos}>
           {AUTH_COPY.tosAgreePrefix} {AUTH_COPY.tosTerms} {AUTH_COPY.tosAnd} {AUTH_COPY.tosPrivacy}

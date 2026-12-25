@@ -204,6 +204,11 @@ export const headerTitleType: TextStyle = {
   lineHeight: Math.round(fontSize[18] * 1.3),
 };
 
+/** The distance in "Guide me", as large as its line allows (GuidePanel). Above the ramp, so it takes only the face from it. */
+export function bigNumberType(size: number): TextStyle {
+  return { ...typeStyle('display-xl'), fontSize: size, lineHeight: size };
+}
+
 const TYPE_SCALE_CAPS: Partial<Record<TypeRoleName, number>> = {
   'display-xl': 1.2,
   'display-lg': 1.3,

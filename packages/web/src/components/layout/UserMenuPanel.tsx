@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useKeyboardTrap } from '../../hooks/useKeyboardTrap';
 import { cn } from '../../lib/utils';
-import { surfaceMenu } from '../ui/surfaceSheet';
+import { surfaceMenu } from '../ui/surfaceMenu';
 
 interface UserMenuPanelProps {
   /** False while the panel plays its exit: it is inert and lets taps through. */

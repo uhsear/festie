@@ -48,6 +48,6 @@ env:
 - takeScreenshot: 04-register
 - openLink: "festie://forgot-password"
 - extendedWaitUntil:
-    visible: "Reset your password|Forgot password"
+    visible: "Reset.your.password"
     timeout: 30000
 - takeScreenshot: 05-forgot-password

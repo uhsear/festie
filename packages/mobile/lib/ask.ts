@@ -24,7 +24,7 @@ export const MODAL_LEAVE_MS = 400;
 type Host = symbol;
 let hosts: Host[] = [];
 let waiting: Question[] = [];
-/** Hosts that just left and whose Modal is still on its way out. No question shows meanwhile. */
+/** Cards and hosts whose Modal is still on its way out. No question shows meanwhile. */
 let leaving = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -71,10 +71,28 @@ export function ask(title: string, message?: string, buttons?: AlertButton[], op
   emit();
 }
 
-/** Takes the shown question away, then runs what the user chose. */
-export function answer(run?: () => void): void {
-  waiting = waiting.slice(1);
+/** Shows no question until a Modal has left. Without a host the ones that wait then go to the system. */
+function letModalLeave() {
+  leaving += 1;
   emit();
+  setTimeout(() => {
+    leaving -= 1;
+    if (leaving > 0) return;
+    if (hosts.length > 0) return emit();
+    const left = waiting;
+    waiting = [];
+    left.forEach(toSystem);
+  }, MODAL_LEAVE_MS);
+}
+
+/**
+ * Takes the question away, then runs what the user chose. The buttons stay on the card while it fades out, so a second
+ * tap does nothing. The next question waits until the card has left, else that tap would answer it unread.
+ */
+export function answer(question: Question, run?: () => void): void {
+  if (waiting[0] !== question) return;
+  waiting = waiting.slice(1);
+  letModalLeave();
   if (!run) return;
   // The chosen act often opens the next sheet or dialog.
   if (Platform.OS === 'ios') setTimeout(run, MODAL_LEAVE_MS);
@@ -87,16 +105,7 @@ export function addHost(host: Host): () => void {
   emit();
   return () => {
     hosts = hosts.filter((h) => h !== host);
-    leaving += 1;
-    emit();
-    setTimeout(() => {
-      leaving -= 1;
-      if (leaving > 0) return;
-      if (hosts.length > 0) return emit();
-      const left = waiting;
-      waiting = [];
-      left.forEach(toSystem);
-    }, MODAL_LEAVE_MS);
+    letModalLeave();
   };
 }
 

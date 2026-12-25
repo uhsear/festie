@@ -57,6 +57,13 @@ const useStyles = makeStyles((t) => ({
   help: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary, marginBottom: t.spacing[3] },
 }));
 
+type FieldSignName = 'search' | 'close' | 'eye-outline' | 'eye-off-outline' | 'alert-circle-outline';
+
+/** Every sign of a field, so the change to the Festie signs is one line. */
+function fieldSign(name: FieldSignName, size: number, color: string) {
+  return <Ionicons name={name} size={size} color={color} />;
+}
+
 /** The mistake line under a field: round sign and words. The control above also carries the words as its hint. */
 export function FieldError({ children }: { children: string }) {
   const styles = useStyles();
@@ -64,7 +71,7 @@ export function FieldError({ children }: { children: string }) {
   return (
     <View style={styles.errorRow}>
       <View style={styles.errorSign} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Ionicons name="alert-circle-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
+        {fieldSign('alert-circle-outline', t.iconSize.sm, t.colors.text.danger)}
       </View>
       <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
         {children}
@@ -143,9 +150,7 @@ export default function TextField({
       {icon}
     </AppPressable>
   );
-  const sign = (name: 'search' | 'close' | 'eye-outline' | 'eye-off-outline') => (
-    <Ionicons name={name} size={t.iconSize.md} color={t.colors.text.secondary} />
-  );
+  const sign = (name: FieldSignName) => fieldSign(name, t.iconSize.md, t.colors.text.secondary);
   const leading = ownLeading ?? (search ? sign('search') : null);
   const trailing =
     ownTrailing ?? (search && rest.value ? endButton('Clear search', () => rest.onChangeText?.(''), sign('close')) : null);

@@ -329,11 +329,15 @@ export function daylightDeclarations(): Decl[] {
  * The leading comment names the generator so no one hand-edits the output.
  */
 export function generateThemeCss(): string {
-  const decls = themeDeclarations()
+  const dark = themeDeclarations();
+  const decls = dark
     .map(([name, value]) => `  ${name}: ${value};`)
     .join('\n');
 
+  // A colour with the same value on both themes is already in @theme, so the override would only add weight.
+  const darkValue = new Map(dark);
   const daylight = daylightDeclarations()
+    .filter(([name, value]) => darkValue.get(name) !== value)
     .map(([name, value]) => `  ${name}: ${value};`)
     .join('\n');
 

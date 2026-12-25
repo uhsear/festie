@@ -28,7 +28,7 @@ export default function Checkbox({ label, description, trailing, className, disa
           // The one corner of 8 in the kit: 12 on a box of 24 is a disc, which means radio.
           style={{ borderRadius: 'var(--radius-sm)' }}
           // base.css asks for the native box, so appearance needs the !. In forced colours the native box comes back.
-          className="peer block h-6 w-6 min-w-6 p-0 appearance-none! forced-colors:appearance-auto! border border-border-input bg-transparent checked:border-accent-aqua checked:bg-accent-aqua aria-invalid:border-accent-coral disabled:border-transparent disabled:bg-bg-disabled transition-colors duration-(--duration-med) focus:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+          className="peer block h-6 w-6 min-w-6 p-0 appearance-none! forced-colors:appearance-auto! border border-border-input bg-transparent checked:border-accent-aqua checked:bg-accent-aqua aria-invalid:border-accent-coral disabled:border-transparent disabled:bg-bg-disabled transition-colors duration-(--duration-med) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
         />
         <svg
           className="pointer-events-none absolute inset-1 h-4 w-4 text-[var(--text-on-light-accent)] opacity-0 peer-checked:opacity-100 peer-disabled:text-text-disabled forced-colors:hidden"

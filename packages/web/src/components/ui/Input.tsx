@@ -80,7 +80,7 @@ export default function Input({
             inputBase,
             isSearch && 'pl-11.5',
             // Keep typed text clear of the 44px button at the end.
-            (isPassword || onClear) && 'pr-12',
+            (isPassword || canClear) && 'pr-12',
             className,
           )}
           {...props}

@@ -1,5 +1,5 @@
 const field =
-  'w-full px-4 py-2.5 bg-bg-card border border-border-input rounded text-base text-text-primary placeholder:text-text-placeholder transition-[border-color,box-shadow] duration-(--duration-med) focus:shadow-none focus-visible:border-accent-aqua focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent-aqua disabled:border-transparent disabled:bg-bg-disabled disabled:text-text-disabled aria-invalid:border-accent-coral aria-invalid:outline-accent-coral';
+  'w-full px-4 py-2.5 bg-bg-card border border-border-input rounded text-base text-text-primary placeholder:text-text-placeholder transition-[border-color,background-color,color] duration-(--duration-med) focus-visible:border-accent-aqua focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent-aqua disabled:border-transparent disabled:bg-bg-disabled disabled:text-text-disabled aria-invalid:border-accent-coral aria-invalid:outline-accent-coral';
 
 /** The field look of every input: 48px high, border-input (3:1), 12px corner, and one 2px aqua line over the border on focus. aria-invalid makes the line red. 16px text avoids the iOS focus zoom. */
 export const inputBase = `min-h-12 ${field}`;
@@ -8,7 +8,7 @@ export const inputBase = `min-h-12 ${field}`;
 export const inputCompact = `min-h-11 md:text-sm ${field}`;
 
 /** Add it to inputCompact for the cells of a set line. From 1024px a cell has no line and no ground until the pointer, the focus or a mistake is there. */
-export const inputQuiet = 'lg:bg-transparent lg:not-hover:not-aria-invalid:border-transparent';
+export const inputQuiet = 'lg:bg-transparent lg:not-[:hover,[aria-invalid=true]]:border-transparent';
 
 /** The card around an inline form or summary in the crew tools. */
 export const inlineFormCard = 'p-3 rounded-xl bg-bg-card border border-border space-y-3';

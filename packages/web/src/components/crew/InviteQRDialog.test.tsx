@@ -35,6 +35,12 @@ describe('InviteQRDialog', () => {
     expect(svg).toHaveClass('w-full', 'h-auto');
   });
 
+  // jsdom has no layout: tests/e2e/surfaces-fit.spec.ts measures it.
+  it('limits the code by the width and the height of the window', () => {
+    render(<InviteQRDialog open onOpenChange={vi.fn()} crewName="Night Owls" code="AB12CD" />);
+    expect(screen.getByTestId('invite-qr-code')).toHaveClass('mx-auto', 'w-full', 'max-w-[min(400px,calc(100dvh-8rem))]');
+  });
+
   it('renders nothing when closed', () => {
     render(<InviteQRDialog open={false} onOpenChange={vi.fn()} crewName="Night Owls" code="AB12CD" />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

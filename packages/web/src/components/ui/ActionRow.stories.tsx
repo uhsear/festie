@@ -9,7 +9,7 @@ const meta = {
   args: { main: { label: 'Save 2 changes', short: 'Save 2' }, second: { label: 'Discard' } },
   decorators: [
     (Story) => (
-      <div className="w-80 max-w-full">
+      <div style={{ maxWidth: 320 }}>
         <Story />
       </div>
     ),

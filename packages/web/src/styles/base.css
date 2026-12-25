@@ -82,7 +82,6 @@ select,
 textarea {
   font: inherit;
   letter-spacing: inherit;
-  -webkit-appearance: none;
   appearance: none;
 }
 
@@ -92,34 +91,18 @@ textarea {
    states; accent-color keeps the selected state on-brand. */
 input[type='checkbox'],
 input[type='radio'] {
-  -webkit-appearance: checkbox;
   appearance: auto;
   accent-color: var(--color-accent-aqua);
-  color-scheme: inherit;
 }
 
 /* The reset above leaves the stepper arrows on number fields in Firefox and Safari. Arrow keys still step. */
 input[type='number'] {
-  -webkit-appearance: textfield;
   appearance: textfield;
 }
 input[type='number']::-webkit-inner-spin-button,
 input[type='number']::-webkit-outer-spin-button {
-  -webkit-appearance: none;
   appearance: none;
   margin: 0;
-}
-
-/* Force the native date/time picker chrome to render in dark mode so the
-   DOB calendar and other date inputs don't flash a white/light background
-   inside the dark card. The top-level html already sets color-scheme:dark,
-   but the UA-shadow-DOM picker only reads it from the element itself. */
-input[type='date'],
-input[type='datetime-local'],
-input[type='time'],
-input[type='month'],
-input[type='week'] {
-  color-scheme: inherit;
 }
 
 /* Custom select arrow. Stroke is the URL-encoded --color-text-secondary token
@@ -140,18 +123,9 @@ select {
 :root[data-theme='daylight'] select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2345455c' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
-/* Native <select> hover/focus parity with input focus glow (components.css).
-     Gives the festival selector + any native select a visible open/focus
-     affordance instead of the bare UA outline. */
 select:hover {
   /* Must stay at least as strong as --color-border-input (WCAG 1.4.11). */
   border-color: var(--color-text-muted);
-}
-select:focus {
-  border-color: var(--color-accent-aqua);
-  box-shadow:
-    0 0 0 3px var(--color-aqua-a12),
-    0 0 16px var(--color-aqua-a06);
 }
 
 /* ui/Input with a button inside its end: the frame has the line and the ground, the input is bare. */
@@ -274,7 +248,7 @@ input[type='reset'] {
 
 /* Focus ring — single token-driven definition (see --focus-ring-* in
    theme.css). Authoritative for the whole app; components.css layers a
-   ring-shadow on buttons/inputs for the 3:1 non-text floor, and bare
+   ring-shadow on buttons and links for the 3:1 non-text floor, and bare
    `focus-visible:outline-*` utilities inherit this color/offset. */
 :focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
@@ -290,7 +264,6 @@ button {
   cursor: pointer;
   border: none;
   outline: none;
-  -webkit-appearance: none;
 }
 
 /* Skip-link (WCAG 2.4.1). Hidden until focused; jumps past the ~20 chrome

@@ -33,13 +33,6 @@ interface DialogProps {
   children?: ReactNode;
 }
 
-/** The card grows out of the control that opened it. Both ends are measured from the middle of the window. */
-function growFrom(opener: Element | null, card: HTMLElement) {
-  if (!opener || opener === document.body) return;
-  const { x, y, width, height } = opener.getBoundingClientRect();
-  card.style.transformOrigin = `calc(50% + ${x + (width - innerWidth) / 2}px) calc(50% + ${y + (height - innerHeight) / 2}px)`;
-}
-
 /**
  * The one centred modal shell. Radix supplies the focus trap, Escape,
  * aria-modal and portal; useReturnFocus restores focus. ConfirmDialog, PromptDialog and the
@@ -74,30 +67,34 @@ export default function Dialog({
           {...returnFocus}
           onPointerDownOutside={keepOpenForToast}
           // Radix focuses the first tabbable (Close); a form field marked data-autofocus wins instead.
+          // A question has no Close, so Cancel takes its place: a field would open the keyboard over the last row.
           onOpenAutoFocus={(e) => {
-            growFrom(document.activeElement, e.currentTarget as HTMLElement);
+            const card = contentRef.current;
+            const opener = document.activeElement?.getBoundingClientRect();
+            // The card grows (.dialog-content) out of the control that opened it, measured from the middle of the window.
+            if (card && opener?.width) card.style.transformOrigin = `calc(50% + ${opener.x + (opener.width - innerWidth) / 2}px) calc(50% + ${opener.y + (opener.height - innerHeight) / 2}px)`;
             returnFocus.onOpenAutoFocus();
-            const field = contentRef.current?.querySelector<HTMLElement>('[data-autofocus]');
-            if (!field) return;
+            const first = card?.querySelector<HTMLElement>('[data-autofocus]') ?? (question && card?.lastElementChild?.querySelector('button'));
+            if (!card || !first) return;
             e.preventDefault();
-            field.focus();
+            const button = first.tagName === 'BUTTON';
+            // On a phone held sideways the row starts below the edge. The card then takes the focus, where it is seen.
+            const unseen = button && first.getBoundingClientRect().bottom > card.getBoundingClientRect().bottom;
+            (unseen ? card : first).focus({ preventScroll: button });
           }}
           {...(description ? {} : { 'aria-describedby': undefined })}
           className={cn(
             surfaceCard,
-            // The same colour as bg-card in both themes.
-            'bg-bg-secondary [:root[data-theme=daylight]_&]:bg-bg-card',
-            'z-[var(--z-modal)] space-y-4 p-5 dialog-content',
-            wide && 'md:max-w-3xl',
-            steps && [surfaceSteps, 'flex flex-col *:shrink-0'],
-            // A focused field scrolls clear of the last row.
-            !!footer && 'scroll-pb-24',
+            // The two grounds are bg-card in both themes. scroll-pb: a focused field scrolls clear of the last row.
+            'bg-bg-secondary [:root[data-theme=daylight]_&]:bg-bg-card z-[var(--z-modal)] scroll-pb-24 space-y-4 p-5 *:shrink-0 dialog-content',
+            wide && 'md:w-[min(48rem,calc(100vw-2rem))]',
+            steps && surfaceSteps,
           )}
         >
           {/* Sticky so Close stays in view when the body scrolls (long lists, 200% zoom, landscape phones). */}
-          <div className={question ? undefined : 'sticky -top-5 z-10 -mx-5 -mt-5 flex items-start justify-between gap-2 bg-inherit pt-3 pr-2 pb-1 pl-5'}>
-            <div className={question ? undefined : 'min-w-0 pt-2.5 pb-1'}>
-              <RadixDialog.Title className={cn(surfaceTitle, 'wrap-anywhere', !!icon && 'flex items-center gap-2')}>
+          <div className={question ? undefined : 'sticky -top-5 z-10 -mx-5 -mt-5 flex items-start justify-between gap-2 bg-inherit pt-3 pr-2 pl-5'}>
+            <div className={question ? undefined : 'min-w-0 py-2.5'}>
+              <RadixDialog.Title className={cn(surfaceTitle, icon && 'flex items-center gap-2')}>
                 {icon}
                 {title}
               </RadixDialog.Title>
