@@ -55,7 +55,7 @@ describe('FestivalAnnouncements', () => {
   it('shows counters and disables submit until title and message are set', async () => {
     const user = userEvent.setup();
     renderIt();
-    const submit = await screen.findByRole('button', { name: 'Send to 3 people' });
+    const submit = await screen.findByRole('button', { name: 'Post now' });
     expect(submit).toBeDisabled();
     expect(screen.getByText('0/80')).toBeInTheDocument();
     expect(screen.getByText('0/200')).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe('FestivalAnnouncements', () => {
     const user = userEvent.setup();
     renderIt();
     await fill(user);
-    await user.click(await screen.findByRole('button', { name: 'Send to 3 people' }));
+    await user.click(await screen.findByRole('button', { name: 'Post now' }));
     expect(api.create).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('button', { name: 'Send' }));
     await waitFor(() =>
@@ -93,7 +93,7 @@ describe('FestivalAnnouncements', () => {
     await fill(user);
     await user.click(screen.getByLabelText('Urgent'));
     await user.selectOptions(screen.getByLabelText('Opens'), 'map');
-    await user.click(screen.getByLabelText('Send at a set time'));
+    await user.click(screen.getByLabelText('At a set time'));
     const input = screen.getByLabelText(/^Send at \(your time/);
     await user.type(input, '2030-05-06T07:08');
     await user.click(screen.getByRole('button', { name: 'Schedule' }));
@@ -116,7 +116,7 @@ describe('FestivalAnnouncements', () => {
     const user = userEvent.setup();
     renderIt();
     await fill(user);
-    await user.click(screen.getByLabelText('Send at a set time'));
+    await user.click(screen.getByLabelText('At a set time'));
     const input = screen.getByLabelText(/^Send at \(your time/) as HTMLInputElement;
     expect(input.min).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     await user.type(input, input.min);
@@ -182,11 +182,11 @@ describe('FestivalAnnouncements', () => {
     expect(await screen.findByText("Couldn't load announcements")).toBeInTheDocument();
     expect(screen.queryByText(/No announcements/i)).not.toBeInTheDocument();
     await fill(user);
-    expect(screen.getByRole('button', { name: /^Send to/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Post now'})).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByText("Couldn't load announcements")).not.toBeInTheDocument());
     expect(api.adminList).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('button', { name: 'Send to 3 people' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Post now' })).toBeEnabled();
   });
 });
 

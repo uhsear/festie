@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { contrastRatio } from '@festie/shared/utils';
 
 const h = vi.hoisted(() => ({
   slots: [] as { current?: unknown; deps?: unknown[]; cleanup?: void | (() => void) }[],
@@ -7,6 +8,7 @@ const h = vi.hoisted(() => ({
   platform: { OS: 'ios' },
   appState: new Set<(s: string) => void>(),
   festival: {} as Record<string, unknown>,
+  auth: {} as { sessionChecked: boolean; user: object | null },
   native: {
     present: vi.fn(async () => {}),
     dismiss: vi.fn(async () => {}),
@@ -15,7 +17,7 @@ const h = vi.hoisted(() => ({
     start: vi.fn(async (_content: { endsAt?: string | null }) => {}),
     end: vi.fn(async () => {}),
     snapshot: vi.fn(async () => {}),
-    clear: vi.fn(async () => {}),
+    clear: vi.fn(async (_signedOut?: boolean) => {}),
   },
 }));
 
@@ -78,6 +80,7 @@ vi.mock('../lib/liveActivity', () => ({
 vi.mock('@festie/shared/stores', () => ({
   useFestivalDataStore: (sel: (s: unknown) => unknown) => sel(h.festival),
   useCrewStore: (sel: (s: unknown) => unknown) => sel(crew),
+  useAuthStore: (sel: (s: unknown) => unknown) => sel(h.auth),
 }));
 const crew = { meetingPoints: [], _cachedAt: null };
 
@@ -121,6 +124,7 @@ beforeEach(() => {
   calls();
   h.slots.length = 0;
   h.appState.clear();
+  h.auth = { sessionChecked: true, user: {} };
   h.festival = {
     currentFestival: { id: 'f', timeZone: 'UTC' },
     days: [{ id: 'd', dayIndex: 0, date: '2027-01-10' }],
@@ -141,6 +145,33 @@ describe('useOngoingNotification native calls', () => {
     expect(calls()).toEqual({});
     await foreground();
     expect(calls()).toEqual({ start: 1, snapshot: 1 });
+  });
+
+  it('iOS: sends the facts of the card one by one, with a stage colour that shows on black', async () => {
+    mount('ios', DURING);
+    h.festival = { ...h.festival, stages: [{ id: 'm', name: 'Main', color: '#000000' }] };
+    await render();
+    const sent = h.native.start.mock.lastCall![0] as Record<string, unknown>;
+    expect(sent).toMatchObject({ kind: 'now', name: 'A', stage: 'Main', time: 'until 6 PM', note: '' });
+    expect(contrastRatio(sent.stageColor as string, '#000000')).toBeGreaterThanOrEqual(3);
+    calls();
+    h.festival = { ...h.festival, stages: [{ id: 'm', name: 'Main', color: '#ff8800' }] };
+    await render();
+    expect((h.native.start.mock.lastCall![0] as Record<string, unknown>).stageColor).toBe('#ff8800');
+    expect(calls()).toEqual({ start: 1, snapshot: 1 });
+  });
+
+  it('iOS: asks to sign in only after the session check found nobody', async () => {
+    mount('ios', BEFORE);
+    h.auth = { sessionChecked: false, user: null };
+    await render(false);
+    expect(h.native.clear.mock.lastCall).toEqual([false]);
+    h.auth = { sessionChecked: true, user: null };
+    await render(false);
+    expect(h.native.clear.mock.lastCall).toEqual([true]);
+    expect(calls()).toEqual({ end: 2, clear: 2 });
+    await minutes(3);
+    expect(calls()).toEqual({});
   });
 
   it('iOS: updates when only the end time changes', async () => {

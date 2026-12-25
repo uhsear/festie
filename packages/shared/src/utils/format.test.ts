@@ -4,6 +4,8 @@ import {
   pluralize,
   localIsoDate,
   localShortDate,
+  localDateTime,
+  localDateWithYear,
   formatFestivalDate,
   formatDateSpan,
   formatClock,
@@ -478,6 +480,40 @@ describe('localShortDate', () => {
     expect(localShortDate(new Date(2026, 1, 5, 23, 30).toISOString())).toBe(new Date(2026, 1, 5).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
     expect(localShortDate('')).toBe('');
     expect(localShortDate('not a date')).toBe('');
+  });
+});
+
+describe('localDateTime', () => {
+  const now = new Date(2026, 11, 25, 12, 0);
+  const clock = (ms: number) => formatClock(ms);
+
+  it('gives the date and the clock time in the device zone', () => {
+    const at = new Date(2026, 11, 24, 19, 58);
+    expect(localDateTime(at.toISOString(), now)).toBe(`Dec 24, ${clock(at.getTime())}`);
+    expect(localDateWithYear(at.toISOString(), now)).toBe('Dec 24');
+  });
+
+  it('adds the year only when it is another year, over New Year too', () => {
+    const lastYear = new Date(2025, 11, 24, 19, 58);
+    expect(localDateWithYear(lastYear.toISOString(), now)).toBe('Dec 24, 2025');
+    expect(localDateTime(lastYear.toISOString(), now)).toBe(`Dec 24, 2025, ${clock(lastYear.getTime())}`);
+    expect(localDateWithYear(new Date(2026, 11, 31, 23, 0).toISOString(), new Date(2027, 0, 1, 1, 0))).toBe('Dec 31, 2026');
+  });
+
+  it('is empty for an invalid date', () => {
+    expect(localDateTime('', now)).toBe('');
+    expect(localDateWithYear('not a date', now)).toBe('');
+  });
+
+  it('follows the device zone', () => {
+    const original = process.env.TZ;
+    try {
+      process.env.TZ = 'America/Los_Angeles';
+      expect(localDateWithYear('2027-01-01T04:00:00.000Z', new Date('2027-01-02T12:00:00.000Z'))).toBe('Dec 31, 2026');
+    } finally {
+      if (original === undefined) delete process.env.TZ;
+      else process.env.TZ = original;
+    }
   });
 });
 
