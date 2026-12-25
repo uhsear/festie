@@ -25,8 +25,10 @@ describe('design sweep r6 mobile controls', () => {
     expect(src.indexOf('{...rest}')).toBeLessThan(src.indexOf('accessibilityRole="button"'));
     expect(src).toContain('loadingLabel ?? label');
     expect(src).toContain("dangerOutline: (s) => s.labelDangerOutline");
-    // The focus-ring tint (ring.coral) is too faint for a border: the button looked disabled.
-    expect(src).toContain('dangerOutline: { borderWidth: 1, borderColor: t.colors.text.danger, }');
+    // The old name draws the quiet pill with danger words, and no line.
+    expect(src).toContain('dangerOutline: (s) => s.quiet');
+    expect(src).toContain('labelDangerOutline: { color: t.colors.text.danger, }');
+    expect(src).not.toContain('borderColor: t.colors.text.danger');
   });
   it('TouchableOpacity is linted', () => {
     expect(read('eslint.config.js')).toContain("importNames: ['TouchableOpacity']");

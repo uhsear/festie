@@ -69,6 +69,20 @@ describe('CalendarDialog', () => {
     clickSpy.mockRestore();
   });
 
+  it('saves the file under the name that the shared helper returns', () => {
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() });
+    mockBuild.mockReturnValue({ ics: 'BEGIN:VCALENDAR', fileName: 'festie-planted-picks.ics', timed: 1, timeTba: 0, skipped: 0 });
+    const names: string[] = [];
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    render(<CalendarDialog />);
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Download once' }));
+    expect(names).toEqual(['festie-planted-picks.ics']);
+    clickSpy.mockRestore();
+  });
+
   it('gives a guest a direct Download .ics button, with no Subscribe, from the picks on the device', () => {
     Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() });
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});

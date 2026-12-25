@@ -260,6 +260,19 @@ describe('LiveLocationControls — active SOS banner', () => {
     expect(within(banner).getByRole('button', { name: /mark dana's sos resolved/i })).toBeInTheDocument();
   });
 
+  it('says a check-in was missed when nobody pressed SOS, on the same card with the same actions', () => {
+    const missed = { ...baseSos, message: 'Missed a check-in timer.', position: { lat: 1, lng: 2, capturedAt: '' } };
+    setSos([missed, { ...missed, userId: ME, username: 'Me' }]);
+    render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
+    const [theirs, mine] = screen.getAllByTestId('sos-banner');
+    expect(within(theirs!).getByText('Dana missed their check-in')).toBeInTheDocument();
+    expect(within(theirs!).getByRole('button', { name: /get directions/i })).toBeInTheDocument();
+    expect(within(theirs!).getByRole('button', { name: /mark dana's sos resolved/i })).toBeInTheDocument();
+    expect(within(mine!).getByText('You missed your check-in')).toBeInTheDocument();
+    expect(within(mine!).getByRole('button', { name: /clear sos/i })).toBeInTheDocument();
+    expect(screen.queryByText(/sent an SOS|Missed a check-in timer/)).not.toBeInTheDocument();
+  });
+
   it('puts the SOS above the check-in timer', () => {
     setSos([{ ...baseSos }]);
     render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
