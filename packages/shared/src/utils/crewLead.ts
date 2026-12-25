@@ -139,7 +139,8 @@ function meetLead(point: CrewMeetingPoint, atMs: number, { viewer, nowMs, timeZo
   const soon = startsInIsRelative(atMs, nowMs);
   const coord = pointCoord(point);
   const walk = walkMinutesTo(viewer, coord, nowMs);
-  const when = atMs <= nowMs ? 'now' : soon ? `in ${formatCountdown(atMs - nowMs)}` : null;
+  // The last minute stays "in 1 min": it is "now" only from the time itself.
+  const when = atMs <= nowMs ? 'now' : soon ? fmtStartsIn(Math.max(atMs, nowMs + 60_000), nowMs, timeZone) : null;
   return lead('meet', coord ? 'guide' : 'coming', {
     figure: soon ? fmtZonedClock(atMs, timeZone) : fmtStartsIn(atMs, nowMs, timeZone),
     unit: [when, walk === null ? null : walkWords(walk)].filter(Boolean).join(', ') || null,
@@ -216,7 +217,7 @@ export interface NextSetLead extends SlotGroup {
   kind: 'set';
   startMs: number;
   endMs: number;
-  /** `in 19 min`, or `now` in the second it starts. */
+  /** `in 19 min`, `starting now`, or `Sat 8:00 PM` from 12 hours on: the words of `fmtStartsIn`, as on Now & Next. */
   figure: string;
   /** You picked it too: "In your picks", and no button. */
   mine: boolean;
@@ -265,7 +266,7 @@ export function nextSetLead(i: Omit<PlanLeadInput, 'polls'>): NextSetLead | null
     kind: 'set',
     startMs: slot.startMs,
     endMs: bounds.endMs,
-    figure: slot.startMs <= i.nowMs ? 'now' : `in ${formatCountdown(slot.startMs - i.nowMs)}`,
+    figure: fmtStartsIn(slot.startMs, i.nowMs, i.timeZone),
     mine,
     main: mine ? null : 'add-pick',
   };
