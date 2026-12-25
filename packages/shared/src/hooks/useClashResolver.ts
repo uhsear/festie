@@ -19,6 +19,7 @@ import {
 } from '../utils/clashPlan';
 
 const EMPTY_PICKS: Record<string, Priority> = {};
+const UNKNOWN_STAGE = 'their stage';
 
 export interface ClashResolution {
   message: string;
@@ -61,7 +62,8 @@ export function useClashResolver(nowMs: number): {
       b2bSeparator: separator,
       timeZone,
       nowMs,
-      stageName: (stageId) => stages.find((s) => s.id === stageId)?.name ?? 'their stage',
+      stageName: (stageId) => stages.find((s) => s.id === stageId)?.name ?? UNKNOWN_STAGE,
+      stageNames: [...stages.map((s) => s.name), UNKNOWN_STAGE],
     }),
     [separator, timeZone, nowMs, stages],
   );

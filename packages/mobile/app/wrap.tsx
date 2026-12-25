@@ -352,7 +352,7 @@ export default function WrapScreen() {
                 >
                   <PagerCard index={index} x={pagerX} step={cardStep} width={cardW} still={reduceMotion}>
                     <PosterPreview width={cardW}>
-                      <WrapCardPoster card={item} festivalName={festivalName} byline={byline} handle={handle} />
+                      <WrapCardPoster card={item} festivalName={festivalName} byline={byline} handle={handle} pointScale={cardW / POSTER_W} />
                     </PosterPreview>
                   </PagerCard>
                 </View>
@@ -705,33 +705,20 @@ const MAX_PREVIEW_W = 480;
 const CREW_PREVIEW_SHARE = 0.55;
 
 /**
- * On-screen preview of the share poster, scaled down. A second copy of the poster:
+ * On-screen preview of the share poster, drawn small with `pointScale`. A second copy of the poster:
  * the capture source stays the off-screen full-size view. Keeps its dark artwork in both themes.
  */
 function PosterPreview({ children, width: previewW, caption }: { children: React.ReactNode; width: number; caption?: boolean }) {
   const styles = useStyles();
-  const scale = previewW / POSTER_W;
-  const previewH = POSTER_H * scale;
   return (
     <View style={styles.previewWrap}>
       <View
-        style={[styles.preview, { width: previewW, height: previewH }]}
+        style={[styles.preview, { width: previewW, height: (POSTER_H * previewW) / POSTER_W }]}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         pointerEvents="none"
       >
-        <View
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: 0,
-            width: POSTER_W,
-            height: POSTER_H,
-            transform: [{ translateX: previewW / 2 - POSTER_W / 2 }, { translateY: previewH / 2 - POSTER_H / 2 }, { scale }],
-          }}
-        >
-          {children}
-        </View>
+        {children}
       </View>
       {caption ? <Text style={styles.previewCaption}>This is the image you will share</Text> : null}
     </View>
@@ -1033,7 +1020,7 @@ function CrewWrapTab({
               </AppPressable>
             ) : null}
             <PosterPreview width={posterW} caption>
-              <CrewWrapPoster crewName={crewName} festivalName={festivalName} wrap={wrap} showMoney={posterMoney} byline={byline} />
+              <CrewWrapPoster crewName={crewName} festivalName={festivalName} wrap={wrap} showMoney={posterMoney} byline={byline} pointScale={posterW / POSTER_W} />
             </PosterPreview>
             <Button
               label="Share Crew Wrap"

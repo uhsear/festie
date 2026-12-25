@@ -16,12 +16,7 @@ import { useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { shouldPulse } from '../lib/ambientMotion';
 
-/**
- * R7 (design-inspiration-deep-2026-06-10): ambient-loop half-cycle aligned to
- * spec — 700ms in / 700ms out, base → hi colour. Kept as a named constant so
- * Skeleton and LiveDot share one cadence. Promote to duration.pulse token (F38)
- * when the motion.ts token pass lands.
- */
+/** Half a cycle: base to light and back takes 1.4 s, the time of one sweep on the web. */
 const PULSE_DURATION = 700;
 
 interface SkeletonProps {
@@ -29,14 +24,9 @@ interface SkeletonProps {
   width?: DimensionValue;
   /** Block height in px. */
   height?: number;
-  /** Corner radius (defaults to the standard token radius). */
+  /** Corner radius. Defaults to 8, or to the corner of a card with `card`. */
   radius?: number;
-  /**
-   * R7: adds the aqua hairline border (rgba(0,232,208,0.08)) used on card-shaped
-   * skeletons for rhythm continuity. Pass `card` when the skeleton represents a
-   * full card container (crew member row, set card, FM card) rather than an
-   * inline text/circle block.
-   */
+  /** The block stands for a whole card, not for a line of text or a circle. */
   card?: boolean;
   style?: ViewStyle | ViewStyle[];
 }
@@ -89,13 +79,7 @@ export function Skeleton({ width = '100%', height = 16, radius, card = false, st
         {
           width,
           height,
-          borderRadius: radius ?? t.radii.default,
-          // R7: card-shaped skeletons carry the aqua hairline so they read
-          // with the same rhythm as the real cards they replace.
-          ...(card && {
-            borderWidth: 1,
-            borderColor: t.colors.aquaAlpha[8],
-          }),
+          borderRadius: radius ?? (card ? t.radii.lg : t.radii.sm),
         },
         animatedStyle,
         style,

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildOngoingNotificationModel, pickOngoingMeetingPoint, type OngoingSetInput } from './ongoingNotification';
+import { formatTimeCompact } from './format';
 import type { CrewMeetingPoint, FestivalDay } from '../types/domain';
 
 const DAY = '2026-09-04';
@@ -136,12 +137,47 @@ describe('buildOngoingNotificationModel', () => {
 });
 
 describe('buildOngoingNotificationModel between sets', () => {
-  it('uses the Now & Next title when nothing is left to show', () => {
+  it('says that nothing else is picked when nothing is left to show', () => {
     const sets = [set('s1', '20:00', '20:30', 'A')];
     const m = buildOngoingNotificationModel({ sets, days, now: localMs(20, 45) });
     expect(m.active).toBe(true);
-    expect(m.title).toBe('Now & Next');
-    expect(m.body).toBe('Nothing else picked for now.');
+    expect(m.title).toBe('Nothing else picked');
+    expect(m.body).toBe('Pick a set in the lineup');
+  });
+});
+
+describe('buildOngoingNotificationModel card fields', () => {
+  const sets = [{ ...set('s1', '20:00', '21:00', 'Anyma'), stageColor: '#496ea2' }];
+  const card = (over: Partial<Parameters<typeof buildOngoingNotificationModel>[0]>) => {
+    const { kind, name, stage, stageColor, time, note } = buildOngoingNotificationModel({ sets, days, now: localMs(20, 30), ...over });
+    return { kind, name, stage, stageColor, time, note };
+  };
+
+  it('gives each fact one field, before the set and while it plays', () => {
+    const facts = { name: 'Anyma', stage: 'Main', stageColor: '#496ea2', note: '' };
+    expect(card({ now: localMs(19, 35) })).toEqual({ ...facts, kind: 'next', time: '8 PM' });
+    expect(card({})).toEqual({ ...facts, kind: 'now', time: 'until 9 PM' });
+  });
+
+  it('never repeats the set name in its second line', () => {
+    for (const now of [localMs(19, 35), localMs(20, 30), localMs(21, 10)]) {
+      const { name, stage, time, note } = card({ now, meetingPoints: [mp()] });
+      expect(`${stage}, ${time}, ${note}`).not.toContain(name);
+    }
+  });
+
+  it('carries the meeting point as the last line, and as the hint when nothing is left', () => {
+    expect(card({ meetingPoints: [mp()] }).note).toMatch(/^Meet: Tower \(NE corner\) · updated /);
+    const left = card({ now: localMs(21, 10) });
+    expect(left).toEqual({ kind: 'none', name: 'Nothing else picked', stage: '', stageColor: '', time: '', note: 'Pick a set in the lineup' });
+    expect(card({ now: localMs(21, 10), meetingPoints: [mp()] }).note).toMatch(/^Pick a set in the lineup\nMeet: Tower/);
+  });
+
+  it('counts a set without an end as one hour, also past midnight', () => {
+    const late = [{ ...sets[0]!, stageName: null, set: { ...sets[0]!.set, startTime: '23:30', endTime: '' } }];
+    expect(card({ sets: late, now: localMs(23, 45) })).toMatchObject({ kind: 'now', stage: '', time: 'until 12:30 AM' });
+    // The end label goes to the formatter as 24:30, so a 24-hour clock must turn it over too.
+    expect(formatTimeCompact('24:30', 'en-GB')).toBe('00:30');
   });
 });
 

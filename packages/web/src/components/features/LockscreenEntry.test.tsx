@@ -41,10 +41,10 @@ describe('LockscreenEntry', () => {
     expect(button).toHaveFocus();
   }, 15_000);
 
-  it('opens the lock-screen options on Full day from the schedule entry, even with no picks', async () => {
+  it('opens the lock-screen options on Full lineup from the schedule entry, even with no picks', async () => {
     render(<LockscreenEntry />);
     fireEvent.click(screen.getByRole('button', { name: 'Lock screen image' }));
-    expect(await screen.findByRole('button', { name: 'Full day' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: 'Full lineup' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('group', { name: 'Shape' })).toBeNull();
   });
 });
