@@ -225,7 +225,7 @@ describe('legal page structure, targets and meta', () => {
     const css = read('legal.css');
     assert.match(css, /footer a \{[^}]*min-height: 44px/);
     assert.match(css, /\.legal-nav \.ds-lockup \{[^}]*min-width: 44px; min-height: 44px/);
-    assert.match(css, /div\.highlight \{ padding: 1rem 1\.25rem/);
+    assert.match(css, /div\.highlight \{ padding: 16px/);
     assert.match(css, /\.skip-link:not\(:focus\)/);
   });
 

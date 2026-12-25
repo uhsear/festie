@@ -70,6 +70,22 @@ beforeEach(() => {
 });
 
 describe('useClashResolver', () => {
+  it('reads a saved plan with any stage of the festival as its own, and nothing else', () => {
+    const { stages, currentProfile } = useFestivalStore.getState();
+    const line = (stage: string) => `See the first 24 min of A, then leave at 9:24 PM for B at ${stage}.`;
+    const reads = (stage: string) => {
+      useFestivalStore.setState({
+        stages: [...stages, { ...stages[0]!, id: 'forest', name: 'Forest' }],
+        currentProfile: { ...currentProfile!, notes: { a: `Split plan: ${line(stage)}` } },
+      });
+      return renderHook(() => useClashResolver(0)).result.current.plannedSplit(GROUP);
+    };
+    const now = 'See the first 30 min of A, then leave at 9:30 PM for B at Main Stage.';
+    // "their stage" is what the app wrote when it did not know the stage.
+    for (const stage of ['Main Stage', 'Forest', 'their stage']) expect([stage, reads(stage)]).toEqual([stage, now]);
+    for (const stage of ['Main Stage, meet Sam at the bar', 'the bar']) expect(reads(stage)).toBe(line(stage));
+  });
+
   it('keep removes the other pick, and undo restores its priority', async () => {
     const { result } = renderHook(() => useClashResolver(0));
     let resolution!: Awaited<ReturnType<typeof result.current.keep>>;
