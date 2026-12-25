@@ -174,6 +174,27 @@ describe('FestivalArtists', () => {
     expect(screen.getByText('(NL)')).toBeTruthy();
   });
 
+  it('a conflict keeps what was typed, and the next save sends only that with the new version', async () => {
+    updateArtist.mockRejectedValueOnce(
+      new ApiClientError('changed', 409, 'ARTIST_CHANGED', undefined, false, {
+        artist: artist({ name: 'Avello', label: 'NL', updatedAt: '2026-06-03T00:00:00.000Z' }),
+      }),
+    );
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: /^Avello.*, edit$/ }));
+    fireEvent.change(screen.getByLabelText('Name for Avello'), { target: { value: 'AVELLO' } });
+    fireEvent.change(screen.getByLabelText('Add link for Avello'), { target: { value: 'https://x.com/avello' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Avello' }));
+    await screen.findByRole('alert');
+    expect(screen.getByLabelText('Name for Avello')).toHaveValue('AVELLO');
+    expect(screen.getByLabelText('Add link for Avello')).toHaveValue('https://x.com/avello');
+    updateArtist.mockResolvedValueOnce({ artist: artist({ name: 'AVELLO', label: 'NL' }), festivalsUpdated: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Avello' }));
+    await waitFor(() =>
+      expect(updateArtist).toHaveBeenLastCalledWith('art-1', '2026-06-03T00:00:00.000Z', { name: 'AVELLO', addLink: 'https://x.com/avello' }),
+    );
+  });
+
   it('shows the server message when a save is refused', async () => {
     updateArtist.mockRejectedValue(new ApiClientError('This is a Spotify track link. Open the artist page and copy that link.', 400, 'INVALID_INPUT'));
     await open();
