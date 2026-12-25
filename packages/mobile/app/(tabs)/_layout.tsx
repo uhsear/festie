@@ -68,7 +68,8 @@ export default function TabLayout() {
         labelStyle: { default: { color: colors.text.muted }, selected: { color: colors.accent.aqua } },
       }
     : null;
-  // Android's own badge is a pale pink; the in-app count badges are aqua. iOS keeps its system red.
+  // Android's own badge is a pale pink; the in-app count badges are aqua. iOS keeps its system red: the router
+  // passes a badge ink on Android only, and the white digit of iOS cannot be read on aqua.
   const androidBadge =
     Platform.OS === 'android'
       ? {
