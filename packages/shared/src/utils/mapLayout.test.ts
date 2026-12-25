@@ -61,6 +61,8 @@ const site = (w: number, h: number, list = SITE): Item[] => {
 };
 
 const crosses = (a: Box, b: Box) => a.l < b.r - 5 && a.r > b.l + 5 && a.t < b.b - 5 && a.b > b.t + 5;
+const shared = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
 const middle = (b: Box): [number, number] => [(b.l + b.r) / 2, (b.t + b.b) / 2];
 const nearest = (x: number, y: number, list: readonly Item[]) =>
   list.reduce((a, b) => (Math.hypot(a.x - x, a.y - y) <= Math.hypot(b.x - x, b.y - y) ? a : b)).id;
@@ -183,6 +185,53 @@ describe('who stands where', () => {
     for (const c of crowd) expect(crosses(out.get(c.id)!.box, out.get('sos:a')!.box), c.id).toBe(false);
   });
 
+  it('a friend whose point is on the screen is never cut off by its edge, also where a name wants that ground', () => {
+    const phone = view(390, 844);
+    for (const [people, x] of [[1, 6], [3, 4], [3, 14], [30, 20], [1, 384], [3, 386], [3, 372], [30, 380]] as const) {
+      for (const [near, y] of [[50, 340], [40, 300], [350, 320]] as const) {
+        const stages = [stage('stage:a', near, y, 98), stage('stage:b', near, y + 60, 98), stage('stage:c', 195, 500)];
+        const row = { ...face('crew:a', x, y + 20, people), stands: faceStands(people, PLAIN) };
+        const { box: b } = layout([...stages, row], phone).get('crew:a')!;
+        expect(Math.max(-b.l, b.r - 390), `${people} at ${x}, stage at ${near}`).toBeLessThanOrEqual(4);
+      }
+    }
+  });
+
+  it('a crowd leaves first aid and the own dot in sight wherever the edge and the right stage allow it', () => {
+    const covered = (a: Box, b: Box) => shared(a, b) / shared(b, b);
+    const phone = view(320, 640);
+    let seed = 9;
+    let checked = 0;
+    const random = (from: number, to: number) => from + ((seed = (seed * 16807) % 2147483647) / 2147483647) * (to - from);
+    for (let n = 0; n < 40; n++) {
+      const stages = site(320, 640, SITE.slice(0, 5));
+      const { x, y } = stages[n % 5]!;
+      const you: Item = { id: 'you', kind: 'you', x: x + random(-30, 30), y: y + random(-30, 30), rank: 1, stands: exactStand(20, 20), names: [] };
+      const aid: Item = { id: 'place:aid', kind: 'aid', x: x + random(-40, 40), y: y + random(-40, 40), rank: 8, stands: exactStand(24, 24), names: [] };
+      const crowd = [0, 1, 2, 3].map((i) => face(`crew:${i}`, x + random(-35, 35), y + random(-35, 35), 1 + (i % 3)));
+      const out = layout([...stages, you, aid, ...crowd], phone);
+      const marks = [out.get('you')!.box, out.get('place:aid')!.box];
+      const clear = (b: Box) => marks.every((m) => covered(b, m) <= 0.3);
+      for (const f of crowd) {
+        const free = f.stands.some((s) => {
+          const b = box(s.box.l + f.x, s.box.t + f.y, s.box.r + f.x, s.box.b + f.y);
+          const allowed = b.l >= 0 && b.r <= 320 && phone.covers.every((c) => covered(c, b) === 0);
+          return allowed && clear(b) && nearest(...middle(b), stages) === nearest(f.x, f.y, stages);
+        });
+        if (!free) continue;
+        checked++;
+        expect(clear(out.get(f.id)!.box), `${n} ${f.id}`).toBe(true);
+      }
+    }
+    expect(checked).toBeGreaterThan(120);
+  });
+
+  it('three stages on one spot keep their names: a last look asks the friends to step aside', () => {
+    const stages = [stage('stage:a', 174, 420, 50), stage('stage:b', 170, 364, 80), stage('stage:c', 161, 404, 50)];
+    const rows = ([[177, 410, 3], [180, 401, 2]] as const).map(([x, y, n]) => ({ ...face(`crew:${x}`, x, y, n), stands: faceStands(n, PLAIN) }));
+    expect(unnamed(stages, layout([...stages, ...rows], view(390, 844)))).toEqual([]);
+  });
+
   it('a no-go name shows even when its zone is smaller than the word', () => {
     const zone: Item = {
       id: 'zone:n', kind: 'zone', x: 200, y: 300, rank: 2, stands: [], names: [{ w: 40, h: 16 }], room: box(188, 294, 212, 306), must: true,
@@ -243,6 +292,121 @@ describe('a picture that stays calm', () => {
     }
   });
 
+  it('in crowds on a small phone hardly anybody changes sides in 100 updates with 2 m of noise', () => {
+    let seed = 21;
+    const random = (from: number, to: number) => from + ((seed = (seed * 16807) % 2147483647) / 2147483647) * (to - from);
+    const phone = view(360, 640);
+    const stages = site(360, 640);
+    const many: string[] = [];
+    for (let crowd = 0; crowd < 40; crowd++) {
+      const people: Item[] = [];
+      while (people.length < 9) {
+        const [x, y] = [random(4, 356), random(110, 420)];
+        // Any nearer and they would be one row.
+        if (people.some((p) => Math.hypot(p.x - x, p.y - y) < FACE_SPLIT)) continue;
+        people.push(face(`peer:${people.length}`, x, y, 1 + (people.length % 3)));
+      }
+      let last = layout([...stages, ...people], phone);
+      let changed = 0;
+      for (let n = 0; n < 100; n++) {
+        const moved = people.map((f) => ({ ...f, x: f.x + random(-2, 2), y: f.y + random(-2, 2) }));
+        const next = layout([...stages, ...moved], phone, last, true);
+        if ([...next].some(([id, q]) => q.stand !== last.get(id)!.stand || q.side !== last.get(id)!.side)) changed++;
+        last = next;
+      }
+      if (changed > 1) many.push(`crowd ${crowd}: ${changed}`);
+    }
+    // Nine rows on so small a screen: now and then two of them want the same free spot.
+    expect(many.length, many.join(', ')).toBeLessThanOrEqual(1);
+  });
+
+  it('somebody who comes far away moves nobody else, also when a better place is free by then', () => {
+    const phone = view(390, 844);
+    const far = face('peer:new', 60, 500);
+    const call: Item = { id: 'sos:z', kind: 'sos', x: 200, y: 290, rank: 0, stands: exactStand(46, 46), names: [] };
+    const items = [stage('stage:a', 200, 400), face('peer:a', 200, 330)];
+    const before = layout([...items, call], phone);
+    expect(before.get('peer:a')!.stand).not.toBe('n');
+    const after = layout([...items, far], phone, before, true);
+    expect(after.get('peer:a')!.stand).toBe(before.get('peer:a')!.stand);
+  });
+
+  it('a name that found no ground comes back when there is clear room, not when it just fits', () => {
+    const phone = view(390, 844);
+    const named = { ...face('peer:a', 100, 300), sides: ['right' as const] };
+    const at = (x: number) => [stage('stage:a', 200, 480), named, { ...face('peer:b', x, 300), names: [] }];
+    const crowded = layout(at(150), phone);
+    expect(crowded.get('peer:a')!.name).toBeNull();
+    // The name ends at 152. The face of the other one starts 16 px left of their point.
+    const newcomer = face('peer:new', 60, 500);
+    expect(layout([...at(172), newcomer], phone, crowded, true).get('peer:a')!.name).toBeNull();
+    expect(layout([...at(190), newcomer], phone, crowded, true).get('peer:a')!.name).not.toBeNull();
+  });
+
+  it('nothing blinks while GPS is 2 m off: at the edge of the screen, round an SOS, over first aid', () => {
+    const whole: View = { w: 390, h: 844, covers: [] };
+    const button: View = { ...whole, covers: [box(310, 768, 374, 832)] };
+    const aid: Item = { id: 'place:aid', kind: 'aid', x: 188, y: 264, rank: 8, stands: exactStand(24, 24), names: [] };
+    const sos: Item = { id: 'sos:a', kind: 'sos', x: 215, y: 295, rank: 0, stands: nearStands(23, 23), names: [{ w: 120, h: 22 }] };
+    const row = (id: string, x: number, y: number) => ({ ...face(id, x, y, 3), stands: faceStands(3, PLAIN) });
+    const plain = (id: string, x: number, y: number, w: number) => ({ ...stage(id, x, y, w), names: [{ w, h: 16 }] });
+    const screens: Record<string, Item[]> = {
+      edge: [stage('stage:a', 195, 500), face('peer:a', 371, 844)],
+      sos: [plain('stage:a', 162, 338, 64), plain('stage:b', 201, 297, 86), plain('stage:c', 244, 266, 71), sos, face('peer:a', 163, 256), row('crew:b', 259, 356)],
+      aid: [plain('stage:a', 239, 266, 66), plain('stage:b', 164, 331, 50), plain('stage:c', 243, 287, 71), aid, row('crew:a', 223, 271), face('peer:b', 153, 285)],
+    };
+    for (const [name, items] of Object.entries(screens)) {
+      let seed = 7;
+      const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 4;
+      const screen = name === 'edge' ? button : whole;
+      let last = layout(items, screen);
+      let changes = 0;
+      for (let n = 0; n < 100; n++) {
+        const moved = items.map((i) => (i.kind === 'face' || i.kind === 'sos' ? { ...i, x: i.x + noise(), y: i.y + noise() } : i));
+        const newcomer = face('peer:new', 40 + n, 700);
+        const next = layout(name === 'edge' && n % 2 ? [...moved, newcomer] : moved, screen, last, true);
+        const place = (id: string, of: typeof next) => [of.get(id)!.stand, of.get(id)!.side].join();
+        if (items.some(({ id }) => place(id, next) !== place(id, last))) changes++;
+        for (const f of items.filter((i) => i.kind === 'face' && name === 'aid')) {
+          expect(shared(next.get(f.id)!.box, next.get('place:aid')!.box), `${f.id} ${n}`).toBeLessThanOrEqual(0.3 * 24 * 24);
+        }
+        last = next;
+      }
+      expect(changes, name).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('a friend whose point is under the header does not make the picture new at every update', () => {
+    const header: View = { w: 390, h: 844, covers: [box(0, 0, 390, 56)] };
+    const items = [stage('stage:a', 195, 400), face('peer:a', 200, 31)];
+    const first = layout(items, header);
+    const next = layout([items[0]!, { ...items[1]!, y: 27 }], header, first, true);
+    expect(next.get('peer:a')!.from).toEqual([200, 31]);
+  });
+
+  it('a friend halfway between two stages keeps their place, and goes over when they walk there', () => {
+    let seed = 7;
+    const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 4;
+    const phone = view(390, 844);
+    for (const [gapX, gapY] of [[60, 0], [0, 70], [50, 40]] as const) {
+      const stages = [stage('stage:a', 160, 330), stage('stage:b', 160 + gapX, 330 + gapY)];
+      const between = face('peer:a', 160 + gapX / 2, 330 + gapY / 2);
+      let last = layout([...stages, between], phone);
+      let changes = 0;
+      for (let n = 0; n < 120; n++) {
+        const next = layout([...stages, { ...between, x: between.x + noise(), y: between.y + noise() }], phone, last, true);
+        for (const [id, p] of next) if (p.stand !== last.get(id)!.stand || p.side !== last.get(id)!.side) changes++;
+        last = next;
+      }
+      expect(changes, `${gapX} ${gapY}`).toBe(0);
+      for (const own of stages) {
+        const there = { ...between, x: own.x + 4, y: own.y + 4 };
+        last = layout([...stages, there], phone, last, true);
+        expectTruth([there], stages, last);
+      }
+    }
+  });
+
   describe('a slow walk of small steps', () => {
     const DOCK: View = { w: 390, h: 844, covers: [box(0, 0, 390, 100), box(8, 620, 382, 844)] };
     /** The picture after each step of `dx`, `dy` from the start. */
@@ -254,9 +418,6 @@ describe('a picture that stays calm', () => {
         return last;
       });
     };
-    const shared = (a: Box, b: Box) =>
-      Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
-
     it('never takes a face under the dock', () => {
       // Beside its point, because a stage is right above.
       const items = [stage('stage:a', 195, 545), face('peer:a', 195, 578)];
@@ -269,6 +430,25 @@ describe('a picture that stays calm', () => {
       const items = [stage('stage:a', 195, 380), face('peer:a', 195, 358)];
       expect(shared(layout(items, DOCK).get('peer:a')!.box, layout(items, DOCK).get('stage:a')!.box)).toBe(0);
       for (const out of walk(items, 'peer:a', [0, 2], 19)) expect(shared(out.get('peer:a')!.box, out.get('stage:a')!.box)).toBeLessThan(300);
+    });
+
+    it('never takes a face past the edge of the screen', () => {
+      const items = [stage('stage:a', 195, 380), face('peer:a', 60, 300, 3)];
+      for (const out of walk(items, 'peer:a', [-2, 0], 28)) expect(out.get('peer:a')!.box.l).toBeGreaterThanOrEqual(-4);
+      // Somebody who comes in from outside, where it was allowed.
+      const outside = [stage('stage:a', 195, 380), face('peer:a', -3, 300)];
+      for (const out of walk(outside, 'peer:a', [2, 0], 10).slice(1)) expect(out.get('peer:a')!.box.l).toBeGreaterThanOrEqual(-4);
+    });
+
+    it('never takes a face over first aid or the own dot', () => {
+      const aid: Item = { id: 'place:aid', kind: 'aid', x: 195, y: 330, rank: 8, stands: exactStand(24, 24), names: [] };
+      const you: Item = { id: 'you', kind: 'you', x: 195, y: 330, rank: 1, stands: exactStand(20, 20), names: [] };
+      for (const [mark, most] of [[aid, 173], [you, 120]] as const) {
+        const items = [stage('stage:a', 60, 480), mark, face('peer:a', 195, 400)];
+        for (const out of walk(items, 'peer:a', [0, -2], 34)) {
+          expect(shared(out.get('peer:a')!.box, out.get(mark.id)!.box), mark.id).toBeLessThanOrEqual(most);
+        }
+      }
     });
 
     it('never takes a name under the dock', () => {

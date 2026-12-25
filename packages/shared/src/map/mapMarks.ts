@@ -20,7 +20,6 @@ import {
   NEAR_M_PER_PX,
   PLACE_JOIN,
   SOS_JOIN,
-  SOS_SPLIT,
   exactStand,
   faceSplit,
   faceStands,
@@ -29,6 +28,7 @@ import {
   markScale,
   nearStands,
   plateStands,
+  sosSplit,
   type Box,
   type Item,
   type Kind,
@@ -73,7 +73,7 @@ export interface Scene {
   size: Size;
   metersPerPx: number;
   project(at: LngLatPair): XY;
-  /** The group of each friend and of each SOS (`sos:` and the id) in the last picture. */
+  /** For each friend and each SOS (`sos:` and the id): the member that its group stood on in the last picture. */
   groups: ReadonlyMap<string, string> | null;
 }
 
@@ -252,9 +252,6 @@ class Collector {
   }
 
   private point = <T extends Coord>(p: T): T & XY => ({ ...p, ...this.scene.project(lngLat(p)) });
-  /** The member that a group stands on. */
-  private lead = <T extends XY>(g: XY & { members: T[] }): T =>
-    g.members.find((m) => m.x === g.x && m.y === g.y) ?? g.members[0]!;
 
   /**
    * People who call from the same spot share one disc. Its plate names the open call first and then the newest one, as
@@ -263,16 +260,16 @@ class Collector {
   sos(): void {
     const { marks, groups } = this.scene;
     const calls = marks.sos.map((s: SosMark, order) => ({ ...this.point(s), id: `sos:${s.id}`, order })).sort(byName);
-    for (const g of groupUp(calls, SOS_JOIN, SOS_SPLIT, groups)) {
+    for (const g of groupUp(calls, SOS_JOIN, sosSplit(this.scene.metersPerPx), groups)) {
       const first = g.members[0]!.id;
-      for (const m of g.members) this.groups.set(m.id, first);
+      for (const m of g.members) this.groups.set(m.id, g.on.id);
       const isOpen = (m: { id: string }) => Number(m.id === marks.selected);
       const plate = [...g.members].sort((a, b) => isOpen(b) - isOpen(a) || a.order - b.order).map((m) => m.name);
       const names = g.members.map((m) => m.name);
       this.add({
         kind: 'sos',
         id: first,
-        at: this.lead(g),
+        at: g.on,
         z: 9,
         rank: 0,
         stands: nearStands(23, 23),
@@ -340,12 +337,12 @@ class Collector {
     for (const g of groupUp(people, FACE_JOIN * k, split, this.scene.groups)) {
       const first = g.members[0]!;
       const count = g.members.length;
-      for (const m of g.members) this.groups.set(m.id, first.id);
+      for (const m of g.members) this.groups.set(m.id, g.on.id);
       const age: LabelRow['parts'] = first.age ? [[' '], [first.age, 'fm-age']] : [];
       this.add({
         kind: 'face',
         id: count === 1 ? `peer:${first.id}` : `crew:${first.id}`,
-        at: this.lead(g),
+        at: g.on,
         z: 4,
         rank: 6,
         stands: faceStands(count, this.scale),
@@ -369,7 +366,7 @@ class Collector {
       .map((p) => ({ ...this.point(p), key: p.type, alone: exact || isOpen(p.id) }));
     const { mark, text } = this.scale;
     for (const g of groupUp(shown, PLACE_JOIN * text, PLACE_JOIN * text, null)) {
-      const p = this.lead(g);
+      const p = g.on;
       const count = g.members.length;
       const aid = p.type === 'medical';
       const dim = !exact && !aid && p.type !== marks.chosen && !isOpen(p.id);
@@ -442,7 +439,7 @@ class Collector {
   }
 }
 
-/** Everything that stands on the map now, and who stands with whom: pass `groups` back in the next scene. */
+/** Everything that stands on the map now, and who stands with whom, on whose point: pass `groups` back in the next scene. */
 export function collectMarks(scene: Scene): { draws: Draw[]; groups: Map<string, string> } {
   const c = new Collector(scene);
   c.sos();

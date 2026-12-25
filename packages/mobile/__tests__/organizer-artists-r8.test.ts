@@ -68,6 +68,6 @@ describe('organizer Artists screen on mobile (R4-291)', () => {
     expect(COPY.linkError).toBe('Enter a full web address starting with https://.');
     expect(COPY.saved(1)).toBe('Saved. 1 festival updated.');
     expect(COPY.saved(2)).toBe('Saved. 2 festivals updated.');
-    expect(COPY.created('Avello (NL)')).toBe('Created Avello (NL). It stays unverified until Festie checks it.');
+    expect(COPY.created('Avello (NL)')).toBe('Created Avello (NL). It says "Not checked" until Festie checks it.');
   });
 });
