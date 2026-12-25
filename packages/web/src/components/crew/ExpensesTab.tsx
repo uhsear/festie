@@ -541,7 +541,7 @@ function CrewMoney({ crewId, members, currentUserId, readOnly = false }: Props) 
           options={EXPENSE_VIEWS}
           value={view}
           onChange={setView}
-          className="grid max-w-72 grid-cols-3 gap-1"
+          className="mb-2 grid max-w-72 grid-cols-3 gap-1"
           tabClassName="px-2 text-sm"
         />
       )}

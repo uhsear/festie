@@ -140,6 +140,8 @@ beforeEach(() => {
   for (const mock of [h.canOpenURL, h.openURL, h.ask]) mock.mockClear();
   Object.assign(h.state, {
     expenses: [row({})],
+    expenseBalances: [],
+    settlements: [],
     unsentPayments: [],
     failedSync: [],
     sectionStatus: { expenses: 'loaded' },
@@ -248,6 +250,19 @@ describe('what leads Money on the phone', () => {
     const all = drawn(CrewExpenses({ crewId: 'c1', members, currentUserId: 'me' }));
     expect(all.some(({ type }) => String(type) === 'CrewLead')).toBe(false);
   });
+
+  it.each(['loading', 'error'])('says nothing about being settled when the list is there and the plan is %s', (status) => {
+    Object.assign(h.state, { sectionStatus: { expenses: status }, settlements: [], expenseBalances: [] });
+    const all = drawn(CrewExpenses({ crewId: 'c1', members, currentUserId: 'me' }));
+    expect(typed(all, 'Row').map(({ name }) => name)).toContain('Gas');
+    expect(typed(all, 'CrewLead')).toEqual([]);
+  });
+
+  it('leads with the saved plan when a start without signal cannot load a new one', () => {
+    h.state.sectionStatus = { expenses: 'error' };
+    expect(tab(owe('sam', 'Sam', 2000)).lead.title).toBe('You owe Sam');
+    expect(tab().lead.figure).toBe('All settled up');
+  });
 });
 
 describe('the switches of Money on the phone', () => {
@@ -292,6 +307,13 @@ describe('the expenses on the phone', () => {
     const [sent] = typed(everything(), 'Row').filter(({ name }) => name === 'Gas');
     expect([sent!.waiting, typeof sent!.onPress]).toEqual([false, 'function']);
   });
+
+  it('does not open an expense that the server has not answered, so nobody can edit it', () => {
+    const all = everything({ _inFlight: true } as Partial<CrewExpense>);
+    const [gas] = typed(all, 'Row').filter(({ name }) => name === 'Gas');
+    expect([gas!.waiting, gas!.onPress]).toEqual([false, undefined]);
+    // Edit stands only in the sheet that a tap on the row opens, and that sheet stays closed.
+    expect(typed(all, 'SheetShell').filter(({ title }) => title === 'Gas').map(({ visible }) => visible)).toEqual([false]);  });
 
   it('offers Remove to the payer, the adder and the owner only', () => {
     const names = (over?: Partial<CrewExpense>) => acts(over).map(({ name }) => name);

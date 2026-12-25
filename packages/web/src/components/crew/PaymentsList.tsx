@@ -22,7 +22,7 @@ interface PaymentsListProps {
 export default function PaymentsList({ payments, ...list }: PaymentsListProps) {
   return (
     <div>
-      <SectionLabel className="mb-0">Paid already</SectionLabel>
+      <SectionLabel>Paid already</SectionLabel>
       <ul>
         {payments.map((p) => (
           <li key={p.id}>

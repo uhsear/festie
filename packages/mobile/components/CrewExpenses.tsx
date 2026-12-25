@@ -502,8 +502,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
     }
   };
 
-  // Before the first load nobody knows what is owed, so nothing says "All settled up".
-  const known = status === 'loaded' || expenses.length > 0;
+  // Without the plan nobody knows what is owed, so nothing says "All settled up". The list can come without it.
+  // A plan has a balance for every member, also a zero, so a saved one from an earlier start counts.
+  const known = status === 'loaded' || balances.length > 0;
   const leadAdds = known && lead.main === 'add-expense';
 
   // The button to add stands here unless it leads the page.

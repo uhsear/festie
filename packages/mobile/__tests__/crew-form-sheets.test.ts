@@ -140,6 +140,7 @@ vi.mock('../components/CrewStatus', () => ({ default: 'CrewStatus' }));
 vi.mock('../components/CrewSyncMarker', () => ({ default: 'CrewSyncMarker' }));
 vi.mock('../components/LiveText', () => ({ default: 'LiveText' }));
 vi.mock('../components/LowPowerControls', () => ({ LowPowerIndicator: 'LowPowerIndicator' }));
+vi.mock('../components/PressableScale', () => ({ default: 'PressableScale' }));
 vi.mock('../components/RowActions', () => ({ default: 'RowActions' }));
 vi.mock('../components/SectionLabel', () => ({ default: 'SectionLabel' }));
 vi.mock('../components/SheetShell', () => ({ default: 'SheetShell' }));

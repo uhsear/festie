@@ -102,6 +102,13 @@ describe('ExpenseItem', () => {
     expect(screen.queryByRole('button', { name: /^Remove expense/ })).not.toBeInTheDocument();
   });
 
+  it('does not open while the create is in flight, so it offers no Edit', () => {
+    render(<ExpenseItem {...makeProps({ canEdit: true, canRemove: true, saving: true })} />);
+    expect(screen.getByText('Pizza for the crew')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Edit/)).not.toBeInTheDocument();
+  });
+
   it('calls onRemove with the expense id when remove is clicked', async () => {
     const user = userEvent.setup();
     const onRemove = vi.fn();
