@@ -170,7 +170,8 @@ describe('connection banners (design sweep r4)', () => {
   });
   // The effect needs a device; the web's OfflineBanner.test.tsx runs the same line.
   it('claims a sync only after a wait that had changes in the queue', () => {
-    expect(bar).toContain("!waiting ? '' : queued ? offlineQueue.SYNC_RECOVERED_COPY : offlineQueue.BACK_ONLINE_COPY;");
+    expect(bar).toContain("!waiting ? '' : queued ? 'queued' : 'empty';");
+    expect(bar).toContain("ended === 'queued' ? offlineQueue.SYNC_RECOVERED_COPY : offlineQueue.BACK_ONLINE_COPY");
     expect(bar).toContain('const queued = pendingSync > 0;');
     expect(bar).not.toContain('Changes send when you reconnect');
   });

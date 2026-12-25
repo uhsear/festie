@@ -154,8 +154,9 @@ async function readQueue(): Promise<QueuedMutation[]> {
   return fresh;
 }
 
-async function writeQueue(queue: QueuedMutation[]): Promise<void> {
+async function writeQueue(queue: QueuedMutation[], beforeCount?: () => void): Promise<void> {
   await Promise.resolve(getStorage().setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue)));
+  beforeCount?.();
   updatePendingCount(queue.length);
 }
 
@@ -630,18 +631,20 @@ export function isSameVersion(a: QueuedVersion, b: QueuedVersion): boolean {
 }
 
 /**
- * Take the version that was sent off the queue. Resolves with its stored row, which a direct write may have
- * trimmed during the send, or with null when Try again must not offer it: a newer edit replaced it or is
- * queued behind it, or it was discarded.
+ * Take the version that was sent off the queue. `refused` gets its stored row, which a direct write may have
+ * trimmed during the send. It is not called when Try again must not offer the row: a newer edit replaced it or is
+ * queued behind it, or it was discarded. It runs before the count drops, because a screen that saw an empty queue
+ * and no failure would say that everything was sent.
  */
-function removeSent(m: QueuedMutation): Promise<QueuedMutation | null> {
+function removeSent(m: QueuedMutation, refused?: (stored: QueuedMutation) => void): Promise<void> {
   return withQueueLock(async () => {
     const queue = await readQueue();
     const stored = queue.find((q) => isSameVersion(q, m));
-    if (!stored) return null;
+    if (!stored) return;
     const kept = queue.filter((q) => !isSameVersion(q, m));
-    await writeQueue(kept);
-    return hasNewerWrite(kept, stored, madeAtOf(stored)) ? null : stored;
+    await writeQueue(kept, () => {
+      if (!hasNewerWrite(kept, stored, madeAtOf(stored))) refused?.(stored);
+    });
   });
 }
 
@@ -902,14 +905,15 @@ export async function drainQueue(): Promise<DrainResult> {
           archivedParents.set(m.clientId, festivalId);
           archivedDrops.push({ clientId: m.clientId, festivalId });
         } else if (outcome === 'permanent') {
-          const stored = await removeSent(m);
-          if (cleared()) break;
           // A definite 4xx means no write was applied under this key, so Retry may mint a fresh one;
           // maybeSent then only stays set for ambiguous outcomes (edge or retry exhaustion).
           const status = (err as { status?: number } | null)?.status;
           const definite = typeof status === 'number' && status >= 400 && status < 500;
           // Try again on a version that is no longer queued would send the old value over the newer one.
-          if (stored) recordFailed(definite ? { ...stored, maybeSent: false } : stored, failedSyncReason(err));
+          await removeSent(m, (stored) => {
+            if (!cleared()) recordFailed(definite ? { ...stored, maybeSent: false } : stored, failedSyncReason(err));
+          });
+          if (cleared()) break;
           // Children keep the temp id: hold them so Retry of this parent can still remap them.
           unsent.add(m.clientId);
         } else {

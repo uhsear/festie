@@ -296,6 +296,18 @@ describe('offlineQueue', () => {
       expect(failed[0]!.error).toBe('Bad request. Dismiss it and make the change again.');
     });
 
+    it('never shows an empty queue before the refused change is in the failed list', async () => {
+      await enqueueMutation({ method: 'POST', url: '/crews/c1/rides/r1/seat', body: undefined, clientId: 'seat' });
+      vi.mocked(api.post).mockRejectedValue(new ApiClientError('This ride is full.', 409));
+      const seen: string[] = [];
+      const stop = useUIStore.subscribe((s) => seen.push(`${s.pendingSync} waiting, ${s.failedSync.length} failed`));
+      await drainQueue();
+      stop();
+      // The banner says "All changes synced" on the first state with nothing waiting and nothing failed.
+      expect(seen).not.toContain('0 waiting, 0 failed');
+      expect(seen.at(-1)).toBe('0 waiting, 1 failed');
+    });
+
     it('treats a 409 conflict as a permanent failure', async () => {
       seed([makeMutation({ clientId: 'a' })]);
       vi.mocked(api.put).mockRejectedValue(new ApiClientError('Conflict', 409));

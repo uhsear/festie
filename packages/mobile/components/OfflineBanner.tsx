@@ -8,7 +8,8 @@ import type { FailedSyncItem } from '@festie/shared/stores';
 import * as offlineQueue from '@festie/shared/services/offlineQueue';
 import { RETRY_ALL_LABEL, RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { useSocketDownCue, SOCKET_DOWN_COPY } from '@festie/shared/hooks/useSocketDownCue';
-import { failedBarText, offlineBarText, OFFLINE_SPOKEN_COPY, timeAgo } from '@festie/shared/utils';
+import { failedBarText, offlineBarText, timeAgo } from '@festie/shared/utils';
+import { OFFLINE_SPOKEN_COPY } from '@festie/shared/utils/writeOutcome';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useSyncingLong } from '../hooks/useSyncingLong';
 import AppPressable from './AppPressable';
@@ -228,15 +229,17 @@ export default function OfflineBanner({ onActiveChange, onFilledChange }: Offlin
 
   // Offline or syncing ended with nothing failed: the bar vanishes silently, so confirm it in words.
   const waiting = showOffline || showSyncing;
-  // The words for the end of this wait, '' while none runs. An organizer's edit is never in the queue, so only a wait
+  // What the running wait holds, '' while none runs. An organizer's edit is never in the queue, so only a wait
   // that ends by emptying the queue may say "All changes synced".
-  const recoveredCopy = useRef('');
+  const lastWait = useRef<'' | 'queued' | 'empty'>('');
   const queued = pendingSync > 0;
   useEffect(() => {
-    const copy = recoveredCopy.current;
-    recoveredCopy.current = !waiting ? '' : queued ? offlineQueue.SYNC_RECOVERED_COPY : offlineQueue.BACK_ONLINE_COPY;
+    const ended = lastWait.current;
+    lastWait.current = !waiting ? '' : queued ? 'queued' : 'empty';
     // The toast announces itself on iOS, so no explicit announcement here.
-    if (copy && !waiting && !showFailed) toast(copy, 'info');
+    if (ended && !waiting && !showFailed) {
+      toast(ended === 'queued' ? offlineQueue.SYNC_RECOVERED_COPY : offlineQueue.BACK_ONLINE_COPY, 'info');
+    }
   }, [waiting, showFailed, queued]);
 
   const renderBar = () => {
