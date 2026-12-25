@@ -297,7 +297,7 @@ describe('AccountPage', () => {
     }
   });
 
-  it('marks the new section when only the address changes, and none for an unknown name', () => {
+  it('marks the new section when only the address changes, and keeps it for an unknown name until a scroll', () => {
     autoIntersect = false;
     const current = () => screen.getByRole('navigation', { name: 'Account sections' }).querySelector('[aria-current]')?.textContent;
     window.location.hash = '#help';
@@ -309,6 +309,7 @@ describe('AccountPage', () => {
       expect(current()).toBe('Danger zone');
       window.location.hash = '#nonsense';
       rerender(<AccountPage />);
+      expect(current()).toBe('Danger zone');
       fireEvent.scroll(window);
       expect(current()).toBe('Account');
     } finally {

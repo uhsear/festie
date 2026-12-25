@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Building2, ChevronDown, Gauge, LogOut, Sparkles, WifiOff } from 'lucide-react';
@@ -336,15 +336,14 @@ type RailSection = { id: string; label: string };
 function useActiveSection(ids: string[]) {
   const [active, setActive] = useState<string | null>(null);
   const jumped = useRef<{ id: string; userInput: boolean } | null>(null);
-  const markJump = useCallback((id: string) => {
-    jumped.current = { id, userInput: false };
-    setActive(id);
-  }, []);
   // An address with a section (/account#help) is a jump to it, also when only the hash changes on this page.
   const hash = useLocation({ select: (l) => l.hash });
   useEffect(() => {
-    if (hash) markJump(hash);
-  }, [hash, markJump]);
+    if (!hash) return;
+    jumped.current = { id: hash, userInput: false };
+    // An unknown name keeps the mark of now: nothing moves, so nothing would set it again before a scroll.
+    if (document.getElementById(hash)) setActive(hash);
+  }, [hash]);
   const key = ids.join('|');
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
@@ -397,6 +396,10 @@ function useActiveSection(ids: string[]) {
       observer.disconnect();
     };
   }, [key]);
+  const markJump = (id: string) => {
+    jumped.current = { id, userInput: false };
+    setActive(id);
+  };
   return [active, markJump] as const;
 }
 
