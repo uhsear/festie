@@ -412,14 +412,14 @@ export const FIND_FRIEND_COPY = {
   pointToA11y: (label: string) => `Point the compass at ${label}`,
   peerNote: (name: string) => `Straight-line direction to where ${name} last shared. It moves when they do.`,
   explicitNote: 'Straight-line direction. Works without signal.',
-  sosNote: (name: string) => `Where ${name} raised the SOS. Works without signal.`,
+  sosNote: (name: string) => `Where ${name} sent the SOS. Works without signal.`,
   peerAge: (age: string) => `Location ${age}`, // age from formatStaleness: "as of 2m ago"
   peerGoneTitle: (name: string) => `${name} isn't sharing their location now`,
   peerGoneBody: 'The compass needs them to share. You can still tell them you are looking.',
   emptyTitle: 'Nothing to point at yet',
   emptyBody: 'Save a meeting point with a map pin, or ask a crewmate to share their live location.',
   openCompassButton: 'Open the compass',
-  nudge: 'Looking for you',
+  nudge: "I'm looking for you",
   nudgeA11y: (name: string) => `Tell ${name} you are looking for them`,
   nudgeHint: (name: string) => `Sends ${name} a push. It never shares where you are.`,
   nudgeSent: (name: string) => `Sent. ${name} gets a push if their crew notifications are on.`,
@@ -508,9 +508,9 @@ export const FESTIVAL_READY_COPY = {
   hideA11y: 'Hide the Festival ready checklist',
   items: {
     picks: { label: 'Pick your first sets', hint: 'Tap Must See, Want to See or Maybe on any set below.' },
-    crew: { label: 'Start or join a crew', hint: 'Share plans and find each other on the day.' },
+    crew: { label: 'Create or join a crew', hint: 'Share plans and find each other on the day.' },
     reminders: { label: 'Turn on set reminders', hint: 'Get a reminder before each set you picked.' },
-    offline: { label: 'Download for offline', hint: 'Keep your schedule and picks when the signal drops.' },
+    offline: { label: 'Save offline', hint: 'Keep your schedule and picks when the signal drops.' },
   },
   /** The picks item when the festival has an announced lineup: a mark counts too. */
   markOrPickLabel: 'Pick your first acts',
