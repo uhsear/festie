@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { isStandalone } from '../lib/standalone';
+import { isIOSSafari, isStandalone } from '../lib/iosInstall';
 
 // Storage keys — match the legacy public/app/ios-install-prompt.js so users
 // who previously dismissed the legacy prompt don't see it again in React.
@@ -20,22 +20,6 @@ interface UseIOSInstallReturn {
   shouldShow: boolean;
   /** User dismissed the sheet. Recorded with a 30-day cooldown. */
   dismiss: (reason: 'close' | 'later' | 'got-it' | 'scrim' | 'escape') => void;
-}
-
-export function isIOSSafari(): boolean {
-  if (typeof window === 'undefined') return false;
-  const ua = window.navigator.userAgent;
-  const isIOS =
-    /iPhone|iPad|iPod/i.test(ua) ||
-    // iPadOS reports Mac but has touch
-    (/Mac/.test(ua) && 'ontouchend' in document);
-  if (!isIOS) return false;
-  // Filter in-app browsers that can't install PWAs
-  const inAppBrowser = /(FBAN|FBAV|Instagram|Line|Twitter|TikTok|Pinterest|Snapchat)/i.test(ua);
-  if (inAppBrowser) return false;
-  // Filter non-Safari iOS browsers (Chrome, Firefox on iOS can't install PWAs either)
-  if (/CriOS|FxiOS|OPiOS|EdgiOS/i.test(ua)) return false;
-  return true;
 }
 
 function readCount(): number {

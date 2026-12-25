@@ -1,7 +1,7 @@
 import { useEffect, useCallback, useState } from 'react';
 import { api } from '@festie/shared/services/api';
 import { useAuthStore } from '@festie/shared/stores/authStore';
-import { isStandalone } from '../lib/standalone';
+import { isStandalone } from '../lib/iosInstall';
 
 type PushPermissionState = 'granted' | 'denied' | 'default' | 'unsupported';
 type UnsupportedReason = 'browser' | 'ios-needs-install' | 'not-configured' | null;
