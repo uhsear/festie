@@ -30,18 +30,19 @@ interface MapDockCardProps {
 const FILLED = new Set<DockAction['do'] | undefined>(['guide', 'directions', 'locate', 'open-settings', 'call-911']);
 
 const ICONS: Partial<Record<DockAction['do'], React.ReactNode>> = {
-  guide: <ArrowUp className="size-[20px]" aria-hidden="true" />,
-  locate: <LocateFixed className="size-[20px]" aria-hidden="true" />,
-  'use-my-spot': <LocateFixed className="size-[20px]" aria-hidden="true" />,
-  'meet-here': <FestieIcon name="meet" className="size-[20px]" />,
+  guide: <ArrowUp aria-hidden="true" />,
+  locate: <LocateFixed aria-hidden="true" />,
+  'use-my-spot': <LocateFixed aria-hidden="true" />,
+  'meet-here': <FestieIcon name="meet" />,
 };
 
 function LastRowButton({ button, main, press }: { button: DockButton; main?: boolean; press: Press }) {
   // Not `button.name`: a spoken name must hold the words on the button.
   const { act, label } = button;
   const variant = main && (!act || FILLED.has(act.do)) ? 'primary' : 'secondary';
-  // The main button takes four parts of the free width and the second one takes one.
-  const style = { flex: main ? '4 1 auto' : '1 1 auto' };
+  // The main button takes four parts of the free width and the second one takes one. The height stops
+  // growing where the words in it do, so the rows above keep their room at large text.
+  const style = { flex: main ? '4 1 auto' : '1 1 auto', minHeight: 'min(3.25rem, 67.6px)' };
   if (act?.do === 'call-911') {
     return (
       <a href="tel:911" className={buttonClasses({ variant, size: 'lg' })} style={style}>
@@ -87,7 +88,7 @@ function SharePlace({ place }: { place: MapPlace }) {
       <span role="status" className={result ? 'self-center text-sm text-text-secondary' : 'sr-only'}>
         {result ? (result === 'copied' ? MAP_COPY.copied : MAP_COPY.copyFailed) : ''}
       </span>
-      <IconButton label={MAP_COPY.share} icon={<Share2 className="size-[20px]" aria-hidden="true" />} onClick={() => void share()} className={ROUND} />
+      <IconButton label={MAP_COPY.share} icon={<Share2 aria-hidden="true" />} onClick={() => void share()} className={ROUND} />
     </>
   );
 }
@@ -103,7 +104,7 @@ function withOfferAsRow(card: DockCard, first: boolean): DockCard {
 }
 
 /** Fixed px, like the title beside them: in rem they would take its room at large text. */
-const ROUND = 'min-h-[44px] min-w-[44px] shrink-0';
+const ROUND = 'min-h-[44px] min-w-[44px] shrink-0 [&_svg]:size-[20px]';
 
 /** One open thing: what it is, how far it is, what to know, and what to do in the last row. */
 export default function MapDockCard({ card: given, friends, crewId, arrows, offerAsRow, titleRef, press, onClose }: MapDockCardProps) {
@@ -143,7 +144,7 @@ export default function MapDockCard({ card: given, friends, crewId, arrows, offe
           </div>
         </div>
         {card.share && <SharePlace key={card.share.id} place={card.share} />}
-        <IconButton label={MAP_COPY.close} icon={<X className="size-[20px]" aria-hidden="true" />} onClick={onClose} className={ROUND} />
+        <IconButton label={MAP_COPY.close} icon={<X aria-hidden="true" />} onClick={onClose} className={ROUND} />
       </div>
       {card.rows.length > 0 && (
         <DockBody>
