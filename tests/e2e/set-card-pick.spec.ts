@@ -43,6 +43,26 @@ test.describe('set card pick control, touch at 390 by 844', () => {
   });
 });
 
+test.describe('set card pick control, mouse at 1440 by 900', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('a click on Pick that lands on the just-revealed Must only opens the trio', async ({ app, page }) => {
+    await openSchedule(page, app);
+    const card = page.locator('[data-testid="set-card"][data-artist="Alpha"]');
+    const must = card.getByRole('button', { name: /^Must See: Alpha/ });
+    await card.scrollIntoViewIfNeeded();
+    const chip = (await card.locator('.card-pick-hint').boundingBox())!;
+    const [x, y] = [chip.x + chip.width / 2, chip.y + chip.height / 2];
+    await page.mouse.click(x, y);
+    // Clipped to 1px at rest, so the width proves that the trio stays open.
+    expect((await card.getByRole('button', { name: /^Maybe: Alpha/ }).boundingBox())!.width).toBeGreaterThan(44);
+    await expect(must).toHaveAttribute('aria-pressed', 'false');
+
+    await page.mouse.click(x, y);
+    await expect(must).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
 test.describe('set card pick control, keyboard at 1440 by 900', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

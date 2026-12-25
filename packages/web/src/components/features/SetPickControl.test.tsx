@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Priority } from '@festie/shared/types';
 
@@ -55,6 +55,63 @@ describe('SetPickControl accessible names', () => {
     expect(screen.queryByRole('button', { name: /Must See: / })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Pick Alpha' }));
     expect(screen.getByRole('button', { name: 'Must See: Alpha' })).toBeInTheDocument();
+  });
+});
+
+describe('SetPickControl click right after hover reveals the trio', () => {
+  const at = (event: Event, timeStamp: number) => Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+  const enter = (timeStamp: number, pointerType = 'mouse') => {
+    const card = screen.getByTestId('card');
+    const event = at(createEvent.pointerEnter(card), timeStamp);
+    fireEvent(card, Object.defineProperty(event, 'pointerType', { value: pointerType }));
+  };
+  const click = (name: string, timeStamp: number, detail = 1) => {
+    const button = screen.getByRole('button', { name });
+    fireEvent(button, at(createEvent.click(button, { detail }), timeStamp));
+  };
+  const setup = (myPick: Priority | null = null) => {
+    const onSelect = vi.fn();
+    render(
+      <div className="set-card" data-testid="card" tabIndex={-1}>
+        <SetPickControl artistName="Alpha" myPick={myPick} onSelect={onSelect} />
+      </div>,
+    );
+    return onSelect;
+  };
+
+  it.each([null, 'want-to-see'] as const)('saves nothing on an early mouse click (pick %s), and the next click saves', (pick) => {
+    const onSelect = setup(pick);
+    enter(1000);
+    click('Must See: Alpha', 1299);
+    expect(onSelect).not.toHaveBeenCalled();
+    click('Must See: Alpha', 1310);
+    expect(onSelect.mock.calls).toEqual([['must', false]]);
+  });
+
+  it('saves a mouse click once the trio has been readable', () => {
+    const onSelect = setup();
+    enter(1000);
+    click('Must See: Alpha', 1300);
+    expect(onSelect.mock.calls).toEqual([['must', false]]);
+  });
+
+  it('clears the visible pick at once', () => {
+    const onSelect = setup('want-to-see');
+    enter(1000);
+    click('Want to See: Alpha', 1050);
+    expect(onSelect.mock.calls).toEqual([['want-to-see', true]]);
+  });
+
+  it('never delays a key press, a touch, or a trio that focus had already opened', () => {
+    const onSelect = setup();
+    enter(1000);
+    click('Must See: Alpha', 1050, 0);
+    enter(2000, 'touch');
+    click('Want to See: Alpha', 2050);
+    screen.getByRole('button', { name: 'Maybe: Alpha' }).focus();
+    enter(3000);
+    click('Maybe: Alpha', 3050);
+    expect(onSelect.mock.calls).toEqual([['must', false], ['want-to-see', false], ['maybe', false]]);
   });
 });
 
