@@ -1,10 +1,8 @@
-import type { ReactNode } from 'react';
-import BrandMark from '../brand/BrandMark';
 import Button from '../ui/Button';
 
 interface ErrorStateProps {
   heading: string;
-  description: ReactNode;
+  description: string;
   /** The one recovery action. */
   action: { label: string; onClick: () => void };
   /** Heading level; the full-page boundary passes 1. */
@@ -13,21 +11,21 @@ interface ErrorStateProps {
 }
 
 /**
- * The one error layout shared by every boundary: the Festie mark, a heading, one sentence and one
- * button. Boundaries differ only in the copy and the action they pass in.
+ * The one error layout shared by every boundary: a heading, one sentence and one button. Boundaries differ only in the
+ * copy and the action they pass in. It looks like EmptyState with a failed load, but it stands in the first script, so
+ * it does not import EmptyState and its pictures.
  */
 export default function ErrorState({ heading, description, action, headingLevel = 2, 'aria-label': ariaLabel }: ErrorStateProps) {
   const Heading = `h${headingLevel}` as const;
   return (
     <div
-      className="flex flex-col items-center justify-center h-full text-center gap-3 p-12"
+      className="flex h-full min-h-[200px] flex-col items-center justify-center-safe gap-3 px-6 py-4 text-center wrap-anywhere sm:py-6"
       role="alert"
       aria-label={ariaLabel}
     >
-      <BrandMark size={48} />
-      <Heading className="m-0 type-title font-semibold text-text-primary">{heading}</Heading>
-      <p className="m-0 text-sm text-text-secondary max-w-[400px]">{description}</p>
-      <Button variant="primary" size="md" type="button" onClick={action.onClick} className="mt-2">
+      <Heading className="type-heading max-w-full text-[length:min(1.5rem,33.6px)] text-text-primary text-balance">{heading}</Heading>
+      <p className="max-w-[32ch] text-base text-text-secondary text-pretty">{description}</p>
+      <Button size="lg" type="button" onClick={action.onClick} className="mt-2">
         {action.label}
       </Button>
     </div>

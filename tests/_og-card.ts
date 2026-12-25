@@ -16,14 +16,16 @@ export async function inkOf(fragment: string) {
   return data;
 }
 
-/** The drawn parts of a card: the large shape, the Festie name, and each dot and text line. */
+const SIGN_RE = /<g data-sign="[\s\S]*?<\/g>/g;
+
+/** The drawn parts of a card: the large shape, the Festie name, and each priority sign and text line. */
 export function partsOf(svg: string) {
   const name = /<g transform[\s\S]*?<\/g>/.exec(svg)![0];
   const rest = svg.replace(name, '');
   return {
     name,
-    shapes: rest.match(/<path [^>]*\/>/g) ?? [],
-    dots: rest.match(/<circle [^>]*\/>/g) ?? [],
+    shapes: rest.replace(SIGN_RE, '').match(/<path [^>]*\/>/g) ?? [],
+    signs: rest.match(SIGN_RE) ?? [],
     texts: rest.match(/<text [^>]*>[^<]*<\/text>/g) ?? [],
   };
 }
@@ -36,10 +38,10 @@ const overlap = (a: Buffer, b: Buffer) => a.some((v, i) => v > HALF && b[i]! > H
  * and each text wholly on the shape (`onShape` lines from the top) or wholly clear of it. Text is 40 px or more.
  */
 export async function expectLayout(svg: string, onShape: number) {
-  const { name, shapes, dots, texts } = partsOf(svg);
+  const { name, shapes, signs, texts } = partsOf(svg);
   assert.equal(shapes.length, 1, 'one large shape');
   const shape = await inkOf(shapes[0]!);
-  const parts = await Promise.all([...texts, ...dots, name].map(async (part) => ({ part, ink: await inkOf(part) })));
+  const parts = await Promise.all([...texts, ...signs, name].map(async (part) => ({ part, ink: await inkOf(part) })));
   for (const [i, { part, ink }] of parts.entries()) {
     assert.ok(ink.some((v) => v > HALF), `nothing drawn for ${part.slice(0, 200)}`);
     ink.forEach((v, at) => {
