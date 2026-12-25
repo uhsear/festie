@@ -58,6 +58,7 @@ vi.mock('./ClashChip', () => ({ default: 'ClashChip' }));
 
 const {
   blockExtras,
+  blockShowsTime, blockTitleLines,
   carouselPlace,
   hidesUntilPlaced,
   nowLineInView,
@@ -317,9 +318,45 @@ describe('the extras of a set block', () => {
     expect(blockExtras(height, clashes, scale, os)).toEqual({ clashLine, crewCount });
   });
 
+  // Name lines without a clash, then with one, for 45, 60, 75 and 90 minutes.
+  it.each([
+    ['android', 1, [2, 3, 3, 3], [2, 2, 3, 3]],
+    ['android', 1.3, [1, 2, 3, 3], [1, 1, 2, 3]],
+    ['android', 2, [1, 1, 2, 2], [1, 1, 1, 1]],
+    ['ios', 1, [2, 3, 3, 3], [2, 2, 3, 3]],
+    ['ios', 1.3, [1, 2, 3, 3], [1, 1, 2, 3]],
+    ['ios', 2, [1, 2, 3, 3], [1, 1, 2, 3]],
+  ])('%s at text scale %f: the name leaves the time and the clash line whole', (os, scale, plain, clashed) => {
+    const lines = (clashes: boolean) =>
+      [62, 84, 106, 128].map((height) => blockTitleLines(height, true, blockExtras(height, clashes, scale, os).clashLine, scale, os));
+    expect(lines(false)).toEqual(plain);
+    expect(lines(true)).toEqual(clashed);
+  });
+
+  // A 30, 35, 40 and 45 minute set is 40, 47, 54 and 62 pt tall.
+  it.each([
+    ['ios', 1, 40, true],
+    ['ios', 1.15, 40, true],
+    ['ios', 1.3, 40, false],
+    ['ios', 2, 40, false],
+    ['ios', 2, 47, true],
+    ['ios', 2, 62, true],
+    ['ios', 1, 28, false],
+    ['android', 1, 40, true],
+    ['android', 1.3, 40, false],
+    // Android caps the letters at 1.4, not the line height.
+    ['android', 2, 47, false],
+    ['android', 2, 54, false],
+    ['android', 2, 62, true],
+  ])('%s at text scale %f, a block of %i pt shows its time: %s', (os, scale, height, shows) => {
+    expect(blockShowsTime(height, scale, os)).toBe(shows);
+  });
+
   it('decides what the block draws', () => {
+    expect(read('TimelineView.tsx')).toContain('const showTime = blockShowsTime(height, fontScale, Platform.OS);');
     const src = read('TimelineView.tsx');
     expect(src).toContain('blockExtras(height, !!mark, fontScale, Platform.OS)');
+    expect(src).toContain('numberOfLines={blockTitleLines(height, showTime, extras.clashLine, fontScale, Platform.OS)}');
     expect(src).toContain('{mark && extras.clashLine ? (');
     expect(src).toContain('{crew > 0 && extras.crewCount ? (');
   });

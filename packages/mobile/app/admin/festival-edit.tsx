@@ -1024,7 +1024,9 @@ export default function FestivalEditScreen() {
     }
   };
 
-  const headerTitle = editingId ? 'Edit festival' : 'Create festival';
+  // Neutral until the role is known, so the title never changes from Edit to View.
+  const roleUnknown = manage && (!orgLoaded || orgError);
+  const headerTitle = !editingId ? 'Create festival' : roleUnknown ? 'Festival' : readOnly ? 'View festival' : 'Edit festival';
   const status = festivalStatusLine(meta ?? {});
   const bannerText =
     banner?.text ??
