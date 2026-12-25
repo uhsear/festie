@@ -5,6 +5,8 @@ import { CHOSEN } from './choiceLook';
 interface SideListItem<T extends string> {
   id: T;
   label: string;
+  /** A quiet second line: what stands behind the item. */
+  second?: string;
   icon?: ReactNode;
   /** Red words, for the place where an account ends. */
   danger?: boolean;
@@ -30,7 +32,7 @@ export default function SideList<T extends string>({ label, items, current, onSe
   return (
     <nav aria-label={label} className={className}>
       <ul className="m-0 list-none space-y-1 p-0">
-        {items.map(({ id, label: words, icon, danger, href }) => {
+        {items.map(({ id, label: words, second, icon, danger, href }) => {
           const chosen = id === current;
           const look = cn(
             ITEM,
@@ -43,7 +45,11 @@ export default function SideList<T extends string>({ label, items, current, onSe
                   {icon}
                 </span>
               )}
-              <span className="min-w-0 [overflow-wrap:anywhere]">{words}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {/* The space keeps the two lines apart in the spoken name. */}
+                {second ? `${words} ` : words}
+                {second && <span className="block font-normal">{second}</span>}
+              </span>
             </>
           );
           return (

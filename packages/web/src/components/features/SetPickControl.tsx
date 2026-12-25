@@ -95,11 +95,13 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
     focusToggle.current = false;
     if (!open) return;
     // A tap elsewhere closes the trio and leaves the focus where the tap put it.
-    const onDown = (e: PointerEvent) => {
+    // On click, not pointerdown: a finger that scrolls keeps the trio, and the page does not move under a tap on the next card.
+    // In the capture phase, because the buttons of a set card stop their click before it bubbles up to the document.
+    const onOutsideClick = (e: Event) => {
       if (!groupRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener('pointerdown', onDown);
-    return () => document.removeEventListener('pointerdown', onDown);
+    document.addEventListener('click', onOutsideClick, true);
+    return () => document.removeEventListener('click', onOutsideClick, true);
   }, [open]);
 
   const select = (priority: Priority, active: boolean, button: HTMLElement) => {

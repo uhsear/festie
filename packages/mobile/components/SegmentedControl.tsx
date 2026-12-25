@@ -23,7 +23,7 @@ export interface SegmentOption<T extends string> {
   label: string;
   /** What a screen reader says instead of `label`; start it with `label` so Voice Control still matches. */
   a11yLabel?: string;
-  /** Dims the segment and makes it inert, for a view the screen cannot show right now. */
+  /** Gives the segment the disabled ground and ink and makes it inert, for a view the screen cannot show right now. */
   disabled?: boolean;
   /** Opens something else and never becomes `value`, so the thumb stays where it is. */
   momentary?: boolean;
@@ -105,7 +105,9 @@ function Segment<T extends string>({ option, active, chip = false, onPress }: Se
       accessibilityState={{ selected: active, disabled: !!option.disabled }}
       accessibilityLabel={option.a11yLabel ?? option.label}
     >
-      {chip ? <View pointerEvents="none" style={[s.edge, active && s.edgeChosen]} /> : null}
+      {chip || option.disabled ? (
+        <View pointerEvents="none" style={[s.edge, active && s.edgeChosen, option.disabled && [s.edgeDisabled, active && s.edgeChosenDisabled]]} />
+      ) : null}
       <Text
         style={[s.label, chip && s.chipLabel, active && { color: t.colors.text.chosen }, option.disabled && { color: t.colors.text.disabled }]}
         // A capped scale, not shrink-to-fit: on iOS shrink-to-fit made "Timeline" about 8 pt at XL text.
@@ -149,9 +151,12 @@ export default function SegmentedControl<T extends string>({
   // Per-segment measured frames (x + width), indexed to `options`.
   const [frames, setFrames] = useState<Record<number, { x: number; width: number }>>({});
 
-  const activeFrame = frames[options.findIndex((o) => o.value === shown)];
+  const shownIndex = options.findIndex((o) => o.value === shown);
+  const activeFrame = frames[shownIndex];
+  // A switched-off part draws its own ground, so the tint does not stand behind it.
+  const tinted = !options[shownIndex]?.disabled;
   // Without a chosen option there is no thumb, so each segment draws its own edge to look tappable.
-  const unanswered = !options.some((o) => o.value === shown);
+  const unanswered = shownIndex < 0;
 
   const handleSegmentLayout = useCallback(
     (index: number) => (e: LayoutChangeEvent) => {
@@ -182,14 +187,14 @@ export default function SegmentedControl<T extends string>({
   ) : (
     <View style={s.track} accessibilityRole="tablist">
       <View pointerEvents="none" style={s.edge} />
-      {activeFrame ? (
+      {activeFrame && tinted ? (
         <SlidingThumb ref={thumbRef} choice={shown} x={activeFrame.x} width={activeFrame.width} style={s.thumb} />
       ) : null}
       {options.map((opt, i) => (
         <View key={opt.value} style={s.segmentSlot} onLayout={handleSegmentLayout(i)}>
           {/* Stands in for the thumb until its segment is measured, so no screen opens without it. */}
-          {opt.value === shown && !activeFrame ? <View pointerEvents="none" style={[s.thumb, s.thumbUnmeasured]} /> : null}
-          {unanswered ? <View pointerEvents="none" style={s.segmentEdge} /> : null}
+          {opt.value === shown && !activeFrame && tinted ? <View pointerEvents="none" style={[s.thumb, s.thumbUnmeasured]} /> : null}
+          {unanswered && !opt.disabled ? <View pointerEvents="none" style={s.segmentEdge} /> : null}
           <Segment option={opt} active={opt.value === shown} onPress={() => handlePress(opt, i)} />
         </View>
       ))}
@@ -253,6 +258,14 @@ const useStyles = makeStyles((t) => ({
   edgeChosen: {
     borderColor: t.colors.accent.aqua,
     backgroundColor: t.colors.bg.chosen,
+  },
+  // The disabled pair of the kit, as on ChoiceChip: a ground without a line, and a line only on the chosen one.
+  edgeDisabled: {
+    borderColor: 'transparent',
+    backgroundColor: t.colors.bg.disabled,
+  },
+  edgeChosenDisabled: {
+    borderColor: t.colors.text.disabled,
   },
   // The sliding tint behind the chosen segment.
   thumb: {

@@ -44,24 +44,24 @@ export default function Pager({ noun, count, index, onGo, pageLabel, className }
         // Wraps when a reader's zoom leaves no room for one line of 24px targets.
         <div className="flex min-w-0 flex-wrap justify-center">
           {Array.from({ length: count }, (_, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-label={pageLabel?.(i) ?? `${noun} ${i + 1} of ${count}`}
-            aria-current={i === index ? 'page' : undefined}
-            onClick={() => {
-              if (i !== index) onGo(i);
-            }}
-            className="flex min-h-11 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua"
-          >
-            <span
-              className={cn(
-                'block size-2 rounded-full transition-colors duration-(--duration-med)',
-                i === index ? 'bg-accent-aqua' : 'bg-text-muted',
-              )}
-            />
-          </button>
-        ))}
+            <button
+              key={i}
+              type="button"
+              aria-label={pageLabel?.(i) ?? `${noun} ${i + 1} of ${count}`}
+              aria-current={i === index ? 'page' : undefined}
+              onClick={() => {
+                if (i !== index) onGo(i);
+              }}
+              className="flex min-h-11 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua"
+            >
+              <span
+                className={cn(
+                  'block size-2 rounded-full transition-colors duration-(--duration-med)',
+                  i === index ? 'bg-accent-aqua' : 'bg-text-muted',
+                )}
+              />
+            </button>
+          ))}
         </div>
       )}
       {arrow(1, `Next ${noun}`, <ChevronRight aria-hidden="true" />)}

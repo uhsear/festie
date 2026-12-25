@@ -67,7 +67,7 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
             if (typeof badge === 'number' && badge > 0) {
               return (
                 <>
-                  <CountBadge tone="solid" className="ml-0.5 shrink-0" aria-hidden="true">
+                  <CountBadge className="ml-0.5 shrink-0" aria-hidden="true">
                     {badge}
                   </CountBadge>
                   <span className="sr-only">{crewCopy.tabBadgeOpen(badge)}</span>

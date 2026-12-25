@@ -102,10 +102,18 @@ export default function SegmentedTablist<T extends string>({
               onChange(o.value);
             }}
             // After tabClassName: a caller sets the layout of a part, never its look.
+            // The inset ring comes after SEGMENT, which has an outer one: a track that scrolls would cut that.
             className={
               chips
                 ? cn(CHIP, chosen ? CHIP_CHOSEN : CHIP_REST)
-                : cn(wrap ? 'flex-auto px-1' : 'px-3.5', slide && 'flex-auto focus-visible:-outline-offset-2', tabClassName, SEGMENT, chosen ? CHOSEN : SEGMENT_REST)
+                : cn(
+                    wrap ? 'flex-auto px-1' : 'px-3.5',
+                    slide && 'flex-auto',
+                    tabClassName,
+                    SEGMENT,
+                    slide && 'focus-visible:-outline-offset-2',
+                    chosen ? CHOSEN : SEGMENT_REST,
+                  )
             }
           >
             {wrap ? (
