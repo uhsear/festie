@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { FestivalSet, Priority, Stage, Festival } from '@festie/shared/types';
 import type { OtherPick } from '@festie/shared/hooks';
-import { artistDisplayName, groupUntimedByStage, setTimeRangeLabel, spokenSetTimeRange } from '@festie/shared/utils';
+import { artistDisplayName, formatSetTimeRange, groupUntimedByStage, spokenSetTimeRange, tbaListTitle } from '@festie/shared/utils';
 import { PRIORITY_SYMBOLS, COPY } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
 import Avatar from '../ui/Avatar';
@@ -54,7 +54,7 @@ export default function TBASection({
         className,
       )}
     >
-      {allTba ? (
+      {allTba && !sets.some((s) => s.startTime) ? (
         <div className="mb-3">
           <h2 className="text-[length:var(--font-size-16)] font-bold text-[var(--color-text-primary)]">
             {COPY.grid.tbaTitle}
@@ -63,7 +63,7 @@ export default function TBASection({
         </div>
       ) : (
         <h2 className="text-[length:var(--font-size-12)] font-bold text-[var(--color-text-muted)] uppercase tracking-[0.5px] mb-3">
-          {sets.every((s) => setTimeRangeLabel(s)) ? COPY.grid.tbaOrphanTitle : COPY.grid.tbaSectionTitle}
+          {tbaListTitle(sets)}
         </h2>
       )}
       {/* Columns flex from 220px and share the card width, so they start at the heading's edge instead of being centred in from it.
@@ -92,7 +92,7 @@ export default function TBASection({
           const others = getOtherPicks(s.id);
           const stage = stages.find((st) => st.id === s.stageId);
           const dn = artistDisplayName(s, currentFestival?.b2bSeparator);
-          const timeRange = setTimeRangeLabel(s);
+          const timeRange = formatSetTimeRange(s);
 
           return (
             <div
@@ -121,7 +121,7 @@ export default function TBASection({
               <button
                 type="button"
                 className="absolute inset-0 z-[1] cursor-pointer border-0 bg-transparent p-0 m-0"
-                aria-label={`${dn}${stage ? ' at ' + stage.name : ''}, ${timeRange ? spokenSetTimeRange(s) : COPY.tba.time}${myPick ? ', ' + PRIORITY_SYMBOLS[myPick].label : ''}`}
+                aria-label={`${dn}${stage ? ' at ' + stage.name : ''}, ${spokenSetTimeRange(s) || COPY.tba.time}${myPick ? ', ' + PRIORITY_SYMBOLS[myPick].label : ''}`}
                 onClick={() => onOpenDetail(s)}
               />
               <div className="relative z-[2] pointer-events-none font-semibold text-sm mb-1">

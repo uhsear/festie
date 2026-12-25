@@ -52,6 +52,26 @@ describe('filters while no act has a set', () => {
   });
 });
 
+describe('an act with no announced day', () => {
+  const twoDays = [{ id: 'd1', date: '2099-04-24' }, { id: 'd2', date: '2099-04-25' }] as unknown as FestivalDay[];
+  const dated = { ...entry, id: 'b', dayDate: '2099-04-24' } as LineupEntry;
+  const withDated = { ...festival, lineup: [entry, dated] } as Festival;
+  const dayTba = (festDays: FestivalDay[]) =>
+    unscheduledCards(buildAnnouncedLineupModel(withDated, festDays, [], 0, false)).map((c) => [c.entry.id, c.dayTba]);
+
+  it('is marked when the festival has more than one day', () => {
+    store.state = { currentFestival: withDated, sets: [], stages: [], activeStages: [], activeGenres: [], searchQuery: '', onlyMine: false };
+    expect(dayTba(twoDays)).toEqual([['b', false], ['a', true]]);
+    expect(dayTba(days)).toEqual([['b', false], ['a', false]]);
+  });
+
+  it('sits under its own Day TBA header, unless no act has a day', () => {
+    const index = read('app/(tabs)/index.tsx');
+    expect(index).toContain('entryCards.filter((card) => !noDays && card.dayTba)');
+    expect(index).toMatch(/undatedCards\.length > 0 \? \[\{ kind: 'groupHeader' as const, key: 'group-lineup-day-tba', label: COPY\.tba\.day \}\]/);
+  });
+});
+
 describe('Lineup screen before set times are out', () => {
   const index = read('app/(tabs)/index.tsx');
   const controls = read('components/schedule/ScheduleControls.tsx');

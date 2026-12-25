@@ -141,6 +141,7 @@ export const COPY = {
     upNextIn: 'Up next in',
     stagesLabel: 'Stages',
     tbaOrphanTitle: 'Stage not set yet',
+    tbaNoEndTitle: 'End times not announced yet', tbaSomeTimesTitle: 'Some times not announced yet',
     lineupNotOutTitle: "The lineup isn't out yet", lineupNotOutBody: 'Check back once the festival publishes it.',
     imageFailedFallback: "Couldn't make the image. Sharing text instead.",
   },
@@ -212,7 +213,7 @@ export const COPY = {
   },
   boot: { offline: 'Opening your saved plan', restoring: 'Restoring your saved data', waiting: 'Getting Festie ready' },
   /** A set card with no stage or time yet, a checklist day with no date, and the group that holds the cards for acts with no set. */
-  tba: { stage: 'Stage TBA', time: 'Time TBA', day: 'Day TBA', group: 'Stage and time TBA',
+  tba: { stage: 'Stage TBA', time: 'Time TBA', day: 'Day TBA', dayAndTime: 'Day and time TBA', group: 'Stage and time TBA',
     /** Screen-reader label for the crew avatars on a set card. */
     crewPicked: (n: number) => `${n} crew member${n === 1 ? '' : 's'} picked this`,
   },

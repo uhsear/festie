@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   defaultScheduleView,
   setTimeRangeLabel,
+  tbaListTitle,
   EMPTY_SCHEDULE_PREFS,
   filterScheduleSets,
   groupScheduleSets,
@@ -343,6 +344,19 @@ describe('splitDaySets', () => {
     const r = splitDaySets(day, []);
     expect(ids(r.timedSets)).toEqual(['1', '2']);
     expect(ids(r.timelessSets)).toEqual(['3', '4']);
+  });
+});
+
+describe('tbaListTitle', () => {
+  it('claims only what is missing', () => {
+    const none = { startTime: '', endTime: '' };
+    const start = { startTime: '20:00', endTime: '' };
+    const both = { startTime: '20:00', endTime: '21:00' };
+    expect(tbaListTitle([none])).toBe('Times not announced yet');
+    expect(tbaListTitle([both])).toBe('Stage not set yet');
+    expect(tbaListTitle([start])).toBe('End times not announced yet');
+    expect(tbaListTitle([start, both])).toBe('End times not announced yet');
+    expect(tbaListTitle([start, none])).toBe('Some times not announced yet');
   });
 });
 
