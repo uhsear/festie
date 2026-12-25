@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import type { CrewSectionStatus } from '@festie/shared/stores';
 import { makeStyles } from '../hooks/useTokens';
 import LoadErrorState from './LoadErrorState';
-import { Skeleton } from './Skeleton';
+import { Skeleton, SkeletonGroup } from './Skeleton';
 
 interface CrewSectionPlaceholderProps {
   status: CrewSectionStatus;
@@ -29,7 +29,7 @@ export default function CrewSectionPlaceholder({ status, noun, onRetry }: CrewSe
     );
   }
   return (
-    <View accessible accessibilityRole="progressbar" accessibilityLabel={`Loading ${noun}`}>
+    <SkeletonGroup accessible accessibilityRole="progressbar" accessibilityLabel={`Loading ${noun}`}>
       {[0, 1, 2].map((i) => (
         <View key={i} style={styles.row}>
           <Skeleton width={40} height={40} radius={20} />
@@ -39,7 +39,7 @@ export default function CrewSectionPlaceholder({ status, noun, onRetry }: CrewSe
           </View>
         </View>
       ))}
-    </View>
+    </SkeletonGroup>
   );
 }
 
