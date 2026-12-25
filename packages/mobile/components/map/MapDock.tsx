@@ -179,8 +179,11 @@ function useSwipe({ up, down }: { up?: () => void; down?: () => void }) {
   const [areas] = useState(() => {
     let onBody = false;
     const pan = PanResponder.create({
-      // Capture goes from the outside in, so `body` answers after this for every new touch.
-      onStartShouldSetPanResponderCapture: () => (onBody = false),
+      // Capture goes from the outside in, so `body` answers after this. A second finger does not change where the drag started.
+      onStartShouldSetPanResponderCapture: (e) => {
+        if (e.nativeEvent.touches.length === 1) onBody = false;
+        return false;
+      },
       onMoveShouldSetPanResponder: (_, g) => !onBody && isSheetDrag(g.dx, Math.abs(g.dy)),
       onPanResponderRelease: (_, g) => setRelease({ dy: g.dy, vy: g.vy }),
     });

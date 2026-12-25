@@ -13,7 +13,7 @@ interface Props {
   style?: unknown;
   accessibilityLabel?: string;
   accessibilityRole?: string;
-  accessibilityState?: { disabled?: boolean };
+  accessibilityState?: { disabled?: boolean; expanded?: boolean };
   disabled?: boolean;
   onPress?: () => void;
   testID?: string;
@@ -27,11 +27,13 @@ interface Props {
   tag?: string;
   pan?: boolean;
   onStartShouldSetResponderCapture?: () => boolean;
+  onAccessibilityEscape?: () => void;
 }
 interface Pan {
-  onStartShouldSetPanResponderCapture: () => boolean;
+  onStartShouldSetPanResponderCapture: (event: { nativeEvent: { touches: unknown[] } }) => boolean;
   onMoveShouldSetPanResponder: (event: null, gesture: { dx: number; dy: number }) => boolean;
   onPanResponderRelease: (event: null, gesture: { dy: number; vy: number }) => void;
+  onPanResponderTerminate?: (event: null, gesture: { dy: number; vy: number }) => void;
 }
 
 const m = vi.hoisted(() => ({
@@ -398,11 +400,11 @@ describe('a swipe on the dock', () => {
 
 describe('where a swipe on the dock may start', () => {
   /** A new touch on the control or words that `part` names: every area round it answers, from the outside in. */
-  const touch = (part: string) => {
+  const touch = (part: string, fingers = 1) => {
     const areas = (m.views as Props[]).filter((v) => v.onStartShouldSetResponderCapture);
     const round = areas.filter((v) => (renderToStaticMarkup(<>{v.children}</>) as string).includes(part));
     const pan = m.pan as Pan;
-    expect(pan.onStartShouldSetPanResponderCapture()).toBe(false);
+    expect(pan.onStartShouldSetPanResponderCapture({ nativeEvent: { touches: Array(fingers).fill({}) } })).toBe(false);
     for (const area of round) expect(area.onStartShouldSetResponderCapture!()).toBe(false);
   };
   const claims = (dx: number, dy: number) => (m.pan as Pan).onMoveShouldSetPanResponder(null, { dx, dy });
@@ -423,6 +425,8 @@ describe('where a swipe on the dock may start', () => {
     ['the head of a card', CARD, 'aria-label="Forest Stage"', 1],
     ['the handle of a card, at large text', CARD, 'Open the list', 2],
     ['the handle of "Your crew"', CREW, 'Open the list', 1],
+    ['the last row of a card', CARD, 'Guide me', 1],
+    ['the last row of the list', LIST, 'Next for you', 1],
   ])('takes a drag up or down from %s, and no tap or sideways move', (_, view, part, scale) => {
     m.scale = scale;
     expect(draw(model(view))).toContain(part);
@@ -452,6 +456,55 @@ describe('where a swipe on the dock may start', () => {
     // The next touch on the handle works again.
     touch(view.kind === 'list' ? 'Show less' : 'Open the list');
     expect(claims(0, 7)).toBe(true);
+  });
+
+  it.each<[string, MapView, string, string]>([
+    ['the handle of the list', LIST, 'Main Stage', 'Show less'],
+    ['the last row of the list', LIST, 'Main Stage', 'Next for you'],
+    ['the last row of a card', CARD, 'Neon Pulse', 'Guide me'],
+  ])('stays with the scroller when a second finger lands on %s', (_, view, row, second) => {
+    draw(model(view));
+    touch(row);
+    touch(second, 2);
+    expect(claims(0, 120)).toBe(false);
+  });
+
+  it.each<[string, MapView]>([['list', LIST], ['card', CARD]])('lets the body of the %s shrink, so the last row stays inside', (_, view) => {
+    draw(model(view));
+    const area = (m.views as Props[]).find((v) => v.onStartShouldSetResponderCapture)!;
+    const scroller = area.children as ReactElement<Props>;
+    for (const { style } of [area, scroller.props]) expect(flat(style)).toMatchObject({ flexGrow: 0, flexShrink: 1 });
+  });
+
+  it('counts a fast short flick, and drops a touch that the system cancels', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    const dock = model(CARD);
+    const settle = () => {
+      redraw(dock);
+      m.effects.forEach((run) => run());
+    };
+    draw(dock);
+    (m.pan as Pan).onPanResponderTerminate?.(null, { dy: 200, vy: 2 });
+    settle();
+    expect(onClose).not.toHaveBeenCalled();
+    (m.pan as Pan).onPanResponderRelease(null, { dy: 30, vy: 1 });
+    settle();
+    expect(onClose).toHaveBeenCalledOnce();
+    (m.pan as Pan).onPanResponderRelease(null, { dy: -30, vy: -1 });
+    settle();
+    expect(onAct).toHaveBeenCalledExactlyOnceWith({ do: 'view', view: LIST });
+    vi.unstubAllGlobals();
+  });
+
+  it('closes the list or a card with the escape gesture of a screen reader', () => {
+    const escape = (view: MapView) => {
+      draw(model(view));
+      return (m.views as Props[]).find((v) => v.testID === 'map-dock')!.onAccessibilityEscape;
+    };
+    expect(escape(REST)).toBeUndefined();
+    escape(LIST)!();
+    escape(CARD)!();
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it.each<[string, MapView, number, string]>([
@@ -670,6 +723,15 @@ describe('the header', () => {
   it('says that you share, and leaves "Offline" to the row over every screen', () => {
     expect(header({ share: { expiresAt: new Date(NOW + 24e5).toISOString(), paused: false } })).toContain('Sharing your spot');
     expect(header({ offline: true })).not.toMatch(/offline/i);
+  });
+});
+
+describe('the list button of the header', () => {
+  it.each([[false, 'Open the list'], [true, 'Show less']])('says whether the list is open: %s', (listOpen, name) => {
+    const { status, shape } = model({ kind: 'rest' });
+    m.presses = [];
+    renderToStaticMarkup(<MapHeader name="Demo Fest 2027" status={status} shape={shape} listOpen={listOpen} onList={() => {}} onHeight={() => {}} />);
+    expect(named(name).accessibilityState).toEqual({ expanded: listOpen });
   });
 });
 
