@@ -110,6 +110,14 @@ describe('createLazyMount', () => {
     expect(screen.getByTestId('hello')).toBeInTheDocument();
   });
 
+  it('gives the component to a caller only when its chunk is in', async () => {
+    const { prefetch, ready } = createLazyMount(async () => ({ default: Hello }));
+    prefetch();
+    expect(ready()).toBeNull();
+    await act(async () => {});
+    expect(ready()).toBe(Hello);
+  });
+
   it('prefetch swallows a failed load', async () => {
     const { prefetch } = createLazyMount(async () => {
       throw new Error('offline');

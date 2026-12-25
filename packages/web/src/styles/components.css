@@ -32,6 +32,10 @@
   display: none;
 }
 
+/* The shadow of NOTICE_FLOAT. */
+.notice-float {
+  box-shadow: 0 8px 24px var(--color-shade-9);
+}
 /* The bar of a new version floats above the tab bar. Its place is written here to keep it out of the first script. */
 .update-bar {
   position: fixed;
@@ -47,6 +51,65 @@
     width: 100%;
     max-width: 28rem;
     translate: -50% 0;
+  }
+}
+
+/* Nothing lies over an SOS. The layer of #app would keep it under the toasts, and the bar waits until it is over. */
+#app:has(> [data-sos]) {
+  z-index: auto;
+}
+[data-sos] {
+  z-index: calc(var(--z-toast) + 1);
+}
+[data-sos] button:focus-visible {
+  outline: 2px solid var(--color-text-on-accent);
+  outline-offset: -4px;
+}
+[data-sos] > .inset-x-0 {
+  padding-inline: max(16px, env(safe-area-inset-left));
+}
+[data-sos] > .right-2 {
+  margin-right: 0.5rem;
+  max-width: calc(100% - 2rem);
+}
+[data-sos] .flex-col {
+  max-width: 640px;
+  margin-inline: auto;
+  padding: 16px;
+  gap: 10px;
+}
+[data-sos] .type-display-sm {
+  column-gap: 0.3em;
+}
+[data-sos] .bg-text-on-accent {
+  min-height: 52px;
+  padding-inline: 16px;
+}
+[data-update]:has(~ [data-sos]) {
+  display: none;
+}
+@media (min-width: 40rem) {
+  [data-sos] .flex-col {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: 16px;
+  }
+  [data-sos] .bg-text-on-accent {
+    padding-inline: 24px;
+  }
+}
+/* In a low window with large text the first card still ends with its button: one line for the name, and less air. */
+@variant short {
+  [data-sos] .flex-col {
+    row-gap: 4px;
+    padding-block: 8px;
+  }
+  [data-sos] .line-clamp-2 {
+    -webkit-line-clamp: 1;
+  }
+  [data-sos] .block {
+    line-height: 1.25;
   }
 }
 

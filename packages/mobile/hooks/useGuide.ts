@@ -320,6 +320,8 @@ function isNews(run: Run, place: GuidePlace | null, t: number, sheetOpen: boolea
 
 export interface UseGuideInput {
   start: GuideStart;
+  /** Changes when a button asks for the same start again. */
+  visit?: string;
   /** False while another screen covers the guide. */
   focused: boolean;
   onClose: () => void;
@@ -359,10 +361,17 @@ function callForHelp() {
   });
 }
 
-export function useGuide({ start: opened, focused, onClose }: UseGuideInput): Guide {
+export function useGuide({ start: opened, visit, focused, onClose }: UseGuideInput): Guide {
   const [start, setStart] = useState(opened);
   const [lastKey, setLastKey] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
+  const [asked, setAsked] = useState(visit);
+  if (visit !== asked) {
+    setAsked(visit);
+    setChanging(false);
+    // The walk to the same place goes on.
+    if (JSON.stringify(start) !== JSON.stringify(opened)) setStart(opened);
+  }
   const [shown, setShown] = useState<GuideShown | null>(null);
   const [units] = useState(() => deviceUnits());
   const enabled = useOnlyGuide(focused);

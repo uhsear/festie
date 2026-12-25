@@ -52,7 +52,7 @@ function chip(...args: Parameters<typeof mockDownload>) {
   const outer = OfflineStatusChip({}) as ReactElement<Props>;
   const row = (outer.type as (p: Props) => ReactElement<Props>)(outer.props);
   const pill = row.props.children;
-  const [, icon, text] = (pill.props.children.props as unknown as { children: ReactElement<Props>[] }).children;
+  const [icon, text] = (pill.props.children.props as unknown as { children: ReactElement<Props>[] }).children;
   return { type: pill.type, props: pill.props, icon: icon!.props, text: String(text!.props.children).trim() };
 }
 

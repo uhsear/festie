@@ -16,11 +16,13 @@ import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import { useActiveSos, useLiveLocationCrewSync } from '@festie/shared/hooks';
 import { sosHeadline, sosPillText, sosSeenLabel, sosStageName, sosWhen } from '@festie/shared/utils';
 import { ACTIVE_SOS_COPY } from '@festie/shared/constants';
+import { GUIDE_BUTTON } from '@festie/shared/constants/guideCopy';
 import { colors as stageColors, duration, durationEffects, durationSpatial } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useNow } from '../hooks/useNow';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { sosBannerHref } from '../lib/dayOfRoutes';
+import { GUIDE_PATH } from '../lib/guideRoute';
 import AppPressable from './AppPressable';
 
 /** Same hold as the web banner: two flashes, then two seconds, before the card shrinks to a pill. */
@@ -40,7 +42,7 @@ interface SosBannerProps {
  * App-wide SOS banner, mounted at the root under the OfflineBanner. While any
  * crew member's SOS is active it shows on every screen as a card in filled coral
  * (coralStrong behind white, the AA-safe fill), names who and when, and opens
- * the on-device compass at a lone raiser, else the crew logistics tab, in one tap. It has no
+ * "Guide me" to a lone raiser, else the crew logistics tab, in one tap. It has no
  * dismiss control: it clears when the SOS does. Screen readers hear it once
  * per change in who raised an SOS, not on every minute tick. It slides in at the medium spatial
  * duration and flashes coral twice for each new raiser; Reduce Motion shows it with neither.
@@ -96,7 +98,10 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
   const topInset = padTop ? insets.top : 0;
   const own = newest.userId === selfId;
   const href = sosBannerHref(entries, selfId);
-  const toCompass = typeof href !== 'string' && href.pathname === '/compass';
+  const guide = typeof href !== 'string' && href.pathname === GUIDE_PATH ? href : null;
+  // An open guide takes the tap itself: `navigate` never puts a second one on it. `at` tells it about each tap, so a guide
+  // that went on to another place comes back to the SOS.
+  const open = () => (guide ? router.navigate({ ...guide, params: { ...guide.params, at: String(Date.now()) } }) : router.push(href));
   const stage = sosStageName(entries, stages, selfId);
   const when = sosWhen(entries) + (own ? `. ${sosSeenLabel(newest)}` : stage ? `, by ${stage}` : '');
 
@@ -109,9 +114,9 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
       {topInset > 0 ? <View style={[s.statusGround, { height: topInset }]} /> : null}
       <AppPressable
         style={[s.fill, compact ? s.pill : s.card]}
-        onPress={() => router.push(href)}
+        onPress={open}
         accessibilityRole="button"
-        accessibilityLabel={`${headline}, ${when}. ${own ? ACTIVE_SOS_COPY.ownHint : toCompass ? 'Open the compass to find them' : 'Open crew to find them'}`}
+        accessibilityLabel={`${headline}, ${when}. ${own ? ACTIVE_SOS_COPY.ownHint : guide ? `${GUIDE_BUTTON.guide} to them` : 'Open crew to find them'}`}
         rippleColor={t.colors.shade[9]}
       >
         {compact ? (
@@ -124,7 +129,7 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
             <Text style={s.headline} maxFontSizeMultiplier={MAX_FONT_SCALE}>{headline}</Text>
             <Text style={s.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>{when}</Text>
             <View style={s.cta}>
-              <Text style={s.ctaText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{own ? ACTIVE_SOS_COPY.ownAction : 'Find'}</Text>
+              <Text style={s.ctaText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{own ? ACTIVE_SOS_COPY.ownAction : guide ? GUIDE_BUTTON.guide : 'Open Crew'}</Text>
             </View>
           </>
         )}

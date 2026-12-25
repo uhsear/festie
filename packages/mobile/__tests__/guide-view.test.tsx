@@ -201,6 +201,16 @@ describe('the route', () => {
     expect(await visit()).toMatchObject({ start, focused: true });
   });
 
+  it('takes a second tap on the same SOS itself, and hears of it', async () => {
+    openStack('(tabs)');
+    for (const at of ['1', '2']) {
+      navigate({ type: 'NAVIGATE', payload: { name: 'compass', params: { to: 'sos:u2', at } } });
+      h.params = { to: 'sos:u2', at };
+      expect(await visit()).toMatchObject({ start: { key: 'sos:u2' }, visit: at });
+    }
+    expect(screens()).toEqual(['(tabs)', 'compass']);
+  });
+
   it('tells the guide when another screen covers it, so the sensors rest', async () => {
     h.focused = false;
     expect(await visit()).toMatchObject({ focused: false });

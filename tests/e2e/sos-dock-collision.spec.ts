@@ -5,7 +5,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
-import { test, expect, registerViaApi, createCrewViaApi, signIn } from './fixtures.js';
+import { test, expect, registerViaApi, createCrewViaApi, signIn, FIXTURE_NOW } from './fixtures.js';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -139,23 +139,93 @@ test('an open SOS dialog and its message survive a resize across the desktop bre
   }
 });
 
-test('the first card of an SOS from a very long name ends above the tab bar at 320px and 200% text', async ({ app, page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await signedInWithCrew(page, app, 'soslong');
-  const long = { crewId: 'c', username: 'Maximiliana-Alexandrina von Hohenberg-So', raisedAt: new Date().toISOString(), seenBy: [] };
-  await page.route('**/api/v1/crews/*/sos', (route) =>
-    route.fulfill({ json: { data: { sos: [{ ...long, userId: 'm' }, { ...long, userId: 'b', username: 'Ben' }].map((s) => ({ ...s, crewId: route.request().url().split('/').at(-2) })) }, error: null } }),
-  );
-  await page.addInitScript(() => {
-    document.addEventListener('readystatechange', () => (document.documentElement.style.fontSize = '200%'));
+/** Shows the bar of a new version. The first change can be the first install, which it ignores. */
+async function showUpdateBar(page: Page) {
+  await page.evaluate(() => {
+    for (let i = 0; i < 2; i++) navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
   });
+}
+
+/** What lies over the SOS button, or "the edge of the window", on a grid of points. Behind its round corners is its own slot. */
+const coveredBy = (button: Locator) =>
+  button.evaluate((el) => {
+    const { left, top, width, height } = el.getBoundingClientRect();
+    const covers = new Set<string>();
+    for (let i = 1; i < 12; i++) {
+      for (let j = 1; j < 12; j++) {
+        const hit = document.elementFromPoint(left + (width * i) / 12, top + (height * j) / 12);
+        if (!hit?.closest('[data-sos]')) covers.add(hit ? `${hit.tagName} ${hit.textContent?.slice(0, 40)}` : 'the edge of the window');
+      }
+    }
+    return [...covers];
+  });
+
+for (const [width, height] of [[320, 568], [390, 700], [568, 320]] as const) {
+  test(`nothing covers an SOS from a very long name at ${width}x${height} and 200% text`, async ({ app, page }) => {
+    await page.setViewportSize({ width, height });
+    await signedInWithCrew(page, app, 'soslong');
+    const long = { username: 'Maximiliana-Alexandrina von Hohenberg-So', raisedAt: FIXTURE_NOW.toISOString(), seenBy: [] };
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route('**/api/v1/crews/*/sos', async (route) => {
+      await arrived;
+      const crewId = route.request().url().split('/').at(-2);
+      await route.fulfill({ json: { data: { sos: [{ ...long, crewId, userId: 'm' }, { ...long, crewId, userId: 'b', username: 'Ben' }] }, error: null } });
+    });
+    await page.addInitScript(() => {
+      document.addEventListener('readystatechange', () => (document.documentElement.style.fontSize = '200%'));
+    });
+    await page.goto(`${app.baseUrl}/crew?tab=find`);
+    const lock = page.getByRole('switch', { name: 'Lock crew' });
+    const toast = page.locator('[data-toast-host]');
+    const updateBar = page.locator('.update-bar');
+    await expect(lock).toBeVisible();
+    await showUpdateBar(page);
+    await expect(updateBar).toBeVisible();
+    await lock.press('Space');
+    await expect(toast).toBeVisible();
+    arrive();
+
+    const button = page.locator('[data-sos] button');
+    // The words of the button stand only on the first card, never on the pill that follows.
+    const card = button.filter({ hasText: 'Open Crew' });
+    const box = await boxOf(card);
+    expect(await coveredBy(card)).toEqual([]);
+    await expect(toast, 'the toast ended before the check').toBeVisible();
+    await expect(updateBar).toBeHidden();
+    expect(box.height, 'the text is not at 200%').toBeGreaterThan(200);
+    const bar = await boxOf(page.locator('[data-bottom-nav]'));
+    // Held sideways, the tab bar is a rail on the right.
+    expect(box.y + box.height, 'the card runs off the page').toBeLessThanOrEqual(bar.height > bar.width ? height : bar.y);
+
+    await expect(card).toHaveCount(0, { timeout: 10_000 });
+    await lock.press('Space');
+    await expect(toast).toBeVisible();
+    expect(await coveredBy(button)).toEqual([]);
+    await expect(updateBar).toBeHidden();
+  });
+}
+
+test('the bar of a new version waits for the end of an SOS', async ({ app, page }) => {
+  const username = `soswait_${Date.now()}`;
+  await registerViaApi(page.context(), app, username);
+  const crew = await createCrewViaApi(page.context(), app, `soswait crew ${Date.now()}`);
+  await signIn(page, app, username);
   await page.goto(`${app.baseUrl}/crew`);
-  // The words of the button stand only on the first card, never on the pill that follows.
-  const card = page.getByTestId('sos-banner').getByRole('button').filter({ hasText: 'Open Crew' });
-  const box = await boxOf(card);
-  const bar = await boxOf(page.locator('[data-bottom-nav]'));
-  expect(box.height, 'the text is not at 200%').toBeGreaterThan(220);
-  expect(box.y + box.height, 'the card runs under the tab bar').toBeLessThanOrEqual(bar.y);
+  await expect(page.getByTestId('sos-control')).toBeVisible();
+  await showUpdateBar(page);
+  const updateBar = page.locator('.update-bar');
+  await expect(updateBar).toBeVisible();
+  const send = async (path: string) => {
+    const res = await page.request.post(`${app.baseUrl}/api/v1/crews/${crew.id}/${path}`, { headers: { 'content-type': 'application/json', 'x-festie-request': '1' }, data: {} });
+    expect(res.ok(), `${path} failed (${res.status()})`).toBe(true);
+  };
+  await send('sos');
+  await expect(page.locator('[data-sos]')).toBeVisible();
+  await expect(updateBar).toBeHidden();
+  await send('sos/clear');
+  await expect(page.locator('[data-sos]')).toHaveCount(0);
+  await expect(updateBar).toBeVisible();
 });
 
 test('Connect to download has no ground of its own while there is no signal', async ({ app, page }) => {

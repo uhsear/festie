@@ -46,8 +46,6 @@ function Chip({ festivalId, remind, hidden }: { festivalId: string; remind: bool
 
   const content = (
     <>
-      {/* The ground stood here. offline-chip-no-map.test.ts reads the sign and the words as the second and third child. */}
-      {null}
       <Ionicons name={icon} size={t.iconSize.sm} color={iconColor} />
       {/* Trailing NBSP absorbs Fabric's single-line under-measure (see FreshnessChip). */}
       <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE} textBreakStrategy="simple">

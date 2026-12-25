@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, Suspense } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, Suspense, type ComponentType } from 'react';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { Loader } from 'lucide-react';
 import { useAuthStore, useFestivalModeStore } from '@festie/shared';
@@ -56,6 +56,11 @@ const lazyVerifyEmail = createLazyMount(() => import('../features/VerifyEmailBan
 
 // An invite link is the one overlay that must open with no visible wait, so start its chunk before the code is staged.
 if (typeof window !== 'undefined' && readPendingInviteCode()) lazyJoinCrew.prefetch();
+
+// The saved session, which the store reads after this module has run, says it first, and a sign-in later.
+useAuthStore.subscribe(({ user }) => {
+  if (shouldShowVerifyEmailBanner(user, false)) lazyVerifyEmail.prefetch();
+});
 
 const ROUTE_SLOW_MS = 8000;
 
@@ -174,7 +179,10 @@ export default function AppShell() {
   useThemeSync();
   const isGuest = useAuthStore((s) => !s.user);
 
-  const VerifyEmailBanner = lazyVerifyEmail.useLazyMount(useAuthStore((s) => shouldShowVerifyEmailBanner(s.user, false)));
+  // The notice pushes the page down, so it comes only together with a page: with the first one if its chunk is in by then,
+  // else with the next one, never under a finger in between.
+  const [[noticePage, VerifyEmailBanner], setNotice] = useState<[page?: string, notice?: ComponentType | null]>([]);
+  if (noticePage !== location.pathname) setNotice([location.pathname, lazyVerifyEmail.ready()]);
 
   const isAuthRoute = authRoutes.includes(location.pathname);
   const subHeaderMode = SUB_HEADER_MODE[location.pathname];

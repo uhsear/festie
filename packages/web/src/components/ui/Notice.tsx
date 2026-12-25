@@ -19,7 +19,7 @@ const SIGN_INK: Record<NoticeTone, string> = {
 export const NOTICE_GROUND = 'min-h-[60px] rounded border border-border-edge bg-bg-card py-[7px] pl-[16px] pr-[8px]';
 
 /** Added to a notice that floats over the page: a toast, and the bar of a new version. */
-export const NOTICE_FLOAT = 'border-border-input shadow-[0_8px_24px] shadow-black/45';
+export const NOTICE_FLOAT = 'notice-float border-border-input';
 
 interface NoticeProps extends Omit<ComponentProps<'div'>, 'title' | 'children'> {
   /** A lucide icon. It alone takes the colour of the tone; the words and the ground never do. */

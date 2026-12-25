@@ -68,14 +68,14 @@ export default function SosBanner() {
 
   return (
     // The slot reserves the height of the pill from the first render, so compaction changes no layout. The card of the
-    // first seconds lies over the page.
-    <div className="relative mt-2 h-12 shrink-0 z-[var(--z-sticky)]" data-testid="sos-banner">
+    // first seconds lies over the page. data-sos puts it above everything else (components.css).
+    <div className="relative mt-2 h-12 shrink-0" data-sos data-testid="sos-banner">
       {/* Announced once: the text holds no clock, so it changes only when the
           set of SOS raisers changes. */}
       <div role="alert" className="sr-only">
         {headline}
       </div>
-      <div className={cn('absolute top-0', compact ? 'right-2 mr-2 max-w-[calc(100%-2rem)]' : 'inset-x-0 px-[max(16px,env(safe-area-inset-left))]')}>
+      <div className={cn('absolute top-0', compact ? 'right-2' : 'inset-x-0')}>
         <button
           type="button"
           onClick={() => navigate({ to: '/crew', search: { sos: newest.userId } })}
@@ -84,8 +84,8 @@ export default function SosBanner() {
             'relative overflow-hidden bg-accent-coral-strong text-left text-sm',
             compact
               ? 'flex min-h-11 max-w-full items-center gap-2 rounded-full px-4 py-1 font-semibold'
-              : 'mx-auto flex w-full max-w-[640px] flex-col gap-2.5 rounded-xl p-[16px] sm:flex-row sm:items-center sm:justify-between sm:gap-4',
-            'text-text-on-accent hover:bg-[var(--color-accent-coral-strong-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-text-on-accent',
+              : 'flex w-full flex-col rounded-xl',
+            'text-text-on-accent hover:bg-[var(--color-accent-coral-strong-hover)] transition-colors motion-reduce:transition-none',
           )}
         >
           {compact ? (
@@ -101,14 +101,14 @@ export default function SosBanner() {
             <>
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 {/* Only the name is ever cut. With large text a very long one would push the button under the tab bar, so the
-                    sides of the card are in px too. */}
-                <span className="type-display-sm flex flex-wrap gap-x-[0.3em]">
+                    sides of the card are in px too. components.css has them, and fits a low window. */}
+                <span className="type-display-sm flex flex-wrap">
                   <span className="line-clamp-2">{headline.slice(0, nameLength)}</span>
                   <span>{headline.slice(nameLength)}</span>
                 </span>
                 <span className="block tabular-nums">{when}</span>
               </span>
-              <span className="flex min-h-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-text-on-accent px-[16px] sm:px-6 text-base font-bold text-black">
+              <span className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-text-on-accent text-base font-bold text-black">
                 {!own && newest.position && <ArrowUp className="h-5 w-5" aria-hidden="true" />}
                 <span>{own ? ACTIVE_SOS_COPY.ownAction : newest.position ? 'Guide me' : 'Open Crew'}</span>
               </span>

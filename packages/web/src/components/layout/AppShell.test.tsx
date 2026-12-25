@@ -24,10 +24,13 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 let mockUser: { id: string; username: string } | null = null;
+const auth = vi.hoisted(() => ({ tell: (_: { user: unknown }) => {} }));
 vi.mock('@festie/shared', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useAuthStore: (selector: (s: Record<string, unknown>) => unknown) =>
-    selector({ user: mockUser, checkSession: vi.fn(async () => {}) }),
+  useAuthStore: Object.assign(
+    (selector: (s: Record<string, unknown>) => unknown) => selector({ user: mockUser, checkSession: vi.fn(async () => {}) }),
+    { subscribe: (listener: typeof auth.tell) => void (auth.tell = listener) },
+  ),
 }));
 
 let mockDetailSet: { id: string; startTime?: string } | null = null;
@@ -565,15 +568,26 @@ describe('AppShell', () => {
     }
   });
 
-  it('loads the confirm-email notice only for a person whose email is not confirmed', async () => {
-    mockUser = { id: 'u1', username: 'asir', email: 'a@b.co', emailVerified: true } as never;
-    const confirmed = render(<AppShell />);
+  it('loads the confirm-email notice only for a person whose email is not confirmed, and shows it only together with a page', async () => {
+    const user = { id: 'u1', username: 'asir', email: 'a@b.co' };
+    mockUser = user;
+    auth.tell({ user: { ...user, emailVerified: true } });
+    const { rerender, unmount } = render(<AppShell />);
     await act(async () => {});
     expect(verifyEmail.loads).toBe(0);
-    confirmed.unmount();
-    mockUser = { id: 'u1', username: 'asir', email: 'a@b.co', emailVerified: false } as never;
+
+    auth.tell({ user: { ...user, emailVerified: false } });
+    await vi.waitFor(() => expect(verifyEmail.loads).toBe(1));
+    await act(async () => {});
+    rerender(<AppShell />);
+    expect(screen.queryByTestId('verify-email')).toBeNull();
+    mockPathname = '/crew';
+    rerender(<AppShell />);
+    expect(screen.getByTestId('verify-email').parentElement).toHaveClass('notices');
+
+    unmount();
     render(<AppShell />);
-    expect((await screen.findByTestId('verify-email')).parentElement).toHaveClass('notices');
+    expect(screen.getByTestId('verify-email')).toBeInTheDocument();
   });
 
   it('does not load the walkthrough for a returning visitor, and shows it to a first visit', async () => {
