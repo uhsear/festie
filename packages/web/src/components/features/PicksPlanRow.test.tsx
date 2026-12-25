@@ -82,6 +82,12 @@ describe('PicksPlanRow', () => {
     ).toBeInTheDocument();
   });
 
+  // The row clips what leaves it (content-visibility), so markers that do not fit one line must wrap: at 320 px they never fit.
+  it('wraps the markers onto a second line instead of cutting the clash', () => {
+    render(<PicksPlanRow set={set} hasClash clashMin={45} />);
+    expect(screen.getByText('45m').closest('div')).toHaveClass('flex-wrap');
+  });
+
   it('lets the browser skip off-screen rows while keeping them in the accessibility tree', () => {
     render(<PicksPlanRow set={set} hasClash={false} />);
     const row = screen.getByTestId('picks-plan-row');

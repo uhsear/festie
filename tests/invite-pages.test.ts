@@ -77,6 +77,13 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(renderInviteErrorPage('x').includes('@media (prefers-color-scheme: light)'));
   });
 
+  it('breaks a long crew name without spaces inside the Join button', () => {
+    const crewName = 'M'.repeat(60);
+    const html = renderInviteJoinPage({ ...defaultArgs, crewName, now: NOW });
+    assert.ok(html.includes(`class="ds-cta">Join ${crewName}</a>`));
+    assert.match(html, /\.iv \.ds-cta \{[^}]*overflow-wrap: anywhere/);
+  });
+
   it('replaces Join and Save for later with a full-crew message and an Open Festie link when no spots are left', () => {
     const html = renderInviteJoinPage({ ...defaultArgs, spotsLeft: 0, now: NOW });
     assert.ok(html.includes('This crew is full. Ask the owner to make room.'));
