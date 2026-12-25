@@ -310,7 +310,8 @@ describe('a new meeting point', () => {
     expect(placement()).toContain('SetPlacement(false)');
     map.act({ do: 'view', view: { kind: 'placing' } });
     expect(placement()).toContain('SetPlacement(true)');
-    expect(called('show')).toEqual([['home']]);
+    expect(called('goHome')).toEqual([[buildMapDock(evening).home]]);
+    expect(called('show')).toEqual([]);
     map.map.act(() => h.hears.onPlace!({ ...spot(0.001), type: 'map-longpress' } as never));
     expect(map.onMapPress).toHaveBeenCalledExactlyOnceWith(spot(0.001));
     expect(map.view()).toEqual({ kind: 'rest' });
@@ -404,6 +405,17 @@ describe('what lies over the map', () => {
     expect(h.covers).toContainEqual({ l: 52, t: 844 - 212 - 32, r: 222, b: 844 - 212 });
     // However large the text is, the note ends before the button.
     expect((one('View', 'map-note')!.props.style as { maxWidth?: number }[]).at(-1)!.maxWidth).toBe(326 - 12 - 52);
+  });
+
+  it('takes the locate button away while a tall card leaves no room for it beside the open mark', () => {
+    const { map, dock, one, pick } = open();
+    pick('stage', 'stage:main');
+    map.act(() => dock().onHeight(400));
+    expect(one('LocateButton')).toBeDefined();
+    map.act(() => dock().onHeight(844 - 150));
+    expect(one('LocateButton')).toBeUndefined();
+    map.act(() => dock().onClose());
+    expect(one('LocateButton')).toBeDefined();
   });
 
   it('tells the map how much the dock covers', () => {

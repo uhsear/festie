@@ -14,3 +14,12 @@ export function mapHome({ home, marks }: Pick<MapDockModel, 'home' | 'marks'>): 
   const [someone] = [...marks.sos, ...marks.friends];
   return someone ? { bounds: null, center: { latitude: someone.latitude, longitude: someone.longitude } } : null;
 }
+
+/** The open mark with its name, at any text size: a mark grows by a fifth at most. */
+const OPEN_MARK = 64;
+
+/**
+ * Room for the locate button between the header and the dock. `free` is what is left from the header down to the foot of
+ * the button. An open mark stands in the middle of the free part, so then the button also needs to end below it.
+ */
+export const locateFits = (free: number, button: number, open: boolean): boolean => free >= (open ? 2 * button + OPEN_MARK : button);

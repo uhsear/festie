@@ -118,6 +118,28 @@ describe('guideTargets', () => {
         'theo sent the SOS from here 1 min ago.', 'theo sent the SOS from here 1 min ago.', 'Last known spot of theo, 1 min old.',
       ]);
     });
+    it('leads to where a caller who shares is now, with the age of that position', () => {
+      const peers = { u3: peer('u3', 'theo', { accuracy: 12 }) };
+      const live = { coord: { latitude: 28.6, longitude: -81.3 }, ageMs: 5000, driftMs: 5000, accuracyM: 12, live: true };
+      for (const position of [undefined, { lat: 28.4, lng: -81.2, capturedAt: ago(5000) }]) {
+        expect(list({ sos: [sos('u3', 'theo', { position })], peers })[0]).toMatchObject({ key: 'sos:u3', kind: 'sos', ...live });
+      }
+      // An hour-old call from someone who shares is still the older one.
+      const calls = [sos('u3', 'theo', { raisedAt: ago(3_600_000) }), sos('u4', 'jo')];
+      expect(keys({ sos: calls, peers })).toEqual(['sos:u4', 'sos:u3', 'peer:u3']);
+    });
+    it('keeps the position of the call when it is newer, or when the share is over, broken or from someone you blocked', () => {
+      const theo = (over: Partial<PeerLocation>) => ({ u3: peer('u3', 'theo', over) });
+      const cases: Partial<GuideTargetsInput>[] = [
+        { peers: theo({ capturedAt: ago(60_001) }) }, { peers: theo({ expiresAt: ago(0) }) }, { peers: theo({ lat: NaN }) },
+        { peers: theo({}), blockedUserIds: ['u3'] },
+      ];
+      for (const over of cases) {
+        const call = list({ sos: [sos('u3', 'theo')], ...over })[0]!;
+        expect(call).toMatchObject({ coord: { latitude: 28.4, longitude: -81.2 }, ageMs: 60_000, accuracyM: 9 });
+        expect(call.live).toBeUndefined();
+      }
+    });
     it('stays a target when nobody can say how old it is', () => {
       expect(list({ sos: [sos('u3', 'theo', { raisedAt: '' })] })[0]).toMatchObject({ key: 'sos:u3', ageMs: undefined });
     });

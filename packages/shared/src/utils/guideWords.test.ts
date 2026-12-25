@@ -159,6 +159,7 @@ interface Now {
   targetAgeMs?: number;
   /** An SOS from before the call. A friend's drift is their age. */
   targetDriftMs?: number;
+  targetLive?: boolean;
   /** What the phone of a person sent. */
   targetAccuracyM?: number | null;
   timing?: string;
@@ -168,7 +169,7 @@ interface Now {
 function panel(now: Now): GuideWords & { trust: Trust } {
   const {
     kind = 'meeting-point', name = 'The big cactus', distanceM = 300, offDeg = 0, accuracyM = 7, fixAgeMs = 500, headingErrDeg = 8,
-    source = 'compass', hasCompass = true, usable = true, level = 3, bearingDeg = 0, targetAgeMs, targetDriftMs = kind === 'peer' ? targetAgeMs : undefined, timing,
+    source = 'compass', hasCompass = true, usable = true, level = 3, bearingDeg = 0, targetAgeMs, targetDriftMs = kind === 'peer' ? targetAgeMs : undefined, targetLive, timing,
     targetAccuracyM = kind === 'peer' || kind === 'sos' ? 8 : undefined,
   } = now;
   const errorM = positionErrorM(accuracyM, fixAgeMs, targetAccuracyM);
@@ -178,7 +179,7 @@ function panel(now: Now): GuideWords & { trust: Trust } {
   const trouble = troubleFor({ trust, cause, fixAgeMs, usable, source, hasCompass, level, selfErrorM: errorM, targetErrorM, targetAccuracyM });
   const words = guideWords({
     kind, name, trust, turn: turnFor(null, offDeg, on), cardinal: cardinalFor(null, bearingDeg), distanceM, errorM, trouble, fixAgeMs,
-    units: 'imperial', targetAgeMs, targetDriftMs, targetAccuracyM, timing,
+    units: 'imperial', targetAgeMs, targetDriftMs, targetLive, targetAccuracyM, timing,
   });
   return { ...words, trust };
 }
@@ -323,6 +324,14 @@ describe('every state with an arrow or a direction', () => {
     const said = (targetDriftMs: number) => [panel({ kind: 'sos', name: 'Theo', targetAgeMs: 60_000, targetDriftMs }).info?.text, hereWords({ kind: 'sos', name: 'Theo', targetAgeMs: 60_000, targetDriftMs }).body];
     for (const drift of [4000, 30_000]) expect(said(drift)).toEqual(['Sent the SOS from here 1 min ago', 'Theo sent the SOS from here 1 min ago.']);
     expect(said(30_001)).toEqual(['Last known spot, 1 min old', 'Last known spot of Theo, 1 min old.']);
+  });
+  it('never says that an SOS was sent from the live position of its caller', () => {
+    const live = { kind: 'sos', name: 'Theo', targetAgeMs: 4000, targetDriftMs: 4000, targetLive: true } as const;
+    expect(panel(live).info).toEqual({ text: 'Was here 4 s ago', warn: false });
+    expect(hereWords(live)).toEqual({ title: 'Look for them', body: 'Theo was here 4 s ago.' });
+    const old = { ...live, targetAgeMs: 90_000, targetDriftMs: 90_000 };
+    expect(panel(old).info).toEqual({ text: 'Was here 1 min ago', warn: true });
+    expect(hereWords(old).body).toBe('Theo was here 1 min ago.');
   });
   it('gives no age that it does not know', () => {
     expect(guideWords({ ...FACTS, kind: 'sos', name: 'Theo' }).info).toEqual({ text: 'Sent the SOS from here', warn: false });

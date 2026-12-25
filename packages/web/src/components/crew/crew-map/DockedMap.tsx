@@ -12,6 +12,7 @@ import { extractStagePins, farNoticeDistanceM, MAP_COPY, type Coord } from '@fes
 import { nearStageName } from '@festie/shared/utils/findFriends';
 import { viewForPick, type MapView } from '@festie/shared/utils/mapDock';
 import type { Box } from '@festie/shared/utils/mapLayout';
+import { locateFits, mapHome } from '@festie/shared/utils/mapOwner';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { useVisibleInterval } from '../../../hooks/useVisibleInterval';
 import { useToast } from '../../../lib/toastContext';
@@ -23,7 +24,7 @@ import { Floating, MapState, ZoomButtons } from './MapControls';
 import { useDockActions } from './useDockActions';
 import { useGeolocationWatch } from './useGeolocationWatch';
 import { guideKey, useMapGuide } from './useMapGuide';
-import { homeOf, useMapModel } from './useMapModel';
+import { useMapModel } from './useMapModel';
 import { useMapPage } from './useMapPage';
 
 const REST: MapView = { kind: 'rest' };
@@ -129,7 +130,7 @@ export default function DockedMap({
   const open = model.view.kind !== 'rest' && model.view.kind !== 'list';
   const panel = shape.panelWidth !== null;
   const listOver = model.view.kind === 'list' && !panel;
-  const guide = useMapGuide(guideTo, input, marks.sos);
+  const guide = useMapGuide(guideTo, input);
   const guideName = useRef('');
 
   // The place went away just before the tap on "Guide me". Without this the map would stay in a guide that nobody sees.
@@ -172,7 +173,7 @@ export default function DockedMap({
     return all;
   };
 
-  const home = homeOf(model);
+  const home = mapHome(model);
   const { rootRef, page, status, streets, away, goHome, retry } = useMapPage({
     festivalId: `${input.festival.id}${home ? '' : ':nowhere'}`,
     mapConfig: festival?.mapConfig,
@@ -216,9 +217,10 @@ export default function DockedMap({
     wasOpen.current = open;
     if (!open) return;
     // The dock tells the height of its new card after this commit, and the camera needs the part that stays free.
-    const id = requestAnimationFrame(() => page.show(frame.current));
+    // A meeting point is placed from the whole festival, as it is now.
+    const id = requestAnimationFrame(() => (frame.current === 'home' ? goHome() : page.show(frame.current)));
     return () => cancelAnimationFrame(id);
-  }, [page, status, viewKey, open, located, guiding]);
+  }, [page, status, viewKey, open, located, guiding, goHome]);
 
   // ---------- where you are
   const flyToSelf = useRef(false);
@@ -282,8 +284,9 @@ export default function DockedMap({
     saveMap: () => void saveMap(),
   });
 
-  const locateShows = status === 'ready' && !over && !far && !guiding && !(marks.venue && !marks.places.length) && !listOver && (located || !open);
   const { textScale } = input.screen;
+  const locateShows = status === 'ready' && !over && !far && !guiding && !(marks.venue && !marks.places.length) && !listOver && (located || !open)
+    && (!height || locateFits(height - low - headBottom, LOCATE_PX * textScale, open));
   const roomForNote = height - low - NOTE_PX * textScale > headBottom;
   const note = away && !open && !listOver ? 'home' : !streets && !listOver && roomForNote ? 'streets' : null;
   const locating = flyToSelf.current && geo.geoState === 'locating';

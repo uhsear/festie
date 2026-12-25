@@ -82,10 +82,3 @@ export function useMapModel({ festival, crewId, meetingPoints, peers, sosList, v
   const model = useMemo(() => buildMapDock(input), [input]);
   return { model, input, saveMap: map.save };
 }
-
-/** Where the map opens. Without a festival address it is where the crew is. */
-export function homeOf({ home, marks }: ReturnType<typeof buildMapDock>) {
-  if (home.bounds || home.center) return home;
-  const { latitude, longitude } = marks.sos[0] ?? marks.friends[0] ?? {};
-  return latitude === undefined || longitude === undefined ? null : { bounds: null, center: { latitude, longitude } };
-}

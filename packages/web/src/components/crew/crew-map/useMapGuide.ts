@@ -13,9 +13,9 @@ import {
   type Coord,
   type GeoState,
 } from '@festie/shared/utils';
-import type { Festival, PeerLocation, SosEntry, Stage } from '@festie/shared/types';
+import type { Festival, Stage } from '@festie/shared/types';
 import { guideTargets, type GuidePlace } from '@festie/shared/utils/guideTargets';
-import type { MapDockInput, MapMarks } from '@festie/shared/utils/mapDock';
+import type { MapDockInput } from '@festie/shared/utils/mapDock';
 
 /** All that "Guide me" needs about the place, the clock and the person. */
 export interface GuideFacts {
@@ -35,20 +35,8 @@ export function guideKey(targetId: string): string {
   return targetId.replace(/^place:meeting-point:/, 'mp:').replace(/^place:/, '');
 }
 
-/**
- * Each call with the position where its mark stands, so the way leads to the mark. The map puts a call at the caller's
- * live position when that is newer, or when the phone sent the call without one.
- */
-export function callsAtMarks(calls: readonly SosEntry[], marks: MapMarks['sos'], peers: readonly PeerLocation[]): SosEntry[] {
-  return calls.map((call) => {
-    const mark = marks.find((m) => m.id === call.userId);
-    const live = mark && peers.find((p) => p.userId === call.userId && p.lat === mark.latitude && p.lng === mark.longitude);
-    return live ? { ...call, position: { lat: live.lat, lng: live.lng, accuracy: live.accuracy, capturedAt: live.capturedAt } } : call;
-  });
-}
-
-function targetsOf(i: MapDockInput, sos: readonly SosEntry[], blockedUserIds: readonly string[], timeZone: string | undefined): GuidePlace[] {
-  const { festival, stages, days, sets, members = [], selfUserId = null, meetingPoints, peers, nowMs } = i;
+function targetsOf(i: MapDockInput, blockedUserIds: readonly string[], timeZone: string | undefined): GuidePlace[] {
+  const { festival, stages, days, sets, members = [], selfUserId = null, meetingPoints, peers, sos, nowMs } = i;
   return guideTargets({
     stagePins: extractStagePins({ ...(festival as Festival), stages: stages as Stage[] }),
     amenityPins: extractAmenityPins(festival.mapConfig),
@@ -65,15 +53,14 @@ function stillThere({ peers, sos, meetingPoints }: MapDockInput, key: string): b
 }
 
 /** The place that `key` names, live, while somebody is guided there. Null when it was never found. */
-export function useMapGuide(key: string | null, input: MapDockInput, sosMarks: MapMarks['sos']): GuideFacts | null {
+export function useMapGuide(key: string | null, input: MapDockInput): GuideFacts | null {
   const blocked = useModerationStore((s) => s.blockedUserIds);
   const last = useRef<GuidePlace | null>(null);
   return useMemo(() => {
     if (!key) return null;
     const { days, nowMs, fix, location } = input;
     const timeZone = resolveFestivalTimeZone(input.festival);
-    const calls = callsAtMarks(input.sos, sosMarks, input.peers);
-    const now = targetsOf(input, calls, blocked, timeZone).find((t) => t.key === key);
+    const now = targetsOf(input, blocked, timeZone).find((t) => t.key === key);
     if (now) last.current = now;
     if (last.current?.key !== key) return null;
     return {
@@ -85,5 +72,5 @@ export function useMapGuide(key: string | null, input: MapDockInput, sosMarks: M
       dayEndMs: logicalDayEndAt(days, nowMs, timeZone),
       timeZone,
     };
-  }, [key, input, sosMarks, blocked]);
+  }, [key, input, blocked]);
 }

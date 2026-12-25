@@ -259,6 +259,35 @@ test('with text at 200 % on the smallest phone the page scrolls to the whole doc
   expect(sideways).toBe(0);
 });
 
+for (const [width, height, text] of [[320, 568, 16], [390, 844, 16], [390, 844, 32], [320, 568, 32]] as const) {
+  test(`the locate button covers neither the list button nor the open mark at ${width} by ${height} with ${text}px text`, async ({ app, page }) => {
+    await page.addInitScript((px) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = `${px}px`; }), text);
+    await page.setViewportSize({ width, height });
+    await page.context().grantPermissions(['geolocation']);
+    await page.context().setGeolocation({ latitude: MAIN.lat, longitude: MAIN.lng, accuracy: 8 });
+    await withoutStreets(page.context());
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openMap(page, app);
+    const map = page.getByTestId('festival-map');
+    const locate = map.getByRole('button', { name: 'Show my location' });
+    const list = map.locator('header').getByRole('button');
+    const clear = async (other: typeof locate) => {
+      // With an open card it may be away.
+      if (!(await locate.isVisible())) return true;
+      const [a, b] = [(await locate.boundingBox())!, (await other.boundingBox())!];
+      return a.x >= b.x + b.width || a.x + a.width <= b.x || a.y >= b.y + b.height || a.y + a.height <= b.y;
+    };
+    // At rest there is always room for it.
+    await expect(locate).toBeVisible();
+    await expect.poll(() => clear(list)).toBe(true);
+    await mark(page, /^Forest Stage/).focus();
+    await page.keyboard.press('Enter');
+    await expect(dock(page).getByRole('heading', { name: 'Forest Stage' })).toBeFocused();
+    await expect.poll(() => clear(list)).toBe(true);
+    await expect.poll(() => clear(mark(page, /^Forest Stage/))).toBe(true);
+  });
+}
+
 /**
  * The smallest PMTiles archive (version 3) with one vector tile for the whole world: a square of water. It is written
  * out here, so the test needs no map file.

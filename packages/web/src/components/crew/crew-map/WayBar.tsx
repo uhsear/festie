@@ -49,10 +49,10 @@ export default function WayBar({ target, selfCoord, geoState, peer, sos, onLocat
   const staleNote = peer && isPeerStale(peer.serverAt, Date.now()) ? formatStaleness(peer.serverAt) : '';
 
   return (
-    // bottom-9 leaves the attribution button visible.
+    // bottom-9 leaves the attribution button visible, and the height ends below the two zoom buttons (7rem).
     <div
       ref={ref}
-      className="absolute inset-x-2 bottom-9 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-bg-card px-3 py-2 shadow-lg"
+      className="absolute inset-x-2 bottom-9 z-10 flex max-h-[calc(100%-9.75rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-bg-card px-3 py-2 shadow-lg overflow-y-auto"
       style={{ borderColor: accent }}
     >
       {selfCoord && pursuit && Number.isFinite(pursuit.bearingDeg) ? (

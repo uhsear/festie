@@ -214,6 +214,8 @@ export interface GuideFacts {
   targetAgeMs?: number;
   /** GuidePlace.driftMs. */
   targetDriftMs?: number;
+  /** GuidePlace.live. Without it the words say that an SOS was sent from the spot. */
+  targetLive?: boolean;
   /** GuidePlace.accuracyM. */
   targetAccuracyM?: number | null;
   timing?: string | null;
@@ -265,11 +267,11 @@ function infoLine(f: GuideFacts): GuideWords['info'] {
   // The trouble line names one cause, and the cure for the compass or your own GPS goes first. Then this line must say
   // that the spot is rough, or "from here" would be off by kilometres without a word.
   const rough = isRoughSpot(f.targetAccuracyM) && f.trouble !== 'target-rough' ? offBy(f) || ', exact spot unknown' : '';
-  if (f.kind === 'sos') {
+  if (f.kind === 'sos' && !f.targetLive) {
     const old = oldSosSpot('Last known spot', f);
     return { text: (old ?? spot('Sent the SOS from here', f.targetAgeMs)) + rough, warn: old !== null || rough !== '' };
   }
-  if (f.kind === 'peer') return { text: spot('Was here', f.targetAgeMs) + rough, warn: (f.targetAgeMs ?? 0) > LIVE_LOCATION.FRESH_MS || rough !== '' };
+  if (isPerson(f.kind)) return { text: spot('Was here', f.targetAgeMs) + rough, warn: (f.targetAgeMs ?? 0) > LIVE_LOCATION.FRESH_MS || rough !== '' };
   // An arrival time from an old spot would be a guess, so it goes away with the fix.
   if (f.trouble === 'old-fix') return null;
   if (f.timing) return { text: f.timing, warn: !!f.timingWarn };
@@ -290,11 +292,13 @@ export function guideWords(f: GuideFacts): GuideWords {
   return { word: wayWord(f), about: f.trust !== 'sure' && unit !== '', value, unit, info: infoLine(f), trouble: troubleLine(f.trouble, f) };
 }
 
-export function hereWords(f: Pick<GuideFacts, 'kind' | 'name' | 'targetAgeMs' | 'targetDriftMs'>): { title: string; body: string } {
+export function hereWords(f: Pick<GuideFacts, 'kind' | 'name' | 'targetAgeMs' | 'targetDriftMs' | 'targetLive'>): { title: string; body: string } {
   if (f.kind === 'zone') return { title: `You’re in ${f.name}`, body: 'Walk out and the arrow comes back.' };
   // You are at the spot. Whether the person still is, only your eyes can tell.
   if (f.kind === 'sos') {
-    const body = oldSosSpot(`Last known spot of ${f.name}`, f) ?? spot(`${f.name} sent the SOS from here`, f.targetAgeMs);
+    const body = f.targetLive
+      ? spot(`${f.name} was here`, f.targetAgeMs)
+      : (oldSosSpot(`Last known spot of ${f.name}`, f) ?? spot(`${f.name} sent the SOS from here`, f.targetAgeMs));
     return { title: 'Look for them', body: `${body}.` };
   }
   if (f.kind === 'peer') return { title: 'Look up', body: `${spot(`${f.name} was here`, f.targetAgeMs)}.` };

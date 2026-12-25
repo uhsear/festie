@@ -280,6 +280,38 @@ describe('the map page', () => {
     expect(words()).toBe('');
   });
 
+  it('takes the locate button away while a tall card leaves no room for it beside the open mark', async () => {
+    const tall = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(SCREEN.h);
+    onTestFinished(() => tall.mockRestore());
+    vi.stubGlobal('innerWidth', SCREEN.w);
+    vi.stubGlobal('innerHeight', SCREEN.h);
+    allow('granted');
+    await show(docked());
+    await waitFor(() => expect(watchPosition).toHaveBeenCalled());
+    fix(0, 0.5);
+    const locate = () => screen.queryByRole('button', { name: 'Show my location' });
+    fireEvent.click(mark(/^Main Stage/));
+    expect(locate()).toBeInTheDocument();
+    act(() => slot.onAct({ do: 'view', view: { kind: 'rest' } }));
+    cardPx = SCREEN.h - 150;
+    fireEvent.click(mark(/^Main Stage/));
+    expect(locate()).toBeNull();
+    act(() => slot.onAct({ do: 'view', view: { kind: 'rest' } }));
+    expect(locate()).toBeInTheDocument();
+  });
+
+  it('places a meeting point from the festival as it is now, not as it was when the map opened', async () => {
+    const far = { ...FESTIVAL, mapConfig: null, stages: [], latitude: LAT + 0.02, longitude: LNG + 0.02 } as MapFestivalWithStages;
+    const alone = { peers: [], meetingPoints: [] };
+    const { rerender } = await show(docked({ festival: far, ...alone }));
+    act(() => map().fire('movestart', { originalEvent: new MouseEvent('mousedown') }));
+    rerender(docked({ festival: { ...far, stages: FESTIVAL.stages } as MapFestivalWithStages, ...alone }));
+    await settled();
+    act(() => slot.onAct({ do: 'view', view: { kind: 'placing' } }));
+    await settled();
+    expect(map().getCenter().lat).toBeCloseTo(LAT, 2);
+  });
+
   it('says that the location is off only after the person asked', async () => {
     allow('granted');
     await show(docked());
@@ -332,13 +364,14 @@ describe('the map page', () => {
     const { main } = slot.model.card!;
     expect(main?.act).toMatchObject({ do: 'guide', target: { coord: at(1.5, -2.5) } });
     act(() => slot.onAct(main!.act!));
-    expect(guide).toMatchObject({ place: { key: 'sos:u1', coord: at(1.5, -2.5) }, lost: null });
+    expect(guide).toMatchObject({ place: { key: 'sos:u1', coord: at(1.5, -2.5), live: true }, lost: null });
     rerender(docked({ activeSosList, peers: [peer('u1', 'Maya', 1.8, -2.5)] }));
     expect(guide?.place.coord).toEqual(at(1.8, -2.5));
     // The share ends: the call falls back to its own position, or to the words for none.
     rerender(docked({ activeSosList, peers: [] }));
     expect(guide?.lost).toBe(position ? null : 'no-position');
-    if (position) expect(guide?.place.coord).toEqual(at(-4, 4));
+    if (position) expect(guide?.place).toMatchObject({ coord: at(-4, 4) });
+    if (position) expect(guide?.place.live).toBeUndefined();
   });
 
   it('keeps the position of the call when it is newer than the live one', async () => {

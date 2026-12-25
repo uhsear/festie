@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapDockModel } from './mapDock';
-import { mapHome } from './mapOwner';
+import { locateFits, mapHome } from './mapOwner';
 
 const at = (latitude: number) => ({ latitude, longitude: -81.4 });
 const model = (home: Partial<MapDockModel['home']>, sos: object[] = [], friends: object[] = []) =>
@@ -19,5 +19,20 @@ describe('mapHome', () => {
 
   it('is null when nothing says where', () => {
     expect(mapHome(model({}))).toBeNull();
+  });
+});
+
+describe('locateFits', () => {
+  it('shows the button at rest as long as it does not touch the header', () => {
+    expect([47, 48].map((free) => locateFits(free, 48, false))).toEqual([false, true]);
+    expect(locateFits(90, 96, false)).toBe(false);
+  });
+  it('keeps it off an open mark, at the normal size and with text at 200 %', () => {
+    // The mark takes 32 on each side of the middle of the free part.
+    for (const button of [48, 96]) {
+      const least = 2 * button + 64;
+      expect([least - 1, least].map((free) => locateFits(free, button, true))).toEqual([false, true]);
+      expect(least / 2 - 32).toBeGreaterThanOrEqual(button);
+    }
   });
 });

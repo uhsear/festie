@@ -24,10 +24,12 @@ import {
   resolvePursueTarget,
   siteplanImageSource,
   type MapPin,
+  type PursueTarget,
 } from '@festie/shared/utils';
 import type { MapDockModel, MapMarks, MapView } from '@festie/shared/utils/mapDock';
 import { homeBounds } from '@festie/shared/utils/mapFind';
 import type { Box } from '@festie/shared/utils/mapLayout';
+import { mapHome } from '@festie/shared/utils/mapOwner';
 import { useToast } from '../../../lib/toastContext';
 import EmptyState from '../../ui/EmptyState';
 import IconButton from '../../ui/IconButton';
@@ -37,8 +39,7 @@ import PlaceCard from './PlaceCard';
 import WayBar from './WayBar';
 import { useDraftMarkers } from './useDraftMarkers';
 import { useGeolocationWatch } from './useGeolocationWatch';
-import { callsAtMarks } from './useMapGuide';
-import { homeOf, useMapModel } from './useMapModel';
+import { useMapModel } from './useMapModel';
 import { useMapPage } from './useMapPage';
 import type { GlMarker } from './mapDom';
 
@@ -67,7 +68,7 @@ function editorMarks(festival: Festival | null): MapMarks {
 
 /** Where the map opens. Its crew or its areas say it when the festival has no address and no stage. */
 function openingView(model: MapDockModel, meets: MapMarks['meets'], festival: Festival | null): MapDockModel['home'] | null {
-  const known = homeOf(model);
+  const known = mapHome(model);
   if (known) return known;
   const points = [...meets, ...extractZones(festival?.mapConfig).flatMap((z) => z.centroid ?? [])];
   return points[0] ? { bounds: homeBounds(null, points), center: points[0] } : null;
@@ -161,14 +162,13 @@ export default function PlainMap({
     const pin = findMapPin(PIN_KIND[kind as keyof typeof PIN_KIND], id, [...extractStagePins(festival), ...extractAmenityPins(festival?.mapConfig), ...meetPins]);
     return pin && placeFromPin(pin);
   }, [kind, id, festival, meetPins]);
-  const isPerson = kind === 'peer' || kind === 'sos';
   const { sos: sosMarks } = model.marks;
-  const person = useMemo(
-    () => (isPerson
-      ? resolvePursueTarget({ id: `${kind}:${id}`, label: '', coord: { latitude: 0, longitude: 0 } }, peers, callsAtMarks(activeSosList, sosMarks, peers))
-      : null),
-    [isPerson, kind, id, peers, activeSosList, sosMarks],
-  );
+  const person = useMemo((): PursueTarget | null => {
+    // The way leads to the mark, which stands where the caller is now.
+    const call = kind === 'sos' && sosMarks.find((m) => m.id === id);
+    if (call) return { id: `sos:${id}`, label: `${call.name} — SOS`, coord: { latitude: call.latitude, longitude: call.longitude } };
+    return kind === 'peer' ? resolvePursueTarget({ id: `peer:${id}`, label: '', coord: { latitude: 0, longitude: 0 } }, peers, NO_SOS) : null;
+  }, [kind, id, peers, sosMarks]);
   const target = person ?? (way && place ? placeTarget(place) : null);
   const friend = kind === 'peer' ? peers.find((p) => p.userId === id) : undefined;
   const close = () => {

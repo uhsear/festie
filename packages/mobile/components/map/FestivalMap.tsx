@@ -19,7 +19,7 @@ import type { CrewMeetingPoint, Festival, PeerLocation, SosEntry, Stage } from '
 import { MAP_COPY, farNoticeDistanceM, type Coord, type MapPlace, type PursueTarget } from '@festie/shared/utils';
 import { viewForPick, type DockAction, type MapDockModel, type MapView } from '@festie/shared/utils/mapDock';
 import type { Box } from '@festie/shared/utils/mapLayout';
-import { mapHome } from '@festie/shared/utils/mapOwner';
+import { locateFits, mapHome } from '@festie/shared/utils/mapOwner';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useMapHeading, useMapLocation } from '../../hooks/useMapLocation';
@@ -95,8 +95,8 @@ export default function FestivalMap(props: FestivalMapProps) {
 
   const { fix } = location;
   const far = !!fix && farNoticeDistanceM(fix, model.home, fix.accuracyM) !== null;
-  const locateShows = !over && !far && !marks.venue && !listOver && (!!marks.self || !open);
   const layout = useOverlays(model, tabBarInset, sosInDock);
+  const locateShows = !over && !far && !marks.venue && !listOver && (!!marks.self || !open) && layout.locateFits(open);
   const placing = usePlacing(model.view.kind === 'placing', props.onMapPress, marks.self, closeDock);
   const homeShows = away && !open && !listOver;
   const { covers, credit, onSize, onHeader, onDock, onNote, onLocate } = layout;
@@ -121,7 +121,7 @@ export default function FestivalMap(props: FestivalMapProps) {
   });
   const ready = phase === 'ready' && !!home;
   const screen = useFocusReturn(open, page, pickedRef);
-  useCamera(ready ? page : null, model, open);
+  useCamera(ready ? page : null, model, home ?? model.home, open);
   usePlacingTaps(page, model.view.kind === 'placing');
   const { x, y } = credit;
   useEffect(() => {
@@ -141,7 +141,7 @@ export default function FestivalMap(props: FestivalMapProps) {
     const id = setTimeout(() => setPrecise(false), PRECISE_MS);
     return () => clearTimeout(id);
   }, [precise]);
-  const showSelf = useShowSelf(page, marks.self, far, location.geoState);
+  const showSelf = useShowSelf(page, marks.self, far ? model.home : null, location.geoState);
 
   const act = (action: DockAction) => {
     pickedRef.current = null;
@@ -218,7 +218,7 @@ export default function FestivalMap(props: FestivalMapProps) {
       {note ? (
         <View testID="map-note" style={[s.note, { bottom: layout.low, left: layout.noteLeft, maxWidth: layout.noteWidth }]} onLayout={onNote}>
           {note === 'home' ? (
-            <Button testID="map-show-festival" variant="quiet" floating label={MAP_NOTE.showFestival} onPress={() => page?.call('goHome')} />
+            <Button testID="map-show-festival" variant="quiet" floating label={MAP_NOTE.showFestival} onPress={() => page?.call('goHome', home ?? model.home)} />
           ) : (
             <MapNote>{MAP_NOTE.streetsNeedSignal}</MapNote>
           )}
@@ -293,6 +293,7 @@ function useOverlays({ shape }: MapDockModel, bottomInset: number, sos: boolean)
     /** Up to the round button at the right edge. */
     noteWidth: width - noteLeft - 16 - iconButton.floating - GAP,
     room: height - top - bottomInset,
+    locateFits: (open: boolean) => locateFits(height - locateLow - top, locateSize.height, open),
     /** The note went away, and a view that leaves reports no size. */
     dropNote: () => {
       if (note.width) setNote({ width: 0, height: 0 });
@@ -302,20 +303,22 @@ function useOverlays({ shape }: MapDockModel, bottomInset: number, sos: boolean)
 }
 
 /** The camera follows what is open, and goes back to where the person was. A new SOS brings itself into view once. */
-function useCamera(page: PhoneMapPage | null, model: MapDockModel, open: boolean) {
+function useCamera(page: PhoneMapPage | null, model: MapDockModel, home: MapDockModel['home'], open: boolean) {
   const { frame, marks, view } = model;
   const viewKey = JSON.stringify(view);
   const located = marks.self !== null;
-  const latest = useRef(frame);
+  const latest = useRef({ frame, home });
   useEffect(() => {
-    latest.current = frame;
-  }, [frame]);
+    latest.current = { frame, home };
+  }, [frame, home]);
   const wasOpen = useRef(false);
   useEffect(() => {
     if (!page) return;
     if (open) {
       if (!wasOpen.current) page.call('keepView');
-      page.call('show', latest.current);
+      // A meeting point is placed from the whole festival, as it is now.
+      if (latest.current.frame === 'home') page.call('goHome', latest.current.home);
+      else page.call('show', latest.current.frame);
     } else if (wasOpen.current) {
       page.call('back');
     }
@@ -365,12 +368,14 @@ function usePlacing(on: boolean, onMapPress: FestivalMapProps['onMapPress'], sel
   return { here, mySpot: () => setWaiting(true) };
 }
 
-/** Moves the map to your own dot, at once or when the first position comes. From far away the festival stays in view. */
-function useShowSelf(page: PhoneMapPage | null, self: MapDockModel['marks']['self'], far: boolean, geoState: string) {
+/** Moves the map to your own dot, at once or when the first position comes. From far away the festival (`home`) stays in view. */
+function useShowSelf(page: PhoneMapPage | null, self: MapDockModel['marks']['self'], home: MapDockModel['home'] | null, geoState: string) {
   const [waiting, setWaiting] = useState(false);
   const now = useCallback(() => {
-    if (self) page?.call('show', far ? 'home' : { points: [self], maxZoom: LOCATE_ZOOM });
-  }, [page, self, far]);
+    if (!self) return;
+    if (home) page?.call('goHome', home);
+    else page?.call('show', { points: [self], maxZoom: LOCATE_ZOOM });
+  }, [page, self, home]);
   if (waiting && (geoState === 'denied' || geoState === 'unavailable')) setWaiting(false);
   useEffect(() => {
     if (!waiting || !self) return;

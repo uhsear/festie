@@ -43,6 +43,7 @@ import { nearStageName } from './findFriends';
 import { artistDisplayName, festivalVenue, formatClock, formatFestivalDateRange } from './format';
 import { ARRIVED_LABEL, bearing, compass8, etaMinutes, formatDistance, haversineMeters, type Coord } from './geo';
 import { LOW_BATTERY_THRESHOLD, formatCountdown, formatShareWindow, isPeerStale } from './liveLocation';
+import { liveCaller } from './sosSpot';
 import { PLACE_TILES, dockLine, dockTiles, homeBounds, walkValue, type Bounds, type Line, type PlaceTileKey, type Tile } from './mapFind';
 import { extractAmenityPins, extractStagePins, groupStagePins, humanizeAmenityType, pickFestivalCamera, type MapPin } from './mapPins';
 import {
@@ -447,20 +448,18 @@ function friendFacts(i: MapDockInput): FriendFact[] {
 }
 
 /** Other people's calls, newest first. A call stands at its newest known point: a live friend's SOS moves with them. */
-function sosFacts(i: MapDockInput, friends: readonly FriendFact[]): SosFact[] {
+function sosFacts(i: MapDockInput): SosFact[] {
   if (i.who !== 'crew') return [];
   return i.sos
     .filter((s) => s.userId !== i.selfUserId)
     .sort((a, b) => msOf(b.raisedAt) - msOf(a.raisedAt))
     .map((s) => {
-      const friend = friends.find((f) => f.id === s.userId);
-      const sent = point(s.position?.lat, s.position?.lng);
-      const moved = friend && !(sent && msOf(s.position?.capturedAt) > msOf(friend.peer.capturedAt));
+      const spot = liveCaller(s, i.peers, i.nowMs) ?? s.position;
       const ago = i.nowMs - msOf(s.raisedAt);
       return {
         id: s.userId,
         name: s.username?.trim() || 'A crew member',
-        coord: moved ? at(friend) : sent,
+        coord: point(spot?.lat, spot?.lng),
         message: s.message?.trim() || null,
         age: ago >= 60_000 ? ageWords(ago) : null,
       };
@@ -519,7 +518,7 @@ function readFacts(i: MapDockInput): Facts {
     placeholder: groups[0] ? at(groups[0]) : null,
     places: placeFacts(i),
     friends,
-    sos: sosFacts(i, friends),
+    sos: sosFacts(i),
     meets: active ? meetFacts(i, zone) : [],
     zones: zoneMarks(i),
   };

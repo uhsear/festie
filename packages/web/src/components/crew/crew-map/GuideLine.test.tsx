@@ -159,6 +159,21 @@ describe('GuideLine, on the way', () => {
     expect(text()).not.toMatch(/about|moved/);
   });
 
+  it('ages the live position of a caller like that of a friend, and never says that the SOS came from there', () => {
+    const { set } = show({ place: theo({ coord: off(150, 0), ageMs: 4_000, driftMs: 4_000, live: true }) });
+    answer = { coord: HOME, accuracyM: 6 };
+    expect(text()).toContain('Was here 4 s ago');
+    wait(56_000);
+    expect(text()).toContain('Was here 1 min ago');
+    expect(text()).toContain('Theo may have moved since then');
+    expect(document.querySelector('svg.text-accent-coral')).not.toBeNull();
+    set({ place: theo({ coord: HOME, ageMs: 4_000, driftMs: 4_000, live: true }), atMs: Date.now(), fix: fixAt() });
+    arrive();
+    expect(text()).toContain('Look for them');
+    expect(text()).toContain('Theo was here');
+    expect(text()).not.toContain('SOS from here');
+  });
+
   it('says so when the own position, or the position of the other person, is rough', () => {
     const { set } = show({ place: cactus({ coord: off(150, 0) }), fix: fixAt(HOME, 70) });
     expect(text()).toContain('about 490 ft');

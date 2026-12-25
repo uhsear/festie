@@ -201,13 +201,16 @@ function wayView({ units }: Facts, facts: GuideFacts, way: Way): View {
   };
 }
 
-/** The place, with its ages at `now`. A friend can have walked on since. An SOS keeps the spot of the call. */
+/** Someone whose position moves with them: a friend, or the caller of an SOS who shares. */
+const isMoving = (place: GuidePlace) => place.kind === 'peer' || !!place.live;
+
+/** The place, with its ages at `now`. Who moves can have walked on since. Another SOS keeps the spot of the call. */
 function placeAt({ place, atMs }: Facts, now: number): GuidePlace {
   const since = Math.max(0, now - atMs);
   return {
     ...place,
     ...(place.ageMs === undefined ? {} : { ageMs: place.ageMs + since }),
-    ...(place.kind === 'peer' && place.driftMs !== undefined ? { driftMs: place.driftMs + since } : {}),
+    ...(isMoving(place) && place.driftMs !== undefined ? { driftMs: place.driftMs + since } : {}),
   };
 }
 
@@ -250,8 +253,8 @@ function step(prev: Omit<Walk, 'view' | 'now'> & { view?: View }, now: number, f
   const targetErrorM = positionErrorM(fix.accuracyM, fixAgeMs, place.accuracyM, place.driftMs);
   // `target` is the spot of the last step that got this far, so a jump while there was no position still counts.
   const shiftM = haversineDistance(prev.target, place.coord);
-  // An SOS or a place at a new spot is a new walk. A friend moves all the time.
-  const from = place.kind !== 'peer' && shiftM > errorM ? START_ARRIVAL : prev.arrival;
+  // An SOS or a place at a new spot is a new walk. Who shares moves all the time.
+  const from = !isMoving(place) && shiftM > errorM ? START_ARRIVAL : prev.arrival;
   const next = stepArrival(from, place.kind, aim, errorM, now);
   // Only a new position, of you or of the place, makes an arrival. Time alone can end one, because a browser stays silent
   // while you stand still: the friend has walked on, or your own position got too old.
@@ -269,7 +272,7 @@ function step(prev: Omit<Walk, 'view' | 'now'> & { view?: View }, now: number, f
       trust, cause, fixAgeMs, usable: true, source: 'compass', hasCompass: true, level: 3,
       selfErrorM: errorM, targetErrorM, targetAccuracyM: place.accuracyM,
     }),
-    targetAgeMs: place.ageMs, targetDriftMs: place.driftMs, targetAccuracyM: place.accuracyM,
+    targetAgeMs: place.ageMs, targetDriftMs: place.driftMs, targetLive: place.live, targetAccuracyM: place.accuracyM,
     timing: timing && place.set ? timingLine(place.set, timing, (ms) => formatClock(ms, f.timeZone)) : null,
     timingWarn: timing?.state === 'tight' || timing?.state === 'late',
   };
