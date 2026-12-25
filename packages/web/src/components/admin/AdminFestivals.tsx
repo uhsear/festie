@@ -27,7 +27,7 @@ import {
   type ManageOrganization,
 } from '@festie/shared/services/organizer';
 import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
-import { describeVersionDifferences, matchDayIds, mergeFestivalEdits } from '@festie/shared/utils/festivalAdmin';
+import { describeVersionDifferences, matchDayIds, mergeFestivalEdits, withLineupIds } from '@festie/shared/utils/festivalAdmin';
 import { getLineupInterest, getSetEngagement, type LineupInterestCounts, type SetEngagementMap } from '@festie/shared/services';
 import {
   updateAdminFestival,
@@ -359,18 +359,20 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     if (next === 'archived') loadArchived();
   };
 
-  const afterEditSave = async (id: string, notice?: ScheduleNotice) => {
+  const afterEditSave = async (id: string, sent: Partial<FormFestival>, notice?: ScheduleNotice) => {
     const n = changes.total;
+    // What was sent is saved, also when the refresh below fails: it must not count as unsaved.
+    setOriginal(sent);
     await refreshAdmin();
-    setReseed({ id, sent: formData });
+    setReseed({ id, sent });
     toast(notice ? describeScheduleNotice(notice) : `Saved ${pluralize(n, 'change')}.`, 'success');
   };
 
   // The whole lineup can be large (JSON_LIMIT is 256 kb), so a save resends it only when it changed.
   // A PUT without `lineup` keeps the stored list.
   // The form cannot edit the venue point, and sending the loaded one back would overwrite a newer server geocode.
-  const festivalBody = () => {
-    const { lineup, latitude: _latitude, longitude: _longitude, ...rest } = formData;
+  const festivalBody = (form: Partial<FormFestival>) => {
+    const { lineup, latitude: _latitude, longitude: _longitude, ...rest } = form;
     const changed =
       countFestivalChanges({ lineup: original?.lineup } as EditableFestival, { lineup } as EditableFestival).total > 0;
     return changed ? { ...rest, lineup } : rest;
@@ -400,6 +402,9 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       return;
     }
 
+    // An edit made while the save runs is matched to the saved names by id, so new names get theirs before they go out.
+    const form = festivalId ? withLineupIds(formData, original?.lineup) : formData;
+    if (form !== formData) setFormData(form);
     setSaving(true);
     setBanner(null);
     try {
@@ -407,7 +412,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         if (verifiedMember && notifyPickers && !alertConfirmed && !confirmRemovals) {
           const dry = await updateAdminFestival(
             festivalId,
-            { ...festivalBody(), expectedUpdatedAt: formData.updatedAt, notify: true, dryRun: true },
+            { ...festivalBody(form), expectedUpdatedAt: form.updatedAt, notify: true, dryRun: true },
             scope,
           );
           const notice = dry?.scheduleNotice;
@@ -421,8 +426,8 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           res: await updateAdminFestival(
             festivalId,
             {
-              ...festivalBody(),
-              expectedUpdatedAt: formData.updatedAt,
+              ...festivalBody(form),
+              expectedUpdatedAt: form.updatedAt,
               ...(confirmRemovals && { confirmRemovals }),
               // An unverified organization's alert is held for an admin, so the server needs the request to hold it.
               notify: organizer && !verifiedMember ? true : notifyPickers,
@@ -435,7 +440,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         setPendingRemoval(null);
         setVenueGuessedFor(done.res?.venueGuessed ? festivalId : null);
         clearEditBackup(window.localStorage, userId, festivalId);
-        await afterEditSave(festivalId, done.res?.scheduleNotice);
+        await afterEditSave(festivalId, form, done.res?.scheduleNotice);
       } else {
         const created = organizer
           ? await createManageFestival({ ...formData, organizationId: targetOrgId })
@@ -456,7 +461,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       // The form keeps its values: only a banner appears, and Reload is the member's choice (plan-v3 5.6, 5.9).
       if (organizer && festivalId && err instanceof ApiClientError && err.code === 'FESTIVAL_CHANGED') {
         // The edits go to local storage first, so a reload that reseeds the form cannot lose them (plan-v3 5.9).
-        saveEditBackup(window.localStorage, userId, festivalId, formData, new Date(), original);
+        saveEditBackup(window.localStorage, userId, festivalId, form, new Date(), original);
         setTheirVersion(null);
         setBanner({ kind: 'stale', text: describeStaleSave(err.details) });
         return;
@@ -613,6 +618,8 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const savedName = detail.data?.name || formData.name || 'this festival';
 
   const reloadAfterNotice = () => {
+    // The form stays editable after a refused save, so the kept copy takes what was typed since.
+    if (festivalId && changes.total > 0) saveEditBackup(window.localStorage, userId, festivalId, formData, new Date(), original);
     setBanner(null);
     void reloadEditor();
   };
@@ -742,7 +749,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           festivalId={festivalId}
           name={savedName}
           meta={meta}
-          dirty={changes.total > 0}
+          dirty={saving || changes.total > 0}
           saved={original as EditableFestival | null}
           onPublished={() => void reloadEditor()}
           onImport={() => leave({ tab: 'festivals', festival: festivalId, view: 'import' })}

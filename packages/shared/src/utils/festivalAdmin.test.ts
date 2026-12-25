@@ -7,6 +7,7 @@ import {
   countFestivalChanges,
   describeVersionDifferences,
   mergeFestivalEdits,
+  withLineupIds,
   submitBlockedHint,
   submitBlockers,
   type ChecklistItem,
@@ -310,6 +311,61 @@ describe('mergeFestivalEdits', () => {
     const { form } = merge({ days: [base.days[0]!] }, { days: [base.days[0]!, day('day-1', 'Sat', '2027-06-05', [set('s3'), set('s5')])] });
     expect(setIds(form)).toEqual([['s1', 's2'], ['s5']]);
     expect(new Set(form.days.map((d) => d.id)).size).toBe(2);
+  });
+
+  describe('when the dates moved', () => {
+    const DATES = ['2027-06-04', '2027-06-05', '2027-06-06', '2027-06-07'];
+    // Three days from DATES[from]; an empty name is a day without sets.
+    const days = (from: number, sets: string[][]) =>
+      sets.map((ids, i) => day(`day-${i}`, `Day ${i + 1}`, DATES[from + i]!, ids.map((id) => set(id))));
+    const run = (before: string[][], mine: ReturnType<typeof days>, theirs: ReturnType<typeof days>) => {
+      const old = { ...base, days: days(0, before) };
+      const { form, conflicts } = mergeFestivalEdits<Form>(old, { ...old, days: mine }, { ...old, days: theirs });
+      return { days: form.days.map((d) => [d.date, d.sets.map((s) => s.id)]), conflicts };
+    };
+    const full = [['s1'], ['s2'], ['s3']];
+    const withNew = [['s1', 'new'], ['s2'], ['s3']];
+
+    it.each([
+      ['every day has sets', full],
+      ['only the first day has sets', [['s1'], [], []]],
+      ['no day has sets', [[], [], []]],
+    ])('follows a teammate who moved all dates, when %s', (_, before) => {
+      const mine = [[...before[0]!, 'new'], before[1]!, before[2]!];
+      expect(run(before, days(0, mine), days(1, before))).toEqual({ days: mine.map((ids, i) => [DATES[i + 1], ids]), conflicts: [] });
+    });
+
+    it('keeps one day per date when both sides made the same move', () => {
+      expect(run(full, days(1, withNew), days(1, full))).toEqual({ days: withNew.map((ids, i) => [DATES[i + 1], ids]), conflicts: [] });
+    });
+
+    it('follows a move that also removed the last day', () => {
+      expect(run(full, days(0, withNew), days(1, full.slice(0, 2)))).toEqual({
+        days: [[DATES[1], ['s1', 'new']], [DATES[2], ['s2']]],
+        conflicts: [],
+      });
+    });
+
+    it('stays with the date when a teammate only moved a set to another day', () => {
+      const before = [['s1'], [], []];
+      expect(run(before, days(0, [['s1', 'new'], [], []]), days(0, [[], ['s1'], []])).days).toEqual([
+        [DATES[0], ['new']],
+        [DATES[1], ['s1']],
+        [DATES[2], []],
+      ]);
+    });
+  });
+
+  it('keeps one entry for an act both sides added when this form gave it an id', () => {
+    const mine = withLineupIds({ lineup: [...base.lineup, { artists: [{ name: 'Mira' }] }] }, base.lineup);
+    expect(mine.lineup[1]).toHaveProperty('id', expect.stringMatching(/^[\w-]{1,100}$/));
+    const { form } = merge(mine, { lineup: [...base.lineup, { id: 'l2', artists: [{ name: 'mira' }] }] });
+    expect(form.lineup?.map((e) => e.id)).toEqual(['l1', 'l2']);
+  });
+
+  it('gives a name that was removed and added again its saved id, and leaves a list without new names alone', () => {
+    expect(withLineupIds({ lineup: [{ artists: [{ name: 'kai' }] }] }, base.lineup).lineup).toEqual([{ id: 'l1', artists: [{ name: 'kai' }] }]);
+    expect(withLineupIds(base, base.lineup)).toBe(base);
   });
 
   it('merges the announced names, and one act added on both sides stays one entry', () => {

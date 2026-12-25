@@ -319,19 +319,72 @@ function mergeRows<T extends Row>(base: T[], mine: T[], theirs: T[]): T[] {
   return [...kept, ...added];
 }
 
+type DayLike = { id?: string; date?: string; sets?: { id: string }[] };
+
 /**
- * `days` with the ids their twins have in `known`. The server stores no day id, so each load numbers the days again:
- * the same date is the same day, then the same position.
+ * `days` with the ids their twins have in `known`. The server stores no day id, so each load numbers the days again.
+ * While the dates hold, the same date is the same day. Once dates moved, the sets tell which day is which, because
+ * set ids survive a load.
  */
-export function matchDayIds<D extends { id?: string; date?: string }>(days: D[], known: { id?: string; date?: string }[]): (D & Row)[] {
-  const twins = days.map((d) => (d.date ? known.findIndex((k) => k.date === d.date) : -1));
-  const taken = new Set(twins);
+export function matchDayIds<D extends DayLike>(days: D[], known: DayLike[]): (D & Row)[] {
+  const twins = days.map(() => -1);
+  const sameDate = (d: DayLike, k: DayLike) => !!d.date && d.date === k.date;
+  const sharedSets = (d: DayLike, k: DayLike) => {
+    const ids = new Set(k.sets?.map((s) => s.id));
+    return (d.sets ?? []).filter((s) => ids.has(s.id)).length;
+  };
+  const otherSets = (d: DayLike, k: DayLike) => !!d.sets?.length && !!k.sets?.length && sharedSets(d, k) === 0;
+  const pair = (i: number, k: number) => {
+    if (twins[i] === -1 && !twins.includes(k)) twins[i] = k;
+  };
+  const byDate = () => days.forEach((d, i) => known.forEach((k, j) => sameDate(d, k) && pair(i, j)));
+  const byPosition = () => days.forEach((d, i) => known[i] && !otherSets(d, known[i]) && pair(i, i));
+  const bySets = () =>
+    days
+      .flatMap((d, i) => known.map((k, j) => ({ i, j, shared: sharedSets(d, k), dated: sameDate(d, k) })))
+      .filter((p) => p.shared > 0)
+      .sort((a, b) => b.shared - a.shared || Number(b.dated) - Number(a.dated))
+      .forEach((p) => pair(p.i, p.j));
+
+  const gone = known.some((k) => !!k.date && !days.some((d) => sameDate(d, k)));
+  const added = days.some((d) => !!d.date && !known.some((k) => sameDate(d, k)));
+  // The same date with other sets on it: the dates moved and a day was added or removed as well.
+  const clash = days.some((d) => known.some((k) => sameDate(d, k) && otherSets(d, k)));
+  if ((gone && added) || ((gone || added) && clash)) {
+    bySets();
+    const found = twins.flatMap((k, i) => (k >= 0 ? [sameDate(days[i]!, known[k]!)] : []));
+    // Days without a shared set follow the others: by position when those changed date, else by date.
+    if (found.length > 0 ? found.includes(false) : days.length === known.length) byPosition();
+    byDate();
+  } else {
+    byDate();
+    bySets();
+  }
+  byPosition();
+
   const knownIds = new Set(known.map((k) => k.id));
   return days.map((d, i) => {
-    const twin = twins[i]! >= 0 ? twins[i]! : i < known.length && !taken.has(i) ? i : -1;
     const own = d.id ?? `day-${i}`;
-    return { ...d, id: known[twin]?.id ?? (knownIds.has(own) ? `${own}-new` : own) };
+    return { ...d, id: known[twins[i]!]?.id ?? (knownIds.has(own) ? `${own}-new` : own) };
   });
+}
+
+/**
+ * `form` with an id on each new announced name, so an edit made while the save runs still finds its entry. A name that
+ * was removed and added again takes its saved id back, as the server does (normalizeLineup).
+ */
+export function withLineupIds<T extends Pick<EditableFestival, 'lineup'>>(form: T, saved: EditableFestival['lineup']): T {
+  if (!form.lineup?.some((e) => !e.id)) return form;
+  const present = new Set(form.lineup.map((e) => e.id));
+  const removed = new Map((saved ?? []).filter((e) => !present.has(e.id)).map((e) => [lineupEntryKey(e), e.id]));
+  const lineup = form.lineup.map((e) => {
+    if (e.id) return e;
+    const key = lineupEntryKey(e);
+    const id = removed.get(key) ?? `lu-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    removed.delete(key);
+    return { ...e, id };
+  });
+  return { ...form, lineup };
 }
 
 function applyEdits(base: EditableFestival, mine: EditableFestival, theirs: EditableFestival): EditableFestival {
@@ -384,16 +437,21 @@ export function mergeFestivalEdits<T extends EditableFestival>(base: T, mine: T,
   const baseDays = matchDayIds(base.days ?? [], base.days ?? []);
   const myDays = matchDayIds(mine.days ?? [], []);
   const baseDayIds = new Set(baseDays.map((d) => d.id));
-  const theirDays = matchDayIds(theirs.days ?? [], [...baseDays, ...myDays.filter((d) => !baseDayIds.has(d.id))]);
+  // A day that both sides added is one day when it has one date.
+  const theirDays = matchDayIds(theirs.days ?? [], baseDays).map((d) =>
+    baseDayIds.has(d.id) ? d : { ...d, id: myDays.find((m) => !baseDayIds.has(m.id) && !!m.date && m.date === d.date)?.id ?? d.id },
+  );
 
-  // A new name has no id until it is saved. The same act added on both sides is one entry.
+  // A new name has no id, or one that only this form knows, until it is saved. The same act added on both sides is one entry.
   const baseEntryIds = new Set((base.lineup ?? []).map((e) => e.id));
+  const theirEntryIds = new Set((theirs.lineup ?? []).map((e) => e.id));
   const theirNew = new Map((theirs.lineup ?? []).filter((e) => !baseEntryIds.has(e.id)).map((e) => [lineupEntryKey(e), e.id]));
   const standIns = new Set<string>();
   const myLineup = mine.lineup?.map((e, i) => {
-    if (e.id) return e;
+    if (e.id && (baseEntryIds.has(e.id) || theirEntryIds.has(e.id))) return e;
     const known = theirNew.get(lineupEntryKey(e));
     if (known) return { ...e, id: known };
+    if (e.id) return e;
     standIns.add(`unsaved-${i}`);
     return { ...e, id: `unsaved-${i}` };
   });
