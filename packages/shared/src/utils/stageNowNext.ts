@@ -1,5 +1,5 @@
 import type { FestivalDay, FestivalSet } from '../types/domain';
-import { selectNowNext, type DayOfSet } from './dayOf';
+import { selectNowNext, type DayOfSet } from './nowNext';
 
 interface StageNowNextInput {
   stageId: string;
