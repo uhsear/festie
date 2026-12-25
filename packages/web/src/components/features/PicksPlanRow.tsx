@@ -82,9 +82,10 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
     (move ? `, ${move.a11y}` : '');
 
   return (
-    <div data-testid="picks-plan-row" data-place={set.id} className="@container flex items-center gap-2 pl-4 pr-2 py-2 w-full bg-bg-card border border-border rounded-lg mb-2 [content-visibility:auto] [contain-intrinsic-size:auto_88px]">
-      {/* Narrow row: the name gets the full line, time and stage sit under it. 34rem inside the row and up: time | name | stage in one line. */}
-      <div className="relative flex flex-1 flex-col gap-y-1 min-w-0 py-1 text-left rounded-xl @min-[34rem]:flex-row @min-[34rem]:items-center @min-[34rem]:gap-x-3">
+    <div data-testid="picks-plan-row" data-place={set.id} className="@container flex flex-wrap items-center gap-2 pl-4 pr-2 py-2 w-full bg-bg-card border border-border rounded-lg mb-2 [content-visibility:auto] [contain-intrinsic-size:auto_88px]">
+      {/* Narrow row: the name gets the full line, time and stage sit under it. 34rem inside the row and up: time | name | stage in one line.
+          Below 14rem (large text on a phone) the priority buttons would leave the name no width, so they take their own line. */}
+      <div className="relative flex flex-1 flex-col gap-y-1 min-w-0 py-1 text-left rounded-xl @max-[14rem]:basis-full @min-[34rem]:flex-row @min-[34rem]:items-center @min-[34rem]:gap-x-3">
         <RowOpenButton label={label} onClick={() => setDetailSet(set)} />
         <div className="order-1 min-w-0 @min-[34rem]:order-2 @min-[34rem]:flex-1">
           <div className="text-sm font-bold break-words [overflow-wrap:anywhere] line-clamp-2">
@@ -128,7 +129,7 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
         </div>
       </div>
 
-      <div role="group" aria-label={`Priority for ${artist}`} className="flex items-center">
+      <div role="group" aria-label={`Priority for ${artist}`} className="flex items-center @max-[14rem]:w-full">
         {PRIORITY_OPTIONS.map((p) => (
           <button
             key={p.value}
@@ -138,7 +139,7 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
             disabled={readOnly}
             onClick={() => onPriority(p.value)}
             className={cn(
-              'disabled:cursor-not-allowed disabled:opacity-50 inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl cursor-pointer transition-colors',
+              'disabled:cursor-not-allowed disabled:opacity-50 inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl cursor-pointer transition-colors @max-[14rem]:min-w-0 @max-[14rem]:flex-1',
               'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
               current !== p.value && 'text-text-muted hover:bg-bg-card-hover',
             )}

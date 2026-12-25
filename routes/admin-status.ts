@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { adminAnalyticsQuery, festivalIdParams, validateParams, validateQuery } from '../lib/schemas.js';
 import { renderStatusPage } from '../lib/helpers/status-template.js';
 import { overlappingClashes } from '../lib/helpers/pick-clashes.js';
+import { checkedDayLabel } from '../packages/shared/src/utils/scheduleFormat';
 import type { Router } from 'express';
 import type { RouteDeps } from '../lib/types';
 
@@ -228,7 +229,7 @@ export default function createAdminStatusRoutes(deps: RouteDeps): { router: Rout
             return {
               setId: set.id,
               dayIndex: day.dayIndex,
-              dayLabel: day.label || `Day ${position + 1}`,
+              dayLabel: checkedDayLabel(day) || `Day ${position + 1}`,
               date: day.date ?? '',
               stageName: stageNames.get(set.stageId) ?? '',
               artist: set.artist ?? '',

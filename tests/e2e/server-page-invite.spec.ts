@@ -7,7 +7,7 @@ import { renderInviteErrorPage, renderInviteJoinPage } from '../../lib/invite-pa
 // not served here; the font checks read the computed family, and tests/design-css.test.ts covers
 // that the files exist.
 
-const join = renderInviteJoinPage({
+const joinArgs = {
   crewName: 'Example Crew',
   ownerName: 'Dana',
   memberCount: 6,
@@ -19,7 +19,8 @@ const join = renderInviteJoinPage({
   origin: 'https://example.test',
   memberInitials: ['D', 'A', 'B', 'C', 'E'],
   now: new Date('2026-10-28T12:00:00Z'),
-});
+};
+const join = renderInviteJoinPage(joinArgs);
 const error = renderInviteErrorPage("We couldn't find a crew with this code.");
 
 const rgbToLuminance = (rgb: string) => {
@@ -29,6 +30,13 @@ const rgbToLuminance = (rgb: string) => {
   }) as [number, number, number];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+
+test('the longest username does not scroll the join page sideways at 200% text', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setContent(renderInviteJoinPage({ ...joinArgs, ownerName: 'maximilian_featherstoneh' }));
+  await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
 
 for (const scheme of ['dark', 'light'] as const) {
   for (const [label, width, height] of [['phone', 390, 844], ['desktop', 1440, 900]] as const) {

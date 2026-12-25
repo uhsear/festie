@@ -28,14 +28,15 @@ const NOW_PILL_CLEARANCE_PX = 18;
 /**
  * The hour axis tick (in minutes) whose label the NOW pill would print over, or null.
  * The pill is centred on the now line, so a label up to a pill below the line collides as well as one beside it.
+ * Both texts grow with the browser font size and the rows do not, so `textScale` (2 at 200% text) widens the reach.
  */
-export function axisTickUnderNowPill(nowMin: number, rowHeight: number): number | null {
+export function axisTickUnderNowPill(nowMin: number, rowHeight: number, textScale = 1): number | null {
   const pxPerMinute = rowHeight / SLOT_MINUTES;
   const before = Math.floor(nowMin / 60) * 60;
   let hit: number | null = null;
-  let nearest = NOW_PILL_CLEARANCE_PX;
+  let nearest = NOW_PILL_CLEARANCE_PX * textScale;
   for (const tick of [before, before + 60]) {
-    const gap = Math.abs((nowMin - tick) * pxPerMinute - AXIS_LABEL_CENTER_PX);
+    const gap = Math.abs((nowMin - tick) * pxPerMinute - AXIS_LABEL_CENTER_PX * textScale);
     if (gap < nearest) {
       nearest = gap;
       hit = tick;
@@ -233,7 +234,8 @@ export default function TimelineGrid({
   const hiddenTickMin = useMemo(() => {
     if (nowIndicator === null) return null;
     const nowMin = timeBounds.minMin + (nowIndicator / 100) * timeBounds.totalSlots * SLOT_MINUTES;
-    return axisTickUnderNowPill(nowMin, rowHeight);
+    const rootFontPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    return axisTickUnderNowPill(nowMin, rowHeight, rootFontPx / 16);
   }, [nowIndicator, timeBounds.minMin, timeBounds.totalSlots, rowHeight]);
 
   // Roving focus: one cell is the tab stop, arrow keys move between cells.

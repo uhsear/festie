@@ -161,6 +161,16 @@ describe('PicksPlanRow', () => {
     expect(meta?.className).toContain('@min-[34rem]:contents');
   });
 
+  // At 200% text three 2.75rem buttons fill a phone row, so beside them the name had no width. jsdom has no layout: this pins the classes.
+  it('moves the priority buttons under the name when large text fills a phone row', () => {
+    render(<PicksPlanRow set={set} hasClash />);
+    const group = screen.getByRole('group', { name: 'Priority for Odesza' });
+    expect(screen.getByTestId('picks-plan-row')).toHaveClass('flex-wrap');
+    expect(group.previousElementSibling).toHaveClass('@max-[14rem]:basis-full');
+    expect(group).toHaveClass('@max-[14rem]:w-full');
+    for (const b of group.querySelectorAll('button')) expect(b).toHaveClass('@max-[14rem]:min-w-0', '@max-[14rem]:flex-1');
+  });
+
   // The row sits in panes of many widths, so its own width picks the layout, never the window's.
   it('asks its own width, not the window, for the one-line layout', () => {
     render(<PicksPlanRow set={set} hasClash={false} />);
