@@ -129,7 +129,7 @@ describe('FestivalModeView (Now surface)', () => {
     expect(screen.getByText('Now on the lineup')).toBeInTheDocument();
     expect(screen.getByTestId('fm-now-card')).toHaveTextContent('Odesza');
     expect(screen.getByTestId('fm-now-card')).toHaveTextContent('until 6:00 PM');
-    expect(screen.getByTestId('fm-now-card')).toHaveTextContent('30m left');
+    expect(screen.getByTestId('fm-now-card')).toHaveTextContent('30 min left');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/login', search: { next: '/festival-mode' } });
   });
@@ -145,7 +145,7 @@ describe('FestivalModeView (Now surface)', () => {
     const hero = screen.getByTestId('fm-next-hero');
     expect(hero).toHaveTextContent('Fred again..');
     expect(hero).toHaveTextContent('Head to Main Stage');
-    expect(hero).toHaveTextContent('in 1h 30m');
+    expect(hero).toHaveTextContent('in 1 h 30 min');
     // The hero holds the first upcoming pick; the list holds the rest.
     expect(screen.getAllByTestId('fm-next-card')).toHaveLength(1);
     expect(screen.getByText('Start a crew for Bonnaroo 2026')).toBeInTheDocument();

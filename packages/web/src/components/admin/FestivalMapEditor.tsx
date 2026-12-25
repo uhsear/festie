@@ -12,6 +12,7 @@ import {
   parseLatLng,
   LAT_LNG_ERROR,
   mapFormFrom,
+  mapDetailAfterSave,
   mapFormRequest,
   mapSaveBlocker,
   MAP_CONFLICT_COPY,
@@ -433,14 +434,18 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
 
     setSaving(true);
     try {
-      await api.put<void>(`/${scope}/festivals/${festivalId}`, payload);
+      const saved = await api.put<{ updatedAt?: string } | undefined>(`/${scope}/festivals/${festivalId}`, payload);
       toast('Festival map saved', 'success');
       setSnapshot(JSON.stringify({ stages, mapConfig }));
       if (venueEdits.current === venueEditsSent) setVenueDirty(false);
       setArmed(null);
       setJustSaved(true);
       onSaved?.();
-      // Stay on the map. A fresh updatedAt keeps the next save from failing the stale-version check.
+      // Stay on the map. The answer names the version the next save starts from. Load it only when the answer has none.
+      if (saved?.updatedAt) {
+        setDetail(mapDetailAfterSave(detail, payload, saved.updatedAt));
+        return;
+      }
       try {
         setDetail(await api.get<FestivalDetail>(`/${scope}/festivals/${festivalId}`));
       } catch (err: unknown) {
