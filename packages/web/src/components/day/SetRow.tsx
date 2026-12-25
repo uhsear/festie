@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { SET_SHEET_COPY } from '@festie/shared/constants/setSheetCopy';
 import { clashLine, rowLabel, type RowClash, type RowPick, type RowTime, type RowWords } from '@festie/shared/utils/dayRows';
-import { resolveStageColor } from '@festie/shared/utils/stageColor';
 import { cn } from '../../lib/utils';
 import { RowOpenButton } from '../features/ArtistName';
 import Button from '../ui/Button';
-import { ClashMark } from '../ui/ClashHatch';
+import ClashNote from '../ui/ClashNote';
+import { StageRail } from '../ui/StageName';
 import PickMark, { PickSign } from './PickMark';
 
 export interface SetRowProps {
@@ -66,11 +66,7 @@ export default function SetRow({
           !first && 'border-t border-border-edge',
         )}
       >
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-2.5 left-0 w-1 rounded-full"
-          style={{ backgroundColor: resolveStageColor(stageColor, 'var(--color-text-muted)') }}
-        />
+        <StageRail color={stageColor} className="absolute inset-y-2.5 left-0" />
         {/* The button of the row says all of this. */}
         <div aria-hidden={onOpen ? true : undefined} className="min-w-[min(8rem,100%)] flex-1 [overflow-wrap:anywhere]">
           <div className="flex items-start gap-2 text-base leading-[1.35]">
@@ -83,12 +79,9 @@ export default function SetRow({
           </div>
           {line && <p className="text-sm leading-[1.35] text-text-secondary">{line}</p>}
           {clash && (
-            <p className="mt-1 flex items-start gap-2 text-sm font-medium leading-[1.35] text-text-primary">
-              <span className="flex h-lh shrink-0 items-center">
-                <ClashMark />
-              </span>
-              {clashLine(clash)}
-            </p>
+            <div className="mt-1 flex">
+              <ClashNote>{clashLine(clash)}</ClashNote>
+            </div>
           )}
           {children && <div className="mt-1 text-sm leading-[1.35] text-text-secondary">{children}</div>}
         </div>

@@ -3,10 +3,10 @@ import { ArrowUp, ChevronRight, Footprints } from 'lucide-react';
 import { DAY_COPY } from '@festie/shared/constants/dayCopy';
 import { GUIDE_BUTTON } from '@festie/shared/constants/guideCopy';
 import type { LeadWords } from '@festie/shared/utils/dayRows';
-import { resolveStageColor } from '@festie/shared/utils/stageColor';
 import { cn } from '../../lib/utils';
 import { RowOpenButton } from '../features/ArtistName';
 import Button from '../ui/Button';
+import StageName from '../ui/StageName';
 
 export interface NextLeadProps extends LeadWords {
   /** list: over the lineup, the whole block opens Now & Next. page: on Now & Next, with the way to the stage. */
@@ -27,19 +27,6 @@ export interface NextLeadProps extends LeadWords {
   crewLine?: string | null;
   /** Without it there is no way to show: the stage has no place on the map. */
   onGuide?: () => void;
-}
-
-function Stage({ name, color }: { name: string; color?: string | null }) {
-  return (
-    <span className="inline-flex min-w-0 items-start gap-2 text-sm leading-[1.35] text-text-primary [overflow-wrap:anywhere]">
-      <span
-        aria-hidden="true"
-        className="mt-0.5 h-3.5 w-1 shrink-0 rounded-full"
-        style={{ backgroundColor: resolveStageColor(color, 'var(--color-text-muted)') }}
-      />
-      {name}
-    </span>
-  );
 }
 
 /** The first thing on the lineup and on Now & Next: which set, and how long until it starts. It stands on the page, without a box. */
@@ -68,7 +55,7 @@ export default function NextLead({ size, label, big, name, stageName, stageColor
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
             <p className="type-display-lg tabular-nums text-text-primary">{big}</p>
             {leave}
-            {stageName && <Stage name={stageName} color={stageColor} />}
+            {stageName && <StageName name={stageName} color={stageColor} />}
           </div>
           <ChevronRight className="absolute right-1 top-1/2 size-6 -translate-y-1/2 text-text-secondary" />
         </div>
@@ -91,8 +78,8 @@ export default function NextLead({ size, label, big, name, stageName, stageColor
       {leaveSpoken}
       {stageName && (
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <Stage name={stageName} color={stageColor} />
-          {walk && <span className="text-sm leading-[1.35] text-text-secondary">{walk}</span>}
+          <StageName name={stageName} color={stageColor} />
+          {walk && <span className="text-sm leading-[1.3] text-text-secondary">{walk}</span>}
         </p>
       )}
       {crewLine && (

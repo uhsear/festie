@@ -57,7 +57,8 @@ vi.mock('react-native-reanimated', async () => {
 vi.mock('../components/AppPressable', () => ({ default: (p: Props) => press(p.accessibilityLabel!, p) }));
 vi.mock('../components/Button', () => ({ default: (p: Props) => press(p.accessibilityLabel ?? p.label!, p) }));
 vi.mock('../components/IconButton', () => ({ default: (p: Props) => press(p.label!, p) }));
-vi.mock('../components/LiveText', () => ({ default: ({ children }: Props) => children }));
+vi.mock('../components/PressableScale', () => ({ default: ({ children }: Props) => children }));
+vi.mock('../components/LiveText',() => ({ default: ({ children }: Props) => children }));
 vi.mock('../hooks/useHaptics', () => ({ useHaptics: () => ({ select: () => {} }) }));
 vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => false }));
 vi.mock('../hooks/usePickPop', () => ({ useRepeatPress: () => () => false }));

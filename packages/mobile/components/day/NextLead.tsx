@@ -4,13 +4,13 @@ import { DAY_COPY } from '@festie/shared/constants/dayCopy';
 import { GUIDE_BUTTON } from '@festie/shared/constants/guideCopy';
 import { fontSize } from '@festie/shared/tokens';
 import type { LeadWords } from '@festie/shared/utils/dayRows';
-import { resolveStageColor } from '@festie/shared/utils/stageColor';
 import { makeStyles, typeScaleCap, typeStyle, useTokens } from '../../hooks/useTokens';
 import { RowOpenButton } from '../ArtistName';
 import Button from '../Button';
 import DisplayWords from '../DisplayWords';
 import LiveText from '../LiveText';
 import Sign from '../Sign';
+import StageName from '../StageName';
 
 export interface NextLeadProps extends LeadWords {
   /** list: over the lineup, the whole block opens Now & Next. page: on Now & Next, with the way to the stage. */
@@ -50,12 +50,7 @@ export default function NextLead({ size, label, big, name, stageName, stageColor
       </LiveText>
     </View>
   ) : null;
-  const stage = stageName ? (
-    <View style={s.stage}>
-      <View style={[s.rail, { backgroundColor: resolveStageColor(stageColor, t.colors.text.muted) }]} />
-      <Text style={s.stageName}>{stageName}</Text>
-    </View>
-  ) : null;
+  const stage = stageName ? <StageName name={stageName} color={stageColor} /> : null;
 
   if (size === 'list') {
     return (
@@ -199,22 +194,6 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     columnGap: 10,
     rowGap: t.spacing[1],
-  },
-  stage: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-    flexShrink: 1,
-  },
-  rail: {
-    width: 4,
-    height: 14,
-    borderRadius: t.radii.pill,
-  },
-  stageName: {
-    ...typeStyle('label', 400, { brandFace: true }),
-    color: t.colors.text.primary,
-    flexShrink: 1,
   },
   crew: {
     flexDirection: 'row',

@@ -2,12 +2,12 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SET_SHEET_COPY } from '@festie/shared/constants/setSheetCopy';
 import { clashLine, rowLabel, type RowClash, type RowPick, type RowTime, type RowWords } from '@festie/shared/utils/dayRows';
-import { resolveStageColor } from '@festie/shared/utils/stageColor';
-import { MAX_FONT_SCALE, makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
+import { MAX_FONT_SCALE, makeStyles, typeStyle } from '../../hooks/useTokens';
 import { RowOpenButton, type artistOpenActions } from '../ArtistName';
 import Button from '../Button';
-import { ClashSwatch } from '../ClashHatch';
+import ClashNote from '../ClashNote';
 import LiveText from '../LiveText';
+import { StageRail } from '../StageName';
 import PickMark, { closeOpenPick, PickSign } from './PickMark';
 
 export interface SetRowProps {
@@ -51,7 +51,6 @@ export default function SetRow({
   time,
   strong = false,
 }: SetRowProps & { time?: RowTime; strong?: boolean }) {
-  const t = useTokens();
   const s = useStyles();
   const { fontScale } = useWindowDimensions();
   const { name, line, spoken } = words;
@@ -80,7 +79,7 @@ export default function SetRow({
       ) : null}
       {/* The end goes under the words by itself where the words would get less than 128 at the text size. */}
       <View style={[s.body, !first && s.line]} pointerEvents="box-none">
-        <View style={[s.rail, { backgroundColor: resolveStageColor(stageColor, t.colors.text.muted) }]} pointerEvents="none" />
+        <StageRail color={stageColor} style={s.rail} />
         <View
           pointerEvents="none"
           style={[s.words, { minWidth: Math.min(128 * fontScale, WORDS_MAX_MIN) }]}
@@ -97,11 +96,8 @@ export default function SetRow({
           </View>
           {line ? <Text style={s.quiet}>{line}</Text> : null}
           {clash ? (
-            <View style={s.clash}>
-              <View style={s.clashSign}>
-                <ClashSwatch color={t.colors.clash.mark} size={t.iconSize.sm} />
-              </View>
-              <Text style={s.clashText}>{clashLine(clash)}</Text>
+            <View style={s.extra}>
+              <ClashNote>{clashLine(clash)}</ClashNote>
             </View>
           ) : null}
           {children ? <View style={s.extra}>{children}</View> : null}
@@ -157,8 +153,8 @@ const useStyles = makeStyles((t) => ({
     left: 0,
     top: 10,
     bottom: 10,
-    width: 4,
-    borderRadius: t.radii.pill,
+    // A finger on the rail opens the row.
+    pointerEvents: 'none',
   },
   words: {
     flex: 1,
@@ -177,20 +173,6 @@ const useStyles = makeStyles((t) => ({
   quiet: {
     ...typeStyle('label', 400, { brandFace: true }),
     color: t.colors.text.secondary,
-  },
-  clash: {
-    flexDirection: 'row',
-    gap: t.spacing[2],
-    marginTop: t.spacing[1],
-  },
-  clashSign: {
-    height: typeStyle('label').lineHeight,
-    justifyContent: 'center',
-  },
-  clashText: {
-    ...typeStyle('label', 500, { brandFace: true }),
-    color: t.colors.text.primary,
-    flexShrink: 1,
   },
   extra: {
     marginTop: t.spacing[1],
