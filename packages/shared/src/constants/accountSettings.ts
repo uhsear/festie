@@ -116,7 +116,7 @@ export const ACCOUNT_COPY = {
   deletePasswordRequired: 'Enter your password to confirm.',
   thirdPartyNotices: 'Open-source licenses',
   vibrationTitle: 'Vibration',
-  publicScheduleHint: 'Anyone with your link can see your picks for your newest festival. Off by default.',
+  publicScheduleHint: 'Anyone with your link can see your picks for the festival that is on now, or your next one. Off by default.',
   identitiesLoadFailed: "Couldn't load sign-in methods. Try again.",
   crewsLoadFailed: "Couldn't load your crews. Try again.",
   openLinkFailed: "Couldn't open that link. Try again.",
