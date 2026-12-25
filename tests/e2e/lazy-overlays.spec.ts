@@ -182,6 +182,16 @@ async function openSavedApp(
   return { context, page, requested };
 }
 
+test('the sign-in page leaves the set sheet for the pages that show sets', async ({ app, page }) => {
+  const requested: string[] = [];
+  page.on('request', (r) => requested.push(new URL(r.url()).pathname));
+  await page.goto(`${app.baseUrl}/login`);
+  await page.waitForTimeout(4000); // The idle load runs after three seconds at the latest.
+  expect(requested.filter((p) => /\/SetSheetHost-/.test(p))).toEqual([]);
+  await page.goto(`${app.baseUrl}/cards`);
+  await expect.poll(() => requested.some((p) => /\/SetSheetHost-/.test(p))).toBe(true);
+});
+
 for (const signal of ['with signal', 'with no signal'] as const) {
   test.describe(`late shell parts, ${signal}`, () => {
     const cut = (context: BrowserContext) => context.setOffline(signal === 'with no signal');
@@ -200,6 +210,25 @@ for (const signal of ['with signal', 'with no signal'] as const) {
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);
         await expect(opener).toBeFocused();
+      } finally {
+        await context.close();
+      }
+    });
+
+    test('the report form of a set opens from the sheet and gives focus back', async ({ app, browser }) => {
+      const { context, page, requested } = await openSavedApp(browser, app);
+      try {
+        await page.getByRole('button', { name: /^Alpha — Main Stage/ }).press('Enter');
+        const report = page.getByRole('button', { name: 'Report a problem with this set' });
+        await expect(report).toBeVisible();
+        expect(requested.filter((p) => /\/ReportSetDialog-/.test(p))).toEqual([]);
+        await cut(context);
+        await report.click();
+        const form = page.getByRole('dialog', { name: 'Report a problem with this set' });
+        await expect(form.getByRole('radio').first()).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(form).toHaveCount(0);
+        await expect(report).toBeFocused();
       } finally {
         await context.close();
       }

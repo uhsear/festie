@@ -180,15 +180,16 @@ export default function AppShell() {
     return isGuest ? undefined : prefetchMainRoutes();
   }, [isGuest]);
 
-  // Fetch the set sheet on idle so the first tap does not wait on the network.
+  // Fetch the set sheet on idle so the first tap does not wait on the network. The sign-in pages show no sets.
   useEffect(() => {
+    if (isAuthRoute) return;
     if ('requestIdleCallback' in window) {
       const id = window.requestIdleCallback(lazySetSheet.prefetch, { timeout: 3000 });
       return () => window.cancelIdleCallback(id);
     }
     const id = setTimeout(lazySetSheet.prefetch, 1000);
     return () => clearTimeout(id);
-  }, []);
+  }, [isAuthRoute]);
 
   // Pressing or focusing an artist name starts the artist sheet's chunk, so the sheet opens as soon as the click lands.
   useEffect(() => {
