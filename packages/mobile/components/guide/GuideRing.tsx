@@ -131,11 +131,14 @@ const middle = (size: number, box: number): ViewStyle => ({
   top: (box - size) / 2,
 });
 
-/** Fills the parent, centres its children and keeps the drawing from touches and screen readers. The words say it all. */
+/**
+ * Fills the parent, centres its children and keeps the drawing from touches and screen readers. The words say it all.
+ * Always left to right: React Native turns `left` into `right` for Arabic or Hebrew, and a direction never mirrors.
+ */
 export function GuideLayer({ children }: { children: ReactNode }) {
   return (
     <View
-      style={layer.fill}
+      style={[layer.fill, layer.compass]}
       pointerEvents="none"
       accessible={false}
       accessibilityElementsHidden
@@ -148,6 +151,7 @@ export function GuideLayer({ children }: { children: ReactNode }) {
 
 const layer = StyleSheet.create({
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  compass: { direction: 'ltr' },
   over: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   // The half of a turned box that lies before its upper edge.
   half: { position: 'absolute', top: 0, left: 0, height: '100%', width: '50%', overflow: 'hidden' },
@@ -202,6 +206,16 @@ function Fan({ radius, tint, shown, drawn, spread }: FanProps) {
 /** Slack behind the user, so the arc keeps its side while the hand sways past 180 degrees. */
 const KEEP_SIDE_DEG = 7;
 
+/**
+ * The side of the arc: 1 right, -1 left. `was` is the side it had, 0 before the first frame. Only the slack behind the
+ * user asks for it, so the first frame and a jump to the other side are right at once.
+ */
+export function turnSide(off: number, was: number): number {
+  'worklet';
+  if (was !== 0 && !(Math.abs(off) < 180 - KEEP_SIDE_DEG)) return was;
+  return off < 0 ? -1 : 1;
+}
+
 /** How far there is to turn on the side of the arc: 0 to 187 degrees, and 0 without a direction. */
 export function turnSize(off: number, side: number): number {
   'worklet';
@@ -224,13 +238,15 @@ function TurnArc({ radius, color, shown, off }: { radius: number; color: string;
   const reach = radius + RING_ROOM;
   const box = reach * 2;
   const fade = useFade(shown);
-  const side = useSharedValue(1);
+  const kept = useSharedValue(0);
   useAnimatedReaction(
     () => off.value,
     (now) => {
-      if (Math.abs(now) < 180 - KEEP_SIDE_DEG) side.value = now < 0 ? -1 : 1;
+      kept.value = turnSide(now, kept.value);
     },
   );
+  // What a reaction writes is read one frame later, so the arc draws from `side` and never from `kept`.
+  const side = useDerivedValue(() => turnSide(off.value, kept.value));
   const size = useDerivedValue(() => turnSize(off.value, side.value));
   const whole = useAnimatedStyle(() => ({ opacity: fade.value * turnAlpha(size.value), transform: [{ scaleX: side.value }] }));
   const edge = useAnimatedStyle(() => ({ transform: [{ rotate: `${size.value - 8}deg` }] }));
@@ -335,17 +351,16 @@ export function GuideSpot({ width, height, kind, turn, distanceM, outline }: Gui
   const t = useTokens();
   const { tint } = guideColors(t, kind === 'sos');
   const fillOpacity = t === tokensForTheme('daylight') ? 0.14 : 0.2;
-  const fade = useFade(true);
   const { off, heading } = turn;
   const size = ARRIVE_M[kind] * DP_PER_M * 2 + 3;
   const circle = useAnimatedStyle(() => {
     const alpha = Number.isFinite(off.value) ? spotAlpha(distanceM.value, kind) : 0;
     const away = alpha > 0 ? distanceM.value * DP_PER_M : 0;
-    return { opacity: alpha * fade.value, transform: [{ rotate: `${alpha > 0 ? off.value : 0}deg` }, { translateY: -away }] };
+    return { opacity: alpha, transform: [{ rotate: `${alpha > 0 ? off.value : 0}deg` }, { translateY: -away }] };
   });
   const area = useAnimatedStyle(() => {
     const alpha = Number.isFinite(heading.value) ? spotAlpha(distanceM.value, kind) : 0;
-    return { opacity: alpha * fade.value, transform: [{ rotate: `${alpha > 0 ? -heading.value : 0}deg` }] };
+    return { opacity: alpha, transform: [{ rotate: `${alpha > 0 ? -heading.value : 0}deg` }] };
   });
   if (kind !== 'zone') {
     const round = { borderRadius: size / 2 };
@@ -376,7 +391,8 @@ const NAME_WIDTH = 74;
 
 /**
  * How strongly each stage name shows. The gap, the tip of the arrow and the fan stay clear, two names never touch, and
- * at most three show. The first stage in the list wins. A name fades over its last 4 degrees, so it never blinks.
+ * at most three show. A name fades over its last 4 degrees to the gap, the tip and the fan. The first stage in the list
+ * wins, so a later name goes at once when an earlier one comes in close to it or takes the third place.
  */
 export function landmarkAlphas(bearings: readonly number[], heading: number, off: number, clear: number, fanHalf: number): number[] {
   'worklet';

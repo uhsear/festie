@@ -67,6 +67,7 @@ export function arrivalFrame(ms: number, radius: number) {
   };
 }
 
+/** `walkedIn`, `fromDeg` and `filled` count at the mount only, so live values cannot make the fold jump. */
 interface GuideArrivalProps {
   /** Radius of the ring that was there. */
   radius: number;
@@ -89,11 +90,15 @@ export default function GuideArrival({ radius, walkedIn, fromDeg = 0, filled = f
   const reduceMotion = useReduceMotion();
   const daylight = t === tokensForTheme('daylight');
   const { tint, ink } = guideColors(t, false);
-  const [folds] = useState(walkedIn && !reduceMotion);
-  const from = Number.isFinite(fromDeg) ? fromDeg : 0;
+  const [{ folds, lands, full, from }] = useState({
+    folds: walkedIn && !reduceMotion,
+    lands: walkedIn,
+    full: filled,
+    from: Number.isFinite(fromDeg) ? fromDeg : 0,
+  });
   const ms = useSharedValue(folds ? 0 : END_MS);
   const land = useEffectEvent(() => {
-    if (walkedIn) onLand?.();
+    if (lands) onLand?.();
   });
   useEffect(() => {
     const landed = () => land();
@@ -127,7 +132,7 @@ export default function GuideArrival({ radius, walkedIn, fromDeg = 0, filled = f
   const flagProps = useAnimatedProps(() => cloth.value);
   // The dark arrow of the full disc turns into the colour of the flag while the disc empties.
   const inkProps = useAnimatedProps(() => ({ ...cloth.value, opacity: Math.max(0, 1 - now.value.ground.g * 2.4) }));
-  const discFrom = filled ? (daylight ? 0.9 : 1) : 0;
+  const discFrom = full ? (daylight ? 0.9 : 1) : 0;
   const discTo = daylight ? 0.16 : 0.22;
   const groundProps = useAnimatedProps(() => {
     const { g, cx, cy, rx, ry } = now.value.ground;
@@ -152,7 +157,7 @@ export default function GuideArrival({ radius, walkedIn, fromDeg = 0, filled = f
       <Animated.View style={[{ width: size, height: size }, flagStyle]}>
         <Svg width={size} height={size} viewBox={FESTIE_MARK_VIEWBOX}>
           <AnimatedPath animatedProps={flagProps} fill={tint} stroke={tint} strokeLinejoin="round" />
-          {folds && filled ? <AnimatedPath animatedProps={inkProps} fill={ink} stroke={ink} strokeLinejoin="round" /> : null}
+          {folds && full ? <AnimatedPath animatedProps={inkProps} fill={ink} stroke={ink} strokeLinejoin="round" /> : null}
         </Svg>
       </Animated.View>
     </GuideLayer>

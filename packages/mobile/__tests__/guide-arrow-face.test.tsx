@@ -3,10 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 import { FESTIE_MARK_PATH } from '@festie/shared/brand';
-import { ARROW_PATH } from '@festie/shared/brand/arrowFlag';
+import { ARROW_PATH, foldFrame } from '@festie/shared/brand/arrowFlag';
 import { colors, colorsDaylight, durationCelebration } from '@festie/shared/tokens';
 import GuideRing, {
   GuideLandmarks,
+  GuideLayer,
   GuideSpot,
   discFills,
   fanPath,
@@ -14,6 +15,7 @@ import GuideRing, {
   landmarkAlphas,
   spotAlpha,
   turnAlpha,
+  turnSide,
   turnSize,
   useGuideTurn,
   wrap180,
@@ -34,10 +36,14 @@ interface Timing {
 const h = vi.hoisted(() => ({
   theme: 'stage' as 'stage' | 'daylight',
   reduce: false,
+  fontScale: 1,
   effects: [] as (() => void | (() => void))[],
   timings: [] as Timing[],
   reactions: [] as (() => void)[],
   shared: [] as { value: unknown }[],
+  states: [] as unknown[],
+  /** Set by again(): the next useSharedValue and useState to give back. Undefined: a first render. */
+  next: undefined as { shared: number; state: number } | undefined,
   /** The value an animation has while it runs. Undefined: it is at its end at once. */
   running: undefined as number | undefined,
   /** What useState kept from an earlier render. */
@@ -49,7 +55,11 @@ vi.mock('react', async (original) => ({
   ...(await original<object>()),
   useEffect: (fn: () => void | (() => void)) => void h.effects.push(fn),
   useEffectEvent: (fn: unknown) => fn,
-  useState: (first: unknown) => [h.kept ?? first, vi.fn()],
+  useState: (first: unknown) => {
+    if (h.next) return [h.states[h.next.state++], vi.fn()];
+    h.states.push(first);
+    return [h.kept ?? first, vi.fn()];
+  },
 }));
 
 type Props = Record<string, unknown> & { children?: ReactNode };
@@ -58,13 +68,15 @@ const flat = (style: unknown): object => Object.assign({}, ...[style].flat(5).fi
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   StyleSheet: { create: (s: object) => s },
-  useWindowDimensions: () => ({ fontScale: 1 }),
+  useWindowDimensions: () => ({ fontScale: h.fontScale }),
   View: ({ style, children, accessibilityElementsHidden, importantForAccessibility, pointerEvents }: Props) => (
     <div data-style={JSON.stringify(flat(style))} data-hidden={accessibilityElementsHidden ? `${importantForAccessibility} ${pointerEvents}` : undefined}>
       {children}
     </div>
   ),
-  Text: ({ children }: Props) => <span>{children}</span>,
+  Text: ({ style, children, numberOfLines, maxFontSizeMultiplier }: Props) => (
+    <span data-text={JSON.stringify({ ...flat(style), numberOfLines, maxFontSizeMultiplier })}>{children}</span>
+  ),
 }));
 vi.mock('react-native-svg', () => {
   const part = (tag: string) =>
@@ -90,6 +102,7 @@ vi.mock('react-native-reanimated', () => ({
   }),
   useAnimatedReaction: (prepare: () => unknown, react: (now: unknown) => void) => void h.reactions.push(() => react(prepare())),
   useSharedValue: (value: unknown) => {
+    if (h.next) return h.shared[h.next.shared++];
     h.shared.push({ value });
     return h.shared.at(-1);
   },
@@ -114,11 +127,25 @@ function mount(element: ReactElement): { html: string; unmount: () => void } {
   const cleanups = h.effects.map((run) => run());
   return { html, unmount: () => cleanups.forEach((clean) => clean?.()) };
 }
+/** The next render of the only element of a test: it keeps its state and its shared values, as in the app. */
+function again(element: ReactElement): string {
+  h.next = { shared: 0, state: 0 };
+  const html = render(element);
+  h.next = undefined;
+  return html;
+}
+interface Look {
+  [key: string]: unknown;
+  opacity?: number;
+  transform?: Record<string, number | string>[];
+}
+/** The style of every view, from the outside in. */
+const looks = (html: string): Look[] => [...html.matchAll(/data-style="(\{.*?\})"[ >]/g)].map((m) => JSON.parse(m[1]!) as Look);
 const drawings = (html: string, tag: string): Record<string, unknown>[] =>
   [...html.matchAll(new RegExp(`<${tag} data-p='?"(\\{.*?\\})"[ >]`, 'g'))].map((m) => JSON.parse(m[1]!) as Record<string, unknown>);
 
 beforeEach(() => {
-  Object.assign(h, { theme: 'stage', reduce: false, effects: [], timings: [], reactions: [], shared: [], running: undefined, kept: undefined });
+  Object.assign(h, { theme: 'stage', reduce: false, fontScale: 1, effects: [], timings: [], reactions: [], shared: [], states: [], next: undefined, running: undefined, kept: undefined });
   vi.clearAllMocks();
 });
 
@@ -148,6 +175,12 @@ describe('angles', () => {
     expect(turnSize(-30, 1)).toBe(0);
     expect(turnSize(NaN, 1)).toBe(0);
     expect([20, 40, 45, 170].map(turnAlpha)).toEqual([0, 0, 1, 1]);
+  });
+
+  it('takes the side from the direction at once, and keeps it only in the slack behind the user', () => {
+    expect([-100, -1, 0, 100, 180, -180, NaN].map((off) => turnSide(off, 0))).toEqual([-1, -1, 1, 1, 1, -1, 1]);
+    expect([-172, -174, 174, NaN].map((off) => turnSide(off, 1))).toEqual([-1, 1, 1, 1]);
+    expect([172, 174, -174, NaN].map((off) => turnSide(off, -1))).toEqual([1, -1, -1, -1]);
   });
 
   it('brings the place in only when it is close', () => {
@@ -288,6 +321,81 @@ describe('the ring and what stands round it', () => {
     expect(arcAlpha(ring({}, NaN))).toBe(0);
   });
 
+  /** What the turning arc shows: the box that uncovers it, the arc turned back inside that box, and the head. */
+  const arcOf = (html: string) => {
+    const all = looks(html);
+    const at = all.findIndex((look) => look.transform?.[0]?.scaleX !== undefined);
+    const [whole, edge, half, back, head] = all.slice(at, at + 5);
+    const angle = (look?: Look) => look?.transform?.[0]?.rotate;
+    return { alpha: whole?.opacity, side: whole?.transform?.[0]?.scaleX, edge: angle(edge), half, back: angle(back), head: angle(head) };
+  };
+  const arcTo = (side: number, size: number) => ({ alpha: 1, side, edge: `${size - 8}deg`, back: `${8 - size}deg`, head: `${size}deg` });
+
+  it.each([
+    ['right', 100, 1, 100],
+    ['far right', 135, 1, 135],
+    ['left', -80, -1, 80],
+    ['far left', -135, -1, 135],
+    ['behind, by the left', -178, -1, 178],
+    ['behind, by the right', 178, 1, 178],
+  ])('the arc shows the way to turn on its first frame and after it: %s', (_, off, side, size) => {
+    const element = <GuideRing radius={150} aim={AIM} turn={turnOf(off)} door={sv(14)} spread={sv(40)} beats={0} />;
+    const first = arcOf(render(element));
+    expect(first).toMatchObject(arcTo(side, size));
+    // The box covers the half before its upper edge.
+    expect(first.half).toMatchObject({ left: 0, width: '50%', overflow: 'hidden' });
+    h.reactions.forEach((react) => react());
+    expect(arcOf(again(element))).toMatchObject(arcTo(side, size));
+  });
+
+  it('the arc keeps its side while the hand sways behind, and changes it at once when the target is on the other side', () => {
+    const turn = turnOf(-170);
+    const element = <GuideRing radius={150} aim={AIM} turn={turn} door={sv(14)} spread={sv(40)} beats={0} />;
+    render(element);
+    h.reactions.forEach((react) => react());
+    turn.off.value = 178;
+    expect(arcOf(again(element))).toMatchObject(arcTo(-1, 182));
+    turn.off.value = 135;
+    expect(arcOf(again(element))).toMatchObject(arcTo(1, 135));
+  });
+
+  it('never mirrors for a language that reads from right to left', () => {
+    expect(looks(render(<GuideLayer>{null}</GuideLayer>))[0]).toMatchObject({ direction: 'ltr' });
+    expect(looks(ring({}))[0]).toMatchObject({ direction: 'ltr' });
+  });
+
+  it('is open at the top off course and closed on course, also with a rough direction', () => {
+    const read = (aim: Partial<GuideAim>) => {
+      const html = ring(aim);
+      const gap = /"opacity":([\d.]+)\}"><svg [^>]*><path data-p="[^>]*"strokeOpacity":0.36/.exec(html)![1];
+      return [Number(gap), looks(html).find((look) => look.borderWidth === 7)!.opacity];
+    };
+    expect(read({})).toEqual([1, 0]);
+    expect(read({ onCourse: true })).toEqual([0, 1]);
+    expect(read({ trust: 'rough' })).toEqual([1, 0]);
+    expect(read({ trust: 'rough', onCourse: true })).toEqual([0, 1]);
+  });
+
+  it('the fan is as wide as the doubt, 80 degrees to each side at most', () => {
+    const wide = (spread: number) =>
+      drawings(render(<GuideRing radius={150} aim={AIM} turn={turnOf(0)} door={sv(14)} spread={sv(spread)} beats={0} />), 'path')[0]!.d;
+    expect([26, 40, 120, NaN].map(wide)).toEqual([26, 40, 80, 80].map((half) => fanPath(150, half)));
+  });
+
+  it('coral is for an SOS alone, in every part. Your own dot stays aqua', () => {
+    const you = /<circle data-p="\{"r":13,.*?\}">/g;
+    const accents = (element: ReactElement) =>
+      [...new Set(render(element).replace(you, '').match(/#[\da-f]{6}/gi))].filter((c) => c === colors.accent.coral || c === colors.accent.aqua);
+    const parts = (sos: boolean) => [
+      <GuideRing key="1" radius={150} aim={{ ...AIM, sos }} turn={turnOf(0)} door={sv(14)} spread={sv(9)} beats={0} />,
+      <GuideSpot key="2" width={390} height={400} kind={sos ? 'sos' : 'peer'} turn={turnOf(0)} distanceM={sv(20)} />,
+      <GuideNear key="3" radius={150} errorM={30} sos={sos} />,
+      <GuideDial key="4" radius={150} mark={{ kind: sos ? 'sos' : 'peer', name: 'Theo' }} bearingDeg={20} />,
+    ];
+    expect(parts(true).map(accents)).toEqual(Array(4).fill([colors.accent.coral]));
+    expect(parts(false).map(accents)).toEqual(Array(4).fill([colors.accent.aqua]));
+  });
+
   it('swells for a new pulse, not for the pulses before it, and not with Reduce Motion', () => {
     const swells = (beats: number) => {
       h.effects = [];
@@ -338,6 +446,31 @@ describe('the ring and what stands round it', () => {
     expect(at(700)).toBe(152);
     expect(at(320)).toBe((320 - 74) / 2 - 3);
   });
+
+  const MESA = { id: 's', name: 'Mesa', bearingDeg: 90 };
+  const names = (aim: Partial<GuideAim>, turn: GuideTurn) =>
+    render(<GuideLandmarks width={700} radius={150} stages={[MESA]} aim={{ ...AIM, ...aim }} turn={turn} spread={sv(40)} />);
+  const label = (html: string) => looks(html).find((look) => look.paddingHorizontal)!;
+
+  it('a stage name stands at its true direction from the top of the phone', () => {
+    const [x, y] = label(names({}, turnOf(-150, 30))).transform!;
+    expect(x!.translateX).toBeCloseTo(152 * Math.sin(Math.PI / 3));
+    expect(y!.translateY).toBeCloseTo(-76);
+  });
+
+  it('the names leave on course, and stay out of the fan of a rough direction', () => {
+    const all = (aim: Partial<GuideAim>) => looks(names(aim, turnOf(0)))[1]!.opacity;
+    expect([all({}), all({ onCourse: true })]).toEqual([1, 0]);
+    expect(label(names({}, turnOf(40))).opacity).toBe(1);
+    expect(label(names({ trust: 'rough' }, turnOf(40))).opacity).toBe(0);
+  });
+
+  it('a stage name stays on one line and grows with large text up to 1.2, with the room for it', () => {
+    const text = () => JSON.parse(/data-text="(\{.*?\})">Mesa/.exec(names({}, turnOf(0)))![1]!) as object;
+    expect(text()).toMatchObject({ numberOfLines: 1, maxFontSizeMultiplier: 1.2, maxWidth: 74 });
+    h.fontScale = 2;
+    expect(text()).toMatchObject({ maxWidth: 74 * 1.2 });
+  });
 });
 
 describe('arrival', () => {
@@ -355,6 +488,50 @@ describe('arrival', () => {
     expect([0, 340, LAND_MS].map((ms) => arrivalFrame(ms, 150).ripple.alpha)).toEqual([0, 0, 0]);
     expect(arrivalFrame(LAND_MS + 60, 150).ripple.alpha).toBeGreaterThan(0.5);
     expect(arrivalFrame(LAND_MS + 620, 150).ripple.alpha).toBe(0);
+  });
+
+  /** The arrival `ms` after its start, in a new render with these props. */
+  const at = (ms: number, props: Partial<Parameters<typeof GuideArrival>[0]> = {}) => {
+    h.shared[0]!.value = ms;
+    const html = again(<GuideArrival radius={150} walkedIn filled fromDeg={100} {...props} />);
+    const [flag, dark] = drawings(html, 'path');
+    return { html, flag: flag!, dark, disc: drawings(html, 'ellipse')[0]!.fillOpacity, turn: looks(html)[1]!.transform![2]!.rotate };
+  };
+
+  it('starts as the very arrow that was there, folds, stands still, waves one time and rests', () => {
+    mount(<GuideArrival radius={150} walkedIn filled fromDeg={100} />);
+    const ink = colors.text.onLightAccent;
+    expect(at(0)).toMatchObject({ turn: '100deg', disc: 1, flag: { d: foldFrame(0) }, dark: { d: foldFrame(0), fill: ink, opacity: 1 } });
+    expect(at(170)).toMatchObject({ turn: '50deg', flag: { d: foldFrame(0.5) }, dark: { d: foldFrame(0.5) } });
+    for (const ms of [340, 430, LAND_MS]) expect(at(ms)).toMatchObject({ turn: '0deg', flag: { d: FESTIE_MARK_PATH, strokeWidth: 0 } });
+    expect(h.timings[1]).toMatchObject({ to: LAND_MS + durationCelebration.gust, ms: durationCelebration.gust });
+    const waving = at(LAND_MS + 400);
+    expect(waving.flag.d).not.toBe(FESTIE_MARK_PATH);
+    expect(waving.html).not.toMatch(/NaN|null/);
+    expect(waving.dark!.opacity).toBe(0);
+    expect(at(LAND_MS + durationCelebration.gust).flag.d).toBe(FESTIE_MARK_PATH);
+    expect(arrivalFrame(340, 150).scale).toBeCloseTo(225 / 258);
+    expect(arrivalFrame(340, 168).scale).toBeCloseTo(230 / (168 * ARROW_OF_RING * 2));
+  });
+
+  it('starts without a dark arrow and with an empty disc when the disc was not full', () => {
+    mount(<GuideArrival radius={150} walkedIn />);
+    expect(at(0)).toMatchObject({ disc: 0, dark: undefined });
+    Object.assign(h, { theme: 'daylight', shared: [], states: [] });
+    mount(<GuideArrival radius={150} walkedIn filled />);
+    expect(at(0).disc).toBe(0.9);
+  });
+
+  it('keeps what it started with, so live values cannot make the fold jump or lose the pulse', () => {
+    const onLand = vi.fn();
+    mount(<GuideArrival radius={150} walkedIn filled fromDeg={100} onLand={onLand} />);
+    const later = { walkedIn: false, filled: false, fromDeg: -20, onLand };
+    expect(at(170, later).html).toBe(at(170).html);
+    Object.assign(h, { effects: [], timings: [] });
+    at(170, later);
+    h.effects.forEach((run) => run());
+    h.timings[0]!.done!(true);
+    expect(onLand).toHaveBeenCalledTimes(1);
   });
 
   it('reports the landing one time, when the flag stands and not before', () => {
@@ -407,12 +584,33 @@ describe('the pictures', () => {
     expect(unknown).not.toContain('NaN');
   });
 
+  it('the letters of the dial stand north up, with east on the right', () => {
+    const places = drawings(render(<GuideDial radius={150} mark={MAYA} bearingDeg={NaN} />), 'g').map((g) =>
+      /translate\((\S+) (\S+)\)/.exec(String(g.transform))!.slice(1).map((n) => Math.round(Number(n)) + 0),
+    );
+    expect(places).toEqual([[0, -150], [150, 0], [0, 150], [-150, 0]]);
+  });
+
+  it('grows in one time, and only fades in with Reduce Motion', () => {
+    const scale = (element: ReactElement) => looks(render(element)).find((look) => look.transform)!.transform![0]!.scale;
+    const pictures = [<GuidePerson key="1" radius={150} mark={MAYA} />, <GuideNear key="2" radius={150} errorM={30} />];
+    expect(pictures.map(scale)).toEqual([0.86, 0.8]);
+    h.reduce = true;
+    expect(pictures.map(scale)).toEqual([1, 1]);
+  });
+
+  it('a piece of the ring goes round only while the phone looks for you', () => {
+    const pieces = (searching: boolean) => drawings(render(<GuideSearch radius={150} mark={MAYA} searching={searching} />), 'path').length;
+    expect([pieces(true), pieces(false)]).toEqual([1, 0]);
+  });
+
   it('a person has initials, an SOS has "!" in coral, and nobody gets a flag', () => {
     const maya = render(<GuidePerson radius={150} mark={MAYA} />);
     const sos = render(<GuidePerson radius={150} mark={{ kind: 'sos', name: 'Theo' }} />);
     expect([letters(maya), letters(sos)]).toEqual([['MO'], ['!']]);
     expect(drawings(maya, 'circle')[0]).toMatchObject({ stroke: colors.accent.aqua, strokeWidth: 7 });
     expect(drawings(sos, 'circle')[0]).toMatchObject({ stroke: colors.accent.coral });
+    expect(drawings(sos, 'circle').slice(1).map((c) => c.fill)).toEqual([colors.accent.coral, colors.bg.primary, colors.accent.coralStrong]);
     expect(maya + sos).not.toContain(FESTIE_MARK_PATH);
   });
 
