@@ -298,9 +298,14 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     const days = form.days ?? [];
     setReseed(null);
     setNotifyPickers(true);
-    setOriginal(form);
     // Anything typed while the save ran stays, as an unsaved change.
-    setFormData((now) => (inPlace && now !== inPlace.sent ? mergeFestivalEdits(inPlace.sent, now, form).form : form));
+    const merged = inPlace && formData !== inPlace.sent ? mergeFestivalEdits(inPlace.sent, formData, form) : null;
+    // A teammate saved another value for a typed field: the form keeps the version it was sent from, so the next
+    // save is refused as stale and asks.
+    if (!merged?.conflicts.length) {
+      setOriginal(form);
+      setFormData(merged?.form ?? form);
+    }
     setMeta({
       publishedAt,
       updatedAt: full.updatedAt,
@@ -332,7 +337,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       setBanner({ kind: 'restore', text: `Your edits${when} were kept on this device when someone else saved first.` });
     }
     setSeededId(festivalId);
-  }, [festivalId, editing, seededId, reseed, detail.data, detail.isFetching, detail.isError, organizer, userId]);
+  }, [festivalId, editing, seededId, reseed, detail.data, detail.isFetching, detail.isError, organizer, userId, formData]);
 
   // Refreshes every admin read, then seeds the form again from the saved festival.
   const reloadEditor = async () => {

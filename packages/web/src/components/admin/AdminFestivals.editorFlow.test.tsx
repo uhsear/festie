@@ -245,6 +245,36 @@ describe('AdminFestivals with the real edit form', () => {
     });
   });
 
+  it('asks at the next save when a teammate changed the field that was typed in while the save ran', async () => {
+    render();
+    await waitFor(() => expect(artistInput().value).toBe('Old'));
+    const location = screen.getByLabelText('Location');
+    fireEvent.change(artistInput(), { target: { value: 'Kai' } });
+    const theirs = festival({ location: 'Their place', updatedAt: NEWER.updatedAt }) as ReturnType<typeof festival>;
+    theirs.days[0]!.sets[0] = { ...theirs.days[0]!.sets[0]!, artist: 'Kai', artists: [{ name: 'Kai', links: {} }] };
+    mockPut.mockImplementationOnce(async () => {
+      serve(theirs);
+      fireEvent.change(location, { target: { value: 'My place' } });
+    });
+    const loads = mockGet.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(loads));
+    // Only the typed field counts as unsaved.
+    const save = await screen.findByRole('button', { name: 'Save 1 change' });
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(location).toHaveValue('My place');
+
+    // The server refuses the save when it does not name the version it holds.
+    mockPut.mockImplementationOnce(async (_path: string, body: { expectedUpdatedAt?: string }) => {
+      if (body.expectedUpdatedAt !== theirs.updatedAt) throw new ApiClientError('changed', 409, 'FESTIVAL_CHANGED');
+    });
+    fireEvent.click(save);
+    fireEvent.click(await screen.findByRole('button', { name: 'Reload' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore my edits' }));
+    expect(await screen.findByText(/Their place.*My place/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Location')).toHaveValue('Their place');
+  });
+
   it('does not count a good save as unsaved when the refresh after it fails', async () => {
     render();
     await waitFor(() => expect(artistInput().value).toBe('Old'));
