@@ -11,6 +11,7 @@ import {
   frame,
   layoutPriority,
   lineLimit,
+  minimumScaleFactor,
   monospacedDigit,
   multilineTextAlignment,
   opacity,
@@ -140,7 +141,7 @@ const NowNextActivity = (props: NowNextProps, _environment: LiveActivityEnvironm
         {card(isNow ? 20 : 17)}
       </VStack>
     ),
-    // Dynamic Island: compact, minimal, expanded.
+    // Dynamic Island: compact, minimal, expanded. A long time ("10:45:30") shrinks to fit beside the camera.
     compactLeading: mark(
       `${state}, ${props.name}${startsNow ? startingNow : !timer ? '' : isNow ? ', ends in' : ', starts in'}`,
     ),
@@ -152,12 +153,16 @@ const NowNextActivity = (props: NowNextProps, _environment: LiveActivityEnvironm
         modifiers={[
           font({ weight: 'semibold', size: 15 }),
           monospacedDigit(),
+          lineLimit(1),
+          minimumScaleFactor(0.7),
           multilineTextAlignment('trailing'),
           frame({ maxWidth: 60, alignment: 'trailing' }),
         ]}
       />
     ) : props.time ? (
-      <Text modifiers={[font({ weight: 'semibold', size: 15 }), monospacedDigit()]}>{props.time}</Text>
+      <Text modifiers={[font({ weight: 'semibold', size: 15 }), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.7)]}>
+        {props.time}
+      </Text>
     ) : null,
     minimal: mark(`${state}, ${props.name}, ${props.time}`),
     expandedLeading: labelRow,
@@ -229,7 +234,12 @@ const NowNextWidget = (props: NowNextProps, env: WidgetEnvironment) => {
         <Text
           date={timer}
           dateStyle="timer"
-          modifiers={[font({ weight: 'bold', size: isSmall ? 27 : 32 }), monospacedDigit()]}
+          modifiers={[
+            font({ weight: 'bold', size: isSmall ? 27 : 32 }),
+            monospacedDigit(),
+            lineLimit(1),
+            minimumScaleFactor(0.7),
+          ]}
         />
       ) : null}
       <HStack spacing={8} modifiers={[fixedSize({ horizontal: false, vertical: true })]}>

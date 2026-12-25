@@ -139,8 +139,8 @@ function toTimedSets(sets: OngoingSetInput[], days: FestivalDay[], timeZone?: st
       startMs: bounds.startMs,
       endMs: bounds.endMs,
       startLabel: formatTimeCompact(entry.set.startTime),
-      // A set without an end counts as one hour, as in getSetTimeBounds.
-      endLabel: formatTimeCompact(entry.set.endTime || minutesToTime((timeToMinutes(entry.set.startTime) + 60) % 1440)),
+      // A set without an end counts as one hour, as in getSetTimeBounds. The formatter reads 24:30 as 00:30.
+      endLabel: formatTimeCompact(entry.set.endTime || minutesToTime(timeToMinutes(entry.set.startTime) + 60)),
     });
   }
   return out;

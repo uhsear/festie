@@ -210,7 +210,7 @@ export function useOngoingNotification(enabled: boolean = true): void {
     if (enabled && currentFestival && model.active && model.title && model.body) {
       // Derive endsAt from the focus set's time bounds so the native widget can
       // render a live countdown. When the focus set is unavailable, omit it
-      // (the widget falls back to the text body).
+      // (the card then shows no timer).
       let endsAt: string | null = null;
       if (model.focusSet) {
         const focusSetData = sets.find((s) => s.id === model.focusSet!.id);

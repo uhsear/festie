@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildOngoingNotificationModel, pickOngoingMeetingPoint, type OngoingSetInput } from './ongoingNotification';
+import { formatTimeCompact } from './format';
 import type { CrewMeetingPoint, FestivalDay } from '../types/domain';
 
 const DAY = '2026-09-04';
@@ -169,6 +170,8 @@ describe('buildOngoingNotificationModel card fields', () => {
   it('counts a set without an end as one hour, also past midnight', () => {
     const late = [{ ...sets[0]!, stageName: null, set: { ...sets[0]!.set, startTime: '23:30', endTime: '' } }];
     expect(card({ sets: late, now: localMs(23, 45) })).toMatchObject({ kind: 'now', stage: '', time: 'until 12:30 AM' });
+    // The end label goes to the formatter as 24:30, so a 24-hour clock must turn it over too.
+    expect(formatTimeCompact('24:30', 'en-GB')).toBe('00:30');
   });
 });
 

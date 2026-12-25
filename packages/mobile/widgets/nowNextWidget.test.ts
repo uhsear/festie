@@ -10,7 +10,8 @@ vi.mock('@expo/ui/swift-ui', () => ({ HStack: 'HStack', Image: 'Image', RoundedR
 vi.mock('@expo/ui/swift-ui/modifiers', () =>
   Object.fromEntries(
     ['accessibilityElement', 'accessibilityHidden', 'accessibilityLabel', 'activityBackgroundTint', 'containerBackground', 'fixedSize', 'font',
-      'foregroundStyle', 'frame', 'layoutPriority', 'lineLimit', 'monospacedDigit', 'multilineTextAlignment', 'opacity', 'padding', 'preferredColorScheme',
+      'foregroundStyle', 'frame', 'layoutPriority', 'lineLimit', 'minimumScaleFactor', 'monospacedDigit', 'multilineTextAlignment', 'opacity', 'padding',
+      'preferredColorScheme',
     ].map((name) => [name, (value: unknown) => ({ name, value })]),
   ),
 );
@@ -78,10 +79,24 @@ describe('Now & Next layouts', () => {
     expect(words(widget(now, 'systemSmall'))).toEqual(['Now', 'Nala', 'Neon Garden', 'until 3:30 PM']);
   });
 
+  it('marks the set that plays with one green dot on every surface, and never the next one', () => {
+    const dots = (node: unknown) => parts(node).filter((p) => p.type === 'Image').map((p) => [p.props.systemName, p.props.color]);
+    for (const surface of [
+      (card: OngoingCard) => activity(card).banner,
+      (card: OngoingCard) => activity(card).expandedLeading,
+      (card: OngoingCard) => widget(card, 'systemSmall'),
+      (card: OngoingCard) => widget(card, 'systemMedium'),
+    ]) {
+      expect(dots(surface(now))).toEqual([['circle.fill', colors.live.text]]);
+      expect(dots(surface(next))).toEqual([]);
+    }
+  });
+
   it.each([45_000, -300_000])('stops the timer and says "starting now" from the last minute on (%i ms)', (ms) => {
     const soon = { ...next, endsAt: inMs(ms) };
     expect(words(activity(soon).banner)).toEqual(['Next, starting now', 'Mau P', 'Kinetic Field', ', 7:15 PM']);
-    expect(words(widget(soon, 'systemSmall'))[0]).toBe('Next, starting now');
+    expect(words(widget(soon, 'systemMedium'))).toEqual(['Next, starting now', 'Mau P', 'Kinetic Field', ', 7:15 PM']);
+    expect(words(widget(soon, 'systemSmall'))).toEqual(['Next, starting now', 'Mau P', 'Kinetic Field', '7:15 PM']);
     expect(words(activity(soon).compactTrailing)).toEqual(['7:15 PM']);
   });
 
@@ -101,9 +116,25 @@ describe('Now & Next layouts', () => {
   });
 
   it('never cuts the time of a set with a long stage name', () => {
-    const last = parts(activity({ ...next, stage: 'S'.repeat(90) }).banner).filter((p) => p.type === 'Text').at(-1)!;
-    expect(last.props.children).toBe(', 7:15 PM');
-    expect(modifier(last, 'layoutPriority')).toEqual([1]);
+    const long = { ...next, stage: 'S'.repeat(90) };
+    for (const layout of [activity(long).banner, activity(long).expandedBottom, widget(long, 'systemMedium')]) {
+      const last = parts(layout).filter((p) => p.type === 'Text').at(-1)!;
+      expect(last.props.children).toBe(', 7:15 PM');
+      expect(modifier(last, 'layoutPriority')).toEqual([1]);
+    }
+  });
+
+  it('lets a long time shrink on one line in the island and on the tiles', () => {
+    const far = { ...next, endsAt: inMs(38_730_000) };
+    const lastMinute = { ...next, time: '12:30 AM', endsAt: inMs(45_000) };
+    const timer = (family: string) => parts(widget(far, family)).find((p) => p.props.date);
+    const times = [activity(far).compactTrailing, activity(lastMinute).compactTrailing, timer('systemSmall'), timer('systemMedium')];
+    for (const time of times) {
+      expect(modifier(time, 'lineLimit')).toEqual([1]);
+      expect(modifier(time, 'minimumScaleFactor')).toEqual([0.7]);
+      expect(modifier(time, 'monospacedDigit')).toHaveLength(1);
+    }
+    expect(modifier(activity(far).compactTrailing, 'frame')).toEqual([{ maxWidth: 60, alignment: 'trailing' }]);
   });
 
   it('marks the island with the stage colour and says the state in words', () => {
