@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { FESTIE_ICON_VIEWBOX, festieIconParts } from '@festie/shared/brand';
 import { POSTER_FACES, POSTER_LINE, baselineEm, spaced } from '@festie/shared/utils/posterType';
 import type { SharePoster } from '@festie/shared/utils/sharePoster';
@@ -44,23 +44,25 @@ export default function PosterFrame({ model, children }: { model: SharePoster; c
         </svg>
       ))}
       {model.texts.map((t) => (
-        <div
-          key={`${t.x} ${t.base} ${t.t}`}
-          data-face={t.face}
-          style={{
-            position: 'absolute',
-            top: px(t.base - baselineEm(t.face) * t.s),
-            ...(t.align === 'right' ? { right: px(100 - t.x) } : { left: px(t.x) }),
-            whiteSpace: 'pre',
-            fontFamily: FAMILY[POSTER_FACES[t.face].family],
-            fontWeight: POSTER_FACES[t.face].weight,
-            fontSize: px(t.s),
-            lineHeight: POSTER_LINE,
-            color: t.fill,
-          }}
-        >
-          {spaced(t.t, t.face)}
-        </div>
+        <Fragment key={`${t.x} ${t.base} ${t.t}`}>
+          <div
+            data-face={t.face}
+            style={{
+              position: 'absolute',
+              top: px(t.base - baselineEm(t.face) * t.s),
+              ...(t.align === 'right' ? { right: px(100 - t.x) } : { left: px(t.x) }),
+              whiteSpace: 'pre',
+              fontFamily: FAMILY[POSTER_FACES[t.face].family],
+              fontWeight: POSTER_FACES[t.face].weight,
+              fontSize: px(t.s),
+              lineHeight: POSTER_LINE,
+              color: t.fill,
+            }}
+          >
+            {spaced(t.t, t.face)}
+          </div>
+          {/* A name on two lines stays two words in the text of the picture. */}{' '}
+        </Fragment>
       ))}
       <div style={{ position: 'absolute', left: px(logo.x), top: px(logo.y) }}>
         <PosterLockup height={logo.height * u} oneInk />

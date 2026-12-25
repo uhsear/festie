@@ -91,8 +91,11 @@ const SHRINK = 0.72;
 export function fitText(text: string, face: PosterFace, width: number, max: number, min: number, lines = 1, breaks: Break = byAct): Fitted {
   for (let n = 1; n <= lines; n++) {
     const least = n === lines ? min : Math.max(min, max * SHRINK);
-    for (let i = 0; i <= STEPS; i++) {
+    // The text less one em for each break is wider than these lines at a larger size, so a long note skips those steps.
+    const most = (n * width) / Math.max(em(text, face) - n, 0.01);
+    for (let i = 0; i <= (max > least ? STEPS : 0); i++) {
       const s = max - ((max - least) * i) / STEPS;
+      if (s > most) continue;
       const out = breaks(text, s, face, width);
       if (out.length <= n && out.every((l) => widthOf(l, s, face) <= width)) return { s, lines: out };
     }
@@ -102,7 +105,8 @@ export function fitText(text: string, face: PosterFace, width: number, max: numb
     widthOf(l, min, face) <= width ? [l] : split(l, min, face, width),
   );
   if (all.length <= lines) return { s: min, lines: all };
-  return { s: min, lines: [...all.slice(0, lines - 1), cut(all.slice(lines - 1).join(' '), min, face, width)] };
+  // Three lines are always more than the last line holds, so `cut` need not take a long note apart letter by letter.
+  return { s: min, lines: [...all.slice(0, lines - 1), cut(all.slice(lines - 1, lines + 2).join(' '), min, face, width)] };
 }
 
 // ---- the frame ----------------------------------------------------------

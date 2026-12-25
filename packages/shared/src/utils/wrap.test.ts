@@ -410,7 +410,7 @@ describe('the folds of the share picture', () => {
   });
 
   it('adds up to the big number: sets without a day and the days after the third have a fold', () => {
-    const notes = (planned: WrapPlannedSet[], n: number) => foldsOf('plan', { planned }, days(n)).map((f) => [f.title, f.note]);
+    const notes = (sets: WrapPlannedSet[], n: number) => foldsOf('plan', { planned: sets }, days(n)).map((f) => [f.title, f.note]);
     expect(notes([...on(2, 0), ...on(3, null)], 2)).toEqual([['Saturday', '2 sets'], ['No day yet', '3 sets']]);
     expect(notes([0, 1, 2, 3, 4, 5].flatMap((d) => on(1, d)), 6)).toEqual([['Saturday', '1 set'], ['Sunday', '1 set'], ['Monday', '1 set'], ['Other days', '3 sets']]);
   });

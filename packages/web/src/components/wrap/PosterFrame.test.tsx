@@ -25,7 +25,7 @@ function drawnParts(model: SharePoster): DrawnParts {
     ]),
     texts: Array.from(root.querySelectorAll<HTMLElement>('[data-face]')).map(({ textContent, style }) => [
       textContent, style.right ? 'right' : 'left', num(style.right || style.left), num(style.top), num(style.fontSize),
-      `${/'([^']+)'|"([^"]+)"/.exec(style.fontFamily)!.slice(1).find(Boolean)} ${style.fontWeight}`, color(style.color),
+      `${style.fontFamily.split(',')[0]!.replace(/['"]/g, '')} ${style.fontWeight}`, color(style.color),
     ]),
     logo: [num(box.left), num(box.top), num(logo.getAttribute('height')), paths(logo).map((p) => [p.getAttribute('fill'), p.getAttribute('d')])],
   };

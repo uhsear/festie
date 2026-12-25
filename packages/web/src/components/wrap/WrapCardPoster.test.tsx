@@ -19,14 +19,16 @@ const card: WrapCard = {
   ],
 };
 
+const words = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
 const texts = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>('[data-face]'));
 
 describe('WrapCardPoster', () => {
   it('renders owner, festival, headline, label and rows', () => {
-    render(<WrapCardPoster card={card} festivalName="Coachella" handle="@asir" byline="@asir · Apr 24 – Apr 26, 2026" />);
+    const { container } = render(<WrapCardPoster card={card} festivalName="Coachella" handle="@asir" byline="@asir · Apr 24 – Apr 26, 2026" />);
     expect(screen.getByText('@asir’s festival')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Festie' })).toBeTruthy();
-    expect(screen.getAllByText('Artist One').length).toBe(1);
+    // The big name stands on two lines, and its words stay apart for a reader of the text.
+    expect(container.textContent!.split('Artist One')).toHaveLength(2);
     expect(screen.getByText('My top set, rated Fire')).toBeTruthy();
     expect(screen.getByText('Coachella · Apr 24 – Apr 26, 2026')).toBeTruthy();
     expect(screen.getByText('Tent · Sat')).toBeTruthy();
@@ -84,7 +86,7 @@ describe('WrapCardPoster', () => {
     const name = 'Skull Machine (Black Tiger Sex Machine x Kai Wachi)';
     const memory: WrapCard = { kind: 'memory', kicker: 'A MOMENT TO REMEMBER', headline: name, place: 'Kinetic Field · Sat', quote: { text: 'Best set', by: `${name} · Kinetic Field` } };
     const { container } = render(<WrapCardPoster card={memory} festivalName="Fest" />);
-    const all = texts(container).map((t) => t.textContent);
+    const all = texts(container).map(words);
     const place = all.indexOf('Kinetic Field · Sat');
     expect(all.slice(place - 2, place).join(' ')).toBe(name);
     expect(all).toContain('“Best set”');

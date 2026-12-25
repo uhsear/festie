@@ -23,7 +23,8 @@ export interface DrawnParts {
   logo: unknown[];
 }
 
-export const num = (v: unknown) => Math.round(parseFloat(String(v)) * 100) / 100;
+// CSS keeps six decimals, so both sides take that step before they round.
+export const num = (v: unknown) => Math.round(Number(parseFloat(String(v)).toFixed(6)) * 100) / 100;
 const FONT = { clash: 'Clash Display', grotesk: 'Space Grotesk' };
 
 export function expectedParts(model: SharePoster): DrawnParts {
