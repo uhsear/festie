@@ -58,7 +58,7 @@ describe('RatingButtons', () => {
     expect(fire).toHaveClass('bg-accent-aqua');
     const nope = screen.getByRole('button', { name: 'Nope (1 of 5)' });
     expect(nope).toHaveAttribute('data-step-state', 'filled');
-    expect(nope.className).toContain('bg-accent-aqua/20');
+    expect(nope.className).toContain('bg-bg-chosen');
     expect(fire.className).not.toMatch(/amber|coral|danger/);
     expect(nope.className).not.toMatch(/amber|coral|danger/);
   });

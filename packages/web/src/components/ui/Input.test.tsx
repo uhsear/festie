@@ -66,6 +66,27 @@ describe('Input', () => {
     });
   });
 
+  describe('controls at the end', () => {
+    it('shows the X of a search field only while there is text, and gives the focus back', async () => {
+      const user = userEvent.setup();
+      const onClear = vi.fn();
+      const props = { variant: 'search', 'aria-label': 'Search artists', onChange: () => {}, onClear } as const;
+      const { rerender } = render(<Input {...props} value="" />);
+      expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
+      rerender(<Input {...props} value="rez" />);
+      await user.click(screen.getByRole('button', { name: 'Clear search' }));
+      expect(onClear).toHaveBeenCalledOnce();
+      expect(screen.getByRole('textbox')).toHaveFocus();
+    });
+
+    it('keeps the label and the mistake on the input when a button stands inside the field', () => {
+      render(<Input label="Invite link" id="inv" error="Paste a link." end={<button type="button">Paste</button>} />);
+      const input = screen.getByLabelText('Invite link');
+      expect(input).toHaveAttribute('aria-describedby', 'inv-error');
+      expect(input.parentElement).toContainElement(screen.getByRole('button', { name: 'Paste' }));
+    });
+  });
+
   describe('caller aria-describedby', () => {
     it('merges with the error id instead of replacing it', () => {
       render(<Input label="Email" id="em" error="Required" aria-describedby="rules" />);

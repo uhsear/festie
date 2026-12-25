@@ -70,7 +70,8 @@ const useStyles = makeStyles((t) => ({
   scroll: { flexGrow: 0 },
   // Caption allows 3 lines so large text still reads whole. 4 faces (80 + 8 gap) fit a 361dp row; more scroll, with EndFade as the hint.
   row: { gap: t.spacing[2] },
-  face: { width: 80, alignItems: 'center', gap: t.spacing[1] },
+  // The stage ring is 2 outside the disc, and the scroll view cuts what stands above its content.
+  face: { width: 80, paddingTop: t.spacing[1], alignItems: 'center', gap: t.spacing[1] },
   name: { ...typeStyle('caption', 600), color: t.colors.text.primary, textAlign: 'center' },
   caption: { ...typeStyle('caption'), color: t.colors.text.secondary, textAlign: 'center' },
   sos: { ...typeStyle('caption', 700), color: t.colors.text.danger },

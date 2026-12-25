@@ -143,14 +143,14 @@ export default function PickConflicts({ groups, nowMs }: { groups: ConflictGroup
                       // The card already has the border; rows are split by a divider, not boxed again.
                       // Recommended keep uses the aqua accent (NOT coral: coral is danger/SOS only):
                       // a faint aqua wash marks it.
-                      'px-1 py-2 first:pt-0 last:pb-0',
+                      '@container px-1 py-2 first:pt-0 last:pb-0',
                       isKeep && 'rounded-lg bg-accent-aqua/5',
                     )}
                   >
                     {/* Fixed layout, the same for every row: the title (may wrap) with the details
-                        chevron, one time-and-stage line (the stage truncates, never wraps), then one badge line.
+                        chevron, one time-and-stage line (a long stage name wraps beside the time), then one badge line.
                         The duration rides the badge line, so the stage keeps the room a long duration would take.
-                        Only with large text on a phone (below 18rem) does the stage drop under the time and wrap. */}
+                        Only with large text on a phone (a row below 14rem) does the stage drop under the time. */}
                     <div className="flex items-start gap-2">
                       <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-left text-sm font-bold text-text-primary">
                         <ArtistName set={pick.set} separator={b2bSeparator} />
@@ -158,7 +158,7 @@ export default function PickConflicts({ groups, nowMs }: { groups: ConflictGroup
                       <button
                         type="button"
                         className={cn(
-                          '-my-2 -mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center text-text-secondary hover:text-accent-aqua',
+                          '-my-3 -mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center text-text-secondary hover:text-accent-aqua',
                           'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
                         )}
                         aria-label={`Open details for ${dn}`}
@@ -168,11 +168,11 @@ export default function PickConflicts({ groups, nowMs }: { groups: ConflictGroup
                       </button>
                     </div>
 
-                    <div data-testid="clash-row-time" className="-mt-1 flex flex-nowrap items-center gap-x-2 max-[18rem]:flex-col max-[18rem]:items-start max-[18rem]:gap-y-1 text-xs text-text-muted">
-                      <CalendarClock className="h-4 w-4 shrink-0 max-[18rem]:hidden" aria-hidden="true" />
+                    <div data-testid="clash-row-time" className="mt-1.5 flex flex-nowrap items-start gap-x-2 @max-[14rem]:flex-col @max-[14rem]:gap-y-1 text-xs text-text-muted">
+                      <CalendarClock className="h-4 w-4 shrink-0 @max-[14rem]:hidden" aria-hidden="true" />
                       <span aria-hidden="true" className="shrink-0 tabular-nums whitespace-nowrap">{formatSetTimeRange(pick.set) || 'TBA'}</span>
                       <span className="sr-only">{spokenSetTimeRange(pick.set) || 'TBA'}</span>
-                      {stageName && <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} className="min-w-0 max-[18rem]:whitespace-normal max-[18rem]:rounded-lg" />}
+                      {stageName && <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} className="min-w-0" />}
                     </div>
 
                     <div data-testid="clash-row-badges" className="mt-1 flex flex-wrap items-center gap-1">

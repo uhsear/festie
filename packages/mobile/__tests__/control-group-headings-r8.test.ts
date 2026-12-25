@@ -28,7 +28,7 @@ describe('control group headings', () => {
     );
     const label = read('components/SectionLabel.tsx');
     expect(label).toMatch(/accessibilityRole="header"/);
-    expect(label).toMatch(/typeStyle\('caption'\)/);
+    expect(label).toMatch(/typeStyle\('label', 600/);
     expect(label).toMatch(/text\.secondary/);
   });
 
