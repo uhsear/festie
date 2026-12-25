@@ -93,7 +93,7 @@ describe('ManageFestivalList', () => {
     expect(screen.getByText('Waiting for review')).toBeInTheDocument();
     expect(screen.getByText('Changes requested')).toBeInTheDocument();
     expect(screen.getByText('Festie asked for changes: Add a stage.')).toBeInTheDocument();
-    expect(screen.getByText('Live')).toBeInTheDocument();
+    expect(screen.getByText('Published')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /\/f\/live-fest/ })).toBeInTheDocument();
   });
 

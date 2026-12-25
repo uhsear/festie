@@ -175,7 +175,7 @@ describe('FestivalStatusPanel in organizer mode', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     renderPanel(ctx(), { publishedAt: '2026-11-03T00:00:00.000Z', slug: 'fest-2026', checklist: [...done] });
-    expect(screen.getAllByText('Live').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Published').length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: /\/f\/fest-2026$/ })).toBeInTheDocument();
     expect(screen.queryByText('Before you submit')).not.toBeInTheDocument();
     expect(screen.queryByText(/^Live at /)).not.toBeInTheDocument();
@@ -186,7 +186,7 @@ describe('FestivalStatusPanel in organizer mode', () => {
 
   it('says Live once for a live festival without a public link', () => {
     renderPanel(ctx(), { publishedAt: '2026-11-03T00:00:00.000Z', checklist: [...done] });
-    expect(screen.getByText('Live')).toBeInTheDocument();
+    expect(screen.getByText('Published')).toBeInTheDocument();
     expect(screen.queryByText('Live.')).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });

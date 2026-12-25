@@ -38,7 +38,7 @@ describe('ManageArtists', () => {
   it('lists artists and the status and note of each suggestion', async () => {
     render(org());
     expect(await screen.findByRole('heading', { name: 'Changes you sent to Festie' })).toBeInTheDocument();
-    expect(await screen.findByText('Rejected')).toBeInTheDocument();
+    expect(await screen.findByText('Declined')).toBeInTheDocument();
     expect(screen.getByText(/\(sent Dec 1\)/)).toBeInTheDocument();
     expect(screen.getByText('Festie says: Wrong page')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Edit Avello' })).toBeEnabled();

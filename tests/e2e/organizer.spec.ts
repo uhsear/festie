@@ -172,7 +172,7 @@ test('organizer journey: create, submit, decline, fix, approve and share', async
   await ownerPage.goto(`${app.baseUrl}/manage`);
   const link = ownerPage.getByRole('link', { name: /\/f\// });
   await expect(link).toBeVisible();
-  await expect(ownerPage.getByText('Live', { exact: true })).toBeVisible();
+  await expect(ownerPage.getByText('Published', { exact: true })).toBeVisible();
   await expect(ownerPage.getByRole('button', { name: new RegExp(`^Copy link to ${festivalName}`) })).toBeVisible();
   const href = await link.getAttribute('href');
   const response = await ownerPage.request.get(href!);
