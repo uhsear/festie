@@ -36,10 +36,8 @@ interface DialogProps {
 /** The card grows out of the control that opened it. Both ends are measured from the middle of the window. */
 function growFrom(opener: Element | null, card: HTMLElement | null) {
   if (!card || !opener || opener === document.body) return;
-  const { left, top, width, height } = opener.getBoundingClientRect();
-  const x = left + width / 2 - window.innerWidth / 2;
-  const y = top + height / 2 - window.innerHeight / 2;
-  card.style.transformOrigin = `calc(50% + ${Math.round(x)}px) calc(50% + ${Math.round(y)}px)`;
+  const { x, y, width, height } = opener.getBoundingClientRect();
+  card.style.transformOrigin = `calc(50% + ${x + (width - innerWidth) / 2}px) calc(50% + ${y + (height - innerHeight) / 2}px)`;
 }
 
 /**

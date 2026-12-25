@@ -26,7 +26,7 @@ import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-
 import { Ionicons } from '@expo/vector-icons';
 import { durationEffects, durationSpatial, easing, spacing, spring } from '@festie/shared/tokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { makeStyles, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { isSheetDrag, releaseClosesSheet, sheetBottomInset, sheetDragOffset } from '../lib/sheetLayout';
 import { ModalToastHost } from './Toaster';
 import KeyboardAvoidingRoot, { keyboardGlide } from './KeyboardAvoidingRoot';
@@ -367,7 +367,7 @@ const useStyles = makeStyles((t) => ({
   // The first line of the title stands on the middle of the X.
   title: {
     minHeight: t.minTarget,
-    justifyContent: 'center',
+    paddingVertical: (t.minTarget - (typeStyle('display-sm').lineHeight ?? 0)) / 2,
     marginTop: TITLE_TOP,
     paddingLeft: t.spacing[5],
     paddingRight: t.minTarget + t.spacing[3],

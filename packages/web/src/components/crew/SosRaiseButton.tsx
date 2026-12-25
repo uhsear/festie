@@ -9,8 +9,8 @@ import { SOS_CONTROL } from '@festie/shared/constants';
 import type { SosPosition } from '@festie/shared/services';
 import { useSosCrew } from '@festie/shared/hooks/useSosCrew';
 import { useToast } from '../../lib/toastContext';
-import { YesNo } from '../ui/ActionRow';
 import Dialog from '../ui/Dialog';
+import { YesNo } from '../ui/YesNo';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import Textarea from '../ui/Textarea';
 
@@ -217,7 +217,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
           <YesNo
             danger
             no={{ label: 'Cancel', disabled: busy, onClick: () => setOpen(false) }}
-            yes={{ label: SOS_CONTROL.confirmSend(crew), isLoading: busy, loadingLabel: 'Sending…', onClick: send }}
+            yes={{ label: SOS_CONTROL.confirmSend(crew), short: SOS_CONTROL.confirmSend(), isLoading: busy, loadingLabel: 'Sending…', onClick: send }}
           />
         }
       >
