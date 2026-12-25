@@ -10,7 +10,7 @@ import BrandWordmark from '../brand/BrandWordmark';
 import { cn } from '@/lib/utils';
 import UserMenu from './UserMenu';
 import FestivalModeToggle from '../features/FestivalModeToggle';
-import Button from '../ui/Button';
+import Button, { buttonClasses } from '../ui/Button';
 import DaylightToggle from '../features/DaylightToggle';
 import CountBadge from '../ui/CountBadge';
 import { crewTabName } from './crewTabName';
@@ -246,13 +246,7 @@ export default function Header() {
           <Link
             to="/login"
             search={{ next: location.pathname === '/p' ? '/p' : location.href }}
-            className={cn(
-              'inline-flex items-center justify-center min-h-11 min-w-11 px-4 rounded-xl no-underline whitespace-nowrap',
-              'text-accent-aqua text-[length:var(--font-size-14)] font-semibold tracking-[0.3px]',
-              'border border-accent-aqua/40 transition-colors duration-(--duration-med)',
-              'hover:bg-aqua-a12 hover:border-accent-aqua/70',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
-            )}
+            className={buttonClasses({ variant: 'secondary', className: 'no-underline whitespace-nowrap' })}
           >
             {COPY.auth.signIn}
           </Link>

@@ -11,11 +11,11 @@ describe('design r6 picks image', () => {
     expect(src).not.toContain('Format: ');
   });
 
-  it('names the Dark/Light control Colours and the flag switch Flag', () => {
+  it('names the Dark/Light control Colours, and has no Flag switch', () => {
     expect(src).toContain('accessibilityLabel="Colours"');
     expect(src).not.toContain('accessibilityLabel="Style"');
     expect(src).toContain("heading('Colours')");
-    expect(src).toContain("switchRow('Flag', lockStyle === 'poster'");
+    expect(src).not.toMatch(/['"]Flag['"]|lockStyle/);
   });
 
   it('keeps the full-size preview below the status bar while a top bar zeroes the inset', () => {

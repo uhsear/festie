@@ -4,25 +4,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { formatMoney, formatTime, getInitials, timeToMinutes } from '../lib/helpers/export-utils.js';
-import { getInitials as sharedInitials } from '../packages/shared/src/utils/colors.js';
+import { formatMoney, formatTime, timeToMinutes } from '../lib/helpers/export-utils.js';
 import { formatTime as sharedFormatTime, timeToMinutes as sharedTimeToMinutes } from '../packages/shared/src/utils/format.js';
 import { formatCents } from '../packages/shared/src/utils/money.js';
 
-// getInitials, formatTime and timeToMinutes call @festie/shared, so these cases guard the wrappers. formatMoney is
-// still its own copy, because negative cents differ: the expense amount column has CHECK (amount > 0), and shared
-// prints "$-3.20". Negative cents are therefore not compared.
+// formatTime and timeToMinutes call @festie/shared, so these cases guard the wrappers. formatMoney is still
+// its own copy, because negative cents differ: the expense amount column has CHECK (amount > 0), and shared prints
+// "$-3.20". Negative cents are therefore not compared.
 describe('export-utils ↔ @festie/shared helper parity', () => {
-  it('getInitials matches, including emoji and spacing edge cases', () => {
-    const names = ['Asir Khan', 'asir', 'a b c', '', ' Leading', 'Two  Spaces', '🎧 DJ', '😀😀 Party', 'Zoë Ünal', '👩‍🎤 Star', 'Ñandú'];
-    for (const name of names) assert.equal(getInitials(name), sharedInitials(name), `getInitials(${JSON.stringify(name)})`);
-  });
-
-  it('getInitials never leaves a lone surrogate', () => {
-    assert.equal(getInitials('🎧 DJ'), '🎧D');
-    for (const name of ['😀😀 Party', '🎧 DJ']) assert.doesNotThrow(() => encodeURIComponent(getInitials(name))); // throws on a lone surrogate
-  });
-
   it('formatTime matches shared (en-US) for valid and invalid times', () => {
     for (const t of ['00:00', '00:30', '09:05', '12:00', '12:59', '13:30', '23:59', '9:05', '', undefined, 'abc', '12', '12:xx', 'xx:30', '25:00', '12:75']) {
       assert.equal(formatTime(t), sharedFormatTime(t, 'en-US'), `formatTime(${String(t)})`);

@@ -6,10 +6,8 @@
  * (no TEST_DATABASE_URL skip gate).
  *
  * Actual exports (verified against lib/helpers/export-utils.js):
- *   getAvatarColor, getInitials, formatTime,
- *   timeToMinutes, buildSetDateStamp, getSetTiming, buildFestivalSetList,
- *   pickTimedFestivalSet, getExportPickLabel, getExportPickChipClass,
- *   formatSetRangeLabel, formatSetLocationLabel,
+ *   formatTime, timeToMinutes, buildSetDateStamp, getSetTiming,
+ *   buildFestivalSetList, pickTimedFestivalSet, formatSetRangeLabel, formatSetLocationLabel,
  *   getExportCurrentOrNextPickedSet, getExportReminderItems,
  *   formatCrewOverlapLabel, getExportNextCrewOverlap,
  *   buildAvatarUrl, serializeOwnProfile, serializeProfileForViewer,
@@ -146,28 +144,6 @@ describe('export-utils pure helpers', () => {
     assert.equal(start.getDate(), 6);
     assert.equal(end.getTime() - start.getTime(), 60 * 60 * 1000);
   });
-
-  test('getAvatarColor is deterministic for the same name', () => {
-    const a = exportUtils.getAvatarColor('Alice');
-    const b = exportUtils.getAvatarColor('Alice');
-    assert.equal(a, b);
-    assert.match(a as string, /^#[0-9a-f]{6}$/i);
-  });
-
-  test('getAvatarColor varies across different names', () => {
-    const colors = new Set(
-      ['Alice', 'Bob', 'Carol', 'Dave', 'Eve', 'Frank', 'Grace', 'Hank']
-        .map(exportUtils.getAvatarColor)
-    );
-    assert.ok(colors.size >= 3, 'expected multiple distinct colors across names');
-  });
-
-  test('getInitials returns up to 2 uppercase letters', () => {
-    assert.equal(exportUtils.getInitials('Alice'), 'A');
-    assert.equal(exportUtils.getInitials('alice bob'), 'AB');
-    assert.equal(exportUtils.getInitials('first middle last'), 'FM');
-    assert.equal(exportUtils.getInitials(''), '');
-  });
 });
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -271,21 +247,6 @@ describe('pickTimedFestivalSet', () => {
 // ──────────────────────────────────────────────────────────────────────────────
 
 describe('label builders', () => {
-  test('getExportPickLabel maps priorities and falls back', () => {
-    assert.equal(exportUtils.getExportPickLabel('must'), 'Must See');
-    assert.equal(exportUtils.getExportPickLabel('want-to-see'), 'Want to See');
-    assert.equal(exportUtils.getExportPickLabel('maybe'), 'Maybe');
-    assert.equal(exportUtils.getExportPickLabel('other'), 'Saved');
-    assert.equal(exportUtils.getExportPickLabel(undefined), 'Saved');
-  });
-
-  test('getExportPickChipClass maps priorities and falls back', () => {
-    assert.equal(exportUtils.getExportPickChipClass('must'), 'chip-must');
-    assert.equal(exportUtils.getExportPickChipClass('want-to-see'), 'chip-want');
-    assert.equal(exportUtils.getExportPickChipClass('maybe'), 'chip-maybe');
-    assert.equal(exportUtils.getExportPickChipClass('weird'), 'chip-accent');
-  });
-
   test('formatSetRangeLabel handles both-times, start-only, and TBA', () => {
     assert.equal(
       exportUtils.formatSetRangeLabel({ dayLabel: 'Fri', startTime: '10:00', endTime: '11:00' }),
