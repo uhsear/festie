@@ -74,7 +74,7 @@ describe('FreshnessChip', () => {
     setUI({ offlineMode: true });
     setCrewCachedAt(Date.now() - 2 * 60_000);
     render(<FreshnessChip surface="crew" />);
-    expect(screen.getByText(/Showing offline data · updated 2m ago/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing offline data, updated 2m ago/)).toBeInTheDocument();
   });
 
   it('shows a "N queued" badge driven by pendingSync', () => {

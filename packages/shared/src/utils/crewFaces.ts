@@ -1,4 +1,5 @@
-import type { PeerLocation, Stage } from '../types/domain';
+import { LIVE_LOCATION } from '../constants/config';
+import type { PeerLocation, SosEntry, Stage } from '../types/domain';
 import { etaMinutes, haversineMeters, RECENT_FIX_MS, type Coord } from './geo';
 import type { CrewWhereabout } from './dayOf';
 
@@ -47,6 +48,23 @@ export function nearestStageId(at: Coord, stages: SelectCrewFacesInput['stages']
     }
   }
   return best;
+}
+
+/**
+ * The stage a friend's SOS was sent from, for the SOS card. Null for your own, for several at once and for a position
+ * from before the call: they may have walked on.
+ */
+export function sosStageName(
+  entries: ReadonlyArray<SosEntry>,
+  stages: ReadonlyArray<Pick<Stage, 'id' | 'name' | 'latitude' | 'longitude'>>,
+  selfUserId?: string | null,
+): string | null {
+  const only = entries.length === 1 ? entries[0]! : null;
+  const at = only?.position;
+  if (!at || only.userId === selfUserId) return null;
+  if (!(Date.parse(only.raisedAt) - Date.parse(at.capturedAt) <= LIVE_LOCATION.FRESH_MS)) return null;
+  const id = nearestStageId({ latitude: at.lat, longitude: at.lng }, stages);
+  return stages.find((s) => s.id === id)?.name ?? null;
 }
 
 const minutesAgo = (thenMs: number, nowMs: number) => Math.max(1, Math.floor((nowMs - thenMs) / 60_000));
