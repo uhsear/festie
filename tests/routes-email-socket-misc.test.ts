@@ -1932,6 +1932,10 @@ describe('routes/calendar-sync', () => {
     assert.match(res.text, /BEGIN:VCALENDAR/);
     assert.match(res.text, /DJ Test/);
     assert.match(res.text, /END:VCALENDAR/);
+    assert.match(res.text, /X-WR-CALNAME:Test Fest · My picks\r\n/);
+    assert.match(res.text, /LOCATION:Main Stage\\, Miami\r\n/);
+    // A followed calendar matches its old events by UID, so a new UID would double every set.
+    assert.match(res.text, /\r\nUID:set-a-fest-1@[^\r]+\r\n/);
   });
 
   test('GET /cal/:token.ics — SEQUENCE is stable between polls and follows the edit time', async () => {

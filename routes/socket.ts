@@ -20,6 +20,7 @@ import {
   dropLivePosition,
   readLiveSnapshot,
   buildPeerUpdatePayload,
+  isOldFix,
   registerSharingSocket,
   shareWindowError,
   unregisterSharingSocket,
@@ -494,6 +495,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         if (!sharingCap.allowed) {
           return respond({ ok: false, error: 'TOO_MANY_SHARING_SOCKETS', code: 'TOO_MANY_SHARING_SOCKETS' });
         }
+        const firstFix = position && !(await isOldFix(redis, session.userId, position.capturedAt, Date.now())) ? position : null;
 
         /* eslint-disable require-atomic-updates -- socket.data is per-connection, not a shared race target */
         socket.data.userSessionToken = sessionToken;
@@ -521,10 +523,10 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
 
         // If a first fix is included, broadcast it immediately so peers see the
         // sharer without waiting for the first periodic update tick.
-        if (position) {
+        if (firstFix) {
           const payload = buildPeerUpdatePayload(
             { crewId, userId: session.userId, username: crewNameOf(session) },
-            { ...position, expiresAt },
+            { ...firstFix, expiresAt },
             Date.now(),
           );
           socket.to('crew:' + crewId).except(socket.data.blockedRooms ?? []).emit('location:peer-update', payload);
@@ -582,6 +584,8 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
           socket.emit('error', { message: 'Location update rate limit exceeded', code: 'RATE_LIMITED' });
           return;
         }
+        // No error to the sender: its share goes on, and the next current fix goes out.
+        if (await isOldFix(redis, userId, capturedAt, Date.now())) return;
         // Refresh this socket's slot so the sharing-socket cap holds past the TTL.
         const sharingCap = await registerSharingSocket(redis, userId, socket.id);
         if (!sharingCap.allowed) {

@@ -253,11 +253,24 @@ describe('LiveLocationControls — active SOS banner', () => {
     const banner = screen.getByTestId('sos-banner');
     // The app-wide SosBanner announces the SOS; this visible card must not announce it a second time.
     expect(banner).not.toHaveAttribute('role', 'alert');
-    expect(within(banner).getByText(/Dana raised an SOS/i)).toBeInTheDocument();
+    expect(within(banner).getByText(/Dana sent an SOS/i)).toBeInTheDocument();
     expect(within(banner).getByText('Need help at the gate')).toBeInTheDocument();
     // Any member may resolve any SOS (raiser's phone may be dead) — the clear
     // control is present for someone else's SOS, worded for that raiser.
     expect(within(banner).getByRole('button', { name: /mark dana's sos resolved/i })).toBeInTheDocument();
+  });
+
+  it('says a check-in was missed when nobody pressed SOS, on the same card with the same actions', () => {
+    const missed = { ...baseSos, message: 'Missed a check-in timer.', position: { lat: 1, lng: 2, capturedAt: '' } };
+    setSos([missed, { ...missed, userId: ME, username: 'Me' }]);
+    render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
+    const [theirs, mine] = screen.getAllByTestId('sos-banner');
+    expect(within(theirs!).getByText('Dana missed their check-in')).toBeInTheDocument();
+    expect(within(theirs!).getByRole('button', { name: /get directions/i })).toBeInTheDocument();
+    expect(within(theirs!).getByRole('button', { name: /mark dana's sos resolved/i })).toBeInTheDocument();
+    expect(within(mine!).getByText('You missed your check-in')).toBeInTheDocument();
+    expect(within(mine!).getByRole('button', { name: /clear sos/i })).toBeInTheDocument();
+    expect(screen.queryByText(/sent an SOS|Missed a check-in timer/)).not.toBeInTheDocument();
   });
 
   it('puts the SOS above the check-in timer', () => {
@@ -302,7 +315,7 @@ describe('LiveLocationControls — active SOS banner', () => {
     render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
 
     const banner = screen.getByTestId('sos-banner');
-    expect(within(banner).getByText(/you raised an sos/i)).toBeInTheDocument();
+    expect(within(banner).getByText(/you sent an sos/i)).toBeInTheDocument();
     await user.click(within(banner).getByRole('button', { name: /clear sos/i }));
 
     const dialog = screen.getByRole('dialog');

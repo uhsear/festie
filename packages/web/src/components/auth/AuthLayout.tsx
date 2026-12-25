@@ -13,9 +13,10 @@ function SampleSetRow({ time, artist, stage, large }: { time: string; artist: st
   return (
     <li className="flex items-stretch gap-4">
       <span aria-hidden="true" className="w-1 shrink-0 rounded-full bg-[var(--stage-purple-accessible)]" />
+      {/* Clash has no tabular figures, so the times stay in the text face and the names line up. */}
       <span
         className={cn(
-          'font-display font-bold tabular-nums text-text-secondary',
+          'font-bold tabular-nums text-text-secondary',
           large ? 'text-[length:var(--font-size-24)]' : 'text-[length:var(--font-size-18)]',
         )}
       >

@@ -25,11 +25,11 @@ describe('unwrapAngle', () => {
 describe('cameraDuration', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('is 480 ms normally and 0 under reduced motion', () => {
+  it('is 500 ms normally and 0 under reduced motion', () => {
     const mq = (matches: boolean) =>
       vi.stubGlobal('window', { matchMedia: () => ({ matches }) });
     mq(false);
-    expect(cameraDuration()).toBe(480);
+    expect(cameraDuration()).toBe(500);
     mq(true);
     expect(cameraDuration()).toBe(0);
   });

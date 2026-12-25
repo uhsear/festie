@@ -263,8 +263,8 @@
   }
 }
 
-/* R24 -- Continuous slow SOS attention ring. Justified only for ACTIVE SOS
-   (emergency context). Ring radiates from the FAB/button at 1.5s. */
+/* R24 -- SOS attention ring for an ACTIVE SOS only. sos-fab-alerting (theme.css) plays it
+   three times, then the button stands still. */
 @keyframes sos-fab-pulse {
   0% {
     box-shadow: 0 0 0 0 rgba(var(--accent-coral-rgb), 0.7);
@@ -289,7 +289,7 @@
 }
 
 .page-fade-in {
-  animation: page-fade-in 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: page-fade-in var(--duration-fast) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Day change on the Lineup and the Grid: one short move from the side of the new day. `backwards` leaves no transform

@@ -116,7 +116,7 @@ export default function createCrewNudgeRoutes(deps: RouteDeps) {
           userIds: [toId],
           type: 'crew_nudge',
           actorId: fromId,
-          text: `${crewNameOf(req.user)} is looking for you.`,
+          text: `${crewNameOf(req.user)} is looking for you`,
         });
         return sendSuccess(res, { nudged: true });
       } catch (err) {

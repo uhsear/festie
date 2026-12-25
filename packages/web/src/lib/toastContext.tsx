@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { onSignedOutNotice } from '@festie/shared/services';
+import { duration as motionDuration } from '@festie/shared/tokens';
 import { capToasts } from '@festie/shared/utils/capToasts';
 import { UNDO_WINDOW_MS } from '@festie/shared/utils/writeOutcome';
 
@@ -41,7 +42,7 @@ function isTextEditingTarget(target: EventTarget | null): boolean {
 }
 
 /** Matches the .toast-leave animation length (--duration-fast) in animations.css. */
-const TOAST_EXIT_MS = 120;
+const TOAST_EXIT_MS = motionDuration.fast;
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 /** Separate from the actions, so a toast re-renders only the toast host and not every useToast() caller. */

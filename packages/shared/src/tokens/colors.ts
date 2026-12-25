@@ -7,16 +7,19 @@ export const colors = {
   bg: {
     primary: '#0a0a0a',
     secondary: '#1a1a1a',
-    card: 'rgba(26, 26, 26, 0.65)',
-    cardHover: 'rgba(38, 38, 38, 0.8)',
+    /** Raised ground: solid, so nothing behind a card, sheet or dock shows through. */
+    card: '#1a1a1a',
+    cardHover: '#262626',
     input: 'rgba(20, 20, 20, 0.8)',
-    hover: 'rgba(38, 38, 38, 0.8)',
+    hover: '#262626',
     elevated: 'rgba(32, 32, 32, 0.9)',
     sticky: '#161616',
     /** Frosted chrome (header, sub-header, bottom nav, tab bar). Always paired with a backdrop blur. */
     chrome: 'rgba(10, 10, 10, 0.82)',
     /** Fill of a disabled control; pairs with text.disabled. A token, not an opacity. */
     disabled: 'rgba(255, 255, 255, 0.04)',
+    /** Fill of a chosen day, tab, view or chip; pairs with text.chosen. Same value as aquaAlpha[15]. */
+    chosen: 'rgba(0, 232, 208, 0.15)',
   },
   text: {
     primary: '#eaeaf2',
@@ -28,6 +31,8 @@ export const colors = {
     danger: '#f87171',
     disabled: '#a8a8c0',
     placeholder: '#a8a8c0',
+    /** Ink on bg.chosen: accent.aqua on Stage, text.primary on Daylight. */
+    chosen: '#00e8d0',
   },
   /**
    * Accent system rule (user-approved 2026-06-07):
@@ -37,14 +42,15 @@ export const colors = {
    *     `coral` (#ff3366) is for borders/glows/accents/text-on-dark; it only
    *     reaches ~3.55:1 against white text, which FAILS AA (4.5:1) for filled
    *     buttons.
-   *   - `coralStrong` (#c01d3a) is the deepened coral for FILLED danger/SOS
-   *     buttons with white text: it reaches ~6.04:1 against #fff (passes AA,
-   *     and AAA for normal text). Use it whenever coral is the fill behind
-   *     white label text; keep `coral` for the lighter accent uses.
+   *   - `coralStrong` (#c51e3c) is the deepened coral for FILLED danger/SOS
+   *     buttons with white text: it reaches ~5.8:1 against #fff (passes AA),
+   *     and the shape itself reaches 3:1 on the raised ground (bg.card). Use it
+   *     whenever coral is the fill behind white label text; keep `coral` for
+   *     the lighter accent uses.
    */
   accent: {
     coral: '#ff3366',
-    coralStrong: '#c01d3a',
+    coralStrong: '#c51e3c',
     aqua: '#00e8d0',
     // Functional (semantic) colors — NOT free accents. Each has one role:
     //   amber = warning / offline / low-power / pending state.
@@ -60,6 +66,8 @@ export const colors = {
     light: 'rgba(255, 255, 255, 0.1)',
     /** Form-field outline: 3:1 on bg.input and every surface a field sits on (WCAG 1.4.11). */
     input: '#70707a',
+    /** Hairline round a card, sheet, menu or notice. */
+    edge: 'rgba(255, 255, 255, 0.1)',
   },
   /** Off-state track of a switch: 3:1 on bg.secondary, and the white thumb stays visible on it. */
   control: {
@@ -80,10 +88,10 @@ export const colors = {
     detail: '#1d1d1d',
     hoverBorder: 'rgba(255, 255, 255, 0.12)',
   },
-  /** Solid-fill hover tones: ~10% darker than the accent, so hover reads as a state change. */
+  /** Solid-fill hover tones. Aqua goes ~10% darker. Coral goes lighter: darker drops under 3:1 on the raised ground. */
   hover: {
     aqua: '#00cfba',
-    coralStrong: '#ac1a34',
+    coralStrong: '#d42040',
   },
   /** Coral as foreground text on a translucent coral chip, where raw coral fails AA on dark. */
   tint: {

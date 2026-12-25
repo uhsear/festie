@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 const { revocation, navigate, toast, storeSync, crewRealtime, removeToast } = vi.hoisted(() => ({
   removeToast: vi.fn(),
@@ -19,6 +19,7 @@ vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }));
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast, removeToast }) }));
 vi.mock('./useCrewQuerySink', () => ({ useCrewQuerySink: () => ({}) }));
 
+import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useRealtimeSync } from './useRealtimeSync';
 
@@ -62,6 +63,23 @@ describe('useRealtimeSync (T58)', () => {
     expect(removeToast).not.toHaveBeenCalled();
     onSosNotice(null);
     expect(removeToast).toHaveBeenCalledWith('notice');
+  });
+
+  it.each([
+    ['signs out', null],
+    ['changes account', { id: 'u2' }],
+  ])('takes the notice of an ended SOS away when the user %s', (_how, next) => {
+    useAuthStore.setState({ user: { id: 'u1' } } as never);
+    onTestFinished(() => void useAuthStore.setState({ user: null }));
+    removeToast.mockClear();
+    toast.mockReturnValueOnce('notice');
+    renderHook(() => useRealtimeSync());
+    crewRealtime.mock.calls.at(-1)![0].onSosNotice('Riley marked your SOS resolved.');
+    // The same account with new details keeps it.
+    act(() => void useAuthStore.setState({ user: { id: 'u1', username: 'new' } } as never));
+    expect(removeToast).not.toHaveBeenCalled();
+    act(() => void useAuthStore.setState({ user: next } as never));
+    expect(removeToast).toHaveBeenCalledExactlyOnceWith('notice');
   });
 
   it('wires revocation to the socket: session revoke goes to /login, crew notice shows an info toast', () => {
