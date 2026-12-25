@@ -75,6 +75,14 @@ export interface WrapResponse {
   crew: WrapCrew | null;
 }
 
+/** One strip of cloth on the share picture. It stands for one thing: a day, the hardest call or a short list. */
+export interface WrapFold {
+  title?: string;
+  /** At the end of the title: "7 sets", "15 min clash". */
+  note?: string;
+  rows: Array<{ name: string; line?: string; end?: string; rating?: number; must?: boolean }>;
+}
+
 export interface WrapCard {
   kind: 'plan' | 'top' | 'clash' | 'crew' | 'memory' | 'summary';
   kicker: string;
@@ -85,6 +93,14 @@ export interface WrapCard {
   rows?: Array<{ primary: string; secondary?: string | null; rating?: number | null; badge?: string; time?: string; stageColor?: string }>;
   quote?: { text: string; by: string };
   stats?: Array<{ label: string; value: string }>;
+  /** What stands under the big answer of the share picture. Empty when there is nothing to add. */
+  folds?: WrapFold[];
+  /** Whose card it is, when it is not your own festival: the crew's name. */
+  owner?: string;
+  /** The share picture leads with these words instead of `dominant`. */
+  lead?: { name: string; label: string };
+  /** Stage and day of the remembered set. */
+  place?: string;
 }
 
 /** Server shape from GET /ratings/lifetime (cross-festival history). */

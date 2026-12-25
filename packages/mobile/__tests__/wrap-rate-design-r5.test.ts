@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { wrapCardPoster } from '@festie/shared/utils/sharePoster';
 import { read } from './read-source';
 
 describe('wrap and rate design sweep round 5 source guards', () => {
@@ -46,18 +47,20 @@ describe('wrap and rate design sweep round 5 source guards', () => {
     expect(wrap.match(/showMoney=\{posterMoney\}/g)).toHaveLength(2);
     expect(wrap).toContain('posterMoney = showMoney && hasMoney;');
     expect(wrap).toContain('{ranked.map((m) => (');
-    expect(crewPoster).toContain('seenTogether.length > 0 ? (');
+    expect(read('../shared/src/utils/sharePoster.ts')).toContain('folds: rows.length > 0 ? [{ rows }] : [],');
     expect(crewPoster).not.toContain('CREW_POSTER_NO_SEEN');
   });
 
-  it('crew poster says loved, not pick, and the card poster keeps both the rating glyph and the badge', () => {
-    expect(crewPoster).toContain('overlapText(wrap.topOverlap)');
-    expect(read('../shared/src/utils/crewWrapPoster.ts')).toContain('you both loved');
-    expect(crewPoster).not.toContain('shared pick');
-    expect(crewPoster).not.toMatch(/favorite/i);
-    expect(cardPoster).toContain('{row.rating ? <Ionicons');
-    expect(cardPoster).toContain('{row.badge ? <Text');
-    expect(cardPoster).toMatch(/statValue: \{[^}]*posterLine\(F\.stat\)/);
+  it('crew poster says loved, not pick, and the card poster keeps both the rating glyph and the Must star', () => {
+    const words = read('../shared/src/utils/crewWrapPoster.ts');
+    expect(words).toContain('you both loved');
+    expect(words).toContain("'sets loved together'");
+    for (const src of [crewPoster, words]) expect(src).not.toMatch(/shared pick(?!s\.)|favorite/i);
+    expect(cardPoster).toContain("<Sign name={RATING_SIGN[r.rating] ?? 'trophy'}");
+    expect(read('components/ScheduleImagePoster.tsx')).toContain('{model.icons.map((i) => (');
+    const folds = [{ rows: [{ name: 'Nala', must: true }, { name: 'Wooli', rating: 4 }] }];
+    const model = wrapCardPoster({ card: { kind: 'plan', kicker: '', headline: 'Nala', folds }, festivalName: 'Coachella' });
+    expect([model.icons.length, model.ratings.map((r) => r.rating)]).toEqual([1, [4]]);
     expect(cardPoster).not.toContain('borderWidth');
   });
 });
