@@ -152,6 +152,13 @@ describe('createReengagementTriggers.sendCrewReformed', () => {
     }
   });
 
+  it('with no festival name the text is "Jump in."', async () => {
+    const { triggers, sends } = build();
+    await triggers.sendCrewReformed({ newCrewId: 'crew-2', crewName: 'The Goblins', invitedUserIds: ['u1'] });
+    assert.equal(sends[0].title, 'The Goblins is back together');
+    assert.equal(sends[0].body, 'Jump in.');
+  });
+
   it('without a push provider still calls send, so the inbox row exists', async () => {
     const { triggers, sends } = build({ isConfigured: false });
     await triggers.sendCrewReformed({
@@ -181,6 +188,25 @@ describe('createReengagementTriggers.sendCrewReformed', () => {
     const r = await triggers.sendCrewReformed({ newCrewId: 'crew-2', invitedUserIds: [] });
     assert.equal(r.reason, 'no_invitees');
     assert.equal(sends.length, 0);
+  });
+});
+
+describe('createReengagementTriggers.sendWrapReady', () => {
+  it('names the festival and promises top sets and crew highlights', async () => {
+    const sends: any[] = [];
+    const stores = {
+      festivals: { getById: async () => ({ id: 'fest-1', name: 'North Coast', timeZone: 'UTC', days: [{ date: '2025-09-01' }] }) },
+      profiles: { userIdsByFestival: async () => ['u1'] },
+      users: { getByIds: async () => new Map() },
+      notificationLog: { existsForEvents: async () => new Set<string>(), insert: async () => {} },
+    };
+    const notificationService = { isConfigured: true, sendToOfflineUsers: batchedSend((args) => sends.push(args)) };
+    const triggers = createReengagementTriggers({ stores, config, log, notificationService });
+    await triggers.sendWrapReady('fest-1');
+    assert.equal(sends.length, 1);
+    assert.equal(sends[0].type, 'wrap_ready');
+    assert.equal(sends[0].title, 'North Coast: your Wrap is ready');
+    assert.equal(sends[0].body, 'Relive your top sets and crew highlights.');
   });
 });
 

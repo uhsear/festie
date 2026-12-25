@@ -21,6 +21,7 @@ import {
   sosHeadline,
   sosWhen,
 } from './dayOf';
+import { MISSED_CHECKIN_MESSAGE } from '../constants/config';
 import { lostContactLabel } from './liveLocation';
 
 // All zoned: assertions hold in every host zone. New York is UTC-4 in September.
@@ -186,6 +187,11 @@ describe('SOS', () => {
     const ben = sos('b', 'Ben', '2026-09-04T21:00:00Z');
     expect(sosHeadline([ben], 'me')).toBe('Ben needs help');
     expect(sosHeadline([ben], 'b')).toBe('You sent an SOS');
+    const missed = { ...ben, message: MISSED_CHECKIN_MESSAGE };
+    expect(sosHeadline([missed], 'b')).toBe('You missed your check-in');
+    expect(sosHeadline([missed], 'me')).toBe('Ben needs help');
+    const rows = selectCrewWhereabouts({ members: [{ userId: 'b', name: 'Ben' }], statuses: [], peers: {}, sos: [missed], meetingPoints: [], nowMs: Date.now() } as never);
+    expect(rows.map(whereaboutLine)).toEqual(['Ben · Missed their check-in']);
     expect(sosHeadline([ben, sos('a', 'Ana', '2026-09-04T20:00:00Z')], 'me')).toBe('Ben and 1 other need help');
     expect(sosWhen([ben])).toBe('SOS 4m ago');
   });
