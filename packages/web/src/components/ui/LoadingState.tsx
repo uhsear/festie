@@ -1,19 +1,15 @@
-import Skeleton from './Skeleton';
+import WavingFlag from './WavingFlag';
 import { cn } from '../../lib/utils';
 
 /**
- * Loading placeholder for admin and manage panels: the label is a live status for screen
- * readers, and the skeleton lines hold the layout so the page does not jump on arrival.
+ * A page or panel that loads: the waving flag over its label. The label is a live status for screen readers. A list
+ * that knows its shape draws Skeletons instead.
  */
 export default function LoadingState({ label, className }: { label: string; className?: string }) {
   return (
-    <div role="status" className={cn('py-12', className)}>
-      <p className="text-center text-text-muted">{label}</p>
-      <div aria-hidden="true" className="mt-4 space-y-3">
-        <Skeleton className="h-10" />
-        <Skeleton className="h-10" />
-        <Skeleton className="h-10" />
-      </div>
+    <div role="status" className={cn('flex min-h-[200px] flex-col items-center justify-center gap-3 px-6 py-6', className)}>
+      <WavingFlag />
+      <p className="text-center text-base text-text-secondary">{label}</p>
     </div>
   );
 }

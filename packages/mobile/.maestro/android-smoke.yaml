@@ -209,9 +209,11 @@ env:
     timeout: 30000
 - extendedWaitUntil:
     visible:
-      text: "Find|Couldn't load admin data"
+      text: "Find|Couldn't.load.admin.data"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 6000
 - assertNotVisible: "Admins only"
+# Android draws the spaces of a state title as U+2005, so only this form matches there.
+- assertNotVisible: "Admins.only"
 - takeScreenshot: 21-admin
