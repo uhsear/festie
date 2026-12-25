@@ -10,7 +10,6 @@ import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { typeStyle, useTokens, makeStyles, MAX_FONT_SCALE } from '../hooks/useTokens';
 import DisplayWords from './DisplayWords';
 import Button from './Button';
-import BrandMark from './BrandMark';
 
 /**
  * App-wide render error boundary — the mobile analog of the web
@@ -19,7 +18,7 @@ import BrandMark from './BrandMark';
  * Sentry.wrap() in app/_layout.tsx reports render throws but leaves a blank
  * native screen behind. This class boundary catches render-time throws from
  * any child screen, reports them to Sentry, and shows an on-brand recovery
- * fallback (mark, heading, one sentence, one recovery button) so the user can keep
+ * fallback (heading, one sentence, one recovery button) so the user can keep
  * using the app instead of staring at a white screen. Retry resets the boundary,
  * or escapes first when the root passes onEscape (reset alone would loop on a
  * deterministic crash).
@@ -70,7 +69,6 @@ function ErrorFallback({ error, onReset, onEscape }: { error: Error; onReset: ()
       accessibilityRole="alert"
       accessibilityViewIsModal
     >
-      <BrandMark />
       <Text
         style={[styles.heading, { color: t.colors.text.primary }]}
         accessibilityRole="header"

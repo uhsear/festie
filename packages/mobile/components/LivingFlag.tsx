@@ -10,6 +10,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Path } from 'react-native-svg';
 import { FESTIE_MARK_PATH, FESTIE_MARK_VIEWBOX, breeze, compileFlag, flagFrame, gust } from '@festie/shared/brand';
+import { useFestivalModeStore } from '@festie/shared/stores';
 import { duration, durationCelebration, easing } from '@festie/shared/tokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -29,10 +30,14 @@ interface LivingFlagProps {
   viewBox?: string;
 }
 
-/** The flag mark, moving on the UI thread. Every movement starts from the still mark, and Reduce Motion keeps it still. Decorative. */
+/**
+ * The flag mark, moving on the UI thread. Every movement starts from the still mark. Reduce Motion keeps it still, and
+ * low-power mode keeps the breeze still, because that is a loop. Decorative.
+ */
 export default function LivingFlag({ size, color, motion, viewBox = FESTIE_MARK_VIEWBOX }: LivingFlagProps) {
   const reduceMotion = useReduceMotion();
-  const shown = reduceMotion ? 'still' : motion;
+  const lowPowerMode = useFestivalModeStore((s) => s.lowPowerMode);
+  const shown = reduceMotion || (lowPowerMode && motion === 'breeze') ? 'still' : motion;
   // One linear clock. A gust ends by itself, so no frame callback has to stop itself.
   const ms = useSharedValue(0);
   useEffect(() => {
