@@ -8,7 +8,8 @@
  * SOS control never moves between screens. This surface only receives:
  *  RECEIVE — when `sos:raised` broadcasts land in the liveLocationStore, a
  *     prominent banner names the raiser (with a warning haptic), lets any crew
- *     member open "Guide me" to the SOS coordinate to walk toward them, and lets the raiser (or anyone) clear it ("I'm safe").
+ *     member open "Guide me" to the SOS coordinate to walk toward them, and lets
+ *     the raiser (or anyone) clear it ("I'm safe").
  *
  * MULTIPLE SOS: the store exposes `activeSosList` (newest first); more than one
  * crew member can have an SOS up at once. We render EVERY active SOS as its own

@@ -425,6 +425,7 @@ Import the shared file by relative path when its own imports are type-only or re
 |---|---|---|---|
 | `useCurrentPosition` | `packages/shared/src/hooks/useCurrentPosition.ts` | One-shot geolocation with locating flag and error callback. | `packages/web/src/components/crew/CrewStatus.tsx` |
 | `shared geo` | `packages/shared/src/utils/geo.ts` | haversineDistance, bearing, etaMinutes, formatDistance, compass8, nearestPin. Mobile lib/compass.ts only adds heading smoothing. | `packages/mobile/components/MeetingPointCompass.tsx` |
+| `guideHref / GuideToSet` | `packages/mobile/lib/guideRoute.ts` | The one way into "Guide me": guideHref(key) takes `mp:`, `peer:`, `sos:`, `stage:`, `amenity:`, `zone:` or `near:<type>`. GuideToSet is the button to the stage of a set, with the arrival time under it. | `packages/mobile/components/CrewMeetingPoints.tsx` |
 
 ## Add a backend integration test
 

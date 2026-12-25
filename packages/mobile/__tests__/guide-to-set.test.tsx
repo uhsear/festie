@@ -18,7 +18,7 @@ vi.mock('../components/Button', () => ({
     return createElement('button', { 'aria-label': accessibilityLabel }, label);
   },
 }));
-vi.mock('../components/guide/GuidePanel', () => ({ Note: ({ text, icon }: { text: string; icon: string }) => createElement('p', { className: icon }, text) }));
+vi.mock('../components/guide/GuidePanel', () => ({ nameInSentence: (name: string, max: number) => name.slice(0, max), Note: ({ text, icon }: { text: string; icon: string }) => createElement('p', { className: icon }, text) }));
 
 // 9:00 in the evening in Orlando. The set starts at 9:45.
 const NOW = Date.UTC(2027, 2, 7, 2);
@@ -43,6 +43,8 @@ describe('Guide me to a set', () => {
 
   it('shows the stage on the button where more than one set is on the screen', () => {
     expect(draw({ named: true })).toContain('>Guide me to Mesa</button>');
+    h.store = { ...h.store, stages: [{ ...mesa, name: 'Kaleidoscope Amphitheatre by the lake' }] };
+    expect(draw({ named: true })).toContain('aria-label="Guide me to Kaleidoscope Amphitheatre by the lake">Guide me to Kaleidoscope Amphitheat</button>');
   });
 
   it('says when you will be there, and warns when that is late', () => {

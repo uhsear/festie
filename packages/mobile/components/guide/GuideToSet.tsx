@@ -16,7 +16,10 @@ import { useNow } from '../../hooks/useNow';
 import { MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { guideHref } from '../../lib/guideRoute';
 import Button from '../Button';
-import { Note } from './GuidePanel';
+import { nameInSentence, Note } from './GuidePanel';
+
+/** A longer stage name turns the pill into a tall block at large text. */
+const BUTTON_NAME_MAX = 24;
 
 /** `named` puts the stage on the button, for a screen that shows more than one set. */
 export default function GuideToSet({ set, named = false }: { set: FestivalSet; named?: boolean }) {
@@ -39,7 +42,7 @@ export default function GuideToSet({ set, named = false }: { set: FestivalSet; n
   return (
     <View>
       <Button
-        label={named ? spoken : GUIDE_BUTTON.guide}
+        label={named ? `${GUIDE_BUTTON.guide} to ${nameInSentence(stage.label, BUTTON_NAME_MAX)}` : GUIDE_BUTTON.guide}
         icon="arrow-up"
         accessibilityLabel={spoken}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
