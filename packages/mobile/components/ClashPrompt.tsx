@@ -5,7 +5,7 @@ import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanim
 import { Ionicons } from '@expo/vector-icons';
 import { ClashSwatch } from './ClashHatch';
 import type { FestivalDay, FestivalSet, Priority, Stage } from '@festie/shared/types';
-import { formatTime, artistDisplayName, festivalStartMinutes, buildLeaveAtPlan, leaveAtLine } from '@festie/shared/utils';
+import { formatTime, artistDisplayName, festivalStartMinutes, buildLeaveAtPlan, leaveAtLine, undecidedClashes } from '@festie/shared/utils';
 import { clashPromptCopy, clashesWith } from '@festie/shared/constants';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -26,6 +26,8 @@ interface Props {
   days?: FestivalDay[];
   timeZone?: string;
   stages?: readonly Pick<Stage, 'id' | 'latitude' | 'longitude'>[];
+  /** The clock: it keeps the leave-at plan out of the past, and ends the question when one of the two sets ends. */
+  nowMs: number;
   /**
    * Resolve the user's pick priority for a set. When both sides of a clash are
    * `must`, the prompt escalates to an explicit "you have a conflict" — the
@@ -66,7 +68,11 @@ function overlapStartLabel(a: FestivalSet, b: FestivalSet): string {
  * pair (remembered for the app session); after "Keep both" one quiet
  * "Clashes with" line stays as the lasting signal so we don't double-nag.
  */
-export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days, timeZone, stages, getPriority, onClear, readOnly = false }: Props) {
+export default function ClashPrompt({ currentSet, conflicts: allConflicts, b2bSeparator, days, timeZone, stages, nowMs, getPriority, onClear, readOnly = false }: Props) {
+  const conflicts = useMemo(
+    () => undecidedClashes(currentSet, allConflicts, { days, timeZone, nowMs }),
+    [currentSet, allConflicts, days, timeZone, nowMs],
+  );
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -143,7 +149,7 @@ export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days,
         const { title, body } = clashPromptCopy({ hard, at, currentName, otherName });
         const plan = days
           ? buildLeaveAtPlan({
-              a: currentSet, b: c, days, timeZone, stages,
+              a: currentSet, b: c, days, timeZone, stages, nowMs,
               priorityA: getPriority?.(currentSet.id), priorityB: getPriority?.(c.id),
             })
           : null;
