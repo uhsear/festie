@@ -569,7 +569,7 @@ export async function assertFreshToken(client: any, row: ArtistRecord, expectedU
     throw new ArtistError(
       409,
       'ARTIST_CHANGED',
-      `Someone changed ${row.name} while you were editing. Here is the new version. Apply your change again.`,
+      `Someone changed ${row.name} first, so your change was not saved. Check the new version, then try again.`,
       {
         artist: publicArtist(row),
       },

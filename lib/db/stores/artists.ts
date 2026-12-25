@@ -158,7 +158,9 @@ export function createArtistsStore(pool: Pool) {
       throw new ArtistError(
         409,
         'ARTIST_CHANGED',
-        `This artist was already merged into ${survivor ? artistTitle(survivor) : 'another artist'}.`,
+        survivor
+          ? `This artist was already merged into ${artistTitle(survivor)}, so your change was not saved. Make the change on ${artistTitle(survivor)}.`
+          : 'This artist was already merged into another artist, so your change was not saved. Refresh the list to see the artists that are left.',
       );
     }
     // A viewer that cannot see the artist gets the 404 before any other answer, so a token check never confirms it exists.
@@ -692,11 +694,15 @@ export function createArtistsStore(pool: Pool) {
           const before = rows[0] as ArtistRecord | undefined;
           if (!before) throw new ArtistError(404, 'NOT_FOUND', 'Artist not found.');
           if (before.merged_into)
-            throw new ArtistError(409, 'ARTIST_CHANGED', 'This artist was already merged into another artist.');
+            throw new ArtistError(
+              409,
+              'ARTIST_CHANGED',
+              'This artist was already merged into another artist, so your pick was not saved. Search again to see the artists that are left.',
+            );
           await assertFreshToken(client, before, input.expectedUpdatedAt);
           // A pick never replaces a link: an artist that has one is changed on its row, not here.
           if (before.links?.spotify) {
-            throw new ArtistError(409, 'ARTIST_CHANGED', `${before.name} already has a Spotify link.`, {
+            throw new ArtistError(409, 'ARTIST_CHANGED', `${before.name} already has a Spotify link, so your pick was not saved. To use another link, edit the artist.`, {
               artist: publicArtist(before),
             });
           }
@@ -801,7 +807,7 @@ export function createArtistsStore(pool: Pool) {
               throw new ArtistError(
                 409,
                 'ARTIST_CHANGED',
-                `This artist was already merged into ${into ? artistTitle(into) : 'another artist'}.`,
+                `This artist was already merged into ${into ? artistTitle(into) : 'another artist'}. Pick that artist instead.`,
               );
             }
             return { survivor, loser };

@@ -291,6 +291,7 @@ describe('editing an artist', { skip }, () => {
     const own = await patch('editorA', mine, { name: 'Probe' });
     assert.equal(own.status, 409, JSON.stringify(own.body));
     assert.match(own.body.error.message, /Merge Mine Survivor/);
+    assert.match(own.body.error.message, /your change was not saved\. Make the change on Merge Mine Survivor\.$/);
     // Visible loser, hidden survivor: the survivor stays unnamed.
     const loser2 = await seedArtist({ name: 'Merge Mine Loser Two' });
     const hiddenSurvivor = await seedArtist({ name: 'Merge Survivor Hidden Two' });
@@ -299,6 +300,7 @@ describe('editing an artist', { skip }, () => {
     await sql('UPDATE artists SET merged_into = $2 WHERE id = $1', [loser2, hiddenSurvivor]);
     const partial = await patch('editorA', loser2, { name: 'Probe' });
     assert.equal(partial.status, 409);
+    assert.match(partial.body.error.message, /your change was not saved\. Refresh the list/);
     assert.ok(!JSON.stringify(partial.body).includes('Merge Survivor Hidden Two'));
   });
 
