@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { duration } from '@festie/shared/tokens';
+import { duration, durationSpatial } from '@festie/shared/tokens';
 import sosDock from '../components/layout/SosDock.tsx?raw';
 import Sheet from '../components/ui/Sheet';
 import { pickRest, releaseSpeed, springPath } from './useSheetDrag';
@@ -169,13 +169,13 @@ describe('a sheet under the finger', () => {
     expect(touch(110)).toBe(false);
   });
 
-  it('clears the screen in duration.med after a close without a throw', async () => {
+  it('clears the screen in durationSpatial.med after a close without a throw', async () => {
     render(<Harness />);
     await wait(600);
     const animate = vi.spyOn(Element.prototype, 'animate');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     const [frames, timing] = animate.mock.calls[animate.mock.contexts.indexOf(sheet())]!;
-    expect((timing as { duration: number }).duration).toBeCloseTo(duration.med);
+    expect((timing as { duration: number }).duration).toBeCloseTo(durationSpatial.med);
     expect((frames as { translate: string[] }).translate.at(-1)).toBe(`0px ${window.innerHeight}px`);
   });
 

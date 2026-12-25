@@ -1934,27 +1934,9 @@
     },
     {
       "file": "components/InviteQRSheet.tsx",
-      "rule": "fill",
-      "max": 1,
-      "reason": "Offender today. Button, CountBadge or bg.chosen replaces the fill, then the entry is deleted."
-    },
-    {
-      "file": "components/InviteQRSheet.tsx",
-      "rule": "fontFamily",
-      "max": 1,
-      "reason": "Monospace face for the invite code, so every character has the same width."
-    },
-    {
-      "file": "components/InviteQRSheet.tsx",
       "rule": "hex",
       "max": 1,
       "reason": "QR codes need a white quiet zone to scan, in both themes."
-    },
-    {
-      "file": "components/InviteQRSheet.tsx",
-      "rule": "title",
-      "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
     },
     {
       "file": "components/LiveSharePublisher.tsx",
