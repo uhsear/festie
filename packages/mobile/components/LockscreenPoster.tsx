@@ -40,7 +40,7 @@ function T(props: { style: TextStyle; children: React.ReactNode; lines?: number 
 
 function PickMark({ icon, size, color, style }: { icon: PrioritySymbolKey; size: number; color: string; style?: ViewStyle }) {
   return (
-    <Svg width={size} height={size} viewBox={FESTIE_ICON_VIEWBOX} style={style}>
+    <Svg width={size} height={size} viewBox={FESTIE_ICON_VIEWBOX} style={{ ...style, minWidth: size, minHeight: size }}>
       {festieIconParts(LOCKSCREEN_MARK_ICON[icon]).map((part) => (
         <Path key={part.d} fill={color} stroke={color} strokeWidth={LOCKSCREEN_MARK_STROKE} strokeLinejoin="round" {...part} />
       ))}

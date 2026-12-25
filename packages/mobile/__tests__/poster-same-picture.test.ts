@@ -32,6 +32,8 @@ function readMobile(model: PosterModel, pointScale: number): Picture {
   let clothEnd = 0;
   for (const el of parts) {
     const { style: st = {}, viewBox } = el.props;
+    // react-native-svg cuts its width and height to whole points; only the smallest size in the style is exact.
+    if (el.type === 'Svg') expect([st.minWidth, st.minHeight]).toEqual([el.props.width, el.props.height]);
     if (el.type === 'Text') {
       const align = String(st.textAlign);
       const share = { left: 0, center: 0.5, right: 1 }[align]!;

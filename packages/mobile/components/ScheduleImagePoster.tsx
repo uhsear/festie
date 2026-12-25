@@ -57,7 +57,8 @@ function ScheduleImagePoster({ model, pointScale = 1, children }: Props) {
   return (
     <View style={{ width, height: model.height * pointScale, backgroundColor: model.ground, overflow: 'hidden' }}>
       {sheet ? <View style={{ position: 'absolute', left: 0, right: 0, top: sheet.y * u, bottom: 0, backgroundColor: sheet.color }} /> : null}
-      {/* The cloth goes in pieces, because Android fails on one tall Svg. "none" lets each piece fill its box after it is rounded to whole pixels. */}
+      {/* The cloth goes in pieces, because Android fails on one tall Svg. "none" lets each piece fill its box after it is rounded to whole pixels.
+          react-native-svg cuts its width and height to whole points, which left black lines between the pieces: minWidth and minHeight keep the true size. */}
       {model.windows.map((w) => (
         <Svg
           key={w.y}
@@ -65,7 +66,7 @@ function ScheduleImagePoster({ model, pointScale = 1, children }: Props) {
           height={w.h * u}
           viewBox={`0 ${w.y} 100 ${w.h}`}
           preserveAspectRatio="none"
-          style={{ position: 'absolute', left: 0, top: w.y * u }}
+          style={{ position: 'absolute', left: 0, top: w.y * u, minWidth: width, minHeight: w.h * u }}
         >
           {model.paths.map((p) => (
             <Path key={p.d} fill={p.fill} d={p.d} />
@@ -79,7 +80,13 @@ function ScheduleImagePoster({ model, pointScale = 1, children }: Props) {
         />
       ))}
       {model.icons.map((i) => (
-        <Svg key={`${i.x} ${i.y}`} width={i.s * u} height={i.s * u} viewBox={FESTIE_ICON_VIEWBOX} style={{ position: 'absolute', left: i.x * u, top: i.y * u }}>
+        <Svg
+          key={`${i.x} ${i.y}`}
+          width={i.s * u}
+          height={i.s * u}
+          viewBox={FESTIE_ICON_VIEWBOX}
+          style={{ position: 'absolute', left: i.x * u, top: i.y * u, minWidth: i.s * u, minHeight: i.s * u }}
+        >
           {festieIconParts(i.icon).map((part) => (
             <Path
               key={part.d}
@@ -102,7 +109,7 @@ function ScheduleImagePoster({ model, pointScale = 1, children }: Props) {
         width={logo.width * u}
         height={logo.height * u}
         viewBox={name.viewBox}
-        style={{ position: 'absolute', left: logo.x * u, top: logo.y * u }}
+        style={{ position: 'absolute', left: logo.x * u, top: logo.y * u, minWidth: logo.width * u, minHeight: logo.height * u }}
         accessibilityLabel="Festie"
       >
         {name.parts.map((part) => (

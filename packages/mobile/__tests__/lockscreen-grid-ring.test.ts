@@ -39,7 +39,11 @@ describe('the grid of the lock screen on the phone', () => {
       const [page] = model.pages;
       const blocks = page!.grid!.blocks.flatMap((b) => [b, { ...b, textPadU: 0.05, ringU: b.ringU && 0.2 }]);
       const draw = (LockscreenPoster as unknown as { type: ComponentType }).type as unknown as (p: object) => ReactNode;
-      const boxes = all(draw({ model, page: { ...page!, grid: { ...page!.grid!, blocks } } })).filter((e) => e.props.style?.borderWidth !== undefined);
+      const drawn = all(draw({ model, page: { ...page!, grid: { ...page!.grid!, blocks } } }));
+      const marks = drawn.filter((e) => e.type === 'Svg');
+      expect(marks.length).toBeGreaterThan(0);
+      for (const { props } of marks) expect([props.style?.minWidth, props.style?.minHeight]).toEqual([props.width, props.height]);
+      const boxes = drawn.filter((e) => e.props.style?.borderWidth !== undefined);
       expect(boxes).toHaveLength(blocks.length);
       expect(blocks.filter((b) => b.ringU)).toHaveLength(theme === 'light' ? 12 : 4);
       const u = model.width / 100;
