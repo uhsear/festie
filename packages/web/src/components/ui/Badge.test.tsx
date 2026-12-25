@@ -29,21 +29,22 @@ describe('Badge', () => {
   it('applies want variant styling', () => {
     render(<Badge variant="want">Want</Badge>);
     const el = screen.getByText('Want');
-    expect(el.className).toContain('bg-accent-aqua/20');
-    expect(el.className).toContain('text-accent-aqua');
+    expect(el.className).not.toContain('bg-');
+    expect(el.querySelector('[data-mark="want"]')!.parentElement!.style.color).toBe('var(--color-priority-want)');
   });
 
   it('applies maybe variant styling', () => {
     render(<Badge variant="maybe">Maybe</Badge>);
     const el = screen.getByText('Maybe');
-    expect(el.className).toContain('bg-accent-amber/20');
-    expect(el.className).toContain('text-accent-amber');
+    expect(el.className).not.toContain('bg-');
+    expect(el.querySelector('[data-mark="maybe"]')!.parentElement!.style.color).toBe('var(--color-priority-maybe)');
   });
 
   it('applies outline variant styling', () => {
     render(<Badge variant="outline">Info</Badge>);
-    const el = screen.getByText('Info');
-    expect(el.className).toContain('bg-transparent');
+    const el = screen.getByText('Info').parentElement!;
+    expect(el.className).not.toMatch(/\bbg-|\bborder/);
+    expect(el.className).toContain('text-text-secondary');
   });
 
   it('applies custom className', () => {
@@ -57,8 +58,8 @@ describe('Badge', () => {
     const el = screen.getByText('base');
     expect(el.className).toContain('inline-flex');
     expect(el.className).toContain('items-center');
-    expect(el.className).toContain('rounded-full');
-    expect(el.className).toContain('text-xs');
+    expect(el.className).not.toContain('rounded');
+    expect(el.className).toContain('--font-size-14');
     expect(el.className).toContain('font-medium');
   });
 

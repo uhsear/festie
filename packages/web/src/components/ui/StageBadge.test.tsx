@@ -17,16 +17,16 @@ describe('StageBadge', () => {
   it('applies default variant class', () => {
     render(<StageBadge stageName="Main" stageColor="#ff0000" />);
     const badge = screen.getByText('Main');
-    expect(badge.className).toContain('rounded-full');
-    // uppercase/tracking/weight come from the type-micro utility (theme.css)
-    expect(badge.className).toContain('type-micro');
+    expect(badge.className).not.toContain('rounded-full');
+    // A StageName: the colour is the rail, the name is text ink.
+    expect(badge.className).toContain('text-text-primary');
   });
 
   it('applies pick variant class', () => {
     render(<StageBadge stageName="Main" stageColor="#ff0000" variant="pick" />);
     const badge = screen.getByText('Main');
-    expect(badge.className).toContain('rounded-full');
-    expect(badge.className).toContain('type-micro');
+    expect(badge.className).not.toContain('rounded-full');
+    expect(badge.className).toContain('text-text-primary');
     // A pick row's stage is 12px, not the 10px micro size.
     expect(badge.className).toContain('font-size-12');
   });
