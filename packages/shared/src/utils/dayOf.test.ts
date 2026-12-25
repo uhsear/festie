@@ -151,13 +151,13 @@ describe('time labels', () => {
   const now = ny('2026-09-04', '18:00');
   it('formats starts-in and time left', () => {
     expect(fmtStartsIn(now + 30_000, now, TZ)).toBe('starting now');
-    expect(fmtStartsIn(now + 25 * 60_000, now, TZ)).toBe('in 25m');
-    expect(fmtStartsIn(now + 190 * 60_000, now, TZ)).toBe('in 3h 10m');
+    expect(fmtStartsIn(now + 25 * 60_000, now, TZ)).toBe('in 25 min');
+    expect(fmtStartsIn(now + 190 * 60_000, now, TZ)).toBe('in 3 h 10 min');
     expect(fmtStartsIn(ny('2026-09-05', '20:00'), now, TZ)).toBe('Sat 8:00 PM');
     expect(startsInIsRelative(now + 30_000, now)).toBe(true);
     expect(startsInIsRelative(now + 719 * 60_000, now)).toBe(true);
     expect(startsInIsRelative(now + 720 * 60_000, now)).toBe(false);
-    expect(fmtTimeLeft(now + 65 * 60_000, now)).toBe('1h 5m left');
+    expect(fmtTimeLeft(now + 65 * 60_000, now)).toBe('1 h 5 min left');
     expect(fmtZonedClock(ny('2026-09-05', '00:30'), TZ)).toBe('12:30 AM');
   });
 });
@@ -412,7 +412,7 @@ describe('festivalStartCopy', () => {
   it('counts down within half a day, and shows only the weekday while times are missing', () => {
     const soon = SUNDAY + 20 * 3_600_000;
     expect(festivalStartCopy(soon, true, soon - 3 * 3_600_000, TZ)).toEqual({
-      lead: 'in 3h',
+      lead: 'in 3 h',
       title: `Starts Sun ${fmtZonedClock(soon, TZ)}`,
     });
     expect(festivalStartCopy(SUNDAY, false, SUNDAY - 3_600_000, TZ)).toEqual({ title: 'Starts Sun' });
@@ -452,7 +452,7 @@ describe('fmtMeetingWhen', () => {
   it('says the clock once, however far off the meeting is', () => {
     const near = now + 2 * 3_600_000;
     const far = now + 16 * 3_600_000 + 40 * 60_000;
-    expect(fmtMeetingWhen(near, now, TZ)).toBe(`${fmtZonedClock(near, TZ)} · in 2h`);
+    expect(fmtMeetingWhen(near, now, TZ)).toBe(`${fmtZonedClock(near, TZ)} · in 2 h`);
     expect(fmtMeetingWhen(far, now, TZ)).toBe(`Wed ${fmtZonedClock(far, TZ)}`);
     expect(fmtMeetingWhen(now, now, TZ)).toBe(`${fmtZonedClock(now, TZ)} · now`);
   });

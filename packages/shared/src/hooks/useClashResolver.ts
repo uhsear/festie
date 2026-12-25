@@ -30,9 +30,9 @@ export interface ClashResolution {
  * `usePickActions`, so every one is offline-queued. A store failure rejects, so the
  * card can show `COPY.clash.failed`.
  *
- * Pass `nowMs`, a clock that ticks: without it a plan can name a leaving time that has passed.
+ * `nowMs` is a clock that ticks: a plan never names a leaving time that has passed.
  */
-export function useClashResolver(nowMs?: number): {
+export function useClashResolver(nowMs: number): {
   splitPlan: (group: ConflictGroup) => SplitPlan | null;
   /** The saved plan as it reads now, without its prefix, or null. */
   plannedSplit: (group: ConflictGroup) => string | null;

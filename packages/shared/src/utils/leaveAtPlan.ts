@@ -49,8 +49,21 @@ interface LeaveAtInput {
   stages?: ReadonlyArray<Pick<Stage, 'id' | 'latitude' | 'longitude'>>;
   priorityA?: Priority | null;
   priorityB?: Priority | null;
-  /** The clock. Every screen passes it: without it the plan can name a leaving time that has passed. */
-  nowMs?: number;
+  /** The clock: without it the plan could name a leaving time that has passed. */
+  nowMs: number;
+}
+
+/**
+ * The clashes of `set` that are still a question at `nowMs`: none once `set` has ended, and no set that has ended.
+ * A set without known times stays.
+ */
+export function undecidedClashes(
+  set: FestivalSet,
+  clashes: FestivalSet[],
+  { days, timeZone, nowMs }: { days?: FestivalDay[]; timeZone?: string; nowMs: number },
+): FestivalSet[] {
+  const ended = (s: FestivalSet) => (getSetTimeBounds(s, days, timeZone)?.endMs ?? Infinity) <= nowMs;
+  return ended(set) ? [] : clashes.filter((c) => !ended(c));
 }
 
 /** Whole minutes of a set that remain when you leave at `nowMs` and walk there, or null below MIN_SET_MIN. */
@@ -76,11 +89,11 @@ function clockLabel(ms: number, timeZone?: string): string {
  * half of it; a strictly stronger priority on one side takes two thirds. Each side keeps
  * at least MIN_SET_MIN, else it is a hard choice. A set nested inside the other is hard too.
  *
- * With `nowMs`: from the leaving time on the plan is to leave now, or null once too little of the second
+ * From the leaving time on (`nowMs`) the plan is to leave now, or null once too little of the second
  * set remains. A hard choice is null once one of the two has ended.
  */
 export function buildLeaveAtPlan(input: LeaveAtInput): LeaveAtPlan | LeaveNowPlan | HardChoice | null {
-  const { days, timeZone, stages, nowMs = -Infinity } = input;
+  const { days, timeZone, stages, nowMs } = input;
   if (input.a.dayIndex != null && input.b.dayIndex != null && input.a.dayIndex !== input.b.dayIndex) return null;
   const ba = getSetTimeBounds(input.a, days, timeZone);
   const bb = getSetTimeBounds(input.b, days, timeZone);
@@ -132,6 +145,6 @@ export function leaveAtLine(r: LeaveAtPlan | LeaveNowPlan | HardChoice, nameOf: 
   if (r.kind === 'now') return leaveNowCopy(formatSpan(r.catchMin), nameOf(r.thenSet));
   return leaveAtCopy({
     stayName: nameOf(r.stayAt), thenName: nameOf(r.thenSet), leaveAt: r.leaveAtLabel,
-    walk: formatEta(r.walkMin), catchFor: formatEta(r.catchMin),
+    walk: formatEta(r.walkMin), catchFor: formatSpan(r.catchMin),
   });
 }

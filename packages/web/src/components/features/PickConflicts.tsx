@@ -32,7 +32,7 @@ const PRIORITY_CHIP: Record<Priority, { className: string }> = {
  *
  * Renders nothing when there are no clashes. `nowMs` is the clock: it keeps the split plan out of the past.
  */
-export default function PickConflicts({ groups, nowMs }: { groups: ConflictGroup[]; nowMs?: number }) {
+export default function PickConflicts({ groups, nowMs }: { groups: ConflictGroup[]; nowMs: number }) {
   const sets = useFestivalStore((state) => state.sets);
   const days = useFestivalStore((state) => state.days);
   const currentFestival = useFestivalStore((state) => state.currentFestival);

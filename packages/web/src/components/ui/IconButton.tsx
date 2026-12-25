@@ -36,7 +36,7 @@ function IconButton({
       aria-pressed={on}
       className={cn(
         // The numbers of iconButton in @festie/shared/tokens. The grey pair of a disabled button comes from components.css.
-        'inline-flex items-center justify-center min-h-11 min-w-11 rounded-full [&_svg]:size-5 transition-[color,background-color,border-color,scale] duration-(--duration-med) ease-(--ease-out) press-scale',
+        'inline-flex items-center justify-center min-h-11 min-w-11 rounded-full [&_svg]:size-5 transition-[color,background-color,border-color,scale] duration-(--duration-med) ease-(--ease-out) press-scale disabled:border-transparent',
         'focus-visible:outline-2 focus-visible:outline-accent-aqua',
         !on && [
           'text-text-muted hover:bg-[var(--color-overlay-5)]',

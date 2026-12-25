@@ -152,6 +152,9 @@ describe('findLead', () => {
       expect(from(30 * MIN)).toMatchObject({ kind: 'meet', unit: 'now' });
       expect(from(30 * MIN + 1).kind).toBe('none');
     });
+    it('rounds down, as every "in N min" does', () => {
+      expect(find({ meetingPoints: [point('p', { meet_at: at(20 * MIN - 1) })] }).unit).toBe('in 19 min');
+    });
     it('picks the soonest, and skips a removed or expired one', () => {
       const points = [
         point('late', { meet_at: at(90 * MIN) }),
@@ -266,6 +269,12 @@ describe('nextSetLead', () => {
     expect(next({ casey: { next: 'must', past: 'must' }, sam: { next: 'maybe' } })).toMatchObject({
       set: { id: 'next' }, names: ['casey', 'sam'], figure: 'in 19 min', startMs: NOW + 19 * MIN, endMs: NOW + 109 * MIN, mine: false, main: 'add-pick',
     });
+  });
+  it('says when it starts in the words of Now & Next', () => {
+    const figure = (msAfter: number) => next({ casey: { next: 'must' } }, { nowMs: NOW + msAfter })?.figure;
+    expect(figure(1)).toBe('in 18 min');
+    expect(figure(18 * MIN)).toBe('in 1 min');
+    expect(figure(18 * MIN + 1)).toBe('starting now');
   });
   it('has no button when you picked it too, and does not count you', () => {
     expect(next({ me: { next: 'must' }, casey: { next: 'maybe' } })).toMatchObject({ names: ['casey'], mine: true, main: null });
