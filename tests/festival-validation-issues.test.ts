@@ -385,6 +385,15 @@ describe('publishChecklist', () => {
     });
   });
 
+  test('trims the day label in an overlap on a day without a date', () => {
+    const map = byKey(publishChecklist(config, {
+      name: 'Undated',
+      stages: [stage('a', 'Main')],
+      days: [{ label: ' Friday ', sets: [set('s1', 'One', 'a', '22:00', '23:30'), set('s2', 'Two', 'a', '23:00', '23:45')] }],
+    }));
+    assert.equal(map.overlaps.label, 'One and Two overlap on Main, Friday 11:00 PM.');
+  });
+
   test('names a day as the day tabs do: a weekday label that disagrees with the date is corrected', () => {
     const map = byKey(publishChecklist(config, {
       name: 'Drift',

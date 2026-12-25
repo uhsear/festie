@@ -889,7 +889,7 @@ describe('planLineupImport: re-import visibility', () => {
         lineup: [entry('lu-1', ['Zed'], { dayDate: '2026-08-22' })],
       });
 
-    it('reads as the day tabs show it in every message and label of the plan', () => {
+    it('reads as the day tabs show it across the plan, except where a skipped row quotes the file', () => {
       const f = drifted([alpha, { ...alpha, id: 'set-k', artist: 'Kai', artists: [{ name: 'Kai', links: {} }], startTime: '22:00', endTime: '23:00' }]);
       const { plan: p } = plan(
         [
@@ -899,7 +899,7 @@ describe('planLineupImport: re-import visibility', () => {
         {},
         f,
       );
-      assert.match(p.rows[0]!.skipped!, /the file says Sunday, the stored day is Saturday\./);
+      assert.match(p.rows[0]!.skipped!, /the file says Sunday, the stored day is Friday\./);
       assert.equal(p.rows[0]!.dayLabel, 'Saturday');
       assert.equal(p.rows[1]!.dayLabel, 'Saturday');
       assert.deepEqual(p.rows[1]!.warnings, ['Starts after midnight, so it counts as Saturday night.']);
@@ -910,6 +910,17 @@ describe('planLineupImport: re-import visibility', () => {
       assert.equal(moved.plan.rows[0]!.changes[0], 'Day Saturday → Sunday');
       const full = planLineupImport({ festival: f, rows: [], options: OPTIONS, config: { ...CONFIG, MAX_SETS_PER_DAY: 1 } });
       assert.deepEqual(full.plan.problems, ['Saturday would have 2 sets. The limit is 1.']);
+    });
+
+    it('names the day as the file does when it skips a row, with every label one day behind its date', () => {
+      const f = festival({
+        days: [
+          { dayIndex: 0, label: 'Friday', date: '2026-08-22', sets: [alpha] },
+          { dayIndex: 1, label: 'Saturday', date: '2026-08-23', sets: [] },
+        ],
+      });
+      const { plan: p } = plan([row(2, { setId: 'set-a', artist: 'DJ Alpha', day: 'Saturday' })], {}, f);
+      assert.match(p.rows[0]!.skipped!, /^Skipped: the file says Saturday, the stored day is Friday\./);
     });
 
     it('offers the stored labels as the words to type, because the import matches those, and stores the label as sent', () => {

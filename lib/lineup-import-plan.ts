@@ -356,8 +356,9 @@ function createContext(input: PlanInput) {
 type Ctx = ReturnType<typeof createContext>;
 type RowErrors = LineupImportPlanRow['errors'];
 
-// The stored labels, not dayName: a person types one of these in the file, and resolveDay matches the stored label.
-const dayLabels = (ctx: Ctx) => ctx.days.map((d) => d.label || d.date).join(', ') || 'none yet';
+/** The day as the file names it, not dayName: people type the stored label, the export writes it and resolveDay matches it. */
+const fileDayName = (d: DayInfo | undefined) => d?.label || d?.date || '';
+const dayLabels = (ctx: Ctx) => ctx.days.map(fileDayName).join(', ') || 'none yet';
 const stageNameOf = (ctx: Ctx, id: string | undefined) => ctx.stages.find((s) => s.id === id)?.name;
 
 /** Returns the day, undefined when the row names none, or null after an error. */
@@ -777,7 +778,7 @@ const storedArtists = (match: ExistingSet | undefined): ResolveOptions => ({
 
 /** A set id row whose day is not the stored day: no write, and a warning that says why. */
 function skipRow(ctx: Ctx, parts: RowParts, match: ExistingSet, storedDay: DayInfo | undefined, fileDay: DayInfo) {
-  const reason = `Skipped: the file says ${dayName(fileDay)}, the stored day is ${dayName(storedDay)}. Import cannot move a set to another day. Move it in the editor, then import again.`;
+  const reason = `Skipped: the file says ${fileDayName(fileDay)}, the stored day is ${fileDayName(storedDay)}. Import cannot move a set to another day. Move it in the editor, then import again.`;
   ctx.planRows.push({
     row: parts.row.row,
     status: 'unchanged',
