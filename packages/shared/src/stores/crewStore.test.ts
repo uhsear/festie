@@ -1116,10 +1116,10 @@ describe('crewStore', () => {
       expect(useCrewStore.getState().activity).toEqual([{ id: 'a1' }]);
     });
 
-    it('sets error and throws on failure', async () => {
+    it('throws on failure and leaves the shared error empty', async () => {
       vi.mocked(api.get).mockRejectedValueOnce(new Error('nope'));
       await expect(useCrewStore.getState().loadActivity('crew-1')).rejects.toThrow('nope');
-      expect(useCrewStore.getState().error).toBe('nope');
+      expect(useCrewStore.getState().error).toBeNull();
     });
 
     it.each(['loadActivity', 'loadOlderActivity'] as const)('%s leaves the message of an action alone when it fails or loads', async (load) => {
