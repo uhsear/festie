@@ -318,14 +318,60 @@ export function artistDraftChanges(artist: AdminArtist, draft: ArtistDraft): Art
  * differ from the new row and the next save would send the old value back.
  */
 export function rebaseArtistDraft<D extends Pick<ArtistDraft, 'name' | 'label'>>(draft: D, before: AdminArtist, fresh: AdminArtist): D {
-  return {
-    ...draft,
-    name: draft.name.trim() === before.name ? fresh.name : draft.name,
-    label: draft.label.trim() === before.label ? fresh.label : draft.label,
-  };
+  // A value that is the same in both versions keeps the space that was just typed after it.
+  const follow = (typed: string, old: string, now: string) => (old !== now && typed.trim() === old ? now : typed);
+  return { ...draft, name: follow(draft.name, before.name, fresh.name), label: follow(draft.label, before.label, fresh.label) };
 }
 
 export const artistDraftHasChanges = (artist: AdminArtist, draft: ArtistDraft) => Object.keys(artistDraftChanges(artist, draft)).length > 0;
+
+/** The draft of one row in an artist list. `base` is the version it was typed on, because the list can bring a newer one. */
+export interface HeldArtistDraft extends ArtistDraft {
+  base: AdminArtist;
+}
+
+/** The held draft on the version of the row that the list shows now. Without a draft, the values of the row. */
+export function artistDraftOn(artist: AdminArtist, held: HeldArtistDraft | undefined): ArtistDraft {
+  if (!held) return emptyArtistDraft(artist);
+  return { ...rebaseArtistDraft(held, held.base, artist), removed: held.removed.filter((platform) => platform in artist.links) };
+}
+
+/** The held draft after a save sent `sent` for `artist` and got `fresh` back: only what was typed while the save ran. */
+export function settleArtistDraft(artist: AdminArtist, held: HeldArtistDraft, sent: ArtistDraft, fresh: AdminArtist): HeldArtistDraft {
+  // A refresh can show this save before its reply. Text typed then is on a newer version than `artist`, so it stays as it is.
+  const now = held.base.updatedAt > artist.updatedAt ? held : rebaseArtistDraft(held, held.base, artist);
+  return {
+    name: now.name === sent.name ? fresh.name : now.name,
+    label: now.label === sent.label ? fresh.label : now.label,
+    addLink: now.addLink === sent.addLink ? '' : now.addLink,
+    removed: now.removed.filter((platform) => !sent.removed.includes(platform)),
+    base: fresh,
+  };
+}
+
+/** Whether a held draft has unsaved text, also when a search took its row off the list. */
+export const hasArtistEdits = (drafts: Record<string, HeldArtistDraft>, artists: AdminArtist[]) =>
+  Object.entries(drafts).some(([id, held]) => {
+    const artist = artists.find((a) => a.id === id) ?? held.base;
+    return artistDraftHasChanges(artist, artistDraftOn(artist, held));
+  });
+
+/** The held drafts without the one of an artist that a merge took away: nobody can find or save it any more. */
+export const dropArtistDraft = (drafts: Record<string, HeldArtistDraft>, goneId: string): Record<string, HeldArtistDraft> =>
+  Object.fromEntries(Object.entries(drafts).filter(([id]) => id !== goneId));
+
+/** `list` from the server. A row saved here after that list was asked for keeps its newer version. */
+export function keepNewerArtists(shown: AdminArtistRow[], list: AdminArtistRow[]): AdminArtistRow[] {
+  const known = new Map(shown.map((a) => [a.id, a]));
+  return list.map((row) => {
+    const now = known.get(row.id);
+    return now && now.updatedAt > row.updatedAt ? now : row;
+  });
+}
+
+/** `list` with `fresh`, the artist a save or a verify returned, unless the list already has a newer version of it. */
+export const replaceArtistRow = (list: AdminArtistRow[], fresh: AdminArtist): AdminArtistRow[] =>
+  list.map((a) => (a.id !== fresh.id || a.updatedAt > fresh.updatedAt ? a : { ...a, ...fresh }));
 
 /** The two artists in a merge: `this` is the open row, `other` the one picked. */
 export type MergeSelection = 'this' | 'other';
