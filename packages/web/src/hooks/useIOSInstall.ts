@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isStandalone } from '../lib/standalone';
 
 // Storage keys — match the legacy public/app/ios-install-prompt.js so users
 // who previously dismissed the legacy prompt don't see it again in React.
@@ -35,14 +36,6 @@ export function isIOSSafari(): boolean {
   // Filter non-Safari iOS browsers (Chrome, Firefox on iOS can't install PWAs either)
   if (/CriOS|FxiOS|OPiOS|EdgiOS/i.test(ua)) return false;
   return true;
-}
-
-export function isStandalone(): boolean {
-  return (
-    (typeof navigator !== 'undefined' && (navigator as unknown as { standalone?: boolean }).standalone === true) ||
-    (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches) ||
-    false
-  );
 }
 
 function readCount(): number {

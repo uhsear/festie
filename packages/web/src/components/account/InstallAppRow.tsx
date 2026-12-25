@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
-import { isIOSSafari, isStandalone } from '../../hooks/useIOSInstall';
+import { isIOSSafari } from '../../hooks/useIOSInstall';
 import { createLazyMount } from '../../lib/lazyMount';
+import { isStandalone } from '../../lib/standalone';
 import Button from '../ui/Button';
 
 const lazyIosInstall = createLazyMount(() => import('../features/IOSInstallDrawer'));
