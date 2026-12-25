@@ -115,6 +115,10 @@ const MAP_PART_LABELS: Partial<Record<keyof FestivalMapConfig, string>> = {
   offlineBasemap: 'the offline map',
 };
 
+/** Removing the last amenity or zone leaves an empty collection, which is the same map as having none. */
+const filled = (value: unknown) =>
+  (value as { features?: unknown[] } | null | undefined)?.features?.length === 0 ? undefined : value;
+
 /**
  * Puts the map edits (`mine` against `base`, the map as loaded or last saved) on the festival someone else saved in the
  * meantime. The stage list, names and colours are theirs. `conflicts` names each part both sides changed; there `mine` wins,
@@ -123,8 +127,8 @@ const MAP_PART_LABELS: Partial<Record<keyof FestivalMapConfig, string>> = {
 export function rebaseMapForm(base: MapForm, mine: MapForm, theirs: MapForm): { form: MapForm; conflicts: string[] } {
   const conflicts = new Set<string>();
   const pick = <T>(label: string, b: T, m: T, t: T): T => {
-    if (sameValue(b, m)) return t;
-    if (!sameValue(b, t) && !sameValue(m, t)) conflicts.add(label);
+    if (sameValue(filled(b), filled(m))) return t;
+    if (!sameValue(filled(b), filled(t)) && !sameValue(filled(m), filled(t))) conflicts.add(label);
     return m;
   };
   const pinOf = ({ latitude, longitude }: MapStageRow) => ({ latitude, longitude });

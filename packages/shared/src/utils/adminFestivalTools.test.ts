@@ -115,6 +115,24 @@ describe('rebaseMapForm', () => {
     expect(form.stages[0]).toMatchObject({ latitude: 5 });
   });
 
+  it('keeps their first amenity when the editor added one and removed it again', () => {
+    const empty = { ...base, mapConfig: { version: 1 as const } };
+    const mine = { ...empty, stages: [pin('a', 'Main', 5), pin('b', 'Pod', 1)], mapConfig: { version: 1 as const, amenities: amenities() } };
+    const theirs = { ...empty, mapConfig: { version: 1 as const, amenities: amenities('theirs') } };
+    const { form, conflicts } = rebaseMapForm(empty, mine, theirs);
+    expect(conflicts).toEqual([]);
+    expect(form.mapConfig?.amenities).toEqual(amenities('theirs'));
+    expect(form.stages[0]).toMatchObject({ latitude: 5 });
+  });
+
+  it('still asks when the editor removed the last amenity and they added one', () => {
+    const mine = { ...base, mapConfig: { ...base.mapConfig, amenities: amenities() } };
+    const theirs = { ...base, mapConfig: { ...base.mapConfig, amenities: amenities('w1', 'theirs') } };
+    const { form, conflicts } = rebaseMapForm(base, mine, theirs);
+    expect(conflicts).toEqual(['the amenities']);
+    expect(form.mapConfig?.amenities).toEqual(amenities());
+  });
+
   it('names each part both sides changed', () => {
     const mine = { ...base, stages: [pin('a', 'Main', 5), pin('b', 'Pod', 1)], mapConfig: { ...base.mapConfig, amenities: amenities('w1', 'w2') } };
     const theirs = { ...base, stages: [pin('a', 'Main', 6), pin('b', 'Pod', 1)], mapConfig: { ...base.mapConfig, amenities: amenities() } };
