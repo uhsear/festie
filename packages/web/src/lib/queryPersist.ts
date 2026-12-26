@@ -1,8 +1,11 @@
-import type { QueryClient } from '@tanstack/react-query';
+import type { Query, QueryClient } from '@tanstack/react-query';
+import { onRowsDiscarded } from '@festie/shared/services/offlineQueue';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import {
   beginInFlight,
   endInFlight,
   inFlightListKey,
+  keepRefused,
   mergeInFlight,
   placeFirst,
   placeMeetingPoint,
@@ -14,7 +17,7 @@ import {
 export * from './savedCrewData';
 
 type CrewListKind = 'polls' | 'expenses' | 'meeting-points';
-type Row = { id: string };
+type Row = { id: string; _optimistic?: boolean };
 
 // Where a new row sits in each list, matching the server's ORDER BY.
 const PLACERS: Record<CrewListKind, Placer<never>> = {
@@ -27,21 +30,45 @@ const placerFor = <T extends Row>(kind: CrewListKind) => PLACERS[kind] as unknow
 const isCrewListKind = (root: unknown): root is CrewListKind => typeof root === 'string' && root in PLACERS;
 
 /**
- * A refetch that lands while a create's POST is open replaces the cache with a
- * list that lacks the placeholder. Put it back, so the row never blinks out.
+ * A refetch replaces the cache with a list that lacks the rows only this device
+ * has: a create whose POST is open, and one the server refused. Put them back,
+ * so the first never blinks out and the second stays until it is dismissed.
  * One listener per QueryClient; it sees every fetch whichever queryFn ran it.
  */
 const guarded = new WeakSet<QueryClient>();
-function guardInFlightRows(qc: QueryClient): void {
+export function guardCrewRows(qc: QueryClient): void {
   if (guarded.has(qc)) return;
   guarded.add(qc);
-  qc.getQueryCache().subscribe((event) => {
+  // The unsent rows each list held last, because a 'success' event only has the new list.
+  const unsent = new WeakMap<Query, Row[]>();
+  const remember = (query: Query, rows: Row[]) => unsent.set(query, rows.filter((r) => r._optimistic));
+  const listOf = ({ queryKey: [root, crewId], state: { data } }: Query) =>
+    isCrewListKind(root) && typeof crewId === 'string' && Array.isArray(data) ? { root, crewId, data: data as Row[] } : null;
+  // This is no read, so a list that was due for one stays due.
+  const replace = ({ queryKey, state }: Query, rows: Row[]) =>
+    qc.setQueryData(queryKey, rows, { updatedAt: state.isInvalidated ? 0 : state.dataUpdatedAt });
+  const cache = qc.getQueryCache();
+  for (const query of cache.getAll()) {
+    const list = listOf(query);
+    if (list) remember(query, list.data);
+  }
+  cache.subscribe((event) => {
     if (event.type !== 'updated' || event.action.type !== 'success') return;
-    const [root, crewId] = event.query.queryKey;
-    const data = event.query.state.data;
-    if (!isCrewListKind(root) || typeof crewId !== 'string' || !Array.isArray(data)) return;
-    const merged = mergeInFlight(inFlightListKey(root, crewId), data as Row[], placerFor<Row>(root));
-    if (merged !== data) qc.setQueryData(event.query.queryKey, merged);
+    const { query } = event;
+    const list = listOf(query);
+    if (!list) return;
+    const place = placerFor<Row>(list.root);
+    const refusedPlace = list.root === 'meeting-points' ? place : undefined;
+    const kept = keepRefused(list.data, unsent.get(query) ?? [], useUIStore.getState().failedSync, refusedPlace);
+    const rows = mergeInFlight(inFlightListKey(list.root, list.crewId), kept, place);
+    if (rows !== list.data) replace(query, rows);
+    remember(query, rows);
+  });
+  onRowsDiscarded((isDiscarded) => {
+    for (const query of cache.getAll()) {
+      const list = listOf(query);
+      if (list?.data.some(isDiscarded)) replace(query, list.data.filter((r) => !isDiscarded(r)));
+    }
   });
 }
 
@@ -52,7 +79,7 @@ export function insertInFlightRow<T extends Row>(
   crewId: string,
   build: (id: string) => T,
 ): T {
-  guardInFlightRows(qc);
+  guardCrewRows(qc);
   const row = beginInFlight(inFlightListKey(kind, crewId), build);
   qc.setQueryData<T[]>([kind, crewId], (old = []) => placerFor<T>(kind)(old, row));
   return row;
