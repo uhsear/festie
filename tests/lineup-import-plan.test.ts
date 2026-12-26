@@ -207,6 +207,8 @@ describe('planLineupImport: spreadsheet dates', () => {
     const labelled = june();
     labelled.days[1].label = '6/4';
     assert.equal(rowsOf([act(2, { day: '6/4' })], labelled)[0]!.dayLabel, '6/4');
+    // A Date column wins over a date in the Day column.
+    assert.equal(rowsOf([act(2, { date: '2027-06-04', day: '6/5/2027' })])[0]!.dayLabel, 'Day 1');
   });
 
   it('asks when both readings are festival days', () => {
