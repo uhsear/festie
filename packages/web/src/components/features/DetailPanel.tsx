@@ -31,6 +31,7 @@ import { mainRegion, useReturnFocus } from '../../hooks/useReturnFocus';
 import { useBackCloses } from '../../hooks/useBackCloses';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useToast } from '../../lib/toastContext';
+import { leaveToDialogOnTop } from '../../lib/dialogOnTop';
 import { keepOpenForToast } from '../../lib/toastPress';
 import { useUndoNotifier } from '../../hooks/useUndoNotifier';
 import { Flag, MapPin, Share2, X } from 'lucide-react';
@@ -547,7 +548,7 @@ export default function DetailPanel({ set, onClose, onCatch, autoOpenSpotify = f
   // A landscape phone's half-height sheet hides the pick buttons, so open it full height.
   const isShort = useMediaQuery('(max-height: 500px)');
   const [snap, setSnap] = useState(autoOpenSpotify || isShort ? 1 : PEEK);
-  const { contentRef, overlayRef, forceMount } = useSheetDrag({
+  const { sheet, contentRef, overlayRef, forceMount } = useSheetDrag({
     open,
     enabled: !isLg,
     snapPoints: SNAP_POINTS,
@@ -592,6 +593,7 @@ export default function DetailPanel({ set, onClose, onCatch, autoOpenSpotify = f
           aria-label="Set detail panel"
           data-focus-sink
           onPointerDownOutside={keepOpenForToast}
+          onEscapeKeyDown={(e) => leaveToDialogOnTop(e, sheet)}
           className="fixed bottom-0 inset-x-0 z-[var(--z-modal)] h-[96dvh] flex flex-col
                      rounded-tl-[24px] rounded-tr-[24px] detail-glass outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua
                      lg:inset-y-0 lg:right-0 lg:left-auto lg:bottom-auto lg:h-dvh
