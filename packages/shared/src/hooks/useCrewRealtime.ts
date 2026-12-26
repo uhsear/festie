@@ -19,6 +19,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { Socket } from '../services/socket';
+import { sendUnsentStops } from '../services/liveLocation';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import { useAuthStore } from '../stores/authStore';
 import { useCrewStore } from '../stores/crewStore';
@@ -398,6 +399,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
         sink.onReconnectResync?.(id);
       });
     const handleConnect = () => {
+      sendUnsentStops();
       if (!joinRoom) return;
       const id = getActiveCrewId();
       if (id) {
