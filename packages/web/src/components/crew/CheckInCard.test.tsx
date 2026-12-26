@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { CHECKIN_COPY } from '@festie/shared/constants';
 import { ApiClientError } from '@festie/shared';
 import { fmtZonedClock, formatCountdown } from '@festie/shared/utils';
@@ -157,6 +158,47 @@ describe('CheckInCard', () => {
     expect(ok).toHaveFocus();
     fireEvent.click(ok);
     expect(done).not.toHaveBeenCalled();
+  });
+
+  describe('when I am OK goes away', () => {
+    const page = () => (
+      <>
+        <CheckInCard crewId="c1" />
+        <input aria-label="Message" />
+      </>
+    );
+    const running = () => ({ dueAt: new Date(Date.now() + 15 * 60_000).toISOString(), minutes: 15 });
+
+    it('the card title takes the focus of the pressed button', async () => {
+      checkin = running();
+      const { rerender } = render(page());
+      await userEvent.click(screen.getByRole('button', { name: CHECKIN_COPY.okA11y }));
+      checkin = null;
+      rerender(page());
+      expect(screen.getByText(CHECKIN_COPY.title)).toHaveFocus();
+    });
+
+    it('the focus stays where the person moved it', async () => {
+      checkin = running();
+      const { rerender } = render(page());
+      await userEvent.click(screen.getByRole('button', { name: CHECKIN_COPY.okA11y }));
+      await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'Hi');
+      checkin = null;
+      rerender(page());
+      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveFocus();
+    });
+
+    it('a timer that ends without a press takes no focus', async () => {
+      // A press that failed is no reason either.
+      done.mockRejectedValue(new ApiClientError('x', 0, undefined, undefined, true));
+      checkin = running();
+      const { rerender } = render(page());
+      await userEvent.click(screen.getByRole('button', { name: CHECKIN_COPY.okA11y }));
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.any(String), 'error'));
+      checkin = null;
+      rerender(page());
+      expect(document.body).toHaveFocus();
+    });
   });
 
   it('rests the countdown in a hidden tab and catches up on return', () => {

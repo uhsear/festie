@@ -52,6 +52,23 @@ describe('PollItem', () => {
     expect(document.body).toHaveFocus();
   });
 
+  it('leaves the focus where the person moved it while the reminder was on its way', async () => {
+    const member = { userId: 'user-c', username: 'cee', name: 'Cee' } as CrewMember;
+    const props = makeProps({ isOwner: true, members: [member] });
+    const page = (poll: PollItemProps['poll']) => (
+      <>
+        <PollItem {...props} poll={poll} />
+        <input aria-label="New poll" />
+      </>
+    );
+    const { rerender } = render(page(props.poll));
+    await userEvent.click(screen.getByRole('button', { name: 'Remind 1 person' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'New poll' }), 'Lunch');
+    rerender(page(makePoll({ nudged_at: '2026-10-31T13:00:00.000Z' })));
+    expect(screen.getByText('Reminder sent')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'New poll' })).toHaveFocus();
+  });
+
   it('renders the poll question', () => {
     render(<PollItem {...makeProps()} />);
     expect(screen.getByText('Where should we camp?')).toBeInTheDocument();
