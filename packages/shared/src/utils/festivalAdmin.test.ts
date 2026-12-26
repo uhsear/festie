@@ -17,6 +17,9 @@ import {
   festivalStatusLine,
   describeDeleteImpact,
   describeHeldChange,
+  describeDeletedFestivals,
+  heldAlertQuestion,
+  heldAlertSent,
   groupIssues,
   type EditableSet,
   describeShiftResult,
@@ -248,6 +251,28 @@ describe('describeHeldChange', () => {
     expect(describeHeldChange({ kind: 'moved', artist: 'Kai', before: slot(null), after: slot('21:30') })).toContain('Time TBA');
     expect(describeHeldChange({ kind: 'removed', artist: 'Dim', before: null, after: null })).toBe('Dim: removed');
     expect(describeHeldChange({ kind: 'entry_cancelled', artist: 'Zed', before: null, after: null })).toBe('Zed: cancelled');
+  });
+});
+
+describe('held alert words', () => {
+  it('promises one alert, then counts the people and the changes it told them about', () => {
+    expect(heldAlertQuestion(41, 3)).toBe('41 people get one alert about 3 changes. Pressing it twice sends nothing more.');
+    expect(heldAlertQuestion(1, 1)).toBe('1 person gets one alert about 1 change. Pressing it twice sends nothing more.');
+    expect(heldAlertSent(1, 2)).toBe('Told 1 person about 2 changes.');
+    expect(heldAlertSent(0, 1)).toBe('Told 0 people about 1 change.');
+  });
+});
+
+describe('describeDeletedFestivals', () => {
+  it('names the festival and whom to ask, and says nothing when none was deleted', () => {
+    expect(describeDeletedFestivals([])).toBeNull();
+    expect(describeDeletedFestivals([{ name: 'Gone Fest', deleted: false }])).toBeNull();
+    const one = describeDeletedFestivals([{ name: 'Gone Fest', deleted: true }, { name: 'Here Fest', deleted: false }]);
+    expect(one?.title).toBe('Gone Fest was deleted');
+    expect(one?.message).toBe(
+      'Festie can restore a deleted festival if you ask. Write to support@festie.us. After 90 days it is deleted permanently, with its crews, picks and ratings.',
+    );
+    expect(describeDeletedFestivals([{ name: 'A', deleted: true }, { name: 'B', deleted: true }])?.title).toBe('Your festivals were deleted');
   });
 });
 

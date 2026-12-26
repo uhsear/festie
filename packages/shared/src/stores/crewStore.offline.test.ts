@@ -9,12 +9,13 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useCrewStore } from './crewStore';
-import { dismissFailed, drainQueue, type QueuedMutation } from '../services/offlineQueue';
+import { dismissFailed, drainQueue, retryFailed, type QueuedMutation } from '../services/offlineQueue';
+import { createStoreSink } from '../realtime/crewRealtimeSink';
 import { useUIStore } from '../stores/uiStore';
 import { useAuthStore } from './authStore';
 import { getStorage } from '../platform/storage';
 import { expenseShareLine } from '../utils/expenseSplit';
-import { isPending, QUEUED_WRITE_MESSAGE, writeOutcomeMessage } from '../utils/crewWrites';
+import { isPending, QUEUED_WRITE_MESSAGE, rowSyncState, writeOutcomeMessage } from '../utils/crewWrites';
 import { isPaymentWaiting, spendingExpenses } from '../utils/money';
 import { splitMeetingPoints } from '../utils/meetingPoints';
 import type {
@@ -485,6 +486,97 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
         .mockResolvedValueOnce(envelope([{ userId: 'u1', username: 'A', balance: 0 }]));
       await useCrewStore.getState().loadExpenses('crew-1');
       expect(useCrewStore.getState().expenses).toHaveLength(0);
+    });
+  });
+
+  // ── The lists are read again after a refusal: the refused entry must survive that read ──
+  describe('a refused create', () => {
+    type ListKey = 'polls' | 'meetingPoints' | 'expenses' | 'packingItems' | 'rideOffers';
+    const refusal = {
+      ok: false,
+      status: 400,
+      headers: { get: () => null },
+      json: async () => ({ data: null, error: { message: 'Splits must include only crew members' } }),
+    } as unknown as Response;
+    const theirs = (id: string, extra = {}) => ({ id, crew_id: 'crew-1', created_by: 'u2', created_at: '2026-06-03T00:00:00Z', ...extra });
+    // What the server holds: one row of a crewmate in every list.
+    const reads: [RegExp, unknown][] = [
+      [/\/polls$/, { polls: [theirs('p', { votes: [], options: ['a'] })] }],
+      [/\/meeting-points$/, { meetingPoints: [theirs('m', { type: 'post-event', meet_at: null })] }],
+      [/\/settlement-plan$/, { balances: [], settlements: [] }],
+      [/\/expenses$/, [theirs('e', { split_with: ['u2'] })]],
+      [/\/packing$/, { items: [theirs('i', { claimed: true })] }],
+      [/\/rides$/, { offers: [theirs('r1', { seats: 1, passenger_ids: ['u2'] })] }],
+    ];
+    const serve = (post: Response) =>
+      fetchSpy.mockImplementation(async (url: unknown, init?: RequestInit) =>
+        init?.method === 'POST' ? post : envelope(reads.find(([path]) => path.test(String(url)))?.[1] ?? []),
+      );
+    /** The read that useCrewRealtime asks for once the queue is empty after a refusal. */
+    const resync = async () => {
+      const before = fetchSpy.mock.calls.length;
+      createStoreSink(useCrewStore).onReconnectResync!('crew-1');
+      await vi.waitFor(() => expect(fetchSpy.mock.calls.length).toBeGreaterThanOrEqual(before + 7));
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    const list = (key: ListKey) => useCrewStore.getState()[key] as { id: string; _optimistic?: boolean }[];
+    const states = (key: ListKey) =>
+      list(key).map((row) => rowSyncState(row, useUIStore.getState().failedSync.map((f) => f.clientId)));
+    const store = () => useCrewStore.getState();
+
+    beforeEach(() => {
+      useCrewStore.setState({ activeCrew: { id: 'crew-1' } as never });
+      useUIStore.setState({ offlineMode: true });
+    });
+
+    it.each<[string, ListKey, () => Promise<unknown>, (string | null)[]]>([
+      ['poll', 'polls', () => store().createPoll('crew-1', { question: 'q', options: ['a', 'b'] }), ['failed', null]],
+      // The server list puts a during point before a post-event one, and an unclaimed item before a claimed one.
+      ['meeting point', 'meetingPoints', () => store().createMeetingPoint('crew-1', { label: 'l', location: 'x', type: 'during' }), ['failed', null]],
+      ['expense', 'expenses', () => store().addExpense('crew-1', { description: 'Gas', amount: 42.5, splitWith: ['u1', 'u3'], category: 'transport' }), ['failed', null]],
+      ['packing item', 'packingItems', () => store().createPackingItem('crew-1', { label: 'Lamp' }), ['failed', null]],
+      ['packing batch', 'packingItems', () => store().addPackingItems('crew-1', ['Tent', 'Cooler']), ['failed', 'failed', null]],
+      ['ride', 'rideOffers', () => store().createRideOffer('crew-1', { driver: 'Vera', seats: 2 }), ['failed', null]],
+    ])('%s keeps its row, its place and its marker through every read, until it is dismissed', async (_name, key, create, expected) => {
+      await create();
+      useUIStore.setState({ offlineMode: false });
+      serve(refusal);
+      await drainQueue();
+      const [failed] = useUIStore.getState().failedSync;
+      await resync();
+      expect(states(key)).toEqual(expected);
+      const ids = list(key).map((row) => row.id);
+      await resync();
+      expect(list(key).map((row) => row.id)).toEqual(ids);
+
+      await dismissFailed(failed!.clientId);
+      expect(states(key)).toEqual([null]);
+    });
+
+    it('keeps the refused expense while the same read corrects a refused seat', async () => {
+      useCrewStore.setState({ rideOffers: [theirs('r1', { seats: 1, passenger_ids: [] }) as never] });
+      await store().addExpense('crew-1', { description: 'Gas', amount: 42.5, splitWith: ['u1', 'u3'], category: 'transport' });
+      await store().takeRideSeat('crew-1', 'r1', 'u1');
+      useUIStore.setState({ offlineMode: false });
+      serve(refusal);
+      await drainQueue();
+      expect(useUIStore.getState().failedSync).toHaveLength(2);
+      await resync();
+      expect(store().expenses.map((e) => e.description)).toEqual(['Gas', undefined]);
+      expect(store().rideOffers[0]!.passenger_ids).toEqual(['u2']);
+    });
+
+    it('leaves one row, the server one, once Try again sends it', async () => {
+      await store().createPackingItem('crew-1', { label: 'Lamp' });
+      useUIStore.setState({ offlineMode: false });
+      serve(refusal);
+      await drainQueue();
+      await resync();
+      serve(envelope({ item: theirs('real', { claimed: false }) }));
+      await retryFailed(useUIStore.getState().failedSync[0]!);
+      expect(list('packingItems').map((row) => row.id)).toEqual(['real', 'i']);
+      await resync();
+      expect(states('packingItems')).toEqual([null]);
     });
   });
 

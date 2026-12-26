@@ -206,6 +206,28 @@ describe('OfflineBanner', () => {
     expect(region).toBeEmptyDOMElement();
   });
 
+  it('claims no sync when nothing had waited in the queue, because an organizer edit can still be unsaved', () => {
+    setStoreState({ offlineMode: true, pendingSync: 0 });
+    const { rerender } = render(<OfflineBanner />);
+    const region = screen.getByRole('status');
+    expect(region).toHaveTextContent('Picks and crew changes send when you reconnect.');
+    expect(region).not.toHaveTextContent(/(^|\. )Changes/);
+    setStoreState({ offlineMode: false, pendingSync: 0 });
+    rerender(<OfflineBanner />);
+    expect(region.querySelector('span[aria-hidden="true"]')).toHaveTextContent(/^Back online\.$/);
+    expect(region).not.toHaveTextContent('All changes synced');
+  });
+
+  it('says the changes synced when one was queued during the wait and sent before it ended', () => {
+    setStoreState({ offlineMode: true, pendingSync: 0 });
+    const { rerender } = render(<OfflineBanner />);
+    for (const state of [{ offlineMode: true, pendingSync: 1 }, { offlineMode: false, pendingSync: 1 }, { offlineMode: false, pendingSync: 0 }]) {
+      setStoreState(state);
+      rerender(<OfflineBanner />);
+    }
+    expect(screen.getByRole('status')).toHaveTextContent('Back online. All changes synced.');
+  });
+
   it('does not announce recovery on first render or when a failure remains', () => {
     setStoreState({ offlineMode: false, pendingSync: 0 });
     const { rerender } = render(<OfflineBanner />);

@@ -580,6 +580,25 @@ describe('an area that nobody may enter', () => {
     expect(guide.now.walk?.view).toMatchObject({ facts: { noGo: true } });
   });
 
+  it.each([1, 2, 4])('says one line more, not one for each crossing, while a friend walks along the edge and crosses it every %d s', async (every) => {
+    const talk = async (features: object[]) => {
+      setAreas(features);
+      h.said = [];
+      const guide = open({ key: 'peer:ben' });
+      face(0);
+      for (let s = 0; s < 60; s++) {
+        h.stores.live = { peers: { ben: peer(Math.floor(s / every) % 2 ? 203 : 197) }, lostContact: {} };
+        await walk(guide, [0]);
+      }
+      mounted.pop()!.unmount();
+      return h.said;
+    };
+    const plain = await talk([]);
+    const edge = await talk([area('stop', '', RED, 200)]);
+    expect(edge.filter((line) => line.includes('Inside a no-go area')).length).toBeLessThanOrEqual(1);
+    expect(edge.length).toBeLessThanOrEqual(plain.length + 1);
+  });
+
   it('stops leading there when the area closes on the way, and does not offer it as the last place', async () => {
     setAreas([area('camp', 'Camping', '#3ad29f', 200)]);
     const guide = open({ key: 'zone:camp' });
@@ -676,6 +695,32 @@ describe('time alone', () => {
     await walk(guide, Array.from({ length: 150 }, (_, i) => 6 + i * 3));
     expect(guide.now.walk?.view).toMatchObject({ facts: { distanceM: expect.closeTo(447, -1) } });
     expect(h.said.join(' ')).toMatch(/to Dune/);
+  });
+
+  it('goes on with the beats, and arrives, after the phone clock was set back an hour', async () => {
+    const guide = open({ key: 'stage:mesa' });
+    face(0);
+    await walk(guide, [40, 42, 44, 46, 48]);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    const { beats } = guide.now;
+    await walk(guide, [50, 51, 52, 53, 54, 55]);
+    expect(guide.now.beats).toBeGreaterThan(beats + 2);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    await walk(guide, [80, 100, 100, 100, 100]);
+    expect(title(guide)).toBe('here');
+  });
+
+  it.each([100, 600, 900])('says a line that waited for %d ms when the phone clock was set back', async (ms) => {
+    const guide = open({ key: 'stage:dune' });
+    face(0);
+    await walk(guide, [0, 1, 2, 3, 4, 5]);
+    h.said = [];
+    face(90);
+    await vi.advanceTimersByTimeAsync(ms);
+    expect(h.said).toEqual([]);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    await walk(guide, [6, 7, 8, 9]);
+    expect(h.said).toEqual([expect.stringContaining('Turn left')]);
   });
 
   it('ends the way to a friend whose position gets too old, without any new data', async () => {
