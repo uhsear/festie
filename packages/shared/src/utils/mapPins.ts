@@ -25,7 +25,7 @@
  */
 
 import { colors } from '../tokens/colors';
-import type { Coord } from './geo';
+import { haversineDistance, type Coord } from './haversine';
 import { MAP_AID } from './mapStyle';
 import type { ThemePreference } from '../stores/uiStore';
 import type { CrewMeetingPoint, Stage, Festival, FestivalMapConfig, AmenityType } from '../types/domain';
@@ -311,6 +311,31 @@ function pinsBounds(pins: MapPin[]): FestivalMapConfig['bounds'] | null {
   ];
 }
 
+/** Farther from the venue than any festival site reaches, so a point beyond it is most likely a typing error. */
+export const FAR_POINT_M = 100_000;
+
+const swapCoord = ({ latitude, longitude }: Coord): Coord => ({ latitude: longitude, longitude: latitude });
+
+/**
+ * The pins to frame, without the wild ones: a stage whose latitude and longitude are swapped must not zoom the map
+ * out to the whole world. The pins near the venue win. With no venue, or one that no pin is near, the largest group does.
+ */
+function pinsOnSite(pins: MapPin[], venue: Coord): MapPin[] {
+  const near = (from: Coord, max = FAR_POINT_M) => pins.filter((p) => haversineDistance(from, p) <= max);
+  const atVenue = near(venue);
+  if (atVenue.length > 0) return atVenue;
+  const plausible = pins.filter((p) => !(haversineDistance(venue, swapCoord(p)) <= FAR_POINT_M));
+  const box = pinsBounds(plausible);
+  if (!box) return plausible;
+  const corner = ([longitude, latitude]: [number, number]): Coord => ({ latitude, longitude });
+  if (haversineDistance(corner(box[0]), corner(box[1])) <= FAR_POINT_M) return plausible;
+  const largest = (max: number) =>
+    plausible.map((p) => plausible.filter((q) => haversineDistance(p, q) <= max)).reduce((a, b) => (b.length > a.length ? b : a));
+  const group = largest(FAR_POINT_M);
+  // No group holds most of the pins: a wider reach still keeps the map on one part of the world.
+  return group.length * 2 > plausible.length ? group : largest(FAR_POINT_M * 10);
+}
+
 /** Camera target for the festival map: where to centre and (optionally) how far to fit. */
 export interface FestivalCamera {
   /** Initial map centre. Null only when there is nothing to show. */
@@ -327,7 +352,7 @@ export interface FestivalCamera {
  * over derived pin geometry. Precedence:
  *   1. `mapConfig.bounds` (fit it; centre = box midpoint),
  *   2. `mapConfig.center` (centre there; no fit),
- *   3. derived from `pins`: their bounding box (fit) when ≥2 distinct points,
+ *   3. derived from the `pins` on the site (pinsOnSite): their bounding box (fit) when ≥2 distinct points,
  *      else their centroid (centre; no fit),
  *   4. the geocoded venue (`festival.latitude/longitude`; centre; no fit).
  * Returns `{ center: null, bounds: null }` when there's nothing to show.
@@ -359,8 +384,10 @@ export function pickFestivalCamera(
     };
   }
 
-  // 3. Fall back to the pins: fit their box when we have one, else centroid.
-  const bounds = pinsBounds(pins);
+  // 3. Fall back to the pins on the site: fit their box when we have one, else centroid.
+  const { latitude, longitude } = festival ?? {};
+  const onSite = pinsOnSite(pins, { latitude, longitude } as Coord);
+  const bounds = pinsBounds(onSite);
   if (bounds) {
     const [[west, south], [east, north]] = bounds;
     return {
@@ -368,11 +395,10 @@ export function pickFestivalCamera(
       bounds,
     };
   }
-  const centroid = pinsCentroid(pins);
+  const centroid = pinsCentroid(onSite);
   if (centroid) return { center: centroid, bounds: null };
 
   // 4. The geocoded venue, so an unmapped festival still opens on its grounds.
-  const { latitude, longitude } = festival ?? {};
   if (typeof latitude === 'number' && typeof longitude === 'number' && isFiniteLngLat([longitude, latitude])) {
     return { center: { latitude, longitude }, bounds: null };
   }

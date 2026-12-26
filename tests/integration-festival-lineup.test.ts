@@ -93,10 +93,10 @@ describe('Integration: announced lineup', { concurrency: 1 }, () => {
     }).expect(200);
     const saved = await get();
 
-    // Reorder: day 2 first. The entries keep their dates, so the date still names the right day.
+    // Reorder: day 2 first. The save puts the days in date order, and the entries keep their dates.
     await put({ expectedUpdatedAt: saved.updatedAt, stages: saved.stages, days: [day2, day1] }).expect(200);
     const reordered = await get();
-    assert.deepEqual(reordered.days.map((d: any) => d.date), [day2.date, day1.date]);
+    assert.deepEqual(reordered.days.map((d: any) => d.date), [day1.date, day2.date]);
     assert.deepEqual(reordered.lineup.map((e: any) => e.dayDate), [day1.date, day2.date]);
 
     // Delete day 1: its entry keeps the stored date, which now matches no day.

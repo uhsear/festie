@@ -20,6 +20,7 @@ import {
   editBackupKey,
   fetchAdminFestival,
   fetchDeleteImpact,
+  fetchDeletedNotice,
   fetchManageFestivals,
   fetchManageMe,
   getSetEngagement,
@@ -240,6 +241,8 @@ export default function FestivalEditScreen() {
   const [orgError, setOrgError] = useState(false);
   // The server refused the festival (403 or 404): shown as "No access", not as a load failure.
   const [forbidden, setForbidden] = useState(false);
+  // The words when the refused festival was deleted; null when the server only said no.
+  const [deletedNotice, setDeletedNotice] = useState<Awaited<ReturnType<typeof fetchDeletedNotice>>>(null);
   const orgRole = org?.role ?? (isAdmin ? 'admin' : undefined);
   // A new festival needs an owner (web eligibleOrgs). A viewer or a suspended organization reads only.
   const noAccess =
@@ -437,8 +440,10 @@ export default function FestivalEditScreen() {
       }
       hasLoaded.current = true;
     } catch (err: unknown) {
-      if (manage && err instanceof ApiClientError && (err.status === 403 || err.status === 404)) setForbidden(true);
-      else if (!hasLoaded.current) setLoadError(true);
+      if (manage && err instanceof ApiClientError && (err.status === 403 || err.status === 404)) {
+        setDeletedNotice(await fetchDeletedNotice(editingId));
+        setForbidden(true);
+      } else if (!hasLoaded.current) setLoadError(true);
       return false;
     }
     // Pick counts are an admin route; an organizer's editor shows none.
@@ -1218,8 +1223,8 @@ export default function FestivalEditScreen() {
         <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
         <EmptyState
           icon="lock-closed-outline"
-          title={MANAGE_EDIT_COPY.noAccessTitle}
-          message={MANAGE_EDIT_COPY.noAccessMessage}
+          title={deletedNotice?.title ?? MANAGE_EDIT_COPY.noAccessTitle}
+          message={deletedNotice?.message ?? MANAGE_EDIT_COPY.noAccessMessage}
         />
       </View>
     );
