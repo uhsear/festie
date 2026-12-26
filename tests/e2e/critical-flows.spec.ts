@@ -270,10 +270,12 @@ test.describe('critical flows', () => {
       const cleoPage = await cleoContext.newPage();
       await signIn(cleoPage, app, cleo);
       await cleoPage.goto(`${app.baseUrl}/crew?tab=money`);
-      await expect(cleoPage.getByText(`You owe ${ana} $31.00`)).toBeVisible();
+      // The answer at the top of Money: the name is its heading, the amount its big figure.
+      const owed = cleoPage.locator('section').filter({ has: cleoPage.getByRole('heading', { name: `You owe ${ana}`, exact: true }) });
+      await expect(owed.getByText('$31.00', { exact: true })).toBeVisible();
 
       await call(benContext, 'DELETE', `/${crew.id}/leave`);
-      await expect(cleoPage.getByText(`You owe ${ana} $31.50`)).toBeVisible();
+      await expect(owed.getByText('$31.50', { exact: true })).toBeVisible();
       await expect(
         cleoPage.getByText(`${ben} left and still owed $1.00. The people who shared those costs now share it.`),
       ).toBeVisible();

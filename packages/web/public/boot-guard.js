@@ -5,19 +5,29 @@
 (function () {
   var TIMEOUT_MS = 20000;
   var STATUS_URL = 'https://uhsear.github.io/upptime/';
-  var shown = false;
+  var failed = false;
 
   function show(slow) {
     var shell = document.querySelector('.boot-shell');
     // React replaces the shell when it mounts, so no shell means the app booted.
-    if (shown || !shell) return;
-    shown = true;
+    // A start that is only slow can still fail, so a failure also replaces that message.
+    if (failed || !shell) return;
+    failed = slow !== true;
+    var flag = shell.querySelector('.boot-flag');
+    if (failed && flag) {
+      // Without the animation the tall picture shows its first drawing, which is the still mark.
+      flag.classList.add('still');
+      flag.querySelector('svg').removeAttribute('class');
+    }
     shell.setAttribute('role', 'alert');
-    shell.textContent = '';
+    // The flag keeps its place in the page, so its animation does not start again.
+    Array.from(shell.childNodes).forEach(function (node) {
+      if (node !== flag) node.remove();
+    });
 
-    var heading = document.createElement('strong');
+    var heading = document.createElement('h1');
     heading.textContent = slow === true ? 'Still loading…' : 'Festie didn’t finish loading';
-    var hint = document.createElement('span');
+    var hint = document.createElement('p');
     hint.textContent = slow === true
       ? 'This is taking a while. Reload if it doesn’t clear, or check the status page.'
       : 'Check your connection and reload. If it keeps happening, check the status page.';
