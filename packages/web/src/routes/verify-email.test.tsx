@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 let mockSearch: { token?: string } = { token: 'a'.repeat(64) };
@@ -82,7 +82,8 @@ describe('VerifyEmailPage', () => {
 
     finish({ email: 'a@b.co', sessionsRevoked: false });
     const answer = await screen.findByText('Your email is confirmed. You can keep using Festie.');
-    expect(document.activeElement).toBe(answer);
+    // The text is there before the effect that moves the focus has run.
+    await waitFor(() => expect(document.activeElement).toBe(answer));
     expect(answer).toHaveAttribute('data-focus-sink');
   });
 
