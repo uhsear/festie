@@ -49,6 +49,13 @@ describe('MeetingPointForm', () => {
     expect(props.onReset).toHaveBeenCalledTimes(1);
   });
 
+  it('calls the two needed fields what the hint calls them', () => {
+    setup({ label: '', location: '' });
+    expect(screen.getByRole('button', { name: 'Add' })).toHaveAccessibleDescription('Add a name and a place to save this meeting point.');
+    expect(screen.getByRole('textbox', { name: 'Name' })).toBeRequired();
+    expect(screen.getByRole('textbox', { name: 'Place' })).toBeRequired();
+  });
+
   it('disables save until label and location are filled', () => {
     setup({ label: '', editing: true });
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();

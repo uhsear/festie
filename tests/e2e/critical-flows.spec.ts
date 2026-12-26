@@ -79,8 +79,8 @@ test.describe('critical flows', () => {
 
     await page.goto(`${app.baseUrl}/crew?tab=find`);
     await page.getByRole('button', { name: 'Add meeting point', exact: true }).click();
-    await page.getByLabel('Label', { exact: true }).fill(label);
-    await page.getByLabel('Location', { exact: true }).fill('By the ticket booth');
+    await page.getByLabel('Name', { exact: true }).fill(label);
+    await page.getByLabel('Place', { exact: true }).fill('By the ticket booth');
     await page.getByLabel(/^Meet at/).fill(meetAt);
     await page.getByRole('button', { name: 'Add', exact: true }).click();
 

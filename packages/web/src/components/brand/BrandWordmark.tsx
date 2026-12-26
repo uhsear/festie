@@ -25,7 +25,8 @@ export default function BrandWordmark({ drawing, height = 28, as: Tag = 'span', 
       <span className="sr-only">{FESTIE_WORDMARK}</span>
       <svg width={height * art.aspect} height={height} viewBox={art.viewBox} aria-hidden="true" focusable="false">
         {art.parts.map((part) => (
-          <path key={part.d} fill={part.fill} d={part.d} />
+          // Forced colours do not reach an SVG fill by themselves.
+          <path key={part.d} className="forced-colors:fill-[CanvasText]" fill={part.fill} d={part.d} />
         ))}
       </svg>
     </Tag>
