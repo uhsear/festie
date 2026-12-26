@@ -12,7 +12,7 @@ import {
   madeAtOf,
   signOutCount,
   setWaiting,
-  forgetWaiting,
+  noteWaiting,
   failedCreateIds,
   extractRealId,
   parseRetryAfterMs,
@@ -695,7 +695,9 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               }
               if ((mutation.method || 'POST').toUpperCase() === 'POST' && !mutation.maybeSent) {
                 // Before it leaves: a page that closes during the request cannot note it any more (mayCreateTwice).
-                await updateSent(mutation, { maybeSent: true, sentAt: Date.now() });
+                const sent = { maybeSent: true, sentAt: Date.now() };
+                noteWaiting(mutation.clientId, sent);
+                await updateSent(mutation, sent);
                 if (wiped() || signedOut()) break;
               }
               const result = await apiFn(mutation.url, {
@@ -709,7 +711,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               });
               if (wiped()) break;
               await removeSent(mutation);
-              forgetWaiting(mutation.clientId);
+              noteWaiting(mutation.clientId);
               await rewritePending((q) => leftAfterSent(mutation, q)).catch((dropErr: unknown) =>
                 console.warn('Offline queue: dropping a replaced write failed', dropErr),
               );
@@ -738,7 +740,9 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
             const isHeld = outcome === 'hold-network' || outcome === 'hold-edge';
             // The origin answered and did not save, so this attempt does not count as sent.
             if (!isHeld && typeof status === 'number') {
-              await updateSent(mutation, { maybeSent: mutation.maybeSent, sentAt: mutation.sentAt });
+              const before = { maybeSent: mutation.maybeSent, sentAt: mutation.sentAt };
+              noteWaiting(mutation.clientId, before);
+              await updateSent(mutation, before);
             }
             if (wiped()) break;
             // Its 401 ended the session: no verdict on the write, so it stays for its owner.
@@ -801,7 +805,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               // The stored row, because a direct write may have trimmed it during the send. It can still hold a temp id.
               const failed = stored && [...realIds].reduce((m, [fromId, toId]) => remapChild(m, fromId, toId), stored);
               if (failed && !hasNewerWrite(others, failed, madeAtOf(failed))) {
-                recordFailed(definite ? { ...failed, maybeSent: false } : failed, failedSyncReason(err));
+                recordFailed(definite ? { ...failed, maybeSent: false, sentAt: undefined } : failed, failedSyncReason(err));
               }
               await removeSent(mutation);
               // Children keep the temp id: hold them so Retry of this parent can still remap them.

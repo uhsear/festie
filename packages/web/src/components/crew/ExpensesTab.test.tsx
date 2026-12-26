@@ -2,11 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { api, useAuthStore } from '@festie/shared';
-import { dismissFailed } from '@festie/shared/services';
+import { dismissFailed, setWaiting } from '@festie/shared/services';
 import { useCrewStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { rememberKey } from '@festie/shared/utils/inFlightRows';
 import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
+import { guardCrewRows, showWaitingRows } from '../../lib/queryPersist';
 import ExpensesTab from './ExpensesTab';
 
 // Other tests replace the store action; the offline ones need the real one.
@@ -354,11 +355,12 @@ describe('ExpensesTab', () => {
     const paidButton = () => screen.getByRole('button', { name: /I've paid Sam/ });
     const storeRows = () => useCrewStore.getState().unsentPayments;
 
+    let taps = 0;
     /** Settles with Sam while offline: api.post queues the write and hands back the unsent row. */
     async function settleOffline() {
       vi.spyOn(api, 'post').mockImplementation((async (path: string, body: object, options?: { onOptimisticCreate?: (row: object) => void }) => {
         useUIStore.setState({ pendingSync: 1 });
-        const queued = { ...body, id: `POST:${path}:1`, _optimistic: true };
+        const queued = { ...body, id: `POST:${path}:${taps++}`, _optimistic: true };
         options?.onOptimisticCreate?.(queued);
         return queued;
       }) as never);
@@ -424,6 +426,30 @@ describe('ExpensesTab', () => {
       expect(screen.getAllByText('You paid Sam $20.00')).toHaveLength(1);
       // A new debt to the same person can be paid.
       expect(paidButton()).toBeEnabled();
+    });
+
+    it.each(['a read', 'a reload'])('counts a payment once after %s when the server has it but its answer was lost', async (how) => {
+      const client = await settleOffline();
+      const { id } = storeRows()[0]!;
+      setWaiting([{ clientId: id, maybeSent: true, sentAt: Date.now() }]);
+      if (how === 'a read') guardCrewRows(client);
+      const listed = { ...sentRow, id: `pay-${how}`, description: 'Settlement payment', amount: '20.00', created_by: 'me', created_at: new Date().toISOString() };
+      mockApi([listed, expense({})], { ...plan, balances: plan.balances.map((b) => ({ ...b, balance: 0 })), settlements: [] });
+      try {
+        await refetch(client);
+        if (how === 'a reload') {
+          localStorage.setItem('festie-offline-queue', JSON.stringify([{ clientId: id, type: 'api', url: '/crews/crew-1/expenses/settle', method: 'POST', status: 'pending', createdAt: Date.now(), maybeSent: true, sentAt: Date.now() }]));
+          await act(() => showWaitingRows(client));
+        }
+        const lead = document.querySelector('.page-panes section')!;
+        await waitFor(() => expect(lead).toHaveTextContent('$20.00'));
+        expect(lead).not.toHaveTextContent('$40.00');
+        expect(screen.getAllByText('You paid Sam $20.00')).toHaveLength(1);
+        expect(screen.queryByText('Not sent yet')).not.toBeInTheDocument();
+      } finally {
+        setWaiting([]);
+        localStorage.removeItem('festie-offline-queue');
+      }
     });
 
     it('keeps a refused payment blocked until it is dismissed', async () => {

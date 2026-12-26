@@ -9,7 +9,8 @@ import {
   beginInFlight,
   endInFlight,
   inFlightListKey,
-  keepRefused,
+  isSaved,
+  keepUnsent,
   mergeInFlight,
   placeFirst,
   placeMeetingPoint,
@@ -92,7 +93,9 @@ export const createdRow = {
  * Call it once the saved lists are restored, or it would keep them out.
  */
 export async function showWaitingRows(qc: QueryClient): Promise<void> {
-  for (const { url, clientId, body, createdAt } of await updatePendingCount()) {
+  const waitingWrites = await updatePendingCount();
+  const me = useAuthStore.getState().user?.id;
+  for (const { url, clientId, body, createdAt } of waitingWrites) {
     const [, crewId, kind] = /^\/crews\/([^/]+)\/([^/]+)$/.exec(url ?? '') ?? [];
     if (!crewId || !isCrewListKind(kind)) continue;
     const queryKey = [kind, crewId];
@@ -100,10 +103,16 @@ export async function showWaitingRows(qc: QueryClient): Promise<void> {
     const rows = qc.getQueryData<Row[]>(queryKey) ?? (kind === 'meeting-points' ? downloadedMeetingPoints(crewId) : undefined) ?? [];
     if (rows.some((row) => row.id === clientId)) continue;
     const build = createdRow[kind] as (id: string, crewId: string, me: string, body: unknown, members: readonly CrewMember[]) => Row;
-    const row = build(clientId, crewId, useAuthStore.getState().user?.id ?? '', body, useCrewStore.getState().crewMembers);
+    const row = build(clientId, crewId, me ?? '', body, useCrewStore.getState().crewMembers);
+    if (isSaved(row, rows, waitingWrites, me)) continue;
     const waiting = { ...row, created_at: new Date(createdAt).toISOString(), _optimistic: true };
     // This is no read, so the list stays due for one.
     qc.setQueryData(queryKey, placerFor<Row>(kind)(rows, waiting), { updatedAt: 0 });
+  }
+  const { unsentPayments } = useCrewStore.getState();
+  if (unsentPayments.some((p) => isSaved(p, qc.getQueryData<Row[]>(['expenses', p.crew_id]) ?? [], waitingWrites, me))) {
+    // The money tab compares the lists by rowKey while it renders, so it must render again.
+    useCrewStore.setState({ unsentPayments: [...unsentPayments] });
   }
 }
 
@@ -137,7 +146,11 @@ export function guardCrewRows(qc: QueryClient): void {
     if (!list) return;
     const place = placerFor<Row>(list.root);
     const refusedPlace = list.root === 'meeting-points' ? place : undefined;
-    const kept = keepRefused(list.data, unsent.get(query) ?? [], unsentWrites(), refusedPlace);
+    const writes = unsentWrites();
+    const me = useAuthStore.getState().user?.id;
+    const kept = keepUnsent(list.data, unsent.get(query) ?? [], writes, me, refusedPlace);
+    // The money tab reads the pair from rowKey. The guard runs before the tab renders the new list.
+    if (list.root === 'expenses') useCrewStore.getState().unsentPayments.forEach((p) => isSaved(p, list.data, writes, me));
     const rows = mergeInFlight(inFlightListKey(list.root, list.crewId), kept, place);
     if (rows !== list.data) replace(query, rows);
     remember(query, rows);

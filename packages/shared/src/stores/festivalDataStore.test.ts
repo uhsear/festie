@@ -2216,6 +2216,16 @@ describe('festivalDataStore', () => {
       }
     });
 
+    it('tells the caller when an offline join could not be queued', async () => {
+      useUIStore.setState({ offlineMode: true });
+      vi.mocked(api.post).mockRejectedValue(new Error('no'));
+      try {
+        await expect(useFestivalDataStore.getState().joinFestival('fest-1')).rejects.toThrow('no');
+      } finally {
+        useUIStore.setState({ offlineMode: false });
+      }
+    }, 1000);
+
     it('savePick with no profile joins once, then writes the pick to the new profile', async () => {
       await useFestivalDataStore.getState().savePick({ festivalId: 'fest-1', setId: 'set-2', priority: 'must' });
       expect(api.post).toHaveBeenCalledTimes(1);

@@ -1469,6 +1469,15 @@ describe('useOfflineQueue — a reload before IndexedDB stored the write', () =>
     expect([...rows.values()][0]).toMatchObject({ sentAt });
   });
 
+  it('forgets the lost first attempt when the server refuses the create', async () => {
+    installFakeIDB();
+    leave({ ...lamp, maybeSent: true, sentAt: Date.now() });
+    const { result } = await load();
+    await act(async () => void (await result.current.processQueue(vi.fn().mockRejectedValue(Object.assign(new Error('Bad request'), { status: 400 })))));
+    // A send time on a failed create means that the server may have it (isSaved).
+    expect(ui.failedSync).toEqual([expect.objectContaining({ clientId: 'lamp-1', maybeSent: false, sentAt: undefined })]);
+  });
+
   it('does not send a create again a day after a page closed while it was sending', async () => {
     const rows = installFakeIDB();
     const page = await loadAndSettle();
@@ -1528,13 +1537,36 @@ describe('useOfflineQueue — a reload before IndexedDB stored the write', () =>
   it('does not list a create as waiting once the server has it', async () => {
     installFakeIDB();
     const { result, count } = await load();
-    const { unsentWrites } = await import('@festie/shared/services/offlineQueue');
+    const { setWaiting, unsentWrites } = await import('@festie/shared/services/offlineQueue');
     await act(async () => {
       await result.current.queueMutation(lamp);
       await count();
     });
     const waiting = () => unsentWrites().map((w) => w.clientId);
     expect(waiting()).toEqual(['lamp-1']);
+    // From the moment it leaves, a list read can bring its row, before the answer comes.
+    const hung = vi.fn(async () => {
+      expect(unsentWrites()).toEqual([expect.objectContaining({ clientId: 'lamp-1', maybeSent: true, sentAt: expect.any(Number) })]);
+      throw networkError();
+    });
+    await act(async () => void (await result.current.processQueue(hung)));
+    expect(hung).toHaveBeenCalledTimes(1);
+    expect(unsentWrites()).toEqual([expect.objectContaining({ maybeSent: true })]);
+
+    // An error answer proves that nothing was saved, so the row shows again while the next write goes out.
+    await act(async () => void (await result.current.queueMutation({ ...lamp, clientId: 'tent-1', idempotencyKey: 'key-2' })));
+    const marks: unknown[] = [];
+    const refused = vi.fn(async () => {
+      marks.push(unsentWrites().map((w) => [w.clientId, w.maybeSent]));
+      throw Object.assign(new Error('Server error'), { status: 500 });
+    });
+    setWaiting([{ clientId: 'lamp-1' }, { clientId: 'tent-1' }]);
+    leave({ ...lamp, clientId: 'mug-1', idempotencyKey: 'key-3' });
+    await act(async () => void (await result.current.processQueue(refused)));
+    expect(marks.at(-1)).toContainEqual(['tent-1', undefined]);
+    await act(async () => void (await result.current.discard((m) => m.clientId !== 'lamp-1')));
+    await act(count);
+
     const seen: string[][] = [];
     await act(async () => void (await result.current.processQueue(vi.fn().mockResolvedValue({ item: { id: 'real-1' } }), () => void seen.push(waiting()))));
     // The lists are read from here, so it must be out before.

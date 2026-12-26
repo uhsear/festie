@@ -510,6 +510,70 @@ describe('the creates that wait in the queue, after a reload that lost their row
     ]);
   });
 
+  it('builds an uneven split with its shares, and a budget row as a plan', async () => {
+    const body = { ...bodies.expenses, planned: true, shares: [{ userId: 'me', cents: 1000 }, { userId: 'ben', cents: 2325 }] };
+    wait('expenses', { body });
+    const qc = createTestQueryClient();
+    await showWaitingRows(qc);
+    expect(rowsOf(qc, 'expenses')).toEqual([expect.objectContaining({ split_amounts: { me: 1000, ben: 2325 }, planned: true })]);
+  });
+
+  describe('whose answer was lost', () => {
+    const sentAt = 1_800_000_000_000;
+    const saved: Record<Kind, object> = {
+      expenses: { description: 'Fuel', amount: '33.25', split_with: ['me', 'ben'], split_amounts: null, category: 'transport', paid_by: 'ben', planned: false },
+      polls: { question: 'Where?', options: ['A', 'B'], multi_answer: true, closes_at: null, set_refs: null, votes: [], closed: false },
+      'meeting-points': { label: 'Gate', location: 'North', type: 'during', meet_at: null, stage_reference: null, latitude: null, longitude: null, recurs_daily: false },
+    };
+    const lost = (kind: Kind, n: number) => ({ clientId: `${mine(kind)}-lost${n}x`, maybeSent: true, sentAt });
+    const real = (kind: Kind, id: string) => ({ id, created_by: 'me', created_at: new Date(sentAt + 1000).toISOString(), ...saved[kind] });
+
+    it.each(kinds)('gives way to the row of %s that the server has: at a read, after a reload, and after it is removed', async (kind) => {
+      wait(kind, lost(kind, 1));
+      const qc = createTestQueryClient();
+      qc.setQueryData([kind, 'c1'], []);
+      guardCrewRows(qc);
+      await showWaitingRows(qc);
+      expect(rowsOf(qc, kind)).toHaveLength(1);
+      qc.setQueryData([kind, 'c1'], [real(kind, `real-${kind}`)]);
+      const ids = () => rowsOf(qc, kind)!.map((r) => r.id);
+      expect(ids()).toEqual([`real-${kind}`]);
+      qc.setQueryData([kind, 'c1'], []);
+      await showWaitingRows(qc);
+      expect(ids()).toEqual([]);
+      // It stays in the queue: only the answer proves that the server has it.
+      expect(JSON.parse(localStorage.getItem(LS_KEY)!)).toHaveLength(1);
+    });
+
+    it.each(kinds)('adds no second row of %s when the saved list has it', async (kind) => {
+      wait(kind, lost(kind, 2));
+      const qc = createTestQueryClient();
+      qc.setQueryData([kind, 'c1'], [real(kind, `saved-${kind}`)]);
+      await showWaitingRows(qc);
+      expect(rowsOf(qc, kind)!.map((r) => r.id)).toEqual([`saved-${kind}`]);
+    });
+
+    it('makes the money tab compare its payments again', async () => {
+      const id = `${mine('expenses')}-settle`;
+      const payment = { id, crew_id: 'c1', amount: 20, category: 'settlement', split_with: ['ben'], paid_by: 'me', _optimistic: true };
+      useCrewStore.setState({ unsentPayments: [payment] as never });
+      wait('expenses', { ...lost('expenses', 3), clientId: id, url: '/crews/c1/expenses/settle' });
+      const qc = createTestQueryClient();
+      const before = useCrewStore.getState().unsentPayments;
+      const read = (amount: string) => qc.setQueryData(['expenses', 'c1'], [{ ...real('expenses', `paid-${amount}`), ...payment, id: `paid-${amount}`, amount, _optimistic: undefined }]);
+      try {
+        read('21.00');
+        await showWaitingRows(qc);
+        expect(useCrewStore.getState().unsentPayments).toBe(before);
+        read('20.00');
+        await showWaitingRows(qc);
+        expect(useCrewStore.getState().unsentPayments).not.toBe(before);
+      } finally {
+        useCrewStore.setState({ unsentPayments: [] });
+      }
+    });
+  });
+
   it('keeps the downloaded meeting points beside the waiting one', async () => {
     useCrewStore.setState({ meetingPoints: [{ id: 'saved', crew_id: 'c1', type: 'emergency' }] as never });
     wait('meeting-points');

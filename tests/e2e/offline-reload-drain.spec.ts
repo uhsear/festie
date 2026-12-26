@@ -1,4 +1,4 @@
-import { test, expect, createCrewViaApi, registerViaApi, signIn } from './fixtures.js';
+import { API_HEADERS, test, expect, createCrewViaApi, registerViaApi, signIn } from './fixtures.js';
 
 // An expense created offline survives a reload and is sent exactly once when the network returns.
 // The write queue lives in browser storage, and the create reconcilers register when crewStore and
@@ -84,11 +84,71 @@ test('money, a poll and a meeting point show again after a reload that lost the 
   await page.goto(`${app.baseUrl}/crew?tab=money`);
   await expect(page.getByText('Not sent yet')).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByText('Fuel', { exact: true })).toHaveCount(1);
-  for (const kind of ['expenses', 'polls', 'meeting-points']) {
-    const res = await page.context().request.get(`${app.baseUrl}/api/v1/crews/${crew.id}/${kind}`);
-    const { data } = (await res.json()) as { data: unknown[] | Record<string, unknown[]> };
-    expect(Array.isArray(data) ? data : Object.values(data)[0]).toHaveLength(1);
+  // The poll and the meeting point go out after the expense, so they can still be on their way.
+  const counts = () =>
+    Promise.all(
+      ['expenses', 'polls', 'meeting-points'].map(async (kind) => {
+        const res = await page.context().request.get(`${app.baseUrl}/api/v1/crews/${crew.id}/${kind}`);
+        const { data } = (await res.json()) as { data: unknown[] | Record<string, unknown[]> };
+        return (Array.isArray(data) ? data : Object.values(data)[0]!).length;
+      }),
+    );
+  await expect.poll(counts).toEqual([1, 1, 1]);
+});
+
+for (const where of ['here', 'on another device']) test(`an expense that the server saved shows once when its answer is lost, and stays removed ${where}`, async ({ app, page }) => {
+  const username = `lost_${Date.now()}`;
+  await registerViaApi(page.context(), app, username);
+  const crew = await createCrewViaApi(page.context(), app, `Lost Crew ${Date.now()}`);
+  await signIn(page, app, username);
+  const expensesUrl = `**/api/v1/crews/${crew.id}/expenses`;
+  const onServer = async () => {
+    const res = await page.context().request.get(`${app.baseUrl}/api/v1/crews/${crew.id}/expenses`);
+    return ((await res.json()) as { data: { id: string }[] }).data.map((e) => e.id);
+  };
+  await page.goto(`${app.baseUrl}/crew?tab=money`);
+  await page.getByRole('button', { name: 'Add expense', exact: true }).click();
+  await page.getByLabel('Description').fill('Fuel');
+  await page.getByLabel('Amount').fill('10');
+  let lost = 0;
+  await page.route(expensesUrl, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await route.fetch();
+    lost++;
+    return route.abort('internetdisconnected');
+  });
+  await page.getByRole('button', { name: 'Add expense', exact: true }).click();
+  await expect.poll(() => lost).toBeGreaterThan(0);
+  const [id] = await onServer();
+  expect(id).toBeTruthy();
+
+  for (const when of ['read', 'reload']) {
+    if (when === 'reload') await page.reload();
+    else await page.goto(`${app.baseUrl}/crew?tab=money`);
+    await expect(page.getByText('has spent $10.00 so far.')).toBeVisible();
+    await expect(page.getByText('Fuel', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Not sent yet')).toHaveCount(0);
   }
+
+  if (where === 'here') {
+    // This removal waits behind the create, which has no answer yet.
+    await page.getByText('Fuel', { exact: true }).click();
+    await page.getByRole('button', { name: 'Remove expense: Fuel' }).click();
+    await page.getByRole('dialog', { name: 'Remove expense' }).getByRole('button', { name: 'Remove', exact: true }).click();
+  } else {
+    const res = await page.context().request.delete(`${app.baseUrl}/api/v1/crews/${crew.id}/expenses/${id}`, { headers: API_HEADERS });
+    expect(res.ok()).toBe(true);
+  }
+  await expect(page.getByText('Fuel', { exact: true })).toHaveCount(0);
+
+  // The queue sends it once more. The old key brings the old answer, so the server makes no new one.
+  await page.unrouteAll({ behavior: 'wait' });
+  const answered = page.waitForResponse((res) => res.request().method() === 'POST' && res.url().endsWith(`/crews/${crew.id}/expenses`));
+  await page.reload();
+  expect((await answered).status()).toBe(201);
+  await expect.poll(onServer).toEqual([]);
+  await expect(page.getByText('Nothing spent yet.').or(page.getByRole('heading', { name: 'All settled up' })).first()).toBeVisible();
+  await expect(page.getByText('Fuel', { exact: true })).toHaveCount(0);
 });
 
 test('a sign-out in another tab counts and removes a change that never reached the browser database', async ({ app, page }) => {

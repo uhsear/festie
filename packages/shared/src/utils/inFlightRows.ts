@@ -193,22 +193,82 @@ export function mergeInFlight<T extends Row>(listKey: string, list: T[], place: 
 /** True when the row stands for the queued create `clientId`. A packing batch numbers its rows: `<clientId>-0`, `<clientId>-1`. */
 export const isRowOf = (rowId: string, clientId: string): boolean => rowId === clientId || rowId.startsWith(`${clientId}-`);
 
+/** A create that waits in the queue, or that failed (`error`). */
+export interface UnsentWrite {
+  clientId: string;
+  /** An attempt left and its answer never came, so the server may have the row. */
+  maybeSent?: boolean;
+  sentAt?: number;
+  madeAt?: number;
+  createdAt?: number;
+  error?: string;
+}
+
+/** How far this device's clock may run ahead of the server's. */
+const CLOCK_SLACK_MS = 5 * 60_000;
+
+/** What a create sends. Votes, claims, packed items and seats are not here, because others change them. */
+const SENT_FIELDS =
+  'description amount category planned paid_by split_with split_amounts question options closes_at multi_answer set_refs label location type meet_at stage_reference latitude longitude recurs_daily driver seats depart_from depart_at note direction depart_time'.split(' ');
+
+/** One form for what the server stores in another: "10.00" and 10, an ISO time without milliseconds, trimmed text, key order. */
+function plain(v: unknown): unknown {
+  if (v == null || v === false) return null;
+  if (typeof v === 'object') return Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, plain(x)]);
+  if (typeof v !== 'string') return v;
+  const text = v.normalize('NFC').replace(/[<>\p{C}\s]+/gu, ' ').trim();
+  if (!text) return null;
+  const n = /^\d{4}-\d\d-\d\dT/.test(text) ? Date.parse(text) : Number(text);
+  return Number.isNaN(n) ? text : n;
+}
+const isSame = (a: unknown, b: unknown): boolean => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
+
 /**
- * A server list, plus the rows in `shown` whose create the server refused (`failed`). Without its row the person
- * enters it again, and Try again then makes a second one. `place` is for a list that is not newest first.
- * Returns `list` itself when nothing is missing.
+ * True when `list` has the server's row for this waiting one, although the answer to its create was lost. The server
+ * does not tell which create made a row, so the content, the creator and the time decide. The pair is remembered:
+ * one server row stands for one waiting row, and the waiting row stays away when somebody edits or removes the other.
+ * The queue still sends the create with its old key, so a wrong pair only hides the row until the answer comes.
  */
-export function keepRefused<T extends Row & { _optimistic?: boolean }>(
+export function isSaved(row: Row, list: readonly Row[], writes: readonly UnsentWrite[], me: string | undefined): boolean {
+  const write = writes.find((w) => isRowOf(row.id, w.clientId));
+  // A failed create with a send time was held, because the server may have it (the web queue's 23 hours).
+  if (!write || !(write.maybeSent || (write.error && write.sentAt))) return false;
+  const key = rowKey(row);
+  if ([...keyById].some(([id, k]) => k === key && id !== row.id)) return true;
+  const from = (write.sentAt ?? write.madeAt ?? write.createdAt ?? 0) - CLOCK_SLACK_MS;
+  const sent = row as unknown as Record<string, unknown>;
+  const saved = (list as readonly (Row & Record<string, unknown>)[]).find(
+    (r) =>
+      !r._optimistic &&
+      !keyById.has(r.id) &&
+      r.created_by === me &&
+      Date.parse(r.created_at as string) >= from &&
+      SENT_FIELDS.every((field) => sent[field] === undefined || isSame(sent[field], r[field])),
+  );
+  if (saved) rememberKey(saved.id, row.id);
+  return !!saved;
+}
+
+/**
+ * A server list, plus the rows in `shown` that only this device has (`writes`). Without its row the person
+ * enters it again, and Try again then makes a second one. A row that the list has already (isSaved) leaves.
+ * `place` is for a list that is not newest first. Returns `list` itself when nothing changes.
+ */
+export function keepUnsent<T extends Row & { _optimistic?: boolean }>(
   list: T[],
   shown: readonly T[],
-  failed: readonly { clientId: string }[],
+  writes: readonly UnsentWrite[],
+  me: string | undefined,
   place?: Placer<T>,
 ): T[] {
+  const isGone = (row: T) => row._optimistic && isSaved(row, list, writes, me);
   const kept = shown.filter(
-    (row) => row._optimistic && failed.some((f) => isRowOf(row.id, f.clientId)) && !list.some((r) => r.id === row.id),
+    (row) =>
+      row._optimistic && writes.some((w) => isRowOf(row.id, w.clientId)) && !list.some((r) => r.id === row.id) && !isGone(row),
   );
-  if (kept.length === 0) return list;
-  return place ? kept.reduce((rows, row) => place(rows, row), list) : [...kept, ...list];
+  const rows = list.some(isGone) ? list.filter((row) => !isGone(row)) : list;
+  if (kept.length === 0) return rows;
+  return place ? kept.reduce((all, row) => place(all, row), rows) : [...kept, ...rows];
 }
 
 /** The list without placeholders, for persistence. Returns `list` itself when it holds none. */

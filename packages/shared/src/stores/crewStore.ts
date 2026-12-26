@@ -1,7 +1,7 @@
 import { create, StateCreator } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { api, randomId } from '../services/api';
-import { registerCreateReconciler, unsentWrites } from '../services/offlineQueue';
+import { registerCreateReconciler, unsentPaymentWrites, unsentWrites } from '../services/offlineQueue';
 import { mapErrorToUserMessage, parseRetryAfterMs } from '../services/errors';
 import { getStorage } from '../platform/storage';
 import { writeOutcomeOf, type WriteOutcome } from '../utils/writeOutcome';
@@ -12,7 +12,8 @@ import {
   beginInFlight,
   endInFlight,
   inFlightListKey,
-  keepRefused,
+  isSaved,
+  keepUnsent,
   mergeInFlight,
   placeFirst,
   placeMeetingPoint,
@@ -452,18 +453,23 @@ function dropOptimistic<T extends { _optimistic?: boolean }>(list: T[]): T[] {
   return list.filter((item) => item._optimistic !== true);
 }
 
-/** What a read puts on screen: the server's rows, plus the creates it does not have (see keepRefused). */
+/** What a read puts on screen: the server's rows, plus the creates it does not have (see keepUnsent). */
 function serverList<T extends { id: string; _optimistic?: boolean }>(fresh: T[], shown: readonly T[], place?: Placer<T>): T[] {
-  return keepRefused(dropOptimistic(fresh), shown, unsentWrites(), place);
+  return keepUnsent(dropOptimistic(fresh), shown, unsentWrites(), useAuthStore.getState().user?.id, place);
 }
 
 /**
  * Drops the reloaded crew's payments that nothing holds any more. While the queue has entries they stay:
- * the reconnect reload can land before the drain sends the payment.
+ * the reconnect reload can land before the drain sends the payment. One whose answer was lost goes once it is in `read`.
  */
-function keepUnsentPayments(list: CrewExpense[], crewId: string): CrewExpense[] {
+function keepUnsentPayments(list: CrewExpense[], crewId: string, read: CrewExpense[]): CrewExpense[] {
   const { pendingSync, failedSync } = useUIStore.getState();
-  return list.filter((p) => p.crew_id !== crewId || pendingSync > 0 || failedSync.some((f) => f.clientId === p.id));
+  const me = useAuthStore.getState().user?.id;
+  return list.filter(
+    (p) =>
+      p.crew_id !== crewId ||
+      ((pendingSync > 0 || failedSync.some((f) => f.clientId === p.id)) && !isSaved(p, read, unsentPaymentWrites(), me)),
+  );
 }
 
 /**
@@ -1877,7 +1883,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // offline-created expense isn't duplicated once the server list arrives.
       set((state) => ({
         expenses: mergeInFlight(inFlightListKey('expenses', crewId), serverList(expenses, state.expenses), placeFirst),
-        unsentPayments: keepUnsentPayments(state.unsentPayments, crewId),
+        unsentPayments: keepUnsentPayments(state.unsentPayments, crewId, expenses),
       }));
     };
     try {
@@ -1917,6 +1923,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       description: request.description,
       amount: request.amount,
       split_with: request.splitWith,
+      split_amounts: request.shares ? Object.fromEntries(request.shares.map((s) => [s.userId, s.cents])) : null,
       category: request.category,
       planned: request.planned === true,
       created_at: new Date().toISOString(),
