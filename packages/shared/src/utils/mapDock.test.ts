@@ -206,19 +206,19 @@ describe('dockShape', () => {
 describe('the line', () => {
   it('SOS comes first, opens the friend, and names everybody', () => {
     const one = dock({ sos: [call('u1', 'Maya Cruz', [20, 0])], picks: { pulse: 'must' }, asked: true, location: 'denied' });
-    expect(one.line).toMatchObject({ kind: 'sos', lead: 'SOS from your crew', title: 'Maya Cruz', sub: 'by Kinetic Field', urgent: true });
+    expect(one.line).toMatchObject({ kind: 'sos', lead: 'SOS from your crew', title: 'Maya Cruz needs help', sub: 'by Kinetic Field', urgent: true });
     expect(one.line.act).toEqual({ do: 'view', view: { kind: 'friend', id: 'u1' } });
-    expect(dock({ sos: [call('u1', 'Maya Cruz', [20, 0])] }).line.sub).toBe('by Kinetic Field · 3 min walk');
+    expect(dock({ sos: [call('u1', 'Maya Cruz', [20, 0])] }).line.sub).toBe('by Kinetic Field, 3 min walk');
     const two = dock({ sos: [call('u1', 'Maya', [20, 0], 1000), call('u2', 'Jo', [400, 0])] }).line;
-    expect(two).toMatchObject({ title: 'Jo and Maya', act: { do: 'view', view: { kind: 'crew' } } });
-    expect(dock({ sos: ['Ana', 'Ben', 'Cy'].map((n, i) => call(n, n, [0, 0], i)) }).line.title).toBe('Ana and 2 more');
+    expect(two).toMatchObject({ title: 'Jo and Maya need help', act: { do: 'view', view: { kind: 'crew' } } });
+    expect(dock({ sos: ['Ana', 'Ben', 'Cy'].map((n, i) => call(n, n, [0, 0], i)) }).line.title).toBe('Ana and 2 more need help');
   });
 
   it('a right-to-left stage name keeps the walk time in order, and a shared title holds the plain name', () => {
     const name = 'مسرح النجوم';
     const more = { stages: STAGES.map((s) => (s.id === 'main' ? { ...s, name } : s)) };
-    expect(dock({ ...more, sos: [call('u1', 'Maya Cruz', [20, 0])] }).line.sub).toBe(`by \u2068${name}\u2069 · 3 min walk`);
-    expect(dock({ ...more, picks: { pulse: 'must' } }).line.sub).toBe(`\u2068${name}\u2069 · 3 min walk`);
+    expect(dock({ ...more, sos: [call('u1', 'Maya Cruz', [20, 0])] }).line.sub).toBe(`by \u2068${name}\u2069, 3 min walk`);
+    expect(dock({ ...more, picks: { pulse: 'must' } }).line.sub).toBe(`\u2068${name}\u2069, 3 min walk`);
     const water = card({ kind: 'place', id: 'w1' }, more);
     expect([water.title, water.share!.name]).toEqual([`Water by ${name}`, `Water by ${name}`]);
   });
@@ -230,7 +230,7 @@ describe('the line', () => {
 
   it('placing', () => {
     const model = dock({ view: { kind: 'placing' } });
-    expect(model.line).toMatchObject({ kind: 'placing', cap: 'New meeting spot', title: 'Tap the map where you want to meet', act: null });
+    expect(model.line).toMatchObject({ kind: 'placing', cap: 'New meeting point', title: 'Tap the map where you want to meet', act: null });
     expect(model.card!.main).toEqual({ label: 'Use my spot', act: { do: 'use-my-spot' } });
     expect(model.frame).toBe('home');
   });
@@ -238,8 +238,11 @@ describe('the line', () => {
   it('a notice about location shows only after the person asked', () => {
     expect(dock({ ...NO_FIX, location: 'denied' }).line.kind).toBe('now');
     expect(dock({ ...NO_FIX, location: 'denied', asked: true }).line).toMatchObject({ title: 'Open Settings', act: { do: 'open-settings' } });
-    expect(dock({ ...NO_FIX, location: 'unavailable', asked: true }).line).toMatchObject({ cap: "Can't find you yet", act: { do: 'locate' } });
-    expect(dock({ fix: fixAt(0, 0, 1500), asked: true }).line.kind).toBe('location');
+    expect(dock({ ...NO_FIX, location: 'unavailable', asked: true }).line).toMatchObject({ cap: 'No GPS here', act: { do: 'locate' } });
+    const rough = { fix: fixAt(0, 0, 2500), asked: true };
+    expect(dock(rough).line).toMatchObject({ kind: 'location', cap: 'Rough location only', title: 'Try again', sub: 'Turn on precise location' });
+    expect(dock({ ...rough, view: { kind: 'placing' } }).card!.rows[0]).toMatchObject({ title: 'Rough location only' });
+    expect(dock({ ...rough, view: { kind: 'stage', id: 'main' } }).card).toMatchObject({ sub: 'Rough location only', main: { label: 'Try again', act: { do: 'locate' } } });
     expect(dock({ ...NO_FIX, location: 'locating', asked: true }).line.kind).toBe('now');
   });
 
@@ -269,14 +272,14 @@ describe('the line', () => {
 
   it('the next picked set: in, leave in, leave now, and not "leave" when the person is there', () => {
     const line = (picks: MapDockInput['picks'], more: Partial<MapDockInput> = {}) => dock({ picks, ...more }).line;
-    expect(line({ pulse: 'must' })).toMatchObject({ cap: 'Next for you', lead: 'in 30 min', title: 'Neon Pulse', sub: 'Kinetic Field · 3 min walk', color: '#ff5fa2' });
+    expect(line({ pulse: 'must' })).toMatchObject({ cap: 'Next for you', lead: 'in 30 min', title: 'Neon Pulse', sub: 'Kinetic Field, 3 min walk', color: '#ff5fa2' });
     expect(line({ pulse: 'must' }).act).toEqual({ do: 'view', view: { kind: 'stage', id: 'main' } });
     const at = (inMin: number) => ({ nowMs: NOW + (30 - inMin) * MIN, fix: { ...fixAt(-200), atMs: NOW + (30 - inMin) * MIN } });
     expect(line({ pulse: 'must' }, at(9)).lead).toBe('leave in 6 min');
     expect(line({ pulse: 'must' }, at(3)).lead).toBe('Leave now');
     const there = { ...at(3), fix: { ...fixAt(20), atMs: at(3).nowMs } };
-    expect(line({ pulse: 'must' }, there)).toMatchObject({ lead: 'in 3 min', sub: 'Kinetic Field · 10:30 PM' });
-    expect(line({ pulse: 'must' }, NO_FIX).sub).toBe('Kinetic Field · 10:30 PM');
+    expect(line({ pulse: 'must' }, there)).toMatchObject({ lead: 'in 3 min', sub: 'Kinetic Field, 10:30 PM' });
+    expect(line({ pulse: 'must' }, NO_FIX).sub).toBe('Kinetic Field, 10:30 PM');
   });
 
   it('a Must goes before a Maybe at the same minute, and a guest or a set of tomorrow gives no line', () => {
@@ -295,7 +298,7 @@ describe('the line', () => {
     expect(dock({ save: { bytes: 1 }, offline: true }).line.kind).toBe('now');
     const unplaced = STAGES.map((s) => stage(s.id, s.name, null));
     expect(dock({ stages: unplaced }).line).toMatchObject({ kind: 'no-spots', title: 'Stage spots are not out yet', act: { do: 'view', view: { kind: 'list' } } });
-    expect(dock().line).toMatchObject({ kind: 'now', cap: 'On now', title: '3 stages', sub: 'See who plays, closest first' });
+    expect(dock().line).toMatchObject({ kind: 'now', cap: 'Playing now', title: '3 stages', sub: 'See who plays, closest first' });
     expect(dock({ sets: [] }).line).toMatchObject({ kind: 'now', sub: 'See stages and places' });
   });
 });
@@ -307,23 +310,23 @@ describe('the card of a stage', () => {
     const c = card(main, { picks: { pulse: 'must' } });
     expect(c).toMatchObject({ title: 'Kinetic Field', walk: '3 min walk' });
     expect(c.sub).toMatch(/^(660 ft|200 m) N$/);
-    expect(rows(c)).toEqual(['Now | Low Tide | until 10:30', 'Next | Neon Pulse | Must · 10:30']);
+    expect(rows(c)).toEqual(['Now | Low Tide | until 10:30 PM', 'Next | Neon Pulse | Must, 10:30 PM']);
     expect(c.rows[0]!.act).toEqual({ do: 'set', setId: 'low' });
     expect(c.main).toMatchObject({ label: 'Guide me', act: { do: 'guide', target: { id: 'place:stage:main', label: 'Kinetic Field' } } });
     expect(c.side).toMatchObject({ label: 'Meet here', name: 'Meet the crew here', act: { do: 'meet-here', place: { id: 'main', kind: 'stage' } } });
   });
 
   it('a set after midnight belongs to the night, and a farther one names its day', () => {
-    expect(rows(card({ kind: 'stage', id: 'forest' }, { nowMs: NOW + 110 * MIN, fix: null }))).toEqual(['Next | Night Owl | 12:30']);
+    expect(rows(card({ kind: 'stage', id: 'forest' }, { nowMs: NOW + 110 * MIN, fix: null }))).toEqual(['Next | Night Owl | 12:30 AM']);
     const during = NOW + 160 * MIN;
-    expect(rows(card({ kind: 'stage', id: 'forest' }, { nowMs: during, fix: null }))).toEqual(['Now | Night Owl | until 1:30']);
-    expect(rows(card({ kind: 'stage', id: 'neon' }))).toEqual(['Next | Sun Day | Sun 3:00 PM']);
+    expect(rows(card({ kind: 'stage', id: 'forest' }, { nowMs: during, fix: null }))).toEqual(['Now | Night Owl | until 1:30 AM']);
+    expect(rows(card({ kind: 'stage', id: 'neon' }))).toEqual(['Next | Sun Day | Sun 3 PM']);
   });
 
   it('times are the ones of the festival, in whatever zone the phone is', () => {
     const at = (timeZone: string, nowMs: number) => rows(card(main, { ...festival({ timeZone }), nowMs, fix: null }))[0];
-    expect(at('Asia/Tokyo', Date.parse('2026-08-01T13:00:00Z'))).toBe('Now | Low Tide | until 10:30');
-    expect(at('America/Los_Angeles', Date.parse('2026-08-02T05:00:00Z'))).toBe('Now | Low Tide | until 10:30');
+    expect(at('Asia/Tokyo', Date.parse('2026-08-01T13:00:00Z'))).toBe('Now | Low Tide | until 10:30 PM');
+    expect(at('America/Los_Angeles', Date.parse('2026-08-02T05:00:00Z'))).toBe('Now | Low Tide | until 10:30 PM');
   });
 
   it('no times yet, and no more sets', () => {
@@ -423,14 +426,14 @@ describe('the card of a friend', () => {
   it('live: where, and the nudge', () => {
     const c = card(maya, { peers: [peer('u1', 'Maya Cruz', 20)] });
     expect(c).toMatchObject({ title: 'Maya Cruz', walk: '3 min walk', mark: { kind: 'face', old: false } });
-    expect(rows(c)).toEqual(['by Kinetic Field · live, updated just now', 'sharing ends in 3 h', 'Looking for you']);
+    expect(rows(c)).toEqual(['by Kinetic Field, live now', 'sharing ends in 3 h', 'Looking for you']);
     expect(c.rows.at(-1)!.act).toEqual({ do: 'nudge', userId: 'u1', name: 'Maya Cruz' });
     expect(c.main!.act).toMatchObject({ do: 'guide', target: { id: 'peer:u1' } });
   });
 
   it('low battery and low power', () => {
     const phone = (more: Partial<PeerLocation>) => rows(card(maya, { peers: [peer('u1', 'Maya', 20, 0, more)] }))[1];
-    expect(phone({ battery: 14, lowPower: true })).toBe('Battery 14% · Low power · sharing ends in 3 h');
+    expect(phone({ battery: 14, lowPower: true })).toBe('Battery 14%, Low power, sharing ends in 3 h');
     expect(phone({ battery: 80 })).toBe('sharing ends in 3 h');
   });
 
@@ -440,8 +443,8 @@ describe('the card of a friend', () => {
     expect(dock(at(46)).marks.friends[0]).toMatchObject({ first: 'Finn', age: '1 min' });
     expect(dock(at(12 * 60)).marks.friends[0]!.age).toBe('12 min');
     expect(dock(at(130 * 60)).marks.friends[0]!.age).toBe('2 h');
-    expect(rows(card(maya, at(12 * 60)))).toEqual(['by Kinetic Field · last seen 12 min ago', 'Looking for you']);
-    expect(rows(card({ kind: 'crew' }, at(12 * 60)))[0]).toBe('Finn Oh | by Kinetic Field · last seen 12 min ago | 3 min');
+    expect(rows(card(maya, at(12 * 60)))).toEqual(['Seen 12 min ago, by Kinetic Field', 'Looking for you']);
+    expect(rows(card({ kind: 'crew' }, at(12 * 60)))[0]).toBe('Finn Oh | Seen 12 min ago, by Kinetic Field | 3 min');
   });
 
   it('goes at once when the share ends, also without a stop message', () => {
@@ -453,10 +456,28 @@ describe('the card of a friend', () => {
 
   it('stopped while the card is open: the card says so and holds no place', () => {
     const c = card(maya, { members: [{ userId: 'u1', name: 'Maya Cruz' }] });
-    expect(c.title).toBe("Maya Cruz isn't sharing their location now");
+    expect(c.title).toBe('Maya Cruz stopped sharing');
     expect(c).toMatchObject({ main: null, side: null });
     expect(c.sub ?? c.walk ?? c.share).toBeUndefined();
     expect(dock({ view: maya, members: [{ userId: 'u1', name: 'Maya' }] }).frame).toBeNull();
+  });
+
+  it('only out of signal: the card says "Lost contact", not that they stopped', () => {
+    const members = [{ userId: 'u1', name: 'Maya' }] as MapDockInput['members'];
+    expect(card(maya, { members, lostContact: { u1: iso(NOW - 3 * MIN) } }).title).toBe('Lost contact with Maya');
+    // Their share still runs, but this position is broken.
+    expect(card(maya, { members, peers: [{ ...peer('u1', 'Maya', 0), lat: NaN }] }).title).toBe('Lost contact with Maya');
+  });
+
+  it('blocked: neutral words, no push and no way, but their SOS keeps its way', () => {
+    const more = { members: [{ userId: 'u1', name: 'Maya' }] as MapDockInput['members'], blockedUserIds: ['u1'], lostContact: { u1: iso(NOW) } };
+    expect(card(maya, more)).toMatchObject({ title: 'Maya is gone from the map', rows: [], main: null });
+    const live = card(maya, { ...more, peers: [peer('u1', 'Maya', 400)] });
+    expect(live.main).toBeNull();
+    expect(live.rows.some((r) => r.act?.do === 'nudge')).toBe(false);
+    const called = { ...more, peers: [peer('u1', 'Maya', 20)], sos: [call('u1', 'Maya', [400, 0], 2 * MIN)] };
+    expect(card(maya, called).main!.act).toMatchObject({ do: 'guide', target: { coord: spot(400) } });
+    expect(card(maya, called).rows.some((r) => r.act?.do === 'nudge')).toBe(false);
   });
 
   it('"Meet here" offers the stage beside the friend, never the point where they stand', () => {
@@ -478,6 +499,47 @@ describe('the card of a friend', () => {
     expect(dock({ sos, peers: [older] }).marks.sos[0]!.latitude).toBeCloseTo(spot(400).latitude, 6);
   });
 
+  it('SOS: says how old the position is when it is older than the call', () => {
+    const from = (ago: number) => ({ position: { lat: spot(400).latitude, lng: spot(400).longitude, capturedAt: iso(NOW - ago) } });
+    const near = (more: Partial<MapDockInput>) => rows(card(maya, more))[1];
+    expect(near({ sos: [call('u1', 'Maya', [400, 0], 2 * MIN, from(40 * MIN))] })).toBe('Seen 40 min ago, by Forest Stage');
+    // The last place that they shared live, from before the call.
+    const live = peer('u1', 'Maya', 20, 0, { capturedAt: iso(NOW - 5 * MIN) });
+    expect(near({ sos: [call('u1', 'Maya', null, 2 * MIN)], peers: [live] })).toBe('Seen 5 min ago, by Kinetic Field');
+    // A few seconds are how long a phone takes to send.
+    expect(near({ sos: [call('u1', 'Maya', [400, 0], 2 * MIN, from(2 * MIN + 20_000))] })).toBe('by Forest Stage');
+  });
+
+  it('SOS: an old or rough position has "About" and no walk time, on the card, in the list and in the line', () => {
+    const from = (accuracy: number | null, ago: number) =>
+      ({ sos: [call('u1', 'Maya', null, 2 * MIN, { position: { lat: spot(400).latitude, lng: spot(400).longitude, accuracy, capturedAt: iso(NOW - ago) } } as never)] });
+    const firm = from(10, 2 * MIN);
+    expect(card(maya, firm)).toMatchObject({ walk: '8 min walk', sub: expect.stringMatching(/^\d.* N$/) });
+    for (const more of [from(3000, 2 * MIN), from(null, 2 * MIN), from(10, 120 * MIN)]) {
+      const c = card(maya, more);
+      expect(c.walk).toBeUndefined();
+      expect(c.sub).toMatch(/^About \d.* N$/);
+      expect(card({ kind: 'crew' }, more).rows[0]!.value).toBeUndefined();
+      expect(JSON.stringify(dock(more).line)).not.toMatch(/\d min/);
+    }
+    expect(card({ kind: 'crew' }, firm).rows[0]!.value).toBe('8 min');
+  });
+
+  it('SOS of your own that ended: the card closes, and nobody is told to look for you', () => {
+    const model = dock({ view: { kind: 'friend', id: 'me' }, members: [{ userId: 'me', name: 'Me' }] as MapDockInput['members'] });
+    expect(model).toMatchObject({ view: { kind: 'rest' }, card: null });
+  });
+
+  it('SOS of your own: a mark and a card, no way to it, and not in what the crew sent', () => {
+    const own = { view: { kind: 'friend', id: 'me' } as const, sos: [call('me', 'Me', [20, 0], 2 * MIN, { message: 'Lost' })] };
+    const model = dock(own);
+    expect(model.marks.sos).toEqual([{ id: 'me', name: 'You', own: true, ...spot(20) }]);
+    expect(model.marks.selected).toBe('sos:me');
+    expect(model.card).toMatchObject({ title: 'Your SOS', sub: 'by Kinetic Field', main: null, side: null });
+    expect(rows(model.card!)).toEqual(['Sent an SOS 2 min ago | Lost']);
+    expect(model.sections.some((s) => s.key === 'sos')).toBe(false);
+  });
+
   it('SOS cleared: the friend is a friend again', () => {
     const model = dock({ peers: [peer('u1', 'Maya', 20)], view: maya });
     expect(model.marks.sos).toEqual([]);
@@ -492,11 +554,11 @@ describe('the card of a meeting spot', () => {
   it('when, where and the way there, without a second "Meet here"', () => {
     const c = open([400, 0], 60, { location: 'Left of the speakers' });
     expect(c).toMatchObject({ title: 'Totem', walk: '8 min walk', main: { label: 'Guide me' }, side: null });
-    expect(rows(c)).toEqual(['Meet at 11:00 PM | in 1 h', 'Left of the speakers']);
-    expect(rows(open([400, 0], null))).toEqual(['Meeting spot, no time set']);
-    expect(rows(open([400, 0], 0))).toEqual(['Meet at 10:00 PM | Meeting now']);
+    expect(rows(c)).toEqual(['Meet at 11 PM | in 1 h', 'Left of the speakers']);
+    expect(rows(open([400, 0], null))).toEqual(['Meeting point, no time set']);
+    expect(rows(open([400, 0], 0))).toEqual(['Meet at 10 PM | Meeting now']);
     expect(rows(open([400, 0], -20))).toEqual(['Met at 9:40 PM | 20 min ago']);
-    expect(rows(open([400, 0], 17 * 60))).toEqual(['Meet at Sun 3:00 PM']);
+    expect(rows(open([400, 0], 17 * 60))).toEqual(['Meet at Sun 3 PM']);
   });
 
   it('without a spot on the map', () => {
@@ -504,7 +566,7 @@ describe('the card of a meeting spot', () => {
   });
 
   it('every day: the time of today', () => {
-    expect(rows(open([400, 0], 60 - 24 * 60 * 1, { recurs_daily: true }))[0]).toBe('Meet at 11:00 PM | in 1 h');
+    expect(rows(open([400, 0], 60 - 24 * 60 * 1, { recurs_daily: true }))[0]).toBe('Meet at 11 PM | in 1 h');
   });
 
   it('expired, inactive, deleted or over: gone, and the open card closes', () => {
@@ -528,17 +590,17 @@ describe('the crew view', () => {
     });
     expect(c.title).toBe('Your crew');
     expect(rows(c)).toEqual([
-      'Maya Cruz sent an SOS | by Forest Stage | 8 min',
+      'Maya Cruz needs help | by Forest Stage | 8 min',
       'Sharing your spot | 40 min left',
-      'Jo Lee | by Kinetic Field · live | 3 min',
-      'Totem | Meet at 11:00 PM · Not on the map yet',
+      'Jo Lee | by Kinetic Field | 3 min',
+      'Totem | Meet at 11 PM, Not on the map yet',
     ]);
     expect(c.rows[1]!.button).toEqual({ label: 'Stop', name: 'Stop sharing my live location', act: { do: 'stop-sharing' } });
-    expect(c).toMatchObject({ main: { label: 'New meeting spot', act: { do: 'view', view: { kind: 'placing' } } }, side: null });
+    expect(c).toMatchObject({ main: { label: 'Add meeting point', act: { do: 'view', view: { kind: 'placing' } } }, side: null });
   });
 
   it('not sharing: share, or a new spot', () => {
-    expect(card(crew, { peers })).toMatchObject({ main: { label: 'Share my spot', act: { do: 'share-spot' } }, side: { label: 'New spot' } });
+    expect(card(crew, { peers })).toMatchObject({ main: { label: 'Share my live location', act: { do: 'share-spot' } }, side: { label: 'Meeting point' } });
     expect(rows(card(crew))).toEqual(['No one is sharing right now']);
   });
 
@@ -590,10 +652,10 @@ describe('the list', () => {
     const [, stages, , meets, areas, places] = model.sections;
     expect(rows(stages!)).toEqual([
       'Kinetic Field | Now: Low Tide | 3 min',
-      'Neon Garden | Sun 3:00 PM: Sun Day | 8 min',
-      'Forest Stage | 10:45: Sea Legs | 8 min',
+      'Neon Garden | Sun 3 PM: Sun Day | 8 min',
+      'Forest Stage | 10:45 PM: Sea Legs | 8 min',
     ]);
-    expect(rows(meets!)).toEqual(['Totem | Meeting spot · Not on the map yet']);
+    expect(rows(meets!)).toEqual(['Totem | Meeting point, Not on the map yet']);
     // An area that nobody named still says that it is closed.
     expect(rows(areas!)).toEqual(['No-go']);
     expect(places!.rows).toHaveLength(PLACES.length);
@@ -612,7 +674,7 @@ describe('the list', () => {
       sos: [call('u2', 'Jo', [120, 0]), call('u4', 'Al', [220, 0]), call('u5', 'Kim', null)],
       meetingPoints: [meeting('m1', 'Totem', [120, 0], null), meeting('m2', 'Tent', [220, 0], null), meeting('m3', 'Nowhere', null, null)],
     };
-    const warned = (['sos', 'friends', 'meets'] as const).flatMap((key) => section(key, more)!.rows.filter((r) => r.detail?.endsWith(' · Inside a no-go area')).map((r) => r.key));
+    const warned = (['sos', 'friends', 'meets'] as const).flatMap((key) => section(key, more)!.rows.filter((r) => r.detail?.endsWith(', Inside a no-go area')).map((r) => r.key));
     expect(warned).toEqual(['sos:u2', 'peer:u1', 'meet:m1']);
     expect(JSON.stringify(dock(more).sections).match(/Inside a no-go area/g)).toHaveLength(3);
   });
@@ -763,6 +825,14 @@ describe('the camera', () => {
     expect(near[1][1]).toBeGreaterThan(plain[1][1]);
     expect(dock({ meetingPoints: [meeting('m', 'Hotel', [5000, 0], 5)] }).home.bounds).toEqual(plain);
   });
+
+  it('opens on the festival, without a stage or a first aid tent whose place is a typing error', () => {
+    const wood = stage('wood', 'Wood', { latitude: -87.6, longitude: 41.87 });
+    const wild: Place = ['wild', 'medical', 'Aid', 9_000_000, 0];
+    const { bounds } = dock().home;
+    expect(dock({ stages: [...STAGES, wood] }).home.bounds).toEqual(bounds);
+    expect(dock(festival({ mapConfig: mapConfig([...PLACES, wild]) })).home.bounds).toEqual(bounds);
+  });
 });
 
 describe('viewForPick', () => {
@@ -788,7 +858,7 @@ describe('words', () => {
     expect(MARK_COPY.stageName({ label: 'Forest Stage' })).toBe('Forest Stage');
     expect(MARK_COPY.sosName(['Ana', 'Ben', 'Cy'])).toBe('SOS from Ana, Ben and Cy');
     expect(MARK_COPY.sosPlate(['Ana', 'Ben', 'Cy'])).toBe('Ana, Ben +1');
-    expect(MARK_COPY.friendName('Finn', '12 min')).toBe('Finn, last seen 12 min ago');
+    expect(MARK_COPY.friendName('Finn', '12 min')).toBe('Finn, Seen 12 min ago');
     expect(MARK_COPY.placeName('First aid', 'First aid')).toBe('First aid');
   });
 });

@@ -21,6 +21,7 @@ import {
 import { shareOrCopy } from '../../../lib/share';
 import { cn } from '@/lib/utils';
 import Button, { buttonClasses } from '../../ui/Button';
+import { useEscape } from './useEscape';
 
 interface Props {
   place: MapPlace;
@@ -72,17 +73,7 @@ export default function PlaceCard({
     (card?.querySelector<HTMLElement>('[data-first-action]') ?? card?.querySelector('button'))?.focus();
   }, [place.kind, place.id]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      // Escape inside another dialog closes that dialog, not this card.
-      const dialog = e.target instanceof Element ? e.target.closest('[role="dialog"], [aria-modal="true"]') : null;
-      if (dialog && dialog !== cardRef.current) return;
-      onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscape(true, cardRef, onClose);
 
   useEffect(() => {
     if (!copyState) return;
@@ -104,7 +95,7 @@ export default function PlaceCard({
       ref={cardRef}
       role="dialog"
       aria-label={place.name}
-      className="absolute inset-x-2 bottom-9 z-10 rounded-xl border border-border bg-bg-elevated/95 px-3 py-2 shadow-lg"
+      className="absolute inset-x-2 bottom-9 z-10 rounded-xl border border-border bg-bg-card px-3 py-2 shadow-lg"
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">

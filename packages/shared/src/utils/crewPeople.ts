@@ -201,7 +201,7 @@ function people(i: CrewPeopleInput): Ranked[] {
   });
 }
 
-/** The calls that Guide me can lead to, so a row and the guide never disagree about a place. */
+/** The calls where they were sent from. Without peers here: this row is about the call, and Guide me follows who shares live. */
 function sosPlaces({ sos, members, selfUserId, blockedUserIds, nowMs }: CrewPeopleInput): GuidePlace[] {
   return guideTargets({
     sos, members, selfUserId, blockedUserIds, nowMs, stagePins: [], amenityPins: [], zones: [], meetingPoints: [], peers: {}, sets: [], days: [],

@@ -112,7 +112,7 @@ export function relativeArrowAngle(bearingDeg: number, deviceHeadingDeg: number)
 }
 
 // Regex, not Intl.Locale: Hermes support is not certain.
-const MILES_RE = /-(US|PR|GU|VI|AS|MP)\b/i;
+const MILES_RE = /-(US|PR|GU|VI|AS|MP|LR|MM)\b/i;
 export const FEET_PER_METER = 3.28084;
 export const METERS_PER_MILE = 1609.344;
 

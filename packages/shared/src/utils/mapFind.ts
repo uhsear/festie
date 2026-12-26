@@ -82,10 +82,10 @@ export interface Line {
 
 export interface LineInput {
   /** Open SOS calls of the crew. Nothing stands above this. `placed` is false when no position came with it. */
-  sos?: { names: string; near: string; walk: string | null; placed: boolean } | null;
+  sos?: { title: string; near: string; walk: string | null; placed: boolean } | null;
   placing?: boolean;
   /** Only after the person asked for their position. */
-  location?: 'denied' | 'unavailable' | null;
+  location?: 'denied' | 'unavailable' | 'rough' | null;
   /** `place` stands in for the walk when there is none: the words of a spot that is not on the map. */
   meeting?: { label: string; inMin: number; walk: string | null; place?: string | null } | null;
   /** Distance words, only on a festival day or after a tap on Locate. */
@@ -117,7 +117,7 @@ function meetingLine(m: NonNullable<LineInput['meeting']>): Line {
 }
 
 function nextLine(n: NonNullable<LineInput['next']>): Line {
-  const line = { kind: 'next' as const, title: n.artist, sub: `${isolate(n.stage)} · ${n.walk ? `${n.walk} walk` : n.clock}` };
+  const line = { kind: 'next' as const, title: n.artist, sub: `${isolate(n.stage)}, ${n.walk ? `${n.walk} walk` : n.clock}` };
   const slack = n.walkMin === null ? null : n.inMin - n.walkMin;
   if (slack !== null && slack <= 0) return { ...line, cap: '', lead: LINE_COPY.leaveNow, urgent: true };
   if (slack !== null && slack <= 10) return { ...line, cap: LINE_COPY.next, lead: LINE_COPY.leaveIn(slack), urgent: true };
@@ -125,9 +125,9 @@ function nextLine(n: NonNullable<LineInput['next']>): Line {
 }
 
 function sosLine(s: NonNullable<LineInput['sos']>): Line {
-  const where = [s.near, s.walk && `${s.walk} walk`].filter(Boolean).join(' · ');
+  const where = [s.near, s.walk && `${s.walk} walk`].filter(Boolean).join(', ');
   const sub = s.placed ? where || LINE_COPY.sosTap : LINE_COPY.sosNoPlace;
-  return { kind: 'sos', cap: '', lead: LINE_COPY.sos, title: s.names, sub, urgent: true };
+  return { kind: 'sos', cap: '', lead: LINE_COPY.sos, title: s.title, sub, urgent: true };
 }
 
 /** The one line under the tiles: the first thing that is true. */
@@ -137,6 +137,7 @@ export function dockLine(i: LineInput): Line {
   if (i.location === 'denied') {
     return { kind: 'location', cap: LINE_COPY.denied, title: LINE_COPY.openSettings, sub: LINE_COPY.deniedWhy };
   }
+  if (i.location === 'rough') return { kind: 'location', cap: LINE_COPY.rough, title: LINE_COPY.tryAgain, sub: LINE_COPY.roughHow };
   if (i.location) return { kind: 'location', cap: LINE_COPY.noFix, title: LINE_COPY.tryAgain, sub: LINE_COPY.noFixHow };
   if (i.meeting && i.meeting.inMin <= MEETING_LEADS_MIN) return meetingLine(i.meeting);
   // Sixty miles away, the way there matters more than the next set.

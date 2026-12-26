@@ -7,6 +7,7 @@
 // No React, no react-native, no WebView imports — keep this importable from a
 // plain Jest test.
 
+import type { FestivalMapPage, MapPageOptions } from '@festie/shared/map/mapPage';
 import { OPENFREEMAP_HOST } from '@festie/shared/utils';
 
 // U+2028 / U+2029 are valid whitespace in JSON output but are literal line
@@ -96,4 +97,102 @@ export function isAuthoringMode(value: unknown): value is AuthoringMode {
 export function buildSetAuthoringScript(mode: AuthoringMode): string {
   const safe: AuthoringMode = isAuthoringMode(mode) ? mode : 'off';
   return `window.__festieSetAuthoring && window.__festieSetAuthoring(${JSON.stringify(safe)}); true;`;
+}
+
+// ── The new festival map (buildMapPageHtml) ─────────────────────────────────
+//
+// 1. The page says `ready`: it takes calls. MapLibre still loads.
+// 2. Answer with `start`, once for each `ready`. Then send only what changes.
+// 3. The page says `drawn` when the first picture is on the screen. Only then is the load window over.
+
+export type MapPageStart = Pick<MapPageOptions, 'marks' | 'home' | 'covers' | 'theme' | 'textScale'>;
+
+type PageMethod =
+  | 'set'
+  | 'live'
+  | 'covers'
+  | 'setLook'
+  | 'heading'
+  | 'lowPower'
+  | 'credit'
+  | 'show'
+  | 'goHome'
+  | 'keepView'
+  | 'back'
+  | 'retry'
+  | 'focus';
+
+/** What the app may ask of the page. The methods of the shared page keep their names; mapPageHost.ts answers all. */
+export type MapPageCalls = {
+  [Name in PageMethod]: (...args: Parameters<FestivalMapPage[Name]>) => void;
+} & {
+  start(input: MapPageStart): void;
+  /** For a screen reader and for the organizer's editor. */
+  zoomButtons(on: boolean): void;
+};
+
+/** One call as a script for `injectJavaScript`. All data goes through safeJsonForScript. */
+export function mapPageScript<Name extends keyof MapPageCalls>(call: Name, ...args: Parameters<MapPageCalls[Name]>): string {
+  // JSON has no undefined, and an argument that is left out must stay so.
+  const list = args.map((arg: unknown) => (arg === undefined ? 'undefined' : safeJsonForScript(arg))).join(', ');
+  return `window.__festie && window.__festie.${call}(${list}); true;`;
+}
+
+export type MapPageMessage =
+  | { type: 'ready' | 'drawn' | 'empty' }
+  /** False: "Streets need signal". */
+  | { type: 'streets'; on: boolean }
+  /** True once the camera left the festival's own view. */
+  | { type: 'away'; away: boolean }
+  /** A tap on a mark: give both to `viewForPick`. The ids only name something; show the store's data for it. */
+  | { type: 'pick'; ids: string[]; kind: string }
+  | { type: 'placement'; on: boolean }
+  /** The coordinate of a tap while placement was armed. */
+  | { type: 'map-longpress'; latitude: number; longitude: number }
+  | { type: 'archive-range'; id: number; nonce: string; offset: number; length: number }
+  /** `fatal`: there is no map. Otherwise one call failed and the map stays. */
+  | { type: 'error'; reason: string; fatal: boolean };
+
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+
+/** Checks a message from the page. It is untrusted: whatever does not have exactly this shape is null. */
+export function readMapPageMessage(data: string): MapPageMessage | null {
+  let m: Record<string, unknown>;
+  try {
+    m = Object(JSON.parse(data));
+  } catch {
+    return null;
+  }
+  switch (m.type) {
+    case 'ready':
+    case 'drawn':
+    case 'empty':
+      return { type: m.type };
+    case 'streets':
+    case 'placement':
+      return typeof m.on === 'boolean' ? { type: m.type, on: m.on } : null;
+    case 'away':
+      return typeof m.away === 'boolean' ? { type: 'away', away: m.away } : null;
+    case 'pick': {
+      const { ids, kind } = m;
+      const named = Array.isArray(ids) && ids.length > 0 && ids.every((id): id is string => typeof id === 'string');
+      return named && typeof kind === 'string' ? { type: 'pick', ids, kind } : null;
+    }
+    case 'map-longpress': {
+      const { latitude, longitude } = m;
+      return isNumber(latitude) && isNumber(longitude) ? { type: 'map-longpress', latitude, longitude } : null;
+    }
+    case 'archive-range': {
+      const { id, nonce, offset, length } = m;
+      // Both go back into a script, so they must be exactly what the page makes.
+      if (!Number.isSafeInteger(id) || typeof nonce !== 'string' || !/^[0-9a-z]{1,64}$/.test(nonce)) return null;
+      return isNumber(offset) && isNumber(length) ? { type: 'archive-range', id: id as number, nonce, offset, length } : null;
+    }
+    case 'error': {
+      const reason = String(m.reason);
+      return { type: 'error', reason, fatal: reason === 'no-maplibre' || reason === 'init-throw' };
+    }
+    default:
+      return null;
+  }
 }

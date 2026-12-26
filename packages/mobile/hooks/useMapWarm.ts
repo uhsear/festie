@@ -8,7 +8,7 @@ import { hasOfflineBasemap } from '@festie/shared/utils';
 import { basemapCacheInfo } from '../lib/basemapCache';
 import { ramAllowsWarm, shouldWarmMap } from '../lib/mapWarm';
 
-function useOsLowPower(): boolean {
+export function useOsLowPower(): boolean {
   const [lowPower, setLowPower] = useState(false);
   useEffect(() => {
     let active = true;

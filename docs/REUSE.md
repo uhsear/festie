@@ -439,7 +439,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `Button` | `packages/mobile/components/Button.tsx` | The one button, with the kinds, sizes and states of the web Button. `ghost`, `utility` and `dangerOutline` are old names of quiet. | `packages/mobile/components/AccountEmailSection.tsx` |
-| `IconButton` | `packages/mobile/components/IconButton.tsx` | Round icon-only button with a required label, a chosen state, a count and a floating form for the map. | None yet |
+| `IconButton` | `packages/mobile/components/IconButton.tsx` | Round icon-only button with a required label, a chosen state, a count and a floating form for the map. | `packages/mobile/components/map/MapDockCard.tsx` |
 | `AppPressable / PressableScale` | `packages/mobile/components/AppPressable.tsx` | Press feedback: AppPressable tints the ground of a row or card (ripple on Android), PressableScale squishes a small control. | `packages/mobile/components/ScreenHeader.tsx` |
 | `AuthField` | `packages/mobile/components/AuthField.tsx` | Label, input, focus and invalid states, error line and optional show/hide toggle for the mobile auth screens. | `packages/mobile/app/(auth)/login.tsx` |
 | `useWordsInView` | `packages/mobile/hooks/useWordsInView.ts` | Scrolls a form so that the words of a mistake stand above the open keyboard. The field in use stays in view. | `packages/mobile/app/(auth)/login.tsx` |
@@ -471,6 +471,10 @@ Import the shared file by relative path when its own imports are type-only or re
 | `buildMapDock / viewForPick / dockShape` | `packages/shared/src/utils/mapDock.ts` | Store data to all that the festival map shows: marks, tiles, line, card, crew view, list, camera. Pure, with the clock as `nowMs`. Import it by its own path, never through a barrel. | `packages/shared/src/utils/mapDock.test.ts` |
 | `layout / groupUp / pick` | `packages/shared/src/utils/mapLayout.ts` | Where marks, friends and names stand on the map, friends in one row, and one answer for each tap. Pure screen px. Import it by its own path. | `packages/shared/src/utils/mapLayout.test.ts` |
 | `mountMap` | `packages/shared/src/map/mapPage.ts` | The festival map in one element, the same for the web and the phone's WebView: marks, names, friends, SOS, zones, camera, taps, missing streets. The caller passes MapLibre. Import it by its own path, only from lazy map code. | `packages/shared/src/map/mapPage.test.ts` |
+| `MapDock / MapHeader` | `packages/mobile/components/map/MapDock.tsx, MapHeader.tsx` | The phone's map dock (tiles, one line, card, crew, list) and its header, drawn from a `buildMapDock` model. The owner keeps the view and handles each `DockAction`. | `packages/mobile/__tests__/map-dock.test.tsx` |
+| `buildMapPageHtml / mapPageScript / readMapPageMessage` | `packages/mobile/lib/mapDocument.ts, webviewBridge.ts` | The phone's document around `mountMap`, one typed call into it, and the check of each message from it. After a change to the page run `node packages/mobile/scripts/vendor-map-page.mjs`. | `packages/mobile/lib/mapPageHost.ts` |
+| `MapDock` | `packages/web/src/components/crew/crew-map/MapDock.tsx` | The dock or side panel of the web map: draws a `buildMapDock` model and hands every tap to `onAct`. Its rows, tiles and handle are in `components/ui/DockParts.tsx`. Load it only with the map. | `packages/web/src/components/crew/crew-map/MapDock.stories.tsx` |
+| `FestivalMap` | `packages/web/src/components/crew/crew-map/FestivalMap.tsx` | The web's whole map page: position, camera, saved map and every tap of the dock. `PlainMap` beside it is the same map without a dock, for the organizer's editor and the meeting points. Load it lazily. | `packages/web/src/components/crew/crew-map/FestivalMap.test.tsx` |
 
 ## Add a backend integration test
 

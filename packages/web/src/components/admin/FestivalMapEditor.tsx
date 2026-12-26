@@ -54,15 +54,15 @@ import MapSiteplanPanel from './MapSiteplanPanel';
 import MapZonesPanel from './MapZonesPanel';
 import { COMPACT_INPUT_CLASS, PANEL_CLASS } from './adminStyles';
 
-// CrewMap is heavy (MapLibre); lazy-load it exactly like the crew surface does so
+// The map is heavy (MapLibre); lazy-load it exactly like the crew surface does so
 // it never lands in the admin bundle until the map editor opens.
-const CrewMap = lazy(() => import('../crew/CrewMap'));
+const PlainMap = lazy(() => import('../crew/crew-map/PlainMap'));
 
 /**
  * Admin — web festival MAP editor (Phase D parity with the mobile
  * app/admin/festival-map.tsx screen).
  *
- * Places/moves stage pins and drops amenity markers on the real web CrewMap
+ * Places/moves stage pins and drops amenity markers on the real web map
  * (MapLibre directly — no WebView bridge, that's mobile-only), then persists via
  * the SAME PUT /admin/festivals/:id write path: per-stage latitude/longitude on
  * the stage rows + festival.mapConfig. All authoring math is the shared pure
@@ -220,8 +220,8 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
     siteplanOpacity,
   ]);
 
-  // Fold stages into a Festival-shaped object for the live CrewMap preview. The
-  // cast is safe: CrewMap reads only stages[], mapConfig and the geocoded venue
+  // Fold stages into a Festival-shaped object for the live map preview. The
+  // cast is safe: PlainMap reads only stages[], mapConfig and the geocoded venue
   // (the camera fallback, so an unmapped festival opens on its grounds).
   const mapFestival = useMemo(
     () =>
@@ -489,7 +489,7 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
       {/* Live map preview. Tapping or clicking the map applies to the armed target. */}
       <div className="relative" ref={mapRef}>
         <Suspense fallback={<div className="h-72 flex-center text-text-muted">Loading map…</div>}>
-          <CrewMap
+          <PlainMap
             meetingPoints={[]}
             festival={mapFestival}
             onMapClick={armed ? handleMapClick : undefined}

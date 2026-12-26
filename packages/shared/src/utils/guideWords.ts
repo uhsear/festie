@@ -9,8 +9,11 @@ import { isRoughSpot, OLD_FIX_MS, positionErrorM, type GuideKind, type Trust } f
 
 export type Units = 'imperial' | 'metric';
 
-/** The countries that walk in feet and miles. The United Kingdom drives in miles but reads a map in metres. */
-const FEET_REGIONS = ['US', 'LR', 'MM'];
+/**
+ * The countries that walk in feet and miles. The United Kingdom drives in miles but reads a map in metres. Keep it the
+ * same as MILES_RE in geo.ts, or a card and the guide give one distance in two units.
+ */
+const FEET_REGIONS = ['US', 'PR', 'GU', 'VI', 'AS', 'MP', 'LR', 'MM'];
 /** One setting for the whole app, from the phone's region (ISO 3166 code). An unknown region reads metres. */
 export function unitsForRegion(region: string | null | undefined): Units {
   return region && FEET_REGIONS.includes(region.toUpperCase()) ? 'imperial' : 'metric';
@@ -136,15 +139,18 @@ const startsLine = (set: GuideSet, on: boolean, clock: (ms: number) => string): 
 export const setLine = (set: GuideSet, nowMs: number, dayEndMs: number | null, clock: (ms: number) => string): string | null =>
   playsToday(set, nowMs, dayEndMs) ? startsLine(set, set.startMs <= nowMs, clock) : null;
 
+/** "5:10 p.m." in Canada and Puerto Rico ends in a full stop of its own. */
+const noStop = (text: string): string => text.replace(/\.$/, '');
+
 export function timingLine(set: GuideSet, t: Timing, clock: (ms: number) => string): string {
   const starts = startsLine(set, t.state === 'on', clock);
   if (t.state === 'on') return `${starts}. There by about ${clock(t.thereMs)}`;
   if (t.state === 'late') return `About ${t.lateMin} min late. ${starts}`;
-  if (t.state === 'tight') return `Tight: there by about ${clock(t.thereMs)}. ${starts}`;
-  return `There by about ${clock(t.thereMs)}. ${starts}`;
+  const there = noStop(clock(t.thereMs));
+  return t.state === 'tight' ? `Tight: there by about ${there}. ${starts}` : `There by about ${there}. ${starts}`;
 }
 
-function ageWords(ms: number): string {
+export function ageWords(ms: number): string {
   const s = Math.max(1, Math.round(ms / 1000));
   if (s < 60) return `${s < 10 ? s : Math.floor(s / 10) * 10} s`;
   return s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h`;
@@ -214,6 +220,8 @@ export interface GuideFacts {
   targetAgeMs?: number;
   /** GuidePlace.driftMs. */
   targetDriftMs?: number;
+  /** GuidePlace.live. Without it the words say that an SOS was sent from the spot. */
+  targetLive?: boolean;
   /** GuidePlace.accuracyM. */
   targetAccuracyM?: number | null;
   /** GuidePlace.noGo. */
@@ -269,11 +277,11 @@ function infoLine(f: GuideFacts): GuideWords['info'] {
   // The trouble line names one cause, and the cure for the compass or your own GPS goes first. Then this line must say
   // that the spot is rough, or "from here" would be off by kilometres without a word.
   const rough = isRoughSpot(f.targetAccuracyM) && f.trouble !== 'target-rough' ? offBy(f) || ', exact spot unknown' : '';
-  if (f.kind === 'sos') {
+  if (f.kind === 'sos' && !f.targetLive) {
     const old = oldSosSpot('Last known spot', f);
     return { text: (old ?? spot('Sent the SOS from here', f.targetAgeMs)) + rough, warn: old !== null || rough !== '' };
   }
-  if (f.kind === 'peer') return { text: spot('Was here', f.targetAgeMs) + rough, warn: (f.targetAgeMs ?? 0) > LIVE_LOCATION.FRESH_MS || rough !== '' };
+  if (isPerson(f.kind)) return { text: spot('Was here', f.targetAgeMs) + rough, warn: (f.targetAgeMs ?? 0) > LIVE_LOCATION.FRESH_MS || rough !== '' };
   // An arrival time from an old spot would be a guess, so it goes away with the fix.
   if (f.trouble === 'old-fix') return null;
   if (f.timing) return { text: f.timing, warn: !!f.timingWarn };
@@ -294,11 +302,13 @@ export function guideWords(f: GuideFacts): GuideWords {
   return { word: wayWord(f), about: f.trust !== 'sure' && unit !== '', value, unit, info: infoLine(f), trouble: troubleLine(f.trouble, f) };
 }
 
-export function hereWords(f: Pick<GuideFacts, 'kind' | 'name' | 'targetAgeMs' | 'targetDriftMs'>): { title: string; body: string } {
+export function hereWords(f: Pick<GuideFacts, 'kind' | 'name' | 'targetAgeMs' | 'targetDriftMs' | 'targetLive'>): { title: string; body: string } {
   if (f.kind === 'zone') return { title: `You’re in ${f.name}`, body: 'Walk out and the arrow comes back.' };
   // You are at the spot. Whether the person still is, only your eyes can tell.
   if (f.kind === 'sos') {
-    const body = oldSosSpot(`Last known spot of ${f.name}`, f) ?? spot(`${f.name} sent the SOS from here`, f.targetAgeMs);
+    const body = f.targetLive
+      ? spot(`${f.name} was here`, f.targetAgeMs)
+      : (oldSosSpot(`Last known spot of ${f.name}`, f) ?? spot(`${f.name} sent the SOS from here`, f.targetAgeMs));
     return { title: 'Look for them', body: `${body}.` };
   }
   if (f.kind === 'peer') return { title: 'Look up', body: `${spot(`${f.name} was here`, f.targetAgeMs)}.` };
@@ -367,5 +377,5 @@ export function spokenLine(f: GuideFacts, w: GuideWords): string {
   if (w.trouble) parts.push(w.trouble);
   if (w.info) parts.push(w.info.text);
   if (f.noGo) parts.push(NO_GO_LINE);
-  return `${parts.join('. ')}.`;
+  return `${parts.map(noStop).join('. ')}.`;
 }

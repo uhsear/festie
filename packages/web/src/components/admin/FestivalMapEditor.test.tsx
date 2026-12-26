@@ -19,7 +19,7 @@ vi.mock('@festie/shared/services', () => ({
 // The unsaved-changes guard only needs an idle router blocker here.
 vi.mock('@tanstack/react-router', () => ({ useBlocker: () => ({ status: 'idle' }) }));
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError: vi.fn() }) }));
-vi.mock('../crew/CrewMap', () => ({
+vi.mock('../crew/crew-map/PlainMap', () => ({
   default: ({ onMapClick }: { onMapClick?: (c: { latitude: number; longitude: number }) => void }) => (
     <button type="button" onClick={() => onMapClick?.(CLICK)}>
       stub map

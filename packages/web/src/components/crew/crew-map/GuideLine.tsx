@@ -6,24 +6,27 @@ import type { GeoJSONSource, Map as GlMap, PaddingOptions } from 'maplibre-gl';
 import { ArrowUpRight, CircleAlert, Clock, Footprints, TriangleAlert } from 'lucide-react';
 import { FIND_FRIEND_COPY } from '@festie/shared/constants';
 import { GUIDE_BUTTON, GUIDE_MESSAGE, goneMessage } from '@festie/shared/constants/guideCopy';
+import { CARD_COPY } from '@festie/shared/constants/mapCopy';
 import { useNudge } from '@festie/shared/hooks';
 import { useFestivalModeStore } from '@festie/shared/stores/festivalModeStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
+import type { SosEntry } from '@festie/shared/types';
 import { farNoticeDistanceM, formatClock, haversineDistance, locationPromptCopy, type Coord, type GeoState } from '@festie/shared/utils';
 import {
   acceptFix, aimAt, arrowTrust, plantsFlag, positionErrorM, START_ARRIVAL, stepArrival, type Arrival, type Trust,
 } from '@festie/shared/utils/guide';
-import type { GuidePlace } from '@festie/shared/utils/guideTargets';
+import { isMoving, type GuidePlace } from '@festie/shared/utils/guideTargets';
 import {
-  cardinalFor, distanceSpoken, guideWords, hereWords, holdDistance, isPerson, nearWords, nextLine, setLine, setTiming, spokenLine,
-  START_VOICE, timingLine, troubleFor, troubleLine, unitsForRegion, type GuideFacts, type GuideWords, type Units, type VoiceState,
+  ageWords, cardinalFor, distanceSpoken, guideWords, hereWords, holdDistance, isPerson, nearWords, nextLine, NO_GO_LINE, setLine, setTiming, spokenLine,
+  START_VOICE, timingLine, troubleFor, troubleLine, type GuideFacts, type GuideWords, type Units, type VoiceState,
 } from '@festie/shared/utils/guideWords';
 import { useVisibleInterval } from '../../../hooks/useVisibleInterval';
 import { installPlatform } from '../../../lib/installAnalytics';
 import BrandMark from '../../brand/BrandMark';
 import Button, { buttonClasses } from '../../ui/Button';
 import { cameraDuration } from './mapMotion';
+import { deviceUnits } from './useMapGuide';
 
 /** What only the website says: it draws a line where the phone app shows an arrow. The rest comes from the shared copy. */
 const WEB_COPY = {
@@ -63,6 +66,8 @@ export interface GuideLineProps {
    * `ended`. After a crew switch or a sign-out call onEnd instead, because then nobody knows whether an SOS is over.
    */
   lost?: 'ended' | 'no-position' | null;
+  /** The call of the person to whom the way leads. */
+  sos?: SosEntry;
   fix: GuideFix | null;
   geoState: GeoState;
   /** Starts the location, or starts it again. It may show the browser's question, so it runs only on a tap. */
@@ -129,9 +134,6 @@ interface Walk {
 }
 
 type Facts = Pick<GuideLineProps, 'place' | 'atMs' | 'lost' | 'fix' | 'geoState' | 'dayEndMs' | 'timeZone'> & { units: Units };
-
-/** The region of the same locale that formatDistance() reads, so the card and the guide use one unit. */
-const deviceUnits = (): Units => unitsForRegion(new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale).region);
 
 const isComputer = (): boolean => installPlatform(navigator.userAgent) === 'desktop';
 
@@ -203,13 +205,13 @@ function wayView({ units }: Facts, facts: GuideFacts, way: Way): View {
   };
 }
 
-/** The place, with its ages at `now`. A friend can have walked on since. An SOS keeps the spot of the call. */
+/** The place, with its ages at `now`. Who moves can have walked on since. Another SOS keeps the spot of the call. */
 function placeAt({ place, atMs }: Facts, now: number): GuidePlace {
   const since = Math.max(0, now - atMs);
   return {
     ...place,
     ...(place.ageMs === undefined ? {} : { ageMs: place.ageMs + since }),
-    ...(place.kind === 'peer' && place.driftMs !== undefined ? { driftMs: place.driftMs + since } : {}),
+    ...(isMoving(place) && place.driftMs !== undefined ? { driftMs: place.driftMs + since } : {}),
   };
 }
 
@@ -256,8 +258,8 @@ function step(prev: Omit<Walk, 'view' | 'now'> & { view?: View }, now: number, f
   const targetErrorM = positionErrorM(fix.accuracyM, fixAgeMs, place.accuracyM, place.driftMs);
   // `target` is the spot of the last step that got this far, so a jump while there was no position still counts.
   const shiftM = haversineDistance(prev.target, place.coord);
-  // An SOS or a place at a new spot is a new walk. A friend moves all the time.
-  const from = place.kind !== 'peer' && shiftM > errorM ? START_ARRIVAL : prev.arrival;
+  // An SOS or a place at a new spot is a new walk. Who shares moves all the time.
+  const from = !isMoving(place) && shiftM > errorM ? START_ARRIVAL : prev.arrival;
   const next = stepArrival(from, place.kind, aim, errorM, now);
   // Only a new position, of you or of the place, makes an arrival. Time alone can end one, because a browser stays silent
   // while you stand still: the friend has walked on, or your own position got too old.
@@ -275,7 +277,7 @@ function step(prev: Omit<Walk, 'view' | 'now'> & { view?: View }, now: number, f
       trust, cause, fixAgeMs, usable: true, source: 'compass', hasCompass: true, level: 3,
       selfErrorM: errorM, targetErrorM, targetAccuracyM: place.accuracyM,
     }),
-    targetAgeMs: place.ageMs, targetDriftMs: place.driftMs, targetAccuracyM: place.accuracyM,
+    targetAgeMs: place.ageMs, targetDriftMs: place.driftMs, targetLive: place.live, targetAccuracyM: place.accuracyM, noGo: place.noGo,
     timing: timing && place.set ? timingLine(place.set, timing, (ms) => formatClock(ms, f.timeZone)) : null,
     timingWarn: timing?.state === 'tight' || timing?.state === 'late',
   };
@@ -403,7 +405,8 @@ function useWayOnMap(map: GlMap | null, way: Way | null, { top, right, bottom, l
     const [freeWidth, freeHeight] = [clientWidth - left - right, clientHeight - top - bottom];
     // MapLibre throws when the padding fills the map, as while the dock covers all of it.
     if (freeWidth <= 0 || freeHeight <= 0) return;
-    if (framedRef.current && isFramed(map, line, covered)) return;
+    // While the camera is still on its way, for the card or for the old size of the dock, what is in view now says nothing.
+    if (framedRef.current && !map.isMoving() && isFramed(map, line, covered)) return;
     framedRef.current = true;
     const margin = Math.min(VIEW_MARGIN, freeWidth / 4, freeHeight / 4);
     const { from, to } = line;
@@ -533,7 +536,7 @@ function Actions({ view, place, crewId, onRetry, onChangePlace, onEnd }: Actions
   );
 }
 
-function Guiding({ onLocate, onChangePlace, onEnd, map = null, mapPadding = NOTHING_COVERED, crewId, ...given }: GuideLineProps) {
+function Guiding({ onLocate, onChangePlace, onEnd, map = null, mapPadding = NOTHING_COVERED, crewId, sos, ...given }: GuideLineProps) {
   const { place, atMs, lost, geoState, dayEndMs, timeZone } = given;
   const [units] = useState(deviceUnits);
   const [fix, ask] = useNewestFix(given.fix);
@@ -569,6 +572,7 @@ function Guiding({ onLocate, onChangePlace, onEnd, map = null, mapPadding = NOTH
     if (focusedRef.current && !focusedRef.current.isConnected && document.activeElement === document.body) focusTitle();
   }, [view.stage]);
 
+  const sosAgeMs = sos ? walk.now - Date.parse(sos.raisedAt) : 0;
   const flag = view.stage === 'here' && plantsFlag(place.kind);
   return (
     <section
@@ -590,7 +594,14 @@ function Guiding({ onLocate, onChangePlace, onEnd, map = null, mapPadding = NOTH
           {view.body && <p className="break-words text-sm text-text-secondary">{view.body}</p>}
           {view.set && <Line icon={Clock}>{view.set}</Line>}
           {view.words && <WayWords words={view.words} spoken={view.spoken} place={place} timed={isPerson(place.kind) || !!place.set} />}
+          {sos && (
+            <p className="break-words text-sm text-text-primary">
+              <span className="font-semibold">{CARD_COPY.sentSos(sosAgeMs >= 60_000 ? ageWords(sosAgeMs) : null)}</span>
+              {sos.message && <span className="block">{sos.message}</span>}
+            </p>
+          )}
           {view.trouble && <Line icon={TriangleAlert} warn>{view.trouble}</Line>}
+          {view.way && place.noGo && <Line icon={TriangleAlert} warn>{NO_GO_LINE}</Line>}
         </div>
       </div>
       <Actions

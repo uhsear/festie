@@ -1,4 +1,11 @@
-import { safeJsonForScript, isAllowedMapHost, isAuthoringMode, buildSetAuthoringScript } from './webviewBridge';
+import {
+  safeJsonForScript,
+  isAllowedMapHost,
+  isAuthoringMode,
+  buildSetAuthoringScript,
+  mapPageScript,
+  readMapPageMessage,
+} from './webviewBridge';
 
 // The literal JS line terminators (built from char codes so this file stays
 // plain-ASCII, matching the source). They are only ever used via these
@@ -162,5 +169,82 @@ describe('buildSetAuthoringScript', () => {
     expect(out).toContain('"amenity"');
     // Only the guarded single statement; no stray semicolons from injected text.
     expect(out.match(/__festieSetAuthoring/g)).toHaveLength(2);
+  });
+});
+
+describe('mapPageScript', () => {
+  /** Runs the script as the WebView does and returns what the page got. */
+  const received = (script: string, name: string) => {
+    let args: unknown[] = [];
+    const result = new Function('window', `return (function () { ${script.replace(/true;$/, 'return true;')} })()`)({
+      __festie: { [name]: (...list: unknown[]) => (args = list) },
+    });
+    expect(result).toBe(true);
+    return args;
+  };
+
+  it('brings each argument to the page unchanged, also a hostile name', () => {
+    const friends = [{ id: 'u1', name: `</script><img src=x> "'\`\${1}${LS}${PS}`, first: 'x', age: null, latitude: 1, longitude: 2 }];
+    const script = mapPageScript('set', { friends }, [{ l: 0, t: 0, r: 390, b: 100 }]);
+    expect(script).not.toMatch(/[<\u2028\u2029]/);
+    expect(received(script, 'set')).toEqual([{ friends }, [{ l: 0, t: 0, r: 390, b: 100 }]]);
+  });
+
+  it('keeps null and leaves out what was left out', () => {
+    expect(received(mapPageScript('heading', null), 'heading')).toEqual([null]);
+    expect(received(mapPageScript('goHome', undefined), 'goHome')).toEqual([undefined]);
+    expect(mapPageScript('back')).toBe('window.__festie && window.__festie.back(); true;');
+  });
+});
+
+describe('readMapPageMessage', () => {
+  const read = (message: unknown) => readMapPageMessage(JSON.stringify(message));
+
+  it.each([
+    { type: 'ready' },
+    { type: 'drawn' },
+    { type: 'empty' },
+    { type: 'streets', on: false },
+    { type: 'away', away: true },
+    { type: 'placement', on: true },
+    { type: 'pick', ids: ['peer:u1', 'peer:u2'], kind: 'face' },
+    { type: 'map-longpress', latitude: 28.5, longitude: -81.4 },
+    { type: 'archive-range', id: 3, nonce: 'ab12', offset: 0, length: 512 },
+  ])('takes $type', (message) => {
+    expect(read(message)).toEqual(message);
+  });
+
+  it('passes on only the known fields', () => {
+    expect(read({ type: 'pick', ids: ['stage:a'], kind: 'stage', label: '<b>' })).toEqual({ type: 'pick', ids: ['stage:a'], kind: 'stage' });
+  });
+
+  it.each([
+    { type: 'streets', on: 'yes' },
+    { type: 'away' },
+    { type: 'pick', ids: [], kind: 'stage' },
+    { type: 'pick', ids: [7], kind: 'stage' },
+    { type: 'pick', ids: 'stage:a', kind: 'stage' },
+    { type: 'map-longpress', latitude: null, longitude: 1 },
+    { type: 'map-longpress', latitude: '28', longitude: 1 },
+    // Both of these would go back into a script.
+    { type: 'archive-range', id: 1, nonce: '");alert(1);("', offset: 0, length: 1 },
+    { type: 'archive-range', id: 1.5, nonce: 'ab12', offset: 0, length: 1 },
+    { type: 'place-select', id: 'a', kind: 'stage' },
+    null,
+    'ready',
+    ['ready'],
+  ])('refuses %j', (message) => {
+    expect(read(message)).toBeNull();
+  });
+
+  it('refuses text that is not JSON', () => {
+    expect(readMapPageMessage('ready')).toBeNull();
+  });
+
+  it('takes the map away only when there is no map', () => {
+    expect(read({ type: 'error', reason: 'no-maplibre' })).toMatchObject({ fatal: true });
+    expect(read({ type: 'error', reason: 'init-throw' })).toMatchObject({ fatal: true });
+    expect(read({ type: 'error', reason: 'call' })).toMatchObject({ fatal: false });
+    expect(read({ type: 'error' })).toMatchObject({ fatal: false });
   });
 });

@@ -48,7 +48,7 @@ import {
   List,
   Maximize2,
 } from 'lucide-react';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import { meetingPointKind } from '@festie/shared/constants';
 import { createdRow, dropInFlightRow, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../../lib/queryPersist';
 import { changedMeetingPointFields } from '@festie/shared/utils/crewWrites';
@@ -61,10 +61,10 @@ import { sectionHeading } from '../../lib/styles';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
-// Lazy: CrewMap pulls in maplibre-gl (~200 kB gzip) at runtime. Keeping it behind
+// Lazy: PlainMap pulls in maplibre-gl (~200 kB gzip) at runtime. Keeping it behind
 // lazy() puts it in its own chunk so it never lands in the main bundle (mirrors
 // the router's lazy() pattern for heavy views) and only loads when Map is opened.
-const CrewMap = lazy(() => import('./CrewMap'));
+const PlainMap = lazy(() => import('./crew-map/PlainMap'));
 
 // How often we sweep stale peers off the map while it's mounted (defense in
 // depth alongside the server's 120s Redis TTL + peer-stopped broadcasts).
@@ -109,6 +109,12 @@ const EMPTY_FORM: MeetingPointFormFields = {
   recursDaily: false,
   coords: null,
 };
+
+/** Keeps an element where it was just scrolled: the crew status above it is often still loading, and pushes it when it lands. */
+function holdInPlace(el: Element) {
+  const scroller = scrollerOf(el);
+  if (scroller) holdRow(el, scroller, el.getBoundingClientRect().top - scroller.getBoundingClientRect().top);
+}
 
 /** The two panes of the Find tab. Every load state renders this one frame, so a form open in `lead` stays open when the list lands. */
 function FindPanes({
@@ -162,7 +168,7 @@ export default function MeetingPointsTab({
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const festivalDays = useFestivalStore((s) => s.days);
   // Stages live as a separate top-level array in the store; fold them onto the
-  // festival so CrewMap can plot stage pins (+ amenities/camera from mapConfig).
+  // festival so PlainMap can plot stage pins (+ amenities/camera from mapConfig).
   const festivalStages = useFestivalStore((s) => s.stages);
   const festivalTimeZone = resolveFestivalTimeZone(currentFestival);
   // The stages in the store belong to the festival on screen. A crew of another festival gets no
@@ -190,7 +196,7 @@ export default function MeetingPointsTab({
   // The point and its shown time when an edit began, so submit sends only what the user changed.
   const editBaseline = useRef<{ point: CrewMeetingPoint; meetAt: string } | null>(null);
   const { locating, getCurrentPosition } = useCurrentPosition();
-  // List vs Map view. Map is lazy + reveals <CrewMap/> only when chosen.
+  // List vs Map view. Map is lazy + reveals <PlainMap/> only when chosen.
   // Your own SOS needs its "I'm safe" button, not the way to yourself, so it opens its card and leaves the view alone.
   const ownSos = focusSosUserId === currentUserId;
   const aimMap = !!focusSosUserId && !ownSos;
@@ -246,14 +252,16 @@ export default function MeetingPointsTab({
   });
   const { current, past } = splitMeetingPoints(points, pastPoints, nowMs);
 
-  // /crew?mpLat=...: a map place hands over a spot to prefill the add form. Read once, then clear the URL.
+  // The map hands over a spot in the history state to prefill the add form. An old link has it in the URL
+  // (/crew?mpLat=...). Read once, then clear both.
   const search = useSearch({ from: '/crew' });
+  const { state: handedOver } = useLocation();
   const navigate = useNavigate();
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const prefillRead = useRef(false);
   const focusPointId = search.mp;
   useEffect(() => {
-    const prefill = parseMeetingPointPrefillSearch(search);
+    const prefill = parseMeetingPointPrefillSearch({ ...handedOver }) ?? parseMeetingPointPrefillSearch(search);
     if (!prefill) {
       prefillRead.current = false;
       return;
@@ -267,7 +275,7 @@ export default function MeetingPointsTab({
     }
     void navigate({ to: '/crew', search: { tab: 'find' }, replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read once per arrival; handleSetMeetingPoint is recreated each render
-  }, [search, readOnly]);
+  }, [handedOver, search, readOnly]);
 
   // /crew?mp=<id>: "Where we meet" aims at one point. Highlight and scroll to it once the list has it, then clear the URL.
   useEffect(() => {
@@ -296,12 +304,22 @@ export default function MeetingPointsTab({
     if (!focusSosUserId || !sosLoaded || (!ownSos && (isLoading || view !== 'map'))) return;
     const target = (!ownSos && sosPlaced && mapBoxRef.current) || document.getElementById(`sos-card-${focusSosUserId}`);
     target?.scrollIntoView?.({ block: 'center' });
-    // The crew status above is often still loading, and it moves the target when it lands.
-    const scroller = target && scrollerOf(target);
-    if (scroller) holdRow(target, scroller, target.getBoundingClientRect().top - scroller.getBoundingClientRect().top);
+    if (target) holdInPlace(target);
     if (!ownSos) setSosOnMap((prev) => ({ userId: focusSosUserId, arrival: (prev?.arrival ?? 0) + 1 }));
     void navigate({ to: '/crew', search: { tab: 'find' }, replace: true });
   }, [focusSosUserId, ownSos, sosLoaded, sosPlaced, isLoading, view, navigate]);
+
+  // The form renders above the list and the map, and the button that opened it can unmount: bring the form on screen and
+  // focus its first field. A page that opens with a spot from the map shows the form only once the points have loaded.
+  const formOpened = useRef(false);
+  useEffect(() => {
+    const opened = formRef.current;
+    if (!formOpened.current || !opened) return;
+    formOpened.current = false;
+    opened.scrollIntoView?.({ block: 'nearest' });
+    labelInputRef.current?.focus();
+    holdInPlace(opened);
+  });
 
   const createPoint = useMutation({
     mutationFn: (payload: MeetingPointPayload) => createMeetingPoint(crewId, payload),
@@ -390,24 +408,16 @@ export default function MeetingPointsTab({
     setShowForm(false);
   }
 
-  // The Add buttons unmount when the form opens, so bring the form on screen and focus its first field.
-  function openAddForm() {
+  function openForm() {
     setShowForm(true);
-    requestAnimationFrame(() => {
-      formRef.current?.scrollIntoView?.({ block: 'nearest' });
-      labelInputRef.current?.focus();
-    });
+    formOpened.current = true;
   }
 
   function startCreateAt({ latitude, longitude }: { latitude: number; longitude: number }) {
     setForm({ ...EMPTY_FORM, coords: { lat: latitude, lng: longitude } });
     setEditingId(null);
-    setShowForm(true);
+    openForm();
     setPlacing(false);
-    requestAnimationFrame(() => {
-      formRef.current?.scrollIntoView({ block: 'nearest' });
-      labelInputRef.current?.focus();
-    });
   }
 
   function handleSetMeetingPoint(place: MapPlace) {
@@ -430,12 +440,7 @@ export default function MeetingPointsTab({
       coords:
         typeof p.latitude === 'number' && typeof p.longitude === 'number' ? { lat: p.latitude, lng: p.longitude } : null,
     });
-    setShowForm(true);
-    // The form renders above the list; bring it on screen and focus its first field.
-    requestAnimationFrame(() => {
-      formRef.current?.scrollIntoView?.({ block: 'nearest' });
-      labelInputRef.current?.focus();
-    });
+    openForm();
   }
 
   // F4: capture the device's current position via the browser Geolocation API.
@@ -681,7 +686,7 @@ export default function MeetingPointsTab({
             </div>
           }
         >
-          <CrewMap hasList meetingPoints={current} peers={peers} activeSosList={sosList} festival={mapFestival} focusSosUserId={sosOnMap?.userId}
+          <PlainMap hasList meetingPoints={current} peers={peers} activeSosList={sosList} festival={mapFestival} focusSosUserId={sosOnMap?.userId}
             sosArrival={sosOnMap?.arrival}
             onMapClick={placing && !readOnly ? startCreateAt : undefined}
             onSetMeetingPoint={readOnly || ended ? undefined : handleSetMeetingPoint}
@@ -699,7 +704,7 @@ export default function MeetingPointsTab({
           {/* With no points the empty state carries the only Add button. */}
           {readOnly && <p className="text-sm text-text-secondary">{crewFormCopy.readOnly}</p>}
           {!readOnly && !ended && !showForm && (current.length > 0 || past.length > 0) && (
-            <Button id="add-meeting-point" variant="primary" onClick={openAddForm} className="w-full min-h-11">
+            <Button id="add-meeting-point" variant="primary" onClick={openForm} className="w-full min-h-11">
               <Plus className="w-4 h-4" aria-hidden="true" /> Add meeting point
             </Button>
           )}
@@ -719,7 +724,7 @@ export default function MeetingPointsTab({
               compact
               title="No meeting points yet"
               description="Drop a pin so your crew knows where to meet."
-              cta={{ label: 'Add meeting point', onClick: openAddForm }}
+              cta={{ label: 'Add meeting point', onClick: openForm }}
             />)
           ) : (
             <>

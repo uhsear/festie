@@ -458,6 +458,22 @@ describe('a target that changes on the way', () => {
     expect(title(guide)).toBe('go');
   });
 
+  it('turns the way to a friend into the way to their SOS, and tells when it ended', async () => {
+    h.stores.live = { peers: { ben: peer() }, lostContact: {} };
+    const guide = open({ key: 'peer:ben' });
+    face(0);
+    await walk(guide, [0]);
+    h.sos = [{ crewId: 'c1', userId: 'ben', username: 'ben', raisedAt: iso(Date.now()), position: { lat: north(200).latitude, lng: -86, accuracy: 5, capturedAt: iso(Date.now()) } }];
+    await walk(guide, [0]);
+    expect(guide.now.place).toMatchObject({ key: 'sos:ben', kind: 'sos', name: 'Ben' });
+    expect(title(guide)).toBe('go');
+    expect(guide.now.nudge).toBeNull();
+    h.sos = [];
+    await walk(guide, [0]);
+    expect(guide.now.place?.key).toBe('sos:ben');
+    expect(title(guide)).toBe('gone');
+  });
+
   it('offers the push only for a friend', async () => {
     const guide = open({ key: 'stage:mesa' });
     await walk(guide, [0]);

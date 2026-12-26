@@ -70,7 +70,7 @@ describe('walkValue', () => {
 describe('dockLine', () => {
   const next = { artist: 'Neon Pulse', stage: 'Forest', inMin: 22, clock: '10:15 PM', walkMin: 3, walk: '3 min' };
   const meeting = { label: 'Totem', inMin: 12, walk: '2 min' };
-  const sos = { names: 'Maya Cruz', near: 'by Forest', walk: '2 min', placed: true };
+  const sos = { title: 'Maya Cruz needs help', near: 'by Forest', walk: '2 min', placed: true };
 
   it('says the first true thing', () => {
     const all: LineInput = {
@@ -87,15 +87,15 @@ describe('dockLine', () => {
   });
 
   it('SOS: who, where and how far', () => {
-    expect(dockLine({ stages: 5, sos })).toMatchObject({ lead: 'SOS from your crew', title: 'Maya Cruz', sub: 'by Forest · 2 min walk', urgent: true });
+    expect(dockLine({ stages: 5, sos })).toMatchObject({ lead: 'SOS from your crew', title: 'Maya Cruz needs help', sub: 'by Forest, 2 min walk', urgent: true });
     expect(dockLine({ stages: 5, sos: { ...sos, near: '', walk: null } }).sub).toBe('Tap to see where');
     // Without a position the line must not promise a place on the map.
     expect(dockLine({ stages: 5, sos: { ...sos, near: '', walk: null, placed: false } }).sub).toBe('Location not sent yet');
   });
 
   it('location: refused, and no fix', () => {
-    expect(dockLine({ stages: 5, location: 'denied' })).toMatchObject({ cap: 'Location is off for Festie', title: 'Open Settings' });
-    expect(dockLine({ stages: 5, location: 'unavailable' })).toMatchObject({ cap: "Can't find you yet", title: 'Try again', sub: 'Move into the open first' });
+    expect(dockLine({ stages: 5, location: 'denied' })).toMatchObject({ cap: 'Location permission needed', title: 'Open Settings' });
+    expect(dockLine({ stages: 5, location: 'unavailable' })).toMatchObject({ cap: 'No GPS here', title: 'Try again', sub: 'Move into the open first' });
   });
 
   it('a meeting leads from one hour before, and counts on after its time', () => {
@@ -115,14 +115,14 @@ describe('dockLine', () => {
 
   it('the next set: in, leave in, leave now, starting now', () => {
     const lead = (n: Partial<typeof next> | { walkMin: null; walk: null; inMin: number }) => dockLine({ stages: 5, next: { ...next, ...n } });
-    expect(lead({})).toMatchObject({ cap: 'Next for you', lead: 'in 22 min', title: 'Neon Pulse', sub: 'Forest · 3 min walk' });
+    expect(lead({})).toMatchObject({ cap: 'Next for you', lead: 'in 22 min', title: 'Neon Pulse', sub: 'Forest, 3 min walk' });
     expect(lead({ inMin: 14 }).lead).toBe('in 14 min');
     expect(lead({ inMin: 13 }).lead).toBe('leave in 10 min');
     expect(lead({ inMin: 9 })).toMatchObject({ lead: 'leave in 6 min', urgent: true });
     expect(lead({ inMin: 3 }).lead).toBe('Leave now');
     expect(lead({ inMin: 0 }).lead).toBe('Leave now');
     const still = { walkMin: null, walk: null };
-    expect(lead({ ...still, inMin: 3 })).toMatchObject({ lead: 'in 3 min', sub: 'Forest · 10:15 PM' });
+    expect(lead({ ...still, inMin: 3 })).toMatchObject({ lead: 'in 3 min', sub: 'Forest, 10:15 PM' });
     expect(lead({ ...still, inMin: 0 }).lead).toBe('starting now');
   });
 
@@ -133,8 +133,8 @@ describe('dockLine', () => {
     expect(dockLine({ stages: 0, noSpots: true, dates: 'January 23 to 25' })).toMatchObject({ cap: 'January 23 to 25', title: 'Stage spots are not out yet', sub: 'They show here once announced' });
   });
 
-  it('"On now" only while somebody plays, and "closest first" only with a position', () => {
-    expect(dockLine({ stages: 8, playing: true, located: true })).toMatchObject({ cap: 'On now', title: '8 stages', sub: 'See who plays, closest first' });
+  it('"Playing now" only while somebody plays, and "closest first" only with a position', () => {
+    expect(dockLine({ stages: 8, playing: true, located: true })).toMatchObject({ cap: 'Playing now', title: '8 stages', sub: 'See who plays, closest first' });
     expect(dockLine({ stages: 1, playing: true })).toMatchObject({ title: '1 stage', sub: 'See who plays' });
     expect(dockLine({ stages: 8, dates: 'January 23 to 25' })).toMatchObject({ cap: 'January 23 to 25', sub: 'See stages and places' });
   });
