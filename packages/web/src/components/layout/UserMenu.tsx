@@ -12,11 +12,10 @@ import { usePageBackCloses } from '../../hooks/usePageBackCloses';
 const lazyContent = createLazyMount(() => import('./UserMenuContent'));
 let turnOffAlerts: (() => Promise<void>) | undefined;
 // The sign-out question loads when the menu opens. It waits for the code that turns the alerts off, so nothing is fetched after the yes.
-// The dialog's shared file comes first (see createLazyMount).
 const lazyConfirmDialog = createLazyMount(async () => {
-  const [alerts] = await Promise.all([import('../../hooks/usePushNotifications'), import('../../hooks/reauthPromptOpen')]);
+  const [dialog, alerts] = await Promise.all([import('../ui/ConfirmDialog'), import('../../hooks/usePushNotifications')]);
   turnOffAlerts = alerts.unregisterPushOnSignOut;
-  return import('../ui/ConfirmDialog');
+  return dialog;
 });
 
 export interface UserMenuProps {

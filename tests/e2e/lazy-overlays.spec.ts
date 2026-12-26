@@ -217,7 +217,7 @@ test('the change-email form loads when it is asked for and gives focus back', as
  */
 test.describe('a late part whose file failed once opens on the next tap', () => {
   const cases = [
-    { part: 'Sign out', files: ['ConfirmDialog', 'reauthPromptOpen', 'usePushNotifications'] },
+    { part: 'Sign out', files: ['ConfirmDialog', 'usePushNotifications'] },
     { part: 'Report a problem with this set', files: ['Radio', 'moderation', 'ReportDialog', 'ReportSetDialog'] },
     { part: 'Report this member', files: ['ReportDialog', 'ReportMemberDialog'] },
     { part: 'Change email', files: ['ChangeEmailModal'] },
