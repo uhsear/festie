@@ -12,6 +12,10 @@ describe('inboxCopy', () => {
     expect(inboxRowLabel({ title: 'Third', body: 'Bloom.' }, '7m ago', false)).toBe('Third. Bloom. 7m ago.');
   });
 
+  it('inboxRowLabel drops every period at the end and keeps the ones inside', () => {
+    expect(inboxRowLabel({ title: 'Third...', body: ' B.o.B plays. ' }, '7m ago', false)).toBe('Third. B.o.B plays. 7m ago.');
+  });
+
   it('inboxRowLabel adds no period after a part that ends in ? or !', () => {
     expect(inboxRowLabel({ title: 'Doors', body: 'Gates open?' }, '7m ago', false)).toBe('Doors. Gates open? 7m ago.');
     expect(inboxRowLabel({ title: 'Set change!', body: 'Moved' }, '1h ago', true)).toBe('Set change! Moved. 1h ago. Unread.');

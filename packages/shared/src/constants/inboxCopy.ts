@@ -15,7 +15,13 @@ export function inboxFestivalName(item: { title: string; festivalName?: string |
   return item.festivalName && !item.title.includes(item.festivalName) ? item.festivalName : null;
 }
 
-const bare = (s: string) => s.trim().replace(/\.+$/, '');
+/** Trimmed, without the periods at the end. A loop, because /\.+$/ is slow on a text with many periods. */
+function bare(s: string): string {
+  const text = s.trim();
+  let end = text.length;
+  while (text[end - 1] === '.') end -= 1;
+  return text.slice(0, end);
+}
 const sentence = (part: string) => (/[?!]$/.test(part) ? part : `${part}.`);
 
 /** The second line of a row: what happened, then the festival. "Urgent, from Festie" leads when it is urgent. */
