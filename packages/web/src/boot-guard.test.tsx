@@ -154,11 +154,31 @@ describe('boot guard (public/boot-guard.js)', () => {
       expect(document.querySelector('.boot-flag')!.innerHTML).toBe(still);
     });
 
-    it('goes away when the boot fails', () => {
-      const { document, ui, timers } = boot(flagShell);
+    it('stays and stops as the still mark when the boot fails', () => {
+      const { document, ui, runScript } = boot(flagShell);
+      const flag = document.querySelector('.boot-flag')!;
+      runScript("throw new Error('boom');");
+      expect(ui.getByRole('alert')).toHaveTextContent('Festie didn’t finish loading');
+      expect(ui.getByRole('alert').firstElementChild).toBe(flag);
+      expect(flag).toHaveClass('still');
+      expect(document.querySelector('.waving')).toBeNull();
+      // The picture is cut to its first drawing.
+      expect(flag.querySelector('path')!.getAttribute('d')!.startsWith(FESTIE_MARK_PATH)).toBe(true);
+      expect(ui.getAllByRole('button')).toHaveLength(1);
+    });
+
+    it('goes on waving while the start is only slow, and stops if that start then fails', () => {
+      const { document, ui, timers, runScript } = boot(flagShell);
       timers[0]!();
-      expect(ui.getByRole('alert')).toBeInTheDocument();
-      expect(document.querySelector('.boot-flag')).toBeNull();
+      expect(ui.getByRole('alert')).toHaveTextContent('Still loading…');
+      expect(document.querySelector('.boot-flag:not(.still) .waving')).not.toBeNull();
+      runScript("throw new Error('boom');");
+      expect(ui.getByRole('alert')).toHaveTextContent('Festie didn’t finish loading');
+      expect(ui.queryByText('Still loading…')).toBeNull();
+      expect(document.querySelector('.waving')).toBeNull();
+      expect(ui.getAllByRole('button')).toHaveLength(1);
+      timers[0]!();
+      expect(ui.queryByText('Still loading…')).toBeNull();
     });
   });
 });
