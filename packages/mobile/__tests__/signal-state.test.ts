@@ -18,6 +18,9 @@ describe('signal as a state of the surface (DP-42)', () => {
     expect(src).toContain('signalStateFor(cachedAt, offlineMode)');
     expect(src).toContain('signalGlows(signal) ? <View style={[styles.halo');
     expect(src).not.toContain('chipBgOffline');
-    expect(src).not.toContain('accent.amber');
+    // Amber is once in the file, as the border of the hollow queued dot. It is never a ground.
+    expect(
+      src.split(/queuedDot: \{\s*borderWidth: 2,\s*borderColor: t\.colors\.accent\.amber,\s*\}/).map((rest) => rest.includes('accent.amber')),
+    ).toEqual([false, false]);
   });
 });

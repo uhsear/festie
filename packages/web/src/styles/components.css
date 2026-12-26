@@ -10,6 +10,116 @@
   justify-content: space-between;
 }
 
+/* The notices of the shell. Two show at most, and the next one comes when one is closed. A closed notice leaves nothing
+   or an empty live region, so only the filled ones count. Failed changes (OfflineBanner) and a new version (UpdatePrompt)
+   stand outside this box and take one of the two places. When both show, one notice still shows beside them, three in
+   all: it can be an urgent announcement. */
+.notices {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 0 12px 0 max(12px, env(safe-area-inset-left));
+}
+.notices:has(> :not(:empty)) {
+  padding-block: 0.25rem;
+}
+.notices > :not(:empty) {
+  margin-block: 0.25rem;
+}
+.notices > :not(:empty) ~ :not(:empty) ~ :not(:empty),
+[data-failed] ~ .notices > :not(:empty) ~ :not(:empty),
+[data-update] ~ .notices > :not(:empty) ~ :not(:empty) {
+  display: none;
+}
+
+/* The shadow of NOTICE_FLOAT. */
+.notice-float {
+  box-shadow: 0 8px 24px var(--color-shade-9);
+}
+/* The bar of a new version floats above the tab bar. Its place is written here to keep it out of the first script. */
+.update-bar {
+  position: fixed;
+  z-index: var(--z-toast);
+  left: max(0.75rem, env(safe-area-inset-left));
+  right: calc(0.75rem + var(--nav-rail-w, 0px));
+  bottom: calc(var(--bottom-nav-h, 0px) + var(--sticky-bar-h, 0px) + 12px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 40rem) {
+  .update-bar {
+    left: calc(50% - var(--nav-rail-w, 0px) / 2);
+    right: auto;
+    width: 100%;
+    max-width: 28rem;
+    translate: -50% 0;
+  }
+}
+
+/* No toast and no bar lies over an SOS. The layer of #app would keep it under the toasts, and the bar waits until it is
+   over. But it stays under an open dialog, menu or walkthrough (data-toast-modal): it must never take the tap on "Send
+   SOS". The place card of the map is a dialog too, but part of its page, so it has no data-state. */
+[data-sos] {
+  z-index: var(--z-sticky);
+}
+body:not(:has([data-state='open']:is([role='dialog'], [role='menu']), [data-toast-modal])) {
+  #app:has(> [data-sos]) {
+    z-index: auto;
+  }
+  [data-sos] {
+    z-index: calc(var(--z-toast) + 1);
+  }
+}
+[data-sos] button:focus-visible {
+  outline: 2px solid var(--color-text-on-accent);
+  outline-offset: -4px;
+}
+[data-sos] > .inset-x-0 {
+  padding-inline: max(16px, env(safe-area-inset-left));
+}
+[data-sos] > .right-2 {
+  margin-right: 0.5rem;
+  max-width: calc(100% - 2rem);
+}
+[data-sos] .flex-col {
+  max-width: 640px;
+  margin-inline: auto;
+  padding: 16px;
+  gap: 10px;
+}
+[data-sos] .type-display-sm {
+  column-gap: 0.3em;
+}
+[data-sos] .bg-text-on-accent {
+  min-height: 52px;
+  padding-inline: 16px;
+}
+[data-update]:has(~ [data-sos]) {
+  display: none;
+}
+@media (min-width: 40rem) {
+  [data-sos] .flex-col {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: 16px;
+  }
+  [data-sos] .bg-text-on-accent {
+    padding-inline: 24px;
+  }
+}
+/* In a low window with large text the first card still ends with its button: one line for the name, and less air. */
+@variant short {
+  [data-sos] .flex-col {
+    row-gap: 4px;
+    padding-block: 8px;
+  }
+  [data-sos] .line-clamp-2 {
+    -webkit-line-clamp: 1;
+  }
+  [data-sos] .block {
+    line-height: 1.25;
+  }
+}
+
 /* Coral danger button AA contrast */
 .bg-accent-coral\/20.text-accent-coral {
   color: var(--color-coral-tint-text);

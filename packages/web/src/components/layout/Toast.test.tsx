@@ -445,7 +445,7 @@ describe('Toast', () => {
     const { container } = render(<Toast />);
     expect(container).not.toContainElement(screen.getByText('Hello'));
     expect(screen.getByRole('region', { name: 'Notifications' }).parentElement).toBe(document.body);
-    expect(screen.getByText('Hello').closest('[class*="rounded-xl"]')?.className).toContain('bg-bg-secondary');
+    expect(screen.getByText('Hello').closest('[data-toast-host] > div')).toHaveClass('bg-bg-card', 'rounded', 'border-border-input');
   });
 
   it('hides the close icon from assistive tech and drops the solid-white hover', () => {
@@ -456,10 +456,30 @@ describe('Toast', () => {
     expect(close.className).not.toContain('bg-opacity');
   });
 
-  it('colours error text with the danger token', () => {
+  it('colours the error sign with the danger token', () => {
     setupMockToast([{ id: '1', message: 'Failed', type: 'error' }]);
     render(<Toast />);
-    expect(screen.getByText('Failed').closest('[class*="rounded-xl"]')?.className).toContain('text-[var(--color-text-danger)]');
+    expect(screen.getByText('Failed').closest('[data-toast-host] > div')!.querySelector('svg')).toHaveClass('text-text-danger');
+  });
+
+  it('sizes the words of a toast by their length, so short words keep Undo on their row', () => {
+    setupMockToast([{ id: '1', message: 'Pick removed', type: 'info', onUndo: vi.fn() }]);
+    render(<Toast />);
+    const words = screen.getByText('Pick removed');
+    expect(words.closest('[data-toast-host] > div')).toHaveClass('[--words:auto]');
+    expect(words.closest('.min-h-11')).toHaveClass('flex-[999_1_var(--words,11rem)]');
+  });
+
+  it('shows the newest toast alone, and keeps an older one that holds the focus', () => {
+    setupMockToast([
+      { id: '1', message: 'Removed', type: 'info', onUndo: vi.fn() },
+      { id: '2', message: 'Saved', type: 'success' },
+    ]);
+    render(<Toast />);
+    // The rule is CSS on every card: hidden, unless it is the last or holds the focus. Undo of a hidden one still answers Ctrl+Z.
+    for (const message of ['Removed', 'Saved']) {
+      expect(screen.getByText(message).closest('[data-toast-host] > div')).toHaveClass('not-last:not-focus-within:hidden');
+    }
   });
 });
 

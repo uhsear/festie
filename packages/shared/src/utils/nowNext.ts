@@ -234,3 +234,20 @@ export function sosWhen(entries: ReadonlyArray<SosEntry>): string {
   const ms = entries[0] ? new Date(entries[0].raisedAt).getTime() : NaN;
   return Number.isFinite(ms) ? `SOS ${timeAgo(ms)}` : 'SOS';
 }
+
+/** `sosPillText` as the name and the rest, so a screen that must cut a long name keeps the count and the minutes. */
+export function sosPillParts(entries: ReadonlyArray<SosEntry>, selfUserId?: string | null): [name: string, rest: string] {
+  const first = entries[0];
+  if (!first) return ['', ''];
+  const name = first.userId === selfUserId ? 'Your SOS' : sosRaiserName(first, selfUserId);
+  const minutes = Math.floor((Date.now() - new Date(first.raisedAt).getTime()) / 60_000);
+  const when = Number.isNaN(minutes) ? '' : minutes < 1 ? 'now' : `${minutes} min`;
+  const others = entries.length - 1;
+  if (others) return [name, `and ${others} other${others === 1 ? '' : 's'}${when && `, ${when}`}`];
+  return [when ? `${name},` : name, when];
+}
+
+/** The pill after the arrival, from the newest entry: `Maya, 1 min`, `Maya and 1 other, now`, `Your SOS, 4 min`. */
+export function sosPillText(entries: ReadonlyArray<SosEntry>, selfUserId?: string | null): string {
+  return sosPillParts(entries, selfUserId).filter(Boolean).join(' ');
+}

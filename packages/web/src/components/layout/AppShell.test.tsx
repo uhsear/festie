@@ -24,10 +24,13 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 let mockUser: { id: string; username: string } | null = null;
+const auth = vi.hoisted(() => ({ tell: (_: { user: unknown }) => {} }));
 vi.mock('@festie/shared', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useAuthStore: (selector: (s: Record<string, unknown>) => unknown) =>
-    selector({ user: mockUser, checkSession: vi.fn(async () => {}) }),
+  useAuthStore: Object.assign(
+    (selector: (s: Record<string, unknown>) => unknown) => selector({ user: mockUser, checkSession: vi.fn(async () => {}) }),
+    { subscribe: (listener: typeof auth.tell) => void (auth.tell = listener) },
+  ),
 }));
 
 let mockDetailSet: { id: string; startTime?: string } | null = null;
@@ -125,6 +128,11 @@ vi.mock('../features/OfflineBanner', async () => {
   };
 });
 vi.mock('../features/UpdatePrompt', () => ({ default: () => <div data-testid="update-prompt" /> }));
+const verifyEmail = vi.hoisted(() => ({ loads: 0 }));
+vi.mock('../features/VerifyEmailBanner', () => {
+  verifyEmail.loads += 1;
+  return { default: () => <div data-testid="verify-email" /> };
+});
 let mockIosShouldShow = false;
 vi.mock('../features/IOSInstallDrawer', () => ({ default: ({ open }: { open: boolean }) => <div data-testid="ios-install" data-open={String(open)} /> }));
 const iosInstall = vi.hoisted(() => ({ loads: 0 }));
@@ -570,6 +578,28 @@ describe('AppShell', () => {
     }
   });
 
+  it('loads the confirm-email notice only for a person whose email is not confirmed, and shows it only together with a page', async () => {
+    const user = { id: 'u1', username: 'asir', email: 'a@b.co' };
+    mockUser = user;
+    auth.tell({ user: { ...user, emailVerified: true } });
+    const { rerender, unmount } = render(<AppShell />);
+    await act(async () => {});
+    expect(verifyEmail.loads).toBe(0);
+
+    auth.tell({ user: { ...user, emailVerified: false } });
+    await vi.waitFor(() => expect(verifyEmail.loads).toBe(1));
+    await act(async () => {});
+    rerender(<AppShell />);
+    expect(screen.queryByTestId('verify-email')).toBeNull();
+    mockPathname = '/crew';
+    rerender(<AppShell />);
+    expect(screen.getByTestId('verify-email').parentElement).toHaveClass('notices');
+
+    unmount();
+    render(<AppShell />);
+    expect(screen.getByTestId('verify-email')).toBeInTheDocument();
+  });
+
   // Someone who needs help must never wait for a file, so nothing on the way to the SOS button may load late.
   it('keeps the SOS dock, its button and the SOS banner in the first script', () => {
     const read = (file: string) => readFileSync(resolve(process.cwd(), 'src/components', file), 'utf8');
@@ -697,6 +727,57 @@ describe('AppShell', () => {
     expect(screen.queryByTestId('sos-banner')).not.toBeInTheDocument();
     expect(screen.queryByTestId('sos-dock')).not.toBeInTheDocument();
     expect(screen.queryByTestId('live-location')).not.toBeInTheDocument();
+  });
+
+  it('keeps the offline row and the SOS above the page area, so they never scroll away', () => {
+    mockUser = { id: 'u1', username: 'asir' };
+    render(<AppShell />);
+    const [offline, sos, notices, page] = [
+      screen.getByTestId('offline-banner'),
+      screen.getByTestId('sos-banner'),
+      document.querySelector('.notices')!,
+      document.getElementById('main-content')!,
+    ];
+    expect(page).not.toContainElement(sos);
+    expect(page).not.toContainElement(offline);
+    for (const [first, second] of [[offline, sos], [sos, notices], [notices, page]] as const) {
+      expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  describe('two notices at most', () => {
+    /** Which of the notices the shell hides. An empty string is a closed one: an empty live region. */
+    const hidden = (notices: string[], outside = '') => {
+      const css = readFileSync(resolve(process.cwd(), 'src/styles/components.css'), 'utf8');
+      const rule = css.match(/\n(\.notices [^{}]*)\{\s*display: none;\s*\}/)![1]!;
+      const container = document.createElement('div');
+      container.innerHTML = `<div ${outside}></div><div class="notices">${notices.map((n) => `<div>${n}</div>`).join('')}</div>`;
+      return notices.filter((_, i) => container.querySelector('.notices')!.children[i]!.matches(rule));
+    };
+
+    it('shows the first two and hides the rest', () => {
+      expect(hidden(['news', 'email', 'day', 'ended'])).toEqual(['day', 'ended']);
+    });
+
+    it.each([
+      [['', 'email', '', 'ended'], []],
+      [['', 'email', 'day', 'ended'], ['ended']],
+    ])('does not count a closed notice: %j', (notices, gone) => {
+      expect(hidden(notices)).toEqual(gone);
+    });
+
+    it.each(['data-failed', 'data-update'])('leaves one place beside %s', (outside) => {
+      expect(hidden(['news', '', 'day', 'ended'], outside)).toEqual(['day', 'ended']);
+    });
+
+    it.each(['offline-banner', 'update-prompt'])('has %s as an earlier sibling, which that rule needs', (outside) => {
+      render(<AppShell />);
+      expect(document.querySelector(`[data-testid="${outside}"] ~ .notices`)).toBeInTheDocument();
+    });
+
+    it('keeps one notice when failed changes and a new version both show', () => {
+      expect(hidden(['news', 'day'], 'data-failed data-update')).toEqual(['day']);
+    });
   });
 
   it('opens the artist sheet on the next tap after its chunk failed to load', async () => {

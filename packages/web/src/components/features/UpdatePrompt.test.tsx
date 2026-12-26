@@ -82,6 +82,18 @@ describe('UpdatePrompt', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
+  it('marks its region with data-update only while the bar shows, so the shell counts it as one of two notices', () => {
+    const sw = stubServiceWorker({});
+    render(<UpdatePrompt />);
+    expect(screen.getByRole('status')).not.toHaveAttribute('data-update');
+    act(() => {
+      sw.dispatchEvent(new Event('controllerchange'));
+    });
+    expect(screen.getByRole('status')).toHaveAttribute('data-update');
+    fireEvent.click(screen.getByText('Later'));
+    expect(screen.getByRole('status')).not.toHaveAttribute('data-update');
+  });
+
   it('reloads on vite:preloadError only after an update', () => {
     const sw = stubServiceWorker({});
     render(<UpdatePrompt />);

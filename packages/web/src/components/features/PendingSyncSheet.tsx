@@ -7,6 +7,7 @@ import type { FailedSyncRecord, OfflineQueueBridge } from '@festie/shared/servic
 import { useOfflineQueueContext } from '../../hooks/useOfflineQueueBridge';
 import { useToast } from '../../lib/toastContext';
 import { RETRY_ALL_LABEL, RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import { buttonClasses } from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Sheet from '../ui/Sheet';
 
@@ -54,6 +55,10 @@ function dismissItem(clientId: string, onDone: () => void): void {
 }
 
 const DISCARDED_COPY = 'Change discarded';
+
+// Not <Button>: a row that waits keeps its focus with aria-disabled alone, and Button sets that for its busy state only.
+const RETRY_PILL = buttonClasses({ variant: 'utility', className: 'aria-disabled:opacity-50' });
+const DISMISS_PILL = buttonClasses({ variant: 'ghost', size: 'sm', className: 'aria-disabled:opacity-50' });
 
 interface PendingSyncSheetProps {
   onClose: () => void;
@@ -129,17 +134,15 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
           Retrying…
         </p>
       )}
-      <ul className="divide-y divide-border-default">
+      <ul className="divide-y divide-border-edge">
         {failedSync.map((item) => (
           <li key={item.clientId} className="py-3 flex flex-col min-[480px]:flex-row items-start gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-text-primary line-clamp-2 break-words" title={item.label}>
+              <p className="text-sm font-semibold text-text-primary line-clamp-2 break-words" title={item.label}>
                 {item.label}
               </p>
-              <p className="text-xs text-text-secondary mt-0.5">
-                <span className="text-[var(--color-text-danger)]">{item.error}</span>
-                <span className="mx-1">·</span>
-                {timeAgo(item.at)}
+              <p className="text-sm text-text-secondary mt-0.5">
+                <span className="text-text-danger">{item.error?.replace(/\.$/, '')}</span>, {timeAgo(item.at)}
               </p>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
@@ -148,7 +151,7 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
                 aria-disabled={retrying > 0}
                 aria-busy={retryingIds.has(item.clientId) || undefined}
                 aria-label={`${retryingIds.has(item.clientId) ? 'Retrying' : RETRY_LABEL} ${item.label}`}
-                className="text-xs font-bold px-3 rounded bg-accent-aqua/15 text-accent-aqua hover:bg-accent-aqua/25 min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua aria-disabled:opacity-50"
+                className={RETRY_PILL}
               >
                 {retryingIds.has(item.clientId) ? 'Retrying…' : RETRY_LABEL}
               </button>
@@ -158,7 +161,7 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
                 }}
                 aria-disabled={retryingIds.has(item.clientId)}
                 aria-label={`Dismiss ${item.label}`}
-                className="text-xs font-medium px-3 rounded text-text-secondary hover:text-text-primary min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua aria-disabled:opacity-50"
+                className={DISMISS_PILL}
               >
                 Dismiss
               </button>
@@ -168,13 +171,13 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
       </ul>
 
       {failedSync.length > 0 && (
-      <div className="sticky bottom-0 -mx-5 flex items-center justify-end gap-2 bg-inherit px-5 pt-3 border-t border-border-default">
+      <div className="sticky bottom-0 -mx-5 flex items-center justify-end gap-2 bg-inherit px-5 pt-3 border-t border-border-edge">
         <button
           onClick={() => {
             if (retrying === 0) setConfirmingDismissAll(true);
           }}
           aria-disabled={retrying > 0}
-          className="text-xs font-medium px-3 min-h-11 rounded text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua aria-disabled:opacity-50"
+          className={DISMISS_PILL}
         >
           Dismiss all
         </button>
@@ -182,7 +185,7 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
           onClick={handleRetryAll}
           aria-disabled={retrying > 0}
           aria-busy={retryingAll || undefined}
-          className="text-xs font-bold px-3 min-h-11 rounded bg-accent-aqua/15 text-accent-aqua hover:bg-accent-aqua/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua aria-disabled:opacity-50"
+          className={RETRY_PILL}
         >
           {retryingAll ? 'Retrying…' : RETRY_ALL_LABEL}
         </button>

@@ -31,10 +31,10 @@ export function formatLastSynced(cachedAt: number | null | undefined): string | 
 /**
  * Freshness line for chips that must say whether the device is offline.
  * Online: the same "Updated 4m ago" as `formatLastSynced`. Offline:
- * "Showing offline data · updated 4m ago". Null timestamp → null.
+ * "Showing offline data, updated 4m ago". Null timestamp → null.
  */
 export function formatFreshnessLabel(cachedAt: number | null | undefined, offline: boolean): string | null {
   const updated = formatLastSynced(cachedAt);
   if (!updated) return null;
-  return offline ? `Showing offline data · ${updated.charAt(0).toLowerCase()}${updated.slice(1)}` : updated;
+  return offline ? `Showing offline data, ${updated.charAt(0).toLowerCase()}${updated.slice(1)}` : updated;
 }

@@ -354,12 +354,21 @@ test.describe('responsive design', () => {
   });
 });
 
+/** The "Confirm your email" notice comes only together with a page, so with a slow file it waits for the next one. */
+async function changePageAndBack(page: Page) {
+  for (const name of ['Picks', 'Lineup']) {
+    await page.getByRole('link', { name }).first().tap();
+    await expect(page.getByRole('link', { name }).first()).toHaveAttribute('aria-current', 'page');
+  }
+}
+
 test.describe('responsive design, touch at 390 by 844', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test('the first pick on /picks starts in the top 360px at 390px', async ({ app, page }) => {
     await createJoinedUser(page, app);
     await gotoSchedule(page, app);
+    await changePageAndBack(page);
     // A new account sees the dismissible "Confirm your email" banner (#789), which pushes the page down about 63px.
     const banner = page.getByTestId('verify-email-banner');
     const send = await banner.getByRole('button', { name: 'Send link' }).boundingBox();
@@ -391,6 +400,7 @@ test.describe('email reminder on a phone', () => {
     const username = `b${Date.now() % 1_000_000}`;
     await registerViaApi(page.context(), app, username);
     await signIn(page, app, username);
+    await changePageAndBack(page);
     const banner = page.getByTestId('verify-email-banner');
     await expect(banner).toBeVisible();
     // 44px button row, 4px padding above and below, 1px border.

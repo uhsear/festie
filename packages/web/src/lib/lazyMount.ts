@@ -31,6 +31,7 @@ function tellLoadFailed() {
  * `useLazyMount(wanted)` returns the component once `wanted` has been true at least once and the chunk is in
  * (null before that). With the chunk already cached it returns the component on that same render. `prefetch`
  * warms the chunk, for example on pointerdown, so the first open does not wait on the network.
+ * `ready` gives the component when its chunk is in, else null, for a caller that picks its own moment to show it.
  * If the load fails, `onFail` runs so the caller can reset its trigger; the next time `wanted` turns true, the load is tried again.
  * Pass `onFail` where a person asked for the part: a toast then says that it did not open, unless `onFail` returns true
  * because it said so itself.
@@ -84,5 +85,5 @@ export function createLazyMount<P extends object>(loader: () => Promise<{ defaul
     return asked ? (Comp ?? loaded) : null;
   }
 
-  return { useLazyMount, prefetch };
+  return { useLazyMount, prefetch, ready: () => loaded };
 }

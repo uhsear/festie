@@ -38,8 +38,8 @@ export default function SaveStatusChip() {
       accessibilityLabel={status.label}
       accessibilityLiveRegion="polite"
     >
-      <Ionicons name={ICONS[status.kind]} size={t.iconSize.xs} color={color} />
-      <Text style={[styles.text, { color }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Ionicons name={ICONS[status.kind]} size={t.iconSize.sm} color={color} />
+      <Text style={[styles.text, status.kind === 'failed' && { color }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {status.label}
       </Text>
     </View>
@@ -51,14 +51,15 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],
-    paddingHorizontal: t.spacing[2],
     paddingVertical: t.spacing[1],
-    borderRadius: t.radii.pill,
   },
   chipWarn: {
+    paddingHorizontal: t.spacing[2],
+    borderRadius: t.radii.pill,
     backgroundColor: t.colors.amberAlpha[12],
   },
   text: {
-    ...typeStyle('caption'),
+    ...typeStyle('label', 400),
+    color: t.colors.text.secondary,
   },
 }));

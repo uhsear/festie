@@ -19,7 +19,8 @@ const OwnInsets = Platform.OS === 'ios' ? SafeAreaProvider : Fragment;
 export default function GuideScreen() {
   const navigation = useNavigation();
   const { key } = useRoute();
-  const start = readGuideStart(useLocalSearchParams());
+  const params = useLocalSearchParams();
+  const start = readGuideStart(params);
   // The crew can change while another screen covers the guide. So this names its own route: a plain "back" closes the top one.
   const close = () => {
     const stack = navigation.getState();
@@ -31,7 +32,7 @@ export default function GuideScreen() {
   return (
     <OwnInsets>
       <Stack.Screen options={{ title: GUIDE_BUTTON.guide, headerShown: false }} />
-      <GuideView key={JSON.stringify(start)} start={start} focused={useIsFocused()} onClose={close} />
+      <GuideView key={JSON.stringify(start)} start={start} visit={String(params.at)} focused={useIsFocused()} onClose={close} />
     </OwnInsets>
   );
 }

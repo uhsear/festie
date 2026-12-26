@@ -52,7 +52,7 @@ function chip(...args: Parameters<typeof mockDownload>) {
   const outer = OfflineStatusChip({}) as ReactElement<Props>;
   const row = (outer.type as (p: Props) => ReactElement<Props>)(outer.props);
   const pill = row.props.children;
-  const [, icon, text] = (pill.props.children.props as unknown as { children: ReactElement<Props>[] }).children;
+  const [icon, text] = (pill.props.children.props as unknown as { children: ReactElement<Props>[] }).children;
   return { type: pill.type, props: pill.props, icon: icon!.props, text: String(text!.props.children).trim() };
 }
 
@@ -63,7 +63,7 @@ beforeEach(() => {
 describe('OfflineStatusChip on an unmapped festival', () => {
   it('words the offer as saving the schedule, not downloading, when there is no map', () => {
     expect(chip('idle', 'idle', { hasMap: false }).text).toBe('Save schedule offline');
-    expect(chip('ready', 'idle', { hasMap: false }).text).toBe('Save schedule offline · 1 of 5 saved');
+    expect(chip('ready', 'idle', { hasMap: false }).text).toBe('Save schedule offline, 1 of 5 saved');
     expect(chip('idle', 'idle').text).toBe('Download for offline');
   });
 });
@@ -77,7 +77,7 @@ describe('OfflineStatusChip while offline', () => {
     const { type, icon, text } = chip('ready', 'ready');
     expect(type).toBe('View');
     expect(icon.name).toBe('checkmark-circle');
-    expect(text).toBe('Available offline · saved just now');
+    expect(text).toBe('Available offline, saved just now');
   });
 
   it('disables an unsaved download and asks for a connection', () => {
@@ -224,7 +224,7 @@ describe('OfflineStatusChip online', () => {
     expect(props.disabled).toBe(false);
     expect(props.onPress).toBe(h.download);
     expect(props.accessibilityLabel).toBe(
-      'Download for offline · 1 of 5 saved. Not saved yet: My picks, Crew plan, Weather, Artist art',
+      'Download for offline, 1 of 5 saved. Not saved yet: My picks, Crew plan, Weather, Artist art',
     );
   });
 

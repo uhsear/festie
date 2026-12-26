@@ -52,7 +52,7 @@ describe('AnnouncementBanner', () => {
   it('shows the urgent kicker', () => {
     state.items = [fa({ severity: 'urgent' })];
     render(<AnnouncementBanner />);
-    expect(screen.getByText('Urgent · From Festie')).toBeInTheDocument();
+    expect(screen.getByText('Urgent, from Festie')).toBeInTheDocument();
   });
 
   it('announces an urgent announcement assertively and an info one politely', () => {

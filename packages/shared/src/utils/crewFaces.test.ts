@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { CrewWhereabout } from './dayOf';
-import { selectCrewFaces } from './crewFaces';
+import type { SosEntry } from '../types/domain';
+import { selectCrewFaces, sosStageName } from './crewFaces';
 
 const NOW = 1_800_000_000_000;
 const row = (over: Partial<CrewWhereabout>): CrewWhereabout => ({
@@ -22,6 +23,35 @@ const stages = [
   { id: 'nocoord', latitude: null as unknown as number, longitude: null as unknown as number },
 ];
 const noViewer = { coord: null, at: null };
+
+describe('sosStageName', () => {
+  const named = stages.map((s) => ({ ...s, name: `${s.id} stage` }));
+  const at = (ms: number) => new Date(NOW + ms).toISOString();
+  const sos = (over: Partial<SosEntry['position']> | null = {}): SosEntry => ({
+    crewId: 'c',
+    userId: 'maya',
+    username: 'Maya',
+    raisedAt: at(0),
+    ...(over && { position: { lat: 28.0005, lng: -81.0, capturedAt: at(0), ...over } }),
+  });
+
+  it('names the stage a lone friend stands at', () => {
+    expect(sosStageName([sos()], named, 'me')).toBe('main stage');
+    expect(sosStageName([sos({ capturedAt: at(8_000) })], named, 'me')).toBe('main stage');
+  });
+
+  it.each<[string, SosEntry[], string]>([
+    ['your own', [sos()], 'maya'],
+    ['several at once', [sos(), sos()], 'me'],
+    ['one without a position', [sos(null)], 'me'],
+    ['one between the stages', [sos({ lat: 28.05 })], 'me'],
+    ['a position from before the call', [sos({ capturedAt: at(-10 * 60_000) })], 'me'],
+    ['a position without a readable time', [sos({ capturedAt: '' })], 'me'],
+    ['none', [], 'me'],
+  ])('says nothing for %s', (_name, entries, self) => {
+    expect(sosStageName(entries, named, self)).toBeNull();
+  });
+});
 
 describe('selectCrewFaces', () => {
   it('tags a live member with the stage they stand at and the walk time from a recent fix', () => {
