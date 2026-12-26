@@ -4,13 +4,15 @@ import { routeNotification } from './routeNotification';
 const m = vi.hoisted(() => ({
   selectFestival: vi.fn(() => Promise.resolve()),
   selectCrew: vi.fn(() => Promise.resolve()),
+  loadActiveSos: vi.fn(() => Promise.resolve()),
+  activeCrew: null as { id: string } | null,
   festival: { currentFestivalId: null as string | null, currentFestival: null as { id: string } | null },
 }));
 
 vi.mock('@festie/shared/stores', () => ({
-  useCrewStore: { getState: () => ({ activeCrew: null, selectCrew: m.selectCrew }) },
+  useCrewStore: { getState: () => ({ activeCrew: m.activeCrew, selectCrew: m.selectCrew }) },
   useFestivalStore: { getState: () => ({ ...m.festival, selectFestival: m.selectFestival }) },
-  useLiveLocationStore: { getState: () => ({ loadActiveSos: vi.fn() }) },
+  useLiveLocationStore: { getState: () => ({ loadActiveSos: m.loadActiveSos }) },
 }));
 
 const push = vi.fn();
@@ -19,12 +21,13 @@ const tap = (path: string, extra: Record<string, unknown> = {}) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.activeCrew = null;
   m.festival = { currentFestivalId: 'f1', currentFestival: { id: 'f1' } };
 });
 
 describe('routeNotification', () => {
   it.each([
-    ['/map', '/map'],
+    ['/map', '/(tabs)/map'],
     ['/picks', '/(tabs)/picks'],
     ['/timeline', '/timeline'],
     ['/festival-mode', '/festival-mode'],
@@ -63,6 +66,16 @@ describe('routeNotification', () => {
   it('switches the crew, not the festival, for an SOS', () => {
     tap('/crew?sos=u1', { type: 'crew_sos', crewId: 'c1' });
     expect(m.selectCrew).toHaveBeenCalledWith('c1');
+    expect(m.loadActiveSos).not.toHaveBeenCalled();
     expect(m.selectFestival).not.toHaveBeenCalled();
+  });
+
+  // The crew does not change, so nothing else would load an SOS that came while the app was in the background.
+  it('loads the SOS of the crew that is already open', () => {
+    m.activeCrew = { id: 'c1' };
+    tap('/crew?sos=u1', { type: 'crew_sos', crewId: 'c1' });
+    expect(m.loadActiveSos.mock.calls).toEqual([['c1']]);
+    expect(m.selectCrew).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledTimes(1);
   });
 });

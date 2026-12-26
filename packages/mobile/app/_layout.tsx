@@ -34,6 +34,7 @@ import OfflineBanner from '../components/OfflineBanner';
 import Toaster from '../components/Toaster';
 import SosBanner from '../components/SosBanner';
 import LiveSharePublisher from '../components/LiveSharePublisher';
+import LiveSocket from '../components/LiveSocket';
 import AnnouncementBanner from '../components/AnnouncementBanner';
 import VerifyEmailBanner from '../components/VerifyEmailBanner';
 import ArchivedBanner from '../components/ArchivedBanner';
@@ -620,6 +621,7 @@ function AuthGate() {
       <StatusBar style={statusBarStyle} />
       {/* Not behind `loading`: an unmount cancels the status card and ends the Live Activity. */}
       <DeviceNotifications />
+      <LiveSocket />
       {!loading && <LiveSharePublisher />}
       {!loading && (
         // In flow above the navigator, so the bars push it down. Scrolls instead of clipping, so a

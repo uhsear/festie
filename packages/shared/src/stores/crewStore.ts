@@ -148,6 +148,8 @@ interface CrewState {
   // Netted who-pays-whom plan (greedy min-cash-flow) + payee handles. Loaded
   // alongside balances from the settlement-plan endpoint.
   settlements: CrewSettlement[];
+  /** People who left with an open balance, loaded with `settlements`. */
+  leftBalances: CrewExpenseBalance[];
   // ISO 4217 label from the settlement plan; the crew owner sets it. Persisted
   // with `settlements` so offline amounts keep the right symbol.
   expenseCurrency: string;
@@ -160,8 +162,13 @@ interface CrewState {
   // Per-section load status so a tab can tell "still loading" and "failed" from "empty".
   // Not persisted; reset when a different crew is selected.
   sectionStatus: Record<CrewSectionKey, CrewSectionStatus>;
+  // Why the last load of a section of the open crew failed; null once it loads. It also tells that a section
+  // which stays `loaded` is old. These failures never reach `error`, where they would hide a failed action.
+  sectionErrors: Record<CrewSectionErrorKey, string | null>;
   crewLoading: boolean;
   error: string | null;
+  // True when the last write of `error` came from anything but a crew load. The same words cannot tell.
+  errorFromAction: boolean;
   // Message of the last failed crew load (loadCrews / selectCrew) only. `error` also carries mutation
   // failures; the load-error card and its retry read this one so they never show or redo a mutation.
   loadError: string | null;
@@ -314,6 +321,8 @@ type CrewSet = Parameters<StateCreator<CrewStore>>[0];
 
 export type CrewSectionKey = 'polls' | 'meetingPoints' | 'packing' | 'rides' | 'expenses';
 export type CrewSectionStatus = 'idle' | 'loading' | 'loaded' | 'error';
+/** The member statuses have no tab and no load status, only a failure to tell. */
+export type CrewSectionErrorKey = CrewSectionKey | 'statuses';
 
 const idleSections = (): Record<CrewSectionKey, CrewSectionStatus> => ({
   polls: 'idle',
@@ -321,6 +330,15 @@ const idleSections = (): Record<CrewSectionKey, CrewSectionStatus> => ({
   packing: 'idle',
   rides: 'idle',
   expenses: 'idle',
+});
+
+const noSectionErrors = (): Record<CrewSectionErrorKey, string | null> => ({
+  polls: null,
+  meetingPoints: null,
+  packing: null,
+  rides: null,
+  expenses: null,
+  statuses: null,
 });
 
 /**
@@ -342,10 +360,12 @@ export const emptyCrewData = () =>
     expenses: [],
     expenseBalances: [],
     settlements: [],
+    leftBalances: [],
     expenseCurrency: 'USD',
     activity: [],
     activityNextCursor: null,
     sectionStatus: idleSections(),
+    sectionErrors: noSectionErrors(),
   }) satisfies Partial<CrewState>;
 
 /** Merges a patch onto a crew wherever the store holds it: the open crew and its row in the list. */
@@ -391,14 +411,24 @@ function markSection(set: CrewSet, key: CrewSectionKey, status: CrewSectionStatu
   });
 }
 
+/** Keeps why a section load failed (null: it loaded). A new load leaves it alone, so the message does not flicker. */
+function noteSectionError(set: CrewSet, key: CrewSectionErrorKey, message: string | null): void {
+  set((state) => (state.sectionErrors[key] === message ? state : { sectionErrors: { ...state.sectionErrors, [key]: message } }));
+}
+
+/** The store's `set`, which also notes who wrote `error`: only a crew load writes `loadError` in the same step. */
+const noteErrorSource = (set: CrewSet): CrewSet =>
+  ((patch: Parameters<CrewSet>[0]) =>
+    set(typeof patch === 'object' && 'error' in patch ? { ...patch, errorFromAction: !('loadError' in patch) } : patch)) as CrewSet;
+
 // GET /crews/:crewId/expenses/settlement-plan -> { balances, settlements }.
 // The settlement-plan endpoint returns BOTH the raw balances and the netted
 // who-pays-whom plan (with payee handles), so one call populates both. Shared
 // by the expense mutations so each refetches an authoritative plan after
 // writing.
 async function loadBalances(crewId: string): Promise<void> {
-  const { balances, settlements, currency } = await fetchCrewSettlementPlan(crewId);
-  setForCrew(crewId, {expenseBalances: balances, settlements, expenseCurrency: currency ?? 'USD' });
+  const { balances, settlements, currency, left } = await fetchCrewSettlementPlan(crewId);
+  setForCrew(crewId, {expenseBalances: balances, settlements, leftBalances: left ?? [], expenseCurrency: currency ?? 'USD' });
 }
 
 // ── Persisted read-cache size bounds ──────────────────────────────────────
@@ -467,6 +497,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   remindedOn: {},
   crewLoading: false,
   error: null,
+  errorFromAction: false,
   loadError: null,
   _cachedAt: null,
   _cachedCrewId: null,
@@ -848,7 +879,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // ── Polls ──────────────────────────────────────────────────────
   // GET /crews/:crewId/polls -> { polls } (api unwraps the data envelope).
   loadPolls: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     if (isOpenCrew(crewId)) markSection(set, 'polls', 'loading');
     try {
       const polls = await fetchCrewPolls(crewId);
@@ -857,11 +887,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // so a refetch can't duplicate an offline-created poll (reload-dedup).
       set((state) => ({ polls: mergeInFlight(inFlightListKey('polls', crewId), serverList(polls, state.polls), placeFirst) }));
       markSection(set, 'polls', 'loaded');
+      noteSectionError(set, 'polls', null);
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load polls');
       markSection(set, 'polls', 'error');
-      set({ error: message });
+      noteSectionError(set, 'polls', mapErrorToUserMessage(err, 'Failed to load polls'));
       throw err;
     }
   },
@@ -1036,7 +1066,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // ── Meeting points ─────────────────────────────────────────────
   // GET /crews/:crewId/meeting-points -> { meetingPoints }.
   loadMeetingPoints: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     if (isOpenCrew(crewId)) markSection(set, 'meetingPoints', 'loading');
     try {
       const meetingPoints = await fetchMeetingPoints(crewId);
@@ -1051,11 +1080,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         ),
         sectionStatus: { ...state.sectionStatus, meetingPoints: 'loaded' },
       }));
+      noteSectionError(set, 'meetingPoints', null);
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load meeting points');
       markSection(set, 'meetingPoints', 'error');
-      set({ error: message });
+      noteSectionError(set, 'meetingPoints', mapErrorToUserMessage(err, 'Failed to load meeting points'));
       throw err;
     }
   },
@@ -1211,7 +1240,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // GET /crews/:crewId/packing -> { items }. Drop any lingering optimistic
   // placeholders so a refetch can't duplicate an offline-created item.
   loadPacking: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     if (isOpenCrew(crewId)) markSection(set, 'packing', 'loading');
     try {
       const res = await api.get<{ items: CrewPackingItem[] } | CrewPackingItem[]>(`/crews/${crewId}/packing`);
@@ -1225,11 +1253,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         ),
       }));
       markSection(set, 'packing', 'loaded');
+      noteSectionError(set, 'packing', null);
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load packing list');
       markSection(set, 'packing', 'error');
-      set({ error: message });
+      noteSectionError(set, 'packing', mapErrorToUserMessage(err, 'Failed to load packing list'));
       throw err;
     }
   },
@@ -1435,7 +1463,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // GET /crews/:crewId/rides -> { offers }. Drop any lingering optimistic
   // placeholders so a refetch can't duplicate an offline-created offer.
   loadRides: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     if (isOpenCrew(crewId)) markSection(set, 'rides', 'loading');
     try {
       const res = await api.get<{ offers: CrewRideOffer[] } | CrewRideOffer[]>(`/crews/${crewId}/rides`);
@@ -1443,11 +1470,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       const offers = Array.isArray(res) ? res : (res?.offers ?? []);
       set((state) => ({ rideOffers: serverList(offers, state.rideOffers) }));
       markSection(set, 'rides', 'loaded');
+      noteSectionError(set, 'rides', null);
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load ride board');
       markSection(set, 'rides', 'error');
-      set({ error: message });
+      noteSectionError(set, 'rides', mapErrorToUserMessage(err, 'Failed to load ride board'));
       throw err;
     }
   },
@@ -1637,7 +1664,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // list, NOT live GPS — consumers render each row's `updated_at` as honest
   // staleness ("as of N ago" via formatStaleness), never as real-time.
   loadStatuses: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     try {
       const res = await api.get<{ statuses: CrewMemberStatus[] } | CrewMemberStatus[]>(`/crews/${crewId}/status`);
       if (!isOpenCrew(crewId)) return;
@@ -1645,10 +1671,10 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // Reload-dedup: drop any lingering optimistic placeholder so an offline
       // self-update isn't duplicated once the authoritative list arrives.
       set({ crewStatuses: dropOptimistic(statuses) });
+      noteSectionError(set, 'statuses', null);
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load crew status');
-      set({ error: message });
+      noteSectionError(set, 'statuses', mapErrorToUserMessage(err, 'Failed to load crew status'));
       throw err;
     }
   },
@@ -1846,7 +1872,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // Fetches the expense list AND the balance ledger together so one call
   // populates the whole tab; the mutations below re-call this to refresh.
   loadExpenses: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     if (isOpenCrew(crewId)) markSection(set, 'expenses', 'loading');
     const loadList = async () => {
       const res = await api.get<CrewExpense[] | { expenses: CrewExpense[] }>(`/crews/${crewId}/expenses`);
@@ -1861,12 +1886,13 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     };
     try {
       await Promise.all([loadList(), loadBalances(crewId)]);
-      if (isOpenCrew(crewId)) markSection(set, 'expenses', 'loaded');
+      if (!isOpenCrew(crewId)) return;
+      markSection(set, 'expenses', 'loaded');
+      noteSectionError(set, 'expenses', null);
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load expenses');
       markSection(set, 'expenses', 'error');
-      set({ error: message });
+      noteSectionError(set, 'expenses', mapErrorToUserMessage(err, 'Failed to load expenses'));
       throw err;
     }
   },
@@ -2096,9 +2122,9 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
 
   // ── Activity feed ──────────────────────────────────────────────
   // GET /crews/:crewId/activity -> { items, nextCursor }. Merge the first page
-  // into the list so a periodic refresh keeps older pages already loaded.
+  // into the list so a periodic refresh keeps older pages already loaded. The feed tells a failure itself, so neither
+  // activity load touches `error`.
   loadActivity: async (crewId: string) => {
-    setForCrew(crewId, { error: null });
     try {
       const res = await api.get<unknown>(`/crews/${crewId}/activity`);
       if (!isOpenCrew(crewId)) return;
@@ -2111,8 +2137,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       }));
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load activity');
-      set({ error: message });
       throw err;
     }
   },
@@ -2121,7 +2145,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   loadOlderActivity: async (crewId: string) => {
     const cursor = useCrewStore.getState().activityNextCursor;
     if (!cursor) return;
-    setForCrew(crewId, { error: null });
     try {
       const res = await api.get<unknown>(`/crews/${crewId}/activity?cursor=${encodeURIComponent(cursor)}`);
       if (!isOpenCrew(crewId)) return;
@@ -2132,8 +2155,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       }));
     } catch (err) {
       if (!isOpenCrew(crewId)) return;
-      const message = mapErrorToUserMessage(err, 'Failed to load activity');
-      set({ error: message });
       throw err;
     }
   },
@@ -2265,7 +2286,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
 });
 
 export const useCrewStore = create<CrewStore>()(
-  persist(crewStore, {
+  persist((set, get, store) => crewStore(noteErrorSource(set), get, store), {
     name: 'festie-crew',
     // v2 (M5): added the persisted `crewStatuses` read-cache. Old v1 blobs lack
     // the key; the migrate below backfills it to an empty list so a rehydrate
@@ -2294,6 +2315,7 @@ export const useCrewStore = create<CrewStore>()(
       unsentPayments: state.unsentPayments,
       expenseBalances: state.expenseBalances,
       settlements: state.settlements,
+      leftBalances: state.leftBalances,
       expenseCurrency: state.expenseCurrency,
       activity: state.activity.slice(0, MAX_CACHED_ACTIVITY),
       _cachedAt: state._cachedAt,

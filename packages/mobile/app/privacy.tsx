@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode, type Ref } from 'react';
 import {
   View,
   Text,
@@ -11,10 +11,13 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import AppPressable from '../components/AppPressable';
-import { Ionicons } from '@expo/vector-icons';
+import Button from '../components/Button';
+import DisplayWords from '../components/DisplayWords';
+import Sign from '../components/Sign';
+import type { SignName } from '@festie/shared/brand/signs';
 import { ACCOUNT_COPY, GUEST_LEGAL_COPY } from '@festie/shared/constants';
 import { FESTIE_ORIGIN } from '@festie/shared/utils';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeScaleCap, typeStyle, useTokens } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { alertLinkFailed, openPage } from '../components/GuestLegalFooter';
 
@@ -615,7 +618,10 @@ function Bullet({ text, plain = false }: { text: string; plain?: boolean }) {
   const match = plain ? null : LEAD_IN.exec(text);
   return (
     <View style={styles.bulletRow}>
-      <View style={styles.bulletDot} />
+      {/* A character, so it grows with the text and stays beside the first line. */}
+      <Text style={styles.bulletDot} accessible={false} importantForAccessibility="no">
+        •
+      </Text>
       <Text style={styles.bulletText} selectable>
         {match ? <Text style={styles.bulletLead}>{match[1]}</Text> : null}
         <LinkedText text={match ? (match[2] ?? '') : text} />
@@ -624,42 +630,83 @@ function Bullet({ text, plain = false }: { text: string; plain?: boolean }) {
   );
 }
 
-function ContactCard() {
+interface PolicyRowProps {
+  sign?: SignName;
+  name: string;
+  second?: string;
+  /** The row leaves the app: the outside sign stands at its end. */
+  web?: boolean;
+  /** A line above, for every row but the first of a group. */
+  line?: boolean;
+  onPress?: () => void;
+  accessibilityRole?: 'link' | 'button';
+  accessibilityLabel: string;
+  accessibilityHint?: string;
+}
+
+/** A row of the page: a link, a jump to a section, or a plain fact without `onPress`. */
+function PolicyRow({ sign, name, second, web, line, onPress, ...spoken }: PolicyRowProps) {
   const t = useTokens();
   const styles = useStyles();
-  return (
-    <View style={styles.contactCard}>
-      <View style={styles.contactRow}>
-        <Text style={styles.contactLabel}>Run by</Text>
-        <Text style={styles.contactValue}>{OPERATOR_NAME}</Text>
+  const style = [styles.row, line && styles.rowLine];
+  const words = (
+    <>
+      {sign ? <Sign name={sign} size={t.iconSize.md} color={t.colors.text.secondary} /> : null}
+      <View style={styles.rowText}>
+        <Text style={styles.rowName}>{name}</Text>
+        {second ? <Text style={styles.rowSecond}>{second}</Text> : null}
       </View>
-      <AppPressable
-        style={styles.contactRow}
+      {web ? <Sign name="external-link" size={t.iconSize.md} color={t.colors.text.secondary} /> : null}
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View style={style} accessible {...spoken}>
+        {words}
+      </View>
+    );
+  }
+  return (
+    <AppPressable style={style} onPress={onPress} {...spoken}>
+      {words}
+    </AppPressable>
+  );
+}
+
+/** Who runs Festie and how to write. The web policy has the same three facts in the same two places. */
+function ContactRows() {
+  return (
+    <View>
+      <PolicyRow sign="user-round" name={OPERATOR_NAME} second="Run by" accessibilityLabel={`Run by ${OPERATOR_NAME}`} />
+      <PolicyRow
+        line
+        sign="mail"
+        name={CONTACT_EMAIL}
+        second="Email"
         onPress={() => openEmail()}
-        activeOpacity={0.7}
         accessibilityRole="link"
         accessibilityLabel={`Email ${CONTACT_EMAIL}`}
-      >
-        <Text style={styles.contactLabel}>Email</Text>
-        <View style={styles.contactLinkRow}>
-          <Ionicons name="mail-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          <Text style={styles.contactLink}>{CONTACT_EMAIL}</Text>
-        </View>
-      </AppPressable>
-      <AppPressable
-        style={styles.contactRow}
+      />
+      <PolicyRow
+        line
+        sign="globe"
+        web
+        name={SERVICE_URL}
+        second="Service"
         onPress={openService}
-        activeOpacity={0.7}
         accessibilityRole="link"
         accessibilityLabel={`Open ${SERVICE_URL}`}
-      >
-        <Text style={styles.contactLabel}>Service</Text>
-        <View style={styles.contactLinkRow}>
-          <Ionicons name="globe-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          <Text style={styles.contactLink}>{SERVICE_URL}</Text>
-        </View>
-      </AppPressable>
+      />
     </View>
+  );
+}
+
+function SectionTitle({ children, ref }: { children: string; ref?: Ref<HostInstance> }) {
+  const styles = useStyles();
+  return (
+    <Text ref={ref} style={styles.sectionTitle} accessibilityRole="header" maxFontSizeMultiplier={typeScaleCap('display-sm')}>
+      <DisplayWords text={children} fontSize={styles.sectionTitle.fontSize} />
+    </Text>
   );
 }
 
@@ -698,53 +745,42 @@ export default function PrivacyScreen() {
         <Text style={styles.effective}>
           This policy takes effect {EFFECTIVE_DATE}. Until then the previous policy applies.
         </Text>
-        <AppPressable
-          style={styles.linkRow}
+        <PolicyRow
+          web
+          name="Read the previous policy"
           onPress={() => void openPage(PREVIOUS_POLICY_PATH)}
-          activeOpacity={0.7}
           accessibilityRole="link"
           accessibilityLabel="Read the previous policy"
           accessibilityHint="Opens in a browser sheet"
-        >
-          <Ionicons name="time-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
-          <Text style={styles.linkText}>Read the previous policy</Text>
-          <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-        </AppPressable>
-        <View style={styles.contactCard}>
-          <Text style={styles.sectionTitle} accessibilityRole="header">
-            In short
-          </Text>
+        />
+        <View style={styles.section}>
+          <SectionTitle>In short</SectionTitle>
           {SUMMARY.map((line, i) => (
             <Bullet key={i} text={line} plain />
           ))}
         </View>
         <View
-          style={styles.contactCard}
           onLayout={(e) => {
             tocTop.current = e.nativeEvent.layout.y;
           }}
         >
-          <Text
+          <SectionTitle
             ref={(node) => {
               tocHeadingRef.current = node;
             }}
-            style={styles.sectionTitle}
-            accessibilityRole="header"
           >
             On this page
-          </Text>
+          </SectionTitle>
           {SECTIONS.map((section, index) => (
-            <AppPressable
+            <PolicyRow
               key={section.title}
-              style={styles.tocRow}
+              line={index > 0}
+              name={`${index + 1}. ${section.title}`}
               onPress={() => jumpTo(index)}
-              activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityLabel={`${index + 1}. ${section.title}`}
               accessibilityHint="Jumps to this section"
-            >
-              <Text style={styles.linkText}>{`${index + 1}. ${section.title}`}</Text>
-            </AppPressable>
+            />
           ))}
         </View>
         {SECTIONS.map((section, index) => (
@@ -755,15 +791,13 @@ export default function PrivacyScreen() {
               sectionTops.current[index] = e.nativeEvent.layout.y;
             }}
           >
-            <Text
+            <SectionTitle
               ref={(node) => {
                 headingRefs.current[index] = node;
               }}
-              style={styles.sectionTitle}
-              accessibilityRole="header"
             >
               {`${index + 1}. ${section.title}`}
-            </Text>
+            </SectionTitle>
 
             {section.body?.map((paragraph, i) => (
               <Text key={i} style={styles.paragraph} selectable>
@@ -771,8 +805,7 @@ export default function PrivacyScreen() {
               </Text>
             ))}
 
-            {/* The operator box mirrors the web's bordered contact box. */}
-            {index === 0 ? <ContactCard /> : null}
+            {index === 0 ? <ContactRows /> : null}
 
             {section.bullets?.map((bullet, i) => (
               <Bullet key={i} text={bullet} />
@@ -794,64 +827,49 @@ export default function PrivacyScreen() {
 
             {/* Tappable Terms link for the Other documents section. */}
             {section.title === 'Other documents' ? (
-              <AppPressable
-                style={styles.linkRow}
-                onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
-                activeOpacity={0.7}
-                accessibilityRole="link"
-                accessibilityLabel="Read the Terms of Service"
-                accessibilityHint="Opens in a browser sheet"
-              >
-                <Ionicons name="document-text-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
-                <Text style={styles.linkText}>Terms of Service</Text>
-                <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-              </AppPressable>
-            ) : null}
-            {section.title === 'Other documents' ? (
-              <AppPressable
-                style={styles.linkRow}
-                onPress={() => void openPage(DELETE_ACCOUNT_PATH)}
-                activeOpacity={0.7}
-                accessibilityRole="link"
-                accessibilityLabel="Delete your account"
-                accessibilityHint="Opens in a browser sheet"
-              >
-                <Ionicons name="trash-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
-                <Text style={styles.linkText}>Delete your account</Text>
-                <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-              </AppPressable>
+              <View>
+                <PolicyRow
+                  web
+                  name="Terms of Service"
+                  onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
+                  accessibilityRole="link"
+                  accessibilityLabel="Read the Terms of Service"
+                  accessibilityHint="Opens in a browser sheet"
+                />
+                <PolicyRow
+                  line
+                  web
+                  name="Delete your account"
+                  onPress={() => void openPage(DELETE_ACCOUNT_PATH)}
+                  accessibilityRole="link"
+                  accessibilityLabel="Delete your account"
+                  accessibilityHint="Opens in a browser sheet"
+                />
+              </View>
             ) : null}
 
             {/* Web links the account page named in the App stores text. */}
             {section.title === 'App stores' ? (
-              <AppPressable
-                style={styles.linkRow}
+              <PolicyRow
+                web
+                name="festie.us/account"
                 onPress={() => void openPage(ACCOUNT_PATH)}
-                activeOpacity={0.7}
                 accessibilityRole="link"
                 accessibilityLabel="Open festie.us/account"
                 accessibilityHint="Opens in a browser sheet"
-              >
-                <Ionicons name="person-circle-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
-                <Text style={styles.linkText}>festie.us/account</Text>
-                <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-              </AppPressable>
+              />
             ) : null}
 
-            {/* Contact box for the final Contact section. */}
-            {section.title === 'Contact' ? <ContactCard /> : null}
+            {section.title === 'Contact' ? <ContactRows /> : null}
 
             {isLongSection(section) ? (
-              <AppPressable
-                style={styles.linkRow}
+              <Button
+                label="Back to contents"
+                variant="quiet"
+                icon={(size, color) => <Sign name="arrow-up" size={size} color={color} />}
                 onPress={backToContents}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="Back to contents"
-              >
-                <Ionicons name="arrow-up-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                <Text style={styles.linkText}>Back to contents</Text>
-              </AppPressable>
+                style={styles.back}
+              />
             ) : null}
           </View>
         ))}
@@ -866,35 +884,35 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.primary,
   },
   scroll: {
-    paddingTop: t.spacing[4],
+    paddingTop: t.spacing[2],
     paddingHorizontal: t.spacing[4],
-    gap: t.spacing[5],
     width: '100%',
     maxWidth: 600,
     alignSelf: 'center',
   },
   effective: {
-    ...typeStyle('caption'),
+    ...typeStyle('body'),
     color: t.colors.text.secondary,
   },
   section: {
-    gap: t.spacing[3],
+    gap: t.spacing[2],
   },
   sectionTitle: {
-    ...typeStyle('title'),
+    ...typeStyle('display-sm'),
     color: t.colors.text.primary,
+    paddingTop: 28,
   },
   subsection: {
     gap: t.spacing[2],
-    paddingTop: t.spacing[1],
+    paddingTop: t.spacing[2],
   },
   subHeading: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
+    ...typeStyle('body', 600),
+    color: t.colors.text.primary,
   },
   paragraph: {
     ...typeStyle('body'),
-    color: t.colors.text.secondary,
+    color: t.colors.text.primary,
   },
   bulletRow: {
     flexDirection: 'row',
@@ -902,15 +920,12 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[3],
   },
   bulletDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginTop: t.spacing[2],
-    backgroundColor: t.colors.accent.aqua,
+    ...typeStyle('body'),
+    color: t.colors.text.secondary,
   },
   bulletText: {
     ...typeStyle('body'),
-    color: t.colors.text.secondary,
+    color: t.colors.text.primary,
     flex: 1,
   },
   inlineLink: {
@@ -918,54 +933,32 @@ const useStyles = makeStyles((t) => ({
     textDecorationLine: 'underline',
   },
   bulletLead: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
+    ...typeStyle('body', 600),
   },
-  contactCard: {
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    padding: t.spacing[4],
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: t.spacing[3],
+    paddingVertical: t.spacing[2],
+    minHeight: 56,
   },
-  contactRow: {
-    gap: t.spacing[1],
-    minHeight: 44,
-    justifyContent: 'center',
+  rowLine: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.default,
   },
-  contactLabel: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
+  rowText: {
+    flex: 1,
   },
-  contactValue: {
-    ...typeStyle('body'),
+  rowName: {
+    ...typeStyle('body', 600),
     color: t.colors.text.primary,
   },
-  contactLinkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
+  rowSecond: {
+    ...typeStyle('label', 400, { brandFace: true }),
+    color: t.colors.text.secondary,
   },
-  contactLink: {
-    ...typeStyle('body'),
-    color: t.colors.accent.aqua,
-    flexShrink: 1,
-  },
-  tocRow: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-    paddingVertical: t.spacing[2],
-    minHeight: 44,
-  },
-  linkText: {
-    ...typeStyle('body'),
-    color: t.colors.accent.aqua,
-    flex: 1,
+  back: {
+    alignSelf: 'flex-start',
+    marginTop: t.spacing[2],
   },
 }));

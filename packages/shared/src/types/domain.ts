@@ -767,6 +767,8 @@ export interface CrewSettlementPlan {
   settlements: CrewSettlement[];
   /** The crew's currency label (ISO 4217). Absent on old servers: treat as USD. */
   currency?: string;
+  /** People who left with an open balance, which leaving forgave. Absent when there are none. */
+  left?: CrewExpenseBalance[];
 }
 
 /**

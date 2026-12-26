@@ -98,6 +98,34 @@ describe('UserPickerDialog', () => {
     expect(screen.queryByText('@alice')).toBeNull();
   });
 
+  it('keeps searching, without an error, when an older search fails late', async () => {
+    const fails: Record<string, (reason: Error) => void> = {};
+    mockFetchUsers.mockImplementation(({ search }: { search: string }) => new Promise((_, reject) => (fails[search] = reject)));
+    setup();
+    const field = screen.getByRole('textbox', { name: 'Search users' });
+    await userEvent.type(field, 'al');
+    await vi.waitFor(() => expect(fails).toHaveProperty('al'));
+    await userEvent.clear(field);
+    await userEvent.type(field, 'bo');
+    await vi.waitFor(() => expect(fails).toHaveProperty('bo'));
+    await act(async () => fails.al!(new Error('boom')));
+    expect(screen.getByRole('status')).toHaveTextContent('Searching…');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(async () => fails.bo!(new Error('boom')));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('gives the focus back to the field from the X in it', async () => {
+    setup();
+    const field = screen.getByRole('textbox', { name: 'Search users' });
+    await userEvent.type(field, 'al');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(field).toHaveValue('');
+    expect(field).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
+  });
+
   it('names the search that found nobody, and Clear search gives the field back', async () => {
     mockFetchUsers.mockImplementation(({ search }: { search: string }) =>
       Promise.resolve({ users: search ? [] : [alice, bob], nextCursor: null, total: search ? 0 : 2 }),

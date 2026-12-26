@@ -73,7 +73,7 @@ export function mapErrorToUserMessage(err: unknown, fallback = 'Something went w
   if (err instanceof Error && (err.name === 'AbortError' || /registration failed|push service/i.test(err.message))) {
     return fallback;
   }
-  return err instanceof Error ? err.message : fallback;
+  return (err instanceof Error && err.message) || fallback;
 }
 
 /** True when a reset-password call failed because the link expired or was already used. */

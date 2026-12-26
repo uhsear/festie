@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fontSize, lineHeight } from '@festie/shared/tokens';
+import { typeRoles } from '@festie/shared/tokens';
 import { read } from './read-source';
 
 
@@ -67,7 +67,10 @@ describe('T10 crew large-text guards', () => {
   it('makes a section heading as tall as its button, and no taller where it stands alone', () => {
     const styles = read('components/crew/styles.ts');
     const padding = Number(styles.match(/sectionLabelFlush: \{[^}]*paddingVertical: (\d+)/)?.[1]);
-    expect(Math.round(fontSize[12] * lineHeight.snug) + padding * 2).toBeGreaterThanOrEqual(44);
+    // The line of a SectionLabel, as typeStyle rounds it.
+    const height = Math.round(typeRoles.label.size * typeRoles.label.lineHeight) + padding * 2;
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect(height).toBeLessThan(46);
     expect(styles).toMatch(new RegExp(`sectionLabelAlone: \\{\\s*marginVertical: -${padding},`));
     const status = read('components/CrewStatus.tsx');
     expect(status).toContain('<SectionLabel style={crewStyles.sectionLabelFlush}>');

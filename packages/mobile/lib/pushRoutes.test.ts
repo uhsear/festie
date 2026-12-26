@@ -9,6 +9,7 @@ describe('pushTargetHref', () => {
     expect(pushTargetHref({ kind: 'join', code: 'ABC' })).toBe('/join/ABC');
     expect(pushTargetHref({ kind: 'screen', screen: 'compare' })).toBe('/crew-compare');
     expect(pushTargetHref({ kind: 'screen', screen: 'picks' })).toBe('/(tabs)/picks');
+    expect(pushTargetHref({ kind: 'screen', screen: 'map' })).toBe('/(tabs)/map');
     expect(pushTargetHref({ kind: 'screen', screen: 'wrap' })).toBe('/wrap');
     expect(pushTargetHref({ kind: 'screen', screen: 'crew-plan' })).toBe('/crew-plan');
     expect(pushTargetHref({ kind: 'screen', screen: 'rate' })).toBe('/rate');

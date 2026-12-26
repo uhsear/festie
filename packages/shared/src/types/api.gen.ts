@@ -4016,6 +4016,11 @@ export type components = {
                 username: string;
             }[];
             currency?: string;
+            left?: {
+                balance: number;
+                userId: string;
+                username: string;
+            }[];
             settlements: {
                 amount: number;
                 amountCents: number;

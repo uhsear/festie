@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import IconButton from './IconButton';
 import { surfaceSteps, surfaceTitle } from './surface';
 import { surfaceSheet } from './surfaceSheet';
+import { leaveToDialogOnTop } from '../../lib/dialogOnTop';
 import { keepOpenForToast } from '../../lib/toastPress';
 import { cn } from '../../lib/utils';
 import { useBackCloses } from '../../hooks/useBackCloses';
@@ -52,7 +53,7 @@ function SheetBody({
   const returnFocus = useReturnFocus(returnFocusTo ?? mainRegion);
   const isLg = useMediaQuery('(min-width: 1024px)');
   useBackCloses(open);
-  const { contentRef, overlayRef, forceMount } = useSheetDrag({
+  const { sheet: card, contentRef, overlayRef, forceMount } = useSheetDrag({
     open,
     enabled: !isLg,
     onDismiss: () => onOpenChange(false),
@@ -86,6 +87,7 @@ function SheetBody({
           }}
           onCloseAutoFocus={returnFocus.onCloseAutoFocus}
           onPointerDownOutside={keepOpenForToast}
+          onEscapeKeyDown={(e) => leaveToDialogOnTop(e, card)}
           // A non-modal sheet stays open while the page behind it is in use.
           onInteractOutside={modal ? undefined : (e) => e.preventDefault()}
           className={cn(

@@ -9,6 +9,7 @@
 import type { AdminMountArgs } from '../lib/types/admin-ctx.js';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
+import { logCrewActivity } from '../lib/db/stores/activity.js';
 import { evictCrewRoomSockets, revokeCrewMember } from '../lib/presence.js';
 
 export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountArgs<'adminWriteLimit'>): void {
@@ -289,6 +290,8 @@ export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountAr
             userId: targetUserId,
           });
         }
+        // The crew's money reads the leave time from this line.
+        await logCrewActivity(deps, { crewId, userId: targetUserId, type: 'member-kicked' });
         // H1: force the admin-removed member's still-connected socket(s) out of
         // the crew room so they stop receiving live SOS/status/location and
         // can't keep injecting. Mirrors the owner-kick path in crew-members.ts.

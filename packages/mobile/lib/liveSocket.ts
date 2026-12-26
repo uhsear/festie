@@ -5,7 +5,7 @@
  * liveSocket — a tiny module-level holder for the single Socket.IO instance that
  * `useRealtimeSync` owns.
  *
- * Why this exists: `useRealtimeSync` (mounted once in the tabs layout) creates,
+ * Why this exists: `useRealtimeSync` (mounted once, by LiveSocket in the root layout) creates,
  * connects, and tears down the socket on AppState / auth / festival changes. The
  * Live Location publisher lives deep in the crew screen and needs that SAME
  * socket to emit `location:*` events — but the socket isn't exposed via context

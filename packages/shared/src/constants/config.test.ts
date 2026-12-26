@@ -86,6 +86,7 @@ describe('CREW_ACTIVITY_LABELS', () => {
       'expense_settled',
       'packing-created',
       'ride-created',
+      'ride-removed',
       'photo-album-updated',
       'battery-low',
     ];

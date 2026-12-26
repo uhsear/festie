@@ -1,13 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useAuthStore } from '@festie/shared';
+import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
+import { api, ApiClientError } from '@festie/shared/services/api';
 import { renderWithQueryClient } from '../test-utils';
 
 const mockNavigate = vi.fn().mockResolvedValue(undefined);
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
-  Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
+  Link: ({ to, children, onClick, reloadDocument }: { to: string; children: React.ReactNode; onClick?: () => void; reloadDocument?: boolean }) => (
+    <a href={to} data-page-load={reloadDocument} onClick={(e) => { e.preventDefault(); onClick?.(); }}>{children}</a>
+  ),
 }));
 let signedIn = false;
 vi.mock('./auth-guard', () => ({ authReady: () => Promise.resolve(), isAuthenticated: () => signedIn }));
@@ -95,7 +99,7 @@ describe('/discord/signin', () => {
     signedIn = true;
     renderWithQueryClient(<DiscordSigninPage />);
     expect(await screen.findByText("You're signed in")).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to Festie' })).toHaveAttribute('href', '/cards');
+    expect(screen.getByRole('link', { name: 'Open Festie' })).toHaveAttribute('href', '/cards');
     expect(mockGo).not.toHaveBeenCalled();
   });
 });
@@ -175,6 +179,46 @@ describe('/discord/link', () => {
     await waitFor(() => expect(mockStartLink).toHaveBeenCalledTimes(1));
     await userEvent.click(await screen.findByRole('button', { name: 'Link Discord' }));
     expect(mockStartLink).toHaveBeenCalledTimes(2);
+  });
+
+  it('says why the link failed, tries again with the same button, and leaves a way out', async () => {
+    mockIdentities.mockReturnValue({ data: { hasPassword: true, identities: [] } });
+    mockStartLink.mockRejectedValueOnce(new ApiClientError('', 400, 'X'));
+    renderWithQueryClient(<DiscordLinkPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: DISCORD_COPY.failedTitle })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Try again in a moment.');
+    expect(screen.getByRole('link', { name: 'Not now' })).toHaveAttribute('href', '/account');
+    mockStartLink.mockResolvedValue(false);
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    await userEvent.click(retry);
+    expect(mockStartLink).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Link Discord' })).toBe(retry);
+    expect(retry).toHaveFocus();
+  });
+
+  it.each(['Not now', 'another way out', 'nothing'])('goes to Discord after a slow link ticket only when the visitor is still here: %s', async (way) => {
+    const real = await vi.importActual<typeof import('../lib/discord')>('../lib/discord');
+    mockStartLink.mockImplementation(real.startDiscordLink);
+    let answer: (v: unknown) => void = () => {};
+    const post = vi.spyOn(api, 'post').mockReturnValue(new Promise((r) => (answer = r)));
+    mockIdentities.mockReturnValue({ data: { hasPassword: true, identities: [] } });
+    const { unmount } = renderWithQueryClient(<DiscordLinkPage />);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    if (way === 'Not now') await userEvent.click(screen.getByRole('link', { name: 'Not now' }));
+    if (way === 'another way out') unmount();
+    await act(async () => answer({}));
+    // startDiscordLink answers true only right after it sent the page to Discord; jsdom does not let a test watch location.assign.
+    expect(await (mockStartLink.mock.results[0]!.value as Promise<boolean>)).toBe(way === 'nothing');
+    post.mockRestore();
+  });
+
+  it('"Not now" is a real page load, which also replaces a load of Discord that already started', async () => {
+    mockIdentities.mockReturnValue({ data: { hasPassword: true, identities: [] } });
+    mockStartLink.mockResolvedValue(true);
+    renderWithQueryClient(<DiscordLinkPage />);
+    await waitFor(() => expect(mockStartLink).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('link', { name: 'Not now' })).toHaveAttribute('data-page-load', 'true');
   });
 
   it('does not start when Discord is already linked', async () => {
