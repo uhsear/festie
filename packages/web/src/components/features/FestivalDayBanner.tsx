@@ -4,9 +4,9 @@ import { X } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
 import { useUrgentBannerShowing } from '@festie/shared/hooks';
 import { useHaptics } from '../../hooks/useHaptics';
+import { useNowNextToday } from '../../hooks/useNowNext';
 import { buttonClasses } from '../ui/Button';
 import IconButton from '../ui/IconButton';
-import { useNowNextToday } from './NowNextStrip';
 
 /**
  * FestivalDayBanner — offers the Now & Next page on festival days. Ported from legacy renderFestivalModeDayBanner in
