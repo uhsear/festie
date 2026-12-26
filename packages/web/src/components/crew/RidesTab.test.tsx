@@ -195,6 +195,18 @@ describe('RidesTab', () => {
     expect(screen.getByText('Sat 2:00 PM')).toBeTruthy();
   });
 
+  it('keeps the focus on the seat button while the seat is taken, and takes it once', async () => {
+    setup([offer({})]);
+    const takeRideSeat = vi.mocked(state.takeRideSeat as () => Promise<unknown>).mockReturnValue(new Promise(() => {}));
+    const seat = await screen.findByRole('button', { name: /^Take a seat/ });
+    seat.focus();
+    fireEvent.click(seat);
+    expect(seat).toHaveAttribute('aria-disabled', 'true');
+    expect(seat).toHaveFocus();
+    fireEvent.click(seat);
+    expect(takeRideSeat).toHaveBeenCalledTimes(1);
+  });
+
   it('passenger sees Leave ride and the riders', async () => {
     setup([offer({ passenger_ids: ['me'] })]);
     expect(await screen.findByRole('button', { name: /^Leave ride/ })).toBeTruthy();

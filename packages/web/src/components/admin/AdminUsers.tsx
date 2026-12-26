@@ -23,6 +23,7 @@ import {
   SELECTION_LIMIT_MESSAGE,
 } from '@festie/shared/utils';
 import { useToast } from '../../lib/toastContext';
+import { useShowMoreFocus } from '../../hooks/useShowMoreFocus';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
@@ -66,6 +67,8 @@ function AdminUsersList() {
   const selfId = useAuthStore((s) => s.user?.id);
   const { users, total, hasMore, loading, loadingMore, error, search, setSearch, loadMore, refresh, patchUser, removeUser } =
     useAdminUserList();
+  const rowsRef = useRef<HTMLTableSectionElement>(null);
+  const focusNewRows = useShowMoreFocus();
   const [{ q }, setAdminSearch] = useAdminSearch();
   // The box keeps what was typed (the URL value is trimmed); the URL follows after a pause.
   const [text, setText] = useState(q ?? '');
@@ -303,7 +306,7 @@ function AdminUsersList() {
                   <th className="px-2 py-3 2xl:px-4 text-right text-text-muted font-medium">Actions</th>
                 </tr>
               </thead>
-              <tbody className="block lg:table-row-group lg:divide-y lg:divide-glass-border">
+              <tbody ref={rowsRef} className="block lg:table-row-group lg:divide-y lg:divide-glass-border">
                 {users.map((user) => {
                   const isSelf = user.id === selfId;
                   const isAdminUser = user.roles.includes('admin');
@@ -440,7 +443,16 @@ function AdminUsersList() {
             </div>
           )}
           {hasMore && (
-            <Button type="button" variant="secondary" isLoading={loadingMore} onClick={() => loadMore()} className="min-h-11">
+            <Button
+              type="button"
+              variant="secondary"
+              isLoading={loadingMore}
+              onClick={(e) => {
+                focusNewRows(e.currentTarget, rowsRef.current?.lastElementChild);
+                void loadMore();
+              }}
+              className="min-h-11"
+            >
               Load more
             </Button>
           )}

@@ -30,6 +30,8 @@ export const ErrorCodes = {
   FESTIVAL_CHANGED: 'FESTIVAL_CHANGED',
   // A write to an archived festival: it stays readable, but nobody changes it (lib/festival-archive.ts).
   FESTIVAL_ARCHIVED: 'FESTIVAL_ARCHIVED',
+  // A note that also changed on another device, when both texts do not fit in one note (lib/db/stores/profiles.ts).
+  NOTE_TOO_LONG: 'NOTE_TOO_LONG',
   // An artist edit that clashes with another artist, or that started from an out-of-date copy.
   ARTIST_EXISTS: 'ARTIST_EXISTS',
   ARTIST_CHANGED: 'ARTIST_CHANGED',

@@ -144,12 +144,12 @@ const stageKey = (s: string) => s.toLowerCase().replace(/[’ʼ]/g, "'").replace
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const blankToNull = (v: any): string | null => (typeof v === 'string' && v ? v : null);
 
-/** Normalises "9pm", "9:30 PM" and "21:00:00" to HH:MM. Anything else comes back trimmed. */
+/** Normalises "9pm", "9:30 PM", "9:00:00 PM" and "21:00:00" to HH:MM. Anything else comes back trimmed. */
 export function normalizeTime(raw: string): string {
   const stripped = raw.trim().replace(/\s+/g, ' ');
   if (/^\d{1,2}:\d{2}$/.test(stripped)) return stripped.padStart(5, '0');
   if (/^\d{1,2}:\d{2}:\d{2}$/.test(stripped)) return stripped.slice(0, -3).padStart(5, '0');
-  const match12 = stripped.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i);
+  const match12 = stripped.match(/^(\d{1,2})(?::(\d{2})(?::\d{2})?)?\s*(am|pm)$/i);
   if (match12) {
     let h = parseInt(match12[1]!, 10);
     const m = parseInt(match12[2] || '0', 10);
@@ -338,6 +338,10 @@ function createContext(input: PlanInput) {
     existingById: new Map(existing.map((s) => [s.id, s])),
     lineupByKey,
     today: todayInZone(festival.timeZone),
+    /** The festival's days and every date that a row spells out as YYYY-MM-DD. They settle which day "6/4/2027" is. */
+    knownDates: new Set(
+      [...days.map((d) => d.date), ...input.rows.flatMap((r) => [r.date?.trim(), r.day?.trim()])].filter((d): d is string => isCalendarDate(d)),
+    ),
     planRows: [] as LineupImportPlanRow[],
     matchedIds: new Set<string>(),
     /** Sets that a row of this file names by id. */
@@ -361,15 +365,52 @@ const fileDayName = (d: DayInfo | undefined) => d?.label || d?.date || '';
 const dayLabels = (ctx: Ctx) => ctx.days.map(fileDayName).join(', ') || 'none yet';
 const stageNameOf = (ctx: Ctx, id: string | undefined) => ctx.stages.find((s) => s.id === id)?.name;
 
+/** Adds an error when the value lost a letter: a decoder writes U+FFFD for a byte it cannot read. True when it did. */
+function refuseDamaged(field: 'artist' | 'displayName' | 'day' | 'stage', value: string | undefined, errors: RowErrors): boolean {
+  if (!value?.includes('\uFFFD')) return false;
+  errors.push({ field, message: `"${value.trim()}" has a damaged letter. Type it again.` });
+  return true;
+}
+
+/**
+ * The dates a cell can mean. "6/4/2027" is 4 June or 6 April: the reading that is a festival day, or a date that
+ * another row spells out, wins. Without a year only such a date counts.
+ */
+function dateReadings(ctx: Ctx, raw: string): string[] {
+  if (isCalendarDate(raw)) return [raw];
+  const parts = /^(\d{1,2})([/.-])(\d{1,2})(?:\2(\d{4}|\d{2}))?$/.exec(raw);
+  if (!parts) return [];
+  const [first, second] = [parts[1]!.padStart(2, '0'), parts[3]!.padStart(2, '0')];
+  const year = parts[4]?.padStart(4, '20');
+  const monthDays = [...new Set([`${first}-${second}`, `${second}-${first}`])];
+  const known = [...ctx.knownDates].filter((d) => monthDays.includes(d.slice(5)) && (!year || d.startsWith(year))).sort();
+  if (known.length > 0 || !year) return known;
+  return monthDays.map((monthDay) => `${year}-${monthDay}`).filter(isCalendarDate);
+}
+
 /** Returns the day, undefined when the row names none, or null after an error. */
 function resolveDay(ctx: Ctx, row: LineupImportRowInput, errors: RowErrors): DayInfo | undefined | null {
-  const day = sanitizeString(row.day ?? '', 100);
-  // A date typed in the Day column counts as the date when no Date column is mapped.
-  const date = (row.date ?? '').trim() || (isCalendarDate(day) ? day : '');
+  const typedDate = (row.date ?? '').trim();
+  const typedDay = sanitizeString(row.day ?? '', 100);
+  // A date typed in the Day column counts as the date when no Date column is mapped. A day's own label comes first.
+  const isLabel = ctx.days.some((d) => d.label.toLowerCase() === typedDay.toLowerCase());
+  const dateInDay = !typedDate && (isCalendarDate(typedDay) || (!isLabel && dateReadings(ctx, typedDay).length > 0));
+  const day = dateInDay ? '' : typedDay;
+  const rawDate = dateInDay ? typedDay : typedDate;
   const { createMissing } = ctx.input.options;
-  if (date) {
-    if (!isCalendarDate(date)) {
-      errors.push({ field: 'date', message: `Date "${date}" is not a date. Use YYYY-MM-DD.` });
+  if (rawDate) {
+    const [date, otherDate] = dateReadings(ctx, rawDate);
+    if (!date) {
+      errors.push({ field: 'date', message: `Date "${rawDate}" is not a date. Use YYYY-MM-DD.` });
+      return null;
+    }
+    if (otherDate) {
+      // A typed date settles the other rows only when no festival day fits: two days that fit stay two days.
+      const follow = ctx.knownDates.has(date) ? '' : ', and the other rows with this date follow';
+      errors.push({
+        field: dateInDay ? 'day' : 'date',
+        message: `Date "${rawDate}" can mean ${date} or ${otherDate}. Type the one you mean${follow}.`,
+      });
       return null;
     }
     const found = ctx.days.find((d) => d.date === date);
@@ -398,6 +439,7 @@ function resolveDay(ctx: Ctx, row: LineupImportRowInput, errors: RowErrors): Day
       });
       return null;
     }
+    if (refuseDamaged('day', day, errors)) return null;
     const created: DayInfo = { key: `n${date}`, label: day || date, date };
     ctx.days.push(created);
     return created;
@@ -439,6 +481,7 @@ function resolveStage(ctx: Ctx, row: LineupImportRowInput, errors: RowErrors): s
     });
     return null;
   }
+  if (refuseDamaged('stage', raw, errors)) return null;
   const color = (row.stageColor ?? '').trim();
   const created = {
     id: ctx.makeId('stage-import'),
@@ -651,6 +694,8 @@ function readRowParts(ctx: Ctx, row: LineupImportRowInput, index: number): RowPa
   const warnings: string[] = [];
   const names = ctx.rowNames(row);
   if (names.length === 0) errors.push({ field: 'artist', message: 'Artist is empty.' });
+  refuseDamaged('artist', row.artist, errors);
+  refuseDamaged('displayName', row.displayName, errors);
   if (names.length > MAX_ARTISTS_PER_SET) {
     errors.push({ field: 'artist', message: `A set can have at most ${MAX_ARTISTS_PER_SET} artists.` });
   }

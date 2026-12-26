@@ -1,4 +1,5 @@
 import type { FestivalDay, FestivalSet } from '../types';
+import { dayOfStart } from './calendarDays';
 import { dayShortLabel } from './crewDays';
 import { formatTime } from './format';
 import { formatSetTimeRange, spokenSetTimeRange } from './scheduleFormat';
@@ -33,7 +34,8 @@ export function describeSetMove(
   const at = Date.parse(movedAt);
   if (Number.isNaN(at) || ctx.nowMs - at >= SET_MOVE_WINDOW_MS) return null;
 
-  const day = ctx.days[movedFrom.dayIndex];
+  const listed = ctx.days[movedFrom.dayIndex];
+  const day = listed && dayOfStart(listed, movedFrom.start);
   const stage = movedFrom.stageId ? ctx.stageName(movedFrom.stageId) : undefined;
 
   const build = (dayText: string, range: typeof formatSetTimeRange): string => {

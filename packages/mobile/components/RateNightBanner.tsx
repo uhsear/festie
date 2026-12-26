@@ -30,7 +30,7 @@ export default function RateNightBanner() {
       let cancelled = false;
       fetchWrap(festivalId)
         .then((res) => {
-          if (!cancelled) setCount(selectSetsToRate(res.planned, res.festival).length);
+          if (!cancelled) setCount(selectSetsToRate([...res.planned, ...(res.caughtExtra ?? [])], res.festival).length);
         })
         .catch(() => {
           if (!cancelled) setCount(0);

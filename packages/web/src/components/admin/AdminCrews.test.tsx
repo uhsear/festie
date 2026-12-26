@@ -89,6 +89,7 @@ describe('AdminCrews', () => {
     expect(screen.queryByText('Crew 55')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.getByText('Crew 55')).toBeInTheDocument();
+    expect(document.activeElement).toHaveTextContent(/^Crew 50/);
   });
 
   it('gives the owner no Remove and removes a member after confirm', async () => {

@@ -6,6 +6,7 @@ import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
 import { api } from '../services/api';
+import { applyFestivalAccessRevoked } from '../realtime/revocationHandlers';
 
 const createSocket = vi.fn();
 vi.mock('../services/socket', () => ({
@@ -71,6 +72,119 @@ describe('useSocket', () => {
     rerender();
     await socketCreated();
     useAuthStore.setState({ user: null } as never);
+  });
+
+  describe('a signed-in person without a festival profile', () => {
+    const joins = (socket: ReturnType<typeof fakeSocket>) => socket.emit.mock.calls.filter(([event]) => event === 'join:festival');
+    const setProfile = (id: string) => act(() => useFestivalDataStore.setState({ currentProfile: { id } } as never));
+    const mountLoaded = async () => {
+      const { unmount } = renderHook(() => useSocket('fest-1'));
+      // During a festival switch the store still holds the other festival.
+      act(() => useFestivalDataStore.setState({ _cachedFestivalId: 'fest-0' } as never));
+      await flush();
+      expect(createSocket).not.toHaveBeenCalled();
+      act(() => useFestivalDataStore.setState({ _cachedFestivalId: 'fest-1' } as never));
+      await socketCreated();
+      const socket = createSocket.mock.results[0]!.value as ReturnType<typeof fakeSocket>;
+      socket.connected = true;
+      act(() => socket.handlers.connect!());
+      return { socket, unmount };
+    };
+
+    beforeEach(() => {
+      useAuthStore.setState({ user: { id: 'u1' } } as never);
+      useFestivalDataStore.setState({ currentProfile: null, _cachedFestivalId: null } as never);
+    });
+    afterEach(() => {
+      cleanup();
+      useAuthStore.setState({ user: null } as never);
+      useFestivalDataStore.setState({ currentProfile: null, _cachedFestivalId: null } as never);
+    });
+
+    it('is connected once the festival has loaded, and joins on the same socket when the profile appears', async () => {
+      const { socket } = await mountLoaded();
+      act(() => joins(socket)[0]![3]({ ok: false, code: 'NOT_A_MEMBER' }));
+      expect(joins(socket)).toHaveLength(1);
+
+      setProfile('p1');
+      expect(joins(socket)).toHaveLength(2);
+      act(() => joins(socket)[1]![3]({ ok: true }));
+      setProfile('p1');
+      expect(joins(socket)).toHaveLength(2);
+      expect(createSocket).toHaveBeenCalledTimes(1);
+      expect(socket.disconnect).not.toHaveBeenCalled();
+    });
+
+    it('joins again when the profile appeared before the refusal arrived', async () => {
+      const { socket } = await mountLoaded();
+      setProfile('p1');
+      expect(joins(socket)).toHaveLength(1);
+      act(() => joins(socket)[0]![3]({ ok: false, code: 'NOT_A_MEMBER' }));
+      expect(joins(socket)).toHaveLength(2);
+      act(() => joins(socket)[1]![3]({ ok: false, code: 'NOT_A_MEMBER' }));
+      expect(joins(socket)).toHaveLength(2);
+    });
+
+    it('joins again when a person removed from the festival gets a new profile', async () => {
+      useFestivalDataStore.setState({ currentFestivalId: 'fest-1', currentProfile: { id: 'p1' }, _cachedFestivalId: 'fest-1' } as never);
+      renderHook(() => useSocket('fest-1'));
+      await socketCreated();
+      const socket = createSocket.mock.results[0]!.value as ReturnType<typeof fakeSocket>;
+      socket.connected = true;
+      act(() => socket.handlers.connect!());
+      act(() => joins(socket)[0]![3]({ ok: true }));
+
+      // Access to another festival ended, so this socket is still in its room.
+      act(() => socket.handlers['festival:access-revoked']!({ festivalId: 'fest-0', profileId: 'p0' }));
+      setProfile('p1-reloaded');
+      expect(joins(socket)).toHaveLength(1);
+
+      act(() => {
+        socket.handlers['festival:access-revoked']!({ festivalId: 'fest-1', profileId: 'p1' });
+        applyFestivalAccessRevoked('fest-1');
+      });
+      expect(useFestivalDataStore.getState().currentProfile).toBeNull();
+      expect(joins(socket)).toHaveLength(1);
+      setProfile('p2');
+      expect(joins(socket)).toHaveLength(2);
+      expect(createSocket).toHaveBeenCalledTimes(1);
+    });
+
+    it('gets a socket of their own when they sign in, or in again, on a page that is already open', async () => {
+      const setUser = (user: object | null) => act(async () => useAuthStore.setState({ user } as never));
+      const socketAt = (i: number) => createSocket.mock.results[i]!.value as ReturnType<typeof fakeSocket>;
+      useAuthStore.setState({ user: null } as never);
+      useFestivalDataStore.setState({ _cachedFestivalId: 'fest-1' } as never);
+      renderHook(() => useSocket('fest-1'));
+      await socketCreated();
+      // The server refuses a guest, and socket.io does not retry after that.
+      act(() => socketAt(0).handlers.disconnect!('io server disconnect'));
+
+      await setUser({ id: 'u1' });
+      await socketCreated(2);
+      expect(socketAt(0).disconnect).toHaveBeenCalledTimes(1);
+      act(() => socketAt(1).handlers.connect!());
+      expect(joins(socketAt(1))).toHaveLength(1);
+
+      // An edit of the account keeps the socket.
+      await setUser({ id: 'u1', name: 'New name' });
+      await flush();
+      expect(createSocket).toHaveBeenCalledTimes(2);
+
+      await setUser(null);
+      await socketCreated(3);
+      await setUser({ id: 'u1' });
+      await socketCreated(4);
+      expect(socketAt(3).disconnect).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing more after the hook is gone', async () => {
+      const { socket, unmount } = await mountLoaded();
+      act(() => joins(socket)[0]![3]({ ok: false, code: 'NOT_A_MEMBER' }));
+      unmount();
+      setProfile('p1');
+      expect(joins(socket)).toHaveLength(1);
+    });
   });
 
   it('returns the live socket to the caller so listeners can attach to it', async () => {

@@ -198,6 +198,11 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         if (split.error) return sendError(res, 400, split.error, ErrorCodes.INVALID_INPUT);
         noteDeltas = split.value;
       }
+      // Stored notes went through this normalizer, so the texts they are compared with must too.
+      const cleanNote = (text: string) => normalizeNotePayload({ note: text }).value?.note ?? '';
+      const noteBases = Object.fromEntries(
+        Object.entries((req.validatedBody?.noteBases ?? {}) as Record<string, string[]>).map(([setId, texts]) => [setId, texts.map(cleanNote)]),
+      );
 
       let reminderDeltas;
       if (req.validatedBody?.reminderDeltas !== undefined) {
@@ -302,7 +307,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       if (pickDeltas) updateFields.pickDeltas = pickDeltas;
       if (nextPicks !== undefined && req.validatedBody?.pickRemove) updateFields.pickRemove = req.validatedBody.pickRemove;
       if (nextNotes !== undefined) updateFields.notes = nextNotes;
-      if (noteDeltas) updateFields.noteDeltas = noteDeltas;
+      if (noteDeltas) Object.assign(updateFields, { noteDeltas, noteBases });
       if (nextReminders !== undefined) updateFields.reminders = nextReminders;
       if (reminderDeltas) updateFields.reminderDeltas = reminderDeltas;
       if (interestAdd !== undefined) updateFields.interestAdd = interestAdd;
@@ -330,6 +335,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         prevUpdatedAt: currentProfile.updatedAt,
         changedFields: {
           picks: nextPicks !== undefined || pickDeltas !== undefined,
+          notes: nextNotes !== undefined || noteDeltas !== undefined,
           // Reminders never travel in the event either, and this flag makes the author's devices reload.
           interests: reloadPhones || interestAdd !== undefined || interestRemove !== undefined || interestPriority !== undefined,
         },
@@ -350,6 +356,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
     } catch (error: any) {
       if (error.code === 'VERSION_MISMATCH') return sendVersionConflict(res, error.current);
       if (error.code === 'TOO_MANY_PICKS') return sendError(res, 400, 'Too many picks', ErrorCodes.INVALID_INPUT);
+      if (error.code === 'NOTE_TOO_LONG') return sendError(res, 409, error.message, ErrorCodes.NOTE_TOO_LONG);
       if (error.code === 'TOO_MANY_ENTRIES') return sendError(res, 400, error.message, ErrorCodes.INVALID_INPUT);
       log.error('profile update failed', { error: error.message, profileId: req.validatedParams?.id });
       return sendError(res, 500, 'Failed to update profile', ErrorCodes.INTERNAL_ERROR);

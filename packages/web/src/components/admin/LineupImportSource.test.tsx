@@ -40,6 +40,17 @@ describe('LineupImportSource', () => {
     expect(props.onChooseFile).toHaveBeenCalledWith(file);
   });
 
+  it('scrolls to a file message once, not on each render', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const source = (loading: boolean) => (
+      <LineupImportSource text="a" onTextChange={vi.fn()} onChooseFile={vi.fn()} onExport={vi.fn()} onNext={vi.fn()} onCheckList={vi.fn()} fileProblem="Not a CSV." loading={loading} />
+    );
+    const { rerender } = render(source(false));
+    rerender(source(true));
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
   it('waits while a check runs', () => {
     render(
       <LineupImportSource text="a" onTextChange={vi.fn()} onChooseFile={vi.fn()} onExport={vi.fn()} onNext={vi.fn()} onCheckList={vi.fn()} loading />,

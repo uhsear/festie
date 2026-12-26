@@ -18,10 +18,13 @@ describe('StaleNote', () => {
     render(<StaleNote show onRetry={onRetry} />);
     const retry = screen.getByRole('button', { name: 'Try again' });
     expect(retry.className).toContain('min-h-11');
+    retry.focus();
     fireEvent.click(retry);
-    expect(onRetry).toHaveBeenCalledTimes(1);
     const busy = screen.getByRole('button', { name: 'Refreshing…' });
-    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    expect(busy).toHaveFocus();
+    fireEvent.click(busy);
+    expect(onRetry).toHaveBeenCalledTimes(1);
     finish();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled());
   });

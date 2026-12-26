@@ -254,6 +254,12 @@ describe('useRealtimeStoreSync: event handlers', () => {
     expect(loadProfiles).not.toHaveBeenCalled();
   });
 
+  it("hands on the person's own notes, which only their own devices receive", () => {
+    mount();
+    socket.fire('profile:updated', { profileId: 'p1', picks: {}, notes: { s1: 'tent key' } });
+    expect(applyProfilePatch).toHaveBeenCalledWith(expect.objectContaining({ profileId: 'p1', notes: { s1: 'tent key' } }));
+  });
+
   it('hands a delta payload to the store, which decides whether it applies', () => {
     mount();
     const delta = { profileId: 'p1', picksDelta: { set: { s2: 'maybe' }, remove: ['s1'] }, prevUpdatedAt: 'u1', picksCount: 1, updatedAt: 'u2', interestsChanged: false };
@@ -305,6 +311,24 @@ describe('useRealtimeStoreSync: event handlers', () => {
     socket.fire('profile:deleted', { festivalId: 'f1', profileId: 'p1' });
     flush();
     expect(loadProfiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the profile another device made, and only when this device has none for the open festival', () => {
+    useFestivalDataStore.setState({ currentProfile: null } as never);
+    mount();
+    socket.fire('profile:created', { festivalId: 'other', profile: { id: 'p9' } });
+    flush();
+    expect(loadProfiles).not.toHaveBeenCalled();
+    socket.fire('profile:created', { festivalId: 'f1', profile: { id: 'p9' } });
+    flush();
+    expect(loadProfiles).toHaveBeenCalledTimes(1);
+    expect(loadProfiles).toHaveBeenCalledWith('f1');
+
+    act(() => useFestivalDataStore.setState({ currentProfile: { id: 'p9' } } as never));
+    socket.fire('profile:created', { festivalId: 'f1', profile: { id: 'mate' } });
+    flush();
+    expect(loadProfiles).toHaveBeenCalledTimes(1);
+    act(() => useFestivalDataStore.setState({ currentProfile: null } as never));
   });
 
   it('ignores profile:identity and profile:deleted for another festival', () => {

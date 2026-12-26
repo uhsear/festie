@@ -3,7 +3,7 @@ import { Mail } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { withReauth } from '@festie/shared/services/admin';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
-import { useResendVerification, useVerificationSent } from '@festie/shared/hooks/useResendVerification';
+import { useResendVerification, useVerificationSent, waitingProps } from '@festie/shared/hooks/useResendVerification';
 import { useToast } from '../../lib/toastContext';
 import { useIdentities } from '../../hooks/useIdentities';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
@@ -66,7 +66,7 @@ export default function EmailSection() {
       ) : null}
       <div className="flex flex-wrap gap-2">
         {user.email && !user.emailVerified ? (
-          <Button variant="secondary" size="sm" isLoading={resending} {...offline(cooldown > 0)} title={cooldown > 0 ? ACCOUNT_COPY.verifyCooldownA11y(cooldown) : undefined} onClick={resend} className="min-h-[44px]" aria-label={ACCOUNT_COPY.verifySendA11y}>
+          <Button variant="secondary" size="sm" isLoading={resending} {...offline()} {...waitingProps(cooldown)} onClick={resend} aria-label={ACCOUNT_COPY.verifySendA11y}>
             {ACCOUNT_COPY.verifySendLink}
           </Button>
         ) : null}

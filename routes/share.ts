@@ -75,7 +75,7 @@ export default function createShareRoutes(deps: RouteDeps) {
     return validateUsername(username) ? username : null;
   }
 
-  // The newest profile of a public user. Private users answer exactly like a
+  // The profile a public user's page shows (see newestProfile). Private users answer exactly like a
   // nonexistent one ('no-user'), so no response reveals the account.
   async function findVanityProfile(username: string): Promise<{ profileId?: string; missing?: 'no-user' | 'no-profile' }> {
     // Look up user by username (case-insensitive, targeted query)

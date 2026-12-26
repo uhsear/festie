@@ -5,10 +5,11 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useFestivalStore, useAuthStore, selectMyPicks } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
+import { useOfflineReadinessStore } from '@festie/shared/stores/offlineReadinessStore';
 import { useActiveCrew, useFestivalEnded, useFestivalReadOnly, usePicksPlan } from '@festie/shared/hooks';
 import { useInterestedRows } from '@festie/shared/hooks/useInterest';
 import type { Priority } from '@festie/shared/types';
-import { COPY } from '@festie/shared/constants';
+import { COPY, GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import { festivalLoadState, buildClashMarks, buildMyDayByDay, buildPlanList, filterPickMap, filterPlanListItems, isSetScheduled, markedWithoutSet, planListWithoutPicks, resolveFestivalTimeZone } from '@festie/shared/utils';
 import type { MyDay, PicksFilter, PicksGroupMode, PicksOrder, PicksRow } from '@festie/shared/utils';
 import PriorityIcon from '../components/ui/PriorityIcon';
@@ -181,7 +182,9 @@ function PicksViewInner() {
   const emptyTitle = ended ? 'You had no picks here' : 'No picks yet';
   const setDetailSet = useUIStore((state) => state.setDetailSet);
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
-  const isLoading = useFestivalStore((s) => s.isLoading);
+  // An offline download reads this festival again. The page stays up meanwhile, so the pressed Download keeps the focus.
+  const downloading = useOfflineReadinessStore((s) => s.downloadingFestivalId === currentFestival?.id);
+  const isLoading = useFestivalStore((s) => s.isLoading) && !downloading;
   // A direct load never opens a crew screen, so nothing selects a crew and the crew suggestion strip stays empty.
   // The shared hook selects the first crew once and does not retry a failed select.
   useActiveCrew();
@@ -546,7 +549,20 @@ function PicksViewInner() {
                 cta={{ label: 'Clear filters', onClick: clearFilters }}
               />
             ) : (
-              <PlanNotesList kind={view} items={shownItems} days={days} onOpenSet={setDetailSet} />
+              <PlanNotesList
+                kind={view}
+                items={shownItems}
+                days={days}
+                onOpenSet={setDetailSet}
+                guest={
+                  user
+                    ? undefined
+                    : {
+                        body: ended ? GUEST_PROMPT_COPY.setSheetOver : GUEST_PROMPT_COPY.setSheet,
+                        onCreateAccount: () => navigate({ to: '/register', search: { next: '/picks' } }),
+                      }
+                }
+              />
             )}
           </div>
         </div>

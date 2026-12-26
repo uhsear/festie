@@ -11,6 +11,7 @@ import { FESTIE_ICON_VIEWBOX, festieIconParts } from '../../packages/shared/src/
 import { PRIORITY_LABEL } from '../../packages/shared/src/constants/config';
 import { COPY } from '../../packages/shared/src/constants/copy';
 import type { Priority, FestivalSet as SharedFestivalSet } from '../../packages/shared/src/types/domain';
+import { dayOfStart } from '../../packages/shared/src/utils/calendarDays';
 import { detectConflicts } from '../../packages/shared/src/utils/conflicts';
 import { dayAfter } from '../../packages/shared/src/utils/dayPoster';
 import { posterBand } from '../../packages/shared/src/utils/festivalTint';
@@ -171,15 +172,17 @@ export function pickTimedFestivalSet<T extends Pick<ExportSet, 'dayDate' | 'star
   return { mode: 'Next move', set: items[0] as T };
 }
 
-export function formatSetRangeLabel(set: Pick<ExportSet, 'dayLabel' | 'startTime' | 'endTime'>) {
+type LabelledSet = Pick<ExportSet, 'dayLabel' | 'startTime' | 'endTime'> & Partial<Pick<ExportSet, 'dayDate'>>;
+
+export function formatSetRangeLabel(set: LabelledSet) {
   if (!set.startTime) return `${set.dayLabel} · TBA`;
   const timeLabel = set.endTime
     ? `${formatTime(set.startTime)} - ${formatTime(set.endTime)}`
     : formatTime(set.startTime);
-  return `${set.dayLabel} · ${timeLabel}`;
+  return `${dayOfStart({ label: set.dayLabel, date: set.dayDate }, set.startTime).label} · ${timeLabel}`;
 }
 
-export function formatSetLocationLabel(set: Pick<ExportSet, 'dayLabel' | 'startTime' | 'endTime' | 'stageId'>, stageMap: StageMap) {
+export function formatSetLocationLabel(set: LabelledSet & Pick<ExportSet, 'stageId'>, stageMap: StageMap) {
   const stage = stageMap.get(set.stageId as string) || { name: COPY.tba.stage };
   return `${formatSetRangeLabel(set)} · ${stage.name}`;
 }

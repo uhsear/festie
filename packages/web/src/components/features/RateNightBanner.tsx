@@ -24,7 +24,7 @@ export default function RateNightBanner() {
   });
 
   if (!festivalId || !data || !eligible) return null;
-  const count = selectSetsToRate(data.planned, data.festival).length;
+  const count = selectSetsToRate([...data.planned, ...(data.caughtExtra ?? [])], data.festival).length;
   if (count === 0) return null;
 
   return (

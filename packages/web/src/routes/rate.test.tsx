@@ -5,6 +5,7 @@ import RatePage from './rate';
 
 const mocks = vi.hoisted(() => ({
   toRate: [] as unknown[],
+  added: undefined as unknown[] | undefined,
   unlocked: true,
   fail: false as boolean | 'notFound',
   upcoming: false,
@@ -39,7 +40,7 @@ vi.mock('@festie/shared/services', () => ({
   fetchWrap: vi.fn(async () => {
     if (mocks.fail === 'notFound') throw Object.assign(new Error('not found'), { status: 404 });
     if (mocks.fail) throw new Error('boom');
-    return { planned: [], festival: { id: 'f1', name: 'Moonlit Orchard Fest', days: [{ date: '2026-04-24', label: 'Friday' }] } };
+    return { planned: [], caughtExtra: mocks.added, festival: { id: 'f1', name: 'Moonlit Orchard Fest', days: [{ date: '2026-04-24', label: 'Friday' }] } };
   }),
   isApiClientError: (e: unknown) => !!e && typeof e === 'object' && 'status' in e,
   markCaught: mocks.markCaught,
@@ -51,7 +52,7 @@ vi.mock('@festie/shared/stores', () => ({
   useAuthStore: (sel: (s: unknown) => unknown) => sel({ user: { id: 'u1' } }),
 }));
 vi.mock('@festie/shared/utils', () => ({
-  selectSetsToRate: () => mocks.toRate,
+  selectSetsToRate: (offered: unknown[]) => (mocks.toRate.length > 0 ? mocks.toRate : offered),
   isWrapUnlocked: () => mocks.unlocked,
   isWrapUpcoming: () => mocks.upcoming,
   festivalLoadState: (s: { currentFestival: unknown; error: string | null }) =>
@@ -96,6 +97,7 @@ function renderPage() {
 describe('RatePage', () => {
   beforeEach(() => {
     mocks.toRate = sets;
+    mocks.added = undefined;
     mocks.unlocked = true;
     mocks.fail = false;
     mocks.upcoming = false;
@@ -182,6 +184,18 @@ describe('RatePage', () => {
     expect(screen.queryByText('rate-five')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Saw it' }));
     expect(screen.getByText('rate-five')).toBeInTheDocument();
+  });
+
+  it('offers a set added on the caught page, and rates it at once because it is already marked as seen', async () => {
+    mocks.toRate = [];
+    mocks.added = [{ ...sets[0], startTime: '00:30', caught: true }];
+    renderPage();
+    expect(await screen.findByText('Artist A')).toBeInTheDocument();
+    // On the list of Friday, after midnight.
+    expect(screen.getByText('Main · Saturday · 00:30')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Saw it' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('rate-five')).toBeInTheDocument();
+    expect(mocks.markCaught).not.toHaveBeenCalled();
   });
 
   it('leads with the artist at display-lg and fills the progress rail in the stage colour', async () => {

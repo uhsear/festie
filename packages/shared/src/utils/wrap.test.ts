@@ -493,6 +493,12 @@ describe('selectSetsToRate', () => {
     const later = Date.UTC(2026, 3, 27, 12, 0);
     expect(selectSetsToRate(sets, festival, later).map((s) => s.setId)).toEqual(['d1', 'd0']);
   });
+
+  it('asks for a set that was added without a pick, and not for one that was missed', () => {
+    const { priority: _priority, crewAlso: _crewAlso, ...added } = planned({ setId: 'added', startTime: '18:00', endTime: '19:00', caught: true });
+    const sets = [planned({ setId: 'seen', caught: true }), planned({ setId: 'missed', caught: false }), planned({ setId: 'open' }), added];
+    expect(selectSetsToRate(sets, festival, nowMs).map((s) => s.setId)).toEqual(['added', 'seen', 'open']);
+  });
 });
 
 describe('isWrapUnlocked', () => {

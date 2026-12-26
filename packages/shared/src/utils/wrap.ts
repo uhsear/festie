@@ -53,17 +53,20 @@ const seenSets = (planned: WrapPlannedSet[], extra: WrapCaughtSet[]): Array<Wrap
     ? [...planned.filter((s) => s.caught === true), ...extra.filter((s) => s.caught === true)]
     : planned;
 
-/** Picked sets that have ended and are not rated yet: yesterday first, then by start time. */
+/**
+ * Sets that have ended, are not rated yet and were not missed: yesterday first, then by start time. Pass the picks and the
+ * added sets of the wrap (`planned` and `caughtExtra`), because a person who picked nothing can still have seen some.
+ */
 export function selectSetsToRate(
-  planned: WrapPlannedSet[],
+  sets: WrapCaughtSet[],
   festival: WrapFestival,
   nowMs: number = Date.now(),
-): WrapPlannedSet[] {
+): WrapCaughtSet[] {
   const days = festival.days as unknown as FestivalDay[];
   const zone = resolveFestivalTimeZone(festival);
-  return planned
+  return sets
     .flatMap((set) => {
-      if (set.rating !== null || !set.startTime || set.dayIndex === null) return [];
+      if (set.rating !== null || set.caught === false || !set.startTime || set.dayIndex === null) return [];
       const bounds = getSetTimeBounds(
         { startTime: set.startTime, endTime: set.endTime ?? '', dayIndex: set.dayIndex },
         days,

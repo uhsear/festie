@@ -236,7 +236,7 @@ export default function SharePicksDialog({ className }: { className?: string }) 
 
         <p className="text-sm text-text-secondary">
           {publicSchedule
-            ? 'Public schedule page is on. It shows your newest festival.'
+            ? 'Public schedule page is on. It shows the festival that is on now, or your next one.'
             : 'Public schedule page is off.'}{' '}
           <Link to="/account" className="underline text-text-primary" onClick={() => setOpen(false)}>
             Change in More

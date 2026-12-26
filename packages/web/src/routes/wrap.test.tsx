@@ -57,7 +57,7 @@ vi.mock('@festie/shared/utils', async (orig) => ({
   formatAmount: (cents: number) => `$${cents / 100}`,
   buildWrapCards: () => mocks.cards,
   isWrapUnlocked: () => true,
-  selectSetsToRate: () => mocks.toRate,
+  selectSetsToRate: (offered: unknown[]) => (mocks.toRate.length > 0 ? mocks.toRate : offered),
   wrapByline: () => null,
 }));
 vi.mock('@festie/shared/hooks', async (orig) => ({
@@ -176,6 +176,13 @@ describe('WrapPage', () => {
     renderPage();
     expect(await screen.findByText('2 sets still to rate')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Rate your night' }).getAttribute('href')).toBe('/rate?festival=past1');
+  });
+
+  it('asks to rate a set that was added without a pick', async () => {
+    mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '1 set planned' }];
+    mocks.get.mockResolvedValue({ ...response, caughtExtra: [{ setId: 'x' }] });
+    renderPage();
+    expect(await screen.findByText('1 set still to rate')).toBeTruthy();
   });
 
   it.each([true, undefined])('asks for no ratings when archived is %s, but keeps the What you caught link', async (archived) => {

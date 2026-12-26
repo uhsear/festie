@@ -10,6 +10,7 @@
  */
 
 import { festivalStartMinutes, formatClock12 } from './time-zone.js';
+import { dayOfStart } from '../packages/shared/src/utils/calendarDays';
 import { lineupEntryName } from '../packages/shared/src/utils/lineupCover';
 import { checkedDayLabel } from '../packages/shared/src/utils/scheduleFormat';
 import { MAX_BODY_LENGTH, truncate } from './notifications/payload.js';
@@ -45,7 +46,8 @@ export function indexSets(festival: any): Map<string, IndexedSet> {
         slot: {
           // Key the day by its date, so inserting or reordering a day does not move every later set.
           dayKey: day?.date || day?.label || `#${dayIndex}`,
-          dayLabel: checkedDayLabel(day) || `Day ${dayIndex + 1}`,
+          // The alert names the day the set starts on, so a set at 12:30 AM on Friday's list reads Saturday.
+          dayLabel: checkedDayLabel(dayOfStart(day, set.startTime)) || `Day ${dayIndex + 1}`,
           startTime: set.startTime || null,
           endTime: set.endTime || null,
           stageId,

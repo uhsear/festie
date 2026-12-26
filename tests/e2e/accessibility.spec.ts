@@ -1,6 +1,6 @@
-import { test, expect, createCrewViaApi, registerViaApi, signIn } from './fixtures.js';
+import { test, expect, FIXTURE_NOW, createCrewViaApi, openUserContext, registerViaApi, signIn } from './fixtures.js';
 import AxeBuilder from '@axe-core/playwright';
-import type { Locator, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 
 /**
  * Automated accessibility scan (axe-core) over the key guest-reachable routes,
@@ -282,6 +282,330 @@ test.describe('accessibility (axe) — signed-in routes', () => {
     ]);
   });
 });
+
+type SeedApp = { baseUrl: string; databaseUrl: string };
+
+async function post(context: BrowserContext, app: SeedApp, path: string, data: unknown = {}) {
+  const res = await context.request.post(`${app.baseUrl}/api/v1${path}`, {
+    headers: { 'content-type': 'application/json', 'x-festie-request': '1' },
+    data,
+  });
+  expect(res.ok(), `POST ${path} failed (${res.status()})`).toBe(true);
+  return ((await res.json()) as { data: { poll: { id: string } } }).data;
+}
+
+/**
+ * The signed-in owner of a crew, with one more member. The owner's poll has all its votes on the first option, and the
+ * member offers a ride. Both leave a line in the activity list.
+ */
+async function openCrewWithMember(page: Page, browser: Browser, app: SeedApp) {
+  const stamp = Date.now();
+  const owner = `state_${stamp}`;
+  await registerViaApi(page.context(), app, owner);
+  const crew = await createCrewViaApi(page.context(), app, `State Crew ${stamp}`);
+  const { poll } = await post(page.context(), app, `/crews/${crew.id}/polls`, {
+    question: 'When do we leave?',
+    options: ['Yes, leave together at nine', 'No, stay'],
+  });
+  await post(page.context(), app, `/crews/${crew.id}/polls/${poll.id}/vote`, { optionIndexes: [0] });
+  const other = await openUserContext(browser);
+  await registerViaApi(other, app, `mate_${stamp}`);
+  await post(other, app, '/crews/join', { inviteCode: crew.inviteCode });
+  await post(other, app, `/crews/${crew.id}/rides`, { driver: 'Bo', seats: 3 });
+  await signIn(page, app, owner);
+  return { crewId: crew.id, other };
+}
+
+/** What a person cannot see in the page as it stands: a switch without its knob, a choice without its mark, words under a bar. */
+async function unseenStates(page: Page) {
+  return page.evaluate(() => {
+    type Rgba = [number, number, number, number];
+    const rgba = (value: string): Rgba => {
+      const [r = 0, g = 0, b = 0, a = 1] = (value.match(/[\d.]+/g) ?? []).map(Number);
+      return [r, g, b, a];
+    };
+    const light = (c: Rgba) => {
+      const [r, g, b] = c.slice(0, 3).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const contrast = (a: Rgba, b: Rgba) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+    const ground = (el: Element | null): Rgba => {
+      for (let node = el; node; node = node.parentElement) {
+        const fill = rgba(getComputedStyle(node).backgroundColor);
+        if (fill[3] > 0.99) return fill;
+      }
+      return rgba(getComputedStyle(document.body).backgroundColor);
+    };
+    const shown = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
+    const name = (el: Element) => `${el.getAttribute('role') ?? el.tagName} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40)}"`;
+    const faults: string[] = [];
+    let switches = 0;
+    let chosen = 0;
+    let bars = 0;
+
+    for (const el of [...document.querySelectorAll<HTMLButtonElement>('[role="switch"]')].filter(shown)) {
+      switches += 1;
+      const natural = el.disabled;
+      for (const disabled of [false, true]) {
+        el.disabled = disabled;
+        const ratio = contrast(ground(el.firstElementChild), ground(el));
+        if (ratio < 3) faults.push(`${name(el)} (${el.ariaChecked}, disabled ${disabled}): knob ${ratio.toFixed(2)}`);
+      }
+      el.disabled = natural;
+    }
+
+    const marks = '[aria-pressed="true"], [aria-selected="true"], [role="radio"][aria-checked="true"], [aria-current="page"]';
+    for (const el of [...document.querySelectorAll(marks)].filter(shown)) {
+      chosen += 1;
+      const style = getComputedStyle(el);
+      if (contrast(ground(el), ground(el.parentElement)) < 3 && parseFloat(style.borderBottomWidth) < 3) faults.push(`${name(el)}: no mark`);
+      if (contrast(rgba(style.color), ground(el)) < 4.5) faults.push(`${name(el)}: words too faint`);
+      const words = document.createRange();
+      words.selectNodeContents(el);
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const lines: DOMRect[] = [];
+      while (walker.nextNode()) {
+        if (walker.currentNode.parentElement!.closest('.sr-only')) continue;
+        words.selectNode(walker.currentNode);
+        lines.push(...words.getClientRects());
+      }
+      for (const empty of [...el.querySelectorAll(':empty')].filter(shown)) {
+        if (empty.closest('svg') || rgba(getComputedStyle(empty).backgroundColor)[3] === 0) continue;
+        const box = empty.getBoundingClientRect();
+        if (lines.some((line) => box.left < line.right - 1 && line.left < box.right - 1 && box.top < line.bottom - 1 && line.top < box.bottom - 1)) {
+          faults.push(`${name(el)}: words under a filled box`);
+        }
+      }
+    }
+
+    for (const el of [...document.querySelectorAll('.crew-poll-bar')].filter((bar) => bar.getBoundingClientRect().width > 0)) {
+      bars += 1;
+      const ratio = contrast(ground(el), ground(el.parentElement));
+      if (ratio < 3) faults.push(`result bar in ${name(el.closest('button') ?? el)}: ${ratio.toFixed(2)}`);
+    }
+    return { faults, switches, chosen, bars };
+  });
+}
+
+test.describe('forced colours', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium draws every control in the forced colours here');
+
+  for (const colorScheme of ['dark', 'light'] as const) {
+    test(`every switch, choice, tab and result bar shows its state, ${colorScheme}`, async ({ app, page, browser }) => {
+      await openCrewWithMember(page, browser, app);
+      await page.emulateMedia({ forcedColors: 'active', colorScheme, reducedMotion: 'reduce' });
+      const seen = { switches: 0, chosen: 0, bars: 0 };
+      for (const route of ['/cards', '/picks', '/crew?tab=find', '/crew?tab=members', '/crew?tab=plan', '/crew?tab=money', '/account']) {
+        await page.goto(`${app.baseUrl}${route}`);
+        await waitForShell(page);
+        if (route === '/account') await mountLazySections(page);
+        if (route === '/crew?tab=plan') await expect(page.getByRole('button', { name: /^Yes, leave together/ })).toBeVisible();
+        const { faults, ...counts } = await unseenStates(page);
+        expect(faults, `states a person cannot see on ${route}`).toEqual([]);
+        for (const key of ['switches', 'chosen', 'bars'] as const) seen[key] += counts[key];
+      }
+      expect(seen.switches).toBeGreaterThan(5);
+      expect(seen.chosen).toBeGreaterThan(10);
+      expect(seen.bars).toBeGreaterThan(0);
+    });
+  }
+});
+
+test.describe('poll results', () => {
+  for (const colorScheme of ['dark', 'light'] as const) {
+    test(`the words on the option you voted for reach 4.5:1, ${colorScheme}`, async ({ app, page, browser }) => {
+      await openCrewWithMember(page, browser, app);
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await page.goto(`${app.baseUrl}/crew?tab=plan`);
+      const mine = page.getByRole('button', { name: /^Yes, leave together at nine, 100 percent/ });
+      await expect(mine).toHaveAttribute('aria-pressed', 'true');
+      const results = await new AxeBuilder({ page }).include('[aria-pressed="true"]').withRules(['color-contrast']).analyze();
+      expect(results.violations).toEqual([]);
+      expect(results.incomplete).toEqual([]);
+    });
+  }
+});
+
+test.describe('focus after a button that goes away or waits', () => {
+  test('Show more in the activity list moves to the first new row', async ({ app, page, browser }) => {
+    const { crewId } = await openCrewWithMember(page, browser, app);
+    for (const driver of ['Al', 'Cy', 'Di', 'Ed', 'Flo']) {
+      await post(page.context(), app, `/crews/${crewId}/rides`, { driver, seats: 2 });
+    }
+    await page.goto(`${app.baseUrl}/crew?tab=find`);
+    const rows = page.getByRole('list', { name: 'Crew activity' }).getByRole('listitem');
+    await expect(rows).toHaveCount(5);
+    await page.getByRole('button', { name: /^Show \d+ more$/ }).press('Enter');
+    await expect(rows.nth(5)).toBeFocused();
+  });
+
+  test('a sent poll reminder takes the focus and says so once', async ({ app, page, browser }) => {
+    await openCrewWithMember(page, browser, app);
+    await page.goto(`${app.baseUrl}/crew?tab=plan`);
+    await page.getByRole('button', { name: 'Remind 1 person' }).press('Enter');
+    await expect(page.getByText('Reminder sent', { exact: true })).toBeFocused();
+    // No second message, for example a toast, says it again.
+    await expect(page.getByText(/Reminder sent/)).toHaveCount(1);
+  });
+
+  test('taking and leaving a seat keeps the focus on the seat button', async ({ app, page, browser }) => {
+    await openCrewWithMember(page, browser, app);
+    await page.goto(`${app.baseUrl}/crew?tab=plan`);
+    await page.getByRole('button', { name: 'Take a seat: Bo' }).press('Enter');
+    const leave = page.getByRole('button', { name: 'Leave ride: Bo' });
+    await expect(leave).toBeFocused();
+    // The words change a moment before the save ends, and a busy button takes no press.
+    await expect(leave).not.toHaveAttribute('aria-busy');
+    await leave.press('Enter');
+    await expect(page.getByRole('button', { name: 'Take a seat: Bo' })).toBeFocused();
+  });
+
+  test('a Packed save that ends while the person types leaves the words and the packed item alone', async ({ app, page }) => {
+    const username = `pack_${Date.now()}`;
+    await registerViaApi(page.context(), app, username);
+    const crew = await createCrewViaApi(page.context(), app, `Pack Crew ${Date.now()}`);
+    await post(page.context(), app, `/crews/${crew.id}/packing`, { label: 'Tent', claimed: true });
+    await signIn(page, app, username);
+    const saves: unknown[] = [];
+    let endSave = () => {};
+    const held = new Promise<void>((resolve) => { endSave = resolve; });
+    await page.route('**/packing/*', async (r) => {
+      saves.push(r.request().postDataJSON());
+      await held;
+      await r.fallback();
+    });
+    await page.goto(`${app.baseUrl}/crew?tab=plan`);
+    const packed = page.getByRole('button', { name: 'Packed: Tent' });
+    await packed.press('Enter');
+    await expect(packed).toHaveAttribute('aria-busy', 'true');
+    await expect(packed).toBeFocused();
+    await page.getByRole('button', { name: 'Add packing item' }).click();
+    const box = page.getByRole('textbox', { name: 'Item' });
+    await expect(box).toBeFocused();
+    await page.keyboard.type('Big blue');
+    endSave();
+    await expect(packed).not.toHaveAttribute('aria-busy');
+    await page.keyboard.type(' tarp for rain', { delay: 30 });
+    await expect(box).toHaveValue('Big blue tarp for rain');
+    await expect(packed).toHaveAttribute('aria-pressed', 'true');
+    expect(saves).toEqual([{ packed: true }]);
+  });
+
+  test('"I\'m OK" gives its focus to the title of the check-in card', async ({ app, page }) => {
+    const username = `ok_${Date.now()}`;
+    await registerViaApi(page.context(), app, username);
+    const crew = await createCrewViaApi(page.context(), app, `Timer Crew ${Date.now()}`);
+    await post(page.context(), app, `/crews/${crew.id}/checkin`, { minutes: 30 });
+    // The server runs on today's clock and the page on the fixture's, so the page reads its own end time.
+    const dueAt = new Date(FIXTURE_NOW.getTime() + 30 * 60_000).toISOString();
+    await page.route(/\/checkin$/, (r) => r.fulfill({ json: { data: { checkin: { dueAt, minutes: 30 } }, error: null } }));
+    await signIn(page, app, username);
+    await page.goto(`${app.baseUrl}/crew?tab=find`);
+    await page.getByRole('button', { name: "I'm OK. Stop the check-in timer." }).press('Enter');
+    await expect(page.getByText('Check-in timer', { exact: true })).toBeFocused();
+  });
+
+  test('Download on Picks keeps the focus for a person without picks', async ({ app, page }) => {
+    const username = `dl_${Date.now()}`;
+    await registerViaApi(page.context(), app, username);
+    await signIn(page, app, username);
+    await page.goto(`${app.baseUrl}/picks`);
+    const card = page.getByRole('region', { name: 'Download festival for offline' });
+    const download = card.getByRole('button').first();
+    await expect(download).toHaveText('Download');
+    await expect(page.getByRole('heading', { name: 'No picks yet' })).toBeVisible();
+    await download.press('Enter');
+    await expect(card.getByRole('status')).toHaveText(/^Offline download (complete|failed)$/);
+    await expect(download).toBeFocused();
+  });
+
+  for (const [route, name] of [
+    ['/manage', 'Resend email'],
+    ['/crew', /^(Send|Resend) link$/],
+    ['/account', /^(Send|Resend) link to confirm your email$/],
+  ] as const) {
+    test(`the email button on ${route} keeps the focus while it waits, and sends once`, async ({ app, page }) => {
+      const username = `mail_${Date.now()}`;
+      await registerViaApi(page.context(), app, username);
+      await signIn(page, app, username);
+      let sends = 0;
+      await page.route('**/api/v1/auth/resend-verification', (r) => {
+        sends += 1;
+        return r.fulfill({ json: { data: { ok: true }, error: null } });
+      });
+      await page.goto(`${app.baseUrl}${route}`);
+      const button = page.locator('#main-content, [data-testid="verify-email-banner"]').getByRole('button', { name }).last();
+      await button.press('Enter');
+      await expect(button).toHaveAttribute('aria-disabled', 'true');
+      await expect(button).not.toHaveAttribute('aria-busy');
+      await expect(button).toBeFocused();
+      await button.press('Enter');
+      expect(sends).toBe(1);
+      // A screen reader reads each change of the focused button, so its words must not count the seconds.
+      const said = await button.evaluate(async (el) => {
+        const words = new Set([el.getAttribute('title')]);
+        const watch = new MutationObserver(() => words.add(el.getAttribute('title')));
+        watch.observe(el, { attributeFilter: ['title'] });
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        return [...words];
+      });
+      expect(said).toEqual(['Available again within 30 seconds']);
+    });
+  }
+});
+
+for (const [width, fontSize] of [[380, '100%'], [390, '100%'], [390, '150%'], [390, '175%'], [390, '200%'], [320, '175%'], [320, '200%']] as const) {
+  test(`the offline row of Picks keeps its words clear of Download at ${width}px and ${fontSize} text`, async ({ app, page }) => {
+    const username = `offrow_${Date.now()}`;
+    await registerViaApi(page.context(), app, username);
+    await signIn(page, app, username);
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`${app.baseUrl}/picks`);
+    await page.addStyleTag({ content: `html { font-size: ${fontSize}; }` });
+    const card = page.getByRole('region', { name: 'Download festival for offline' });
+    const checkRow = async (title: string) => {
+      const words = card.getByText(title);
+      await expect(words).toBeVisible();
+      const { text, buttons, row } = await words.evaluate((el) => {
+        const range = document.createRange();
+        const box = ({ left, right, top, bottom }: DOMRect) => ({ left, right, top, bottom });
+        const section = el.closest('section')!;
+        const buttons = [...section.querySelectorAll('button')].map((b) => {
+          range.selectNodeContents(b);
+          return { ...box(b.getBoundingClientRect()), inside: box(range.getBoundingClientRect()) };
+        });
+        range.selectNodeContents(el);
+        return { text: [...range.getClientRects()].map(box), buttons, row: box(section.getBoundingClientRect()) };
+      });
+      for (const b of buttons) {
+        expect(b.left).toBeGreaterThanOrEqual(row.left);
+        expect(b.right).toBeLessThanOrEqual(row.right);
+        expect(b.inside.left).toBeGreaterThanOrEqual(b.left);
+        expect(b.inside.right).toBeLessThanOrEqual(b.right);
+        for (const t of text) {
+          const apart = t.right <= b.left || b.right <= t.left || t.bottom <= b.top || b.bottom <= t.top;
+          expect(apart, `words ${JSON.stringify(t)} under a button ${JSON.stringify(b)}`).toBe(true);
+        }
+      }
+      return row;
+    };
+    const row = await checkRow('Not saved for offline');
+    if (fontSize === '100%') expect(row.bottom - row.top).toBeLessThanOrEqual(56);
+    const off = await card.getByRole('button', { name: 'Show offline download details' }).evaluate((b) => {
+      const outer = b.getBoundingClientRect();
+      const inner = b.querySelector('svg')!.getBoundingClientRect();
+      return { x: inner.left + inner.right - outer.left - outer.right, y: inner.top + inner.bottom - outer.top - outer.bottom };
+    });
+    // Twice the distance between the two middles.
+    expect(Math.abs(off.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(off.y)).toBeLessThanOrEqual(2);
+    // The download waits for its first answer, so the row can be measured with the longer word and the spinner.
+    await page.route('**/api/**', () => {});
+    await card.getByRole('button', { name: 'Download', exact: true }).click();
+    await expect(card.getByRole('button', { name: 'Downloading…' })).toBeVisible();
+    await checkRow('Downloading for offline…');
+  });
+}
 
 test('accessibility (axe) — the letters of a face are not the visible label of its button', async ({ app, page }) => {
   // Two names give two letters. Axe skips a single one, so the accounts above never showed this.

@@ -18,7 +18,7 @@ import { getOfflineQueue } from '../services/offlineQueueRegistry';
  * it runs while another account signs in, just before mergeGuestPicks moves those marks onto it.
  */
 export function resetAccountStores(): void {
-  useFestivalDataStore.setState({ currentProfile: null, allProfiles: [], pickCounts: {}, pickSync: {} });
+  useFestivalDataStore.setState({ currentProfile: null, allProfiles: [], pickCounts: {}, pickSync: {}, noteBases: {} });
   useCrewStore.setState({
     ...emptyCrewData(),
     crews: [],

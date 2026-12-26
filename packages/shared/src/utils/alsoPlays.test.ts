@@ -58,12 +58,12 @@ describe('alsoPlaysSlots', () => {
     expect(r[1]!.when).toBe('Sat, time TBA');
   });
 
-  it('keeps the festival day for an after-midnight set and judges "ended" in the festival zone', () => {
+  it('names the calendar day an after-midnight set starts on and judges "ended" in the festival zone', () => {
     const late = mk('late', 'Act', 1, '01:00', '02:00');
     // Sat night 01:00 LA = 2026-06-14 01:00 PDT = 08:00 UTC; ends 09:00 UTC.
     const la = { days: DAYS, timeZone: 'America/Los_Angeles' };
     const before = alsoPlaysSlots(base, [base, late], { ...la, nowMs: Date.UTC(2026, 5, 14, 8, 30) });
-    expect(before[0]!.when).toBe('Sat 1:00 AM');
+    expect(before[0]!.when).toBe('Sun 1:00 AM');
     expect(alsoPlaysSlots(base, [base, late], { ...la, nowMs: Date.UTC(2026, 5, 14, 9, 0) })).toEqual([]);
   });
 
