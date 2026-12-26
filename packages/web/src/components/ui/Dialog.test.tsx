@@ -61,6 +61,8 @@ describe('Dialog', () => {
     renderDialog();
     const header = screen.getByRole('button', { name: 'Close' }).parentElement!;
     expect(header).toHaveClass('sticky', '-top-5');
+    // Pinned with it at 200% text on a small phone, the description would cover the buttons.
+    expect(header).not.toContainElement(screen.getByText('Pick a new name.'));
   });
 
   it('keeps the last row at the bottom edge while the body scrolls, and a question has no X', () => {

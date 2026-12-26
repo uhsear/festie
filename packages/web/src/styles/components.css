@@ -54,12 +54,19 @@
   }
 }
 
-/* Nothing lies over an SOS. The layer of #app would keep it under the toasts, and the bar waits until it is over. */
-#app:has(> [data-sos]) {
-  z-index: auto;
-}
+/* No toast and no bar lies over an SOS. The layer of #app would keep it under the toasts, and the bar waits until it is
+   over. But it stays under an open dialog, menu or walkthrough (data-toast-modal): it must never take the tap on "Send
+   SOS". The place card of the map is a dialog too, but part of its page, so it has no data-state. */
 [data-sos] {
-  z-index: calc(var(--z-toast) + 1);
+  z-index: var(--z-sticky);
+}
+body:not(:has([data-state='open']:is([role='dialog'], [role='menu']), [data-toast-modal])) {
+  #app:has(> [data-sos]) {
+    z-index: auto;
+  }
+  [data-sos] {
+    z-index: calc(var(--z-toast) + 1);
+  }
 }
 [data-sos] button:focus-visible {
   outline: 2px solid var(--color-text-on-accent);

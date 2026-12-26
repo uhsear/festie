@@ -717,7 +717,7 @@
     {
       "file": "src/components/crew/LiveLocationControls.tsx",
       "rule": "button-class",
-      "max": 5,
+      "max": 3,
       "reason": "Offender today. The size and variant of Button replace the class, then the entry is deleted."
     },
     {

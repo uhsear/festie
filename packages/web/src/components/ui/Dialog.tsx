@@ -100,11 +100,6 @@ export default function Dialog({
                 {icon}
                 {title}
               </RadixDialog.Title>
-              {description && (
-                <RadixDialog.Description id={descriptionId} className={hideDescription ? 'sr-only' : 'mt-1 break-words text-sm text-text-secondary'}>
-                  {description}
-                </RadixDialog.Description>
-              )}
             </div>
             {!question && (
               <RadixDialog.Close asChild>
@@ -112,6 +107,15 @@ export default function Dialog({
               </RadixDialog.Close>
             )}
           </div>
+          {/* Not in the header: at 200% text it would stay in view with it and cover the buttons on a small phone. */}
+          {description && (
+            <RadixDialog.Description
+              id={descriptionId}
+              className={hideDescription ? 'sr-only' : cn('break-words text-sm text-text-secondary', question ? '-mt-3' : '-mt-4 pb-1')}
+            >
+              {description}
+            </RadixDialog.Description>
+          )}
           {children}
           {/* On a phone held sideways the row scrolls: pinned, it would hide the card and stand under a toast. */}
           {footer && <div className="short:static sticky -bottom-5 z-10 -mx-5 mt-auto -mb-5 bg-inherit px-5 pt-3 pb-5">{footer}</div>}

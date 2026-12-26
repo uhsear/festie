@@ -2,7 +2,6 @@
 // All Rights Reserved. See the LICENSE file.
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import * as RadixDialog from '@radix-ui/react-dialog';
 import { AlertCircle, Navigation, ShieldCheck, MapPin } from 'lucide-react';
 import { clearCrewSos, sosErrorMessage } from '@festie/shared';
 import type { SosEntry } from '@festie/shared/types';
@@ -18,6 +17,7 @@ import Button from '../ui/Button';
 import Checkbox from '../ui/Checkbox';
 import Dialog from '../ui/Dialog';
 import Switch from '../ui/Switch';
+import { YesNo } from '../ui/YesNo';
 import CheckInCard from './CheckInCard';
 import { BeaconButton } from './BeaconOverlay';
 
@@ -282,7 +282,7 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
       <Dialog
         open={!!clearTarget}
         onOpenChange={(o) => !clearBusy && !o && setClearTarget(null)}
-        icon={<ShieldCheck className="w-5 h-5 text-accent-aqua" aria-hidden="true" />}
+        icon={<ShieldCheck className="w-5 h-5 shrink-0 text-accent-aqua" aria-hidden="true" />}
         title={clearTarget ? (clearMine ? 'Clear your SOS?' : `Mark ${clearTarget.username}'s SOS resolved?`) : ''}
         description={
           clearTarget
@@ -292,28 +292,17 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
             : undefined
         }
         closeDisabled={clearBusy}
-      >
-        {clearTarget && (
-          <>
-            <div className="flex gap-2">
-              <RadixDialog.Close asChild>
-                <Button variant="secondary" type="button" className="flex-1 min-h-11" disabled={clearBusy}>
-                  Cancel
-                </Button>
-              </RadixDialog.Close>
-              <Button
-                type="button"
-                variant="primary"
-                onClick={() => clearSos(clearTarget.userId)}
-                isLoading={clearBusy}
-                className="flex-1 min-h-11"
-              >
-                {clearMine ? "I'm safe" : 'Mark resolved'}
-              </Button>
-            </div>
-          </>
-        )}
-      </Dialog>
+        // A question: its title scrolls and its last row does not, so a long name never covers the button.
+        question
+        footer={
+          clearTarget && (
+            <YesNo
+              no={{ label: 'Cancel', disabled: clearBusy, onClick: () => setClearTarget(null) }}
+              yes={{ label: clearMine ? "I'm safe" : 'Mark resolved', isLoading: clearBusy, onClick: () => clearSos(clearTarget.userId) }}
+            />
+          )
+        }
+      />
     </div>
   );
 }
