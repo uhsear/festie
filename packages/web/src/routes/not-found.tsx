@@ -1,5 +1,4 @@
 import { useNavigate } from '@tanstack/react-router';
-import { Compass } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
 import EmptyState from '../components/ui/EmptyState';
 
@@ -9,13 +8,14 @@ export default function NotFoundPage() {
   return (
     <div data-testid="not-found">
       <EmptyState
+        page
         illustration="notFound"
-        icon={<Compass aria-hidden="true" />}
         headingLevel={1}
         title={COPY.notFound.title}
         description={COPY.notFound.description}
         cta={{ label: COPY.notFound.cta, onClick: () => void navigate({ to: '/' }) }}
-        className="min-h-[320px] py-12"
+        // No side padding: at 200 % text it left no room for the longest word of the button.
+        className="min-h-[320px] px-0 py-12"
       />
     </div>
   );
