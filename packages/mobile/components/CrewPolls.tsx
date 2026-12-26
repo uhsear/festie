@@ -513,7 +513,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
                           onPress={() => selectSlot(slot)}
                           activeOpacity={0.8}
                           accessibilityRole="button"
-                          accessibilityLabel={`Timeslot ${dayLabel(slot.dayIndex, slot.startTime)}${formatTime(slot.startTime)}, ${slot.sets.length} sets`}
+                          accessibilityLabel={`Timeslot ${dayLabel(slot.dayIndex, slot.startTime)} ${formatTime(slot.startTime)}, ${slot.sets.length} sets`}
                         >
                           <Ionicons name="time-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                           <Text style={styles.slotText}>{formatTime(slot.startTime)}</Text>
@@ -540,7 +540,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
               >
                 <Ionicons name="chevron-back" size={t.iconSize.compact} color={t.colors.accent.aqua} />
                 <Text style={styles.changeSlotText}>
-                  {dayLabel(selectedSlot.dayIndex, selectedSlot.startTime)} ·{formatTime(selectedSlot.startTime)} — change
+                  {dayLabel(selectedSlot.dayIndex, selectedSlot.startTime)} · {formatTime(selectedSlot.startTime)} — change
                 </Text>
               </AppPressable>
               <Text style={styles.fieldLabel}>Question</Text>

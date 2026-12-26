@@ -140,7 +140,7 @@ function setLine(
   if (!set) return PRIORITY_LABELS[priority];
   const day = set.dayIndex != null ? dayByIndex.get(set.dayIndex) : undefined;
   const stage = set.stageName || stageNames.get(set.stageId);
-  return [day && dayOfStart(day, set.startTime).label,formatTime(set.startTime), stage, PRIORITY_LABELS[priority]].filter(Boolean).join(' · ');
+  return [day && dayOfStart(day, set.startTime).label, formatTime(set.startTime), stage, PRIORITY_LABELS[priority]].filter(Boolean).join(' · ');
 }
 
 type Phase = 'scanning' | 'preview' | 'importing' | 'done' | 'error';
@@ -390,7 +390,7 @@ export default function PlanQRScan() {
                       {set ? <ArtistNameRuns set={set} /> : setId}
                       {wasPicked ? ` (upgrade to ${PRIORITY_LABELS[priority]})` : ''}
                     </Text>
-                    <Text style={[styles.summaryText, styles.summaryMuted]}>{setLine(set, dayByIndex,stageNames, priority)}</Text>
+                    <Text style={[styles.summaryText, styles.summaryMuted]}>{setLine(set, dayByIndex, stageNames, priority)}</Text>
                   </View>
                 </View>
               );

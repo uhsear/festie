@@ -25,10 +25,10 @@ const LOAD_ERROR_FALLBACK = 'Something went wrong loading your sets.';
 
 type Loaded = { festival: WrapFestival; sets: WrapCaughtSet[] };
 
-function metaLine(set: WrapCaughtSet,festival: WrapFestival): string {
+function metaLine(set: WrapCaughtSet, festival: WrapFestival): string {
   const day = set.dayIndex === null ? undefined : festival.days[set.dayIndex];
   const dayLabel = set.dayIndex === null ? null : caughtDayLabel(day && dayOfStart(day, set.startTime), set.dayIndex);
-  return [set.stageName, dayLabel,set.startTime ? formatTime(set.startTime) : null].filter(Boolean).join(' · ');
+  return [set.stageName, dayLabel, set.startTime ? formatTime(set.startTime) : null].filter(Boolean).join(' · ');
 }
 
 /**
