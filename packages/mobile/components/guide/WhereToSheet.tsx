@@ -10,7 +10,7 @@ import { durationSpatial } from '@festie/shared/tokens';
 import { MAP_AMENITY_CATEGORIES, type Coord } from '@festie/shared/utils';
 import { aimAt, arrowTrust, DEAD_FIX_MS, positionErrorM, type GuideKind } from '@festie/shared/utils/guide';
 import { nearestOfType, type GuidePlace } from '@festie/shared/utils/guideTargets';
-import { agoWords, distanceSpoken, turnFor, turnWord, type GuideSet, type Units } from '@festie/shared/utils/guideWords';
+import { agoWords, distanceSpoken, NO_GO_LINE, turnFor, turnWord, type GuideSet, type Units } from '@festie/shared/utils/guideWords';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { placeTypeName } from '../../lib/guidePlaces';
 import { ensureStageTextContrast } from '../../lib/stageTextContrast';
@@ -21,6 +21,7 @@ import EndFade, { useScrollMore } from '../EndFade';
 import PressableScale from '../PressableScale';
 import Row from '../Row';
 import SheetShell from '../SheetShell';
+import Sign from '../Sign';
 import { StageRail } from '../StageName';
 import { GuideDisc } from './GuidePictures';
 import GuideRowArrow, { INSIDE_LABEL, type GuideWay } from './GuideRowArrow';
@@ -148,7 +149,7 @@ function WhereToList({ onPick, places, currentKey, lastKey, self, units, setLine
     return {
       way: way ? <GuideRowArrow way={way} units={units} /> : null,
       onPress: () => onPick(place.key),
-      label: [`Guide me to ${name}`, ...(sub ? [sub] : []), ...age, ...(way ? spokenWay(way, units) : [])].join(', '),
+      label: [`Guide me to ${name}`, ...(sub ? [sub] : []), ...age, ...(place.noGo ? [NO_GO_LINE] : []), ...(way ? spokenWay(way, units) : [])].join(', '),
     };
   };
   /** `name` stands on the tile, `spoken` follows "Guide me to". */
@@ -160,6 +161,7 @@ function WhereToList({ onPick, places, currentKey, lastKey, self, units, setLine
         <Text style={styles.tileName} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {name}
         </Text>
+        {place.noGo ? <NoGoLine /> : null}
         {way}
       </PressableScale>
     );
@@ -175,7 +177,13 @@ function WhereToList({ onPick, places, currentKey, lastKey, self, units, setLine
       {group.map((place, i) => {
         const sub = subOf(place);
         const { way, onPress, label } = pickable(place, place.name, sub);
-        return <Row key={place.key} lead={<PlaceSign place={place} stageColors={stageColors} />} name={place.name} second={sub} end={way} label={label} onPress={onPress} divider={i > 0} inCard />;
+        const second = place.noGo ? (
+          <>
+            {sub ? <Text style={styles.sub} maxFontSizeMultiplier={MAX_FONT_SCALE}>{sub}</Text> : null}
+            <NoGoLine />
+          </>
+        ) : sub;
+        return <Row key={place.key} lead={<PlaceSign place={place} stageColors={stageColors} />} name={place.name} second={second} end={way} label={label} onPress={onPress} divider={i > 0} inCard />;
       })}
     </View>
   );
@@ -238,6 +246,20 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
         {title}
       </Text>
       {children}
+    </View>
+  );
+}
+
+/** The warning of the guide, in its words and with its sign. */
+function NoGoLine() {
+  const t = useTokens();
+  const styles = useStyles();
+  return (
+    <View style={styles.noGo}>
+      <Sign name="triangle-alert" size={t.iconSize.sm} color={t.colors.accent.amber} />
+      <Text style={styles.noGoText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {NO_GO_LINE}
+      </Text>
     </View>
   );
 }
@@ -332,6 +354,20 @@ const useStyles = makeStyles((t) => ({
     lineHeight: 18,
     color: t.colors.text.primary,
     textAlign: 'center',
+  },
+  sub: {
+    ...typeStyle('label', 400, { brandFace: true }),
+    color: t.colors.text.secondary,
+  },
+  noGo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[1],
+  },
+  noGoText: {
+    ...typeStyle('label', 500, { brandFace: true }),
+    flexShrink: 1,
+    color: t.colors.text.primary,
   },
   group: {
     borderRadius: t.radii.default,
