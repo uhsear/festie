@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { brandCss, brandSvg } from '../lib/brand-html';
-import { ctaCss, designCss, FONT_DISPLAY, linksCss, stageVars, webFontFaceCss } from '../lib/design-css';
+import { ctaCss, designCss, FONT_DISPLAY, linksCss, stageVars } from '../lib/design-css';
 import { messagePage } from '../lib/helpers/public-page';
 import { LEGAL_PAGES } from '../lib/legal-pages';
 import { PAGE_THEME_SCRIPT } from '../lib/page-theme-script';
@@ -116,9 +116,11 @@ const stageDeclarations = Object.entries(stageVars)
   .map(([name, value]) => `${name}:${value};`)
   .join('');
 
-/** Stage tokens and fonts only: the export is a dark, printable snapshot with no Daylight block. */
-const exportTokens = `:root{color-scheme:dark;${stageDeclarations}}
-${webFontFaceCss}\n${brandCss}`;
+/**
+ * Stage tokens only: the export is a dark, printable snapshot with no Daylight block. No web fonts, because their
+ * addresses lead nowhere from the downloads folder; the page falls back to the system font.
+ */
+const exportTokens = `:root{color-scheme:dark;${stageDeclarations}}\n${brandCss}`;
 
 /**
  * The whole of public/offline.html: the message page of the server. The service worker serves it in place of the page

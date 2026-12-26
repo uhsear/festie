@@ -79,6 +79,8 @@ interface LockscreenGridColumn {
   stageId: string;
   name: string;
   short: string;
+  /** Font size of `short` in u: the label size, or smaller when the column is too narrow for it. */
+  sizeU: number;
   x: number;
   width: number;
   text: string;

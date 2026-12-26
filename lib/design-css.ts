@@ -84,7 +84,7 @@ const SPACE_GROTESK_SUBSETS = [
 const SPACE_GROTESK_FALLBACK = `@font-face { font-family: 'Space Grotesk Fallback'; src: local('Arial'); size-adjust: 104%; ascent-override: 92%; descent-override: 25%; line-gap-override: 0%; font-display: swap; }`;
 const CLASH_DISPLAY_FALLBACK = `@font-face { font-family: 'Clash Display Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'); font-weight: 700; size-adjust: 108.4%; ascent-override: 89%; descent-override: 24%; line-gap-override: 0%; font-display: swap; }`;
 
-/** The web faces only, for the saved export, which has no use for the system fallbacks. */
+/** The web faces only. They need an app address, so the saved export, which is opened from a folder, leaves them out. */
 export const webFontFaceCss = [
   `@font-face { font-family: 'Clash Display'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/clash-display/clash-display-700.woff2') format('woff2'); }`,
   ...SPACE_GROTESK_SUBSETS.map(
