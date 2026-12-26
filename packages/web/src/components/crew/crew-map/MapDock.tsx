@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { ChevronRight, Download, List } from 'lucide-react';
 import { MAP_NOTE, TILE_VALUE } from '@festie/shared/constants/mapCopy';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import type { DockAction, DockLine as Line, DockTile as Tile, MapDockModel } from '@festie/shared/utils/mapDock';
+import { opensList, type DockAction, type DockLine as Line, type DockTile as Tile, type MapDockModel } from '@festie/shared/utils/mapDock';
 import { cn } from '@/lib/utils';
 import { DockHandle, DockLine, DockTile } from '../../ui/DockParts';
 import FestieIcon from '../../ui/FestieIcon';
@@ -186,7 +186,6 @@ export default function MapDock({ model, crewId, top = 0, onAct, onFocusMark, on
 
   const slim = shape.form === 'compact';
   // The panel always shows the list, so a tile or a line that only opens it says nothing there.
-  const opensList = (act: DockAction | null) => act?.do === 'view' && act.view.kind === 'list';
   const listTiles = pinned ? tiles.filter((t) => !opensList(t.act)) : shape.large || tiles.length <= 2 ? [] : tiles;
   const firstLine = <FirstLine line={line} slim={slim} press={press} />;
 

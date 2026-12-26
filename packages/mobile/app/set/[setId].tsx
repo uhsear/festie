@@ -739,7 +739,7 @@ export default function SetDetailScreen() {
               </Text>
             </View>
             {badgeStatus ? (
-              <LiveBadge status={badgeStatus.status} label={badgeStatus.label} />
+              <LiveBadge status={badgeStatus.status} label={badgeStatus.label} maxScale={MAX_FONT_SCALE} />
             ) : null}
           </View>
           <View style={styles.headerButtons}>

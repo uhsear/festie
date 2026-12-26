@@ -12,7 +12,7 @@ import {
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { MAP_NOTE } from '@festie/shared/constants/mapCopy';
 import { durationSpatial, easing, elevation, spacing } from '@festie/shared/tokens';
-import type { DockAction, MapDockModel } from '@festie/shared/utils/mapDock';
+import { opensList, type DockAction, type MapDockModel } from '@festie/shared/utils/mapDock';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { makeStyles } from '../../hooks/useTokens';
 import { isSheetDrag, releaseClosesSheet } from '../../lib/sheetLayout';
@@ -52,13 +52,15 @@ const CARD_MIN = 230;
 export default function MapDock({ model, crewId, sos, room, bottomInset, onAct, onClose, onHeight }: MapDockProps) {
   const s = useStyles();
   const screen = useWindowDimensions();
-  const { shape, view, line, sections } = model;
+  const { shape, view, sections } = model;
   const panel = shape.form === 'panel';
   const compact = shape.form === 'compact';
   const besideSos = sos && !panel;
   const card = model.card ?? model.crew;
   const always = panel && room >= PANEL_LIST_ROOM;
   const list = !card && (always || view.kind === 'list');
+  // A line that only opens the list is no button while the list is open.
+  const line = list && opensList(model.line.act) ? { ...model.line, act: null } : model.line;
 
   const { onLayout, heightStyle } = useDockHeight(onHeight);
   const { act, home } = useFocusReturn(card?.key ?? null, onAct);
@@ -70,7 +72,8 @@ export default function MapDock({ model, crewId, sos, room, bottomInset, onAct, 
   const maxHeight = card ? Math.min(maxCard, room) : list ? room - 24 : undefined;
   const inner = (shape.panelWidth ?? screen.width - 2 * spacing[2]) - 2 * (spacing[2] + BORDER);
   const tiles = <MapTiles tiles={model.tiles} width={inner} besideSos={besideSos && compact && !list} onAct={act} />;
-  const lastLine = compact ? (
+  // At large text the full line takes a third of the open list. The slim one is as high as the SOS button beside it.
+  const lastLine = compact || (list && shape.large && !always) ? (
     <MapSlimLine line={line} besideSos={besideSos} last onAct={act} />
   ) : (
     // A panel that is always open has no handle, so focus comes back to its line.

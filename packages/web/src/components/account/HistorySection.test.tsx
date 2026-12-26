@@ -91,6 +91,8 @@ describe('HistorySection', () => {
     renderSection();
     const row = await screen.findByRole('link', { name: 'Open your Coachella wrap' });
     expect(row).toHaveAttribute('href', '/wrap?festival=f1');
+    // The name wraps: cut at the end, it loses its year.
+    expect(screen.getByText('Coachella')).not.toHaveClass('truncate');
   });
 
   it('says how many sets were rated at a festival, and nothing that needs explaining', async () => {

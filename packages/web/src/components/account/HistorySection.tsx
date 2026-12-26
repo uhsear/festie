@@ -127,8 +127,8 @@ export default function HistorySection() {
                   aria-label={`Open your ${f.festivalName || f.festivalId} wrap`}
                   className="block py-3 border-b border-border-light focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
                 >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <div className="font-semibold text-text-primary truncate">{f.festivalName || f.festivalId}</div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                    <div className="font-semibold text-text-primary min-w-0 break-words">{f.festivalName || f.festivalId}</div>
                     {span && <div className="text-xs text-text-muted flex-shrink-0">{span}</div>}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-secondary">

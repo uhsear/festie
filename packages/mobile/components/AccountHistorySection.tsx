@@ -214,7 +214,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
               >
                 <View style={styles.festBody}>
                   <View style={styles.festHead}>
-                    <Text style={styles.festName} numberOfLines={1}>
+                    <Text style={styles.festName}>
                       {f.festivalName || f.festivalId}
                     </Text>
                     {span ? <Text style={styles.festDate}>{span}</Text> : null}

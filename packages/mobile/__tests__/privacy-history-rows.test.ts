@@ -19,6 +19,10 @@ describe('festival history says each fact once', () => {
     expect(src).not.toMatch(/medal|styles\.rank/);
   });
 
+  it('a festival name wraps, so large text does not cut its year', () => {
+    expect(src).toMatch(/<Text style=\{styles\.festName\}>\s*\{f\.festivalName/);
+  });
+
   it('the timeline facts are one line, not chips', () => {
     expect(src).not.toContain('MetaChip');
   });

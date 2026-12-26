@@ -4,9 +4,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import LiveBadge from '../components/LiveBadge';
 import SectionLabel from '../components/SectionLabel';
 import SegmentedControl from '../components/SegmentedControl';
 import SelectionBar from '../components/admin/SelectionBar';
+import { read } from './read-source';
 
 type StyleInput = Record<string, unknown> | StyleInput[] | false | null | undefined;
 interface Drawn {
@@ -69,6 +71,17 @@ describe('at 320 pt and 200 % text', () => {
     const [beside] = draw(<SectionLabel action="See all">Recent organizer edits on live festivals</SectionLabel>);
     expectWhole([beside!]);
     expect(beside!.style.flex).toBe(1);
+  });
+
+  it('LiveBadge grows no more than the stage chip beside it on the set sheet', () => {
+    expect(draw(<LiveBadge status="past" label="Ended" maxScale={1.3} />)).toMatchObject([{ words: 'Ended', maxFontSizeMultiplier: 1.3 }]);
+    // The sign of a live set keeps the height of its word.
+    draw(<LiveBadge status="live" label="Live" maxScale={1.3} />);
+    const capped = Number((h.views as Record<string, unknown>[]).find((v) => v.height && v.justifyContent)?.height);
+    draw(<LiveBadge status="live" label="Live" />);
+    const free = Number((h.views as Record<string, unknown>[]).find((v) => v.height && v.justifyContent)?.height);
+    expect(capped / free).toBeCloseTo(1.3 / 2);
+    expect(read('app/set/[setId].tsx')).toMatch(/<LiveBadge [^>]*maxScale=\{MAX_FONT_SCALE\}/);
   });
 
   it('SelectionBar wraps its count, its note and its buttons', () => {

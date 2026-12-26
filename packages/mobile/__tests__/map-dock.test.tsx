@@ -709,6 +709,32 @@ describe('the list', () => {
     expect(words(draw(wide, true, 300))).not.toContain('Main Stage');
     named('Open the list');
   });
+
+  const NO_SPOTS = { picks: {}, stages: [{ ...stage('a', 'Dune Stage', 0), latitude: null, longitude: null }] };
+  const line = () => presses().find((p) => p.testID === 'map-line')!;
+
+  it.each([['a phone', {}], ['the smallest phone', { width: 320, height: 568 }], ['a side panel', { width: 1280, height: 800 }]])(
+    'has no button that only opens the list on %s', (_, screen) => {
+      const html = draw(model({ kind: 'list' }, NO_SPOTS, screen), true, 700);
+      expect(words(html)).toContain('Stage spots are not out yet');
+      expect(line()).toMatchObject({ disabled: true, accessibilityRole: 'text' });
+      // At rest the same line does open it.
+      draw(model({ kind: 'rest' }, NO_SPOTS), true, 700);
+      expect(line()).toMatchObject({ disabled: false, accessibilityRole: 'button' });
+    },
+  );
+
+  it('keeps its last line as low as the SOS button at the largest text', () => {
+    m.scale = 3;
+    const grows = (view: MapView) => {
+      draw(model(view));
+      return (m.views as Props[]).find((v) => v.tag === 'span' && v.children === 'Neon Pulse' && v.maxFontSizeMultiplier)?.maxFontSizeMultiplier;
+    };
+    expect(grows({ kind: 'rest' })).toBe(2);
+    expect(grows({ kind: 'list' })).toBe(1.2);
+    // It is in the row of the SOS button (64), and its words end left of that button.
+    expect((m.views as Props[]).map((v) => flat(v.style)).filter((v) => v.paddingRight === 76)).toMatchObject([{ minHeight: 64 }]);
+  });
 });
 
 describe('the header', () => {

@@ -612,6 +612,35 @@ describe('the map credit', () => {
     expect(credit.classList.contains('maplibregl-compact-show')).toBe(true);
     credit.remove();
   });
+
+  it('opens its words over every button and note on its row, and under none', () => {
+    open();
+    const words = () => [root.style.getPropertyValue('--credit-up'), root.style.getPropertyValue('--credit-w')];
+    // Alone on its row: just over the round button of 24.
+    page.credit({ x: 14, y: SCREEN.h - 606 });
+    expect(words()).toEqual(['30px', '300px']);
+    // "Show festival" beside it, and a second note over that one.
+    const note = { l: 52, t: 562, r: 200, b: 606 };
+    page.covers([...COVERS, note]);
+    expect(words()[0]).toBe('50px');
+    page.covers([...COVERS, { l: 52, t: 510, r: 200, b: 554 }, note]);
+    expect(words()[0]).toBe('102px');
+    // What stands left of it, as the panel of a wide screen, is not in its way.
+    page.covers([...COVERS, { l: 0, t: 200, r: 14, b: 606 }]);
+    expect(words()[0]).toBe('30px');
+  });
+
+  it('puts its words left of the round button when the header leaves no room over the notes', () => {
+    open();
+    page.credit({ x: 14, y: SCREEN.h - 606 });
+    const words = () => ['--credit-up', '--credit-w', '--credit-fs'].map((name) => root.style.getPropertyValue(name));
+    const [locate, note] = [{ l: 192, t: 512, r: 288, b: 608 }, { l: 52, t: 420, r: 280, b: 500 }];
+    const header = (b: number) => ({ l: 0, t: 0, r: SCREEN.w, b });
+    page.covers([header(300), locate, note]);
+    expect(words()).toEqual(['192px', '300px', 'var(--fs)']);
+    page.covers([header(400), locate, note]);
+    expect(words()).toEqual(['30px', '172px', '1']);
+  });
 });
 
 describe('the end', () => {

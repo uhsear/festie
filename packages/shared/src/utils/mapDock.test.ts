@@ -390,6 +390,13 @@ describe('the main button follows the position', () => {
     const c = card(main, festival({ archivedAt: '2026-09-01' }));
     expect(c).toMatchObject({ title: 'Kinetic Field', main: null, side: null, rows: [] });
   });
+
+  it.each([main, { kind: 'place', id: 'eat' } as const])('an archived festival asks nobody to turn on location, because no button does it: $kind', (view) => {
+    const gone = festival({ archivedAt: '2026-09-01' });
+    expect(card(view, { ...gone, ...NO_FIX }).sub).toBeUndefined();
+    expect(card(view, { ...gone, fix: null, location: 'locating' }).sub).toBeUndefined();
+    expect(card(view, NO_FIX).sub).toBe('Turn on location to see how far');
+  });
 });
 
 describe('the card of a place', () => {
@@ -688,6 +695,14 @@ describe('the list', () => {
     expect(model.marks.places).toHaveLength(100);
     for (const s of model.marks.stages) expect(keys.has(`stage:${s.id}`)).toBe(true);
     for (const p of model.marks.places) expect(keys.has(`place:${p.id}`)).toBe(true);
+  });
+
+  it('places with the same title say where they stand from the nearest stage, and others do not', () => {
+    const places: Place[] = [['a', 'toilet', 'Restrooms', -90], ['b', 'toilet', 'Restrooms', 90], ['c', 'food', 'Taco Casa', 60]];
+    const told = (more: Partial<MapDockInput> = {}) =>
+      section('places', { ...NO_FIX, ...festival({ mapConfig: mapConfig(places) }), ...more })!.rows.filter((r) => r.key.startsWith('place:')).map((r) => r.detail?.replace(/[\u2066-\u2069]/g, ''));
+    expect(told()).toEqual(['300 ft S of Kinetic Field', '300 ft N of Kinetic Field', 'Food']);
+    expect(told({ stages: [] })).toEqual([undefined, undefined, 'Food']);
   });
 
   it('a stage without a spot is in the list and not on the map', () => {

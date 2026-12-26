@@ -79,6 +79,10 @@ const LIVE_MS = 1000;
 /** Friends closer than this in px after a zoom still stand together. */
 const PARTS_AT = 40;
 const CLOSEST_ZOOM = 17.4;
+/** The folded credit, and its words: the widest they get, and two lines of them. */
+const CREDIT_PX = 24;
+const CREDIT_WORDS_PX = 300;
+const CREDIT_WORDS_HIGH = 54;
 const PEOPLE = new Set(['friends', 'sos', 'self']);
 /** Marks that only tell: a tap on them is a tap on the ground. */
 const isLabel = (kind: Kind | undefined) => kind === 'zone' || kind === 'venue';
@@ -100,6 +104,7 @@ export class FestivalMapPage {
 
   private marks: MapMarks;
   private boxes: readonly Box[];
+  private creditAt: { x: number; y: number } | null = null;
   private readonly nodes = new Map<string, Live>();
   private readonly sizes = new Map<string, Size>();
   private last: Map<string, Placed> | null = null;
@@ -289,7 +294,7 @@ export class FestivalMapPage {
     this.map.remove();
     this.sheet.remove();
     this.root.classList.remove('fm', 'fm-day', 'fm-in', 'fm-plan', 'fm-nocredit');
-    for (const name of ['--fs', '--face', '--k', '--fc', '--credit-x', '--credit-y']) this.root.style.removeProperty(name);
+    for (const name of ['--fs', '--face', '--k', '--fc', '--credit-x', '--credit-y', '--credit-up', '--credit-w', '--credit-fs']) this.root.style.removeProperty(name);
   }
 
   // ---------- what the caller changes
@@ -384,9 +389,35 @@ export class FestivalMapPage {
   credit(at: { x: number; y: number } | null): void {
     if (this.dead) return;
     this.root.classList.toggle('fm-nocredit', !at);
+    this.creditAt = at;
     if (!at) return;
     this.root.style.setProperty('--credit-x', `${at.x}px`);
     this.root.style.setProperty('--credit-y', `${at.y}px`);
+    this.liftCredit(this.size());
+  }
+
+  /** The words of the open credit stand over the buttons and notes that share its row, so none of them covers it. */
+  private liftCredit({ w, h }: Size): void {
+    const at = this.creditAt;
+    if (!at) return;
+    const { style } = this.root;
+    const foot = h - at.y;
+    const row = foot - CREDIT_PX;
+    let [top, roof, right] = [row, 0, w - at.x];
+    // From the lowest up, because a note can stand over a button. What starts at the top is the header.
+    for (const { l, t, r, b } of [...this.boxes].sort((one, other) => other.b - one.b)) {
+      if (t >= foot || r <= at.x || l >= at.x + CREDIT_WORDS_PX) continue;
+      if (t <= 16) roof = Math.max(roof, b);
+      else if (b > top - CREDIT_PX) {
+        top = Math.min(top, t);
+        if (b > row && l > at.x) right = Math.min(right, l - 6);
+      }
+    }
+    // Large text on a small phone leaves no room under the header: then small words stand left of the button.
+    const beside = top - 6 - CREDIT_WORDS_HIGH < roof && right - at.x >= 120;
+    style.setProperty('--credit-up', `${beside ? CREDIT_PX + 6 : foot - top + 6}px`);
+    style.setProperty('--credit-w', `${Math.min(CREDIT_WORDS_PX, (beside ? right : w - at.x) - at.x)}px`);
+    style.setProperty('--credit-fs', beside ? '1' : 'var(--fs)');
   }
 
   /** Moves the camera to `model.frame`. Before the first picture, the map opens there. */
@@ -466,6 +497,7 @@ export class FestivalMapPage {
     const { map, root } = this;
     // Once, before the marks are written: a read after that makes the browser lay the page out in the middle of a pan.
     const size = this.size();
+    this.liftCredit(size);
     root.classList.toggle('fm-plan', !!this.marks.plan);
     const { draws, groups } = collectMarks({
       marks: this.marks,

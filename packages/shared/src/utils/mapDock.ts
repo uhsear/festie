@@ -42,7 +42,7 @@ import { fmtZonedWeekday, startsInIsRelative } from './dayOf';
 import { festivalStatus, resolveFestivalTimeZone } from './festivalTime';
 import { nearStageName } from './findFriends';
 import { artistDisplayName, festivalVenue, formatClock, formatFestivalDateRange } from './format';
-import { ARRIVED_LABEL, bearing, compass8, etaMinutes, formatDistance, haversineMeters, type Coord } from './geo';
+import { ARRIVED_LABEL, bearing, compass8, etaMinutes, formatDistance, haversineMeters, nearestPin, type Coord } from './geo';
 import { goneMessage } from '../constants/guideCopy';
 import { isRoughSpot } from './guide';
 import { inNoGoArea } from './guideTargets';
@@ -598,6 +598,8 @@ const friendDetail = (f: Facts, p: FriendFact, live: string | null) =>
 function whereLine(f: Facts, coord: Coord | null, about = false): Pick<DockCard, 'walk' | 'sub'> {
   if (!coord) return { sub: CARD_COPY.noSpotYet };
   if (f.farM !== null && f.i.fix) return { sub: CARD_COPY.away(farWords(haversineMeters(f.i.fix, coord))) };
+  // An archived festival has no button that turns location on.
+  if (!f.me && f.archived) return {};
   if (!f.me) return { sub: f.rough ? LINE_COPY.rough : f.i.location === 'locating' ? CARD_COPY.finding : CARD_COPY.howFar };
   const meters = haversineMeters(f.me, coord);
   if (meters < 15 && !about) return { sub: ARRIVED_LABEL };
@@ -611,6 +613,8 @@ function whereLine(f: Facts, coord: Coord | null, about = false): Pick<DockCard,
 const farWords = (meters: number) => formatDistance(meters).replace(/\d{2,}\.\d/, (n) => String(Math.round(Number(n))));
 
 const go = (view: MapView): DockAction => ({ do: 'view', view });
+/** A tap that does nothing while the list is open. */
+export const opensList = (act: DockAction | null) => act?.do === 'view' && act.view.kind === 'list';
 
 function mapPlace(kind: MapPlace['kind'], id: string, name: string, coord: Coord, kindLabel: string, type?: AmenityType): MapPlace {
   return { id, kind, name, kindLabel, coord: at(coord), ...(type ? { amenityType: type } : {}) };
@@ -971,20 +975,29 @@ function stageRow(f: Facts, s: StageFact): DockRow {
   };
 }
 
+/** "300 ft NE of Forest Stage": tells two places with the same title apart. */
+function fromStage(f: Facts, p: PlaceFact): string | null {
+  const near = nearestPin(p, f.spots);
+  return near && LIST_COPY.from(`${formatDistance(near.distanceM)} ${compass8(bearing(near.pin, p)) ?? ''}`.trim(), isolate(near.pin.label));
+}
+
 function placeRows(f: Facts): DockRow[] {
   const types = [...new Set<AmenityType>(['water', 'toilet', 'medical', 'exit', 'entrance', ...PLACE_TILES])];
-  const rows = types.flatMap((type) =>
-    placesOf(f, type).map(
-      (p): DockRow => ({
+  const rows = types.flatMap((type) => {
+    const named = placesOf(f, type).map((p) => ({ p, title: placeTitle(f, p) }));
+    const titles = named.map(({ title }) => title);
+    return named.map(({ p, title }, n): DockRow => {
+      const twin = titles.indexOf(title) !== n || titles.includes(title, n + 1);
+      return {
         key: `place:${p.id}`,
         mark: { kind: 'place', type },
-        title: placeTitle(f, p),
-        detail: p.own ? PLACE_WORDS[type].type : undefined,
+        title,
+        detail: joined(p.own && PLACE_WORDS[type].type, twin && fromStage(f, p)) || undefined,
         value: walkTo(f, p) ?? undefined,
         act: go({ kind: 'place', id: p.id }),
-      }),
-    ),
-  );
+      };
+    });
+  });
   if (f.over || f.places.some((p) => p.type === 'medical')) return rows;
   // Nobody mapped first aid. The question still gets an answer.
   const aid = { key: 'near:medical', mark: { kind: 'place' as const, type: 'medical' as const }, title: PLACE_WORDS.medical.type };
