@@ -349,7 +349,7 @@ describe('a new meeting point', () => {
     expect(card().main).toEqual({ label: 'Finding you…', act: null });
     h.geo.geoState = 'denied';
     map.map.update();
-    expect(card()).toMatchObject({ rows: [{ title: 'Location is off for Festie' }], main: { act: { do: 'open-settings' } } });
+    expect(card()).toMatchObject({ rows: [{ title: 'Location permission needed' }], main: { act: { do: 'open-settings' } } });
     map.act(card().main!.act!);
     expect(h.openSettings).toHaveBeenCalledOnce();
     // Back from the settings with a position: the wait goes on where it was.

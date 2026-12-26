@@ -442,7 +442,7 @@ describe('where a swipe on the dock may start', () => {
   it.each<[string, MapView, string, number, object?]>([
     ['a row of the list', LIST, 'Main Stage', 1],
     ['a row of the list, at large text', LIST, 'Main Stage', 2],
-    ['a call for help in the list', LIST, 'Maya Cruz sent an SOS', 1, { sos: [call] }],
+    ['a call for help in the list', LIST, 'Maya Cruz needs help', 1, { sos: [call] }],
     ['the tiles that scroll under a call for help', LIST, 'Restrooms, ', 1, { sos: [call] }],
     ['a row of a card', CARD, 'Neon Pulse', 1],
     ['a row of a card, at large text', CARD, 'Neon Pulse', 2],
@@ -695,7 +695,7 @@ describe('a card', () => {
 describe('the list', () => {
   it('puts a call for help over the tiles and the stages', () => {
     const html = words(draw(model({ kind: 'list' }, { sos: [call] })));
-    const order = [html.indexOf('Maya Cruz sent an SOS'), html.indexOf('Restrooms'), html.indexOf('Main Stage')];
+    const order = [html.indexOf('Maya Cruz needs help'), html.indexOf('Restrooms'), html.indexOf('Main Stage')];
     expect(order[0]).toBeGreaterThan(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     named('Show less').onPress!();

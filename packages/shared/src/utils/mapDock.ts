@@ -379,7 +379,7 @@ const point = (latitude: unknown, longitude: unknown): Coord | null =>
   finite(latitude) && finite(longitude) ? { latitude, longitude } : null;
 const at = ({ latitude, longitude }: Coord): Coord => ({ latitude, longitude });
 const msOf = (iso: string | null | undefined): number => (iso ? new Date(iso).getTime() : NaN);
-const joined = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' · ');
+const joined = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(', ');
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 /** "1 min", "12 min", "2 h": how long ago, never less than a minute. */
@@ -388,8 +388,10 @@ function ageWords(ms: number): string {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`;
 }
 
-/** "10:30": the clock on a mark and in a card, where AM or PM is plain to everybody there. */
+/** "10:30": the clock on a mark, where AM or PM is plain to everybody there. */
 const shortClock = (ms: number, zone?: string) => formatClock(ms, zone).replace(/\s?[AP]M$/i, '');
+/** "8 PM" and "7:50 PM", as formatTimeCompact() has it for a wall-clock time. */
+const compactClock = (ms: number, zone?: string) => formatClock(ms, zone).replace(/:00(?= [AP]M$)/i, '');
 
 let timedMemo: { key: readonly unknown[]; sets: TimedSet[] } | null = null;
 /** Sets with a time, by start. Kept for the last festival, because live positions ask again every second. */
@@ -559,12 +561,13 @@ function placeTitle(f: Facts, p: PlaceFact): string {
   return alone || !stage ? name : `${name} ${CARD_COPY.by(stage)}`;
 }
 
-/** When a set starts, for a list or a card: "10:30" within half a day, else "Sat 3:00 PM". */
+/** When a set starts, for a list or a card: "10:30 PM" within half a day, else "Sat 3 PM". */
 const whenOf = (f: Facts, ms: number) =>
-  startsInIsRelative(ms, f.i.nowMs) ? shortClock(ms, f.zone) : `${fmtZonedWeekday(ms, f.zone)} ${formatClock(ms, f.zone)}`;
+  startsInIsRelative(ms, f.i.nowMs) ? compactClock(ms, f.zone) : `${fmtZonedWeekday(ms, f.zone)} ${compactClock(ms, f.zone)}`;
 
-const friendDetail = (f: Facts, p: FriendFact, live: string) =>
-  joined(byStage(f, p), p.age ? CARD_COPY.lastSeen(p.age) : live);
+/** "Seen 12 min ago, by Forest Stage" for an old position, else the stage and `live`. */
+const friendDetail = (f: Facts, p: FriendFact, live: string | null) =>
+  p.age ? joined(CARD_COPY.lastSeen(p.age), byStage(f, p)) : joined(byStage(f, p), live);
 
 /** Under a card's title: "3 min walk" and "700 ft NE", or why there is no walk time. */
 function whereLine(f: Facts, coord: Coord | null): Pick<DockCard, 'walk' | 'sub'> {
@@ -611,7 +614,7 @@ function stageCard(f: Facts, s: StageFact): DockCard {
   const place = s.coord && mapPlace('stage', s.id, s.label, s.coord, 'Stage');
   const rows: DockRow[] = [];
   if (s.now) {
-    const value = CARD_COPY.until(shortClock(s.now.end, f.zone));
+    const value = CARD_COPY.until(compactClock(s.now.end, f.zone));
     rows.push({ key: 'now', lead: CARD_COPY.nowLead, title: s.now.artist, value, act: { do: 'set', setId: s.now.id } });
   }
   if (s.next) {
@@ -748,7 +751,7 @@ function friendCard(f: Facts, id: string): DockCard | null {
 function meetWhen(f: Facts, m: MeetFact): Pick<DockRow, 'title' | 'detail'> {
   if (m.at === null) return { title: CARD_COPY.meetNoTime };
   const { nowMs } = f.i;
-  const clock = startsInIsRelative(m.at, nowMs) ? formatClock(m.at, f.zone) : whenOf(f, m.at);
+  const clock = whenOf(f, m.at);
   if (m.at > nowMs) {
     const detail = startsInIsRelative(m.at, nowMs) ? LINE_COPY.startsIn(formatCountdown(m.at - nowMs)) : undefined;
     return { title: CARD_COPY.meetAt(clock), detail };
@@ -817,7 +820,7 @@ const noGoAt = (f: Facts, coord: Coord | null) =>
 const sosRow = (f: Facts, s: SosFact): DockRow => ({
   key: `sos:${s.id}`,
   mark: { kind: 'sos' },
-  title: CREW_COPY.sentSos(s.name),
+  title: CREW_COPY.needsHelp(s.name),
   detail: joined(s.coord ? byStage(f, s.coord) : LINE_COPY.sosNoPlace, noGoAt(f, s.coord)) || undefined,
   value: walkTo(f, s.coord) ?? undefined,
   act: go({ kind: 'friend', id: s.id }),
@@ -827,7 +830,8 @@ const friendRow = (f: Facts, p: FriendFact): DockRow => ({
   key: `peer:${p.id}`,
   mark: { kind: 'face', id: p.id, name: p.name, old: !!p.age },
   title: p.name,
-  detail: joined(friendDetail(f, p, CARD_COPY.live), noGoAt(f, p)),
+  // A live friend is where the row says. Only without a stage beside them the row has to say that they are live.
+  detail: joined(friendDetail(f, p, null) || CARD_COPY.liveNow, noGoAt(f, p)),
   value: walkTo(f, p) ?? undefined,
   act: go({ kind: 'friend', id: p.id }),
 });
@@ -1002,7 +1006,7 @@ function line(f: Facts, view: MapView): DockLine {
   const firstCall = f.sos.find((s) => s.coord) ?? f.sos[0];
   const text = dockLine({
     sos: firstCall && {
-      names: sosNames(f.sos.map((s) => s.name)),
+      title: CREW_COPY.needsHelp(sosNames(f.sos.map((s) => s.name)), f.sos.length),
       near: byStage(f, firstCall.coord),
       walk: walkTo(f, firstCall.coord),
       placed: !!firstCall.coord,
@@ -1020,7 +1024,7 @@ function line(f: Facts, view: MapView): DockLine {
       artist: pick.set.artist,
       stage: pick.stage?.label ?? 'Stage',
       inMin: Math.floor((pick.set.start - nowMs) / 60_000),
-      clock: formatClock(pick.set.start, f.zone),
+      clock: compactClock(pick.set.start, f.zone),
       walkMin: atStage || !f.me ? null : etaMinutes(f.me, pick.stage?.coord),
       walk: atStage ? null : walkTo(f, pick.stage?.coord ?? null),
     },

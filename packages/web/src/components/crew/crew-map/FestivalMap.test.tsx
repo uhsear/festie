@@ -553,7 +553,7 @@ describe('"Use my spot" without a position', () => {
     const { onSetMeetingPoint } = await start();
     act(() => watchPosition.mock.lastCall![1]({ code: 1 }));
     expect(slot.model.card).toMatchObject({
-      rows: [{ title: 'Location is off for Festie' }], main: { label: 'Open Settings', act: { do: 'open-settings' } },
+      rows: [{ title: 'Location permission needed' }], main: { label: 'Open Settings', act: { do: 'open-settings' } },
     });
     act(() => slot.onAct(slot.model.card!.main!.act!));
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('Location is off'), 'info', 6000);
@@ -881,7 +881,9 @@ describe('the map without a dock', () => {
     rerender(small({ activeSosList: [mine, sosOf(MAYA), sosOf(FINN)] }));
     expect(screen.getByTestId('map-announcer')).toHaveTextContent('Showing the way to Maya');
     fireEvent.click(stop()!);
+    // She moves, and then Finn is safe.
     rerender(small({ activeSosList: [mine, sosOf(peer('u1', 'Maya', 1.4, -2.5)), sosOf(FINN)] }));
+    rerender(small({ activeSosList: [mine, sosOf(MAYA)] }));
     expect(stop()).toBeNull();
   });
 

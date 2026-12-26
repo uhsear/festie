@@ -124,10 +124,10 @@ test('your own share starts from the crew tile, shows over the map, and stops th
 
 async function share(page: Page) {
   await dock(page).getByRole('button', { name: /^Crew/ }).click();
-  await dock(page).getByRole('button', { name: 'Share my spot' }).click();
+  await dock(page).getByRole('button', { name: 'Share my live location' }).click();
   await expect(page).toHaveURL(/\/crew\?.*tab=find/);
   await page.getByRole('switch', { name: 'Share my live location with this crew' }).click();
-  await page.getByRole('button', { name: 'Got it' }).click();
+  await page.getByRole('button', { name: 'Choose how long' }).click();
   await page.getByTestId('live-share-chooser').getByRole('button', { name: /1 hour/ }).click();
   await expect(page.getByText("You're sharing your live location")).toBeVisible();
 
@@ -136,7 +136,7 @@ async function share(page: Page) {
   await dock(page).getByRole('button', { name: /^Crew/ }).click();
   await dock(page).getByRole('button', { name: /^Stop/ }).click();
   await expect(page.locator('#main-content').getByText(/^Sharing your spot/)).toHaveCount(0);
-  await expect(dock(page).getByRole('button', { name: 'Share my spot' })).toBeVisible();
+  await expect(dock(page).getByRole('button', { name: 'Share my live location' })).toBeVisible();
 }
 
 test('an SOS comes first, says who sent it and when, stays clear of the SOS button and goes when it is over', async ({ app, page }) => {
@@ -178,7 +178,7 @@ test('a meeting point starts with a tap on the map, and is on the map once it is
   await page.setViewportSize({ width: 390, height: 844 });
   await crewOnMap(page, app, 'meet');
   await dock(page).getByRole('button', { name: /^Crew/ }).click();
-  await dock(page).getByRole('button', { name: /New meeting (spot|point)/ }).click();
+  await dock(page).getByRole('button', { name: 'Add meeting point' }).click();
   await expect(dock(page).getByText('Tap the map where you want to meet')).toBeVisible();
 
   const box = (await mapBox(page).boundingBox())!;

@@ -197,7 +197,7 @@ function MainButton({ button, onAct }: { button: DockButton; onAct: OnAct }) {
   );
 }
 
-/** "Meet here" and "New spot": the flag over two words, beside the main button. */
+/** "Meet here" and "Meeting point": the flag over two words, beside the main button. */
 function SideButton({ button, onAct }: { button: DockButton; onAct: OnAct }) {
   const t = useTokens();
   const s = useStyles();

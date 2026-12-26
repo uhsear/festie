@@ -125,7 +125,7 @@ describe('a card', () => {
     const dock = show({ view: { kind: 'stage', id: 'forest' } });
     expect(within(dock).getByText(/^\d+ min$/)).toBeInTheDocument();
     expect(within(dock).getByText(/^walk, \d+ m NE$/)).toBeInTheDocument();
-    expect(button(/^Now Low Tide until 10:00$/)).toBeInTheDocument();
+    expect(button(/^Now Low Tide until 10 PM$/)).toBeInTheDocument();
     expect(button(/^Next Neon Pulse Must/)).toBeInTheDocument();
     expect(button(/are here$/)).toBeInTheDocument();
     fireEvent.click(button(CARD_COPY.guide));
@@ -233,9 +233,9 @@ describe('the crew view', () => {
   it('starts with the calls for help, then the offer to add a meeting point, then the friends', () => {
     const dock = show({ view: { kind: 'crew' }, sos: [dockSos('maya', 'Maya Cruz')] });
     const rows = within(dock).getAllByRole('listitem').map((li) => li.textContent);
-    expect(rows[0]).toMatch(/Maya Cruz sent an SOS/);
+    expect(rows[0]).toMatch(/Maya Cruz needs help/);
     expect(rows[1]).toMatch(CREW_COPY.newSpotFull);
-    expect(rows[2]).toMatch(/last seen|live/);
+    expect(rows[2]).toMatch(/Seen|live now|by The Neon Garden/);
     fireEvent.click(button(CREW_COPY.newSpotFull));
     expect(onAct).toHaveBeenLastCalledWith({ do: 'view', view: { kind: 'placing' } });
   });
@@ -258,7 +258,7 @@ describe('the crew view', () => {
 describe('the list', () => {
   it('holds every stage, friend, meeting point and place', () => {
     const dock = show({ view: { kind: 'list' } });
-    expect(within(dock).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Stages', 'Friends', 'Meeting spots', 'Places']);
+    expect(within(dock).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Stages', 'Friends', 'Meeting points', 'Places']);
     for (const row of buildMapDock(mapDockInput()).sections.flatMap((s) => s.rows)) {
       expect(within(dock).getAllByText(row.title).length).toBeGreaterThan(0);
     }

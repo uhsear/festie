@@ -94,7 +94,7 @@ describe('names', () => {
       'First aid',
       'Main Stage. Playing now: Volt, until 10:30',
       'Maya Cruz, live',
-      'Meeting spot: Totem, meet at 11:00',
+      'Meeting point: Totem, meet at 11:00',
       'Sub. Next: Marlow at 11:00',
     ]);
     expect(root.querySelector('[aria-label="Map marker"]')).toBeNull();
@@ -197,7 +197,7 @@ describe('people', () => {
     open();
     page.set({ friends: [MAYA, { ...FINN, age: '12 min' }] });
     vi.advanceTimersByTime(1000);
-    const old = button('Finn Moore, last seen 12 min ago').parentElement!;
+    const old = button('Finn Moore, Seen 12 min ago').parentElement!;
     expect(old.querySelector('.fm-old')).not.toBeNull();
     expect(old.querySelector('.fm-name')!.textContent).toBe('Finn 12 min');
     page.set({ friends: [MAYA, FINN] });
