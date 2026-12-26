@@ -9,6 +9,7 @@ import { Stack, useRouter, useSegments, useGlobalSearchParams, usePathname, type
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { configureApi, setAuthToken, drainQueue, refreshPendingCount } from '@festie/shared/services';
+import { startOfflineProbe } from '@festie/shared/services/offlineProbe';
 import { decideFlap } from '../lib/connectivityHysteresis';
 import { API_ORIGIN } from '../lib/apiOrigin';
 import { useAuthStore, useUIStore, isTransientAuthError, renewAgingSession } from '@festie/shared/stores';
@@ -281,6 +282,18 @@ function useQueueDrain(enabled: boolean) {
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runDrain closes over refs only, stable across renders
   }, [enabled, offlineMode, pendingSync]);
+
+  // One failed request turns offline mode on with NetInfo still online, so no event above ends it. Only in the
+  // foreground: it must not wake a phone in a pocket.
+  useEffect(() => {
+    if (!enabled) return;
+    const probe = startOfflineProbe(() => AppState.currentState === 'active');
+    const sub = AppState.addEventListener('change', probe.check);
+    return () => {
+      sub.remove();
+      probe.stop();
+    };
+  }, [enabled]);
 }
 
 // expo-notifications throws on web; picked once per platform so the hook order never changes.
