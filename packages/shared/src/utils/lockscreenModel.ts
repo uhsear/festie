@@ -18,6 +18,7 @@ import {
 } from './lockscreen';
 import { dayPosterInput, lockscreenPosters, posterModel, type PosterInput } from './dayPoster';
 import { mixHex } from './lockscreenPoster';
+import { em } from './posterType';
 import { festivalStartMinutes, getSetTimeBounds, setMinuteRange } from './setStatus';
 
 const HHMM = /^\d{1,2}:\d{2}$/;
@@ -43,6 +44,8 @@ const LEGEND: LockscreenLegendItem[] = [
 ];
 /** Grid text floor: hour labels, stage headers, block times, names and the legend. */
 const GRID_LABEL_U = 2.8;
+/** The dot before a stage name (1.4u) and its gap (0.9u) in both LockscreenPoster files. */
+const STAGE_DOT_U = 2.3;
 /** Smallest artist size in a grid block before the name moves to a footnote. */
 const GRID_MIN_U: Record<LockscreenCanvas, number> = { lockscreen: 2.2, poster: 2.0 };
 /** A footnote row, and the smallest footnote text size (it shrinks to fit one row). */
@@ -109,7 +112,8 @@ export const inkOn = (fill: string) =>
 
 // shortcut: width table, not measured text; replace with per-platform measuring if a name clips in QA.
 // Calibrated on Clash Display 600-700, measured on staging and local renders: capitals run wider than lowercase.
-const glyphEm = (ch: string) => (ch === ' ' ? 0.3 : ch !== ch.toLowerCase() ? 0.76 : 0.6);
+// Past the Latin letters the poster table decides: a Chinese or Japanese sign and an emoji are wider than any letter.
+const glyphEm = (ch: string) => (ch > '\u024f' ? em(ch, 'must') : ch === ' ' ? 0.3 : ch !== ch.toLowerCase() ? 0.76 : 0.6);
 /** The real font may run a little wider than the table; every width check leaves this much room. */
 const FIT_SLACK = 1.06;
 export const wordWidthU = (word: string, sizeU: number) => [...word].reduce((sum, ch) => sum + glyphEm(ch), 0) * sizeU * FIT_SLACK;
@@ -282,7 +286,10 @@ function initialsOf(m: { name?: string; username?: string }): string {
   return letters.toUpperCase();
 }
 
-/** Renderer helper: real screen px, falling back to 1290x2796 when it is not a tall portrait phone (9:18 to 9:21). */
+/**
+ * Renderer helper: real screen px, falling back to 1290x2796 when it is not a portrait phone (9:16 to 9:21). A 16:9 phone
+ * would cut the top and the bottom off the tall picture. 750x1334 is 1.7787, so the limit is a little under 16/9.
+ */
 export function lockscreenSizeFromScreen(
   cssWidth: number,
   cssHeight: number,
@@ -291,7 +298,7 @@ export function lockscreenSizeFromScreen(
   const width = Math.round(cssWidth * pixelRatio);
   const height = Math.round(cssHeight * pixelRatio);
   const ratio = height / width;
-  return width > 0 && ratio >= 2 && ratio <= 21 / 9 ? { width, height } : { width: 1290, height: 2796 };
+  return width > 0 && ratio >= 1.77 && ratio <= 21 / 9 ? { width, height } : { width: 1290, height: 2796 };
 }
 
 // ---- model --------------------------------------------------------------
@@ -323,7 +330,7 @@ function stageColors(stage: Stage | undefined, theme: LockscreenTheme) {
 }
 
 // A leading article names no stage: "The Grove" must not print as "The".
-const shortStageName = (name: string) => name.replace(/^the\s+(?=\S)/i, '').split(/\s+/)[0]!.slice(0, 10);
+const shortStageName = (name: string) => name.replace(/^the\s+(?=\S)/i, '').split(/\s+/)[0]!;
 
 function selectItems(input: LockscreenInput, dayIndex: number): Item[] {
   const { sets, picks, mode } = input;
@@ -492,10 +499,12 @@ function gridPageModels(items: Item[], ctx: Ctx, headerY: number): GridPlan[] {
   const columns = stageIds.map((id, i) => {
     const stage = ctx.stageById.get(id);
     const colors = stageColors(stage, input.theme);
+    const short = shortStageName(stage?.name ?? '');
     return {
       stageId: id,
       name: stage?.name ?? '',
-      short: shortStageName(stage?.name ?? ''),
+      short,
+      sizeU: Math.min(GRID_LABEL_U, (colW - STAGE_DOT_U) / em(short, 'strong')),
       x: ctx.sideU + GUTTER_W + i * (colW + COL_GAP),
       width: colW,
       text: colors.text,

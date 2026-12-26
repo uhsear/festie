@@ -11,6 +11,7 @@ export default function NotFoundScreen() {
       <Stack.Screen options={{ title: COPY.notFound.title }} />
       <EmptyState
         headerless
+        page
         illustration="notFound"
         title={COPY.notFound.title}
         message={COPY.notFound.description}

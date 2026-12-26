@@ -488,8 +488,9 @@ export default function LockscreenPanel({ initialMode, lead, day }: LockscreenPa
               </button>
             </div>
           )}
-          {/* Off-screen full-size copies: the capture nodes, one per page. */}
-          <div aria-hidden="true" style={{ position: 'fixed', left: -100000, top: 0, pointerEvents: 'none' }}>
+          {/* Off-screen full-size copies: the capture nodes, one per page. The box has no height, because `fixed` is relative
+              to the centred dialog and Firefox would let it scroll through the height of the copies. */}
+          <div aria-hidden="true" style={{ position: 'fixed', left: -100000, top: 0, height: 0, overflow: 'hidden', pointerEvents: 'none' }}>
             {pages.map((p, i) => (
               <div key={i} ref={(el) => { captureRefs.current[i] = el; }}>
                 <LockscreenPoster model={model} page={p} />
