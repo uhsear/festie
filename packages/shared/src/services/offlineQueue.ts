@@ -9,6 +9,7 @@ import { getOfflineQueue, type PendingEntry, type RewriteEntry } from './offline
 import { withoutNewerPicks } from './pickDeltas';
 import { CREW_STATUS_URL, mergeWithQueued } from './ratingQueueMerge';
 import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
+import { isRowOf } from '../utils/inFlightRows';
 import { describeMutation } from '../utils/mutationLabel';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
 
@@ -50,13 +51,21 @@ export const EXPIRED_REASON = 'Expired before it could sync (offline more than 7
  * 409 or 403 reads the same on web and mobile (copy-voice: say what failed and what to do).
  */
 export function failedSyncReason(err: unknown): string {
-  const status = (err as { status?: number } | null)?.status;
-  if (status === 409) return `Someone changed this first. Dismiss it, or ${RETRY_LABEL} to send it again.`;
-  if (status === 403 || status === 404) return 'You no longer have access to this. Dismiss it.';
-  const message = mapErrorToUserMessage(err, 'Sync failed.').trim();
+  const { status, code } = (err ?? {}) as { status?: number; code?: string };
+  if (status === 403) return 'You no longer have access to this. Dismiss it.';
+  // The route answers 404 for a deleted row and for a crew the person has left.
+  if (status === 404) return 'This was removed, or you no longer have access to it. Dismiss it.';
+  // The server says what is in the way ("This ride is full."). With no code there is only the bare HTTP status text.
+  const unexplained = status === 409 && (!code || code === 'VERSION_MISMATCH');
+  const message = unexplained ? 'Someone changed this first.' : mapErrorToUserMessage(err, 'Sync failed.').trim();
   // Retry can fix network, 408, 429 and 5xx; any other 4xx will fail the same way again.
   const retryable = typeof status !== 'number' || status < 400 || status === 408 || status === 429 || status >= 500;
-  const next = retryable ? 'It stays here until you retry.' : 'Dismiss it and make the change again.';
+  const next =
+    status === 409
+      ? `Dismiss it, or ${RETRY_LABEL} to send it again.`
+      : retryable
+        ? 'It stays here until you retry.'
+        : 'Dismiss it and make the change again.';
   return `${/[.!?]$/.test(message) ? message : `${message}.`} ${next}`;
 }
 
@@ -146,8 +155,9 @@ async function readQueue(): Promise<QueuedMutation[]> {
   return fresh;
 }
 
-async function writeQueue(queue: QueuedMutation[]): Promise<void> {
+async function writeQueue(queue: QueuedMutation[], beforeCount?: () => void): Promise<void> {
   await Promise.resolve(getStorage().setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue)));
+  beforeCount?.();
   updatePendingCount(queue.length);
 }
 
@@ -218,20 +228,31 @@ export async function forgetFailed(clientId: string): Promise<void> {
   await removePersistedFailed(clientId);
 }
 
+type DiscardedRow = (row: { id?: string; _optimistic?: boolean } | null) => boolean;
+const _discardListeners = new Set<(isDiscarded: DiscardedRow) => void>();
+
+/** Tells when discarded creates leave the lists. The website holds crew lists outside the crewStore and drops them there. */
+export function onRowsDiscarded(fn: (isDiscarded: DiscardedRow) => void): void {
+  _discardListeners.add(fn);
+}
+
 /**
- * Drop the optimistic placeholder of a create that was discarded. Its id is the clientId, so a row
+ * Drop the optimistic placeholder of a create that was discarded. Its id comes from the clientId, so a row
  * left behind would show "Not sent yet" for a write that will never sync. Imported lazily because
  * crewStore imports this module.
  */
 async function dropOptimisticRows(clientIds: ReadonlySet<string>): Promise<void> {
   if (clientIds.size === 0) return;
+  const isDiscarded: DiscardedRow = (row) =>
+    row?._optimistic === true && [...clientIds].some((clientId) => isRowOf(row.id ?? '', clientId));
   try {
+    for (const listener of _discardListeners) listener(isDiscarded);
     const { useCrewStore } = await import('../stores/crewStore');
     useCrewStore.setState((state) => {
       const patch: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(state)) {
         if (!Array.isArray(value)) continue;
-        const kept = value.filter((row) => !(row && (row as { _optimistic?: boolean })._optimistic === true && clientIds.has((row as { id?: string }).id ?? '')));
+        const kept = value.filter((row) => !isDiscarded(row));
         if (kept.length !== value.length) patch[key] = kept;
       }
       return patch;
@@ -622,18 +643,20 @@ export function isSameVersion(a: QueuedVersion, b: QueuedVersion): boolean {
 }
 
 /**
- * Take the version that was sent off the queue. Resolves with its stored row, which a direct write may have
- * trimmed during the send, or with null when Try again must not offer it: a newer edit replaced it or is
- * queued behind it, or it was discarded.
+ * Take the version that was sent off the queue. `refused` gets its stored row, which a direct write may have
+ * trimmed during the send. It is not called when Try again must not offer the row: a newer edit replaced it or is
+ * queued behind it, or it was discarded. It runs before the count drops, because a screen that saw an empty queue
+ * and no failure would say that everything was sent.
  */
-function removeSent(m: QueuedMutation): Promise<QueuedMutation | null> {
+function removeSent(m: QueuedMutation, refused?: (stored: QueuedMutation) => void): Promise<void> {
   return withQueueLock(async () => {
     const queue = await readQueue();
     const stored = queue.find((q) => isSameVersion(q, m));
-    if (!stored) return null;
+    if (!stored) return;
     const kept = queue.filter((q) => !isSameVersion(q, m));
-    await writeQueue(kept);
-    return hasNewerWrite(kept, stored, madeAtOf(stored)) ? null : stored;
+    await writeQueue(kept, () => {
+      if (!hasNewerWrite(kept, stored, madeAtOf(stored))) refused?.(stored);
+    });
   });
 }
 
@@ -894,14 +917,15 @@ export async function drainQueue(): Promise<DrainResult> {
           archivedParents.set(m.clientId, festivalId);
           archivedDrops.push({ clientId: m.clientId, festivalId });
         } else if (outcome === 'permanent') {
-          const stored = await removeSent(m);
-          if (cleared()) break;
           // A definite 4xx means no write was applied under this key, so Retry may mint a fresh one;
           // maybeSent then only stays set for ambiguous outcomes (edge or retry exhaustion).
           const status = (err as { status?: number } | null)?.status;
           const definite = typeof status === 'number' && status >= 400 && status < 500;
           // Try again on a version that is no longer queued would send the old value over the newer one.
-          if (stored) recordFailed(definite ? { ...stored, maybeSent: false } : stored, failedSyncReason(err));
+          await removeSent(m, (stored) => {
+            if (!cleared()) recordFailed(definite ? { ...stored, maybeSent: false } : stored, failedSyncReason(err));
+          });
+          if (cleared()) break;
           // Children keep the temp id: hold them so Retry of this parent can still remap them.
           unsent.add(m.clientId);
         } else {
@@ -925,7 +949,10 @@ export interface DrainResult {
   deferredUntil: number | null;
 }
 
+/** Said when the wait ends and changes had waited in the queue. */
 export const SYNC_RECOVERED_COPY = 'Back online. All changes synced.';
+/** Said when nothing had waited: an edit outside the queue (an organizer's) can still be unsaved, so claim no sync. */
+export const BACK_ONLINE_COPY = 'Back online.';
 
 /** The toast for a Sync now tap that left the queue unchanged. One wording for web and mobile. */
 export function syncNowCopy(result: DrainResult | null | undefined, now = Date.now()): string {
