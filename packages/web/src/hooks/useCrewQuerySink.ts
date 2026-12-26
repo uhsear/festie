@@ -161,7 +161,7 @@ export function buildCrewQuerySink(queryClient: QueryClient): CrewRealtimeSink {
       useLiveLocationStore.getState().clearSos(userId);
     },
     onReconnectResync: (crewId) => {
-      // Mid-drain the queue refreshes these lists itself; a reload now could drop optimistic rows.
+      // A reload now could drop the unsent rows. useCrewRealtime calls this again once the queue is empty.
       if (useUIStore.getState().pendingSync > 0) return;
       reloadMeetingPoints(crewId);
       reloadPolls(crewId);

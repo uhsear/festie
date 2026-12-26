@@ -12,7 +12,8 @@ import type { LocationPeerStoppedReason } from '@festie/shared/types/socket-even
 import { selectCrewFaces, selectCrewWhereabouts } from '@festie/shared/utils';
 import { api } from '@festie/shared';
 import { buildCrewQuerySink } from './useCrewQuerySink';
-import { meetingPointsQuery } from '../lib/queryPersist';
+import { dismissFailed } from '@festie/shared/services/offlineQueue';
+import { guardCrewRows, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../lib/queryPersist';
 import { pollsQueryOptions } from './useCrewAttention';
 
 /**
@@ -352,6 +353,102 @@ describe('buildCrewQuerySink packing and rides', () => {
     sink.onRidesChanged('other');
     expect(loadPacking).toHaveBeenCalledTimes(1);
     expect(loadRides).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the lists after the server refused a change', () => {
+  type Row = { id: string; _optimistic?: boolean };
+  const seat = 'POST:/crews/c1/rides/r1/seat:1';
+  const refused = (clientId: string) => ({ clientId, label: 'x', method: 'POST', url: '/x', error: 'x', at: 1 });
+  const rows: Record<string, unknown[]> = {
+    expenses: [{ id: 'theirs' }],
+    polls: [{ id: 'theirs' }],
+    'meeting-points': [{ id: 'theirs', type: 'emergency' }],
+    rides: [{ id: 'r1', passenger_ids: ['ben'] }],
+  };
+  const ids = (qc: QueryClient, key: string) => qc.getQueryData<Row[]>([key, 'c1'])!.map((r) => r.id);
+  let stop: (() => void)[];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(api.get).mockImplementation(async (path: string) => rows[path.split('/').pop()!] ?? []);
+    useCrewStore.setState({ activeCrew: { id: 'c1' } as never, rideOffers: [{ id: 'r1', passenger_ids: ['me'] }] as never });
+    stop = [];
+  });
+  afterEach(() => {
+    stop.forEach((off) => off());
+    useUIStore.setState({ failedSync: [], pendingSync: 0 });
+    useCrewStore.setState({ activeCrew: null, rideOffers: [] });
+    vi.useRealTimers();
+  });
+
+  const observe = (qc: QueryClient, key: string) =>
+    stop.push(new QueryObserver(qc, { queryKey: [key, 'c1'], queryFn: () => api.get(`/crews/c1/${key}`), staleTime: 60_000 }).subscribe(() => {}));
+  const listen = (qc: QueryClient) =>
+    renderHook(() => useCrewRealtime({ socket: makeFakeSocket().socket, getActiveCrewId: () => 'c1', sink: buildCrewQuerySink(qc) }));
+
+  it.each(['expenses', 'polls', 'meeting-points'] as const)('keeps the refused row of %s until it is dismissed, and corrects a refused seat', async (key) => {
+    const mine = `POST:/crews/c1/${key}:1`;
+    const qc = createTestQueryClient();
+    qc.setQueryData([key, 'c1'], rows[key]);
+    const placeholder = insertInFlightRow<Row>(qc, key, 'c1', (id) => ({ id }));
+    settleInFlightRow<Row>(qc, key, 'c1', placeholder.id, { id: mine, _optimistic: true });
+    observe(qc, key);
+    listen(qc);
+    const shown = ids(qc, key);
+    expect(shown).toHaveLength(2);
+
+    useUIStore.setState({ failedSync: [refused(mine), refused(seat)] });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(api.get).toHaveBeenCalledWith(`/crews/c1/${key}`);
+    expect(ids(qc, key)).toEqual(shown);
+    expect(useCrewStore.getState().rideOffers[0]!.passenger_ids).toEqual(['ben']);
+
+    // Every later read too, not only the first one.
+    await qc.invalidateQueries({ queryKey: [key, 'c1'] });
+    expect(ids(qc, key)).toEqual(shown);
+
+    vi.useRealTimers();
+    await dismissFailed(mine);
+    expect(ids(qc, key)).toEqual(['theirs']);
+  });
+
+  it('drops the row when Try again sent it', async () => {
+    const mine = 'POST:/crews/c1/expenses:1';
+    const qc = createTestQueryClient();
+    qc.setQueryData(['expenses', 'c1'], [{ id: mine, _optimistic: true }, { id: 'theirs' }]);
+    guardCrewRows(qc);
+    observe(qc, 'expenses');
+    useUIStore.setState({ failedSync: [refused(mine)] });
+    await qc.invalidateQueries({ queryKey: ['expenses', 'c1'] });
+    expect(ids(qc, 'expenses')).toEqual([mine, 'theirs']);
+    useUIStore.setState({ failedSync: [] });
+    await qc.invalidateQueries({ queryKey: ['expenses', 'c1'] });
+    expect(ids(qc, 'expenses')).toEqual(['theirs']);
+  });
+
+  it('keeps it after a reload, when the saved list is already being read before the crew page is there', async () => {
+    const mine = 'POST:/crews/c1/polls:1';
+    const qc = createTestQueryClient();
+    qc.setQueryData(['polls', 'c1'], [{ id: mine, _optimistic: true }]);
+    useUIStore.setState({ failedSync: [refused(mine)] });
+    observe(qc, 'polls');
+    const read = qc.invalidateQueries({ queryKey: ['polls', 'c1'] });
+    guardCrewRows(qc);
+    await read;
+    expect(ids(qc, 'polls')).toEqual([mine, 'theirs']);
+  });
+
+  it('leaves a list that is due for a read due when it takes a dismissed row out', async () => {
+    const mine = 'POST:/crews/c1/polls:1';
+    const qc = createTestQueryClient();
+    guardCrewRows(qc);
+    qc.setQueryData(['polls', 'c1'], [{ id: mine, _optimistic: true }]);
+    await qc.invalidateQueries({ queryKey: ['polls', 'c1'] });
+    vi.useRealTimers();
+    await dismissFailed(mine);
+    expect(ids(qc, 'polls')).toEqual([]);
+    expect(qc.getQueryState(['polls', 'c1'])!.dataUpdatedAt).toBe(0);
   });
 });
 

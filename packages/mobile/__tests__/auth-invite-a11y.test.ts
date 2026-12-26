@@ -12,9 +12,22 @@ describe('R2 auth and invite (source-level guards)', () => {
 
   it('the join screen disables Join while checking, clears the invite on leave and offers a way out when full', () => {
     const src = read('app/join/[code].tsx');
-    expect(src).toContain('disabled={full || checking}');
+    expect(src).toMatch(/\{inviteUsable && user && !full \? \(\s*<Button[^>]*label=\{preview \? `Join \$\{preview\.crewName\}` : 'Join crew'\}[^]*?disabled=\{checking\}/);
     expect(src).toContain('if (!keepInvite.current) setPendingInvite(null)');
     expect(src).toContain('(!validCode || inviteDead || full)');
+  });
+
+  it('the join screen drops the invite on every button that leaves without it', () => {
+    const src = read('app/join/[code].tsx');
+    for (const start of ['const leave = () => {', "const goWithoutInvite = (path: '/(auth)/register' | '/(auth)/login') => {", 'label="Type an invite code"'])
+      expect(src.slice(src.indexOf(start)), start).toMatch(/^[^]{0,140}?setPendingInvite\(null\);\s+router\./);
+  });
+
+  // The company buttons do this in lib/afterSignedIn, which has its own test.
+  it.each(['login', 'register', 'complete-signup'])('%s goes back to the invite after the account is there', (name) => {
+    expect(read(`app/(auth)/${name}.tsx`)).toMatch(
+      /const invite = getPendingInvite\(\);\s+if \(invite\) \{\s+setReturnTo\(null\);\s+router\.replace\(`\/join\/\$\{invite\}`\);/,
+    );
   });
 
   it('reset-password labels both fields and marks the busy button', () => {

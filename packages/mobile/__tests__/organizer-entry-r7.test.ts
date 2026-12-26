@@ -41,6 +41,17 @@ describe('organizer entry on mobile (R4-291)', () => {
     expect(manage).toContain('canCreate ? COPY.noFestivalsCanCreate : COPY.noFestivals');
   });
 
+  it('says that the festivals were deleted before it says there are none yet', () => {
+    expect(manage).toMatch(/describeDeletedFestivals\(festivals\.filter\(\(f\) => f\.organizationId === current\.id\)\) \?\?\s*\(canCreate/);
+  });
+
+  it.each(['festival-edit', 'festival-map', 'lineup-import'])('%s names a deleted festival instead of a missing access', (file) => {
+    const source = read(`app/admin/${file}.tsx`);
+    expect(source).toMatch(/fetchDeletedNotice\([^)]*\)/);
+    expect(source).toMatch(/title=\{deletedNotice\??\.title/);
+    expect(source).toMatch(/message=\{deletedNotice\??\.message/);
+  });
+
   it('says View, not Edit, to a viewer and in a paused organization', () => {
     expect(manage).toContain("const canEdit = !!current && canEditOrgFestival(current.role) && current.status !== 'suspended';");
     expect(manage).toContain('label={canEdit ? COPY.edit : COPY.view}');

@@ -48,6 +48,12 @@ describe('write outcome copy', () => {
     expect(rowSyncState({ id: 'POST:/a:2', _optimistic: true }, ['POST:/a:1'])).toBe('pending');
     expect(rowSyncState({ id: 'e1' }, [])).toBeNull();
   });
+
+  it('rowSyncState flags every row of a refused packing batch, and no row of another write', () => {
+    const batch = 'POST:/crews/c1/packing/batch:1';
+    for (const id of [`${batch}-0`, `${batch}-11`]) expect(rowSyncState({ id, _optimistic: true }, [batch])).toBe('failed');
+    expect(rowSyncState({ id: `${batch}1-0`, _optimistic: true }, [batch])).toBe('pending');
+  });
 });
 
 describe('meeting point edits', () => {
@@ -285,7 +291,7 @@ describe('offline and failed bar copy', () => {
   it('puts the waiting count in the offline sentence', () => {
     expect(offlineBarText(3)).toBe('Offline, 3 changes waiting. They send when you reconnect.');
     expect(offlineBarText(1)).toBe('Offline, 1 change waiting. They send when you reconnect.');
-    expect(offlineBarText(0)).toBe('Offline, showing your saved schedule. Changes sync when you reconnect.');
+    expect(offlineBarText(0)).toBe('Offline, showing your saved schedule. Picks and crew changes send later.');
   });
 
   it('keeps the offline state on the failed bar', () => {
