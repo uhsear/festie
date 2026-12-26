@@ -335,6 +335,7 @@ for (const [width, text] of [[320, 16], [390, 32], [320, 32]] as const) {
     if (await allow.isVisible()) await allow.click();
     await expect(bar).toContainText(/about \d/);
     await expect(bar).toContainText('Last known spot, 2 h old');
+    expect(await bar.evaluate((el) => el.scrollWidth - el.clientWidth), 'the bar scrolls sideways').toBe(0);
     const box = (await bar.boundingBox())!;
     for (const part of [bar.getByText('SOS', { exact: true }), bar.getByText(/about \d/)]) {
       const b = (await part.boundingBox())!;
@@ -342,7 +343,8 @@ for (const [width, text] of [[320, 16], [390, 32], [320, 32]] as const) {
       expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width);
     }
     emit('sos:cleared', { userId: 'maya' });
-    await expect(page.getByText('SOS ended')).toBeVisible();
+    // The toast and its copy for screen readers.
+    await expect(page.getByText('SOS ended').first()).toBeVisible();
     await expect(stop).toHaveCount(0);
   });
 }

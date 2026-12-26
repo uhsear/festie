@@ -109,7 +109,7 @@ export default function WayBar({ target, place, fix, nowMs, geoState, peer, deta
         <Navigation className="w-7 h-7 shrink-0 text-text-muted opacity-50" aria-hidden="true" />
       )}
       {/* basis-40 keeps the text column wide; the nudge and close buttons wrap to a second row on a phone. */}
-      <div className="min-w-[9rem] flex-1 basis-40">
+      <div className="min-w-[min(9rem,100%)] flex-1 basis-40">
         {/* The distance changes every fix, so it is not a live region. The map's announcer names the target once. */}
         {way ? (
           // The name truncates; "SOS" and the distance never do. With large text the distance goes to a second line.
