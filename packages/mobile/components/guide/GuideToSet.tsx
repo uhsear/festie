@@ -15,6 +15,7 @@ import { useLastKnownFix } from '../../hooks/useLastKnownFix';
 import { useNow } from '../../hooks/useNow';
 import { MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { guideHref } from '../../lib/guideRoute';
+import { leaveSheet } from '../../lib/leaveSheet';
 import Button from '../Button';
 import { nameInSentence, Note } from './GuidePanel';
 
@@ -46,7 +47,7 @@ export default function GuideToSet({ set, named = false }: { set: FestivalSet; n
         icon="arrow-up"
         accessibilityLabel={spoken}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
-        onPress={() => router.push(guideHref(`stage:${stage.id}`))}
+        onPress={() => leaveSheet(() => router.push(guideHref(`stage:${stage.id}`)))}
       />
       {timing && bounds ? (
         <Note
