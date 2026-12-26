@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { z } from 'zod';
+import { jsonVariants } from '../test-fixtures/jsonVariants';
 import {
   encodePlanSnapshot,
   decodePlanSnapshot,
@@ -294,6 +296,38 @@ describe('buildPlanSnapshotInput', () => {
     const none = buildPlanSnapshotInput({ festival, picks: undefined, meetingPoints: undefined, nowMs: 0 });
     expect(none.meetingPoint).toBeNull();
     expect(none.input.meetingPoint).toBeUndefined();
+  });
+});
+
+describe('planSnapshot checks against the zod schema they replaced', () => {
+  const fields = {
+    festivalId: z.string().min(1).max(128),
+    festivalName: z.string().min(1).max(200),
+    picks: z.array(z.strictObject({ setId: z.string().min(1).max(128), priority: z.enum(['must', 'want', 'maybe']) })).max(MAX_PICKS),
+    meetingPoint: z.optional(
+      z.strictObject({ label: z.string().min(1).max(120), lat: z.number().gte(-90).lte(90), lng: z.number().gte(-180).lte(180) }),
+    ),
+  };
+  const v1 = z.strictObject({ v: z.literal(1), ...fields });
+  const v2 = z.strictObject({ v: z.literal(2), ...fields, planB: z.optional(z.string().min(1).max(PLAN_B_MAX)) });
+
+  it.each([
+    ['version 1', { v: 1, ...base }],
+    ['version 2', { v: 2, ...base, planB: 'Gate 2' }],
+  ])('gives the same answer for every variant of a %s plan', (_name, plan) => {
+    const seen = { accepted: 0, refused: 0 };
+    for (const json of jsonVariants({ ...plan, picks: base.picks.slice(0, 1) }, [120, 128, PLAN_B_MAX, 200])) {
+      const code = Buffer.from(json, 'utf8').toString('base64url');
+      if (code.length > MAX_ENCODED_LENGTH) continue;
+      const value = JSON.parse(json);
+      const expected = (value?.v === 2 ? v2 : v1).safeParse(value);
+      const actual = decodePlanSnapshot(code);
+      expect(actual.ok, json).toBe(expected.success);
+      if (actual.ok) expect(actual.data, json).toEqual(expected.data);
+      seen[actual.ok ? 'accepted' : 'refused'] += 1;
+    }
+    expect(seen.accepted).toBeGreaterThan(100);
+    expect(seen.refused).toBeGreaterThan(300);
   });
 });
 

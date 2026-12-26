@@ -13,8 +13,10 @@ vi.mock('../api', () => {
   return { ApiClientError, getApiBase: () => '/api/v1' };
 });
 
+import { z } from 'zod';
 import { ApiClientError } from '../api';
 import { sharedPicksJsonUrl, fetchSharedPicks } from '../sharedPicks';
+import { jsonVariants } from '../../test-fixtures/jsonVariants';
 
 describe('shared picks', () => {
   const fetchMock = vi.fn();
@@ -55,6 +57,41 @@ describe('shared picks', () => {
     fetchMock.mockResolvedValue(res({ data: null, error: { message: 'gone', code: 'NOT_FOUND' } }, 404));
     await expect(fetchSharedPicks('t')).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND', message: 'gone' });
     await expect(fetchSharedPicks('t')).rejects.toBeInstanceOf(ApiClientError);
+  });
+
+  it('accepts, trims and refuses exactly what the zod schema it replaced did', async () => {
+    const item = z.looseObject({ id: z.string() });
+    const schema = z.object({
+      username: z.string(),
+      festivalName: z.string(),
+      festivalId: z.string(),
+      picks: z.record(z.string(), z.enum(['must', 'want-to-see', 'maybe'])),
+      festival: z.object({
+        stages: z.array(item),
+        days: z.array(z.object({ label: z.optional(z.string()), date: z.optional(z.string()), sets: z.array(item) })),
+        b2bSeparator: z.optional(z.nullable(z.string())),
+      }),
+    });
+    const full = {
+      ...payload,
+      festival: { stages: [{ id: 'main', name: 'Main' }], days: [{ label: 'Sat', date: '2027-05-01', sets: [{ id: 's1', artist: 'Björk' }] }], b2bSeparator: 'b2b' },
+    };
+    const seen = { accepted: 0, refused: 0 };
+    for (const json of jsonVariants(full)) {
+      const expected = schema.safeParse(JSON.parse(json));
+      fetchMock.mockResolvedValue(res({ data: JSON.parse(json), error: null }));
+      const actual = await fetchSharedPicks('t').catch((err: ApiClientError) => err);
+      if (expected.success) {
+        expect(actual, json).toEqual(expected.data);
+        // toEqual does not look at a key named __proto__.
+        expect(JSON.stringify(actual), json).not.toContain('__proto__');
+      } else {
+        expect(actual, json).toMatchObject({ code: 'INVALID_INPUT' });
+      }
+      seen[expected.success ? 'accepted' : 'refused'] += 1;
+    }
+    expect(seen.accepted).toBeGreaterThan(100);
+    expect(seen.refused).toBeGreaterThan(300);
   });
 
   it('throws INVALID_INPUT for a payload with no picks', async () => {

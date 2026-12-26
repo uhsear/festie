@@ -1,10 +1,10 @@
 // Chunking and service-worker lists that vite.config.ts uses. They live apart from the config so a test can import them.
 
-// Every shared module except zodJitless is free of import-time side effects that the app needs when nothing else imports it.
+// Every shared module is free of import-time side effects that the app needs when nothing else imports it.
 // Treeshake uses this list, so a module whose exports the first-paint graph never uses leaves that graph and loads with the lazy route
-// that uses it. zodJitless is the one module imported only for its effect. The offline create reconcilers register when crewStore
-// and festivalDataStore evaluate; a store that is not loaded has no optimistic rows to reconcile.
-export const SHARED_SIDE_EFFECT_FREE = /[\\/]shared[\\/]src[\\/](?!zodJitless\.ts$)/;
+// that uses it. The offline create reconcilers register when crewStore and festivalDataStore evaluate; a store that is not loaded
+// has no optimistic rows to reconcile.
+export const SHARED_SIDE_EFFECT_FREE = /[\\/]shared[\\/]src[\\/]/;
 
 // The entry imports these chunks, so they are loaded before any lazy page. Listing them again to preload with a page only
 // makes the first script longer.

@@ -7,15 +7,14 @@ const sharedSrc = path.resolve(__dirname, '../../shared/src');
 
 describe('web chunking config', () => {
   // rolldown drops a shared module nothing uses. A module imported only for its effect would vanish, so the list
-  // excludes the one that is (zodJitless) and this scan fails if a second bare import of shared code appears.
-  it('treats every shared module except zodJitless as free of import-time effects', () => {
+  // covers all of shared only while there is none, and this scan fails if a bare import of shared code appears.
+  it('treats every shared module as free of import-time effects', () => {
     expect(SHARED_SIDE_EFFECT_FREE.test(path.join(sharedSrc, 'stores/crewStore.ts'))).toBe(true);
-    expect(SHARED_SIDE_EFFECT_FREE.test(path.join(sharedSrc, 'zodJitless.ts'))).toBe(false);
     expect(SHARED_SIDE_EFFECT_FREE.test('C:\\repo\\packages\\shared\\src\\stores\\crewStore.ts')).toBe(true);
-    expect(SHARED_SIDE_EFFECT_FREE.test('C:\\repo\\packages\\shared\\src\\zodJitless.ts')).toBe(false);
+    expect(SHARED_SIDE_EFFECT_FREE.test(path.resolve(__dirname, 'main.tsx'))).toBe(false);
   });
 
-  it('has no bare import of shared code besides zodJitless', () => {
+  it('has no bare import of shared code', () => {
     const roots = [sharedSrc, path.resolve(__dirname)];
     const bare: string[] = [];
     const walk = (dir: string) => {
@@ -30,7 +29,7 @@ describe('web chunking config', () => {
       }
     };
     roots.forEach(walk);
-    expect(bare.filter((line) => !/zodJitless|\.css$/.test(line))).toEqual([]);
+    expect(bare.filter((line) => !/\.css$/.test(line))).toEqual([]);
   });
 
   // A shared module that first-load code uses at all goes into festie-shared whole, with everything it imports. These files
