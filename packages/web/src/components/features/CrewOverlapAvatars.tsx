@@ -75,7 +75,7 @@ export default function CrewOverlapAvatars({ friends, artistName, className, onC
               data-letters={`+${overflow}`}
               className={cn(
                 'flex-center -ml-1.5 w-6 h-6 rounded-full ring-2 ring-bg-card',
-                'type-micro font-bold text-accent-aqua before:content-[attr(data-letters)]',
+                'type-micro font-bold text-accent-aqua',
                 'bg-[var(--color-aqua-a15)]',
               )}
             />

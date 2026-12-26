@@ -158,7 +158,7 @@ describe('Avatar accessibility', () => {
 
   it.each([24, 32, 40, 56] as const)('draws the letters at %i px without putting text on the page', (size) => {
     const { container } = render(<Avatar name="Jane Doe" size={size} />);
-    expect(document.querySelector('[data-letters="JD"]')).toHaveClass('before:content-[attr(data-letters)]');
+    expect(drawnLetters()).toEqual(['JD']);
     // Text inside a labelled button counts as its visible label (WCAG 2.5.3), and nobody says "JD" to open a menu.
     expect(container.textContent).toBe('');
   });
