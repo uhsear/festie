@@ -13,10 +13,10 @@ const screens = [
 ];
 
 describe('r6 auth', () => {
-  it.each(screens)('%s uses AppPressable, not TouchableOpacity', (p) => {
+  it.each(screens)('%s uses Button or AppPressable, never a raw press', (p) => {
     const src = norm(p);
-    expect(src).not.toContain('TouchableOpacity');
-    expect(src).toContain('AppPressable');
+    expect(src).not.toMatch(/Touchable|<Pressable/);
+    expect(src).toMatch(/<(Button|AppPressable)\b/);
   });
 
   it('login and reset show validation under the field and keep the banner for server errors', () => {
@@ -57,7 +57,10 @@ describe('r6 auth', () => {
   });
 
   it('visible labels are contained in accessible names', () => {
-    expect(norm('app/(auth)/register.tsx')).toContain('accessibilityLabel={`${AUTH_COPY.haveAccountPrompt} ${AUTH_COPY.signIn}`}');
+    const tabs = norm('components/AuthTabs.tsx');
+    expect(tabs).toContain("{ value: 'login', label: AUTH_COPY.signIn }");
+    expect(tabs).toContain("{ value: 'register', label: AUTH_COPY.createAccount }");
+    expect(tabs).not.toContain('a11yLabel');
     expect(norm('app/reset-password.tsx')).not.toContain('Go to sign in');
   });
 
@@ -96,15 +99,16 @@ describe('r6 auth', () => {
     expect(src).not.toContain('Alert.alert');
   });
 
-  it('reset-password carries the brand block in all three states', () => {
+  it('reset-password carries the brand block over the form and the page form of its two ends', () => {
     const src = norm('app/reset-password.tsx');
-    expect(src.match(/<BrandWordmark \/>/g)?.length).toBe(3);
+    expect(src.match(/<BrandWordmark \/>/g)?.length).toBe(1);
+    expect(src.match(/<AuthDone picture="(done|notFound)" title=/g)).toHaveLength(2);
   });
 
   it('InviteCard offers the lineup to guests and shares copy through AUTH_COPY', () => {
     const src = norm('components/InviteCard.tsx');
     expect(src).toContain('AUTH_COPY.inviteSeeLineup');
-    expect(src).toContain('AUTH_COPY.inviteEyebrow');
+    expect(src).toContain('AUTH_COPY.inviteSavedSpot');
     expect(src).not.toContain('Crew invitation');
     expect(norm('components/ProviderButtons.tsx')).toContain('AUTH_COPY.signInFailed');
   });

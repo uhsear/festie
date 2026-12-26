@@ -39,8 +39,12 @@ describe('ForgotPasswordPage', () => {
     const user = userEvent.setup();
     render(<ForgotPasswordPage />);
     await submit(user);
-    expect(await screen.findByText('If an account uses a@b.co, a reset link is on its way.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Check your email' })).toHaveAttribute('data-focus-sink');
+    expect(
+      await screen.findByText('If an account uses a@b.co, a reset link is on its way. It lasts 1 hour. Check your spam folder too.'),
+    ).toBeInTheDocument();
+    const words = screen.getByRole('heading', { level: 1, name: 'Check your email' }).closest('[data-focus-sink]');
+    expect(words).toHaveFocus();
+    expect(words).toHaveAccessibleName(/^Check your email\. If an account uses a@b\.co/);
   });
 
   it("shows the app's message, not the browser tooltip, for a value without an @", async () => {

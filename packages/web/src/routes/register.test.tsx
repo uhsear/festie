@@ -28,7 +28,8 @@ vi.mock('../lib/toastContext', () => ({
   useToast: () => ({ toast: mockToast }),
 }));
 
-vi.mock('../components/auth/ProviderButtons', () => ({ default: () => null }));
+const mockProviderButtons = vi.hoisted(() => vi.fn((_props: { mode: string; next?: string }) => null));
+vi.mock('../components/auth/ProviderButtons', () => ({ default: mockProviderButtons }));
 
 const mockHandoff = vi.hoisted(() => ({
   prefetchFestivalList: vi.fn(),
@@ -329,6 +330,18 @@ describe('RegisterPage', () => {
     await fillValid(user);
     await user.click(screen.getByRole('button', { name: 'Create account' }));
   }
+
+  it('links Terms and Privacy to their own pages', () => {
+    render(<RegisterPage />);
+    expect(screen.getByRole('link', { name: /^Terms of Service/ })).toHaveAttribute('href', '/terms.html');
+    expect(screen.getByRole('link', { name: /^Privacy Policy/ })).toHaveAttribute('href', '/privacy.html');
+  });
+
+  it('gives the next path to the company buttons', () => {
+    mockSearch = { next: '/set/abc' };
+    render(<RegisterPage />);
+    expect(mockProviderButtons.mock.calls.at(-1)![0]).toEqual({ mode: 'signin', next: '/set/abc' });
+  });
 
   it('returns to the next path after sign-up', async () => {
     mockSearch = { next: '/set/abc' };
