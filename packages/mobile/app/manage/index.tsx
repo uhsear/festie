@@ -18,7 +18,7 @@ import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { useResendVerification, useVerificationSent } from '@festie/shared/hooks';
 import { ORGANIZER_COPY as COPY } from '@festie/shared/constants/organizerCopy';
 import { useAuthStore } from '@festie/shared/stores';
-import { describeDeleteImpact, filterFestivals, formatFestivalDateRange, nativeSharePayload } from '@festie/shared/utils';
+import { describeDeletedFestivals, describeDeleteImpact, filterFestivals, formatFestivalDateRange, nativeSharePayload } from '@festie/shared/utils';
 import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -197,7 +197,9 @@ export default function ManageScreen() {
   } else if (!festivals) {
     body = me.emailConfirmed ? <LoadingState label={COPY.festivalsLoading} /> : null;
   } else if (mine.length === 0) {
-    const empty = canCreate ? COPY.noFestivalsCanCreate : COPY.noFestivals;
+    const empty =
+      describeDeletedFestivals(festivals.filter((f) => f.organizationId === current.id)) ??
+      (canCreate ? COPY.noFestivalsCanCreate : COPY.noFestivals);
     body = <EmptyState icon="calendar-outline" title={empty.title} message={empty.message} />;
   } else {
     body = shown.length === 0 ? (
