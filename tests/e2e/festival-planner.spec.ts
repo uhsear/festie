@@ -295,7 +295,7 @@ test.describe('festival planner browser regression', () => {
         await expect(page.getByRole('region', { name: /map with/i }).getByRole('button', { name: /^Main Stage/ })).toBeVisible();
         await expect(page.getByText('Streets need signal').first()).toBeAttached();
       } else {
-        // Firefox on a CI runner has no WebGL. The page says that only once every map script is there, and keeps the list.
+        // Firefox on a CI runner has no WebGL. The page says so once the map chunks are in, before the worker starts, and keeps the list.
         await expect(page.getByText(/This browser can’t draw the map/)).toBeVisible();
         await expect(page.getByRole('region', { name: 'Stages' }).getByRole('button', { name: /^Main Stage/ })).toBeVisible();
       }
