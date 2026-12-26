@@ -9,7 +9,13 @@ import { useExit } from '../../hooks/useExit';
 import { useToast } from '../../lib/toastContext';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import IconButton from '../ui/IconButton';
-import ReportMemberDialog from './ReportMemberDialog';
+import { createLazyMount } from '../../lib/lazyMount';
+
+// Loads when a menu opens, not with every crew page. The shared form comes first (see createLazyMount).
+const lazyReportMember = createLazyMount(async () => {
+  await import('../features/ReportDialog');
+  return import('./ReportMemberDialog');
+});
 
 interface Props {
   crewId: string;
@@ -27,6 +33,7 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
   const [menuOpen, setMenuOpen] = useState(false);
   const menu = useExit(menuOpen);
   const [reporting, setReporting] = useState(false);
+  const ReportMemberDialog = lazyReportMember.useLazyMount(reporting, () => setReporting(false));
   const [confirmingBlock, setConfirmingBlock] = useState(false);
   const [busy, setBusy] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
@@ -73,6 +80,7 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
 
   const toggleMenu = () => {
     if (!menuOpen && wrapRef.current) {
+      lazyReportMember.prefetch();
       const rect = wrapRef.current.getBoundingClientRect();
       setAnchor({ top: rect.bottom + 4, right: window.innerWidth - rect.right });
     }
@@ -168,13 +176,15 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
         </div>,
         document.body,
       )}
-      <ReportMemberDialog
-        open={reporting}
-        onOpenChange={setReporting}
-        crewId={crewId}
-        userId={userId}
-        displayName={displayName}
-      />
+      {ReportMemberDialog && (
+        <ReportMemberDialog
+          open={reporting}
+          onOpenChange={setReporting}
+          crewId={crewId}
+          userId={userId}
+          displayName={displayName}
+        />
+      )}
       <ConfirmDialog
         open={confirmingBlock}
         onOpenChange={setConfirmingBlock}

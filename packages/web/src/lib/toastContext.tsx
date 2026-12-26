@@ -5,6 +5,7 @@ import { onSignedOutNotice } from '@festie/shared/services';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { capToasts } from '@festie/shared/utils/capToasts';
 import { UNDO_WINDOW_MS } from '@festie/shared/utils/writeOutcome';
+import { onLazyLoadFailed } from './lazyMount';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -156,6 +157,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => onSignedOutNotice((message) => toast(message, 'info', 6000)), [toast]);
+  useEffect(() => onLazyLoadFailed((message) => toast(message, 'error')), [toast]);
 
   // Ctrl/Cmd+Z fires the newest Undo toast, so a keyboard user need not Tab to a toast that is the
   // last stop in the page. A text field keeps its own undo, unless the user has not typed since the toast.

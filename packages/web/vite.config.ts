@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { LOADED_WITH_ENTRY, SHARED_SIDE_EFFECT_FREE } from './chunking';
+import { dropUnusedMapRules } from './mapCss';
 import { adminOnlyUrls } from './swPrecache';
 
 // Build id for the Account version line and the Sentry release. Vitest keeps 'dev'.
@@ -43,6 +44,15 @@ function maplibreSharedOnce(emit: boolean): Plugin {
     generateBundle() {
       if (emit) this.emitFile({ type: 'asset', fileName: MAPLIBRE_SHARED_FILE, source: maplibreSharedSource });
     },
+  };
+}
+
+// The library's own stylesheet, without the rules for the controls the map does not have (see mapCss.ts).
+function maplibreCssInUse(): Plugin {
+  return {
+    name: 'festie:maplibre-css-in-use',
+    enforce: 'pre',
+    transform: (code, id) => (/[\\/]maplibre-gl\.css$/.test(id) ? { code: dropUnusedMapRules(code), map: null } : null),
   };
 }
 
@@ -115,6 +125,7 @@ export default defineConfig({
   },
   plugins: [
     maplibreSharedOnce(true),
+    maplibreCssInUse(),
     react(),
     tailwindcss(),
     process.env.ANALYZE && visualizer({ open: true, gzipSize: true, brotliSize: true }),
