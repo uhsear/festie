@@ -13,6 +13,7 @@ import CrewMeetingPoints from '../components/CrewMeetingPoints';
 import CrewStatusBody from '../components/crew/CrewStatusBody';
 import EmptyState from '../components/EmptyState';
 import { makeStyles, useTokens } from '../hooks/useTokens';
+import { leaveSheet } from '../lib/leaveSheet';
 
 function finiteOrNull(value: string | undefined): number | null {
   const n = value != null ? Number(value) : NaN;
@@ -69,7 +70,7 @@ export default function MeetingPointNewScreen() {
         icon="lock-closed"
         title={COPY.auth.signInRequired}
         message={signInTo('add a meeting point')}
-        action={{ label: COPY.auth.signIn, onPress: () => router.push('/(auth)/login') }}
+        action={{ label: COPY.auth.signIn, onPress: () => leaveSheet(() => router.push('/(auth)/login')) }}
       />,
     );
   }
@@ -82,7 +83,7 @@ export default function MeetingPointNewScreen() {
         illustration="crew"
         title="No crew yet"
         message="Make a crew or join one with a code to add a meeting point."
-        action={{ label: 'Create or join a crew', onPress: () => router.navigate('/(tabs)/crew') }}
+        action={{ label: 'Create or join a crew', onPress: () => leaveSheet(() => router.dismissTo('/(tabs)/crew')) }}
       />,
     );
   }
