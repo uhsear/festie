@@ -8,6 +8,7 @@ import { announcementTarget, pickBannerAnnouncement } from '@festie/shared/utils
 import type { FestivalAnnouncement } from '@festie/shared/types';
 import { ANNOUNCEMENT_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { leaveSheet, openScreen } from '../lib/leaveSheet';
 import { pushTargetHref } from '../lib/pushRoutes';
 import Button from './Button';
 import Notice from './Notice';
@@ -136,10 +137,12 @@ export default function AnnouncementBanner({ padTop, onActiveChange }: Announcem
               variant="utility"
               size="sm"
               maxFontSizeMultiplier={MAX_FONT_SCALE}
-              onPress={() => {
-                router.push(pushTargetHref(announcementTarget(a)));
-                dismiss(a.id);
-              }}
+              onPress={() =>
+                leaveSheet(() => {
+                  openScreen(router, pushTargetHref(announcementTarget(a)));
+                  dismiss(a.id);
+                })
+              }
             />
           ) : null
         }

@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, Suspense, type ComponentType } from 'react';
+import { useEffect, useState, Suspense, type ComponentType } from 'react';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { Loader } from 'lucide-react';
 import { useAuthStore, useFestivalModeStore } from '@festie/shared';
-import { SET_SHEET_COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
-import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { useOffline } from '@festie/shared/hooks';
 import { shouldShowVerifyEmailBanner } from '@festie/shared/utils';
 import Header from './Header';
@@ -27,27 +25,34 @@ import LiveLocationSharing from '../crew/LiveLocationSharing';
 import { isOnboardingCompleted, markOnboardingCompleted } from '../features/onboardingStorage';
 import { readPendingInviteCode } from '../auth/invite';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
-import { usePushNotifications } from '../../hooks/usePushNotifications';
-import { useIOSInstall } from '../../hooks/useIOSInstall';
 import { useInboxRefresh } from '../../hooks/useInboxRefresh';
 import { useScrollReset } from '../../hooks/useScrollReset';
 import { OfflineQueueContext, useOfflineQueueBridge } from '../../hooks/useOfflineQueueBridge';
 import { useFestivalLoader } from '../../hooks/useFestivalLoader';
 import { useFestivalMode } from '../../hooks/useFestivalMode';
-import { useOpeningCount } from '../../hooks/useReturnFocus';
 import { prefetchMainRoutes } from '../../router';
 import { cn } from '../../lib/utils';
 import { SocketContext } from '../../lib/socketContext';
 import { useThemeSync } from '../../lib/theme';
-import { useToast } from '../../lib/toastContext';
 import { createLazyMount } from '../../lib/lazyMount';
+import { isIOSSafari } from '../../lib/iosInstall';
 
 const authRoutes = ['/login', '/register', '/signup/finish', '/forgot-password', '/reset-password', '/verify-email', '/login/discord', '/discord/signin', '/discord/link'];
 
 // Each overlay mounts only once something asks for it, so its chunk (the sheet drag, the focus helpers, the sheet body) stays off
 // first paint. They then stay mounted so their exit animation and focus return still run.
-const lazyDetailPanel = createLazyMount(() => import('../features/DetailPanel'));
-const lazyIosInstall = createLazyMount(() => import('../features/IOSInstallDrawer'));
+const lazySetSheet = createLazyMount(() => import('../features/SetSheetHost'));
+const lazyIosInstall = createLazyMount(() => import('../features/IOSInstallHost'));
+/** Keeps this browser's alerts signed up. It renders nothing. */
+const lazyPushRefresh = createLazyMount(async () => {
+  const { usePushNotifications } = await import('../../hooks/usePushNotifications');
+  return {
+    default: function PushRefresh() {
+      usePushNotifications({ deferKeyUntilGranted: true });
+      return null;
+    },
+  };
+});
 const lazyOnboarding = createLazyMount(() => import('../features/Onboarding'));
 const lazyJoinCrew = createLazyMount(() => import('../crew/JoinCrewSheet'));
 const lazyArtistSheet = createLazyMount(() => import('../features/ArtistSheetHost'));
@@ -103,66 +108,17 @@ const onboardingRoutes = ['/', '/cards'];
 // Routes whose content fills the shell (grid, timeline, map); a footer would shrink them.
 const FILL_SHELL_PATHS = ['/grid', '/timeline', '/map'];
 
-/** The set sheet. It reads the open set itself, so opening or closing it does not render the shell again. */
+/** Loads the set sheet when a set opens. Apart from the shell, so opening or closing a set does not render the shell again. */
 function SetSheet() {
-  const detailSet = useUIStore((s) => s.detailSet);
+  const isOpen = useUIStore((s) => s.detailSet !== null);
   const setDetailSet = useUIStore((s) => s.setDetailSet);
-  const detailAutoSpotify = useUIStore((s) => s.detailAutoSpotify);
   const setDetailAutoSpotify = useUIStore((s) => s.setDetailAutoSpotify);
-
-  // The set sheet keeps its last set while it slides away.
-  const [lastDetailSet, setLastDetailSet] = useState(detailSet);
-  if (detailSet && detailSet !== lastDetailSet) setLastDetailSet(detailSet);
-  const shownSet = detailSet ?? lastDetailSet;
-  const [detailOpening, keepDetailMount] = useOpeningCount(detailSet !== null);
-  // The sheet records and clears it. A reopen during the exit skips the clearing, so each opening starts without one.
-  const detailOpenerRef = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    detailOpenerRef.current = null;
-  }, [detailOpening]);
-  const closeDetailPanel = useCallback(() => {
+  // A failed load also closes, so the next tap on a set tries again.
+  const SetSheetHost = lazySetSheet.useLazyMount(isOpen, () => {
     setDetailSet(null);
     setDetailAutoSpotify(false);
-  }, [setDetailSet, setDetailAutoSpotify]);
-
-  // detailSet is the copy taken when the sheet opened; the lineup holds the set as the organizer has it now.
-  const detailId = detailSet?.id;
-  const liveSet = useFestivalDataStore((s) => (shownSet ? s.sets.find((x) => x.id === shownSet.id) : undefined));
-  // Read from currentFestival, which changes together with the sets: currentFestivalId changes before they load.
-  const lineupFestivalId = useFestivalDataStore((s) => (s.sets.length > 0 ? s.currentFestival?.id : undefined));
-  const { toast } = useToast();
-  // The open set as last seen in a lineup. Only a set that was there can be removed: one from an API reply may never be.
-  const seenInLineup = useRef<{ setId: string; festivalId: string } | null>(null);
-  useEffect(() => {
-    const seen = seenInLineup.current;
-    if (!detailId) {
-      seenInLineup.current = null;
-    } else if (liveSet) {
-      seenInLineup.current = lineupFestivalId ? { setId: detailId, festivalId: lineupFestivalId } : null;
-    } else if (seen && seen.setId === detailId && seen.festivalId === lineupFestivalId) {
-      seenInLineup.current = null;
-      closeDetailPanel();
-      toast(SET_SHEET_COPY.setLink.gone.message, 'info');
-    }
-  }, [detailId, liveSet, lineupFestivalId, closeDetailPanel, toast]);
-
-  // A failed load also closes, so the next tap on a set tries again.
-  const DetailPanel = lazyDetailPanel.useLazyMount(detailSet !== null, closeDetailPanel);
-  if (!shownSet || !DetailPanel) return null;
-  return (
-    <DetailPanel
-      key={detailOpening}
-      open={detailSet !== null}
-      set={liveSet ?? shownSet}
-      autoOpenSpotify={detailAutoSpotify}
-      onClose={closeDetailPanel}
-      onCatch={() => {
-        keepDetailMount();
-        setDetailSet(shownSet);
-      }}
-      openerRef={detailOpenerRef}
-    />
-  );
+  });
+  return SetSheetHost && <SetSheetHost />;
 }
 
 /** The artist sheet, apart from the shell for the same reason as SetSheet. */
@@ -210,9 +166,8 @@ export default function AppShell() {
   const realtime = useRealtimeSync() as ReturnType<typeof useRealtimeSync> | undefined;
   const socket = realtime?.socket ?? null;
   useOffline();
-  usePushNotifications({ deferKeyUntilGranted: true });
-  // Gated to a return visit (second session), 10s + 1 interaction, and a 30-day cooldown.
-  const iosInstall = useIOSInstall();
+  // Alerts can only be on where the browser already allows them, so nobody else loads the push code.
+  const PushRefresh = lazyPushRefresh.useLazyMount(!isGuest && 'Notification' in window && Notification.permission === 'granted');
   useInboxRefresh();
   const offlineQueue = useOfflineQueueBridge();
   const { pendingJoinCode, clearPendingJoin } = useFestivalLoader({ deferFestivals: isAuthRoute });
@@ -226,7 +181,8 @@ export default function AppShell() {
   const JoinCrewSheet = lazyJoinCrew.useLazyMount(pendingJoinCode !== null);
   const joinCrewSheet = JoinCrewSheet && <JoinCrewSheet code={pendingJoinCode} onClose={clearPendingJoin} />;
 
-  const IOSInstallDrawer = lazyIosInstall.useLazyMount(iosInstall.shouldShow);
+  // The check stays in the first script: the install sheet, the alerts and the set sheet need it, and must not share a late file.
+  const IOSInstallHost = lazyIosInstall.useLazyMount(isIOSSafari());
   // A returning visitor never sees the walkthrough, so its chunk never loads. The flag is read once: Replay intro reloads the page.
   // An invite link is decided here, on the first render, while ?joinCrew= is still in the URL: the join prompt is the
   // first run, so the walkthrough is skipped for good and its chunk never loads.
@@ -246,15 +202,16 @@ export default function AppShell() {
     return isGuest ? undefined : prefetchMainRoutes();
   }, [isGuest]);
 
-  // Fetch the set sheet on idle so the first tap does not wait on the network.
+  // Fetch the set sheet on idle so the first tap does not wait on the network. The sign-in pages show no sets.
   useEffect(() => {
+    if (isAuthRoute) return;
     if ('requestIdleCallback' in window) {
-      const id = window.requestIdleCallback(lazyDetailPanel.prefetch, { timeout: 3000 });
+      const id = window.requestIdleCallback(lazySetSheet.prefetch, { timeout: 3000 });
       return () => window.cancelIdleCallback(id);
     }
-    const id = setTimeout(lazyDetailPanel.prefetch, 1000);
+    const id = setTimeout(lazySetSheet.prefetch, 1000);
     return () => clearTimeout(id);
-  }, []);
+  }, [isAuthRoute]);
 
   // Pressing or focusing an artist name starts the artist sheet's chunk, so the sheet opens as soon as the click lands.
   useEffect(() => {
@@ -290,6 +247,7 @@ export default function AppShell() {
         {/* Sign-in pages show the offline and update state too, before a submit fails with a generic error. */}
         <OfflineBanner />
         <UpdatePrompt />
+        {PushRefresh && <PushRefresh />}
         <Suspense fallback={<RouteFallback />}>
           <Outlet />
         </Suspense>
@@ -329,7 +287,8 @@ export default function AppShell() {
 
         <RouteAnnouncer />
         <UpdatePrompt />
-        {IOSInstallDrawer && <IOSInstallDrawer open={iosInstall.shouldShow} onClose={iosInstall.dismiss} />}
+        {PushRefresh && <PushRefresh />}
+        {IOSInstallHost && <IOSInstallHost />}
         {Onboarding && onboardingRoutes.includes(location.pathname) && <Onboarding suspended={!!pendingJoinCode} />}
         {joinCrewSheet}
         <Header />

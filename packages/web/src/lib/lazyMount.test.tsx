@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createLazyMount } from './lazyMount';
+import { ToastProvider, useToasts } from './toastContext';
 
 function Hello({ name }: { name: string }) {
   return <p data-testid="hello">{name}</p>;
@@ -92,6 +93,30 @@ describe('createLazyMount', () => {
     fireEvent.click(screen.getByText('open'));
     expect(await screen.findByTestId('hello')).toBeInTheDocument();
     expect(loader).toHaveBeenCalledTimes(2);
+    error.mockRestore();
+  });
+
+  it('raises one toast for a tap whose parts all failed, and none for a part nobody asked for or whose caller said so', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failing = () => createLazyMount<{ name: string }>(async () => { throw new Error('offline'); }).useLazyMount;
+    const [first, second, background, ownWords] = [failing(), failing(), failing(), failing()];
+    let toasts: string[] = [];
+    function Page({ tapped }: { tapped: boolean }) {
+      first(tapped, () => {});
+      second(tapped, () => {});
+      background(true);
+      ownWords(true, () => true);
+      toasts = useToasts().map((t) => `${t.type}: ${t.message}`);
+      return null;
+    }
+    const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+    const { rerender } = render(<ToastProvider><Page tapped={false} /></ToastProvider>);
+    await settle();
+    expect(toasts).toEqual([]);
+    rerender(<ToastProvider><Page tapped /></ToastProvider>);
+    await settle();
+    expect(toasts).toEqual(["error: Couldn't open that. Check your connection and try again."]);
+    expect(error).toHaveBeenCalledTimes(4);
     error.mockRestore();
   });
 

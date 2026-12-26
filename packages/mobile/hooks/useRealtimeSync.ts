@@ -36,12 +36,12 @@ import { isActivityFeedMounted } from '../lib/activityFeedMounted';
  * Socket events flow into the shared Zustand stores (festivalDataStore,
  * crewStore, uiStore) so the rest of the app reacts automatically.
  * festival:updated reloads only when its id is the current festival. Presence and
- * the connected flag fill uiStore and are not read here, so the tab layout does
- * not re-render on them.
+ * the connected flag fill uiStore and are not read here, so its owner does
+ * not re-render on them. Only components/LiveSocket calls this: two callers would
+ * open two sockets, and the first to close would take the shared one away.
  */
 export function useRealtimeSync(): void {
   const socketRef = useRef<Socket | null>(null);
-  const appStateRef = useRef<AppStateStatus>(AppState.currentState as AppStateStatus);
 
   const userToken = useAuthStore((s) => s.userToken);
   const currentFestivalId = useFestivalDataStore((s) => s.currentFestivalId);
@@ -107,9 +107,11 @@ export function useRealtimeSync(): void {
     setLiveSocket(socket);
 
     // ── AppState lifecycle (background / foreground) ───────────────────
+    // Read here, not when the hook mounts: nothing follows the app state while no socket exists.
+    let appState = AppState.currentState as AppStateStatus;
     const handleAppStateChange = (nextAppState: AppStateStatus) => {
-      const prev = appStateRef.current;
-      appStateRef.current = nextAppState;
+      const prev = appState;
+      appState = nextAppState;
 
       if (nextAppState === 'active' && prev.match(/inactive|background/)) {
         // Returning to foreground — reconnect if disconnected.

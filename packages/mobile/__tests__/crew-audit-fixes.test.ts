@@ -39,9 +39,16 @@ describe('user-typed crew text wraps instead of clipping', () => {
     ['CrewStatus.tsx', 'statusRowTarget', 2],
     ['CrewPacking.tsx', 'itemLabel', 2],
     ['CrewRides.tsx', 'itemLabel', 2],
-    ['CrewExpenses.tsx', 'expenseDesc', 2],
   ] as const)('%s %s allows %i lines', (file, style, n) => {
     expect(lines(file, style)).toContain(n);
+  });
+  it('an expense shows the whole of what it was for, in the row and in its sheet', () => {
+    expect(read('components', 'CrewExpenses.tsx')).toMatch(/<ExpenseRow\s+item=\{e\}\s+name=\{e\.description\}/);
+    const row = read('components', 'crew', 'ExpenseRow.tsx');
+    expect(row).toMatch(/<Row\s[\s\S]*?name=\{name\}/);
+    expect(row).toContain('<SheetShell visible={open} onClose={onClose} title={e.name}');
+    // Row and SheetTitle draw a string name without a line limit.
+    for (const file of ['Row.tsx', 'SheetTitle.tsx', 'crew/ExpenseRow.tsx']) expect(read('components', file), file).not.toContain('numberOfLines');
   });
   it('CrewPollCard shows a whole option and voter line so the voter can read what they pick', () => {
     const src = read('components', 'CrewPollCard.tsx');

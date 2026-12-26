@@ -6,7 +6,6 @@ import { APP_SECTIONS, type AppSectionKey } from '@festie/shared/utils';
 import { useAuthStore } from '@festie/shared/stores';
 import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import FestieIcon from '../../components/FestieIcon';
-import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -24,7 +23,6 @@ const TAB_ROUTES: Record<AppSectionKey, string> = {
 };
 
 export default function TabLayoutWeb() {
-  useRealtimeSync();
   const user = useAuthStore((s) => s.user);
   const { colors } = useTokens();
   const insets = useSafeAreaInsets();

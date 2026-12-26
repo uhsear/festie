@@ -68,7 +68,7 @@ describe('ExpensesTab create in flight', () => {
     await submitExpense();
 
     expect(await screen.findByText('Gas')).toBeInTheDocument();
-    expect(screen.queryByText('New expense')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('New expense')).not.toBeInTheDocument());
     // In flight is not queued: no "Not sent yet" marker.
     expect(screen.queryByText('Not sent yet')).not.toBeInTheDocument();
     post.resolve(created);

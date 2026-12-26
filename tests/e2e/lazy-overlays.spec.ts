@@ -2,7 +2,8 @@
  * The app shell loads its overlays (invite sheet, first-visit walkthrough, artist sheet) only when
  * something asks for them. Each check proves the overlay still appears for the person who needs it.
  */
-import { test, expect, registerViaApi, createCrewViaApi, signIn, DEFAULT_PASSWORD } from './fixtures.js';
+import type { Browser, BrowserContext, BrowserContextOptions } from '@playwright/test';
+import { test, expect, registerViaApi, createCrewViaApi, signIn, DEFAULT_PASSWORD, FIXTURE_NOW } from './fixtures.js';
 
 test.describe('lazy shell overlays', () => {
   test('a first visit shows the welcome walkthrough, and a returning visit loads none of it', async ({
@@ -199,3 +200,269 @@ test.describe('lazy shell overlays', () => {
     });
   }
 });
+
+// Not the set sheet: it loads by itself once the page is idle.
+const LATE_SHELL_PARTS = /\/(IOSInstallHost|IOSInstallDrawer)-/;
+const IPHONE_SAFARI =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+/** A signed-in visit whose service worker has saved the app. Only what /cards loads has been opened. */
+async function openSavedApp(
+  browser: Browser,
+  app: { baseUrl: string },
+  options: BrowserContextOptions = {},
+  prepare?: (context: BrowserContext) => Promise<unknown>,
+) {
+  const context = await browser.newContext({ ...options, serviceWorkers: 'allow' });
+  await context.clock.setSystemTime(FIXTURE_NOW);
+  await context.addInitScript(() => localStorage.setItem('festie_onboarding_completed', 'true'));
+  await prepare?.(context);
+  await registerViaApi(context, app, `lzlate_${Date.now()}`);
+  const page = await context.newPage();
+  const requested: string[] = [];
+  page.on('request', (r) => requested.push(new URL(r.url()).pathname));
+  await page.goto(`${app.baseUrl}/cards`);
+  await expect(page.getByTestId('profile-badge')).toBeVisible();
+  await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller));
+  return { context, page, requested };
+}
+
+test('the sign-in page leaves the set sheet for the pages that show sets', async ({ app, page }) => {
+  const requested: string[] = [];
+  page.on('request', (r) => requested.push(new URL(r.url()).pathname));
+  await page.goto(`${app.baseUrl}/login`);
+  await page.waitForTimeout(4000); // The idle load runs after three seconds at the latest.
+  expect(requested.filter((p) => /\/SetSheetHost-/.test(p))).toEqual([]);
+  await page.goto(`${app.baseUrl}/cards`);
+  await expect.poll(() => requested.some((p) => /\/SetSheetHost-/.test(p))).toBe(true);
+});
+
+// Its button is off without a signal, so there is no offline half.
+test('the change-email form loads when it is asked for and gives focus back', async ({ app, browser }) => {
+  const { context, page, requested } = await openSavedApp(browser, app);
+  try {
+    await page.goto(`${app.baseUrl}/account`);
+    const change = page.getByRole('button', { name: 'Change', exact: true });
+    await expect(change).toBeVisible();
+    expect(requested.filter((p) => /\/ChangeEmailModal-/.test(p))).toEqual([]);
+    await change.click();
+    const form = page.getByRole('dialog', { name: 'Change email' });
+    await expect(form.getByLabel('New email')).toBeVisible();
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    await expect(form).toHaveCount(0);
+    await expect(change).toBeFocused();
+  } finally {
+    await context.close();
+  }
+});
+
+/**
+ * WebKit never asks again for a file that failed as a static import of another late file. Each case breaks one file until
+ * the app says that the part did not open; the next tap must then open it, with no reload.
+ */
+test.describe('a late part whose file failed once opens on the next tap', () => {
+  const cases = [
+    { part: 'Sign out', files: ['ConfirmDialog', 'usePushNotifications'] },
+    { part: 'Report a problem with this set', files: ['Radio', 'moderation', 'ReportDialog', 'ReportSetDialog'] },
+    { part: 'Report this member', files: ['ReportDialog', 'ReportMemberDialog'] },
+    { part: 'Change email', files: ['ChangeEmailModal'] },
+  ];
+  for (const { part, files } of cases)
+    for (const file of files)
+      test(`${part}: ${file}`, async ({ app, page, browser }) => {
+        await page.context().clock.setSystemTime(FIXTURE_NOW);
+        await registerViaApi(page.context(), app, `lzfail_${Date.now()}`);
+        if (part === 'Report this member') {
+          const owner = await browser.newContext({ serviceWorkers: 'block' });
+          await registerViaApi(owner, app, `lzfmate_${Date.now()}`);
+          const crew = await createCrewViaApi(owner, app, 'Report Crew');
+          const joined = await page.context().request.post(`${app.baseUrl}/api/v1/crews/join`, {
+            headers: { 'content-type': 'application/json', 'x-festie-request': '1' },
+            data: { inviteCode: crew.inviteCode },
+          });
+          expect(joined.ok(), `join failed (${joined.status()})`).toBe(true);
+          await owner.close();
+        }
+        let broken = true;
+        let stopped = 0;
+        await page.context().route(
+          (url) => new RegExp(`/assets/${file}-[\\w-]{8}\\.js$`).test(url.pathname),
+          (route) => {
+            if (!broken) return route.continue();
+            stopped += 1;
+            return route.abort();
+          },
+        );
+        const tap: Record<string, () => Promise<unknown>> = {
+          'Sign out': async () => {
+            await page.getByTestId('profile-badge').click();
+            await page.getByRole('button', { name: 'Sign out' }).click();
+          },
+          'Report a problem with this set': () => page.getByRole('button', { name: part }).click(),
+          'Report this member': async () => {
+            await page.getByRole('button', { name: /^Report or block: / }).click();
+            await page.getByRole('menuitem', { name: 'Report' }).click();
+          },
+          'Change email': () => page.getByRole('button', { name: 'Change', exact: true }).click(),
+        };
+        await page.goto(app.baseUrl + ({ 'Change email': '/account', 'Report this member': '/crew?tab=members' }[part] ?? '/cards'));
+        if (part === 'Report a problem with this set') await page.getByRole('button', { name: /^Alpha — Main Stage/ }).press('Enter');
+        const dialog = page.getByRole('dialog', { name: part });
+        await tap[part]!();
+        await expect(page.locator('[data-toast-host]')).toContainText("Couldn't open that.");
+        await expect(dialog).toHaveCount(0);
+        // The toast can lie over the button; closing it must leave the set sheet open.
+        await page.locator('[data-toast-host]').getByLabel(/^Dismiss: /).click();
+        expect(stopped).toBeGreaterThan(0);
+        broken = false;
+        await tap[part]!();
+        await expect(dialog).toBeVisible();
+      });
+});
+
+for (const signal of ['with signal', 'with no signal'] as const) {
+  test.describe(`late shell parts, ${signal}`, () => {
+    const cut = (context: BrowserContext) => context.setOffline(signal === 'with no signal');
+
+    test('the set sheet opens on a set and Escape gives focus back', async ({ app, browser }) => {
+      const { context, page } = await openSavedApp(browser, app);
+      try {
+        await cut(context);
+        await page.reload();
+        // The card itself opens the set; the artist name on it opens the artist sheet.
+        const opener = page.getByRole('button', { name: /^Alpha — Main Stage/ });
+        await opener.focus();
+        await page.keyboard.press('Enter');
+        const sheet = page.locator('[role="dialog"][data-sheet="side"]');
+        await expect(sheet).toContainText('Alpha');
+        await page.keyboard.press('Escape');
+        await expect(sheet).toHaveCount(0);
+        await expect(opener).toBeFocused();
+      } finally {
+        await context.close();
+      }
+    });
+
+    test('the report form of a set opens from the sheet and gives focus back', async ({ app, browser }) => {
+      const { context, page, requested } = await openSavedApp(browser, app);
+      try {
+        await page.getByRole('button', { name: /^Alpha — Main Stage/ }).press('Enter');
+        const report = page.getByRole('button', { name: 'Report a problem with this set' });
+        await expect(report).toBeVisible();
+        expect(requested.filter((p) => /\/ReportSetDialog-/.test(p))).toEqual([]);
+        await cut(context);
+        await report.click();
+        const form = page.getByRole('dialog', { name: 'Report a problem with this set' });
+        await expect(form.getByRole('radio').first()).toBeVisible();
+        // In its first tenth of a second Escape can close the sheet under the form too, with or without the late load.
+        await page.waitForTimeout(600);
+        await page.keyboard.press('Escape');
+        await expect(form).toHaveCount(0);
+        await expect(report).toBeFocused();
+      } finally {
+        await context.close();
+      }
+    });
+
+    test('the report form of a crew member opens from the member menu and gives focus back', async ({ app, browser }) => {
+      const { context, page, requested } = await openSavedApp(browser, app);
+      const owner = await browser.newContext({ serviceWorkers: 'block' });
+      try {
+        await registerViaApi(owner, app, `lzmate_${Date.now()}`);
+        const crew = await createCrewViaApi(owner, app, 'Report Crew');
+        const joined = await context.request.post(`${app.baseUrl}/api/v1/crews/join`, {
+          headers: { 'content-type': 'application/json', 'x-festie-request': '1' },
+          data: { inviteCode: crew.inviteCode },
+        });
+        expect(joined.ok(), `join failed (${joined.status()})`).toBe(true);
+        await page.goto(`${app.baseUrl}/crew?tab=members`);
+        const trigger = page.getByRole('button', { name: /^Report or block: / });
+        await expect(trigger).toBeVisible();
+        expect(requested.filter((p) => /\/ReportMemberDialog-/.test(p))).toEqual([]);
+        await cut(context);
+        await trigger.click();
+        await page.getByRole('menuitem', { name: 'Report' }).click();
+        const form = page.getByRole('dialog', { name: 'Report this member' });
+        await expect(form.getByRole('radio').first()).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(form).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+      } finally {
+        await owner.close();
+        await context.close();
+      }
+    });
+
+    test('the sign-out question loads with the menu, and its yes signs out', async ({ app, browser }) => {
+      const { context, page, requested } = await openSavedApp(browser, app);
+      try {
+        await page.waitForLoadState('networkidle');
+        expect(requested.filter((p) => LATE_SHELL_PARTS.test(p))).toEqual([]);
+        await cut(context);
+        const badge = page.getByTestId('profile-badge');
+        await badge.click();
+        await page.getByRole('button', { name: 'Sign out' }).click();
+        const question = page.getByRole('dialog', { name: 'Sign out' });
+        await expect(question).toBeVisible();
+        await question.getByRole('button', { name: 'Cancel' }).click();
+        await expect(question).toHaveCount(0);
+
+        await badge.click();
+        await page.getByRole('button', { name: 'Sign out' }).click();
+        await question.getByRole('button', { name: 'Sign out' }).click();
+        await expect(page).toHaveURL(/\/login/);
+        await expect(page.getByTestId('profile-badge')).toHaveCount(0);
+      } finally {
+        await context.close();
+      }
+    });
+
+    test('an iPhone gets the install steps on its second visit, and can close them', async ({ app, browser }) => {
+      const { context, page, requested } = await openSavedApp(
+        browser,
+        app,
+        { userAgent: IPHONE_SAFARI, hasTouch: true, viewport: { width: 390, height: 844 } },
+        (ctx) =>
+          ctx.addInitScript(() => {
+            localStorage.setItem('fp:install:ios-sessions', '1');
+            // Every iPhone has this; the desktop engines have it only in some touch set-ups.
+            if (!('ontouchend' in document)) Object.assign(document, { ontouchend: null });
+          }),
+      );
+      try {
+        await expect.poll(() => requested.some((p) => /\/IOSInstallHost-/.test(p))).toBe(true);
+        expect(requested.filter((p) => /\/IOSInstallDrawer-/.test(p))).toEqual([]);
+        await cut(context);
+        await page.locator('#main-content').dispatchEvent('pointerdown');
+        // The sheet waits for ten seconds on the page.
+        const sheet = page.getByRole('dialog', { name: 'Add Festie to Home Screen' });
+        await expect(sheet).toBeVisible({ timeout: 25_000 });
+        await sheet.getByRole('button', { name: 'Maybe later' }).click();
+        await expect(sheet).toHaveCount(0);
+        expect(await page.evaluate(() => localStorage.getItem('fp:install:ios-dismissed-at'))).not.toBeNull();
+      } finally {
+        await context.close();
+      }
+    });
+
+    test('a browser that allows alerts refreshes them', async ({ app, browser }) => {
+      const { context, page, requested } = await openSavedApp(browser, app);
+      try {
+        expect(requested.filter((p) => LATE_SHELL_PARTS.test(p) || p.endsWith('/vapid-key'))).toEqual([]);
+        // Playwright can grant alerts in Chromium only, so the answer is set by hand in every engine.
+        await context.addInitScript(() => {
+          class AllowedNotification {
+            static permission = 'granted';
+          }
+          Object.defineProperty(window, 'Notification', { value: AllowedNotification, configurable: true });
+          if (!('PushManager' in window)) Object.assign(window, { PushManager: class {} });
+        });
+        await cut(context);
+        await page.reload();
+        await expect.poll(() => requested.some((p) => p.endsWith('/vapid-key'))).toBe(true);
+      } finally {
+        await context.close();
+      }
+    });
+  });
+}

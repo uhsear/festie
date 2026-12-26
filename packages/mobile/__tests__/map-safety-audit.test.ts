@@ -148,7 +148,7 @@ describe('SOS surfaces', () => {
 
   it('a second tap on SosBanner opens no second guide for the same SOS', () => {
     expect(read('components/SosBanner.tsx')).toContain(
-      'guide ? router.navigate({ ...guide, params: { ...guide.params, at: String(Date.now()) } }) : router.push(href)',
+      '? openSos({ push: router.navigate, dismissTo: router.dismissTo }, { ...guide, params: { ...guide.params, at: String(Date.now()) } })',
     );
   });
 

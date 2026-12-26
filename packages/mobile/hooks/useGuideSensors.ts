@@ -308,7 +308,7 @@ function facingOf(c: Core, h: Heading | null, t: number): Facing {
   'worklet';
   const { s } = c;
   return {
-    usable: s.rel === null || s.usable,
+    usable: s.usable,
     source: headingSource(s, t),
     // An absolute rotation sensor has a compass inside it.
     hasCompass: c.heard || (s.absolute && s.rel !== null) || !isDue(c.startedAt, t, COMPASS_WAIT_MS),
@@ -346,7 +346,8 @@ function show(out: Out, target: Heading | null, t: number) {
 function takeAttitude(out: Out, now: Attitude) {
   'worklet';
   const t = Date.now();
-  const s = stepFacing(out.core.value.s, attitudeFacing(now), t);
+  const before = out.core.value.s;
+  const s = stepFacing(before, attitudeFacing(now, before.usable), t);
   out.core.value = { ...out.core.value, s };
   const target = readHeading(s, t);
   out.heading.value = target;

@@ -6,7 +6,7 @@ import { artistNameSegments, artistTargetFromName } from '@festie/shared/utils/a
 import type { ArtistSheetTarget } from '@festie/shared/utils/artistSheet';
 import type { FestivalSet } from '@festie/shared/types';
 import { MAX_FONT_SCALE } from '../hooks/useTokens';
-import AppPressable from './AppPressable';
+import AppPressable, { type AppPressableProps } from './AppPressable';
 import DisplayWords from './DisplayWords';
 
 // Text lines run 16 to 28 px tall, so 12 px above and below brings a single line to the 44 px touch target.
@@ -42,6 +42,14 @@ export function ArtistNameButton({ name, target, textStyle, numberOfLines, maxFo
 }
 
 /**
+ * The press area of a whole row, the twin of RowOpenButton on the web. It holds the content, or it fills a row from
+ * behind (StyleSheet.absoluteFill) where the row has another control: that control is its sibling, never inside it.
+ */
+export function RowOpenButton(props: AppPressableProps) {
+  return <AppPressable accessibilityRole="button" {...props} />;
+}
+
+/**
  * A whole list row that opens one artist. The row is a single screen-reader stop, so `detail` carries what its
  * inner texts show, and the name inside it is plain Text.
  */
@@ -49,15 +57,14 @@ export function ArtistNameRow({ name, detail, style, children }: { name: string;
   const open = useArtistSheetStore((s) => s.open);
   const target = artistTargetFromName(name);
   return (
-    <AppPressable
+    <RowOpenButton
       style={style}
       onPress={() => open(target)}
-      activeOpacity={0.8}
       accessibilityRole="button"
       accessibilityLabel={`Open ${target.title}. ${detail}`}
     >
       {children}
-    </AppPressable>
+    </RowOpenButton>
   );
 }
 

@@ -23,6 +23,7 @@ import { useNow } from '../hooks/useNow';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { sosBannerHref } from '../lib/dayOfRoutes';
 import { GUIDE_PATH } from '../lib/guideRoute';
+import { openSos } from '../lib/leaveSheet';
 import AppPressable from './AppPressable';
 
 /** Same hold as the web banner: two flashes, then two seconds, before the card shrinks to a pill. */
@@ -99,9 +100,12 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
   const own = newest.userId === selfId;
   const href = sosBannerHref(entries, selfId);
   const guide = typeof href !== 'string' && href.pathname === GUIDE_PATH ? href : null;
-  // An open guide takes the tap itself: `navigate` never puts a second one on it. `at` tells it about each tap, so a guide
-  // that went on to another place comes back to the SOS.
-  const open = () => (guide ? router.navigate({ ...guide, params: { ...guide.params, at: String(Date.now()) } }) : router.push(href));
+  // An open sheet closes first. An open guide takes the tap itself: `navigate` never puts a second one on it. `at` tells it
+  // about each tap, so a guide that went on to another place comes back to the SOS.
+  const open = () =>
+    guide
+      ? openSos({ push: router.navigate, dismissTo: router.dismissTo }, { ...guide, params: { ...guide.params, at: String(Date.now()) } })
+      : openSos(router, href);
   const stage = sosStageName(entries, stages, selfId);
   const when = sosWhen(entries) + (own ? `. ${sosSeenLabel(newest)}` : stage ? `, by ${stage}` : '');
 

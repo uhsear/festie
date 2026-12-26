@@ -171,6 +171,7 @@ describe('"Face it and tap"', () => {
     expect(offers({ trouble: 'calibrate' })).toBe(true);
     expect(offers({ trouble: 'compass-unsure' })).toBe(true);
     expect(offers({ trouble: 'gps-wide' })).toBe(false);
+    expect(offers({ trouble: 'hold' })).toBe(false);
     expect(offers({ trouble: 'calibrate' }, 400, { distanceM: 401 })).toBe(false);
     expect(offers({ trouble: 'calibrate' }, 400, {}, place({ kind: 'zone' }))).toBe(false);
   });

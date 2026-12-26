@@ -1,7 +1,7 @@
 /**
  * Expense shares and the sentences built from them. Integer cents throughout,
  * matching the server's computeBalanceCents so what a row says is what the
- * ledger does, except after a settled member left (see expenseShareCents).
+ * ledger does, until a member leaves (see expenseShareCents).
  */
 import type { CrewExpense, CrewExpenseBalance, CrewMember, CrewSettlement } from '../types';
 import { memberDisplayName } from './crewLogistics';
@@ -68,12 +68,12 @@ export function sharesError(totalCents: number, shares: ExpenseShare[], currency
 
 /**
  * The user's share of an expense in cents. Null when the user is not in the
- * split, the row is a plan, or the payer left the crew (the ledger skips it). Mirrors owedShares in lib/db/stores/expenses.ts:
+ * split, the row is a plan, or the payer left the crew. Mirrors owedShares in lib/db/stores/expenses.ts:
  * a stored map that does not add up falls back to an equal split over its keys,
  * and the cents of members who left are pooled and spread over the staying keys
  * in `Object.keys(split_amounts)` order (the JSONB order both sides receive).
- * Not mirrored: the ledger keeps a leaver who had settled up in the split and as
- * a payer, which needs every row of the ledger to know.
+ * Not mirrored: the ledger counts what a leaver paid and forgives only their open
+ * balance, which needs every row of the ledger to know.
  */
 export function expenseShareCents(
   expense: Pick<CrewExpense, 'amount' | 'split_with' | 'split_amounts' | 'planned' | 'paid_by'>,
@@ -109,7 +109,7 @@ export function expenseShareCents(
 
 /**
  * The share line under an expense row. Null for a plan, and once the payer or a split member left the crew:
- * the ledger counts them only if they had settled up, which one row cannot tell.
+ * how much of a leaver's share the others carry depends on what the leaver paid, which one row cannot tell.
  */
 export function expenseShareLine(
   expense: Pick<CrewExpense, 'amount' | 'split_with' | 'split_amounts' | 'planned' | 'paid_by'>,
@@ -136,6 +136,14 @@ export function balanceSentence(b: CrewExpenseBalance, currentUserId: string, cu
   const amount = formatAmount(Math.abs(b.balance), currency);
   if (b.balance > 0) return self ? `You are owed ${amount}` : `${b.username} is owed ${amount}`;
   return self ? `You owe ${amount}` : `${b.username} owes ${amount}`;
+}
+
+/** Why a person who left still shows in the crew's money. The amount is their open balance on the day they left. */
+export function leftBalanceNote(b: CrewExpenseBalance, currency = 'USD'): string {
+  const amount = formatAmount(Math.abs(b.balance), currency);
+  return b.balance < 0
+    ? `${b.username} left and still owed ${amount}. The people who shared those costs now share it.`
+    : `${b.username} left and was still owed ${amount}. Nobody owes that any more.`;
 }
 
 /** Payments to the current user they have not answered yet, newest first. None from a deleted account: nobody is left to ask. */

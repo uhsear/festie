@@ -178,10 +178,14 @@ function useAims(heading: SharedValue<Heading | null>): [GuideAims, (walk: Guide
   const door = useSharedValue(12);
   const spread = useSharedValue(180);
   const distanceM = useSharedValue(NaN);
-  const north = useDerivedValue(() => heading.value?.deg ?? NaN);
+  // The arrow stays where the last step had it while the step holds its direction through a short loss.
+  const held = useSharedValue(NaN);
+  const north = useDerivedValue(() => heading.value?.deg ?? held.value);
   const goal = useRef({ bearing: NaN, distanceM: NaN });
   const move = useCallback(
     (walk: GuideWalk) => {
+      held.set(walk.seen?.headingDeg ?? NaN);
+      if (walk.view.state !== 'go' && walk.view.state !== 'near') return;
       const was = goal.current;
       const turn = wrap180(walk.bearingDeg - was.bearing);
       const slide = (ms: number) => ({ duration: ms, easing: Easing.bezier(...easing.out.bezier) });
@@ -199,7 +203,7 @@ function useAims(heading: SharedValue<Heading | null>): [GuideAims, (walk: Guide
       door.set(walk.doorDeg);
       spread.set(walk.spreadDeg);
     },
-    [bearing, distanceM, door, spread],
+    [bearing, distanceM, door, held, spread],
   );
   const aims = useMemo(() => ({ bearing, heading: north, door, spread, distanceM }), [bearing, north, door, spread, distanceM]);
   return [aims, move];
@@ -410,7 +414,7 @@ export function useGuide({ start: opened, visit, focused, onClose }: UseGuideInp
       });
       const { cue } = now.walk;
       if (cue === 'beat' || cue === 'face') now.beats += 1;
-      if (now.walk.view.state === 'go' || now.walk.view.state === 'near') move(now.walk);
+      move(now.walk);
       // Under the open list nobody walks by the hand, and the voice reads the list.
       if (!sheetOpen) {
         feel(cue, target.place);

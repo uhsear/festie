@@ -3,7 +3,8 @@ import { configDefaults, defineConfig } from 'vitest/config';
 // The suite runs in vmThreads: each file gets a fresh vm context inside a shared worker, which skips
 // the per-file module re-import of the default forks pool (about 3x faster).
 // metro-bundle-trim requires metro.config.js, which calls Node module internals a vm context lacks, so it keeps forks.
-const forksTests = ['__tests__/metro-bundle-trim.test.ts'];
+// unsaved-guard-router stubs two native packages under expo-router, which also needs Node's own module loader.
+const forksTests = ['__tests__/metro-bundle-trim.test.ts', '__tests__/unsaved-guard-router.test.tsx'];
 
 // Mobile unit tests run ONLY pure, framework-free modules (no React Native
 // rendering) — webviewBridge, festivalEditState, and the lifted

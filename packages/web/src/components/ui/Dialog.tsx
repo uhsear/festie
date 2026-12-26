@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import IconButton from './IconButton';
 import { surfaceCard, surfaceSteps, surfaceTitle } from './surface';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
+import { leaveToDialogOnTop } from '../../lib/dialogOnTop';
 import { keepOpenForToast } from '../../lib/toastPress';
 import { cn } from '../../lib/utils';
 
@@ -66,6 +67,7 @@ export default function Dialog({
           ref={contentRef}
           {...returnFocus}
           onPointerDownOutside={keepOpenForToast}
+          onEscapeKeyDown={(e) => leaveToDialogOnTop(e, contentRef.current)}
           // Radix focuses the first tabbable (Close); a form field marked data-autofocus wins instead.
           // A question has no Close, so Cancel takes its place: a field would open the keyboard over the last row.
           onOpenAutoFocus={(e) => {

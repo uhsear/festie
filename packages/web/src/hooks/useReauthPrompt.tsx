@@ -4,9 +4,9 @@ import { PROVIDER_COPY } from '@festie/shared/constants';
 import type { ProviderName } from '@festie/shared/types';
 import PromptDialog from '../components/ui/PromptDialog';
 import Dialog from '../components/ui/Dialog';
+import { trackReauthPrompt } from '../components/ui/ConfirmDialog';
 import ProviderButtons from '../components/auth/ProviderButtons';
 import { discordReauthPopup } from '../lib/discord';
-import { trackReauthPrompt } from './reauthPromptOpen';
 
 type Answer = string | ReauthBody | null;
 

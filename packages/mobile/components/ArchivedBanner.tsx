@@ -9,6 +9,7 @@ import { useAuthStore } from '@festie/shared/stores';
 import AppPressable from './AppPressable';
 import { useFestivalPickerOpen } from '../contexts/TopBannerContext';
 import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { leaveSheet } from '../lib/leaveSheet';
 
 const SPOKEN = { accessibilityLiveRegion: 'none' } as const;
 
@@ -77,7 +78,7 @@ export default function ArchivedBanner({ padTop, hidden, onActiveChange }: Archi
       </AppPressable>
       {open ? <Text style={s.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.bannerDetail}</Text> : null}
       {open && signedIn ? (
-        <AppPressable style={s.wrapLink} onPress={() => router.push('/wrap')} accessibilityRole="button">
+        <AppPressable style={s.wrapLink} onPress={() => leaveSheet(() => router.push('/wrap'))} accessibilityRole="button">
           <Text style={s.wrapLinkText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COPY.wrap.openNeutral}</Text>
         </AppPressable>
       ) : null}
