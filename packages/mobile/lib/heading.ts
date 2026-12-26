@@ -30,6 +30,8 @@ export interface HeadingState {
   /** `rel` averaged over about 1 s: takes the sway of walking out before a comparison with the course. */
   relSlow: number | null;
   relAt: number;
+  /** The last sample of the fast sensor, usable or not: only a gap between samples can move its zero. */
+  seenAt: number;
   /** Turn rate, degrees per second. */
   rate: number;
   /** False while the screen or the top end faces down, or the phone is on its side: no arrow can be right then. */
@@ -130,8 +132,9 @@ export function readTrueHeading(r: CompassReading, declination: number | null): 
  * Facing from the attitude, for a phone held flat, tilted or upright.
  * Flat: the top edge of the phone. Upright: the direction the user looks through the phone.
  * The top edge alone is useless upright, because it points at the sky there.
+ * `was`: the sample before was usable. The way back needs a few degrees more, so a hand that shakes at a limit changes nothing.
  */
-export function attitudeFacing(a: Attitude): { deg: number; usable: boolean } {
+export function attitudeFacing(a: Attitude, was = true): { deg: number; usable: boolean } {
   'worklet';
   const sinP = Math.sin(a.pitch);
   const cosP = Math.cos(a.pitch);
@@ -140,11 +143,12 @@ export function attitudeFacing(a: Attitude): { deg: number; usable: boolean } {
   const t = clamp((Math.asin(clamp(sinP, -1, 1)) * DEG - 30) / 30, 0, 1);
   const upright = t * t * (3 - 2 * t);
   const twist = Math.atan2(sinP * sinR, cosR) * DEG;
-  const screenUp = cosP * cosR > -0.35;
-  const onItsSide = Math.abs(cosP * sinR) > 0.85;
+  const margin = was ? 0 : 0.1;
+  const screenUp = cosP * cosR > -0.35 + margin;
+  const onItsSide = Math.abs(cosP * sinR) > 0.85 - margin;
   // Top end down, as in a pocket: past straight down the top edge points backwards, and nobody says what the compass
   // measures from there. 31 degrees leaves no gap to "on its side": 0.52² + 0.85² is 1.
-  const topDown = sinP < -0.52;
+  const topDown = sinP < -0.52 + margin;
   return { deg: wrap360(-a.yaw * DEG - upright * twist), usable: screenUp && !onItsSide && !topDown };
 }
 
@@ -155,6 +159,7 @@ export function initHeading(absolute: boolean): HeadingState {
     rel: null,
     relSlow: null,
     relAt: 0,
+    seenAt: 0,
     rate: 0,
     // Held well until a sample says otherwise. `rel` is what says that there is no heading yet.
     usable: true,
@@ -179,10 +184,12 @@ export function initHeading(absolute: boolean): HeadingState {
 /** A new facing from the fast sensor. A gap (background, sensor restart) can move the iOS zero, so north is learned again. */
 export function stepFacing(s: HeadingState, facing: { deg: number; usable: boolean }, t: number): HeadingState {
   'worklet';
-  if (!facing.usable) return s.usable ? { ...s, usable: false } : s;
+  const gap = t - s.seenAt > GAP_MS || t < s.seenAt;
+  // After a gap `seenAt` stays, so the first usable sample still knows of it.
+  if (!facing.usable) return { ...s, usable: false, seenAt: gap ? s.seenAt : t };
   const dt = t - s.relAt;
-  if (s.rel === null || s.relSlow === null || dt > GAP_MS || dt < 0) {
-    const fresh = { ...s, rel: facing.deg, relSlow: facing.deg, relAt: t, rate: 0, usable: true };
+  if (s.rel === null || s.relSlow === null || gap) {
+    const fresh = { ...s, rel: facing.deg, relSlow: facing.deg, relAt: t, seenAt: t, rate: 0, usable: true };
     return s.absolute ? { ...fresh, hand: null } : { ...fresh, compass: null, compassN: 0, miss: 0, missSince: null, course: null, courseN: 0, hand: null };
   }
   if (dt === 0) return { ...s, rel: facing.deg, usable: true };
@@ -192,6 +199,7 @@ export function stepFacing(s: HeadingState, facing: { deg: number; usable: boole
     rel: facing.deg,
     relSlow: wrap360(s.relSlow + wrap180(facing.deg - s.relSlow) * (1 - Math.exp(-dt / 1000))),
     relAt: t,
+    seenAt: t,
     rate: s.rate + (speed - s.rate) * (1 - Math.exp(-dt / 100)),
     usable: true,
   };
@@ -274,7 +282,7 @@ export function stepWalk(s: HeadingState, fix: CourseFix, t: number): HeadingSta
   'worklet';
   const course = walkingCourse(fix);
   if (course === null) return s;
-  const facing = { rel: course, relSlow: course, relAt: t, usable: true };
+  const facing = { rel: course, relSlow: course, relAt: t, seenAt: t, usable: true };
   return { ...s, ...facing, absolute: false, level: 0, compass: null, course: 0, courseN: COURSE_MIN_N, courseAt: t, hand: null };
 }
 

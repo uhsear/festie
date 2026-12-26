@@ -314,10 +314,7 @@ export function nextCue(
   };
   // The circle has no direction either, so the hand is quiet there.
   const blind = trust === 'none' || phase === 'near';
-  const noneSince = blind && phase !== 'here' ? (s.noneSince ?? t) : null;
-  // In a pocket each step can hide the direction for a moment. That is no news, so what the hand said stays.
-  const blink = noneSince !== null && t - noneSince < LOOK_AFTER_MS;
-  const on = blink ? s.on : now.onCourse && !blind;
+  const on = now.onCourse && !blind;
   // One fix in three is worse than the accuracy it reports. So a guide that starts on the spot needs twice the error to
   // count as a walk away from it. A guide that starts outside does not: there the pulse is all that eyes up can get.
   const spotM = ARRIVE_M[now.kind] + errorM;
@@ -328,7 +325,7 @@ export function nextCue(
     on,
     onSince: on && !s.on ? t : s.onSince,
     offSince: !on && s.on ? t : s.offSince,
-    noneSince,
+    noneSince: blind && phase !== 'here' ? (s.noneSince ?? t) : null,
     outside: s.outside || (phase !== 'here' && distanceM > (onSpot ? spotM + errorM : spotM)),
   };
   const play = (cue: Cue) => ({ state: { ...next, lastCue: t }, cue });
@@ -340,7 +337,7 @@ export function nextCue(
   }
   if (on && t - next.onSince >= 2_000) next.held = true;
   if (next.noneSince !== null) {
-    if (!blink) next.held = false;
+    next.held = false;
     const arriving = phase === 'far' && atTheSpot(distanceM, errorM);
     if (next.guided && t - next.noneSince >= (arriving ? LOOK_AT_EDGE_MS : LOOK_AFTER_MS) && t - s.lookAt >= 20_000) {
       next.guided = false;

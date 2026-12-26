@@ -54,6 +54,14 @@ describe('attitudeFacing', () => {
       expect(attitudeFacing({ yaw: rad(-40 + 180), pitch: rad(-down), roll: rad(180) }).usable).toBe(false);
     }
   });
+  it('needs a few degrees more for the way back at each limit', () => {
+    const at = (pitch: number, roll: number) => [true, false].map((was) => attitudeFacing({ yaw: 0, pitch: rad(pitch), roll: rad(roll) }, was).usable);
+    // Top end down, on its side, and leaning past upright.
+    for (const [near_, far] of [[[-28, 0], [-24, 0]], [[0, 55], [0, 48]], [[72, 180], [77, 180]]] as const) {
+      expect(at(near_[0], near_[1])).toEqual([true, false]);
+      expect(at(far[0], far[1])).toEqual([true, true]);
+    }
+  });
   it('has no arrow anywhere between upright on its side and top end down', () => {
     // Upright and turned on its own screen by `spin`.
     for (let spin = 60; spin <= 180; spin += 1) {
@@ -86,6 +94,16 @@ describe('fused heading', () => {
     expect(readHeading(s, 9000)).toBeNull();
     s = run(s, 9020, 9200, () => 200, () => 100);
     near(readHeading(s, 9200)!.deg, 100);
+  });
+  it('keeps north through a pose without an arrow, but not through a gap between the samples in it', () => {
+    const start = run(initHeading(false), 1000, 6000, () => 10, () => 100);
+    const down = (s: HeadingState, from: number, to: number) => {
+      for (let t = from; t <= to; t += 20) s = stepFacing(s, { deg: 190, usable: false }, t);
+      return s;
+    };
+    const raised = (s: HeadingState, t: number) => readHeading(stepFacing(s, { deg: 20, usable: true }, t), t);
+    near(raised(down(start, 6020, 10_000), 10_020)!.deg, 110);
+    expect(raised(down(down(start, 6020, 7000), 9000, 10_000), 10_020)).toBeNull();
   });
   it('holds north while the user passes a speaker that bends the field 50 degrees', () => {
     const bend = (t: number) => 50 * Math.exp(-(((t - 20_000) / 3000) ** 2));

@@ -215,14 +215,6 @@ describe('nextCue', () => {
   it('does not tick again for a short loss of a course that you held', () => {
     expect(run([{ ms: 5000, on: true }, { ms: 1400 }, { ms: 1400, on: true }, { ms: 1400 }, { ms: 5000, on: true }]).names).toEqual(['face']);
   });
-  it('does not tick with each step when a pocket hides the direction for a moment', () => {
-    const step = [{ ms: 500, on: true }, { ms: 500, trust: 'none' as const }];
-    const steps = Array.from({ length: 30 }, () => step).flat();
-    expect(run(steps).names).toEqual(['face']);
-    // The way is still news: off course between the gaps, and on course again after a real loss.
-    expect(run([...steps, ...Array.from({ length: 5 }, () => [{ ms: 500 }, { ms: 500, trust: 'none' as const }]).flat()]).names).toEqual(['face', 'drift']);
-    expect(run([...steps, { ms: 2000, trust: 'none' }, { ms: 5000, on: true }]).names).toEqual(['face', 'look', 'face']);
-  });
   it('says "look" when you stay at the edge of an area or the fixes stop inside it', () => {
     expect(run([{ ms: 5000, on: true }, { ms: 9000, d: 2, trust: 'none', kind: 'zone' }]).names).toEqual(['face']);
     expect(run([{ ms: 5000, on: true }, { ms: 11_000, d: 0, trust: 'none', kind: 'zone' }]).names).toEqual(['face', 'look']);

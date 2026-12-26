@@ -1031,11 +1031,22 @@ describe('a walk with the screen in the pocket', () => {
   const deg = (r: number) => wrap360((r * 180) / Math.PI);
   const wrap360 = (d: number) => ((d % 360) + 360) % 360;
 
+  interface Way {
+    os: 'ios' | 'android';
+    /** Nobody documents what an iPhone compass measures from upside down. */
+    compassBy?: 'body' | 'top';
+    tilt: (s: number) => number;
+    roll?: (s: number) => number;
+    body?: (s: number) => number;
+    compass?: { offDeg: number; accuracy: number };
+    /** "Face it and tap" at this second. */
+    tapAt?: number;
+  }
   /**
-   * 40 s straight to a stage in the north. The thigh swings the phone by `swing` with each step. Counts the pulses after
-   * 10 s, when the hand has said what it had to say. Nobody documents what an iPhone compass measures from upside down.
+   * 40 s straight to a stage in the north. Counts the pulses, and the changes of the words or the arrow, after 10 s, when
+   * the guide has said what it had to say.
    */
-  async function pocket(os: 'ios' | 'android', compassBy: 'body' | 'top', tilt: number, swing: number) {
+  async function walkThere({ os, compassBy = 'body', tilt, roll = () => 0, body: bodyAt = () => 0, compass = { offDeg: 0, accuracy: 3 }, tapAt }: Way) {
     await phone(os);
     const { startWalk, stepGuide } = await import('../lib/guideWalk');
     const north = (m: number) => ({ ...HERE, latitude: HERE.latitude + m / 111_195 });
@@ -1043,42 +1054,74 @@ describe('a walk with the screen in the pocket', () => {
     const guide = await open();
     let walk = startWalk(place);
     let pulses = 0;
+    let changes = 0;
+    let shown = '';
     for (let i = 0; i < 2_000; i++) {
       const s = i / 50;
       await wait(20);
-      const body = 8 * Math.sin(s * 6);
-      const a = angles(body, tilt + swing * Math.sin(s * 6 + 1), 5 * Math.sin(s * 3));
+      const body = bodyAt(s);
+      const a = angles(body, tilt(s), roll(s));
       // The zero of an iPhone is anywhere.
       sample(5, { ...a, yaw: a.yaw + (os === 'ios' ? 1 : 0) });
       if (i % 5 === 0) {
-        const magHeading = compassBy === 'top' ? deg(-a.yaw) : wrap360(body);
-        h.compass.forEach((fn) => fn({ magHeading, trueHeading: magHeading, accuracy: 3 }));
+        const magHeading = wrap360((compassBy === 'top' ? deg(-a.yaw) : body) + compass.offDeg);
+        h.compass.forEach((fn) => fn({ magHeading, trueHeading: magHeading, accuracy: compass.accuracy }));
       }
+      if (s === tapAt) guide.now.faceIt(0);
       if (i % 50 === 0) await sendFix({ ...north(1.3 * s), speed: 1.3, heading: 0 });
       if (i % 5 !== 4) continue;
       const { fix, location, facing, heading } = guide.now;
       walk = stepGuide(walk, {
         t: Date.now(), place, lost: null, location, fix, self: fix && fix.coord, headingDeg: heading.value?.deg ?? null, facing, units: 'imperial', dayEndMs: null, clock: String,
       });
+      if (!('facts' in walk.view)) throw new Error(`No way in "${walk.view.state}"`);
+      const { trust, trouble } = walk.view.facts;
+      const now = `${trust} ${trouble}`;
       if (s >= 10 && walk.cue) pulses += 1;
+      if (s >= 10 && now !== shown) changes += 1;
+      shown = now;
+      if (i === 1_999) return { pulses, changes, trust, trouble, heading: heading.value };
     }
-    return { pulses, trust: walk.trust, trouble: 'facts' in walk.view ? walk.view.facts.trouble : null };
+    throw new Error('The walk has no end');
   }
+  /** The thigh swings the phone by `swing` with each step. */
+  const pocket = (os: 'ios' | 'android', compassBy: 'body' | 'top', tilt: number, swing: number) => walkThere({
+    os, compassBy, tilt: (s) => tilt + swing * Math.sin(s * 6 + 1), roll: (s) => 5 * Math.sin(s * 3), body: (s) => 8 * Math.sin(s * 6),
+  });
 
   it.each([
     ['ios', 'body', -85, 6], ['ios', 'body', -105, 15], ['ios', 'top', -90, 15], ['android', 'body', -90, 15],
   ] as const)('%s, compass by %s, top end down at %d±%d: silent, and it says how to hold the phone', async (os, compassBy, tilt, swing) => {
-    expect(await pocket(os, compassBy, tilt, swing)).toEqual({ pulses: 0, trust: 'none', trouble: 'hold' });
+    expect(await pocket(os, compassBy, tilt, swing)).toMatchObject({ pulses: 0, changes: 0, trust: 'none', trouble: 'hold' });
   });
   it.each([
     ['ios', 'body', 60, 25], ['ios', 'top', 75, 15], ['android', 'body', 88, 6],
   ] as const)('%s, compass by %s, top end up at %d±%d: sure of the way, with no pulse at each step', async (os, compassBy, tilt, swing) => {
-    expect(await pocket(os, compassBy, tilt, swing)).toEqual({ pulses: 0, trust: 'sure', trouble: null });
+    expect(await pocket(os, compassBy, tilt, swing)).toMatchObject({ pulses: 0, changes: 0, trust: 'sure', trouble: null });
   });
   it.each([
     ['ios', 'body', 90, 25], ['ios', 'body', -45, 25], ['android', 'body', 100, 15], ['android', 'body', -30, 15],
   ] as const)('%s, compass by %s, at %d±%d: no pulse at each step that hides the direction', async (os, compassBy, tilt, swing) => {
     expect((await pocket(os, compassBy, tilt, swing)).pulses).toBe(0);
+  });
+
+  it.each([['ios', 'body'], ['ios', 'top'], ['android', 'body']] as const)('%s, compass by %s: an arm that hangs for 4 s keeps the answer of "Face it and tap"', async (os, compassBy) => {
+    const arm = (s: number) => (s > 12 && s < 16 ? -80 + 20 * Math.sin(s * 6) : 30);
+    const { heading, trust } = await walkThere({ os, compassBy, tilt: arm, compass: { offDeg: 70, accuracy: 1 }, tapAt: 5 });
+    expect(trust).toBe('sure');
+    expect(heading!.deg).toBeCloseTo(0);
+    expect(heading!.errDeg).toBeLessThan(16);
+  });
+  it.each([
+    ['low at the hip, with each step', { tilt: (s: number) => -24 + 8 * Math.sin(s * 11) }, 'sure'],
+    ['at the limit of top end down', { tilt: (s: number) => -31.3 + Math.sin(s * 9) }, 'none'],
+    ['at the limit of its long side', { tilt: () => 0, roll: (s: number) => 58.2 + Math.sin(s * 9) }, 'none'],
+    ['at the limit of face down', { tilt: (s: number) => 110.5 + Math.sin(s * 9) }, 'none'],
+  ] as const)('the words and the arrow stay calm when the phone shakes %s', async (_, pose, trust) => {
+    for (const os of ['ios', 'android'] as const) expect(await walkThere({ os, ...pose })).toMatchObject({ pulses: 0, changes: 0, trust });
+  });
+  it('keeps the wider door through short losses: 10 to 17 degrees off is no drift', async () => {
+    expect(await walkThere({ os: 'ios', tilt: (s) => (s % 1 < 0.5 ? 20 : -80), body: (s) => (s < 6 ? 0 : 13.5 + 3.5 * Math.sin(s / 2)) })).toMatchObject({ pulses: 0, changes: 0, trust: 'sure' });
   });
 });
 
