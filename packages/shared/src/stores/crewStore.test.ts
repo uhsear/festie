@@ -836,8 +836,24 @@ describe('crewStore', () => {
       expect(api.post).toHaveBeenCalledWith(
         '/crews/crew-1/expenses/settle',
         { toUserId: 'user-2', amount: 10 },
+        expect.objectContaining({ onOptimisticCreate: expect.any(Function) }),
       );
     });
+  });
+
+  it('shows a queued batch and a queued payment before the queue stored them, so a reload in that time keeps the rows', () => {
+    openCrew1();
+    vi.mocked(api.post).mockImplementation((path, _body, options) => {
+      options!.onOptimisticCreate!({ id: `POST:${path}:1`, _optimistic: true });
+      return new Promise(() => {});
+    });
+    void useCrewStore.getState().addPackingItems('crew-1', ['Tent', 'Cooler']);
+    void useCrewStore.getState().settleExpense('crew-1', { toUserId: 'user-2', amount: 10 });
+    const { packingItems, unsentPayments } = useCrewStore.getState();
+    vi.mocked(api.post).mockReset();
+    useCrewStore.setState({ unsentPayments: [] });
+    expect(packingItems.map((i) => i.label)).toEqual(['Tent', 'Cooler']);
+    expect(unsentPayments).toEqual([expect.objectContaining({ amount: 10, split_with: ['user-2'], _optimistic: true })]);
   });
 
   describe('expense edit, currency, confirm and remind', () => {

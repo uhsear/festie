@@ -42,7 +42,7 @@ import PollItem from './PollItem';
 import SchedulePollComposer from './SchedulePollComposer';
 import PollEndPicker from './PollEndPicker';
 import { CalendarClock, MapPin, Plus, X } from 'lucide-react';
-import { dropInFlightRow, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../../lib/queryPersist';
+import { createdRow, dropInFlightRow, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../../lib/queryPersist';
 import { withMyVotes } from '@festie/shared/stores/crewStore';
 import type { CreateCrewPollPayload } from '@festie/shared/services/crewPolls';
 import { isInFlight, rowKey, withoutFlag } from '@festie/shared/utils/inFlightRows';
@@ -112,19 +112,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
     // Show the poll and close the plain form at once; the POST answer swaps in the real row under the same key.
     // The schedule composer (the caller that sends setRefs) keeps its own state and closes itself on success.
     onMutate: (payload) => {
-      const placeholder = insertInFlightRow<CrewPoll>(qc, 'polls', crewId, (id) => ({
-        id,
-        crew_id: crewId,
-        created_by: currentUserId,
-        question: payload.question,
-        options: payload.options,
-        votes: [],
-        closes_at: payload.closesAt ?? null,
-        closed: false,
-        multi_answer: payload.multiAnswer,
-        created_at: new Date().toISOString(),
-        set_refs: payload.setRefs ?? null,
-      }));
+      const placeholder = insertInFlightRow(qc, 'polls', crewId, (id) => createdRow.polls(id, crewId, currentUserId, payload));
       if (payload.setRefs) return { placeholder };
       const form = { question, options, endChoice, multiAnswer, meetHint };
       reset();

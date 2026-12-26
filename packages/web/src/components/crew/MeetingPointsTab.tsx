@@ -50,7 +50,7 @@ import {
 } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import { meetingPointKind } from '@festie/shared/constants';
-import { dropInFlightRow, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../../lib/queryPersist';
+import { createdRow, dropInFlightRow, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../../lib/queryPersist';
 import { changedMeetingPointFields } from '@festie/shared/utils/crewWrites';
 import { isInFlight, rowKey, withoutFlag } from '@festie/shared/utils/inFlightRows';
 import CrewStatus from './CrewStatus';
@@ -325,21 +325,9 @@ export default function MeetingPointsTab({
     mutationFn: (payload: MeetingPointPayload) => createMeetingPoint(crewId, payload),
     // Show the point and close the form at once; the POST answer swaps in the real row under the same key.
     onMutate: (payload) => {
-      const placeholder = insertInFlightRow<CrewMeetingPoint>(qc, 'meeting-points', crewId, (id) => ({
-        id,
-        crew_id: crewId,
-        created_by: currentUserId,
-        label: payload.label,
-        location: payload.location,
-        type: payload.type || 'during',
-        meet_at: payload.meetAt ?? null,
-        stage_reference: payload.stageReference ?? null,
-        latitude: payload.latitude ?? null,
-        longitude: payload.longitude ?? null,
-        recurs_daily: payload.recursDaily ?? false,
-        active: true,
-        created_at: new Date().toISOString(),
-      }));
+      const placeholder = insertInFlightRow(qc, 'meeting-points', crewId, (id) =>
+        createdRow['meeting-points'](id, crewId, currentUserId, payload),
+      );
       reset();
       return { placeholder, form };
     },

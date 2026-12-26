@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCrewStore } from '@festie/shared/stores';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalStore } from '@festie/shared/stores';
@@ -26,7 +26,7 @@ import RenameCrewDialog from '../components/crew/RenameCrewDialog';
 import GuestTeaser from '../components/features/GuestTeaser';
 import { useCrewAdmin } from '../components/crew/useCrewAdmin';
 import { createLazyMount } from '../lib/lazyMount';
-import { guardCrewRows } from '../lib/queryPersist';
+import { guardCrewRows, showWaitingRows } from '../lib/queryPersist';
 import { useToast } from '../lib/toastContext';
 import { sectionHeading } from '../lib/styles';
 import { cn } from '../lib/utils';
@@ -135,7 +135,11 @@ function CrewViewInner() {
 
   // After a reload, a refused row exists only in the saved lists, and the tabs refetch those.
   const queryClient = useQueryClient();
-  useEffect(() => guardCrewRows(queryClient), [queryClient]);
+  const isRestoring = useIsRestoring();
+  useEffect(() => {
+    guardCrewRows(queryClient);
+    if (!isRestoring) showWaitingRows(queryClient).catch((err) => console.warn('Showing the waiting rows failed', err));
+  }, [queryClient, isRestoring]);
 
   // Tab badge counts. These reuse the exact query keys + endpoints the Polls
   // and Expenses tabs use, so the data is shared from the react-query cache

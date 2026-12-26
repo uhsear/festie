@@ -936,23 +936,28 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         let queued = false;
         // Queue the join and stand in a placeholder (id = clientId) so the first pick works offline.
         // Picks PUT to the placeholder; drainQueue rewrites their URLs to the real id on replay.
-        joined = await api.post<{ id: string }>('/profiles', { festivalId }, {
-          clientId: profileJoinClientId(festivalId),
-          offlineLabel: 'Join festival',
-          onOptimisticCreate: (result) => {
-            queued = true;
-            const userId = useAuthStore.getState().user?.id ?? '';
-            set({
-              currentProfile: {
-                id: (result as { id: string }).id,
-                userId,
-                festivalId,
-                picks: {},
-                notes: {},
-                updatedAt: new Date().toISOString(),
-              },
-            });
-          },
+        joined = await new Promise((resolve, reject) => {
+          api.post<{ id: string }>('/profiles', { festivalId }, {
+            clientId: profileJoinClientId(festivalId),
+            offlineLabel: 'Join festival',
+            onOptimisticCreate: (result) => {
+              queued = true;
+              const userId = useAuthStore.getState().user?.id ?? '';
+              const { id } = result as { id: string };
+              set({
+                currentProfile: {
+                  id,
+                  userId,
+                  festivalId,
+                  picks: {},
+                  notes: {},
+                  updatedAt: new Date().toISOString(),
+                },
+              });
+              // Not after the join is stored: a reload in that time would lose the pick that waits for it.
+              resolve({ id });
+            },
+          }).then(resolve, reject);
         });
         if (queued) return joined.id;
       } else {

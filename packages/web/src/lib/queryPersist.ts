@@ -1,11 +1,16 @@
 import type { Query, QueryClient } from '@tanstack/react-query';
-import { onRowsDiscarded } from '@festie/shared/services/offlineQueue';
-import { useUIStore } from '@festie/shared/stores/uiStore';
+import type { MeetingPointPayload } from '@festie/shared/services';
+import type { CreateCrewPollPayload } from '@festie/shared/services/crewPolls';
+import { onRowsDiscarded, unsentWrites } from '@festie/shared/services/offlineQueue';
+import { useAuthStore } from '@festie/shared/stores/authStore';
+import { useCrewStore } from '@festie/shared/stores/crewStore';
+import type { CreateCrewExpenseRequest, CrewExpense, CrewMeetingPoint, CrewMember, CrewPoll } from '@festie/shared/types';
 import {
   beginInFlight,
   endInFlight,
   inFlightListKey,
-  keepRefused,
+  isSaved,
+  keepUnsent,
   mergeInFlight,
   placeFirst,
   placeMeetingPoint,
@@ -13,6 +18,8 @@ import {
   settleRow,
   type Placer,
 } from '@festie/shared/utils/inFlightRows';
+import { updatePendingCount } from '../hooks/useOfflineQueue';
+import { downloadedMeetingPoints } from './savedCrewData';
 
 export * from './savedCrewData';
 
@@ -29,10 +36,90 @@ const placerFor = <T extends Row>(kind: CrewListKind) => PLACERS[kind] as unknow
 
 const isCrewListKind = (root: unknown): root is CrewListKind => typeof root === 'string' && root in PLACERS;
 
+export const crewMemberName = (members: readonly CrewMember[], userId: string): string => {
+  const m = members.find((x) => x.userId === userId);
+  return (m && (m.name || m.username)) || 'Someone';
+};
+
+/** The row a create shows until the server's row takes its place, from the body it sends. */
+export const createdRow = {
+  polls: (id: string, crewId: string, me: string, p: CreateCrewPollPayload): CrewPoll => ({
+    id,
+    crew_id: crewId,
+    created_by: me,
+    question: p.question,
+    options: p.options,
+    votes: [],
+    closes_at: p.closesAt ?? null,
+    closed: false,
+    multi_answer: p.multiAnswer,
+    created_at: new Date().toISOString(),
+    set_refs: p.setRefs ?? null,
+  }),
+  'meeting-points': (id: string, crewId: string, me: string, p: MeetingPointPayload): CrewMeetingPoint => ({
+    id,
+    crew_id: crewId,
+    created_by: me,
+    label: p.label,
+    location: p.location,
+    type: p.type || 'during',
+    meet_at: p.meetAt ?? null,
+    stage_reference: p.stageReference ?? null,
+    latitude: p.latitude ?? null,
+    longitude: p.longitude ?? null,
+    recurs_daily: p.recursDaily ?? false,
+    active: true,
+    created_at: new Date().toISOString(),
+  }),
+  expenses: (id: string, crewId: string, me: string, p: CreateCrewExpenseRequest, members: readonly CrewMember[]): CrewExpense => ({
+    id,
+    crew_id: crewId,
+    paid_by: p.paidBy ?? me,
+    created_by: me,
+    split_amounts: p.shares ? Object.fromEntries(p.shares.map((sh) => [sh.userId, sh.cents])) : null,
+    // A queued row has no server-resolved payer name, so read it from the crew members.
+    paid_by_name: crewMemberName(members, p.paidBy ?? me),
+    description: p.description,
+    amount: p.amount,
+    split_with: p.splitWith,
+    category: p.category,
+    planned: p.planned === true,
+    created_at: new Date().toISOString(),
+  }),
+};
+
+/**
+ * Show the creates that wait in the queue. The saved lists can lack them: a page can close before its lists are saved.
+ * Call it once the saved lists are restored, or it would keep them out.
+ */
+export async function showWaitingRows(qc: QueryClient): Promise<void> {
+  const waitingWrites = await updatePendingCount();
+  const me = useAuthStore.getState().user?.id;
+  for (const { url, clientId, body, createdAt } of waitingWrites) {
+    const [, crewId, kind] = /^\/crews\/([^/]+)\/([^/]+)$/.exec(url ?? '') ?? [];
+    if (!crewId || !isCrewListKind(kind)) continue;
+    const queryKey = [kind, crewId];
+    // Without a saved list, the points of "Download for offline" would stay hidden behind this row.
+    const rows = qc.getQueryData<Row[]>(queryKey) ?? (kind === 'meeting-points' ? downloadedMeetingPoints(crewId) : undefined) ?? [];
+    if (rows.some((row) => row.id === clientId)) continue;
+    const build = createdRow[kind] as (id: string, crewId: string, me: string, body: unknown, members: readonly CrewMember[]) => Row;
+    const row = build(clientId, crewId, me ?? '', body, useCrewStore.getState().crewMembers);
+    if (isSaved(row, rows, waitingWrites, me)) continue;
+    const waiting = { ...row, created_at: new Date(createdAt).toISOString(), _optimistic: true };
+    // This is no read, so the list stays due for one.
+    qc.setQueryData(queryKey, placerFor<Row>(kind)(rows, waiting), { updatedAt: 0 });
+  }
+  const { unsentPayments } = useCrewStore.getState();
+  if (unsentPayments.some((p) => isSaved(p, qc.getQueryData<Row[]>(['expenses', p.crew_id]) ?? [], waitingWrites, me))) {
+    // The money tab compares the lists by rowKey while it renders, so it must render again.
+    useCrewStore.setState({ unsentPayments: [...unsentPayments] });
+  }
+}
+
 /**
  * A refetch replaces the cache with a list that lacks the rows only this device
- * has: a create whose POST is open, and one the server refused. Put them back,
- * so the first never blinks out and the second stays until it is dismissed.
+ * has: a create whose POST is open, and one that waits or that the server refused. Put them back,
+ * so the first never blinks out and the others stay until they are sent or dismissed.
  * One listener per QueryClient; it sees every fetch whichever queryFn ran it.
  */
 const guarded = new WeakSet<QueryClient>();
@@ -59,7 +146,11 @@ export function guardCrewRows(qc: QueryClient): void {
     if (!list) return;
     const place = placerFor<Row>(list.root);
     const refusedPlace = list.root === 'meeting-points' ? place : undefined;
-    const kept = keepRefused(list.data, unsent.get(query) ?? [], useUIStore.getState().failedSync, refusedPlace);
+    const writes = unsentWrites();
+    const me = useAuthStore.getState().user?.id;
+    const kept = keepUnsent(list.data, unsent.get(query) ?? [], writes, me, refusedPlace);
+    // The money tab reads the pair from rowKey. The guard runs before the tab renders the new list.
+    if (list.root === 'expenses') useCrewStore.getState().unsentPayments.forEach((p) => isSaved(p, list.data, writes, me));
     const rows = mergeInFlight(inFlightListKey(list.root, list.crewId), kept, place);
     if (rows !== list.data) replace(query, rows);
     remember(query, rows);

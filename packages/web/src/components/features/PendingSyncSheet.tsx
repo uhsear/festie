@@ -21,7 +21,7 @@ async function retryItem(item: FailedSyncItem, q: OfflineQueueBridge | null): Pr
   if (!q) return false;
   // Dismissed while the retry was starting: the user discarded it, so do not bring it back.
   if (!useUIStore.getState().failedSync.some((f) => f.clientId === item.clientId)) return true;
-  const { maybeSent, idempotencyKey, madeAt } = item as FailedSyncRecord;
+  const { maybeSent, sentAt, idempotencyKey, madeAt } = item as FailedSyncRecord;
   try {
     const queued = await q.queueMutation({
       type: 'api',
@@ -32,8 +32,8 @@ async function retryItem(item: FailedSyncItem, q: OfflineQueueBridge | null): Pr
       // Reuse the key when an earlier attempt may have reached the server, so it dedups instead of duplicating.
       idempotencyKey: retryIdempotencyKey({ maybeSent, idempotencyKey }),
       maybeSent,
-      // The person chose to send it, so the queue's limit for a create that may be saved counts from now.
-      sentAt: Date.now(),
+      // With the old key: the server forgets that key a day after the first attempt, not after this one.
+      sentAt,
       label: item.label,
       onlyIfAbsent: true,
       startedAt: madeAt,

@@ -1,6 +1,7 @@
 import { Profiler } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, within, act, waitFor } from '@testing-library/react';
+import { render as plainRender, screen, fireEvent, within, act, waitFor } from '@testing-library/react';
+import { IsRestoringProvider, QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient, renderWithQueryClient } from '../test-utils';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 
@@ -285,6 +286,28 @@ describe('CrewView', () => {
     h.members = null;
     useLiveLocationStore.setState({ activeSosList: [] });
     setStoreState();
+  });
+
+  it('adds the waiting rows only after the saved lists are back, or it would keep those out', async () => {
+    const write = { clientId: 'POST:/crews/c1/polls:1', type: 'api', url: '/crews/c1/polls', method: 'POST', body: { question: 'Q', options: ['A', 'B'] }, status: 'pending', createdAt: Date.now() };
+    localStorage.setItem('festie-offline-queue', JSON.stringify([write]));
+    const client = createTestQueryClient();
+    const page = (restoring: boolean) => (
+      <QueryClientProvider client={client}>
+        <IsRestoringProvider value={restoring}>
+          <CrewView />
+        </IsRestoringProvider>
+      </QueryClientProvider>
+    );
+    try {
+      const { rerender } = plainRender(page(true));
+      await act(() => new Promise((r) => setTimeout(r, 20)));
+      expect(client.getQueryData(['polls', 'c1'])).toBeUndefined();
+      rerender(page(false));
+      await waitFor(() => expect(client.getQueryData(['polls', 'c1'])).toHaveLength(1));
+    } finally {
+      localStorage.removeItem('festie-offline-queue');
+    }
   });
 
   it('renders the guest teaser when no user', () => {
