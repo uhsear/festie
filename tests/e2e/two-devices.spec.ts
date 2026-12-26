@@ -52,7 +52,7 @@ test('a pick on the phone shows on a computer whose guest signed in without a re
   const mustSee = (artist: string) => page.locator(`[data-testid="set-card"][data-artist="${artist}"] button[aria-pressed="true"][aria-label^="Must See"]`);
 
   // The server refuses the guest's connection before the sign-in.
-  const refused = page.waitForEvent('websocket', (ws) => ws.url().includes('socket.io')).then((ws) => ws.waitForEvent('close'));
+  const refused = page.waitForEvent('websocket', (ws) => new URL(ws.url()).pathname.startsWith('/socket.io/')).then((ws) => ws.waitForEvent('close'));
   await page.goto(`${app.baseUrl}/cards`);
   await expect(page.locator('[data-testid="set-card"][data-artist="Beta"]')).toBeVisible();
   await refused;
