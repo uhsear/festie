@@ -104,7 +104,7 @@ function ManagePageInner() {
     body = <LoadingState label="Loading your organizations…" />;
   } else if (user?.organizerPlatform === false) {
     body = <EmptyState title="Organizer tools are paused right now" description="Check back soon. Your festivals and team are safe." />;
-  } else if (me.isError) {
+  } else if (me.isLoadingError) { // Not isError: a failed reload would remove the open screen and the text typed in it.
     body = (
       <EmptyState
         illustration="loadError"
