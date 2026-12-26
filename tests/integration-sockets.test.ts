@@ -402,6 +402,19 @@ describe('Integration — Sockets', { concurrency: 1 }, () => {
     // Same 200ms batch emit; give a straggler time to arrive before asserting absence.
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(carlGotPicks, false);
+    assert.equal('notes' in payload, false, 'a pick write says nothing of notes');
+
+    // A changed note travels to the author's devices, sent as a delta or as the full map of an old app build.
+    for (const [body, text] of [
+      [{ noteDeltas: { 'set-a': 'tent key' } }, 'tent key'],
+      [{ notes: { 'set-a': 'old build' } }, 'old build'],
+    ] as const) {
+      const noteUpdate = waitForEvent(aliceLaptop, 'profile:updated', (p) => p.notes?.['set-a'] === text);
+      await server.request.put(`/api/v1/profiles/${aliceProfile.id}`).set('x-user-token', alice.token).send(body).expect(200);
+      await noteUpdate;
+    }
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(carlGotPicks, false);
 
     for (const socket of sockets) socket.close();
   });
@@ -418,12 +431,21 @@ describe('Integration — Sockets', { concurrency: 1 }, () => {
     await waitForEvent(laptop, 'connect');
     const events: string[] = [];
     laptop.onAny((event: string) => events.push(event));
-    const join = () =>
-      new Promise<any>((resolve) => laptop.emit('join:festival', 'fest-1', { userToken: alice.token }, resolve));
+    const join = (socket = laptop, token = alice.token) =>
+      new Promise<any>((resolve) => socket.emit('join:festival', 'fest-1', { userToken: token }, resolve));
 
     const refused = await join();
     assert.equal(refused.ok, false);
     assert.equal(refused.code, 'NOT_A_MEMBER');
+
+    // Signing out on a shared computer ends its connection, so it leaves the private channel.
+    const shared = await loginUser(server, 'alice');
+    const sharedComputer = connectSocket(server.baseUrl);
+    await waitForEvent(sharedComputer, 'connect');
+    assert.equal((await join(sharedComputer, shared.token)).code, 'NOT_A_MEMBER');
+    const signedOut = waitForEvent(sharedComputer, 'disconnect', () => true);
+    await server.request.post('/api/v1/auth/logout').set('x-user-token', shared.token).expect(200);
+    await signedOut;
 
     // Sent to the whole festival room, so only a member may hear it.
     const adminToken = await loginAdmin(server);

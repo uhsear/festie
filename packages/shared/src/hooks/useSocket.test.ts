@@ -6,6 +6,7 @@ import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
 import { api } from '../services/api';
+import { applyFestivalAccessRevoked } from '../realtime/revocationHandlers';
 
 const createSocket = vi.fn();
 vi.mock('../services/socket', () => ({
@@ -78,6 +79,8 @@ describe('useSocket', () => {
     const setProfile = (id: string) => act(() => useFestivalDataStore.setState({ currentProfile: { id } } as never));
     const mountLoaded = async () => {
       const { unmount } = renderHook(() => useSocket('fest-1'));
+      // During a festival switch the store still holds the other festival.
+      act(() => useFestivalDataStore.setState({ _cachedFestivalId: 'fest-0' } as never));
       await flush();
       expect(createSocket).not.toHaveBeenCalled();
       act(() => useFestivalDataStore.setState({ _cachedFestivalId: 'fest-1' } as never));
@@ -120,6 +123,31 @@ describe('useSocket', () => {
       expect(joins(socket)).toHaveLength(2);
       act(() => joins(socket)[1]![3]({ ok: false, code: 'NOT_A_MEMBER' }));
       expect(joins(socket)).toHaveLength(2);
+    });
+
+    it('joins again when a person removed from the festival gets a new profile', async () => {
+      useFestivalDataStore.setState({ currentFestivalId: 'fest-1', currentProfile: { id: 'p1' }, _cachedFestivalId: 'fest-1' } as never);
+      renderHook(() => useSocket('fest-1'));
+      await socketCreated();
+      const socket = createSocket.mock.results[0]!.value as ReturnType<typeof fakeSocket>;
+      socket.connected = true;
+      act(() => socket.handlers.connect!());
+      act(() => joins(socket)[0]![3]({ ok: true }));
+
+      // Access to another festival ended, so this socket is still in its room.
+      act(() => socket.handlers['festival:access-revoked']!({ festivalId: 'fest-0', profileId: 'p0' }));
+      setProfile('p1-reloaded');
+      expect(joins(socket)).toHaveLength(1);
+
+      act(() => {
+        socket.handlers['festival:access-revoked']!({ festivalId: 'fest-1', profileId: 'p1' });
+        applyFestivalAccessRevoked('fest-1');
+      });
+      expect(useFestivalDataStore.getState().currentProfile).toBeNull();
+      expect(joins(socket)).toHaveLength(1);
+      setProfile('p2');
+      expect(joins(socket)).toHaveLength(2);
+      expect(createSocket).toHaveBeenCalledTimes(1);
     });
 
     it('sends nothing more after the hook is gone', async () => {

@@ -328,6 +328,7 @@ function FriendPicksInner() {
             isLoading={joining}
             loadingLabel={SET_SHEET_COPY.join.busy}
             onClick={handleJoin}
+            className="break-normal"
           >
             {SET_SHEET_COPY.join.cta}
           </Button>

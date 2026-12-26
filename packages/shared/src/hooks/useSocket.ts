@@ -78,6 +78,11 @@ export function useSocket(festivalId?: string): UseSocketReturn {
           retryJoin(state.currentProfile?.id, prev.currentProfile?.id),
         );
 
+        // A removed person's socket stays open outside the festival room, as after a refused join.
+        const handleAccessRevoked = (data: { festivalId: string }) => {
+          if (data?.festivalId === joinedFestivalIdRef.current) refused = true;
+        };
+
         const handleConnect = () => {
           setConnected(true);
           joinFestivalRoom();
@@ -112,6 +117,7 @@ export function useSocket(festivalId?: string): UseSocketReturn {
         socket.on('connect', handleConnect);
         socket.on('disconnect', handleDisconnect);
         socket.on('error', handleError);
+        socket.on('festival:access-revoked', handleAccessRevoked);
 
         socketRef.current = socket;
         setLiveSocket(socket);
@@ -130,6 +136,7 @@ export function useSocket(festivalId?: string): UseSocketReturn {
           socket.off('connect', handleConnect);
           socket.off('disconnect', handleDisconnect);
           socket.off('error', handleError);
+          socket.off('festival:access-revoked', handleAccessRevoked);
           socket.disconnect();
           socketRef.current = null;
           setLiveSocket(null);

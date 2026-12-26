@@ -592,6 +592,18 @@ describe('emitter: notes stay private', () => {
     assert.ok(!JSON.stringify(others).includes('tent key'));
     assert.ok(!JSON.stringify(others).includes('notes'));
   });
+
+  it('keeps the note in a batch that ends with a pick write', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const io = makeIo();
+    const emitter = createSocketEmitter(defaultDeps({ io }));
+    const profile = { id: 'prof-1', festivalId: 'fest-1', userId: 'user-1', name: 'Alice', picks: { s1: 'must' }, notes: { s1: 'the tent key' } };
+
+    emitter.profileUpdated({ profile, user: {}, pickChange: { set: {}, remove: [] }, changedFields: { notes: true } });
+    emitter.profileUpdated({ profile, user: {}, pickChange: { set: { s1: 'must' }, remove: [] }, changedFields: { picks: true } });
+    await advance(t, 200);
+    assert.deepEqual(io._rooms['user:user-1'].map((args: any) => args[1].notes), [{ s1: 'the tent key' }]);
+  });
 });
 
 describe('emitter: profileDeleted', () => {

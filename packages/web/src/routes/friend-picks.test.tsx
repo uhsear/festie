@@ -360,7 +360,8 @@ describe('FriendPicksView', () => {
     Object.assign(storeState, { currentProfile: null });
     renderView();
     expect(await screen.findByText("You haven't joined EDC yet. Join it to compare and add picks.")).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Join this festival' })).toBeTruthy();
+    // The page breaks long names anywhere; at 320 px with 200% text this label must not break inside a word.
+    expect(screen.getByRole('button', { name: 'Join this festival' })).toHaveClass('break-normal');
   });
 
   it('joins from the not-joined banner, stays on the page and moves focus to Add', async () => {
