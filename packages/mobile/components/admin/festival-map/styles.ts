@@ -165,6 +165,16 @@ export const useStyles = makeStyles((t) => ({
     alignSelf: 'flex-start',
     paddingHorizontal: t.spacing[4],
   },
+  farNote: {
+    gap: t.spacing[2],
+  },
+  farSwap: {
+    alignSelf: 'flex-start',
+  },
+  farText: {
+    ...typeStyle('caption'),
+    color: t.colors.accent.amber,
+  },
   zoneControls: {
     flexDirection: 'row',
     alignItems: 'center',
