@@ -51,6 +51,16 @@ describe('friend picks on an archived or finished festival', () => {
   });
 });
 
+describe('friend picks for a viewer who has not joined', () => {
+  it('joins the festival on this screen instead of leading to the lineup', () => {
+    const banner = screen.slice(screen.indexOf(') : !currentProfile && !readOnly ? ('), screen.indexOf('const header ='));
+    expect(banner).toContain('label={SET_SHEET_COPY.join.cta}');
+    expect(banner).toContain('joinFestival(payload.festivalId)');
+    expect(banner).toContain('SET_SHEET_COPY.join.failure');
+    expect(banner).not.toContain('router.');
+  });
+});
+
 describe('friend picks parity (F16)', () => {
   it('sends sign-in back to the shared link and waits for the festival list', () => {
     expect(screen).toContain("setReturnTo(`/friend-picks?from=");

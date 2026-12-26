@@ -18,7 +18,7 @@ import {
   sharedPicksErrorText,
   type ComparedSet,
 } from '@festie/shared/utils';
-import { COPY, PRIORITY_SYMBOLS, signInTo } from '@festie/shared/constants';
+import { COPY, PRIORITY_SYMBOLS, SET_SHEET_COPY, signInTo } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
@@ -66,6 +66,7 @@ export default function FriendPicksScreen() {
   const [userTicks, setUserTicks] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [joining, setJoining] = useState(false);
   const addHeadingRef = useRef<ComponentRef<typeof Text>>(null);
 
   useEffect(() => {
@@ -275,7 +276,22 @@ export default function FriendPicksScreen() {
       <Text style={styles.bannerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         You haven't joined {festivalName} yet. Join it to compare and add picks.
       </Text>
-      <Button label={`Open ${festivalName}`} size="sm" onPress={() => router.replace('/(tabs)')} />
+      <Button
+        label={SET_SHEET_COPY.join.cta}
+        size="sm"
+        loading={joining}
+        loadingLabel={SET_SHEET_COPY.join.busy}
+        onPress={async () => {
+          setJoining(true);
+          try {
+            await useFestivalDataStore.getState().joinFestival(payload.festivalId);
+          } catch (err) {
+            useUIStore.getState().showToast(mapErrorToUserMessage(err, SET_SHEET_COPY.join.failure), { kind: 'error' });
+          } finally {
+            setJoining(false);
+          }
+        }}
+      />
     </View>
   ) : null;
 

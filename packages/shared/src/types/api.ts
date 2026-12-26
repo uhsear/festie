@@ -80,6 +80,8 @@ export interface SaveNoteRequest {
   festivalId: string;
   setId: string;
   note: string;
+  /** The texts the note was typed over. Left out, it is the note the store holds. */
+  bases?: string[];
 }
 
 export interface SaveReminderRequest {

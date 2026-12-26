@@ -78,9 +78,10 @@ vi.mock('../components/features/MyDayList', () => ({
   ),
 }));
 vi.mock('../components/features/PlanNotesList', () => ({
-  default: ({ kind, items }: { kind: string; items: unknown[] }) => (
+  default: ({ kind, items, guest }: { kind: string; items: unknown[]; guest?: { body: string } }) => (
     <div data-testid="plan-notes-list">
       {kind}:{items.length}
+      {guest?.body}
     </div>
   ),
 }));
@@ -888,6 +889,27 @@ describe('PicksView', () => {
     render(<PicksView />);
     await openTab('My day');
     expect(screen.getByTestId('my-day-list')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['a coming festival', undefined, 'Create a free account to keep private notes, set reminders and compare crew overlap.'],
+    ['a finished festival', '2026-07-01T00:00:00.000Z', 'Create a free account to keep private notes and compare crew overlap.'],
+  ])('tells a guest on the Notes tab of %s that notes need an account', async (_name, archivedAt, body) => {
+    setStoreState({
+      festival: { id: 'f1', name: 'Bonnaroo', timeZone: 'UTC', archivedAt },
+      user: null, profile: null, sets: [makeSet('s1', 'Daft Punk')],
+    });
+    useFestivalStore.setState({ guestPicks: { f1: { s1: 'must' } } } as never);
+    render(<PicksView />);
+    await openTab('Notes');
+    expect(screen.getByTestId('plan-notes-list')).toHaveTextContent(body);
+  });
+
+  it('says nothing about an account to a signed-in person on the Notes tab', async () => {
+    setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: { id: 'p1', userId: 'u1', picks: { s1: 'must' }, notes: {} } });
+    render(<PicksView />);
+    await openTab('Notes');
+    expect(screen.getByTestId('plan-notes-list')).not.toHaveTextContent('account');
   });
 
   it('shows the tab row and the Notes list for a user with only a note', async () => {

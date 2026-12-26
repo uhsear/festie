@@ -69,6 +69,7 @@ export interface EmitterProfile {
   userId?: string;
   name: string;
   picks?: Record<string, unknown> | null;
+  notes?: Record<string, string> | null;
   updatedAt?: string;
 }
 
@@ -98,6 +99,8 @@ interface ProfileBatch {
   name: string;
   avatarUrl: string | null;
   picks: Record<string, unknown>;
+  /** Set when a note changed. Private: only the author's own user room gets it (_flushProfileBatch), never a crew. */
+  notes?: Record<string, string>;
   interestsChanged: boolean;
   updatedAt: string;
   _batchedAt: number;
@@ -202,6 +205,7 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
   const MAX_BATCH_ENTRIES = 1000; // Safety cap on batch map size (#58)
   let _shuttingDown = false;
 
+  // Goes to crews too, so it never holds the notes.
   function _profileBody(payload: ProfileBatch) {
     return {
       _v: EVENT_VERSION,
@@ -222,7 +226,11 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     const payload = _profileBatchPayloads.get(key);
     _profileBatchPayloads.delete(key);
     if (!payload?.userId) return;
-    io.to('user:' + payload.userId).emit('profile:updated', { ..._profileBody(payload), interestsChanged: payload.interestsChanged });
+    io.to('user:' + payload.userId).emit('profile:updated', {
+      ..._profileBody(payload),
+      ...(payload.notes && { notes: payload.notes }),
+      interestsChanged: payload.interestsChanged,
+    });
   }
 
   // Picks reach crews on this festival, never the whole festival room: other attendees see anonymous
@@ -308,7 +316,7 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
    * picks). `prevUpdatedAt` is the profile version before the write. Leave `pickChange` out for a
    * whole-map write, where the full map goes to everyone.
    */
-  function profileUpdated({ profile, user, changedFields = {}, pickChange, prevUpdatedAt }: { profile: EmitterProfile; user: unknown; changedFields?: { interests?: boolean; picks?: boolean }; pickChange?: PickChange; prevUpdatedAt?: string }) {
+  function profileUpdated({ profile, user, changedFields = {}, pickChange, prevUpdatedAt }: { profile: EmitterProfile; user: unknown; changedFields?: { interests?: boolean; picks?: boolean; notes?: boolean }; pickChange?: PickChange; prevUpdatedAt?: string }) {
     const key = `${profile.festivalId}:${profile.id}`;
 
     // Safety cap on batch map size (#58) — evict oldest if at capacity
@@ -327,7 +335,8 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
       name: profile.name,
       avatarUrl: buildAvatarUrl(user),
       picks: profile.picks || {},
-      // Rapid writes merge into one broadcast, so a later pick write must not hide an earlier interest change.
+      // Rapid writes merge into one broadcast, so a later pick write must not hide an earlier note or interest change.
+      notes: changedFields.notes ? (profile.notes ?? {}) : _profileBatchPayloads.get(key)?.notes,
       interestsChanged: changedFields.interests === true || _profileBatchPayloads.get(key)?.interestsChanged === true,
       updatedAt: profile.updatedAt || new Date().toISOString(),
       _batchedAt: Date.now(),

@@ -1,6 +1,16 @@
 import { randomBytes } from 'crypto';
 import type { Pool } from 'pg';
+import { sortFestivalsForPicker } from '../../../packages/shared/src/utils/festivalTime';
 import { withTransaction } from '../connection';
+
+interface PublicPageRow {
+  profileId: string;
+  festivalId: string;
+  name: string;
+  timeZone: string | null;
+  startDate: string | null;
+  endDate: string | null;
+}
 
 /**
  * Revocable picks links. A profile's link is /s/<share_token>. A raw profile id
@@ -45,15 +55,22 @@ export function createShareLinksStore(pool: Pool) {
       return rows[0]?.id ?? null;
     },
 
+    /**
+     * The profile the public schedule page shows: the festival that is on now, else the next one, else one without
+     * dates, else the last that ended. The order of the festival picker, so joining a finished festival changes nothing.
+     */
     async newestProfile(
       userId: string,
     ): Promise<{ profileId: string; festivalId: string; festivalName: string } | null> {
       const { rows } = await pool.query(
         `
   SELECT
-    fp.id AS profile_id,
-    f.id AS festival_id,
-    f.name AS festival_name
+    fp.id AS "profileId",
+    f.id AS "festivalId",
+    f.name,
+    f.time_zone AS "timeZone",
+    (SELECT MIN(d.date) FROM festival_days d WHERE d.festival_id = f.id) AS "startDate",
+    (SELECT MAX(d.date) FROM festival_days d WHERE d.festival_id = f.id) AS "endDate"
   FROM
     festival_profiles fp
     JOIN festivals f ON f.id = fp.festival_id
@@ -61,15 +78,11 @@ export function createShareLinksStore(pool: Pool) {
     fp.user_id = $1
     AND fp.deleted_at IS NULL
     AND f.deleted_at IS NULL
-  ORDER BY
-    fp.created_at DESC
-  LIMIT
-    1
 `,
         [userId],
       );
-      const row = rows[0];
-      return row ? { profileId: row.profile_id, festivalId: row.festival_id, festivalName: row.festival_name } : null;
+      const [first] = sortFestivalsForPicker(rows as PublicPageRow[]);
+      return first ? { profileId: first.profileId, festivalId: first.festivalId, festivalName: first.name } : null;
     },
 
     async getStatus(

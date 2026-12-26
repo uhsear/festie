@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useUIStore } from '../stores/uiStore';
+import { NOTE_TOO_LONG_CODE } from '../services/pickDeltas';
 
-export type NoteSaveStatus = 'idle' | 'saving' | 'saved' | 'queued' | 'failed';
+/**
+ * 'joined': the note also changed on another device, and both texts are kept. 'tooLong': they do not fit in one
+ * note, so this one is not saved.
+ */
+export type NoteSaveStatus = 'idle' | 'saving' | 'saved' | 'queued' | 'failed' | 'joined' | 'tooLong';
 
 export interface UseDebouncedNoteArgs {
   festivalId: string | undefined;
@@ -50,6 +55,10 @@ export function useDebouncedNote({
   const pendingRef = useRef<PendingSave | null>(null);
   // A new object per edit, null once the latest edit is saved. A failed save keeps it, so Try again still has the text.
   const unsavedEditRef = useRef<object | null>(null);
+  // The text this field was last in step with the store on: what the person types over.
+  const baseRef = useRef(initialValue);
+  // Texts of this field that were refused as too long. The next save replaces them in the list of failed changes.
+  const refusedRef = useRef<string[]>([]);
   const mountedRef = useRef(false);
   // Latest props for the timer and the unmount flush, which outlive the render that scheduled them.
   const argsRef = useRef({ festivalId, profileId, noteKey, delayMs, onSaved, onError });
@@ -59,17 +68,35 @@ export function useDebouncedNote({
     const { onSaved: saved, onError: failed } = argsRef.current;
     const sentEdit = unsavedEditRef.current;
     if (mountedRef.current) setStatus('saving');
+    const storedNote = () => useFestivalDataStore.getState().currentProfile?.notes?.[key];
+    // The store can hold a newer note of another device that this field never showed. Then the save names its own base.
+    const stored = storedNote();
+    const typedOverOther = stored !== undefined && stored !== baseRef.current;
+    const bases = typedOverOther || refusedRef.current.length > 0 ? [baseRef.current, ...refusedRef.current] : undefined;
+    // A late answer for the note this field showed before must not touch the one it shows now.
+    const sameNote = () => argsRef.current.noteKey === key;
     useFestivalDataStore
       .getState()
-      .saveNote({ festivalId: fid, setId: key, note })
+      .saveNote({ festivalId: fid, setId: key, note, ...(bases && { bases }) })
       .then(
-        () => {
-          if (unsavedEditRef.current === sentEdit) unsavedEditRef.current = null;
-          if (mountedRef.current) setStatus(useUIStore.getState().offlineMode ? 'queued' : 'saved');
+        (outcome) => {
+          const latest = unsavedEditRef.current === sentEdit;
+          if (latest) unsavedEditRef.current = null;
+          if (sameNote()) {
+            baseRef.current = note;
+            refusedRef.current = [];
+          }
+          if (latest && sameNote() && outcome === 'joined') {
+            baseRef.current = valueRef.current = storedNote() ?? note;
+            setValueState(valueRef.current);
+          }
+          if (mountedRef.current && sameNote()) setStatus(outcome ?? (useUIStore.getState().offlineMode ? 'queued' : 'saved'));
           saved?.();
         },
         (err: unknown) => {
-          if (mountedRef.current) setStatus('failed');
+          const tooLong = (err as { code?: string } | null)?.code === NOTE_TOO_LONG_CODE;
+          if (tooLong && sameNote()) refusedRef.current.push(note);
+          if (mountedRef.current && sameNote()) setStatus(tooLong ? 'tooLong' : 'failed');
           failed?.(err);
         },
       );
@@ -114,7 +141,8 @@ export function useDebouncedNote({
   useEffect(() => {
     flush(); // save text typed under the previous key before replacing it
     unsavedEditRef.current = null;
-    valueRef.current = initialValue;
+    refusedRef.current = [];
+    baseRef.current = valueRef.current = initialValue;
     setValueState(initialValue);
     setStatus('idle');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: reseed on key change only (see comment above)
@@ -124,7 +152,7 @@ export function useDebouncedNote({
   // would overwrite a newer note from another device with the old text.
   useEffect(() => {
     if (unsavedEditRef.current) return;
-    valueRef.current = initialValue;
+    baseRef.current = valueRef.current = initialValue;
     setValueState(initialValue);
   }, [initialValue]);
 

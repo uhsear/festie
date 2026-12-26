@@ -112,6 +112,42 @@ export function changedPickDeltas(before: Record<string, Priority>, after: Recor
   return Object.fromEntries(Object.entries(after).filter(([setId, priority]) => before[setId] !== priority));
 }
 
+/** The error code of a note that also changed on another device, when both texts do not fit in one note. */
+export const NOTE_TOO_LONG_CODE = 'NOTE_TOO_LONG';
+
+type NoteBody = { noteDeltas?: Record<string, string>; noteBases?: Record<string, string[]> } | null | undefined;
+
+/** The server takes at most this many base texts for one note. */
+const MAX_NOTE_BASES = 20;
+
+/** Both lists of base texts as one, the oldest first. The oldest is what the server holds during a long offline stretch, so a full list drops from the middle. */
+export function joinNoteBases(older: string[], newer: string[]): string[] {
+  const bases = [...new Set([...older, ...newer])];
+  return bases.length > MAX_NOTE_BASES ? [bases[0]!, ...bases.slice(1 - MAX_NOTE_BASES)] : bases;
+}
+
+/**
+ * A note save that takes the place of a queued one. The server may never have seen the queued text, so the save names
+ * the texts that one was typed over too. It names the queued text itself only if it was typed over it.
+ */
+export function withQueuedNoteBases<T extends QueuedPicks>(next: T, queued: QueuedPicks | undefined): T {
+  const [was, now] = [queued?.body as NoteBody, next.body as NoteBody];
+  if (!was?.noteBases || !now?.noteBases) return next;
+  const noteBases = Object.fromEntries(
+    Object.entries(now.noteBases).map(([setId, bases]) => [setId, joinNoteBases(was.noteBases?.[setId] ?? [], bases)]),
+  );
+  return { ...next, body: { ...now, noteBases } };
+}
+
+/** True when `failed` is a note whose text `newer` was not typed over: that text is nowhere else, so its row stays. */
+export function holdsOtherNote(newer: QueuedPicks, failed: QueuedPicks): boolean {
+  const [was, now] = [failed.body as NoteBody, newer.body as NoteBody];
+  if (!was?.noteBases || !now?.noteBases) return false;
+  return Object.entries(was.noteDeltas ?? {}).some(
+    ([setId, text]) => text && text !== now.noteDeltas?.[setId] && !now.noteBases?.[setId]?.includes(text),
+  );
+}
+
 let _writeSeq = 0;
 
 /**
