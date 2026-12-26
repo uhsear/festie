@@ -41,8 +41,12 @@ import { CHIP_TINT_ALPHA, inactiveChipTextColor } from '../ui/StageBadge';
 import SectionLabel from './SectionLabel';
 import { createLazyMount } from '../../lib/lazyMount';
 
-// Every visit loads this sheet while the page is idle; few people report a set.
-const lazyReportSet = createLazyMount(() => import('./ReportSetDialog'));
+// Every visit loads this sheet while the page is idle; few people report a set. The shared files come first (see createLazyMount).
+const lazyReportSet = createLazyMount(async () => {
+  await Promise.all([import('../ui/Radio'), import('@festie/shared/services/moderation')]);
+  await import('./ReportDialog');
+  return import('./ReportSetDialog');
+});
 
 interface DetailPanelProps {
   set: FestivalSet;

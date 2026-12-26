@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
-import { act, render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 
@@ -187,6 +187,11 @@ vi.mock('@tanstack/react-router', () => ({
   useLocation: () => ({ pathname: mockPathname.value }),
 }));
 const mockViewAs = vi.hoisted(() => ({ start: vi.fn(), canView: vi.fn(() => true) }));
+const reportForm = vi.hoisted(() => ({ fail: false }));
+vi.mock('./ReportDialog', () => {
+  if (reportForm.fail) throw new Error('chunk failed');
+  return { default: () => null };
+});
 vi.mock('./ReportSetDialog', () => ({
   default: ({ open, festivalId, setId }: { open: boolean; festivalId: string; setId: string }) =>
     open ? <div data-testid="report-set-dialog">{festivalId}:{setId}</div> : null,
@@ -195,6 +200,7 @@ vi.mock('./AlsoPlaysSection', () => ({ default: () => <div data-testid="also-pla
 vi.mock('./SetContextSection', () => ({ default: () => <div data-testid="set-context" /> }));
 
 import DetailPanel from './DetailPanel';
+import { onLazyLoadFailed } from '../../lib/lazyMount';
 import { hasSetStarted, formatSetWhen } from '@festie/shared/utils';
 import { useDetailPanelData } from './useDetailPanelData';
 import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
@@ -256,6 +262,26 @@ describe('DetailPanel', () => {
     useFestivalDataStore.setState({ saveNote: mockSaveNote } as never);
     useNotificationPrefsStore.setState({ loadPrefs: vi.fn(async () => {}) } as never);
     useAuthStore.setState({ user: { id: 'u1', username: 'asir' } } as never);
+  });
+
+  // Keep this first: the form stays loaded for the rest of the file.
+  it('says so when the report form does not load, and opens it on the next tap', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const told = vi.fn();
+    const stop = onLazyLoadFailed(told);
+    reportForm.fail = true;
+    const user = userEvent.setup();
+    await renderFull(<DetailPanel {...defaultProps} />);
+    const report = screen.getByRole('button', { name: 'Report a problem with this set' });
+    await user.click(report);
+    await waitFor(() => expect(told).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('report-set-dialog')).not.toBeInTheDocument();
+    reportForm.fail = false;
+    await user.click(report);
+    expect(await screen.findByTestId('report-set-dialog')).toBeInTheDocument();
+    expect(told).toHaveBeenCalledTimes(1);
+    stop();
+    logged.mockRestore();
   });
 
   it('offers Show stage on map for a mapped stage and navigates to it', async () => {

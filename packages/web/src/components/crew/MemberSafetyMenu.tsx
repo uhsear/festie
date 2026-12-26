@@ -11,8 +11,11 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import IconButton from '../ui/IconButton';
 import { createLazyMount } from '../../lib/lazyMount';
 
-// Loads when a menu opens, not with every crew page.
-const lazyReportMember = createLazyMount(() => import('./ReportMemberDialog'));
+// Loads when a menu opens, not with every crew page. The shared form comes first (see createLazyMount).
+const lazyReportMember = createLazyMount(async () => {
+  await import('../features/ReportDialog');
+  return import('./ReportMemberDialog');
+});
 
 interface Props {
   crewId: string;

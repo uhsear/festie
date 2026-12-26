@@ -1,13 +1,24 @@
 import React, { useState, useCallback } from 'react';
+import { useAuthStore } from '@festie/shared';
+import { useUIStore } from '@festie/shared/stores/uiStore';
+import { useNavigate } from '@tanstack/react-router';
+import { COPY } from '@festie/shared/constants';
 import { identityLabel } from '@festie/shared/utils';
 import Avatar from '../ui/Avatar';
 import { createLazyMount } from '../../lib/lazyMount';
+// Kept in the first script: ConfirmDialog needs it, and must not depend on another late file (see createLazyMount).
+import '../../hooks/reauthPromptOpen';
 import { useExit } from '../../hooks/useExit';
 import { usePageBackCloses } from '../../hooks/usePageBackCloses';
 
 const lazyContent = createLazyMount(() => import('./UserMenuContent'));
-// The sign-out question loads when the menu opens, with the code that turns the alerts off and signs out.
-const lazySignOutDialog = createLazyMount(() => import('./SignOutDialog'));
+let turnOffAlerts: (() => Promise<void>) | undefined;
+// The sign-out question loads when the menu opens. It waits for the code that turns the alerts off, so nothing is fetched after the yes.
+const lazyConfirmDialog = createLazyMount(async () => {
+  const [dialog, alerts] = await Promise.all([import('../ui/ConfirmDialog'), import('../../hooks/usePushNotifications')]);
+  turnOffAlerts = alerts.unregisterPushOnSignOut;
+  return dialog;
+});
 
 export interface UserMenuProps {
   user: {
@@ -27,13 +38,27 @@ export default function UserMenu({ user }: UserMenuProps) {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const menu = useExit(isOpen);
   const Content = lazyContent.useLazyMount(isOpen, () => setIsOpen(false));
-  const SignOutDialog = lazySignOutDialog.useLazyMount(confirmSignOut, () => setConfirmSignOut(false));
+  const navigate = useNavigate();
+  const ConfirmDialog = lazyConfirmDialog.useLazyMount(confirmSignOut, () => setConfirmSignOut(false));
+
+  const logout = useAuthStore((state) => state.logout);
+  const unsent = useUIStore((state) => state.pendingSync + state.failedSync.length);
 
   const close = useCallback(() => setIsOpen(false), []);
   usePageBackCloses(() => {
     close();
     setConfirmSignOut(false);
   });
+
+  const handleLogout = async () => {
+    try {
+      await turnOffAlerts?.();
+      await logout();
+    } catch (e) {
+      console.error('Logout failed:', e);
+    }
+    await navigate({ to: '/login' });
+  };
 
   const avatarName = identityLabel(user);
 
@@ -46,7 +71,7 @@ export default function UserMenu({ user }: UserMenuProps) {
         onPointerDown={lazyContent.prefetch}
         onFocus={lazyContent.prefetch}
         onClick={() => {
-          lazySignOutDialog.prefetch();
+          lazyConfirmDialog.prefetch();
           setIsOpen((prev) => !prev);
         }}
         aria-expanded={isOpen ? 'true' : 'false'}
@@ -70,7 +95,17 @@ export default function UserMenu({ user }: UserMenuProps) {
         />
       )}
 
-      {SignOutDialog && <SignOutDialog open={confirmSignOut} onOpenChange={setConfirmSignOut} />}
+      {ConfirmDialog && (
+        <ConfirmDialog
+          open={confirmSignOut}
+          onOpenChange={setConfirmSignOut}
+          title={COPY.auth.signOut}
+          description={COPY.auth.signOutConfirm(unsent)}
+          confirmLabel={COPY.auth.signOut}
+          destructive
+          onConfirm={handleLogout}
+        />
+      )}
     </>
   );
 }

@@ -35,6 +35,7 @@ import { cn } from '../../lib/utils';
 import { SocketContext } from '../../lib/socketContext';
 import { useThemeSync } from '../../lib/theme';
 import { createLazyMount } from '../../lib/lazyMount';
+import { isIOSSafari } from '../../lib/iosInstall';
 
 const authRoutes = ['/login', '/register', '/signup/finish', '/forgot-password', '/reset-password', '/verify-email', '/login/discord', '/discord/signin', '/discord/link'];
 
@@ -42,7 +43,16 @@ const authRoutes = ['/login', '/register', '/signup/finish', '/forgot-password',
 // first paint. They then stay mounted so their exit animation and focus return still run.
 const lazySetSheet = createLazyMount(() => import('../features/SetSheetHost'));
 const lazyIosInstall = createLazyMount(() => import('../features/IOSInstallHost'));
-const lazyPushRefresh = createLazyMount(() => import('../features/PushRefresh'));
+/** Keeps this browser's alerts signed up. It renders nothing. */
+const lazyPushRefresh = createLazyMount(async () => {
+  const { usePushNotifications } = await import('../../hooks/usePushNotifications');
+  return {
+    default: function PushRefresh() {
+      usePushNotifications({ deferKeyUntilGranted: true });
+      return null;
+    },
+  };
+});
 const lazyOnboarding = createLazyMount(() => import('../features/Onboarding'));
 const lazyJoinCrew = createLazyMount(() => import('../crew/JoinCrewSheet'));
 const lazyArtistSheet = createLazyMount(() => import('../features/ArtistSheetHost'));
@@ -159,8 +169,8 @@ export default function AppShell() {
   const JoinCrewSheet = lazyJoinCrew.useLazyMount(pendingJoinCode !== null);
   const joinCrewSheet = JoinCrewSheet && <JoinCrewSheet code={pendingJoinCode} onClose={clearPendingJoin} />;
 
-  // iPadOS reports a Mac, but it has touch. The host does the finer checks.
-  const IOSInstallHost = lazyIosInstall.useLazyMount(/iPhone|iPad|iPod|Mac/.test(navigator.userAgent) && 'ontouchend' in document);
+  // The check stays in the first script: the install sheet, the alerts and the set sheet need it, and must not share a late file.
+  const IOSInstallHost = lazyIosInstall.useLazyMount(isIOSSafari());
   // A returning visitor never sees the walkthrough, so its chunk never loads. The flag is read once: Replay intro reloads the page.
   // An invite link is decided here, on the first render, while ?joinCrew= is still in the URL: the join prompt is the
   // first run, so the walkthrough is skipped for good and its chunk never loads.

@@ -570,6 +570,18 @@ describe('AppShell', () => {
     }
   });
 
+  // Someone who needs help must never wait for a file, so nothing on the way to the SOS button may load late.
+  it('keeps the SOS dock, its button and the SOS banner in the first script', () => {
+    const read = (file: string) => readFileSync(resolve(process.cwd(), 'src/components', file), 'utf8');
+    const shellSource = read('layout/AppShell.tsx');
+    expect(shellSource).toMatch(/^import SosDock from '\.\/SosDock';$/m);
+    expect(shellSource).toMatch(/^import SosBanner from '\.\.\/features\/SosBanner';$/m);
+    expect(read('layout/SosDock.tsx')).toMatch(/^import SosRaiseButton from '\.\.\/crew\/SosRaiseButton';$/m);
+    for (const file of ['layout/SosDock.tsx', 'features/SosBanner.tsx', 'crew/SosRaiseButton.tsx']) {
+      expect(read(file)).not.toMatch(/\bimport\(|createLazyMount|\blazy\(/);
+    }
+  });
+
   it('does not load the walkthrough for a returning visitor, and shows it to a first visit', async () => {
     localStorage.setItem('festie_onboarding_completed', 'true');
     const returning = render(<AppShell />);

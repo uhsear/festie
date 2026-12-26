@@ -157,7 +157,7 @@ test.describe('lazy shell overlays', () => {
 });
 
 // Not the set sheet: it loads by itself once the page is idle.
-const LATE_SHELL_PARTS = /\/(SignOutDialog|IOSInstallHost|IOSInstallDrawer|PushRefresh)-/;
+const LATE_SHELL_PARTS = /\/(IOSInstallHost|IOSInstallDrawer)-/;
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
@@ -209,6 +209,70 @@ test('the change-email form loads when it is asked for and gives focus back', as
   } finally {
     await context.close();
   }
+});
+
+/**
+ * WebKit never asks again for a file that failed as a static import of another late file. Each case breaks one file until
+ * the app says that the part did not open; the next tap must then open it, with no reload.
+ */
+test.describe('a late part whose file failed once opens on the next tap', () => {
+  const cases = [
+    { part: 'Sign out', files: ['ConfirmDialog', 'usePushNotifications'] },
+    { part: 'Report a problem with this set', files: ['Radio', 'moderation', 'ReportDialog', 'ReportSetDialog'] },
+    { part: 'Report this member', files: ['ReportDialog', 'ReportMemberDialog'] },
+    { part: 'Change email', files: ['ChangeEmailModal'] },
+  ];
+  for (const { part, files } of cases)
+    for (const file of files)
+      test(`${part}: ${file}`, async ({ app, page, browser }) => {
+        await page.context().clock.setSystemTime(FIXTURE_NOW);
+        await registerViaApi(page.context(), app, `lzfail_${Date.now()}`);
+        if (part === 'Report this member') {
+          const owner = await browser.newContext({ serviceWorkers: 'block' });
+          await registerViaApi(owner, app, `lzfmate_${Date.now()}`);
+          const crew = await createCrewViaApi(owner, app, 'Report Crew');
+          const joined = await page.context().request.post(`${app.baseUrl}/api/v1/crews/join`, {
+            headers: { 'content-type': 'application/json', 'x-festie-request': '1' },
+            data: { inviteCode: crew.inviteCode },
+          });
+          expect(joined.ok(), `join failed (${joined.status()})`).toBe(true);
+          await owner.close();
+        }
+        let broken = true;
+        let stopped = 0;
+        await page.context().route(
+          (url) => new RegExp(`/assets/${file}-[\\w-]{8}\\.js$`).test(url.pathname),
+          (route) => {
+            if (!broken) return route.continue();
+            stopped += 1;
+            return route.abort();
+          },
+        );
+        const tap: Record<string, () => Promise<unknown>> = {
+          'Sign out': async () => {
+            await page.getByTestId('profile-badge').click();
+            await page.getByRole('button', { name: 'Sign out' }).click();
+          },
+          'Report a problem with this set': () => page.getByRole('button', { name: part }).click(),
+          'Report this member': async () => {
+            await page.getByRole('button', { name: /^Report or block: / }).click();
+            await page.getByRole('menuitem', { name: 'Report' }).click();
+          },
+          'Change email': () => page.getByRole('button', { name: 'Change', exact: true }).click(),
+        };
+        await page.goto(app.baseUrl + ({ 'Change email': '/account', 'Report this member': '/crew?tab=members' }[part] ?? '/cards'));
+        if (part === 'Report a problem with this set') await page.getByRole('button', { name: /^Alpha — Main Stage/ }).press('Enter');
+        const dialog = page.getByRole('dialog', { name: part });
+        await tap[part]!();
+        await expect(page.locator('[data-toast-host]')).toContainText("Couldn't open that.");
+        await expect(dialog).toHaveCount(0);
+        // The toast can lie over the button; closing it must leave the set sheet open.
+        await page.locator('[data-toast-host]').getByLabel(/^Dismiss: /).click();
+        expect(stopped).toBeGreaterThan(0);
+        broken = false;
+        await tap[part]!();
+        await expect(dialog).toBeVisible();
+      });
 });
 
 for (const signal of ['with signal', 'with no signal'] as const) {
@@ -350,7 +414,6 @@ for (const signal of ['with signal', 'with no signal'] as const) {
         });
         await cut(context);
         await page.reload();
-        await expect.poll(() => requested.some((p) => /\/PushRefresh-/.test(p))).toBe(true);
         await expect.poll(() => requested.some((p) => p.endsWith('/vapid-key'))).toBe(true);
       } finally {
         await context.close();
