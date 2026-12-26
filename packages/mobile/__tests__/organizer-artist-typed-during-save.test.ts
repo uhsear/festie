@@ -73,7 +73,7 @@ describe('app/manage/artists.tsx, text typed while a save runs', () => {
     });
     await e.screen().save();
     expect(e.state.draft).toEqual({ name: 'AVELLO Live', label: '', addLink: '' });
-    expect(e.state.note).toEqual({ text: 'Saved. 1 festival updated. What you typed after that is still here. Save again to send it.' });
+    expect(e.state.note).toEqual({ text: 'Saved. 1 festival updated. What you typed after that is still here. Save again to send it.', keepPosition: true });
     e.updateManageArtist.mockResolvedValueOnce({ status: 'saved', artist: artist({ name: 'AVELLO Live', updatedAt: 'v3' }), festivalsUpdated: 1 });
     await e.screen().save();
     expect(e.updateManageArtist).toHaveBeenLastCalledWith('a1', 'v2', { name: 'AVELLO Live' }, 'org-a');
@@ -133,6 +133,34 @@ describe('app/manage/artists.tsx, text typed while a save runs', () => {
     });
     await e.screen().create();
     expect(e.state).toMatchObject({ newName: '', newLabel: 'UK' });
+  });
+
+  it('stays in the create form, also in a field that was sent', async () => {
+    const e = open();
+    Object.assign(e.state, { newName: 'New One', newLabel: 'UK', newLink: 'https://x.example' });
+    e.createManageArtist.mockImplementationOnce(async () => {
+      Object.assign(e.state, { newName: 'Next One', newLink: 'https://y.example' });
+      return artist({ id: 'a2', name: 'New One' });
+    });
+    await e.screen().create();
+    expect(e.state).toMatchObject({ newName: 'Next One', newLabel: '', newLink: 'https://y.example' });
+  });
+
+  it('stays when it is only a link, and the screen does not scroll away from it', async () => {
+    const e = open();
+    e.screen().startEdit(artist());
+    e.screen().type({ name: 'AVELLO' });
+    e.updateManageArtist.mockImplementationOnce(async () => {
+      e.screen().type({ addLink: 'https://x.example' });
+      return { status: 'saved', artist: artist({ name: 'AVELLO', updatedAt: 'v2' }), festivalsUpdated: 1 };
+    });
+    await e.screen().save();
+    expect(e.state.draft).toEqual({ name: 'AVELLO', label: '', addLink: 'https://x.example' });
+    expect(e.state.note).toMatchObject({ keepPosition: true });
+  });
+
+  it('is safe from Edit on another artist, which is off until the answer arrives', () => {
+    expect(src).toMatch(/disabled=\{busy === 'save' && !!editing\} onPress=\{\(\) => orAsk\(\(\) => startEdit\(artist\)\)\}/);
   });
 
   it('is asked about before Cancel or Edit on another artist drops it, and only then', () => {

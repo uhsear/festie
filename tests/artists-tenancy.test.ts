@@ -304,6 +304,37 @@ describe('editing an artist', { skip }, () => {
     assert.ok(!JSON.stringify(partial.body).includes('Merge Survivor Hidden Two'));
   });
 
+  test('no refusal shows the note that the server chose for a clash with a hidden artist', async () => {
+    const create = async (name: string) => {
+      await seedArtist({ name });
+      const res = await as('editorA').post(ARTISTS, { name });
+      assert.equal(res.status, 201, JSON.stringify(res.body));
+      const row = await artistRow(res.body.data.artist.id);
+      assert.deepEqual([row.label, row.label_auto], ['unnamed 1', true]);
+      return res.body.data.artist;
+    };
+    const refusal = (res: any) => {
+      assert.equal(res.status, 409, JSON.stringify(res.body));
+      assert.doesNotMatch(JSON.stringify(res.body), /unnamed|labelAuto/);
+      return res.body.error;
+    };
+    const mine = await create('Auto Note One');
+    const other = await create('Auto Note Two');
+
+    // A teammate added a link first, so this save is stale.
+    assert.equal((await patch('editorA', mine.id, { addLink: INSTAGRAM })).status, 200);
+    const stale = refusal(await as('editorA').patch(`${ARTISTS}/${mine.id}`, { expectedUpdatedAt: mine.updatedAt, changes: { label: 'UK' } }));
+    assert.equal(stale.code, 'ARTIST_CHANGED');
+    assert.deepEqual([stale.artist.label, stale.artist.links.instagram], ['', INSTAGRAM]);
+
+    const clash = refusal(await patch('editorA', mine.id, { name: 'Auto Note Two' }));
+    assert.match(clash.message, /^Auto Note Two already exists\./);
+
+    await sql('UPDATE artists SET merged_into = $2 WHERE id = $1', [mine.id, other.id]);
+    const merged = refusal(await patch('editorA', mine.id, { label: 'UK' }));
+    assert.match(merged.message, /merged into Auto Note Two, so your change was not saved\. Make the change on Auto Note Two\.$/);
+  });
+
   test('an admin-only festival counts as another user, and a stale token is a 409', async () => {
     const id = await seedArtist({ name: 'Platform Shared' });
     await festival('fe-pl-a', 'org-a', false, [{ id, name: 'Platform Shared' }]);

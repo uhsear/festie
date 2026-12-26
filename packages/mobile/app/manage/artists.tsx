@@ -54,7 +54,7 @@ const SEARCH_LIMIT = 20; // the server's default page (routes/manage-artists.ts)
 const SUGGESTIONS_SHOWN = 10;
 const EMPTY_DRAFT = { name: '', label: '', addLink: '' };
 
-type Note = { text: string; error?: boolean };
+type Note = { text: string; error?: boolean; keepPosition?: boolean };
 
 export default function ManageArtistsScreen() {
   const styles = useStyles();
@@ -177,7 +177,8 @@ export default function ManageArtistsScreen() {
       const stillOpen = form.current === sentForm ? sentForm : null;
       const more = stillOpen && typedDuringArtistSave(editing, stillOpen.typed, draft, saved);
       const message = result.status === 'suggested' ? result.message : COPY.saved(result.festivalsUpdated);
-      setNote({ text: more ? `${message} ${COPY.typedDuringSave}` : message });
+      // Somebody who is still typing keeps the field in view.
+      setNote(more ? { text: `${message} ${COPY.typedDuringSave}`, keepPosition: true } : { text: message });
       // Until the refresh below answers, the next edit of this row must start from the version just saved.
       setFound((list) => list && replaceArtistRow(list, saved));
       if (more) {

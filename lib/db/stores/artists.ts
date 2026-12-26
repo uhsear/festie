@@ -154,18 +154,19 @@ export function createArtistsStore(pool: Pool) {
       const survivor =
         seen && !seen.has(before.merged_into)
           ? undefined
-          : (await client.query('SELECT name, label FROM artists WHERE id = $1', [before.merged_into])).rows[0];
+          : (await client.query(`SELECT ${ARTIST_COLUMNS} FROM artists WHERE id = $1`, [before.merged_into])).rows[0];
+      const title = survivor && artistTitle(input.viewer ? viewerArtist(survivor) : survivor);
       throw new ArtistError(
         409,
         'ARTIST_CHANGED',
-        survivor
-          ? `This artist was already merged into ${artistTitle(survivor)}, so your change was not saved. Make the change on ${artistTitle(survivor)}.`
+        title
+          ? `This artist was already merged into ${title}, so your change was not saved. Make the change on ${title}.`
           : 'This artist was already merged into another artist, so your change was not saved. Refresh the list to see the artists that are left.',
       );
     }
     // A viewer that cannot see the artist gets the 404 before any other answer, so a token check never confirms it exists.
     const verdict = input.viewer ? await organizerVerdict(client, before, input.viewer, input.changes) : 'direct';
-    if (input.expectedUpdatedAt !== undefined) await assertFreshToken(client, before, input.expectedUpdatedAt);
+    if (input.expectedUpdatedAt !== undefined) await assertFreshToken(client, before, input.expectedUpdatedAt, !!input.viewer);
     if (verdict === 'suggest' && input.viewer) {
       applyChanges(before, input.changes); // a change that cannot apply is refused now, not when an admin reads it
       const suggestionId = await insertSuggestion(client, before, input.viewer, input.changes, input.festivalId ?? null, input.ip);
@@ -187,7 +188,7 @@ export function createArtistsStore(pool: Pool) {
       }
     }
     const next = { ...applied, label };
-    await assertNoClash(client, id, next);
+    await assertNoClash(client, id, next, { forViewer: !!input.viewer });
     const labelAuto = autoPicked || (input.changes.label === undefined && before.label_auto);
     // A Spotify photo and the genres belong to the Spotify artist, so they leave with its link. Another photo stays.
     const spotifyReplaced = !!before.spotify_id && before.spotify_id !== next.spotifyId;

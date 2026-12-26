@@ -164,6 +164,11 @@ describe('typedDuringArtistSave', () => {
     expect(typedDuringArtistSave(row, { ...sent, name: ' AVELLO ' }, sent, saved)).toEqual({ name: ' AVELLO ', label: '', addLink: '' });
     expect(typedDuringArtistSave(row, { ...sent, name: '' }, sent, saved)).toEqual({ name: '', label: '', addLink: '' });
   });
+
+  it('is what was typed when that is only a link', () => {
+    const onlyName = { ...sent, addLink: '' };
+    expect(typedDuringArtistSave(row, { ...onlyName, addLink: 'https://y.test' }, onlyName, saved)).toEqual({ name: 'AVELLO', label: '', addLink: 'https://y.test' });
+  });
 });
 
 describe('artist rows', () => {

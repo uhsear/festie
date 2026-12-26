@@ -333,6 +333,50 @@ describe('ManageArtists', () => {
       expect(note()).toHaveValue('UK');
     });
 
+    it('stays when it is only a link', async () => {
+      await openRow();
+      type(name(), 'AVELLO');
+      mockPatch.mockImplementationOnce(async () => {
+        type(link(), 'https://x.example');
+        return { status: 'saved', artist: { ...artist, name: 'AVELLO', updatedAt: V2 }, festivalsUpdated: 1 };
+      });
+      await save();
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('What you typed after that is still here.'), 'success'));
+      expect(link()).toHaveValue('https://x.example');
+    });
+
+    it('is safe from Edit on another artist, which is off until the answer arrives', async () => {
+      mockGet.mockImplementation(async (path: string) =>
+        path.startsWith('/manage/artists/suggestions') ? { suggestions: [] } : { artists: [artist, { ...artist, id: 'a2', name: 'Cyclops' }] },
+      );
+      await openRow();
+      type(name(), 'AVELLO');
+      let answer: (value: unknown) => void = () => {};
+      mockPatch.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      await save();
+      expect(screen.getByRole('button', { name: 'Edit Cyclops' })).toBeDisabled();
+      answer({ status: 'saved', artist: { ...artist, name: 'AVELLO', updatedAt: V2 }, festivalsUpdated: 1 });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Cyclops' })).toBeEnabled());
+    });
+
+    it('stays in the create form, also in a field that was sent', async () => {
+      render(org());
+      const createForm = within(screen.getByRole('form', { name: 'Create an artist' }));
+      const field = (label: string | RegExp) => createForm.getByLabelText(label);
+      type(field(/^Name/), 'New One');
+      type(field(/^Note/), 'UK');
+      type(field(/^Link/), 'https://x.example');
+      mockPost.mockImplementationOnce(async () => {
+        type(field(/^Name/), 'Next One');
+        type(field(/^Link/), 'https://y.example');
+        return { artist: { ...artist, id: 'a2', name: 'New One' } };
+      });
+      await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+      await waitFor(() => expect(field(/^Note/)).toHaveValue(''));
+      expect(field(/^Name/)).toHaveValue('Next One');
+      expect(field(/^Link/)).toHaveValue('https://y.example');
+    });
+
     it('stays in the create form', async () => {
       render(org());
       const createName = () => within(screen.getByRole('form', { name: 'Create an artist' })).getByLabelText(/^Name/);
