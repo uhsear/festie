@@ -276,7 +276,6 @@ test('the sign-in page leaves the set sheet for the pages that show sets', async
   await expect.poll(() => requested.some((p) => /\/SetSheetHost-/.test(p))).toBe(true);
 });
 
-// Its button is off without a signal, so there is no offline half.
 test('a plan code and a shared picks link open for a guest, and a changed plan code is refused', async ({ app, page, browser }) => {
   const friend = `lzshare_${Date.now()}`;
   await registerViaApi(page.context(), app, friend);
@@ -319,6 +318,7 @@ test('a plan code and a shared picks link open for a guest, and a changed plan c
   }
 });
 
+// Its button is off without a signal, so there is no offline half.
 test('the change-email form loads when it is asked for and gives focus back', async ({ app, browser }) => {
   const { context, page, requested } = await openSavedApp(browser, app);
   try {
