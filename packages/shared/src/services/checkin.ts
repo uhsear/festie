@@ -4,7 +4,7 @@ import { CHECKIN_COPY } from '../constants/pageCopy';
 import { useAuthStore } from '../stores/authStore';
 import { useCrewStore } from '../stores/crewStore';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
-import type { SosViewer } from '../types';
+import type { Crew, SosViewer } from '../types';
 import type { SosPosition } from './sos';
 
 export interface CheckinState {
@@ -43,16 +43,45 @@ export async function getCheckin(crewId: string): Promise<CheckinState | null> {
 /** How long a sign-out waits for the server. */
 const SIGN_OUT_WAIT_MS = 1_500;
 
-/** The crews in which my check-in timer runs, asked before a sign-out. A read that fails or is slow leaves what this device knows. */
-export async function runningCheckins(): Promise<string[]> {
+export interface RunningCheckins {
+  /** The crews in which my timer runs. */
+  crewIds: string[];
+  /** What the sign-out question says. 'unknown': no timer found, and not every crew gave an answer. */
+  timer: boolean | 'unknown';
+}
+
+/** My running check-in timers, asked before a sign-out. Without an answer in time, a timer this device knows of still counts. */
+export async function runningCheckins(): Promise<RunningCheckins> {
   const { crews, activeCrew } = useCrewStore.getState();
-  const ids = [...new Set([...crews, ...(activeCrew ? [activeCrew] : [])].map((c) => c.id))];
-  if (ids.length === 0) return [];
-  await Promise.race([
-    Promise.all(ids.map((id) => getCheckin(id).catch((err) => console.warn('[checkin] read before sign-out failed', err)))),
-    new Promise((resolve) => setTimeout(resolve, SIGN_OUT_WAIT_MS)),
-  ]);
-  return ids.filter((id) => Date.parse(known.get(keyOf(id))?.dueAt ?? '') > Date.now());
+  let ids = [...new Set([...crews, ...(activeCrew ? [activeCrew] : [])].map((c) => c.id))];
+  let listed = ids.length > 0;
+  const answered = new Set<string>();
+  const warn = (err: unknown) => console.warn('[checkin] read before sign-out failed', err);
+  const readOne = async (id: string) => {
+    try {
+      await getCheckin(id);
+    } catch (err) {
+      // No longer in this crew: no timer of mine runs there.
+      if (!isApiClientError(err) || (err.status !== 403 && err.status !== 404)) return warn(err);
+      known.delete(keyOf(id));
+    }
+    answered.add(id);
+  };
+  const readAll = async () => {
+    if (!listed) ids = (await api.get<Crew[]>('/crews')).map((c) => c.id);
+    listed = true;
+    await Promise.all(ids.map(readOne));
+  };
+  await Promise.race([readAll().catch(warn), new Promise((resolve) => setTimeout(resolve, SIGN_OUT_WAIT_MS))]);
+
+  // The server drops a timer that ran out, so its answer needs no look at the clock of this device, which can be wrong.
+  const runs = (id: string) => {
+    const timer = known.get(keyOf(id));
+    return !!timer && (answered.has(id) || Date.parse(timer.dueAt) > Date.now());
+  };
+  const crewIds = ids.filter(runs);
+  if (crewIds.length > 0) return { crewIds, timer: true };
+  return { crewIds, timer: listed && ids.every((id) => answered.has(id)) ? false : 'unknown' };
 }
 
 /** Ends these timers. Resolves to null, or to why the person must stay signed in and look. */

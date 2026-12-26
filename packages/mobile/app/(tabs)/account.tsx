@@ -92,9 +92,7 @@ function AccountScreen() {
 
   const confirmLogout = () => {
     haptics.warning();
-    // The row waits with its spinner while the question looks for a check-in timer, so a second tap opens no second one.
-    setAsking(true);
-    void askSignOut(() => void handleLogout()).finally(() => setAsking(false));
+    void askSignOut(() => void handleLogout(), setAsking);
   };
 
   const handleLogout = async () => {

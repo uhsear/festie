@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ACCOUNT_COPY, ACCOUNT_SECTIONS } from '@festie/shared/constants';
+import * as checkin from '@festie/shared/services/checkin';
 
 // Mock the router — account.tsx redirects to /login via useNavigate when no user.
 const mockNavigate = vi.fn().mockResolvedValue(undefined);
@@ -441,6 +442,21 @@ describe('AccountPage', () => {
     // The token DELETE needs the session that logout ends.
     expect(mockUnregisterPush).toHaveBeenCalledBefore(mockLogout);
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/login' });
+  });
+
+  it('shows Sign out as busy from the tap until the question shows', async () => {
+    let found!: (timers: checkin.RunningCheckins) => void;
+    const look = vi.spyOn(checkin, 'runningCheckins').mockImplementation(() => new Promise((resolve) => (found = resolve)));
+    const user = userEvent.setup();
+    render(<AccountPage />);
+    const row = screen.getByRole('button', { name: 'Sign out' });
+    await user.click(row);
+    expect(row).toHaveAttribute('aria-busy', 'true');
+    expect(row).toHaveAccessibleName('Sign out, loading');
+    await act(async () => found({ crewIds: [], timer: false }));
+    expect(await screen.findByRole('dialog', { name: 'Sign out' })).toBeInTheDocument();
+    expect(row).not.toHaveAttribute('aria-busy');
+    look.mockRestore();
   });
 
   it('renders the privacy section before the public schedule section', () => {

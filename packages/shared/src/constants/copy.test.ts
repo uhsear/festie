@@ -183,4 +183,10 @@ describe('signOutConfirm', () => {
     expect(COPY.auth.signOutConfirm(0, true)).toBe(`Are you sure you want to sign out? ${warning}`);
     expect(COPY.auth.signOutConfirm(1, true)).toBe(`Are you sure you want to sign out? 1 unsent change will be lost. ${warning}`);
   });
+
+  it('says so when nobody could tell if a check-in timer is running', () => {
+    expect(COPY.auth.signOutConfirm(0, 'unknown')).toBe(
+      "Are you sure you want to sign out? We couldn't check if a check-in timer is running. If one is, it keeps running after you sign out. If you don't check in on time, your crew gets an SOS.",
+    );
+  });
 });

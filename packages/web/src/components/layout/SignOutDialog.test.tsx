@@ -10,13 +10,15 @@ import SignOutDialog from './SignOutDialog';
 const inMinutes = (min: number) => ({ dueAt: new Date(Date.now() + min * 60_000).toISOString(), minutes: 15 });
 const onSignOut = vi.fn();
 const onOpenChange = vi.fn();
-const show = () => render(<SignOutDialog open onOpenChange={onOpenChange} onSignOut={onSignOut} />);
+const onReady = vi.fn();
+const show = () => render(<SignOutDialog open onOpenChange={onOpenChange} onSignOut={onSignOut} onReady={onReady} />);
 let person = 0;
 
 describe('SignOutDialog', () => {
   beforeEach(() => {
     onSignOut.mockReset();
     onOpenChange.mockReset();
+    onReady.mockReset();
     useAuthStore.setState({ user: { id: `me${++person}` } as never });
     useCrewStore.setState({ crews: [{ id: 'c1' }] as never, activeCrew: { id: 'c1' } as never });
   });
@@ -40,8 +42,17 @@ describe('SignOutDialog', () => {
     vi.spyOn(api, 'get').mockReturnValue(new Promise((resolve) => (answer = resolve)) as never);
     show();
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onReady).not.toHaveBeenCalled();
     answer({ checkin: inMinutes(15) });
     expect(await screen.findByRole('dialog')).toHaveAccessibleDescription(COPY.auth.signOutConfirm(0, true));
+    expect(onReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when the server gave no answer about a timer', async () => {
+    vi.spyOn(api, 'get').mockRejectedValue(new ApiClientError('x', 0, undefined, undefined, true));
+    show();
+    expect(await screen.findByRole('dialog')).toHaveAccessibleDescription(COPY.auth.signOutConfirm(0, 'unknown'));
+    expect(screen.queryByRole('button', { name: COPY.auth.signOutEndTimer })).toBeNull();
   });
 
   it('leaves the timer alone on a plain sign-out', async () => {

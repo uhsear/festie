@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { Building2, ChevronDown, Gauge, LogOut, Sparkles, WifiOff } from 'lucide-react';
+import { Building2, ChevronDown, Gauge, Loader, LogOut, Sparkles, WifiOff } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { ACCOUNT_COPY, ACCOUNT_SECTIONS, COPY } from '@festie/shared/constants';
 import type { AccountSectionId } from '@festie/shared/constants';
@@ -75,6 +75,8 @@ function AccountPageInner() {
   const isAdmin = useAuthStore((s) => s.isAdmin);
   const logout = useAuthStore((s) => s.logout);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  // True from the tap until the question shows: it first looks for a check-in timer.
+  const [asking, setAsking] = useState(false);
   // A rail jump mounts every section first: the ones above the target would otherwise mount during the scroll and push it away.
   const [mountAll, setMountAll] = useState(false);
   const offlineMode = useUIStore((s) => s.offlineMode);
@@ -193,13 +195,25 @@ function AccountPageInner() {
       <>
         <button
           type="button"
-          onClick={() => setConfirmSignOut(true)}
+          onClick={() => {
+            if (confirmSignOut) return;
+            setConfirmSignOut(true);
+            setAsking(true);
+          }}
+          aria-disabled={asking || undefined}
+          aria-busy={asking || undefined}
           className="flex w-full items-center gap-3 border-b border-border-light py-3 min-h-11 text-sm font-semibold text-text-danger hover:bg-surface-hover"
         >
           <LogOut className="w-5 h-5 shrink-0" aria-hidden="true" />
           {COPY.auth.signOut}
+          {asking && (
+            <>
+              <Loader className="ml-auto size-5 shrink-0 animate-spin" aria-hidden="true" />
+              <span className="sr-only">, loading</span>
+            </>
+          )}
         </button>
-        <SignOutDialog open={confirmSignOut} onOpenChange={setConfirmSignOut} onSignOut={handleSignOut} />
+        <SignOutDialog open={confirmSignOut} onOpenChange={setConfirmSignOut} onSignOut={handleSignOut} onReady={() => setAsking(false)} />
       </>
     ),
     danger: <DangerZone />,

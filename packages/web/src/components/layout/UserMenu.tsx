@@ -35,11 +35,12 @@ export default function UserMenu({ user }: UserMenuProps) {
 
   const logout = useAuthStore((state) => state.logout);
 
-  const close = useCallback(() => setIsOpen(false), []);
-  usePageBackCloses(() => {
-    close();
+  // The menu stays open while the sign-out question looks for a check-in timer, so closing it takes the question back.
+  const close = useCallback(() => {
+    setIsOpen(false);
     setConfirmSignOut(false);
-  });
+  }, []);
+  usePageBackCloses(close);
 
   const handleLogout = async () => {
     try {
@@ -79,14 +80,14 @@ export default function UserMenu({ user }: UserMenuProps) {
           user={user}
           open={isOpen}
           onClose={close}
-          onLogout={() => {
-            close();
-            setConfirmSignOut(true);
-          }}
+          onLogout={() => setConfirmSignOut(true)}
+          asking={confirmSignOut}
         />
       )}
 
-      {SignOutDialog && <SignOutDialog open={confirmSignOut} onOpenChange={setConfirmSignOut} onSignOut={handleLogout} />}
+      {SignOutDialog && (
+        <SignOutDialog open={confirmSignOut} onOpenChange={setConfirmSignOut} onSignOut={handleLogout} onReady={() => setIsOpen(false)} />
+      )}
     </>
   );
 }

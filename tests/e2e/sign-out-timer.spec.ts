@@ -31,6 +31,33 @@ test('the menu warns about a running timer and leaves it alone on Cancel', async
   expect(await running()).toBe(true);
 });
 
+test('without signal after a reload, the question says that nobody could check', async ({ app, page }) => {
+  await startTimer(page, app);
+  // Not the crew page: that one reads the timer, and this device would then know of it.
+  await page.goto(`${app.baseUrl}/account`);
+  const row = page.getByRole('main').getByRole('button', { name: 'Sign out', exact: true });
+  await expect(row).toBeVisible();
+  await page.context().setOffline(true);
+  await row.click();
+  await expect(question(page)).toContainText("We couldn't check if a check-in timer is running.");
+  await expect(question(page).getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+});
+
+test('a slow server shows on the row, and the question comes after it', async ({ app, page }) => {
+  await startTimer(page, app);
+  await page.goto(`${app.baseUrl}/crew`);
+  await page.getByTestId('profile-badge').click();
+  await page.route('**/checkin', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('button', { name: /^Sign out.*loading$/ })).toBeVisible();
+  await expect(question(page)).toContainText('Your check-in timer keeps running after you sign out.');
+  await expect(page.getByRole('dialog', { name: 'User menu' })).toBeHidden();
+  await expect(question(page).locator(':focus')).toHaveCount(1);
+});
+
 test('Account ends the timer on request, then signs out', async ({ app, page }) => {
   const { username, running } = await startTimer(page, app);
   await page.goto(`${app.baseUrl}/account`);
