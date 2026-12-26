@@ -138,7 +138,14 @@ function installFakeIDB(): Map<number, Record<string, unknown>> {
   vi.stubGlobal('IDBKeyRange', { only: (v: unknown) => v });
   const db = {
     objectStoreNames: { contains: () => true },
-    transaction: () => ({ objectStore: () => store, abort: () => {} }),
+    transaction: () => ({
+      objectStore: () => store,
+      abort: () => {},
+      // The hook sets this after its last request, and the real event comes in a later task.
+      set oncomplete(done: () => void) {
+        queueMicrotask(done);
+      },
+    }),
   };
   Object.defineProperty(window, 'indexedDB', {
     configurable: true,
@@ -467,7 +474,7 @@ describe('useOfflineQueue — localStorage fallback', () => {
     expect(apiFn).toHaveBeenCalledTimes(1);
     expect(apiFn).toHaveBeenCalledWith('/crews/abc/expenses', expect.objectContaining({ idempotencyKey: 'net-1' }));
     // Untouched except that the attempt may have reached the origin, so a later Retry keeps its Idempotency-Key.
-    expect(JSON.parse(localStorage.getItem(LS_KEY) || '[]')).toEqual(before.map((m: object, i: number) => (i === 0 ? { ...m, maybeSent: true } : m)));
+    expect(JSON.parse(localStorage.getItem(LS_KEY) || '[]')).toEqual(before.map((m: object, i: number) => (i === 0 ? { ...m, maybeSent: true, sentAt: expect.any(Number) } : m)));
     expect(ui.offlineMode).toBe(true);
     expect(ui.failedSync).toEqual([]);
   });
@@ -1354,6 +1361,326 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
       { url: '/crews/abc/polls/p1/vote', method: 'POST' },
       { url: '/crews/abc/expenses/e2', method: 'PUT' },
     ]);
+  });
+});
+
+describe('useOfflineQueue — a reload before IndexedDB stored the write', () => {
+  const lamp = { clientId: 'lamp-1', idempotencyKey: 'key-1', type: 'api' as const, url: '/crews/c1/packing', method: 'POST', body: { label: 'Lamp' } };
+  const copies = () => Object.keys(localStorage).filter((key) => key.startsWith('festie-offline-unstored:'));
+  const load = async () => {
+    vi.resetModules();
+    const mod = await import('./useOfflineQueue');
+    return { ...renderHook(() => mod.useOfflineQueue()), wipe: mod.clearOfflineQueue, count: mod.updatePendingCount };
+  };
+  type Page = Awaited<ReturnType<typeof load>>;
+  /** A page that finished its own start before the test goes on. */
+  const loadAndSettle = async () => {
+    const page = await load();
+    await act(() => new Promise((r) => setTimeout(r, 5)));
+    return page;
+  };
+  /** What the next drain sends, by Idempotency-Key. */
+  const drain = async ({ result }: Page) => {
+    const apiFn = vi.fn().mockResolvedValue({ ok: true });
+    await act(async () => void (await result.current.processQueue(apiFn)));
+    return apiFn.mock.calls.map(([, init]) => init.idempotencyKey);
+  };
+  const pick = (key: string, value: string) => ({ clientId: 'pick-p1-s1', idempotencyKey: key, type: 'api' as const, url: '/profiles/p1', method: 'PUT', body: { pickDeltas: { s1: value } } });
+  /** A copy as another page left it. */
+  const leave = (write: object, createdAt = Date.now(), owner = 'A') => {
+    const copy = { status: 'pending', retries: 0, createdAt, madeAt: createdAt, owner, ...write };
+    localStorage.setItem(`festie-offline-unstored:${createdAt}:${(write as { clientId: string }).clientId}`, JSON.stringify(copy));
+  };
+  const HOUR = 60 * 60_000;
+
+  /** Queue `writes` on a page whose database never answers, then leave that page. */
+  async function cutOff(...writes: (typeof lamp)[]) {
+    Object.defineProperty(window, 'indexedDB', { configurable: true, writable: true, value: { open: () => ({}) } });
+    const page = await load();
+    for (const write of writes) void page.result.current.queueMutation(write);
+    page.unmount();
+  }
+
+  afterEach(() => copies().forEach((key) => localStorage.removeItem(key)));
+
+  it('the next page queues it and its first drain sends it once, with the same key', async () => {
+    await cutOff(lamp);
+    const rows = installFakeIDB();
+    const { result } = await load();
+    const apiFn = vi.fn().mockResolvedValue({ item: { id: 'real-1' } });
+    await act(async () => {
+      await result.current.processQueue(apiFn);
+      await result.current.processQueue(apiFn);
+    });
+    expect(apiFn.mock.calls).toEqual([['/crews/c1/packing', { method: 'POST', body: { label: 'Lamp' }, idempotencyKey: 'key-1' }]]);
+    expect(rows.size).toBe(0);
+    expect(copies()).toEqual([]);
+  });
+
+  it('adds nothing when the queue did store the write before the reload', async () => {
+    await cutOff(lamp);
+    const rows = installFakeIDB();
+    rows.set(99, { ...lamp, id: 99, status: 'pending', retries: 0, createdAt: Date.now() });
+    await load();
+    await waitFor(() => expect(copies()).toEqual([]));
+    expect([...rows.keys()]).toEqual([99]);
+  });
+
+  it('lists a copy older than 7 days as failed instead of sending it', async () => {
+    leave(lamp, 1);
+    const rows = installFakeIDB();
+    await load();
+    await waitFor(() => expect(ui.failedSync.map((f) => f.clientId)).toEqual(['lamp-1']));
+    expect(rows.size).toBe(0);
+    expect(copies()).toEqual([]);
+  });
+
+  describe.each(['copy', 'stored row'])('a %s that the server may hold', (kind) => {
+    it.each([
+      ['is sent while the server knows its key', { maybeSent: true }, 22, true],
+      ['is listed as failed once the server can have forgotten the key', { maybeSent: true }, 24, false],
+      ['is sent when no attempt left yet', {}, 24, true],
+      ['is sent when the first attempt left later than the tap', { maybeSent: true, sentAt: Date.now() - HOUR }, 24, true],
+      ['is sent when it is an edit', { maybeSent: true, method: 'PUT' }, 24, true],
+      ['is sent when it is a delete', { maybeSent: true, method: 'DELETE' }, 24, true],
+    ])('%s', async (_n, fields, hours, sent) => {
+      const at = Date.now() - hours * HOUR;
+      const rows = installFakeIDB();
+      if (kind === 'copy') leave({ ...lamp, ...fields }, at);
+      else rows.set(9, { ...lamp, ...fields, id: 9, status: 'pending', retries: 0, createdAt: at });
+      expect(await drain(await load())).toEqual(sent ? ['key-1'] : []);
+      // Try again must send it for certain, so it cannot keep the old key.
+      expect(ui.failedSync).toEqual(sent ? [] : [expect.objectContaining({ clientId: 'lamp-1', maybeSent: false })]);
+      expect(rows.size).toBe(0);
+    });
+  });
+
+  it('remembers when the first attempt left, not a later one', async () => {
+    const rows = installFakeIDB();
+    const { result } = await load();
+    await act(async () => void (await result.current.queueMutation(lamp)));
+    const attempt = () => act(async () => void (await result.current.processQueue(vi.fn().mockRejectedValue(networkError()))));
+    await attempt();
+    const [first] = [...rows.values()];
+    expect(first).toMatchObject({ maybeSent: true, sentAt: expect.any(Number) });
+    const sentAt = Date.now() - HOUR;
+    rows.set(first!.id as number, { ...first, sentAt });
+    await attempt();
+    expect([...rows.values()][0]).toMatchObject({ sentAt });
+  });
+
+  it('a stored write that also left a copy is sent once and is not listed as failed', async () => {
+    const at = Date.now() - 30 * 60_000;
+    leave({ ...lamp, maybeSent: true }, at);
+    const rows = installFakeIDB();
+    rows.set(9, { ...lamp, maybeSent: true, id: 9, status: 'pending', retries: 0, createdAt: at, madeAt: at });
+    expect(await drain(await load())).toEqual(['key-1']);
+    expect(ui.failedSync).toEqual([]);
+  });
+
+  it('keeps the copy until the database committed the write', async () => {
+    installFakeIDB();
+    const page = await load();
+    const db = (window.indexedDB.open('x') as unknown as { result: { transaction: () => object } }).result;
+    const { transaction } = db;
+    let commit: (() => void) | undefined;
+    db.transaction = () => Object.defineProperty(transaction(), 'oncomplete', { set: (done: () => void) => (commit = done) });
+    const queued = page.result.current.queueMutation(lamp);
+    await waitFor(() => expect(commit).toBeDefined());
+    await new Promise((r) => setTimeout(r, 5));
+    expect(copies()).toHaveLength(1);
+    commit!();
+    await act(async () => void (await queued));
+    expect(copies()).toEqual([]);
+  });
+
+  it('sends copies in the order of the taps', async () => {
+    const at = Date.now();
+    leave({ ...lamp, clientId: 'lamp-9', idempotencyKey: 'first' }, at - 30);
+    leave({ ...lamp, clientId: 'lamp-2', idempotencyKey: 'second' }, at - 20);
+    leave(pick('old', 'must'), at - 15);
+    leave(pick('new', 'want'), at - 10);
+    installFakeIDB();
+    expect(await drain(await load())).toEqual(['first', 'second', 'new']);
+  });
+
+  it('a retry that only fills a gap does not replace a newer change', async () => {
+    Object.defineProperty(window, 'indexedDB', { configurable: true, writable: true, value: { open: () => ({}) } });
+    const { result, unmount } = await load();
+    void result.current.queueMutation({ ...pick('retry', 'must'), onlyIfAbsent: true });
+    unmount();
+    const rows = installFakeIDB();
+    rows.set(9, { ...pick('newer', 'want'), id: 9, status: 'pending', retries: 0, createdAt: Date.now() - 60_000 });
+    expect(await drain(await load())).toEqual(['newer']);
+  });
+
+  describe('with a second tab that was open before', () => {
+    it('counts the copy, and a sign-out there removes it', async () => {
+      installFakeIDB();
+      const second = await loadAndSettle();
+      await act(() => second.count());
+      expect(ui.setPendingSync).toHaveBeenLastCalledWith(0);
+      leave(lamp);
+      await act(() => second.count());
+      expect(ui.setPendingSync).toHaveBeenLastCalledWith(1);
+      await act(async () => expect(await second.result.current.discard(() => true)).toEqual(['lamp-1']));
+      expect(copies()).toEqual([]);
+      expect(ui.setPendingSync).toHaveBeenLastCalledWith(0);
+      expect(await drain(await load())).toEqual([]);
+    });
+
+    it('a sign-out there removes the copy even when the database never answers', async () => {
+      Object.defineProperty(window, 'indexedDB', { configurable: true, writable: true, value: { open: () => ({}) } });
+      const { result } = await loadAndSettle();
+      leave(lamp);
+      void result.current.discard(() => true);
+      expect(copies()).toEqual([]);
+    });
+
+    it('a rewrite there changes the copy, and drops only what it says', async () => {
+      installFakeIDB();
+      const second = await loadAndSettle();
+      leave(lamp);
+      leave(pick('old', 'must'));
+      await act(() => second.result.current.rewrite((m) => (m.clientId === 'lamp-1' ? { ...m, body: { label: 'Torch' } } : null)).then(() => {}));
+      expect(copies().map((key) => JSON.parse(localStorage.getItem(key)!).body)).toEqual([{ label: 'Torch' }]);
+    });
+
+    it('its next drain sends the copy', async () => {
+      installFakeIDB();
+      const second = await loadAndSettle();
+      leave(lamp);
+      expect(await drain(second)).toEqual(['key-1']);
+      expect(copies()).toEqual([]);
+    });
+
+    it('a wipe there for the next account removes the copy', async () => {
+      const rows = installFakeIDB();
+      const second = await loadAndSettle();
+      leave(lamp, Date.now(), undefined);
+      await act(() => second.wipe());
+      expect(copies()).toEqual([]);
+      expect(await drain(second)).toEqual([]);
+      expect(rows.size).toBe(0);
+    });
+  });
+
+  it('a wipe removes the copy at once, even when the database never answers', async () => {
+    Object.defineProperty(window, 'indexedDB', { configurable: true, writable: true, value: { open: () => ({}) } });
+    const page = await loadAndSettle();
+    leave(lamp);
+    void page.wipe();
+    expect(copies()).toEqual([]);
+  });
+
+  it('a wipe also removes what a move puts in the fallback queue meanwhile', async () => {
+    const page = await loadAndSettle();
+    leave(lamp);
+    const { open } = window.indexedDB;
+    let fail: (() => void) | undefined;
+    const slow = { set onerror(done: () => void) { fail = done; } };
+    window.indexedDB.open = () => {
+      window.indexedDB.open = open;
+      return slow as unknown as IDBOpenDBRequest;
+    };
+    const drained = drain(page);
+    // The move has read the copy and waits for IndexedDB, which fails after the wipe began.
+    await waitFor(() => expect(fail).toBeDefined());
+    const wiped = page.wipe();
+    fail!();
+    await act(() => wiped);
+    expect(await drained).toEqual([]);
+    expect(localStorage.getItem(LS_KEY)).toBeNull();
+  });
+
+  it('removes the copy of another account and does not send or count it', async () => {
+    leave(lamp, Date.now(), 'someone-else');
+    installFakeIDB();
+    auth.user = null;
+    const page = await load();
+    expect(await drain(page)).toEqual([]);
+    expect(copies()).toHaveLength(1);
+    auth.user = { id: 'A' };
+    await act(() => page.count());
+    expect(ui.setPendingSync).toHaveBeenLastCalledWith(0);
+    expect(await drain(page)).toEqual([]);
+    expect(copies()).toEqual([]);
+  });
+
+  it('keeps a copy for its owner while the session is over', async () => {
+    await cutOff(lamp);
+    installFakeIDB();
+    auth.user = null;
+    const page = await load();
+    expect(await drain(page)).toEqual([]);
+    auth.user = { id: 'A' };
+    expect(await drain(page)).toEqual(['key-1']);
+  });
+
+  describe('a fallback queue from a time when IndexedDB failed', () => {
+    const fallback = (...entries: object[]) =>
+      localStorage.setItem(LS_KEY, JSON.stringify(entries.map((e, i) => ({ status: 'pending', retries: 2, createdAt: Date.now() - 1000 + i, ...e }))));
+
+    it('moves to IndexedDB once, in order and with its retries', async () => {
+      fallback({ ...lamp, clientId: 'lamp-9', idempotencyKey: 'k1' }, { ...lamp, clientId: 'lamp-2', idempotencyKey: 'k2' });
+      const rows = installFakeIDB();
+      const page = await load();
+      await waitFor(() => expect(JSON.parse(localStorage.getItem(LS_KEY)!)).toEqual([]));
+      expect([...rows.values()]).toEqual([expect.objectContaining({ clientId: 'lamp-9', retries: 2 }), expect.objectContaining({ clientId: 'lamp-2', retries: 2 })]);
+      expect(await drain(page)).toEqual(['k1', 'k2']);
+      expect(await drain(page)).toEqual([]);
+    });
+
+    it('does not duplicate a write that is stored already, or replace a newer one', async () => {
+      fallback(lamp, pick('old', 'must'));
+      const rows = installFakeIDB();
+      rows.set(8, { ...lamp, id: 8, status: 'pending', retries: 0, createdAt: Date.now() - 1000 });
+      rows.set(9, { ...pick('new', 'want'), id: 9, status: 'pending', retries: 0, createdAt: Date.now() });
+      expect(await drain(await load())).toEqual(['key-1', 'new']);
+      expect(rows.size).toBe(0);
+    });
+
+    it('a write whose commit aborts is counted and sent by the next drain, while IndexedDB still aborts', async () => {
+      const rows = installFakeIDB();
+      const page = await loadAndSettle();
+      const db = (window.indexedDB.open('x') as unknown as { result: { transaction: () => object } }).result;
+      const { transaction } = db;
+      const abort = (done: () => void) => {
+        rows.clear();
+        queueMicrotask(done);
+      };
+      db.transaction = () => Object.defineProperties(transaction(), { oncomplete: { set: () => {} }, onabort: { set: abort } });
+      await act(async () => void (await page.result.current.queueMutation(lamp)));
+      expect(JSON.parse(localStorage.getItem(LS_KEY)!)).toHaveLength(1);
+      expect(ui.setPendingSync).toHaveBeenLastCalledWith(1);
+      expect(await drain(page)).toEqual(['key-1']);
+      expect(JSON.parse(localStorage.getItem(LS_KEY)!)).toEqual([]);
+    });
+
+    it('a wipe for the next account removes it', async () => {
+      installFakeIDB();
+      const page = await load();
+      fallback(lamp);
+      await act(() => page.wipe());
+      expect(await drain(page)).toEqual([]);
+    });
+  });
+
+  it('a wipe for the next account drops it', async () => {
+    await cutOff(lamp);
+    const rows = installFakeIDB();
+    const { wipe } = await load();
+    await act(() => wipe());
+    expect(copies()).toEqual([]);
+    expect(rows.size).toBe(0);
+  });
+
+  it('leaves no copy once the write is stored', async () => {
+    const rows = installFakeIDB();
+    const { result } = await load();
+    await act(async () => void (await result.current.queueMutation(lamp)));
+    expect(rows.size).toBe(1);
+    expect(copies()).toEqual([]);
   });
 });
 
