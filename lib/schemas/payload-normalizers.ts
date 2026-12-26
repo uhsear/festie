@@ -3,6 +3,7 @@
 
 import { MAX_ARTISTS_PER_SET, ALLOWED_PICK_PRIORITIES, ALLOWED_REMINDER_MINUTES } from '../constants';
 import { sanitizeLinkRecord, sanitizeString, normalizeRecordKey, sanitizeIdentifier, validateTime, validateColor } from '../helpers';
+import { inDateOrder } from '../festival-days';
 import { normalizeLineup, todayInZone } from '../lineup';
 import type { AppConfig } from '../config';
 
@@ -340,7 +341,8 @@ export function sanitizeFestivalPayload(
         latitude: coord(stage.latitude, 90),
         longitude: coord(stage.longitude, 180),
       })),
-    days: (input.days || existingFestival?.days || []).slice(0, config.MAX_DAYS).map((day) => ({
+    // Validation ran on the order the form sent, so its problems name the form's rows.
+    days: inDateOrder((input.days || existingFestival?.days || []).slice(0, config.MAX_DAYS)).map((day) => ({
       label: sanitizeString(day.label || '', 100),
       date: sanitizeString(day.date || '', 20),
       sets: (day.sets || []).slice(0, config.MAX_SETS_PER_DAY).map((set, index) => {

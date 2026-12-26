@@ -97,7 +97,10 @@ export default function ScheduleCardsView({
         // 200-set day paints fast and scrolls without a long first frame.
         initialNumToRender={8}
         maxToRenderPerBatch={8}
-        windowSize={11}
+        // Ten screens each way: a festival day stays mounted, so a flick adds and removes no card.
+        windowSize={21}
+        // Without it every mounted row is asked for again when this view renders, for example mid-flick.
+        strictMode
         onScroll={(e) => {
           onEdgeScroll(e);
           handleCardsScroll(e);

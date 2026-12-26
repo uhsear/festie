@@ -16,6 +16,7 @@ import type {
   UpdateCrewMeetingPointRequest,
 } from '../types';
 import { crewCopy } from './crewCopy';
+import { isRowOf } from './inFlightRows';
 import { formatCents } from './money';
 import { cashAppLink, payPalLink, venmoLink, type PaymentLink } from './paymentLinks';
 import { UNDO_WINDOW_MS, type WriteOutcome } from './writeOutcome';
@@ -50,7 +51,7 @@ export function rowSyncState(
   item: { id: string; _optimistic?: boolean },
   failedClientIds: readonly string[],
 ): 'pending' | 'failed' | null {
-  if (failedClientIds.includes(item.id)) return 'failed';
+  if (failedClientIds.some((clientId) => isRowOf(item.id, clientId))) return 'failed';
   return isPending(item) ? 'pending' : null;
 }
 
