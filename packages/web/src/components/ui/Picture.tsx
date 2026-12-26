@@ -18,7 +18,7 @@ function loadPictures(): Promise<Pictures> {
   return loading;
 }
 
-const FLAG_FILL ={ aqua: 'fill-accent-aqua', amber: 'fill-accent-amber' } as const;
+const FLAG_FILL = { aqua: 'fill-accent-aqua', amber: 'fill-accent-amber' } as const;
 
 /**
  * One picture of the empty-state family, hidden from screen readers. theme.css reserves the slot at once,

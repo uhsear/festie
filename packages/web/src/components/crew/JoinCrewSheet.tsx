@@ -130,13 +130,13 @@ export default function JoinCrewSheet({ code, onClose, returnFocusTo, onTryAnoth
   // A centred dialog on desktop like the SOS, QR and confirm dialogs; a draggable bottom sheet on phones.
   if (isDesktop) {
     return (
-      <Dialog open={open}onOpenChange={onOpenChange} title={title} description={lines?.stateLine} returnFocusTo={returnFocusTo}>
+      <Dialog open={open} onOpenChange={onOpenChange} title={title} description={lines?.stateLine} returnFocusTo={returnFocusTo}>
         {body}
       </Dialog>
     );
   }
   return (
-    <Sheet open={open}onOpenChange={onOpenChange} title={title} description={lines?.stateLine} returnFocusTo={returnFocusTo}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={title} description={lines?.stateLine} returnFocusTo={returnFocusTo}>
       {body}
     </Sheet>
   );
