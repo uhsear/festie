@@ -177,6 +177,7 @@ function CrewViewInner() {
   const JoinCrewSheet = lazyJoinCrew.useLazyMount(sheetCode !== null, () => {
     setSheetCode(null);
     toast("Couldn't open that invite. Try again.", 'error');
+    return true;
   });
   const UserPickerDialog = lazyUserPicker.useLazyMount(adminOpen, () => setAdminOpen(false));
   // Each chunk loads one step ahead of its dialog: while the code is typed, and on the tab that holds Add member.
