@@ -54,10 +54,14 @@ export function MapState({ status, onRetry }: { status: MapStatus; onRetry: () =
   return (
     <div role="alert" className="absolute inset-x-4 top-1/4 z-[1] mx-auto flex max-w-xs flex-col items-center gap-3 text-center">
       <AlertTriangle className="h-8 w-8 text-accent-amber" aria-hidden="true" />
-      <p className="text-sm text-text-primary">{MAP_COPY.loadError}</p>
-      <Button variant="secondary" onClick={onRetry}>
-        {MAP_COPY.tryAgain}
-      </Button>
+      <p className="text-sm text-text-primary">
+        {status === 'error' ? MAP_COPY.loadError : 'This browser can’t draw the map. Update it, or open Festie in another browser.'}
+      </p>
+      {status === 'error' && (
+        <Button variant="secondary" onClick={onRetry}>
+          {MAP_COPY.tryAgain}
+        </Button>
+      )}
     </div>
   );
 }

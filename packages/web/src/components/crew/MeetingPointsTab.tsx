@@ -61,10 +61,10 @@ import { sectionHeading } from '../../lib/styles';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
-// Lazy: CrewMap pulls in maplibre-gl (~200 kB gzip) at runtime. Keeping it behind
+// Lazy: PlainMap pulls in maplibre-gl (~200 kB gzip) at runtime. Keeping it behind
 // lazy() puts it in its own chunk so it never lands in the main bundle (mirrors
 // the router's lazy() pattern for heavy views) and only loads when Map is opened.
-const CrewMap = lazy(() => import('./CrewMap'));
+const PlainMap = lazy(() => import('./crew-map/PlainMap'));
 
 // How often we sweep stale peers off the map while it's mounted (defense in
 // depth alongside the server's 120s Redis TTL + peer-stopped broadcasts).
@@ -162,7 +162,7 @@ export default function MeetingPointsTab({
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const festivalDays = useFestivalStore((s) => s.days);
   // Stages live as a separate top-level array in the store; fold them onto the
-  // festival so CrewMap can plot stage pins (+ amenities/camera from mapConfig).
+  // festival so PlainMap can plot stage pins (+ amenities/camera from mapConfig).
   const festivalStages = useFestivalStore((s) => s.stages);
   const festivalTimeZone = resolveFestivalTimeZone(currentFestival);
   // The stages in the store belong to the festival on screen. A crew of another festival gets no
@@ -190,7 +190,7 @@ export default function MeetingPointsTab({
   // The point and its shown time when an edit began, so submit sends only what the user changed.
   const editBaseline = useRef<{ point: CrewMeetingPoint; meetAt: string } | null>(null);
   const { locating, getCurrentPosition } = useCurrentPosition();
-  // List vs Map view. Map is lazy + reveals <CrewMap/> only when chosen.
+  // List vs Map view. Map is lazy + reveals <PlainMap/> only when chosen.
   // Your own SOS needs its "I'm safe" button, not the way to yourself, so it opens its card and leaves the view alone.
   const ownSos = focusSosUserId === currentUserId;
   const aimMap = !!focusSosUserId && !ownSos;
@@ -693,7 +693,7 @@ export default function MeetingPointsTab({
             </div>
           }
         >
-          <CrewMap hasList meetingPoints={current} peers={peers} activeSosList={sosList} festival={mapFestival} focusSosUserId={sosOnMap?.userId}
+          <PlainMap hasList meetingPoints={current} peers={peers} activeSosList={sosList} festival={mapFestival} focusSosUserId={sosOnMap?.userId}
             sosArrival={sosOnMap?.arrival}
             onMapClick={placing && !readOnly ? startCreateAt : undefined}
             onSetMeetingPoint={readOnly || ended ? undefined : handleSetMeetingPoint}

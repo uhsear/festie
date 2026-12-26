@@ -763,6 +763,14 @@ describe('the camera', () => {
     expect(near[1][1]).toBeGreaterThan(plain[1][1]);
     expect(dock({ meetingPoints: [meeting('m', 'Hotel', [5000, 0], 5)] }).home.bounds).toEqual(plain);
   });
+
+  it('opens on the festival, without a stage or a first aid tent whose place is a typing error', () => {
+    const wood = stage('wood', 'Wood', { latitude: -87.6, longitude: 41.87 });
+    const wild: Place = ['wild', 'medical', 'Aid', 9_000_000, 0];
+    const { bounds } = dock().home;
+    expect(dock({ stages: [...STAGES, wood] }).home.bounds).toEqual(bounds);
+    expect(dock(festival({ mapConfig: mapConfig([...PLACES, wild]) })).home.bounds).toEqual(bounds);
+  });
 });
 
 describe('viewForPick', () => {

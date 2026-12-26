@@ -194,7 +194,7 @@ export function extractAmenityPins(mapConfig: FestivalMapConfig | null | undefin
 
 /**
  * Visual treatment for an amenity marker — a fixed brand color; amenityIcons.ts has
- * the icon. Shared by every map surface (web CrewMap and the native WebView bridge)
+ * the icon. Shared by every map surface (web and the native WebView bridge)
  * so amenity markers look identical across web + mobile. Pure, total: an
  * unknown/absent type falls back to the neutral "info" treatment.
  *

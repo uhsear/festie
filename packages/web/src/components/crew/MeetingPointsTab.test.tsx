@@ -124,8 +124,8 @@ vi.mock('@festie/shared/stores/crewStore', () => ({
 // P4 adds imports to CrewStatus; it is not under test here.
 vi.mock('./CrewStatus', () => ({ default: () => null }));
 
-// CrewMap is lazy (maplibre); stand in a button that fires a map click.
-vi.mock('./CrewMap', () => ({
+// PlainMap is lazy (maplibre); stand in a button that fires a map click.
+vi.mock('./crew-map/PlainMap',() => ({
   default: ({
     festival,
     focusSosUserId,

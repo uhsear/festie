@@ -24,7 +24,8 @@ const saveMap = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate, Link: () => null }));
 vi.mock('../../../lib/toastContext', () => ({ useToast: () => ({ toast }) }));
 vi.mock('./mapLibrary', () => ({ loadMapLibre: load }));
-vi.mock('./useSavedMap', () => ({ useSavedMap: () => ({ saved: false, offer: null, save: saveMap }) }));
+const savedMap = vi.hoisted(() => ({ offer: null as { bytes: number } | null }));
+vi.mock('./useSavedMap', () => ({ useSavedMap: () => ({ saved: false, offer: savedMap.offer, save: saveMap }) }));
 
 const LAT = 28.53;
 const LNG = -81.4;
@@ -613,6 +614,20 @@ describe('the position over time', () => {
 });
 
 describe('small things on the map', () => {
+  it('has zoom buttons for the keyboard only while the dock leaves them in sight', async () => {
+    vi.stubGlobal('innerWidth', SCREEN.w);
+    vi.stubGlobal('innerHeight', SCREEN.h);
+    const free = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(SCREEN.h);
+    onTestFinished(() => void vi.restoreAllMocks());
+    const { unmount } = await show(docked());
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeInTheDocument();
+    unmount();
+    // Under a dock of 160 px and its gap, 116 px are needed.
+    free.mockReturnValue(160 + 12 + 100);
+    await show(docked());
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
+  });
+
   it('hides the credit under the list of a phone', async () => {
     vi.stubGlobal('innerWidth', SCREEN.w);
     vi.stubGlobal('innerHeight', SCREEN.h);
@@ -714,6 +729,8 @@ describe('the map without a dock', () => {
   it('shows the way to a live friend whose SOS has no position of its own, from the mark and from the banner', async () => {
     const calls = [{ ...sosOf(MAYA), position: undefined }];
     const { rerender } = await show(small({ activeSosList: calls }));
+    // A new call opens by itself.
+    fireEvent.click(screen.getByRole('button', { name: 'Stop showing the way' }));
     fireEvent.click(mark(/^SOS from Maya/));
     expect(screen.getByTestId('map-announcer')).toHaveTextContent('Showing the way to Maya');
     expect(screen.getByRole('link', { name: /^Get directions/ })).toHaveAttribute('href', `https://maps.google.com/?q=${MAYA.lat},${MAYA.lng}`);
@@ -739,5 +756,215 @@ describe('the map without a dock', () => {
     unmount();
     render(small({ festival: null, meetingPoints: [], peers: [] }));
     expect(screen.getByText('Add a location to a meeting point to see it here.')).toBeInTheDocument();
+  });
+
+  // ---------- one kind of place at a time
+  const amenity = (id: string, amenityType: string, label: string, north: number, east: number) => ({
+    type: 'Feature', geometry: { type: 'Point', coordinates: [LNG + east / 1000, LAT + north / 1000] }, properties: { id, amenityType, label },
+  });
+  const withPlaces = (...features: unknown[]) =>
+    ({ ...FESTIVAL, mapConfig: { ...mapConfig, amenities: { type: 'FeatureCollection', features } } }) as unknown as MapFestivalWithStages;
+  const PLACES = withPlaces(
+    amenity('aid', 'medical', 'Tent', 0, -1), amenity('w1', 'water', 'North tap', 1, 1), amenity('w2', 'water', 'South tap', -2, 2),
+    amenity('eat', 'food', 'Tacos', 2, 0),
+  );
+  const chip = (name: string) => screen.getByRole('button', { name });
+  const NEAREST_WATER = 'Show the way to the nearest water';
+
+  it('draws first aid only until a chip chooses a kind, then that kind until the second tap', async () => {
+    await show(small({ festival: PLACES }));
+    expect(screen.getAllByRole('button', { pressed: false }).map((b) => b.textContent)).toEqual(['Medical', 'Water', 'Restrooms', 'Food']);
+    expect(mark(/: Tent$/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tacos/ })).toBeNull();
+    fireEvent.click(chip('Show Food on map'));
+    expect(mark(/Tacos/)).toBeInTheDocument();
+    expect(chip('Show Food on map')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(chip('Show Food on map'));
+    expect(screen.queryByRole('button', { name: /Tacos/ })).toBeNull();
+  });
+
+  it('asks for the position for the nearest place, then shows the way to it, and the chosen kind goes with the way', async () => {
+    await show(small({ festival: PLACES }));
+    fireEvent.click(chip(NEAREST_WATER));
+    expect(toast).toHaveBeenLastCalledWith('Finding you…', 'info');
+    expect(screen.queryByRole('button', { name: 'Stop showing the way' })).toBeNull();
+    fix(-1.9, 1.9);
+    expect(screen.getByTestId('map-announcer')).toHaveTextContent('Showing the way to South tap');
+    expect(map().getCenter().lat).toBeCloseTo(LAT - 0.002, 3);
+    // A second tap keeps the way.
+    fireEvent.click(chip(NEAREST_WATER));
+    fireEvent.click(chip('Stop showing the way'));
+    expect(chip(NEAREST_WATER)).toHaveAttribute('aria-pressed', 'false');
+    expect(map().getCanvas()).toHaveFocus();
+  });
+
+  it('lets the last tap win while two of them wait for a position', async () => {
+    await show(small({ festival: PLACES }));
+    fireEvent.click(chip('Show my location'));
+    fireEvent.click(chip(NEAREST_WATER));
+    fireEvent.click(chip('Show Food on map'));
+    map().eases.length = 0;
+    fix(0, 0.5);
+    expect(map().eases).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Stop showing the way' })).toBeNull();
+  });
+
+  it('says that no kind is mapped, and offers the emergency number for first aid', async () => {
+    await show(small({ festival: withPlaces(amenity('eat', 'food', 'Tacos', 2, 0)) }));
+    fireEvent.click(chip('Show the way to the nearest medical'));
+    expect(screen.getByText('No medical tent is mapped. Ask any staff member.', { selector: ':not([role])' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Call 911' })).toHaveAttribute('href', 'tel:911');
+    fireEvent.click(chip(NEAREST_WATER));
+    expect(screen.queryByRole('link', { name: 'Call 911' })).toBeNull();
+    expect(watchPosition).not.toHaveBeenCalled();
+  });
+
+  it('only picks what to draw on an archived festival', async () => {
+    useFestivalStore.setState({ currentFestival: { ...PLACES, archivedAt: '2020-01-01' } } as never);
+    await show(small({ festival: PLACES }));
+    expect(screen.queryByRole('button', { name: /nearest/ })).toBeNull();
+    fireEvent.click(chip('Show Water on map'));
+    expect(mark(/North tap/)).toBeInTheDocument();
+    expect(watchPosition).not.toHaveBeenCalled();
+  });
+
+  it('draws every place while a person places something, without chips', async () => {
+    const { rerender } = await show(small({ festival: PLACES }));
+    rerender(small({ festival: PLACES, authoring: true }));
+    expect(mark(/Tacos/)).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Filter amenities by category' })).toBeNull();
+    expect(maps).toHaveLength(1);
+  });
+
+  // ---------- where you are
+  it('says that the location is off after a tap, and asks again on the next one', async () => {
+    await show(small());
+    fireEvent.click(chip('Show my location'));
+    expect(chip('Show my location')).toHaveAttribute('aria-busy', 'true');
+    act(() => watchPosition.mock.lastCall![1]({ code: 1 }));
+    expect(toast).toHaveBeenLastCalledWith(expect.stringContaining('Location is off or blocked'), 'error', 6000);
+    expect(chip('Show my location')).toHaveAttribute('aria-busy', 'false');
+    fireEvent.click(chip('Show my location'));
+    expect(watchPosition).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes to where you are, and stays at the festival when that is far away', async () => {
+    await show(small());
+    fireEvent.click(chip('Show my location'));
+    fix(0.4, 0.4);
+    expect(map().getCenter().lat).toBeCloseTo(LAT + 0.0004, 3);
+    fix(900, 0);
+    fireEvent.click(chip('Show my location'));
+    expect(toast).toHaveBeenLastCalledWith(expect.stringMatching(/^You're .+ from Demo Fest, so the map stays there\.$/), 'info', 6000);
+    expect(map().getCenter().lat).toBeCloseTo(LAT, 1);
+  });
+
+  // ---------- people
+  it('tells what a friend shares in the bar, and only the last place of one who went silent', async () => {
+    const soon = new Date(Date.now() + 20 * 60_000).toISOString();
+    const maya = { ...MAYA, ...{ lat: LAT + 0.0031, lng: LNG + 0.0015 }, heading: 90, battery: 8, lowPower: true, accuracy: 12, expiresAt: soon };
+    const { rerender } = await show(small({ peers: [maya] }));
+    fireEvent.click(mark(/^Maya, /));
+    expect(screen.getByText(/^Live · .*near Sub · Heading → · Battery 8% — regroup · Low power · .+ · ±/)).toBeInTheDocument();
+    rerender(small({ peers: [{ ...maya, serverAt: new Date(Date.now() - 10 * 60_000).toISOString() }] }));
+    expect(screen.getByText(/^Last seen 10 ?m.* · near Sub · ±/)).toBeInTheDocument();
+  });
+
+  it('opens a new call once by itself, but not your own, and never over a way that you walk', async () => {
+    const mine = sosOf(peer('me', 'Me', 0, 0));
+    const stop = () => screen.queryByRole('button', { name: 'Stop showing the way' });
+    const { rerender } = await show(small({ activeSosList: [mine] }));
+    expect(stop()).toBeNull();
+    rerender(small({ activeSosList: [mine, { ...sosOf(MAYA), message: 'By the gate' }] }));
+    expect(screen.getByTestId('map-announcer')).toHaveTextContent('Showing the way to Maya');
+    expect(screen.getByText('By the gate')).toBeInTheDocument();
+    rerender(small({ activeSosList: [mine, sosOf(MAYA), sosOf(FINN)] }));
+    expect(screen.getByTestId('map-announcer')).toHaveTextContent('Showing the way to Maya');
+    fireEvent.click(stop()!);
+    rerender(small({ activeSosList: [mine, sosOf(peer('u1', 'Maya', 1.4, -2.5)), sosOf(FINN)] }));
+    expect(stop()).toBeNull();
+  });
+
+  it('goes on to the next person when two call from one spot, then closes', async () => {
+    const said = () => screen.getByTestId('map-announcer').textContent;
+    await show(small({ activeSosList: [sosOf(MAYA), sosOf({ ...FINN, lat: MAYA.lat, lng: MAYA.lng })] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop showing the way' }));
+    const both = mark(/^SOS from .+ and .+/);
+    const heard = [0, 1].map(() => {
+      fireEvent.click(both);
+      return said();
+    });
+    expect(heard.sort()).toEqual(['Showing the way to Finn — SOS', 'Showing the way to Maya — SOS']);
+    fireEvent.click(both);
+    expect(said()).toBe('');
+  });
+
+  // ---------- the rest of what the map says
+  it('has one neutral mark for stages that share a spot, and its card names them', async () => {
+    const same = [stage('main', 'Main Stage', 0, 0), stage('sub', 'Sub', 0, 0)];
+    await show(small({ festival: { ...FESTIVAL, stages: same } }));
+    expect(screen.queryByRole('button', { name: 'Main Stage' })).toBeNull();
+    fireEvent.click(mark(/^2 stages, locations TBA/));
+    expect(screen.getByRole('dialog', { name: 'Main Stage, Sub' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show the way' })).toBeNull();
+    expect(screen.getByText(/2 stages · 1 amenity/)).toBeInTheDocument();
+  });
+
+  it('names itself for what it shows and counts it, with a hint in an empty editor', async () => {
+    const old = { ...FINN, serverAt: new Date(Date.now() - 10 * 60_000).toISOString() };
+    const { unmount } = await show(small({ peers: [MAYA, old] }));
+    expect(screen.getByRole('region', { name: 'Crew map with meeting points and live locations' })).toBeInTheDocument();
+    expect(screen.getByText('1 mapped meeting point · 2 stages · 1 amenity · 1 live crew member · 1 last seen')).toBeInTheDocument();
+    unmount();
+    const empty = { ...FESTIVAL, stages: [], mapConfig: null };
+    const second = await show(small({ festival: empty, peers: [] }));
+    expect(screen.getByText('1 mapped meeting point · no stages or amenities mapped yet')).toBeInTheDocument();
+    second.unmount();
+    await show(editor({ festival: empty }));
+    expect(screen.getByRole('region', { name: 'Demo Fest map with stages and amenities' })).toBeInTheDocument();
+    expect(screen.getByText('Tap Set location, then tap the map.')).toBeInTheDocument();
+  });
+
+  it('says without signal that the ground is not saved, and stays quiet when it is', async () => {
+    savedMap.offer = { bytes: 1 };
+    onTestFinished(() => void (savedMap.offer = null));
+    const { unmount } = await show(small());
+    expect(screen.queryByText(/^Base map not saved/)).toBeNull();
+    act(() => useUIStore.setState({ offlineMode: true }));
+    expect(screen.getByText(/^Base map not saved/)).toBeInTheDocument();
+    unmount();
+    savedMap.offer = null;
+    await show(small());
+    expect(screen.queryByText(/^Base map not saved/)).toBeNull();
+  });
+
+  it('skips the marks to the first control, and stops zooming out one step past a view that the organizer set', async () => {
+    const { unmount } = await show(small());
+    expect(map().setMinZoom).not.toHaveBeenCalled();
+    fireEvent.click(chip('Skip map markers'));
+    expect(chip('Show my location')).toHaveFocus();
+    unmount();
+    const bounds = [[LNG - 0.01, LAT - 0.01], [LNG + 0.01, LAT + 0.01]] as [[number, number], [number, number]];
+    const bound = { ...FESTIVAL, mapConfig: { ...mapConfig, bounds } };
+    const second = await show(small({ festival: bound }));
+    expect(map().setMinZoom).toHaveBeenCalledExactlyOnceWith(map().getZoom() - 1);
+    second.unmount();
+    await show(editor({ festival: bound }));
+    expect(map().setMinZoom).not.toHaveBeenCalled();
+  });
+
+  it('does not blame the connection when the browser cannot draw a map', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    load.mockResolvedValueOnce({
+      ...fakeGl,
+      Map: class {
+        constructor() {
+          throw Object.assign(new Error('WebGL2 is required'), { name: 'GPUInitializationError' });
+        }
+      },
+    });
+    render(small());
+    expect(await screen.findByRole('alert')).toHaveTextContent('This browser can’t draw the map.');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });

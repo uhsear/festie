@@ -103,7 +103,7 @@ export function useMapPage(input: MapPageInput) {
         if (!live) return;
         // A failed start can leave a half-built canvas behind.
         root.replaceChildren();
-        setStatus('error');
+        setStatus(err instanceof Error && err.name === 'GPUInitializationError' ? 'no-graphics' : 'error');
       },
     );
     return () => {

@@ -142,7 +142,7 @@ export function buildCrewQuerySink(queryClient: QueryClient): CrewRealtimeSink {
     // Unlike the crew sub-features above, live location is NOT TanStack-Query
     // backed: coordinates are deliberately never written to disk or to the query
     // cache. They flow straight into useLiveLocationStore (in-memory only), which
-    // the CrewMap + LiveLocationControls subscribe to. The shared router has
+    // the maps + LiveLocationControls subscribe to. The shared router has
     // already guarded each payload to the active crew before calling these.
     onLocationPeerUpdate: (_crewId, peer) => {
       useLiveLocationStore.getState().applyPeerUpdate(peer);

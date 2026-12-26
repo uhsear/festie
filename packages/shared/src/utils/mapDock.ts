@@ -47,7 +47,7 @@ import { NO_GO_LINE } from './guideWords';
 import { LOW_BATTERY_THRESHOLD, formatCountdown, formatShareWindow, isPeerStale } from './liveLocation';
 import { liveCaller } from './sosSpot';
 import { PLACE_TILES, dockLine, dockTiles, homeBounds, walkValue, type Bounds, type Line, type PlaceTileKey, type Tile } from './mapFind';
-import { extractAmenityPins, extractStagePins, groupStagePins, humanizeAmenityType, pickFestivalCamera, type MapPin } from './mapPins';
+import { extractAmenityPins, extractStagePins, FAR_POINT_M, groupStagePins, humanizeAmenityType, pickFestivalCamera, type MapPin } from './mapPins';
 import {
   farNoticeDistanceM,
   isFixRecent,
@@ -1145,7 +1145,9 @@ function frame(f: Facts, view: MapView): MapFrame {
 }
 
 function home(f: Facts): MapDockModel['home'] {
-  const fixed = [...f.spots, ...f.places.filter((p) => p.type === 'medical')].map(at);
+  // A stage or a tent far from the site is a typing error, and must not zoom the map out to the whole world.
+  const onSite = (c: Coord) => !f.center || haversineMeters(f.center, c) <= FAR_POINT_M;
+  const fixed = [...f.spots, ...f.places.filter((p) => p.type === 'medical')].map(at).filter(onSite);
   const close = (c: Coord) => !fixed.length || fixed.some((p) => haversineMeters(p, c) < HOME_REACH_M);
   const meets = f.meets.flatMap((m) => (m.coord && close(m.coord) ? [m.coord] : []));
   const own = f.i.festival.mapConfig?.bounds ?? null;

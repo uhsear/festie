@@ -144,8 +144,9 @@ export const MARKS_CSS = `
 .fm .maplibregl-ctrl-bottom-left{z-index:10;left:var(--credit-x,8px);bottom:var(--credit-y,8px);transition:bottom .32s ${EASE}}
 .fm.fm-nocredit .maplibregl-ctrl-bottom-left{visibility:hidden}
 .fm .maplibregl-ctrl-attrib{margin:0;background:var(--g)!important;color:var(--t);font:12px/1.4 var(--face)}
-.fm .maplibregl-ctrl-attrib a{color:var(--t)}
+.fm .maplibregl-ctrl-attrib a{color:var(--t);display:inline-block;line-height:24px}
 .fm .maplibregl-ctrl-attrib-button::after{content:"";position:absolute;inset:-10px}
+.fm .maplibregl-ctrl-attrib-button:focus:not(:focus-visible){box-shadow:none}
 .fm:not(.fm-day) .maplibregl-ctrl-attrib-button{filter:invert(1)}
 @media (prefers-reduced-motion:reduce){.fm,.fm .fm-art,.fm .maplibregl-ctrl-bottom-left{transition:none}.fm .fm-beat{opacity:.9;transform:scale(1.25)}}
 `;

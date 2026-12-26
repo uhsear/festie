@@ -76,6 +76,6 @@ export interface FestivalMapProps {
  * The festival map of the map page: marks, friends, SOS and one dock that answers the questions.
  *
  * PlainMap takes the same props without `renderDock`, for the organizer's editor and the small map of the crew page.
- * Those two still use CrewMap. This file does not import PlainMap, so nobody downloads it before a page needs it.
+ * This file does not import it, so nobody downloads it before a page needs it.
  */
 export { default } from './DockedMap';

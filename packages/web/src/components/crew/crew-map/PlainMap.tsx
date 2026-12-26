@@ -1,42 +1,47 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { LocateFixed } from 'lucide-react';
-import { FIND_FRIEND_COPY } from '@festie/shared/constants';
+import { FIND_FRIEND_COPY, OFFLINE_MAP_COPY } from '@festie/shared/constants';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
-import type { Festival, PeerLocation, SosEntry } from '@festie/shared/types';
+import type { AmenityType, PeerLocation, SosEntry } from '@festie/shared/types';
 import {
+  amenityChipTypes,
   extractAmenityPins,
   extractMeetingPointPins,
-  extractSiteplan,
   extractStagePins,
-  extractZones,
   farFromFestivalCopy,
   farNoticeDistanceM,
   findMapPin,
-  humanizeAmenityType,
-  isNoGo,
+  groupStagePins,
+  isPeerStale,
   locationPromptCopy,
   MAP_COPY,
+  NEAREST_AMENITY_TYPES,
+  nearestMissingCopy,
+  nearestStep,
+  nextAmenityType,
   placeFromPin,
   placeTarget,
   resolvePursueTarget,
-  siteplanImageSource,
-  type MapPin,
   type PursueTarget,
 } from '@festie/shared/utils';
-import type { MapDockModel, MapMarks, MapView } from '@festie/shared/utils/mapDock';
-import { homeBounds } from '@festie/shared/utils/mapFind';
+import type { MapView } from '@festie/shared/utils/mapDock';
 import type { Box } from '@festie/shared/utils/mapLayout';
-import { mapHome } from '@festie/shared/utils/mapOwner';
 import { useToast } from '../../../lib/toastContext';
+import Button from '../../ui/Button';
 import EmptyState from '../../ui/EmptyState';
 import IconButton from '../../ui/IconButton';
+import AmenityChips from './AmenityChips';
 import type { FestivalMapProps } from './FestivalMap';
 import { Floating, MapState, ZoomButtons } from './MapControls';
 import PlaceCard from './PlaceCard';
 import WayBar from './WayBar';
+import { countLine, crewMarks, editorMarks, friendLine, openingView } from './plainMapFacts';
 import { useDraftMarkers } from './useDraftMarkers';
 import { useGeolocationWatch } from './useGeolocationWatch';
 import { useMapModel } from './useMapModel';
@@ -49,30 +54,6 @@ const NO_SOS: SosEntry[] = [];
 const PIN_KIND = { stage: 'stage', place: 'amenity', meet: 'meeting-point' } as const;
 const VENUE_ZOOM = 14;
 const SOS_ZOOM = 15;
-
-/** The editor draws every pin that can be moved: also stages that still share one spot, which the crew's map leaves out. */
-function editorMarks(festival: Festival | null): MapMarks {
-  const at = ({ latitude, longitude }: MapPin) => ({ latitude, longitude });
-  const config = festival?.mapConfig;
-  return {
-    stages: extractStagePins(festival).map((p) => ({ ...at(p), id: p.id, label: p.label, color: p.color ?? null })),
-    places: extractAmenityPins(config).map((p) => {
-      const typeName = humanizeAmenityType(p.amenityType!);
-      return { ...at(p), id: p.id, type: p.amenityType!, label: p.label || typeName, typeName };
-    }),
-    zones: extractZones(config).map((z) => ({ id: z.id, label: z.label, color: z.color, rings: z.rings, noGo: isNoGo(z) })),
-    plan: siteplanImageSource(extractSiteplan(config)),
-    friends: [], meets: [], sos: [], self: null, chosen: null, selected: null, venue: null,
-  };
-}
-
-/** Where the map opens. Its crew or its areas say it when the festival has no address and no stage. */
-function openingView(model: MapDockModel, meets: MapMarks['meets'], festival: Festival | null): MapDockModel['home'] | null {
-  const known = mapHome(model);
-  if (known) return known;
-  const points = [...meets, ...extractZones(festival?.mapConfig).flatMap((z) => z.centroid ?? [])];
-  return points[0] ? { bounds: homeBounds(null, points), center: points[0] } : null;
-}
 
 /** The map without a dock: the organizer's editor, and the map beside the list of meeting points. */
 export default function PlainMap({
@@ -92,29 +73,40 @@ export default function PlainMap({
   const { toast } = useToast();
   const editor = authoring && !hasList;
   const crewId = useCrewStore((s) => s.activeCrew?.id);
+  const selfId = useAuthStore((s) => s.user?.id);
   const geo = useGeolocationWatch();
   const { selfCoord, accuracyM, geoState } = geo;
-  const { model } = useMapModel({ festival, crewId, meetingPoints, peers, sosList: activeSosList, view: REST, geo, asked: false });
+  const { model, input } = useMapModel({ festival, crewId, meetingPoints, peers, sosList: activeSosList, view: REST, geo, asked: false });
 
   // The mark that is open, and whether the bar shows the way to it instead of its card.
   const [selected, setSelected] = useState<string | null>(null);
   const [way, setWay] = useState(false);
+  /** The one kind of place that is drawn beside first aid. */
+  const [chosen, setChosen] = useState<AmenityType | null>(null);
+  /** The last tap that waits for a position: "Show my location", or the nearest place of a kind. */
+  const [waits, setWaits] = useState<'self' | AmenityType | null>(null);
+  const [asked, setAsked] = useState<AmenityType | null>(null);
   const show = (mark: string | null) => {
     setSelected(mark);
     setWay(false);
+    setWaits(null);
   };
+  const [kind, id] = selected ? [selected.slice(0, selected.indexOf(':')), selected.slice(selected.indexOf(':') + 1)] : ['', ''];
 
   const meetPins = useMemo(() => extractMeetingPointPins(meetingPoints), [meetingPoints]);
-  const marks = useMemo((): MapMarks => {
-    if (editor) return editorMarks(festival);
-    // After the festival the model drops the points, and the list beside this map keeps them.
-    const kept = model.marks.meets.length ? model.marks.meets : meetPins.map(({ id, label, latitude, longitude }) => ({ id, label, latitude, longitude }));
-    return { ...model.marks, meets: kept, selected };
-  }, [editor, festival, model.marks, meetPins, selected]);
-  const home = openingView(model, marks.meets, festival);
+  const amenityPins = useMemo(() => extractAmenityPins(festival?.mapConfig), [festival]);
+  const openPlace = kind === 'place' ? id : null;
+  const marks = useMemo(
+    () => (editor
+      ? editorMarks(festival)
+      : { ...crewMarks(model, festival, { meetPins, chosen, openPlace, all: authoring }), selected }),
+    [editor, festival, model, meetPins, chosen, openPlace, authoring, selected],
+  );
+  const home = openingView(model, marks);
 
   const boxRef = useRef<HTMLDivElement>(null);
   const overRef = useRef<HTMLDivElement>(null);
+  const locateRef = useRef<HTMLButtonElement>(null);
   const covers = (): Box[] => {
     const from = boxRef.current?.getBoundingClientRect();
     if (!from) return [];
@@ -135,8 +127,9 @@ export default function PlainMap({
       onMapClick(at);
       return true;
     }),
-    onPick: ([id]) => {
-      if (!authoring && id) show(id === selected ? null : id);
+    onPick: (ids) => {
+      // A second tap closes it. People who call from one spot share a mark, so there it goes on to the next one.
+      if (!authoring) show(ids[ids.indexOf(selected ?? '') + 1] ?? null);
     },
     onEmpty: () => show(null),
   });
@@ -155,13 +148,20 @@ export default function PlainMap({
     page.show({ points: [{ latitude, longitude }], maxZoom: Math.max(page.map.getZoom(), VENUE_ZOOM) });
   }, [editor, page, status, latitude, longitude]);
 
+  // Past one step out of the festival's own view the names pile up on a thumbnail of the site. An editor has to find it.
+  const hasBounds = !!festival?.mapConfig?.bounds;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (status === 'ready' && hasBounds && !editor) map?.setMinZoom(map.getZoom() - 1);
+  }, [status, hasBounds, editor, mapRef]);
+
   // ---------- one open mark
-  const [kind, id] = selected ? [selected.slice(0, selected.indexOf(':')), selected.slice(selected.indexOf(':') + 1)] : ['', ''];
   const place = useMemo(() => {
     if (!(kind in PIN_KIND)) return null;
-    const pin = findMapPin(PIN_KIND[kind as keyof typeof PIN_KIND], id, [...extractStagePins(festival), ...extractAmenityPins(festival?.mapConfig), ...meetPins]);
+    const { placed, groups } = groupStagePins(extractStagePins(festival));
+    const pin = findMapPin(PIN_KIND[kind as keyof typeof PIN_KIND], id, [...placed, ...groups, ...amenityPins, ...meetPins]);
     return pin && placeFromPin(pin);
-  }, [kind, id, festival, meetPins]);
+  }, [kind, id, festival, amenityPins, meetPins]);
   const { sos: sosMarks } = model.marks;
   const person = useMemo((): PursueTarget | null => {
     // The way leads to the mark, which stands where the caller is now.
@@ -172,11 +172,15 @@ export default function PlainMap({
   const target = person ?? (way && place ? placeTarget(place) : null);
   const friend = kind === 'peer' ? peers.find((p) => p.userId === id) : undefined;
   const close = () => {
+    // The kind of place that a chip chose goes together with the way to it.
+    if (way && openPlace) setChosen(null);
     show(null);
     if (selected && !page?.focus(selected)) rootRef.current?.querySelector('canvas')?.focus({ preventScroll: true });
   };
   useEffect(() => {
-    if (authoring) setSelected(null);
+    if (!authoring) return;
+    setSelected(null);
+    setWaits(null);
   }, [authoring]);
   // A friend who stops sharing takes the bar away. Say why.
   const friendName = useRef<string | null>(null);
@@ -188,8 +192,21 @@ export default function PlainMap({
     }
   }, [friend, kind, toast]);
 
+  // A new call opens once by itself, so nobody misses it. It never takes the place of a way that somebody walks.
+  const known = useRef(new Set<string>());
+  const callIds = sosMarks.map((m) => m.id).join();
+  const openCall = useEffectEvent((call: string) => {
+    if (!authoring && !target) show(`sos:${call}`);
+  });
   useEffect(() => {
-    if (focusSosUserId) setSelected(`sos:${focusSosUserId}`);
+    const ids = callIds ? callIds.split(',') : [];
+    const fresh = ids.find((call) => call !== selfId && !known.current.has(call));
+    known.current = new Set(ids);
+    if (fresh) openCall(fresh);
+  }, [callIds, selfId]);
+  const arrive = useEffectEvent(show);
+  useEffect(() => {
+    if (focusSosUserId) arrive(`sos:${focusSosUserId}`);
   }, [focusSosUserId, sosArrival]);
   // The open mark moves into the part that the card leaves free. Live positions do not pull the map along.
   const coord = place?.coord ?? person?.coord;
@@ -209,27 +226,52 @@ export default function PlainMap({
     moved.current = hasCoord;
   }, [page, status, selected, kind, hasCoord, sosArrival]);
 
-  // ---------- where you are
-  const waiting = useRef(false);
+  // ---------- where you are, and what is closest to you
   const locate = () => (geoState === 'denied' || geoState === 'unavailable' ? geo.retryLocation() : geo.enableLocation());
+  const waitFor = (what: 'self' | AmenityType) => {
+    setWaits(what);
+    toast(locationPromptCopy('locating'), 'info');
+    locate();
+  };
   const showSelf = () => {
-    waiting.current = false;
-    if (!selfCoord) return;
+    if (!selfCoord) return waitFor('self');
+    setWaits(null);
     const farM = farNoticeDistanceM(selfCoord, home ?? model.home, accuracyM);
     if (farM === null) return page?.show({ points: [selfCoord], maxZoom: 16 });
     toast(farFromFestivalCopy(farM, festival?.name), 'info', 6000);
     goHome();
   };
-  const onFix = useRef(showSelf);
-  onFix.current = showSelf;
+  const showNearest = (type: AmenityType) => {
+    const step = nearestStep(type, amenityPins, selfCoord);
+    if (step.kind === 'need-fix' && !selfCoord) return waitFor(type);
+    setWaits(null);
+    if (step.kind !== 'go') return;
+    setSelected(`place:${step.pin.id}`);
+    setWay(true);
+  };
+  const onFix = useEffectEvent(() => (waits === 'self' ? showSelf() : waits && showNearest(waits)));
   useEffect(() => {
-    if (!waiting.current) return;
-    if (selfCoord) onFix.current();
+    if (!waits) return;
+    if (selfCoord) onFix();
     else if (geoState === 'denied' || geoState === 'unavailable') {
-      waiting.current = false;
+      setWaits(null);
       toast(locationPromptCopy(geoState), 'error', 6000);
     }
-  }, [selfCoord, geoState, toast]);
+  }, [waits, selfCoord, geoState, toast]);
+
+  // ---------- one kind of place at a time
+  const readOnly = useFestivalReadOnly();
+  const isMapped = (type: AmenityType) => amenityPins.some((p) => p.amenityType === type);
+  const choose = (type: AmenityType) => {
+    const nearest = !readOnly && NEAREST_AMENITY_TYPES.includes(type);
+    // A kind can stay chosen after its way ended, so a second tap starts the way again instead of clearing it.
+    setChosen(isMapped(type) ? nextAmenityType(chosen, type, nearest || target !== null || waits !== null) : null);
+    setAsked(nearest ? type : null);
+    // The last tap wins over one that still waits for a position.
+    if (nearest) showNearest(type);
+    else setWaits(null);
+  };
+  const missing = asked && !isMapped(asked) ? asked : null;
 
   if (!authoring && !home) {
     return (
@@ -241,63 +283,94 @@ export default function PlainMap({
     );
   }
 
-  const label = festival ? MAP_COPY.festivalMapWithPlaces(festival.name) : MAP_COPY.festivalMapLabel;
+  const { nowMs } = input;
+  const live = peers.some((p) => !isPeerStale(p.serverAt, nowMs)) || sosMarks.length > 0;
+  const label = meetPins.length || peers.length || live
+    ? MAP_COPY.crewMapLabel(live, peers.length > 0)
+    : festival ? MAP_COPY.festivalMapWithPlaces(festival.name) : MAP_COPY.festivalMapLabel;
   const announcement = [
     status === 'pending' ? MAP_COPY.loading : '',
     target ? `Showing the way to ${target.label}` : '',
+    missing ? nearestMissingCopy(missing) : '',
   ].filter(Boolean).join('. ');
   return (
-    <div ref={boxRef} data-testid="festival-map" className={`relative isolate overflow-hidden rounded-xl border border-border bg-bg-secondary ${canvasClassName}`}>
+    <div className="space-y-2">
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="map-announcer">
         {announcement}
       </p>
-      <div className="absolute inset-0 isolate" role="region" aria-label={label}>
-        <div ref={rootRef} className="h-full w-full" />
-      </div>
-      <MapState status={status} onRetry={retry} />
-      <div ref={overRef} className="contents">
-        <ZoomButtons page={page} className="right-2 top-2" />
+      {input.offline && input.save && (
+        <p role="status" className="text-xs text-text-secondary">
+          {OFFLINE_MAP_COPY.basemapNotSaved}{' '}
+          {/* -my-3 keeps the 44px target from opening a 44px line box. */}
+          <Link to="/picks" className="-my-3 inline-flex min-h-11 items-center text-accent-aqua underline">
+            Open Picks
+          </Link>
+        </p>
+      )}
+      <div ref={boxRef} data-testid="festival-map" className={`relative isolate overflow-hidden rounded-xl border border-border bg-bg-secondary ${canvasClassName}`}>
+        <p className="sr-only">
+          Interactive map. Use Tab to reach map markers, then Enter or Space to open one.
+          While the map is focused, use the arrow keys to pan and the plus and minus keys to zoom.
+          {hasList ? ' The List view shows every meeting point.' : ''}
+        </p>
+        {/* The marks are buttons in the map, so Tab meets every one before the controls. */}
         {!authoring && status === 'ready' && (
-          <Floating className="left-2 top-2">
-            <IconButton
-              floating
-              icon={<LocateFixed aria-hidden="true" />}
-              label={MAP_COPY.showMyLocation}
-              aria-busy={waiting.current && geoState === 'locating'}
-              onClick={() => {
-                waiting.current = true;
-                if (selfCoord) showSelf();
-                else locate();
-              }}
-            />
+          <Floating className="left-16 top-2 z-20 not-focus-within:sr-only">
+            <Button variant="quiet" floating onClick={() => locateRef.current?.focus()}>
+              {MAP_COPY.skipMarkers}
+            </Button>
           </Floating>
         )}
-        {status === 'ready' && place && !way && (
-          <PlaceCard
-            place={place}
-            selfCoord={selfCoord}
-            geoState={geoState}
-            onShowWay={() => {
-              setWay(true);
-              if (selected) page?.focus(selected);
-            }}
-            onSetMeetingPoint={onSetMeetingPoint}
-            onLocate={locate}
-            onClose={close}
-          />
-        )}
-        {status === 'ready' && target && (
-          <WayBar
-            target={target}
-            selfCoord={selfCoord}
-            geoState={geoState}
-            peer={friend}
-            sos={kind === 'sos' ? activeSosList.find((s) => s.userId === id) : undefined}
-            onLocate={locate}
-            onClose={close}
-          />
-        )}
+        <div className="absolute inset-0 isolate" role="region" aria-label={label}>
+          <div ref={rootRef} className="h-full w-full" />
+        </div>
+        <MapState status={status} onRetry={retry} />
+        <div ref={overRef} className="contents">
+          <ZoomButtons page={page} className="right-2 top-2" />
+          {!authoring && status === 'ready' && (
+            <Floating className="left-2 top-2">
+              <IconButton
+                ref={locateRef}
+                floating
+                icon={<LocateFixed aria-hidden="true" />}
+                label={MAP_COPY.showMyLocation}
+                aria-busy={waits === 'self'}
+                onClick={showSelf}
+              />
+            </Floating>
+          )}
+          {status === 'ready' && place && !way && (
+            <PlaceCard
+              place={place}
+              selfCoord={selfCoord}
+              geoState={geoState}
+              onShowWay={() => {
+                setWay(true);
+                if (selected) page?.focus(selected);
+              }}
+              onSetMeetingPoint={onSetMeetingPoint}
+              onLocate={locate}
+              onClose={close}
+            />
+          )}
+          {status === 'ready' && target && (
+            <WayBar
+              target={target}
+              selfCoord={selfCoord}
+              geoState={geoState}
+              peer={friend}
+              detail={friend && friendLine(friend, festival, nowMs)}
+              sos={kind === 'sos' ? activeSosList.find((s) => s.userId === id) : undefined}
+              onLocate={locate}
+              onClose={close}
+            />
+          )}
+        </div>
       </div>
+      {!authoring && (
+        <AmenityChips types={amenityChipTypes(amenityPins, { readOnly })} chosen={chosen} readOnly={readOnly} missing={missing} onChoose={choose} />
+      )}
+      <p className="text-center text-xs text-text-muted">{countLine(festival, meetPins.length, peers, authoring, nowMs)}</p>
     </div>
   );
 }

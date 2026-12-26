@@ -27,6 +27,8 @@ interface Props {
   geoState: GeoState;
   /** The friend, when the target is one. */
   peer?: PeerLocation;
+  /** One small line about the friend. */
+  detail?: string;
   /** The call, when the target is an SOS. */
   sos?: SosEntry;
   onLocate: () => void;
@@ -35,7 +37,7 @@ interface Props {
 }
 
 /** The way to one target: an arrow, "Alex · 210 m NE · ~3 min", and what helps to find a person. */
-export default function WayBar({ target, selfCoord, geoState, peer, sos, onLocate, onClose, ref }: Props) {
+export default function WayBar({ target, selfCoord, geoState, peer, detail, sos, onLocate, onClose, ref }: Props) {
   const selfId = useAuthStore((s) => s.user?.id);
   const pursuit = useMemo(() => (selfCoord ? buildPursuit(selfCoord, target.coord) : null), [selfCoord, target]);
   // Unwrapped bearing so the arrow crosses north by the short turn instead of spinning back.
@@ -95,6 +97,7 @@ export default function WayBar({ target, selfCoord, geoState, peer, sos, onLocat
       </div>
       {peer && <PeerNudgeButton crewId={peer.crewId} userId={peer.userId} name={target.label} />}
       <IconButton icon={<X className="w-4 h-4" aria-hidden="true" />} label={MAP_COPY.stopShowingWay} onClick={onClose} />
+      {detail && <p className="basis-full text-xs text-text-secondary">{detail}</p>}
       {sos && (sos.message || sos.userId !== selfId) && (
         <div className="flex basis-full items-center gap-3">
           {/* A long message scrolls here, so the bar never grows over the marker. */}

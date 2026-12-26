@@ -38,6 +38,8 @@ const CREDIT_PX = 26;
 /** The round button at the right edge, and a note of two lines, at the normal text size. */
 const LOCATE_PX = 48;
 const NOTE_PX = 48;
+/** Both zoom buttons and the space between them. */
+const ZOOM_PX = 104;
 /** After "Where am I?" the position may use the precise, hungry way for this long. */
 const PRECISE_MS = 30_000;
 /** A browser can stay silent while the device lies still, and after five minutes a fix counts as none. */
@@ -303,6 +305,8 @@ export default function DockedMap({
   const locateShows = status === 'ready' && !over && !far && !guiding && !(marks.venue && !marks.places.length) && !listOver && (located || !open)
     && (!height || locateFits(height - low - headBottom, LOCATE_PX * textScale, open));
   const roomForNote = height - low - NOTE_PX * textScale > headBottom;
+  // The keyboard must not stop at a button that the dock or the guide covers. The map itself still zooms with plus and minus.
+  const roomForZoom = !height || height - low - headBottom >= GAP + ZOOM_PX * textScale;
   // The guide frames you and the place in all the room there is, so no note may lie on them.
   const note = guiding ? null : away && !open && !listOver ? 'home' : !streets && !listOver && roomForNote ? 'streets' : null;
   const locating = flyToSelf.current && geo.geoState === 'locating';
@@ -376,7 +380,7 @@ export default function DockedMap({
           {MAP_NOTE.streetsNeedSignal}
         </div>
       )}
-      <ZoomButtons page={page} className="right-4 not-focus-within:sr-only" style={{ top: headBottom + GAP }} />
+      {roomForZoom && <ZoomButtons page={page} className="right-4 not-focus-within:sr-only" style={{ top: headBottom + GAP }} />}
       {home ? (
         <MapState status={status} onRetry={retry} />
       ) : (

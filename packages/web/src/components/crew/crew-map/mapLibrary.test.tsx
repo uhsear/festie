@@ -4,7 +4,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadMapLibre } from './mapLibrary';
 
-const gl = vi.hoisted(() => ({ addProtocol: vi.fn(), setWorkerUrl: vi.fn(), setWorkerCount: vi.fn() }));
+const gl = vi.hoisted(() => ({
+  Map: vi.fn(), Marker: vi.fn(), AttributionControl: vi.fn(), addProtocol: vi.fn(), setWorkerUrl: vi.fn(), setWorkerCount: vi.fn(),
+}));
 const pmtiles = vi.hoisted(() => vi.fn());
 vi.mock('maplibre-gl', () => gl);
 vi.mock('maplibre-gl/dist/maplibre-gl.css', () => ({}));
