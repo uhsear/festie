@@ -53,6 +53,22 @@ describe('useResendVerification', () => {
     expect(result.current.error).toBe(ACCOUNT_COPY.emailSendFailed);
   });
 
+  it('sends nothing while the cooldown for this address runs, and sends again after it', async () => {
+    setEmail('a@b.co');
+    try {
+      sendElsewhere();
+      const { result } = renderHook(() => useResendVerification());
+      await act(() => result.current.resend());
+      expect(resendVerification).not.toHaveBeenCalled();
+      useUIStore.setState({ verificationSent: { email: 'a@b.co', at: Date.now() - 30_000 } });
+      await act(() => result.current.resend());
+      expect(resendVerification).toHaveBeenCalledTimes(1);
+    } finally {
+      useAuthStore.setState({ user: null } as never);
+      useUIStore.setState({ verificationSent: null });
+    }
+  });
+
   it('drops a failure that ends after another control sent the link', async () => {
     useUIStore.setState({ verificationSent: null });
     resendVerification.mockImplementation(() => {

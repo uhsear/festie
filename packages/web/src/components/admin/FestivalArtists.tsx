@@ -30,6 +30,7 @@ import Button from '../ui/Button';
 import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { INPUT_CLASS, PANEL_CLASS } from './adminStyles';
+import { useShowMoreFocus } from '../../hooks/useShowMoreFocus';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import ArtistMerge from './ArtistMerge';
 import SpotifyCandidates from './SpotifyCandidates';
@@ -61,6 +62,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
   const [loading, setLoading] = useState(true);
   // A one-letter search can return hundreds of rows: show a page of them and let the admin ask for more.
   const [limit, setLimit] = useState(ARTIST_PAGE);
+  const focusNewRows = useShowMoreFocus();
   const [reloading, setReloading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [scope, setScope] = useState<Scope>(festivalId ? 'festival' : 'all');
@@ -447,7 +449,14 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
       {shown.length > limit && (
         <div className="flex flex-wrap items-center gap-3 text-sm text-text-muted">
           <span>{`Showing ${limit} of ${shown.length}. Narrow the search to find an artist faster.`}</span>
-          <Button size="sm" variant="secondary" onClick={() => setLimit((n) => n + ARTIST_PAGE)}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={(e) => {
+              focusNewRows(e.currentTarget, e.currentTarget.parentElement?.previousElementSibling?.lastElementChild);
+              setLimit((n) => n + ARTIST_PAGE);
+            }}
+          >
             Show more
           </Button>
         </div>

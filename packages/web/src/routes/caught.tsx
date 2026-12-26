@@ -190,7 +190,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
       {isError && (
         <div className="mt-2 flex max-w-[560px] flex-wrap items-center gap-2" role="status" data-testid="caught-stale">
           <p className="text-xs text-text-secondary">{CAUGHT_COPY.staleBanner}</p>
-          <Button type="button" variant="secondary" size="sm" onClick={() => refetch()} disabled={isFetching}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => refetch()} isLoading={isFetching}>
             {COPY.festivalLoad.retry}
           </Button>
         </div>

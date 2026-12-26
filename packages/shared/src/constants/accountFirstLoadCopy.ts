@@ -10,6 +10,7 @@ export const ACCOUNT_FIRST_LOAD_COPY = {
   verifyResendLink: 'Resend link',
   verifySending: 'Sending…',
   verifyCooldownA11y: (seconds: number) => `Available again in ${seconds} seconds`,
+  verifyCooldownHint: 'Available again within 30 seconds',
   verifyBannerTitle: 'Confirm your email',
   verifyBannerBody: (email: string) => `Confirm ${email} so you can reset your password.`,
   verifyBannerSent: (email: string) => `Link sent to ${email}. Check your inbox and spam.`,

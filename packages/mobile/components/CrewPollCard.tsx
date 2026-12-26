@@ -341,13 +341,14 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
     flexShrink: 1,
   },
+  // Both stand on the aqua bar, where the quieter text colours fall below 4.5:1.
   voterLine: {
     ...typeStyle('caption'),
-    color: t.colors.text.muted,
+    color: t.colors.text.primary,
   },
   optionPct: {
     ...typeStyle('caption'),
-    color: t.colors.text.secondary,
+    color: t.colors.text.primary,
   },
   decisionRow: {
     flexDirection: 'row',

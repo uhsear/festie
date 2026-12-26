@@ -286,7 +286,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
       >
         <div
           data-testid="rate-progress-fill"
-          className="h-full rounded-full"
+          className="h-full rounded-full forced-colors:bg-[Highlight]!"
           style={{
             width: `${((index + 1) / queue.length) * 100}%`,
             backgroundColor: set.stageId ? getStageColor(set.stageId) : 'var(--color-text-muted)',

@@ -6,7 +6,7 @@ import { useAuthStore } from '@festie/shared/stores/authStore';
 import { fetchManageMe } from '@festie/shared/services/organizer';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
-import { useResendVerification, useVerificationSent } from '@festie/shared/hooks/useResendVerification';
+import { useResendVerification, useVerificationSent, waitingProps } from '@festie/shared/hooks/useResendVerification';
 import AdminFestivals from '../components/admin/AdminFestivals';
 import { useAdminSearch } from '../components/admin/useAdminSearch';
 import { useManageFestivals } from '../components/admin/adminQueries';
@@ -203,7 +203,7 @@ function ManagePageInner() {
       {me.data && !me.data.emailConfirmed && (
         <div role="status" className="flex flex-col gap-2 rounded-xl border border-accent-amber p-3 text-sm text-text-primary sm:flex-row sm:items-center sm:justify-between">
           <p>Confirm your email to see and edit your organization&apos;s festivals.</p>
-          <Button size="sm" disabled={resending || cooldown > 0} title={cooldown > 0 ? ACCOUNT_COPY.verifyCooldownA11y(cooldown) : undefined} onClick={() => void resend()}>
+          <Button size="sm" isLoading={resending} {...waitingProps(cooldown)} onClick={() => void resend()}>
             Resend email
           </Button>
         </div>

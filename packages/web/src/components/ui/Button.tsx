@@ -99,10 +99,10 @@ export default function Button({
   return (
     <button
       aria-pressed={on}
+      aria-disabled={isLoading || undefined}
       {...props}
       onClick={handleClick}
       disabled={disabled}
-      aria-disabled={isLoading || undefined}
       aria-busy={isLoading || undefined}
       className={buttonClasses({ variant, tone, size, on, floating, fullWidth, hasIcon: !!sign, className })}
     >

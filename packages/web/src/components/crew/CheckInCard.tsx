@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { checkinErrorMessage, toSosPosition } from '@festie/shared/services';
 import type { SosPosition } from '@festie/shared/services';
 import { useCheckIn } from '@festie/shared/hooks';
@@ -48,6 +48,15 @@ export default function CheckInCard({ crewId }: Props) {
   }, [checkin]);
   useVisibleInterval(() => setNow(Date.now()), 30_000, !!checkin);
 
+  // "I'm OK" goes away once the timer is off. The title in its place takes the focus, if nothing else has it.
+  const finishing = useRef(false);
+  const titleRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (checkin || !finishing.current) return;
+    finishing.current = false;
+    if (document.activeElement === document.body) titleRef.current?.focus();
+  }, [checkin]);
+
   async function begin(minutes: number) {
     // Close first: an unanswered browser location prompt has no timeout and would lock the dialog.
     setAsking(null);
@@ -68,10 +77,12 @@ export default function CheckInCard({ crewId }: Props) {
   }
 
   async function finish() {
+    finishing.current = true;
     try {
       const cleared = await done();
       toast(cleared ? CHECKIN_COPY.done : CHECKIN_COPY.ended, cleared ? 'success' : 'error');
     } catch (err) {
+      finishing.current = false;
       toast(checkinErrorMessage(err, 'done'), 'error');
     }
   }
@@ -86,13 +97,15 @@ export default function CheckInCard({ crewId }: Props) {
           <p className="text-sm text-text-secondary">
             {CHECKIN_COPY.activeBody(formatCountdown(Math.max(0, dueMs - now)))}
           </p>
-          <Button onClick={finish} disabled={busy} aria-label={CHECKIN_COPY.okA11y}>
+          <Button onClick={finish} isLoading={busy} aria-label={CHECKIN_COPY.okA11y}>
             {CHECKIN_COPY.ok}
           </Button>
         </>
       ) : (
         <>
-          <p className="font-bold text-text-primary">{CHECKIN_COPY.title}</p>
+          <p ref={titleRef} tabIndex={-1} className="font-bold text-text-primary">
+            {CHECKIN_COPY.title}
+          </p>
           <p className="text-sm text-text-secondary">{CHECKIN_COPY.idleBody}</p>
           <div className="grid grid-cols-4 @max-[18.5rem]:grid-cols-2 gap-2" data-testid="checkin-presets">
             {CHECKIN_DURATIONS.map((d) => (

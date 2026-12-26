@@ -92,6 +92,7 @@ describe('FestivalArtists', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.getByText('Act 99')).toBeTruthy();
     expect(screen.queryByText('Act 100')).toBeNull();
+    expect(screen.getByText('Act 50').closest('li')).toHaveFocus();
   });
 
   it('says the festival has no artist records, without pointing at the retired backfill, and groups filters apart from actions', async () => {

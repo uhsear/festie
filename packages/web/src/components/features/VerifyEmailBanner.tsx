@@ -1,7 +1,7 @@
 import { AlertCircle, MailWarning, X } from 'lucide-react';
 import { useAuthStore } from '@festie/shared';
 import { useActiveSos } from '@festie/shared/hooks';
-import { useResendVerification, useVerificationSent } from '@festie/shared/hooks/useResendVerification';
+import { useResendVerification, useVerificationSent, waitingProps } from '@festie/shared/hooks/useResendVerification';
 import { useAnnouncementStore } from '@festie/shared/stores/announcementStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { ACCOUNT_FIRST_LOAD_COPY as COPY } from '@festie/shared/constants/accountFirstLoadCopy';
@@ -41,7 +41,7 @@ export default function VerifyEmailBanner() {
         {error || (sent ? COPY.verifyBannerSent(user.email) : COPY.verifyBannerBody(user.email))}
       </p>
       <div className="ml-auto flex items-center gap-x-2 max-sm:gap-x-1">
-        <Button type="button" variant="ghost" size="sm" isLoading={busy} loadingLabel={COPY.verifySending} disabled={cooldown > 0} title={cooldown > 0 ? COPY.verifyCooldownA11y(cooldown) : undefined} onClick={resend}>
+        <Button variant="quiet" isLoading={busy} loadingLabel={COPY.verifySending} {...waitingProps(cooldown)} onClick={resend}>
           {error ? 'Try again' : sent ? COPY.verifyResendLink : COPY.verifySendLink}
         </Button>
         <IconButton label={COPY.verifyBannerDismiss} icon={<X className="h-5 w-5" aria-hidden="true" />} onClick={dismiss} />

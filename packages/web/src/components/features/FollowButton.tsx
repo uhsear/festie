@@ -59,7 +59,7 @@ export default function FollowButton({ festivalId, festivalName, size = 'md', qu
       <Button
         variant={following || quiet ? 'secondary' : 'primary'}
         size={size}
-        disabled={busy}
+        isLoading={busy}
         aria-pressed={following}
         aria-label={following ? copy.unfollowA11y(festivalName) : copy.followA11y(festivalName)}
         icon={<Icon className="w-4 h-4" aria-hidden="true" />}
