@@ -1,4 +1,4 @@
-import { test, expect, DEFAULT_PASSWORD, FIXTURE_NOW } from './fixtures.js';
+import { test, expect, createCrewViaApi, registerViaApi, signIn, DEFAULT_PASSWORD, FIXTURE_NOW } from './fixtures.js';
 import type { Page } from '@playwright/test';
 
 /**
@@ -294,6 +294,37 @@ test.describe('festival planner browser regression', () => {
       await expect(page.getByText('Streets need signal').first()).toBeAttached();
       await expect(page.getByText('The map couldn’t load. Check your connection and try again.')).toHaveCount(0);
       expect(pageErrors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Firefox answers an API read from its HTTP cache with no network, and the old list pushed the unsent rows out.
+  test('entries made with no signal stay in the crew lists after a reload', async ({ app, browser }) => {
+    const context = await browser.newContext({ serviceWorkers: 'allow' });
+    try {
+      await context.clock.setSystemTime(FIXTURE_NOW);
+      await context.addInitScript(() => localStorage.setItem('festie_onboarding_completed', 'true'));
+      const username = `nosignal_${Date.now()}`;
+      await registerViaApi(context, app, username);
+      await createCrewViaApi(context, app, `No Signal Crew ${Date.now()}`);
+      const page = await context.newPage();
+      await signIn(page, app, username);
+      await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller));
+      await page.goto(`${app.baseUrl}/crew?tab=plan`);
+      await expect(page.getByText('Nothing on the list yet')).toBeVisible();
+
+      await context.setOffline(true);
+      await page.getByRole('button', { name: 'Add packing item' }).click();
+      await page.getByLabel('Item', { exact: true }).fill('Lamp');
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(page.getByText('Lamp', { exact: true })).toBeVisible();
+
+      await page.reload();
+      await expect(page.getByText(/^Offline, 1 change waiting/)).toBeVisible();
+      // Give the list reads of the reload time to land.
+      await page.waitForTimeout(3_000);
+      await expect(page.getByText('Lamp', { exact: true })).toBeVisible();
     } finally {
       await context.close();
     }

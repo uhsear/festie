@@ -223,6 +223,9 @@ export const LIVE_SHARE_COPY = {
   battery: 'Show my battery level',
   batteryHint: 'Helps your crew see why your dot went quiet. At 10% or less, your crew feed says so once.',
   cancel: 'Not now',
+  /** The one line while you share. `left` is a length of time: "40 min". */
+  runningStrip: (left: string) => `Sharing your spot, ${left} left`,
+  add15: 'Add 15 min',
   sharingTitle: "You're sharing your live location",
   sharingSub: (countdown: string, clock: string) => `Ends in ${countdown} · ${clock}`,
   pausedTitle: 'Sharing paused',
@@ -241,7 +244,7 @@ export const LIVE_SHARE_COPY = {
     'If you allow background location, it keeps going while your phone is locked. On the web it runs only while Festie is open.',
     'It stops at the time you pick. You can pause or stop it at any time.',
   ],
-  explainerOk: 'Got it',
+  explainerOk: 'Choose how long',
 } as const;
 
 export const LOW_POWER_COPY = {
@@ -295,9 +298,9 @@ export const FESTIVAL_READY_COPY = {
   hideA11y: 'Hide the Festival ready checklist',
   items: {
     picks: { label: 'Pick your first sets', hint: 'Tap Must See, Want to See or Maybe on any set below.' },
-    crew: { label: 'Start or join a crew', hint: 'Share plans and find each other on the day.' },
+    crew: { label: 'Create or join a crew', hint: 'Share plans and find each other on the day.' },
     reminders: { label: 'Turn on set reminders', hint: 'Get a reminder before each set you picked.' },
-    offline: { label: 'Download for offline', hint: 'Keep your schedule and picks when the signal drops.' },
+    offline: { label: 'Save offline', hint: 'Keep your schedule and picks when the signal drops.' },
   },
   /** The picks item when the festival has an announced lineup: a mark counts too. */
   markOrPickLabel: 'Pick your first acts',

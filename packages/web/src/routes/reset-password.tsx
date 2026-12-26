@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useAuthStore } from '@festie/shared';
 import { isResetLinkExpired, mapErrorToUserMessage } from '@festie/shared/services/api';
 import { AUTH_COPY } from '@festie/shared/constants';
 import { validateNewPassword } from '@festie/shared/utils';
 import PasswordStrengthMeter from '../components/auth/PasswordStrengthMeter';
+import AuthDone from '../components/auth/AuthDone';
 import AuthLayout from '../components/auth/AuthLayout';
 import Button, { buttonClasses } from '../components/ui/Button';
 import Input from '../components/ui/Input';
@@ -28,13 +29,6 @@ function ResetPasswordPageInner() {
   const [confirmError, setConfirmError] = useState('');
   const [busy, setBusy] = useState(false);
   const [expired, setExpired] = useState(false);
-  const deadRef = useRef<HTMLParagraphElement>(null);
-  const dead = !token || expired;
-
-  // The form unmounts (or never mounts) in the dead state, so move focus to the explanation.
-  useEffect(() => {
-    if (dead) deadRef.current?.focus();
-  }, [dead]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,69 +57,61 @@ function ResetPasswordPageInner() {
     }
   };
 
+  if (!token || expired) {
+    return (
+      <AuthDone picture="notFound" title={expired ? AUTH_COPY.expiredTitle : AUTH_COPY.brokenLinkTitle} line={AUTH_COPY.expiredBody}>
+        <Link to="/forgot-password" className={buttonClasses({ size: 'lg' })}>
+          {AUTH_COPY.sendNewLink}
+        </Link>
+        <Link to="/login" className={buttonClasses({ variant: 'quiet', size: 'lg' })}>
+          {AUTH_COPY.backToSignIn}
+        </Link>
+      </AuthDone>
+    );
+  }
+
   return (
-    <AuthLayout subtitle={dead ? AUTH_COPY.expiredTitle : AUTH_COPY.newPasswordTitle}>
-      <div className="w-full max-w-[360px]">
-
-        {dead ? (
-          <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4">
-            <p ref={deadRef} tabIndex={-1} data-focus-sink className="text-text-secondary text-sm">
-              {AUTH_COPY.expiredBody}
-            </p>
-            <Link
-              to="/forgot-password"
-              className={buttonClasses({ fullWidth: true })}
-            >
-              {AUTH_COPY.sendNewLink}
-            </Link>
-          </div>
-        ) : (
-          <form
-            onSubmit={handleSubmit}
-            noValidate
-            className="space-y-4 text-left"
-          >
-            <Input
-              id="reset-new-password"
-              label={AUTH_COPY.newPasswordLabel}
-              isPassword
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setPasswordError('');
-              }}
-              error={passwordError}
-              keepHelper
-              helperText={AUTH_COPY.passwordHint}
-              readOnly={busy}
-            />
-            <PasswordStrengthMeter password={password} />
-            <Input
-              id="reset-confirm-password"
-              label={AUTH_COPY.confirmNewPasswordLabel}
-              isPassword
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => {
-                setConfirmPassword(e.target.value);
-                setConfirmError('');
-              }}
-              error={confirmError}
-              readOnly={busy}
-            />
-            <Button type="submit" variant="primary" fullWidth isLoading={busy}>
-              {AUTH_COPY.resetPasswordButton}
-            </Button>
-          </form>
-        )}
-
-        <div className="mt-6 text-center">
-          <Link to="/login" className="inline-flex items-center min-h-11 text-sm text-accent-aqua underline underline-offset-2 hover:text-[var(--color-accent-aqua-hover)] rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua">
-            {AUTH_COPY.backToSignIn}
-          </Link>
+    <AuthLayout subtitle={AUTH_COPY.newPasswordTitle} line={AUTH_COPY.newPasswordIntro}>
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+        <div>
+          <Input
+            id="reset-new-password"
+            label={AUTH_COPY.newPasswordLabel}
+            isPassword
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setPasswordError('');
+            }}
+            error={passwordError}
+            keepHelper
+            helperText={AUTH_COPY.passwordHint}
+            readOnly={busy}
+          />
+          <PasswordStrengthMeter password={password} />
         </div>
-      </div>
+        <Input
+          id="reset-confirm-password"
+          label={AUTH_COPY.confirmNewPasswordLabel}
+          isPassword
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={(e) => {
+            setConfirmPassword(e.target.value);
+            setConfirmError('');
+          }}
+          error={confirmError}
+          readOnly={busy}
+        />
+        <Button type="submit" size="lg" fullWidth isLoading={busy}>
+          {AUTH_COPY.resetPasswordButton}
+        </Button>
+      </form>
+
+      <Link to="/login" className={buttonClasses({ variant: 'quiet', size: 'lg', fullWidth: true, className: 'mt-4 text-center' })}>
+        {AUTH_COPY.backToSignIn}
+      </Link>
     </AuthLayout>
   );
 }

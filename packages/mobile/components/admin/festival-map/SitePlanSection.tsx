@@ -1,11 +1,12 @@
 import { View, Text } from 'react-native';
 import AppPressable from '../../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
-import { isHttpsUrl, SITEPLAN_CORNER_COUNT, type MapSiteplan, type Vertex } from '@festie/shared/utils';
+import { isHttpsUrl, SITEPLAN_CORNER_COUNT, type farMapPoints, type MapSiteplan, type Vertex } from '@festie/shared/utils';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
 import { useTokens } from '../../../hooks/useTokens';
 import CoordinateField from './CoordinateField';
+import FarPointNote from './FarPointNote';
 import { useStyles } from './styles';
 
 // Discrete opacity steps for the site-plan overlay. React Native has no
@@ -20,6 +21,9 @@ interface SitePlanSectionProps {
   cancelSiteplanCorners: () => void;
   committedSiteplan: MapSiteplan | null;
   draftCorners: Vertex[];
+  /** The first corner in progress that lies far from the site. */
+  farCorner: ReturnType<typeof farMapPoints>['draft'];
+  onSwapCorner: (index: number, coord: Vertex) => void;
   isPlacingSiteplan: boolean;
   onSiteplanOpacityChange: (v: number) => void;
   onSiteplanUrlChange: (v: string) => void;
@@ -39,6 +43,8 @@ export default function SitePlanSection({
   cancelSiteplanCorners,
   committedSiteplan,
   draftCorners,
+  farCorner,
+  onSwapCorner,
   isPlacingSiteplan,
   onSiteplanOpacityChange,
   onSiteplanUrlChange,
@@ -152,6 +158,7 @@ export default function SitePlanSection({
             <Text style={styles.armBtnText}>{committedSiteplan ? 'Re-place corners' : 'Set corners'}</Text>
           </AppPressable>
         )}
+        {isPlacingSiteplan ? <FarPointNote far={farCorner} onSwap={(coord) => onSwapCorner(farCorner!.index, coord)} /> : null}
         {isPlacingSiteplan && draftCorners.length < SITEPLAN_CORNER_COUNT ? (
           <CoordinateField label="Add corner by coordinates" onApply={applyCoordinate} />
         ) : null}

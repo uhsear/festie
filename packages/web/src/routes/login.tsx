@@ -7,20 +7,16 @@ import { ACCOUNT_REACTIVATED_MESSAGE } from '@festie/shared/stores/authStore';
 import { useToast } from '../lib/toastContext';
 import { prefetchFestivalList, startSignedInHandoff } from '../hooks/useFestivalLoader';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import Button from '../components/ui/Button';
+import { AlertCircle, CheckCircle, Clock } from 'lucide-react';
+import Button, { buttonClasses } from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import AuthTabs from '../components/ui/AuthTabs';
 import AuthLayout from '../components/auth/AuthLayout';
+import AuthNotice from '../components/auth/AuthNotice';
+import { linkClass } from '../components/auth/linkClass';
 import ProviderButtons from '../components/auth/ProviderButtons';
 import InviteBanner from '../components/auth/InviteBanner';
 import { cn } from '../lib/utils';
-
-const authLinkClass = cn(
-  'text-[length:var(--font-size-14)] text-accent-aqua underline underline-offset-2',
-  'hover:text-[var(--color-accent-aqua-hover)]',
-  'inline-flex items-center min-h-11 px-0 py-2.5',
-  'rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
-);
 
 export default function LoginPage() {
   return (
@@ -84,97 +80,70 @@ function LoginPageInner() {
   };
 
   return (
-    <AuthLayout phoneSample heading={AUTH_COPY.signIn}>
+    <AuthLayout heading={AUTH_COPY.signIn}>
       <InviteBanner />
 
       <AuthTabs active="login" />
 
-      {showExpired && (
-        <div
-          role="status"
-          className="w-full max-w-[360px] mb-4 p-3 rounded-xl border border-accent-amber/30 bg-accent-amber/10 text-sm text-text-primary relative z-[1]"
-        >
-          {PROVIDER_COPY.signupExpired}
-        </div>
-      )}
+      {showExpired && <AuthNotice role="status" sign={Clock} tone="wait" text={PROVIDER_COPY.signupExpired} />}
+      {showReset && <AuthNotice role="status" sign={CheckCircle} tone="done" text={AUTH_COPY.passwordChanged} />}
 
-      {showReset && (
-        <div
-          role="status"
-          className="w-full max-w-[360px] mb-4 p-3 rounded-xl border border-accent-green/30 bg-accent-green/10 text-sm text-text-primary relative z-[1]"
-        >
-          {AUTH_COPY.passwordChanged}
-        </div>
-      )}
+      <ProviderButtons mode="signin" next={next} />
 
       <form
-        className="w-full max-w-[360px] relative z-[1] text-left"
+        className="mt-4 flex flex-col gap-4"
         onSubmit={handleSubmit}
         noValidate
         {...(isLoading ? { 'aria-busy': true } : {})}
       >
-        {formError && (
-          <div
-            className="text-[var(--color-text-danger)] text-[length:var(--font-size-14)] mb-3"
-            role="alert"
-            aria-live="assertive"
-          >
-            {formError}
-          </div>
-        )}
+        <Input
+          id="login-identifier"
+          label={AUTH_COPY.loginIdentifierLabel}
+          name="username"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-required="true"
+          maxLength={254}
+          // A visitor with no remembered festival waits on the festival list after sign-in, so ask for it as
+          // soon as they start typing. Doing it on load would put a request ahead of the load event.
+          onFocus={prefetchFestivalList}
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          readOnly={isLoading}
+          error={usernameErr}
+        />
 
-        <div className="mb-3">
-          <Input
-            id="login-identifier"
-            label={AUTH_COPY.loginIdentifierLabel}
-            name="username"
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            aria-required="true"
-            maxLength={254}
-            // A visitor with no remembered festival waits on the festival list after sign-in, so ask for it as
-            // soon as they start typing. Doing it on load would put a request ahead of the load event.
-            onFocus={prefetchFestivalList}
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            readOnly={isLoading}
-            error={usernameErr}
-          />
-        </div>
+        <Input
+          id="login-password"
+          label={AUTH_COPY.passwordLabel}
+          isPassword
+          name="password"
+          autoComplete="current-password"
+          aria-required="true"
+          onFocus={prefetchFestivalList}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          readOnly={isLoading}
+          error={passwordErr}
+        />
 
-        <div className="mb-3">
-          <Input
-            id="login-password"
-            label={AUTH_COPY.passwordLabel}
-            isPassword
-            name="password"
-            autoComplete="current-password"
-            aria-required="true"
-            onFocus={prefetchFestivalList}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            readOnly={isLoading}
-            error={passwordErr}
-          />
-        </div>
+        {formError && <AuthNotice role="alert" aria-live="assertive" sign={AlertCircle} tone="failed" text={formError} />}
 
-        <Button variant="primary" fullWidth type="submit" isLoading={isLoading}>
+        <Button size="lg" fullWidth type="submit" isLoading={isLoading}>
           {isLoading ? COPY.auth.signingIn : AUTH_COPY.signIn}
         </Button>
-
-        <ProviderButtons mode="signin" next={next} />
-
-        <div className="mt-3 flex flex-col items-center">
-          <Link to="/forgot-password" className={authLinkClass}>
-            {AUTH_COPY.forgotPasswordLink}
-          </Link>
-          <Link to="/cards" className={authLinkClass}>
-            {AUTH_COPY.browseAsGuest}
-          </Link>
-        </div>
       </form>
+
+      <div className="mt-2 mb-4">
+        <Link to="/forgot-password" className={cn(linkClass, 'inline-flex min-h-11 items-center text-sm font-semibold')}>
+          {AUTH_COPY.forgotPasswordLink}
+        </Link>
+      </div>
+      <Link to="/cards" className={buttonClasses({ variant: 'quiet', size: 'lg', fullWidth: true, className: 'text-center' })}>
+        {AUTH_COPY.browseAsGuest}
+      </Link>
     </AuthLayout>
   );
 }

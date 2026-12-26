@@ -114,6 +114,8 @@ interface View {
 interface Walk {
   now: number;
   fix: { coord: Coord; accuracyM: number; t: number } | null;
+  /** The time that `fix` came with. One position must not count as two. */
+  seenT: number | null;
   /** Since when there are only fixes that are too wide to use. */
   roughSince: number | null;
   target: Coord;
@@ -226,15 +228,19 @@ function speak(w: Omit<Walk, 'view'>, view: View, facts: GuideFacts | null): Pic
   return { voice: state, said: say ?? w.said };
 }
 
-const START = { fix: null, roughSince: null, arrival: START_ARRIVAL, trust: 'none' as Trust, shownM: null, cardinal: null, voice: START_VOICE, said: '' };
+const START = { fix: null, seenT: null, roughSince: null, arrival: START_ARRIVAL, trust: 'none' as Trust, shownM: null, cardinal: null, voice: START_VOICE, said: '' };
 
 /** One step for each new position and each second. The words, the line on the map and the voice all come from here. */
 function step(prev: Omit<Walk, 'view' | 'now'> & { view?: View }, now: number, f: Facts): Walk {
   const place = placeAt(f, now);
-  const raw = f.fix && f.fix.t > (prev.fix?.t ?? -Infinity) ? f.fix : null;
+  // A last fix from the future: the clock was set back. It counts as taken now, and any other fix is newer.
+  const setBack = prev.fix !== null && prev.fix.t > now;
+  const last = setBack ? { ...prev.fix!, t: now } : prev.fix;
+  const raw = f.fix && f.fix.t !== prev.seenT && (setBack || f.fix.t > (last?.t ?? -Infinity)) ? f.fix : null;
   const fresh = raw && raw.accuracyM !== null && acceptFix(prev.fix, raw) ? { ...raw, accuracyM: raw.accuracyM } : null;
-  const fix = fresh ?? prev.fix;
-  const base = { ...prev, now, fix, roughSince: fix || !f.fix ? null : (prev.roughSince ?? now) };
+  const fix = fresh ?? last;
+  const roughSince = fix || !f.fix ? null : Math.min(prev.roughSince ?? now, now);
+  const base = { ...prev, now, fix, seenT: fresh?.t ?? prev.seenT, roughSince };
   const wasFar = prev.view?.stage === 'far';
 
   const done = (view: View, walk: Omit<Walk, 'view'> = base, facts: GuideFacts | null = null): Walk => ({
@@ -283,16 +289,18 @@ function step(prev: Omit<Walk, 'view' | 'now'> & { view?: View }, now: number, f
 
 /** The newest position: the one from the map, or one that the guide asked for while the browser was silent. */
 function useNewestFix(fix: GuideFix | null): [GuideFix | null, () => void] {
-  const [asked, setAsked] = useState<GuideFix | null>(null);
+  /** `over`: the time of a fix from the future, which came before the clock was set back. This one is newer. */
+  const [asked, setAsked] = useState<(GuideFix & { over: number | null }) | null>(null);
   const lowPower = useFestivalModeStore((s) => s.lowPowerMode);
   const ask = () =>
     navigator.geolocation?.getCurrentPosition(
       // Its own time, not now: a browser can answer with an old position, and that must not hide a lost GPS.
-      ({ coords: { latitude, longitude, accuracy }, timestamp }) => setAsked({ coord: { latitude, longitude }, accuracyM: accuracy, t: timestamp }),
+      ({ coords: { latitude, longitude, accuracy }, timestamp }) =>
+        setAsked({ coord: { latitude, longitude }, accuracyM: accuracy, t: timestamp, over: fix && fix.t > Date.now() ? fix.t : null }),
       () => {}, // no answer (Chromium gives none while its own watch is silent): the fix gets old, and the words say so
       { enableHighAccuracy: !lowPower, maximumAge: 0, timeout: ASK_AFTER_MS },
     );
-  return [asked && asked.t > (fix?.t ?? 0) ? asked : fix, ask];
+  return [asked && (asked.t > (fix?.t ?? 0) || asked.over === fix?.t) ? asked : fix, ask];
 }
 
 const WAY_SOURCE = 'festie-guide-way';
@@ -545,7 +553,9 @@ function Guiding({ onLocate, onChangePlace, onEnd, map = null, mapPadding = NOTH
     tick(now);
     const wait = arrival.insideSince !== null && arrival.phase !== 'here' ? ASK_TO_ARRIVE_MS : ASK_AFTER_MS;
     // Only after a first position: the browser's question belongs to a tap.
-    if (!fix || lost || geoState !== 'on' || now - Math.max(fix.t, askedAtRef.current) < wait) return;
+    // The walk has the age that is right also after the clock was set back.
+    askedAtRef.current = Math.min(askedAtRef.current, now);
+    if (!fix || lost || geoState !== 'on' || now - Math.max(walk.fix?.t ?? fix.t, askedAtRef.current) < wait) return;
     askedAtRef.current = now;
     ask();
   }, TICK_MS);

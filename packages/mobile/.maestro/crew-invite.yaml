@@ -61,7 +61,8 @@ env:
       - tapOn: "Password"
       - inputText: "${TEST_PASSWORD}"
       - hideKeyboard
-      - tapOn: "Sign in"
+      - tapOn:
+          id: "login-submit-button"
       - tapOn:
           text: "Not Now"
           optional: true
@@ -146,7 +147,8 @@ env:
       - tapOn: "Password"
       - inputText: "${TEST_PASSWORD_B}"
       - hideKeyboard
-      - tapOn: "Sign in"
+      - tapOn:
+          id: "login-submit-button"
       - tapOn:
           text: "Not Now"
           optional: true
@@ -182,12 +184,13 @@ env:
       - tapOn:
           text: "Join with code"
           index: 1
-      # Join with code opens the invite screen; the join happens only on "Join crew".
+      # Join with code opens the invite screen; the join happens only on its button "Join <crew name>".
       - extendedWaitUntil:
-          visible: "Join crew"
+          visible:
+            id: "join-crew-button"
           timeout: 20000
       - tapOn:
-          text: "Join crew"
+          id: "join-crew-button"
       - waitForAnimationToEnd:
           timeout: 8000
       - takeScreenshot: ci-09-join-submitted

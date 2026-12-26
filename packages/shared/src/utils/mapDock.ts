@@ -42,6 +42,8 @@ import { festivalStatus, resolveFestivalTimeZone } from './festivalTime';
 import { nearStageName } from './findFriends';
 import { artistDisplayName, festivalVenue, formatClock, formatFestivalDateRange } from './format';
 import { ARRIVED_LABEL, bearing, compass8, etaMinutes, formatDistance, haversineMeters, type Coord } from './geo';
+import { inNoGoArea } from './guideTargets';
+import { NO_GO_LINE } from './guideWords';
 import { LOW_BATTERY_THRESHOLD, formatCountdown, formatShareWindow, isPeerStale } from './liveLocation';
 import { liveCaller } from './sosSpot';
 import { PLACE_TILES, dockLine, dockTiles, homeBounds, walkValue, type Bounds, type Line, type PlaceTileKey, type Tile } from './mapFind';
@@ -808,11 +810,15 @@ function openCard(f: Facts): DockCard | null {
 
 // ---------- rows of the crew view and the list
 
+/** As "Guide me" warns about the same person or spot. */
+const noGoAt = (f: Facts, coord: Coord | null) =>
+  !!coord && inNoGoArea({ zones: f.zones.map((z) => ({ ...z, centroid: null })), isNoGo }, coord) && NO_GO_LINE;
+
 const sosRow = (f: Facts, s: SosFact): DockRow => ({
   key: `sos:${s.id}`,
   mark: { kind: 'sos' },
   title: CREW_COPY.sentSos(s.name),
-  detail: (s.coord ? byStage(f, s.coord) : LINE_COPY.sosNoPlace) || undefined,
+  detail: joined(s.coord ? byStage(f, s.coord) : LINE_COPY.sosNoPlace, noGoAt(f, s.coord)) || undefined,
   value: walkTo(f, s.coord) ?? undefined,
   act: go({ kind: 'friend', id: s.id }),
 });
@@ -821,7 +827,7 @@ const friendRow = (f: Facts, p: FriendFact): DockRow => ({
   key: `peer:${p.id}`,
   mark: { kind: 'face', id: p.id, name: p.name, old: !!p.age },
   title: p.name,
-  detail: friendDetail(f, p, CARD_COPY.live),
+  detail: joined(friendDetail(f, p, CARD_COPY.live), noGoAt(f, p)),
   value: walkTo(f, p) ?? undefined,
   act: go({ kind: 'friend', id: p.id }),
 });
@@ -830,7 +836,7 @@ const meetRow = (f: Facts, m: MeetFact): DockRow => ({
   key: `meet:${m.id}`,
   mark: { kind: 'meet' },
   title: m.label,
-  detail: joined(m.at === null ? LIST_COPY.meetNoTime : meetWhen(f, m).title, !m.coord && CARD_COPY.noSpotYet),
+  detail: joined(m.at === null ? LIST_COPY.meetNoTime : meetWhen(f, m).title, !m.coord && CARD_COPY.noSpotYet, noGoAt(f, m.coord)),
   value: walkTo(f, m.coord) ?? undefined,
   act: go({ kind: 'meet', id: m.id }),
 });

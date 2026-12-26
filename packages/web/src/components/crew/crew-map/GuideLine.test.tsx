@@ -237,6 +237,47 @@ describe('GuideLine, the position', () => {
     expect(text()).toContain('No GPS for 30 s');
   });
 
+  describe('after the clock of the device was set back an hour', () => {
+    const setBack = () => vi.setSystemTime(Date.now() - 3_600_000);
+    it('follows the new positions, and arrives', () => {
+      const { set } = show();
+      wait(2_000);
+      setBack();
+      set({ fix: fixAt(off(100, 0)) });
+      expect(text()).toContain('1,200 ft');
+      wait(20_000);
+      set({ fix: fixAt(off(470, 0)) });
+      wait(3_000);
+      set({ fix: fixAt(off(469, 0)) });
+      expect(title()).toBe('You’re here');
+    });
+    it('asks a silent browser again, takes its answer, and asks no more than before', () => {
+      show();
+      wait(10_000);
+      expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+      setBack();
+      getCurrentPosition.mockClear();
+      answer = { coord: off(100, 0), accuracyM: 6 };
+      wait(30_000);
+      expect(text()).toContain('1,200 ft');
+      expect(getCurrentPosition.mock.calls.length).toBeLessThanOrEqual(4);
+    });
+    it('says that the GPS is lost, and makes no arrival out of one position', () => {
+      show({ fix: fixAt(off(465, 0)) });
+      setBack();
+      wait(9_000);
+      expect(title()).not.toBe('You’re here');
+      wait(20_000);
+      expect(text()).toContain('No GPS for');
+    });
+    it('says after 20 seconds that there are only wide positions', () => {
+      show({ fix: fixAt(HOME, 900) });
+      setBack();
+      wait(22_000);
+      expect(title()).toMatch(/Precise location is off|Only a rough position/);
+    });
+  });
+
   it('asks only every 8 seconds when nothing answers, and with less power in low power mode', () => {
     useFestivalModeStore.setState({ lowPowerMode: true });
     show();
