@@ -6,18 +6,17 @@ import { COPY } from '@festie/shared/constants';
 import { identityLabel } from '@festie/shared/utils';
 import Avatar from '../ui/Avatar';
 import { createLazyMount } from '../../lib/lazyMount';
-// Kept in the first script: ConfirmDialog needs it, and must not depend on another late file (see createLazyMount).
-import '../../hooks/reauthPromptOpen';
 import { useExit } from '../../hooks/useExit';
 import { usePageBackCloses } from '../../hooks/usePageBackCloses';
 
 const lazyContent = createLazyMount(() => import('./UserMenuContent'));
 let turnOffAlerts: (() => Promise<void>) | undefined;
 // The sign-out question loads when the menu opens. It waits for the code that turns the alerts off, so nothing is fetched after the yes.
+// The dialog's shared file comes first (see createLazyMount).
 const lazyConfirmDialog = createLazyMount(async () => {
-  const [dialog, alerts] = await Promise.all([import('../ui/ConfirmDialog'), import('../../hooks/usePushNotifications')]);
+  const [alerts] = await Promise.all([import('../../hooks/usePushNotifications'), import('../../hooks/reauthPromptOpen')]);
   turnOffAlerts = alerts.unregisterPushOnSignOut;
-  return dialog;
+  return import('../ui/ConfirmDialog');
 });
 
 export interface UserMenuProps {
