@@ -69,3 +69,79 @@ test('a phone held sideways shows the focus of the SOS question, and Tab brings 
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 });
 });
+
+/** The largest part of a control that a finger can reach, over every scroll position of the dialog. Measured on its two middle lines, because the corners are round. */
+function reach(control: Locator) {
+  return control.evaluate((el) => {
+    const card = el.closest('[role="dialog"]')!;
+    let best = 0;
+    for (let top = 0; ; top += 10) {
+      card.scrollTop = top;
+      const box = el.getBoundingClientRect();
+      const spots = Array.from({ length: 19 }, (_, i) => (i + 1) / 20).flatMap((at) => [[at, 0.5], [0.5, at]] as const);
+      const seen = spots.filter(([x, y]) => el.contains(document.elementFromPoint(box.x + box.width * x, box.y + box.height * y)));
+      best = Math.max(best, seen.length / spots.length);
+      if (top >= card.scrollHeight - card.clientHeight) return best;
+    }
+  });
+}
+
+/** The person set the text of the browser to twice its size. */
+const doubleText = (page: Page) => page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+// The last two are page zoom: a 390px phone at 200% and a desktop at 400%.
+for (const [width, height, text] of [[320, 568, 200], [360, 740, 200], [390, 844, 200], [568, 320, 200], [195, 422, 100], [320, 256, 100]] as const) {
+  test(`the SOS question keeps its message, Cancel and Send in reach at ${width}x${height} with ${text}% text`, async ({ app, page }) => {
+    await openCrew(page, app, 'sosbig', [width, height]);
+    await page.goto(`${app.baseUrl}/crew`);
+    if (text === 200) await doubleText(page);
+    const sos = page.getByTestId('sos-control');
+    const dialog = page.getByRole('dialog', { name: `Send an SOS to ${LONG_NAME}` });
+    const controls = [dialog.getByRole('textbox'), dialog.getByRole('button', { name: 'Cancel' }), dialog.getByRole('button', { name: 'Send SOS' })];
+    const open = {
+      key: () => sos.press('Enter'),
+      hold: () => sos.click({ delay: 1500 }),
+    };
+    for (const way of ['key', 'hold'] as const) {
+      await open[way]();
+      await expect(dialog).toBeVisible();
+      for (const control of controls) expect.soft(await reach(control), `${way}: ${control}`).toBe(1);
+      await controls[1]!.click();
+      await expect(dialog).toBeHidden();
+    }
+  });
+}
+
+test('a dialog with a long description leaves every row in reach at 320x568 with 200% text', async ({ app, page }) => {
+  await openCrew(page, app, 'longdesc', [320, 568]);
+  await page.goto(`${app.baseUrl}/cards`);
+  const card = page.locator('[data-testid="set-card"][data-artist="Alpha"]');
+  await card.getByRole('button', { name: /^Alpha — / }).focus();
+  const want = card.getByRole('button', { name: /^Want to See/ });
+  await want.click();
+  await expect(want).toHaveAttribute('aria-pressed', 'true');
+  await page.goto(`${app.baseUrl}/picks`);
+  await doubleText(page);
+  await page.getByRole('button', { name: 'Share and export' }).click();
+  await page.getByRole('button', { name: 'Add to calendar' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add to calendar' });
+  await expect(dialog).toBeVisible();
+  for (const control of await dialog.getByRole('button').all()) expect.soft(await reach(control), `${control}`).toBe(1);
+});
+
+for (const [width, height, text] of [[568, 320, 100], [667, 331, 100], [844, 390, 100], [568, 320, 200], [320, 568, 200]] as const) {
+  test(`Done of the Beacon can be tapped at ${width}x${height} with ${text}% text`, async ({ app, page }) => {
+    await openCrew(page, app, 'beacon', [width, height]);
+    await page.goto(`${app.baseUrl}/crew?tab=find`);
+    if (text === 200) await doubleText(page);
+    await page.getByRole('button', { name: /^Beacon/ }).press('Enter');
+    const beacon = page.getByRole('dialog');
+    const done = beacon.getByRole('button', { name: 'Done' });
+    await expect(done).toBeVisible();
+    // At normal text nobody has to find out that this screen scrolls.
+    if (text === 100) await expect(done).toBeInViewport({ ratio: 1 });
+    expect(await reach(done)).toBe(1);
+    await done.click();
+    await expect(beacon).toBeHidden();
+  });
+}

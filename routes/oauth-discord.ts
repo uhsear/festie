@@ -158,7 +158,7 @@ export default function createDiscordOAuthRoutes(deps: RouteDeps): Router {
     if (q.platform !== 'web' || q.intent === 'login') return next();
     return userAuth(req, res, () => {
       if (req.userAuthSource !== 'cookie') {
-        return sendError(res, 401, 'Please log in', ErrorCodes.AUTH_REQUIRED);
+        return sendError(res, 401, 'Sign in to continue.', ErrorCodes.AUTH_REQUIRED);
       }
       return q.intent === 'link' ? requireRecentAuth(req, res, next) : next();
     });
@@ -361,7 +361,7 @@ export default function createDiscordOAuthRoutes(deps: RouteDeps): Router {
   async function sessionOfFlow(req: Request, res: Response, userId: string, sessionHash: string | undefined) {
     const resolved = await resolveUserRequestSession(req);
     if (!resolved) {
-      sendError(res, 401, 'Please log in', ErrorCodes.AUTH_REQUIRED);
+      sendError(res, 401, 'Sign in to continue.', ErrorCodes.AUTH_REQUIRED);
       return null;
     }
     if (resolved.session.userId !== userId || !sessionHash || !sameHex(hashToken(resolved.token), sessionHash)) {

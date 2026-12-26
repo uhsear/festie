@@ -337,7 +337,7 @@ describe('CaughtPage', () => {
     expect(screen.queryByText("Couldn't load your sets")).toBeNull();
 
     // The retry keeps the focus while it waits for the answer.
-    mocks.fail = 'noAnswer';
+    Object.assign(mocks, { fail: 'noAnswer' });
     const retry = screen.getByRole('button', { name: 'Try again' });
     retry.focus();
     fireEvent.click(retry);

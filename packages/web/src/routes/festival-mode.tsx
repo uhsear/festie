@@ -194,7 +194,7 @@ function FestivalModeViewInner() {
       <CrewPrompt
         title={`Start a crew for ${currentFestival.name}`}
         body="Start one or join with an invite code to see each other here. Crews of other festivals stay on the Crew tab."
-        cta="Start or join a crew"
+        cta="Create or join a crew"
         onAction={goCrew}
       />
     );
