@@ -3550,6 +3550,9 @@ export type paths = {
                             [key: string]: "must" | "want-to-see" | "maybe";
                         };
                         interestRemove?: string[];
+                        noteBases?: {
+                            [key: string]: string[];
+                        };
                         noteDeltas?: {
                             [key: string]: string | null;
                         };
@@ -3603,7 +3606,7 @@ export type paths = {
                     };
                     content?: never;
                 };
-                /** @description VERSION_MISMATCH: the profile changed since the If-Match version */
+                /** @description VERSION_MISMATCH: the profile changed since the If-Match version. NOTE_TOO_LONG: the note also changed on another device, and both texts do not fit in one note */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3634,6 +3637,9 @@ export type paths = {
                             [key: string]: "must" | "want-to-see" | "maybe";
                         };
                         interestRemove?: string[];
+                        noteBases?: {
+                            [key: string]: string[];
+                        };
                         noteDeltas?: {
                             [key: string]: string | null;
                         };
@@ -3687,7 +3693,7 @@ export type paths = {
                     };
                     content?: never;
                 };
-                /** @description VERSION_MISMATCH: the profile changed since the If-Match version */
+                /** @description VERSION_MISMATCH: the profile changed since the If-Match version. NOTE_TOO_LONG: the note also changed on another device, and both texts do not fit in one note */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4016,6 +4022,11 @@ export type components = {
                 username: string;
             }[];
             currency?: string;
+            left?: {
+                balance: number;
+                userId: string;
+                username: string;
+            }[];
             settlements: {
                 amount: number;
                 amountCents: number;

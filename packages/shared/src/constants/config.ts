@@ -74,6 +74,7 @@ export const CREW_ACTIVITY_LABELS: Record<string, string> = {
   'meeting-point-updated': 'changed a meeting point',
   'packing-created': 'added to the packing list',
   'ride-created': 'offered a ride',
+  'ride-removed': 'removed a ride',
   'photo-album-updated': 'updated the shared photo album',
   'poll-created': 'created a poll',
   'poll-voted': 'voted on a poll',

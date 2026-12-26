@@ -2,7 +2,7 @@ import type { ImperativeRouter } from 'expo-router';
 import { useCrewStore, useFestivalStore, useLiveLocationStore } from '@festie/shared/stores';
 import { pushTargetFestivalId, resolvePushTarget } from '@festie/shared/utils';
 import { CREW_MEET_HREF, sosPushCrewId } from './dayOfRoutes';
-import { leaveSheet, openSos } from './leaveSheet';
+import { leaveSheet, openScreen, openSos } from './leaveSheet';
 import { pushTargetHref } from './pushRoutes';
 
 /** False when a tap would go nowhere, so an inbox row must not look tappable. */
@@ -36,6 +36,6 @@ export function routeNotification(
     // The id moves before the data loads, so the festival is open only when both match.
     const alreadyOpen = currentFestivalId === festivalId && currentFestival?.id === festivalId;
     if (festivalId && !alreadyOpen) selectFestival(festivalId).catch(() => {});
-    r.push(pushTargetHref(target));
+    openScreen(r, pushTargetHref(target));
   });
 }

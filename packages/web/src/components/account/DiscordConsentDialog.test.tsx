@@ -2,11 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
+import { ApiClientError } from '@festie/shared/services/api';
 
 const setEnabled = vi.fn();
 vi.mock('../../hooks/useDiscordSharing', () => ({ useDiscordSharing: () => ({ setEnabled, saving: false, query: {} }) }));
-const mockToast = vi.fn();
-vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: mockToast }) }));
 
 import DiscordConsentDialog from './DiscordConsentDialog';
 
@@ -60,12 +59,22 @@ describe('DiscordConsentDialog', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it('tells the user when the save fails and still finishes', async () => {
-    setEnabled.mockRejectedValue(new Error('boom'));
+  it("puts Don't allow before Allow", () => {
+    render(<DiscordConsentDialog open onDone={vi.fn()} />);
+    const names = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(names).toEqual(["Don't allow", 'Allow']);
+  });
+
+  it('stays open with the reason when the save fails, and finishes only once Allow is saved', async () => {
+    setEnabled.mockRejectedValueOnce(new ApiClientError('', 400, 'X'));
     const onDone = vi.fn();
     render(<DiscordConsentDialog open onDone={onDone} />);
     await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(DISCORD_COPY.shareSaveFailed);
+    expect(onDone).not.toHaveBeenCalled();
+    setEnabled.mockResolvedValue({ enabled: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
-    expect(mockToast).toHaveBeenCalledWith(expect.any(String), 'error');
+    expect(setEnabled).toHaveBeenCalledTimes(2);
   });
 });

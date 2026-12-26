@@ -4,6 +4,7 @@ import {
   evenShares,
   expenseShareCents,
   expenseShareLine,
+  leftBalanceNote,
   expenseTrailLine,
   paymentStatusLine,
   paymentsToConfirm,
@@ -231,6 +232,17 @@ describe('expenseTrailLine', () => {
     expect(expenseTrailLine(e, members)).toBe('Added by Alex · Edited by sam 2h ago');
     expect(expenseTrailLine(expense({ created_by: 'a' }), members)).toBeNull();
     expect(expenseTrailLine(expense({ paid_by: 's', created_by: 'a' }), members)).toBe('Added by Alex');
+  });
+});
+
+describe('leftBalanceNote', () => {
+  it('says why the balance of a person who left still counts, both ways', () => {
+    expect(leftBalanceNote({ userId: 'b', username: 'Ben', balance: -1 })).toBe(
+      'Ben left and still owed $1.00. The people who shared those costs now share it.',
+    );
+    expect(leftBalanceNote({ userId: 'b', username: 'A deleted member', balance: 12.5 }, 'EUR')).toBe(
+      'A deleted member left and was still owed €12.50. Nobody owes that any more.',
+    );
   });
 });
 

@@ -19,6 +19,7 @@ vi.mock('@festie/shared/services', async (orig) => ({
 
 const bulkSavePicks = vi.fn();
 const restorePicks = vi.fn();
+const joinFestival = vi.fn();
 const storeState: Record<string, unknown> = {};
 vi.mock('@festie/shared/stores', async (orig) => {
   const useFestivalStore = Object.assign((sel: (s: unknown) => unknown) => sel(storeState), {
@@ -87,6 +88,7 @@ beforeEach(() => {
     bulkSavePicks,
     restorePicks,
     selectFestival: vi.fn(),
+    joinFestival,
   });
   bulkSavePicks.mockResolvedValue(1);
   restorePicks.mockResolvedValue(undefined);
@@ -211,7 +213,7 @@ describe('FriendPicksView', () => {
     expect(screen.queryByText(/in common/)).toBeNull();
     Object.assign(storeState, { currentProfile: null });
     rerender(<FriendPicksView />);
-    expect(await screen.findByRole('button', { name: 'Open EDC' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Join this festival' })).toBeTruthy();
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
@@ -358,7 +360,37 @@ describe('FriendPicksView', () => {
     Object.assign(storeState, { currentProfile: null });
     renderView();
     expect(await screen.findByText("You haven't joined EDC yet. Join it to compare and add picks.")).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open EDC' })).toBeTruthy();
+    // The page breaks long names anywhere; at 320 px with 200% text this label must not break inside a word.
+    expect(screen.getByRole('button', { name: 'Join this festival' })).toHaveClass('break-normal');
+  });
+
+  it('joins from the not-joined banner, stays on the page and moves focus to Add', async () => {
+    Object.assign(storeState, { currentProfile: null });
+    const { rerender } = renderView();
+    let joined!: () => void;
+    joinFestival.mockImplementation(() => new Promise<void>((resolve) => (joined = resolve)));
+    const button = await screen.findByRole('button', { name: 'Join this festival' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(joinFestival).toHaveBeenCalledTimes(1);
+    expect(joinFestival).toHaveBeenCalledWith('f1');
+    expect(button).toHaveTextContent('Joining…');
+    Object.assign(storeState, { currentProfile: { festivalId: 'f1', picks: {} } });
+    joined();
+    rerender(<FriendPicksView />);
+    expect(await screen.findByRole('button', { name: 'Add 1 to my picks' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Add their picks to my picks' })).toHaveFocus();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('says so when the join fails, and keeps the button', async () => {
+    Object.assign(storeState, { currentProfile: null });
+    const failure = new Error('500');
+    joinFestival.mockRejectedValue(failure);
+    renderView();
+    fireEvent.click(await screen.findByRole('button', { name: 'Join this festival' }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(failure, "Couldn't join this festival. Try again."));
+    expect(screen.getByRole('button', { name: 'Join this festival' })).toBeTruthy();
   });
 
   it('offers nothing to add or join once the festival is over, before it is archived', async () => {
@@ -381,7 +413,7 @@ describe('FriendPicksView', () => {
     renderView();
     await screen.findByText('Two');
     expect(screen.queryByText(/haven't joined/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Open EDC' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Join this festival' })).toBeNull();
   });
 
   it('shows the bad-link text without fetching', () => {

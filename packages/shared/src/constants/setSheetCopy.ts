@@ -34,6 +34,8 @@ export const SET_SHEET_COPY = {
   status: {
     pickNotSaved: 'Pick not saved.',
     reminderNotSaved: 'Reminder not saved.',
+    noteJoined: 'Saved. This note also changed on another device, so both texts are kept.',
+    noteTooLong: 'Not saved. This note also changed on another device, and both texts together are too long. Make yours shorter.',
     retry: RETRY_LABEL,
   },
   reminder: {
@@ -43,5 +45,30 @@ export const SET_SHEET_COPY = {
       minutes === 60 ? 'Remind me 1 hour before' : `Remind me ${minutes} minutes before`,
     clearHint: 'Tap again to clear this reminder.',
     keepHint: 'Tap to keep it as your own reminder.',
+  },
+} as const;
+
+/** The words of the new set sheet. A block of their own, so the start of the web app does not load them. Times and stages come in as text. */
+export const SET_ANSWER_COPY = {
+  until: (time: string) => `until ${time}`,
+  howWasIt: 'How was it?',
+  rate: 'Rate this set',
+  noTime: 'Time not out yet',
+  ended: (dayAndTime: string) => `Ended, ${dayAndTime}`,
+  locked: 'This festival is over. You can look, not change.',
+  remind: 'Remind me',
+  keep: (name: string) => `Keep ${name}`,
+  keepSpoken: (name: string, other: string) => `Keep ${name} and remove ${other}`,
+  noSignal: 'Listening needs signal.',
+  preview: 'Play a preview',
+  spotify: 'Open on Spotify',
+  alsoOn: (stage: string) => `Also on ${stage}`,
+  sameTime: 'At the same time',
+  seeAll: (n: number) => `See all ${n}`,
+  report: 'Report a mistake',
+  gone: {
+    title: 'This set is not here',
+    message: 'It was taken off the lineup, or the link is old.',
+    button: 'Browse the lineup',
   },
 } as const;

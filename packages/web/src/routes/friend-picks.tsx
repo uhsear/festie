@@ -18,7 +18,7 @@ import {
   sharedPicksErrorText,
   type ComparedSet,
 } from '@festie/shared/utils';
-import { COPY, PRIORITY_SYMBOLS, signInTo } from '@festie/shared/constants';
+import { COPY, PRIORITY_SYMBOLS, SET_SHEET_COPY, signInTo } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import Button from '../components/ui/Button';
@@ -187,6 +187,9 @@ function FriendPicksInner() {
   const [userTicks, setUserTicks] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [joining, setJoining] = useState(false);
+  // The Join button leaves with its banner, so its focus moves to the Add section.
+  const joinedHere = useRef(false);
   const ticked = useMemo(() => userTicks ?? defaultSharedPickTicks(comparison), [userTicks, comparison]);
 
   useEffect(() => {
@@ -198,9 +201,10 @@ function FriendPicksInner() {
   const scrolled = useRef(false);
   useEffect(() => {
     // The add section renders only once the profile is in, which can be after the picks.
-    if (!canTick || scrolled.current || window.location.hash !== '#add') return;
+    const fromAddLink = window.location.hash === '#add';
+    if (!canTick || scrolled.current || !(fromAddLink || joinedHere.current)) return;
     scrolled.current = true;
-    document.getElementById('add')?.scrollIntoView();
+    if (fromAddLink) document.getElementById('add')?.scrollIntoView();
     document.getElementById('add-heading')?.focus({ preventScroll: true });
   }, [canTick]);
 
@@ -230,6 +234,20 @@ function FriendPicksInner() {
     if (next.has(id)) next.delete(id);
     else next.add(id);
     setUserTicks(next);
+  };
+
+  const handleJoin = async () => {
+    if (joining) return;
+    setJoining(true);
+    joinedHere.current = true;
+    try {
+      await useFestivalStore.getState().joinFestival(payload.festivalId);
+    } catch (err) {
+      joinedHere.current = false;
+      toastError(err, SET_SHEET_COPY.join.failure);
+    } finally {
+      setJoining(false);
+    }
   };
 
   const handleAdd = async () => {
@@ -303,8 +321,16 @@ function FriendPicksInner() {
         </Banner>
       ) : notJoined ? (
         <Banner text={`You haven't joined ${festivalName} yet. Join it to compare and add picks.`}>
-          <Button type="button" variant="primary" size="sm" onClick={() => navigate({ to: '/cards' })}>
-            {`Open ${festivalName}`}
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            isLoading={joining}
+            loadingLabel={SET_SHEET_COPY.join.busy}
+            onClick={handleJoin}
+            className="break-normal"
+          >
+            {SET_SHEET_COPY.join.cta}
           </Button>
         </Banner>
       ) : null}

@@ -31,6 +31,7 @@ import {
   OFFLINE_QUEUE_CORRUPT_KEY,
 } from '@festie/shared/services';
 import type { DrainResult, PendingEntry, RewriteEntry } from '@festie/shared/services';
+import { withQueuedNoteBases } from '@festie/shared/services/pickDeltas';
 import { mergeWithQueued } from '@festie/shared/services/ratingQueueMerge';
 import { useToast } from '../lib/toastContext';
 import { archivedFestivalId, type ArchivedDrop } from '@festie/shared/utils/archivedSyncNotice';
@@ -425,7 +426,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
           if (!write) return null;
           const match = existing.find((m) => m.clientId === clientId && m.id != null);
           if (match?.id != null) await idbRequest(store.delete(match.id));
-          await idbRequest(store.add({ ...mergeWithQueued(write, match), createdAt: createdAtBeforeChildren(existing, clientId) ?? Date.now() }));
+          await idbRequest(store.add({ ...mergeWithQueued(withQueuedNoteBases(write, match), match), createdAt: createdAtBeforeChildren(existing, clientId) ?? Date.now() }));
         } catch (err) {
           abortTx(tx);
           throw err;
@@ -445,7 +446,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
           const replaced = existingIdx >= 0 ? queue.splice(existingIdx, 1)[0] : undefined;
           const pending = queue.filter((m) => m.status === 'pending');
           queue.push({
-            ...mergeWithQueued(write, replaced),
+            ...mergeWithQueued(withQueuedNoteBases(write, replaced), replaced),
             status: 'pending',
             retries: 0,
             createdAt: createdAtBeforeChildren(pending, clientId) ?? Date.now(),

@@ -250,4 +250,61 @@ describe('revocable share links', { skip, concurrency: 1 }, () => {
     assert.equal(on.body.data.publicSchedule, true);
     assert.deepEqual(on.body.data.publicFestival, { id: FEST_ID, name: 'Link Test Fest' });
   });
+
+  test('the public page shows the festival on now, else the next one, else the last one, whatever was joined last', async (t) => {
+    const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const festivals = [
+      { id: `${FEST_ID}-later`, name: 'Later Fest', days: [inDays(90), inDays(91)] },
+      { id: `${FEST_ID}-older`, name: 'Older Fest', days: [inDays(-60)] },
+      { id: `${FEST_ID}-ended`, name: 'Ended Fest', days: [inDays(-30), inDays(-29)] },
+      { id: `${FEST_ID}-next`, name: 'Next Fest', days: [inDays(20)] },
+      { id: `${FEST_ID}-now`, name: 'Now Fest', days: [inDays(-1), inDays(0), inDays(1)] },
+    ];
+    const ids = festivals.map((f) => f.id);
+    t.after(() => withPool(async (pool) => {
+      await pool.query('DELETE FROM festival_profiles WHERE festival_id = ANY($1)', [ids]);
+      await pool.query('DELETE FROM festival_days WHERE festival_id = ANY($1)', [ids]);
+      await pool.query('DELETE FROM festivals WHERE id = ANY($1)', [ids]);
+    }));
+    // Before the boot, because the server caches the festivals it knows.
+    await withPool(async (pool) => {
+      for (const { id, name, days } of festivals) {
+        await pool.query(
+          `INSERT INTO festivals (id, name, location, created_at, updated_at) VALUES ($1, $2, 'Linkville', NOW(), NOW())`,
+          [id, name],
+        );
+        for (const [i, date] of days.entries()) {
+          await pool.query('INSERT INTO festival_days (festival_id, day_index, label, date) VALUES ($1, $2, $3, $4)', [id, i, `Day ${i + 1}`, date]);
+        }
+      }
+    });
+    const server = await boot();
+    const user = await registerUser(server, 'pubpage');
+    await withPool((pool) => pool.query('UPDATE users SET public_schedule = TRUE WHERE username = $1', [user.username]));
+    const join = ({ id }: { id: string }) => withPool((pool) => pool.query(
+      `INSERT INTO festival_profiles (id, festival_id, user_id, name, created_at) VALUES ($1, $1, (SELECT id FROM users WHERE username = $2), $2, clock_timestamp())`,
+      [id, user.username],
+    ));
+    const shown = async () => {
+      const page = await server.request.get(`/s/u/${user.username}`).expect(200);
+      const sharing = await server.request.get('/api/v1/account/sharing').set('x-user-token', user.token).expect(200);
+      const { name } = sharing.body.data.publicFestival;
+      assert.ok(page.text.includes(name), `the page shows ${name} too`);
+      return name;
+    };
+
+    const [later, older, ended, next, now] = festivals;
+    await join(older!);
+    assert.equal(await shown(), 'Older Fest');
+    await join(later!);
+    assert.equal(await shown(), 'Later Fest');
+    await join(ended!);
+    assert.equal(await shown(), 'Later Fest', 'a finished festival does not replace a coming one');
+    await join(next!);
+    assert.equal(await shown(), 'Next Fest', 'the soonest of two coming festivals');
+    await join(now!);
+    assert.equal(await shown(), 'Now Fest', 'the festival that is on now');
+    await withPool((pool) => pool.query('UPDATE festival_profiles SET deleted_at = NOW() WHERE id = ANY($1)', [[later!.id, next!.id, now!.id]]));
+    assert.equal(await shown(), 'Ended Fest', 'the last finished one when nothing is coming');
+  });
 });

@@ -31,6 +31,9 @@ export const profileUpdateSchema = z
     pickDeltas: deltasMap('pickDeltas', pickValue),
     notes: notesMap,
     noteDeltas: deltasMap('noteDeltas', shortText),
+    // Per set in noteDeltas: the texts the note was typed over. The server keeps a stored note that is none of
+    // them beside the new text. Left out (older app builds), the new text replaces the stored one.
+    noteBases: z.record(z.string().max(100), z.array(shortText).max(20)).optional(),
     reminders: remindersMap,
     reminderDeltas: deltasMap('reminderDeltas', allowedReminderMinutes),
     // Set ids the user cleared in this full-map write. They end the server's 72-hour guard on converted picks.
@@ -56,6 +59,10 @@ export const profileUpdateSchema = z
   .refine((d) => d.notes === undefined || d.noteDeltas === undefined, {
     message: 'Send either notes or noteDeltas, not both',
     path: ['noteDeltas'],
+  })
+  .refine((d) => d.noteBases === undefined || d.noteDeltas !== undefined, {
+    message: 'noteBases needs noteDeltas',
+    path: ['noteBases'],
   })
   .refine((d) => d.reminders === undefined || d.reminderDeltas === undefined, {
     message: 'Send either reminders or reminderDeltas, not both',

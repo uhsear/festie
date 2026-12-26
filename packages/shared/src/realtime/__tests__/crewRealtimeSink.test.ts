@@ -84,6 +84,17 @@ describe('crewRealtimeSink: onSosResync', () => {
   });
 });
 
+describe('crewRealtimeSink: onLocationPeerStopped', () => {
+  it('tells a dropped connection from a share that ended', () => {
+    const removePeer = vi.fn();
+    const api = { getState: () => ({ applyPeerUpdate: vi.fn(), removePeer, applySos: vi.fn(), clearSos: vi.fn(), loadActiveSos: vi.fn() }) };
+    const sink = createStoreSink(useCrewStore, api);
+    sink.onLocationPeerStopped('c1', 'u2', 'lost');
+    sink.onLocationPeerStopped('c1', 'u2', 'stop');
+    expect(removePeer.mock.calls).toEqual([['u2', 'lost'], ['u2', 'stop']]);
+  });
+});
+
 describe('crewRealtimeSink: onPollVoted', () => {
   it('passes every chosen option index to applyPollVote', () => {
     const applyPollVote = vi.fn();

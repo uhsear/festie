@@ -94,7 +94,7 @@ describe('design sweep r6: inbox and notification settings (mobile)', () => {
   });
 
   it('inbox row body uses the 14px role', () => {
-    expect(inbox).toMatch(/rowBody: \{ \.\.\.typeStyle\('label', 400\)/);
+    expect(inbox).toMatch(/rowBody: \{ \.\.\.typeStyle\('label', 400, \{ brandFace: true \}\)/);
   });
 
   it('status card row is a ToggleRow shared with the prefs rows', () => {

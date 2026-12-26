@@ -6,6 +6,11 @@ function apiError(status: number, extra: Record<string, unknown> = {}, message =
 }
 
 describe('mapErrorToUserMessage', () => {
+  it('uses the fallback for an error without words', () => {
+    expect(mapErrorToUserMessage(new Error(''), 'Fallback')).toBe('Fallback');
+    expect(mapErrorToUserMessage(new Error('Own words'), 'Fallback')).toBe('Own words');
+  });
+
   it('maps a network error to the offline copy', () => {
     expect(mapErrorToUserMessage(apiError(0, { isNetworkError: true }))).toBe(
       "You're offline. Check your connection and try again.",

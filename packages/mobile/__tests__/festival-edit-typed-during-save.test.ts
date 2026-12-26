@@ -28,6 +28,7 @@ type Handlers = {
   load: () => Promise<boolean>;
   handleSave: () => Promise<void>;
   doPublish: () => Promise<void>;
+  doDelete: () => Promise<void>;
   reloadAfterStale: () => Promise<void>;
   restoreEdits: () => void;
   dropKeptEdits: () => void;
@@ -39,8 +40,9 @@ const js = ts.transpileModule(
     between('const updateForm = useCallback(', 'const changes = useMemo('),
     between('const load = useCallback(', 'const loadOrg = useCallback('),
     between('const offerKeptEdits = useCallback(', '// ── Navigation'),
-    between('const discardAndLeave = useCallback(', '// Open the dedicated map editor'),
+    between('const discardAndLeave = () => {', '// Open the dedicated map editor'),
     between('const handleSave = async', '// ── Submit for review'),
+    between('const doDelete = async', '// Neutral until the role is known'),
   ].join('\n'),
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
 ).outputText;
@@ -60,7 +62,7 @@ const festival = (over: Row = {}): Row => ({
 });
 
 /** `device` is what AsyncStorage holds. The edits a refused save kept there outlive the screen. */
-async function editor({ manage = false, device = new Map<string, string>() } = {}) {
+async function editor({ manage = false, device = new Map<string, string>(), editingId = 'f1' as string | null } = {}) {
   let saved = festival();
   let uids = 0;
   let mounting = false;
@@ -75,14 +77,15 @@ async function editor({ manage = false, device = new Map<string, string>() } = {
   const fetchAdminFestival = vi.fn(async () => structuredClone(saved));
   const updateAdminFestival = vi.fn(async (_id: string, _body: Row): Promise<Row> => ({}));
   const publishFestival = vi.fn(async (): Promise<void> => {});
+  const createAdminFestival = vi.fn(async (): Promise<Row> => ({ id: 'f2' }));
+  const deleteAdminFestival = vi.fn(async (): Promise<void> => {});
+  const exits: string[] = [];
   const refs = {
     formRef: { get current() { return state.form; } },
     sentForm: { current: null },
     hasLoaded: { current: false },
     resetExpandedDays: { current: true },
     artistOrigins: { current: {} },
-    allowLeave: { current: false },
-    blockedAction: { current: null },
     askedClashes: { current: '' },
   };
   /** One call is one render: the handlers it returns close over the state of that moment. */
@@ -96,7 +99,7 @@ async function editor({ manage = false, device = new Map<string, string>() } = {
       isValidDate: () => true,
       isValidTime: () => true,
       changes: sharedUtils.countFestivalChanges(state.original as never, state.form as never),
-      editingId: 'f1', scope: manage ? 'manage' : 'admin', manage, org: null, orgRole: 'editor', notifyPickers: true, userId: 'me', NO_ISSUES: [],
+      editingId, scope: manage ? 'manage' : 'admin', manage, org: null, orgRole: 'editor', notifyPickers: true, userId: 'me', NO_ISSUES: [],
       ApiClientError, MANAGE_EDIT_COPY, backupCache,
       backupStorage: {
         getItem: (k: string) => backupCache.current.get(k) ?? null,
@@ -106,12 +109,14 @@ async function editor({ manage = false, device = new Map<string, string>() } = {
       AsyncStorage: { getItem: async (k: string) => device.get(k) ?? null },
       useEffect: (effect: () => void) => { if (mounting) effect(); },
       setKeptKind: set('keptKind'), setTheirVersion: set('theirVersion'), setArtistDrafts: set('artistDrafts'),
-      getSetEngagement: vi.fn(async () => ({})), scrollToField: vi.fn(), goBack: vi.fn(), navigation: {},
+      getSetEngagement: vi.fn(async () => ({})), scrollToField: vi.fn(), goBack: () => void exits.push('go back'),
+      leaveGuard: { discard: vi.fn(), allowLeave: () => void exits.push('allow') }, router: { replace: () => void exits.push('open the new festival') },
+      createAdminFestival, deleteAdminFestival, withReauth: (run: () => Promise<unknown>) => run(), askReauthPassword: vi.fn(),
       setForm: set('form'), setOriginal: set('original'), setTouched: set('touched'), setUpdatedAt: set('updatedAt'),
       setExpandedDays: set('expandedDays'), setBanner: set('banner'), setFormError: (text: string | null) => set('banner')(text && { text }),
     };
     for (const name of new Set(js.match(/\bset[A-Z]\w*(?=\()/g))) scope[name] ??= vi.fn();
-    const run = new Function(...Object.keys(scope), `${js}; return { updateForm, load, handleSave, doPublish, reloadAfterStale, restoreEdits, dropKeptEdits, discardAndLeave };`);
+    const run = new Function(...Object.keys(scope), `${js}; return { updateForm, load, handleSave, doPublish, doDelete, reloadAfterStale, restoreEdits, dropKeptEdits, discardAndLeave };`);
     return run(...Object.values(scope)) as Handlers;
   };
   mounting = true;
@@ -120,11 +125,31 @@ async function editor({ manage = false, device = new Map<string, string>() } = {
   await first.load();
   const type = (patch: Partial<Form>) => screen().updateForm((f) => ({ ...f, ...patch }));
   return {
-    state, screen, type, updateAdminFestival, fetchAdminFestival, publishFestival,
+    state, screen, type, updateAdminFestival, fetchAdminFestival, publishFestival, createAdminFestival, deleteAdminFestival, exits,
     form: () => state.form as Form,
     serve: (next: Row) => { saved = next; },
   };
 }
+
+describe('a finished exit of the phone festival editor', () => {
+  it('lets a delete go back past the question about unsaved edits, and a refused one stays', async () => {
+    const e = await editor();
+    e.type({ name: 'Fest 2' });
+    e.deleteAdminFestival.mockRejectedValueOnce(new Error('down'));
+    await e.screen().doDelete();
+    expect(e.exits).toEqual([]);
+    await e.screen().doDelete();
+    expect(e.exits).toEqual(['allow', 'go back']);
+  });
+
+  it('lets a create open the new festival past the question', async () => {
+    const e = await editor({ editingId: null });
+    Object.assign(e.state, { form: { ...e.form(), ...festival({ days: [], mapConfig: null, b2bSeparator: 'b2b' }) }, touched: true });
+    await e.screen().handleSave();
+    expect(e.createAdminFestival).toHaveBeenCalledTimes(1);
+    expect(e.exits).toEqual(['allow', 'open the new festival']);
+  });
+});
 
 describe('text typed while the phone festival editor saves', () => {
   it.each(['updateAdminFestival', 'fetchAdminFestival'] as const)('survives when it lands during %s, and the next save sends it', async (step) => {

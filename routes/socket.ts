@@ -251,6 +251,16 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
     }
     const profile = await stores.profiles.readByUserAndFestival(session.userId, festivalId);
     if (!profile) {
+      // Signed in, but in no festival room: the user room alone tells this device about the profile the same
+      // person makes on another one. `authenticated` keeps the 5 s auth timeout from dropping the socket.
+      if (!socket.disconnected && !socket.authenticated) {
+        socket.join(`user:${session.userId}`);
+        socket.data.userId = session.userId;
+        socket.data.username = session.username;
+        socket.data.crewName = crewNameOf(session);
+        socket.data.userSessionToken = sessionToken;
+        socket.authenticated = true;
+      }
       return { ok: false, error: 'Not a member of this festival', code: 'NOT_A_MEMBER' };
     }
     // A socket that dropped during a lookup above already ran its disconnect cleanup, so presence set
@@ -746,7 +756,10 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         // + auto-stop-on-disconnect). Broadcast BEFORE the socket leaves rooms.
         const sharingCrewId = socket.data?.sharingCrewId;
         const sharingUserId = socket.data?.sharingUserId ?? socket.data?.userId;
-        if (sharingCrewId && sharingUserId) endShare(socket, sharingCrewId, sharingUserId, 'disconnect');
+        // Both sides close a namespace on purpose. Any other reason is a dropped line: the position still goes, because a
+        // closed tab looks the same, but peers may say when this person was last seen.
+        const why = reason.endsWith('namespace disconnect') ? 'disconnect' : 'lost';
+        if (sharingCrewId && sharingUserId) endShare(socket, sharingCrewId, sharingUserId, why);
         // Crew room cleanup happens automatically when socket disconnects (Socket.IO removes from all rooms)
         removeSocketPresence(socket);
         clearSocketSession(socket);

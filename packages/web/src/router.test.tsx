@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, renderHook, screen } from '@testing-library/react';
 import { useAuthStore } from '@festie/shared';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
@@ -9,6 +10,7 @@ import { Suspense } from 'react';
 import { usePageBackCloses } from './hooks/usePageBackCloses';
 import { leavePage } from './hooks/useScrollReset';
 import { watchLeaving } from './lib/pageLeaving';
+import { ToastProvider } from './lib/toastContext';
 import { holdChunkErrorWhileLeaving, lazyRouteComponent, prefetchMainRoutes, router } from './router';
 
 // Every watch the router opens gets a spied stop(), so a test can check the watch closes when its load settles.
@@ -352,7 +354,28 @@ describe('sign-in page footer', () => {
     expect(screen.queryByRole('contentinfo', { name: 'Legal and help' })).not.toBeInTheDocument();
     await act(async () => gate.open());
     expect(screen.getByTestId('register-page')).toBeInTheDocument();
-    expect(screen.getByRole('contentinfo', { name: 'Legal and help' })).toBeInTheDocument();
+    // As wide as the column of AuthLayout, so the links start below the FESTIE name on a wide window.
+    expect(screen.getByRole('contentinfo', { name: 'Legal and help' })).toHaveClass('max-w-[420px]');
+  });
+
+  it.each(['/verify-email', '/login/discord', '/discord/signin', '/discord/link'] as const)('shows the legal links once on %s, which draws its own', async (path) => {
+    const { RouterContextProvider } = await import('@tanstack/react-router');
+    // Loaded first, so a slow machine does not use up the wait below.
+    await Promise.all([import('./routes/verify-email'), import('./routes/login-discord'), import('./routes/discord-entry')]);
+    const Page = router.routesByPath[path].options.component as () => React.JSX.Element;
+    await router.navigate({ to: path });
+    await act(async () => {
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ToastProvider>
+            <RouterContextProvider router={router}>
+              <Page />
+            </RouterContextProvider>
+          </ToastProvider>
+        </QueryClientProvider>,
+      );
+    });
+    expect(await screen.findAllByRole('contentinfo', { name: 'Legal and help' })).toHaveLength(1);
   });
 
   it('is left out for a signed-in visitor', async () => {
@@ -525,5 +548,42 @@ describe('wrapped lazyRouteComponent', () => {
       ),
     ).toThrow('dynamically imported module');
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  // Offline, a reload swaps Festie for the browser's own error page, which does not come back with the signal.
+  it.each([
+    ['Chromium', 'Failed to fetch dynamically imported module: /assets/gone.js'],
+    ['Firefox', 'error loading dynamically imported module: /assets/gone.js'],
+    ['Safari', 'Importing a module script failed.'],
+  ])('shows the page its own error instead of a reload when %s cannot load a chunk offline', async (_, message) => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const Route = lazyRouteComponent(() => Promise.reject(new TypeError(message)));
+    await Route.preload?.();
+    expect(() =>
+      render(
+        <Suspense fallback={null}>
+          <Route />
+        </Suspense>,
+      ),
+    ).toThrow(message);
+    expect(reload).not.toHaveBeenCalled();
+    onLine.mockRestore();
+  });
+
+  // The library keeps a failed load, so a tab whose background load failed offline is drawn with that same error later.
+  it('reloads once when a chunk failed offline in the background and its page is opened with the signal back', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const Route = lazyRouteComponent(() => Promise.reject(new TypeError('Failed to fetch dynamically imported module: /assets/picks.js')));
+    await Route.preload?.();
+    onLine.mockReturnValue(true);
+    expect(() =>
+      render(
+        <Suspense fallback={null}>
+          <Route />
+        </Suspense>,
+      ),
+    ).toThrow(/^Failed to fetch dynamically imported module/);
+    expect(reload).toHaveBeenCalledTimes(1);
+    onLine.mockRestore();
   });
 });

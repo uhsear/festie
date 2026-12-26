@@ -1,5 +1,6 @@
 import type { NoteSaveStatus } from '@festie/shared/hooks';
 import { QUEUED_WRITE_MESSAGE } from '@festie/shared/utils';
+import { SET_SHEET_COPY } from '@festie/shared/constants';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 /** An archived festival's notes read as inert: the disabled token pair and no focus glow. */
@@ -8,10 +9,12 @@ export const READ_ONLY_FIELD = 'bg-bg-disabled text-text-disabled focus-visible:
 export function NoteStatusLine({ status, onRetry }: { status: NoteSaveStatus; onRetry?: () => void }) {
   const failed = status === 'failed';
   return (
-    <div role="status" aria-live="polite" className={failed ? 'text-xs mt-1 text-text-danger' : 'text-xs mt-1 text-text-muted'}>
+    <div role="status" aria-live="polite" className={failed || status === 'tooLong' ? 'text-xs mt-1 text-text-danger' : 'text-xs mt-1 text-text-muted'}>
       {status === 'saving' && 'Saving…'}
       {status === 'saved' && 'Saved'}
       {status === 'queued' && QUEUED_WRITE_MESSAGE}
+      {status === 'joined' && SET_SHEET_COPY.status.noteJoined}
+      {status === 'tooLong' && SET_SHEET_COPY.status.noteTooLong}
       {failed && (
         <>
           Not saved.{' '}

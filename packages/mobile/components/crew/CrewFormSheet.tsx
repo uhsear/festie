@@ -22,7 +22,7 @@ export default function CrewFormSheet({ visible, title, onClose, footer, childre
   const styles = useStyles();
   const reduceMotion = useReduceMotion();
   // The sheet covers the error line of the crew screen. A failed load has its own quiet row there.
-  const error = useCrewStore((s) => (s.error === s.loadError ? null : s.error));
+  const error = useCrewStore((s) => (!s.errorFromAction && s.error === s.loadError ? null : s.error));
 
   // iOS does not scroll when the keyboard shrinks the sheet, so a low field would end up behind the footer.
   const bodyRef = useRef<ScrollViewInstance>(null);

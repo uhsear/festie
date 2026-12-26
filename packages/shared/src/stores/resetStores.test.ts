@@ -263,6 +263,7 @@ describe('a session that ended without a sign-out', () => {
       currentProfile: { id: 'p1' } as any,
       allProfiles: [{ id: 'p1' } as any],
       pickCounts: { s1: 2 },
+      noteBases: { s1: ['private note'] },
       guestPicks: { f1: { s1: 'must' } },
       guestInterests: { f1: { e1: { state: 'open' } } },
     });
@@ -296,6 +297,7 @@ describe('a session that ended without a sign-out', () => {
     expect(useUIStore.getState()).toMatchObject({ failedSync: [], pendingSync: 0 });
     expect(useCrewStore.getState()).toMatchObject({ crews: [], activeCrew: null, expenses: [] });
     expect(useFestivalDataStore.getState()).toMatchObject({ currentProfile: null, allProfiles: [], pickCounts: {}, lastSavedAt: null });
+    expect(useFestivalDataStore.getState().noteBases).toEqual({});
     expect(useInboxStore.getState()).toMatchObject({ items: [], loaded: false });
     expect(useFollowStore.getState().festivalIds).toEqual([]);
     expect(useModerationStore.getState().blockedUserIds).toEqual([]);

@@ -37,7 +37,7 @@ describe('CrewFacesRow', () => {
     const images = container.querySelectorAll('img');
     expect(images).toHaveLength(1);
     expect(images[0]).toHaveAttribute('src', '/uploads/avatars/a.webp?v=3');
-    expect(screen.getByText('B')).toBeInTheDocument();
+    expect(container.querySelectorAll('[data-letters="B"]')).toHaveLength(1);
   });
 
   it('renders nothing when nobody else is in the crew', () => {

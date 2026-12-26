@@ -129,6 +129,7 @@ function createReloaders() {
 /**
  * Bridge Socket.IO festival/profile/crew events to the shared stores. One owner
  * for web and mobile; each event has one source of truth:
+ *   - profile:created (own, made on another device) -> festivalDataStore profile reload
  *   - profile:updated -> festivalDataStore (patch in place, else reload)
  *   - profile:deleted (loaded profiles only) -> festivalDataStore profile reload
  *   - profile:identity -> festivalDataStore profile reload and crewStore reload
@@ -181,6 +182,7 @@ export function useRealtimeStoreSync({
         picksDelta: data?.picksDelta,
         prevUpdatedAt: data?.prevUpdatedAt,
         picksCount: data?.picksCount,
+        notes: data?.notes,
         updatedAt: data?.updatedAt,
         interestsChanged: data?.interestsChanged,
       });
@@ -188,6 +190,11 @@ export function useRealtimeStoreSync({
     };
 
     const handleProfileUpdated = (data: ProfileUpdatedPayload) => patchOrReload(data);
+    // The same person joined the open festival on another device. A crewmate's new profile needs no reload here.
+    const handleProfileCreated: ServerToClientEvents['profile:created'] = (data) => {
+      const { currentFestivalId, currentProfile } = useFestivalDataStore.getState();
+      if (data?.festivalId === currentFestivalId && !currentProfile) reloadProfiles();
+    };
     // Profiles carry the avatar, crew members the display name, so both reload.
     const handleProfileIdentity: ServerToClientEvents['profile:identity'] = (data) => {
       if (data?.festivalId !== useFestivalDataStore.getState().currentFestivalId) return;
@@ -237,8 +244,8 @@ export function useRealtimeStoreSync({
       data.online.map(toOnlineUser).forEach(addOnlineUser);
     };
 
-    // The server refuses join:festival without a festival profile and drops the socket after 5 s;
-    // socket.io does not reconnect after a server disconnect. A first pick, or creating or joining a
+    // The server refuses join:festival without a festival profile and keeps the socket in the user room only.
+    // An older server drops it after 5 s, and socket.io does not reconnect after a server disconnect. A first pick, or creating or joining a
     // crew, makes the profile, so a new profile or a newly opened crew tries again. The profile is
     // compared by id: an offline join shows a placeholder first, which the server does not know yet.
     let joinFailed = false;
@@ -315,6 +322,7 @@ export function useRealtimeStoreSync({
     };
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', handleVisible);
 
+    socket.on('profile:created', handleProfileCreated);
     socket.on('profile:updated', handleProfileUpdated);
     socket.on('profile:identity', handleProfileIdentity);
     socket.on('profile:deleted', handleProfileDeleted);
@@ -334,6 +342,7 @@ export function useRealtimeStoreSync({
     return () => {
       unsubscribeCrew();
       unsubscribeProfile();
+      socket.off('profile:created', handleProfileCreated);
       socket.off('profile:updated', handleProfileUpdated);
       socket.off('profile:identity', handleProfileIdentity);
       socket.off('profile:deleted', handleProfileDeleted);

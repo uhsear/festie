@@ -25,10 +25,7 @@ import { resetPasswordForRecovery } from '../lib/auth/password-recovery';
 import { hashSessionToken, mintEmailToken } from '../lib/crypto-auth';
 import { createEmailWindowLimit, createPasswordResetRateLimit } from '../lib/rate-limiting';
 import { sendEmailChangedEmail, sendPasswordResetEmail, sendVerificationEmail, unsubscribeSecret, verifyEmailUrl, verifyUnsubscribeToken } from '../lib/email';
-import { escapeHtml } from '../lib/helpers/sanitize';
-import { brandCss, brandLinkHtml, pictureCss, pictureHtml } from '../lib/brand-html';
-import { ctaOutlineCss, designCss } from '../lib/design-css';
-import { pageHead } from '../lib/helpers/public-page';
+import { messagePage } from '../lib/helpers/public-page';
 import type { RouteDeps } from '../lib/types';
 
 export default function createEmailAuthRoutes(deps: RouteDeps): Router {
@@ -236,8 +233,13 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
 
     if (!/^[a-f0-9]{64}$/.test(token)) {
       if (wantsJson) return sendError(res, 400, 'Invalid verification link', ErrorCodes.INVALID_INPUT);
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(400).send(_verifyEmailPage(400, 'Link not valid', 'This verification link is not valid. Sign in to Festie and send a new one.', OPEN_FESTIE));
+      return sendPage(res, 400, {
+        picture: 'notFound',
+        title: DEAD_LINK_TITLE,
+        pageTitle: 'Link not valid',
+        line: 'It may be old or used. Sign in and send a new one.',
+        button: { label: 'Sign in', href: '/login' },
+      });
     }
     if (!wantsJson) {
       res.setHeader('Cache-Control', 'no-store');
@@ -257,28 +259,27 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
     return userId && (await getUserById(userId)) ? userId : null;
   }
 
-  const sendUnsubscribePage = (res: any, status: number, title: string, message: string, form?: UnsubscribeForm, action = OPEN_FESTIE) => {
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-store');
-    return res.status(status).send(_verifyEmailPage(status, title, message, action, 'Unsubscribe', { retryHint: false, form }));
-  };
-  const INVALID_LINK = 'This unsubscribe link is not valid. You can turn these emails off in your Festie notification settings.';
-  const sendInvalidLinkPage = (res: any) => sendUnsubscribePage(res, 400, 'Link not valid', INVALID_LINK, undefined, NOTIFICATION_SETTINGS);
+  const sendInvalidLinkPage = (res: any) =>
+    sendPage(res, 400, {
+      title: DEAD_LINK_TITLE,
+      line: 'This unsubscribe link is not valid. You can turn these emails off in your Festie notification settings.',
+      button: NOTIFICATION_SETTINGS,
+    });
 
   router.get('/unsubscribe', rateLimit(120, 'email-unsubscribe'), async (req: any, res: any) => {
     try {
       const token = typeof req.query.token === 'string' ? req.query.token : '';
       if (!(await unsubscribeUserId(token))) return sendInvalidLinkPage(res);
-      return sendUnsubscribePage(
-        res,
-        200,
-        'Turn off Festie lineup, crew and Wrap messages?',
-        'This turns off the emails and alerts for New lineups and set times, Crew back together, and Rate your sets and Wrap.',
-        { action: `/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}&from=page`, label: 'Turn them off', keepHref: '/account' },
-      );
+      return sendPage(res, 200, {
+        title: 'Turn off Festie lineup, crew and Wrap messages?',
+        pageTitle: 'Unsubscribe',
+        line: 'This turns off the emails and alerts for New lineups and set times, Crew back together, and Rate your sets and Wrap.',
+        button: { label: 'Turn them off', action: `/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}&from=page` },
+        second: { label: 'Keep them', href: '/account' },
+      });
     } catch (error: any) {
       log.error('unsubscribe failed', { error: error.message });
-      return sendUnsubscribePage(res, 500, 'Something went wrong', 'We could not open this page. Reload it to try again.');
+      return sendFailurePage(res, "We couldn't load this page");
     }
   });
 
@@ -293,19 +294,18 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
       await stores.notificationPrefs.upsert({ userId, lineupDrops: 0, crewReformed: 0, wrapReady: 0 });
       log.info('email:unsubscribed', { userId });
       return fromPage
-        ? sendUnsubscribePage(
-            res,
-            200,
-            'Lineup, crew and Wrap messages are off',
-            'We turned off emails and alerts for New lineups and set times, Crew back together, and Rate your sets and Wrap. You can turn them back on in your notification settings.',
-            undefined,
-            NOTIFICATION_SETTINGS,
-          )
+        ? sendPage(res, 200, {
+            picture: 'done',
+            title: 'Lineup, crew and Wrap messages are off',
+            pageTitle: 'Unsubscribe',
+            line: 'You no longer get New lineups and set times, Crew back together, and Rate your sets and Wrap. You can turn them back on in your notification settings.',
+            button: NOTIFICATION_SETTINGS,
+          })
         : sendSuccess(res, { unsubscribed: true });
     } catch (error: any) {
       log.error('unsubscribe failed', { error: error.message });
       return fromPage
-        ? sendUnsubscribePage(res, 500, 'Something went wrong', 'We could not turn these off. Reload this page to try again.')
+        ? sendFailurePage(res, "We couldn't turn these messages off")
         : sendError(res, 500, 'Something went wrong', ErrorCodes.INTERNAL_ERROR);
     }
   });
@@ -407,63 +407,22 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
   return router;
 }
 
-// ── Email verification result page ──────────────────────────────────────
-type VerifyAction = { label: string; href: string };
-const OPEN_FESTIE: VerifyAction = { label: 'Open Festie', href: '/' };
-const NOTIFICATION_SETTINGS: VerifyAction = { label: 'Open notification settings', href: '/account' };
-// A POST form in place of the link button. `action` is a same-origin path built by the route.
-type UnsubscribeForm = { action: string; label: string; keepHref?: string };
+// ── Pages that a link in a mail opens ───────────────────────────────────
+const DEAD_LINK_TITLE = "This link doesn't work";
+const NOTIFICATION_SETTINGS = { label: 'Open notification settings', href: '/account' };
 
-// Tokens, fonts, base rules and the pill CTA come from lib/design-css.ts.
-// `action` carries fixed strings only; `title` too. `message` is escaped.
-function _verifyEmailPage(
-  status: number,
-  title: string,
-  message: string,
-  action: VerifyAction,
-  pageTitle = 'Email Verification',
-  { retryHint: showRetryHint = true, form }: { retryHint?: boolean; form?: UnsubscribeForm } = {},
-) {
-  const success = status < 400;
-  // A page with a form asks a question, and a 500 is not the link's fault: neither gets a picture.
-  const picture = form || status >= 500 ? '' : pictureHtml(success ? 'done' : 'notFound');
-  // A 500 is not the link's fault, so it gets no "send another" advice; nor does a page that is not about a sign-in link.
-  const retryHint =
-    showRetryHint && !success && status !== 500
-      ? '<p class="hint">Need a new link? Sign in to Festie and send another from your account.</p>'
-      : '';
-  return `<!DOCTYPE html>
-<html lang="en">
-${pageHead({
-    title: pageTitle,
-    css: `
-${designCss}
-${ctaOutlineCss}
-${brandCss}
-${pictureCss}
-  body { padding: 16px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-  .card { background: var(--ds-card); border: 1px solid var(--ds-border); border-radius: 16px; padding: 40px 32px; text-align: center; max-width: 400px; width: 100%; }
-  .ds-picture { margin: 16px auto; }
-  h1 { font-size: 22px; margin: 0 0 12px; }
-  p { color: var(--ds-text-secondary); font-size: 15px; line-height: 1.6; margin: 0; }
-  .ds-cta { margin-top: 24px; }
-  button.ds-cta { border: 0; cursor: pointer; }
-  .hint { margin-top: 16px; font-size: 13px; }
-  .hint .ds-cta { margin-top: 0; }`,
-  })}
-<body>
-<main class="card">
-  ${brandLinkHtml('name')}
-  ${picture}
-  <h1>${title}</h1>
-  <p>${escapeHtml(message)}</p>
-  ${
-    form
-      ? `<form method="post" action="${escapeHtml(form.action)}"><button class="ds-cta" type="submit">${form.label}</button></form>${form.keepHref ? `<p class="hint"><a class="ds-cta ds-cta-outline" href="${escapeHtml(form.keepHref)}">Keep them</a></p>` : ''}`
-      : `<a class="ds-cta" href="${action.href}">${action.label}</a>`
-  }
-  ${retryHint}
-</main>
-</body>
-</html>`;
+function sendPage(res: any, status: number, page: Parameters<typeof messagePage>[0]) {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(status).send(messagePage(page));
 }
+
+/** A failure of ours. "Try again" opens the same address with a GET, so after a failed POST the question comes back. */
+const sendFailurePage = (res: any, title: string) =>
+  sendPage(res, 500, {
+    title,
+    pageTitle: 'Something went wrong',
+    line: "It's us, not you. Try again in a moment.",
+    button: { label: 'Try again', href: '' },
+    help: 'If it keeps happening, email support@festie.us.',
+  });

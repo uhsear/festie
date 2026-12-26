@@ -14,10 +14,13 @@ describe('GuestFooter', () => {
     expect(screen.getByRole('contentinfo', { name: 'Legal and help' })).toBeInTheDocument();
   });
 
-  it('puts one separator between links, never two in a row', () => {
+  it('is one row of five links with nothing between them, each saying that it opens a new tab', () => {
     const { container } = render(<GuestFooter />);
-    const seps = container.querySelectorAll('footer > span > span[aria-hidden="true"]');
-    expect(seps).toHaveLength(4);
-    expect(container.querySelector('footer')?.firstElementChild?.querySelector('[aria-hidden="true"]')).toBeNull();
+    const links = [...container.querySelectorAll('footer > div > *')];
+    expect(links.map((el) => `${el.tagName} ${el.textContent}`)).toEqual(
+      ['Privacy', 'Terms', 'Support', 'DMCA', 'Security'].map((label) => `A ${label} (opens in a new tab)`),
+    );
+    expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
+    expect(container.textContent).not.toMatch(/[·•|]/);
   });
 });

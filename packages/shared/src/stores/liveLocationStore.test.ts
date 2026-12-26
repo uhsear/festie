@@ -232,6 +232,35 @@ describe('liveLocationStore', () => {
       store.removePeer('nope');
       expect(useLiveLocationStore.getState().peers).toBe(before);
     });
+
+    it('keeps only the time of a peer whose connection dropped', () => {
+      const store = useLiveLocationStore.getState();
+      const lastFix = isoFor(NOW, 10_000);
+      store.applyPeerUpdate(makePeer({ userId: 'a', serverAt: lastFix }));
+      store.removePeer('a', 'lost');
+      expect(useLiveLocationStore.getState().peers).toEqual({});
+      expect(useLiveLocationStore.getState().lostContact).toEqual({ a: lastFix });
+      // A second signal of the same drop, from another device, changes nothing.
+      store.removePeer('a', 'lost');
+      expect(useLiveLocationStore.getState().lostContact).toEqual({ a: lastFix });
+    });
+
+    it.each(['stop', 'disconnect', 'left', 'kicked'] as const)('keeps nothing of a peer who ended it: %s', (reason) => {
+      const store = useLiveLocationStore.getState();
+      store.applyPeerUpdate(makePeer({ userId: 'a' }));
+      store.removePeer('a', reason);
+      expect(useLiveLocationStore.getState().peers).toEqual({});
+      expect(useLiveLocationStore.getState().lostContact).toEqual({});
+      store.applyPeerUpdate(makePeer({ userId: 'a' }));
+      store.removePeer('a', 'lost');
+      store.removePeer('a', reason);
+      expect(useLiveLocationStore.getState().lostContact).toEqual({});
+    });
+
+    it('says nothing about a peer who was never shown, such as one who blocked this person', () => {
+      useLiveLocationStore.getState().removePeer('a', 'lost');
+      expect(useLiveLocationStore.getState().lostContact).toEqual({});
+    });
   });
 
   describe('sweepStale', () => {
@@ -262,6 +291,15 @@ describe('liveLocationStore', () => {
       store.applyPeerUpdate(makePeer({ userId: 'gone', serverAt: lastFix }));
       store.sweepStale(NOW);
       store.removePeer('gone');
+      expect(useLiveLocationStore.getState().lostContact).toEqual({});
+    });
+
+    it('drops a position when the share it came from is over, however new it is', () => {
+      const store = useLiveLocationStore.getState();
+      store.applyPeerUpdate(makePeer({ userId: 'over', serverAt: isoFor(NOW, 5_000), expiresAt: isoFor(NOW, 0) }));
+      store.applyPeerUpdate(makePeer({ userId: 'runs', serverAt: isoFor(NOW, 5_000), expiresAt: isoFor(NOW, -60_000) }));
+      store.sweepStale(NOW);
+      expect(Object.keys(useLiveLocationStore.getState().peers)).toEqual(['runs']);
       expect(useLiveLocationStore.getState().lostContact).toEqual({});
     });
 

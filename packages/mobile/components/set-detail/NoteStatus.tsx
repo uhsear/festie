@@ -2,9 +2,16 @@ import { useEffect } from 'react';
 import { AccessibilityInfo, Platform, View, Text } from 'react-native';
 import { QUEUED_WRITE_MESSAGE } from '@festie/shared/utils';
 import type { NoteSaveStatus } from '@festie/shared/hooks';
+import { SET_SHEET_COPY } from '@festie/shared/constants';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import AppPressable from '../AppPressable';
 import { useStyles } from './styles';
+
+const lineOf = (status: NoteSaveStatus): string => {
+  if (status === 'saving') return 'Saving…';
+  if (status === 'queued') return QUEUED_WRITE_MESSAGE;
+  return status === 'joined' ? SET_SHEET_COPY.status.noteJoined : 'Saved';
+};
 
 /** Save-state line under a note input. Renders nothing while idle. Without `onRetry` (read-only) a failure has no Retry. */
 export default function NoteStatus({
@@ -19,7 +26,7 @@ export default function NoteStatus({
   useEffect(() => {
     if (Platform.OS !== 'ios' || status === 'idle' || status === 'saving') return;
     AccessibilityInfo.announceForAccessibility(
-      status === 'failed' ? 'Not saved.' : status === 'queued' ? QUEUED_WRITE_MESSAGE : 'Saved',
+      status === 'failed' ? 'Not saved.' : status === 'tooLong' ? SET_SHEET_COPY.status.noteTooLong : lineOf(status),
     );
   }, [status]);
   if (status === 'idle') return null;
@@ -40,10 +47,16 @@ export default function NoteStatus({
       </View>
     );
   }
-  const text = status === 'saving' ? 'Saving…' : status === 'queued' ? QUEUED_WRITE_MESSAGE : 'Saved';
+  if (status === 'tooLong') {
+    return (
+      <Text style={styles.statusFailed} accessibilityLiveRegion="polite">
+        {SET_SHEET_COPY.status.noteTooLong}
+      </Text>
+    );
+  }
   return (
     <Text style={styles.statusText} accessibilityLiveRegion="polite">
-      {text}
+      {lineOf(status)}
     </Text>
   );
 }

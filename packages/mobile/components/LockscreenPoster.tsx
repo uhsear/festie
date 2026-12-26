@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { FESTIE_ICON_VIEWBOX, festieIconParts } from '@festie/shared/brand/icons';
 import { PRIORITY_SYMBOLS, type PrioritySymbolKey } from '@festie/shared/constants';
 import { LOCKSCREEN_MARK_ICON, LOCKSCREEN_MARK_STROKE, LOCKSCREEN_MARK_U } from '@festie/shared/utils';
+import { POSTER_LINE } from '@festie/shared/utils/posterType';
 import { posterFont } from '../hooks/useTokens';
 import ScheduleImagePoster from './ScheduleImagePoster';
 import type {
@@ -84,6 +85,8 @@ function GridBody({ body, u, side, p }: { body: LockscreenGridPage; u: number; s
             left: c.x * u,
             width: c.width * u,
             top: body.headerY * u,
+            // One height for every name, so the dots stand on one line when a long name is smaller.
+            height: POSTER_LINE * label * u,
             flexDirection: 'row',
             alignItems: 'center',
             gap: 0.9 * u,
@@ -91,7 +94,7 @@ function GridBody({ body, u, side, p }: { body: LockscreenGridPage; u: number; s
           }}
         >
           <View style={{ width: 1.4 * u, height: 1.4 * u, borderRadius: 0.7 * u, backgroundColor: c.mark }} />
-          <T style={txt(u, label, GROTESK_700, c.text)} lines={1}>
+          <T style={txt(u, c.sizeU, GROTESK_700, c.text)} lines={1}>
             {c.short}
           </T>
         </View>

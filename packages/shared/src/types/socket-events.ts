@@ -33,6 +33,8 @@ export interface ProfileUpdatedPayload extends VersionedPayload {
   prevUpdatedAt?: string;
   /** With `picksDelta`: how many picks the profile has after the change. A client that counts another number reloads. */
   picksCount?: number;
+  /** All the notes, when one changed. Private to their owner: only the author's own devices receive them. */
+  notes?: Record<string, string>;
   /**
    * An interest mark changed or converted, or the author's other phones lack a new reminder. Neither travels in
    * the event, because they are private to their owner, so the author's devices reload.
@@ -231,8 +233,11 @@ export interface LocationPeerUpdatePayload extends VersionedPayload {
   serverAt: string;
 }
 
-/** 'left' = member left the crew; 'kicked' = removed by an owner/admin. */
-export type LocationPeerStoppedReason = 'stop' | 'disconnect' | 'left' | 'kicked';
+/**
+ * 'left' = member left the crew; 'kicked' = removed by an owner/admin. 'disconnect' = their app or the server closed the
+ * connection, as at sign-out. 'lost' = the connection dropped: nobody stopped the share.
+ */
+export type LocationPeerStoppedReason = 'stop' | 'disconnect' | 'lost' | 'left' | 'kicked';
 
 /** server→client: a peer stopped / disconnected / left / was removed. */
 export interface LocationPeerStoppedPayload extends VersionedPayload {

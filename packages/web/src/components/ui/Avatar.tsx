@@ -74,10 +74,10 @@ export default function Avatar({
         <div
           style={old ? undefined : { backgroundColor: bgColor, color: textColor }}
           {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label })}
+          // Drawn by CSS (components.css), not as text: inside a labelled button the letters would count as its visible label.
+          data-letters={px === 16 ? undefined : initials}
           className={cn('flex-center font-bold', disc)}
-        >
-          {px === 16 ? null : initials}
-        </div>
+        />
       )}
     </div>
   );
