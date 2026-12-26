@@ -171,7 +171,7 @@ describe('PollsTab reminder', () => {
       expect(remind).toHaveAttribute('aria-disabled', 'true');
     } finally {
       realItem.on = false;
-      crewMembers.length = 0;
+      crewMembers.splice(0);
     }
   });
 });
