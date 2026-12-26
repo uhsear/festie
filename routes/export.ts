@@ -252,20 +252,20 @@ export default function createExportRoutes(deps: RouteDeps) {
       // exported "Crew Schedules" section / friend-avatars / crew-overlap card.
       const userCrews = await deps.stores.crews.listByUserAndFestival(req.user.userId, festivalId);
       const membersByCrew = await deps.stores.crews.getMembersForCrews(userCrews.map((c: any) => c.id));
-      // A profile's own name is the login name, so the page takes the crew names instead.
-      const crewNames = new Map<string, string>();
+      // `name` of a profile is the login name; `name` of a crew member is the display name.
+      const crewUsers = new Map<string, any>();
       for (const members of membersByCrew.values()) {
-        for (const m of members) crewNames.set(m.userId, crewNameOf({ displayName: m.name, username: m.username }));
+        for (const m of members) crewUsers.set(m.userId, { displayName: m.name, username: m.username });
       }
-      for (const id of await deps.stores.moderation.blockedIds(req.user.userId)) crewNames.delete(id);
-      const festivalProfiles = crewNames.size === 0
+      for (const id of await deps.stores.moderation.blockedIds(req.user.userId)) crewUsers.delete(id);
+      const festivalProfiles = crewUsers.size === 0
         ? []
-        : await deps.stores.profiles.listPicksByFestival(festivalId, [...crewNames.keys()]);
+        : await deps.stores.profiles.listPicksByFestival(festivalId, [...crewUsers.keys()]);
       const crewProfiles = festivalProfiles
-        .map((crewProfile: any) => serializeExportCrewProfile({ ...crewProfile, name: crewNames.get(crewProfile.userId) }))
+        .map((crewProfile: any) => serializeExportCrewProfile({ ...crewProfile, name: crewNameOf(crewUsers.get(crewProfile.userId), crewProfile.name) }))
         .slice(0, MAX_CREW_IN_EXPORT);
       const user = await getUserById(profile.userId);
-      const ownName = crewNameOf(user, profile.name);
+      const ownName = crewNameOf({ displayName: user?.displayName, username: profile.name });
       const totalSets = (festival.days || []).flatMap((day: any) =>
         (day.sets || []).filter((s: any) => profile.picks && profile.picks[s.id]),
       ).length;
