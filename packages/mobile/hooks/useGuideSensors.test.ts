@@ -730,6 +730,7 @@ describe('facing', () => {
   it.each([
     ['ios', 'face down', { roll: rad(180) }], ['ios', 'on its long side', { roll: rad(80) }],
     ['android', 'face down', { roll: rad(180) }], ['android', 'on its long side', { roll: rad(80) }],
+    ['ios', 'top end down', { pitch: rad(-85) }], ['android', 'top end down', { pitch: rad(-85) }],
   ] as const)('%s: opened %s, it says to hold the phone flat from the start, and a tap changes nothing', async (os, _, wrong) => {
     await phone(os);
     const guide = await open();
@@ -1010,6 +1011,74 @@ describe('facing', () => {
     await hold(500, 20);
     expect(guide.now.heading.value?.deg).toBeCloseTo(260);
     expect(guide.now.facing.errDeg).toBeLessThanOrEqual(13);
+  });
+});
+
+describe('a walk with the screen in the pocket', () => {
+  type V = [number, number, number];
+  const turned = ([x, y, z]: V, axis: 'x' | 'y' | 'z', deg: number): V => {
+    const [c, s] = [Math.cos(rad(deg)), Math.sin(rad(deg))];
+    if (axis === 'x') return [x, c * y - s * z, s * y + c * z];
+    if (axis === 'y') return [c * x + s * z, y, c * z - s * x];
+    return [c * x - s * y, s * x + c * y, z];
+  };
+  /** The angles that both platforms give for a body that faces `body`. `tilt`: 0 flat, 90 upright, -90 top end down. */
+  function angles(body: number, tilt: number, roll: number) {
+    const place = (v: V) => turned(turned(turned(v, 'y', roll), 'x', tilt), 'z', -body);
+    const [right, top, out] = [place([1, 0, 0]), place([0, 1, 0]), place([0, 0, 1])];
+    return { yaw: -Math.atan2(top[0], top[1]), pitch: Math.asin(Math.max(-1, Math.min(1, top[2]))), roll: Math.atan2(-right[2], out[2]) };
+  }
+  const deg = (r: number) => wrap360((r * 180) / Math.PI);
+  const wrap360 = (d: number) => ((d % 360) + 360) % 360;
+
+  /**
+   * 40 s straight to a stage in the north. The thigh swings the phone by `swing` with each step. Counts the pulses after
+   * 10 s, when the hand has said what it had to say. Nobody documents what an iPhone compass measures from upside down.
+   */
+  async function pocket(os: 'ios' | 'android', compassBy: 'body' | 'top', tilt: number, swing: number) {
+    await phone(os);
+    const { startWalk, stepGuide } = await import('../lib/guideWalk');
+    const north = (m: number) => ({ ...HERE, latitude: HERE.latitude + m / 111_195 });
+    const place = { key: 'stage:mesa', kind: 'stage' as const, name: 'Mesa', coord: north(280) } as Parameters<typeof startWalk>[0];
+    const guide = await open();
+    let walk = startWalk(place);
+    let pulses = 0;
+    for (let i = 0; i < 2_000; i++) {
+      const s = i / 50;
+      await wait(20);
+      const body = 8 * Math.sin(s * 6);
+      const a = angles(body, tilt + swing * Math.sin(s * 6 + 1), 5 * Math.sin(s * 3));
+      // The zero of an iPhone is anywhere.
+      sample(5, { ...a, yaw: a.yaw + (os === 'ios' ? 1 : 0) });
+      if (i % 5 === 0) {
+        const magHeading = compassBy === 'top' ? deg(-a.yaw) : wrap360(body);
+        h.compass.forEach((fn) => fn({ magHeading, trueHeading: magHeading, accuracy: 3 }));
+      }
+      if (i % 50 === 0) await sendFix({ ...north(1.3 * s), speed: 1.3, heading: 0 });
+      if (i % 5 !== 4) continue;
+      const { fix, location, facing, heading } = guide.now;
+      walk = stepGuide(walk, {
+        t: Date.now(), place, lost: null, location, fix, self: fix && fix.coord, headingDeg: heading.value?.deg ?? null, facing, units: 'imperial', dayEndMs: null, clock: String,
+      });
+      if (s >= 10 && walk.cue) pulses += 1;
+    }
+    return { pulses, trust: walk.trust, trouble: 'facts' in walk.view ? walk.view.facts.trouble : null };
+  }
+
+  it.each([
+    ['ios', 'body', -85, 6], ['ios', 'body', -105, 15], ['ios', 'top', -90, 15], ['android', 'body', -90, 15],
+  ] as const)('%s, compass by %s, top end down at %d±%d: silent, and it says how to hold the phone', async (os, compassBy, tilt, swing) => {
+    expect(await pocket(os, compassBy, tilt, swing)).toEqual({ pulses: 0, trust: 'none', trouble: 'hold' });
+  });
+  it.each([
+    ['ios', 'body', 60, 25], ['ios', 'top', 75, 15], ['android', 'body', 88, 6],
+  ] as const)('%s, compass by %s, top end up at %d±%d: sure of the way, with no pulse at each step', async (os, compassBy, tilt, swing) => {
+    expect(await pocket(os, compassBy, tilt, swing)).toEqual({ pulses: 0, trust: 'sure', trouble: null });
+  });
+  it.each([
+    ['ios', 'body', 90, 25], ['ios', 'body', -45, 25], ['android', 'body', 100, 15], ['android', 'body', -30, 15],
+  ] as const)('%s, compass by %s, at %d±%d: no pulse at each step that hides the direction', async (os, compassBy, tilt, swing) => {
+    expect((await pocket(os, compassBy, tilt, swing)).pulses).toBe(0);
   });
 });
 

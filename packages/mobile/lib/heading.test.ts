@@ -47,6 +47,19 @@ describe('attitudeFacing', () => {
     expect(attitudeFacing({ yaw: 0, pitch: 0, roll: rad(180) }).usable).toBe(false);
     expect(attitudeFacing({ yaw: 0, pitch: rad(5), roll: rad(80) }).usable).toBe(false);
   });
+  it('has no arrow with the top end down, on both sides of straight down', () => {
+    for (let down = 35; down <= 90; down += 5) {
+      expect(attitudeFacing({ yaw: rad(-40), pitch: rad(-down), roll: 0 }).usable).toBe(false);
+      // Past straight down the ZXY angles turn round: this one jumped from 40 to 220 degrees.
+      expect(attitudeFacing({ yaw: rad(-40 + 180), pitch: rad(-down), roll: rad(180) }).usable).toBe(false);
+    }
+  });
+  it('has no arrow anywhere between upright on its side and top end down', () => {
+    // Upright and turned on its own screen by `spin`.
+    for (let spin = 60; spin <= 180; spin += 1) {
+      expect(attitudeFacing({ yaw: 0, pitch: rad(90 - spin), roll: rad(-90) }).usable).toBe(false);
+    }
+  });
 });
 
 /** Phone at rest or turning, compass at 10 Hz, rotation sensor at 50 Hz. */

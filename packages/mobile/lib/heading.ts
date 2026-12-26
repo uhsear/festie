@@ -32,7 +32,7 @@ export interface HeadingState {
   relAt: number;
   /** Turn rate, degrees per second. */
   rate: number;
-  /** False while the screen faces down or the phone is on its side: no arrow can be right then. */
+  /** False while the screen or the top end faces down, or the phone is on its side: no arrow can be right then. */
   usable: boolean;
   declination: number | null;
   level: number;
@@ -142,7 +142,10 @@ export function attitudeFacing(a: Attitude): { deg: number; usable: boolean } {
   const twist = Math.atan2(sinP * sinR, cosR) * DEG;
   const screenUp = cosP * cosR > -0.35;
   const onItsSide = Math.abs(cosP * sinR) > 0.85;
-  return { deg: wrap360(-a.yaw * DEG - upright * twist), usable: screenUp && !onItsSide };
+  // Top end down, as in a pocket: past straight down the top edge points backwards, and nobody says what the compass
+  // measures from there. 31 degrees leaves no gap to "on its side": 0.52² + 0.85² is 1.
+  const topDown = sinP < -0.52;
+  return { deg: wrap360(-a.yaw * DEG - upright * twist), usable: screenUp && !onItsSide && !topDown };
 }
 
 export function initHeading(absolute: boolean): HeadingState {
