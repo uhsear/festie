@@ -7,6 +7,7 @@ import { readQueueRaw } from '../services/offlineQueue';
 import { TRUSTED_MUTATION_HEADER } from '../constants/config';
 import { AVATAR_COPY } from '../constants/accountFirstLoadCopy';
 import { validateAvatarFile, type AvatarUploadFile } from '../utils/avatarFile';
+import { isRecord } from '../utils/isRecord';
 import { getStorage, getSecureStorage, hasSecureStorage } from '../platform/storage';
 import { resetAccountStores, resetAllStores } from './resetStores';
 import { resetGuestSections } from './offlineReadinessStore';
@@ -177,7 +178,6 @@ function mayPersistCredentials(): boolean {
  */
 type PersistedAuthState = Pick<AuthState, 'user' | 'userToken' | 'isAdmin' | 'ownerId'>;
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const orNull = (v: unknown) => (typeof v === 'string' ? v : null);
 
 /** Storage is untrusted: keep each field only if it has the right shape, else use the store default. */

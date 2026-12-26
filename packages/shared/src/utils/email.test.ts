@@ -3,6 +3,11 @@ import { z } from 'zod';
 import { isValidEmail, EMAIL_RE } from './email';
 
 describe('EMAIL_RE / isValidEmail', () => {
+  it('is the exact pattern of the installed zod, which the server uses', () => {
+    // zod writes "\-" for the hyphen at the end of a class, where "-" means the same.
+    expect(String(EMAIL_RE)).toBe(String(z.regexes.email).replaceAll('\\-]', '-]'));
+  });
+
   it('accepts a normal address', () => {
     expect(isValidEmail('alice@example.com')).toBe(true);
     expect(EMAIL_RE.test('alice@example.com')).toBe(true);

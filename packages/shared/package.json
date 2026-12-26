@@ -33,7 +33,6 @@
   "dependencies": {
     "papaparse": "5.7.2",
     "socket.io-client": "^4.8.4",
-    "zod": "^4.6.6",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
@@ -47,7 +46,8 @@
     "react-dom": "19.3.0",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "typescript": "~6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "zod": "^4.6.6"
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.0.0",
