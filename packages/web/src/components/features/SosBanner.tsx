@@ -14,7 +14,8 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
  * App-wide SOS banner: a card in filled coral (the AA-safe strong fill) under the
  * header on every screen while any crew member's SOS is active. It cannot be
  * dismissed; it clears when the SOS does. The whole card is one button to the crew Meet tab
- * in Map view, aimed at the newest raiser; your own SOS opens its card. Its slot is 48px tall from the first
+ * in Map view, aimed at the newest raiser; on the festival map it opens the raiser there,
+ * and your own SOS opens its card. Its slot is 48px tall from the first
  * render, so shrinking to the pill never moves the content below it mid-tap.
  * A new raiser flashes it twice (never under reduced motion). After that it
  * shrinks to a pill with the name and the minutes at the right edge, so the picker and filters under it
@@ -65,6 +66,14 @@ export default function SosBanner() {
   const seen = own ? sosSeenLabel(newest) : null;
   const when = sosWhen(entries) + (stage ? `, by ${stage}` : '') + (seen ? `. ${seen}` : '');
   const [pillName, pillRest] = sosPillParts(entries, selfId);
+  const find = () => {
+    // The page shows the call now, so the big card makes room for it.
+    setCompact(true);
+    const search = { sos: newest.userId };
+    // The festival map shows the call itself, so whoever has it open stays there.
+    const onMap = !own && !!newest.position && window.location.pathname === '/map';
+    return onMap ? navigate({ to: '/map', search }) : navigate({ to: '/crew', search });
+  };
 
   return (
     <>
@@ -80,7 +89,7 @@ export default function SosBanner() {
       <div className={cn('absolute top-0', compact ? 'right-2' : 'inset-x-0')}>
         <button
           type="button"
-          onClick={() => navigate({ to: '/crew', search: { sos: newest.userId } })}
+          onClick={() => void find()}
           aria-label={`${headline}, ${when}. ${own ? ACTIVE_SOS_COPY.ownHint : newest.position ? 'Guide me. Open the map to find them' : 'Open crew to find them'}`}
           className={cn(
             'relative overflow-hidden bg-accent-coral-strong text-left text-sm',

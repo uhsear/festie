@@ -87,6 +87,10 @@ const isClosedPoint = (world: GuideWorld, coord: Coord): boolean =>
  */
 export function locate(world: GuideWorld, places: readonly GuidePlace[], start: GuideStart, last: GuidePlace | null, self: Coord | null, nowMs: number): Located | null {
   if (!start) return null;
+  // The friend whom you walk to sends an SOS: the way leads to the call.
+  const friend = last?.key ?? ('key' in start ? start.key : '');
+  const call = friend.startsWith('peer:') && places.find((p) => p.key === `sos:${idOf(friend)}`);
+  if (call) return { place: call, lost: null };
   // A bare point is looked up again in each step: the link can open before the places and the areas have loaded.
   if (last && last.coord !== NOWHERE && last.key !== POINT_KEY) {
     const now = places.find((p) => p.key === last.key);

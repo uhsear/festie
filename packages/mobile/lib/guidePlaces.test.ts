@@ -101,6 +101,11 @@ describe('a target that goes away', () => {
     expect(find(world({ sos: [sos('ann', null)] }), 'sos:ann', call)!.lost).toBe('no-position');
   });
 
+  it('leads on to a friend while another member sends an SOS, and to the SOS of that friend', () => {
+    expect(find(world({ sos: [sos('ann')] }), 'peer:ben', ben)).toMatchObject({ place: { key: 'peer:ben' }, lost: null });
+    expect(find(world({ sos: [sos('ann'), sos('ben')] }), 'peer:ben', ben)).toMatchObject({ place: { key: 'sos:ben' }, lost: null });
+  });
+
   it('finds a deleted meeting spot gone', () => {
     const { place } = find(world(), 'mp:m1')!;
     expect(find(world({ meetingPoints: [] }), 'mp:m1', place)!.lost).toBe('ended');

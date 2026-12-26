@@ -1,5 +1,7 @@
 // Source-level guards for the design-sweep round 4 map and find-friend fixes (no RN renderer in mobile vitest).
 import { describe, expect, it } from 'vitest';
+import { DOCK_NOW, mapDockInput } from '@festie/shared/test-fixtures/mapDockInput';
+import { buildMapDock } from '@festie/shared/utils/mapDock';
 import { read } from './read-source';
 
 const map = read('components/OfflineMap.tsx');
@@ -68,8 +70,18 @@ describe('R4 map and find-friend', () => {
     expect(banner).toContain('<Text style={styles.bannerText} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>');
   });
 
-  it('shows the one live-share banner on the Map and Crew tabs, announced by the crew card only', () => {
-    for (const src of [live, read('app/(tabs)/map.tsx')]) expect(src).toContain('<LiveShareBanner />');
+  it('shows one live-share strip on the Map and Crew tabs, announced by the crew card only', () => {
+    expect(live).toContain('<LiveShareBanner />');
+    // The map says it in its header and its dock, so a banner over it would be a second strip.
+    const share = { expiresAt: new Date(DOCK_NOW + 40 * 60_000).toISOString(), paused: false };
+    // The share runs on without signal, so the words stay.
+    for (const offline of [false, true]) expect(buildMapDock(mapDockInput({ share, offline })).sharing).toBe('Sharing your spot, 40 min left');
+    const { status, crew } = buildMapDock(mapDockInput({ share, view: { kind: 'crew' } }));
+    expect(status).toEqual({ kind: 'sharing', text: 'Sharing your spot, 40 min left' });
+    expect(JSON.stringify(crew)).toContain('"do":"stop-sharing"');
+    const map = read('app/(tabs)/map.tsx') + read('components/map/FestivalMap.tsx');
+    expect(map).not.toContain('<LiveShareBanner');
+    expect(map).toContain('sharing={model.sharing}');
     expect(banner).toContain('LIVE_SHARE_COPY.lockedOffSub');
     expect(live).toContain('announceForAccessibility(bannerTitle)');
     for (const src of [banner, read('app/(tabs)/map.tsx')]) expect(src).not.toContain('announceForAccessibility');

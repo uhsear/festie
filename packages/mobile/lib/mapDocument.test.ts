@@ -1,11 +1,15 @@
 import { describe, it, expect } from 'vitest';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { festieIconParts } from '@festie/shared/brand';
 import { colors, colorsDaylight, durationSpatial } from '@festie/shared/tokens';
 import { AMENITY_ICON_STROKE, amenityDiscsToKeep, amenityIconPath, basemapPaint, pickMapStyle, shadeForDaylight, type MapPin } from '@festie/shared/utils';
-import { buildMapHtml } from './mapDocument';
+import { MAP_INK } from '@festie/shared/utils/mapStyle';
+import type { FestivalMapConfig } from '@festie/shared/types';
+import { buildMapHtml, buildMapPageHtml, type MapPageDocument } from './mapDocument';
+import { MAP_PAGE_HASH, MAP_PAGE_JS_SRC, MAP_PAGE_SOURCES } from '../vendor/mapPage';
 import {
   MAPLIBRE_CSS_SRC,
   MAPLIBRE_JS_SRC,
@@ -1272,5 +1276,72 @@ describe('map document font scale', () => {
     const base = buildMapHtml(CENTER, RASTER_STYLE, null, null);
     expect(buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage', null, 0.8)).toBe(base);
     expect(buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage', null, Number.NaN)).toBe(base);
+  });
+});
+
+describe('new map document (buildMapPageHtml)', () => {
+  const ARCHIVE: FestivalMapConfig = { version: 1, offlineBasemap: { pmtilesUrl: 'https://festie.us/tiles/a.pmtiles' } };
+  const PLAN: FestivalMapConfig = {
+    version: 1,
+    siteplan: { imageUrl: 'https://cdn.example.org/plan.webp', corners: [[-81.41, 28.54], [-81.39, 28.54], [-81.39, 28.53], [-81.41, 28.53]], opacity: 0.8 },
+  };
+  const page = (change: Partial<MapPageDocument> = {}) =>
+    buildMapPageHtml({ mapConfig: null, savedArchive: null, exact: false, openingTheme: 'stage', ...change });
+  const TILES = 'https://tiles.openfreemap.org';
+
+  it.each([
+    ['online map', {}, `data: blob: ${TILES}`, TILES],
+    ['remote archive', { mapConfig: ARCHIVE }, `data: blob: ${TILES} https://festie.us`, `${TILES} https://festie.us`],
+    ['saved archive', { mapConfig: ARCHIVE, savedArchive: SAVED }, `data: blob: ${TILES}`, TILES],
+    ['drawn plan', { mapConfig: PLAN }, `data: blob: ${TILES} https://cdn.example.org`, `${TILES} https://cdn.example.org data:`],
+  ] as [string, Partial<MapPageDocument>, string, string][])('permits only the hosts that the %s needs', (_name, change, img, connect) => {
+    const html = page(change);
+    expect(cspOf(html)).toEqual({
+      'default-src': "'none'",
+      'script-src': "'unsafe-inline' blob:",
+      'style-src': "'unsafe-inline'",
+      'img-src': img,
+      'connect-src': connect,
+      'worker-src': 'blob:',
+      'font-src': 'data:',
+    });
+    expect(html).not.toMatch(/<script[^>]+src=|<link\b|unpkg/i);
+  });
+
+  it('reads the saved archive over the bridge, and says that its ground is saved', () => {
+    const html = page({ mapConfig: ARCHIVE, savedArchive: SAVED });
+    expect(html).toContain(`var SAVED_ARCHIVE_URL = "${SAVED.url}";`);
+    expect(html).toContain(`"url":"pmtiles://${SAVED.url}"`);
+    expect(html).toContain('"saved":true');
+    expect(html).toContain(`<script>${PMTILES_JS_SRC}</script>`);
+    expect(page()).not.toContain(PMTILES_JS_SRC);
+  });
+
+  it('cannot be broken out of by a hostile config', () => {
+    const evil = '</script><script>alert(1)</script>';
+    const mapConfig: FestivalMapConfig = { version: 1, offlineBasemap: { pmtilesUrl: `https://festie.us/${evil}`, attribution: evil } };
+    for (const savedArchive of [null, { url: `file:///x${evil}` }]) {
+      expect(page({ mapConfig, savedArchive })).not.toContain('<script>alert(1)');
+    }
+  });
+
+  it('starts on the ground colour of the theme, so nothing flashes before the first picture', () => {
+    expect(page()).toContain(`body { background: ${MAP_INK.stage.ground}; }`);
+    expect(page({ openingTheme: 'daylight' })).toContain(`body { background: ${MAP_INK.daylight.ground}; }`);
+  });
+
+  it('carries the page that belongs to the sources of today', () => {
+    const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+    const hash = createHash('sha256');
+    for (const file of MAP_PAGE_SOURCES) hash.update(readFileSync(join(repo, file), 'utf8').replaceAll('\r\n', '\n'));
+    expect(hash.digest('hex'), 'vendor/mapPage.ts is stale: run node packages/mobile/scripts/vendor-map-page.mjs').toBe(MAP_PAGE_HASH);
+    expect(MAP_PAGE_SOURCES).toContain('packages/shared/src/map/mapPage.ts');
+  });
+
+  it('carries nothing in the page that breaks the inline script or runs text as code', () => {
+    expect(MAP_PAGE_JS_SRC).toMatch(/^var FestieMapPage=/);
+    expect(MAP_PAGE_JS_SRC).not.toMatch(/\beval\b|new Function|<\/(script|style)|<!--|[\u2028\u2029]/i);
+    expect(MAP_PAGE_JS_SRC).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
+    expect(page().includes(`<script>${MAP_PAGE_JS_SRC}</script>`)).toBe(true);
   });
 });

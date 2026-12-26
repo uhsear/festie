@@ -1,6 +1,6 @@
-import { useCallback } from 'react';
+import { useCallback, type Ref } from 'react';
 import { Pressable, Platform } from 'react-native';
-import type { PressableProps, StyleProp, ViewStyle } from 'react-native';
+import type { HostInstance, PressableProps, StyleProp, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { pressScale, spring } from '@festie/shared/tokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -21,6 +21,8 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
  * (AppPressable). Cards keep the opacity/ripple feel; buttons/chips/pills squish.
  */
 interface PressableScaleProps extends Omit<PressableProps, 'style'> {
+  /** For moving a screen reader's focus here. */
+  ref?: Ref<HostInstance>;
   style?: StyleProp<ViewStyle>;
   /** Scale while pressed. Defaults to the shared `pressScale` token (0.96). */
   pressedScale?: number;

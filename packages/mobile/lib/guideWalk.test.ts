@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LIVE_LOCATION } from '@festie/shared/constants';
 import { positionErrorM } from '@festie/shared/utils/guide';
 import type { GuidePlace } from '@festie/shared/utils/guideTargets';
+import { guideWords, hereWords } from '@festie/shared/utils/guideWords';
 import { placeAt, startWalk, stepGuide, type GuideInput, type GuideWalk } from './guideWalk';
 
 const T0 = 1_800_000_000_000;
@@ -224,6 +225,32 @@ describe('the arrival', () => {
     expect(met.filter((w) => w.cue === 'arrive')).toHaveLength(1);
     const walks = walkOver({ ...MAYA, coord: north(520) }, [...Array.from({ length: 40 }, (_, i) => 320 + i * 5), ...standing(520)], met.at(-1)!, 60);
     expect(walks.some((w) => w.view.state === 'go')).toBe(true);
+    expect(walks.at(-1)!.view.state).toBe('here');
+    expect(walks.some((w) => w.cue === 'arrive')).toBe(false);
+  });
+});
+
+describe('the caller of an SOS who shares', () => {
+  const LIVE: GuidePlace = { ...THEO, live: true, driftMs: 4_000 };
+
+  it('was here a moment ago: nobody says that the SOS came from there', () => {
+    const way = facts(stepGuide(startWalk(LIVE), now(LIVE, 0)));
+    expect(guideWords(way).info?.text).toBe('Was here 4 s ago');
+    const there = facts(walkOver(LIVE, standing(320)).at(-1)!);
+    expect(hereWords(there)).toEqual({ title: 'Look for them', body: 'Theo was here 4 s ago.' });
+    // Without a share the call keeps its spot and its words.
+    expect(guideWords(facts(stepGuide(startWalk(THEO), now(THEO, 0)))).info?.text).toBe('Sent the SOS from here 4 s ago');
+  });
+
+  it('can have walked on since, like a friend', () => {
+    expect(placeAt(LIVE, T0, T0 + 6_000)).toMatchObject({ ageMs: 10_000, driftMs: 10_000 });
+  });
+
+  it('walks: the arrival goes on, and its pulse plays once', () => {
+    const met = walkOver(LIVE, [...Array.from({ length: 30 }, (_, i) => 290 + i), ...standing(320)]);
+    expect(met.filter((w) => w.cue === 'arrive')).toHaveLength(1);
+    const walks = walkOver({ ...LIVE, coord: north(520) }, [...Array.from({ length: 40 }, (_, i) => 320 + i * 5), ...standing(520)], met.at(-1)!, 60);
+    expect(walks[0]!.view.state).toBe('here');
     expect(walks.at(-1)!.view.state).toBe('here');
     expect(walks.some((w) => w.cue === 'arrive')).toBe(false);
   });

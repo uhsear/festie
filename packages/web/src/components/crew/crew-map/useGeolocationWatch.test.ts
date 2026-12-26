@@ -47,6 +47,27 @@ describe('useGeolocationWatch', () => {
     expect(result.current.accuracyM).toBe(5);
   });
 
+  it('keeps a held fix under 60 s old when a new watch gets a cached one, and takes it after that', () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useGeolocationWatch());
+    act(() => result.current.enableLocation());
+    act(() => watchPosition.mock.lastCall![0]({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 5 }, timestamp: Date.now() }));
+    const cached = { coords: { latitude: 1, longitude: 2, accuracy: 900 } };
+    const comeBack = () => {
+      act(() => setVisibility('hidden'));
+      act(() => setVisibility('visible'));
+      act(() => getCurrentPosition.mock.lastCall![0]({ ...cached, timestamp: Date.now() }));
+    };
+    act(() => vi.advanceTimersByTime(59_000));
+    comeBack();
+    expect(getCurrentPosition).toHaveBeenCalledTimes(2);
+    expect(result.current.selfCoord).toEqual({ latitude: 28.5, longitude: -81.4 });
+    expect(result.current.accuracyM).toBe(5);
+    act(() => vi.advanceTimersByTime(2_000));
+    comeBack();
+    expect(result.current.selfCoord).toEqual({ latitude: 1, longitude: 2 });
+  });
+
   it('gives up on Finding you after 15 s, and a later fix still wins', () => {
     vi.useFakeTimers();
     const { result } = renderHook(() => useGeolocationWatch());
@@ -137,6 +158,50 @@ describe('useGeolocationWatch', () => {
     expect(clearWatch).toHaveBeenCalledWith(1);
     expect(watchPosition).toHaveBeenCalledTimes(2);
     expect(clearWatch.mock.invocationCallOrder[0]).toBeLessThan(watchPosition.mock.invocationCallOrder[1]!);
+  });
+
+  describe('a watch that went silent, asked every 5 s', () => {
+    /** Each watch gives its first position after `needsMs`, and then one a second, until `deadUntil` watches were started. */
+    function receiver(needsMs: number, deadUntil = 0) {
+      const timers = new Map<number, ReturnType<typeof setTimeout>>();
+      let started = 0;
+      watchPosition.mockImplementation((ok: PositionCallback) => {
+        const id = ++started;
+        const give = () => {
+          ok({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 5 }, timestamp: Date.now() } as GeolocationPosition);
+          timers.set(id, setTimeout(give, 1_000));
+        };
+        if (id > deadUntil) timers.set(id, setTimeout(give, needsMs));
+        return id;
+      });
+      clearWatch.mockImplementation((id: number) => clearTimeout(timers.get(id)));
+    }
+    const run = (seconds: number) => {
+      const { result } = renderHook(() => useGeolocationWatch());
+      act(() => result.current.enableLocation());
+      // The last position before the silence.
+      act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 1, longitude: 2, accuracy: 5 }, timestamp: Date.now() }));
+      for (let s = 5; s <= seconds; s += 5) {
+        act(() => void vi.advanceTimersByTime(5_000));
+        act(() => result.current.reviveLocation(5_000));
+      }
+      return result.current;
+    };
+
+    it('leaves a slow receiver the time that it needs', () => {
+      vi.useFakeTimers();
+      // The first watch never answers again, and each new one needs 7 s.
+      receiver(7_000, 1);
+      expect(Date.now() - run(50).fixAtMs!).toBeLessThan(2_000);
+      expect(watchPosition).toHaveBeenCalledTimes(2);
+    });
+
+    it('still starts a dead watch again, after the timeout of the last start', () => {
+      vi.useFakeTimers();
+      receiver(100, 3);
+      expect(Date.now() - run(60).fixAtMs!).toBeLessThan(2_000);
+      expect(watchPosition).toHaveBeenCalledTimes(4);
+    });
   });
 
   it('reports unavailable when the browser has no geolocation API', () => {
