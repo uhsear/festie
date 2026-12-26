@@ -116,14 +116,32 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
     if (timer.current) clearTimeout(timer.current);
     setSteps((all) => [...all, { at: all[all.length - 1]!.at + 1, five: false }]);
   }, []);
+  // The steps that wait for the move to the next set. Skip and Back make new steps, so a wait from before them ends.
+  const waiting = useRef<Step[] | null>(null);
+  const finger = useRef(false);
   // A press on the rating buttons may clear the rating, and then the pending advance must not fire; a new rating schedules it again.
   const cancelPendingAdvance = useCallback(() => {
+    waiting.current = null;
     if (timer.current) clearTimeout(timer.current);
   }, []);
-  const next = useCallback(() => {
+  const startTimer = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(advance, reduceMotion ? 0 : 300);
   }, [advance, reduceMotion]);
+  const next = () => {
+    waiting.current = steps;
+    if (!finger.current) startTimer();
+  };
+  // A finger on the five steps holds the move, or a choice pressed before it and released after it is lost.
+  const holdAdvance = () => {
+    finger.current = true;
+    if (timer.current) clearTimeout(timer.current);
+  };
+  // No press counted, for example because the touch was a scroll: the move still comes.
+  const releaseAdvance = () => {
+    finger.current = false;
+    if (waiting.current === steps) startTimer();
+  };
 
   const finished = !!data && index >= data.sets.length && data.sets.length > 0;
 
@@ -391,7 +409,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
           <DisplayWords text={question} fontSize={styles.question.fontSize} />
         </Text>
         {five ? (
-          <View style={styles.rating} onStartShouldSetResponderCapture={rowsJustMoved}>
+          <View style={styles.rating} onTouchStart={holdAdvance} onTouchEnd={releaseAdvance} onTouchCancel={releaseAdvance} onStartShouldSetResponderCapture={rowsJustMoved}>
             <RatingButtons
               key={set.setId}
               setId={set.setId}

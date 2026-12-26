@@ -9,6 +9,7 @@ import {
   catchableMeta,
   caughtFor,
   caughtSetFromLineup,
+  caughtStaysEmpty,
   checklistCountLine,
   ADD_SET_LIMIT,
   findSetsToAdd,
@@ -221,6 +222,18 @@ describe('archived festival rows', () => {
     expect(checklistCountLine(c.counts)).toBe('1 seen · 1 missed · 2 to mark');
     expect(archivedCountLine(c)).toBe('2 seen · 1 missed');
     expect(archivedCountLine(checklist(pl({ setId: 'open' })))).toBe('');
+  });
+});
+
+describe('caughtStaysEmpty', () => {
+  it('is true only for a list without a row on an archived festival', () => {
+    const ratedOnly = wr({ allRatings: [{ ...ex({ setId: 'r' }), rating: 4 }] });
+    expect(caughtStaysEmpty(ratedOnly, true)).toBe(true);
+    // A set can still be added, or it is not known yet.
+    expect(caughtStaysEmpty(ratedOnly, false)).toBe(false);
+    expect(caughtStaysEmpty(ratedOnly, undefined)).toBe(false);
+    expect(caughtStaysEmpty(wr({ planned: [pl({ setId: 'a' })] }), true)).toBe(false);
+    expect(caughtStaysEmpty(wr({ caughtExtra: [ex({ setId: 'x' })] }), true)).toBe(false);
   });
 });
 

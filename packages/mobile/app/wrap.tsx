@@ -11,11 +11,11 @@ import { fetchCrewWrap, fetchWrap, isApiClientError, mapErrorToUserMessage } fro
 import { useFestivalDataStore, useCrewStore, useAuthStore, useUIStore } from '@festie/shared/stores';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { artistTargetFromName } from '@festie/shared/utils/artistSheet';
-import { artistOf, buildWrapCards, crewAwardRows, crewWrapCaption, crewWrapView, CREW_SHARE_LOCKED, formatAmount, LOVED_SECTION_LABEL, lovedTogetherLabel, overlapText, isWrapUnlocked, festivalLoadState, lovedByLabel, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapHandle, wrapCardShareText, crewWrapShareText, withLink, buildFestivalPageUrl, buildHomeUrl } from '@festie/shared/utils';
+import { artistOf, buildWrapCards, CAUGHT_COPY, caughtStaysEmpty, crewAwardRows, crewWrapCaption, crewWrapView, CREW_SHARE_LOCKED, formatAmount, LOVED_SECTION_LABEL, lovedTogetherLabel, overlapText, isWrapUnlocked, festivalLoadState, lovedByLabel, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapHandle, wrapCardShareText, crewWrapShareText, withLink, buildFestivalPageUrl, buildHomeUrl } from '@festie/shared/utils';
 import type { WrapResponse } from '@festie/shared/types';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
-import { makeStyles, typeStyle, typeScaleCap, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, typeScaleCap, useLargeText, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import AppSwitch from '../components/AppSwitch';
 import AppPressable from '../components/AppPressable';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -71,6 +71,7 @@ export default function WrapScreen() {
   const t = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const largeText = useLargeText();
   const { festival, tab: tabParam } = useLocalSearchParams<{ festival?: string; tab?: string }>();
 
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
@@ -409,45 +410,58 @@ export default function WrapScreen() {
           </AppPressable>
         ) : null}
 
-        <AppPressable
-          style={styles.nextRow}
-          onPress={() =>
-            router.push(
-              rateNext
-                ? { pathname: '/rate', params: { festival: festivalId } }
-                : { pathname: '/caught', params: { festival: festivalId } },
-            )
-          }
-          accessibilityRole="link"
-          accessibilityLabel={rateNext ? `Rate your night, ${toRate} left` : 'Sets you caught'}
-        >
-          <Text style={styles.nextTitle}>{rateNext ? 'Rate your night' : 'Sets you caught'}</Text>
-          {rateNext ? <Text style={styles.superSub}>{`${toRate} left`}</Text> : null}
-          <Ionicons name="chevron-forward" size={iconSize.xs} color={t.colors.text.muted} />
-        </AppPressable>
+        {caughtStaysEmpty(data, archived) ? null : (
+          <AppPressable
+            style={styles.nextRow}
+            onPress={() =>
+              router.push(
+                rateNext
+                  ? { pathname: '/rate', params: { festival: festivalId } }
+                  : { pathname: '/caught', params: { festival: festivalId } },
+              )
+            }
+            accessibilityRole="link"
+            accessibilityLabel={rateNext ? `Rate your night, ${toRate} left` : CAUGHT_COPY.title}
+          >
+            <Text style={styles.nextTitle}>{rateNext ? 'Rate your night' : CAUGHT_COPY.title}</Text>
+            {rateNext ? <Text style={styles.superSub}>{`${toRate} left`}</Text> : null}
+            <Ionicons name="chevron-forward" size={iconSize.xs} color={t.colors.text.muted} />
+          </AppPressable>
+        )}
 
         {allSorted.length > 0 ? (
           <View onLayout={onRatedLayout}>
             <SectionLabel>Everything you rated</SectionLabel>
-            {(showAllRated ? allSorted : allSorted.slice(0, RATED_PREVIEW_ROWS)).map((s, i, shown) => (
-              <ArtistNameRow
-                key={s.setId}
-                name={artistOf(s)}
-                detail={[RATING_LABEL[s.rating] ?? `${s.rating}/5`, s.stageName].filter(Boolean).join(', ')}
-                style={[styles.allRow, i === shown.length - 1 && styles.allRowLast]}
-              >
-                <RatingTag rating={s.rating} compact />
-                <Text style={styles.allArtistText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  {artistOf(s)}
+            {(showAllRated ? allSorted : allSorted.slice(0, RATED_PREVIEW_ROWS)).map((s, i, shown) => {
+              // Beside the name the stage gives way; at large text it goes below, so the name keeps the row.
+              const stage = s.stageName ? (
+                <Text
+                  style={[styles.allStage, !largeText && styles.allStageBeside]}
+                  numberOfLines={largeText ? undefined : 1}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                >
+                  {s.stageName}
                 </Text>
-                {s.stageName ? (
-                  <Text style={styles.allStage} numberOfLines={1}>
-                    {s.stageName}
-                  </Text>
-                ) : null}
-                <Ionicons name="chevron-forward" size={iconSize.xs} color={t.colors.text.muted} />
-              </ArtistNameRow>
-            ))}
+              ) : null;
+              return (
+                <ArtistNameRow
+                  key={s.setId}
+                  name={artistOf(s)}
+                  detail={[RATING_LABEL[s.rating] ?? `${s.rating}/5`, s.stageName].filter(Boolean).join(', ')}
+                  style={[styles.allRow, i === shown.length - 1 && styles.allRowLast]}
+                >
+                  <RatingTag rating={s.rating} compact />
+                  <View style={styles.allCell}>
+                    <Text style={styles.allArtistText} numberOfLines={largeText ? undefined : 2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      {artistOf(s)}
+                    </Text>
+                    {largeText ? stage : null}
+                  </View>
+                  {largeText ? null : stage}
+                  <Ionicons name="chevron-forward" size={iconSize.xs} color={t.colors.text.muted} />
+                </ArtistNameRow>
+              );
+            })}
             {allSorted.length > RATED_PREVIEW_ROWS ? (
               <Button
                 label={showAllRated ? 'Show fewer' : `Show all ${allSorted.length}`}
@@ -689,7 +703,7 @@ function RatingTag({ rating, compact = false }: { rating: number; compact?: bool
   return (
     <View style={styles.ratingTag}>
       <Ionicons name={RATING_IONICON[rating] ?? 'trophy'} size={compact ? iconSize.xs : iconSize.compact} color={t.colors.text.secondary} />
-      <Text style={compact ? styles.ratingTagCompact : styles.ratingTagText}>{RATING_LABEL[rating] ?? `${rating}/5`}</Text>
+      <Text style={compact ? styles.ratingTagCompact : styles.ratingTagText} maxFontSizeMultiplier={compact ? MAX_FONT_SCALE : undefined}>{RATING_LABEL[rating] ?? `${rating}/5`}</Text>
     </View>
   );
 }
@@ -888,7 +902,7 @@ function CrewWrapTab({
                     detail={lovedByLabel(set.count)}
                     style={[styles.allRow, i === shown.length - 1 && styles.allRowLast]}
                   >
-                    <Text style={styles.allArtistText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    <Text style={[styles.allArtistText, styles.allCell]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                       {artistOf(set)}
                     </Text>
                     <Text style={styles.seenCount}>{lovedByLabel(set.count)}</Text>
@@ -1189,11 +1203,12 @@ const useStyles = makeStyles((t) => ({
     borderBottomColor: t.colors.border.default,
   },
   allRowLast: { borderBottomWidth: 0 },
+  allCell: { flex: 1 },
   allArtistText: {
     ...typeStyle('caption'),
     color: t.colors.text.primary,
-    flex: 1,
   },
+  allStageBeside: { flexShrink: 1, maxWidth: '40%' },
   allStage: {
     ...typeStyle('caption'),
     // Load-bearing (stage name), not decorative — bumped from muted for contrast.

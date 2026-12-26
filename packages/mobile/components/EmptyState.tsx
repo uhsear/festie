@@ -54,6 +54,9 @@ export interface EmptyStateProps {
   align?: 'center' | 'top';
 }
 
+/** The words under the title reach 200 % (32 pt). Further, they outgrow the title, which stops at 24 pt x 1.4 = 33.6. */
+const MESSAGE_CAP = 2;
+
 /**
  * Centered empty/placeholder state: the picture of the state, a title, optional message,
  * and up to two buttons. Use when a list or screen has no content.
@@ -93,6 +96,8 @@ export default function EmptyState({
   const quiet = compact || filtered;
   const titleRole = page ? 'display-lg' : 'heading';
   const titleStyle = compact ? styles.compactTitle : page ? styles.pageTitle : styles.title;
+  // The compact title has no cap and the size of its message, so the two grow together.
+  const wordsCap = compact ? undefined : MESSAGE_CAP;
   const size = quiet ? 'md' : 'lg';
   return (
     <Content {...contentProps}>
@@ -108,7 +113,7 @@ export default function EmptyState({
         {compact ? title : <DisplayWords text={title} fontSize={titleStyle.fontSize} />}
       </Text>
       {/* R21: Subtext explains next step. */}
-      {message ? <Text style={[compact ? styles.small : styles.message, largeText && styles.wide]}>{message}</Text> : null}
+      {message ? <Text style={[compact ? styles.small : styles.message, largeText && styles.wide]} maxFontSizeMultiplier={wordsCap}>{message}</Text> : null}
       {action ? <Button label={action.label} onPress={action.onPress} loading={action.loading} variant={quiet ? 'quiet' : 'primary'} size={size} style={compact ? undefined : styles.firstAction} /> : null}
       {secondaryAction ? (
         <Button
@@ -120,7 +125,7 @@ export default function EmptyState({
           style={compact ? undefined : action ? styles.action : styles.firstAction}
         />
       ) : null}
-      {help ? <Text style={[styles.small, largeText && styles.wide]}>{help}</Text> : null}
+      {help ? <Text style={[styles.small, largeText && styles.wide]} maxFontSizeMultiplier={wordsCap}>{help}</Text> : null}
     </Content>
   );
 }

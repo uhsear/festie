@@ -4,6 +4,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import EmptyState from '../components/EmptyState';
 import LiveBadge from '../components/LiveBadge';
 import SectionLabel from '../components/SectionLabel';
 import SegmentedControl from '../components/SegmentedControl';
@@ -23,6 +24,7 @@ vi.mock('react-native', () => {
   return {
     AccessibilityInfo: {},
     Platform: { OS: 'ios', select: (of: { ios?: unknown }) => of.ios },
+    ScrollView: ({ children }: { children?: ReactNode }) => children ?? null,
     StyleSheet: { create: (styles: unknown) => styles },
     Text: ({ children, style, ...props }: { children?: ReactNode; style?: StyleInput }) => {
       h.texts.push({ ...props, words: [children].flat().join(''), style: flatten(style) });
@@ -42,6 +44,8 @@ vi.mock('react-native-reanimated', () => {
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => true }));
 vi.mock('../hooks/useHaptics', () => ({ useHaptics: () => ({}) }));
+vi.mock('../components/Picture', () => ({ default: () => null }));
+vi.mock('../components/DisplayWords', () => ({ default: ({ text }: { text: string }) => text }));
 vi.mock('../components/PressableScale', () => ({ default: ({ children }: { children?: ReactNode }) => children ?? null }));
 vi.mock('../components/admin/AdminFields', () => ({ ClearButton: () => null }));
 vi.mock('../components/Button', () => ({
@@ -106,5 +110,38 @@ describe('at 320 pt and 200 % text', () => {
     expect(texts).toHaveLength(3);
     // At 1.05 these three, the longest of the app, take 266 of the 288 pt (measured in a browser).
     for (const text of texts) expect(text.maxFontSizeMultiplier).toBeLessThanOrEqual(1.05);
+  });
+});
+
+describe('at the largest text of an iPhone', () => {
+  /** The size of a text on the screen at AX5, the last step of iOS. */
+  const drawnSize = ({ style, maxFontSizeMultiplier = Infinity }: Drawn) => Number(style.fontSize) * Math.min(3.571, maxFontSizeMultiplier);
+
+  it.each([{}, { filtered: true }, { page: true }, { compact: true }])('the words of an empty state stay under the size of its title, %o', (look) => {
+    const [title, message, help] = draw(<EmptyState {...look} title="Nothing marked" message="You marked no sets." help="Ask your crew." />);
+    expect(drawnSize(message!)).toBeLessThanOrEqual(drawnSize(title!));
+    expect(drawnSize(help!)).toBeLessThanOrEqual(drawnSize(title!));
+    // The words still reach 200 %.
+    expect(message!.maxFontSizeMultiplier ?? Infinity).toBeGreaterThanOrEqual(2);
+  });
+
+  it('the rating of a top artist grows no more than the name above it', () => {
+    const src = read('components/AccountHistorySection.tsx');
+    expect(src.match(/style=\{styles\.artistMeta\}/g)).toHaveLength(2);
+    expect(src.match(/style=\{styles\.artistMeta\} maxFontSizeMultiplier=\{MAX_FONT_SCALE\}/g)).toHaveLength(2);
+  });
+
+  it('Share grows no more than Follow beside it', () => {
+    const cap = 'maxFontSizeMultiplier={MAX_FONT_SCALE}';
+    expect(read('components/FollowButton.tsx')).toContain(cap);
+    expect(read('components/FestivalList.tsx').match(/<Button\s+label=\{FESTIVAL_SHARE_COPY\.button\}[^]*?\/>/)![0]).toContain(cap);
+  });
+
+  it('the button that has a sign and no words stays round', () => {
+    expect(read('app/picks-image.tsx').match(/<Button\s+label=""[^]*?\/>/)![0]).toContain('maxFontSizeMultiplier={1}');
+  });
+
+  it('the stages of the schedule image fade out where more of them follow', () => {
+    expect(read('app/picks-image.tsx')).toMatch(/<FadeScrollRow contentContainerStyle=\{styles\.chipRow\}>\s*\{chip\('all-stages'/);
   });
 });
