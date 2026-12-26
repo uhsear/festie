@@ -10,6 +10,7 @@ import {
   setAmenityLabel as renameAmenity,
   setZoneLabel as renameZone,
   parseLatLng,
+  farMapPoints,
   LAT_LNG_ERROR,
   mapFormFrom,
   mapDetailAfterSave,
@@ -46,6 +47,7 @@ import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import LoadingState from '../ui/LoadingState';
+import FarPointNote from './FarPointNote';
 import MapAmenitiesPanel from './MapAmenitiesPanel';
 import MapBasemapPanel from './MapBasemapPanel';
 import MapSiteplanPanel from './MapSiteplanPanel';
@@ -234,19 +236,30 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
     [festivalId, name, venue, previewConfig, stages],
   );
 
-  const handleMapClick = useCallback(
-    (coord: Vertex) => {
-      const edit = applyMapTap(armed, coord, amenityLabel);
+  const placePoint = useCallback(
+    (target: ArmedTarget, coord: Vertex) => {
+      const edit = applyMapTap(target, coord, amenityLabel);
       if (edit.draftVertices) setDraftVertices(edit.draftVertices);
       if (edit.draftCorners) setDraftCorners(edit.draftCorners);
       if (edit.venue) applyVenue(edit.venue);
       if (edit.stages) editStages(edit.stages);
       if (edit.mapConfig) editMapConfig(edit.mapConfig);
       if (edit.amenityLabel !== undefined) setAmenityLabel(edit.amenityLabel);
-      if (edit.done) setArmed(null);
+      return edit.done;
     },
-    [armed, amenityLabel, applyVenue, editMapConfig, editStages],
+    [amenityLabel, applyVenue, editMapConfig, editStages],
   );
+  const handleMapClick = useCallback(
+    (coord: Vertex) => {
+      if (placePoint(armed, coord)) setArmed(null);
+    },
+    [armed, placePoint],
+  );
+
+  // Points that are most likely typing errors. A swap replaces only that point and leaves the armed tool alone.
+  const far = useMemo(() => farMapPoints({ stages, mapConfig, venue }, draftVertices), [stages, mapConfig, venue, draftVertices]);
+  const farCorner = useMemo(() => farMapPoints({ stages, mapConfig, venue }, draftCorners).draft, [stages, mapConfig, venue, draftCorners]);
+  const replaceAt = (index: number, coord: Vertex) => (prev: Vertex[]) => prev.map((p, i) => (i === index ? coord : p));
 
   const armStage = (stageId: string) =>
     setArmed((prev) => (prev?.kind === 'stage' && prev.stageId === stageId ? null : { kind: 'stage', stageId }));
@@ -547,6 +560,7 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
             {venueError}
           </p>
         )}
+        <FarPointNote far={far.venue} onSwap={(coord) => placePoint({ kind: 'venue' }, coord)} focusId="venue-coordinates" />
       </div>
 
       {/* Stage locations */}
@@ -636,6 +650,11 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
                     {stageErrors[stage.id]}
                   </p>
                 )}
+                <FarPointNote
+                  far={far.byId[stage.id]}
+                  onSwap={(coord) => placePoint({ kind: 'stage', stageId: stage.id }, coord)}
+                  focusId={`stage-coordinates-${stage.id}`}
+                />
                 </div>
               );
             })}
@@ -662,6 +681,8 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
         onArmMove={armMoveZone}
         onRemove={removeZoneById}
         onApplyCoordinate={handleMapClick}
+        far={far}
+        onSwapVertex={(index, coord) => setDraftVertices(replaceAt(index, coord))}
       />
 
       {/* Site plan overlay. Organizations cannot upload site plans yet (master plan C17). */}
@@ -682,6 +703,8 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
         onCancelCorners={cancelSiteplanCorners}
         onRemoveOverlay={removeSiteplanOverlay}
         onApplyCoordinate={handleMapClick}
+        farCorner={farCorner}
+        onSwapCorner={(index, coord) => setDraftCorners(replaceAt(index, coord))}
       />}
 
       {/* Offline map. Organizations cannot set it: the server only accepts files Festie hosts for admins. */}
@@ -699,6 +722,8 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
         onArmMove={armMoveAmenity}
         onRemove={removeAmenityById}
         onApplyCoordinate={handleMapClick}
+        far={far.byId}
+        onSwap={(id, coord) => placePoint({ kind: 'move-amenity', id }, coord)}
       />
 
       {/* -bottom-4 cancels the scroller's py-4 so no content shows below the docked bar. */}

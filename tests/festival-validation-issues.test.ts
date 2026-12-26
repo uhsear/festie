@@ -206,7 +206,10 @@ describe('publishChecklist', () => {
 
   test('an empty festival is todo for time zone, stages, days and sets', () => {
     const items = publishChecklist(config, { name: 'Empty', stages: [], days: [] });
-    assert.deepEqual(items.map((item) => item.key), keys);
+    // Nothing is said about map pins or set times before there is a stage or a set.
+    assert.deepEqual(items.map((item) => item.key), ['timeZone', 'stages', 'days', 'sets', 'errors']);
+    const withStage = publishChecklist(config, { name: 'Empty', stages: [stage('a', 'Main')], days: [] });
+    assert.deepEqual(withStage.map((item) => item.key), ['timeZone', 'stages', 'days', 'sets', 'errors', 'pins']);
     const map = byKey(items);
     assert.deepEqual(map.timeZone, { key: 'timeZone', status: 'todo', label: "Choose the festival's time zone." });
     assert.deepEqual(map.stages, { key: 'stages', status: 'todo', label: 'Add at least one stage.' });

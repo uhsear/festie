@@ -9,6 +9,7 @@ import { nameAfterBy } from '@festie/shared/constants/manageTeamCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import {
   ApiClientError,
+  fetchDeletedNotice,
   fetchManageFestivals,
   fetchManageMe,
   lineupImportApi,
@@ -146,6 +147,7 @@ export default function LineupImportScreen() {
   const [orgLoaded, setOrgLoaded] = useState(!manage);
   // The server refused the festival (403 or 404): shown as "No access", not as a load failure.
   const [forbidden, setForbidden] = useState(false);
+  const [deletedNotice, setDeletedNotice] = useState<Awaited<ReturnType<typeof fetchDeletedNotice>>>(null);
   const allowed = isAdmin || manage;
   // Web AdminFestivals canAnnounce: only a verified, active owner organization sends the lineup announcement.
   const canAnnounce = !manage || (!!org && org.verified && org.role === 'owner' && org.status === 'active');
@@ -210,9 +212,14 @@ export default function LineupImportScreen() {
 
   const noteForbidden = useCallback(
     (err: unknown) => {
-      if (manage && err instanceof ApiClientError && (err.status === 403 || err.status === 404)) setForbidden(true);
+      if (manage && err instanceof ApiClientError && (err.status === 403 || err.status === 404)) {
+        void fetchDeletedNotice(festivalId ?? '').then((notice) => {
+          setDeletedNotice(notice);
+          setForbidden(true);
+        });
+      }
     },
-    [manage],
+    [manage, festivalId],
   );
 
   const loadOrg = useCallback(async () => {
@@ -603,8 +610,8 @@ export default function LineupImportScreen() {
       <View style={styles.screen}>
         <EmptyState
           icon="lock-closed-outline"
-          title={MANAGE_EDIT_COPY.noAccessTitle}
-          message={MANAGE_EDIT_COPY.noAccessMessage}
+          title={deletedNotice?.title ?? MANAGE_EDIT_COPY.noAccessTitle}
+          message={deletedNotice?.message ?? MANAGE_EDIT_COPY.noAccessMessage}
         />
         <Stack.Screen options={{ headerShown: true, title: 'Import lineup' }} />
       </View>
