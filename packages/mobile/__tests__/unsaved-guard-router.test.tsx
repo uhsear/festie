@@ -194,7 +194,8 @@ describe('unsaved organizer work', () => {
 
   it('forgets a held Back after Keep editing, so a later Cancel goes its own way', async () => {
     await open('admin/festival-map');
-    await go(POP);
+    await go({ type: 'GO_BACK' });
+    expect(guard.asking).toBe(true);
     await act(async () => guard.stay());
     const back = vi.fn();
     await act(async () => guard.discard(back));
