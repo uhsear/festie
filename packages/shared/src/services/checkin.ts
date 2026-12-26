@@ -53,8 +53,9 @@ export interface RunningCheckins {
 /** My running check-in timers, asked before a sign-out. Without an answer in time, a timer this device knows of still counts. */
 export async function runningCheckins(): Promise<RunningCheckins> {
   const { crews, activeCrew } = useCrewStore.getState();
-  let ids = [...new Set([...crews, ...(activeCrew ? [activeCrew] : [])].map((c) => c.id))];
-  let listed = ids.length > 0;
+  const saved = [...new Set([...crews, ...(activeCrew ? [activeCrew] : [])].map((c) => c.id))];
+  // Null while this device does not know its crews.
+  let ids: string[] | null = null;
   const answered = new Set<string>();
   const warn = (err: unknown) => console.warn('[checkin] read before sign-out failed', err);
   const readOne = async (id: string) => {
@@ -68,9 +69,9 @@ export async function runningCheckins(): Promise<RunningCheckins> {
     answered.add(id);
   };
   const readAll = async () => {
-    if (!listed) ids = (await api.get<Crew[]>('/crews')).map((c) => c.id);
-    listed = true;
-    await Promise.all(ids.map(readOne));
+    const mine = saved.length > 0 ? saved : (await api.get<Crew[]>('/crews')).map((c) => c.id);
+    ids = mine;
+    await Promise.all(mine.map(readOne));
   };
   await Promise.race([readAll().catch(warn), new Promise((resolve) => setTimeout(resolve, SIGN_OUT_WAIT_MS))]);
 
@@ -79,9 +80,10 @@ export async function runningCheckins(): Promise<RunningCheckins> {
     const timer = known.get(keyOf(id));
     return !!timer && (answered.has(id) || Date.parse(timer.dueAt) > Date.now());
   };
-  const crewIds = ids.filter(runs);
+  const asked = ids as string[] | null;
+  const crewIds = (asked ?? []).filter(runs);
   if (crewIds.length > 0) return { crewIds, timer: true };
-  return { crewIds, timer: listed && ids.every((id) => answered.has(id)) ? false : 'unknown' };
+  return { crewIds, timer: asked?.every((id) => answered.has(id)) ? false : 'unknown' };
 }
 
 /** Ends these timers. Resolves to null, or to why the person must stay signed in and look. */

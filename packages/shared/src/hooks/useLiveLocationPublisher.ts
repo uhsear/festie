@@ -25,7 +25,7 @@
 import { useEffect } from 'react';
 import type { Socket } from '../services/socket';
 import { LIVE_LOCATION } from '../constants/config';
-import { noteUnsentStop } from '../services/liveLocation';
+import { noteUnsentStop } from '../services/liveStop';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import { isPeerStale, shouldPublishLocation } from '../utils/liveShare';
 

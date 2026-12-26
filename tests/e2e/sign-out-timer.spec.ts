@@ -52,7 +52,7 @@ test('a slow server shows on the row, and the question comes after it', async ({
     await route.continue();
   });
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('button', { name: /^Sign out.*loading$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Sign out.*Working…$/ })).toBeVisible();
   await expect(question(page)).toContainText('Your check-in timer keeps running after you sign out.');
   await expect(page.getByRole('dialog', { name: 'User menu' })).toBeHidden();
   await expect(question(page).locator(':focus')).toHaveCount(1);

@@ -68,7 +68,7 @@ describe('UserMenu sign out', () => {
     const tap = async () => {
       fireEvent.click(screen.getByTestId('profile-badge'));
       fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
-      const row = screen.getByRole('button', { name: 'Sign out, loading' });
+      const row = screen.getByRole('button', { name: /^Sign out.*Working…$/ });
       expect(row).toHaveAttribute('aria-busy', 'true');
       fireEvent.click(row);
     };

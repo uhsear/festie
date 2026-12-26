@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { Building2, ChevronDown, Gauge, Loader, LogOut, Sparkles, WifiOff } from 'lucide-react';
+import { Building2, ChevronDown, Gauge, LogOut, Sparkles, WifiOff } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { ACCOUNT_COPY, ACCOUNT_SECTIONS, COPY } from '@festie/shared/constants';
 import type { AccountSectionId } from '@festie/shared/constants';
@@ -206,12 +206,7 @@ function AccountPageInner() {
         >
           <LogOut className="w-5 h-5 shrink-0" aria-hidden="true" />
           {COPY.auth.signOut}
-          {asking && (
-            <>
-              <Loader className="ml-auto size-5 shrink-0 animate-spin" aria-hidden="true" />
-              <span className="sr-only">, loading</span>
-            </>
-          )}
+          {asking && <span className="ml-auto shrink-0 font-normal text-text-secondary">Working…</span>}
         </button>
         <SignOutDialog open={confirmSignOut} onOpenChange={setConfirmSignOut} onSignOut={handleSignOut} onReady={() => setAsking(false)} />
       </>

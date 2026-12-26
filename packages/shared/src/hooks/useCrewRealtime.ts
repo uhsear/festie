@@ -19,7 +19,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { Socket } from '../services/socket';
-import { sendUnsentStops } from '../services/liveLocation';
+import { sendUnsentStops } from '../services/liveStop';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import { useAuthStore } from '../stores/authStore';
 import { useCrewStore } from '../stores/crewStore';

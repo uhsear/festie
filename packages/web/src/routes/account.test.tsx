@@ -452,7 +452,7 @@ describe('AccountPage', () => {
     const row = screen.getByRole('button', { name: 'Sign out' });
     await user.click(row);
     expect(row).toHaveAttribute('aria-busy', 'true');
-    expect(row).toHaveAccessibleName('Sign out, loading');
+    expect(row).toHaveTextContent('Working…');
     await act(async () => found({ crewIds: [], timer: false }));
     expect(await screen.findByRole('dialog', { name: 'Sign out' })).toBeInTheDocument();
     expect(row).not.toHaveAttribute('aria-busy');

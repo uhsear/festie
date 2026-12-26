@@ -1,5 +1,5 @@
 import { useId, type ComponentType, type ReactNode } from 'react';
-import { ChevronRight, Loader } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 interface MenuRowProps {
@@ -10,7 +10,7 @@ interface MenuRowProps {
   href?: string;
   /** Shows the arrow of a row that opens another page. */
   opens?: boolean;
-  /** The tap counted and its result is on the way. The row keeps the focus and takes no second tap. */
+  /** The tap counted and its result is on the way: the row says "Working…". It keeps the focus and takes no second tap. */
   busy?: boolean;
   /** A control at the end, such as a Switch. The row itself is then no button. It gets the id of the label, to name the control. */
   end?: (labelId: string) => ReactNode;
@@ -51,12 +51,7 @@ export default function MenuRow({ icon: Icon, label, onClick, href, opens, busy,
   return (
     <button type="button" onClick={busy ? undefined : onClick} aria-disabled={busy || undefined} aria-busy={busy || undefined} className={className} data-testid={testId}>
       {body}
-      {busy && (
-        <>
-          <Loader className="size-5 shrink-0 animate-spin text-text-secondary" aria-hidden="true" />
-          <span className="sr-only">, loading</span>
-        </>
-      )}
+      {busy && <span className="shrink-0 text-sm font-normal text-text-secondary">Working…</span>}
     </button>
   );
 }

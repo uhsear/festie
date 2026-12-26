@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { noteUnsentStop, postLiveFix, sendUnsentStops, stopLiveFix, isTerminalLiveFixError } from './liveLocation';
+import { postLiveFix, stopLiveFix, isTerminalLiveFixError } from './liveLocation';
+import { noteUnsentStop, sendUnsentStops } from './liveStop';
 import { api, ApiClientError, isOfflineEligible } from './api';
 import { useAuthStore } from '../stores/authStore';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
