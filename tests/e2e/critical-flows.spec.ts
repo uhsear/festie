@@ -2,7 +2,7 @@ import { test, expect, API_HEADERS, createCrewViaApi, loginAdminUi, openUserCont
 
 /**
  * Critical-flow browser E2E: sign in, join by invite, meeting point, SOS,
- * offline expense, admin lineup import. One test per flow, Chromium only.
+ * offline expense, leaving with money open, admin lineup import. One test per flow, Chromium only.
  *
  * Each test seeds its own users through the API with a Date.now() suffix, so
  * flows never share state. Selectors use roles and accessible names; no
@@ -237,6 +237,59 @@ test.describe('critical flows', () => {
           { timeout: 30_000 },
         )
         .toBe(1);
+    }
+  });
+
+  test('leaving forgives only the open dollar, and the people in a removed ride are told', async ({ app, page, browser }) => {
+    const stamp = Date.now();
+    const [ana, ben, cleo] = ['ana', 'ben', 'cleo'].map((name) => `${name}_${stamp}`) as [string, string, string];
+    const [benContext, cleoContext] = [await openUserContext(browser), await openUserContext(browser)];
+    try {
+      const contexts = [page.context(), benContext, cleoContext];
+      for (const [i, name] of [ana, ben, cleo].entries()) await registerViaApi(contexts[i]!, app, name);
+      const crew = await createCrewViaApi(page.context(), app, `Trip Crew ${stamp}`);
+      const call = async (context: typeof benContext, method: string, path: string, data?: object) => {
+        const headers = { 'content-type': 'application/json', 'x-festie-request': '1' };
+        const res = await context.request.fetch(`${app.baseUrl}/api/v1/crews${path}`, { method, headers, data });
+        expect(res.ok(), `${method} ${path}: ${res.status()}`).toBe(true);
+        return (await res.json()).data;
+      };
+      for (const context of [benContext, cleoContext]) {
+        await call(context, 'POST', '/join', { inviteCode: crew.inviteCode });
+      }
+      const { members } = (await call(page.context(), 'GET', `/${crew.id}`)) as { members: { userId: string; username: string }[] };
+      const idOf = (name: string) => members.find((m) => m.username === name)!.userId;
+      const splitWith = [ana, ben, cleo].map(idOf);
+      const money = `/${crew.id}/expenses`;
+      await call(page.context(), 'POST', money, { description: 'Campsite', amount: 90, splitWith });
+      await call(benContext, 'POST', `${money}/settle`, { toUserId: idOf(ana), amount: 30 });
+      await call(page.context(), 'POST', money, { description: 'Ice', amount: 3, splitWith });
+      const { offer } = await call(page.context(), 'POST', `/${crew.id}/rides`, { driver: 'Ana van', seats: 3 });
+      await call(cleoContext, 'POST', `/${crew.id}/rides/${offer.id}/seat`);
+
+      const cleoPage = await cleoContext.newPage();
+      await signIn(cleoPage, app, cleo);
+      await cleoPage.goto(`${app.baseUrl}/crew?tab=money`);
+      await expect(cleoPage.getByText(`You owe ${ana} $31.00`)).toBeVisible();
+
+      await call(benContext, 'DELETE', `/${crew.id}/leave`);
+      await expect(cleoPage.getByText(`You owe ${ana} $31.50`)).toBeVisible();
+      await expect(
+        cleoPage.getByText(`${ben} left and still owed $1.00. The people who shared those costs now share it.`),
+      ).toBeVisible();
+
+      await call(page.context(), 'DELETE', `/${crew.id}/rides/${offer.id}`);
+      await cleoPage.goto(`${app.baseUrl}/crew?tab=find`);
+      await expect(cleoPage.getByText('removed a ride')).toBeVisible();
+      const inbox = async (context: typeof benContext) => {
+        const res = await context.request.get(`${app.baseUrl}/api/v1/notifications/history`);
+        expect(res.ok(), `notification history: ${res.status()}`).toBe(true);
+        return JSON.stringify(await res.json());
+      };
+      await expect.poll(() => inbox(cleoContext)).toContain(`${ana} removed the ride you had a seat in.`);
+      expect(await inbox(page.context())).not.toContain('removed the ride');
+    } finally {
+      await Promise.all([benContext.close(), cleoContext.close()]);
     }
   });
 

@@ -140,6 +140,7 @@ describe('crewStore persistence', () => {
         polls: makePolls(3),
         expenses: makeExpenses(3),
         expenseBalances: mockBalances,
+        leftBalances: mockBalances,
         activity: makeActivity(3),
         crewOverlap: { 'user-2': { sets: [] } as never },
         crewLoading: true,
@@ -159,6 +160,7 @@ describe('crewStore persistence', () => {
       expect(state).toHaveProperty('expenses');
       expect(state).toHaveProperty('unsentPayments');
       expect(state).toHaveProperty('expenseBalances');
+      expect(state.leftBalances).toEqual(mockBalances);
       expect(state).toHaveProperty('activity');
       expect(state._cachedAt).toBe(1234);
       expect(state._cachedCrewId).toBe('crew-1');
@@ -233,6 +235,7 @@ describe('crewStore persistence', () => {
         polls: makePolls(2),
         expenses: makeExpenses(2),
         expenseBalances: mockBalances,
+        leftBalances: mockBalances,
         activity: makeActivity(2),
         _cachedCrewId: 'crew-1',
         _cachedAt: 1000,
@@ -255,6 +258,7 @@ describe('crewStore persistence', () => {
       expect(mid.polls).toEqual([]);
       expect(mid.expenses).toEqual([]);
       expect(mid.expenseBalances).toEqual([]);
+      expect(mid.leftBalances).toEqual([]);
       expect(mid.activity).toEqual([]);
 
       resolveGet({ ...mockCrew, id: 'crew-2', members: mockMembers });
