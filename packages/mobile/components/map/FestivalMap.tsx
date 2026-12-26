@@ -334,7 +334,7 @@ function useCamera(page: PhoneMapPage | null, model: MapDockModel, home: MapDock
     const ids = new Set(sos.map((call) => call.id).filter((id) => before.has(id)));
     framed.current = { page, ids };
     if (open) return;
-    const [first] = sos.filter((call) => !ids.has(call.id));
+    const [first] = sos.filter((call) => !call.own && !ids.has(call.id));
     if (first) page.call('show', { points: [first], maxZoom: SOS_ZOOM });
     for (const call of sos) ids.add(call.id);
   }, [page, sos, open]);

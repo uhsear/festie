@@ -34,7 +34,7 @@ export default function GuideDock({ dock, guide }: { dock: MapDockSlot; guide: M
       ref={ref}
       data-testid="guide-dock"
       className={cn(
-        'absolute z-[3] overflow-y-auto overscroll-contain rounded-xl border border-border-edge bg-bg-card p-2 shadow-lg',
+        'absolute z-[3] overflow-y-auto rounded-xl border border-border-edge bg-bg-card p-2 shadow-lg',
         shape.panelWidth === null ? 'inset-x-[8px]' : 'left-[12px]',
       )}
       style={{ bottom: gap, width: shape.panelWidth ?? undefined, maxHeight: `calc(100% - ${top + gap}px)` }}

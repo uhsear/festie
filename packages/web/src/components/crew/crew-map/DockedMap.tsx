@@ -38,6 +38,8 @@ const CREDIT_PX = 26;
 /** The round button at the right edge, and a note of two lines, at the normal text size. */
 const LOCATE_PX = 48;
 const NOTE_PX = 48;
+/** A note, "Where am I?" as words, and the space beside both. */
+const NOTE_AND_WORDS_PX = 360;
 /** Both zoom buttons and the space between them. */
 const ZOOM_PX = 104;
 /** After "Where am I?" the position may use the precise, hungry way for this long. */
@@ -45,6 +47,8 @@ const PRECISE_MS = 30_000;
 /** A browser can stay silent while the device lies still, and after five minutes a fix counts as none. */
 const OLD_FIX_MS = 120_000;
 const LOCATE_ZOOM = 17.2;
+/** As on the phone. */
+const SOS_ZOOM = 16;
 
 interface Layout {
   width: number;
@@ -235,6 +239,32 @@ export default function DockedMap({
     return () => cancelAnimationFrame(id);
   }, [page, status, viewKey, open, located, guiding, goHome]);
 
+  // A new SOS brings its caller into view once. The camera stays with a call that is open or that the way leads to, and
+  // with somebody who is about to tap a place: the others wait until that ends.
+  const framed = useRef(new Set<string>());
+  const callIds = marks.sos.filter((s) => !s.own).map((s) => s.id).join();
+  const openId = model.view.kind === 'friend' && marks.selected === `sos:${model.view.id}` ? model.view.id : null;
+  const held = guideTo?.startsWith('sos:') ? guideTo.slice(4) : model.view.kind === 'placing' ? 'placing' : openId;
+  const showCaller = useEffectEvent((id: string) => {
+    const caller = marks.sos.filter((s) => s.id === id);
+    page?.show(id === openId ? model.frame : { points: caller, maxZoom: SOS_ZOOM });
+  });
+  useEffect(() => {
+    if (!page || status !== 'ready') return;
+    const ids = callIds ? callIds.split(',') : [];
+    // A call that ended and comes again is a new call.
+    framed.current = new Set(ids.filter((id) => framed.current.has(id)));
+    const fresh = ids.filter((id) => !framed.current.has(id));
+    const next = held ? fresh.find((id) => id === held) : fresh[0];
+    if (!next) return;
+    // After the camera of a card that closes, and with the new height of the dock.
+    const id = requestAnimationFrame(() => {
+      for (const seen of held ? [next] : ids) framed.current.add(seen);
+      showCaller(next);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [page, status, callIds, held]);
+
   // ---------- where you are
   const flyToSelf = useRef(false);
   const showSelf = useCallback(() => {
@@ -317,6 +347,9 @@ export default function DockedMap({
   ].filter(Boolean).join('. ');
   /** Over the dock, and along with it when it grows. */
   const overDock = { bottom: low, transition: 'bottom var(--duration-spatial-med) var(--ease-out)' };
+  /** A note ends before the round button and its margin, which both grow with the text. */
+  const beside = { ...overDock, left: noteLeft, maxWidth: width - noteLeft - (16 + LOCATE_PX) * textScale - GAP };
+  const roomForWords = width - noteLeft >= NOTE_AND_WORDS_PX * textScale;
 
   return (
     <div ref={boxRef} data-testid="festival-map" className="relative isolate min-h-0 flex-1 overflow-hidden bg-bg-secondary">
@@ -352,8 +385,8 @@ export default function DockedMap({
         <Floating ref={locateRef} className="right-4" style={overDock}>
           {located ? (
             <IconButton floating icon={<LocateFixed className="text-accent-aqua" aria-hidden="true" />} label={MAP_COPY.showMyLocation} onClick={locate} />
-          ) : note && !panel ? (
-            // A phone has no room for a note beside the button with words.
+          ) : note && !roomForWords ? (
+            // A phone has no room for a note beside the button with words, and neither has a small screen beside the panel.
             <IconButton floating icon={<LocateFixed aria-hidden="true" />} label={MAP_NOTE.whereAmI} aria-busy={locating} onClick={locate} />
           ) : (
             <Button variant="quiet" floating icon={<LocateFixed aria-hidden="true" />} isLoading={locating} onClick={locate}>
@@ -363,7 +396,7 @@ export default function DockedMap({
         </Floating>
       )}
       {note === 'home' && (
-        <Floating ref={noteRef} style={{ ...overDock, left: noteLeft }}>
+        <Floating ref={noteRef} style={beside}>
           <Button variant="quiet" floating onClick={goHome}>
             {MAP_NOTE.showFestival}
           </Button>
@@ -373,7 +406,7 @@ export default function DockedMap({
         <div
           ref={noteRef}
           aria-hidden="true"
-          style={{ ...overDock, left: noteLeft, maxWidth: width - noteLeft - 16 - LOCATE_PX * textScale - GAP }}
+          style={beside}
           className="absolute z-[2] flex min-h-8 items-center gap-2 rounded-full border border-border-edge bg-bg-card px-3 text-sm font-medium text-text-primary"
         >
           <span className="h-2 w-2 rounded-full border-2 border-accent-amber" />

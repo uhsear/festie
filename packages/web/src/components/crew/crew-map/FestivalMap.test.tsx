@@ -10,6 +10,7 @@ import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useFestivalModeStore } from '@festie/shared/stores/festivalModeStore';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
+import { useModerationStore } from '@festie/shared/stores/moderationStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { FakeMap, fakeGl, SCREEN, stubBrowser } from '@festie/shared/test-fixtures/fakeGl';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
@@ -613,7 +614,117 @@ describe('the position over time', () => {
   });
 });
 
+describe('a new SOS on the map page', () => {
+  const away = () => {
+    act(() => map().fire('movestart', { originalEvent: new MouseEvent('mousedown') }));
+    act(() => map().jumpTo({ center: { lng: LNG + 0.05, lat: LAT + 0.05 }, zoom: 16 }));
+    map().eases.length = 0;
+  };
+  const near = (p: PeerLocation) => {
+    expect(map().getCenter().lat).toBeCloseTo(p.lat, 2);
+    expect(map().getCenter().lng).toBeCloseTo(p.lng, 2);
+  };
+  const finn = sosOf(FINN);
+  const maya = sosOf(MAYA);
+
+  it('brings the caller into view once: after a pan, and with the card of a stage open', async () => {
+    const { rerender } = await show(docked());
+    away();
+    rerender(docked({ activeSosList: [maya] }));
+    await settled();
+    near(MAYA);
+    expect(map().eases).toHaveLength(1);
+    // A new position does not pull the map along.
+    away();
+    rerender(docked({ activeSosList: [sosOf(peer('u1', 'Maya', 1.6, -2.5))] }));
+    await settled();
+    expect(map().eases).toHaveLength(0);
+    fireEvent.click(mark(/^Main Stage/));
+    await settled();
+    away();
+    rerender(docked({ activeSosList: [maya, finn] }));
+    await settled();
+    near(FINN);
+    expect(slot.model.card?.title).toBe('Main Stage');
+    // An ended call that comes again is a new one.
+    rerender(docked());
+    away();
+    rerender(docked({ activeSosList: [finn] }));
+    await settled();
+    near(FINN);
+  });
+
+  it('leaves the camera to the way to another SOS, and shows the new caller when that and its card end', async () => {
+    const { rerender } = await show(docked({ activeSosList: [maya] }));
+    fireEvent.click(mark(/^SOS from Maya/));
+    act(() => slot.onAct({ do: 'guide', target: { id: 'sos:u1', label: 'Maya', coord: at(1.5, -2.5) } }));
+    await settled();
+    away();
+    rerender(docked({ activeSosList: [maya, finn] }));
+    await settled();
+    expect(map().eases).toHaveLength(0);
+    act(() => guide!.onEnd());
+    await settled();
+    near(MAYA);
+    act(() => slot.onAct({ do: 'view', view: { kind: 'rest' } }));
+    await settled();
+    near(FINN);
+  });
+
+  it('does not move the map under a finger that places a meeting point', async () => {
+    const { rerender } = await show(docked());
+    act(() => slot.onAct({ do: 'view', view: { kind: 'placing' } }));
+    await settled();
+    map().eases.length = 0;
+    rerender(docked({ activeSosList: [maya] }));
+    await settled();
+    expect(map().eases).toHaveLength(0);
+  });
+
+  it('gives your own call a mark and a card, and never moves the map for it', async () => {
+    const mine = { ...sosOf(peer('me', 'Me', 1, 1)), message: 'Lost' };
+    const { rerender } = await show(docked());
+    away();
+    rerender(docked({ activeSosList: [mine] }));
+    await settled();
+    expect(map().eases).toHaveLength(0);
+    fireEvent.click(mark(/^SOS from You/));
+    expect(slot.model.card).toMatchObject({ title: 'Your SOS', main: null, side: null, rows: [{ detail: 'Lost' }] });
+    expect(slot.model.line.kind).not.toBe('sos');
+  });
+
+  it('never takes the live position of a blocked person for the guide', async () => {
+    onTestFinished(() => useModerationStore.setState({ blockedUserIds: [] }));
+    const from = { lat: LAT - 0.004, lng: LNG + 0.004, capturedAt: new Date(Date.now() - 600_000).toISOString() };
+    await show(docked({ activeSosList: [{ ...maya, position: from }] }));
+    act(() => slot.onAct({ do: 'guide', target: { id: 'sos:u1', label: 'Maya', coord: at(-4, 4) } }));
+    expect(guide?.place.coord).toEqual(at(1.5, -2.5));
+    act(() => useModerationStore.setState({ blockedUserIds: ['u1'] }));
+    expect(guide?.place.coord).toEqual(at(-4, 4));
+  });
+});
+
 describe('small things on the map', () => {
+  it('makes "Where am I?" round beside the panel of a small wide screen, where a note and the words do not fit', async () => {
+    onTestFinished(() => void vi.restoreAllMocks());
+    const wide = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get');
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(SCREEN.h);
+    const words = async (width: number) => {
+      wide.mockReturnValue(width);
+      vi.stubGlobal('innerWidth', width);
+      vi.stubGlobal('innerHeight', 320);
+      const { unmount } = await show(docked());
+      act(() => map().fire('error', { sourceId: 'base' }));
+      expect(screen.getByText('Streets need signal', { selector: '[aria-hidden]' })).toBeInTheDocument();
+      expect(slot.model.shape.panelWidth).not.toBeNull();
+      const text = screen.getByRole('button', { name: 'Where am I?' }).textContent;
+      unmount();
+      return text;
+    };
+    expect(await words(568)).toBe('');
+    expect(await words(1280)).toBe('Where am I?');
+  });
+
   it('has zoom buttons for the keyboard only while the dock leaves them in sight', async () => {
     vi.stubGlobal('innerWidth', SCREEN.w);
     vi.stubGlobal('innerHeight', SCREEN.h);
@@ -880,11 +991,38 @@ describe('the map without a dock', () => {
     expect(screen.getByText('By the gate')).toBeInTheDocument();
     rerender(small({ activeSosList: [mine, sosOf(MAYA), sosOf(FINN)] }));
     expect(screen.getByTestId('map-announcer')).toHaveTextContent('Showing the way to Maya');
+    // Finn called while the way was open, so he opens when it ends. Then nobody is left.
     fireEvent.click(stop()!);
+    expect(screen.getByTestId('map-announcer')).toHaveTextContent('Showing the way to Finn');
+    fireEvent.click(stop()!);
+    expect(stop()).toBeNull();
     // She moves, and then Finn is safe.
     rerender(small({ activeSosList: [mine, sosOf(peer('u1', 'Maya', 1.4, -2.5)), sosOf(FINN)] }));
     rerender(small({ activeSosList: [mine, sosOf(MAYA)] }));
     expect(stop()).toBeNull();
+  });
+
+  it('turns the open bar of a friend into their SOS, with the message, the directions and the camera', async () => {
+    const { rerender } = await show(small());
+    fireEvent.click(mark(/^Maya, /));
+    expect(screen.queryByRole('link', { name: /^Get directions/ })).toBeNull();
+    act(() => map().jumpTo({ center: { lng: LNG + 0.01, lat: LAT }, zoom: 13 }));
+    rerender(small({ peers: [MAYA, FINN], activeSosList: [sosOf(FINN), { ...sosOf(MAYA), message: 'By the gate' }] }));
+    expect(screen.getByTestId('map-announcer')).toHaveTextContent('Showing the way to Maya — SOS');
+    expect(screen.getByText('By the gate')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Get directions/ })).toBeInTheDocument();
+    expect(map().getCenter().lng).toBeCloseTo(MAYA.lng, 2);
+    expect(map().getZoom()).toBeGreaterThanOrEqual(15);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop showing the way' }));
+    expect(screen.getByTestId('map-announcer')).toHaveTextContent('Showing the way to Finn');
+  });
+
+  it('opens a call that came while a point was being placed, once that ends', async () => {
+    const { rerender } = await show(small({ authoring: true }));
+    rerender(small({ authoring: true, activeSosList: [sosOf(MAYA)] }));
+    expect(screen.queryByRole('button', { name: 'Stop showing the way' })).toBeNull();
+    rerender(small({ activeSosList: [sosOf(MAYA)] }));
+    expect(screen.getByTestId('map-announcer')).toHaveTextContent('Showing the way to Maya');
   });
 
   it('goes on to the next person when two call from one spot, then closes', async () => {

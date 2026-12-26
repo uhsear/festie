@@ -239,7 +239,10 @@ describe('the line', () => {
     expect(dock({ ...NO_FIX, location: 'denied' }).line.kind).toBe('now');
     expect(dock({ ...NO_FIX, location: 'denied', asked: true }).line).toMatchObject({ title: 'Open Settings', act: { do: 'open-settings' } });
     expect(dock({ ...NO_FIX, location: 'unavailable', asked: true }).line).toMatchObject({ cap: 'No GPS here', act: { do: 'locate' } });
-    expect(dock({ fix: fixAt(0, 0, 1500), asked: true }).line.kind).toBe('location');
+    const rough = { fix: fixAt(0, 0, 2500), asked: true };
+    expect(dock(rough).line).toMatchObject({ kind: 'location', cap: 'Rough location only', title: 'Try again', sub: 'Turn on precise location' });
+    expect(dock({ ...rough, view: { kind: 'placing' } }).card!.rows[0]).toMatchObject({ title: 'Rough location only' });
+    expect(dock({ ...rough, view: { kind: 'stage', id: 'main' } }).card).toMatchObject({ sub: 'Rough location only', main: { label: 'Try again', act: { do: 'locate' } } });
     expect(dock({ ...NO_FIX, location: 'locating', asked: true }).line.kind).toBe('now');
   });
 
@@ -476,6 +479,27 @@ describe('the card of a friend', () => {
     expect(moved.friends).toEqual([]);
     const older = peer('u1', 'Maya Cruz', 20, 0, { capturedAt: iso(NOW - 5 * MIN) });
     expect(dock({ sos, peers: [older] }).marks.sos[0]!.latitude).toBeCloseTo(spot(400).latitude, 6);
+  });
+
+  it('SOS: says how old the position is when it is older than the call', () => {
+    const from = (ago: number) => ({ position: { lat: spot(400).latitude, lng: spot(400).longitude, capturedAt: iso(NOW - ago) } });
+    const near = (more: Partial<MapDockInput>) => rows(card(maya, more))[1];
+    expect(near({ sos: [call('u1', 'Maya', [400, 0], 2 * MIN, from(40 * MIN))] })).toBe('Seen 40 min ago, by Forest Stage');
+    // The last place that they shared live, from before the call.
+    const live = peer('u1', 'Maya', 20, 0, { capturedAt: iso(NOW - 5 * MIN) });
+    expect(near({ sos: [call('u1', 'Maya', null, 2 * MIN)], peers: [live] })).toBe('Seen 5 min ago, by Kinetic Field');
+    // A few seconds are how long a phone takes to send.
+    expect(near({ sos: [call('u1', 'Maya', [400, 0], 2 * MIN, from(2 * MIN + 20_000))] })).toBe('by Forest Stage');
+  });
+
+  it('SOS of your own: a mark and a card, no way to it, and not in what the crew sent', () => {
+    const own = { view: { kind: 'friend', id: 'me' } as const, sos: [call('me', 'Me', [20, 0], 2 * MIN, { message: 'Lost' })] };
+    const model = dock(own);
+    expect(model.marks.sos).toEqual([{ id: 'me', name: 'You', own: true, ...spot(20) }]);
+    expect(model.marks.selected).toBe('sos:me');
+    expect(model.card).toMatchObject({ title: 'Your SOS', sub: 'by Kinetic Field', main: null, side: null });
+    expect(rows(model.card!)).toEqual(['Sent an SOS 2 min ago | Lost']);
+    expect(model.sections.some((s) => s.key === 'sos')).toBe(false);
   });
 
   it('SOS cleared: the friend is a friend again', () => {

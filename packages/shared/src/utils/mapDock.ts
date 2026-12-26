@@ -20,6 +20,7 @@ import {
   LINE_COPY,
   LIST_COPY,
   MAP_NOTE,
+  MARK_COPY,
   PLACE_WORDS,
   isolate,
 } from '../constants/mapCopy';
@@ -218,6 +219,8 @@ export interface FriendMark extends Coord {
 export interface SosMark extends Coord {
   id: string;
   name: string;
+  /** Your own call. It has a mark, and it never opens by itself or moves the camera. */
+  own?: true;
 }
 export interface MeetMark extends Coord {
   id: string;
@@ -341,6 +344,8 @@ interface SosFact {
   coord: Coord | null;
   message: string | null;
   age: string | null;
+  /** "40 min" when the position is older than the call: a phone sends an SOS at once, with the last place it knows. */
+  seen: string | null;
 }
 interface MeetFact {
   id: string;
@@ -360,6 +365,8 @@ interface Facts {
   dates: string | null;
   /** The person's position when it is good enough to say what is close, else null. */
   me: Coord | null;
+  /** There is a position, but it is good for a whole city: approximate location, or a computer without GPS. */
+  rough: boolean;
   farM: number | null;
   center: Coord | null;
   stages: StageFact[];
@@ -369,7 +376,9 @@ interface Facts {
   placeholder: Coord | null;
   places: PlaceFact[];
   friends: FriendFact[];
+  /** Other people's calls, newest first. */
   sos: SosFact[];
+  ownSos: SosFact | null;
   meets: MeetFact[];
   zones: ZoneMark[];
 }
@@ -453,21 +462,22 @@ function friendFacts(i: MapDockInput): FriendFact[] {
   });
 }
 
-/** Other people's calls, newest first. A call stands at its newest known point: a live friend's SOS moves with them. */
+/** The calls, newest first. A call stands at its newest known point: a live friend's SOS moves with them. */
 function sosFacts(i: MapDockInput): SosFact[] {
   if (i.who !== 'crew') return [];
-  return i.sos
-    .filter((s) => s.userId !== i.selfUserId)
+  return [...i.sos]
     .sort((a, b) => msOf(b.raisedAt) - msOf(a.raisedAt))
     .map((s) => {
       const spot = liveCaller(s, i.peers, i.nowMs) ?? s.position;
       const ago = i.nowMs - msOf(s.raisedAt);
+      const seenAt = msOf(spot?.capturedAt);
       return {
         id: s.userId,
         name: s.username?.trim() || 'A crew member',
         coord: point(spot?.lat, spot?.lng),
         message: s.message?.trim() || null,
         age: ago >= 60_000 ? ageWords(ago) : null,
+        seen: msOf(s.raisedAt) - seenAt >= 60_000 ? ageWords(i.nowMs - seenAt) : null,
       };
     });
 }
@@ -507,6 +517,7 @@ function readFacts(i: MapDockInput): Facts {
   const farM = fresh ? farNoticeDistanceM(fix, camera, fix.accuracyM) : null;
   const usable = fresh && farM === null && (fix.accuracyM ?? 0) <= USABLE_FIX_M;
   const friends = friendFacts(i);
+  const calls = sosFacts(i);
   const active = i.who === 'crew' && !over;
   return {
     i,
@@ -517,6 +528,7 @@ function readFacts(i: MapDockInput): Facts {
     active,
     dates: formatFestivalDateRange(festival.startDate, festival.endDate),
     me: usable ? at(fix) : null,
+    rough: fresh && farM === null && !usable,
     farM,
     center: camera.center,
     stages: stageFacts(i, spots, timedSets(i, zone), over),
@@ -524,7 +536,8 @@ function readFacts(i: MapDockInput): Facts {
     placeholder: groups[0] ? at(groups[0]) : null,
     places: placeFacts(i),
     friends,
-    sos: sosFacts(i),
+    sos: calls.filter((s) => s.id !== i.selfUserId),
+    ownSos: calls.find((s) => s.id === i.selfUserId) ?? null,
     meets: active ? meetFacts(i, zone) : [],
     zones: zoneMarks(i),
   };
@@ -573,7 +586,7 @@ const friendDetail = (f: Facts, p: FriendFact, live: string | null) =>
 function whereLine(f: Facts, coord: Coord | null): Pick<DockCard, 'walk' | 'sub'> {
   if (!coord) return { sub: CARD_COPY.noSpotYet };
   if (f.farM !== null && f.i.fix) return { sub: CARD_COPY.away(farWords(haversineMeters(f.i.fix, coord))) };
-  if (!f.me) return { sub: f.i.location === 'locating' ? CARD_COPY.finding : CARD_COPY.howFar };
+  if (!f.me) return { sub: f.rough ? LINE_COPY.rough : f.i.location === 'locating' ? CARD_COPY.finding : CARD_COPY.howFar };
   const meters = haversineMeters(f.me, coord);
   if (meters < 15) return { sub: ARRIVED_LABEL };
   const sub = `${formatDistance(meters)} ${compass8(bearing(f.me, coord)) ?? ''}`.trim();
@@ -597,7 +610,7 @@ function guideButton(f: Facts, target: PursueTarget | null): DockButton | null {
   if (f.farM !== null) return f.center && { label: LINE_COPY.directions, act: { do: 'directions', coord: f.center } };
   if (f.i.location === 'denied') return { label: LINE_COPY.openSettings, act: { do: 'open-settings' } };
   if (f.i.location === 'locating') return { label: CARD_COPY.finding, act: null };
-  return { label: CARD_COPY.turnOn, act: { do: 'locate' } };
+  return { label: f.rough ? LINE_COPY.tryAgain : CARD_COPY.turnOn, act: { do: 'locate' } };
 }
 
 /** "Meet here" as the small button, or as a row when the text is large. */
@@ -717,7 +730,19 @@ function stageBeside(f: Facts, coord: Coord | null): MapPlace | null {
 const closestSpot = (f: Facts, coord: Coord | null) =>
   coord ? [...f.spots].sort((a, b) => haversineMeters(coord, a) - haversineMeters(coord, b)) : [];
 
+/** Your own call: what the crew sees of it. No way to it and no push, because it is you. */
+const ownCallCard = (f: Facts, s: SosFact): DockCard => ({
+  key: `peer:${s.id}`,
+  mark: { kind: 'sos' },
+  title: CARD_COPY.yourSos,
+  sub: byStage(f, s.coord),
+  rows: [{ key: 'sos', title: CARD_COPY.sentSos(s.age), detail: s.message ?? undefined, act: null }],
+  main: null,
+  side: null,
+});
+
 function friendCard(f: Facts, id: string): DockCard | null {
+  if (f.ownSos?.id === id && f.ownSos.coord) return ownCallCard(f, f.ownSos);
   const call = f.sos.find((s) => s.id === id);
   const friend = f.friends.find((p) => p.id === id);
   const member = f.i.members?.find((m) => m.userId === id);
@@ -730,7 +755,9 @@ function friendCard(f: Facts, id: string): DockCard | null {
   }
   const rows: DockRow[] = [];
   if (call) rows.push({ key: 'sos', mark: { kind: 'sos' }, title: CARD_COPY.sentSos(call.age), detail: call.message ?? undefined, act: null });
-  const near = friend ? friendDetail(f, friend, CARD_COPY.liveNow) : byStage(f, coord);
+  const near = call?.seen
+    ? joined(CARD_COPY.lastSeen(call.seen), byStage(f, coord))
+    : friend ? friendDetail(f, friend, CARD_COPY.liveNow) : byStage(f, coord);
   if (near) rows.push({ key: 'near', title: near, act: null });
   const phone = friend && phoneWords(f, friend);
   if (phone) rows.push({ key: 'phone', title: phone, act: null });
@@ -789,6 +816,7 @@ function placingCard(f: Facts): DockCard {
   const rows: DockRow[] = [];
   if (notice === 'denied') rows.push({ key: 'location', title: LINE_COPY.denied, act: null });
   if (notice === 'unavailable') rows.push({ key: 'location', title: LINE_COPY.noFix, detail: LINE_COPY.noFixHow, act: null });
+  if (notice === 'rough') rows.push({ key: 'location', title: LINE_COPY.rough, detail: LINE_COPY.roughHow, act: null });
   return { key: 'placing', mark: { kind: 'meet' }, title: LINE_COPY.placing, sub: LINE_COPY.placingHow, rows, main: button, side: null };
 }
 
@@ -988,12 +1016,11 @@ const sosNames = (names: readonly string[]) =>
   names.length > 2 ? `${names[0]} and ${names.length - 1} more` : names.join(' and ');
 
 /** A notice about location, only after the person asked for theirs and only while there is none. */
-function locationNotice(f: Facts): 'denied' | 'unavailable' | null {
-  const { asked, location, fix, nowMs } = f.i;
+function locationNotice(f: Facts): 'denied' | 'unavailable' | 'rough' | null {
+  const { asked, location } = f.i;
   if (!asked || f.me || f.farM !== null) return null;
-  if (location === 'denied') return 'denied';
-  const tooWide = location === 'on' && !!fix && isFixRecent(fix.atMs, nowMs);
-  return location === 'unavailable' || tooWide ? 'unavailable' : null;
+  if (location === 'denied' || location === 'unavailable') return location;
+  return location === 'on' && f.rough ? 'rough' : null;
 }
 
 function line(f: Facts, view: MapView): DockLine {
@@ -1069,7 +1096,8 @@ function marks(f: Facts, view: MapView): MapMarks {
   const { nowMs, fix, festival } = f.i;
   const near = view.kind === 'near' ? typeOf(f, view.key) : null;
   const placed = f.stages.filter((s): s is StageFact & { coord: Coord } => !!s.coord);
-  const calls = f.sos.flatMap((s) => (s.coord ? [{ ...at(s.coord), id: s.id, name: s.name }] : []));
+  const calls = f.sos.flatMap((s): SosMark[] => (s.coord ? [{ ...at(s.coord), id: s.id, name: s.name }] : []));
+  if (f.ownSos?.coord) calls.push({ ...at(f.ownSos.coord), id: f.ownSos.id, name: MARK_COPY.you, own: true });
   const venueAt = f.placeholder ?? f.center;
   const venueLabel = festival.location ? festivalVenue(festival.location) : festival.name;
   return {
@@ -1104,12 +1132,15 @@ function marks(f: Facts, view: MapView): MapMarks {
   };
 }
 
+/** Somebody's call, your own too. */
+const callOf = (f: Facts, id: string) => (f.ownSos?.id === id ? f.ownSos : f.sos.find((s) => s.id === id));
+
 function selectedMark(f: Facts, view: MapView): string | null {
   if (view.kind === 'near') {
     const closest = f.me && placesOf(f, typeOf(f, view.key))[0];
     return closest ? `place:${closest.id}` : null;
   }
-  if (view.kind === 'friend') return `${f.sos.some((s) => s.id === view.id) ? 'sos' : 'peer'}:${view.id}`;
+  if (view.kind === 'friend') return `${callOf(f, view.id) ? 'sos' : 'peer'}:${view.id}`;
   return view.kind === 'stage' || view.kind === 'place' || view.kind === 'meet' ? `${view.kind}:${view.id}` : null;
 }
 
@@ -1133,7 +1164,7 @@ function frame(f: Facts, view: MapView): MapFrame {
       return f.me ? one(all[0], PLACE_MAX_ZOOM) : all.length ? { points: all.map(at) } : null;
     }
     case 'friend':
-      return one((f.sos.find((s) => s.id === view.id) ?? { coord: f.friends.find((p) => p.id === view.id) }).coord);
+      return one((callOf(f, view.id) ?? { coord: f.friends.find((p) => p.id === view.id) }).coord);
     case 'meet':
       return one(f.meets.find((m) => m.id === view.id)?.coord);
     case 'crew': {

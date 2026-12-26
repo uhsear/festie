@@ -142,6 +142,14 @@ async function share(page: Page) {
 test('an SOS comes first, says who sent it and when, stays clear of the SOS button and goes when it is over', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { emit } = await crewOnMap(page, app, 'sos');
+  // The person looks at another part of the map when the call comes.
+  for (let drags = 0; drags < 3; drags++) {
+    await page.mouse.move(360, 300);
+    await page.mouse.down();
+    await page.mouse.move(20, 300, { steps: 6 });
+    await page.mouse.up();
+  }
+  await expect(mark(page, /^Forest Stage/)).not.toBeInViewport();
   const raisedAt = new Date(await now(page)).toISOString();
   await expect(async () => {
     emit('sos:raised', { userId: 'maya', username: 'Maya', raisedAt, position: { ...FOREST, capturedAt: raisedAt } });
@@ -181,10 +189,16 @@ test('a meeting point starts with a tap on the map, and is on the map once it is
   await dock(page).getByRole('button', { name: 'Add meeting point' }).click();
   await expect(dock(page).getByText('Tap the map where you want to meet')).toBeVisible();
 
+  const addresses: string[] = [];
+  page.on('framenavigated', (frame) => addresses.push(frame.url()));
   const box = (await mapBox(page).boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + 200);
   await expect(page).toHaveURL(/\/crew\?.*tab=find/);
   await page.getByRole('textbox', { name: 'Label' }).fill('Tall flag');
+  // The spot can be where the person stands, so it is never in an address, and the history forgets it.
+  expect(addresses.length).toBeGreaterThan(0);
+  expect(addresses.join(' ')).not.toMatch(/mpL|41\.8|87\.6/);
+  expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain('mpL');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'New meeting point' })).toHaveCount(0);
   await expect(page.getByText('Tall flag').first()).toBeVisible();
@@ -244,9 +258,10 @@ test('the map never asks for the position when it opens', async ({ app, page }) 
   await expect.poll(asked).toBeGreaterThan(0);
 });
 
-for (const width of [320, 390]) {
-  test(`without streets the marks stay, and one line says why, clear of the button beside it at ${width}px`, async ({ app, page }) => {
-    await page.setViewportSize({ width, height: 700 });
+for (const [width, height, text] of [[320, 700, 16], [390, 700, 16], [568, 320, 16], [390, 844, 32]] as const) {
+  test(`without streets the marks stay, and one line says why, clear of the button beside it at ${width} by ${height} with ${text}px text`, async ({ app, page }) => {
+    await page.addInitScript((px) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = `${px}px`; }), text);
+    await page.setViewportSize({ width, height });
     await withoutStreets(page.context());
     await openMap(page, app);
     const note = page.getByTestId('festival-map').locator('[aria-hidden="true"]', { hasText: 'Streets need signal' });
@@ -272,6 +287,32 @@ test('with text at 200 % on the smallest phone the page scrolls to the whole doc
   const sideways = await page.locator('#main-content').evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(sideways).toBe(0);
 });
+
+for (const [width, height] of [[320, 568], [390, 844]] as const) {
+  test(`with text at 200 % the wheel over the card of an SOS scrolls to its button at ${width} by ${height}`, async ({ app, page }) => {
+    await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '32px'; }));
+    await page.setViewportSize({ width, height });
+    const { emit } = await crewOnMap(page, app, 'large');
+    const raisedAt = new Date(await now(page)).toISOString();
+    await expect(async () => {
+      emit('sos:raised', { userId: 'maya', username: 'Maya', message: 'Lost my group', raisedAt, position: { ...FOREST, capturedAt: raisedAt } });
+      await expect(page.getByTestId('sos-banner')).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await page.getByTestId('sos-banner').getByRole('button').click();
+    const title = dock(page).getByRole('heading', { name: 'Maya' });
+    await expect(title).toBeFocused();
+    const main = dock(page).getByRole('button', { name: 'Turn on location' });
+    await expect(main).not.toBeInViewport({ ratio: 1 });
+    // Like a finger: only what lies under the pointer may scroll. scrollIntoView would also pass in a box that no hand can move.
+    const card = (await dock(page).boundingBox())!;
+    const bar = (await page.getByTestId('sos-control').boundingBox())!;
+    await page.mouse.move(card.x + 60, Math.min(card.y + 80, bar.y - 20));
+    await expect(async () => {
+      await page.mouse.wheel(0, 120);
+      await expect(main).toBeInViewport({ ratio: 1, timeout: 300 });
+    }).toPass({ timeout: 10_000 });
+  });
+}
 
 for (const [width, height, text] of [[320, 568, 16], [390, 844, 16], [390, 844, 32], [320, 568, 32]] as const) {
   test(`the locate button covers neither the list button nor the open mark at ${width} by ${height} with ${text}px text`, async ({ app, page }) => {

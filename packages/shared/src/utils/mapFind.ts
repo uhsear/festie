@@ -85,7 +85,7 @@ export interface LineInput {
   sos?: { title: string; near: string; walk: string | null; placed: boolean } | null;
   placing?: boolean;
   /** Only after the person asked for their position. */
-  location?: 'denied' | 'unavailable' | null;
+  location?: 'denied' | 'unavailable' | 'rough' | null;
   /** `place` stands in for the walk when there is none: the words of a spot that is not on the map. */
   meeting?: { label: string; inMin: number; walk: string | null; place?: string | null } | null;
   /** Distance words, only on a festival day or after a tap on Locate. */
@@ -137,6 +137,7 @@ export function dockLine(i: LineInput): Line {
   if (i.location === 'denied') {
     return { kind: 'location', cap: LINE_COPY.denied, title: LINE_COPY.openSettings, sub: LINE_COPY.deniedWhy };
   }
+  if (i.location === 'rough') return { kind: 'location', cap: LINE_COPY.rough, title: LINE_COPY.tryAgain, sub: LINE_COPY.roughHow };
   if (i.location) return { kind: 'location', cap: LINE_COPY.noFix, title: LINE_COPY.tryAgain, sub: LINE_COPY.noFixHow };
   if (i.meeting && i.meeting.inMin <= MEETING_LEADS_MIN) return meetingLine(i.meeting);
   // Sixty miles away, the way there matters more than the next set.

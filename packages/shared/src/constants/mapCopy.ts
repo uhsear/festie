@@ -80,6 +80,8 @@ export const LINE_COPY = {
   noFix: 'No GPS here',
   tryAgain: 'Try again',
   noFixHow: 'Move into the open first',
+  rough: 'Rough location only',
+  roughHow: 'Turn on precise location',
   meetIn: (words: string) => `Meet in ${words}`,
   meetNow: 'Meeting now',
   metAgo: (minutes: number) => `Met ${minutes} min ago`,
@@ -126,6 +128,7 @@ export const CARD_COPY = {
   liveNow: 'live now',
   lastSeen: (age: string) => `Seen ${age} ago`,
   sentSos: (age: string | null) => (age ? `Sent an SOS ${age} ago` : 'Sent an SOS just now'),
+  yourSos: 'Your SOS',
   battery: (percent: number) => `Battery ${percent}%`,
   lowPower: 'Low power',
   onTheMap: (n: number, words: { one: string; many: string }) => `${n} ${n === 1 ? words.one : words.many} on the map`,
@@ -194,6 +197,7 @@ const andList = (names: readonly string[]) =>
 export const MARK_COPY = {
   now: 'Now',
   meet: 'Meet',
+  you: 'You',
   aroundHere: 'Around here',
   /** The red plate of an SOS: every name while they fit, then a count. */
   sosPlate: (names: readonly string[]) =>

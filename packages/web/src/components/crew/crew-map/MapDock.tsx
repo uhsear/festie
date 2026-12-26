@@ -222,9 +222,11 @@ export default function MapDock({ model, crewId, top = 0, onAct, onFocusMark, on
           />
         )}
         <div className="absolute inset-0 overflow-hidden rounded-xl">
+          {/* No overscroll-contain here or in the boxes inside: it also stops a drag in a box that has nothing to scroll,
+              and with large text the page itself has to scroll to the last button. */}
           <div
             ref={inner}
-            className="absolute inset-x-0 bottom-0 flex flex-col overflow-y-auto overscroll-contain px-2 pb-2"
+            className="absolute inset-x-0 bottom-0 flex flex-col overflow-y-auto px-2 pb-2"
             style={{ paddingTop: pinned ? 10 : 18, maxHeight: `calc(${listed ? '100cqh - 24px' : room} - 2px)` }}
           >
             {crew ? (

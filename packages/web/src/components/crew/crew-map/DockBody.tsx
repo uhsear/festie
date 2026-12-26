@@ -19,7 +19,7 @@ export default function DockBody({ children }: { children: ReactNode }) {
   return (
     <div
       ref={box}
-      className="min-h-11 overflow-y-auto overscroll-contain px-2 py-1"
+      className="min-h-11 overflow-y-auto px-2 py-1"
       // The room round the rows keeps their focus rings whole.
       style={{ margin: '-4px -8px', maskImage: scrolls ? 'linear-gradient(black calc(100% - 20px), transparent)' : undefined }}
     >

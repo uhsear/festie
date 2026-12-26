@@ -190,19 +190,25 @@ export default function PlainMap({
     }
   }, [friend, kind, toast]);
 
-  // A new call opens once by itself, so nobody misses it. It never takes the place of a way that somebody walks.
-  const known = useRef(new Set<string>());
-  const callIds = sosMarks.map((m) => m.id).join();
-  const openCall = useEffectEvent((call: string) => {
-    if (!authoring && !target) show(`sos:${call}`);
-  });
+  // A new call opens once by itself, so nobody misses it. It waits while somebody walks a way or places a point, except
+  // when the call comes from the friend whose bar is open.
+  const calls = useRef<{ seen: string[]; waiting: string[] }>({ seen: [], waiting: [] });
+  const callIds = sosMarks.filter((m) => !m.own).map((m) => m.id).join();
+  const busy = authoring || target !== null;
+  const arrive = useEffectEvent(show);
   useEffect(() => {
     const ids = callIds ? callIds.split(',') : [];
-    const fresh = ids.find((call) => !known.current.has(call));
-    known.current = new Set(ids);
-    if (fresh) openCall(fresh);
-  }, [callIds]);
-  const arrive = useEffectEvent(show);
+    const { seen, waiting } = calls.current;
+    const arrived = ids.filter((call) => !seen.includes(call));
+    const queue = [
+      ...waiting.filter((call) => ids.includes(call) && selected !== `sos:${call}`),
+      // Of several that come at once, one opens. The others are marks beside it.
+      ...(busy ? arrived : arrived.slice(0, 1)),
+    ];
+    const next = queue.find((call) => selected === `peer:${call}`) ?? (busy ? undefined : queue[0]);
+    calls.current = { seen: ids, waiting: queue.filter((call) => call !== next) };
+    if (next) arrive(`sos:${next}`);
+  }, [callIds, busy, selected]);
   useEffect(() => {
     if (focusSosUserId) arrive(`sos:${focusSosUserId}`);
   }, [focusSosUserId, sosArrival]);
