@@ -18,6 +18,7 @@ import { extractMeetingPointPins, groupStagePins, humanizeAmenityType, type MapP
 import type { MapZone } from './mapZones';
 import { splitMeetingPoints } from './meetingPoints';
 import { nextMeetingOccurrence } from './meetingTime';
+import { liveCaller } from './sosSpot';
 import { stageNowNext } from './stageNowNext';
 
 export interface GuidePlace extends GuideTarget {
@@ -25,15 +26,17 @@ export interface GuidePlace extends GuideTarget {
   key: string;
   name: string;
   amenityType?: AmenityType;
-  /** Age of a friend's position, or of the SOS call. */
+  /** Age of a live position, or of the SOS call. */
   ageMs?: number;
   /** Accuracy of a person's position, null when their phone sent none. A place has no such field. */
   accuracyM?: number | null;
   /**
    * How long the person can have walked on since the position was taken: give it to positionErrorM(), arrowTrust() and the
-   * words. For a friend that is the age. An SOS has it only when its position is older than the call.
+   * words. For a live position that is the age. An SOS has it else only when its position is older than the call.
    */
   driftMs?: number;
+  /** An SOS whose caller shares: this is where they are now, not where the call came from. */
+  live?: true;
   /** True for a person or a meeting spot inside a no-go area. They stay targets, with a warning. */
   noGo?: true;
   /** The set on a stage now, else the next one of this festival day. */
@@ -91,23 +94,34 @@ function sosDrift(s: SosEntry): number | undefined {
   return drift > 0 ? drift : undefined;
 }
 
+/** From the older of its two times: a fix can be a minute old when it reaches the server. */
+function liveAge(p: PeerLocation, nowMs: number): number | undefined {
+  const ages = [p.serverAt, p.capturedAt].flatMap((iso) => ageOf(iso, nowMs) ?? []);
+  return ages.length ? Math.max(...ages) : undefined;
+}
+
 /** Other people's calls, newest first. A block never hides an SOS (useCrewRealtime keeps the same rule). */
 function sosTargets(i: GuideTargetsInput): GuidePlace[] {
-  return i.sos
+  const friends = Object.values(i.peers).filter((p) => !i.blockedUserIds.includes(p.userId));
+  return [...i.sos]
+    .sort((a, b) => (ageOf(a.raisedAt, i.nowMs) ?? 0) - (ageOf(b.raisedAt, i.nowMs) ?? 0))
     .flatMap((s): GuidePlace[] => {
-      const coord = coordOf(s.position?.lat, s.position?.lng);
+      const live = liveCaller(s, friends, i.nowMs);
+      const spot = live ?? s.position;
+      const coord = coordOf(spot?.lat, spot?.lng);
       if (!coord || s.userId === i.selfUserId) return [];
+      const ageMs = live ? liveAge(live, i.nowMs) : ageOf(s.raisedAt, i.nowMs);
       return [{
         key: `sos:${s.userId}`,
         kind: 'sos',
         name: personName(i, s.userId, s.username),
         coord,
-        ageMs: ageOf(s.raisedAt, i.nowMs),
-        accuracyM: s.position?.accuracy ?? null,
-        driftMs: sosDrift(s),
+        ageMs,
+        accuracyM: spot?.accuracy ?? null,
+        driftMs: live ? ageMs : sosDrift(s),
+        ...(live ? { live: true } : {}),
       }];
-    })
-    .sort((a, b) => (a.ageMs ?? 0) - (b.ageMs ?? 0));
+    });
 }
 
 /** Meeting spots with a place: the next one by time first, then the ones without a time or long over. */
@@ -139,8 +153,7 @@ function peerTargets(i: GuideTargetsInput): GuidePlace[] {
       const over = !!p.expiresAt && Date.parse(p.expiresAt) <= i.nowMs;
       if (!coord || serverAgeMs === undefined || over || isPeerStale(p.serverAt, i.nowMs, LIVE_LOCATION.STALE_MS)) return [];
       if (p.userId === i.selfUserId || i.blockedUserIds.includes(p.userId)) return [];
-      // A fix can be a minute old when it reaches the server.
-      const ageMs = Math.max(serverAgeMs, ageOf(p.capturedAt, i.nowMs) ?? 0);
+      const ageMs = liveAge(p, i.nowMs);
       const name = personName(i, p.userId, p.username);
       return [{ key: `peer:${p.userId}`, kind: 'peer', name, coord, ageMs, accuracyM: p.accuracy ?? null, driftMs: ageMs }];
     })
@@ -190,6 +203,12 @@ function zoneTargets(i: GuideTargetsInput): GuidePlace[] {
     z.centroid && !i.isNoGo?.(z) ? [{ key: `zone:${z.id}`, kind: 'zone', name: z.label.trim() || 'Area', coord: z.centroid, rings: z.rings }] : [],
   );
 }
+
+/** Someone whose position moves with them: a friend, or the caller of an SOS who shares. */
+export const isMoving = (place: Pick<GuidePlace, 'kind' | 'live'>): boolean => place.kind === 'peer' || !!place.live;
+
+/** The key of guideTargets() for the target of a "Guide me" button on the map: placeTarget() names places in its own way. */
+export const guideKey = (targetId: string): string => targetId.replace(/^place:meeting-point:/, 'mp:').replace(/^place:/, '');
 
 /** True for a point anywhere inside an area that nobody may enter. A hole in the area is outside it. */
 export function inNoGoArea({ zones, isNoGo }: Pick<GuideTargetsInput, 'zones' | 'isNoGo'>, coord: Coord): boolean {

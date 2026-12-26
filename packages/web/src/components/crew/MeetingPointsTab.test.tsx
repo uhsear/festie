@@ -47,12 +47,14 @@ vi.mock('lucide-react', () => ({
   Maximize2: () => <span data-testid="maximize-icon" />,
 }));
 
-const { routeSearch, mockNavigate } = vi.hoisted(() => ({
+const { routeSearch, routeState, mockNavigate } = vi.hoisted(() => ({
   routeSearch: { value: {} as Record<string, unknown> },
+  routeState: { state: {} as Record<string, unknown> },
   mockNavigate: vi.fn(),
 }));
 vi.mock('@tanstack/react-router', () => ({
   useSearch: () => routeSearch.value,
+  useLocation: () => routeState,
   useNavigate: () => mockNavigate,
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
     <a href={to} {...rest}>
@@ -124,8 +126,8 @@ vi.mock('@festie/shared/stores/crewStore', () => ({
 // P4 adds imports to CrewStatus; it is not under test here.
 vi.mock('./CrewStatus', () => ({ default: () => null }));
 
-// CrewMap is lazy (maplibre); stand in a button that fires a map click.
-vi.mock('./CrewMap', () => ({
+// PlainMap is lazy (maplibre); stand in a button that fires a map click.
+vi.mock('./crew-map/PlainMap', () => ({
   default: ({
     festival,
     focusSosUserId,
@@ -225,10 +227,42 @@ function setQuery(overrides: Partial<typeof queryState> = {}) {
   queryState = { data: [], isLoading: false, isError: false, ...overrides };
 }
 
+/** A page that scrolls to 200 px under its top, and then gets other content above. Returns where the same thing stands then. */
+function moveOnceContentLands(open: (container: HTMLElement) => void) {
+  const resized: (() => void)[] = [];
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private callback: () => void) {}
+    // The wrapper around the whole page is as tall as the scroller, so only the ones inside it report a new height.
+    observe(el: Element) { if (el.parentElement !== scroller) resized.push(this.callback); }
+    disconnect() {}
+  });
+  const scroller = document.createElement('div');
+  scroller.style.overflowY = 'auto';
+  Object.defineProperty(scroller, 'clientHeight', { value: 600 });
+  Object.defineProperty(scroller, 'scrollHeight', { value: 3000 });
+  document.body.append(scroller);
+  let above = 1000;
+  const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return new DOMRect(0, this === scroller ? 0 : above - scroller.scrollTop, 390, 288);
+  });
+  vi.mocked(Element.prototype.scrollIntoView).mockImplementationOnce(() => { scroller.scrollTop = 800; });
+  try {
+    open(scroller);
+    above = 750;
+    resized.forEach((tell) => tell());
+    return above - scroller.scrollTop;
+  } finally {
+    rect.mockRestore();
+    vi.unstubAllGlobals();
+    scroller.remove();
+  }
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   festivalZone.value = undefined;
   routeSearch.value = {};
+  routeState.state = {};
   festivalState.currentFestival = null;
   activeCrewState.activeCrew = null;
   pastData = [];
@@ -572,6 +606,31 @@ describe('MeetingPointsTab', () => {
     expect(mockNavigate).toHaveBeenCalledTimes(1);
   });
 
+  it('opens the form once from the spot that the map hands over beside the address, then clears it', () => {
+    routeSearch.value = { tab: 'find' };
+    routeState.state = { mpLat: 3, mpLng: 4, mpLabel: 'Meet at this spot', mpLocation: 'this spot' };
+    const { rerender } = render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    expect(screen.getByDisplayValue('Meet at this spot')).toBeInTheDocument();
+    expect(screen.getByText(/3\.0000, 4\.0000/)).toBeInTheDocument();
+    rerender(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    // Without `state` the new history entry has none, so Back and a reload do not open the form again.
+    expect(mockNavigate.mock.calls).toEqual([[{ to: '/crew', search: { tab: 'find' }, replace: true }]]);
+  });
+
+  it('brings the filled form into view once the points have loaded, and holds it there when the crew status above it lands', () => {
+    setQuery({ isLoading: true });
+    routeSearch.value = { mpLat: 3, mpLng: 4, mpLabel: 'Meet here', mpLocation: 'Mainstage' };
+    const top = moveOnceContentLands((container) => {
+      const { rerender } = render(<MeetingPointsTab crewId="c1" currentUserId="u1" />, { container });
+      expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+      setQuery({ data: [POINT] });
+      routeSearch.value = {};
+      rerender(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+      expect(screen.getByDisplayValue('Meet here')).toHaveFocus();
+    });
+    expect(top).toBe(200);
+  });
+
   it('ignores a prefill with a bad coordinate', () => {
     routeSearch.value = { mpLat: 99, mpLng: 4, mpLocation: 'Mainstage' };
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
@@ -632,35 +691,11 @@ describe('MeetingPointsTab', () => {
     });
 
     it('keeps the map where it scrolled it when the crew status above it lands', () => {
-      const resized: (() => void)[] = [];
-      vi.stubGlobal('ResizeObserver', class {
-        constructor(private callback: () => void) {}
-        // The wrapper around the whole page is as tall as the scroller, so only the ones inside it report a new height.
-        observe(el: Element) { if (el.id === 'meeting-points-panel') resized.push(this.callback); }
-        disconnect() {}
-      });
-      const scroller = document.createElement('div');
-      scroller.style.overflowY = 'auto';
-      Object.defineProperty(scroller, 'clientHeight', { value: 600 });
-      Object.defineProperty(scroller, 'scrollHeight', { value: 3000 });
-      document.body.append(scroller);
-      let above = 1000;
-      const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-        return new DOMRect(0, this === scroller ? 0 : above - scroller.scrollTop, 390, 288);
-      });
-      vi.mocked(Element.prototype.scrollIntoView).mockImplementationOnce(() => { scroller.scrollTop = 800; });
-      try {
+      expect(moveOnceContentLands((container) => {
         setSos([{ ...sos, position }]);
-        const { rerender } = render(tab('u2'), { container: scroller });
+        const { rerender } = render(tab('u2'), { container });
         rerender(tab());
-        above = 750;
-        resized.forEach((tell) => tell());
-        expect(above - scroller.scrollTop).toBe(200);
-      } finally {
-        rect.mockRestore();
-        vi.unstubAllGlobals();
-        scroller.remove();
-      }
+      })).toBe(200);
     });
 
     it('scrolls to the SOS card when the raiser has no position, because the map has no marker', () => {

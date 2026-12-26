@@ -464,13 +464,15 @@ export class FestivalMapPage {
   private run(quiet = !this.gesture, onlyPeople = false): void {
     if (!this.started || this.dead) return;
     const { map, root } = this;
+    // Once, before the marks are written: a read after that makes the browser lay the page out in the middle of a pan.
+    const size = this.size();
     root.classList.toggle('fm-plan', !!this.marks.plan);
     const { draws, groups } = collectMarks({
       marks: this.marks,
       ...this.look,
       exact: !!this.o.exact,
       quiet,
-      size: this.size(),
+      size,
       metersPerPx: metersPerPx(map),
       project: (at) => map.project(at),
       groups: this.groups,
@@ -480,7 +482,7 @@ export class FestivalMapPage {
     this.measure(draws);
     const items = draws.map((d) => d.item);
     const you = this.selfItem();
-    const view = { ...this.size(), covers: this.boxes, metersPerPx: metersPerPx(map) };
+    const view = { ...size, covers: this.boxes, metersPerPx: metersPerPx(map) };
     this.last = layout(you ? [...items, you] : items, view, this.last, onlyPeople);
     this.kinds = new Map(items.map((i) => [i.id, i.kind]));
     for (const d of draws) this.place(this.nodes.get(d.item.id)!, this.last.get(d.item.id)!);
@@ -629,16 +631,18 @@ export class FestivalMapPage {
     const box = p.box ?? { l: x, t: y, r: x, b: y };
     const rect = (b: Box) => [b.l - x, b.t - y, b.r - b.l, b.b - b.t].map(Math.round);
     const name = p.name && rect(p.name);
-    const shown = JSON.stringify([z, p.show, p.stand, p.form, rect(box), name]);
+    const mid = { x: (box.l + box.r) / 2 - x, y: (box.t + box.b) / 2 - y };
+    const covered = this.boxes.some((c) => x + mid.x > c.l && x + mid.x < c.r && y + mid.y > c.t && y + mid.y < c.b);
+    const shown = JSON.stringify([z, p.show, p.stand, p.form, rect(box), name, covered]);
     const before = e.placed;
     e.placed = p;
     if (shown === e.shown) return;
     e.shown = shown;
     e.node.style.zIndex = String(z);
     e.node.classList.toggle('fm-off', !p.show);
-    e.hit.tabIndex = p.show && !isLabel(item.kind) ? 0 : -1;
+    // A mark under the list or a card is not to be seen, so the keyboard does not stop at it.
+    e.hit.tabIndex = p.show && !covered && !isLabel(item.kind) ? 0 : -1;
     this.frame(e.hit, rect(item.kind === 'zone' && p.name ? p.name : box));
-    const mid = { x: (box.l + box.r) / 2 - x, y: (box.t + box.b) / 2 - y };
     e.art.dataset.stand = p.stand;
     e.art.style.setProperty('--x', `${(mid.x / k).toFixed(1)}px`);
     e.art.style.setProperty('--y', `${(mid.y / k).toFixed(1)}px`);

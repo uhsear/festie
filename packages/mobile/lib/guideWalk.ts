@@ -8,7 +8,7 @@ import {
   aimAt, arrowTrust, courseDoor, nextCue, onCourse, positionErrorM, settle, START_ARRIVAL, START_CUES, stepArrival,
   type Aim, type Arrival, type Cue, type CueState, type Trust,
 } from '@festie/shared/utils/guide';
-import type { GuidePlace } from '@festie/shared/utils/guideTargets';
+import { isMoving, type GuidePlace } from '@festie/shared/utils/guideTargets';
 import {
   cardinalFor, holdDistance, setLine, setTiming, timingLine, troubleFor, turnFor, type GuideFacts, type Turn, type Units,
 } from '@festie/shared/utils/guideWords';
@@ -91,13 +91,13 @@ export const startWalk = (place: GuidePlace): GuideWalk => ({
   cue: null,
 });
 
-/** The ages of a target go on between two updates of the list. A friend can have walked on since, an SOS keeps its spot. */
+/** The ages of a target go on between two updates of the list. Who shares can have walked on since, another SOS keeps its spot. */
 export function placeAt(place: GuidePlace, atMs: number, t: number): GuidePlace {
   const since = Math.max(0, t - atMs);
   return {
     ...place,
     ...(place.ageMs === undefined ? {} : { ageMs: place.ageMs + since }),
-    ...(place.kind === 'peer' && place.driftMs !== undefined ? { driftMs: place.driftMs + since } : {}),
+    ...(isMoving(place) && place.driftMs !== undefined ? { driftMs: place.driftMs + since } : {}),
   };
 }
 
@@ -135,12 +135,12 @@ interface Position {
 
 /**
  * Only a new position, of you or of the target, makes an arrival. Time alone can end one: your own position got too old.
- * A place or an SOS at a new spot is a new walk. A friend moves all the time.
+ * A place or an SOS at a new spot is a new walk. Who shares moves all the time.
  */
 function stepPosition(prev: GuideWalk, now: GuideInput, { aim, errorM }: Position): Pick<GuideWalk, 'arrival' | 'cues' | 'arrived'> {
   const { place, fix, t } = now;
   const shiftM = haversineDistance(prev.target, place.coord);
-  const jumped = place.kind !== 'peer' && shiftM > errorM;
+  const jumped = !isMoving(place) && shiftM > errorM;
   const from = jumped ? START_ARRIVAL : prev.arrival;
   const next = stepArrival(from, place.kind, aim, errorM, t);
   const ended = from.phase !== 'far' && next.phase === 'far';
@@ -194,7 +194,7 @@ function factsOf(walk: Pick<GuideWalk, 'trust' | 'turn' | 'cardinal' | 'shownM'>
   });
   return {
     kind: place.kind, name: place.name, trust, turn, cardinal, distanceM: shownM, errorM, trouble, fixAgeMs, units,
-    targetAgeMs: place.ageMs, targetDriftMs: place.driftMs, targetAccuracyM: place.accuracyM, noGo: place.noGo,
+    targetAgeMs: place.ageMs, targetDriftMs: place.driftMs, targetLive: place.live, targetAccuracyM: place.accuracyM, noGo: place.noGo,
     timing: timing && place.set ? timingLine(place.set, timing, clock) : null,
     timingWarn: timing?.state === 'tight' || timing?.state === 'late',
   };

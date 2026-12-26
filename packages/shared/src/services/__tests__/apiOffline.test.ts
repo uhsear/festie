@@ -174,6 +174,24 @@ describe('api offline interception', () => {
       }
     });
 
+    it('hands the web bridge a create and shows its row in the same task, once', async () => {
+      let stored!: () => void;
+      const queueMutation = vi.fn(() => new Promise<void>((resolve) => (stored = resolve)));
+      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []), rewrite: vi.fn(async () => []) });
+      const onOptimisticCreate = vi.fn();
+      try {
+        const create = api.post('/crews/c1/packing', { label: 'Lamp' }, { onOptimisticCreate });
+        // No wait above: a reload can only come after this.
+        expect(queueMutation).toHaveBeenCalledTimes(1);
+        expect(onOptimisticCreate).toHaveBeenCalledWith(expect.objectContaining({ label: 'Lamp', _optimistic: true }));
+        stored();
+        await create;
+        expect(onOptimisticCreate).toHaveBeenCalledTimes(1);
+      } finally {
+        unregister();
+      }
+    });
+
     it('falls back to the native queue once the bridge unregisters', async () => {
       const queueMutation = vi.fn(async () => {});
       registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []), rewrite: vi.fn(async () => []) })();
@@ -975,6 +993,26 @@ describe('a newer write of something in the failed list', () => {
       ui.setState({ offlineMode: true });
       await realApi.put(HOME, { location: 'new' });
       expect(ui.getState().failedSync).toHaveLength(1);
+    } finally {
+      unregister();
+    }
+  });
+
+  it('a pick saved online drops the older one another tab queued, without waiting for the browser database', async () => {
+    const { api: realApi, ui } = await loadRealQueue();
+    recordingFetch();
+    const { registerOfflineQueue: register } = await import('../offlineQueueRegistry');
+    const rewrite = vi.fn((_update: RewriteEntry) => new Promise<string[]>(() => {}));
+    const unregister = register({ queueMutation: vi.fn(async () => null), processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []), rewrite });
+    try {
+      expect(ui.getState().pendingSync).toBe(0);
+      const clientId = 'pick-p1-s1';
+      await realApi.put('/profiles/p1', { pickDeltas: { s1: 'want' } }, { clientId });
+      expect(rewrite).toHaveBeenCalledTimes(1);
+      const [update] = rewrite.mock.calls[0]!;
+      const older = { clientId, url: '/profiles/p1', method: 'PUT', body: { pickDeltas: { s1: 'must' } }, createdAt: Date.now() - 1000 };
+      expect(update(older)).toBeNull();
+      expect(update({ ...older, createdAt: Date.now() + 1000 })).not.toBeNull();
     } finally {
       unregister();
     }

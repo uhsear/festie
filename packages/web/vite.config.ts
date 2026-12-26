@@ -126,6 +126,8 @@ export default defineConfig({
             { name: 'icons', test: /lucide-react/, tags: ['$initial'], priority: 5 },
             { name: 'export-tools', test: /html-to-image/, priority: 4 },
             { name: 'telemetry', test: /@sentry|web-vitals|workbox/, tags: ['$initial'], priority: 3 },
+            // The other icons that two lazy pages share: one file of 4 KB. Each was a file of its own, up to 19 for one page.
+            { name: 'icons-late', test: /lucide-react/, minShareCount: 2, priority: 1 },
           ],
         },
       },
@@ -215,6 +217,10 @@ export default defineConfig({
       // The router asks for the variant that carries a stand-in for React before 18. With React's own hook present the
       // stand-in never runs, so take the variant without it. The rest of the two files is the same.
       'use-sync-external-store/shim': 'use-sync-external-store',
+      // The reader for saved maps. The package's built file is for old browsers and keeps every part, so the build takes its
+      // source, which leaves out what the map does not use.
+      pmtiles: path.resolve(__dirname, './node_modules/pmtiles/src/index.ts'),
+      fflate: path.resolve(__dirname, './noFflate.ts'),
     },
   },
   server: {

@@ -159,6 +159,35 @@ describe('GuideLine, on the way', () => {
     expect(text()).not.toMatch(/about|moved/);
   });
 
+  it('ages the live position of a caller like that of a friend, and never says that the SOS came from there', () => {
+    const { set } = show({ place: theo({ coord: off(150, 0), ageMs: 4_000, driftMs: 4_000, live: true }) });
+    answer = { coord: HOME, accuracyM: 6 };
+    expect(text()).toContain('Was here 4 s ago');
+    wait(56_000);
+    expect(text()).toContain('Was here 1 min ago');
+    expect(text()).toContain('Theo may have moved since then');
+    expect(document.querySelector('svg.text-accent-coral')).not.toBeNull();
+    set({ place: theo({ coord: HOME, ageMs: 4_000, driftMs: 4_000, live: true }), atMs: Date.now(), fix: fixAt() });
+    arrive();
+    expect(text()).toContain('Look for them');
+    expect(text()).toContain('Theo was here');
+    expect(text()).not.toContain('SOS from here');
+  });
+
+  it('warns about a person inside a no-go area on the way and at the spot, and still leads there', () => {
+    const { set } = show({ place: theo({ coord: off(150, 0), noGo: true }) });
+    expect(title()).toBe('North of you');
+    expect(screen.getAllByText('Inside a no-go area')).toHaveLength(1);
+    wait(2_000);
+    expect(said()).toContain('Inside a no-go area');
+    set({ place: theo({ coord: HOME, noGo: true }), fix: fixAt() });
+    arrive();
+    expect(title()).toBe('Look for them');
+    expect(screen.getByText('Inside a no-go area')).toBeInTheDocument();
+    set({ place: theo({ coord: HOME }) });
+    expect(screen.queryByText('Inside a no-go area')).toBeNull();
+  });
+
   it('says so when the own position, or the position of the other person, is rough', () => {
     const { set } = show({ place: cactus({ coord: off(150, 0) }), fix: fixAt(HOME, 70) });
     expect(text()).toContain('about 490 ft');
@@ -495,6 +524,19 @@ describe('GuideLine, at the place', () => {
   });
 });
 
+it('shows the SOS of the person and its message as soon as they send one, on the way and at their side', () => {
+  const guide = show({ place: maya() });
+  expect(text()).not.toContain('SOS');
+  const sos = { crewId: 'c1', userId: 'u1', username: 'Maya', message: 'Lost my group', raisedAt: new Date(T0 - 125_000).toISOString() };
+  guide.set({ place: maya({ key: 'sos:u1', kind: 'sos' }), sos });
+  expect(text()).toContain('Sent an SOS 2 min ago');
+  expect(text()).toContain('Lost my group');
+  guide.set({ place: maya({ key: 'sos:u1', kind: 'sos', coord: HOME }) });
+  arrive();
+  expect(text()).toContain('Lost my group');
+  expect(buttons()).toContain('Call 911');
+});
+
 describe('GuideLine, the target goes away', () => {
   it.each([
     ['ended', cactus(), 'The big cactus is gone from the map', ['Change place', 'End']],
@@ -590,6 +632,7 @@ function fakeMap(layers: string[] = []) {
   const drawn: { id: string; before?: string }[] = [];
   const paint: Record<string, unknown> = {};
   let zoom = 15;
+  let moving = false;
   let hasStyle = true;
   const needsStyle = () => {
     if (!hasStyle) throw new Error('Style is not done loading.');
@@ -616,6 +659,7 @@ function fakeMap(layers: string[] = []) {
     getContainer: () => ({ clientWidth: 400, clientHeight: 600 }),
     project: ([lng, lat]: [number, number]) => ({ x: 200 + (lng - HOME.longitude) * 100_000, y: 300 - (lat - HOME.latitude) * 100_000 }),
     getZoom: () => zoom,
+    isMoving: () => moving,
     fitBounds: vi.fn(),
   };
   const fire = (type: string, e: object = {}) => act(() => handlers.get(type)?.forEach((fn) => fn(e)));
@@ -644,6 +688,7 @@ function fakeMap(layers: string[] = []) {
     line: () => sources.get('festie-guide-way')?.data.features[0]?.geometry.coordinates,
     drawn, paint, sources,
     zoomTo: (z: number) => { zoom = z; },
+    move: (on: boolean) => { moving = on; },
   };
 }
 
@@ -704,6 +749,17 @@ describe('GuideLine, on the map', () => {
     m.zoomTo(17);
     set({ place: cactus({ coord: off(60, 0) }) }); // short, but as near as the map goes
     expect(m.fitBounds).toHaveBeenCalledTimes(3);
+  });
+
+  it('aims again when the dock gets its height while the camera still moves, whatever is in view at that moment', () => {
+    const m = fakeMap();
+    const { set } = show({ map: m.map, place: cactus({ coord: off(260, 0) }) });
+    m.move(true);
+    set({ mapPadding: { top: 0, right: 0, bottom: 100, left: 0 } });
+    expect(m.fitBounds).toHaveBeenCalledTimes(2);
+    m.move(false);
+    set({ mapPadding: { top: 0, right: 0, bottom: 101, left: 0 } });
+    expect(m.fitBounds).toHaveBeenCalledTimes(2);
   });
 
   it.each(['movestart', 'wheel'])('leaves the map alone once the person moved it (%s)', (type) => {

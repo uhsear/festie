@@ -178,7 +178,7 @@ export function extractZones(
  * resolved `color` baked into each feature's properties so a data-driven paint
  * (`['get','color']`) can fill each zone in its own color. Built from the result
  * of `extractZones`, so callers share the exact same validation + color logic
- * across web (CrewMap, OfflineMap.web) and the native WebView document.
+ * across web (OfflineMap.web) and the native WebView document.
  */
 interface ZonesFeatureCollection {
   type: 'FeatureCollection';

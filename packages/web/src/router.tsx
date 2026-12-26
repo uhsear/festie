@@ -223,7 +223,9 @@ export function prefetchMainRoutes() {
   const run = () => {
     routes.forEach((r) => r.preload?.()?.catch(() => {}));
     loadMap().catch(() => {});
-    import('./components/crew/CrewMap').then((m) => m.warmMapLibre()).catch(() => {});
+    import('./components/crew/crew-map/mapLibrary').then((m) => m.warmMapLibre()).catch(() => {});
+    import('./components/crew/crew-map/FestivalMap').catch(() => {});
+    import('./components/crew/crew-map/MapDock').catch(() => {});
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let idle: number | undefined;
@@ -468,10 +470,11 @@ const mapRoute = new Route({
   getParentRoute: () => rootRoute,
   path: '/map',
   component: MapView,
-  validateSearch: (s: Record<string, unknown>): { focusStage?: string } =>
-    typeof s.focusStage === 'string' && s.focusStage.length > 0 && s.focusStage.length <= 100
-      ? { focusStage: s.focusStage }
-      : {},
+  validateSearch: (s: Record<string, unknown>): { focusStage?: string; sos?: string } => {
+    const id = (value: unknown) => (typeof value === 'string' && value.length > 0 && value.length <= 100 ? value : null);
+    const [focusStage, sos] = [id(s.focusStage), id(s.sos)];
+    return { ...(focusStage && { focusStage }), ...(sos && { sos }) };
+  },
 });
 
 // /crew-plan — one-screen offline-native "what's my crew's plan" digest.
