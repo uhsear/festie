@@ -70,6 +70,12 @@ function FinishForm({ payload, next, discord }: { payload: ProviderSignupPayload
   // After a Discord sign-up the account exists, so ask about sharing picks before moving on.
   const [consentTo, setConsentTo] = useState<string | null>(null);
 
+  // The submit button is gone once the sign-up expired, so hand focus to the way out. An effect runs when the link is
+  // drawn; an animation frame can come first (seen in WebKit).
+  useEffect(() => {
+    if (expired) document.getElementById('finish-expired-link')?.focus();
+  }, [expired]);
+
   const clearError = (field: FieldName) => setErrors((prev) => ({ ...prev, [field]: undefined }));
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -108,8 +114,6 @@ function FinishForm({ payload, next, discord }: { payload: ProviderSignupPayload
       if (isApiClientError(err) && err.code === 'SIGNUP_EXPIRED') {
         setExpired(true);
         setFormError(PROVIDER_COPY.signupExpired);
-        // The submit button is gone from here on, so hand focus to the way out.
-        requestAnimationFrame(() => document.getElementById('finish-expired-link')?.focus());
         return;
       }
       const msg = mapErrorToUserMessage(err, AUTH_COPY.createFailed);
