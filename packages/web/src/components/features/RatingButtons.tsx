@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetchFestivalRatings, rateSet, clearSetRating } from '@festie/shared/services';
 import { ratingCaption } from '@festie/shared/constants';
 import type { WrapResponse } from '@festie/shared/types';
+import { wrapRow } from '@festie/shared/utils/caught';
 import { applyRating } from '@festie/shared/utils/caughtRows';
 import { useToast } from '../../lib/toastContext';
 import { useHaptics } from '../../hooks/useHaptics';
@@ -63,10 +64,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
   const savedNote = currentRating?.note?.trim() || '';
 
   // The list of what you caught reads its ratings from the wrap data. A refused save puts back the rating that stood there.
-  const ratingInWrap = () => {
-    const wrap = qc.getQueryData<WrapResponse>(['wrap', festivalId]);
-    return [...(wrap?.planned ?? []), ...(wrap?.caughtExtra ?? [])].find((s) => s.setId === setId)?.rating ?? null;
-  };
+  const ratingInWrap = () => wrapRow(qc.getQueryData<WrapResponse>(['wrap', festivalId]), setId)?.rating ?? null;
   const putInWrap = (rating: number | null) =>
     qc.setQueryData<WrapResponse>(['wrap', festivalId], (w) => w && applyRating(w, setId, rating));
   // An answer that is on its way holds the old rating. The first load of the wrap goes on, because nothing would start it again.

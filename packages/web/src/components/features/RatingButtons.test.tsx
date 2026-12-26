@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import { screen, fireEvent } from '@testing-library/react';
-import { renderWithQueryClient } from '../../test-utils';
+import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import { api } from '@festie/shared/services/api';
 import RatingButtons from './RatingButtons';
 
@@ -134,6 +134,22 @@ describe('RatingButtons', () => {
     save();
     await vi.waitFor(() => expect(onRated).toHaveBeenCalledExactlyOnceWith(1));
     expect(vi.mocked(api.post).mock.calls.map((c) => c[1])).toEqual([{ rating: 4 }, { rating: 1 }]);
+  });
+
+  it('lets the first load of the list go on, because nothing would start it again', async () => {
+    const client = createTestQueryClient();
+    let arrive = () => {};
+    const list = client.fetchQuery({
+      queryKey: ['wrap', 'f1'],
+      queryFn: () => new Promise((done) => (arrive = () => done({ planned: [] }))),
+    });
+    renderWithQueryClient(<RatingButtons setId="s1" festivalId="f1" />, client);
+    await screen.findByRole('button', { name: 'Fire (5 of 5)', pressed: true });
+    vi.mocked(api.post).mockReset();
+    fireEvent.click(screen.getByRole('button', { name: 'Good (4 of 5)' }));
+    await vi.waitFor(() => expect(api.post).toHaveBeenCalled());
+    arrive();
+    await expect(list).resolves.toEqual({ planned: [] });
   });
 
   it('hides the memory field when showMemory is false', async () => {

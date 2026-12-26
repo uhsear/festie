@@ -6,6 +6,7 @@ import { clearSetRating, fetchFestivalRatings, lastKnownRating, mapErrorToUserMe
 import { RATING_SCALE_DATA, ratingCaption } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { useRepeatPress } from '../hooks/usePickPop';
 import { RATING_SIGN } from '../lib/ratingIcon';
 import PressableScale from './PressableScale';
 import SetRatingSummary from './SetRatingSummary';
@@ -27,6 +28,10 @@ interface RatingButtonsProps {
   onRated?: (rating: number) => void;
   /** Called after a saved rating is cleared. */
   onCleared?: () => void;
+  /** Called at each press that counts, before anything is saved. */
+  onChoose?: () => void;
+  /** Called with the rating that stays when it was saved but the choice after it was refused. */
+  onKept?: (rating: number) => void;
   /** Show the one-line memory field once a rating exists. Default true. */
   showMemory?: boolean;
   /** Seed the existing rating and note, and skip the per-instance GET. For lists that already hold them. */
@@ -53,10 +58,11 @@ const MEMORY_MAX = 140;
  * optimistic and rolls back on error. Pass `initial` to skip the GET and
  * `showSummary={false}` to hide the crowd/crew summary when rendering many rows.
  */
-export default function RatingButtons({ setId, festivalId, onRated, onCleared, showMemory = true, initial, showSummary = true, showCaption = true, name, showHeading = true }: RatingButtonsProps) {
+export default function RatingButtons({ setId, festivalId, onRated, onCleared, onChoose, onKept, showMemory = true, initial, showSummary = true, showCaption = true, name, showHeading = true }: RatingButtonsProps) {
   const styles = useStyles();
   const t = useTokens();
   const haptics = useHaptics();
+  const isRepeat = useRepeatPress<number>();
   const [current, setCurrent] = useState<number | null>(initial?.rating ?? null);
   const [busy, setBusy] = useState(false);
   // The choice to save, null to remove the rating, undefined when nothing is being saved.
@@ -114,6 +120,9 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
 
   const handlePress = useCallback(
     async (n: number) => {
+      // The second half of a double tap would take the rating away again.
+      if (isRepeat(n)) return;
+      onChoose?.();
       // Selection haptic on tap — parity with the priority picker and the
       // segmented control so equivalent "I chose this" controls all confirm (F18).
       haptics.select();
@@ -152,12 +161,17 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
         setCurrent(prev);
         setNote(prevNote);
         setSaveError(mapErrorToUserMessage(e, "Couldn't save — try again."));
+        // The choice before the refused one was saved and stays.
+        if (prev !== current) {
+          if (prev === null) onCleared?.();
+          else onKept?.(prev);
+        }
       } finally {
         wanted.current = undefined;
         setBusy(false);
       }
     },
-    [current, note, setId, festivalId, haptics, onRated, onCleared],
+    [current, note, setId, festivalId, haptics, isRepeat, onChoose, onRated, onKept, onCleared],
   );
 
   const saveMemory = useCallback(async () => {

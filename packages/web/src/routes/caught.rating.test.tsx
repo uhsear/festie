@@ -110,6 +110,67 @@ describe('CaughtPage, the rating of a row', () => {
     expect(client.getQueryData(['wrap', 'f1'])).toMatchObject({ planned: [{ setId: 'a' }, { setId: 'b', rating }] });
   });
 
+  it('keeps a mark when a list that was asked for before arrives after it', async () => {
+    const client = createTestQueryClient();
+    renderWithQueryClient(<CaughtPage />, client);
+    const missed = await screen.findByRole('button', { name: 'Missed it, Artist A' });
+    let arrive = () => {};
+    mocks.listWaits = new Promise((done) => (arrive = done));
+    void client.invalidateQueries({ queryKey: ['wrap', 'f1'] });
+    fireEvent.click(missed);
+    arrive();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(missed).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('takes a refused mark back, also when a rating stops the new list', async () => {
+    renderWithQueryClient(<CaughtPage />);
+    const missed = await screen.findByRole('button', { name: 'Missed it, Artist A' });
+    fireEvent.click(screen.getByRole('button', pill('Artist B', 'Good')));
+    mocks.markCaught.mockRejectedValueOnce(new Error('refused'));
+    mocks.listWaits = new Promise(() => {});
+    fireEvent.click(missed);
+    expect(missed).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Nope (1 of 5)' }));
+    await waitFor(() => expect(mocks.rateSet).toHaveBeenCalledWith('b', 1, undefined));
+    expect(missed).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('counts a double tap once: on a step, on the pill and on a mark', async () => {
+    const tap = (button: HTMLElement) => fireEvent.click(button, { detail: 1 });
+    const pause = () => new Promise((r) => setTimeout(r, 420));
+    renderWithQueryClient(<CaughtPage />);
+    // The steps open where the pill was, so the second tap lands on one of them.
+    tap(await screen.findByRole('button', pill('Artist B', 'Good')));
+    tap(screen.getByRole('button', { name: 'Nope (1 of 5)' }));
+    await pause();
+    expect(mocks.rateSet).not.toHaveBeenCalled();
+
+    const good = screen.getByRole('button', { name: 'Good (4 of 5)' });
+    tap(good);
+    await waitFor(() => expect(good).toHaveAttribute('aria-pressed', 'false'));
+    tap(good);
+    await pause();
+    expect(mocks.clearSetRating).toHaveBeenCalledTimes(1);
+    expect(mocks.rateSet).not.toHaveBeenCalled();
+
+    const missed = screen.getByRole('button', { name: 'Missed it, Artist A' });
+    tap(missed);
+    tap(missed);
+    expect(missed).toHaveAttribute('aria-pressed', 'true');
+    await pause();
+    tap(missed);
+    expect(missed).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('takes a quick press at another place, also when the button pressed before is gone', async () => {
+    renderWithQueryClient(<CaughtPage />);
+    fireEvent.click(await screen.findByRole('button', pill('Artist B', 'Good')), { detail: 1, clientX: 40, clientY: 200 });
+    fireEvent.click(screen.getByRole('button', { name: 'Nope (1 of 5)' }), { detail: 1, clientX: 140, clientY: 200 });
+    await waitFor(() => expect(mocks.rateSet).toHaveBeenCalledWith('b', 1, undefined));
+  });
+
   it('keeps the old rating when the new one is not saved', async () => {
     mocks.rateSet.mockRejectedValue(new Error('refused'));
     const client = createTestQueryClient();

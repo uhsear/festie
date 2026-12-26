@@ -25,7 +25,7 @@ const SIZES = [
 ] as const;
 
 /** A person who picked Alpha, Beta and Delta, and who added Gamma as seen. */
-async function open(page: Page, app: { baseUrl: string }, path: string, theme: 'stage' | 'daylight', text = 100) {
+async function open(page: Page, app: { baseUrl: string }, path: string, theme: 'stage' | 'daylight', text = 100, motion: 'reduce' | 'no-preference' = 'reduce') {
   const context = page.context();
   await registerViaApi(context, app, `caught_${Date.now()}`);
   const joined = await context.request.post(`${app.baseUrl}/api/v1/profiles`, { headers: API_HEADERS, data: { festivalId: 'fest-1' } });
@@ -38,7 +38,7 @@ async function open(page: Page, app: { baseUrl: string }, path: string, theme: '
   const added = await context.request.put(`${app.baseUrl}/api/v1/ratings/set-c/caught`, { headers: API_HEADERS, data: { caught: true } });
   expect(added.ok(), await added.text()).toBe(true);
 
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.emulateMedia({ reducedMotion: motion });
   await page.clock.setSystemTime(AFTER_THE_LAST_SET);
   await page.addInitScript(
     ([look, size]) => {
@@ -150,6 +150,8 @@ for (const theme of ['stage', 'daylight'] as const) {
         const pill = page.getByRole('button', { name: 'Your rating for Alpha: Fire. Change' });
         await expect(pill).toBeFocused();
 
+        // At 160 wide the page scrolls this button to where the step was, faster than a person could.
+        await page.waitForTimeout(450);
         await page.getByRole('button', { name: 'Add a set I caught' }).click();
         await page.getByRole('searchbox', { name: 'Add a set I caught' }).fill('zzz');
         await expect(page.getByText(/^No sets match "zzz"/)).toBeVisible();
@@ -207,6 +209,58 @@ for (const [width, height] of [[320, 568], [568, 320], [1280, 800]] as const) {
   }
 }
 
+/** Two presses on the middle of a button, as fast as a person makes them. */
+async function doubleTap(page: Page, button: Locator, by: 'mouse' | 'touch') {
+  await button.scrollIntoViewIfNeeded();
+  const box = (await button.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  for (let i = 0; i < 2; i++) {
+    await (by === 'touch' ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    await page.waitForTimeout(120);
+  }
+}
+
+/** The rating of a set as the server has it. */
+async function savedRating(page: Page, app: { baseUrl: string }, setId: string) {
+  const { data } = (await (await page.context().request.get(`${app.baseUrl}/api/v1/ratings/wrap/fest-1`)).json()) as {
+    data: { planned: { setId: string; rating: number | null }[]; caughtExtra: { setId: string; rating: number | null }[] };
+  };
+  return [...data.planned, ...data.caughtExtra].find((s) => s.setId === setId)?.rating;
+}
+
+for (const by of ['mouse', 'touch'] as const) {
+  test.describe(`a double tap by ${by} on a rating step`, () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: by === 'touch' });
+
+    for (const net of ['online', 'offline'] as const) {
+      test(`Rate your night keeps the rating and goes on, ${net}`, async ({ app, page }) => {
+        // With motion, because then the step stays for 0.3 seconds and the second tap reaches it.
+        await open(page, app, '/rate', 'stage', 100, 'no-preference');
+        await page.getByRole('button', { name: 'Saw it' }).click();
+        await page.waitForTimeout(700);
+        if (net === 'offline') await page.context().setOffline(true);
+        await doubleTap(page, page.getByRole('button', { name: /^Fire/ }), by);
+        await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
+        await page.context().setOffline(false);
+        await expect.poll(() => savedRating(page, app, 'set-d'), { timeout: 15_000 }).toBe(5);
+      });
+
+      test(`What you caught keeps the rating, ${net}`, async ({ app, page }) => {
+        await open(page, app, '/caught', 'stage', 100, 'no-preference');
+        const step = page.getByRole('group', { name: 'Rate Gamma' }).getByRole('button', { name: /^Nope/ });
+        await expect(step).toBeVisible();
+        await page.waitForTimeout(500);
+        if (net === 'offline') await page.context().setOffline(true);
+        // The pill comes where the first step was, and the second tap must not open it again.
+        await doubleTap(page, step, by);
+        await expect(page.getByRole('button', { name: 'Your rating for Gamma: Nope. Change' })).toBeVisible();
+        await page.context().setOffline(false);
+        await expect.poll(() => savedRating(page, app, 'set-c'), { timeout: 15_000 }).toBe(1);
+      });
+    }
+  });
+}
+
 for (const [width, height] of [[320, 568], [390, 844]] as const) {
   test(`a long artist name stays centred and the answers stay off the question, ${width} by ${height}`, async ({ app, page }) => {
     await page.setViewportSize({ width, height });
@@ -245,6 +299,45 @@ test.describe('390 by 844', () => {
     await expect(page.getByRole('button', { name: 'Saw it' })).toHaveCount(0);
   });
 
+  /** The server answers for the list after `ms`, with what it knew when it was asked. */
+  const slowList = (page: Page, ms: number) =>
+    page.route('**/ratings/wrap/**', async (route) => {
+      const response = await route.fetch();
+      await new Promise((done) => setTimeout(done, ms));
+      await route.fulfill({ response });
+    });
+
+  test('a mark stays when a list that was asked for before arrives after it', async ({ app, page }) => {
+    await open(page, app, '/caught', 'stage');
+    const saw = page.getByRole('button', { name: 'Saw it, Alpha' });
+    await expect(saw).toBeVisible();
+    await page.getByRole('link', { name: 'Back to picks' }).click();
+    await expect(saw).toHaveCount(0);
+    await slowList(page, 1500);
+    const asked = page.waitForRequest('**/ratings/wrap/**');
+    await page.goBack();
+    await asked;
+    await saw.click();
+    await expect(saw).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(2200);
+    await expect(saw).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a mark that the server refuses is taken back, also when a rating follows at once', async ({ app, page }) => {
+    await open(page, app, '/caught', 'stage');
+    const missed = page.getByRole('button', { name: 'Missed it, Alpha' });
+    await expect(missed).toHaveAttribute('aria-pressed', 'false');
+    await page.route('**/api/v1/ratings/set-a/caught', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+    await slowList(page, 1500);
+    const askedAgain = page.waitForRequest('**/ratings/wrap/**');
+    await missed.click();
+    await askedAgain;
+    await page.getByRole('group', { name: 'Rate Gamma' }).getByRole('button', { name: /^Good/ }).click();
+    await expect(page.getByRole('button', { name: 'Your rating for Gamma: Good. Change' })).toBeVisible();
+    await page.waitForTimeout(2200);
+    await expect(missed).toHaveAttribute('aria-pressed', 'false');
+  });
+
   test('a rating that the server refuses leaves the old one and says so', async ({ app, page }) => {
     await open(page, app, '/caught', 'stage');
     const steps = page.getByRole('group', { name: 'Rate Gamma' });
@@ -252,6 +345,8 @@ test.describe('390 by 844', () => {
     const pill = page.getByRole('button', { name: 'Your rating for Gamma: Good. Change' });
     await pill.click();
     await page.route('**/api/v1/ratings/set-c', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+    // The first step opens where the pill was, and a press there within 0.4 seconds counts as a double tap.
+    await page.waitForTimeout(450);
     await steps.getByRole('button', { name: /^Nope/ }).click();
     await expect(page.getByText(/went wrong on our side|Couldn't save your rating/).first()).toBeVisible();
     await expect(steps.getByRole('button', { name: /^Good/ })).toHaveAttribute('aria-pressed', 'true');

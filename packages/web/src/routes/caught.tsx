@@ -22,6 +22,8 @@ import {
   isWrapUnlocked,
   isWrapUpcoming,
   lineupFromDays,
+  undoCaughtMark,
+  wrapRow,
 } from '@festie/shared/utils';
 import type { ChecklistRow } from '@festie/shared/utils/caught';
 import {
@@ -51,6 +53,7 @@ import { OfflineSign } from '../lib/conceptIcons';
 import { RATING_META } from '../lib/ratingIcon';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useToast } from '../lib/toastContext';
+import { useRepeatTap } from '../hooks/useRepeatTap';
 import { useRouteFestivalId } from '../hooks/useRouteFestivalId';
 
 interface FestivalDetail {
@@ -108,6 +111,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
   const userId = useAuthStore((s) => s.user?.id);
   const { toast, toastError } = useToast();
   const navigate = useNavigate();
+  const isRepeatTap = useRepeatTap();
   const [announcement, setAnnouncement] = useState('');
   const [adding, setAdding] = useState(false);
   // What the person opened or closed. A day without an entry keeps the way it started.
@@ -136,12 +140,18 @@ function CaughtList({ festivalId }: { festivalId: string }) {
   const apply = useCallback(
     (setId: string, next: boolean | null, message: string, added?: ReturnType<typeof caughtSetFromLineup>, onSaved?: () => void) => {
       if (!userId) return;
-      qc.setQueryData<WrapResponse>(['wrap', festivalId], (w) => w && applyCaughtMark(w, setId, next, added));
+      const list = ['wrap', festivalId];
+      const before = wrapRow(qc.getQueryData<WrapResponse>(list), setId);
+      // A list that is on its way holds the old mark. A mark needs a list on the page, so this never stops the first load.
+      void qc.cancelQueries({ queryKey: list });
+      qc.setQueryData<WrapResponse>(list, (w) => w && applyCaughtMark(w, setId, next, added));
       // Add and Remove show a toast with its own live region, so they pass '' to avoid a double announcement.
       if (message) setAnnouncement(message);
       // They show it from onSaved, so a refused mark says only that it was not saved.
       markCaught(setId, next, userId).then(onSaved).catch((e) => {
-        void qc.invalidateQueries({ queryKey: ['wrap', festivalId] });
+        // Not left to the new list, because the next mark or rating stops that one.
+        qc.setQueryData<WrapResponse>(list, (w) => w && undoCaughtMark(w, setId, next, before));
+        void qc.invalidateQueries({ queryKey: list });
         toastError(e, "Couldn't save that. Try again.");
       });
     },
@@ -294,7 +304,8 @@ function CaughtList({ festivalId }: { festivalId: string }) {
   };
 
   return (
-    <div className={PAGE}>
+    // A second press clears a mark or a rating, so a double tap must count once.
+    <div className={PAGE} onClickCapture={(e) => isRepeatTap(e) && e.stopPropagation()}>
       <BackLink to="/picks">Back to picks</BackLink>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="min-w-0 flex-[1_1_9rem]">

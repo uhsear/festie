@@ -30,13 +30,14 @@ const h = await vi.hoisted(async () => {
     return props.children ?? null;
   };
   const store = (state: object) => Object.assign((select: (s: object) => unknown) => select(state), { getState: () => state });
-  return { parts, Part, store, Nothing: () => null, screenReader: false, width: 1024, markCaught: vi.fn(() => Promise.resolve()), rateSet: vi.fn(), clearSetRating: vi.fn() };
+  return { parts, Part, store, Nothing: () => null, screenReader: false, reduceMotion: true, width: 1024, markCaught: vi.fn(() => Promise.resolve()), rateSet: vi.fn(), clearSetRating: vi.fn() };
 });
 
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: () => {}, setAccessibilityFocus: () => {}, isScreenReaderEnabled: () => Promise.resolve(h.screenReader) },
   BackHandler: {},
   Platform: { OS: 'ios' },
+  Pressable: h.Part,
   ScrollView: h.Part,
   StyleSheet: { create: (styles: object) => styles },
   Text: h.Part,
@@ -44,7 +45,7 @@ vi.mock('react-native', () => ({
   findNodeHandle: () => null,
   useWindowDimensions: () => ({ width: h.width, height: 800, fontScale: 1 }),
 }));
-vi.mock('react-native-reanimated', () => ({ default: { View: h.Part }, FadeInLeft: {} }));
+vi.mock('react-native-reanimated', () => ({ default: { View: h.Part, createAnimatedComponent: (part: unknown) => part }, FadeInLeft: {} }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 vi.mock('expo-router', () => ({
   Stack: { Screen: h.Nothing },
@@ -77,8 +78,7 @@ vi.mock('../hooks/useTokens', () => {
   return { MAX_FONT_SCALE: 1, makeStyles: () => () => new Proxy({}, { get: () => ({}) }), typeScaleCap: () => 1, typeStyle: () => ({}), useTokens: () => anything };
 });
 vi.mock('../hooks/useHaptics', () => ({ useHaptics: () => ({ select: () => {}, warning: () => {} }) }));
-vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => true }));
-vi.mock('../hooks/usePickPop', () => ({ useRepeatPress: () => () => false }));
+vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => h.reduceMotion }));
 vi.mock('../lib/priorityColor', () => ({ priorityColor: () => '' }));
 vi.mock('../lib/prioritySymbol', () => ({ PRIORITY_BUTTONS: [] }));
 vi.mock('../lib/dayOfRoutes', () => ({ SCHEDULE_HREF: '/' }));
@@ -88,7 +88,7 @@ vi.mock('../components/IconButton', () => ({ default: h.Nothing }));
 vi.mock('../components/PriorityIcon', () => ({ default: h.Nothing }));
 vi.mock('../components/Sign', () => ({ default: h.Nothing }));
 vi.mock('../components/StageName', () => ({ default: h.Nothing }));
-vi.mock('../components/EmptyState', () => ({ default: h.Nothing }));
+vi.mock('../components/EmptyState', () => ({ default: ({ title, message }: { title: string; message: string }) => h.Part({ label: `${title} | ${message}` }) }));
 vi.mock('../components/LoadErrorState', () => ({ default: h.Nothing }));
 vi.mock('../components/DisplayWords', () => ({ default: h.Nothing }));
 vi.mock('../components/TextField', () => ({ default: h.Nothing }));
@@ -115,11 +115,12 @@ const show = (node: ReactElement) => act(async () => root.render(node));
 let run = 0;
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  vi.useFakeTimers({ toFake: ['performance'] });
+  vi.useFakeTimers({ toFake: ['performance', 'Date'] });
   // The clock starts at 0 again, but the last touch of the test before is still known.
   vi.advanceTimersByTime((run += 1) * 60_000);
   vi.clearAllMocks();
   h.screenReader = false;
+  h.reduceMotion = true;
   vi.stubGlobal('window', { HTMLIFrameElement: class {} });
   root = createRoot(emptyPage());
 });
@@ -143,6 +144,33 @@ describe('a double tap on Rate your night', () => {
     expect(h.markCaught.mock.calls).toEqual([['a', true, 'u1'], ['b', false, 'u1']]);
   });
 
+  it('keeps the rating after a double tap on a step and goes on, and a later second press takes it away', async () => {
+    // The real 300 ms wait before the next set, so the second tap still finds the step.
+    h.reduceMotion = false;
+    h.rateSet.mockResolvedValue(undefined);
+    h.clearSetRating.mockResolvedValue(undefined);
+    await show(<RateScreen />);
+    await press(/^Saw it$/);
+    vi.advanceTimersByTime(400);
+    await press(/^Fire/);
+    vi.advanceTimersByTime(120);
+    await press(/^Fire/);
+    expect(h.rateSet).toHaveBeenCalledTimes(1);
+    expect(h.clearSetRating).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(280);
+    await press(/^Fire/);
+    expect(h.clearSetRating).toHaveBeenCalledTimes(1);
+    // The press that takes it away also stops the move to the next set.
+    await act(() => new Promise((r) => setTimeout(r, 350)));
+    expect(named(/^Fire/)).toBeDefined();
+    await press(/^Good/);
+    vi.advanceTimersByTime(120);
+    await press(/^Good/);
+    await act(() => new Promise((r) => setTimeout(r, 350)));
+    expect(named(/^Saw it$/)).toBeDefined();
+    expect(h.clearSetRating).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores no touch of a screen reader', async () => {
     h.screenReader = true;
     await show(<RateScreen />);
@@ -164,5 +192,18 @@ describe('a choice made while another one is being saved', () => {
     await act(async () => save());
     expect(h.rateSet.mock.calls.map((c) => c[1])).toEqual([4, 1]);
     expect(onRated).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('leaves the one that was saved in the count of the end screen when the last one is refused', async () => {
+    let save = () => {};
+    h.rateSet.mockImplementationOnce(() => new Promise<void>((done) => (save = done))).mockRejectedValueOnce(new Error('refused'));
+    await show(<RateScreen />);
+    await press(/^Saw it$/);
+    await press(/^Good/);
+    await press(/^Nope/);
+    await act(async () => save());
+    expect(h.rateSet).toHaveBeenCalledTimes(2);
+    for (let i = 0; i < 3; i++) await press(/^Skip$/);
+    expect(named(/One set/)).toBeDefined();
   });
 });

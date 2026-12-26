@@ -116,7 +116,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
     if (timer.current) clearTimeout(timer.current);
     setSteps((all) => [...all, { at: all[all.length - 1]!.at + 1, five: false }]);
   }, []);
-  // A tap on the rating buttons may clear the rating, and then the pending advance must not fire; a new rating schedules it again.
+  // A press on the rating buttons may clear the rating, and then the pending advance must not fire; a new rating schedules it again.
   const cancelPendingAdvance = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
@@ -391,7 +391,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
           <DisplayWords text={question} fontSize={styles.question.fontSize} />
         </Text>
         {five ? (
-          <View style={styles.rating} onTouchStart={cancelPendingAdvance} onStartShouldSetResponderCapture={rowsJustMoved}>
+          <View style={styles.rating} onStartShouldSetResponderCapture={rowsJustMoved}>
             <RatingButtons
               key={set.setId}
               setId={set.setId}
@@ -400,6 +400,8 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
               showHeading={false}
               showCaption={false}
               showMemory={false}
+              onChoose={cancelPendingAdvance}
+              onKept={(rating) => setRatedIds((prev) => ({ ...prev, [set.setId]: rating }))}
               onCleared={() => setRatedIds(({ [set.setId]: _cleared, ...rest }) => rest)}
               onRated={(rating) => {
                 setRatedIds((prev) => ({ ...prev, [set.setId]: rating }));

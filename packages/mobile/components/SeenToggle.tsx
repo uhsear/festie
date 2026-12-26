@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native';
 import AppPressable from './AppPressable';
 import { makeStyles, typeStyle, MAX_FONT_SCALE, useLargeText } from '../hooks/useTokens';
+import { useRepeatPress } from '../hooks/usePickPop';
 
 interface SeenToggleProps {
   /** The artist, so each button names its row. */
@@ -15,12 +16,16 @@ interface SeenToggleProps {
 export default function SeenToggle({ name, value, onChange }: SeenToggleProps) {
   const styles = useStyles();
   const largeText = useLargeText();
+  const isRepeat = useRepeatPress<boolean>();
+  const press = (next: boolean) => {
+    if (!isRepeat(next)) onChange(next);
+  };
   return (
     <View style={styles.pill}>
       <View style={styles.edge} pointerEvents="none" />
       <AppPressable
         style={[styles.half, largeText && styles.halfFill, value === true && styles.chosen]}
-        onPress={() => onChange(true)}
+        onPress={() => press(true)}
         accessibilityRole="button"
         accessibilityLabel={`Saw it, ${name}`}
         accessibilityState={{ selected: value === true }}
@@ -31,7 +36,7 @@ export default function SeenToggle({ name, value, onChange }: SeenToggleProps) {
       </AppPressable>
       <AppPressable
         style={[styles.half, largeText && styles.halfFill, value === false && styles.chosen]}
-        onPress={() => onChange(false)}
+        onPress={() => press(false)}
         accessibilityRole="button"
         accessibilityLabel={`Missed it, ${name}`}
         accessibilityState={{ selected: value === false }}

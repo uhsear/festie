@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   AccessibilityInfo,
   findNodeHandle,
@@ -31,6 +31,8 @@ import {
   isWrapUnlocked,
   isWrapUpcoming,
   lineupFromDays,
+  undoCaughtMark,
+  wrapRow,
 } from '@festie/shared/utils';
 import {
   applyRating,
@@ -56,6 +58,7 @@ import { Skeleton } from '../components/Skeleton';
 import RatingButtons from '../components/RatingButtons';
 import Row from '../components/Row';
 import SeenToggle from '../components/SeenToggle';
+import { movedByFinger, rowsJustMoved } from '../components/day/PickMark';
 import SetRow from '../components/day/SetRow';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
@@ -110,6 +113,11 @@ function CaughtBody() {
   // Section header nodes by day, so Remove can land screen reader focus on the day instead of the list top.
   const dayHeaderRefs = useRef(new Map<string, HostInstance>());
   const [data, setData] = useState<WrapResponse | null>(null);
+  /** The list on the screen, for a mark that is made later than the render of its row. */
+  const latest = useRef(data);
+  useLayoutEffect(() => {
+    latest.current = data;
+  }, [data]);
   /** How many marks and ratings changed here. */
   const changes = useRef(0);
   const [error, setError] = useState(false);
@@ -162,6 +170,7 @@ function CaughtBody() {
   const mark = useCallback(
     (setId: string, next: boolean | null, announce: string, added?: WrapCaughtSet, onSaved?: () => void) => {
       if (!userId) return;
+      const before = wrapRow(latest.current, setId);
       changes.current += 1;
       setData((w) => (w ? applyCaughtMark(w, setId, next, added) : w));
       setMarked(setId);
@@ -171,6 +180,8 @@ function CaughtBody() {
       markCaught(setId, next, userId).then(onSaved).catch((e) => {
         haptics.warning();
         showError(e);
+        // Not left to the new list, because the next mark or rating makes the screen drop that one.
+        setData((w) => (w ? undoCaughtMark(w, setId, next, before) : w));
         setReload((n) => n + 1);
       });
     },
@@ -272,6 +283,7 @@ function CaughtBody() {
                 putRating(item.setId, rating);
                 if (item.caught !== true) mark(item.setId, true, `Marked ${artist} as seen`);
               }}
+              onKept={(rating) => putRating(item.setId, rating)}
               onCleared={() => putRating(item.setId, null)}
             />
           ) : null}
@@ -509,6 +521,7 @@ function RowRating({
   fadeIn,
   focusNode,
   onRated,
+  onKept,
   onCleared,
 }: {
   setId: string;
@@ -518,6 +531,7 @@ function RowRating({
   fadeIn: boolean;
   focusNode: (node: HostInstance | null) => void;
   onRated: (rating: number) => void;
+  onKept: (rating: number) => void;
   onCleared: () => void;
 }) {
   const styles = useStyles();
@@ -531,6 +545,8 @@ function RowRating({
   // The control that was pressed is gone, so the focus of a screen reader goes to what took its place.
   useEffect(() => {
     if (!touched) return;
+    // The steps stand where the pill was, and the other way round.
+    movedByFinger();
     if (steps) AccessibilityInfo.announceForAccessibility(`Rate ${name}`);
     else focusNode(pillRef.current);
   }, [touched, steps, name, focusNode]);
@@ -540,6 +556,7 @@ function RowRating({
       key={String(steps)}
       entering={reduceMotion ? undefined : fadeIn || touched ? FadeIn.duration(duration.med) : undefined}
       style={styles.rating}
+      onStartShouldSetResponderCapture={rowsJustMoved}
     >
       {steps ? (
         <RatingButtons
@@ -555,6 +572,11 @@ function RowRating({
             setTouched(true);
             setPicking(false);
             onRated(n);
+          }}
+          onKept={(n) => {
+            // The steps stay open, beside the message of the refused choice.
+            setPicking(true);
+            onKept(n);
           }}
           onCleared={() => {
             setPicking(true);

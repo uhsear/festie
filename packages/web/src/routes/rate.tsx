@@ -23,6 +23,7 @@ import { loadErrorMessage } from '../components/crew/loadErrorMessage';
 import { useToast } from '../lib/toastContext';
 import { STICKY_BAR_CONTROLS, stickyBarRef } from '../lib/stickyBar';
 import { cn } from '../lib/utils';
+import { useRepeatTap } from '../hooks/useRepeatTap';
 import { useRouteFestivalId } from '../hooks/useRouteFestivalId';
 import { useStageColor } from '../hooks/useStageColor';
 import { ArtistNameButton } from '../components/features/ArtistName';
@@ -198,6 +199,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   // new artist, or to the heading of the finished view when the queue has ended.
   const shownPos = useRef(pos);
   const shownAt = useRef(-Infinity);
+  const isRepeatTap = useRepeatTap();
   useEffect(() => {
     if (shownPos.current === pos) return;
     shownPos.current = pos;
@@ -295,9 +297,9 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   }
 
   if (index >= queue.length) {
-    // A rating cleared after saving leaves the ratings cache, so count from it when it is there.
+    // The ratings cache also knows a rating that was cleared, and one that stayed when the next choice was refused.
     const saved = qc.getQueryData<{ setId: string }[]>(['ratings', festivalId]);
-    const rated = queue.filter((q) => ratedIds[q.setId] && (!saved || saved.some((r) => r.setId === q.setId)));
+    const rated = queue.filter((q) => (saved ? saved.some((r) => r.setId === q.setId) : ratedIds[q.setId]));
     return (
       <div className={cn(PAGE, 'items-center justify-center-safe gap-3 text-center')}>
         <Picture name="done" />
@@ -377,9 +379,11 @@ function RateFlow({ festivalId }: { festivalId: string }) {
         className="contents"
         onClickCapture={(e) => {
           // A click by key or by a screen reader has detail 0 and always counts.
-          if (e.detail > 0 && performance.now() - shownAt.current < STEP_READ_MS) e.stopPropagation();
+          if (e.detail > 0 && performance.now() - shownAt.current < STEP_READ_MS) return e.stopPropagation();
+          // The second half of a double tap would take the rating away again.
+          if (isRepeatTap(e)) return e.stopPropagation();
           // A click that clears the rating must cancel the pending advance before it fires.
-          else if (timer.current) clearTimeout(timer.current);
+          if (timer.current) clearTimeout(timer.current);
         }}
         // The browser clicks again for each repeat of a held Enter, and the focus is on the new step by then.
         onKeyDownCapture={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()}
