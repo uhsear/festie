@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, fireEvent,render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useAuthStore } from '@festie/shared';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useAnnouncementStore } from '@festie/shared/stores/announcementStore';

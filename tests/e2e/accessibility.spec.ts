@@ -483,7 +483,7 @@ test.describe('focus after a button that goes away or waits', () => {
     await expect(page.getByText('Check-in timer', { exact: true })).toBeFocused();
   });
 
-  test('Download on Picks keeps the focus for a person without picks',async ({ app, page }) => {
+  test('Download on Picks keeps the focus for a person without picks', async ({ app, page }) => {
     const username = `dl_${Date.now()}`;
     await registerViaApi(page.context(), app, username);
     await signIn(page, app, username);
@@ -532,7 +532,7 @@ test.describe('focus after a button that goes away or waits', () => {
   }
 });
 
-for (const [width, fontSize] of [[380, '100%'], [390, '100%'],[390, '150%'], [390, '175%'], [390, '200%'], [320, '175%'], [320, '200%']] as const) {
+for (const [width, fontSize] of [[380, '100%'], [390, '100%'], [390, '150%'], [390, '175%'], [390, '200%'], [320, '175%'], [320, '200%']] as const) {
   test(`the offline row of Picks keeps its words clear of Download at ${width}px and ${fontSize} text`, async ({ app, page }) => {
     const username = `offrow_${Date.now()}`;
     await registerViaApi(page.context(), app, username);
@@ -569,6 +569,14 @@ for (const [width, fontSize] of [[380, '100%'], [390, '100%'],[390, '150%'], [39
     };
     const row = await checkRow('Not saved for offline');
     if (fontSize === '100%') expect(row.bottom - row.top).toBeLessThanOrEqual(56);
+    const off = await card.getByRole('button', { name: 'Show offline download details' }).evaluate((b) => {
+      const outer = b.getBoundingClientRect();
+      const inner = b.querySelector('svg')!.getBoundingClientRect();
+      return { x: inner.left + inner.right - outer.left - outer.right, y: inner.top + inner.bottom - outer.top - outer.bottom };
+    });
+    // Twice the distance between the two middles.
+    expect(Math.abs(off.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(off.y)).toBeLessThanOrEqual(2);
     // The download waits for its first answer, so the row can be measured with the longer word and the spinner.
     await page.route('**/api/**', () => {});
     await card.getByRole('button', { name: 'Download', exact: true }).click();

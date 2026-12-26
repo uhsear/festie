@@ -339,6 +339,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
         readOnly={readOnly}
         isVotePending={(vote.isPending && vote.variables?.pollId === p.id) || isInFlight(p)}
         isClosePending={(close.isPending && close.variables === p.id) || isInFlight(p)}
+        isNudgePending={nudge.isPending}
         members={members}
         timeZone={timeZone}
         picks={picks}

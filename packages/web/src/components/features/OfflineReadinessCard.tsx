@@ -234,7 +234,7 @@ export default function OfflineReadinessCard({ festivalId, festivalName, classNa
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           aria-label="Show offline download details"
-          className="order-1 -ml-2 inline-flexflex-shrink-0 items-center justify-center w-11 h-11 rounded-lg text-text-secondary after:content-[''] after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+          className="order-1 -ml-2 inline-flex flex-shrink-0 items-center justify-center w-11 h-11 rounded-lg text-text-secondary after:content-[''] after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
         >
           <ChevronDown className={cn('w-4 h-4 transition-transform', expanded && 'rotate-180')} aria-hidden="true" />
         </button>

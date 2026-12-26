@@ -69,6 +69,19 @@ describe('PollItem', () => {
     expect(screen.getByRole('textbox', { name: 'New poll' })).toHaveFocus();
   });
 
+  it('gives no focus to a later "Reminder sent" after its own reminder failed', async () => {
+    const member = { userId: 'user-c', username: 'cee', name: 'Cee' } as CrewMember;
+    const props = makeProps({ isOwner: true, members: [member] });
+    const { rerender } = render(<PollItem {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Remind 1 person' }));
+    rerender(<PollItem {...props} isNudgePending />);
+    expect(screen.getByRole('button', { name: 'Remind 1 person' })).toHaveAttribute('aria-disabled', 'true');
+    rerender(<PollItem {...props} />);
+    (document.activeElement as HTMLElement).blur();
+    rerender(<PollItem {...props} poll={makePoll({ nudged_at: '2026-10-31T13:00:00.000Z' })} />);
+    expect(document.body).toHaveFocus();
+  });
+
   it('renders the poll question', () => {
     render(<PollItem {...makeProps()} />);
     expect(screen.getByText('Where should we camp?')).toBeInTheDocument();

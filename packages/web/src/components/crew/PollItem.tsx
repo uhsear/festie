@@ -23,6 +23,8 @@ export interface PollItemProps {
   readOnly?: boolean;
   isVotePending: boolean;
   isClosePending: boolean;
+  /** A reminder is on its way, so another press on Remind does nothing. */
+  isNudgePending?: boolean;
   members: CrewMember[];
   timeZone?: string;
   /** Current profile's picks by set id. */
@@ -42,6 +44,7 @@ export default function PollItem({
   readOnly = false,
   isVotePending,
   isClosePending,
+  isNudgePending = false,
   members,
   timeZone,
   picks,
@@ -72,6 +75,10 @@ export default function PollItem({
     reminded.current = false;
     if (document.activeElement === document.body) sentRef.current?.focus();
   }, [poll.nudged_at]);
+  // A reminder that failed moves no focus later, when another person's reminder shows.
+  useEffect(() => {
+    if (!isNudgePending && !poll.nudged_at) reminded.current = false;
+  }, [isNudgePending, poll.nudged_at]);
 
   return (
     <div className="rounded-xl bg-bg-card border border-border p-3 space-y-2">
@@ -141,9 +148,11 @@ export default function PollItem({
             onNudge && nonVoters.length > 0 && (
               <button
                 onClick={() => {
+                  if (isNudgePending) return;
                   reminded.current = true;
                   onNudge(poll.id);
                 }}
+                aria-disabled={isNudgePending || undefined}
                 className="min-h-11 flex items-center gap-2 text-xs text-text-secondary hover:text-text-primary"
               >
                 <BellRing className="w-4 h-4" aria-hidden="true" /> Remind {nonVoters.length} {person(nonVoters.length)}
