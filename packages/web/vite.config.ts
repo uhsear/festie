@@ -216,7 +216,7 @@ export default defineConfig({
       '@festie/shared': path.resolve(__dirname, '../shared/src'),
       // The router asks for the variant that carries a stand-in for React before 18. With React's own hook present the
       // stand-in never runs, so take the variant without it. The rest of the two files is the same.
-      'use-sync-external-store/shim': 'use-sync-external-store',
+      'use-sync-external-store/shim/with-selector': 'use-sync-external-store/with-selector',
       // The reader for saved maps. The package's built file is for old browsers and keeps every part, so the build takes its
       // source, which leaves out what the map does not use.
       pmtiles: path.resolve(__dirname, './node_modules/pmtiles/src/index.ts'),
