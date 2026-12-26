@@ -118,17 +118,17 @@ export function useMapPage(input: MapPageInput) {
     };
   }, [festivalId, groundUrl, exact, attempt]);
 
-  const goHome = useCallback((opening = false) => {
+  const goHome = useCallback(() => {
     const { home } = latest.current;
     framed.current = { home: JSON.stringify(home), moved: false };
-    page?.goHome(home, opening);
+    page?.goHome(home);
   }, [page]);
   const homeKey = JSON.stringify(input.home);
   const follows = input.follows && status === 'ready' && !away;
   useEffect(() => {
     if (!follows || framed.current.moved || framed.current.home === homeKey) return;
     // A frame later: a card that closes first gives back the view from before it.
-    const id = requestAnimationFrame(() => goHome());
+    const id = requestAnimationFrame(goHome);
     return () => cancelAnimationFrame(id);
   }, [follows, homeKey, goHome]);
 

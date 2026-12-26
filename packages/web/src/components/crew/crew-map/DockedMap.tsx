@@ -251,14 +251,16 @@ export default function DockedMap({
   const wasOpen = useRef(false);
   const guiding = guideTo !== null;
   useEffect(() => {
-    if (!page || status !== 'ready' || guiding) return;
+    if (!page || status !== 'ready') return;
+    // The guide has its own camera.
+    if (guiding) return page.show(null);
     if (open && !wasOpen.current) page.keepView();
     else if (!open && wasOpen.current) page.back();
     wasOpen.current = open;
     if (!open) return;
-    // `true`: the dock tells the height of its new card later, and the camera waits for the part that stays free.
+    // The dock tells the height of its new card after this commit, and the camera needs the part that stays free.
     // A meeting point is placed from the whole festival, as it is now.
-    const id = requestAnimationFrame(() => (frame.current === 'home' ? goHome(true) : page.show(frame.current, true)));
+    const id = requestAnimationFrame(() => (frame.current === 'home' ? goHome() : page.show(frame.current)));
     return () => cancelAnimationFrame(id);
   }, [page, status, viewKey, open, located, guiding, goHome]);
 
@@ -272,7 +274,7 @@ export default function DockedMap({
     // The guide keeps you and the caller in view.
     if (guideTo === `sos:${id}`) return;
     const caller = marks.sos.filter((s) => s.id === id);
-    page?.show(id === openId ? model.frame : { points: caller, maxZoom: SOS_ZOOM }, id === openId);
+    page?.show(id === openId ? model.frame : { points: caller, maxZoom: SOS_ZOOM });
   });
   useEffect(() => {
     if (!page || status !== 'ready') return;
@@ -421,7 +423,7 @@ export default function DockedMap({
       )}
       {note === 'home' && (
         <Floating ref={noteRef} style={noteBox}>
-          <Button variant="quiet" floating onClick={() => goHome()}>
+          <Button variant="quiet" floating onClick={goHome}>
             {MAP_NOTE.showFestival}
           </Button>
         </Floating>

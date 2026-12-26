@@ -328,8 +328,8 @@ function useCamera(page: PhoneMapPage | null, model: MapDockModel, home: MapDock
     if (open) {
       if (!wasOpen.current) page.call('keepView');
       // A meeting point is placed from the whole festival, as it is now.
-      if (latest.current.frame === 'home') page.call('goHome', latest.current.home, true);
-      else page.call('show', latest.current.frame, true);
+      if (latest.current.frame === 'home') page.call('goHome', latest.current.home);
+      else page.call('show', latest.current.frame);
     } else if (wasOpen.current) {
       page.call('back');
     }

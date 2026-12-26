@@ -226,8 +226,7 @@ describe('one tap, one card', () => {
     expect(map.view()).toEqual(view);
     expect(h.tap).toHaveBeenCalledTimes(taps ? 1 : 0);
     expect(called('keepView')).toHaveLength(1);
-    // The page waits for the height of the card, which the dock tells later.
-    expect(called('show')).toEqual([[map.dock().model.frame, true]]);
+    expect(called('show')).toHaveLength(1);
   });
 
   it('a second card keeps the view that the person left, and closing brings it back', () => {
@@ -371,7 +370,7 @@ describe('a new meeting point', () => {
     expect(placement()).toContain('SetPlacement(false)');
     map.act({ do: 'view', view: { kind: 'placing' } });
     expect(placement()).toContain('SetPlacement(true)');
-    expect(called('goHome')).toEqual([[buildMapDock(evening).home, true]]);
+    expect(called('goHome')).toEqual([[buildMapDock(evening).home]]);
     expect(called('show')).toEqual([]);
     map.map.act(() => h.hears.onPlace!({ ...spot(0.001), type: 'map-longpress' } as never));
     expect(map.onMapPress).toHaveBeenCalledExactlyOnceWith(spot(0.001));

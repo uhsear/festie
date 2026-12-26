@@ -201,13 +201,13 @@ export class FestivalMapPage {
       console.warn('Festival map:', e.error?.message ?? 'unknown error');
     });
     map.on('movestart', (e) => {
-      this.camera.drop();
-      if (e.originalEvent) this.gesture = this.camera.moved = true;
+      if (!e.originalEvent) return;
+      this.gesture = true;
+      this.camera.touched();
     });
+    map.on('move', (e) => this.camera.step(!!e.own));
     // A wheel zoom has no original event on its move.
-    map.on('wheel', () => {
-      this.camera.moved = true;
-    });
+    map.on('wheel', () => this.camera.touched());
     map.on('zoom', () => {
       if (Math.abs(map.getZoom() - this.zoomAt) < 0.5) return;
       this.zoomAt = map.getZoom();
@@ -286,7 +286,6 @@ export class FestivalMapPage {
     this.dead = true;
     this.up = false;
     clearTimeout(this.liveTimer);
-    this.camera.drop();
     this.streets.stop();
     window.removeEventListener('online', this.retry);
     document.fonts?.removeEventListener('loadingdone', this.measureAgain);
@@ -394,7 +393,8 @@ export class FestivalMapPage {
     if (this.dead) return;
     this.root.classList.toggle('fm-nocredit', !at);
     this.creditAt = at;
-    if (!at) return;
+    // The height of the list is not for the view before it.
+    if (!at) return this.camera.letGo();
     this.root.style.setProperty('--credit-x', `${at.x}px`);
     this.root.style.setProperty('--credit-y', `${at.y}px`);
     this.liftCredit(this.size());
@@ -424,22 +424,20 @@ export class FestivalMapPage {
     style.setProperty('--credit-fs', beside ? '1' : 'var(--fs)');
   }
 
-  /** Moves the camera to `model.frame`. Before the first picture, the map opens there. `opening`: a card opens with it. */
-  show(frame: MapFrame, opening = false): void {
+  /**
+   * Moves the camera to `model.frame`, and again when a header or a dock changes its height within a second. Null: the
+   * caller moves the map itself now. Before the first picture, the map opens there.
+   */
+  show(frame: MapFrame): void {
     if (this.started) {
-      this.move(() => this.camera.show(frame), opening);
+      if (!this.dead) this.camera.aimAt(() => this.camera.show(frame));
     } else if (frame) {
       this.asked = frame;
     }
   }
-  goHome(home?: MapHome, opening = false): void {
+  goHome(home?: MapHome): void {
     this.asked = null;
-    this.move(() => this.camera.goHome(home), opening);
-  }
-  private move(go: () => void, opening: boolean): void {
-    if (this.dead) return;
-    if (opening) this.camera.whenFree(go);
-    else go();
+    if (!this.dead) this.camera.aimAt(() => this.camera.goHome(home));
   }
   /** Call it when a card opens from the map or the dock, and `back` when it closes. */
   keepView(): void {

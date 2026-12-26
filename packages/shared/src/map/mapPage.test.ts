@@ -421,96 +421,144 @@ describe('an open card', () => {
   });
 });
 
-describe('a card that opens from the list', () => {
+describe('a view under a dock that changes its height', () => {
   const SUB = { points: [at(3, 1.5)], target: at(3, 1.5) };
+  const CALL = { points: [at(-2, -2)], maxZoom: 16 };
   /** The header, and a dock from this height down. */
-  const dockAt = (t: number): Box[] => [COVERS[0]!, { l: 0, t, r: SCREEN.w, b: SCREEN.h }];
+  const dockAt = (top: number, header = 100): Box[] => [{ l: 0, t: 0, r: SCREEN.w, b: header }, { l: 0, t: top, r: SCREEN.w, b: SCREEN.h }];
   const eases = () => map().eases.length;
-  const y = () => Math.round(map().project([SUB.target.longitude, SUB.target.latitude]).y);
+  const y = ({ latitude, longitude } = SUB.target) => map().project([longitude, latitude]).y;
   /** The order of the phone and of the web: the camera is asked first, and the dock tells its new height after that. */
   function choose(): void {
     open();
+    page.credit(null);
     page.set({}, dockAt(130));
+    page.credit({ x: 14, y: 214 });
     page.keepView();
-    page.show(SUB, true);
+    page.show(SUB);
   }
+  const drag = () => {
+    map().fire('movestart', { originalEvent: new Event('touchmove') });
+    map().fire('moveend');
+  };
+  /** Another camera than that of the page: the zoom buttons and the guide. */
+  const other = (zoom: number) => map().easeTo({ center: map().center, zoom, duration: 0 });
 
-  it('moves the map once, to the middle between the header and the card', () => {
+  it.each([20, 250, 400, 800])('ends in the middle between header and card when the dock is %i ms late', (late) => {
     choose();
-    vi.advanceTimersByTime(60);
-    expect(eases()).toBe(0);
+    expect(eases(), 'it moves at once').toBe(1);
+    expect(y()).toBeLessThan(130);
+    vi.advanceTimersByTime(late);
     page.set({}, dockAt(500));
-    vi.advanceTimersByTime(1000);
-    expect(eases()).toBe(1);
+    expect(eases()).toBe(2);
     expect(Math.abs(y() - 300)).toBeLessThan(5);
-    // The card grows, shrinks, and the list opens and closes: the map stays.
-    for (const top of [400, 560, 130, 620]) page.covers(dockAt(top));
-    vi.advanceTimersByTime(1000);
-    expect(eases()).toBe(1);
   });
 
-  it('moves the map also when the card is as high as what was there, and not again when it grows later', () => {
+  it('aims anew in the middle of its own animation', () => {
+    open();
+    page.set({}, dockAt(130));
+    const ease = vi.spyOn(map(), 'easeTo');
+    page.show(SUB);
+    map().center = { ...map().center, lat: LAT };
+    map().fire('move', ease.mock.lastCall![1]);
+    page.covers(dockAt(500));
+    expect(Math.abs(y() - 300)).toBeLessThan(5);
+  });
+
+  it('takes the header first and the dock after it, and nothing after a second', () => {
     choose();
+    page.covers(dockAt(130, 116));
+    vi.advanceTimersByTime(300);
+    page.covers(dockAt(500, 116));
+    expect(Math.abs(y() - 308)).toBeLessThan(5);
+    expect(eases()).toBe(3);
     // A button over the map is no new height.
-    page.covers([...dockAt(130), { l: 326, t: 560, r: 374, b: 608 }]);
-    expect(eases()).toBe(0);
-    vi.advanceTimersByTime(200);
-    expect(eases()).toBe(1);
-    page.covers(dockAt(400));
-    vi.advanceTimersByTime(1000);
-    expect(eases()).toBe(1);
+    page.covers([...dockAt(500, 116), { l: 326, t: 400, r: 374, b: 448 }]);
+    expect(eases()).toBe(3);
+    vi.advanceTimersByTime(700);
+    page.covers(dockAt(400, 116));
+    expect(eases()).toBe(3);
   });
 
   it('jumps with Reduce Motion', () => {
     calm.matches = true;
     choose();
     page.covers(dockAt(500));
-    expect(map().eases.map((ease) => ease.duration)).toEqual([0]);
+    expect(map().eases.map((ease) => ease.duration)).toEqual([0, 0]);
   });
 
-  it('leaves the map to a person who moved it, and to the guide', () => {
-    for (const event of [{ originalEvent: new Event('touchmove') }, {}]) {
-      choose();
-      map().fire('movestart', event);
-      map().fire('moveend');
-      page.covers(dockAt(500));
-      vi.advanceTimersByTime(1000);
-      expect(eases()).toBe(0);
+  it('brings an SOS into view at once, and again after the banner made the map smaller', () => {
+    for (const keep of [() => page.keepView(), () => {}]) {
+      open();
+      keep();
+      drag();
+      page.show(CALL);
+      expect(eases()).toBe(1);
+      map().resize();
+      page.set({}, dockAt(400));
+      expect(eases()).toBe(2);
+      expect(Math.abs(y(CALL.points[0]) - 250)).toBeLessThan(5);
       page.destroy();
     }
   });
 
-  it('leaves the map to an SOS', () => {
+  it('keeps an SOS in view when the map gets another size before the camera came to rest', () => {
+    open();
+    map().listeners = map().listeners.filter(({ type }) => type !== 'moveend');
+    page.show(CALL);
+    map().resize();
+    expect(Math.abs(y(CALL.points[0]) - 360)).toBeLessThan(5);
+  });
+
+  it.each([
+    ['a drag', drag],
+    ['the wheel', () => map().fire('wheel')],
+    ['a zoom button', () => other(map().zoom + 1)],
+    ['the guide', () => page.show(null)],
+    ['a card that closed', () => page.back()],
+    ['the list', () => page.credit(null)],
+    ['the end of the map', () => page.destroy()],
+  ])('leaves the map alone after %s', (_name, then) => {
     choose();
-    // MapLibre tells no new start while the map still moves.
-    map().listeners = map().listeners.filter(({ type }) => type !== 'movestart');
-    page.show({ points: [at(-2, -2)], maxZoom: 16 });
-    const there = map().center;
+    then();
+    const before = eases();
     page.covers(dockAt(500));
-    vi.advanceTimersByTime(1000);
-    expect([eases(), map().center]).toEqual([1, there]);
+    page.set({}, dockAt(520));
+    expect(eases()).toBe(before);
   });
 
-  it('does not move the map after the card closed or the map went away', () => {
-    for (const end of [() => page.back(), () => page.destroy()]) {
-      choose();
-      end();
-      const before = eases();
-      page.covers(dockAt(620));
-      vi.advanceTimersByTime(1000);
-      expect(eases()).toBe(before);
-      page.destroy();
-    }
-  });
-
-  it('does not move the map after a second card closed at once, on a map that the person moved', () => {
+  it('leaves the map alone after a second card closed on a map that the person moved', () => {
     open();
     page.keepView();
-    map().fire('movestart', { originalEvent: new Event('touchmove') });
-    map().fire('moveend');
-    page.show(SUB, true);
+    drag();
+    page.show(SUB);
     page.back();
-    vi.advanceTimersByTime(1000);
+    page.covers(dockAt(500));
+    expect(eases()).toBe(1);
+  });
+
+  it('follows the last card or SOS, not the one before it', () => {
+    choose();
+    page.show(CALL);
+    page.covers(dockAt(500));
+    expect(Math.abs(y(CALL.points[0]) - 300)).toBeLessThan(5);
+  });
+
+  it('leaves the map to a group that a tap opens', () => {
+    open({ marks: { ...MARKS, friends: [MAYA, { ...FINN, ...at(1.88, -2.5) }] } });
+    page.goHome();
+    tap(middle('crew:u2'));
+    expect(eases()).toBe(2);
+    page.covers(dockAt(500));
+    expect(eases()).toBe(2);
+  });
+
+  it('opening and closing the list moves nothing', () => {
+    open();
+    page.credit(null);
+    page.set({}, dockAt(130));
+    page.credit({ x: 14, y: 214 });
+    page.set({}, COVERS);
     expect(eases()).toBe(0);
   });
 
@@ -518,10 +566,9 @@ describe('a card that opens from the list', () => {
     open();
     const whole = map().center;
     page.set({}, dockAt(130));
-    page.goHome(undefined, true);
+    page.goHome();
     page.set({}, COVERS);
     expect(map().center.lat).toBeCloseTo(whole.lat, 6);
-    expect(eases()).toBe(1);
   });
 });
 

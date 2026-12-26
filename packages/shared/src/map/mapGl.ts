@@ -33,6 +33,8 @@ export interface GlTileId {
 export interface GlEvent {
   /** Set when a person caused it. A move that the page starts has none. */
   originalEvent?: Event;
+  /** Set by the camera of the page on its own moves. */
+  own?: boolean;
   point?: XY;
   points?: XY[];
   lngLat?: GlLngLat;
@@ -88,7 +90,7 @@ export interface GlMap {
     box: LngLatBox,
     options: { padding?: Padding; maxZoom?: number },
   ): { center?: GlLngLat | { lon: number; lat: number } | [number, number]; zoom?: number } | undefined;
-  easeTo(camera: GlCamera & { duration: number; easing(t: number): number }): unknown;
+  easeTo(camera: GlCamera & { duration: number; easing(t: number): number }, eventData?: Pick<GlEvent, 'own'>): unknown;
   jumpTo(camera: GlCamera): unknown;
 
   getStyle(): { layers: GlLayer[] };

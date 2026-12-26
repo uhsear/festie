@@ -87,10 +87,10 @@ describe('the start', () => {
     const { page, send, load } = setUp();
     send(mapPageScript('start', START));
     send(mapPageScript('set', { selected: 'stage:main' }));
-    send(mapPageScript('show', { points: [HERE] }, true));
+    send(mapPageScript('show', { points: [HERE] }));
     load();
     expect(page.set).toHaveBeenCalledWith({ selected: 'stage:main' }, undefined);
-    expect(page.show).toHaveBeenCalledWith({ points: [HERE] }, true);
+    expect(page.show).toHaveBeenCalledWith({ points: [HERE] });
     expect(page.set.mock.invocationCallOrder[0]).toBeLessThan(page.show.mock.invocationCallOrder[0]!);
   });
 
