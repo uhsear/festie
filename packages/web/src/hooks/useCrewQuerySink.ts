@@ -147,8 +147,8 @@ export function buildCrewQuerySink(queryClient: QueryClient): CrewRealtimeSink {
     onLocationPeerUpdate: (_crewId, peer) => {
       useLiveLocationStore.getState().applyPeerUpdate(peer);
     },
-    onLocationPeerStopped: (_crewId, userId) => {
-      useLiveLocationStore.getState().removePeer(userId);
+    onLocationPeerStopped: (_crewId, userId, reason) => {
+      useLiveLocationStore.getState().removePeer(userId, reason);
     },
     onSosRaised: (_crewId, sos) => {
       useLiveLocationStore.getState().applySos(sos);

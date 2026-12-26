@@ -391,6 +391,45 @@ describe('useCrewRealtime: my SOS ended while I was away', () => {
   });
 });
 
+describe('useCrewRealtime: a person I blocked', () => {
+  const position = { lat: 41.88, lng: -87.62, accuracy: 11 };
+  const located = { _v: 1, crewId: 'c1', userId: 'bad', position };
+
+  function mount() {
+    useModerationStore.setState({ blockedUserIds: ['bad'] });
+    const fake = makeFakeSocket(true);
+    const sink = createStoreSink(useCrewStore, useLiveLocationStore);
+    renderHook(() => useCrewRealtime({ socket: fake.socket, getActiveCrewId: () => 'c1', sink }));
+    return fake.fire;
+  }
+  const store = () => useLiveLocationStore.getState();
+
+  beforeEach(() => store().reset());
+  afterEach(() => {
+    store().reset();
+    useModerationStore.setState({ blockedUserIds: [] });
+  });
+
+  it('shows where their SOS is while it runs, and no live position', () => {
+    const fire = mount();
+    fire('sos:raised', { _v: 1, crewId: 'c1', userId: 'bad', username: 'ben', raisedAt: '2026-06-06T12:00:00.000Z' });
+    fire('sos:location', located);
+    fire('location:peer-update', { _v: 1, crewId: 'c1', userId: 'bad', username: 'ben', lat: 1, lng: 2, capturedAt: '2026-06-06T12:00:00.000Z', serverAt: '2026-06-06T12:00:00.000Z' });
+    expect(store().sosByUser.bad?.position).toEqual(position);
+    expect(store().peers).toEqual({});
+  });
+
+  it('keeps nothing of a position that comes without a running SOS', () => {
+    const fire = mount();
+    fire('sos:location', located);
+    fire('sos:raised', { _v: 1, crewId: 'c1', userId: 'bad', username: 'ben', raisedAt: '2026-06-06T12:00:00.000Z' });
+    fire('sos:cleared', { _v: 1, crewId: 'c1', userId: 'bad', clearedBy: 'ben' });
+    fire('sos:location', located);
+    expect(store().sosByUser).toEqual({});
+    expect(store().peers).toEqual({});
+  });
+});
+
 describe('useCrewRealtime crew room join', () => {
   it('joins the room as soon as a crew opens, without waiting for another render', () => {
     useCrewStore.setState({ activeCrew: null });

@@ -756,7 +756,10 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         // + auto-stop-on-disconnect). Broadcast BEFORE the socket leaves rooms.
         const sharingCrewId = socket.data?.sharingCrewId;
         const sharingUserId = socket.data?.sharingUserId ?? socket.data?.userId;
-        if (sharingCrewId && sharingUserId) endShare(socket, sharingCrewId, sharingUserId, 'disconnect');
+        // Both sides close a namespace on purpose. Any other reason is a dropped line: the position still goes, because a
+        // closed tab looks the same, but peers may say when this person was last seen.
+        const why = reason.endsWith('namespace disconnect') ? 'disconnect' : 'lost';
+        if (sharingCrewId && sharingUserId) endShare(socket, sharingCrewId, sharingUserId, why);
         // Crew room cleanup happens automatically when socket disconnects (Socket.IO removes from all rooms)
         removeSocketPresence(socket);
         clearSocketSession(socket);
