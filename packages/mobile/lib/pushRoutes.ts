@@ -15,7 +15,7 @@ export function pushTargetHref(target: PushTarget): DeepLinkTarget {
       return `/join/${target.code}`;
     case 'screen':
       if (target.screen === 'compare') return '/crew-compare';
-      if (target.screen === 'picks') return '/(tabs)/picks';
+      if (target.screen === 'picks' || target.screen === 'map') return `/(tabs)/${target.screen}`;
       if (target.festivalId && (target.screen === 'wrap' || target.screen === 'rate')) {
         return { pathname: `/${target.screen}`, params: { festival: target.festivalId } };
       }

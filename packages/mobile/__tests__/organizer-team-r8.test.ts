@@ -39,7 +39,8 @@ describe('organizer team on mobile (R4-291)', () => {
 
   it('guards the add-member draft against leaving', () => {
     expect(team).toContain("from '../../components/admin/useUnsavedGuard'");
-    expect(team).toContain("useUnsavedGuard(email.trim() !== '')");
+    // After a failed reload the form and the question are gone, so Back must not be held there.
+    expect(team).toContain("useUnsavedGuard(email.trim() !== '' && !!detail && !loadError)");
     expect(team).toContain('{leaveDialog}');
   });
 
