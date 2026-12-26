@@ -92,7 +92,6 @@ const PRIMITIVE_ALLOWLIST = [
   'src/components/layout/SubHeader.tsx',
   'src/components/manage/ManageArtists.tsx',
   'src/routes/grid.tsx',
-  'src/routes/rate.tsx',
   'src/routes/verify-email.tsx',
 ];
 

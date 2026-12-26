@@ -1,6 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type ReactNode, type Ref } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { HostInstance, StyleProp, ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useRouter, type Href } from 'expo-router';
@@ -49,6 +49,8 @@ interface RowProps {
   /** Spoken in place of the words of the row, when a sign or an arrow on it says something too. */
   label?: string;
   testID?: string;
+  /** The target of a row that can be pressed, to move the focus of a screen reader here. */
+  ref?: Ref<HostInstance>;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -116,6 +118,7 @@ export default function Row({
   inCard = false,
   label,
   testID,
+  ref,
   style,
 }: RowProps) {
   const t = useTokens();
@@ -171,6 +174,7 @@ export default function Row({
     >
       {press ? (
         <AppPressable
+          ref={ref}
           style={target}
           onPress={press}
           disabled={disabled}

@@ -27,8 +27,12 @@ describe('rating controls on an archived festival', () => {
 
   it('caught swaps the row, the hint and the add panel for read-only text', () => {
     expect(caught).toMatch(/\{archived \? \(\s*<Text[^>]*>\s*\{archivedMark\(item\)\}\s*<\/Text>\s*\) : /);
-    expect(caught).toMatch(/\{!archived && item\.started && [^?]*\? \(\s*<RatingButtons/);
-    expect(caught).toMatch(/\) : archived \? null : \(\s*<Text[^>]*>\s*\{CAUGHT_COPY\.rateHint\}/);
+    expect(caught).toMatch(/\{!archived && item\.started && [^?]*\? \(\s*<RowRating/);
+    // RowRating is the one place of the screen with the five steps, and AddPanel the one with the search.
+    expect(caught.match(/<RowRating\b/g)).toHaveLength(1);
+    expect(caught.match(/<RatingButtons\b/g)).toHaveLength(1);
+    expect(caught.indexOf('<RatingButtons')).toBeGreaterThan(caught.indexOf('function RowRating('));
+    expect(caught).not.toContain('rateHint');
     expect(caught).toMatch(/\{archived \? null : \(\s*<AddPanel/);
   });
 
@@ -43,13 +47,58 @@ describe('rating controls on an archived festival', () => {
   });
 });
 
+describe('What you caught on the phone', () => {
+  const caught = read('app/caught.tsx');
+  const rowRating = caught.slice(caught.indexOf('function RowRating('), caught.indexOf('function AddPanel('));
+
+  it('folds a rating to a pill, and a tap on the pill opens the five steps again', () => {
+    expect(rowRating).toContain('useState(rating === null)');
+    expect(rowRating).toContain('const steps = picking || rating === null;');
+    expect(rowRating).toMatch(/onRated=\{\(n\) => \{\s*setTouched\(true\);\s*setPicking\(false\);\s*onRated\(n\);/);
+    expect(rowRating).toMatch(/accessibilityLabel=\{ratingPillLabel\(name, label\)\}\s*onPress=\{\(\) => \{\s*setTouched\(true\);\s*setPicking\(true\);/);
+    expect(rowRating).toContain('focusNode(pillRef.current)');
+  });
+
+  it('draws the sign of the pill from the shared table', () => {
+    expect(rowRating).toContain('<Sign name={RATING_SIGN[rating]!}');
+  });
+
+  it('keeps a rating in the list data, so a row that scrolls away and back still has it', () => {
+    expect(caught).toContain('onRated={(rating) => {\n                putRating(item.setId, rating);');
+    expect(caught).toContain('onCleared={() => putRating(item.setId, null)}');
+  });
+
+  it('folds a day behind a button that says its count and if it is open', () => {
+    expect(caught).toContain('data: open ? d.rows : []');
+    expect(caught).toMatch(/<Row\s+ref=\{ref\}\s+style=\{styles\.day\}\s+onPress=\{onToggle\}\s+expanded=\{open\}/);
+    expect(caught).toContain("${count === 1 ? 'set' : 'sets'}`}");
+  });
+});
+
+describe('a rating the server refuses, on the phone', () => {
+  it('puts the old one back and says so', () => {
+    const src = read('components/RatingButtons.tsx');
+    const press = src.slice(src.indexOf('const handlePress'), src.indexOf('const saveMemory'));
+    expect(press).toMatch(/catch \(e\) \{[^]*setCurrent\(prev\);[^]*setSaveError\(mapErrorToUserMessage\(/);
+    // The list and the count learn of a rating only once it is saved.
+    expect(press).toMatch(/while \(saved !== wanted\.current\) \{[^}]*await rateSet\([^}]*\}\s*if \(saved == null\) onCleared\?\.\(\);\s*else onRated\?\.\(saved\);/);
+  });
+
+  it('drops a list that was asked for before the last mark or rating', () => {
+    const src = read('app/caught.tsx');
+    expect(src).toMatch(/const before = changes\.current;\s*fetchWrap\(/);
+    expect(src).toContain('if (changes.current === before) setData(res);');
+    expect(src.match(/changes\.current \+= 1;\s*setData\(/g)).toHaveLength(2);
+  });
+});
+
 describe('what the rate screen, the wrap and the picks banner offer', () => {
   it.each(['app/rate.tsx', 'app/wrap.tsx', 'components/RateNightBanner.tsx'])('%s counts the sets added without a pick', (file) => {
     expect(read(file)).toMatch(/selectSetsToRate\(\[\.\.\.(\w+)\.planned, \.\.\.\(\1\.caughtExtra \?\? \[\]\)\], \1\.festival\)/);
   });
 
-  it('the rate screen starts with the sets already marked as seen', () => {
-    expect(read('app/rate.tsx')).toContain('setSeen(Object.fromEntries(sets.filter((s) => s.caught).map((s) => [s.setId, true])));');
+  it('the rate screen opens a set already marked as seen on its five steps', () => {
+    expect(read('app/rate.tsx')).toContain('const five = step.five || data?.sets[index]?.caught === true;');
   });
 });
 
@@ -57,12 +106,9 @@ describe('what the rate screen, the wrap and the picks banner offer', () => {
 // The whole expression is compared, so a lost space between the day and the time fails too.
 describe('the day beside a start time', () => {
   it.each([
-    [
-      'app/rate.tsx',
-      'caughtDayLabel(day && dayOfStart(day, set.startTime), set.dayIndex);',
-      "return [set.stageName, dayLabel, set.startTime ? formatTime(set.startTime) : null].filter(Boolean).join(' · ');",
-    ],
-    ['app/caught.tsx', 'labelOf(day && dayOfStart(day, set.startTime)), set.startTime ? formatTime(set.startTime) : null]'],
+    // caughtRows.test.ts in shared checks the words of rateWhen and startDayLabel.
+    ['app/rate.tsx', 'const when = rateWhen(set, data.festival.days);', '<Text style={styles.quiet}>{when}</Text>'],
+    ['app/caught.tsx', 'words={setRowWords(set, { stageName: stage?.name, separator: b2bSeparator, day: startDayLabel(set, lineupDays) })}'],
     [
       'components/ClashCards.tsx',
       'const dayLabel = day && dayOfStart(day, latest.set.startTime).label;',

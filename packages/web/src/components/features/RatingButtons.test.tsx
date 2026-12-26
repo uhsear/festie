@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import { screen, fireEvent } from '@testing-library/react';
-import { renderWithQueryClient } from '../../test-utils';
+import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import { api } from '@festie/shared/services/api';
 import RatingButtons from './RatingButtons';
 
@@ -44,11 +44,13 @@ describe('RatingButtons', () => {
     expect(screen.getByRole('group', { name: 'Rate Zebra Band' })).toBeInTheDocument();
   });
 
-  it('names only the active step in a compact list row', async () => {
-    renderButtons({ compact: true });
+  it('keeps the word of every step in a list row, and asks for no ratings of others there', async () => {
+    vi.mocked(api.get).mockClear();
+    renderButtons({ showSummary: false });
     await screen.findByRole('button', { name: 'Fire (5 of 5)', pressed: true });
-    expect(screen.getAllByText('Fire')).toHaveLength(1);
-    expect(screen.queryByText('Nope')).toBeNull();
+    for (const word of ['Nope', 'Meh', 'Okay', 'Good', 'Fire']) expect(screen.getAllByText(word)).toHaveLength(1);
+    // Only your own ratings, once for the festival.
+    expect(api.get).toHaveBeenCalledTimes(1);
   });
 
   it('fills every step up to the selected one in aqua, with the same fill for Fire and Nope', async () => {
@@ -102,15 +104,52 @@ describe('RatingButtons', () => {
     await vi.waitFor(() => expect(api.delete).toHaveBeenCalledWith('/ratings/s1', { clientId: 'rate-s1' }));
   });
 
-  it('uses aria-disabled, not disabled, while saving so keyboard focus stays on the button', async () => {
+  it('says it is busy while saving, and keeps the focus on a button that still works', async () => {
     renderButtons();
     const good = await screen.findByRole('button', { name: 'Good (4 of 5)' });
+    const steps = screen.getByRole('group', { name: 'Rate this set' });
     good.focus();
     fireEvent.click(good);
-    expect(good).toHaveAttribute('aria-disabled', 'true');
+    expect(steps).toHaveAttribute('aria-busy', 'true');
     expect(good).not.toBeDisabled();
     expect(good).toHaveFocus();
-    await vi.waitFor(() => expect(good).not.toHaveAttribute('aria-disabled'));
+    await vi.waitFor(() => expect(steps).not.toHaveAttribute('aria-busy'));
+  });
+
+  it('sends the last choice made while another one is being saved, and shows it at once', async () => {
+    vi.mocked(api.post).mockReset();
+    let save = () => {};
+    vi.mocked(api.post).mockImplementationOnce(() => new Promise((done) => (save = () => done(undefined))));
+    const onRated = vi.fn();
+    renderButtons({ onRated });
+    await screen.findByRole('button', { name: 'Fire (5 of 5)', pressed: true });
+    const step = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
+    fireEvent.click(step('Good'));
+    await vi.waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    // The second half of a double tap asks for the same again, so it changes nothing.
+    fireEvent.click(step('Good'));
+    fireEvent.click(step('Okay'));
+    fireEvent.click(step('Nope'));
+    expect(step('Nope')).toHaveAttribute('aria-pressed', 'true');
+    save();
+    await vi.waitFor(() => expect(onRated).toHaveBeenCalledExactlyOnceWith(1));
+    expect(vi.mocked(api.post).mock.calls.map((c) => c[1])).toEqual([{ rating: 4 }, { rating: 1 }]);
+  });
+
+  it('lets the first load of the list go on, because nothing would start it again', async () => {
+    const client = createTestQueryClient();
+    let arrive = () => {};
+    const list = client.fetchQuery({
+      queryKey: ['wrap', 'f1'],
+      queryFn: () => new Promise((done) => (arrive = () => done({ planned: [] }))),
+    });
+    renderWithQueryClient(<RatingButtons setId="s1" festivalId="f1" />, client);
+    await screen.findByRole('button', { name: 'Fire (5 of 5)', pressed: true });
+    vi.mocked(api.post).mockReset();
+    fireEvent.click(screen.getByRole('button', { name: 'Good (4 of 5)' }));
+    await vi.waitFor(() => expect(api.post).toHaveBeenCalled());
+    arrive();
+    await expect(list).resolves.toEqual({ planned: [] });
   });
 
   it('hides the memory field when showMemory is false', async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, screen, fireEvent, waitFor } from '@testing-library/react';
 import { createTestQueryClient, renderWithQueryClient } from '../test-utils';
 import RatePage from './rate';
 
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   search: { festival: 'f1' } as { festival?: string },
   loadState: 'ready',
   markCaught: vi.fn(async () => ({})),
+  toastError: vi.fn(),
   archived: false as boolean | undefined,
   navigate: vi.fn(),
 }));
@@ -45,7 +46,7 @@ vi.mock('@festie/shared/services', () => ({
   isApiClientError: (e: unknown) => !!e && typeof e === 'object' && 'status' in e,
   markCaught: mocks.markCaught,
 }));
-vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toastError: vi.fn() }) }));
+vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toastError: mocks.toastError }) }));
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: (sel: (s: unknown) => unknown) =>
     sel({ currentFestival: mocks.current, festivals: [], isLoading: false, error: mocks.loadState === 'error' ? 'boom' : null }),
@@ -94,6 +95,17 @@ function renderPage() {
   return renderWithQueryClient(<RatePage />);
 }
 
+// The router pushes an entry with its state; the page reads it back on popstate, as in a browser.
+const navigateLikeTheRouter = ({ to, state }: { to: string; state?: (s: object) => object }) => {
+  if (to === '/rate' && state) window.history.pushState(state((window.history.state as object | null) ?? {}), '', window.location.href);
+};
+const travel = (move: 'back' | 'forward') =>
+  act(async () => {
+    const arrived = new Promise((done) => window.addEventListener('popstate', done, { once: true }));
+    window.history[move]();
+    await arrived;
+  });
+
 describe('RatePage', () => {
   beforeEach(() => {
     mocks.toRate = sets;
@@ -106,7 +118,9 @@ describe('RatePage', () => {
     mocks.loadState = 'ready';
     mocks.archived = false;
     mocks.markCaught.mockClear();
-    mocks.navigate.mockClear();
+    mocks.navigate.mockReset();
+    mocks.navigate.mockImplementation(navigateLikeTheRouter);
+    window.history.pushState(null, '', window.location.href);
   });
 
   it('shows the festival load error with no festival when the list failed to load', () => {
@@ -127,13 +141,14 @@ describe('RatePage', () => {
     expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 
-  it('counts the rated sets when only some were rated', async () => {
+  it('does not say All rated when only some were rated, and says how many are on the list', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Saw it' }));
     fireEvent.click(screen.getByText('rate-five'));
     expect(await screen.findByText('Artist B')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-    expect(screen.getByRole('heading', { name: 'Nice work, 1 rated' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: "That's everything for now" })).toBeInTheDocument();
+    expect(screen.getByText('One set from Friday is on your list.')).toBeInTheDocument();
     expect(screen.queryByText('All rated')).toBeNull();
   });
 
@@ -141,7 +156,8 @@ describe('RatePage', () => {
     renderPage();
     expect(await screen.findByText('Artist A')).toBeInTheDocument();
     expect(screen.getByText('1 of 2')).toBeInTheDocument();
-    expect(screen.getByText('Main · Friday · 21:00')).toBeInTheDocument();
+    expect(screen.getByText('Main')).toBeInTheDocument();
+    expect(screen.getByText('Fri 9 PM')).toBeInTheDocument();
   });
 
   it('advances after a rating and finishes with the wrap link', async () => {
@@ -155,12 +171,20 @@ describe('RatePage', () => {
     expect(screen.getByRole('link', { name: 'See your Festival Wrap' })).toHaveAttribute('href', '/wrap?festival=f1');
   });
 
-  it('puts one line above the card and the way out below it', async () => {
+  it('puts the count, the full list and Skip in the line above the progress line', async () => {
     renderPage();
     const link = await screen.findByRole('link', { name: 'See the full list' });
-    expect(screen.getByText('1 of 2').closest('p')).toHaveTextContent('Moonlit Orchard Fest · 1 of 2');
-    const skip = screen.getByRole('button', { name: 'Skip' });
-    expect(skip.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const line = [screen.getByText('1 of 2'), link, screen.getByRole('button', { name: 'Skip' }), screen.getByRole('progressbar')];
+    line.slice(1).forEach((el, i) => {
+      expect(line[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+    expect(screen.queryByText('Moonlit Orchard Fest')).toBeNull();
+  });
+
+  it('names the festival when it is not the one on the lineup', async () => {
+    mocks.current = { id: 'other' };
+    renderPage();
+    expect(await screen.findByText('Moonlit Orchard Fest')).toBeInTheDocument();
   });
 
   it('links the full list from the flow, the All rated state and the empty state', async () => {
@@ -175,15 +199,19 @@ describe('RatePage', () => {
     mocks.toRate = [];
     renderPage();
     expect(await screen.findByRole('link', { name: 'See the full list' })).toHaveAttribute('href', '/caught?festival=f1');
-    expect(screen.getByRole('link', { name: 'See the full list' }).className).toContain('border-accent-aqua');
+    expect(screen.getByRole('link', { name: 'See the full list' }).className).toContain('bg-[var(--color-overlay-5)]');
   });
 
-  it('hides the rating scale until Saw it is chosen', async () => {
+  it('hides the rating scale until Saw it is chosen, then asks how the same set was', async () => {
     renderPage();
-    await screen.findByText('Artist A');
+    await screen.findByText('Did you see it?');
     expect(screen.queryByText('rate-five')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Saw it' }));
     expect(screen.getByText('rate-five')).toBeInTheDocument();
+    expect(screen.getByText('How was it?')).toBeInTheDocument();
+    expect(screen.getByText('Artist A')).toBeInTheDocument();
+    expect(screen.getByText('1 of 2')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Saw|Missed) it$/ })).toBeNull();
   });
 
   it('offers a set added on the caught page, and rates it at once because it is already marked as seen', async () => {
@@ -192,17 +220,28 @@ describe('RatePage', () => {
     renderPage();
     expect(await screen.findByText('Artist A')).toBeInTheDocument();
     // On the list of Friday, after midnight.
-    expect(screen.getByText('Main · Saturday · 00:30')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Saw it' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Sat 12:30 AM')).toBeInTheDocument();
+    expect(screen.queryByText('Did you see it?')).toBeNull();
+    expect(screen.getByText('How was it?')).toBeInTheDocument();
     expect(screen.getByText('rate-five')).toBeInTheDocument();
     expect(mocks.markCaught).not.toHaveBeenCalled();
   });
 
-  it('leads with the artist at display-lg and fills the progress rail in the stage colour', async () => {
+  it('starts at the name of a set that is already marked as seen when it comes next', async () => {
+    mocks.toRate = [sets[0], { ...sets[1], caught: true }];
     renderPage();
-    const name = (await screen.findByText('Artist A')).closest('.type-display-lg');
-    expect(name).not.toBeNull();
-    expect(screen.getByTestId('rate-progress-fill')).toHaveStyle({ width: '50%', backgroundColor: '#496ea2' });
+    await screen.findByText('Artist A');
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByText('How was it?')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Artist B' })).toHaveFocus();
+  });
+
+  it('leads with the question at display-lg, names the stage with its colour and fills the progress line', async () => {
+    renderPage();
+    expect(await screen.findByText('Did you see it?')).toHaveClass('type-display-lg');
+    expect(screen.getByText('Artist A').closest('.type-display-sm')).not.toBeNull();
+    expect(screen.getByText('Main').querySelector('[aria-hidden]')).toHaveStyle({ backgroundColor: '#496ea2' });
+    expect(screen.getByRole('progressbar').firstElementChild).toHaveStyle({ width: '50%' });
   });
 
   it('marks a rated set as seen', async () => {
@@ -217,6 +256,8 @@ describe('RatePage', () => {
     await screen.findByText('Artist A');
     fireEvent.click(screen.getByRole('button', { name: 'Saw it' }));
     expect(mocks.markCaught).toHaveBeenLastCalledWith('a', true, 'u1');
+    expect(screen.getByText('Artist A')).toBeInTheDocument();
+    await travel('back');
     expect(screen.getByRole('button', { name: 'Saw it' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Artist A')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Missed it' }));
@@ -242,31 +283,117 @@ describe('RatePage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Artist B' })).toHaveFocus();
   });
 
-  it('goes back to the previous set, and shows no Back on the first set', async () => {
+  it('Back in the browser goes to the previous set and Forward to the next, with no Back button on the page', async () => {
     renderPage();
     await screen.findByText('Artist A');
-    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(screen.getByText('Artist B')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    await travel('back');
     expect(screen.getByText('Artist A')).toBeInTheDocument();
+    await travel('forward');
+    expect(screen.getByText('Artist B')).toBeInTheDocument();
   });
 
-  it('Back to a set marked Saw it shows its rating buttons again', async () => {
+  it('keeps the place and the answers after a look at the full list', async () => {
+    const { unmount } = renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Missed it' }));
+    expect(screen.getByText('2 of 2')).toBeInTheDocument();
+    unmount();
+    renderPage();
+    expect(await screen.findByText('2 of 2')).toBeInTheDocument();
+    await travel('back');
+    expect(screen.getByRole('button', { name: 'Missed it' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('starts at the first set after a reload and takes the old steps out of the way of Back', async () => {
+    // A festival that no other test opened, so there are steps in the history and no kept answers.
+    mocks.search = { festival: 'reloaded' };
+    window.history.pushState({ rateStep: 1 }, '');
+    window.history.pushState({ rateStep: 2 }, '');
+    renderPage();
+    expect(await screen.findByText('1 of 2')).toBeInTheDocument();
+    await waitFor(() => expect(window.history.state).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByText('2 of 2')).toBeInTheDocument();
+    await travel('back');
+    expect(screen.getByText('1 of 2')).toBeInTheDocument();
+    expect(window.history.state).toBeNull();
+  });
+
+  describe('a second press right after a step appears', () => {
+    const tap = (el: HTMLElement) => fireEvent.click(el, { detail: 1 });
+    const read = () => new Promise((r) => setTimeout(r, 420));
+
+    it('rates nothing after a double tap on Saw it, and rates once the person could read the steps', async () => {
+      renderPage();
+      tap(await screen.findByRole('button', { name: 'Saw it' }));
+      tap(screen.getByText('rate-five'));
+      expect(mocks.markCaught).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('How was it?')).toBeInTheDocument();
+      await read();
+      tap(screen.getByText('rate-five'));
+      expect(await screen.findByText('Artist B')).toBeInTheDocument();
+    });
+
+    it('marks one set after a double tap on Missed it, and Skip still counts at once', async () => {
+      renderPage();
+      tap(await screen.findByRole('button', { name: 'Missed it' }));
+      tap(screen.getByRole('button', { name: 'Missed it' }));
+      expect(mocks.markCaught).toHaveBeenCalledExactlyOnceWith('a', false, 'u1');
+      expect(screen.getByText('Artist B')).toBeInTheDocument();
+      tap(screen.getByRole('button', { name: 'Skip' }));
+      expect(screen.getByRole('heading', { level: 1, name: "That's everything for now" })).toBeInTheDocument();
+    });
+
+    it('never holds up a key or a screen reader, but takes no repeat of a held Enter', async () => {
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Saw it' }), { detail: 0 });
+      const five = screen.getByText('rate-five');
+      expect(fireEvent.keyDown(five, { key: 'Enter', repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(five, { key: 'Enter' })).toBe(true);
+      fireEvent.click(five, { detail: 0 });
+      expect(await screen.findByText('Artist B')).toBeInTheDocument();
+    });
+  });
+
+  it('says so when a mark is refused', async () => {
+    const refused = new Error('refused');
+    mocks.toastError.mockClear();
+    mocks.markCaught.mockRejectedValueOnce(refused);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Missed it' }));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(refused, "Couldn't save that. Try again."));
+  });
+
+  it('Skip does not save anything', async () => {
+    renderPage();
+    await screen.findByText('Artist A');
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByText('Artist B')).toBeInTheDocument();
+    expect(mocks.markCaught).not.toHaveBeenCalled();
+    await travel('back');
+    expect(screen.getByRole('button', { name: 'Saw it' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Missed it' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('Back to a set marked Saw it shows its rating buttons again, and one more Back its question', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Saw it' }));
     fireEvent.click(screen.getByText('rate-five'));
     await screen.findByText('Artist B');
     expect(screen.queryByText('rate-five')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('button', { name: 'Saw it' })).toHaveAttribute('aria-pressed', 'true');
+    await travel('back');
+    expect(screen.getByText('Artist A')).toBeInTheDocument();
     expect(screen.getByText('rate-five')).toBeInTheDocument();
+    await travel('back');
+    expect(screen.getByRole('button', { name: 'Saw it' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('Back to a set marked Missed it keeps it marked', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Missed it' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await travel('back');
     expect(screen.getByRole('button', { name: 'Missed it' })).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -286,14 +413,15 @@ describe('RatePage', () => {
     expect(screen.getByRole('heading', { level: 1, name: "That's everything for now" })).toHaveFocus();
   });
 
-  it('next advances, and a festival that is not over links back to picks', async () => {
+  it('next advances, and a festival that is not over links to what you caught', async () => {
     mocks.unlocked = false;
     renderPage();
     await screen.findByText('Artist A');
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(screen.getByText('Artist B')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-    expect(screen.getByRole('link', { name: 'Back to picks' })).toHaveAttribute('href', '/picks');
+    expect(screen.getByRole('link', { name: 'See what you caught' })).toHaveAttribute('href', '/caught?festival=f1');
+    expect(screen.queryByRole('link', { name: 'See your Festival Wrap' })).toBeNull();
   });
 
   it('does not say All rated when every set was moved past without a rating', async () => {
@@ -363,14 +491,14 @@ describe('RatePage', () => {
   });
 
   it.each([
-    ['no festival is chosen', 'Nothing to rate right now', () => { mocks.current = null; mocks.search = {}; mocks.loadState = 'none'; }],
-    ['the festival is not found', 'Festival not found', () => { mocks.fail = 'notFound'; }],
-    ['the festival has not started', "The festival hasn't started", () => { mocks.upcoming = true; }],
-  ])('offers a way to choose a festival when %s', async (_case, title, arrange) => {
+    ['no festival is chosen', 'Nothing to rate right now', 'Choose a festival', () => { mocks.current = null; mocks.search = {}; mocks.loadState = 'none'; }],
+    ['the festival is not found', 'Festival not found', 'Choose a festival', () => { mocks.fail = 'notFound'; }],
+    ['the festival has not started', "The festival hasn't started", 'Browse the lineup', () => { mocks.upcoming = true; }],
+  ])('offers the way to the lineup when %s', async (_case, title, button, arrange) => {
     arrange();
     renderPage();
     expect(await screen.findByText(title)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Choose a festival' }));
+    fireEvent.click(screen.getByRole('button', { name: button }));
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/' });
   });
 

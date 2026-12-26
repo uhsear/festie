@@ -24,7 +24,7 @@ describe('t53 mobile checklist source guards', () => {
   it('caught screen seeds RatingButtons and builds the checklist', () => {
     const src = read('app/caught.tsx');
     expect(src).toContain('initial=');
-    expect(src).toContain('compact');
+    expect(src).toContain('showSummary={false}');
     expect(src).toContain('buildCaughtChecklist');
     expect(src).not.toContain('api.put(');
   });
@@ -33,8 +33,8 @@ describe('t53 mobile checklist source guards', () => {
     expect(src).toContain('setErrorMessage(isApiClientError(e) ? mapErrorToUserMessage(e, COPY.festivalLoad.errorBody) : COPY.festivalLoad.errorBody)');
     expect(src).toMatch(/title=\{CAUGHT_COPY\.loadErrorTitle\}\s*message=\{errorMessage\}/);
   });
-  it('RatingButtons gates the summary on compact', () => {
-    expect(read('components/RatingButtons.tsx')).toContain('compact ? null : <SetRatingSummary');
+  it('RatingButtons gates the summary on showSummary', () => {
+    expect(read('components/RatingButtons.tsx')).toContain('{showSummary ? <SetRatingSummary');
   });
   it('rate and wrap link to /caught', () => {
     expect(read('app/rate.tsx')).toContain("pathname: '/caught'");
