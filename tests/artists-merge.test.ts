@@ -215,6 +215,7 @@ describe('artist merge route', { skip, concurrency: 1 }, () => {
     await mergeStore(survivor, loser);
     await refused(mergeStore(third, loser), 409, /already merged into Tomb Survivor/);
     await refused(mergeStore(loser, third), 409, /already merged into Tomb Survivor/);
+    await refused(mergeStore(loser, third), 409, /\. Pick that artist instead\.$/);
 
     const stale = await createArtist(app, { name: 'Stale One' });
     const other = await createArtist(app, { name: 'Stale Two' });

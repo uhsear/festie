@@ -19,7 +19,7 @@ export default function BrandMark({ size, className }: { size: number; className
       focusable="false"
       className={className ?? 'shrink-0'}
     >
-      <path fill={palette.accent.aqua} d={festieMarkPath(size)} />
+      <path className="forced-colors:fill-[CanvasText]" fill={palette.accent.aqua} d={festieMarkPath(size)} />
     </svg>
   );
 }

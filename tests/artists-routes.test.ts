@@ -79,6 +79,7 @@ describe('artist routes', { skip, concurrency: 1 }, () => {
     const stale = await app.patch(`/api/v1/admin/artists/${artist.id}`, { expectedUpdatedAt: artist.updatedAt, changes: { label: 'two' } }).expect(409);
     assert.equal(stale.body.error.code, 'ARTIST_CHANGED');
     assert.equal(stale.body.error.artist.label, 'one');
+    assert.equal(stale.body.error.message, 'Someone changed Stale Token first, so your change was not saved. Check the new version, then try again.');
   });
 
   test('patch: a bad link, a long note and a missing artist are refused with a message', async () => {

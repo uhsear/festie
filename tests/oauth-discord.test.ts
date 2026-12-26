@@ -338,6 +338,7 @@ describe('Discord sign-in: start', { skip, concurrency: 1 }, () => {
 
     const bearerOnly = await s.api.get(`${BASE}/start`).query({ platform: 'web', intent: 'reauth' }).set('x-user-token', u.token);
     assert.equal(bearerOnly.status, 401, 'a web flow rides the session cookie, not a header token');
+    assert.equal(bearerOnly.body.error.message, 'Sign in to continue.');
 
     const reauthed = await startWeb(s, { intent: 'reauth' }, u.token);
     assert.equal(reauthed.res.status, 302);
@@ -797,6 +798,7 @@ describe('Discord sign-in: redeem', { skip, concurrency: 1 }, () => {
     const code2 = resultCodeOf(await callback(s, started2));
     const anon = await redeem(s, code2, { verifier: started2.verifier, native: true });
     assert.equal(anon.status, 401);
+    assert.equal(anon.body.error.message, 'Sign in to continue.');
 
     assert.equal((await reauthWithPassword(s, a.token)).status, 200);
     const ticket3 = await mintTicket(s, a.token, 'link');

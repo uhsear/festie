@@ -231,6 +231,20 @@ describe('spotify candidates and picks', { skip, concurrency: 1 }, () => {
     assert.equal((await artistRow(artist.id)).photo, 'https://i.scdn.co/image/41');
   });
 
+  test('picks: an artist that has a Spotify link, or was merged away, says that nothing was saved and what to do', async () => {
+    const linked = await createArtist(app, { name: 'Pick Linked', link: `https://open.spotify.com/artist/${id(43)}` });
+    const gone = await createArtist(app, { name: 'Pick Gone' });
+    await withPool((pool) => pool.query('UPDATE artists SET merged_into = $2 WHERE id = $1', [gone.id, linked.id]));
+    artistTable[id(44)] = spotifyArtist(44, 'Pick Linked');
+    const messageFor = async (artist: any) => {
+      const res = await app.post('/api/v1/admin/artists/spotify-picks', pickBody('fest-x', artist, id(44))).expect(200);
+      assert.equal(res.body.data.results[0].status, 'changed');
+      return res.body.data.results[0].message;
+    };
+    assert.equal(await messageFor(linked), 'Pick Linked already has a Spotify link, so your pick was not saved. To use another link, edit the artist.');
+    assert.match(await messageFor(gone), /your pick was not saved\. Search again/);
+  });
+
   test('a photo that did not come from Spotify stays when the Spotify link goes', async () => {
     const artist = await createArtist(app, { name: 'Swap Keep', link: `https://open.spotify.com/artist/${id(42)}` });
     await withPool((pool) => pool.query(`UPDATE artists SET photo = 'https://example.com/mine.jpg' WHERE id = $1`, [artist.id]));
@@ -275,6 +289,7 @@ describe('spotify candidates and picks', { skip, concurrency: 1 }, () => {
     const [first, second] = res.body.data.results;
     assert.equal(first.status, 'changed');
     assert.equal(first.artist.label, 'moved');
+    assert.match(first.message, /^Someone changed Pick Stale first, so your change was not saved\./);
     assert.equal(second.status, 'saved');
     assert.deepEqual((await artistRow(stale.id)).links, {});
   });
