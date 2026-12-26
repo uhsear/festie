@@ -1,7 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import { artistDraftChanges, artistTitle, changedArtistFrom, rebaseArtistDraft, type AdminArtistRow, type ArtistMatchResult } from '@festie/shared/services/adminArtists';
+import {
+  artistChangedText,
+  artistDraftChanges,
+  artistDraftClash,
+  artistTitle,
+  changedArtistFrom,
+  rebaseArtistDraft,
+  typedDuringArtistSave,
+  type AdminArtistRow,
+  type ArtistMatchResult,
+} from '@festie/shared/services/adminArtists';
 import { describeSuggestedChanges } from '@festie/shared/services/adminArtistSuggestions';
 import {
   canEditOrgFestival,
@@ -19,6 +29,7 @@ import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
 import { INPUT_CLASS } from '../admin/adminStyles';
+import { LEAVE_COPY } from '@festie/shared/constants/leaveCopy';
 import { MANAGE_ARTISTS_COPY as COPY } from '@festie/shared/constants/manageArtistsCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -39,6 +50,8 @@ const MATCH_TEXT = { linked: 'Already on Festie', pick: 'Several match. Search t
 const SEARCH_LIMIT = 20; // the server's default page (routes/manage-artists.ts)
 const MAX_MATCH_NAMES = 50;
 const SUGGESTIONS_SHOWN = 10;
+
+const EMPTY_DRAFT = { name: '', label: '', addLink: '' };
 
 const STATUS_CHIP = {
   pending: 'border-accent-amber text-accent-amber',
@@ -62,9 +75,12 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
   const [newLabel, setNewLabel] = useState('');
   const [newLink, setNewLink] = useState('');
   const [editing, setEditing] = useState<AdminArtistRow | null>(null);
-  const [draft, setDraft] = useState({ name: '', label: '', addLink: '' });
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  // The open form and its text now. A save reads it when the answer arrives: `draft` there is the text of the moment it started.
+  const form = useRef<{ typed: typeof EMPTY_DRAFT } | null>(null);
   const [busy, setBusy] = useState<'match' | 'create' | 'save' | null>(null);
-  const [discarding, setDiscarding] = useState(false);
+  // What waits for the discard question: closing the form, or the edit of another artist.
+  const [discarding, setDiscarding] = useState<(() => void) | null>(null);
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
   const [editTried, setEditTried] = useState(false);
   const [createTried, setCreateTried] = useState(false);
@@ -75,11 +91,12 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
   const openerRef = useRef<HTMLElement | null>(null);
 
   // Move focus into the form when it opens and back to the Edit button when it closes.
+  const editingId = editing?.id;
   useEffect(() => {
-    if (editing) return nameRef.current?.focus();
+    if (editingId) return nameRef.current?.focus();
     openerRef.current?.focus();
     openerRef.current = null;
-  }, [editing]);
+  }, [editingId]);
 
   // A suspended organization reads only; so does a viewer. Both see why the controls are off.
   const suspended = organization.status === 'suspended';
@@ -139,9 +156,10 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
         organization.id,
       );
       toast(COPY.created(artistTitle(artist)), 'success');
-      setNewName('');
-      setNewLabel('');
-      setNewLink('');
+      // Text typed while this ran stays.
+      setNewName((now) => (now === newName ? '' : now));
+      setNewLabel((now) => (now === newLabel ? '' : now));
+      setNewLink((now) => (now === newLink ? '' : now));
       setCreateTried(false);
       setMatches(null);
       await refresh();
@@ -152,11 +170,24 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
     }
   };
 
+  const type = (patch: Partial<typeof EMPTY_DRAFT>) => {
+    if (!form.current) return;
+    form.current.typed = { ...form.current.typed, ...patch };
+    setDraft(form.current.typed);
+  };
+
+  const closeForm = () => {
+    form.current = null;
+    setEditing(null);
+    setDiscarding(null);
+  };
+
   const startEdit = (artist: AdminArtistRow, opener: HTMLElement) => {
     openerRef.current = opener;
+    form.current = { typed: EMPTY_DRAFT };
+    type({ name: artist.name, label: artist.label });
     setEditTried(false);
     setEditing(artist);
-    setDraft({ name: artist.name, label: artist.label, addLink: '' });
   };
 
   const save = async (e: React.FormEvent) => {
@@ -167,28 +198,38 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
     const changes = artistDraftChanges(editing, { ...draft, removed: [] });
     if (Object.keys(changes).length === 0) return toast(COPY.nothingChanged, 'info');
     setBusy('save');
+    const sentForm = form.current;
     try {
       const result = await updateManageArtist(editing.id, editing.updatedAt, changes, organization.id);
-      toast(result.status === 'suggested' ? result.message : COPY.saved(result.festivalsUpdated), 'success');
+      const saved = result.status === 'saved' ? { ...editing, ...result.artist } : editing;
+      const stillOpen = form.current === sentForm ? sentForm : null;
+      const more = stillOpen && typedDuringArtistSave(editing, stillOpen.typed, draft, saved);
+      const message = result.status === 'suggested' ? result.message : COPY.saved(result.festivalsUpdated);
+      toast(more ? `${message} ${COPY.typedDuringSave}` : message, 'success');
       // Without signal the refresh below waits, and the next edit of this row must start from the version just saved.
       if (result.status === 'saved') {
         queryClient.setQueriesData<AdminArtistRow[]>({ queryKey: ['manage', 'artists'] }, (rows) =>
           rows?.map((row) => (row.id === editing.id ? { ...row, ...result.artist } : row)),
         );
       }
-      setEditing(null);
+      if (more) {
+        type(more);
+        setEditing(saved);
+      } else if (stillOpen) closeForm();
       await refresh();
     } catch (err) {
       if ((err as { code?: string })?.code === 'ARTIST_CHANGED') {
         const fresh = changedArtistFrom(err);
-        if (fresh) {
+        const stillOpen = form.current === sentForm ? sentForm : null;
+        if (fresh && stillOpen) {
           // Keep the typed changes and reopen on the current row, so they are not lost.
-          toast(COPY.changedByOther, 'warning');
-          setDraft((current) => rebaseArtistDraft(current, editing, fresh));
+          const current = stillOpen.typed;
+          toast(artistChangedText(fresh, artistDraftClash(current, editing, fresh)), 'warning');
+          type(rebaseArtistDraft(current, editing, fresh));
           setEditing({ ...editing, ...fresh });
         } else {
           toastError(err, COPY.saveReload);
-          setEditing(null);
+          if (stillOpen) closeForm();
         }
         await refresh();
       } else {
@@ -200,6 +241,9 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
   };
 
   const dirty = !!editing && (draft.name.trim() !== editing.name || draft.label.trim() !== editing.label || draft.addLink.trim() !== '');
+
+  /** Runs `next` at once when the form holds no typed text, and after the discard question when it does. */
+  const orAsk = (next: () => void) => (dirty ? setDiscarding(() => next) : next());
 
   const draftsOpen = dirty || names.trim() !== '' || newName.trim() !== '' || newLabel.trim() !== '' || newLink.trim() !== '';
   useEffect(() => {
@@ -216,28 +260,32 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
   // The running button stays focusable (isLoading); only the other two get a native disabled.
   const otherRuns = (action: typeof busy) => busy !== null && busy !== action;
 
+  // The open form stays in view when a search, a rename or a failed load takes its row off the list.
+  const listed = (!found.isError && found.data) || [];
+  const rows = editing && !listed.some((artist) => artist.id === editing.id) ? [editing, ...listed] : listed;
+
   const editForm = editing && (
     <form aria-label={COPY.editA11y(artistTitle(editing))} noValidate onSubmit={(e) => void save(e)} className="w-full space-y-3 rounded-xl border border-accent-aqua p-3">
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         <span>
           Name <span aria-hidden="true">(required)</span>
         </span>
-        <input ref={nameRef} required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={300} aria-invalid={!!editNameError || undefined} aria-describedby={editNameError ? 'manage-artist-edit-name-error' : undefined} className={INPUT_CLASS} />
+        <input ref={nameRef} required value={draft.name} onChange={(e) => type({ name: e.target.value })} maxLength={300} aria-invalid={!!editNameError || undefined} aria-describedby={editNameError ? 'manage-artist-edit-name-error' : undefined} className={INPUT_CLASS} />
         {editNameError && <FieldError id="manage-artist-edit-name-error" text={editNameError} />}
       </label>
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         {COPY.editLabelField}
-        <input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} maxLength={200} className={INPUT_CLASS} />
+        <input value={draft.label} onChange={(e) => type({ label: e.target.value })} maxLength={200} className={INPUT_CLASS} />
       </label>
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         {COPY.addLink}
-        <input type="url" inputMode="url" value={draft.addLink} onChange={(e) => setDraft({ ...draft, addLink: e.target.value })} maxLength={500} aria-invalid={!!editLinkError || undefined} aria-describedby={editLinkError ? 'manage-artist-edit-link-error' : undefined} className={INPUT_CLASS} placeholder={COPY.linkPlaceholder} />
+        <input type="url" inputMode="url" value={draft.addLink} onChange={(e) => type({ addLink: e.target.value })} maxLength={500} aria-invalid={!!editLinkError || undefined} aria-describedby={editLinkError ? 'manage-artist-edit-link-error' : undefined} className={INPUT_CLASS} placeholder={COPY.linkPlaceholder} />
         {editLinkError && <FieldError id="manage-artist-edit-link-error" text={editLinkError} />}
       </label>
       <p className="text-xs text-text-muted">{COPY.reviewNote}</p>
       <div className="flex gap-2">
         <Button size="sm" type="submit" isLoading={busy === 'save'} disabled={otherRuns('save') || !canWrite}>{COPY.save}</Button>
-        <Button size="sm" type="button" variant="secondary" onClick={() => (dirty ? setDiscarding(true) : setEditing(null))}>{COPY.cancel}</Button>
+        <Button size="sm" type="button" variant="secondary" onClick={() => orAsk(closeForm)}>{COPY.cancel}</Button>
       </div>
     </form>
   );
@@ -267,11 +315,12 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
           <EmptyState headingLevel={3} illustration="loadError" compact title={COPY.searchError.title} description={mapErrorToUserMessage(found.error, COPY.searchError.fallback)} cta={{ label: RETRY_LABEL, onClick: () => void found.refetch() }} />
         ) : found.isPending ? (
           <p role="status" className="text-sm text-text-muted">{COPY.searching}</p>
-        ) : found.data?.length === 0 ? (
+        ) : listed.length === 0 ? (
           <p className="text-sm text-text-muted">{canWrite ? COPY.noMatchCanCreate : COPY.noMatch}</p>
-        ) : (
+        ) : null}
+        {rows.length > 0 && (
           <ul className="space-y-2">
-            {found.data?.map((artist) => (
+            {rows.map((artist) => (
               <li key={artist.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-glass-border p-3">
                 <div className="min-w-0">
                   <p className="break-words text-sm text-text-primary">{artist.name}</p>
@@ -281,7 +330,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
                     {artist.linkCount === 0 ? COPY.noLinks : `${Object.keys(artist.links).join(', ')}.`}
                   </p>
                 </div>
-                <Button size="sm" variant="secondary" disabled={!canWrite} title={canWrite ? undefined : reason} aria-label={COPY.editA11y(artistTitle(artist))} onClick={(e) => startEdit(artist, e.currentTarget)}>
+                <Button size="sm" variant="secondary" disabled={!canWrite || (busy === 'save' && !!editing)} title={canWrite ? undefined : reason} aria-label={COPY.editA11y(artistTitle(artist))} onClick={({ currentTarget }) => orAsk(() => startEdit(artist, currentTarget))}>
                   {COPY.edit}
                 </Button>
                 {editing?.id === artist.id && editForm}
@@ -399,15 +448,16 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
       </section>
 
       <ConfirmDialog
-        open={discarding}
-        onOpenChange={setDiscarding}
-        title="Discard changes?"
-        description="Your edits to this artist are not saved."
-        confirmLabel="Discard"
+        open={discarding !== null}
+        onOpenChange={(open) => !open && setDiscarding(null)}
+        title={LEAVE_COPY.title}
+        description={LEAVE_COPY.body({ name: editing ? artistTitle(editing) : '' })}
+        cancelLabel={LEAVE_COPY.stay}
+        confirmLabel={LEAVE_COPY.discard}
         destructive
         onConfirm={() => {
-          setDiscarding(false);
-          setEditing(null);
+          setDiscarding(null);
+          discarding?.();
         }}
       />
     </div>

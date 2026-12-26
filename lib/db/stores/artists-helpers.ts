@@ -564,14 +564,15 @@ export async function tokenIsFresh(client: any, row: ArtistRecord, expectedUpdat
   return rows[0].same;
 }
 
-export async function assertFreshToken(client: any, row: ArtistRecord, expectedUpdatedAt: string) {
+/** With `forViewer`, an organizer reads the answer, so it shows what viewerArtist shows. */
+export async function assertFreshToken(client: any, row: ArtistRecord, expectedUpdatedAt: string, forViewer = false) {
   if (!(await tokenIsFresh(client, row, expectedUpdatedAt))) {
     throw new ArtistError(
       409,
       'ARTIST_CHANGED',
-      `Someone changed ${row.name} while you were editing. Here is the new version. Apply your change again.`,
+      `Someone changed ${row.name} first, so your change was not saved. Check the new version, then try again.`,
       {
-        artist: publicArtist(row),
+        artist: forViewer ? viewerArtist(row) : publicArtist(row),
       },
     );
   }
@@ -582,7 +583,7 @@ export async function assertNoClash(
   client: any,
   id: string | string[],
   next: { key: string; label: string; spotifyId: string | null },
-  opts: { merging?: boolean } = {},
+  opts: { merging?: boolean; forViewer?: boolean } = {},
 ) {
   const ignored = Array.isArray(id) ? id : [id];
   const { rows: sameKey } = await client.query(
@@ -593,7 +594,7 @@ export async function assertNoClash(
     throw new ArtistError(
       409,
       'ARTIST_EXISTS',
-      `${shownName(sameKey[0])} already exists. Pick that artist, or use a different note.`,
+      `${shownName(opts.forViewer ? viewerArtist(sameKey[0]) : sameKey[0])} already exists. Pick that artist, or use a different note.`,
       { existingId: sameKey[0].id },
     );
   }
