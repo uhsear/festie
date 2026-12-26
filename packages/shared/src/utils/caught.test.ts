@@ -15,6 +15,8 @@ import {
   lineupFromDays,
   selectCatchable,
   caughtDayLabel,
+  undoCaughtMark,
+  wrapRow,
 } from './caught';
 
 const TZ = 'America/Los_Angeles';
@@ -304,6 +306,22 @@ describe('applyCaughtMark', () => {
     const w = wr();
     expect(applyCaughtMark(w, 'n', true, ex({ setId: 'n' })).caughtExtra).toHaveLength(1);
     expect(applyCaughtMark(w, 'n', true)).toBe(w);
+  });
+});
+
+describe('undoCaughtMark', () => {
+  const before = wr({ planned: [pl({ setId: 'a', caught: false })], caughtExtra: [ex({ setId: 'x', rating: 4 })] });
+  const undone = (setId: string, next: boolean | null, added?: ReturnType<typeof ex>) =>
+    undoCaughtMark(applyCaughtMark(before, setId, next, added), setId, next, wrapRow(before, setId));
+
+  it('puts the old mark back, brings a removed row back whole and takes an added one out', () => {
+    expect(undone('a', true)).toEqual(before);
+    expect(undone('x', null)).toEqual(before);
+    expect(undone('n', true, ex({ setId: 'n' }))).toEqual(before);
+  });
+  it('leaves a newer mark of the same set alone', () => {
+    const newer = applyCaughtMark(before, 'a', null);
+    expect(undoCaughtMark(newer, 'a', true, wrapRow(before, 'a'))).toBe(newer);
   });
 });
 

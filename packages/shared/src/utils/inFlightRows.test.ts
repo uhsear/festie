@@ -4,6 +4,7 @@ import {
   endInFlight,
   hasInFlight,
   isInFlight,
+  keepUnsent,
   mergeInFlight,
   placeFirst,
   placeMeetingPoint,
@@ -120,6 +121,117 @@ describe('settleRow', () => {
     const queued = settleRow([placeholder], placeholder.id, r('queued-1'), placeFirst);
     const server = settleRow(queued, 'queued-1', r('server-1'), placeFirst);
     expect(rowKey(server[0]!)).toBe(placeholder.id);
+  });
+});
+
+describe('a waiting create whose answer was lost', () => {
+  const T = Date.parse('2026-06-01T12:00:00.000Z');
+  const MIN = 60_000;
+  const at = (ms: number) => new Date(T + ms).toISOString();
+  let n = 0;
+  type Any = { id: string; _optimistic?: boolean } & Record<string, unknown>;
+  /** One waiting row, its write, and a maker of server rows. Ids are new each time, because the pairs are remembered. */
+  const make = (content: object, write: object = { maybeSent: true, sentAt: T }) => {
+    const id = `w-${n++}`;
+    return {
+      row: { id, created_at: at(0), _optimistic: true, ...content } as Any,
+      write: { clientId: id, ...write },
+      server: (over: object = {}): Any => ({ id: `s-${n++}`, created_by: 'me', created_at: at(MIN), ...content, ...over }),
+    };
+  };
+  const fuel = { description: 'Fuel', amount: 10, category: 'gas', planned: false, paid_by: 'me', split_with: ['me', 'ben'], split_amounts: null };
+  const ids = (rows: Any[]) => rows.map((x) => x.id);
+  const read = (list: Any[], shown: Any[], writes: { clientId: string }[]) => ids(keepUnsent(list, shown, writes, 'me'));
+
+  // Left: as this device builds the row. Right: what the server sends for it.
+  it.each<[string, object, object]>([
+    ['an expense', { ...fuel, split_amounts: { me: 300, ben: 700 } }, { amount: '10.00', split_amounts: { ben: 700, me: 300 }, updated_at: null }],
+    ['a payment', { ...fuel, description: 'Settlement payment', category: 'settlement', split_with: ['ben'], split_amounts: undefined, planned: undefined }, { amount: '10.00', split_amounts: null, planned: false, confirmed_at: at(2 * MIN) }],
+    ['a poll', { question: 'Where? ', options: ['A', 'B'], closes_at: '2026-06-02T10:00:00Z', multi_answer: false, set_refs: [{ setId: 's1', dayIndex: 0 }, null], votes: [], closed: false }, { question: 'Where?', closes_at: '2026-06-02T10:00:00.000Z', set_refs: [{ dayIndex: 0, setId: 's1' }, null], votes: [{ option: 0 }], closed: true }],
+    ['a meeting point', { label: '<Gate>', location: 'North', type: 'during', meet_at: null, stage_reference: null, latitude: 41.5, longitude: -87.25, recurs_daily: false, active: true }, { label: 'Gate', coming: ['ben'], creator_name: 'Me' }],
+    ['a packing item', { label: 'Lamp', brought_by: null, claimed: false }, { brought_by: 'ben', claimed: true, packed: true }],
+    ['a ride', { driver: 'Me', seats: 3, depart_from: 'Home', depart_at: null, note: null, direction: 'home', depart_time: '2026-06-02T10:00:00Z', passenger_ids: [] }, { depart_time: '2026-06-02T10:00:00.000Z', passenger_ids: ['ben'] }],
+  ])('shows %s once', (_n, content, fromServer) => {
+    const { row, write, server } = make(content);
+    const real = server(fromServer);
+    expect(read([real], [row], [write])).toEqual([real.id]);
+    expect(rowKey(real)).toBe(row.id);
+  });
+
+  it.each<[string, object]>([
+    ['other text', { description: 'Food' }],
+    ['another amount', { amount: '10.01' }],
+    ['another category', { category: 'food' }],
+    ['a plan', { planned: true }],
+    ['another split', { split_with: ['me'] }],
+    ['uneven shares', { split_amounts: { me: 1, ben: 999 } }],
+    ['another creator', { created_by: 'ben' }],
+    ['an older one', { created_at: at(-6 * MIN) }],
+  ])('stays beside a row with %s', (_n, over) => {
+    const { row, write, server } = make(fuel);
+    const other = server(over);
+    expect(read([other], [row], [write])).toEqual([row.id, other.id]);
+  });
+
+  it('is found when the clock of this device runs ahead by minutes, or behind by a day', () => {
+    for (const created of [-4 * MIN, 24 * 60 * MIN]) {
+      const { row, write, server } = make(fuel);
+      const real = server({ created_at: at(created) });
+      expect(read([real], [row], [write])).toEqual([real.id]);
+    }
+  });
+
+  it('counts from the tap when the queue does not know when the first attempt left', () => {
+    const { row, write, server } = make(fuel, { maybeSent: true, madeAt: T, createdAt: T + 60 * MIN });
+    const real = server();
+    expect(read([real], [row], [write])).toEqual([real.id]);
+  });
+
+  it('leaves a list that holds both, and a list with nothing to change stays the same one', () => {
+    const { row, write, server } = make(fuel);
+    const real = server();
+    expect(read([row, real], [row], [write])).toEqual([real.id]);
+    const list = [real];
+    expect(keepUnsent(list, [row], [write], 'me')).toBe(list);
+  });
+
+  it('is always shown when no attempt left', () => {
+    const { row, write, server } = make(fuel, { createdAt: T });
+    const other = server();
+    expect(read([other], [row], [write])).toEqual([row.id, other.id]);
+  });
+
+  it('gives way to one row only, so two equal ones both stay, also at the next read', () => {
+    const [a, b] = [make(fuel), make(fuel)];
+    const real = a.server();
+    const writes = [a.write, b.write];
+    expect(read([real], [a.row, b.row], writes)).toEqual([b.row.id, real.id]);
+    expect(read([real], [b.row], writes)).toEqual([b.row.id, real.id]);
+    const second = a.server();
+    expect(read([second, real], [b.row], writes)).toEqual([second.id, real.id]);
+  });
+
+  it('does not take a row that another create of this device made', () => {
+    const { row, write, server } = make(fuel);
+    const other = server();
+    rememberKey(other.id, 'sent-before');
+    expect(read([other], [row], [write])).toEqual([row.id, other.id]);
+  });
+
+  it('stays away when somebody edits or removes the row that stands for it', () => {
+    const { row, write, server } = make(fuel);
+    const real = server();
+    read([real], [row], [write]);
+    expect(read([{ ...real, amount: '12.00' }], [row], [write])).toEqual([real.id]);
+    expect(read([], [row], [write])).toEqual([]);
+  });
+
+  it('that failed gives way only when the server may have it', () => {
+    for (const [write, shown] of [[{ error: 'x', maybeSent: true }, false], [{ error: 'may be saved', maybeSent: false, sentAt: T }, false], [{ error: 'refused', maybeSent: false }, true]] as const) {
+      const made = make(fuel, { madeAt: T, ...write });
+      const real = made.server();
+      expect(read([real], [made.row], [made.write])).toEqual(shown ? [made.row.id, real.id] : [real.id]);
+    }
   });
 });
 

@@ -18,20 +18,20 @@ import { useTokens } from './useTokens';
 /** A second press on an active option removes the pick, so a quick double tap must not count as two. */
 const REPEAT_PRESS_MS = 400;
 
-interface PickPress {
-  value: Priority;
+interface Press<T> {
+  value: T;
   at: number;
 }
 
 /** True for a second press on the same option inside the guard time. Another option is never a repeat. */
-export function isRepeatPress(last: PickPress | null, value: Priority, now: number): boolean {
+export function isRepeatPress<T>(last: Press<T> | null, value: T, now: number): boolean {
   return last !== null && last.value === value && now - last.at < REPEAT_PRESS_MS;
 }
 
-/** One guard per pick control: tells whether to ignore this press, and remembers the ones that count. */
-export function useRepeatPress() {
-  const last = useRef<PickPress | null>(null);
-  return useCallback((value: Priority) => {
+/** One guard per control: tells whether to ignore this press, and remembers the ones that count. */
+export function useRepeatPress<T = Priority>() {
+  const last = useRef<Press<T> | null>(null);
+  return useCallback((value: T) => {
     const now = Date.now();
     if (isRepeatPress(last.current, value, now)) return true;
     last.current = { value, at: now };

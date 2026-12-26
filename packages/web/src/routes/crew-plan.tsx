@@ -25,13 +25,14 @@ import CrewFacesRow from '../components/crew/CrewFacesRow';
 import CrewTopPicksCard, { CARD_HEADER, CARD_ICON, CARD_TITLE, CrewMixList, openSetInPlace, PILL_LINK } from '../components/crew/CrewTopPicksCard';
 import FreshnessChip from '../components/features/FreshnessChip';
 import { CONCEPT_ICON } from '../lib/conceptIcons';
+import BackLink from '../components/ui/BackLink';
 import EmptyState from '../components/ui/EmptyState';
 import Button from '../components/ui/Button';
 import PriorityIcon from '../components/ui/PriorityIcon';
 import CrewPlanSkeleton from '../components/ui/skeletons/CrewPlanSkeleton';
 import { Card } from '../components/ui/Card';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import { Check, Home, CalendarClock, ArrowLeft, Sparkles, Vote, Navigation } from 'lucide-react';
+import { Check, Home, CalendarClock, Sparkles, Vote, Navigation } from 'lucide-react';
 
 // The plan renders from the persisted cache first (useCrewHub reads the stores),
 // then refreshes statuses, meeting points and polls. It shows the user's crew of the
@@ -118,7 +119,7 @@ function Gate({ children }: { children: React.ReactNode }) {
   return (
     <div className="space-y-4 pb-6 max-w-[600px] mx-auto w-full">
       <h1 className="sr-only">Crew plan</h1>
-      <BackLink />
+      <BackLink to="/crew">Back to crew</BackLink>
       <Card padding="lg">{children}</Card>
     </div>
   );
@@ -164,7 +165,7 @@ function CrewPlanContent() {
 
   return (
     <div className={cn('space-y-4 pb-6 max-w-[600px] mx-auto w-full min-w-0', severalPanes && 'lg:max-w-6xl')}>
-      <BackLink />
+      <BackLink to="/crew">Back to crew</BackLink>
 
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="min-w-0">
@@ -428,18 +429,5 @@ function CrewPlanContent() {
         )}
       </div>
     </div>
-  );
-}
-
-function BackLink() {
-  return (
-    <Link
-      to="/crew"
-      aria-label="Back to crew"
-      className="inline-flex items-center gap-1.5 min-h-11 min-w-11 type-label font-medium text-text-primary hover:text-accent-aqua transition-colors"
-    >
-      <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-      <span>Back to crew</span>
-    </Link>
   );
 }

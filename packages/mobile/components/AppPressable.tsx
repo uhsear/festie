@@ -1,5 +1,6 @@
+import type { Ref } from 'react';
 import { Pressable, Platform, StyleSheet, View } from 'react-native';
-import type { PressableProps, StyleProp, ViewStyle } from 'react-native';
+import type { HostInstance, PressableProps, StyleProp, ViewStyle } from 'react-native';
 import { useTokens } from '../hooks/useTokens';
 
 /**
@@ -17,6 +18,8 @@ import { useTokens } from '../hooks/useTokens';
  * reads better than a scale.
  */
 export interface AppPressableProps extends Omit<PressableProps, 'style' | 'android_ripple'> {
+  /** To move the focus of a screen reader here. */
+  ref?: Ref<HostInstance>;
   /** Static style for the surface. */
   style?: StyleProp<ViewStyle>;
   /** Old prop, draws nothing: a press tints the ground and no longer fades the content. */

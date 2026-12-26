@@ -46,7 +46,8 @@ const allowScreenReader = async (): Promise<void> => {
   if (on) openedAt = closedAt = -Infinity;
 };
 
-const closedByFinger = (): void => {
+/** Starts that time. Also for a screen that puts a new question where the pressed button stood. */
+export const movedByFinger = (): void => {
   closedAt = performance.now();
   void allowScreenReader();
 };
@@ -55,7 +56,7 @@ const closedByFinger = (): void => {
 export const closeOpenPick = (): void => {
   if (!closeOpen || pickJustOpened()) return;
   closeOpen();
-  closedByFinger();
+  movedByFinger();
 };
 
 /** The sign of a pick, to read. With `word` it says Must, Want or Maybe beside it. The label of the row speaks it. */
@@ -144,7 +145,7 @@ export default function PickMark({ name, current, onPick, sync, word = true }: R
                 haptics.select();
                 moveFocus.current = true;
                 setOpen(false);
-                closedByFinger();
+                movedByFinger();
                 onPick(chosen ? null : value);
               }}
             />

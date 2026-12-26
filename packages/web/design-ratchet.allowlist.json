@@ -1292,14 +1292,8 @@
     },
     {
       "file": "src/components/features/SeenToggle.tsx",
-      "rule": "fill",
-      "max": 1,
-      "reason": "Offender today. Button, CountBadge or bg-bg-chosen replaces the fill, then the entry is deleted."
-    },
-    {
-      "file": "src/components/features/SeenToggle.tsx",
       "rule": "raw-button",
-      "max": 2,
+      "max": 1,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
@@ -1753,12 +1747,6 @@
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
-      "file": "src/routes/caught.tsx",
-      "rule": "radius",
-      "max": 2,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
       "file": "src/routes/compare.tsx",
       "rule": "capitals",
       "max": 1,
@@ -1835,24 +1823,6 @@
       "rule": "raw-button",
       "max": 5,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
-    },
-    {
-      "file": "src/routes/rate.tsx",
-      "rule": "button-class",
-      "max": 2,
-      "reason": "Offender today. The size and variant of Button replace the class, then the entry is deleted."
-    },
-    {
-      "file": "src/routes/rate.tsx",
-      "rule": "fill",
-      "max": 1,
-      "reason": "Offender today. Button, CountBadge or bg-bg-chosen replaces the fill, then the entry is deleted."
-    },
-    {
-      "file": "src/routes/rate.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/routes/wrap.tsx",

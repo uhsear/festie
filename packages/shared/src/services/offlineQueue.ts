@@ -9,7 +9,7 @@ import { getOfflineQueue, type PendingEntry, type RewriteEntry } from './offline
 import { holdsOtherNote, withQueuedNoteBases, withoutNewerPicks } from './pickDeltas';
 import { CREW_STATUS_URL, mergeWithQueued } from './ratingQueueMerge';
 import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
-import { isRowOf } from '../utils/inFlightRows';
+import { isRowOf, type UnsentWrite } from '../utils/inFlightRows';
 import { describeMutation } from '../utils/mutationLabel';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
 
@@ -36,7 +36,9 @@ const FAILED_KEY = OFFLINE_FAILED_KEY;
 const MAX_FAILED_PERSISTED = 50;
 
 /** A failed item plus the replay state retryFailed must hand back to the queue. */
-export type FailedSyncRecord = FailedSyncItem & Pick<QueuedMutation, 'idempotencyKey' | 'maybeSent' | 'madeAt'>;
+export type FailedSyncRecord = FailedSyncItem & Pick<QueuedMutation, 'idempotencyKey' | 'maybeSent' | 'madeAt'> & SentAt;
+/** When the first attempt that may have reached the origin left, if that is later than `madeAt`. Only the web queue sets it. */
+type SentAt = { sentAt?: number };
 
 /** Drop queued mutations older than this on read (mirrors the web queue policy). */
 export const MAX_QUEUE_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days: outlasts a multi-day festival with patchy signal
@@ -158,13 +160,14 @@ async function readQueue(): Promise<QueuedMutation[]> {
 async function writeQueue(queue: QueuedMutation[], beforeCount?: () => void): Promise<void> {
   await Promise.resolve(getStorage().setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue)));
   beforeCount?.();
-  updatePendingCount(queue.length);
+  updatePendingCount(queue);
 }
 
 /** Mirror the queue depth into uiStore so the OfflineBanner can show a count. */
-function updatePendingCount(count: number): void {
+function updatePendingCount(queue: QueuedMutation[]): void {
+  _queued = queue;
   try {
-    useUIStore.getState().setPendingSync(count);
+    useUIStore.getState().setPendingSync(queue.length);
   } catch {
     /* store not ready */
   }
@@ -172,7 +175,7 @@ function updatePendingCount(count: number): void {
 
 /** Read the persisted queue, publish its count, and hydrate failed items (call on app start). */
 export async function refreshPendingCount(): Promise<void> {
-  updatePendingCount((await withQueueLock(() => readQueue())).length);
+  updatePendingCount(await withQueueLock(() => readQueue()));
   await hydrateFailedSync();
 }
 
@@ -186,11 +189,12 @@ export function isOffline(): boolean {
 }
 
 /** Add a queued write to uiStore.failedSync AND persist it durably. Both queues build the failed record here. */
-export function recordFailed(m: PendingEntry & Pick<QueuedMutation, 'idempotencyKey' | 'maybeSent' | 'label'>, error: string): void {
+export function recordFailed(m: PendingEntry & Pick<QueuedMutation, 'idempotencyKey' | 'maybeSent' | 'label'> & SentAt, error: string): void {
   const item: FailedSyncRecord = {
     clientId: m.clientId,
     idempotencyKey: m.idempotencyKey,
     maybeSent: m.maybeSent,
+    sentAt: m.sentAt,
     label: m.label ?? describeMutation(m.method, m.url, m.body),
     method: m.method ?? 'POST',
     url: m.url ?? '',
@@ -227,6 +231,28 @@ export async function forgetFailed(clientId: string): Promise<void> {
   }
   await removePersistedFailed(clientId);
 }
+
+let _waiting: readonly UnsentWrite[] = [];
+/** The phone's queue. Its lists drop the waiting rows on a read, so only the payments look here. */
+let _queued: readonly UnsentWrite[] = [];
+
+/** The web queue tells here what waits, so a list read keeps those rows. */
+export function setWaiting(entries: readonly UnsentWrite[]): void {
+  _waiting = entries;
+}
+
+/** A waiting create leaves now (`sent`), or the server has it, so the next list read brings its row (no `sent`). */
+export function noteWaiting(clientId: string, sent?: Partial<UnsentWrite>): void {
+  _waiting = _waiting.flatMap((w) => (w.clientId !== clientId ? w : sent ? { ...w, ...sent } : []));
+}
+
+/** Writes whose row only this device has: refused by the server, or still waiting. */
+export function unsentWrites(): readonly UnsentWrite[] {
+  return [...useUIStore.getState().failedSync, ..._waiting];
+}
+
+/** The same, with what waits on the phone. */
+export const unsentPaymentWrites = (): readonly UnsentWrite[] => [...unsentWrites(), ..._queued];
 
 type DiscardedRow = (row: { id?: string; _optimistic?: boolean } | null) => boolean;
 const _discardListeners = new Set<(isDiscarded: DiscardedRow) => void>();

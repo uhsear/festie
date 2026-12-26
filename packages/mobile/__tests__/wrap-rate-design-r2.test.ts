@@ -80,7 +80,7 @@ describe('wrap and rate design sweep round 2 source guards', () => {
   });
 
   it('rate: progress is named for position, focus moves to the artist, skip and festival name match web', () => {
-    expect(rate).toContain('accessibilityLabel="Rating progress"');
+    expect(rate).toContain('<ProgressLine value={index + 1} max={data.sets.length} label="Rating progress" />');
     expect(rate).not.toContain('"Sets rated"');
     expect(rate).toContain('AccessibilityInfo.setAccessibilityFocus(node)');
     expect(rate).toContain('<Button label="Skip"');

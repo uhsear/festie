@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, View, Text } from 'react-native';
 import Button from './Button';
 import TextField from './TextField';
@@ -6,6 +6,7 @@ import { clearSetRating, fetchFestivalRatings, lastKnownRating, mapErrorToUserMe
 import { RATING_SCALE_DATA, ratingCaption } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { useRepeatPress } from '../hooks/usePickPop';
 import { RATING_SIGN } from '../lib/ratingIcon';
 import PressableScale from './PressableScale';
 import SetRatingSummary from './SetRatingSummary';
@@ -27,12 +28,16 @@ interface RatingButtonsProps {
   onRated?: (rating: number) => void;
   /** Called after a saved rating is cleared. */
   onCleared?: () => void;
+  /** Called at each press that counts, before anything is saved. */
+  onChoose?: () => void;
+  /** Called with the rating that stays when it was saved but the choice after it was refused. */
+  onKept?: (rating: number) => void;
   /** Show the one-line memory field once a rating exists. Default true. */
   showMemory?: boolean;
   /** Seed the existing rating and note, and skip the per-instance GET. For lists that already hold them. */
   initial?: { rating: number | null; note: string | null };
-  /** Hide the crowd and crew rating lines (a list row would otherwise fetch them per row). */
-  compact?: boolean;
+  /** The ratings of the crowd and the crew under the steps. A list passes false, because it would fetch them per row. */
+  showSummary?: boolean;
   /** Print the caption under the meter. A list prints it once for the page and passes false. */
   showCaption?: boolean;
   /** The artist, when a list shows many rows, so each group names its row. */
@@ -51,14 +56,17 @@ const MEMORY_MAX = 140;
  * so offline taps queue under a rate-<setId> clientId and collapse into one
  * replayed call. Mobile has no react-query, so the local useState is
  * optimistic and rolls back on error. Pass `initial` to skip the GET and
- * `compact` to hide the crowd/crew summary when rendering many rows.
+ * `showSummary={false}` to hide the crowd/crew summary when rendering many rows.
  */
-export default function RatingButtons({ setId, festivalId, onRated, onCleared, showMemory = true, initial, compact = false, showCaption = true, name, showHeading = true }: RatingButtonsProps) {
+export default function RatingButtons({ setId, festivalId, onRated, onCleared, onChoose, onKept, showMemory = true, initial, showSummary = true, showCaption = true, name, showHeading = true }: RatingButtonsProps) {
   const styles = useStyles();
   const t = useTokens();
   const haptics = useHaptics();
+  const isRepeat = useRepeatPress<number>();
   const [current, setCurrent] = useState<number | null>(initial?.rating ?? null);
   const [busy, setBusy] = useState(false);
+  // The choice to save, null to remove the rating, undefined when nothing is being saved.
+  const wanted = useRef<number | null>(undefined);
   // Set when an optimistic write rolls back, so the failure is VISIBLE (not just
   // a haptic, which is silent for users with haptics disabled). A rejected write
   // would otherwise fill-then-quietly-vanish with no explanation.
@@ -112,29 +120,40 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
 
   const handlePress = useCallback(
     async (n: number) => {
-      if (busy) return;
+      // The second half of a double tap would take the rating away again.
+      if (isRepeat(n)) return;
+      onChoose?.();
       // Selection haptic on tap — parity with the priority picker and the
       // segmented control so equivalent "I chose this" controls all confirm (F18).
       haptics.select();
-      setBusy(true);
       setSaveError(null);
-      const prev = current;
+      // One save at a time, and the last choice wins: it goes out after the one that is running.
+      if (wanted.current !== undefined) {
+        wanted.current = n;
+        setCurrent(n);
+        return;
+      }
+      setBusy(true);
+      let prev = current;
       const removing = current === n;
+      wanted.current = removing ? null : n;
       // Optimistic local update.
       const prevNote = note;
-      setCurrent(removing ? null : n);
+      setCurrent(wanted.current);
       if (removing) {
         setNote('');
         setEditing(false);
       }
       try {
-        if (removing) {
-          await clearSetRating(setId, festivalId);
-          onCleared?.();
-        } else {
-          await rateSet(setId, n, undefined, festivalId);
-          onRated?.(n);
+        let saved: number | null | undefined;
+        while (saved !== wanted.current) {
+          saved = wanted.current;
+          if (saved == null) await clearSetRating(setId, festivalId);
+          else await rateSet(setId, saved, undefined, festivalId);
+          prev = saved ?? null;
         }
+        if (saved == null) onCleared?.();
+        else onRated?.(saved);
       } catch (e) {
         // Roll back on failure + a warning buzz AND an explicit message;
         // mapErrorToUserMessage distinguishes offline from server/other failures.
@@ -142,11 +161,17 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
         setCurrent(prev);
         setNote(prevNote);
         setSaveError(mapErrorToUserMessage(e, "Couldn't save — try again."));
+        // The choice before the refused one was saved and stays.
+        if (prev !== current) {
+          if (prev === null) onCleared?.();
+          else onKept?.(prev);
+        }
       } finally {
+        wanted.current = undefined;
         setBusy(false);
       }
     },
-    [busy, current, note, setId, festivalId, haptics, onRated, onCleared],
+    [current, note, setId, festivalId, haptics, isRepeat, onChoose, onRated, onKept, onCleared],
   );
 
   const saveMemory = useCallback(async () => {
@@ -197,11 +222,11 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
               key={r.n}
               style={[styles.step, filled && styles.stepBefore, active && styles.stepActive]}
               onPress={() => handlePress(r.n)}
-              disabled={busy || !loaded}
+              disabled={!loaded}
               accessibilityRole="radio"
               // radio/checkbox roles announce on/off via `checked` (TalkBack
               // ignores `selected` for radios); keep `selected` for iOS parity (F44).
-              accessibilityState={{ checked: active, selected: active, disabled: busy || !loaded }}
+              accessibilityState={{ checked: active, selected: active, disabled: !loaded, busy }}
               accessibilityLabel={`${r.label} (${r.n} of 5)`}
             >
               <Sign
@@ -213,7 +238,7 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
                 style={[styles.optionLabel, filled && styles.labelBefore, active && styles.labelActive]}
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
               >
-                {active || !compact ? r.label : ''}
+                {r.label}
               </Text>
             </PressableScale>
           );
@@ -298,7 +323,7 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
           ) : null}
         </View>
       ) : null}
-      {compact ? null : <SetRatingSummary setId={setId} festivalId={festivalId} />}
+      {showSummary ? <SetRatingSummary setId={setId} festivalId={festivalId} /> : null}
     </View>
   );
 }

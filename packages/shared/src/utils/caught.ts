@@ -64,8 +64,10 @@ export function lineupFromDays(days: Array<{ date: string; sets?: FestivalSet[] 
 export interface ChecklistRow {
   setId: string;
   artist: string | null;
+  stageId: string | null;
   stageName: string | null;
   startTime: string | null;
+  endTime: string | null;
   dayIndex: number | null;
   rating: number | null;
   caught: boolean | null;
@@ -105,8 +107,10 @@ export function buildCaughtChecklist(
     return {
       setId: s.setId,
       artist: s.artist,
+      stageId: s.stageId,
       stageName: s.stageName,
       startTime: s.startTime,
+      endTime: s.endTime,
       dayIndex: s.dayIndex,
       rating: s.rating,
       caught: s.caught,
@@ -207,6 +211,21 @@ export function applyCaughtMark(
   return added ? { ...wrap, caughtExtra: [...extra, { ...added, caught }] } : wrap;
 }
 
+/** The row of a set in the wrap data: a pick, or a set that was added. */
+export const wrapRow = (wrap: WrapResponse | null | undefined, setId: string): WrapCaughtSet | undefined =>
+  wrap?.planned.find((s) => s.setId === setId) ?? wrap?.caughtExtra?.find((s) => s.setId === setId);
+
+/** Copy of the wrap data with a refused mark taken back. `before` is the row as it was. A newer mark of the set stays. */
+export function undoCaughtMark(
+  wrap: WrapResponse,
+  setId: string,
+  refused: boolean | null,
+  before: WrapCaughtSet | undefined,
+): WrapResponse {
+  if ((wrapRow(wrap, setId)?.caught ?? null) !== refused) return wrap;
+  return applyCaughtMark(wrap, setId, before?.caught ?? null, before);
+}
+
 /** The shown mark for one set: the overlay value when present, else planned/caughtExtra, else null. */
 export function caughtFor(
   wrap: WrapResponse | undefined,
@@ -214,8 +233,7 @@ export function caughtFor(
   setId: string,
 ): boolean | null {
   if (overlay.has(setId)) return overlay.get(setId) ?? null;
-  const row = wrap?.planned.find((s) => s.setId === setId) ?? wrap?.caughtExtra?.find((s) => s.setId === setId);
-  return row?.caught ?? null;
+  return wrapRow(wrap, setId)?.caught ?? null;
 }
 
 /** "Playing now · Main", "Ended 12 min ago · Main", "Ended 1 h ago". Missing stage is left out. */
