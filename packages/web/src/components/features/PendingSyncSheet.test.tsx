@@ -170,13 +170,13 @@ describe('PendingSyncSheet', () => {
     expect(toast).toHaveBeenCalledWith("Queued. It will send when you're back online.", 'info');
   });
 
-  it('reuses the old idempotency key when the failed write may have reached the server', async () => {
+  it('reuses the old idempotency key, and the time it was first sent, when the failed write may have reached the server', async () => {
     const user = userEvent.setup();
     const queueMutation = vi.fn().mockResolvedValue('abc');
-    setStoreState([{ ...item({ clientId: 'abc' }), idempotencyKey: 'old-key', maybeSent: true } as FailedSyncItem]);
+    setStoreState([{ ...item({ clientId: 'abc' }), idempotencyKey: 'old-key', maybeSent: true, sentAt: 7 } as FailedSyncItem]);
     renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, { queueMutation, processQueue: vi.fn().mockResolvedValue(undefined) });
     await user.click(screen.getByText('Try again'));
-    expect(queueMutation.mock.calls[0]![0]).toMatchObject({ idempotencyKey: 'old-key', maybeSent: true, sentAt: expect.any(Number) });
+    expect(queueMutation.mock.calls[0]![0]).toMatchObject({ idempotencyKey: 'old-key', maybeSent: true, sentAt: 7 });
   });
 
   it('tells the queue when the edit was made, so an older waiting write does not win over it', async () => {

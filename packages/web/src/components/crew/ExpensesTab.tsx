@@ -67,6 +67,8 @@ import { Plus } from 'lucide-react';
 import SegmentedTablist from '@/components/ui/SegmentedTablist';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import {
+  createdRow,
+  crewMemberName,
   dropInFlightRow,
   insertInFlightRow,
   invalidateCrewBalances,
@@ -166,26 +168,10 @@ function CrewMoney({ crewId, members, currentUserId, readOnly = false }: Props) 
   // Falls back to USD only before the plan loads; the render gates below never show amounts in that state.
   const currency = plan?.currency ?? 'USD';
 
-  // A queued row has no server-resolved payer name, so read it from the crew members.
-  const memberName = (userId: string) => {
-    const m = members.find((x) => x.userId === userId);
-    return (m && (m.name || m.username)) || 'Someone';
-  };
+  const memberName = (userId: string) => crewMemberName(members, userId);
 
-  const expenseRow = (id: string, payload: CreateCrewExpenseRequest): RawExpense => ({
-    id,
-    crew_id: crewId,
-    paid_by: payload.paidBy ?? currentUserId,
-    created_by: currentUserId,
-    split_amounts: payload.shares ? Object.fromEntries(payload.shares.map((sh) => [sh.userId, sh.cents])) : null,
-    paid_by_name: memberName(payload.paidBy ?? currentUserId),
-    description: payload.description,
-    amount: payload.amount,
-    split_with: payload.splitWith,
-    category: payload.category,
-    planned: payload.planned === true,
-    created_at: new Date().toISOString(),
-  });
+  const expenseRow = (id: string, payload: CreateCrewExpenseRequest): RawExpense =>
+    createdRow.expenses(id, crewId, currentUserId, payload, members);
 
   const addExpense = useMutation({
     mutationFn: (payload: CreateCrewExpenseRequest) => createCrewExpense(crewId, payload),

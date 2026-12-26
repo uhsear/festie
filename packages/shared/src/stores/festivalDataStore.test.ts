@@ -2201,6 +2201,21 @@ describe('festivalDataStore', () => {
       });
     });
 
+    it('writes an offline first pick before the queue stored the join, so a reload in that time keeps it', async () => {
+      const clientId = 'POST:/profiles:join-fest-1';
+      useUIStore.setState({ offlineMode: true });
+      vi.mocked(api.post).mockImplementation((_path, _body, opts) => {
+        opts?.onOptimisticCreate?.({ festivalId: 'fest-1', id: clientId, _optimistic: true });
+        return new Promise(() => {});
+      });
+      try {
+        await useFestivalDataStore.getState().savePick({ festivalId: 'fest-1', setId: 'set-2', priority: 'must' });
+        expect(api.put).toHaveBeenCalledWith(`/profiles/${clientId}`, expect.anything(), expect.anything());
+      } finally {
+        useUIStore.setState({ offlineMode: false });
+      }
+    });
+
     it('savePick with no profile joins once, then writes the pick to the new profile', async () => {
       await useFestivalDataStore.getState().savePick({ festivalId: 'fest-1', setId: 'set-2', priority: 'must' });
       expect(api.post).toHaveBeenCalledTimes(1);

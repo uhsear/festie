@@ -36,7 +36,9 @@ const FAILED_KEY = OFFLINE_FAILED_KEY;
 const MAX_FAILED_PERSISTED = 50;
 
 /** A failed item plus the replay state retryFailed must hand back to the queue. */
-export type FailedSyncRecord = FailedSyncItem & Pick<QueuedMutation, 'idempotencyKey' | 'maybeSent' | 'madeAt'>;
+export type FailedSyncRecord = FailedSyncItem & Pick<QueuedMutation, 'idempotencyKey' | 'maybeSent' | 'madeAt'> & SentAt;
+/** When the first attempt that may have reached the origin left, if that is later than `madeAt`. Only the web queue sets it. */
+type SentAt = { sentAt?: number };
 
 /** Drop queued mutations older than this on read (mirrors the web queue policy). */
 export const MAX_QUEUE_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days: outlasts a multi-day festival with patchy signal
@@ -186,11 +188,12 @@ export function isOffline(): boolean {
 }
 
 /** Add a queued write to uiStore.failedSync AND persist it durably. Both queues build the failed record here. */
-export function recordFailed(m: PendingEntry & Pick<QueuedMutation, 'idempotencyKey' | 'maybeSent' | 'label'>, error: string): void {
+export function recordFailed(m: PendingEntry & Pick<QueuedMutation, 'idempotencyKey' | 'maybeSent' | 'label'> & SentAt, error: string): void {
   const item: FailedSyncRecord = {
     clientId: m.clientId,
     idempotencyKey: m.idempotencyKey,
     maybeSent: m.maybeSent,
+    sentAt: m.sentAt,
     label: m.label ?? describeMutation(m.method, m.url, m.body),
     method: m.method ?? 'POST',
     url: m.url ?? '',
@@ -226,6 +229,23 @@ export async function forgetFailed(clientId: string): Promise<void> {
     /* store not ready */
   }
   await removePersistedFailed(clientId);
+}
+
+let _waiting: readonly PendingEntry[] = [];
+
+/** The web queue tells here what waits, so a list read keeps those rows. The phone's lists do not need it. */
+export function setWaiting(entries: readonly PendingEntry[]): void {
+  _waiting = entries;
+}
+
+/** The server has this create now, so the next list read brings its row. */
+export function forgetWaiting(clientId: string): void {
+  _waiting = _waiting.filter((w) => w.clientId !== clientId);
+}
+
+/** Writes whose row only this device has: refused by the server, or still waiting. */
+export function unsentWrites(): readonly { clientId: string }[] {
+  return [...useUIStore.getState().failedSync, ..._waiting];
 }
 
 type DiscardedRow = (row: { id?: string; _optimistic?: boolean } | null) => boolean;

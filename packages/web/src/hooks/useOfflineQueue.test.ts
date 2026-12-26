@@ -1469,6 +1469,104 @@ describe('useOfflineQueue — a reload before IndexedDB stored the write', () =>
     expect([...rows.values()][0]).toMatchObject({ sentAt });
   });
 
+  it('does not send a create again a day after a page closed while it was sending', async () => {
+    const rows = installFakeIDB();
+    const page = await loadAndSettle();
+    await act(async () => void (await page.result.current.queueMutation(lamp)));
+    const apiFn = vi.fn(() => {
+      expect([...rows.values()]).toEqual([expect.objectContaining({ maybeSent: true, sentAt: expect.any(Number) })]);
+      return new Promise(() => {});
+    });
+    void page.result.current.processQueue(apiFn);
+    await waitFor(() => expect(apiFn).toHaveBeenCalledTimes(1));
+    page.unmount();
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now + 25 * HOUR);
+    try {
+      expect(await drain(await load())).toEqual([]);
+    } finally {
+      clock.mockRestore();
+    }
+    expect(ui.failedSync).toEqual([expect.objectContaining({ clientId: 'lamp-1', maybeSent: false })]);
+  });
+
+  it.each([
+    ['a 500', 500, () => {}],
+    ['a 401 that ended the session', 401, () => void (auth.user = null)],
+  ])('does not count an attempt as sent after %s', async (_n, status, onAnswer) => {
+    const rows = installFakeIDB();
+    const { result } = await loadAndSettle();
+    await act(async () => void (await result.current.queueMutation(lamp)));
+    const apiFn = vi.fn(async () => {
+      onAnswer();
+      throw Object.assign(new Error('no'), { status });
+    });
+    void result.current.processQueue(apiFn);
+    await waitFor(() => expect(apiFn).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect([...rows.values()][0]!.maybeSent).toBeUndefined());
+    expect([...rows.values()][0]!.sentAt).toBeUndefined();
+  });
+
+  it('keeps the time of the first attempt when a create becomes a failed item', async () => {
+    const rows = installFakeIDB();
+    const sentAt = Date.now() - HOUR;
+    rows.set(9, { ...lamp, maybeSent: true, sentAt, edgeRetries: MAX_EDGE_RETRIES - 1, id: 9, status: 'pending', retries: 0, createdAt: sentAt });
+    const { result } = await load();
+    await act(async () => void (await result.current.processQueue(vi.fn().mockRejectedValue(Object.assign(new Error('edge'), { status: 502 })))));
+    expect(ui.failedSync).toEqual([expect.objectContaining({ clientId: 'lamp-1', idempotencyKey: 'key-1', maybeSent: true, sentAt })]);
+  });
+
+  it('holds the changes to a create that it does not send again', async () => {
+    const at = Date.now() - 25 * HOUR;
+    leave({ ...lamp, maybeSent: true }, at);
+    leave({ clientId: 'claim', idempotencyKey: 'key-2', type: 'api', url: '/crews/c1/packing/lamp-1', method: 'PUT', body: { claimed: true } }, at + 1);
+    const rows = installFakeIDB();
+    expect(await drain(await load())).toEqual([]);
+    expect([...rows.values()].map((m) => m.clientId)).toEqual(['claim']);
+  });
+
+  it('does not list a create as waiting once the server has it', async () => {
+    installFakeIDB();
+    const { result, count } = await load();
+    const { unsentWrites } = await import('@festie/shared/services/offlineQueue');
+    await act(async () => {
+      await result.current.queueMutation(lamp);
+      await count();
+    });
+    const waiting = () => unsentWrites().map((w) => w.clientId);
+    expect(waiting()).toEqual(['lamp-1']);
+    const seen: string[][] = [];
+    await act(async () => void (await result.current.processQueue(vi.fn().mockResolvedValue({ item: { id: 'real-1' } }), () => void seen.push(waiting()))));
+    // The lists are read from here, so it must be out before.
+    expect(seen).toEqual([[]]);
+  });
+
+  it('drops a write when the database fails only after the sign-out', async () => {
+    const requests: { onerror?: (e: Event) => void }[] = [];
+    const open = () => {
+      const req = {};
+      requests.push(req);
+      return req;
+    };
+    Object.defineProperty(window, 'indexedDB', { configurable: true, writable: true, value: { open } });
+    leave(lamp);
+    const { result } = await load();
+    void result.current.queueMutation({ ...lamp, clientId: 'tent-1' });
+    await waitFor(() => expect(requests.length).toBeGreaterThan(1));
+    const { clearQueue } = await import('@festie/shared/services/offlineQueue');
+    await clearQueue();
+    void result.current.discard(() => true);
+    await act(async () => {
+      for (let i = 0; i < 5; i++) {
+        requests.forEach((req) => req.onerror?.(new Event('error')));
+        await new Promise((r) => setTimeout(r, 1));
+      }
+    });
+    expect(JSON.parse(localStorage.getItem(LS_KEY) ?? '[]')).toEqual([]);
+    expect(copies()).toEqual([]);
+    expect(ui.failedSync).toEqual([]);
+  });
+
   it('a stored write that also left a copy is sent once and is not listed as failed', async () => {
     const at = Date.now() - 30 * 60_000;
     leave({ ...lamp, maybeSent: true }, at);
@@ -1604,6 +1702,14 @@ describe('useOfflineQueue — a reload before IndexedDB stored the write', () =>
     await act(() => page.count());
     expect(ui.setPendingSync).toHaveBeenLastCalledWith(0);
     expect(await drain(page)).toEqual([]);
+    expect(copies()).toEqual([]);
+  });
+
+  it('does not send a copy that this page made to the next account', async () => {
+    await cutOff(lamp);
+    installFakeIDB();
+    auth.user = { id: 'B' };
+    expect(await drain(await load())).toEqual([]);
     expect(copies()).toEqual([]);
   });
 

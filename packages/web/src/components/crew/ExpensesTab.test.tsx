@@ -356,9 +356,11 @@ describe('ExpensesTab', () => {
 
     /** Settles with Sam while offline: api.post queues the write and hands back the unsent row. */
     async function settleOffline() {
-      vi.spyOn(api, 'post').mockImplementation((async (path: string, body: object) => {
+      vi.spyOn(api, 'post').mockImplementation((async (path: string, body: object, options?: { onOptimisticCreate?: (row: object) => void }) => {
         useUIStore.setState({ pendingSync: 1 });
-        return { ...body, id: `POST:${path}:1`, _optimistic: true };
+        const queued = { ...body, id: `POST:${path}:1`, _optimistic: true };
+        options?.onOptimisticCreate?.(queued);
+        return queued;
       }) as never);
       const client = createTestQueryClient();
       renderWithQueryClient(<ExpensesTab crewId="crew-1" members={members} currentUserId="me" />, client);

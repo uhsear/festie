@@ -38,6 +38,59 @@ test('a change survives a reload that comes before the browser database stored i
   expect(await onServer()).toEqual(['Lamp']);
 });
 
+test('money, a poll and a meeting point show again after a reload that lost the saved lists', async ({ app, page }) => {
+  const username = `rows_${Date.now()}`;
+  await registerViaApi(page.context(), app, username);
+  const crew = await createCrewViaApi(page.context(), app, `Rows Crew ${Date.now()}`);
+  await signIn(page, app, username);
+  await page.goto(`${app.baseUrl}/crew?tab=money`);
+  await page.getByRole('button', { name: 'Add expense', exact: true }).click();
+  // Without the saved currency, the money list stays hidden offline.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('festie-rq-cache'))).toContain('expense-balances');
+  await page.getByLabel('Description').fill('Fuel');
+  await page.getByLabel('Amount').fill('33.25');
+  await page.context().setOffline(true);
+  await page.getByRole('button', { name: 'Add expense', exact: true }).click();
+  await expect(page.getByText('Not sent yet')).toBeVisible();
+
+  // A page can close before it saves its lists, so the saved ones lack the rows. Other writes can wait too.
+  await page.route('**/api/**', (route) => route.abort('internetdisconnected'));
+  await page.addInitScript((crewId) => {
+    if (localStorage.getItem('test-added')) return;
+    localStorage.setItem('test-added', '1');
+    const saved = JSON.parse(localStorage.getItem('festie-rq-cache') ?? '{}');
+    for (const query of saved.clientState.queries) {
+      if (query.queryKey[0] === 'expenses') query.state.data = [];
+    }
+    localStorage.setItem('festie-rq-cache', JSON.stringify(saved));
+    const wait = (kind: string, body: object, i: number) => ({
+      clientId: `POST:/crews/${crewId}/${kind}:test`, idempotencyKey: `test-${kind}`, type: 'api', url: `/crews/${crewId}/${kind}`, method: 'POST', body, status: 'pending', retries: 0, createdAt: Date.now() + i,
+    });
+    localStorage.setItem('festie-offline-queue', JSON.stringify([
+      wait('polls', { question: 'Which gate?', options: ['North', 'South'], multiAnswer: false }, 0),
+      wait('meeting-points', { label: 'Big tree', location: 'Field', type: 'during' }, 1),
+    ]));
+  }, crew.id);
+  await page.context().setOffline(false);
+  await page.reload();
+  await expect(page.getByText('Fuel', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('Not sent yet')).toBeVisible();
+  await page.goto(`${app.baseUrl}/crew?tab=plan`);
+  await expect(page.getByText('Which gate?')).toHaveCount(1);
+  await page.goto(`${app.baseUrl}/crew?tab=find`);
+  await expect(page.getByText('Big tree', { exact: true })).toHaveCount(1);
+
+  await page.unroute('**/api/**');
+  await page.goto(`${app.baseUrl}/crew?tab=money`);
+  await expect(page.getByText('Not sent yet')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByText('Fuel', { exact: true })).toHaveCount(1);
+  for (const kind of ['expenses', 'polls', 'meeting-points']) {
+    const res = await page.context().request.get(`${app.baseUrl}/api/v1/crews/${crew.id}/${kind}`);
+    const { data } = (await res.json()) as { data: unknown[] | Record<string, unknown[]> };
+    expect(Array.isArray(data) ? data : Object.values(data)[0]).toHaveLength(1);
+  }
+});
+
 test('a sign-out in another tab counts and removes a change that never reached the browser database', async ({ app, page }) => {
   const username = `twotabs_${Date.now()}`;
   await registerViaApi(page.context(), app, username);

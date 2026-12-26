@@ -5,6 +5,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { createTestQueryClient } from '../test-utils';
 import type { Socket } from 'socket.io-client';
 import { useCrewRealtime } from '@festie/shared/hooks/useCrewRealtime';
+import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -12,8 +13,9 @@ import type { LocationPeerStoppedReason } from '@festie/shared/types/socket-even
 import { selectCrewFaces, selectCrewWhereabouts } from '@festie/shared/utils';
 import { api } from '@festie/shared';
 import { buildCrewQuerySink } from './useCrewQuerySink';
+import { updatePendingCount } from './useOfflineQueue';
 import { dismissFailed } from '@festie/shared/services/offlineQueue';
-import { guardCrewRows, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../lib/queryPersist';
+import { guardCrewRows, insertInFlightRow, meetingPointsQuery, settleInFlightRow, showWaitingRows } from '../lib/queryPersist';
 import { pollsQueryOptions } from './useCrewAttention';
 
 /**
@@ -449,6 +451,80 @@ describe('the lists after the server refused a change', () => {
     await dismissFailed(mine);
     expect(ids(qc, 'polls')).toEqual([]);
     expect(qc.getQueryState(['polls', 'c1'])!.dataUpdatedAt).toBe(0);
+  });
+});
+
+describe('the creates that wait in the queue, after a reload that lost their rows', () => {
+  type Row = { id: string; _optimistic?: boolean };
+  const LS_KEY = 'festie-offline-queue';
+  const bodies = {
+    expenses: { description: 'Fuel', amount: 33.25, splitWith: ['me', 'ben'], category: 'transport', paidBy: 'ben' },
+    polls: { question: 'Where?', options: ['A', 'B'], multiAnswer: true },
+    'meeting-points': { label: 'Gate', location: 'North', type: 'during' },
+  };
+  type Kind = keyof typeof bodies;
+  const mine = (kind: Kind) => `POST:/crews/c1/${kind}:1`;
+  const wait = (kind: Kind, extra: object = {}) =>
+    localStorage.setItem(LS_KEY, JSON.stringify([
+      { clientId: mine(kind), type: 'api', url: `/crews/c1/${kind}`, method: 'POST', body: bodies[kind], status: 'pending', retries: 0, createdAt: 1_800_000_000_000, ...extra },
+    ]));
+  const rowsOf = (qc: QueryClient, kind: Kind) => qc.getQueryData<Row[]>([kind, 'c1']);
+  const kinds = Object.keys(bodies) as Kind[];
+
+  beforeEach(() => {
+    useAuthStore.setState({ user: { id: 'me' } as never });
+    useCrewStore.setState({ crewMembers: [{ userId: 'ben', name: 'Ben' }] as never, meetingPoints: [] });
+  });
+  afterEach(async () => {
+    localStorage.removeItem(LS_KEY);
+    await updatePendingCount();
+    useAuthStore.setState({ user: null });
+    useCrewStore.setState({ crewMembers: [], meetingPoints: [] });
+  });
+
+  it.each(kinds)('shows the row of %s once, also after a read, until it is sent', async (kind) => {
+    wait(kind);
+    const qc = createTestQueryClient();
+    qc.setQueryData([kind, 'c1'], [{ id: 'theirs' }]);
+    guardCrewRows(qc);
+    await showWaitingRows(qc);
+    await showWaitingRows(qc);
+    const ids = () => rowsOf(qc, kind)!.map((r) => r.id).sort();
+    expect(ids()).toEqual([mine(kind), 'theirs']);
+    // The list stays due for a read, because nothing was read.
+    expect(qc.getQueryState([kind, 'c1'])!.dataUpdatedAt).toBe(0);
+    qc.setQueryData([kind, 'c1'], [{ id: 'theirs' }]);
+    expect(ids()).toEqual([mine(kind), 'theirs']);
+    localStorage.removeItem(LS_KEY);
+    await updatePendingCount();
+    qc.setQueryData([kind, 'c1'], [{ id: 'real' }, { id: 'theirs' }]);
+    expect(ids()).toEqual(['real', 'theirs']);
+  });
+
+  it('builds the row of an expense from what was typed, with the name of the payer and the time of the tap', async () => {
+    wait('expenses');
+    const qc = createTestQueryClient();
+    await showWaitingRows(qc);
+    expect(rowsOf(qc, 'expenses')).toEqual([
+      expect.objectContaining({ id: mine('expenses'), description: 'Fuel', amount: 33.25, paid_by: 'ben', paid_by_name: 'Ben', created_by: 'me', split_with: ['me', 'ben'], created_at: new Date(1_800_000_000_000).toISOString(), _optimistic: true }),
+    ]);
+  });
+
+  it('keeps the downloaded meeting points beside the waiting one', async () => {
+    useCrewStore.setState({ meetingPoints: [{ id: 'saved', crew_id: 'c1', type: 'emergency' }] as never });
+    wait('meeting-points');
+    const qc = createTestQueryClient();
+    await showWaitingRows(qc);
+    expect(rowsOf(qc, 'meeting-points')!.map((r) => r.id)).toEqual(['saved', mine('meeting-points')]);
+  });
+
+  it('adds no row for an edit, a vote or a payment, because their addresses are longer', async () => {
+    const qc = createTestQueryClient();
+    for (const extra of [{ method: 'PUT', url: '/crews/c1/expenses/e1' }, { url: '/crews/c1/polls/p1/vote' }, { url: '/crews/c1/expenses/settle' }]) {
+      wait('expenses', extra);
+      await showWaitingRows(qc);
+    }
+    expect(qc.getQueryCache().getAll()).toEqual([]);
   });
 });
 

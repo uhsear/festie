@@ -11,6 +11,8 @@ import {
   forgetSentPicks,
   madeAtOf,
   signOutCount,
+  setWaiting,
+  forgetWaiting,
   failedCreateIds,
   extractRealId,
   parseRetryAfterMs,
@@ -307,12 +309,17 @@ function surfaceStaleDrop(entry: QueuedMutation): void {
   recordFailed(entry, EXPIRED_REASON);
 }
 
-/** Count what waits, for the banner and the sign-out question. Another tab can have queued since this tab counted. */
-export async function updatePendingCount(): Promise<void> {
+/**
+ * Count what waits, for the banner and the sign-out question, and return it. Another tab can have queued since this
+ * tab counted.
+ */
+export async function updatePendingCount(): Promise<QueuedMutation[]> {
   // The copies first: a write that is stored meanwhile is then in both, and counts once.
   const copies = unstoredKeys().flatMap((key) => readUnstored(key) ?? []).filter(isOwn);
   const pending = [...copies, ...(await readRows())].filter((m) => m.status === 'pending');
+  setWaiting(pending);
   useUIStore.getState().setPendingSync(new Set(pending.map((m) => m.clientId)).size);
+  return pending;
 }
 
 /** The rows of IndexedDB, and of the fallback queue when a write could not be stored there. */
@@ -539,6 +546,7 @@ async function storeInDB({ onlyIfAbsent, startedAt: madeAt = onlyIfAbsent ? 0 : 
 
 /** Store a write in IndexedDB, else in the localStorage fallback queue, else in the failed list. */
 async function storeMutation(write: NewMutation): Promise<string | null> {
+  const signOuts = signOutCount();
   try {
     return await storeInDB(write);
   } catch (err) {
@@ -547,6 +555,8 @@ async function storeMutation(write: NewMutation): Promise<string | null> {
     // Fallback to localStorage
     try {
       const queue = (await readQueueRaw()) as QueuedMutation[];
+      // A sign-out during these waits emptied the queue already, so this write must not go back in.
+      if (signOutCount() !== signOuts) return null;
       const left = leftToQueue(queue.filter((m) => m.status === 'pending'), mutation, madeAt);
       if (!left) return null;
       // Mirror the IDB path's upsert: drop any existing pending entry with
@@ -683,6 +693,11 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               if (!apiFn || typeof apiFn !== 'function') {
                 throw new Error('apiFn not provided');
               }
+              if ((mutation.method || 'POST').toUpperCase() === 'POST' && !mutation.maybeSent) {
+                // Before it leaves: a page that closes during the request cannot note it any more (mayCreateTwice).
+                await updateSent(mutation, { maybeSent: true, sentAt: Date.now() });
+                if (wiped() || signedOut()) break;
+              }
               const result = await apiFn(mutation.url, {
                 method: mutation.method || 'POST',
                 body: mutation.body,
@@ -694,6 +709,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               });
               if (wiped()) break;
               await removeSent(mutation);
+              forgetWaiting(mutation.clientId);
               await rewritePending((q) => leftAfterSent(mutation, q)).catch((dropErr: unknown) =>
                 console.warn('Offline queue: dropping a replaced write failed', dropErr),
               );
@@ -717,6 +733,13 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               }
             }
           } catch (err: unknown) {
+            const outcome = classifyReplayFailure(err, mutation);
+            const status = err instanceof Error && 'status' in err ? (err as Error & { status: number }).status : undefined;
+            const isHeld = outcome === 'hold-network' || outcome === 'hold-edge';
+            // The origin answered and did not save, so this attempt does not count as sent.
+            if (!isHeld && typeof status === 'number') {
+              await updateSent(mutation, { maybeSent: mutation.maybeSent, sentAt: mutation.sentAt });
+            }
             if (wiped()) break;
             // Its 401 ended the session: no verdict on the write, so it stays for its owner.
             if (signedOut() && (err as { status?: number } | null)?.status === 401) break;
@@ -725,14 +748,12 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
             // and the 7-day prune still apply) and stop. The next good response drains. An edge 5xx
             // means the origin is down, so it counts the same: otherwise a flapping origin
             // would burn MAX_RETRIES.
-            const outcome = classifyReplayFailure(err, mutation);
-            if (outcome === 'hold-network' || outcome === 'hold-edge') {
+            if (isHeld) {
               // One entry that always gets an edge 5xx must not block the queue forever:
               // count those attempts and surface the entry once MAX_EDGE_RETRIES is reached.
               // The attempt may have reached the origin: remember it so Retry keeps the same Idempotency-Key.
               const held = {
                 maybeSent: true,
-                ...(mutation.maybeSent ? {} : { sentAt: Date.now() }),
                 ...(outcome === 'hold-edge' ? { edgeRetries: (mutation.edgeRetries || 0) + 1 } : {}),
               };
               await updateSent(mutation, held);
@@ -743,8 +764,6 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               }
               break;
             }
-            const status =
-              err instanceof Error && 'status' in err ? (err as Error & { status: number }).status : undefined;
             if (outcome === 'rate-limited') {
               // Rate limited: transient. Keep it queued, honour Retry-After (capped),
               // and do not consume a retry; the 7-day prune still bounds it.
