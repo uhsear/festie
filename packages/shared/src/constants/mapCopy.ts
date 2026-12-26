@@ -175,6 +175,7 @@ export const LIST_COPY = {
   meetNoTime: 'Meeting point',
   noGo: 'No-go',
   area: 'Area',
+  from: (distance: string, stage: string) => `${distance} of ${stage}`,
 } as const;
 
 /** Header, buttons and notes round the map. */

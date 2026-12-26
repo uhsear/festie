@@ -52,7 +52,7 @@ vi.mock('@expo/vector-icons', () => ({ Ionicons: host('Ionicons') }));
 vi.mock('../components/AppPressable', () => ({ default: host('Pressable') }));
 vi.mock('../hooks/useTokens', () => {
   const t = { colors, radii, spacing, iconSize: { sm: 16, md: 20 }, minTarget: 44 };
-  return { makeStyles: (make: (tokens: typeof t) => unknown) => () => make(t), typeStyle: () => ({}), useTokens: () => t };
+  return { makeStyles: (make: (tokens: typeof t) => unknown) => () => make(t), typeStyle: () => ({ lineHeight: 24 }), useTokens: () => t };
 });
 
 function parts(element: ReactNode): Part[] {
@@ -115,6 +115,13 @@ describe('TextField', () => {
     const alert = list.filter((p) => p.props.accessibilityRole === 'alert');
     expect(alert).toHaveLength(1);
     expect(alert[0]!.props.accessibilityLiveRegion).toBe('assertive');
+  });
+
+  it('sets no line height on one line, because iOS then draws the words low at large text', () => {
+    const lineHeight = (field: ReactNode) => only(parts(field), 'TextInput').style.lineHeight;
+    expect(lineHeight(<TextField label="What was it?" />)).toBeUndefined();
+    expect(lineHeight(<TextField search accessibilityLabel="Search artists" />)).toBeUndefined();
+    expect(lineHeight(<TextField label="Notes" multiline />)).toBe(24);
   });
 
   it('gives its help to the input as the hint', () => {

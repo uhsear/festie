@@ -9,6 +9,8 @@ interface StatusWordProps {
   kind: StatusWordKind;
   children: ReactNode;
   style?: StyleProp<TextStyle>;
+  /** The text cap of what stands beside it, so both grow alike. */
+  maxScale?: number;
 }
 
 /** The shape says the state too, so the colour is never alone. Nothing here moves. */
@@ -32,18 +34,19 @@ function StatusSign({ kind }: { kind: StatusWordKind }) {
 }
 
 /** The state of a set, a row or a draft in one word or line: no ground and no line. */
-export default function StatusWord({ kind, children, style }: StatusWordProps) {
+export default function StatusWord({ kind, children, style, maxScale }: StatusWordProps) {
   const styles = useStyles();
   const { fontScale } = useWindowDimensions();
   const plain = kind === 'soon' || kind === 'later' || kind === 'over';
   return (
     <View style={styles.row}>
       {plain ? null : (
-        <View style={[styles.sign, { height: (styles.text.lineHeight ?? 18) * fontScale }]}>
+        <View style={[styles.sign, { height: (styles.text.lineHeight ?? 18) * Math.min(fontScale, maxScale ?? fontScale) }]}>
           <StatusSign kind={kind} />
         </View>
       )}
       <Text
+        maxFontSizeMultiplier={maxScale}
         style={[
           styles.text,
           kind === 'live' && styles.liveInk,

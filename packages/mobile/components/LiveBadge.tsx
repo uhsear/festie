@@ -6,6 +6,8 @@ import StatusWord from './StatusWord';
 interface LiveBadgeProps {
   status: SetStatus;
   label: string;
+  /** The text cap of what stands beside it, so both grow alike. */
+  maxScale?: number;
 }
 
 /**
@@ -13,7 +15,7 @@ interface LiveBadgeProps {
  * live / soon / upcoming and for an ended set (past); other statuses
  * return null since the card already shows the start–end time.
  */
-export default function LiveBadge({ status, label }: LiveBadgeProps) {
+export default function LiveBadge({ status, label, maxScale }: LiveBadgeProps) {
   if (status === 'later' || status === 'tba') return null;
   return (
     <View
@@ -21,7 +23,7 @@ export default function LiveBadge({ status, label }: LiveBadgeProps) {
       accessible accessibilityRole="text"
       accessibilityLabel={status === 'soon' ? `Starting soon, ${label}` : label}
     >
-      <StatusWord kind={SET_STATUS_WORD[status]}>{label}</StatusWord>
+      <StatusWord kind={SET_STATUS_WORD[status]} maxScale={maxScale}>{label}</StatusWord>
     </View>
   );
 }
