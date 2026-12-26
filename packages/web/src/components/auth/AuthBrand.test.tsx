@@ -33,8 +33,6 @@ describe('AuthBrand name', () => {
       unmount();
       return classes;
     };
-    const [link, name] = place(<AuthBrand />);
-    // mb-4 is the space to the title. MessagePage has its own space around the words.
-    expect(place(<MessagePage title="Discord" />)).toEqual([link!.replace(' mb-4', ''), name]);
+    expect(place(<MessagePage title="Discord" />)).toEqual(place(<AuthBrand />));
   });
 });

@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
 import type { PictureName } from '@festie/shared/illustrations/meta';
 import { useAuthStore } from '@festie/shared/stores/authStore';
-import BrandWordmark from '../brand/BrandWordmark';
 import GuestFooter from '../layout/GuestFooter';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
+import { HomeName } from './AuthBrand';
 
 interface MessagePageProps {
   /** The h1. With `waiting` it is only spoken. */
@@ -26,15 +25,8 @@ export default function MessagePage({ title, line, picture, role, waiting, child
   const signedIn = useAuthStore((s) => s.user != null);
   return (
     <div className="relative z-[1] flex w-full max-w-[44rem] flex-1 flex-col">
-      <Link
-        to="/"
-        aria-label="Festie home"
-        // The place of the name in AuthBrand, so it stays still between sign-in and these pages.
-        className="-mt-2 flex min-h-11 w-fit min-w-11 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
-      >
-        <BrandWordmark className="-ml-[4px]" />
-      </Link>
-      <div className="flex flex-1 flex-col items-center justify-center py-6">
+      <HomeName />
+      <div className="flex flex-1 flex-col items-center justify-center pt-2 pb-6">
         <div aria-live="polite" className="w-full">
           {waiting ? (
             <>
