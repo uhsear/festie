@@ -1,17 +1,17 @@
 import { DISCORD_COPY } from './discordCopy';
 
-/** Copy for the mobile Discord flows and the "share my picks" toggle. The consent title, body and settings help come from discordCopy.ts, so web and mobile show one wording. */
+/** Names that the mobile Discord screens read. The words stand in discordCopy.ts, so web and mobile show one wording. Only `errors` belongs to mobile alone: on the web the server sends these sentences. */
 export const DISCORD_MOBILE_COPY = {
-  continue: 'Continue with Discord',
-  link: 'Link Discord',
-  sharingTitle: 'Share my picks in Discord',
+  continue: DISCORD_COPY.continueWith,
+  link: DISCORD_COPY.link,
+  sharingTitle: DISCORD_COPY.shareRowLabel,
   sharingHelp: DISCORD_COPY.shareRowHelp,
   sharingShort: DISCORD_COPY.shareRowShort,
-  sharingDetails: 'Details',
-  sharingFailed: "Couldn't change this setting. Try again.",
-  sharingLoadFailed: "Couldn't load this setting.",
-  unavailable: 'Discord sign-in is not available right now.',
-  linkUnavailable: 'Linking Discord is not available right now.',
+  sharingDetails: DISCORD_COPY.shareRowDetails,
+  sharingFailed: DISCORD_COPY.shareSaveFailed,
+  sharingLoadFailed: DISCORD_COPY.shareLoadFailed,
+  unavailable: DISCORD_COPY.unavailable,
+  linkUnavailable: DISCORD_COPY.unavailable,
   consentTitle: DISCORD_COPY.consentTitle,
   consentBody: DISCORD_COPY.consentBody,
   consentAllow: DISCORD_COPY.allow,
@@ -19,10 +19,8 @@ export const DISCORD_MOBILE_COPY = {
   roleNotice: DISCORD_COPY.roleNotice,
   finishEmailNotice: DISCORD_COPY.finishEmailNotice,
   finishNoEmail: DISCORD_COPY.finishNoEmail,
-  signedIn: "You're signed in",
-  goHome: 'Go home',
-  signInFirst: 'Sign in to link Discord.',
-  failed: "Discord sign-in didn't finish. Try again.",
+  signedIn: DISCORD_COPY.alreadySignedIn,
+  failed: DISCORD_COPY.signInFailed,
   errors: {
     exchange_failed: "Discord didn't accept the sign-in. Try again.",
     DISCORD_STATE_INVALID: 'That Discord sign-in expired. Try again.',

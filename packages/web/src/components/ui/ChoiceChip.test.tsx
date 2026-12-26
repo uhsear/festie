@@ -79,6 +79,21 @@ describe('ChoiceChip role and state', () => {
   });
 });
 
+describe('ChoiceChip sign', () => {
+  it('stands before the words at 16px, chosen or not, and only when there is one', () => {
+    const { rerender } = render(<ChoiceChip kind="one" label="Water" sign={<svg data-testid="sign" />} chosen={false} onChange={() => {}} />);
+    for (const chosen of [false, true]) {
+      rerender(<ChoiceChip kind="one" label="Water" sign={<svg data-testid="sign" />} chosen={chosen} onChange={() => {}} />);
+      const box = screen.getByTestId('sign').parentElement!;
+      expect(box).toHaveClass('[&_svg]:size-4', 'shrink-0');
+      expect(box).toHaveAttribute('aria-hidden', 'true');
+      expect(box.nextElementSibling).toHaveTextContent('Water');
+    }
+    rerender(<ChoiceChip kind="one" label="Water" chosen onChange={() => {}} />);
+    expect(screen.getByRole('radio', { name: 'Water' }).children).toHaveLength(1);
+  });
+});
+
 describe('ChoiceChip in a radio group', () => {
   function Days() {
     const [day, setDay] = useState<string | null>(null);

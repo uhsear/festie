@@ -6,7 +6,6 @@ import { useUIStore, useAuthStore, useCrewStore } from '@festie/shared/stores';
 import { APP_SECTIONS, crewTabBadge, type AppSectionKey } from '@festie/shared/utils';
 import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import { useFestivalEnded } from '@festie/shared/hooks';
-import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { useInboxRefresh } from '../../hooks/useInboxRefresh';
 import { useTokens } from '../../hooks/useTokens';
 import { inkOnFill } from '../../lib/inkOnFill';
@@ -77,9 +76,6 @@ export default function TabLayout() {
           badgeTextColor: inkOnFill(colors.accent.aqua, colors.text.onAccent, colors.text.onLightAccent),
         }
       : null;
-  // Connect Socket.IO when the user is on the main tabs (authenticated). Events
-  // flow into the shared Zustand stores automatically. Must stay mounted here.
-  useRealtimeSync();
   useInboxRefresh();
 
   const offlineMode = useUIStore((s) => s.offlineMode);

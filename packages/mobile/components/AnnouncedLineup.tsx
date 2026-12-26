@@ -179,7 +179,8 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
 
       <View style={styles.controls}>
         <View style={styles.viewSwitch}>
-          <SegmentedControl options={viewOptions} value={view} onChange={changeView} accessibilityLabel="Lineup view" />
+          {/* Beside "Full lineup" the three words do not fit on a phone of 375 pt or at large text. */}
+          <SegmentedControl wrap options={viewOptions} value={view} onChange={changeView} accessibilityLabel="Lineup view" />
         </View>
         {summary.scheduled > 0 ? (
           <AppPressable

@@ -1622,6 +1622,16 @@ describe('routes/admin-bulk.js', () => {
     assert.ok(deps.stores.crews.removeMember.mock.calls.length > 0);
   });
 
+  test('DELETE /crews/:id/members/:userId writes the leave time that the crew money reads', async () => {
+    const { app, deps } = await buildBulkRouter();
+    const log = mock.fn(async (_entry: any) => 'act-1');
+    deps.stores.activity = { log };
+    await request(app).delete('/crews/crew-1/members/user-2').expect(200);
+    assert.deepEqual(log.mock.calls.map((c) => c.arguments[0]), [
+      { crewId: 'crew-1', userId: 'user-2', type: 'member-kicked' },
+    ]);
+  });
+
   test('DELETE /crews/:id/members/:userId drops the cached position and tells peers even without a sharing socket', async () => {
     const emitFn = mock.fn((..._args: any[]) => {});
     const io: any = {

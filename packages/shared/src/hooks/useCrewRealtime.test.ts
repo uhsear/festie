@@ -25,7 +25,7 @@ function makeFakeSocket(connected: boolean) {
     },
     emit: vi.fn(),
   } as unknown as Socket;
-  return { socket, fire: (event: string, data?: unknown) => handlers[event]?.(data) };
+  return { socket, handlers, fire: (event: string, data?: unknown) => handlers[event]?.(data) };
 }
 
 function render(connected: boolean) {
@@ -566,6 +566,16 @@ describe('useCrewRealtime live-location snapshot', () => {
   });
 });
 
+it('useCrewRealtime removes every socket handler when it unmounts', () => {
+  const { socket, handlers } = makeFakeSocket(true);
+  const { unmount } = renderHook(() =>
+    useCrewRealtime({ socket, getActiveCrewId: () => 'c1', sink: {} as CrewRealtimeSink }),
+  );
+  expect(Object.keys(handlers)).toContain('crew:member-joined');
+  unmount();
+  expect(Object.keys(handlers)).toEqual([]);
+});
+
 describe('useCrewRealtime member removal', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -589,6 +599,14 @@ describe('useCrewRealtime member removal', () => {
     settle();
     expect(vi.mocked(sink.onRidesChanged).mock.calls).toEqual([['c1']]);
     expect(vi.mocked(sink.onExpensesChanged).mock.calls).toEqual([['c1', undefined]]);
+  });
+
+  it('crew:member-joined reloads the expenses, since the open balance of someone who comes back counts again', () => {
+    const { fire, sink } = mount();
+    fire('crew:member-joined', { crewId: 'c1', userId: 'u2' });
+    settle();
+    expect(vi.mocked(sink.onExpensesChanged).mock.calls).toEqual([['c1', undefined]]);
+    expect(sink.onRidesChanged).not.toHaveBeenCalled();
   });
 
   it.each([

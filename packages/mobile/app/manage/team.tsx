@@ -69,7 +69,7 @@ export default function ManageTeamScreen() {
   const [attempt, setAttempt] = useState(0);
   useAnnounceIos(emailInvalid ? COPY.emailInvalid : null, attempt);
 
-  const { leaveDialog } = useUnsavedGuard(email.trim() !== '');
+  const { leaveDialog } = useUnsavedGuard(email.trim() !== '' && !!detail && !loadError);
 
   const load = useCallback(async () => {
     if (!orgId) return;

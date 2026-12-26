@@ -125,7 +125,7 @@ export default function FestivalArtistsScreen() {
   }, [artists, show, nameFilter]);
   const linked = (artists ?? []).filter((a) => a.linkCount > 0).length;
   const confirming = (artists ?? []).find((a) => a.id === confirmId) ?? null;
-  const { leaveDialog } = useUnsavedGuard(hasArtistEdits(drafts, artists ?? []));
+  const { leaveDialog } = useUnsavedGuard(hasArtistEdits(drafts, artists ?? []) && isAdmin);
 
   const draftOf = (artist: AdminArtistRow) => artistDraftOn(artist, drafts[artist.id]);
   const patchDraft = (artist: AdminArtistRow, patch: Partial<ArtistDraft>) =>

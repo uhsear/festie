@@ -58,7 +58,7 @@ function makeRidesDeps(overrides: any = {}) {
       })),
       getById: mock.fn(async () => null),
       update: mock.fn(async () => ({ ...DEFAULT_OFFER })),
-      delete: mock.fn(async () => {}),
+      delete: mock.fn(async () => []),
       takeSeat: mock.fn(async () => ({ ...DEFAULT_OFFER, passenger_ids: ['user-1'] })),
       leaveSeat: mock.fn(async () => ({ ...DEFAULT_OFFER, passenger_ids: [] })),
     },
@@ -96,6 +96,7 @@ function makeRidesDeps(overrides: any = {}) {
     validate: overrides.validate || ((_schema: any) => (req: any, _res: any, next: any) => { req.validatedBody = req.body; next(); }),
     validateParams: overrides.validateParams || ((_schema: any) => (req: any, _res: any, next: any) => { req.validatedParams = req.params; next(); }),
     io: overrides.io !== undefined ? overrides.io : ioObj,
+    crewNotify: overrides.crewNotify,
     emitter: { crewActivityLogged: mock.fn(() => {}), ...ioEmitter(overrides.io !== undefined ? overrides.io : ioObj) },
     stores,
   };
@@ -712,7 +713,7 @@ describe('routes/crew-rides.js — DELETE /:crewId/rides/:itemId', () => {
 
   // ── Happy path: creator removes own offer ─────────────────────────
   test('creator can remove their own offer', async () => {
-    const deleteFn = mock.fn(async () => {});
+    const deleteFn = mock.fn(async () => []);
     const { app } = await buildRidesApp({
       stores: {
         crews: {
@@ -736,7 +737,7 @@ describe('routes/crew-rides.js — DELETE /:crewId/rides/:itemId', () => {
 
   // ── Happy path: owner removes any offer ────────────────────────────
   test('crew owner can remove any offer regardless of creator', async () => {
-    const deleteFn = mock.fn(async () => {});
+    const deleteFn = mock.fn(async () => []);
     const { app } = await buildRidesApp({
       stores: {
         crews: {
@@ -767,7 +768,7 @@ describe('routes/crew-rides.js — DELETE /:crewId/rides/:itemId', () => {
         },
         crewRides: {
           getById: mock.fn(async () => ({ ...DEFAULT_OFFER })),
-          delete: mock.fn(async () => {}),
+          delete: mock.fn(async () => []),
         },
       },
     });
@@ -777,6 +778,82 @@ describe('routes/crew-rides.js — DELETE /:crewId/rides/:itemId', () => {
     assert.equal((ioObj.to.mock.calls as any[])[0].arguments[0], 'crew:crew-1');
     assert.equal((ioObj._emit.mock.calls as any[])[0].arguments[0], 'crew:ride-deleted');
     assert.deepEqual((ioObj._emit.mock.calls as any[])[0].arguments[1], { crewId: 'crew-1', itemId: 'ride-1' });
+  });
+
+  // ── The people in the ride ────────────────────────────────────────
+  const removal = async (offer: any, role = 'member') => {
+    const log = mock.fn(async (_entry: any) => 'act-1');
+    const crewNotify = { toUsers: mock.fn(async (_push: any) => {}) };
+    // Nobody had a seat yet when the route read the ride: only the delete itself knows the riders.
+    const getById = mock.fn(async () => ({ ...DEFAULT_OFFER, ...offer, passenger_ids: [] }));
+    const { app } = await buildRidesApp({
+      crewNotify,
+      stores: {
+        crews: { getMember: mock.fn(async () => ({ userId: 'user-1', role })) },
+        crewRides: { getById, delete: mock.fn(async () => offer.passenger_ids ?? []) },
+        activity: { log },
+      },
+    });
+    await request(app).delete('/crew-1/rides/ride-1').expect(200);
+    // The ride is gone, so a repeat finds nothing.
+    getById.mock.mockImplementation((async () => null) as any);
+    await request(app).delete('/crew-1/rides/ride-1').expect(404);
+    return {
+      pushes: crewNotify.toUsers.mock.calls.map((c) => c.arguments[0]),
+      lines: log.mock.calls.map((c) => c.arguments[0]),
+    };
+  };
+
+  test('tells the riders once, not the driver, and writes one activity line', async () => {
+    const { pushes, lines } = await removal({ passenger_ids: ['user-1', 'user-2', 'user-3'] });
+    assert.deepEqual(pushes, [
+      {
+        crewId: 'crew-1',
+        userIds: ['user-2', 'user-3'],
+        actorId: 'user-1',
+        text: 'testuser removed the ride you had a seat in (from North lot).',
+      },
+    ]);
+    assert.deepEqual(lines, [{ crewId: 'crew-1', userId: 'user-1', type: 'ride-removed', detail: 'Ada' }]);
+  });
+
+  test('tells the riders but not the driver when the crew owner removes the ride', async () => {
+    const offer = { created_by: 'user-9', depart_from: null, passenger_ids: ['user-9', 'user-1', 'user-2'] };
+    const { pushes } = await removal(offer, 'owner');
+    assert.deepEqual(pushes.map((p) => [p.userIds, p.text]), [[['user-2'], 'testuser removed the ride you had a seat in.']]);
+  });
+
+  test("keeps the driver's name out of the line when the crew owner removes the ride", async () => {
+    for (const [depart_from, detail] of [['North lot', 'North lot'], [null, 'Ride']]) {
+      const { lines } = await removal({ created_by: 'user-9', depart_from }, 'owner');
+      assert.deepEqual(lines, [{ crewId: 'crew-1', userId: 'user-1', type: 'ride-removed', detail }]);
+    }
+  });
+
+  test('answers 404 and tells nobody when someone else removed the ride a moment earlier', async () => {
+    const log = mock.fn(async () => 'act-1');
+    const crewNotify = { toUsers: mock.fn(async () => {}) };
+    const io = makeIo();
+    const { app } = await buildRidesApp({
+      crewNotify,
+      io,
+      stores: {
+        crews: { getMember: mock.fn(async () => ({ userId: 'user-1', role: 'owner' })) },
+        crewRides: {
+          getById: mock.fn(async () => ({ ...DEFAULT_OFFER, passenger_ids: ['user-2'] })),
+          delete: mock.fn(async () => null),
+        },
+        activity: { log },
+      },
+    });
+    await request(app).delete('/crew-1/rides/ride-1').expect(404);
+    assert.equal(crewNotify.toUsers.mock.callCount() + log.mock.callCount() + io._emit.mock.callCount(), 0);
+  });
+
+  test('sends nothing for an empty ride, and still writes the activity line', async () => {
+    const { pushes, lines } = await removal({ passenger_ids: [] });
+    assert.deepEqual(pushes, []);
+    assert.equal(lines.length, 1);
   });
 
   // ── Permission: regular member cannot remove another's offer ──────
