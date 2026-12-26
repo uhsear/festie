@@ -569,4 +569,21 @@ describe('wrapped lazyRouteComponent', () => {
     expect(reload).not.toHaveBeenCalled();
     onLine.mockRestore();
   });
+
+  // The library keeps a failed load, so a tab whose background load failed offline is drawn with that same error later.
+  it('reloads once when a chunk failed offline in the background and its page is opened with the signal back', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const Route = lazyRouteComponent(() => Promise.reject(new TypeError('Failed to fetch dynamically imported module: /assets/picks.js')));
+    await Route.preload?.();
+    onLine.mockReturnValue(true);
+    expect(() =>
+      render(
+        <Suspense fallback={null}>
+          <Route />
+        </Suspense>,
+      ),
+    ).toThrow(/^Failed to fetch dynamically imported module/);
+    expect(reload).toHaveBeenCalledTimes(1);
+    onLine.mockRestore();
+  });
 });
