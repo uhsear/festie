@@ -3,7 +3,7 @@ import { Keyboard, View, Text, ScrollView, type ScrollViewInstance } from 'react
 import AppPressable from '../../components/AppPressable';
 import Button from '../../components/Button';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { api, fetchDeletedNotice, isApiClientError, mapErrorToUserMessage, uploadSiteplanImage } from '@festie/shared/services';
@@ -42,7 +42,7 @@ import type { AmenityType, Festival, FestivalMapConfig, Stage } from '@festie/sh
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
-import { ConfirmDialog, useNoticeScroll } from '../../components/admin';
+import { ConfirmDialog, useLeaveGuard, useNoticeScroll } from '../../components/admin';
 import type { AuthoringMode } from '../../lib/webviewBridge';
 import { MAX_FONT_SCALE, useTokens } from '../../hooks/useTokens';
 import MapAuthoringPane from '../../components/admin/festival-map/MapAuthoringPane';
@@ -83,14 +83,6 @@ import { useStyles } from '../../components/admin/festival-map/styles';
 
 const MAX_SITEPLAN_BYTES = 10 * 1024 * 1024;
 
-interface LeaveGuardNavigation {
-  addListener: (
-    type: 'beforeRemove',
-    listener: (e: { preventDefault: () => void; data: { action: unknown } }) => void,
-  ) => () => void;
-  dispatch: (action: never) => void;
-}
-
 export default function FestivalMapEditorScreen() {
   const t = useTokens();
   const styles = useStyles();
@@ -124,7 +116,6 @@ export default function FestivalMapEditorScreen() {
   // load hydration), so Cancel can tell an untouched map from one with
   // unsaved pin/zone/amenity/siteplan edits. Simplest honest signal — no deep compare.
   const [touched, setTouched] = useState(false);
-  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   // Venue point (festival latitude/longitude) the map and weather use. Only sent on
   // save when the admin changed it, so a save never overwrites a server geocode.
@@ -238,36 +229,13 @@ export default function FestivalMapEditorScreen() {
     else router.replace(manage ? '/manage' : '/admin');
   }, [router, manage]);
 
-  // Header back, the iOS swipe and Android hardware back all reach beforeRemove: hold them while the map
-  // has unsaved edits (or a zone or site plan is half drawn) and ask first.
-  // beforeRemove is a documented React Navigation event that expo-router's useNavigation types leave out.
-  const navigation = useNavigation() as unknown as LeaveGuardNavigation;
-  const allowLeave = useRef(false);
-  const blockedAction = useRef<unknown>(null);
   // Typed but unapplied coordinates count as an edit: Save refuses them, and leaving would drop them.
   const pendingCoords = venueText.trim() !== '' || Object.values(stageText).some((v) => v.trim() !== '');
   const dirty = touched || draftVertices.length > 0 || draftCorners.length > 0 || pendingCoords;
-  const dirtyRef = useRef(dirty);
-  useEffect(() => {
-    dirtyRef.current = dirty;
-  }, [dirty]);
-  useEffect(
-    () =>
-      navigation.addListener('beforeRemove', (e) => {
-        if (allowLeave.current || !dirtyRef.current) return;
-        e.preventDefault();
-        blockedAction.current = e.data.action;
-        setShowCancelConfirm(true);
-      }),
-    [navigation],
-  );
-  const discardAndLeave = () => {
-    allowLeave.current = true;
-    const action = blockedAction.current;
-    blockedAction.current = null;
-    if (action) navigation.dispatch(action as never);
-    else goBack();
-  };
+  // Hold every way out while the map has unsaved edits (or a zone or site plan is half drawn) and ask first. Not in a
+  // state that shows no map: the question is not drawn there.
+  const mapShown = allowed && !loading && !forbidden && !(loadError && !detail);
+  const leaveGuard = useLeaveGuard(dirty && mapShown);
 
   const previewConfig = useMemo(
     () =>
@@ -575,7 +543,7 @@ export default function FestivalMapEditorScreen() {
 
   const goToFestivalEditor = () => {
     if (!editingId) return;
-    allowLeave.current = true;
+    leaveGuard.allowLeave();
     router.dismissTo({ pathname: '/admin/festival-edit', params: { id: editingId, ...(manage ? { scope } : {}) } });
   };
 
@@ -807,7 +775,7 @@ export default function FestivalMapEditorScreen() {
         <Button
           label={dirty ? 'Cancel' : 'Done'}
           variant="secondary"
-          onPress={() => (dirty ? setShowCancelConfirm(true) : goBack())}
+          onPress={() => (dirty ? leaveGuard.ask() : goBack())}
           disabled={saving}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           style={styles.flexBtn}
@@ -846,19 +814,13 @@ export default function FestivalMapEditorScreen() {
         onCancel={() => setShowLeaveConfirm(false)}
       />
       <ConfirmDialog
-        visible={showCancelConfirm}
+        visible={leaveGuard.asking}
         title="Discard changes?"
         message="You have unsaved map edits. Leaving now discards them."
         confirmLabel="Discard"
         destructive
-        onConfirm={() => {
-          setShowCancelConfirm(false);
-          discardAndLeave();
-        }}
-        onCancel={() => {
-          blockedAction.current = null;
-          setShowCancelConfirm(false);
-        }}
+        onConfirm={() => leaveGuard.discard(goBack)}
+        onCancel={leaveGuard.stay}
       />
     </View>
   );

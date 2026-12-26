@@ -8,7 +8,8 @@ const read = (file: string) => readFileSync(resolve(__dirname, '..', file), 'utf
 describe('link screens return to the open tabs', () => {
   it.each(['app/cards.tsx', 'app/timeline.tsx', 'app/find.tsx', 'app/f/[slug].tsx', 'app/join/[code].tsx'])('%s', (file) => {
     const src = read(file);
-    expect(src).toMatch(/<TabsRedirect |router\.dismissTo\(/);
-    expect(src).not.toMatch(/<Redirect |router\.replace\((\{ pathname: )?'\/\(tabs\)/);
+    // leaveLink goes back to the open tabs, and replaces only above an edit screen (lib/leaveSheet.test.ts runs both).
+    expect(src).toMatch(/<TabsRedirect |leaveLink\(router, /);
+    expect(src).not.toMatch(/<Redirect |router\.(dismissTo|replace)\(/);
   });
 });

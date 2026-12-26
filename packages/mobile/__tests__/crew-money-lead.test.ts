@@ -142,6 +142,7 @@ beforeEach(() => {
     expenses: [row({})],
     expenseBalances: [],
     settlements: [],
+    leftBalances: [],
     unsentPayments: [],
     failedSync: [],
     sectionStatus: { expenses: 'loaded' },
@@ -231,6 +232,12 @@ describe('what leads Money on the phone', () => {
       expect(amounts.length).toBeGreaterThan(4);
       for (const { props } of amounts) expect(String((props.style as { color: unknown }).color)).toBe('t.colors.text.primary');
     }
+  });
+
+  it('says below the sums whose balance is still in them after they left', () => {
+    h.state.leftBalances = [{ userId: 'ben', username: 'Ben', balance: -1 }];
+    const said = typed(tab().all, 'Text').map((props) => words(props.children));
+    expect(said).toContain('Ben left and still owed $1.00. The people who shared those costs now share it.');
   });
 
   it('has no button at all in a finished festival', () => {

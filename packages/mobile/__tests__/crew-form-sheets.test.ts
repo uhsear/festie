@@ -200,6 +200,7 @@ beforeEach(() => {
     unsentPayments: [],
     expenseBalances: [],
     settlements: [],
+    leftBalances: [],
     remindedOn: {},
     expenseCurrency: 'USD',
     polls: [],
@@ -481,6 +482,18 @@ const buttons = (sheet: Props) => {
   const labels = (node: unknown) => elements(node).flatMap(({ type, props }) => (type === 'Button' ? [props.label] : []));
   return { footer: labels(sheet.footer), fields: labels(sheet.children) };
 };
+
+describe('money of a person who left', () => {
+  it('says why it still counts, also when nobody owes anything', () => {
+    h.state.expenses = [{ id: 'e1', description: 'Ice', amount: 3, category: 'other', paid_by: 'u1', split_with: ['u1'] }];
+    h.state.leftBalances = [{ userId: 'ben', username: 'Ben', balance: -1 }];
+    h.state.expenseCurrency = 'EUR';
+    const all = elements(CrewExpenses({ crewId: 'c1', currentUserId: 'u1', members: [] }));
+    expect(all.map(({ props }) => props.children)).toContain(
+      'Ben left and still owed €1.00. The people who shared those costs now share it.',
+    );
+  });
+});
 
 describe('expense form', () => {
   const people = (...ids: string[]) => ids.map((userId) => ({ userId, name: userId }) as CrewMember);

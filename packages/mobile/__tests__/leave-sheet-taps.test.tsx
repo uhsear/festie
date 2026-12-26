@@ -266,7 +266,7 @@ describe('a bar above an open sheet', () => {
   it('opens an announcement after the sheet has closed', async () => {
     h.announcements.items = [{ id: 'a1', title: 'Gates', body: 'Open', severity: 'info', screen: 'picks', createdAt: '2027-03-06T12:00:00Z' }];
     await render(<AnnouncementBanner padTop />);
-    expect(tap(/^Open/)).toEqual({ atOnce: ['POP set-1'], after: ['push /(tabs)/picks', 'dismiss a1'] });
+    expect(tap(/^Open/)).toEqual({ atOnce: ['POP set-1'], after: ['dismissTo /(tabs)/picks', 'dismiss a1'] });
   });
 
   it('opens the Wrap of an archived festival after the sheet has closed', async () => {
