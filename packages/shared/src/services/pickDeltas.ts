@@ -127,17 +127,14 @@ export function joinNoteBases(older: string[], newer: string[]): string[] {
 }
 
 /**
- * A note save that takes the place of a queued one. The server never saw the queued text, or saw it and the answer
- * was lost, so the save names the texts that one was typed over too, and its own.
+ * A note save that takes the place of a queued one. The server may never have seen the queued text, so the save names
+ * the texts that one was typed over too. It names the queued text itself only if it was typed over it.
  */
 export function withQueuedNoteBases<T extends QueuedPicks>(next: T, queued: QueuedPicks | undefined): T {
   const [was, now] = [queued?.body as NoteBody, next.body as NoteBody];
   if (!was?.noteBases || !now?.noteBases) return next;
   const noteBases = Object.fromEntries(
-    Object.entries(now.noteBases).map(([setId, bases]) => {
-      const queuedText = was.noteDeltas?.[setId];
-      return [setId, joinNoteBases([...(was.noteBases?.[setId] ?? []), ...(queuedText === undefined ? [] : [queuedText])], bases)];
-    }),
+    Object.entries(now.noteBases).map(([setId, bases]) => [setId, joinNoteBases(was.noteBases?.[setId] ?? [], bases)]),
   );
   return { ...next, body: { ...now, noteBases } };
 }

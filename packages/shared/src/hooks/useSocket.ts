@@ -31,7 +31,9 @@ export function useSocket(festivalId?: string): UseSocketReturn {
   const profileKnown = useFestivalDataStore(
     (state) => state.currentProfile != null || (!!state._cachedFestivalId && state._cachedFestivalId === (festivalId || currentFestivalId)),
   );
-  // Boolean, not the user object: checkSession/profile edits replace `user` and would recreate the socket.
+  // The id, not the user object: checkSession/profile edits replace `user` and would recreate the socket.
+  // A new id needs a new socket: the server closed the guest's, and on web nothing else here changes at sign-in.
+  const userId = useAuthStore((state) => state.user?.id);
   const canJoin = useAuthStore((state) => !state.user) || profileKnown;
 
   useEffect(() => {
@@ -152,7 +154,7 @@ export function useSocket(festivalId?: string): UseSocketReturn {
       cancelled = true;
       teardown?.();
     };
-  }, [userToken, cookieRenewals, festivalId, currentFestivalId, canJoin, setConnected]);
+  }, [userId, userToken, cookieRenewals, festivalId, currentFestivalId, canJoin, setConnected]);
 
   return {
     socket: liveSocket,

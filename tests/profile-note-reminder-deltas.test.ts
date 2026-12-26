@@ -196,6 +196,9 @@ describe('Note and reminder deltas', { concurrency: 1 }, () => {
     assert.equal(await noteAfter(mine('new', ' one. Meet Sam at 7:45 ')), 'new');
     assert.equal(await noteAfter(mine(null, 'new')), undefined);
     assert.equal(await noteAfter(mine('back', 'new')), 'back');
+    // Two of its texts end the stored note, and the longer one is its whole part.
+    await noteAfter({ noteDeltas: { 'set-a': 'phone\n\nlist\n\ntent' } });
+    assert.equal(await noteAfter(mine('list\n\ntent, key', 'tent', 'list\n\ntent')), 'phone\n\nlist\n\ntent, key');
     // App builds from before noteBases still replace the note.
     assert.equal(await noteAfter({ noteDeltas: { 'set-a': 'old app' } }), 'old app');
   });

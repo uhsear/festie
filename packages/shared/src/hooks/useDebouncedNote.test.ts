@@ -235,6 +235,31 @@ describe('useDebouncedNote', () => {
       expect(lastSave()).toMatchObject({ note: 'short', bases: ['old', 'a very long text'] });
       expect(result.current.status).toBe('saved');
     });
+
+    it.each([
+      ['saved', undefined],
+      ['joined', undefined],
+      ['tooLong', 'NOTE_TOO_LONG'],
+      ['failed', 'OTHER'],
+    ])('keeps a late "%s" answer away from the note that is shown now', async (outcome, code) => {
+      let answer!: () => void;
+      saveNote.mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            answer = () => (code ? reject(Object.assign(new Error('409'), { code })) : resolve(outcome === 'joined' ? 'joined' : undefined));
+          }),
+      );
+      const { result, rerender } = mount();
+      await type(result, 'for set 1');
+      useFestivalDataStore.setState({ currentProfile: { id: 'p1', notes: { 'set-1': 'for set 1', 'set-2': 'two' } } } as never);
+      rerender({ ...base, noteKey: 'set-2', initialValue: 'two' });
+      await act(async () => answer());
+      expect(result.current).toMatchObject({ value: 'two', status: 'idle' });
+
+      await type(result, 'two more');
+      // No bases: the text was typed over the stored one.
+      expect(lastSave()).toEqual({ festivalId: 'f1', setId: 'set-2', note: 'two more' });
+    });
   });
 
   it('re-seeds on a new note key and saves the pending text under the old key', () => {

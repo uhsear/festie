@@ -90,13 +90,13 @@ export function useDebouncedNote({
             baseRef.current = valueRef.current = storedNote() ?? note;
             setValueState(valueRef.current);
           }
-          if (mountedRef.current) setStatus(outcome ?? (useUIStore.getState().offlineMode ? 'queued' : 'saved'));
+          if (mountedRef.current && sameNote()) setStatus(outcome ?? (useUIStore.getState().offlineMode ? 'queued' : 'saved'));
           saved?.();
         },
         (err: unknown) => {
           const tooLong = (err as { code?: string } | null)?.code === NOTE_TOO_LONG_CODE;
           if (tooLong && sameNote()) refusedRef.current.push(note);
-          if (mountedRef.current) setStatus(tooLong ? 'tooLong' : 'failed');
+          if (mountedRef.current && sameNote()) setStatus(tooLong ? 'tooLong' : 'failed');
           failed?.(err);
         },
       );

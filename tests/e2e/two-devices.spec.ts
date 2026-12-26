@@ -1,4 +1,4 @@
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
 
 import { DEFAULT_PASSWORD, expect, joinFestivalViaApi, openUserContext, registerViaApi, test } from './fixtures.js';
 
@@ -10,6 +10,14 @@ async function openPhone(browser: Browser, app: { baseUrl: string }, username: s
   const res = await context.request.post(`${app.baseUrl}/api/v1/auth/login`, { headers: HEADERS, data: { username, password: DEFAULT_PASSWORD } });
   expect(res.ok(), `login failed (${res.status()})`).toBe(true);
   return context;
+}
+
+/** Joins fest-1 when the person has not yet, then picks one set, as the phone does. */
+async function joinAndPick(phone: BrowserContext, app: { baseUrl: string }, setId: string) {
+  const join = await phone.request.post(`${app.baseUrl}/api/v1/profiles`, { headers: HEADERS, data: { festivalId: 'fest-1' } });
+  const { data: profile } = (await join.json()) as { data: { id: string } };
+  const pick = await phone.request.put(`${app.baseUrl}/api/v1/profiles/${profile.id}`, { headers: HEADERS, data: { pickDeltas: { [setId]: 'must' } } });
+  expect(pick.ok()).toBe(true);
 }
 
 async function openNote(page: Page, app: { baseUrl: string }) {
@@ -29,13 +37,35 @@ test('the first pick on the phone shows on a computer that is already open', asy
   await page.waitForTimeout(6_000);
 
   const phone = await openPhone(browser, app, username);
-  const join = await phone.request.post(`${app.baseUrl}/api/v1/profiles`, { headers: HEADERS, data: { festivalId: 'fest-1' } });
-  const { data: profile } = (await join.json()) as { data: { id: string } };
-  const pick = await phone.request.put(`${app.baseUrl}/api/v1/profiles/${profile.id}`, { headers: HEADERS, data: { pickDeltas: { 'set-a': 'must' } } });
-  expect(pick.ok()).toBe(true);
+  await joinAndPick(phone, app, 'set-a');
 
   await expect(page.getByText('Alpha').first()).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText('No picks yet')).toHaveCount(0);
+  await phone.close();
+});
+
+test('a pick on the phone shows on a computer whose guest signed in without a reload', async ({ app, page, browser }) => {
+  const username = `twoguest_${Date.now()}`;
+  const phone = await openUserContext(browser);
+  await registerViaApi(phone, app, username);
+  await joinAndPick(phone, app, 'set-a');
+  const mustSee = (artist: string) => page.locator(`[data-testid="set-card"][data-artist="${artist}"] button[aria-pressed="true"][aria-label^="Must See"]`);
+
+  // The server refuses the guest's connection before the sign-in.
+  const refused = page.waitForEvent('websocket', (ws) => ws.url().includes('socket.io')).then((ws) => ws.waitForEvent('close'));
+  await page.goto(`${app.baseUrl}/cards`);
+  await expect(page.locator('[data-testid="set-card"][data-artist="Beta"]')).toBeVisible();
+  await refused;
+  await page.locator('a[href*="/login"]:visible').first().click();
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Password', { exact: true }).fill(DEFAULT_PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  // The profile has loaded, so only a live event can bring the next pick.
+  await expect(mustSee('Alpha')).toBeVisible();
+  await page.waitForTimeout(2_000);
+
+  await joinAndPick(phone, app, 'set-b');
+  await expect(mustSee('Beta')).toBeVisible({ timeout: 10_000 });
   await phone.close();
 });
 
