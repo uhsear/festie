@@ -998,6 +998,26 @@ describe('a newer write of something in the failed list', () => {
     }
   });
 
+  it('a pick saved online drops the older one another tab queued, without waiting for the browser database', async () => {
+    const { api: realApi, ui } = await loadRealQueue();
+    recordingFetch();
+    const { registerOfflineQueue: register } = await import('../offlineQueueRegistry');
+    const rewrite = vi.fn((_update: RewriteEntry) => new Promise<string[]>(() => {}));
+    const unregister = register({ queueMutation: vi.fn(async () => null), processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []), rewrite });
+    try {
+      expect(ui.getState().pendingSync).toBe(0);
+      const clientId = 'pick-p1-s1';
+      await realApi.put('/profiles/p1', { pickDeltas: { s1: 'want' } }, { clientId });
+      expect(rewrite).toHaveBeenCalledTimes(1);
+      const [update] = rewrite.mock.calls[0]!;
+      const older = { clientId, url: '/profiles/p1', method: 'PUT', body: { pickDeltas: { s1: 'must' } }, createdAt: Date.now() - 1000 };
+      expect(update(older)).toBeNull();
+      expect(update({ ...older, createdAt: Date.now() + 1000 })).not.toBeNull();
+    } finally {
+      unregister();
+    }
+  });
+
   it('keeps a failed create after the same create was sent online, because its queued children still need the retry', async () => {
     const { api: realApi, queue, ui } = await loadRealQueue();
     recordingFetch();

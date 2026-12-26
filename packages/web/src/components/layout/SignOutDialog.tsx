@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { COPY } from '@festie/shared/constants';
 import { endCheckins, runningCheckins, type RunningCheckins } from '@festie/shared/services/checkin';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { updatePendingCount } from '../../hooks/useOfflineQueue';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 
@@ -32,6 +33,7 @@ export default function SignOutDialog({ open, onOpenChange, onSignOut, onReady }
   useEffect(() => {
     if (!open) return;
     let live = true;
+    updatePendingCount().catch((err: unknown) => console.warn('Sign-out: counting the unsent changes failed', err));
     void runningCheckins().then((found) => {
       if (!live) return;
       setTimers(found);

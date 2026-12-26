@@ -327,12 +327,16 @@ async function dropReplacedWrites(url: string, method: string, options: ApiOptio
   if (wholeValue && !clientId.startsWith('POST:')) _succeeded = [..._succeeded, sent].slice(-MAX_SUCCEEDED);
   try {
     const { pendingSync, failedSync } = useUIStore.getState();
-    if (wholeValue && pendingSync > 0) {
-      await rewriteQueued((queued) => {
+    // On the web, another tab can have queued a write that this tab did not count.
+    if (wholeValue && (pendingSync > 0 || getOfflineQueue())) {
+      const dropping = rewriteQueued((queued) => {
         const left = leftAfterSent(sent, queued);
         // This answer can be late: the stars or status of a newer write that succeeded before it still win.
         return left && left !== queued ? leftAfterSucceeded(left) : left;
       });
+      // Do not hold every online save for a browser database that is slow to answer.
+      if (pendingSync > 0) await dropping;
+      else dropping.catch((err: unknown) => console.warn('offline queue: dropping a replaced write failed', err));
     }
     if (failedSync.length > 0) await forgetSentPicks(sent);
     // A failed create stays: its queued children need its own replay to learn the real id.

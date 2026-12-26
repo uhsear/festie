@@ -170,7 +170,7 @@ describe('PendingSyncSheet', () => {
     setStoreState([{ ...item({ clientId: 'abc' }), idempotencyKey: 'old-key', maybeSent: true } as FailedSyncItem]);
     renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, { queueMutation, processQueue: vi.fn().mockResolvedValue(undefined) });
     await user.click(screen.getByText('Try again'));
-    expect(queueMutation.mock.calls[0]![0]).toMatchObject({ idempotencyKey: 'old-key', maybeSent: true });
+    expect(queueMutation.mock.calls[0]![0]).toMatchObject({ idempotencyKey: 'old-key', maybeSent: true, sentAt: expect.any(Number) });
   });
 
   it('tells the queue when the edit was made, so an older waiting write does not win over it', async () => {
