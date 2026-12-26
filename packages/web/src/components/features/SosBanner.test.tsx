@@ -187,6 +187,15 @@ describe('SosBanner', () => {
       expect(screen.getByRole('button').parentElement).toHaveClass('right-2');
     });
 
+    it('shows the big card again for a second SOS after a tap made it small', () => {
+      arrive();
+      const { rerender } = render(<SosBanner />);
+      fireEvent.click(screen.getByRole('button'));
+      entries = [{ crewId: 'c1', userId: 'ben', username: 'Ben', raisedAt: '2026-06-12T21:03:00Z' }, ...entries];
+      rerender(<SosBanner />);
+      expect(screen.getByRole('button').parentElement).toHaveClass('inset-x-0');
+    });
+
     it('cuts only a long name on the first card, never the rest of the sentence', () => {
       const long = 'Maximiliana-Alexandrina von Hohenberg-So';
       entries = [{ crewId: 'c1', userId: 'max', username: long, raisedAt: '2026-06-12T21:00:00Z' }];
