@@ -29,6 +29,16 @@ describe('describeMutation', () => {
     expect(describeMutation('POST', '/crews/join')).toBe('Join crew');
   });
 
+  it('names what was tried when the write is not an add, a change or a removal of the thing in its path', () => {
+    expect(describeMutation('POST', '/crews/c1/rides/r1/seat')).toBe('Take a seat');
+    expect(describeMutation('DELETE', '/crews/c1/rides/r1/seat')).toBe('Leave ride');
+    expect(describeMutation('POST', '/crews/c1/polls/p1/vote', { optionIndexes: [0] })).toBe('Vote in a poll');
+    expect(describeMutation('DELETE', '/crews/c1/polls/p1')).toBe('End poll');
+    expect(describeMutation('POST', '/crews/c1/expenses/settle', { amount: 5 })).toBe('Add payment');
+    expect(describeMutation('POST', '/crews/c1/expenses/e1/confirm', { received: false })).toBe('Update payment');
+    expect(describeMutation('PUT', '/crews/c1/expenses/currency', { currency: 'EUR' })).toBe('Update currency');
+  });
+
   it('keeps the method and path fallback for unknown endpoints', () => {
     expect(describeMutation('POST', '/widgets/1?x=1')).toBe('POST /widgets/1');
     expect(describeMutation(undefined, undefined)).toBe('POST (unknown)');

@@ -143,9 +143,9 @@ describe('course', () => {
   });
 });
 
-const run = (steps: { ms: number; on?: boolean; d?: number; err?: number; trust?: Trust; phase?: Phase; kind?: GuideKind }[], state: CueState = START_CUES) => {
+const run = (steps: { ms: number; on?: boolean; d?: number; err?: number; trust?: Trust; phase?: Phase; kind?: GuideKind }[], state: CueState = START_CUES, from = 0) => {
   let s = state;
-  let t = 0;
+  let t = from;
   const cues: { cue: Cue; t: number }[] = [];
   for (const { ms, on = false, d = 300, err = 8, trust = 'sure', phase = 'far', kind = 'meeting-point' } of steps) {
     for (const end = t + ms; t < end; t += 100) {
@@ -271,6 +271,41 @@ describe('the rest', () => {
   });
   it('asks for the best fixes before the first position is known', () => {
     expect(guidePower({ active: true, distanceM: NaN, lowPower: false, phase: 'far', idleMs: 0 })).toMatchObject({ accuracy: 'highest', distanceInterval: 0 });
+  });
+});
+
+describe('a phone clock that was set back an hour', () => {
+  const HOUR = 3_600_000;
+  type Steps = Parameters<typeof run>[0];
+  /** The first steps end an hour ahead, and the others go on from 0. */
+  const over = (before: Steps, after: Steps) => run(after, run(before, START_CUES, HOUR).state).names;
+  it('keeps the beats, so the ring swells on', () => {
+    const near = { on: true, d: 20 };
+    const beats = over([{ ms: 10_000, ...near }], [{ ms: 10_000, ...near }]);
+    expect(beats.length).toBeGreaterThan(8);
+    expect(new Set(beats)).toEqual(new Set(['beat']));
+  });
+  it('still says when you face it, lose it, and lose the direction', () => {
+    expect(over([{ ms: 1000, on: true }], [{ ms: 1000 }, { ms: 1000, on: true }])).toEqual(['face']);
+    // Held for a second before and a second after.
+    expect(over([{ ms: 1000, on: true }], [{ ms: 3000, on: true }, { ms: 2000 }])).toEqual(['drift']);
+    expect(over([{ ms: 5000, on: true }, { ms: 1000 }], [{ ms: 2000 }])).toEqual(['drift']);
+    expect(over([{ ms: 5000, on: true }, { ms: 1000, trust: 'none' }], [{ ms: 2000, trust: 'none' }])).toEqual(['look']);
+    // The 20 s between two of them start again.
+    const lost: Steps = [{ ms: 1200, on: true }, { ms: 2000, trust: 'none' }];
+    expect(over(lost, Array.from({ length: 10 }, () => lost).flat())).toContain('look');
+  });
+  it('still arrives, and still leaves', () => {
+    const go = (d: number, start: Arrival) => {
+      let s = stepArrival(start, 'meeting-point', aimM(d), 6, HOUR);
+      return [0, 1000, 2000, 3000, 4000].map((t) => (s = stepArrival(s, 'meeting-point', aimM(d), 6, t)).phase);
+    };
+    expect(go(5, START_ARRIVAL)).toEqual(['far', 'far', 'here', 'here', 'here']);
+    expect(go(80, { phase: 'here', insideSince: null, outsideSince: null })).toEqual(['here', 'here', 'here', 'here', 'far']);
+  });
+  it('takes a fix from the place where you are by now', () => {
+    const last = { coord: HERE, accuracyM: 8, t: HOUR };
+    expect(acceptFix(last, { coord: at(0, 200), accuracyM: 8, t: 0 })).toBe(true);
   });
 });
 

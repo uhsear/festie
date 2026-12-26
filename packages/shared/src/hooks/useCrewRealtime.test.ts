@@ -6,6 +6,7 @@ import { useAuthStore } from '../stores/authStore';
 import { useCrewStore } from '../stores/crewStore';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import { useModerationStore } from '../stores/moderationStore';
+import { useUIStore } from '../stores/uiStore';
 import { api, ApiClientError } from '../services/api';
 import { clearCrewSos } from '../services/sos';
 import type { Socket } from '../services/socket';
@@ -150,6 +151,74 @@ describe('useCrewRealtime reconnect resync cost', () => {
     unmount();
     settle();
     expect(sink.onReconnectResync).not.toHaveBeenCalled();
+  });
+});
+
+describe('useCrewRealtime: the lists after offline changes', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    useUIStore.setState({ offlineMode: false, pendingSync: 0, failedSync: [] });
+    vi.useRealTimers();
+  });
+  const settle = () => act(() => void vi.advanceTimersByTime(300));
+  const ui = (state: Partial<ReturnType<typeof useUIStore.getState>>) => act(() => useUIStore.setState(state));
+  const refused = (clientId: string) =>
+    ({ clientId, label: 'Take a seat', method: 'POST', url: '/crews/c1/rides/r1/seat', error: 'This ride is full.', at: 1 });
+
+  it('reads the lists once the queue is empty, when the socket came back while changes still waited', () => {
+    const fake = makeFakeSocket(true);
+    const loaders = Object.fromEntries(
+      ['loadMeetingPoints', 'loadPolls', 'loadExpenses', 'loadPacking', 'loadRides', 'loadActivity', 'loadStatuses'].map((k) => [
+        k,
+        vi.fn().mockResolvedValue(undefined),
+      ]),
+    );
+    const sink = createStoreSink({ getState: () => ({ activeCrew: { id: 'c1' }, ...loaders }) } as never);
+    renderHook(() => useCrewRealtime({ socket: fake.socket, getActiveCrewId: () => 'c1', sink }));
+    ui({ pendingSync: 2 });
+    fake.fire('connect');
+    settle();
+    ui({ pendingSync: 1 });
+    settle();
+    expect(loaders.loadRides).not.toHaveBeenCalled();
+    ui({ pendingSync: 0 });
+    settle();
+    for (const load of Object.values(loaders)) expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the lists once after refused changes, with no socket reconnect', () => {
+    const { sink } = render(true);
+    ui({ pendingSync: 2 });
+    // The phone empties the queue before it lists the refusal; the web does the opposite.
+    ui({ pendingSync: 0 });
+    ui({ failedSync: [refused('a')] });
+    ui({ failedSync: [refused('a'), refused('b')] });
+    settle();
+    expect(sink.onReconnectResync).toHaveBeenCalledTimes(1);
+    expect(sink.onReconnectResync).toHaveBeenCalledWith('c1');
+  });
+
+  it('waits for signal when a change is given up while offline', () => {
+    const { sink } = render(true);
+    ui({ offlineMode: true, failedSync: [refused('a')] });
+    settle();
+    expect(sink.onReconnectResync).not.toHaveBeenCalled();
+    ui({ offlineMode: false });
+    settle();
+    expect(sink.onReconnectResync).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads nothing when every change was sent, or when a refusal is dismissed', () => {
+    const { sink } = render(true);
+    ui({ pendingSync: 1 });
+    ui({ pendingSync: 0 });
+    settle();
+    expect(sink.onReconnectResync).not.toHaveBeenCalled();
+    ui({ failedSync: [refused('a')] });
+    settle();
+    ui({ failedSync: [] });
+    settle();
+    expect(sink.onReconnectResync).toHaveBeenCalledTimes(1);
   });
 });
 
