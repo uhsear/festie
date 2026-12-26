@@ -18,8 +18,6 @@ function loadPictures(): Promise<Pictures> {
   return loading;
 }
 
-// Forced colours do not reach an SVG fill by themselves.
-const INK_FILL = 'fill-text-primary forced-colors:fill-[CanvasText]';
 const FLAG_FILL ={ aqua: 'fill-accent-aqua', amber: 'fill-accent-amber' } as const;
 
 /**
@@ -43,9 +41,10 @@ export default function Picture({ name }: { name: PictureName }) {
   return (
     <div aria-hidden="true" className="empty-state-illustration">
       {art && (
-        <svg viewBox={PICTURE_VIEWBOX} className="h-full w-full">
-          {art.quiet && <path d={art.quiet} fillOpacity={PICTURE_QUIET_OPACITY} className={INK_FILL} />}
-          {art.ink && <path d={art.ink} className={INK_FILL} />}
+        // Forced colours do not reach an SVG fill by themselves.
+        <svg viewBox={PICTURE_VIEWBOX} className="h-full w-full forced-colors:[&_.fill-text-primary]:fill-[CanvasText]">
+          {art.quiet && <path d={art.quiet} fillOpacity={PICTURE_QUIET_OPACITY} className="fill-text-primary" />}
+          {art.ink && <path d={art.ink} className="fill-text-primary" />}
           <path d={art.flag} className={FLAG_FILL[pictureAccent(name)]} />
         </svg>
       )}
