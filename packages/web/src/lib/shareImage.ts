@@ -12,6 +12,20 @@ interface ShareImageOptions {
   link?: { text: string; url: string };
 }
 
+/** Opens the share sheet. Null when this browser cannot share the files or refuses to: the caller then downloads them. */
+async function tryShare(data: ShareData & { files: File[] }): Promise<'shared' | 'cancelled' | null> {
+  if (!navigator.canShare?.({ files: data.files })) return null;
+  try {
+    await navigator.share(data);
+    return 'shared';
+  } catch (e: unknown) {
+    if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
+    // A browser accepts a tap for about 5 seconds, and a slow phone needs longer than that for several images.
+    console.warn('Could not open the share sheet, downloading instead', e);
+    return null;
+  }
+}
+
 /**
  * Captures a fixed-size node to a PNG, then opens the share sheet when files can be shared,
  * else downloads it. Waits for fonts so iOS Safari does not render fallback glyphs.
@@ -32,17 +46,10 @@ export async function captureAndShareImage(
   });
   if (!blob) throw new Error('Capture failed');
   const file = new File([blob], opts.filename, { type: 'image/png' });
-  try {
-    if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: opts.title, ...opts.link });
-      return 'shared';
-    }
-    saveBlob(blob, opts.filename);
-    return 'downloaded';
-  } catch (e: unknown) {
-    if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
-    throw e;
-  }
+  const result = await tryShare({ files: [file], title: opts.title, ...opts.link });
+  if (result) return result;
+  saveBlob(blob, opts.filename);
+  return 'downloaded';
 }
 
 interface ShareImagesOptions extends Omit<ShareImageOptions, 'filename' | 'link'> {
@@ -74,22 +81,15 @@ export async function captureAndShareImages(
     if (!blob) throw new Error('Capture failed');
     files.push(new File([blob], opts.filenames[i] ?? `festie-${i + 1}.png`, { type: 'image/png' }));
   }
-  try {
-    if (navigator.canShare?.({ files })) {
-      await navigator.share({ files, title: opts.title });
-      return 'shared';
-    }
-    // Browsers drop several download clicks fired in one tick, and an early revoke can cancel one.
-    for (const [i, file] of files.entries()) {
-      if (i > 0) await new Promise((resolve) => setTimeout(resolve, 400));
-      const url = URL.createObjectURL(file);
-      const a = Object.assign(document.createElement('a'), { href: url, download: file.name });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    }
-    return 'downloaded';
-  } catch (e: unknown) {
-    if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
-    throw e;
+  const result = await tryShare({ files, title: opts.title });
+  if (result) return result;
+  // Browsers drop several download clicks fired in one tick, and an early revoke can cancel one.
+  for (const [i, file] of files.entries()) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, 400));
+    const url = URL.createObjectURL(file);
+    const a = Object.assign(document.createElement('a'), { href: url, download: file.name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
+  return 'downloaded';
 }
