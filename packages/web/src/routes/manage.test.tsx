@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useAuthStore } from '@festie/shared';
 import { ApiClientError } from '@festie/shared/services/api';
@@ -193,8 +193,30 @@ describe('/manage', () => {
       return Promise.resolve({ emailConfirmed: true, organizations: [] });
     });
     render();
-    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByText("Couldn't load your organizations")).toBeInTheDocument();
+    await userEvent.click(retry);
     expect(await screen.findByText('You are not part of an organization on Festie yet')).toBeInTheDocument();
+  });
+
+  it('keeps the open screen and its typed text when a later load of the organizations fails', async () => {
+    const me = { emailConfirmed: true, organizations: [{ id: 'o1', name: 'Venue A', role: 'owner', status: 'active', verified: false }] };
+    const respond = (path: string) => (path === '/manage/me' ? me : path.startsWith('/manage/artists') ? { suggestions: [], artists: [] } : []);
+    mockGet.mockImplementation(async (path: string) => respond(path));
+    const client = createTestQueryClient({ queries: { gcTime: 0, retry: false } });
+    renderWithQueryClient(<ManagePage />, client);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Artists' }));
+    const name = () => within(screen.getByRole('form', { name: 'Create an artist' })).getByLabelText(/^Name/);
+    await userEvent.type(name(), 'New One');
+    mockGet.mockImplementation(async (path: string) => {
+      if (path === '/manage/me') throw new ApiClientError('Unavailable', 503);
+      return respond(path);
+    });
+    // The artist screen reloads this key after each save.
+    await act(() => client.invalidateQueries({ queryKey: ['manage'] }));
+    await waitFor(() => expect(client.getQueryState(['manage', 'me'])?.status).toBe('error'));
+    expect(name()).toHaveValue('New One');
+    expect(screen.queryByText("Couldn't load your organizations")).not.toBeInTheDocument();
   });
 
   const pageBox = () => screen.getByRole('heading', { level: 1 }).parentElement!;

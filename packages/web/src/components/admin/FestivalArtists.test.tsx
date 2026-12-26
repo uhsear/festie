@@ -257,6 +257,33 @@ describe('FestivalArtists', () => {
       await waitFor(() => expect(updateArtist).toHaveBeenCalledWith('art-1', V2, { addLink: 'https://x.com/avello' }));
     });
 
+    it('asks once, with their value, when a refresh brought another name than the typed one', async () => {
+      await openRow();
+      type(name(), 'AVELLO');
+      await reload([artist({ name: 'Avello NL', updatedAt: V2 })]);
+      type(link(), 'https://x.com/avello');
+      saveRow();
+      expect((await screen.findByRole('alert')).textContent).toBe('Someone changed the name to "Avello NL". Your text is still here. Save again to use yours instead.');
+      expect(updateArtist).not.toHaveBeenCalled();
+      expect(name()).toHaveValue('AVELLO');
+      updateArtist.mockResolvedValueOnce({ artist: artist({ name: 'AVELLO', updatedAt: V3 }), festivalsUpdated: 1 });
+      saveRow();
+      await waitFor(() => expect(updateArtist).toHaveBeenCalledWith('art-1', V2, { name: 'AVELLO', addLink: 'https://x.com/avello' }));
+    });
+
+    it('asks once when the server refuses the save because of the same field', async () => {
+      await openRow();
+      type(name(), 'AVELLO');
+      updateArtist.mockRejectedValueOnce(
+        new ApiClientError('changed', 409, 'ARTIST_CHANGED', undefined, false, { artist: artist({ name: 'Avello NL', updatedAt: V2 }) }),
+      );
+      saveRow();
+      expect((await screen.findByRole('alert')).textContent).toMatch(/^Someone changed the name to "Avello NL"\./);
+      updateArtist.mockResolvedValueOnce({ artist: artist({ name: 'AVELLO', updatedAt: V3 }), festivalsUpdated: 1 });
+      saveRow();
+      await waitFor(() => expect(updateArtist).toHaveBeenLastCalledWith('art-1', V2, { name: 'AVELLO' }));
+    });
+
     it('a list that was asked for before a save never puts the old version back', async () => {
       await openRow();
       updateArtist.mockResolvedValueOnce({ artist: artist({ name: 'AVELLO', updatedAt: V2 }), festivalsUpdated: 1 });

@@ -63,7 +63,7 @@ describe.each([
     const row = () => state.artists[0]!;
     const type = (patch: Partial<services.ArtistDraft>) => screen().patchDraft(row(), patch);
     const drafts = () => state.drafts as Record<string, services.HeldArtistDraft>;
-    return { screen, row, type, list, updateArtist, drafts, draft: () => screen().draftOf(row()) };
+    return { screen, row, type, list, updateArtist, drafts, notice: () => state.notice, draft: () => screen().draftOf(row()) };
   };
 
   it('stays when it lands while a save of the row runs, and the next save sends it with the new version', async () => {
@@ -89,6 +89,19 @@ describe.each([
     expect(e.draft()).toMatchObject({ name: 'Avello NL', addLink: 'https://x.com/avello' });
     await e.screen().save(e.row());
     expect(e.updateArtist).toHaveBeenCalledWith('a1', 'v2', { addLink: 'https://x.com/avello' });
+  });
+
+  it('is asked about once when a refresh brought another name than the typed one', async () => {
+    const e = open();
+    e.type({ name: 'AVELLO' });
+    e.list.mockResolvedValueOnce([artist({ name: 'Avello NL', updatedAt: 'v2' })]);
+    await e.screen().load();
+    e.type({ addLink: 'https://x.com/avello' });
+    await e.screen().save(e.row());
+    expect(e.updateArtist).not.toHaveBeenCalled();
+    expect(e.notice()).toEqual({ text: 'Someone changed the name to "Avello NL". Your text is still here. Save again to use yours instead.', error: true });
+    await e.screen().save(e.row());
+    expect(e.updateArtist).toHaveBeenCalledWith('a1', 'v2', { name: 'AVELLO', addLink: 'https://x.com/avello' });
   });
 
   it('a list that was asked for before a save never puts the old version back', async () => {

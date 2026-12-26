@@ -1,12 +1,16 @@
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  artistChangedText,
   artistDraftChanges,
+  artistDraftClash,
   artistDraftHasChanges,
   artistDraftOn,
+  askedArtistDraft,
   changeEverywhereText,
   changedArtistFrom,
   dropArtistDraft,
+  fieldsToAsk,
   hasArtistEdits,
   keepNewerArtists,
   listDuplicateArtists,
@@ -16,11 +20,11 @@ import {
   replaceArtistRow,
   searchArtists,
   settleArtistDraft,
+  typeInArtistDraft,
   updateArtist,
   verifyArtist,
 } from '@festie/shared/services';
-import type { AdminArtistRow, ArtistDraft, HeldArtistDraft } from '@festie/shared/services';
-import { MANAGE_ARTISTS_COPY } from '@festie/shared/constants/manageArtistsCopy';
+import type { AdminArtist, AdminArtistRow, ArtistDraft, ArtistTextField, HeldArtistDraft } from '@festie/shared/services';
 import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import LoadingState from '../ui/LoadingState';
@@ -115,15 +119,23 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
 
   const draftOf = (artist: AdminArtistRow) => artistDraftOn(artist, drafts[artist.id]);
   const patchDraft = (artist: AdminArtistRow, patch: Partial<ArtistDraft>) =>
-    setDrafts((d) => ({ ...d, [artist.id]: { ...artistDraftOn(artist, d[artist.id]), ...patch, base: artist } }));
+    setDrafts((d) => ({ ...d, [artist.id]: typeInArtistDraft(artist, d[artist.id], patch) }));
   const setRowStatus = (id: string, next: RowStatus | null) =>
     setStatus((s) => {
       const { [id]: _gone, ...rest } = s;
       return next ? { ...rest, [id]: next } : rest;
     });
 
+  /** Says what somebody else changed, once: the next save sends the typed text over it. */
+  const askAgain = (artist: AdminArtist, clash: ArtistTextField[]) => {
+    setDrafts((d) => askedArtistDraft(d, artist, clash));
+    setRowStatus(artist.id, { kind: 'conflict', message: artistChangedText(artist, clash) });
+  };
+
   const save = async (artist: AdminArtistRow) => {
     const sent = draftOf(artist);
+    const clash = fieldsToAsk(artist, drafts[artist.id]);
+    if (clash.length > 0) return askAgain(artist, clash);
     setAsked((s) => new Set(s).add(artist.id));
     setRowStatus(artist.id, { kind: 'saving' });
     try {
@@ -139,7 +151,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
       if (current) {
         // The new version comes in under what was typed (artistDraftOn), so the edit is not lost.
         setArtists((list) => replaceArtistRow(list, current));
-        setRowStatus(artist.id, { kind: 'conflict', message: MANAGE_ARTISTS_COPY.changedByOther });
+        askAgain(current, artistDraftClash(sent, artist, current));
         return;
       }
       setRowStatus(artist.id, { kind: 'error', message: mapErrorToUserMessage(err, "Couldn't save. Try again.") });
