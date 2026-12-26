@@ -2,10 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CloudOff } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { SYNC_RECOVERED_COPY, syncNowCopy } from '@festie/shared/services';
+import { BACK_ONLINE_COPY, SYNC_RECOVERED_COPY, syncNowCopy } from '@festie/shared/services';
 import type { DrainResult } from '@festie/shared/services';
 import { pluralize } from '@festie/shared/utils';
-import { failedBarText, offlineBarText } from '@festie/shared/utils/writeOutcome';
+import { failedBarText, offlineBarText, OFFLINE_SPOKEN_COPY } from '@festie/shared/utils/writeOutcome';
 import { cn } from '../../lib/utils';
 import { useOfflineQueueContext } from '../../hooks/useOfflineQueueBridge';
 import { usePageBackCloses } from '../../hooks/usePageBackCloses';
@@ -82,21 +82,24 @@ export default function OfflineBanner() {
   }, [showFailed]);
 
   // Offline or syncing ended with nothing failed: say so, since an emptied bar is silent to a screen reader.
-  const [recovered, setRecovered] = useState(false);
-  const wasWaiting = useRef(false);
+  const [recovered, setRecovered] = useState('');
+  // The words for the end of this wait, '' while none runs. An organizer's edit is never in the queue, so only a wait
+  // that ends by emptying the queue may say "All changes synced".
+  const recoveredCopy = useRef('');
   const waiting = showOffline || showSyncing;
   const unsent = showFailed || showSignIn;
+  const queued = pendingSync > 0;
   useEffect(() => {
-    const ended = wasWaiting.current && !waiting && !unsent;
-    wasWaiting.current = waiting;
-    if (!ended) {
-      if (waiting || unsent) setRecovered(false);
+    const copy = recoveredCopy.current;
+    recoveredCopy.current = !waiting ? '' : queued ? SYNC_RECOVERED_COPY : BACK_ONLINE_COPY;
+    if (!copy || waiting || unsent) {
+      if (waiting || unsent) setRecovered('');
       return undefined;
     }
-    setRecovered(true);
-    const timer = setTimeout(() => setRecovered(false), RECOVERED_MS);
+    setRecovered(copy);
+    const timer = setTimeout(() => setRecovered(''), RECOVERED_MS);
     return () => clearTimeout(timer);
-  }, [waiting, unsent]);
+  }, [waiting, unsent, queued]);
 
   // The status region stays mounted while idle (empty), so a screen reader has it registered
   // before the first message lands and announces it. The failed sheet can open with no bar active.
@@ -109,8 +112,8 @@ export default function OfflineBanner() {
   let spoken = '';
   if (showRecovered) {
     tone = 'bg-bg-secondary border-b border-border text-text-secondary';
-    message = SYNC_RECOVERED_COPY;
-    spoken = SYNC_RECOVERED_COPY;
+    message = recovered;
+    spoken = recovered;
   } else if (showFailed) {
     tone = 'bg-delivery-failed border-b border-delivery-failed/60 text-[var(--text-on-light-accent)]';
     // Offline too: keep that state and the waiting count, or Retry looks like it should work.
@@ -123,7 +126,7 @@ export default function OfflineBanner() {
   } else if (showOffline) {
     tone = 'bg-bg-secondary border-b border-border text-text-secondary';
     message = offlineBarText(pendingSync);
-    spoken = 'No connection. Changes send when you reconnect.';
+    spoken = OFFLINE_SPOKEN_COPY;
   } else if (showSyncing) {
     tone = 'bg-accent-aqua/90 border-b border-accent-aqua/20 text-[var(--text-on-light-accent)]';
     message = `Syncing ${pendingSync} pending change${pendingSync === 1 ? '' : 's'}…`;
