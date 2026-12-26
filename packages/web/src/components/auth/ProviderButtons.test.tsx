@@ -167,6 +167,20 @@ describe('ProviderButtons', () => {
     await waitFor(() => expect(slot).toHaveAttribute('hidden'));
   });
 
+  it.each([
+    [358, 358],
+    [400, 400],
+    // Google draws nothing wider than 400.
+    [420, 400],
+  ])('in a slot of %i px asks Google for a button of %i px', async (slot, width) => {
+    const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(slot);
+    const { renderButton } = (win.google as { accounts: { id: { renderButton: ReturnType<typeof vi.fn> } } }).accounts.id;
+    mockGetProviders.mockResolvedValue({ google, apple });
+    renderButtons();
+    await waitFor(() => expect(renderButton).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({ width })));
+    room.mockRestore();
+  });
+
   it('posts the Google credential with its nonce', async () => {
     mockGetProviders.mockResolvedValue({ google, apple: null });
     signInWithProvider.mockResolvedValue({ status: 'signed-in', reactivated: false });

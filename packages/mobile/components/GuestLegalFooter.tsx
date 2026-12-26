@@ -7,12 +7,12 @@ import AppPressable from './AppPressable';
 import { makeStyles, typeStyle } from '../hooks/useTokens';
 
 const useStyles = makeStyles((t) => ({
+  // The first word stands on the left edge; the space between two words belongs to their targets.
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: t.spacing[4],
+    marginTop: t.spacing[4],
+    marginHorizontal: -t.spacing[2],
   },
   link: {
     minHeight: 44,
@@ -22,13 +22,8 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
   linkText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
-    textDecorationLine: 'underline',
-  },
-  dot: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
+    ...typeStyle('label', 400),
+    color: t.colors.text.secondary,
   },
 }));
 
@@ -57,28 +52,22 @@ interface LegalLink {
   onPress: () => void;
 }
 
-/** One centred line of quiet text links with dots between them. */
+/** One line of quiet text links. */
 function LegalLinks({ items, testID }: { items: LegalLink[]; testID?: string }) {
   const styles = useStyles();
   return (
     <View style={styles.row} testID={testID}>
-      {items.map((item, i) => (
-        <View key={item.label} style={{ flexDirection: 'row', alignItems: 'center' }}>
-          {i > 0 ? (
-            <Text style={styles.dot} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-              ·
-            </Text>
-          ) : null}
-          <AppPressable
-            style={styles.link}
-            onPress={item.onPress}
-            accessibilityRole="link"
-            accessibilityLabel={item.label}
-            accessibilityHint={item.hint}
-          >
-            <Text style={styles.linkText}>{item.label}</Text>
-          </AppPressable>
-        </View>
+      {items.map((item) => (
+        <AppPressable
+          key={item.label}
+          style={styles.link}
+          onPress={item.onPress}
+          accessibilityRole="link"
+          accessibilityLabel={item.label}
+          accessibilityHint={item.hint}
+        >
+          <Text style={styles.linkText}>{item.label}</Text>
+        </AppPressable>
       ))}
     </View>
   );

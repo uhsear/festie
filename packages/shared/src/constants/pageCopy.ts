@@ -186,6 +186,7 @@ export const ONBOARDING_COPY = {
   next: 'Next',
   skip: 'Skip',
   skipA11y: 'Skip intro',
+  step: (n: number, of: number) => `Step ${n} of ${of}`,
   festival: {
     title: 'Which festival?',
     description: 'Pick the one you are going to. You can switch later.',

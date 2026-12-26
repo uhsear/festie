@@ -294,6 +294,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `useFestivalLoader` | `packages/web/src/hooks/useFestivalLoader.ts` | App-shell loader: session check, festival load, ?joinCrew= and ?ref= capture, profile refetch on login. Not a per-route loader. | `packages/web/src/components/layout/AppShell.tsx` |
 | `festivalLoadState` | `packages/shared/src/utils/festivalTime.ts` | Derives loading/error/empty state from the festival store for skeleton/error/empty branching. | `packages/web/src/routes/picks.tsx` |
 | `filterFestivals` | `packages/shared/src/utils/festivalTime.ts` | Case-insensitive name/location filter for the festival picker lists (web and mobile, live and archive). | `packages/web/src/components/layout/FestivalPicker.tsx` |
+| `AuthDone` | `packages/web/src/components/auth/AuthDone.tsx, packages/mobile/components/AuthDone.tsx` | Centred ending of a task before the app (link sent, dead link, confirmed): picture, title, line and buttons. | `packages/web/src/routes/forgot-password.tsx` |
 | `EmptyState` | `packages/web/src/components/ui/EmptyState.tsx` | Title, description and CTAs with a shared picture (`illustration`) or the caller's own (`art`). `compact`, `filtered` and a failed load draw words and buttons only. | `packages/web/src/components/crew/PollsTab.tsx` |
 | `FestivalLoadError` | `packages/web/src/components/features/FestivalLoadError.tsx` | Retryable festival-load failure panel. | `packages/web/src/routes/picks.tsx` |
 | `Skeleton and route skeletons` | `packages/web/src/components/ui/Skeleton.tsx, packages/web/src/components/ui/skeletons/` | Shimmer primitive with role=status plus per-screen skeletons. | `packages/web/src/routes/crew.tsx` |
@@ -427,6 +428,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `IconButton` | `packages/mobile/components/IconButton.tsx` | Round icon-only button with a required label, a chosen state, a count and a floating form for the map. | None yet |
 | `AppPressable / PressableScale` | `packages/mobile/components/AppPressable.tsx` | Press feedback: AppPressable tints the ground of a row or card (ripple on Android), PressableScale squishes a small control. | `packages/mobile/components/ScreenHeader.tsx` |
 | `AuthField` | `packages/mobile/components/AuthField.tsx` | Label, input, focus and invalid states, error line and optional show/hide toggle for the mobile auth screens. | `packages/mobile/app/(auth)/login.tsx` |
+| `useWordsInView` | `packages/mobile/hooks/useWordsInView.ts` | Scrolls a form so that the words of a mistake stand above the open keyboard. The field in use stays in view. | `packages/mobile/app/(auth)/login.tsx` |
 | `haptic / useHaptics` | `packages/mobile/hooks/useHaptics.ts` | Fire-and-forget haptic feedback by kind. Call haptic(kind) outside React. | `packages/mobile/components/Toaster.tsx` |
 | `Checkbox / Radio` | `packages/mobile/components/Checkbox.tsx` | Labelled choice of a form: 24px box or disc, 44px row, role and state for the screen reader. | `packages/mobile/components/DobTermsFields.tsx` |
 | `AppSwitch / SegmentedControl` | `packages/mobile/components/AppSwitch.tsx` | House toggle and segmented picker with AA track colours. | `packages/mobile/components/AccountNotificationPrefsSection.tsx` |
@@ -441,6 +443,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `ActionRow / YesNo` | `packages/mobile/components/ActionRow.tsx` | Last row of a sheet or screen, the docked save or selection `bar` (pad the content by `useBarRoom()`), and the two equal halves of a question. | `packages/mobile/components/DialogShell.tsx` |
 | `ConfirmDialog` | `packages/mobile/components/admin/ConfirmDialog.tsx` | Centred confirm or cancel dialog on core Modal, with a sibling backdrop for a11y. | `packages/mobile/app/admin/users.tsx` |
 | `useReauthPrompt / ReauthDialog` | `packages/mobile/components/admin/ReauthDialog.tsx` | Re-authentication prompt. useReauthPrompt() returns ask() and a reauthDialog node to render once. | `packages/mobile/components/AccountDangerSection.tsx` |
+| `CrewLead` | `packages/web/src/components/crew/CrewLead.tsx, packages/mobile/components/crew/CrewLead.tsx` | The answer at the top of a crew page: title, one big figure, quiet facts, last row. Words in `packages/shared/src/constants/crewLeadCopy.ts`. | `packages/web/src/components/crew/CrewLead.test.tsx` |
 | `CrewFormSheet` | `packages/mobile/components/crew/CrewFormSheet.tsx` | Sheet for a crew create or edit form: title, store error, scrolling fields, and a main button pinned above the keyboard. | `packages/mobile/components/CrewExpenses.tsx` |
 
 ## Read location or compute distance
