@@ -51,11 +51,12 @@ export function useResendVerification(
   return { busy, sent, error, resend };
 }
 
-/** For a web resend button: while it waits it says so and keeps the keyboard focus, which `disabled` would drop. */
+/**
+ * For a web resend button: while it waits it says so and keeps the keyboard focus, which `disabled` would drop.
+ * The words stay the same for the whole wait, because a screen reader reads each change on the focused button.
+ */
 export const waitingProps = (cooldown: number) =>
-  cooldown > 0
-    ? { 'aria-disabled': true, className: 'opacity-60', title: ACCOUNT_FIRST_LOAD_COPY.verifyCooldownA11y(cooldown) }
-    : {};
+  cooldown > 0 ? { 'aria-disabled': true, className: 'opacity-60', title: ACCOUNT_FIRST_LOAD_COPY.verifyCooldownHint } : {};
 
 /**
  * Whether any control sent a link to the signed-in user's current address, and the seconds until the next

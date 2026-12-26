@@ -95,7 +95,7 @@ describe('EmailSection', () => {
     render(<EmailSection />);
     const button = screen.getByRole('button', { name: ACCOUNT_COPY.verifySendA11y });
     expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).toHaveAccessibleDescription(ACCOUNT_COPY.verifyCooldownA11y(30));
+    expect(button).toHaveAccessibleDescription('Available again within 30 seconds');
     await userEvent.click(button);
     expect(mockResend).not.toHaveBeenCalled();
     expect(button).toHaveFocus();
