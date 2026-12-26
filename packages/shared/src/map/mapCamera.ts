@@ -14,6 +14,8 @@ const HOME_MAX_ZOOM = 17;
 /** The opening zoom when only the address is known. */
 const AROUND_ZOOM = 14.8;
 const FIT_MAX_ZOOM = 16.8;
+/** The header and the dock tell their new height a moment after the camera moved for a card. */
+const AIM_MS = 1000;
 
 /** The dock of a wide screen is a panel at the left, 320 or 360 px wide. With a short list it is low, but still there. */
 const PANEL_MIN_WIDTH = 300;
@@ -59,10 +61,14 @@ export interface CameraHost {
 
 export class MapCamera {
   /** The person moved the map since the last time the page did. */
-  moved = false;
+  private moved = false;
   private homeCamera: GlCamera | null = null;
   private backTo: GlCamera | null = null;
   private away = false;
+  /** The last view that a caller asked for, and the free part that it was made for. Null once anything else moved the map. */
+  private aim: { show(): void; free: string; until: number } | null = null;
+  /** Where the map looked at its last step. */
+  private at = '';
 
   constructor(
     private readonly host: CameraHost,
@@ -73,13 +79,53 @@ export class MapCamera {
     return { center: this.host.map.getCenter(), zoom: this.host.map.getZoom() };
   }
 
+  /** Moves at once. When the free part changes within a second, the same view is made again for the new one. */
+  aimAt(show: () => void, until = performance.now() + AIM_MS): void {
+    show();
+    this.aim = { show, free: this.free(), until };
+    this.at = JSON.stringify(this.now());
+  }
+
+  private free(): string {
+    const size = this.host.size();
+    return JSON.stringify([size, freePadding(size, this.host.covers())]);
+  }
+
+  private aiming() {
+    return this.aim && performance.now() < this.aim.until ? this.aim : null;
+  }
+
+  /** The covers may be new. */
+  covered(): void {
+    const aim = this.aiming();
+    if (aim && aim.free !== this.free()) this.aimAt(aim.show, aim.until);
+  }
+
+  letGo(): void {
+    this.aim = null;
+  }
+
+  touched(): void {
+    this.moved = true;
+    this.letGo();
+  }
+
+  /** One step of the map. A resize is one too, but the map looks at the same place after it. */
+  step(own: boolean): void {
+    if (!this.aim) return;
+    const at = JSON.stringify(this.now());
+    if (!own && at !== this.at) this.letGo();
+    this.at = at;
+  }
+
   private go({ center, zoom }: GlCamera): void {
+    this.letGo();
     const { map, size, calm } = this.host;
     const { w, h } = size();
     const p = map.project(center);
     const screens = Math.hypot(p.x - w / 2, p.y - h / 2) / Math.max(h, 1);
     const duration = calm() ? 0 : Math.min(900, 260 + 200 * screens + 110 * Math.abs(zoom - map.getZoom()));
-    map.easeTo({ center, zoom, duration, easing: (t) => 1 - (1 - t) ** 3 });
+    map.easeTo({ center, zoom, duration, easing: (t) => 1 - (1 - t) ** 3 }, { own: true });
   }
 
   /** MapLibre finds no camera when the padding leaves no ground, as on a very low screen: then the whole map counts. */
@@ -131,6 +177,7 @@ export class MapCamera {
 
   /** Back to the kept view, unless the person moved the map since. */
   back(): void {
+    this.letGo();
     if (this.backTo && !this.moved) this.go(this.backTo);
     this.backTo = null;
   }
@@ -150,6 +197,6 @@ export class MapCamera {
 
   /** The screen changed its size. A person who looks at the whole festival keeps looking at it. */
   resized(): void {
-    if (!this.away && !this.moved && !this.backTo) this.goHome(this.home, true);
+    if (!this.away && !this.moved && !this.backTo && !this.aiming()) this.goHome(this.home, true);
   }
 }

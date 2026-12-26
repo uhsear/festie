@@ -67,6 +67,8 @@ let slot: MapDockSlot;
 let guide: MapGuide | null;
 /** How high the dock is with a card in it. */
 let cardPx = 160;
+/** As in a browser: the dock tells the height of a new card after the camera moved. */
+let tellsLate = false;
 const maps: FakeMap[] = [];
 const map = () => maps.at(-1)!;
 const watchPosition = vi.fn();
@@ -74,7 +76,11 @@ const watchPosition = vi.fn();
 function Dock({ dock }: { dock: MapDockSlot }) {
   const { onHeight, model } = dock;
   const height = model.card ? cardPx : 160;
-  useLayoutEffect(() => onHeight(height), [onHeight, height]);
+  useLayoutEffect(() => {
+    if (!tellsLate) return onHeight(height);
+    const id = setTimeout(() => onHeight(height), 30);
+    return () => clearTimeout(id);
+  }, [onHeight, height]);
   return <section data-testid="dock">{dock.model.card?.title ?? dock.model.crew?.title ?? dock.model.line.title}</section>;
 }
 const renderDock: FestivalMapProps['renderDock'] = (dock, g) => {
@@ -97,6 +103,12 @@ async function show(ui: React.ReactElement) {
 }
 /** The camera moves one frame after a card opens. */
 const settled = () => act(() => new Promise((done) => setTimeout(done, 40)));
+const onAPhone = () => {
+    const size = { clientWidth: SCREEN.w, clientHeight: SCREEN.h };
+    for (const [name, value] of Object.entries(size)) vi.spyOn(HTMLElement.prototype, name as keyof typeof size, 'get').mockReturnValue(value);
+    vi.stubGlobal('innerWidth', SCREEN.w);
+    vi.stubGlobal('innerHeight', SCREEN.h);
+};
 const mark = (name: RegExp) => screen.getByRole('button', { name });
 const tapMap = (point = { x: 40, y: 400 }) => {
   const event: GlEvent = { point, lngLat: map().unproject([point.x, point.y]), originalEvent: new MouseEvent('click', { detail: 1 }) };
@@ -112,6 +124,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   maps.length = 0;
   cardPx = 160;
+  tellsLate = false;
   stubBrowser({ matches: true });
   load.mockResolvedValue({
     ...fakeGl,
@@ -148,13 +161,12 @@ describe('the map page', () => {
   });
 
   it('moves what you open into the part that its card leaves free, below no mark', async () => {
-    const size = { clientWidth: SCREEN.w, clientHeight: SCREEN.h };
-    for (const [name, value] of Object.entries(size)) vi.spyOn(HTMLElement.prototype, name as keyof typeof size, 'get').mockReturnValue(value);
-    vi.stubGlobal('innerWidth', SCREEN.w);
-    vi.stubGlobal('innerHeight', SCREEN.h);
+    onAPhone();
     cardPx = 460;
+    tellsLate = true;
     await show(docked());
     fireEvent.click(mark(/^Main Stage/));
+    await settled();
     await settled();
     expect(slot.model.shape.form).toBe('phone');
     // In the middle of the free part. With the height of the dock before the card it stands much lower.
@@ -851,6 +863,18 @@ describe('small things on the map', () => {
     expect(vibrate).toHaveBeenCalledTimes(1);
     fireEvent.click(mark(/^Finn, /));
     expect(vibrate).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the camera to the guide, also when a card opened just before it', async () => {
+    onAPhone();
+    await show(docked());
+    fireEvent.click(mark(/^Main Stage/));
+    await settled();
+    const before = map().eases.length;
+    act(() => slot.onAct({ do: 'guide', target: { id: 'stage:main', label: 'Main Stage', coord: at(-3, -1) } }));
+    act(() => slot.onHeight(300));
+    expect(map().eases).toHaveLength(before);
+    vi.restoreAllMocks();
   });
 
   it('puts no note on the way while it guides', async () => {

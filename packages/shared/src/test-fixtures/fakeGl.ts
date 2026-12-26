@@ -82,16 +82,18 @@ export class FakeMap implements GlMap {
     const scale = (512 * 2 ** zoom) / 360;
     return { zoom, center: { lng: (w + e) / 2 + (p.right - p.left) / 2 / scale, lat: (s + n) / 2 + (p.top - p.bottom) / 2 / scale } };
   }
-  jumpTo({ center, zoom }: GlCamera): void {
+  jumpTo({ center, zoom }: GlCamera, eventData: GlEvent = {}): void {
     this.center = center;
     this.zoom = zoom;
-    this.fire('movestart');
-    this.fire('zoom');
-    this.fire('moveend');
+    for (const type of ['movestart', 'move', 'zoom', 'moveend']) this.fire(type, eventData);
   }
-  easeTo(camera: GlCamera & { duration: number }): void {
+  easeTo(camera: GlCamera & { duration: number }, eventData?: GlEvent): void {
     this.eases.push(camera);
-    this.jumpTo(camera);
+    this.jumpTo(camera, eventData);
+  }
+  /** As MapLibre does when its box has a new size: also a move, but to the same place. */
+  resize(): void {
+    for (const type of ['movestart', 'move', 'resize', 'moveend']) this.fire(type);
   }
 
   getStyle = () => ({ layers: this.layers });

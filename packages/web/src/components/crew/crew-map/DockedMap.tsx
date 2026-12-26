@@ -251,7 +251,9 @@ export default function DockedMap({
   const wasOpen = useRef(false);
   const guiding = guideTo !== null;
   useEffect(() => {
-    if (!page || status !== 'ready' || guiding) return;
+    if (!page || status !== 'ready') return;
+    // The guide has its own camera.
+    if (guiding) return page.show(null);
     if (open && !wasOpen.current) page.keepView();
     else if (!open && wasOpen.current) page.back();
     wasOpen.current = open;
