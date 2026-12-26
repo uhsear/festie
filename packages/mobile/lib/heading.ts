@@ -153,7 +153,8 @@ export function initHeading(absolute: boolean): HeadingState {
     relSlow: null,
     relAt: 0,
     rate: 0,
-    usable: false,
+    // Held well until a sample says otherwise. `rel` is what says that there is no heading yet.
+    usable: true,
     declination: null,
     // Android sends no compass event while the phone faces magnetic north, so an absolute sensor counts from the start.
     level: absolute ? 2 : 0,
