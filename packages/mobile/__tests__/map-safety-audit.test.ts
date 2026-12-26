@@ -143,13 +143,19 @@ describe('SOS surfaces', () => {
   it('SosBanner routes through sosBannerHref and labels the destination', () => {
     const src = read('components/SosBanner.tsx');
     expect(src).toContain('sosBannerHref(entries, selfId)');
-    expect(src).toContain('Open the compass to find them');
+    expect(src).toContain('guide ? `${GUIDE_BUTTON.guide} to them` :');
+  });
+
+  it('a second tap on SosBanner opens no second guide for the same SOS', () => {
+    expect(read('components/SosBanner.tsx')).toContain(
+      '? openSos({ push: router.navigate, dismissTo: router.dismissTo }, { ...guide, params: { ...guide.params, at: String(Date.now()) } })',
+    );
   });
 
   it('SosBanner offers the raiser their own SOS to clear, not to find themselves', () => {
     const src = read('components/SosBanner.tsx');
     expect(src).toContain('own ? ACTIVE_SOS_COPY.ownHint :');
-    expect(src).toContain("{own ? ACTIVE_SOS_COPY.ownAction : 'Find'}");
+    expect(src).toContain("{own ? ACTIVE_SOS_COPY.ownAction : guide ? GUIDE_BUTTON.guide : 'Open Crew'}");
   });
 
   it("says when a crewmate's SOS has no location, also under a typed message", () => {

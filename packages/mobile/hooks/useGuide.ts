@@ -324,6 +324,8 @@ function isNews(run: Run, place: GuidePlace | null, t: number, sheetOpen: boolea
 
 export interface UseGuideInput {
   start: GuideStart;
+  /** Changes when a button asks for the same start again. */
+  visit?: string;
   /** False while another screen covers the guide. */
   focused: boolean;
   onClose: () => void;
@@ -363,10 +365,17 @@ function callForHelp() {
   });
 }
 
-export function useGuide({ start: opened, focused, onClose }: UseGuideInput): Guide {
+export function useGuide({ start: opened, visit, focused, onClose }: UseGuideInput): Guide {
   const [start, setStart] = useState(opened);
   const [lastKey, setLastKey] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
+  const [asked, setAsked] = useState(visit);
+  if (visit !== asked) {
+    setAsked(visit);
+    setChanging(false);
+    // The walk to the same place goes on.
+    if (JSON.stringify(start) !== JSON.stringify(opened)) setStart(opened);
+  }
   const [shown, setShown] = useState<GuideShown | null>(null);
   const [units] = useState(() => deviceUnits());
   const enabled = useOnlyGuide(focused);
@@ -432,8 +441,11 @@ export function useGuide({ start: opened, focused, onClose }: UseGuideInput): Gu
   }, [enabled]);
 
   const crewId = useCrewStore((s) => s.activeCrew?.id ?? null);
-  const isFriend = place?.kind === 'peer';
-  const { send, status, message } = useNudge(crewId, isFriend ? place.key.slice('peer:'.length) : null, place?.name ?? '');
+  const blockedUserIds = useModerationStore((s) => s.blockedUserIds);
+  const friendId = place?.kind === 'peer' ? place.key.slice('peer:'.length) : null;
+  // The guide to a friend whom you just blocked stays on screen to say that it ended, without "Looking for you".
+  const isFriend = friendId !== null && !blockedUserIds.includes(friendId);
+  const { send, status, message } = useNudge(crewId, isFriend ? friendId : null, place?.name ?? '');
   useEffect(() => {
     if (status === 'sent') haptic('success');
   }, [status]);

@@ -1,10 +1,11 @@
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState, Suspense, type ComponentType } from 'react';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { Loader } from 'lucide-react';
 import { useAuthStore, useFestivalModeStore } from '@festie/shared';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useOffline } from '@festie/shared/hooks';
+import { shouldShowVerifyEmailBanner } from '@festie/shared/utils';
 import Header from './Header';
 import BottomNav from './BottomNav';
 import SubHeader from './SubHeader';
@@ -19,7 +20,6 @@ import FestivalDayBanner from '../features/FestivalDayBanner';
 import SosBanner from '../features/SosBanner';
 import SosDock from './SosDock';
 import AnnouncementBanner from '../features/AnnouncementBanner';
-import VerifyEmailBanner from '../features/VerifyEmailBanner';
 import ArchivedBanner from '../features/ArchivedBanner';
 import LiveLocationSharing from '../crew/LiveLocationSharing';
 import { isOnboardingCompleted, markOnboardingCompleted } from '../features/onboardingStorage';
@@ -56,9 +56,16 @@ const lazyPushRefresh = createLazyMount(async () => {
 const lazyOnboarding = createLazyMount(() => import('../features/Onboarding'));
 const lazyJoinCrew = createLazyMount(() => import('../crew/JoinCrewSheet'));
 const lazyArtistSheet = createLazyMount(() => import('../features/ArtistSheetHost'));
+// Only a person whose email is not confirmed ever sees this notice.
+const lazyVerifyEmail = createLazyMount(() => import('../features/VerifyEmailBanner'));
 
 // An invite link is the one overlay that must open with no visible wait, so start its chunk before the code is staged.
 if (typeof window !== 'undefined' && readPendingInviteCode()) lazyJoinCrew.prefetch();
+
+// The saved session, which the store reads after this module has run, says it first, and a sign-in later.
+useAuthStore.subscribe(({ user }) => {
+  if (shouldShowVerifyEmailBanner(user, false)) lazyVerifyEmail.prefetch();
+});
 
 const ROUTE_SLOW_MS = 8000;
 
@@ -127,6 +134,11 @@ export default function AppShell() {
   // Runs on every route, including sign-in pages that render no Header, so a first visit follows the OS theme.
   useThemeSync();
   const isGuest = useAuthStore((s) => !s.user);
+
+  // The notice pushes the page down, so it comes only together with a page: with the first one if its chunk is in by then,
+  // else with the next one, never under a finger in between.
+  const [[noticePage, VerifyEmailBanner], setNotice] = useState<[page?: string, notice?: ComponentType | null]>([]);
+  if (noticePage !== location.pathname) setNotice([location.pathname, lazyVerifyEmail.ready()]);
 
   const isAuthRoute = authRoutes.includes(location.pathname);
   const subHeaderMode = SUB_HEADER_MODE[location.pathname];
@@ -283,12 +295,14 @@ export default function AppShell() {
         <OfflineBanner />
         {/* Guests have no crew, so no SOS or live share exists for them. A signed-in user gets both on the first render. */}
         {!isGuest && <SosBanner />}
-        <AnnouncementBanner />
-        <ArchivedBanner />
-        <VerifyEmailBanner />
         {!isGuest && <LiveLocationSharing />}
-
-        {showDayBanner && <FestivalDayBanner />}
+        {/* Most important first. Two show at most: .notices in components.css counts them. */}
+        <div className="notices">
+          <AnnouncementBanner />
+          {VerifyEmailBanner && <VerifyEmailBanner />}
+          {showDayBanner && <FestivalDayBanner />}
+          <ArchivedBanner />
+        </div>
 
         <div className="main-content flex flex-1 overflow-hidden flex-col">
           {(subHeaderMode || location.pathname === FESTIVAL_MODE_PATH) && (

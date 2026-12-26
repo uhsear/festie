@@ -7,10 +7,11 @@ import { useAnnouncementStore, useFestivalDataStore } from '@festie/shared/store
 import { announcementTarget, pickBannerAnnouncement } from '@festie/shared/utils';
 import type { FestivalAnnouncement } from '@festie/shared/types';
 import { ANNOUNCEMENT_COPY } from '@festie/shared/constants';
-import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { leaveSheet, openScreen } from '../lib/leaveSheet';
 import { pushTargetHref } from '../lib/pushRoutes';
-import AppPressable from './AppPressable';
+import Button from './Button';
+import Notice from './Notice';
 
 interface AnnouncementBannerProps {
   /** Pad for the status bar. False when a bar above (Offline or SOS) already does. */
@@ -25,27 +26,22 @@ const EXPANDED_BODY_MAX_SHARE = 0.25;
 
 /** The announcement text column. Keyed by id at the call site, so a new announcement starts collapsed. */
 function AnnouncementText({ a, kicker, label }: { a: FestivalAnnouncement; kicker: string; label: string }) {
-  const t = useTokens();
   const s = useStyles();
   const { height: windowHeight } = useWindowDimensions();
   const [expanded, setExpanded] = useState(false);
   const [measuredLines, setMeasuredLines] = useState(0);
-  const urgent = a.severity === 'urgent';
   const canExpand = measuredLines > BODY_LINES;
   const readLabel = expanded ? ANNOUNCEMENT_COPY.banner.readLess : ANNOUNCEMENT_COPY.banner.readMore;
 
   return (
-    <View style={s.column}>
+    <View>
       {/* Label the text group, not the row, so iOS keeps Read more, Open and Dismiss focusable. */}
-      <View style={s.body} accessible accessibilityRole="summary" accessibilityLabel={label}>
-        <View style={s.kickerRow}>
-          {urgent ? <Ionicons name="warning-outline" size={iconSize.sm} color={t.colors.text.danger} /> : null}
-          <Text style={[s.kicker, urgent && { color: t.colors.text.danger }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {kicker}
-          </Text>
-        </View>
+      <View accessible accessibilityRole="summary" accessibilityLabel={label}>
         <Text style={s.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {a.title}
+        </Text>
+        <Text style={s.kicker} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {kicker}
         </Text>
         {expanded ? (
           <ScrollView style={{ maxHeight: windowHeight * EXPANDED_BODY_MAX_SHARE }} nestedScrollEnabled>
@@ -70,17 +66,15 @@ function AnnouncementText({ a, kicker, label }: { a: FestivalAnnouncement; kicke
         {a.body}
       </Text>
       {canExpand ? (
-        <AppPressable
+        <Button
+          label={readLabel}
+          variant="utility"
+          size="sm"
           style={s.readMore}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           onPress={() => setExpanded((v) => !v)}
-          accessibilityRole="button"
-          accessibilityLabel={readLabel}
           accessibilityState={{ expanded }}
-        >
-          <Text style={s.actionText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {readLabel}
-          </Text>
-        </AppPressable>
+        />
       ) : null}
     </View>
   );
@@ -132,67 +126,44 @@ export default function AnnouncementBanner({ padTop, onActiveChange }: Announcem
   const urgent = a.severity === 'urgent';
 
   return (
-    <View
-      style={[
-        s.banner,
-        { borderColor: urgent ? t.colors.text.danger : t.colors.accent.aqua, paddingTop: (padTop ? insets.top : 0) + t.spacing[2] },
-      ]}
-    >
-      <AnnouncementText key={a.id} a={a} kicker={kicker} label={label} />
-      {a.screen !== 'home' ? (
-        <AppPressable
-          style={s.action}
-          onPress={() =>
-            leaveSheet(() => {
-              openScreen(router, pushTargetHref(announcementTarget(a)));
-              dismiss(a.id);
-            })
-          }
-          accessibilityRole="button"
-          accessibilityLabel={ANNOUNCEMENT_COPY.banner.open}
-        >
-          <Text style={s.actionText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {ANNOUNCEMENT_COPY.banner.open}
-          </Text>
-        </AppPressable>
-      ) : null}
-      <AppPressable
-        style={s.action}
-        onPress={() => dismiss(a.id)}
-        accessibilityRole="button"
-        accessibilityLabel={ANNOUNCEMENT_COPY.banner.dismiss}
+    <View style={[s.banner, { paddingTop: (padTop ? insets.top : 0) + t.spacing[2] }]}>
+      <Notice
+        sign={(size, color) => <Ionicons name={urgent ? 'warning-outline' : 'megaphone-outline'} size={size} color={color} />}
+        tone={urgent ? 'failed' : 'info'}
+        action={
+          a.screen !== 'home' ? (
+            <Button
+              label={ANNOUNCEMENT_COPY.banner.open}
+              variant="utility"
+              size="sm"
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              onPress={() =>
+                leaveSheet(() => {
+                  openScreen(router, pushTargetHref(announcementTarget(a)));
+                  dismiss(a.id);
+                })
+              }
+            />
+          ) : null
+        }
+        onClose={() => dismiss(a.id)}
+        closeLabel={ANNOUNCEMENT_COPY.banner.dismiss}
       >
-        <Ionicons name="close" size={iconSize.md} color={t.colors.text.primary} />
-      </AppPressable>
+        <AnnouncementText key={a.id} a={a} kicker={kicker} label={label} />
+      </Notice>
     </View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
+  // The page ground around the card, up behind the status bar.
   banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-    paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[2],
-    minHeight: 48,
-    backgroundColor: t.colors.bg.secondary,
-    borderBottomWidth: 2,
-  },
-  column: {
-    flex: 1,
-  },
-  body: {
-    gap: t.spacing[1],
-  },
-  kickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[1],
+    paddingHorizontal: t.spacing[3],
+    backgroundColor: t.colors.bg.primary,
   },
   kicker: {
     ...typeStyle('caption', 600),
-    color: t.colors.accent.aqua,
+    color: t.colors.text.secondary,
   },
   title: {
     ...typeStyle('label', 700),
@@ -208,19 +179,8 @@ const useStyles = makeStyles((t) => ({
     right: 0,
     opacity: 0,
   },
-  action: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   readMore: {
-    minHeight: 44,
     alignSelf: 'flex-start',
-    justifyContent: 'center',
-  },
-  actionText: {
-    ...typeStyle('label', 600),
-    color: t.colors.accent.aqua,
+    marginTop: t.spacing[2],
   },
 }));

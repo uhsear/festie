@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import type { SosEntry } from '@festie/shared/types';
+import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
+import type { SosEntry, Stage } from '@festie/shared/types';
 
 const mockNavigate = vi.fn();
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mockNavigate }));
@@ -68,6 +69,24 @@ describe('SosBanner', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Dani and 1 other need help');
   });
 
+  it('announces a second SOS in a new alert, because an open dialog hides the first one', () => {
+    const sam = { crewId: 'c1', userId: 'sam', username: 'Sam', raisedAt: '2026-06-12T20:00:00Z' };
+    entries = [sam];
+    const { rerender } = render(<SosBanner />);
+    const first = screen.getByRole('alert');
+    rerender(<SosBanner />);
+    expect(screen.getByRole('alert')).toBe(first);
+    entries = [{ crewId: 'c1', userId: 'dani', username: 'Dani', raisedAt: '2026-06-12T21:00:00Z' }, sam];
+    rerender(<SosBanner />);
+    const second = screen.getByRole('alert');
+    expect(second).toHaveTextContent('Dani and 1 other need help');
+    expect(second).not.toBe(first);
+    // Not in the slot, which the dialog hid with all its content.
+    expect(second.closest('[data-sos]')).toBeNull();
+    // VoiceOver speaks an alert with aria-live twice.
+    expect(second).not.toHaveAttribute('aria-live');
+  });
+
   it('shows who has seen my own SOS', () => {
     entries = [
       {
@@ -102,6 +121,22 @@ describe('SosBanner', () => {
     entries = [{ ...dani, position: { lat: 1, lng: 2, capturedAt: '2026-06-12T21:00:00Z' } }];
     rerender(<SosBanner />);
     expect(screen.getByRole('button')).toHaveAccessibleName(/Open the map to find them$/);
+  });
+
+  it('says which stage they are by, and offers Guide me only with a position', () => {
+    const dani = { crewId: 'c1', userId: 'dani', username: 'Dani', raisedAt: '2026-06-12T21:00:00Z' };
+    useFestivalDataStore.setState({ stages: [{ id: 's1', name: 'Forest Stage', latitude: 28, longitude: -81 } as Stage] });
+    entries = [{ ...dani, position: { lat: 28.0005, lng: -81, capturedAt: '2026-06-12T21:00:00Z' } }];
+    const { rerender } = render(<SosBanner />);
+    expect(screen.getByText('SOS 4m ago, by Forest Stage')).toBeInTheDocument();
+    expect(screen.getByText('Guide me')).toBeInTheDocument();
+    // The visible word is part of the spoken name, so voice control finds it.
+    expect(screen.getByRole('button')).toHaveAccessibleName(/, by Forest Stage\. Guide me\./);
+    entries = [dani];
+    rerender(<SosBanner />);
+    expect(screen.queryByText('Guide me')).toBeNull();
+    expect(screen.getByText('Open Crew')).toBeInTheDocument();
+    useFestivalDataStore.setState({ stages: [] });
   });
 
   it("shows no seen text on someone else's SOS", () => {
@@ -143,6 +178,38 @@ describe('SosBanner', () => {
       expect(wrap).not.toHaveClass('inset-x-0');
       expect(wrap).toHaveClass('right-2');
       expect(screen.getByTestId('sos-banner')).toHaveClass('h-12');
+    });
+
+    it('shrinks at a tap, so it does not shout beside the call that the page now shows', () => {
+      arrive();
+      render(<SosBanner />);
+      fireEvent.click(screen.getByRole('button'));
+      expect(screen.getByRole('button').parentElement).toHaveClass('right-2');
+    });
+
+    it('cuts only a long name on the first card, never the rest of the sentence', () => {
+      const long = 'Maximiliana-Alexandrina von Hohenberg-So';
+      entries = [{ crewId: 'c1', userId: 'max', username: long, raisedAt: '2026-06-12T21:00:00Z' }];
+      const { rerender } = render(<SosBanner />);
+      expect(screen.getByText(long)).toHaveClass('line-clamp-2');
+      expect(screen.getByText('needs help').closest('.line-clamp-2')).toBeNull();
+      entries = [{ crewId: 'c1', userId: 'me', username: long, raisedAt: '2026-06-12T21:00:00Z' }];
+      rerender(<SosBanner />);
+      expect(screen.getAllByText('You sent an SOS').every((el) => !el.closest('.line-clamp-2'))).toBe(true);
+    });
+
+    it('cuts only a long name in the pill, so the count and the minutes stay readable', () => {
+      const long = 'Maximiliana-Alexandrina von Hohenberg-So';
+      entries = [
+        { crewId: 'c1', userId: 'max', username: long, raisedAt: '2026-06-12T21:00:00Z' },
+        { crewId: 'c1', userId: 'sam', username: 'Sam', raisedAt: '2026-06-12T20:00:00Z' },
+      ];
+      render(<SosBanner />);
+      act(() => void vi.advanceTimersByTime(10_000));
+      expect(screen.getByText(long)).toHaveClass('truncate');
+      const rest = screen.getByText('and 1 other, 4 min');
+      expect(rest.closest('.truncate')).toBeNull();
+      expect(rest.parentElement).toHaveClass('flex-wrap');
     });
 
     it('flashes twice on arrival, once per new raiser, not on the minute tick', () => {

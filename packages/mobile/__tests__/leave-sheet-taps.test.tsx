@@ -85,6 +85,7 @@ vi.mock('react-native-reanimated', () => {
 });
 vi.mock('react-native-worklets', () => ({ scheduleOnRN: () => {} }));
 vi.mock('react-native-webview', () => ({ WebView: h.Nothing }));
+vi.mock('react-native-svg', () => ({ default: h.Nothing, Path: h.Nothing }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: h.Nothing }));
 vi.mock('expo-notifications', () => ({ getPermissionsAsync: () => Promise.resolve({ status: 'granted' }) }));
@@ -152,6 +153,7 @@ vi.mock('../lib/stageTextContrast', () => ({ ensureStageTextContrast: () => '#ff
 vi.mock('../lib/undoNotifier', () => ({ undoNotifier: {} }));
 vi.mock('../components/AppPressable', () => ({ default: h.Part }));
 vi.mock('../components/Button', () => ({ default: h.Part }));
+vi.mock('../components/IconButton', () => ({ default: h.Part }));
 vi.mock('../components/EmptyState', () => ({ default: h.Part }));
 vi.mock('../components/LoadErrorState', () => ({ default: h.Part }));
 vi.mock('../components/AlsoPickedSection', () => ({ default: h.Nothing }));
@@ -272,17 +274,17 @@ describe('a bar above an open sheet', () => {
   it('opens the Wrap of an archived festival after the sheet has closed', async () => {
     h.auth.user = { id: 'u1' };
     h.readOnly = true;
-    await render(<ArchivedBanner padTop />);
+    await render(<ArchivedBanner padTop hidden={false} />);
     await act(async () => press(ARCHIVE_COPY.banner));
     expect(tap(COPY.wrap.openNeutral)).toEqual({ atOnce: ['POP set-1'], after: ['push /wrap'] });
   });
 
   it.each([
-    ['the crew page', null, 'dismissTo /(tabs)/crew'],
-    ['the guide', { lat: 35, lng: -86 }, 'push /compass'],
-  ])('opens %s for an SOS at once', async (_name, position, opened) => {
+    ['the crew page', null, /to find them$/, 'dismissTo /(tabs)/crew'],
+    ['the guide', { lat: 35, lng: -86 }, /Guide me to them$/, 'navigate /compass'],
+  ])('opens %s for an SOS at once', async (_name, position, button, opened) => {
     h.sos = [{ userId: 'u2', displayName: 'Theo', raisedAt: '2027-03-06T12:00:00Z', position, seenBy: [] }];
     await render(<SosBanner padTop />);
-    expect(tap(/to find them$/)).toEqual({ atOnce: ['POP set-1', opened], after: [] });
+    expect(tap(button)).toEqual({ atOnce: ['POP set-1', opened], after: [] });
   });
 });

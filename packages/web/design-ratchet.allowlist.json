@@ -705,7 +705,7 @@
     {
       "file": "src/components/crew/LiveLocationControls.tsx",
       "rule": "button-class",
-      "max": 5,
+      "max": 3,
       "reason": "Offender today. The size and variant of Button replace the class, then the entry is deleted."
     },
     {
@@ -931,24 +931,6 @@
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
-      "file": "src/components/features/AnnouncementBanner.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
-      "file": "src/components/features/AnnouncementBanner.tsx",
-      "rule": "raw-button",
-      "max": 1,
-      "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
-    },
-    {
-      "file": "src/components/features/ArchivedBanner.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
       "file": "src/components/features/ArchivedBanner.tsx",
       "rule": "raw-button",
       "max": 1,
@@ -1087,12 +1069,6 @@
       "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
-      "file": "src/components/features/FestivalDayBanner.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
       "file": "src/components/features/FestivalReadyCard.tsx",
       "rule": "radius",
       "max": 1,
@@ -1103,12 +1079,6 @@
       "rule": "raw-button",
       "max": 2,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
-    },
-    {
-      "file": "src/components/features/GuestPicksBanner.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/components/features/IntroLineup.tsx",
@@ -1183,18 +1153,6 @@
       "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
     },
     {
-      "file": "src/components/features/OfflineBanner.tsx",
-      "rule": "loop",
-      "max": 1,
-      "reason": "Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted."
-    },
-    {
-      "file": "src/components/features/OfflineBanner.tsx",
-      "rule": "raw-button",
-      "max": 2,
-      "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
-    },
-    {
       "file": "src/components/features/OfflineReadinessCard.tsx",
       "rule": "loop",
       "max": 2,
@@ -1211,12 +1169,6 @@
       "rule": "raw-button",
       "max": 3,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
-    },
-    {
-      "file": "src/components/features/OfflineStatusChip.tsx",
-      "rule": "radius",
-      "max": 2,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/components/features/OfflineStatusChip.tsx",
@@ -1441,12 +1393,6 @@
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {
-      "file": "src/components/features/UpdatePrompt.tsx",
-      "rule": "radius",
-      "max": 1,
-      "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
-    },
-    {
       "file": "src/components/festival-mode/CaughtNowCard.tsx",
       "rule": "radius",
       "max": 1,
@@ -1576,12 +1522,6 @@
       "file": "src/components/layout/SubHeader.tsx",
       "rule": "raw-button",
       "max": 10,
-      "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
-    },
-    {
-      "file": "src/components/layout/Toast.tsx",
-      "rule": "raw-button",
-      "max": 2,
       "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
     },
     {

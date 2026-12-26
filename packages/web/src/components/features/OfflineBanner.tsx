@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CloudOff } from 'lucide-react';
+import { AlertCircle, Check, Circle, RefreshCw } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { BACK_ONLINE_COPY, SYNC_RECOVERED_COPY, syncNowCopy } from '@festie/shared/services';
@@ -11,6 +11,8 @@ import { useOfflineQueueContext } from '../../hooks/useOfflineQueueBridge';
 import { usePageBackCloses } from '../../hooks/usePageBackCloses';
 import { useToast } from '../../lib/toastContext';
 import { createLazyMount } from '../../lib/lazyMount';
+import Button from '../ui/Button';
+import Notice from '../ui/Notice';
 
 // The review sheet (and the dialog shell under it) loads once a change has failed to sync, which is the only way to reach it.
 const lazyPendingSyncSheet = createLazyMount(() => import('./PendingSyncSheet'));
@@ -20,19 +22,19 @@ const RECOVERED_MS = 3000;
 /**
  * Banner surfacing the offline-sync state. Four states, in priority order:
  *
- *  1. FAILED  — failedSync.length > 0: a coral (delivery.failed) bar "{n} change(s)
+ *  1. FAILED  — failedSync.length > 0: a Notice with the red sign "{n} change(s)
  *     couldn't sync" (plus "You're offline, N waiting" when offline) with a button that opens
  *     the PendingSyncSheet to retry or dismiss each one. Highest priority because dropped writes are the thing
  *     the user most needs to know about.
  *  2. SIGNED OUT with pendingSync > 0 (an expired session keeps its queue): the slim row of 3, asking for the
  *     sign-in that sends the changes. No Sync now, since a drain sends nothing without a user.
- *  3. OFFLINE — offlineMode: a slim, persistent status row (neutral ground, amber on the
- *     icon only) "Offline, N changes waiting. They send when you reconnect." (or the saved-schedule line with none). It carries
+ *  3. OFFLINE — offlineMode: a slim, persistent status row (neutral ground, a hollow
+ *     amber dot) "Offline, N changes waiting. They send when you reconnect." (or the saved-schedule line with none). It carries
  *     no action, so it cannot be dismissed and the state stays visible while it is true.
- *  4. SYNCING — online with pendingSync > 0: aqua "Syncing {n} change(s)…" with
+ *  4. SYNCING — online with pendingSync > 0: a Notice "Syncing {n} change(s)…" with
  *     a Sync-now escape hatch.
  *
- * The banner is kept for actions: FAILED (Review) and SYNCING (Sync now) are full bars.
+ * A Notice is kept for actions: FAILED (Review) and SYNCING (Sync now).
  * Neither is dismissible, so a silent drop can't slip by.
  */
 export default function OfflineBanner() {
@@ -106,80 +108,81 @@ export default function OfflineBanner() {
   // FAILED takes the bar; the others render only when there's no failure.
   const isSlimRow = (showOffline || showSignIn) && !showFailed;
   const showRecovered = recovered && !active;
-  let tone = '';
+  const isSlim = isSlimRow || showRecovered;
   let message = '';
   // Count-free words for the live region, so a drain of N writes is not N announcements. They change only with the state.
   let spoken = '';
   if (showRecovered) {
-    tone = 'bg-bg-secondary border-b border-border text-text-secondary';
     message = recovered;
     spoken = recovered;
   } else if (showFailed) {
-    tone = 'bg-delivery-failed border-b border-delivery-failed/60 text-[var(--text-on-light-accent)]';
     // Offline too: keep that state and the waiting count, or Retry looks like it should work.
     message = failedBarText(failedCount, offlineMode, pendingSync);
     spoken = `${failedCount} change${failedCount === 1 ? '' : 's'} couldn't sync. Review them.`;
   } else if (showSignIn) {
-    tone = 'bg-bg-secondary border-b border-border text-text-secondary';
     message = `${offlineMode ? 'Offline, ' : ''}${pluralize(pendingSync, 'change')} waiting. Sign in to send ${pendingSync === 1 ? 'it' : 'them'}.`;
     spoken = `${offlineMode ? 'No connection. ' : ''}Sign in to send your changes.`;
   } else if (showOffline) {
-    tone = 'bg-bg-secondary border-b border-border text-text-secondary';
     message = offlineBarText(pendingSync);
     spoken = OFFLINE_SPOKEN_COPY;
   } else if (showSyncing) {
-    tone = 'bg-accent-aqua/90 border-b border-accent-aqua/20 text-[var(--text-on-light-accent)]';
     message = `Syncing ${pendingSync} pending change${pendingSync === 1 ? '' : 's'}…`;
     spoken = 'Syncing changes…';
   }
+  const words = (
+    <>
+      <span aria-hidden="true">{message}</span>
+      <span className="sr-only">{spoken}</span>
+    </>
+  );
 
   return (
     <>
       <div
         className={cn(
           'shrink-0',
-          (active || showRecovered) && 'relative z-40 pl-[max(1rem,env(safe-area-inset-left))] pr-4 flex items-center justify-between gap-3',
-          (active || showRecovered) && (isSlimRow || showRecovered ? 'py-1' : 'py-2 backdrop-blur-xl'),
-          tone,
+          active && !isSlim && 'w-full pl-[max(0.75rem,env(safe-area-inset-left))] pr-3 pt-2',
+          isSlim &&
+            'w-full min-h-9 pl-[max(1rem,env(safe-area-inset-left))] pr-4 py-1 flex items-center gap-2.5 border-b border-border-edge bg-bg-secondary text-sm text-left text-text-secondary',
         )}
         role="status"
         aria-live="polite"
+        // The shell then shows one other notice, not two.
+        data-failed={showFailed || undefined}
       >
-        {(active || showRecovered) && (<>
-        <div className="flex items-center gap-3 min-w-0">
-          {showRecovered ? null : isSlimRow ? (
-            <CloudOff className="w-4 h-4 text-accent-amber flex-shrink-0" aria-hidden="true" />
-          ) : showFailed ? (
-            <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-          ) : (
-            <div aria-hidden="true" className="w-2 h-2 rounded-full bg-bg-primary animate-pulse motion-reduce:animate-none flex-shrink-0" />
-          )}
-          <span className="font-medium text-sm" aria-hidden="true">{message}</span>
-          <span className="sr-only">{spoken}</span>
-        </div>
-
-        <div className="flex items-center gap-2 flex-shrink-0">
-          {showFailed && (
-            <button
-              onClick={() => setSheetOpen(true)}
-              aria-label="Review changes that couldn't sync"
-              className="text-xs font-bold text-inherit px-2 py-1 rounded bg-bg-primary/10 hover:bg-bg-primary/20 min-h-[44px]"
-            >
-              Review
-            </button>
-          )}
-          {!showFailed && showSyncing && (
-            <button
-              onClick={() => void handleFlush()}
-              aria-disabled={flushing}
-              aria-busy={flushing}
-              className="text-xs font-bold text-inherit px-2 py-1 rounded bg-bg-primary/10 hover:bg-bg-primary/20 min-h-[44px] aria-disabled:opacity-60"
-            >
-              {flushing ? 'Syncing…' : 'Sync now'}
-            </button>
-          )}
-        </div>
-        </>)}
+        {isSlim ? (
+          <>
+            {showRecovered ? (
+              <Check className="h-4 w-4 shrink-0 text-accent-aqua" aria-hidden="true" />
+            ) : (
+              // A hollow dot: the changes wait.
+              <Circle className="h-2.5 w-2.5 shrink-0 text-accent-amber" strokeWidth={5} aria-hidden="true" />
+            )}
+            {words}
+          </>
+        ) : active ? (
+          <Notice
+            sign={showFailed ? AlertCircle : RefreshCw}
+            tone={showFailed ? 'failed' : 'wait'}
+            title={words}
+            action={
+              showFailed ? (
+                <Button
+                  variant="utility"
+                  onClick={() => setSheetOpen(true)}
+                  aria-label="Review changes that couldn't sync"
+                  className="text-inherit"
+                >
+                  Review
+                </Button>
+              ) : (
+                <Button variant="utility" onClick={() => void handleFlush()} isLoading={flushing} loadingLabel="Syncing…">
+                  Sync now
+                </Button>
+              )
+            }
+          />
+        ) : null}
       </div>
 
       {sheetOpen && PendingSyncSheet && <PendingSyncSheet onClose={() => setSheetOpen(false)} />}

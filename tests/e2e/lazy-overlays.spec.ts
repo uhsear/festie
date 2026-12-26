@@ -193,6 +193,51 @@ test.describe('lazy shell overlays', () => {
     await expect(sheet).toHaveCount(0);
     await expect(name).toBeFocused();
   });
+
+  for (const delay of [0, 300, 1500]) {
+    test(`the confirm-email notice moves no page under a finger when its file comes ${delay} ms late`, async ({ app, page: first, browser }) => {
+      const username = `lzmail_${Date.now()}`;
+      await registerViaApi(first.context(), app, username);
+      await signIn(first, app, username);
+      // The saved session without the browser cache, so the file is fetched again.
+      const context = await browser.newContext({
+        serviceWorkers: 'block',
+        viewport: { width: 390, height: 844 },
+        storageState: await first.context().storageState(),
+      });
+      const page = await context.newPage();
+      let served = 0;
+      await page.route('**/VerifyEmailBanner-*.js', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        await route.continue();
+        served += 1;
+      });
+      // The top of the page in each frame, from the first one that has it.
+      await page.addInitScript(() => {
+        const tops: number[] = [];
+        Object.assign(window, { tops });
+        const look = () => {
+          const main = document.getElementById('main-content');
+          const top = main && Math.round(main.getBoundingClientRect().top);
+          if (top !== null && top !== tops.at(-1)) tops.push(top);
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await page.goto(`${app.baseUrl}/crew`);
+      await expect.poll(() => served).toBe(1);
+      await page.waitForTimeout(600);
+      const tops = await page.evaluate(() => (window as unknown as { tops: number[] }).tops);
+      expect(tops, 'the page moved after its first frame').toHaveLength(1);
+
+      const notice = page.getByTestId('verify-email-banner');
+      const early = await notice.count();
+      await page.getByRole('link', { name: 'Picks' }).first().click();
+      await expect(notice).toBeVisible();
+      if (delay > 0) expect(early, 'the notice came without a page').toBe(0);
+      await context.close();
+    });
+  }
 });
 
 // Not the set sheet: it loads by itself once the page is idle.

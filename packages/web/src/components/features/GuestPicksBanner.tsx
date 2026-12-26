@@ -13,10 +13,10 @@ export default function GuestPicksBanner({ pickCount }: { pickCount: number }) {
     <div
       role="region"
       aria-label="Save your picks"
-      className="w-full mb-3 rounded-lg border border-border-light bg-bg-card p-4 text-left"
+      className="w-full mb-3 rounded border border-border-edge bg-bg-card p-4 text-left"
     >
-      <p className="font-display text-lg font-bold text-text-primary">{COPY.title(pickCount)}</p>
-      <p className="mt-1 text-[length:var(--font-size-14)] text-text-secondary">{ended ? COPY.bodyOver : COPY.body}</p>
+      <p className="type-display-sm text-text-primary">{COPY.title(pickCount)}</p>
+      <p className="mt-1 text-sm text-text-secondary">{ended ? COPY.bodyOver : COPY.body}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="primary" type="button" onClick={() => navigate({ to: '/register', search: { next: '/picks' } })}>
           {COPY.cta}

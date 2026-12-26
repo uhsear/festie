@@ -351,6 +351,27 @@ for (const [width, text] of [[320, 16], [390, 32], [320, 32]] as const) {
   });
 }
 
+for (const [width, height] of [[390, 844], [1280, 800]] as const) {
+  test(`a tap on the SOS banner opens the call on the festival map, and the banner shrinks beside it at ${width} wide`, async ({ app, page }) => {
+    await page.setViewportSize({ width, height });
+    const { emit } = await crewOnMap(page, app, 'sosmap');
+    const raisedAt = new Date(await now(page)).toISOString();
+    const banner = page.getByTestId('sos-banner').getByRole('button');
+    await expect(async () => {
+      emit('sos:raised', { userId: 'maya', username: 'Maya', message: 'Lost my group', raisedAt, position: { ...FOREST, accuracy: 8, capturedAt: raisedAt } });
+      await expect(banner).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    // The first card, or the pill when the test was slow.
+    await banner.press('Enter');
+    await expect(page).toHaveURL(/\/map/);
+    await expect(dock(page)).toContainText('Lost my group');
+    const pill = (await banner.boundingBox())!;
+    expect(pill.width).toBeLessThan(300);
+    const map = (await mapBox(page).boundingBox())!;
+    expect(pill.y + pill.height, 'the pill lies over the map').toBeLessThanOrEqual(map.y);
+  });
+}
+
 for (const [width, text] of [[320, 16], [390, 32], [320, 32]] as const) {
   test(`the way to a friend with a long name fits its bar at ${width} wide with ${text}px text, also after a push`, async ({ app, page }) => {
     await page.addInitScript((px) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = `${px}px`; }), text);
