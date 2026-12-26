@@ -207,4 +207,17 @@ describe('FinishSignupPage', () => {
     expect(screen.getByRole('alert')).not.toContainElement(link);
     expect(link).toHaveClass('min-h-11');
   });
+
+  it('moves the focus to that link however early the browser draws a frame', async () => {
+    // WebKit can run a frame callback before React has drawn the link.
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0);
+      return 0;
+    });
+    completeProviderSignup.mockRejectedValue(new ApiClientError('Sign-up took too long. Start again.', 400, 'SIGNUP_EXPIRED'));
+    render(<FinishSignupPage />);
+    await fill(userEvent.setup(), '1995-01-01');
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveFocus());
+    raf.mockRestore();
+  });
 });

@@ -59,6 +59,16 @@ describe('Sheet', () => {
     expect(body).not.toContainElement(screen.getByRole('button', { name: 'Share link' }));
   });
 
+  it('scrolls the description with the body, so a long title leaves the buttons room at large text', () => {
+    render(
+      <Sheet open onOpenChange={vi.fn()} title="Join Night Owls" description="Crew of 6, room for 24 more">
+        <p>Body</p>
+      </Sheet>,
+    );
+    expect(document.querySelector('[data-sheet-body]')!.firstElementChild).toBe(screen.getByText('Crew of 6, room for 24 more'));
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('Crew of 6, room for 24 more');
+  });
+
   it('calls onOpenChange(false) when Close is pressed', async () => {
     const onOpenChange = vi.fn();
     render(

@@ -141,7 +141,9 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
           tabIndex={-1}
           aria-label={label}
           onKeyDown={onMenuKeyDown}
-          style={{ top: anchor.top, right: anchor.right }}
+          // Under the button, or as low as the window has room: two rows of 2.75rem, the padding and a small gap. In rem,
+          // as the rows are, so it holds at large text.
+          style={{ top: `min(${anchor.top}px, 100dvh - 6.5rem)`, right: anchor.right }}
           data-state={menu.state}
           inert={!menuOpen}
           aria-hidden={!menuOpen || undefined}
