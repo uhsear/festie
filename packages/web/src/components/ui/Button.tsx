@@ -63,11 +63,7 @@ export function buttonClasses({
     // The numbers of buttonSize in @festie/shared/tokens. An icon side takes 2px less padding than the text side.
     size === 'lg'
       ? ['min-h-[3.25rem] px-4.5 py-2 text-[length:min(1rem,20.8px)] [&_svg]:size-5', hasIcon && 'px-5 pl-4.5']
-      : // On a narrow phone the side padding does not grow with the text, so a long word keeps its room.
-        [
-          'min-h-11 px-4 max-[360px]:px-[min(0.75rem,12px)] py-1.5 text-sm [&_svg]:size-4',
-          hasIcon && 'pl-3.5 max-[360px]:pl-[min(0.625rem,10px)]',
-        ],
+      : ['min-h-11 px-4 max-[360px]:px-3 py-1.5 text-sm [&_svg]:size-4', hasIcon && 'pl-3.5 max-[360px]:pl-2.5'],
     fullWidth && 'w-full',
     className,
   );

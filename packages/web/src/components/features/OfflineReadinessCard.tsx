@@ -223,8 +223,9 @@ export default function OfflineReadinessCard({ festivalId, festivalName, classNa
           disabled={offlineMode}
           isLoading={isDownloading}
           loadingLabel={offlineActionLabel(summary, offlineMode)}
-          // At large text "Downloading…" is as wide as the card, so the spinner may stand above it.
-          className="order-2 relative z-10 max-w-full flex-wrap gap-y-0"
+          // At large text "Downloading…" is as wide as the card. So the space around it does not grow with the text, and
+          // the spinner may stand above it.
+          className="order-2 relative z-10 max-w-full flex-wrap gap-y-0 [--spacing:min(0.25rem,4px)]"
         >
           {offlineActionLabel(summary, offlineMode)}
         </Button>
