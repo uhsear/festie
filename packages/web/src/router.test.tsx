@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, renderHook, screen } from '@testing-library/react';
 import { useAuthStore } from '@festie/shared';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
@@ -9,6 +10,7 @@ import { Suspense } from 'react';
 import { usePageBackCloses } from './hooks/usePageBackCloses';
 import { leavePage } from './hooks/useScrollReset';
 import { watchLeaving } from './lib/pageLeaving';
+import { ToastProvider } from './lib/toastContext';
 import { holdChunkErrorWhileLeaving, lazyRouteComponent, prefetchMainRoutes, router } from './router';
 
 // Every watch the router opens gets a spied stop(), so a test can check the watch closes when its load settles.
@@ -371,7 +373,28 @@ describe('sign-in page footer', () => {
     expect(screen.queryByRole('contentinfo', { name: 'Legal and help' })).not.toBeInTheDocument();
     await act(async () => gate.open());
     expect(screen.getByTestId('register-page')).toBeInTheDocument();
-    expect(screen.getByRole('contentinfo', { name: 'Legal and help' })).toBeInTheDocument();
+    // As wide as the column of AuthLayout, so the links start below the FESTIE name on a wide window.
+    expect(screen.getByRole('contentinfo', { name: 'Legal and help' })).toHaveClass('max-w-[420px]');
+  });
+
+  it.each(['/verify-email', '/login/discord', '/discord/signin', '/discord/link'] as const)('shows the legal links once on %s, which draws its own', async (path) => {
+    const { RouterContextProvider } = await import('@tanstack/react-router');
+    // Loaded first, so a slow machine does not use up the wait below.
+    await Promise.all([import('./routes/verify-email'), import('./routes/login-discord'), import('./routes/discord-entry')]);
+    const Page = router.routesByPath[path].options.component as () => React.JSX.Element;
+    await router.navigate({ to: path });
+    await act(async () => {
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ToastProvider>
+            <RouterContextProvider router={router}>
+              <Page />
+            </RouterContextProvider>
+          </ToastProvider>
+        </QueryClientProvider>,
+      );
+    });
+    expect(await screen.findAllByRole('contentinfo', { name: 'Legal and help' })).toHaveLength(1);
   });
 
   it('is left out for a signed-in visitor', async () => {

@@ -170,6 +170,24 @@ describe('LockscreenPoster', () => {
     }
   });
 
+  // The phone has the same test for its component (lockscreen-grid-ring.test.ts).
+  it('draws each stage name at the size of its column, with all dots on one line', () => {
+    const names = ['Mainstage', 'Kinetic', 'Circuit', 'Forest', 'Amphitheatre', 'Cosmic', 'Stereo', 'Neon'];
+    const model = lockscreen({
+      mode: 'full',
+      stages: names.map((name, i) => ({ id: `st${i}`, name, color: '#00e8d0' })) as Stage[],
+      sets: names.map((_, i) => ({ ...sets[0]!, id: `m${i}`, stageId: `st${i}` })),
+    });
+    const { container } = render(<LockscreenPoster model={model} page={model.pages[0]!} />);
+    const { columns, labelSizeU } = model.pages[0]!.grid!;
+    const u = model.width / 100;
+    const rows = columns.map((c) => all(container, 'div').find((e) => e.textContent === c.short && e.style.display === 'flex')!);
+    rows.forEach((row, i) => expect(parseFloat(row.style.fontSize), columns[i]!.short).toBeCloseTo(columns[i]!.sizeU * u, 3));
+    expect(new Set(columns.map((c) => c.sizeU)).size).toBeGreaterThan(1);
+    expect(new Set(rows.map((row) => row.style.height)).size).toBe(1);
+    expect(parseFloat(rows[0]!.style.height)).toBeGreaterThan(labelSizeU * u);
+  });
+
   it('shows the key to the pick marks only when a set in the picture is picked', () => {
     expect(words({ mode: 'full' })).toMatch(/must.*want.*maybe/);
     expect(words({ mode: 'full' })).not.toContain('pick');
