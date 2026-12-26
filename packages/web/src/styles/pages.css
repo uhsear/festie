@@ -110,6 +110,11 @@
 .crew-page {
   contain: layout style;
 }
+/* The containment keeps the open crew list in the layer of the page, so the page rises above the first card of an SOS. */
+.crew-page:has([role='dialog'][data-state='open']) {
+  position: relative;
+  z-index: calc(var(--z-sticky) + 1);
+}
 
 /* ── Cards route: sub-header scrolls with content (:has) ─────────────── */
 /* .card-grid covers the route skeleton, .cards-page the loaded page, whose list can be empty. */

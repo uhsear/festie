@@ -14,8 +14,7 @@ import { useOfflineDownload } from '../../hooks/useOfflineDownload';
 import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import { cn } from '../../lib/utils';
 
-const PILL =
-  'inline-flex items-center gap-1.5 px-3 rounded-full text-xs font-medium bg-text-secondary/10 text-text-secondary';
+const FACT = 'inline-flex items-center gap-1.5 text-sm text-text-secondary';
 
 function Chip({
   festivalId,
@@ -43,9 +42,9 @@ function Chip({
 
   if (summary.overall === 'ready') {
     return (
-      <div className={cn('flex items-center text-xs tabular-nums', className)}>
+      <div className={cn('flex items-center tabular-nums', className)}>
         {/* Not a live region: "saved N ago" ticks every minute and would be re-announced. */}
-        <span className={cn(PILL, 'min-h-8')}>
+        <span className={cn(FACT, 'min-h-8')}>
           <Check className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
           {label}
         </span>
@@ -70,8 +69,8 @@ function Chip({
       disabled={busy || blocked}
       aria-busy={busy || undefined}
       className={cn(
-        PILL,
-        'min-h-11 max-w-full shrink-0 hover:text-text-primary disabled:opacity-60 disabled:cursor-not-allowed',
+        FACT,
+        'min-h-11 max-w-full shrink-0 rounded-full font-semibold text-left hover:text-text-primary disabled:bg-transparent!',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
       )}
     >
@@ -86,7 +85,7 @@ function Chip({
 
   // The reminder and its button are one neutral row. Amber is for a real fault, and this is a plain to-do.
   return (
-    <div className={cn('flex flex-wrap items-center gap-2 text-xs tabular-nums', className)}>
+    <div className={cn('flex flex-wrap items-center gap-2 tabular-nums', className)}>
       {showReminder ? (
         // Compact (the chip shares a row with other chips): below sm the box and its sentence give way to the button
         // alone. The sentence stays for screen readers. Below xl it takes two lines, so the button stays in view. Standing alone, the sentence is the reminder, so it stays visible.
@@ -94,8 +93,8 @@ function Chip({
           className={cn(
             'flex items-center gap-x-3 gap-y-1',
             compact
-              ? 'sm:justify-between sm:rounded-lg sm:border sm:border-border sm:bg-bg-secondary sm:px-3 sm:py-1'
-              : 'basis-full flex-wrap justify-between rounded-lg border border-border bg-bg-secondary px-3 py-1',
+              ? 'sm:justify-between sm:rounded sm:border sm:border-border-edge sm:bg-bg-card sm:px-4 sm:py-1'
+              : 'basis-full flex-wrap justify-between rounded border border-border-edge bg-bg-card px-4 py-1',
           )}
         >
           <p className={cn('min-w-0 flex-1 text-sm text-text-secondary', compact && 'max-sm:sr-only sm:max-xl:max-w-52')}>{offlineReminderText(hasMap)}</p>

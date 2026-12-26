@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { startVisibleInterval } from '../../hooks/useVisibleInterval';
 import Button from '../ui/Button';
+import Notice, { NOTICE_FLOAT } from '../ui/Notice';
 import { isLeavingDuringWatchedWork, pageStayed } from '../../lib/pageLeaving';
 
 /**
@@ -85,22 +87,25 @@ export default function UpdatePrompt() {
 
   // The status region stays mounted and fills later, so screen readers announce the prompt.
   return (
-    <div role="status">
+    // data-update: it takes one of the shell's two places, although it floats above the tab bar.
+    <div role="status" data-update={showing || undefined}>
       {showing && (
-        <div
+        <Notice
           ref={barRef}
-          className="fixed left-[max(0.75rem,env(safe-area-inset-left))] right-[calc(0.75rem+var(--nav-rail-w,0px))] sm:right-auto sm:left-[calc(50%-var(--nav-rail-w,0px)/2)] sm:-translate-x-1/2 sm:w-full sm:max-w-md bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+12px+env(safe-area-inset-bottom,0px))] z-[var(--z-toast)] flex items-center justify-between gap-3 rounded-lg border border-border bg-bg-elevated px-4 py-2 text-sm text-text-primary shadow-lg"
-        >
-          <span>A new version of Festie is ready.</span>
-          <div className="flex shrink-0 gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setDismissed(true)}>
-              Later
-            </Button>
-            <Button size="sm" onClick={() => window.location.reload()}>
-              Reload
-            </Button>
-          </div>
-        </div>
+          sign={RefreshCw}
+          title="A new version of Festie is ready."
+          action={
+            <>
+              <Button variant="utility" onClick={() => window.location.reload()}>
+                Reload
+              </Button>
+              <Button variant="ghost" onClick={() => setDismissed(true)}>
+                Later
+              </Button>
+            </>
+          }
+          className={`update-bar ${NOTICE_FLOAT}`}
+        />
       )}
     </div>
   );

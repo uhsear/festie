@@ -127,6 +127,8 @@ function useStage(reduceMotion: boolean) {
 
 export interface GuideViewProps {
   start: GuideStart;
+  /** Changes when a button asks for the same start again. */
+  visit?: string;
   /** False while another screen covers this one: then every sensor rests. */
   focused: boolean;
   onClose: () => void;
@@ -134,10 +136,10 @@ export interface GuideViewProps {
   face?: GuidePanelProps['face'];
 }
 
-export default function GuideView({ start, focused, onClose, face }: GuideViewProps) {
+export default function GuideView({ start, visit, focused, onClose, face }: GuideViewProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const guide = useGuide({ start, focused, onClose });
+  const guide = useGuide({ start, visit, focused, onClose });
   const stage = useStage(useReduceMotion());
   const { place, walk, sheetOpen } = guide;
   const [faceIt, setFaceIt] = useState(false);

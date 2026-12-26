@@ -395,6 +395,22 @@ describe('another place', () => {
     expect(guide.now).toMatchObject({ place: { key: 'mp:m1' }, lastKey: 'stage:mesa', sheetOpen: false });
   });
 
+  it('comes back to its first place when a button asks for that again, and else walks on', async () => {
+    const guide = open({ key: 'stage:mesa' }, { visit: '1' });
+    await walk(guide, [0, 20]);
+    const before = guide.now.walk;
+    guide.update({ start: { key: 'stage:mesa' }, visit: '2' });
+    expect(guide.now.walk).toBe(before);
+    guide.now.act('change');
+    guide.now.pick('mp:m1');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(guide.now.place?.key).toBe('mp:m1');
+    guide.now.act('change');
+    guide.update({ start: { key: 'stage:mesa' }, visit: '3' });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(guide.now).toMatchObject({ place: { key: 'stage:mesa' }, sheetOpen: false });
+  });
+
   it('opens the list for an unknown place, and the place when it loads', async () => {
     const guide = open({ key: 'stage:late' });
     expect(guide.now).toMatchObject({ place: null, sheetOpen: true });
@@ -622,10 +638,13 @@ describe('the privacy of friends', () => {
     const guide = open({ key: 'peer:ben' });
     await walk(guide, [0]);
     expect(title(guide)).toBe('go');
+    expect(guide.now.nudge).not.toBeNull();
     h.stores.moderation = { blockedUserIds: ['ben'] };
     guide.update({});
     await vi.advanceTimersByTimeAsync(100);
     expect(title(guide)).toBe('gone');
+    // No "Looking for you" to a person whom you blocked.
+    expect(guide.now.nudge).toBeNull();
     expect(guide.now.places.map((p) => p.key)).not.toContain('peer:ben');
   });
 

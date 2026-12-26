@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, CheckCircle, Info, AlertTriangle, X, RotateCcw } from 'lucide-react';
+import { AlertCircle, CheckCircle, Info, AlertTriangle, RotateCcw, type LucideIcon } from 'lucide-react';
 import { duration, easing } from '@festie/shared/tokens';
 import { glideStack } from '../../lib/flip';
 import { prefersReducedMotion } from '../../lib/reducedMotion';
-import { useToast, useToasts, type Toast as ToastItem } from '../../lib/toastContext';
+import { useToast, useToasts, type Toast as ToastItem, type ToastType } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
+import Button from '../ui/Button';
+import Notice, { NOTICE_FLOAT, type NoticeTone } from '../ui/Notice';
 
 // data-toast-modal marks the card of a modal that is not from Radix: the element that holds its buttons and its focus.
 const OPEN_MODAL = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [data-toast-modal]';
@@ -49,43 +51,29 @@ function liftOver(modal: HTMLElement | null, host: HTMLElement): number {
   let bottom = rest;
   // Dialog.tsx and Onboarding.tsx put Close first.
   const [close, ...controls] = modal.querySelectorAll('button, textarea');
-  for (const control of [...controls.reverse(), close]) {
+  const order = [...controls.reverse(), close];
+  // Twice: with large text Cancel stands under the act, so to clear Cancel can put the stack on the act.
+  for (const control of [...order, ...order]) {
     if (!control || control.closest('[data-toast-keys]')) continue;
     const box = control.getBoundingClientRect();
-    const covered = box.left < right && box.right > left && box.top - toScroll < bottom && box.bottom - toScroll > bottom - host.offsetHeight;
-    const above = box.top - toScroll - 8;
+    // A pinned row does not move with the scroll. On a phone held sideways the same row is not pinned.
+    const row = control.closest('.sticky');
+    const shift = row && getComputedStyle(row).position === 'sticky' ? 0 : toScroll;
+    const covered = box.left < right && box.right > left && box.top - shift < bottom && box.bottom - shift > bottom - host.offsetHeight;
+    const above = box.top - shift - 8;
     if (covered && (above >= host.offsetHeight || (bottom === rest && control !== close))) bottom = above;
   }
   return rest - bottom;
 }
 
-const getIcon = (type: string) => {
-  switch (type) {
-    case 'success':
-      return <CheckCircle className="w-5 h-5" aria-hidden="true" />;
-    case 'error':
-      return <AlertCircle className="w-5 h-5" aria-hidden="true" />;
-    case 'warning':
-      return <AlertTriangle className="w-5 h-5" aria-hidden="true" />;
-    default:
-      return <Info className="w-5 h-5" aria-hidden="true" />;
-  }
+const LOOK: Record<ToastType, { sign: LucideIcon; tone: NoticeTone }> = {
+  success: { sign: CheckCircle, tone: 'done' },
+  error: { sign: AlertCircle, tone: 'failed' },
+  warning: { sign: AlertTriangle, tone: 'wait' },
+  info: { sign: Info, tone: 'info' },
 };
 
-const getColorClasses = (type: string) => {
-  switch (type) {
-    case 'success':
-      return 'text-accent-green border-accent-green/30';
-    case 'error':
-      return 'text-[var(--color-text-danger)] border-accent-coral/30';
-    case 'warning':
-      return 'text-accent-amber border-accent-amber/30';
-    default:
-      return 'text-accent-aqua border-accent-aqua/30';
-  }
-};
-
-interface ToastCardProps extends ComponentProps<'div'> {
+interface ToastCardProps extends Omit<ComponentProps<'div'>, 'title' | 'children'> {
   toast: ToastItem;
   /** -1 on the visible card while a modal is open: the copy inside the modal takes the keyboard. */
   tabIndex?: number;
@@ -97,52 +85,44 @@ function ToastCard({ toast: t, className, tabIndex, ...props }: ToastCardProps) 
   useEffect(() => () => resumeToast(t.id, 'focus'), [resumeToast, t.id]);
 
   return (
-    <div
+    <Notice
       {...props}
-      className={cn('p-4 rounded-xl border bg-bg-secondary flex-between gap-3 pointer-events-auto', className, getColorClasses(t.type))}
+      {...LOOK[t.type]}
+      // One at a time: the newest stands, and an older one comes back when it goes. An older one that holds the focus
+      // stays, so a new message never takes a button from under a keyboard. Hidden, its Undo still answers Ctrl+Z.
+      // --words: Undo stands beside the words when both fit on one line, else under them.
+      className={cn(NOTICE_FLOAT, 'pointer-events-auto [--words:auto] not-last:not-focus-within:hidden', className)}
+      title={<p>{t.message}</p>}
+      action={
+        t.onUndo && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            tabIndex={tabIndex}
+            icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />}
+            onClick={() => {
+              // The leaving toast stays mounted for TOAST_EXIT_MS; a second Enter must not undo twice.
+              if (t.leaving) return;
+              t.onUndo?.();
+              removeToast(t.id);
+            }}
+            aria-label={`Undo: ${t.message}`}
+            aria-keyshortcuts="Control+Z Meta+Z"
+          >
+            Undo
+          </Button>
+        )
+      }
+      onClose={() => removeToast(t.id)}
+      closeProps={{ label: `Dismiss: ${t.message}`, title: undefined, tabIndex }}
       // An undo toast must not outlive its pending action's own timer, which
       // hover/focus cannot pause; so only plain toasts pause.
       onMouseEnter={t.onUndo ? undefined : () => pauseToast(t.id, 'hover')}
       onMouseLeave={t.onUndo ? undefined : () => resumeToast(t.id, 'hover')}
       onFocus={t.onUndo ? undefined : () => pauseToast(t.id, 'focus')}
       onBlur={t.onUndo ? undefined : () => resumeToast(t.id, 'focus')}
-    >
-      <div className="flex gap-3 items-start flex-1 min-w-0">
-        {getIcon(t.type)}
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium break-words">{t.message}</p>
-        </div>
-      </div>
-
-      {t.onUndo && (
-        <button
-          type="button"
-          tabIndex={tabIndex}
-          onClick={() => {
-            // The leaving toast stays mounted for TOAST_EXIT_MS; a second Enter must not undo twice.
-            if (t.leaving) return;
-            t.onUndo?.();
-            removeToast(t.id);
-          }}
-          aria-label={`Undo: ${t.message}`}
-          aria-keyshortcuts="Control+Z Meta+Z"
-          className="text-sm font-semibold underline-offset-2 hover:underline inline-flex items-center gap-1 min-h-11 min-w-11 px-2 flex-shrink-0"
-        >
-          <RotateCcw className="w-4 h-4" aria-hidden="true" />
-          Undo
-        </button>
-      )}
-
-      <button
-        type="button"
-        tabIndex={tabIndex}
-        onClick={() => removeToast(t.id)}
-        className="p-1 hover:bg-[var(--color-overlay-3)] rounded transition-colors flex-shrink-0 min-h-11 min-w-11 inline-flex items-center justify-center"
-        aria-label={`Dismiss: ${t.message}`}
-      >
-        <X className="w-4 h-4" aria-hidden="true" />
-      </button>
-    </div>
+    />
   );
 }
 
@@ -296,7 +276,7 @@ export default function Toast() {
           data-toast-host
           // Radix hides only what is in body when the modal opens, so a later stack must hide itself.
           aria-hidden={modal ? true : undefined}
-          className="fixed bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--update-bar-h,0px)+16px+env(safe-area-inset-bottom,0px))] right-[calc(1rem+var(--nav-rail-w,0px))] left-[max(1rem,env(safe-area-inset-left))] z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm transition-[translate] duration-(--duration-med) ease-(--ease-standard) [body:has([data-toast-keys]:focus-within)_&]:invisible"
+          className="fixed bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--update-bar-h,0px)+12px+env(safe-area-inset-bottom,0px))] right-[calc(0.75rem+var(--nav-rail-w,0px))] left-[max(0.75rem,env(safe-area-inset-left))] z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none sm:left-auto sm:w-[380px] transition-[translate] duration-(--duration-med) ease-(--ease-standard) [body:has([data-toast-keys]:focus-within)_&]:invisible"
         >
           {toasts.map((t) => (
             <StackCard key={t.id} toast={t} tabIndex={modal ? -1 : undefined} />
@@ -311,7 +291,7 @@ export default function Toast() {
           <div role="group" aria-label="Notifications" data-toast-keys className="sticky bottom-0 z-20 h-0 w-full text-left [:where(:has(+&))]:mb-0">
             <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 not-focus-within:sr-only">
               {toasts.map((t) => (
-                <ToastCard key={t.id} toast={t} className="shadow-lg" />
+                <ToastCard key={t.id} toast={t} />
               ))}
             </div>
           </div>,
