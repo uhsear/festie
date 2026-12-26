@@ -14,6 +14,7 @@ import path from 'path';
 import fs from 'fs';
 import { Worker } from 'worker_threads';
 import { buildExportHtml } from '../lib/helpers/export-utils.js';
+import { crewNameOf } from '../lib/helpers/crew-name.js';
 import type { RouteDeps } from '../lib/types';
 
 export default function createExportRoutes(deps: RouteDeps) {
@@ -251,18 +252,20 @@ export default function createExportRoutes(deps: RouteDeps) {
       // exported "Crew Schedules" section / friend-avatars / crew-overlap card.
       const userCrews = await deps.stores.crews.listByUserAndFestival(req.user.userId, festivalId);
       const membersByCrew = await deps.stores.crews.getMembersForCrews(userCrews.map((c: any) => c.id));
-      const crewUserIds = new Set<string>();
+      // `name` of a profile is the login name; `name` of a crew member is the display name.
+      const crewUsers = new Map<string, any>();
       for (const members of membersByCrew.values()) {
-        for (const m of members) crewUserIds.add(m.userId);
+        for (const m of members) crewUsers.set(m.userId, { displayName: m.name, username: m.username });
       }
-      for (const id of await deps.stores.moderation.blockedIds(req.user.userId)) crewUserIds.delete(id);
-      const festivalProfiles = crewUserIds.size === 0
+      for (const id of await deps.stores.moderation.blockedIds(req.user.userId)) crewUsers.delete(id);
+      const festivalProfiles = crewUsers.size === 0
         ? []
-        : await deps.stores.profiles.listPicksByFestival(festivalId, [...crewUserIds]);
+        : await deps.stores.profiles.listPicksByFestival(festivalId, [...crewUsers.keys()]);
       const crewProfiles = festivalProfiles
-        .map((crewProfile: any) => serializeExportCrewProfile(crewProfile))
+        .map((crewProfile: any) => serializeExportCrewProfile({ ...crewProfile, name: crewNameOf(crewUsers.get(crewProfile.userId), crewProfile.name) }))
         .slice(0, MAX_CREW_IN_EXPORT);
       const user = await getUserById(profile.userId);
+      const ownName = crewNameOf({ displayName: user?.displayName, username: profile.name });
       const totalSets = (festival.days || []).flatMap((day: any) =>
         (day.sets || []).filter((s: any) => profile.picks && profile.picks[s.id]),
       ).length;
@@ -270,11 +273,11 @@ export default function createExportRoutes(deps: RouteDeps) {
       const html = await runExportWorker({
         template: exportTemplate,
         festival,
-        profile: serializeOwnProfile(profile, user),
+        profile: serializeOwnProfile({ ...profile, name: ownName }, user),
         allProfiles: crewProfiles,
         exportedAt: new Date().toISOString(),
       });
-      const downloadFilename = buildExportFilename(festival.name, profile.name);
+      const downloadFilename = buildExportFilename(festival.name, ownName);
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', exportContentSecurityPolicy);

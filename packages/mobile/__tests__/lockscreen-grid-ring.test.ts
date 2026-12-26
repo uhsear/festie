@@ -24,8 +24,33 @@ const sets = Array.from({ length: 6 }, (_, i) => ({
   id: `s${i}`, artist: `Artist Number ${i}`, stageId: 'a', dayIndex: 0, startTime: `${15 + i}:00`, endTime: `${15 + i}:50`,
 })) as FestivalSet[];
 
-// The web app has the same test for its component (ScheduleImagePoster.test.tsx).
+// The web app has the same tests for its component (ScheduleImagePoster.test.tsx).
 describe('the grid of the lock screen on the phone', () => {
+  it('draws each stage name at the size of its column, with all dots on one line', () => {
+    const names = ['Mainstage', 'Kinetic', 'Circuit', 'Forest', 'Amphitheatre', 'Cosmic', 'Stereo', 'Neon'];
+    const model = buildLockscreenPictures({
+      festival: { name: 'Test Festival' },
+      sets: names.map((_, i) => ({ ...sets[0]!, id: `m${i}`, stageId: `st${i}` })),
+      stages: names.map((name, i) => ({ id: `st${i}`, name, color: '#00e8d0' })) as Stage[],
+      days: [{ id: 'd0', label: 'Friday', date: '2026-06-12' }] as FestivalDay[],
+      picks: {}, dayIndex: 0, mode: 'full', theme: 'dark', width: 1179, height: 2556, savedAt: new Date(2026, 5, 1, 12, 0),
+    });
+    const [page] = model.pages;
+    const draw = (LockscreenPoster as unknown as { type: ComponentType }).type as unknown as (p: object) => ReactNode;
+    const drawn = all(draw({ model, page }));
+    const u = model.width / 100;
+    const rows = page!.grid!.columns.map((c) => {
+      const row = drawn.find((e) => e.type === 'View' && e.props.style?.flexDirection === 'row' && e.props.style.left === c.x * u)!;
+      const text = all(row.props.children).find((e) => e.type === 'Text')!;
+      expect(text.props.children).toBe(c.short);
+      expect(text.props.style!.fontSize, c.short).toBeCloseTo(c.sizeU * u, 5);
+      return row;
+    });
+    expect(new Set(page!.grid!.columns.map((c) => c.sizeU)).size).toBeGreaterThan(1);
+    expect(new Set(rows.map((r) => r.props.style!.height)).size).toBe(1);
+    expect(Number(rows[0]!.props.style!.height)).toBeGreaterThan(page!.grid!.labelSizeU * u);
+  });
+
   it('draws the ring of a pick at its own width, and keeps the text below the ring', () => {
     for (const theme of ['dark', 'light'] as const) {
       const model = buildLockscreenPictures({
