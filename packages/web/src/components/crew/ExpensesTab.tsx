@@ -14,11 +14,11 @@ import type {
   SettleCrewExpenseRequest,
   CreateCrewExpenseRequest,
   CrewExpense,
+  CrewMember,
   CrewSettlementPlan,
   CrewSettlement,
 } from '@festie/shared/types';
 import {
-  formatBalance,
   formatAmount,
   writeOutcomeOf,
   writeOutcomeMessage,
@@ -38,26 +38,31 @@ import {
   sumExpenseAmounts,
   visibleExpenses as selectVisibleExpenses,
   nonZeroBalances as selectNonZeroBalances,
-  myBalance as selectMyBalance,
   myPayments as selectMyPayments,
   myReceipts as selectMyReceipts,
+  activityTimeLabel,
+  EXPENSE_VIEW_LABELS,
 } from '@festie/shared/utils';
-import { CREW_CURRENCIES, expenseCategoryFor } from '@festie/shared/constants';
+import { moneyLead } from '@festie/shared/utils/crewLead';
+import { CREW_LEAD_COPY } from '@festie/shared/constants/crewLeadCopy';
+import { expenseCategoryFor } from '@festie/shared/constants';
 import { useToast } from '../../lib/toastContext';
-import { cn } from '@/lib/utils';
 import { GlideOnChange } from '../../lib/flip';
-import { inlineFormCard } from '../../lib/styles';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import StaleNote from './StaleNote';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
 import { loadErrorMessage } from './loadErrorMessage';
+import CurrencyRow from './CurrencyRow';
 import ExpenseItem from './ExpenseItem';
 import ExpenseForm from './ExpenseForm';
-import SettleUpCard, { type Balance } from './SettleUpCard';
+import MoneyLead from './MoneyLead';
+import PaymentsToConfirm from './PaymentsToConfirm';
+import SettleUpCard, { type Balance, type SettleView } from './SettleUpCard';
 import PaymentsList from './PaymentsList';
+import SectionLabel from '../features/SectionLabel';
 import ConfirmDialog from '../ui/ConfirmDialog';
-import { DollarSign, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import SegmentedTablist from '@/components/ui/SegmentedTablist';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import {
@@ -68,39 +73,30 @@ import {
   settleInFlightRow,
 } from '../../lib/queryPersist';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
-import { useRevealForm } from '../../hooks/useRevealForm';
-import Select from '../ui/Select';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 type RawExpense = CrewExpense;
 
-interface CrewMemberLite {
-  userId: string;
-  username?: string;
-  name?: string;
-}
-
 interface Props {
   crewId: string;
-  members: CrewMemberLite[];
+  members: CrewMember[];
   currentUserId: string;
   /** Archived festival: no add, edit, remove or settle controls. */
   readOnly?: boolean;
 }
 
-const EXPENSE_VIEWS = (['actual', 'planned', 'all'] as const).map((v) => ({ value: v, label: v }));
-function balanceGloss(value: number): string {
-  if (value > 0.01) return "you're owed";
-  if (value < -0.01) return 'you owe';
-  return 'settled up';
-}
-function balanceColor(value: number): string {
-  if (value > 0.01) return 'text-accent-aqua';
-  if (value < -0.01) return 'text-[var(--color-text-danger)]';
-  return 'text-text-primary';
+const EXPENSE_VIEWS = (['actual', 'planned', 'all'] as const).map((v) => ({ value: v, label: EXPENSE_VIEW_LABELS[v] }));
+
+/** The button that opens an expense, so the focus can go to its row. */
+const expenseRowButton = (id?: string) => document.getElementById(`expense-${id}`)?.querySelector('button') ?? null;
+const addExpenseButton = () => document.getElementById('add-expense-new');
+
+/** Each crew has its own money page, so no draft, open question or running save of one crew reaches the next. */
+export default function ExpensesTab(props: Props) {
+  return <CrewMoney key={props.crewId} {...props} />;
 }
 
-export default function ExpensesTab({ crewId, members, currentUserId, readOnly = false }: Props) {
+function CrewMoney({ crewId, members, currentUserId, readOnly = false }: Props) {
   const { toast, toastError } = useToast();
   const qc = useQueryClient();
   const settleExpense = useCrewStore((s) => s.settleExpense);
@@ -109,25 +105,29 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
   const remindPayment = useCrewStore((s) => s.remindPayment);
   const setExpenseCurrency = useCrewStore((s) => s.setExpenseCurrency);
   const isOwner = useCrewStore((s) => s.activeCrew?.owner === currentUserId);
-  const [showForm, setShowForm] = useState(false);
-  // The expense a failed create hands back, so the form reopens as the user typed it.
-  const [draft, setDraft] = useState<RawExpense | null>(null);
-  const [editTarget, setEditTarget] = useState<RawExpense | null>(null);
+  const crewName = useCrewStore((s) => s.activeCrew?.name) || 'Your crew';
+  // The add form. Closed, it stays mounted, so its typed text is there again on the next open (`typed`); else the next
+  // open is a new form (`id`). `draft` is the expense that a failed create hands back.
+  const [adding, setAdding] = useState<{ id: number; open: boolean; typed: boolean; draft?: RawExpense }>({ id: 0, open: false, typed: false });
+  const openAddForm = () => setAdding((a) => (a.typed ? { ...a, open: true } : { id: a.id + 1, open: true, typed: false }));
+  // The row stays set while its sheet leaves the screen. Each open is a new form (`id`), so an edit starts from the row.
+  const [editing, setEditing] = useState<{ id: number; row: RawExpense; open: boolean } | null>(null);
+  const openEditForm = (row: RawExpense) => setEditing((e) => ({ id: (e?.id ?? 0) + 1, row, open: true }));
+  const closeEditForm = () => setEditing((e) => e && { ...e, open: false });
   // Settle-up records a payment only after the user confirms they paid; the
   // payee's links show first. Records the exact netted plan amount.
   const [paidTarget, setPaidTarget] = useState<CrewSettlement | null>(null);
   const [removeTarget, setRemoveTarget] = useState<RawExpense | null>(null);
+  // Outlives the target: the question hands the focus back after it has closed.
+  const removeRowId = useRef<string>(undefined);
   const [undoTarget, setUndoTarget] = useState<RawExpense | null>(null);
-  const editFormRef = useRevealForm<HTMLDivElement>(editTarget?.id ?? null, 'edit-expense-');
-  // Reveals the add form on open and returns focus to the Add expense button (id add-expense-new) on close.
-  const addFormRef = useRevealForm<HTMLDivElement>(showForm ? 'new' : null, 'add-expense-');
 
   // Planned-vs-actual filter for the list. 'actual' = the real ledger (what
   // feeds settle-up); 'planned' = the budget/forecast view; 'all' = both.
   const [view, setView] = useState<'all' | 'actual' | 'planned'>('actual');
   // Settle-up view. 'fewest' = the netted greedy min-cash-flow plan (fewest
-  // transfers, never a stranger-to-pay); 'everyone' = every member's gross net balance.
-  const [settleView, setSettleView] = useState<'fewest' | 'everyone'>('fewest');
+  // transfers, never a stranger-to-pay); 'everyone' = every member's gross net balance. Null until the user picks one.
+  const [pickedSettleView, setSettleView] = useState<SettleView | null>(null);
 
   const {
     data: expenses = [],
@@ -191,7 +191,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
     // Show the expense and close the form at once; the POST answer swaps in the real row under the same key.
     onMutate: (payload) => {
       const placeholder = insertInFlightRow<RawExpense>(qc, 'expenses', crewId, (id) => expenseRow(id, payload));
-      setShowForm(false);
+      setAdding((a) => ({ ...a, open: false, typed: false }));
       return { placeholder };
     },
     onSuccess: (result, payload, ctx) => {
@@ -212,8 +212,8 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
     onError: (e, payload, ctx) => {
       if (ctx) {
         dropInFlightRow(qc, 'expenses', crewId, ctx.placeholder.id);
-        setDraft(expenseRow('', payload));
-        setShowForm(true);
+        // A form that is open already holds the next expense, and that one wins.
+        setAdding((a) => (a.open ? a : { id: a.id + 1, open: true, typed: true, draft: expenseRow('', payload) }));
       }
       toastError(e, "Couldn't add expense. Try again.");
     },
@@ -252,7 +252,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
       } else {
         invalidateMoney();
       }
-      setEditTarget(null);
+      closeEditForm();
       toast(writeOutcomeMessage(outcome, 'Expense updated'), outcome === 'queued' ? 'info' : 'success');
     },
     onError: (e) => toastError(e, "Couldn't save changes. Try again."),
@@ -300,12 +300,12 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
 
   const removeExpense = useMutation({
     mutationFn: (id: string) => deleteCrewExpense(crewId, id),
-    // Read before the delete, while the row still has neighbours. Only rows the user may remove render a button.
+    // Read before the delete, while the row still has neighbours. The next one is a row that the user may remove too.
     onMutate: (id) => {
-      const prefix = undoTarget ? 'undo-payment-' : 'remove-expense-';
-      const buttons = [...document.querySelectorAll<HTMLElement>(`[id^="${prefix}"]`)];
-      const at = buttons.findIndex((b) => b.id === prefix + id);
-      return { id, next: buttons[at + 1] ?? buttons[at - 1] };
+      const rows = [...document.querySelectorAll<HTMLElement>(undoTarget ? '[id^="undo-payment-"]' : '[data-removable]')];
+      const at = rows.findIndex((r) => r.id === (undoTarget ? 'undo-payment-' : 'expense-') + id);
+      const next = rows[at + 1] ?? rows[at - 1];
+      return { id, next: undoTarget ? next : (next?.querySelector('button') ?? undefined) };
     },
     onSuccess: (result, id, removal) => {
       focusPlan.current = removal;
@@ -337,7 +337,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
     const active = document.activeElement;
     const focusLost = !active || active === document.body || active.closest('[role="dialog"][data-state="closed"]');
     if (!focusLost) return;
-    (removal.next?.isConnected ? removal.next : document.getElementById('add-expense-new'))?.focus();
+    (removal.next?.isConnected ? removal.next : addExpenseButton())?.focus();
   });
 
   const settle = useMutation({
@@ -382,7 +382,6 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
   const myPayments = selectMyPayments(settlements, currentUserId);
   const myReceipts = selectMyReceipts(settlements, currentUserId);
 
-  const myBalance = selectMyBalance(balances, currentUserId);
   // Actual spend feeds the ledger; planned is the forecast/budget total. Keep
   // them separate so a budget row never inflates "total spent".
   const actualExpenses = selectActualExpenses(expenses);
@@ -395,10 +394,18 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
   const totalSpent = sumExpenseAmounts(actualExpenses);
   const totalPlanned = sumExpenseAmounts(plannedExpenses);
   const visibleExpenses = selectVisibleExpenses(expenses, view);
-  const nonZeroBalances = selectNonZeroBalances(balances);
+  const unsettled = selectNonZeroBalances(balances).length > 0;
   const toConfirm = paymentsToConfirm(expenses, currentUserId);
   const memberIds = members.map((m) => m.userId);
-  const ownerPicksCurrency = isOwner && currency !== 'USD';
+  const lead = moneyLead({
+    plan: plan ?? { balances, settlements, currency },
+    // A payment that waits counts as waiting although the list holds it already: the plan can still ask for the money.
+    payments: [...waitingPayments, ...settlementPayments(expenses).filter((p) => !waitingPayments.some((w) => w.id === rowKey(p)))],
+    selfUserId: currentUserId,
+    readOnly,
+  });
+  // When the lead is your one payment, the list opens on the balances, so nothing stands twice.
+  const settleView = pickedSettleView ?? (lead.kind === 'owe' && lead.person ? 'everyone' : 'fewest');
 
   // Hold the load gate until the plan knows the crew currency, so no amount renders in a guessed dollar sign.
   // A cold open offline leaves the queries pending and paused (isLoading false): say so instead of showing a guessed-USD empty list.
@@ -416,9 +423,16 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
     );
   if (isLoading || planLoading)
     return (
-      <SkeletonGroup className="space-y-2">
-        <Skeleton variant="card" />
-        <Skeleton variant="card" />
+      <SkeletonGroup className="space-y-3 pt-6">
+        <Skeleton className="w-28" />
+        <Skeleton className="h-9 w-40" />
+        <Skeleton className="h-13 rounded-full" />
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex items-center gap-3 pt-2">
+            <Skeleton variant="circle" />
+            <Skeleton className="flex-1" />
+          </div>
+        ))}
       </SkeletonGroup>
     );
   if (isError && expenses.length === 0)
@@ -447,8 +461,8 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
     );
 
   return (
-    <div className="page-panes space-y-3 lg:space-y-0">
-      <div className="space-y-3">
+    <div className="page-panes">
+      <div>
       <StaleNote
         show={isError || planError}
         onRetry={() => {
@@ -456,136 +470,40 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
           if (planError) void refetchPlan();
         }}
       />
-      {/* The primary action leads the tab. The currency is a caption beside it, never a field-looking box. */}
-      {readOnly ? (
-        <p className="text-sm text-text-secondary">{crewFormCopy.readOnly}</p>
-      ) : editTarget && !showForm ? null : !showForm ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            id="add-expense-new"
-            variant="primary"
-            onClick={() => {
-              setDraft(null);
-              setShowForm(true);
-            }}
-            className="flex-1 min-h-11"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" /> Add expense
-          </Button>
-          {!ownerPicksCurrency && <p className="shrink-0 text-xs text-text-muted">Amounts in {currency}</p>}
-        </div>
-      ) : (
-        <div ref={addFormRef} hidden={editTarget !== null}>
-          <ExpenseForm
-            key={crewId}
-            members={members}
-            currentUserId={currentUserId}
-            currency={currency}
-            draft={draft ?? undefined}
-            busy={addExpense.isPending}
-            onSubmit={(request) => addExpense.mutateAsync(request)}
-            onCancel={() => setShowForm(false)}
-          />
-        </div>
-      )}
+      <MoneyLead
+        lead={lead}
+        members={members}
+        currentUserId={currentUserId}
+        currency={currency}
+        settlePending={settle.isPending}
+        onPay={setPaidTarget}
+        onAdd={openAddForm}
+      />
 
-      {/* Currency label. A label only: changing it never converts amounts. */}
-      {ownerPicksCurrency && !readOnly && (
-        <div className="p-3 rounded-xl bg-bg-card border border-border space-y-1">
-          <label htmlFor="expense-currency" className="block text-xs text-text-muted uppercase tracking-wide">
-            Currency
-          </label>
-          <Select
-            id="expense-currency"
-            value={currency}
-            disabled={changeCurrency.isPending}
-            onChange={(e) => changeCurrency.mutate(e.target.value)}
-            className="min-h-11"
-          >
-            {[currency, ...CREW_CURRENCIES.filter((c) => c !== currency)].map((code) => (
-              <option key={code} value={code}>
-                {code}
-              </option>
-            ))}
-          </Select>
-          <p className="text-xs text-text-secondary">Changing the currency does not convert amounts.</p>
-        </div>
-      )}
-
-      {/* Summary */}
-      {expenses.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          <div className="flex-1 min-w-[7rem] p-3 rounded-xl bg-bg-card border border-border">
-            <h3 className="text-xs text-text-muted uppercase tracking-wide">Total spent</h3>
-            {/* A live total snaps to its value; re-keying replays the 200 ms flash on every change. */}
-            <div key={totalSpent} className="value-flash rounded text-lg font-bold text-text-primary tabular-nums">
-              {formatAmount(totalSpent, currency)}
-            </div>
-          </div>
-          <div className="flex-1 min-w-[7rem] p-3 rounded-xl bg-bg-card border border-border">
-            <h3 className="text-xs text-text-muted uppercase tracking-wide">Your balance</h3>
-            <div className={cn('text-lg font-bold tabular-nums', balanceColor(myBalance))}>
-              {formatBalance(myBalance, currency)}
-            </div>
-            {/* Colour is not the only cue: say what the sign means. */}
-            <p className="text-xs text-text-secondary">{balanceGloss(myBalance)}</p>
-          </div>
-          {totalPlanned > 0 && (
-            <div className="basis-full p-3 rounded-xl bg-bg-card border border-border">
-              <h3 className="text-xs text-text-muted uppercase tracking-wide">Planned (budget)</h3>
-              <div className="text-lg font-bold text-accent-aqua tabular-nums">{formatAmount(totalPlanned, currency)}</div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Payments the current user was paid, waiting on "Got it" / "Not received". */}
+      {/* Payments the current user was paid, waiting on "I got paid" / "Not received". */}
       {!readOnly && toConfirm.length > 0 && (
-        <div className={inlineFormCard}>
-          <h3 className="text-xs text-text-muted uppercase tracking-wide">Payments to confirm</h3>
-          {toConfirm.map((p) => {
-            const payer = nameOf(p.paid_by) ?? p.paid_by_name ?? 'A crewmate';
-            return (
-              <div key={p.id} className="space-y-2">
-                <div className="text-sm text-text-primary">
-                  {payer} marked {formatAmount(p.amount, currency)} paid to you.
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="primary"
-                    aria-label={`Got it: ${payer} paid you`}
-                    onClick={() => confirm.mutate({ id: p.id, received: true, payer })}
-                    disabled={confirm.isPending}
-                    className="!py-1 !px-3 text-xs min-h-11"
-                  >
-                    Got it
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    aria-label={`Not received from ${payer}`}
-                    onClick={() => confirm.mutate({ id: p.id, received: false, payer })}
-                    disabled={confirm.isPending}
-                    className="!py-1 !px-3 text-xs min-h-11"
-                  >
-                    Not received
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <PaymentsToConfirm
+          payments={toConfirm}
+          members={members}
+          currency={currency}
+          nameOf={nameOf}
+          busy={confirm.isPending}
+          onAnswer={(answer) => confirm.mutate(answer)}
+        />
       )}
 
-      {/* Settle up — one card, toggle between the netted "Fewest payments" plan
-          (fewest transfers, never a stranger-to-pay) and "Everyone's balance"
-          (per-member balances). Fewest payments surfaces one actionable net line
-          per crew member: "You owe {name}" (settle-able) / "{name} owes you"
-          (with a reminder button). */}
-      {(settlements.length > 0 || nonZeroBalances.length > 0) && (
+      {/* Settle up: toggle between the netted "Fewest payments" plan (fewest transfers,
+          never a stranger-to-pay) and "Everyone's balance" (per-member balances). Fewest
+          payments surfaces one actionable net line per crew member: "You owe {name}"
+          (settle-able) / "{name} owes you" (with a reminder button). */}
+      {(settlements.length > 0 || unsettled) && (
         <SettleUpCard
+          members={members}
+          leadPayeeId={lead.main && lead.kind === 'owe' ? lead.person?.userId : undefined}
           myPayments={myPayments}
           myReceipts={myReceipts}
-          nonZeroBalances={nonZeroBalances}
+          // The settled ones stand in the list too, so nobody has to ask who is missing.
+          nonZeroBalances={unsettled ? balances : []}
           settleView={settleView}
           onSettleViewChange={setSettleView}
           currentUserId={currentUserId}
@@ -601,8 +519,20 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
       )}
       </div>
 
-      <div className="space-y-3">
-      {/* Planned-vs-actual filter. 'Actual' is the real ledger (settle-up); */}
+      <div>
+      <SectionLabel
+        action={
+          !readOnly &&
+          lead.main !== 'add-expense' && (
+            <Button id="add-expense-new" variant="quiet" icon={<Plus />} aria-label="Add expense" onClick={openAddForm}>
+              Add
+            </Button>
+          )
+        }
+      >
+        Expenses
+      </SectionLabel>
+      {/* Planned-vs-actual filter. 'Spent' is the real ledger (settle-up); */}
       {/* 'Planned' is the budget/forecast view. */}
       {expenses.length > 0 && (
         <SegmentedTablist
@@ -611,34 +541,9 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
           options={EXPENSE_VIEWS}
           value={view}
           onChange={setView}
-          className="grid grid-cols-3 gap-1 bg-bg-card"
-          tabClassName="capitalize text-sm"
+          className="mb-2 grid max-w-72 grid-cols-3 gap-1"
+          tabClassName="px-2 text-sm"
         />
-      )}
-
-      {/* Edit form. The add form stays mounted but hidden, so its typed text survives the edit. */}
-      {editTarget && !readOnly && (
-        <div ref={editFormRef}>
-        <ExpenseForm
-          key={editTarget.id}
-          members={members}
-          currentUserId={currentUserId}
-          currency={currency}
-          initial={editTarget}
-          canChangePayer={
-            editTarget.paid_by === currentUserId || editTarget.created_by === currentUserId || isOwner
-          }
-          busy={editExpense.isPending}
-          onSubmit={(request) => {
-            const current = expenses.find((e) => e.id === editTarget.id);
-            return editExpense.mutateAsync({
-              id: editTarget.id,
-              request: mergeExpenseEdit(memberIds, editTarget, current, request),
-            });
-          }}
-          onCancel={() => setEditTarget(null)}
-        />
-        </div>
       )}
 
       {/* Expense list (filtered by the planned-vs-actual view) */}
@@ -654,17 +559,11 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
           description={crewFormCopy.expense.emptyHint}
         />
       ) : visibleExpenses.length === 0 ? (
-        <EmptyState
-          icon={<DollarSign className="w-12 h-12" aria-hidden="true" />}
-          title={view === 'planned' ? 'No planned expenses' : 'No actual expenses'}
-          description={
-            view === 'planned'
-              ? 'Add a planned expense to start a budget for this trip.'
-              : 'Nothing has been spent yet.'
-          }
-        />
+        <p className="py-3 text-sm text-text-secondary">
+          {view === 'planned' ? `No planned expenses.${readOnly ? '' : ' Add one to start a budget for this trip.'}` : 'Nothing spent yet.'}
+        </p>
       ) : (
-        <ul className="space-y-2">
+        <ul>
           {visibleExpenses.map((e) => {
             const cat = expenseCategoryFor(e.category);
             const mayRemove = e.paid_by === currentUserId || e.created_by === currentUserId || isOwner;
@@ -685,16 +584,39 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
                   expenseShareLine(e, currentUserId, memberIds, currency)
                 }
                 trailLine={expenseTrailLine(e, members)}
-                canEdit={!readOnly && !e._optimistic && !isInFlight(e)}
-                onEdit={() => setEditTarget(e)}
-                canRemove={!readOnly && !e._optimistic && !isInFlight(e) && mayRemove}
-                onRemove={() => setRemoveTarget(e)}
+                addedLine={activityTimeLabel(Date.parse(e.created_at))}
+                saving={isInFlight(e)}
+                canEdit={!readOnly && !e._optimistic}
+                onEdit={() => openEditForm(e)}
+                canRemove={!readOnly && !e._optimistic && mayRemove}
+                onRemove={() => {
+                  removeRowId.current = e.id;
+                  setRemoveTarget(e);
+                }}
                 isRemoving={removeExpense.isPending}
               />
             );
           })}
         </ul>
       )}
+      </div>
+
+      <div data-flip>
+        {totalSpent > 0 && (
+          // A live total snaps to its value; re-keying replays the 200 ms flash on every change.
+          <p key={totalSpent} className="value-flash rounded py-2 text-sm text-text-secondary tabular-nums [overflow-wrap:anywhere]">
+            {CREW_LEAD_COPY.money.spent(crewName, formatAmount(totalSpent, currency))}
+          </p>
+        )}
+        {totalPlanned > 0 && view !== 'actual' && (
+          <p className="pb-2 text-sm text-text-secondary tabular-nums">{formatAmount(totalPlanned, currency)} planned.</p>
+        )}
+        <CurrencyRow
+          currency={currency}
+          canChange={isOwner && currency !== 'USD' && !readOnly}
+          busy={changeCurrency.isPending}
+          onChange={(code) => changeCurrency.mutate(code)}
+        />
       </div>
 
       {view !== 'planned' && payments.length > 0 && (
@@ -713,6 +635,41 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
       )}
       </div>
 
+      {!readOnly && adding.id > 0 && (
+        <ExpenseForm
+          key={adding.id}
+          open={adding.open}
+          members={members}
+          currentUserId={currentUserId}
+          currency={currency}
+          draft={adding.draft}
+          busy={addExpense.isPending}
+          onSubmit={(request) => addExpense.mutateAsync(request)}
+          onCancel={(typed) => setAdding((a) => ({ ...a, open: false, typed }))}
+          returnFocusTo={addExpenseButton}
+        />
+      )}
+      {!readOnly && editing && (
+        <ExpenseForm
+          key={editing.id}
+          open={editing.open}
+          members={members}
+          currentUserId={currentUserId}
+          currency={currency}
+          initial={editing.row}
+          canChangePayer={editing.row.paid_by === currentUserId || editing.row.created_by === currentUserId || isOwner}
+          busy={editExpense.isPending}
+          onSubmit={(request) => {
+            const current = expenses.find((e) => e.id === editing.row.id);
+            return editExpense.mutateAsync({
+              id: editing.row.id,
+              request: mergeExpenseEdit(memberIds, editing.row, current, request),
+            });
+          }}
+          onCancel={closeEditForm}
+          returnFocusTo={() => expenseRowButton(editing.row.id)}
+        />
+      )}
       <ConfirmDialog
         open={undoTarget !== null}
         onOpenChange={(open) => {
@@ -736,6 +693,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
         onOpenChange={(open) => {
           if (!open) setRemoveTarget(null);
         }}
+        returnFocusTo={() => expenseRowButton(removeRowId.current)}
         title="Remove expense"
         description={
           removeTarget

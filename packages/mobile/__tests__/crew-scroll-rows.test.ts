@@ -24,17 +24,21 @@ describe('crew horizontal rows fit or hint that they scroll', () => {
     expect(src).toContain('<EndFade visible={more}');
   });
 
-  it('Settle up toggle wraps under its label and shrinks its options at large text instead of running off the card', () => {
+  it('Settle up switch wraps under its label and shrinks with the page instead of running off it', () => {
     const src = read('components/CrewExpenses.tsx');
     expect(src).toMatch(/ledgerHeader: \{\s*flexDirection: 'row',\s*flexWrap: 'wrap',/);
     expect(src).toMatch(/settleToggle: \{\s*flexGrow: 1,\s*flexShrink: 1,/);
-    expect(src).toMatch(/settleToggleTab: \{\s*flexGrow: 1,\s*flexShrink: 1,/);
+    expect(read('components/SegmentedControl.tsx')).toMatch(/segmentSlot: \{\s*flexGrow: 1,\s*flexShrink: 1,/);
   });
 
-  it('Settle up toggle takes its own row at large text and stacks options that do not fit, so no word breaks', () => {
+  it('Settle up switch takes its own row at large text, and both switches turn into chips that wrap, so no word breaks', () => {
     const src = read('components/CrewExpenses.tsx');
     expect(src).toContain('style={[styles.settleToggle, largeText && styles.settleToggleLarge]}');
-    expect(src).toMatch(/settleToggleLarge: \{\s*flexBasis: '100%',\s*flexWrap: 'wrap',/);
+    expect(src).toMatch(/settleToggleLarge: \{\s*flexBasis: '100%',\s*maxWidth: '100%',/);
+    const switches = src.match(/<SegmentedControl [^\n]*/g)!;
+    expect(switches).toHaveLength(2);
+    for (const one of switches) expect(one).toMatch(/ wrap \/>$/);
+    expect(read('components/SegmentedControl.tsx')).toMatch(/chips: \{\s*flexDirection: 'row',\s*flexWrap: 'wrap',/);
   });
 
   it('EndFade draws from tokens only and never intercepts touches', () => {
