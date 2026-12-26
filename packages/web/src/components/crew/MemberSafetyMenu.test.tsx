@@ -71,6 +71,14 @@ describe('MemberSafetyMenu', () => {
     expect(screen.getByRole('button', { name: 'Report or block: Bob' })).toHaveAttribute('aria-controls', panel.id);
   });
 
+  it('starts the panel under the button, but never so low that its two rows leave the window', async () => {
+    renderMenu();
+    const button = screen.getByRole('button', { name: 'Report or block: Bob' });
+    vi.spyOn(button.parentElement!, 'getBoundingClientRect').mockReturnValue(new DOMRect(300, 780, 44, 44));
+    await userEvent.click(button);
+    expect(screen.getByRole('menu').style.top.replaceAll(' ', '')).toBe('min(828px,100dvh-6.5rem)');
+  });
+
   it('focuses the first item, moves with arrow keys and returns focus to the trigger on Escape', async () => {
     renderMenu();
     await openMenu();

@@ -3,7 +3,7 @@
  * something asks for them. Each check proves the overlay still appears for the person who needs it.
  */
 import type { Browser, BrowserContext, BrowserContextOptions } from '@playwright/test';
-import { test, expect, registerViaApi, createCrewViaApi, signIn, DEFAULT_PASSWORD, FIXTURE_NOW } from './fixtures.js';
+import { test, expect, registerViaApi, createCrewViaApi, openUserContext, signIn, DEFAULT_PASSWORD, FIXTURE_NOW } from './fixtures.js';
 
 test.describe('lazy shell overlays', () => {
   test('a first visit shows the welcome walkthrough, and a returning visit loads none of it', async ({
@@ -105,6 +105,45 @@ test.describe('lazy shell overlays', () => {
     // The join prompt is the first run: the walkthrough is ruled out on the first render, before the code is staged.
     expect(await page.evaluate(() => localStorage.getItem('festie_onboarding_completed'))).toBe('true');
   });
+
+  for (const width of [390, 1280]) {
+    test(`after a Discord sign-up at ${width} px the invite waits for the answer about sharing picks`, async ({ app, page, browser }) => {
+      const owner = await openUserContext(browser);
+      await registerViaApi(owner, app, `lzdowner_${Date.now()}`);
+      const crew = await createCrewViaApi(owner, app, 'Night Owls');
+      await owner.close();
+      const username = `lzdisc_${Date.now()}`;
+      // Stand-ins for Discord's answers. The account itself is real, so the join at the end is too.
+      const json = (data: object) => ({ json: { data, error: null } });
+      await page.route('**/auth/oauth/discord/redeem', (r) =>
+        r.fulfill(json({ status: 'needs-signup', signupToken: 's'.repeat(44), suggestedUsername: username, email: `${username}@example.com`, name: null })),
+      );
+      await page.route('**/auth/oauth/complete', async (r) => {
+        await registerViaApi(page.context(), app, username);
+        const me = await page.context().request.get(`${app.baseUrl}/api/v1/auth/me`);
+        await r.fulfill({ status: 201, contentType: 'application/json', body: await me.text() });
+      });
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${app.baseUrl}/?joinCrew=${crew.inviteCode}`);
+      await expect(page.locator('#register-username')).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      await page.goto(`${app.baseUrl}/login/discord?code=${'d'.repeat(40)}`);
+      await page.getByLabel('Date of birth').fill('1995-01-01');
+      await page.getByRole('checkbox').check();
+      await page.getByRole('button', { name: 'Create account' }).click();
+
+      await expect(page.getByRole('dialog', { name: 'Let people in party favors compare your picks?' })).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[role="dialog"]')).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      const invite = page.getByRole('dialog', { name: /Night Owls/ });
+      await expect(invite).toBeVisible();
+      await expect(page.locator('[role="dialog"]')).toHaveCount(1);
+      await invite.getByRole('button', { name: 'Join crew' }).click();
+      await expect(page).toHaveURL(/\/crew\?tab=members/);
+      await expect(page.getByRole('tabpanel')).toContainText(username);
+    });
+  }
 
   test('a signed-in user with a crew has the SOS dock as soon as the crew screen mounts', async ({ app, page }) => {
     const username = `lzsos_${Date.now()}`;

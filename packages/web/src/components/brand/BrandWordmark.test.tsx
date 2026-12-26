@@ -49,6 +49,12 @@ describe('BrandWordmark', () => {
     expect(getByTestId('brand-wordmark').querySelector('svg')?.getAttribute('height')).toBe('28');
   });
 
+  // What it looks like is checked in a browser: tests/e2e/accessibility.spec.ts.
+  it('takes the text colour of the reader in forced colours, as the mark does', () => {
+    const { container } = render(<><BrandWordmark /><BrandMark size={48} /></>);
+    for (const path of container.querySelectorAll('path')) expect(path).toHaveClass('forced-colors:fill-[CanvasText]');
+  });
+
   it('never draws the mark beside the name', () => {
     const { queryByTestId } = render(<BrandWordmark />);
     expect(queryByTestId('brand-mark')).toBeNull();

@@ -15,17 +15,19 @@ interface RenameCrewDialogProps {
 const FAILED = "Couldn't rename crew. Try again.";
 
 /**
- * The owner's Rename button and its dialog. The open and error state live here, so opening
+ * The owner's Rename button and its dialog. The open, busy and error state live here, so opening
  * the dialog re-renders only this component and not the whole crew page.
  */
 export default function RenameCrewDialog({ crewId, crewName }: RenameCrewDialogProps) {
   const updateCrew = useCrewStore((s) => s.updateCrew);
   const { toast, toastError } = useToast();
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
   const submit = async (name: string) => {
     setError(undefined);
+    setBusy(true);
     try {
       await updateCrew(crewId, { name });
       toast(crewCopy.renamed, 'success');
@@ -33,6 +35,8 @@ export default function RenameCrewDialog({ crewId, crewName }: RenameCrewDialogP
     } catch (e) {
       setError(mapErrorToUserMessage(e, FAILED));
       toastError(e, FAILED);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -54,6 +58,7 @@ export default function RenameCrewDialog({ crewId, crewName }: RenameCrewDialogP
         defaultValue={crewName}
         confirmLabel="Save"
         maxLength={60}
+        busy={busy}
         error={error}
         onInputChange={() => setError(undefined)}
         onConfirm={submit}

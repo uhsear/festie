@@ -106,9 +106,6 @@ function SheetBody({
               {icon}
               <div className="min-w-0">
                 <RadixDialog.Title className={`break-words ${surfaceTitle}`}>{title}</RadixDialog.Title>
-                {description && (
-                  <RadixDialog.Description className="mt-1 break-words text-sm text-text-secondary">{description}</RadixDialog.Description>
-                )}
               </div>
             </div>
             <IconButton
@@ -122,6 +119,10 @@ function SheetBody({
             data-sheet-body
             className="flex min-h-0 flex-col space-y-4 overflow-y-auto overscroll-contain pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
           >
+            {/* It scrolls: in the fixed header, a long title at large text left the body no room. */}
+            {description && (
+              <RadixDialog.Description className="-mt-1 break-words text-sm text-text-secondary">{description}</RadixDialog.Description>
+            )}
             {children}
           </div>
           {footer && (

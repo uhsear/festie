@@ -74,6 +74,24 @@ describe('RouteErrorBoundary', () => {
     onLine.mockRestore();
   });
 
+  it('Try again after a chunk failed offline: keeps the page while offline, and loads the page once the signal is back', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const reset = vi.fn();
+    const user = userEvent.setup();
+    render(<RouteErrorBoundary error={new Error('Offline: Failed to fetch dynamically imported module: /assets/map-abc.js')} reset={reset} />);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
+    onLine.mockReturnValue(true);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reset).toHaveBeenCalledTimes(1);
+    onLine.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it('shows rate-limit copy with minutes for a 429 with a long Retry-After', () => {
     const error = Object.assign(makeApiError('Too many requests', 429), { name: 'ApiClientError', retryAfter: '900' });
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
@@ -271,6 +289,25 @@ describe('RenderErrorBoundary', () => {
     await vi.waitFor(() =>
       expect(Sentry.captureException).toHaveBeenCalledWith(expect.objectContaining({ message: 'Render crash' }), expect.anything()),
     );
+  });
+
+  it('Try again loads the page anew when a lazy part failed offline and the signal is back', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    function LazyPart(): React.ReactNode {
+      throw new TypeError('Failed to fetch dynamically imported module: /assets/AdminUsers-abc.js');
+    }
+    render(
+      <RenderErrorBoundary name="admin">
+        <LazyPart />
+      </RenderErrorBoundary>,
+    );
+    onLine.mockReturnValue(true);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+    onLine.mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it('recovers when Try again is clicked', async () => {
