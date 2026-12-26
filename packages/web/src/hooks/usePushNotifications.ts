@@ -23,6 +23,8 @@ interface UsePushNotificationsReturn {
 }
 
 let _currentToken: string | null = null;
+// The registration under way. The hook mounts twice around a sign-in (sign-in page, then the app), and both share it.
+let _sending: { token: string; sent: Promise<void> } | null = null;
 // undefined = not fetched yet, null = server has no VAPID keys.
 let _vapidKey: string | null | undefined;
 
@@ -69,8 +71,18 @@ function subscribeWithKey(registration: ServiceWorkerRegistration, key: string) 
 async function postToken(subscription: PushSubscription): Promise<void> {
   const token = JSON.stringify(subscription);
   if (token === _currentToken) return;
-  await api.post<void>('/notifications/token', { token, platform: 'web' });
-  _currentToken = token; // eslint-disable-line require-atomic-updates -- module-level flag, not a real race
+  if (_sending?.token !== token) {
+    const sending = { token, sent: api.post<void>('/notifications/token', { token, platform: 'web' }) };
+    _sending = sending;
+    const settle = (registered: boolean) => {
+      // A changed user or a newer token has replaced this request: its answer no longer counts.
+      if (_sending !== sending) return;
+      _sending = null;
+      if (registered) _currentToken = token;
+    };
+    sending.sent.then(() => settle(true), () => settle(false));
+  }
+  await _sending.sent;
 }
 
 /** Not `serviceWorker.ready`, which never settles when no worker is registered. */
@@ -108,6 +120,7 @@ useAuthStore.subscribe((state, prev) => {
   // The next sign-in must register again: it links the token to the new session, or takes it over from the last account.
   // The server refuses the takeover while a session of that account still exists; the hook then unsubscribes.
   _currentToken = null;
+  _sending = null;
   // A session that only ran out keeps its alerts, SOS included (the server does the same). Only logout() clears the
   // user in the step that ends its isLoading. It also runs for a removed device, a password reset, a moved email and
   // account deletion, where the server has already stopped the token.
