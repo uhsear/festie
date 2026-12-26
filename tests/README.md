@@ -37,6 +37,7 @@ No baselines are committed for the `visual-regression*` specs, and CI does not r
 To use them, create local baselines first with `npm run test:visual:update` and `npm run test:visual:auth:update`, with the backend running.
 The command above also picks up these specs. Expect failures there without local baselines, and in the signed-in cases, which need the `visreg-auth` session.
 The specs `static-pages`, `brand-mark`, `brand-wordmark`, `web-load-smoke` and `visual-regression*` also need a backend that runs on `http://localhost:4000`.
+`day-rows` needs no backend. It reads the stories, so first run `pnpm --dir packages --filter @festie/web build-storybook`.
 
 ## Mobile tests
 

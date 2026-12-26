@@ -27,6 +27,7 @@ import {
   checkSplit,
   memberSummary,
   expenseShareLine,
+  leftBalanceNote,
   mergeExpenseEdit,
   settlementSentence,
   balanceSentence,
@@ -136,6 +137,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
   const loadExpenses = useCrewStore((s) => s.loadExpenses);
   const balances = useCrewStore((s) => s.expenseBalances);
   const settlements = useCrewStore((s) => s.settlements);
+  const leftBalances = useCrewStore((s) => s.leftBalances);
   const addExpense = useCrewStore((s) => s.addExpense);
   const removeExpense = useCrewStore((s) => s.removeExpense);
   const settleExpense = useCrewStore((s) => s.settleExpense);
@@ -734,6 +736,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
           {settleView === 'fewest' ? fewestPayments : everyonesBalance}
         </View>
       ) : null}
+
+      {leftBalances.map((b) => (
+        <Text key={b.userId} style={styles.splitHint}>{leftBalanceNote(b, currency)}</Text>
+      ))}
     </>
   );
 
