@@ -262,6 +262,7 @@ describe('every state with an arrow or a direction', () => {
   });
   it('phone face down or on its side', () => {
     expect(panel({ headingErrDeg: null, usable: false, bearingDeg: 45 })).toMatchObject({ trust: 'none', word: 'North-east of you', trouble: 'Hold the phone flat, screen up' });
+    expect(panel({ headingErrDeg: null, usable: false, source: 'none', level: 0 }).trouble).toBe('Hold the phone flat, screen up');
   });
   it('no compass, standing and walking', () => {
     const none = { hasCompass: false, level: 0 };

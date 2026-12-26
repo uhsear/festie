@@ -38,9 +38,16 @@ import { Flag, MapPin, Share2, X } from 'lucide-react';
 import LiveBadge from './LiveBadge';
 import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
-import ReportSetDialog from './ReportSetDialog';
 import { CHIP_TINT_ALPHA, inactiveChipTextColor } from '../ui/StageBadge';
 import SectionLabel from './SectionLabel';
+import { createLazyMount } from '../../lib/lazyMount';
+
+// Every visit loads this sheet while the page is idle; few people report a set. The shared files come first (see createLazyMount).
+const lazyReportSet = createLazyMount(async () => {
+  await Promise.all([import('../ui/Radio'), import('@festie/shared/services/moderation')]);
+  await import('./ReportDialog');
+  return import('./ReportSetDialog');
+});
 
 interface DetailPanelProps {
   set: FestivalSet;
@@ -157,6 +164,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
 
   const storedNote = currentProfile?.notes?.[set.id] || '';
   const [reportOpen, setReportOpen] = useState(false);
+  const ReportSetDialog = lazyReportSet.useLazyMount(reportOpen, () => setReportOpen(false));
   const [spotifyVisible, setSpotifyVisible] = useState(false);
   const [priorityBusy, setPriorityBusy] = useState<Priority | null | 'clear'>(null);
   const [reminderBusy, setReminderBusy] = useState<number | null | 'clear'>(null);
@@ -519,6 +527,8 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
             size="sm"
             className="min-h-11 self-start mt-2"
             icon={<Flag className="w-4 h-4" aria-hidden="true" />}
+            onPointerDown={lazyReportSet.prefetch}
+            onFocus={lazyReportSet.prefetch}
             onClick={() => setReportOpen(true)}
           >
             {MODERATION_COPY.reportSetAction}
@@ -526,7 +536,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
         )}
         </>)}
       </div>
-      {currentFestival && (
+      {currentFestival && ReportSetDialog && (
         <ReportSetDialog
           open={reportOpen}
           onOpenChange={setReportOpen}
