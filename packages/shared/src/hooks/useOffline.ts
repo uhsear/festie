@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { startOfflineProbe } from '../services/offlineProbe';
 import { useUIStore } from '../stores/uiStore';
 
 export function useOffline(): void {
@@ -19,9 +20,14 @@ export function useOffline(): void {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
+    const probe = startOfflineProbe(() => document.visibilityState !== 'hidden' && navigator.onLine);
+    document.addEventListener('visibilitychange', probe.check);
+
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      document.removeEventListener('visibilitychange', probe.check);
+      probe.stop();
     };
   }, [setOfflineMode]);
 }
