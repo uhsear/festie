@@ -179,9 +179,28 @@ describe('ManageFestivalList', () => {
   });
 
   it('hides festivals that were deleted', () => {
+    renderList([festival({ name: 'Gone Fest', deleted: true }), festival({ id: 'f2', name: 'Here Fest' })], [org()]);
+    expect(screen.queryByText(/Gone Fest/)).not.toBeInTheDocument();
+    expect(screen.getByText('Here Fest')).toBeInTheDocument();
+  });
+
+  it('says that the only festival was deleted and whom to ask, and does not say there never was one', () => {
     renderList([festival({ name: 'Gone Fest', deleted: true })], [org()]);
     expect(screen.queryByText('Gone Fest')).not.toBeInTheDocument();
-    expect(screen.getByText('No festivals yet')).toBeInTheDocument();
+    expect(screen.getByText('Gone Fest was deleted')).toBeInTheDocument();
+    expect(screen.getByText(/Festie can restore a deleted festival if you ask\. Write to support@festie\.us\./)).toBeInTheDocument();
+    expect(screen.queryByText('No festivals yet')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New festival' })).toBeInTheDocument();
+  });
+
+  it('says it under the organization that lost its festival, for a member of two', () => {
+    renderList(
+      [festival({ name: 'Gone Fest', deleted: true }), festival({ id: 'f2', name: 'Beta Fest', organizationId: 'org-b' })],
+      [org(), org({ id: 'org-b', name: 'Promoter B' }), org({ id: 'org-c', name: 'Crew C' })],
+    );
+    expect(within(screen.getByRole('region', { name: 'Venue A' })).getByText(/^Gone Fest was deleted\. Festie can restore/)).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Promoter B' })).queryByText(/deleted/)).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Crew C' })).getByText('No festivals yet.')).toBeInTheDocument();
   });
 
   it('explains a pending and a suspended organization', () => {

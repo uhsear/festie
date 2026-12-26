@@ -12,6 +12,7 @@ import {
   beginInFlight,
   endInFlight,
   inFlightListKey,
+  keepRefused,
   mergeInFlight,
   placeFirst,
   placeMeetingPoint,
@@ -20,6 +21,7 @@ import {
   settleRow,
   withoutFlag,
   withoutInFlight,
+  type Placer,
 } from '../utils/inFlightRows';
 import { crewCopy, utcDay } from '../utils/crewCopy';
 import { defaultCrewId } from '../utils/crewFestival';
@@ -445,6 +447,11 @@ const MAX_CACHED_CREW_DAYS = 600;
 // — the reload-dedup safety net behind the queue reconciler.
 function dropOptimistic<T extends { _optimistic?: boolean }>(list: T[]): T[] {
   return list.filter((item) => item._optimistic !== true);
+}
+
+/** What a read puts on screen: the server's rows, plus the creates it refused (see keepRefused). */
+function serverList<T extends { id: string; _optimistic?: boolean }>(fresh: T[], shown: readonly T[], place?: Placer<T>): T[] {
+  return keepRefused(dropOptimistic(fresh), shown, useUIStore.getState().failedSync, place);
 }
 
 /**
@@ -875,7 +882,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       if (!isOpenCrew(crewId)) return;
       // Authoritative server list — drop any lingering optimistic placeholders
       // so a refetch can't duplicate an offline-created poll (reload-dedup).
-      set({ polls: mergeInFlight(inFlightListKey('polls', crewId), dropOptimistic(polls), placeFirst) });
+      set((state) => ({ polls: mergeInFlight(inFlightListKey('polls', crewId), serverList(polls, state.polls), placeFirst) }));
       markSection(set, 'polls', 'loaded');
       noteSectionError(set, 'polls', null);
     } catch (err) {
@@ -1065,7 +1072,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       set((state) => ({
         meetingPoints: mergeInFlight(
           inFlightListKey('meeting-points', crewId),
-          dropOptimistic(meetingPoints),
+          serverList(meetingPoints, state.meetingPoints, placeMeetingPoint),
           placeMeetingPoint,
         ),
         sectionStatus: { ...state.sectionStatus, meetingPoints: 'loaded' },
@@ -1235,7 +1242,13 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       const res = await api.get<{ items: CrewPackingItem[] } | CrewPackingItem[]>(`/crews/${crewId}/packing`);
       if (!isOpenCrew(crewId)) return;
       const items = Array.isArray(res) ? res : (res?.items ?? []);
-      set({ packingItems: mergeInFlight(inFlightListKey('packing', crewId), dropOptimistic(items), placePacking) });
+      set((state) => ({
+        packingItems: mergeInFlight(
+          inFlightListKey('packing', crewId),
+          serverList(items, state.packingItems, placePacking),
+          placePacking,
+        ),
+      }));
       markSection(set, 'packing', 'loaded');
       noteSectionError(set, 'packing', null);
     } catch (err) {
@@ -1452,7 +1465,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       const res = await api.get<{ offers: CrewRideOffer[] } | CrewRideOffer[]>(`/crews/${crewId}/rides`);
       if (!isOpenCrew(crewId)) return;
       const offers = Array.isArray(res) ? res : (res?.offers ?? []);
-      set({ rideOffers: dropOptimistic(offers) });
+      set((state) => ({ rideOffers: serverList(offers, state.rideOffers) }));
       markSection(set, 'rides', 'loaded');
       noteSectionError(set, 'rides', null);
     } catch (err) {
@@ -1864,7 +1877,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // Reload-dedup: discard lingering optimistic placeholders so an
       // offline-created expense isn't duplicated once the server list arrives.
       set((state) => ({
-        expenses: mergeInFlight(inFlightListKey('expenses', crewId), dropOptimistic(expenses), placeFirst),
+        expenses: mergeInFlight(inFlightListKey('expenses', crewId), serverList(expenses, state.expenses), placeFirst),
         unsentPayments: keepUnsentPayments(state.unsentPayments, crewId),
       }));
     };

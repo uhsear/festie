@@ -1,13 +1,14 @@
 import { View, Text } from 'react-native';
 import AppPressable from '../../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
-import { zoneCount, ZONE_PALETTE, type ArmedTarget, type MapZone, type Vertex } from '@festie/shared/utils';
+import { zoneCount, ZONE_PALETTE, type ArmedTarget, type farMapPoints, type MapZone, type Vertex } from '@festie/shared/utils';
 import type { FestivalMapConfig } from '@festie/shared/types';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
 import { useTokens } from '../../../hooks/useTokens';
 import type { Dispatch, SetStateAction } from 'react';
 import CoordinateField from './CoordinateField';
+import FarPointNote from './FarPointNote';
 import NameInput from './NameInput';
 import { useStyles } from './styles';
 
@@ -17,6 +18,9 @@ interface ZonesSectionProps {
   armed: ArmedTarget;
   cancelZone: () => void;
   draftVertices: Vertex[];
+  /** The zones, and the first point being drawn, that lie far from the site. */
+  far: Pick<ReturnType<typeof farMapPoints>, 'byId' | 'draft'>;
+  onSwapVertex: (index: number, coord: Vertex) => void;
   finishZone: () => void;
   isDrawingZone: boolean;
   mapConfig: FestivalMapConfig | null;
@@ -39,6 +43,8 @@ export default function ZonesSection({
   armed,
   cancelZone,
   draftVertices,
+  far,
+  onSwapVertex,
   finishZone,
   isDrawingZone,
   mapConfig,
@@ -141,6 +147,7 @@ export default function ZonesSection({
             <Text style={styles.armBtnText}>Draw a zone</Text>
           </AppPressable>
         )}
+        {isDrawingZone ? <FarPointNote far={far.draft} onSwap={(coord) => onSwapVertex(far.draft!.index, coord)} /> : null}
         {isDrawingZone ? <CoordinateField label="Add point by coordinates" onApply={applyCoordinate} /> : null}
 
         {placedZones.length > 0 ? (
@@ -172,6 +179,7 @@ export default function ZonesSection({
                   <Ionicons name="close" size={t.iconSize.sm} color={t.colors.accent.coral} />
                 </AppPressable>
               </View>
+              <FarPointNote far={far.byId[z.id]} />
               {moving ? <CoordinateField label={`Move ${zoneName(z)} by coordinates`} onApply={applyCoordinate} /> : null}
               </View>
               );

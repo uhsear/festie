@@ -23,6 +23,8 @@ describe('MapAmenitiesPanel', () => {
       onArmMove: vi.fn(),
       onRemove: vi.fn(),
       onApplyCoordinate: vi.fn(),
+      far: {},
+      onSwap: vi.fn(),
     };
     render(<MapAmenitiesPanel {...props} />);
     return props;

@@ -538,7 +538,17 @@ export function publishChecklist(config: any, festival: any, extras: { ambiguous
       }]
     : [];
 
-  return [timeZone, stagesItem, daysItem, setsItem, errors, pins, times, overlaps, durationOdd, startUnusual, artistDouble, ...artists];
+  return [
+    timeZone,
+    stagesItem,
+    daysItem,
+    setsItem,
+    errors,
+    // A check of stages or sets that are not there yet says nothing, so it is left out instead of shown as done.
+    ...(stages.length > 0 ? [pins] : []),
+    ...(sets.length > 0 ? [times, overlaps, durationOdd, startUnusual, artistDouble] : []),
+    ...artists,
+  ];
 }
 
 /**

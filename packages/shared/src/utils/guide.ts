@@ -195,9 +195,11 @@ export function stepArrival(prev: Arrival, kind: GuideKind, aim: Aim, errorM: nu
   const radius = ARRIVE_M[kind];
   const d = aim.distanceM;
   if (!Number.isFinite(d)) return prev;
+  // A clock that was set back must not hold the arrival until it has caught up.
+  const since = (at: number | null) => Math.min(at ?? t, t);
   if (prev.phase === 'here') {
     const out = d > Math.max(radius * 1.6, radius + 10) + Math.min(errorM, 30);
-    const outsideSince = out ? (prev.outsideSince ?? t) : null;
+    const outsideSince = out ? since(prev.outsideSince) : null;
     return outsideSince !== null && t - outsideSince >= LEAVE_MS
       ? START_ARRIVAL
       : { ...prev, outsideSince };
@@ -206,7 +208,7 @@ export function stepArrival(prev: Arrival, kind: GuideKind, aim: Aim, errorM: nu
   const enterM = Math.max(radius / 2, radius - Math.max(0, errorM - 10) / 2);
   const inside = (aim.inside || (radius > 0 && d <= enterM)) && errorM <= MAX_ARRIVE_ERROR_M;
   if (inside) {
-    const insideSince = prev.insideSince ?? t;
+    const insideSince = since(prev.insideSince);
     return { phase: t - insideSince >= DWELL_MS ? 'here' : prev.phase, insideSince, outsideSince: null };
   }
   // With a good fix the arrow leads all the way in, so there is no circle. An SOS from a phone with approximate location
@@ -296,10 +298,20 @@ const LOOK_AT_EDGE_MS = 10_000;
 
 /** At most one cue per step. `errorM` is the one that stepArrival() got. */
 export function nextCue(
-  s: CueState,
+  prev: CueState,
   now: { t: number; onCourse: boolean; distanceM: number; errorM: number; kind: GuideKind; trust: Trust; phase: Phase },
 ): { state: CueState; cue: Cue | null } {
   const { t, trust, phase, distanceM, errorM } = now;
+  // As in nextLine(): a clock that was set back must not silence the hand until it has caught up.
+  const s: CueState = {
+    ...prev,
+    onSince: Math.min(prev.onSince, t),
+    offSince: Math.min(prev.offSince, t),
+    lastCue: Math.min(prev.lastCue, t),
+    faceAt: Math.min(prev.faceAt, t),
+    lookAt: Math.min(prev.lookAt, t),
+    noneSince: prev.noneSince === null ? null : Math.min(prev.noneSince, t),
+  };
   // The circle has no direction either, so the hand is quiet there.
   const blind = trust === 'none' || phase === 'near';
   const on = now.onCourse && !blind;
@@ -384,7 +396,8 @@ export function acceptFix(
 ): boolean {
   if (next.accuracyM === null || !(next.accuracyM >= 0 && next.accuracyM <= 100)) return false;
   if (!Number.isFinite(next.coord.latitude) || !Number.isFinite(next.coord.longitude)) return false;
-  if (!prev || next.t - prev.t > 15_000) return true;
+  // Also when the clock was set back: then nobody knows how long the walk was.
+  if (!prev || Math.abs(next.t - prev.t) > 15_000) return true;
   const canMoveM = 8 * Math.max(1, (next.t - prev.t) / 1000) + prev.accuracyM + next.accuracyM;
   return haversineDistance(prev.coord, next.coord) <= canMoveM;
 }
