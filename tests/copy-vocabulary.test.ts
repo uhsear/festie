@@ -4,13 +4,13 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
-const dirs = ['lib/notifications', 'packages/web/src', 'packages/mobile/app', 'packages/mobile/components', 'packages/mobile/lib', 'packages/shared/src'];
+const dirs = ['lib/notifications', 'routes', 'packages/web/src', 'packages/mobile/app', 'packages/mobile/components', 'packages/mobile/lib', 'packages/shared/src'];
 const skipDir = new Set(['node_modules', 'dist', '__tests__']);
 const banned = [
   'Logout', 'Sign Up Free', 'Create Account', 'Sign Out', 'Log in to', 'Time conflict',
   'You have a conflict', 'Enter Festival Mode', 'Find each other', 'My Picks', 'Share plan',
   'Tap the diamond', 'Festival wrap', "'LIVE'", 'Log in', 'Sign up', 'Login failed', 'See your Wrap', 'recap',
-  'No festival loaded',
+  'No festival loaded', 'Start or join a crew', 'Please log in',
 ];
 
 function* walk(dir: string): Generator<string> {

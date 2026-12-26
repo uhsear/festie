@@ -72,10 +72,11 @@ function BeaconScreen() {
       aria-describedby={undefined}
       onPointerDownOutside={keepOpenForToast}
       style={{ backgroundColor: showAlt ? alternate : primary, color: showAlt ? primary : alternate }}
-      className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 p-6 text-center"
+      className="fixed inset-0 z-[60] flex flex-col items-center justify-center-safe gap-4 overflow-y-auto p-6 text-center *:shrink-0"
     >
       <Dialog.Title className="sr-only">{BEACON_COPY.a11y}</Dialog.Title>
-      <p className="text-[min(40vw,16rem)] font-bold leading-none">{user ? displayInitials(user) : 'F'}</p>
+      {/* The letter gives way to the window height, so Done stays in view on a phone held sideways. */}
+      <p className="text-[min(40vw,16rem,max(4rem,calc(100dvh-16rem)))] font-bold leading-none">{user ? displayInitials(user) : 'F'}</p>
       <p className="text-2xl font-bold">{label}</p>
       <p className="text-xl">{BEACON_COPY.prompt}</p>
       <p className="text-base">{BEACON_COPY.footer}</p>

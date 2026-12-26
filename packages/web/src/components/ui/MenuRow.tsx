@@ -10,13 +10,15 @@ interface MenuRowProps {
   href?: string;
   /** Shows the arrow of a row that opens another page. */
   opens?: boolean;
+  /** The tap counted and its result is on the way: the row says "Working…". It keeps the focus and takes no second tap. */
+  busy?: boolean;
   /** A control at the end, such as a Switch. The row itself is then no button. It gets the id of the label, to name the control. */
   end?: (labelId: string) => ReactNode;
   'data-testid'?: string;
 }
 
 /** One row of a menu: sign, words and an arrow or a control, at least 56px high, with a hairline to the row above. */
-export default function MenuRow({ icon: Icon, label, onClick, href, opens, end, 'data-testid': testId }: MenuRowProps) {
+export default function MenuRow({ icon: Icon, label, onClick, href, opens, busy, end, 'data-testid': testId }: MenuRowProps) {
   const labelId = useId();
   const className = cn(
     'relative -mx-3 flex min-h-14 items-center gap-3 rounded px-3 py-1.5 text-left text-base font-semibold text-text-primary no-underline',
@@ -47,8 +49,9 @@ export default function MenuRow({ icon: Icon, label, onClick, href, opens, end, 
     );
   }
   return (
-    <button type="button" onClick={onClick} className={className} data-testid={testId}>
+    <button type="button" onClick={busy ? undefined : onClick} aria-disabled={busy || undefined} aria-busy={busy || undefined} className={className} data-testid={testId}>
       {body}
+      {busy && <span className="shrink-0 text-sm font-normal text-text-secondary">Working…</span>}
     </button>
   );
 }
