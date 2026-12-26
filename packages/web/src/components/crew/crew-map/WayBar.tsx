@@ -127,7 +127,7 @@ export default function WayBar({ target, place, fix, nowMs, geoState, peer, deta
             </span>
           </p>
         ) : (
-          <Button variant="quiet" onClick={onLocate} className="text-left">
+          <Button variant="quiet" onClick={onLocate} className="min-w-0 max-w-full wrap-anywhere text-left">
             {locationPromptCopy(geoState, target.label)}
           </Button>
         )}

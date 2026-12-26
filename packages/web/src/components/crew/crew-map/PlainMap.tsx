@@ -175,7 +175,7 @@ export default function PlainMap({
   const friend = person && kind === 'peer' ? peers.find((p) => p.userId === id) : undefined;
   const guide = useMapGuide(person && selected, input);
   // A browser can stay silent while you stand still. Ask again before the bar calls the position old.
-  useVisibleInterval(() => geo.reviveLocation(OLD_FIX_MS / 2), OLD_FIX_MS / 2,target !== null && geoState === 'on');
+  useVisibleInterval(() => geo.reviveLocation(OLD_FIX_MS / 2), OLD_FIX_MS / 2, target !== null && geoState === 'on');
   const close = () => {
     // The kind of place that a chip chose goes together with the way to it.
     if (way && openPlace) setChosen(null);

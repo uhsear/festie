@@ -70,7 +70,7 @@ describe('walkValue', () => {
 describe('dockLine', () => {
   const next = { artist: 'Neon Pulse', stage: 'Forest', inMin: 22, clock: '10:15 PM', walkMin: 3, walk: '3 min' };
   const meeting = { label: 'Totem', inMin: 12, walk: '2 min' };
-  const sos = { title: 'Maya Cruz needs help',near: 'by Forest', walk: '2 min', placed: true };
+  const sos = { title: 'Maya Cruz needs help', near: 'by Forest', walk: '2 min', placed: true };
 
   it('says the first true thing', () => {
     const all: LineInput = {

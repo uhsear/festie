@@ -57,6 +57,8 @@ export function useGeolocationWatch(precise = true): GeolocationWatch {
   // True once the watch itself delivered a fix, so a late cached seed never overwrites it.
   const watchFixRef = useRef(false);
   const startedAtRef = useRef(0);
+  /** Starts in a row that gave nothing in their time. */
+  const unansweredRef = useRef(0);
 
   const clearNoFixTimer = useCallback(() => {
     if (noFixTimerRef.current) clearTimeout(noFixTimerRef.current);
@@ -149,9 +151,12 @@ export function useGeolocationWatch(precise = true): GeolocationWatch {
   const reviveLocation = useCallback((silentMs: number) => {
     const now = Date.now();
     if (heldAtRef.current === null || now - heldAtRef.current <= silentMs) return;
-    // A new watch gets its whole timeout first. Started again before that, a slow receiver never delivers.
+    // A cold receiver can need 40 s, and each start begins from zero. So a start without an answer gets 1, 2, then 4
+    // timeouts, and a dead watch still comes back soon.
     const { timeout } = coarseRef.current ? ROUGH_WATCH : PRECISE_WATCH;
-    if (!watchFixRef.current && now - startedAtRef.current < timeout!) return;
+    if (watchFixRef.current) unansweredRef.current = 0;
+    else if (now - startedAtRef.current < timeout! * Math.min(4, 2 ** unansweredRef.current)) return;
+    else unansweredRef.current += 1;
     retryLocation();
   }, [retryLocation]);
 

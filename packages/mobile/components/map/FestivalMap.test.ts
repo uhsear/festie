@@ -99,7 +99,7 @@ vi.mock('../SosControl', () => ({ SOS_CLEARANCE: 72, SOS_CONTROL_SIZE: 64, useSc
 vi.mock('./MapDock', () => ({ default: 'MapDock' }));
 vi.mock('./MapHeader', () => ({ default: 'MapHeader' }));
 vi.mock('../Sign', () => ({ default: 'Sign' }));
-vi.mock('./MapOverlay',() => ({ LocateButton: 'LocateButton', MapNote: 'MapNote', MapState: 'MapState' }));
+vi.mock('./MapOverlay', () => ({ LocateButton: 'LocateButton', MapNote: 'MapNote', MapState: 'MapState' }));
 
 type Props = Parameters<typeof FestivalMap>[0];
 type Element = ReactElement<Record<string, unknown> & { children?: ReactNode }>;
@@ -158,7 +158,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.back.clear();
   Object.assign(h, {
-    os: 'ios', data: {}, ended: false, focused: true,screenReader: false, options: null, phase: 'ready', streets: true, calls: [], scripts: [], heading: null,
+    os: 'ios', data: {}, ended: false, focused: true, screenReader: false, options: null, phase: 'ready', streets: true, calls: [], scripts: [], heading: null,
     geo: { fix: here, geoState: 'on' },
   });
 });

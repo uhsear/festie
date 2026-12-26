@@ -327,7 +327,7 @@ for (const [width, text] of [[320, 16], [390, 32], [320, 32]] as const) {
     const position = { ...FOREST, accuracy: 8, capturedAt: new Date(Date.parse(raisedAt) - 2 * HOUR).toISOString() };
     const stop = page.getByRole('button', { name: 'Stop showing the way' });
     await expect(async () => {
-      emit('sos:raised', { userId: 'maya', username: 'Maximiliana Constantinopel',message: 'Lost my group', raisedAt, position });
+      emit('sos:raised', { userId: 'maya', username: 'Maximiliana Constantinopel', message: 'Lost my group', raisedAt, position });
       await expect(stop).toBeVisible({ timeout: 1000 });
     }).toPass();
     const bar = stop.locator('xpath=..');
@@ -348,6 +348,37 @@ for (const [width, text] of [[320, 16], [390, 32], [320, 32]] as const) {
     // The toast and its copy for screen readers.
     await expect(page.getByText('SOS ended').first()).toBeVisible();
     await expect(stop).toHaveCount(0);
+  });
+}
+
+for (const [width, text] of [[320, 16], [390, 32], [320, 32]] as const) {
+  test(`the way to a friend with a long name fits its bar at ${width} wide with ${text}px text, also after a push`, async ({ app, page }) => {
+    await page.addInitScript((px) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = `${px}px`; }), text);
+    await page.setViewportSize({ width, height: 844 });
+    await page.context().grantPermissions(['geolocation']);
+    await page.context().setGeolocation({ latitude: MAIN.lat, longitude: MAIN.lng, accuracy: 8 });
+    const { emit } = await crewOnMap(page, app, 'longname');
+    await page.goto(`${app.baseUrl}/crew?tab=find`);
+    await page.getByRole('tablist', { name: 'Meeting points view' }).getByRole('tab', { name: 'Map' }).click();
+    const at = await now(page);
+    // A user name has no spaces, so nothing in it breaks by itself.
+    const name = 'maximiliana_constantinopel_iii';
+    const friend = page.getByRole('button', { name: new RegExp(`^${name}, `) });
+    await expect(async () => {
+      emit('location:peer-update', { ...peerAt(1, FOREST, at), username: name });
+      await expect(friend).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await friend.press('Enter');
+    const bar = page.getByRole('button', { name: 'Stop showing the way' }).locator('xpath=..');
+    const sideways = () => bar.evaluate((el) => el.scrollWidth - el.clientWidth);
+    await expect(bar).toContainText(`Sends ${name} a push`);
+    expect(await sideways(), 'the bar scrolls sideways before the location is on').toBe(0);
+    await bar.getByRole('button', { name: /^Turn on location/ }).click();
+    await expect(bar).toContainText(/· (about )?\d/);
+    expect(await sideways(), 'the bar scrolls sideways on the way').toBe(0);
+    await bar.getByRole('button', { name: /looking for them/ }).click();
+    await expect(bar.locator('p[aria-live]')).toBeVisible();
+    expect(await sideways(), 'the bar scrolls sideways after the push').toBe(0);
   });
 }
 

@@ -51,17 +51,17 @@ export default function PeerNudgeButton({ crewId, userId, name, row = false }: P
         aria-disabled={disabled}
         aria-label={FIND_FRIEND_COPY.nudgeA11y(name)}
         aria-describedby={hintId}
-        className="min-h-11 shrink-0 rounded px-3 text-sm font-medium text-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua disabled:opacity-40 disabled:cursor-not-allowed"
+        className="min-h-11 max-w-full shrink-0 rounded px-3 text-sm font-medium text-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua disabled:opacity-40 disabled:cursor-not-allowed"
       >
         {FIND_FRIEND_COPY.nudge}
       </button>
       {/* Visible, not a tooltip: touch users never see a title. */}
-      <p id={hintId} className="order-last basis-full text-xs text-text-secondary">
+      <p id={hintId} className="order-last min-w-0 basis-full break-words text-xs text-text-secondary">
         {FIND_FRIEND_COPY.nudgeHint(name)}
       </p>
       {message && (
         // The pursue bar wraps; order-last + basis-full put this line under the whole row.
-        <p {...live} className="order-last basis-full text-xs text-text-secondary">
+        <p {...live} className="order-last min-w-0 basis-full break-words text-xs text-text-secondary">
           {message}
         </p>
       )}

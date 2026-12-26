@@ -127,7 +127,7 @@ vi.mock('@festie/shared/stores/crewStore', () => ({
 vi.mock('./CrewStatus', () => ({ default: () => null }));
 
 // PlainMap is lazy (maplibre); stand in a button that fires a map click.
-vi.mock('./crew-map/PlainMap',() => ({
+vi.mock('./crew-map/PlainMap', () => ({
   default: ({
     festival,
     focusSosUserId,

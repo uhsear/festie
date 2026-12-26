@@ -18,7 +18,7 @@ import {
 } from '@festie/shared/utils/guide';
 import { isMoving, type GuidePlace } from '@festie/shared/utils/guideTargets';
 import {
-  ageWords, cardinalFor,distanceSpoken, guideWords, hereWords, holdDistance, isPerson, nearWords, nextLine, NO_GO_LINE, setLine, setTiming, spokenLine,
+  ageWords, cardinalFor, distanceSpoken, guideWords, hereWords, holdDistance, isPerson, nearWords, nextLine, NO_GO_LINE, setLine, setTiming, spokenLine,
   START_VOICE, timingLine, troubleFor, troubleLine, type GuideFacts, type GuideWords, type Units, type VoiceState,
 } from '@festie/shared/utils/guideWords';
 import { useVisibleInterval } from '../../../hooks/useVisibleInterval';

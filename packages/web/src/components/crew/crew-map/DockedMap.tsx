@@ -129,7 +129,7 @@ export default function DockedMap({
   const wantsCard = view.kind !== 'rest' && view.kind !== 'list';
   const geo = useGeolocationWatch(wantsCard || precise || guideTo !== null);
   useAllowedLocation(geo.enableLocation, !over);
-  useVisibleInterval(() => geo.reviveLocation(OLD_FIX_MS), OLD_FIX_MS / 4,geo.geoState === 'on');
+  useVisibleInterval(() => geo.reviveLocation(OLD_FIX_MS), OLD_FIX_MS / 4, geo.geoState === 'on');
 
   const { model, input, saveMap } = useMapModel({ festival, crewId, meetingPoints, peers, sosList: activeSosList, view, geo, asked: asks > 0 });
   const { marks, shape } = model;

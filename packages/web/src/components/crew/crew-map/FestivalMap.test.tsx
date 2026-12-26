@@ -868,6 +868,80 @@ describe('small things on the map', () => {
   });
 });
 
+describe('a receiver that is slow to start', () => {
+  /** Each start gives its first position after `needsMs`, then one every `everyMs`. A new start begins from zero. */
+  function receiver(needsMs: number, everyMs: number) {
+    const timers = new Map<number, ReturnType<typeof setTimeout>>();
+    const got: number[] = [];
+    let started = 0;
+    watchPosition.mockImplementation((ok: PositionCallback) => {
+      const id = ++started;
+      const give = () => {
+        got.push(Date.now());
+        ok({ coords: { ...at(0, 0.5), accuracy: 8 }, timestamp: Date.now() } as GeolocationPosition);
+        timers.set(id, setTimeout(give, everyMs));
+      };
+      timers.set(id, setTimeout(give, needsMs));
+      return id;
+    });
+    const clearWatch = (id: number) => clearTimeout(timers.get(id));
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { watchPosition, clearWatch, getCurrentPosition: vi.fn() } });
+    return { got, die: () => timers.forEach((timer) => clearTimeout(timer)) };
+  }
+  const run = (seconds: number) => {
+    for (let s = 0; s < seconds; s++) act(() => void vi.advanceTimersByTime(1_000));
+  };
+  const page = (state: 'visible' | 'hidden') =>
+    act(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  const start = async (where: string) => {
+    if (where === 'the Crew map') {
+      await show(<PlainMap hasList festival={FESTIVAL} meetingPoints={[TOTEM]} peers={[MAYA]} />);
+      fireEvent.click(mark(/^Main Stage/));
+      fireEvent.click(screen.getByRole('button', { name: 'Show the way' }));
+    } else await show(docked());
+    vi.useFakeTimers({ now: Date.now() });
+    onTestFinished(() => {
+      vi.useRealTimers();
+      page('visible');
+    });
+  };
+  const ask = () => fireEvent.click(screen.getByRole('button', { name: /^(Turn on location to|Where am I\?)/ }));
+
+  it.each(['the Crew map', '/map'].flatMap((where) => [7, 25, 40].map((needs) => [where, needs] as const)))(
+    'on %s: one that needs %d s delivers at first, after it died, and after the page was hidden', async (where, needs) => {
+      await start(where);
+      const { got, die } = receiver(needs * 1_000, 1_000);
+      const fresh = () => expect(Date.now() - (got.at(-1) ?? 0)).toBeLessThan(2_000);
+      ask();
+      run(100);
+      fresh();
+      die();
+      run(300);
+      fresh();
+      page('hidden');
+      run(60);
+      page('visible');
+      run(120);
+      fresh();
+    },
+  );
+
+  it.each([['the Crew map', 90], ['/map', 10]])('on %s: one that needs 25 s and reports every 8 s stays at most %d s without a position', async (where, seconds) => {
+    await start(where);
+    const { got } = receiver(25_000, 8_000);
+    ask();
+    run(100);
+    const from = got.length - 1;
+    expect(from).toBeGreaterThanOrEqual(0);
+    run(600);
+    const times = [...got.slice(from), Date.now()];
+    expect(Math.max(...times.slice(1).map((t, i) => t - times[i]!))).toBeLessThanOrEqual(seconds * 1_000);
+  });
+});
+
 describe('the map without a dock', () => {
   const editor = (props: Partial<FestivalMapProps> = {}) => <PlainMap authoring festival={FESTIVAL} meetingPoints={[]} {...props} />;
   const small = (props: Partial<FestivalMapProps> = {}) => (
