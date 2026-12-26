@@ -361,6 +361,18 @@ describe('ManageArtists', () => {
       );
     });
 
+    it('closes the discard question when the save it was asked over succeeds', async () => {
+      await openRow();
+      type(name(), 'AVELLO');
+      let answer: (value: unknown) => void = () => {};
+      mockPatch.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      await save();
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(await screen.findByText('Discard changes?')).toBeInTheDocument();
+      answer({ status: 'saved', artist: { ...artist, name: 'AVELLO', updatedAt: V2 }, festivalsUpdated: 1 });
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument());
+    });
+
     it('stays when it is only a link', async () => {
       await openRow();
       type(name(), 'AVELLO');

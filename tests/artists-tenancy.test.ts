@@ -335,6 +335,19 @@ describe('editing an artist', { skip }, () => {
     assert.match(merged.message, /merged into Auto Note Two, so your change was not saved\. Make the change on Auto Note Two\.$/);
   });
 
+  test('a stale save by an admin answers with the automatic note that an organizer never reads', async () => {
+    await seedArtist({ name: 'Admin Stale Note' });
+    const created = await as('editorA').post(ARTISTS, { name: 'Admin Stale Note' });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const stale = await as('admin').patch(`${ADMIN_ARTISTS}/${created.body.data.artist.id}`, {
+      expectedUpdatedAt: '2001-01-01T00:00:00.000Z',
+      changes: { addLink: INSTAGRAM },
+    });
+    assert.equal(stale.status, 409, JSON.stringify(stale.body));
+    assert.equal(stale.body.error.code, 'ARTIST_CHANGED');
+    assert.deepEqual([stale.body.error.artist.label, stale.body.error.artist.labelAuto], ['unnamed 1', true]);
+  });
+
   test('an admin-only festival counts as another user, and a stale token is a 409', async () => {
     const id = await seedArtist({ name: 'Platform Shared' });
     await festival('fe-pl-a', 'org-a', false, [{ id, name: 'Platform Shared' }]);

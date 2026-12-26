@@ -142,6 +142,21 @@ describe('app/manage/artists.tsx, text typed while a save runs', () => {
     expect(e.updateManageArtist).toHaveBeenLastCalledWith('a3', 'v1', { label: 'UK' }, 'org-a');
   });
 
+  it('closes the discard question when the save it was asked over succeeds', async () => {
+    const e = open();
+    e.screen().startEdit(artist());
+    e.screen().type({ name: 'AVELLO' });
+    e.updateManageArtist.mockImplementationOnce(async () => {
+      const { orAsk, closeForm } = e.screen();
+      orAsk(closeForm);
+      expect(e.state.discarding).not.toBeNull();
+      return { status: 'saved', artist: artist({ name: 'AVELLO', updatedAt: 'v2' }), festivalsUpdated: 1 };
+    });
+    await e.screen().save();
+    expect(e.state.editing).toBeNull();
+    expect(e.state.discarding).toBeNull();
+  });
+
   it('takes the new name of a teammate when only a link was typed, and the next save sends only the link', async () => {
     const e = open();
     e.screen().startEdit(artist());

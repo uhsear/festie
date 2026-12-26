@@ -192,7 +192,9 @@ describe('/manage', () => {
       return Promise.resolve({ emailConfirmed: true, organizations: [] });
     });
     render();
-    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByText("Couldn't load your organizations")).toBeInTheDocument();
+    await userEvent.click(retry);
     expect(await screen.findByText('You are not part of an organization on Festie yet')).toBeInTheDocument();
   });
 
