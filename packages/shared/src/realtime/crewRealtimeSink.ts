@@ -98,8 +98,9 @@ export interface CrewRealtimeSink {
   onSosResync?: (crewId: string) => void;
   /**
    * Re-read the crew sub-resources after a socket reconnect (events sent during
-   * the drop are lost). Sinks skip it while offline writes are still queued, so
-   * a mid-drain reload cannot drop optimistic rows. Optional for older doubles.
+   * the drop are lost), and after a refused offline write. Sinks skip it while offline
+   * writes are still queued, so a mid-drain reload cannot drop optimistic rows;
+   * useCrewRealtime calls again once the queue is empty. Optional for older doubles.
    */
   onReconnectResync?: (crewId: string) => void;
 }
