@@ -627,6 +627,8 @@ describe('a new SOS on the map page', () => {
   const near = (p: PeerLocation) => {
     expect(map().getCenter().lat).toBeCloseTo(p.lat, 2);
     expect(map().getCenter().lng).toBeCloseTo(p.lng, 2);
+    // Maya is west of the middle and Finn east of it.
+    expect(Math.sign(map().getCenter().lng - LNG)).toBe(Math.sign(p.lng - LNG));
   };
   const finn = sosOf(FINN);
   const maya = sosOf(MAYA);
