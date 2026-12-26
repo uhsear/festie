@@ -126,6 +126,7 @@ import PicksView from './picks';
 import { leavePage } from '../hooks/useScrollReset';
 import { useFestivalStore, useAuthStore, useCrewStore } from '@festie/shared/stores';
 import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
+import { useOfflineReadinessStore } from '@festie/shared/stores/offlineReadinessStore';
 import { buildPicksIcsExport, describeIcsExport } from '@festie/shared/utils';
 
 const DAYS = [
@@ -356,6 +357,22 @@ describe('PicksView', () => {
     render(<PicksView />);
     expect(screen.getByRole('status', { name: 'Loading picks' })).toBeInTheDocument();
     expect(screen.queryByText('No picks yet')).toBeNull();
+  });
+
+  it('keeps the offline card on the page while its download reads the festival again', () => {
+    setStoreState({ profile: null });
+    render(<PicksView />);
+    const card = screen.getByTestId('offline-readiness-card');
+    act(() => {
+      useOfflineReadinessStore.setState({ downloadingFestivalId: 'f1' });
+      useFestivalStore.setState({ isLoading: true });
+    });
+    try {
+      expect(screen.getByTestId('offline-readiness-card')).toBe(card);
+    } finally {
+      act(() => useOfflineReadinessStore.setState({ downloadingFestivalId: null }));
+    }
+    expect(screen.getByRole('status', { name: 'Loading picks' })).toBeInTheDocument();
   });
 
   it('shows a retry, not "No picks yet", when the profile failed to load', () => {

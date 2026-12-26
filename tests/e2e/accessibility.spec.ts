@@ -438,6 +438,51 @@ test.describe('focus after a button that goes away or waits', () => {
     await expect(page.getByRole('button', { name: 'Take a seat: Bo' })).toBeFocused();
   });
 
+  test('a Packed save that ends while the person types leaves the words and the packed item alone', async ({ app, page }) => {
+    const username = `pack_${Date.now()}`;
+    await registerViaApi(page.context(), app, username);
+    const crew = await createCrewViaApi(page.context(), app, `Pack Crew ${Date.now()}`);
+    await post(page.context(), app, `/crews/${crew.id}/packing`, { label: 'Tent', claimed: true });
+    await signIn(page, app, username);
+    const saves: unknown[] = [];
+    let endSave = () => {};
+    const held = new Promise<void>((resolve) => { endSave = resolve; });
+    await page.route('**/packing/*', async (r) => {
+      saves.push(r.request().postDataJSON());
+      await held;
+      await r.fallback();
+    });
+    await page.goto(`${app.baseUrl}/crew?tab=plan`);
+    const packed = page.getByRole('button', { name: 'Packed: Tent' });
+    await packed.press('Enter');
+    await expect(packed).toHaveAttribute('aria-busy', 'true');
+    await expect(packed).toBeFocused();
+    await page.getByRole('button', { name: 'Add packing item' }).click();
+    const box = page.getByRole('textbox', { name: 'Item' });
+    await expect(box).toBeFocused();
+    await page.keyboard.type('Big blue');
+    endSave();
+    await expect(packed).not.toHaveAttribute('aria-busy');
+    await page.keyboard.type(' tarp for rain', { delay: 30 });
+    await expect(box).toHaveValue('Big blue tarp for rain');
+    await expect(packed).toHaveAttribute('aria-pressed', 'true');
+    expect(saves).toEqual([{ packed: true }]);
+  });
+
+  test('Download on Picks keeps the focus for a person without picks', async ({ app, page }) => {
+    const username = `dl_${Date.now()}`;
+    await registerViaApi(page.context(), app, username);
+    await signIn(page, app, username);
+    await page.goto(`${app.baseUrl}/picks`);
+    const card = page.getByRole('region', { name: 'Download festival for offline' });
+    const download = card.getByRole('button').first();
+    await expect(download).toHaveText('Download');
+    await expect(page.getByRole('heading', { name: 'No picks yet' })).toBeVisible();
+    await download.press('Enter');
+    await expect(card.getByRole('status')).toHaveText(/^Offline download (complete|failed)$/);
+    await expect(download).toBeFocused();
+  });
+
   for (const [route, name] of [
     ['/manage', 'Resend email'],
     ['/crew', /^(Send|Resend) link$/],
@@ -464,12 +509,12 @@ test.describe('focus after a button that goes away or waits', () => {
   }
 });
 
-for (const fontSize of ['100%', '150%', '200%']) {
-  test(`the offline row of Picks keeps its words clear of Download at ${fontSize} text`, async ({ app, page }) => {
+for (const [width, fontSize] of [[390, '100%'], [390, '150%'], [390, '175%'], [390, '200%'], [320, '175%'], [320, '200%']] as const) {
+  test(`the offline row of Picks keeps its words clear of Download at ${width}px and ${fontSize} text`, async ({ app, page }) => {
     const username = `offrow_${Date.now()}`;
     await registerViaApi(page.context(), app, username);
     await signIn(page, app, username);
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width, height: 844 });
     await page.goto(`${app.baseUrl}/picks`);
     await page.addStyleTag({ content: `html { font-size: ${fontSize}; }` });
     const card = page.getByRole('region', { name: 'Download festival for offline' });
@@ -487,6 +532,7 @@ for (const fontSize of ['100%', '150%', '200%']) {
       };
     });
     for (const b of buttons) {
+      expect(b.left).toBeGreaterThanOrEqual(row.left);
       expect(b.right).toBeLessThanOrEqual(row.right);
       for (const t of text) {
         const apart = t.right <= b.left || b.right <= t.left || t.bottom <= b.top || b.bottom <= t.top;

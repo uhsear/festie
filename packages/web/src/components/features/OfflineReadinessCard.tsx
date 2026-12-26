@@ -190,28 +190,30 @@ export default function OfflineReadinessCard({ festivalId, festivalName, classNa
       aria-label="Download festival for offline"
     >
       {/* The chevron button's ::after covers the row, so a click on the title opens the details too. Download sits above it. */}
-      <div className="relative isolate flex flex-wrap items-center gap-x-2 gap-y-1 min-h-11 py-1">
-        <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
-          {summary.overall === 'ready' ? (
-            <Check className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
-          ) : summary.overall === 'partial' && summary.hasError ? (
-            <AlertCircle className="w-4 h-4 text-text-danger" aria-hidden="true" />
-          ) : summary.overall === 'syncing' ? (
-            <span
-              className="ambient-loop block w-2 h-2 rounded-full motion-reduce:opacity-60"
-              style={{ background: 'var(--color-accent-aqua)', animation: 'offline-step-pulse 900ms ease-in-out infinite' }}
-              aria-hidden="true"
-            />
-          ) : (
-            <Download className="w-4 h-4 text-text-secondary" aria-hidden="true" />
-          )}
+      {/* Laid out from the right end up, so at large text the words move up first and the two buttons share a line while they fit. */}
+      <div className="relative isolate flex flex-row-reverse flex-wrap-reverse items-center gap-x-2 gap-y-1 min-h-11 py-1">
+        <span className="order-3 flex flex-1 items-center gap-2 min-w-[6.25rem]">
+          <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
+            {summary.overall === 'ready' ? (
+              <Check className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
+            ) : summary.overall === 'partial' && summary.hasError ? (
+              <AlertCircle className="w-4 h-4 text-text-danger" aria-hidden="true" />
+            ) : summary.overall === 'syncing' ? (
+              <span
+                className="ambient-loop block w-2 h-2 rounded-full motion-reduce:opacity-60"
+                style={{ background: 'var(--color-accent-aqua)', animation: 'offline-step-pulse 900ms ease-in-out infinite' }}
+                aria-hidden="true"
+              />
+            ) : (
+              <Download className="w-4 h-4 text-text-secondary" aria-hidden="true" />
+            )}
+          </span>
+          <span className="flex-1 min-w-0 text-sm leading-tight font-medium text-text-primary">
+            {festivalName && <span className="block text-xs font-normal text-text-secondary">{festivalName}</span>}
+            {offlineCardTitle(summary)}
+            {sizeNote}
+          </span>
         </span>
-        <span className="flex-1 min-w-[4.5rem] text-sm leading-tight font-medium text-text-primary">
-          {festivalName && <span className="block text-xs font-normal text-text-secondary">{festivalName}</span>}
-          {offlineCardTitle(summary)}
-          {sizeNote}
-        </span>
-        {/* At large text the two buttons go below the words together: Download's right margin holds the room of the chevron. */}
         <Button
           type="button"
           size="sm"
@@ -220,7 +222,7 @@ export default function OfflineReadinessCard({ festivalId, festivalName, classNa
           disabled={offlineMode}
           isLoading={isDownloading}
           loadingLabel={offlineActionLabel(summary, offlineMode)}
-          className="relative z-10 shrink-0 ml-auto mr-13"
+          className="order-2 relative z-10 shrink-0"
         >
           {offlineActionLabel(summary, offlineMode)}
         </Button>
@@ -229,7 +231,7 @@ export default function OfflineReadinessCard({ festivalId, festivalName, classNa
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           aria-label="Show offline download details"
-          className="-ml-13 inline-flex flex-shrink-0 items-center justify-center w-11 h-11 rounded-lg text-text-secondary after:content-[''] after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+          className="order-1 inline-flex flex-shrink-0 items-center justify-center w-11 h-11 rounded-lg text-text-secondary after:content-[''] after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
         >
           <ChevronDown className={cn('w-4 h-4 transition-transform', expanded && 'rotate-180')} aria-hidden="true" />
         </button>

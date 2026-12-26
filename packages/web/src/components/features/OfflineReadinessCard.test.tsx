@@ -145,6 +145,7 @@ describe('OfflineReadinessCard', () => {
     render(<OfflineReadinessCard festivalId="fest-1" />);
     const btn = screen.getByRole('button', { name: 'Downloading…' });
     // aria-disabled, not disabled: the pressed button keeps the keyboard focus.
+    expect(btn).toBeEnabled();
     expect(btn).toHaveAttribute('aria-disabled', 'true');
     expect(btn).toHaveAttribute('aria-busy', 'true');
     fireEvent.click(btn);

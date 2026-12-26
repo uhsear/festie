@@ -5,6 +5,7 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useFestivalStore, useAuthStore, selectMyPicks } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
+import { useOfflineReadinessStore } from '@festie/shared/stores/offlineReadinessStore';
 import { useActiveCrew, useFestivalEnded, useFestivalReadOnly, usePicksPlan } from '@festie/shared/hooks';
 import { useInterestedRows } from '@festie/shared/hooks/useInterest';
 import type { Priority } from '@festie/shared/types';
@@ -181,7 +182,9 @@ function PicksViewInner() {
   const emptyTitle = ended ? 'You had no picks here' : 'No picks yet';
   const setDetailSet = useUIStore((state) => state.setDetailSet);
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
-  const isLoading = useFestivalStore((s) => s.isLoading);
+  // An offline download reads the festival again. The page stays up meanwhile, so the pressed Download keeps the focus.
+  const downloading = useOfflineReadinessStore((s) => s.downloadingFestivalId !== null);
+  const isLoading = useFestivalStore((s) => s.isLoading) && !downloading;
   // A direct load never opens a crew screen, so nothing selects a crew and the crew suggestion strip stays empty.
   // The shared hook selects the first crew once and does not retry a failed select.
   useActiveCrew();

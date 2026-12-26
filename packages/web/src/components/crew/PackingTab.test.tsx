@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import PackingTab from './PackingTab';
 
 const { state, addPackingItems, updatePackingItem } = vi.hoisted(() => ({
@@ -181,13 +182,41 @@ describe('PackingTab', () => {
     expect(toggle.querySelector('svg') !== null).toBe(packed);
   });
 
-  it('gives the focus back to Packed after its save', async () => {
-    updatePackingItem.mockResolvedValue(undefined);
+  it('Packed keeps the focus during its save, and a second press sends nothing', async () => {
+    updatePackingItem.mockReturnValue(new Promise(() => {}));
     setup([item({ claimed: true, brought_by: 'me' })]);
     const toggle = await screen.findByRole('button', { name: /^Packed/ });
-    fireEvent.click(toggle);
-    expect(document.body).toHaveFocus();
-    await waitFor(() => expect(toggle).toHaveFocus());
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-busy', 'true');
+    expect(toggle).toBeEnabled();
+    expect(toggle).toHaveFocus();
+    await userEvent.keyboard(' ');
+    expect(updatePackingItem).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['Packed', { claimed: true, brought_by: 'me' }, /^Packed/],
+    ["I'll bring it", {}, /^I'll bring it/],
+  ])('a %s save that ends while the person types elsewhere leaves the focus there', async (_name, over, button) => {
+    let endSave = () => {};
+    updatePackingItem.mockReturnValue(new Promise<void>((resolve) => { endSave = resolve; }));
+    setup([item(over)]);
+    const pressed = await screen.findByRole('button', { name: button });
+    await userEvent.click(pressed);
+    await userEvent.click(screen.getByRole('button', { name: 'Add packing item' }));
+    const box = screen.getByLabelText(/^Item/);
+    await userEvent.type(box, 'Big blue');
+    await act(async () => {
+      endSave();
+      // The frame in which a focus move after the save would run.
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    expect(pressed).not.toHaveAttribute('aria-busy');
+    expect(pressed).toBeEnabled();
+    expect(box).toHaveFocus();
+    await userEvent.keyboard(' tarp');
+    expect(box).toHaveValue('Big blue tarp');
+    expect(updatePackingItem).toHaveBeenCalledTimes(1);
   });
 
   it('the rename button says when the item is packed', async () => {

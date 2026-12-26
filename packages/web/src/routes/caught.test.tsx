@@ -5,7 +5,7 @@ import CaughtPage from './caught';
 
 const mocks = vi.hoisted(() => ({
   wrap: null as unknown,
-  fail: false as boolean | 'notFound' | 'server',
+  fail: false as boolean | 'notFound' | 'server' | 'noAnswer',
   current: { id: 'f1' } as { id: string } | null,
   loadState: 'ready',
   search: { festival: 'f1' } as { festival?: string },
@@ -21,6 +21,7 @@ vi.mock('@festie/shared/services', () => {
   const load = async () => {
     if (mocks.fail === 'notFound') throw Object.assign(new Error('not found'), { status: 404 });
     if (mocks.fail === 'server') throw Object.assign(new Error('raw'), { name: 'ApiClientError', status: 500 });
+    if (mocks.fail === 'noAnswer') await new Promise(() => {});
     if (mocks.fail) throw new Error('boom');
     return JSON.parse(JSON.stringify(mocks.wrap));
   };
@@ -334,6 +335,15 @@ describe('CaughtPage', () => {
     expect(await screen.findByText("Can't refresh. Showing what we have.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Saw it, Artist A' })).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load your sets")).toBeNull();
+
+    // The retry keeps the focus while it waits for the answer.
+    mocks.fail = 'noAnswer';
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    retry.focus();
+    fireEvent.click(retry);
+    await waitFor(() => expect(retry).toHaveAttribute('aria-busy', 'true'));
+    expect(retry).toBeEnabled();
+    expect(retry).toHaveFocus();
   });
 
   it('shows a missing artist as plain text, not an artist button', async () => {
