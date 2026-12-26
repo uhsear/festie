@@ -7,9 +7,10 @@ const h = vi.hoisted(() => ({
   join: vi.fn(),
   preview: { status: 'ready', preview: null } as { status: string; preview: unknown },
   storeError: null as string | null,
+  pathname: '/crew',
 }));
 
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => h.navigate }));
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => h.navigate, useLocation: () => ({ pathname: h.pathname }) }));
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: h.toast }) }));
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: (sel: (s: unknown) => unknown) => sel({ currentFestival: { id: 'f1' } }),
@@ -152,6 +153,26 @@ describe('JoinCrewSheet', () => {
       expect(document.querySelector('[data-sheet]')).toBeNull();
       expect(screen.getByRole('button', { name: 'Join crew' })).toBeEnabled();
     } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ['sheet', false],
+    ['dialog', true],
+  ])('waits as a %s while the last step of a sign-up can ask its own question, and opens on the next page', (_, desktop) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: desktop, media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    h.pathname = '/signup/finish';
+    try {
+      const onClose = vi.fn();
+      const { rerender } = render(<JoinCrewSheet code="ABC123" onClose={onClose} />);
+      expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument();
+      h.pathname = '/cards';
+      rerender(<JoinCrewSheet code="ABC123" onClose={onClose} />);
+      expect(screen.getByRole('dialog', { name: /Bass Gang/ })).toBeInTheDocument();
+      expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      h.pathname = '/crew';
       vi.unstubAllGlobals();
     }
   });

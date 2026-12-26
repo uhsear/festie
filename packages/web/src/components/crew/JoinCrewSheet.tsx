@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useInvitePreview, useJoinCrewByInvite } from '@festie/shared/hooks';
@@ -34,6 +34,10 @@ export default function JoinCrewSheet({ code, onClose, returnFocusTo, onTryAnoth
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const [busy, setBusy] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
+  // The last step of a Discord sign-up asks its own question. Two dialogs hide each other from a screen reader and one
+  // Escape closes both, so the invite waits for the next page.
+  const { pathname } = useLocation();
+  const open = !!code && pathname !== '/signup/finish';
 
   const lines = preview ? describeInvitePreview(preview) : null;
   const full = preview?.spotsLeft === 0;
@@ -72,8 +76,8 @@ export default function JoinCrewSheet({ code, onClose, returnFocusTo, onTryAnoth
   };
 
   const title = lines?.title ?? 'Crew invite';
-  const onOpenChange = (open: boolean) => {
-    if (!open) onClose();
+  const onOpenChange = (next: boolean) => {
+    if (!next) onClose();
   };
   const body = (
     <>
@@ -126,13 +130,13 @@ export default function JoinCrewSheet({ code, onClose, returnFocusTo, onTryAnoth
   // A centred dialog on desktop like the SOS, QR and confirm dialogs; a draggable bottom sheet on phones.
   if (isDesktop) {
     return (
-      <Dialog open={!!code} onOpenChange={onOpenChange} title={title} description={lines?.stateLine} returnFocusTo={returnFocusTo}>
+      <Dialog open={open}onOpenChange={onOpenChange} title={title} description={lines?.stateLine} returnFocusTo={returnFocusTo}>
         {body}
       </Dialog>
     );
   }
   return (
-    <Sheet open={!!code} onOpenChange={onOpenChange} title={title} description={lines?.stateLine} returnFocusTo={returnFocusTo}>
+    <Sheet open={open}onOpenChange={onOpenChange} title={title} description={lines?.stateLine} returnFocusTo={returnFocusTo}>
       {body}
     </Sheet>
   );
