@@ -600,6 +600,23 @@ describe('the list', () => {
     expect(rows(places!)).toContain('Taco Casa | Food | 4 min');
   });
 
+  it('a person or a meeting spot inside a no-go area has the warning of the guide', () => {
+    const area = (id: string, color: string, north: number) => ({
+      type: 'Feature' as const, properties: { id, color, label: '' },
+      geometry: { type: 'Polygon' as const, coordinates: [[lngLat(north, -20), lngLat(north + 40, -20), lngLat(north + 40, 20), lngLat(north, 20), lngLat(north, -20)]] },
+    });
+    const zones = { type: 'FeatureCollection' as const, features: [area('stop', '#ff5277', 100), area('camp', '#3ad29f', 200)] };
+    const more = {
+      ...festival({ mapConfig: mapConfig(PLACES, { zones }) }),
+      peers: [peer('u1', 'Maya', 120), peer('u3', 'Ben', 220)],
+      sos: [call('u2', 'Jo', [120, 0]), call('u4', 'Al', [220, 0]), call('u5', 'Kim', null)],
+      meetingPoints: [meeting('m1', 'Totem', [120, 0], null), meeting('m2', 'Tent', [220, 0], null), meeting('m3', 'Nowhere', null, null)],
+    };
+    const warned = (['sos', 'friends', 'meets'] as const).flatMap((key) => section(key, more)!.rows.filter((r) => r.detail?.endsWith(' · Inside a no-go area')).map((r) => r.key));
+    expect(warned).toEqual(['sos:u2', 'peer:u1', 'meet:m1']);
+    expect(JSON.stringify(dock(more).sections).match(/Inside a no-go area/g)).toHaveLength(3);
+  });
+
   it('every mark on the map has its row, with 20 stages and 100 places', () => {
     const stages = Array.from({ length: 20 }, (_, i) => stage(`s${i}`, `Stage ${i}`, spot(i * 40)));
     const places = Array.from({ length: 100 }, (_, i): Place => [`p${i}`, 'water', 'Water', i * 7, 30]);
