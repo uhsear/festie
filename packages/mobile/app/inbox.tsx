@@ -1,21 +1,67 @@
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { SectionList, Text, useWindowDimensions, View } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { Ionicons } from '@expo/vector-icons';
-import { useFestivalDataStore, useInboxStore, isInboxItemUnread, INBOX_SAVED_NOTICE, type InboxItem } from '@festie/shared/stores';
-import { INBOX_COPY, inboxFestivalName, inboxRowLabel } from '@festie/shared/constants';
-import { NOTIFICATION_SETTINGS_LABEL, timeAgo } from '@festie/shared/utils';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import {
+  useAnnouncementStore,
+  useCrewStore,
+  useFestivalDataStore,
+  useInboxStore,
+  isInboxItemUnread,
+  INBOX_SAVED_NOTICE,
+  type InboxItem,
+} from '@festie/shared/stores';
+import { INBOX_COPY, inboxRowLabel, inboxRowLine } from '@festie/shared/constants';
+import { NOTIFICATION_SETTINGS_LABEL, crewMemberName, groupActivityByDay, memberAvatarUrl } from '@festie/shared/utils';
+import { inboxAge, inboxAgo, inboxRowPerson, inboxRowSign, isUrgentInboxItem } from '@festie/shared/utils/inboxRow';
+import { MAX_FONT_SCALE, makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useAnnounce, useAnnounceIos } from '../hooks/useAnnounce';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { hasNotificationTarget, routeNotification } from '../lib/routeNotification';
 import AppPressable from '../components/AppPressable';
+import Avatar from '../components/Avatar';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
+import FestieIcon from '../components/FestieIcon';
 import LoadErrorState from '../components/LoadErrorState';
+import { SignDisc } from '../components/Row';
 import ArtistName from '../components/ArtistName';
+import SectionLabel from '../components/SectionLabel';
+import Sign from '../components/Sign';
 import { Skeleton } from '../components/Skeleton';
+
+/** A face or a sign disc of 40, as the kit draws both in a row. */
+const LEAD = 40;
+
+/** The face of the member a row is about, or the sign of the thing, with the unread dot on it. */
+function InboxLead({ item, urgent, unread }: { item: InboxItem; urgent: boolean; unread: boolean }) {
+  const t = useTokens();
+  const styles = useStyles();
+  const person = useCrewStore((s) => inboxRowPerson(item, s.crewMembers, s.activeCrew));
+  const sign = inboxRowSign(item, urgent);
+  const ink =
+    sign?.tone === 'danger' ? t.colors.text.danger : sign?.tone === 'warning' ? t.colors.status.warning : t.colors.text.primary;
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {person ? (
+        <Avatar name={crewMemberName(person)} image={memberAvatarUrl(person)} size="md" decorative />
+      ) : sign ? (
+        <SignDisc>
+          {sign.name === 'flag' ? (
+            <FestieIcon name="meet" size={t.iconSize.md} color={ink} />
+          ) : (
+            <Sign name={sign.name} size={t.iconSize.md} color={ink} />
+          )}
+        </SignDisc>
+      ) : (
+        // News of a kind this version does not know: drawn unsure.
+        <View style={styles.discUnsure} />
+      )}
+      {unread ? <View style={styles.dot} /> : null}
+    </View>
+  );
+}
 
 /** The artist a notification is about, as its own button under the row. Hidden when the set is not loaded. */
 function InboxArtist({ setId }: { setId?: string }) {
@@ -38,11 +84,14 @@ export default function InboxScreen() {
   const styles = useStyles();
   const router = useRouter();
   const bottomPad = useListBottomInset({ base: t.spacing[10] });
+  // Past this size the words need the whole width, so the age goes under them.
+  const ageBelow = useWindowDimensions().fontScale > MAX_FONT_SCALE;
   const items = useInboxStore((s) => s.items);
   const loaded = useInboxStore((s) => s.loaded);
   const loading = useInboxStore((s) => s.loading);
   const error = useInboxStore((s) => s.error);
   const load = useInboxStore((s) => s.load);
+  const announcements = useAnnouncementStore((s) => s.items);
   // Unread dots are judged against the marker from before this visit.
   const prevSeenAt = useRef<string | null>(useInboxStore.getState().seenAt);
 
@@ -72,30 +121,31 @@ export default function InboxScreen() {
     }
   }, [load]);
 
-  const retry = <Button label={INBOX_COPY.retry} variant="ghost" onPress={() => void load()} />;
-
   const settingsAction = { label: NOTIFICATION_SETTINGS_LABEL, onPress: () => router.push({ pathname: '/settings/[section]', params: { section: 'notifications' } }) };
 
-  const renderItem = ({ item }: { item: InboxItem }) => {
+  const renderRow = (item: InboxItem, ms: number) => {
     const unread = isInboxItemUnread(item, prevSeenAt.current);
-    const ago = timeAgo(Date.parse(item.createdAt));
+    const urgent = isUrgentInboxItem(item, announcements);
+    const age = inboxAge(ms);
+    const line = inboxRowLine(item, urgent);
+    const label = inboxRowLabel({ title: item.title, body: line }, inboxAgo(age), unread);
     const data = { ...item.data, type: item.type };
     const tappable = hasNotificationTarget(data);
+    const ageText = <Text style={styles.rowAge}>{age}</Text>;
     const rowContent = (
       <>
-          <View
-            style={[styles.dot, !unread && styles.dotHidden]}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-          <View style={styles.rowText}>
-            <Text style={[styles.rowTitle, !unread && styles.rowTitleRead]}>{item.title}</Text>
-            <Text style={styles.rowBody}>{item.body}</Text>
-            <Text style={styles.rowTime}>{[ago, inboxFestivalName(item)].filter(Boolean).join(' · ')}</Text>
-          </View>
+        <InboxLead item={item} urgent={urgent} unread={unread} />
+        <View style={styles.rowText}>
+          <Text style={[styles.rowTitle, !unread && styles.rowTitleRead]}>{item.title}</Text>
+          <Text style={styles.rowBody}>{line}</Text>
+          {ageBelow ? ageText : null}
+        </View>
+        <View style={styles.rowEnd}>
+          {ageBelow ? null : ageText}
           {tappable ? (
-            <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} style={styles.chevron} />
+            <Ionicons name="chevron-forward" size={t.iconSize.md} color={t.colors.text.secondary} style={styles.chevron} />
           ) : null}
+        </View>
       </>
     );
     return (
@@ -104,13 +154,13 @@ export default function InboxScreen() {
           <AppPressable
             style={styles.row}
             accessibilityRole="button"
-            accessibilityLabel={inboxRowLabel(item, ago, unread)}
+            accessibilityLabel={label}
             onPress={() => routeNotification(router, data)}
           >
             {rowContent}
           </AppPressable>
         ) : (
-          <View style={styles.row} accessible accessibilityLabel={inboxRowLabel(item, ago, unread)}>
+          <View style={styles.row} accessible accessibilityLabel={label}>
             {rowContent}
           </View>
         )}
@@ -123,10 +173,12 @@ export default function InboxScreen() {
     !loaded && loading && items.length === 0 ? (
       <View style={[styles.column, styles.skeletonList]} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading notifications">
         {Array.from({ length: 4 }, (_, i) => (
-          <View key={i} style={styles.skeletonRow}>
-            <Skeleton width="66%" />
-            <Skeleton />
-            <Skeleton width="33%" />
+          <View key={i} style={styles.row}>
+            <Skeleton width={LEAD} height={LEAD} radius={LEAD / 2} />
+            <View style={styles.skeletonText}>
+              <Skeleton width="66%" />
+              <Skeleton width="83%" />
+            </View>
           </View>
         ))}
       </View>
@@ -137,10 +189,12 @@ export default function InboxScreen() {
         action={{ label: INBOX_COPY.retry, onPress: () => void load() }}
       />
     ) : (
-      <FlatList
-        data={items}
-        keyExtractor={(i) => i.id}
-        renderItem={renderItem}
+      <SectionList
+        sections={groupActivityByDay(items).map((day) => ({ heading: day.heading, data: day.items }))}
+        keyExtractor={(row) => row.entry.id}
+        renderItem={({ item }) => renderRow(item.entry, item.ms)}
+        renderSectionHeader={({ section }) => <SectionLabel style={styles.dayLabel}>{section.heading}</SectionLabel>}
+        stickySectionHeadersEnabled={false}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         refreshing={pulling}
         onRefresh={() => void onPull()}
@@ -149,8 +203,8 @@ export default function InboxScreen() {
           error ? (
             <View style={styles.message}>
               {/* One live region, on the text: a role=alert as well would make TalkBack speak it twice. */}
-              <Text style={styles.errorText} accessibilityLiveRegion="polite">{items.length > 0 ? INBOX_SAVED_NOTICE : error}</Text>
-              {retry}
+              <Text style={styles.errorText} accessibilityLiveRegion="polite">{INBOX_SAVED_NOTICE}</Text>
+              <Button label={INBOX_COPY.retry} variant="quiet" onPress={() => void load()} />
             </View>
           ) : undefined
         }
@@ -171,7 +225,7 @@ export default function InboxScreen() {
               accessibilityLabel={settingsAction.label}
               style={styles.headerButton}
             >
-              <Ionicons name="settings-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
+              <Ionicons name="settings-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
             </AppPressable>
           ),
         }}
@@ -181,41 +235,59 @@ export default function InboxScreen() {
   );
 }
 
-const useStyles = makeStyles((t) => ({
-  screen: { flex: 1, backgroundColor: t.colors.bg.primary },
-  column: { width: '100%', maxWidth: 600, alignSelf: 'center' },
-  emptyGrow: { flexGrow: 1 },
-  skeletonList: { paddingTop: t.spacing[2] },
-  skeletonRow: { gap: t.spacing[2], paddingHorizontal: t.spacing[4], paddingVertical: t.spacing[3], paddingLeft: t.spacing[4] + 8 + t.spacing[3] },
-  row: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-  },
-  rowText: { flex: 1, gap: t.spacing[1] },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginTop: t.spacing[2],
-    backgroundColor: t.colors.accent.aqua,
-  },
-  dotHidden: { opacity: 0 },
-  rowTitle: { ...typeStyle('body', 600), color: t.colors.text.primary },
-  rowTitleRead: { ...typeStyle('body', 500) },
-  chevron: { alignSelf: 'center' },
-  // 14px like web text-sm: the message is the row's main content.
-  rowBody: { ...typeStyle('label', 400), color: t.colors.text.secondary },
-  rowTime: { ...typeStyle('caption'), color: t.colors.text.secondary },
-  artistLine: { flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing[1], paddingHorizontal: t.spacing[4], paddingBottom: t.spacing[3], paddingLeft: t.spacing[4] + 8 + t.spacing[3] },
-  artistPrefix: { ...typeStyle('label', 400),color: t.colors.text.secondary },
-  artistName: { flexShrink: 1 },
-  artistLink: { ...typeStyle('label', 600),color: t.colors.accent.aqua },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: t.colors.border.light },
-  message: { padding: t.spacing[4], gap: t.spacing[2], alignItems: 'flex-start' },
-  errorText: { ...typeStyle('body'), color: t.colors.text.secondary },
-  headerButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-}));
+const useStyles = makeStyles((t) => {
+  const title = typeStyle('body', 600);
+  const underText = t.spacing[4] + LEAD + t.spacing[3];
+  return {
+    screen: { flex: 1, backgroundColor: t.colors.bg.primary },
+    column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
+    emptyGrow: { flexGrow: 1 },
+    skeletonList: { paddingTop: t.spacing[4] },
+    skeletonText: { flex: 1, gap: t.spacing[2] },
+    dayLabel: { marginHorizontal: t.spacing[4], marginTop: t.spacing[6] },
+    row: {
+      minHeight: 56,
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: t.spacing[3],
+      paddingHorizontal: t.spacing[4],
+      paddingVertical: t.spacing[3],
+    },
+    discUnsure: { width: LEAD, height: LEAD, borderRadius: t.radii.pill, borderWidth: 2, borderStyle: 'dashed', borderColor: t.colors.text.secondary },
+    dot: {
+      position: 'absolute',
+      top: -4,
+      right: -4,
+      width: 14,
+      height: 14,
+      borderRadius: t.radii.pill,
+      borderWidth: 2,
+      borderColor: t.colors.bg.primary,
+      backgroundColor: t.colors.accent.aqua,
+    },
+    rowText: { flex: 1 },
+    rowTitle: { ...title, color: t.colors.text.primary },
+    rowTitleRead: { ...typeStyle('body', 500) },
+    // 14px like web text-sm: the message is the row's main content.
+    rowBody: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary },
+    // As high as the first line of the title, so the age stands beside it.
+    rowEnd: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[1], minHeight: title.lineHeight },
+    rowAge: { ...typeStyle('caption'), color: t.colors.text.secondary, fontVariant: ['tabular-nums'] },
+    chevron: { alignSelf: 'center' },
+    artistLine: { flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing[1], paddingBottom: t.spacing[3], paddingLeft: underText, paddingRight: t.spacing[4] },
+    artistPrefix: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary },
+    artistName: { flexShrink: 1 },
+    artistLink: { ...typeStyle('label', 600, { brandFace: true }), color: t.colors.text.primary },
+    separator: { height: 1, marginHorizontal: t.spacing[4], backgroundColor: t.colors.border.default },
+    message: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: t.spacing[3],
+      paddingHorizontal: t.spacing[4],
+      paddingTop: t.spacing[3],
+    },
+    errorText: { ...typeStyle('label', 400, { brandFace: true }), color: t.colors.text.secondary, flexShrink: 1 },
+    headerButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  };
+});
