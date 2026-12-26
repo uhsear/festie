@@ -102,6 +102,28 @@ test.describe('accessibility (axe) — key routes', () => {
   }
 });
 
+// The reader's own colours do not reach an SVG fill by themselves, so the name kept the fills of the Festie theme.
+test('with forced colours the name and the pictures take the text colour of the reader', async ({ app, page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit has no forced colours');
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+  for (const [route, drawing] of [
+    ['/login', '[data-testid="brand-wordmark"] path'],
+    ['/no-such-page', '.empty-state-illustration path.fill-text-primary'],
+  ] as const) {
+    await page.goto(`${app.baseUrl}${route}`);
+    await waitForShell(page);
+    await expect(page.locator(drawing).first()).toBeAttached();
+    const { fills, text } = await page.evaluate((selector) => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.color = 'CanvasText';
+      const text = getComputedStyle(probe).color;
+      probe.remove();
+      return { text, fills: [...new Set([...document.querySelectorAll(selector)].map((path) => getComputedStyle(path).fill))] };
+    }, drawing);
+    expect(fills, route).toEqual([text]);
+  }
+});
+
 /** Three companies, a stand-in for the button that Google draws itself, and an invite of a crew with long names. */
 async function mockSignInParts(page: Page) {
   const json = (data: object) => ({ json: { data, error: null } });

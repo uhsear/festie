@@ -103,7 +103,7 @@ export default function MeetingPointForm({
     </div>
 
     <Input
-      label="Label"
+      label={crewFormCopy.meetingPoint.name}
       placeholder="Main entrance"
       id={labelId}
       value={label}
@@ -112,7 +112,7 @@ export default function MeetingPointForm({
       required
     />
     <Input
-      label="Location"
+      label={crewFormCopy.meetingPoint.place}
       placeholder="Near the food court"
       value={location}
       onChange={(e) => onLocationChange(e.target.value)}

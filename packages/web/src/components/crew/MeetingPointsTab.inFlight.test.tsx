@@ -63,9 +63,9 @@ const serve = (point: ReturnType<typeof serverPoint>) =>
 
 async function openFormAndFill(label: string) {
   fireEvent.click(await screen.findByRole('button', { name: /Add meeting point/ }));
-  fireEvent.change(screen.getByLabelText('Label'), { target: { value: label } });
-  fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'North gate' } });
-  fireEvent.submit(screen.getByLabelText('Label').closest('form')!);
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: label } });
+  fireEvent.change(screen.getByLabelText('Place'), { target: { value: 'North gate' } });
+  fireEvent.submit(screen.getByLabelText('Name').closest('form')!);
 }
 
 describe('MeetingPointsTab create in flight', () => {
@@ -76,7 +76,7 @@ describe('MeetingPointsTab create in flight', () => {
     await openFormAndFill('Gate');
 
     expect(await screen.findByText('Gate')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Label')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
     expect(screen.queryByText('Not sent yet')).not.toBeInTheDocument();
 
     await act(async () => post.resolve({ meetingPoint: serverPoint('mp-real', 'Gate') }));
@@ -93,8 +93,8 @@ describe('MeetingPointsTab create in flight', () => {
     await act(async () => post.reject(new Error('boom')));
 
     await waitFor(() => expect(toastError).toHaveBeenCalled());
-    expect(screen.getByLabelText('Label')).toHaveValue('Gate');
-    expect(screen.getByLabelText('Location')).toHaveValue('North gate');
+    expect(screen.getByLabelText('Name')).toHaveValue('Gate');
+    expect(screen.getByLabelText('Place')).toHaveValue('North gate');
   });
 
   it('hands a failed point back as a new one, not as the values of the row opened meanwhile', async () => {
@@ -105,11 +105,11 @@ describe('MeetingPointsTab create in flight', () => {
     await screen.findByText('Tent');
     await openFormAndFill('Gate');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit meeting point Tent' }));
-    expect(screen.getByLabelText('Label')).toHaveValue('Tent');
+    expect(screen.getByLabelText('Name')).toHaveValue('Tent');
 
     await act(async () => post.reject(new Error('boom')));
 
-    await waitFor(() => expect(screen.getByLabelText('Label')).toHaveValue('Gate'));
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Gate'));
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
   });
@@ -121,8 +121,8 @@ describe('MeetingPointsTab edit saved offline', () => {
     const put = vi.spyOn(api, 'put').mockResolvedValue({ label: 'New', _optimistic: true } as never);
     renderWithQueryClient(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit meeting point Old' }));
-    fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'New' } });
-    fireEvent.submit(screen.getByLabelText('Label').closest('form')!);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New' } });
+    fireEvent.submit(screen.getByLabelText('Name').closest('form')!);
 
     expect(await screen.findByText('New')).toBeInTheDocument();
     expect(put.mock.calls[0]![1]).toEqual({ label: 'New' });
@@ -141,14 +141,14 @@ describe('MeetingPointsTab edit saved offline', () => {
     vi.spyOn(api, 'put').mockResolvedValue({ label: 'New', _optimistic: true } as never);
     renderWithQueryClient(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit meeting point Old' }));
-    fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'New' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New' } });
     // Opening the form focuses its first field in a real frame; let it run before the mock takes over.
-    await waitFor(() => expect(screen.getByLabelText('Label')).toHaveFocus());
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveFocus());
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => {
       run(0);
       return 0;
     });
-    fireEvent.submit(screen.getByLabelText('Label').closest('form')!);
+    fireEvent.submit(screen.getByLabelText('Name').closest('form')!);
 
     expect(await screen.findByText('Not sent yet')).toBeInTheDocument();
     expect(document.getElementById('meeting-point-m1')).toHaveFocus();

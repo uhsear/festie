@@ -418,11 +418,11 @@ describe('MeetingPointsTab', () => {
     setQuery({ data: [] });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
     await user.click(screen.getByRole('button', { name: /Add meeting point/ }));
-    await user.type(screen.getByLabelText('Label'), 'Gate');
-    await user.type(screen.getByLabelText('Location'), 'North gate');
+    await user.type(screen.getByLabelText('Name'), 'Gate');
+    await user.type(screen.getByLabelText('Place'), 'North gate');
     createMutate.mockClear();
-    fireEvent.submit(screen.getByLabelText('Label').closest('form')!);
-    fireEvent.submit(screen.getByLabelText('Label').closest('form')!);
+    fireEvent.submit(screen.getByLabelText('Name').closest('form')!);
+    fireEvent.submit(screen.getByLabelText('Name').closest('form')!);
     expect(createMutate).toHaveBeenCalledTimes(1);
   });
 
@@ -431,10 +431,10 @@ describe('MeetingPointsTab', () => {
     setQuery({ data: [] });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
     await user.click(screen.getByRole('button', { name: /Add meeting point/ }));
-    await user.type(screen.getByLabelText('Label'), 'Gate');
-    await user.type(screen.getByLabelText('Location'), 'North gate');
+    await user.type(screen.getByLabelText('Name'), 'Gate');
+    await user.type(screen.getByLabelText('Place'), 'North gate');
     createMutate.mockClear();
-    const form = screen.getByLabelText('Label').closest('form')!;
+    const form = screen.getByLabelText('Name').closest('form')!;
     fireEvent.submit(form);
     createMutate.mock.calls[0]![1].onSettled();
     fireEvent.submit(form);
@@ -447,8 +447,8 @@ describe('MeetingPointsTab', () => {
     setQuery({ data: [{ ...POINT, meet_at: meetAt, latitude: 1, longitude: 2 }] });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
     await user.click(screen.getByRole('button', { name: /^Edit meeting point/ }));
-    await user.clear(screen.getByLabelText('Label'));
-    await user.type(screen.getByLabelText('Label'), 'Renamed');
+    await user.clear(screen.getByLabelText('Name'));
+    await user.type(screen.getByLabelText('Name'), 'Renamed');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(updateMutate).toHaveBeenCalledWith({ id: 'mp1', payload: { label: 'Renamed' } }, expect.objectContaining({ onSettled: expect.any(Function) }));
   });
@@ -460,7 +460,7 @@ describe('MeetingPointsTab', () => {
     await user.click(screen.getByRole('button', { name: /^Edit meeting point/ }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(updateMutate).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText('Label')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
   });
 
   it('shows the edit line with and without an editor name', () => {
@@ -521,8 +521,8 @@ describe('MeetingPointsTab', () => {
     setQuery({ data: [POINT] });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
     await user.click(screen.getByRole('button', { name: 'Add meeting point' }));
-    await user.type(screen.getByLabelText('Label'), 'Gate');
-    await user.type(screen.getByLabelText('Location'), 'North');
+    await user.type(screen.getByLabelText('Name'), 'Gate');
+    await user.type(screen.getByLabelText('Place'), 'North');
     fireEvent.change(screen.getByLabelText('Meet at (optional)'), { target: { value: '2020-06-01T15:00' } });
     expect(screen.getByRole('alert')).toHaveTextContent('Pick a time in the future.');
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
