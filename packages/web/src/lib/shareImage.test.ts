@@ -7,9 +7,21 @@ vi.mock('html-to-image', () => ({
   getFontEmbedCSS: (...a: unknown[]) => getFontEmbedCSS(...a),
 }));
 
+import { mapErrorToUserMessage } from '@festie/shared/services/errors';
 import { captureAndShareImage, captureAndShareImages } from './shareImage';
 
 const OPTS = { width: 10, height: 20, filename: 'x.png', title: 'X' };
+
+/** A browser that no longer accepts the tap, because the images took too long. Returns the spy on download clicks. */
+const refuseShare = () => {
+  Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+  Object.defineProperty(navigator, 'share', {
+    value: () => Promise.reject(new DOMException('Must be handling a user gesture', 'NotAllowedError')),
+    configurable: true,
+  });
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  return vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+};
 
 describe('captureAndShareImage', () => {
   beforeEach(() => {
@@ -29,6 +41,28 @@ describe('captureAndShareImage', () => {
     await expect(captureAndShareImage(document.createElement('div'), OPTS)).rejects.toThrow('Capture failed');
   });
 
+  it("a failed capture shows the caller's own sentence, whatever the browser says", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const sentence = "Couldn't make the image. Try again.";
+    const said = (run: Promise<unknown>) => run.then(() => 'no error', (e: unknown) => mapErrorToUserMessage(e, sentence));
+    const failures = [() => Promise.resolve(null), () => Promise.reject(new Error("Failed to execute 'toBlob'"))];
+    for (const failure of failures) {
+      toBlob.mockImplementation(failure);
+      getFontEmbedCSS.mockResolvedValue('');
+      expect(await said(captureAndShareImage(document.createElement('div'), OPTS))).toBe(sentence);
+      expect(await said(captureAndShareImages([document.createElement('div')], { ...OPTS, filenames: [] }))).toBe(sentence);
+    }
+  });
+
+  it('asks for the fonts under their own address, so the copy stored for offline use is found', async () => {
+    toBlob.mockResolvedValue(new Blob(['a']));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await captureAndShareImage(document.createElement('div'), OPTS);
+    await captureAndShareImages([document.createElement('div')], { ...OPTS, filenames: ['x.png'] });
+    expect(toBlob).toHaveBeenCalledTimes(2);
+    for (const [, options] of toBlob.mock.calls) expect(options).not.toHaveProperty('cacheBust');
+  });
+
   it('downloads when files cannot be shared', async () => {
     toBlob.mockResolvedValue(new Blob(['a']));
     Object.defineProperty(navigator, 'canShare', { value: () => false, configurable: true });
@@ -45,6 +79,13 @@ describe('captureAndShareImage', () => {
       configurable: true,
     });
     await expect(captureAndShareImage(document.createElement('div'), OPTS)).resolves.toBe('cancelled');
+  });
+
+  it('downloads the finished image when the browser refuses the share', async () => {
+    toBlob.mockResolvedValue(new Blob(['a']));
+    const click = refuseShare();
+    await expect(captureAndShareImage(document.createElement('div'), OPTS)).resolves.toBe('downloaded');
+    expect(click).toHaveBeenCalledTimes(1);
   });
 
   describe('the link', () => {
@@ -105,6 +146,12 @@ describe('captureAndShareImages', () => {
   it('downloads each file when files cannot be shared', async () => {
     Object.defineProperty(navigator, 'canShare', { value: () => false, configurable: true });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await expect(captureAndShareImages(nodes(), opts)).resolves.toBe('downloaded');
+    expect(click).toHaveBeenCalledTimes(3);
+  });
+
+  it('downloads every finished image when the browser refuses the share', async () => {
+    const click = refuseShare();
     await expect(captureAndShareImages(nodes(), opts)).resolves.toBe('downloaded');
     expect(click).toHaveBeenCalledTimes(3);
   });

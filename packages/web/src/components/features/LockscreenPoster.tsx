@@ -3,6 +3,7 @@ import { FESTIE_ICON_VIEWBOX, festieIconParts } from '@festie/shared/brand/icons
 import { PRIORITY_SYMBOLS, type PrioritySymbolKey } from '@festie/shared/constants';
 import { LOCKSCREEN_MARK_ICON, LOCKSCREEN_MARK_STROKE, LOCKSCREEN_MARK_U } from '@festie/shared/utils';
 import type { LockscreenGridPage, LockscreenPicture, LockscreenPictures } from '@festie/shared/utils';
+import { POSTER_LINE } from '@festie/shared/utils/posterType';
 import ScheduleImagePoster from './ScheduleImagePoster';
 
 const CLASH = "'Clash Display', system-ui, sans-serif";
@@ -55,11 +56,12 @@ function GridBody({ body, model }: { body: LockscreenGridPage; model: Lockscreen
         <div
           key={col.stageId}
           style={{
-            ...abs(col.x, body.headerY, col.width),
+            // One height for every name, so the dots stand on one line when a long name is smaller.
+            ...abs(col.x, body.headerY, col.width, POSTER_LINE * body.labelSizeU),
             display: 'flex',
             alignItems: 'center',
             gap: px(0.9),
-            fontSize: px(body.labelSizeU),
+            fontSize: px(col.sizeU),
             fontWeight: 700,
             color: col.text,
             whiteSpace: 'nowrap',

@@ -95,6 +95,7 @@ async function seedFestival(pool: any) {
 
 async function cleanupById(pool: any) {
   // DELETE BY EXACT ID — never truncate, never wipe unrelated data.
+  await pool.query(`DELETE FROM crews WHERE festival_id = $1`, [FEST_ID]);
   await pool.query(`DELETE FROM festival_profile_picks WHERE profile_id IN (SELECT id FROM festival_profiles WHERE festival_id = $1)`, [FEST_ID]);
   await pool.query(`DELETE FROM festival_profiles WHERE festival_id = $1`, [FEST_ID]);
   await pool.query(`DELETE FROM festival_sets WHERE festival_id = $1`, [FEST_ID]);
@@ -152,6 +153,11 @@ describe('export template', () => {
     const template = fs.readFileSync(path.join(PUBLIC_DIR, 'export-template.html'), 'utf8');
     assert.doesNotMatch(template, /fonts\.(googleapis|gstatic)\.com/);
   });
+
+  test('names no font file: an address on festie.us leads nowhere from the downloads folder', () => {
+    const template = fs.readFileSync(path.join(PUBLIC_DIR, 'export-template.html'), 'utf8');
+    assert.doesNotMatch(template, /@font-face|url\(/);
+  });
 });
 
 describe('export routes', { skip, concurrency: 1 }, () => {
@@ -170,6 +176,32 @@ describe('export routes', { skip, concurrency: 1 }, () => {
     assert.match(res.headers['content-type']!, /text\/html/);
     assert.match(res.text, /<!DOCTYPE html>/i);
     assert.match(res.headers['content-disposition'] || '', /attachment/);
+  });
+
+  test('HTML export names the owner and the crew by display name, and by username only without one', async () => {
+    if (!createFestivalPlanner) return;
+    const server = (await startServer())!;
+    servers.push(server);
+    const send = async (method: 'post' | 'put', url: string, token: string, body: object) =>
+      (await server.request[method](`/api/v1${url}`).set('x-user-token', token).send(body).expect((r) => assert.ok(r.ok, `${url}: ${r.text}`))).body.data;
+    const people = [];
+    for (const [suffix, displayName] of [['ann', 'Ann Cooper'], ['ben', 'Ben Stone'], ['cat', '']] as const) {
+      const token = (await registerUser(server, suffix)).token!;
+      if (displayName) await send('put', '/account/display-name', token, { displayName });
+      const { id } = await joinFestival(server, token);
+      await send('put', `/profiles/${id}`, token, { picks: { [SET_A]: 'must' } });
+      people.push({ token, id });
+    }
+    const [ann, ben, cat] = people as [typeof people[0], typeof people[0], typeof people[0]];
+    const { inviteCode } = await send('post', '/crews', ann.token, { name: 'Trio', festivalId: FEST_ID });
+    for (const mate of [ben, cat]) await send('post', '/crews/join', mate.token, { inviteCode });
+
+    const res = await server.request.get(`/api/v1/export/${FEST_ID}/${ann.id}`).set('x-user-token', ann.token).expect(200);
+    assert.match(res.text, /Ann Cooper&#39;s Schedule/);
+    assert.match(res.text, /with Ben Stone/);
+    assert.ok(res.text.includes(`export-${RUN_ID}-cat`), 'a member without a display name keeps the username');
+    assert.ok(!res.text.includes(`export-${RUN_ID}-ann`) && !res.text.includes(`export-${RUN_ID}-ben`), 'no login name of a person with a display name');
+    assert.match(res.headers['content-disposition']!, /Export_Test_Fest_Ann_Cooper_schedule\.html/);
   });
 
   test('HTML export sets strict security headers (CSP, nosniff, frame DENY)', async () => {
