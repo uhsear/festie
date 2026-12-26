@@ -292,7 +292,7 @@ export default function AnnouncedLineup({ model, className }: { model: Announced
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {/* At 200% text the three do not fit beside each other on a phone. A pill would leave the corners of two lines without ground. */}
-        <div className="flex flex-wrap gap-1 p-1 rounded-xlbg-bg-secondary" role="group" aria-label="Lineup view">
+        <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-bg-secondary" role="group" aria-label="Lineup view">
           {[...VIEWS, { key: 'interested' as const, label: `Interested (${interestedRows.length})` }].map(({ key, label }) => (
             <button key={key} type="button" aria-pressed={view === key} onClick={() => changeView(key)} className={chipClass(view === key)}>
               {label}

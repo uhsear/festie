@@ -361,7 +361,7 @@ describe('AnnouncedLineup interest marks', () => {
   it('lets the view switch wrap at large text', () => {
     setFestival([entry('1', 'Open Act')]);
     render(<AnnouncedLineup />);
-    expect(screen.getByRole('group', { name: 'Lineup view' })).toHaveClass('flex-wrap');
+    expect(screen.getByRole('group', { name: 'Lineup view' })).toHaveClass('flex-wrap', 'rounded-xl', 'bg-bg-secondary');
   });
 
   it('an empty Interested view says so', async () => {
